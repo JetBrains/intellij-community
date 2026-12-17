@@ -880,7 +880,368 @@
     },
     "role": {
       "url": "$MDN_URL$/web/accessibility/aria/reference/roles",
-      "doc": "ARIA roles provide semantic meaning to content, allowing screen readers and other tools to present and support interaction with an object in a way that is consistent with user expectations of that type of object. <abbr>ARIA</abbr> roles can be used to describe elements that don't natively exist in HTML or exist but don't yet have full browser support.\n<p>By default, many semantic elements in HTML have a role; for example, <code>&lt;input type=\"radio\"&gt;</code> has the \"radio\" role. Non-semantic elements in HTML do not have a role; <code>&lt;div&gt;</code> and <code>&lt;span&gt;</code> without added semantics return <code>null</code>. The <code>role</code> attribute can provide semantics.\n<p>ARIA roles are added to HTML elements using <code>role=\"role type\"</code>, where <em>role type</em> is the name of a role in the ARIA specification. Some roles require the inclusion of associated ARIA states or properties; others are only valid in association with other roles.\n<p>For example, <code>&lt;ul role=\"tabpanel\"&gt;</code> will be announced as a 'tab panel' by screen readers. However, if the tab panel doesn't have nested tabs, the element with the tabpanel role is not in fact a tab panel and accessibility has actually been negatively impacted.\n<p>The <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Attributes\">ARIA states and properties</a> associated with each role are included in the role's pages, with each attribute also having a dedicated page."
+      "doc": "ARIA roles provide semantic meaning to content, allowing screen readers and other tools to present and support interaction with an object in a way that is consistent with user expectations of that type of object. <abbr>ARIA</abbr> roles can be used to describe elements that don't natively exist in HTML or exist but don't yet have full browser support.\n<p>By default, many semantic elements in HTML have a role; for example, <code>&lt;input type=\"radio\"&gt;</code> has the \"radio\" role. Non-semantic elements in HTML do not have a role; <code>&lt;div&gt;</code> and <code>&lt;span&gt;</code> without added semantics return <code>null</code>. The <code>role</code> attribute can provide semantics.\n<p>ARIA roles are added to HTML elements using <code>role=\"role type\"</code>, where <em>role type</em> is the name of a role in the ARIA specification. Some roles require the inclusion of associated ARIA states or properties; others are only valid in association with other roles.\n<p>For example, <code>&lt;ul role=\"tabpanel\"&gt;</code> will be announced as a 'tab panel' by screen readers. However, if the tab panel doesn't have nested tabs, the element with the tabpanel role is not in fact a tab panel and accessibility has actually been negatively impacted.\n<p>The <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Attributes\">ARIA states and properties</a> associated with each role are included in the role's pages, with each attribute also having a dedicated page.",
+      "values": {
+        "alert": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/alert_role",
+          "doc": "The <code>alert</code> role is for important, and usually time-sensitive, information. The <code>alert</code> is a type of <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/status_role\"><code>status</code></a> processed as an atomic live region."
+        },
+        "alertdialog": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/alertdialog_role",
+          "doc": "The <strong>alertdialog</strong> role is to be used on modal alert dialogs that interrupt a user's workflow to communicate an important message and require a response."
+        },
+        "application": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/application_role",
+          "doc": "The <code>application</code> role indicates to assistive technologies that an element <em>and all of its children</em> should be treated similar to a desktop application, and no traditional HTML interpretation techniques should be used. This role should only be used to define very dynamic and desktop-like web applications. Most mobile and desktop web apps <em>are not</em> considered applications for this purpose.\n<div>\n```html\n<div role=\"application\" aria-label=\"…\">…</div>\n<p>By specifying the <code>application</code> role, it indicates this <code>div</code> element and all of its descendants are to be treated like they are part of a desktop application."
+        },
+        "article": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/article_role",
+          "doc": "The <code>article</code> role indicates a section of a page that could easily stand on its own on a page, in a document, or on a website. It is usually set on related content items such as comments, forum posts, newspaper articles or other items grouped together on one page.\n<div>\n```html\n<div role=\"article\">\n  <h2>Heading of the segment</h2>\n  <p>Paragraph for the segment.\n  <p>Another paragraph.\n  Controls to interact with the article, share it, etc.\n</div>\n<p>This example shows two articles side by side on one page that could be structured similarly and are related.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nInstead of a <code>&lt;div&gt;</code> with an <code>article</code> role, use the <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/article\"><code>&lt;article&gt;</code></a> element. <strong>Always use native element if available</strong>\n</div>\n<p>Don't use <code>role=\"article\"</code>. Instead use the <code>&lt;article&gt;</code> element.\n<div>\n```html\n<article>\n  <h2>Heading of the segment</h2>\n  <p>Paragraph for the segment.\n  <p>Another paragraph.\n  Controls to interact with the article, share it, etc.\n</article>\n<article>…</article>\n```\n</div>"
+        },
+        "banner": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/banner_role",
+          "doc": "The <code>banner</code> role is for defining a global site header, which usually includes a logo, company name, search feature, and possibly the global navigation or a slogan. It is generally located at the top of the page.\n<p>By default, the HTML's <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/header\"><code>&lt;header&gt;</code></a> element has an identical meaning to the <code>banner</code> landmark, unless it is a descendant of <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/aside\"><code>&lt;aside&gt;</code></a>, <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/article\"><code>&lt;article&gt;</code></a>, <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/main\"><code>&lt;main&gt;</code></a>, <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/nav\"><code>&lt;nav&gt;</code></a>, or <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/section\"><code>&lt;section&gt;</code></a>, at which point <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/header\"><code>&lt;header&gt;</code></a> exposes a <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/generic_role\"><code>generic</code></a> role, and not the equivalent of the site-wide banner."
+        },
+        "button": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/button_role",
+          "doc": "The <code>button</code> role is for clickable elements that trigger a response when activated by the user. Adding <code>role=\"button\"</code> tells the screen reader the element is a button, but does not provide other typical button functionality such as click events and keyboard handling. You can add these yourself, but you should generally use <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/button\"><code>&lt;button&gt;</code></a> or <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> with <code>type=\"button\"</code> instead."
+        },
+        "cell": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/cell_role",
+          "doc": "The <code>cell</code> value of the ARIA <em>role</em> attribute identifies an element as being a cell in a tabular container that does not contain column or row header information. To be supported, the cell must be nested in an element with the role of <code>row</code>.\n<div>\n```html\n<div role=\"row\">\n  <span role=\"cell\">France</span>\n  <span role=\"cell\">67 million</span>\n</div>\n<p>A better, more semantic way of writing the cells above would be to use the semantic <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/td\"><code>&lt;td&gt;</code></a> element.\n<div>\n```html\n<tr role=\"row\">\n  <td role=\"cell\">France</td>\n  <td role=\"cell\">67 million</td>\n</tr>\n```\n</div>"
+        },
+        "checkbox": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/checkbox_role",
+          "doc": "The <code>checkbox</code> role is for checkable interactive controls. Elements containing <code>role=\"checkbox\"</code> must also include the <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Attributes/aria-checked\"><code>aria-checked</code></a> attribute to expose the checkbox's state to assistive technology.\n<div>\n```html\n<span\n  role=\"checkbox\"\n  aria-checked=\"false\"\n  tabindex=\"0\"\n  aria-labelledby=\"chk1-label\"></span>\n<label id=\"chk1-label\">Remember my preferences</label>\n```\n</div>\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nThe first rule of ARIA is if a native HTML element or attribute has the semantics and behavior you require, use it instead of re-purposing an element and adding ARIA. Instead use the native <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input/checkbox\">HTML checkbox of <code>&lt;input type=\"checkbox\"&gt;</code></a> (with an associated <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/label\"><code>&lt;label&gt;</code></a>), which natively provides all the functionality required:\n</div>\n<div>\n```html\n<input type=\"checkbox\" id=\"chk1-label\" name=\"RememberPreferences\" />\n<label for=\"chk1-label\">Remember my preferences</label>\n```\n</div>"
+        },
+        "columnheader": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/columnheader_role",
+          "doc": "The <code>columnheader</code> value of the ARIA role attribute identifies an element as being a cell in a row contains header information for a column, similar to the native <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/th\"><code>&lt;th&gt;</code></a> element with column scope."
+        },
+        "combobox": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/combobox_role",
+          "doc": "The <code>combobox</code> role identifies an element as either an <code>input</code> or a <code>button</code> that controls another element, such as a <code>listbox</code> or <code>grid</code>, that can dynamically pop up to help the user set the value. A combobox can be either editable (allowing text input) or select-only (only allowing selection from the popup)."
+        },
+        "command": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/command_role",
+          "doc": "The <code>command</code> role defines a widget that performs an action but does not receive input data.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nThe <code>command</code> role is an abstract role. It is included here for completeness of documentation. It should not be used by web authors.\n</div>"
+        },
+        "comment": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/comment_role",
+          "doc": "The <code>comment</code> role semantically denotes a comment/reaction to some content on the page, or to a previous comment.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nThe comment role is proposed in WAI-ARIA 1.3 (<a href=\"https://w3c.github.io/aria/\" class=\"external\" target=\"_blank\" >Most recent ARIA draft</a>), which is still being drafted.\n</div>"
+        },
+        "complementary": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/complementary_role",
+          "doc": "The <code>complementary</code> <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles#3._landmark_roles\">landmark role</a> is used to designate a supporting section that relates to the main content, yet can stand alone when separated. These sections are frequently presented as sidebars or call-out boxes. If possible, use the <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/aside\">HTML &lt;aside&gt; element</a> instead.\n<div>\n```html\n<div role=\"complementary\">\n  <h2>Our partners</h2>\n  <!-- complementary section content -->\n</div>\n<p>This is a sidebar containing links to project sponsors."
+        },
+        "composite": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/composite_role",
+          "doc": "The <code>composite</code> <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles#6._abstract_roles\">abstract role</a> indicates a widget that may contain navigable descendants or owned children.\n<div class=\"notecard warning\">\n<p><strong>Warning:</strong>\nThe <code>composite</code> role is an abstract role. It is included here for completeness of documentation. It should not be used by web authors.\n</div>"
+        },
+        "contentinfo": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/contentinfo_role",
+          "doc": "The <code>contentinfo</code> role defines a footer, containing identifying information such as copyright information, navigation links, and privacy statements, found on every document within a site. This section is commonly called a footer.\n<div>\n```html\n<div role=\"contentinfo\">\n  <h2>Footer</h2>\n  <!-- footer content -->\n</div>\n<p>This is a website footer. Using the <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/footer\"><code>&lt;footer&gt;</code></a> element instead is recommended:\n<div>\n```html\n<footer>\n  <h2>Footer</h2>\n  <!-- footer content -->\n</footer>\n```\n</div>"
+        },
+        "definition": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/definition_role",
+          "doc": "The <code>definition</code> ARIA role indicates the element is a definition of a term or concept."
+        },
+        "dialog": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/dialog_role",
+          "doc": "The <code>dialog</code> role is used to mark up an HTML based application dialog or window that separates content or UI from the rest of the web application or page. Dialogs are generally placed on top of the rest of the page content using an overlay. Dialogs can be either non-modal (it's still possible to interact with content outside of the dialog) or modal (only the content in the dialog can be interacted with).\n<div>\n```html\n<div\n  role=\"dialog\"\n  aria-labelledby=\"dialog1Title\"\n  aria-describedby=\"dialog1Desc\">\n  <h2 id=\"dialog1Title\">Your personal details were successfully updated</h2>\n  <p id=\"dialog1Desc\">\n    You can change your details at any time in the user account section.\n  \n  <button>Close</button>\n</div>\n```\n</div>"
+        },
+        "directory": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/directory_role",
+          "status": [
+            "Deprecated"
+          ],
+          "doc": "The <code>directory</code> role was for a list of references to members of a group, such as a static table of contents.\n<div class=\"notecard warning\">\n<p><strong>Warning:</strong>\nThe <code>directory</code> role was deprecated in ARIA 1.2\n</div>"
+        },
+        "document": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/document_role",
+          "doc": "The <code>document</code> role is for focusable content within complex composite <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/widget_role\">widgets</a> or <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/application_role\">applications</a> for which assistive technologies can switch reading context back to a reading mode."
+        },
+        "feed": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/feed_role",
+          "doc": "A <code>feed</code> is a dynamic scrollable <code>list</code> of <code>articles</code> in which articles are added to or removed from either end of the list as the user scrolls. A <code>feed</code> enables screen readers to use the browse mode reading cursor to both read and scroll through a stream of rich content that may continue scrolling infinitely by loading more content as the user reads.\n<div>\n```html\n<section role=\"feed\" aria-busy=\"false\">\n  …\n  <article aria-posinset=\"427\" aria-setsize=\"-1\">…</article>\n  <article aria-posinset=\"428\" aria-setsize=\"-1\">…</article>\n  <article aria-posinset=\"429\" aria-setsize=\"-1\">…</article>\n  …\n</section>\n```\n</div>"
+        },
+        "figure": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/figure_role",
+          "doc": "The ARIA <code>figure</code> role can be used to identify a figure inside page content where appropriate semantics do not already exist. A figure is generally considered to be one or more images, code snippets, or other content that puts across information in a different way to a regular flow of text."
+        },
+        "form": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/form_role",
+          "doc": "The <code>form</code> role can be used to identify a group of elements on a page that provide equivalent functionality to an HTML form. The form is not exposed as a landmark region unless it has an <a href=\"$MDN_URL$/Glossary/Accessible_name\">accessible name</a>.\n<div>\n```html\n<div role=\"form\" id=\"contact-info\" aria-label=\"Contact information\">\n  <!-- form content -->\n</div>\n<p>This is a form that collects and saves a user's contact information.\n<div class=\"notecard warning\">\n<p><strong>Warning:</strong>\nUse an HTML <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/form\"><code>&lt;form&gt;</code></a> element to contain your form controls, rather than the ARIA <code>form</code> role, unless you have a very good reason.\nThe HTML <code>&lt;form&gt;</code> element is sufficient to tell assistive technologies that there is a form.\n</div>"
+        },
+        "generic": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/generic_role",
+          "doc": "The <code>generic</code> role creates a nameless container element which has no semantic meaning on its own.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nThe <code>generic</code> role is the implicit role of generic elements used by user agents. It is included here for completeness of documentation. It should not be used by web authors.\n</div>"
+        },
+        "graphics-document": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/graphics-document_role",
+          "doc": "The <code>graphics-document</code> role identifies a type of <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/document_role\"><code>document</code></a> in which the visual appearance or layout of content conveys meaning.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nThe <code>graphics-document</code> role is defined in the <a href=\"https://w3c.github.io/graphics-aria/\" class=\"external\" target=\"_blank\" >WAI-ARIA Graphics Module</a> specification.\nIt's not part of the core <a href=\"https://w3c.github.io/aria/\" class=\"external\" target=\"_blank\" >WAI-ARIA</a> specification.\n</div>"
+        },
+        "graphics-object": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/graphics-object_role",
+          "doc": "The <code>graphics-object</code> role identifies a section of a <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/graphics-document_role\"><code>graphics-document</code></a> that represents a distinct object or sub-component with semantic meaning.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nThe <code>graphics-object</code> role is defined in the <a href=\"https://w3c.github.io/graphics-aria/\" class=\"external\" target=\"_blank\" >WAI-ARIA Graphics Module</a> specification.\nIt's not part of the core <a href=\"https://w3c.github.io/aria/\" class=\"external\" target=\"_blank\" >WAI-ARIA</a> specification.\n</div>"
+        },
+        "graphics-symbol": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/graphics-symbol_role",
+          "doc": "The <code>graphics-symbol</code> role identifies a graphical object that conveys a simple meaning or category, where the meaning is more important than the particular visual appearance.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nThe <code>graphics-symbol</code> role is defined in the <a href=\"https://w3c.github.io/graphics-aria/\" class=\"external\" target=\"_blank\" >WAI-ARIA Graphics Module</a> specification.\nIt's not part of the core <a href=\"https://w3c.github.io/aria/\" class=\"external\" target=\"_blank\" >WAI-ARIA</a> specification.\n</div>"
+        },
+        "grid": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/grid_role",
+          "doc": "The grid role is for a widget that contains one or more rows of cells. The position of each cell is significant and can be focused using keyboard input."
+        },
+        "gridcell": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/gridcell_role",
+          "doc": "The <code>gridcell</code> role is used to make a cell in a <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/grid_role\">grid</a> or <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/treegrid_role\">treegrid</a>. It is intended to mimic the functionality of the HTML <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/td\"><code>&lt;td&gt;</code></a> element for table-style grouping of information.\n<div>\n```html\n<div role=\"gridcell\">Potato</div>\n<p>Elements that have <code>role=\"gridcell\"</code> applied to them must be the child of an element with a role of <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/row_role\"><code>row</code></a>.\n<div>\n```html\n<div role=\"row\">\n  <div role=\"gridcell\">Jane</div>\n<p>The first rule of ARIA is if a native HTML element or attribute has the semantics and behavior you require, use it instead of re-purposing an element and adding ARIA. Instead use the HTML <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/td\"><code>&lt;td&gt;</code></a> element:\n<div>\n```html\n<td>Potato</td>\n<td>Cabbage</td>\n<td>Onion</td>\n```\n</div>"
+        },
+        "group": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/group_role",
+          "doc": "The <code>group</code> role identifies a set of user interface objects that is not intended to be included in a page summary or table of contents by assistive technologies."
+        },
+        "heading": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/heading_role",
+          "doc": "The <code>heading</code> role defines this element as a heading to a page or section, with the <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Attributes/aria-level\"><code>aria-level</code></a> attribute providing for more structure."
+        },
+        "img": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/img_role",
+          "doc": "The ARIA <code>img</code> role can be used to identify multiple elements inside page content that should be considered as a single image. These elements could be images, code snippets, text, emojis, or other content that can be combined to deliver information in a visual manner.\n<div>\n```html\n<div role=\"img\" aria-label=\"Description of the overall image\">\n  \n  \n</div>"
+        },
+        "input": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/input_role",
+          "doc": "The <code>input</code> abstract role is a generic type of widget that allows user input.\n<div class=\"notecard warning\">\n<p><strong>Warning:</strong>\nThe <code>input</code> role is an <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles#6._abstract_roles\">abstract role</a>. It is included here for completeness of documentation. It is not to be used by web authors.\n</div>"
+        },
+        "landmark": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/landmark_role",
+          "doc": "A landmark is an important subsection of a page. The <code>landmark</code> role is an abstract superclass for the aria role values for sections of content that are important enough that users will likely want to be able to navigate directly to them.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nThe <code>landmark</code> role is an <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles#6._abstract_roles\">abstract role</a>. It is included here for completeness of documentation. It should not be used by web authors.\n</div>"
+        },
+        "link": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/link_role",
+          "doc": "A <code>link</code> widget provides an interactive reference to a resource. The target resource can be either external or local; i.e., either outside or within the current page or application.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nWhere possible, it is recommended that you use a native <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/a\"><code>&lt;a&gt;</code></a> element rather than the <code>link</code> role, as native elements are more widely supported by user agents and assistive technology. Native <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/a\"><code>&lt;a&gt;</code></a> elements also support keyboard and focus requirements by default, without need for additional customization.\n</div>"
+        },
+        "list": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/list_role",
+          "doc": "The ARIA <code>list</code> role can be used to identify a list of items. It is normally used in conjunction with the <code>listitem</code> role, which is used to identify a list item contained inside the list.\n<div>\n```html\n<div role=\"list\">\n  <div role=\"listitem\">List item 1</div>"
+        },
+        "listbox": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/listbox_role",
+          "doc": "The <code>listbox</code> role is used for lists from which a user may select one or more items which are static and, unlike HTML <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/select\"><code>&lt;select&gt;</code></a> elements, may contain images."
+        },
+        "listitem": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/listitem_role",
+          "doc": "The ARIA <code>listitem</code> role can be used to identify an item inside a list of items. It is normally used in conjunction with the <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/list_role\"><code>list</code></a> role, which is used to identify a list container.\n<div>\n```html\n<section role=\"list\">\n  <div role=\"listitem\">List item 1</div>"
+        },
+        "log": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/log_role",
+          "doc": "The <code>log</code> role is used to identify an element that creates a <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Guides/Live_regions\">live region</a> where new information is added in a meaningful order and old information may disappear."
+        },
+        "main": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/main_role",
+          "doc": "The <code>main</code> landmark role is used to indicate the primary content of a document. The main content area consists of content that is directly related to or expands upon the central topic of a document, or the main function of an application.\n<div>\n```html\n<div id=\"main\" role=\"main\">\n  <h1>Avocados</h1>\n  <!-- main section content -->\n</div>\n<p>This is the main section of a document that discusses avocados. Subsections of this document could discuss their history, the different types, regions where they grow, etc."
+        },
+        "mark": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/mark_role",
+          "doc": "The <code>mark</code> role denotes content which is marked or highlighted for reference or notation purposes, due to the content's relevance in the enclosing context."
+        },
+        "marquee": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/marquee_role",
+          "doc": "A <code>marquee</code> is a type of <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Guides/Live_regions\">live region</a> containing non-essential information which changes frequently."
+        },
+        "math": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/math_role",
+          "doc": "The <code>math</code> role indicates that the content represents a mathematical expression."
+        },
+        "menu": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/menu_role",
+          "doc": "The <code>menu</code> role is a type of composite widget that offers a list of choices to the user."
+        },
+        "menubar": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/menubar_role",
+          "doc": "A <code>menubar</code> is a presentation of <code>menu</code> that usually remains visible and is usually presented horizontally."
+        },
+        "menuitem": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/menuitem_role",
+          "doc": "The <code>menuitem</code> role indicates the element is an option in a set of choices contained by a <code>menu</code> or <code>menubar</code>."
+        },
+        "menuitemcheckbox": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/menuitemcheckbox_role",
+          "doc": "A <code>menuitemcheckbox</code> is a <code>menuitem</code> with a checkable state whose possible values are <code>true</code>, <code>false</code>, or <code>mixed</code>."
+        },
+        "menuitemradio": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/menuitemradio_role",
+          "doc": "A <code>menuitemradio</code> is checkable menuitem in a set of elements with the same role, only one of which can be checked at a time."
+        },
+        "meter": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/meter_role",
+          "doc": "The <code>meter</code> role is used to identify an element being used as a meter.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nWhere possible, it is recommended that you use a native <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/meter\"><code>&lt;meter&gt;</code></a> element rather than the <code>meter</code> role, as native elements are more widely supported by user agents and assistive technology.\n</div>"
+        },
+        "navigation": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/navigation_role",
+          "doc": "The <code>navigation</code> role is used to identify major groups of links used for navigating through a website or page content.\n<div>\n```html\n<div role=\"navigation\" aria-label=\"Main\">\n  <!-- list of links to main website locations -->\n</div>\n<p>This is a website's main navigation."
+        },
+        "none": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/none_role",
+          "doc": "The <code>none</code> role is a synonym for the <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/presentation_role\"><code>presentation</code></a> role; they both remove an element's implicit ARIA semantics from being exposed to the accessibility tree.\n<p>See the <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/presentation_role\"><code>presentation</code></a> role for more information."
+        },
+        "note": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/note_role",
+          "doc": "A <code>note</code> role suggests a section whose content is parenthetic or ancillary to the main content."
+        },
+        "option": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/option_role",
+          "doc": "The <code>option</code> role is used for selectable items in a <code>listbox</code>."
+        },
+        "presentation": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/presentation_role",
+          "doc": "The <code>presentation</code> role and its synonym <code>none</code> remove an element's implicit ARIA semantics from being exposed to the accessibility tree.\n<p>The content of the element will still be available to assistive technologies; it is only the semantics of the container — and in some instance, required associated descendants — which will no longer expose their mappings to the accessibility API."
+        },
+        "progressbar": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/progressbar_role",
+          "doc": "The <code>progressbar</code> role defines an element that displays the progress status for tasks that take a long time."
+        },
+        "radio": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/radio_role",
+          "doc": "The <code>radio</code> role is one of a group of checkable radio buttons, in a <code>radiogroup</code>, where no more than a single radio button can be checked at a time."
+        },
+        "radiogroup": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/radiogroup_role",
+          "doc": "The <code>radiogroup</code> role is a group of <code>radio</code> buttons."
+        },
+        "range": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/range_role",
+          "doc": "The <code>range</code> abstract role is a generic type of structure role representing a range of values.\n<div class=\"notecard warning\">\n<p><strong>Warning:</strong>\nThe <code>range</code> role is an <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles#6._abstract_roles\">abstract role</a>. It is included here for completeness of documentation. It is not to be used by web authors.\n</div>"
+        },
+        "region": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/region_role",
+          "doc": "The <strong><code>region</code></strong> role is used to identify document areas the author deems significant. It is a generic landmark available to aid in navigation when none of the other landmark roles are appropriate.\n<div>\n```html\n<div role=\"region\" aria-label=\"Example\">\n  <!-- region content -->\n</div>"
+        },
+        "roletype": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/roletype_role",
+          "doc": "The <strong><code>roletype</code></strong> role, an <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles#6._abstract_roles\">abstract role</a>, is the base role from which all other ARIA roles inherit.\n<div class=\"notecard warning\">\n<p><strong>Warning:</strong>\nThe <code>roletype</code> role is an abstract role used for the ontology. It is included here for completeness of documentation. It should not be used by web authors.\n</div>"
+        },
+        "row": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/row_role",
+          "doc": "An element with <code>role=\"row\"</code> is a row of cells within a tabular structure. A row contains one or more cells, grid cells or column headers, and possibly a row header, within a <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/grid_role\"><code>grid</code></a>, <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/table_role\"><code>table</code></a> or <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/treegrid_role\"><code>treegrid</code></a>, and optionally within a <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/rowgroup_role\"><code>rowgroup</code></a>.\n<div>\n```html\n<div\n  role=\"table\"\n  aria-label=\"Populations\"\n  aria-describedby=\"country_population_desc\">\n  <div id=\"country_population_desc\">World Populations by Country</div>\n  <div role=\"rowgroup\">\n    <div role=\"row\">\n      <span role=\"columnheader\" aria-sort=\"descending\">Country</span>\n      <span role=\"columnheader\" aria-sort=\"none\">Population</span>\n    </div>"
+        },
+        "rowgroup": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/rowgroup_role",
+          "doc": "An element with <code>role=\"rowgroup\"</code> is a group of <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/row_role\">rows</a> within a tabular structure. A <code>rowgroup</code> contains one or more rows of <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/cell_role\">cells</a>, <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/gridcell_role\">grid cells</a>, <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/columnheader_role\">column headers</a>, or <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/rowheader_role\">row headers</a> within a <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/grid_role\"><code>grid</code></a>, <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/table_role\"><code>table</code></a> or <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/treegrid_role\"><code>treegrid</code></a>.\n<div>\n```html\n<div\n  role=\"table\"\n  aria-label=\"Populations\"\n  aria-describedby=\"country_population_desc\">\n  <div id=\"country_population_desc\">World Populations by Country</div>\n  <div role=\"rowgroup\">\n    <div role=\"row\">\n      <span role=\"columnheader\" aria-sort=\"descending\">Country</span>\n      <span role=\"columnheader\" aria-sort=\"none\">Population</span>\n    </div>"
+        },
+        "rowheader": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/rowheader_role",
+          "doc": "An element with <code>role=\"rowheader\"</code> is a <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/cell_role\">cell</a> containing header information for a <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/row_role\">row</a> within a tabular structure of a <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/grid_role\"><code>grid</code></a>, <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/table_role\"><code>table</code></a> or <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/treegrid_role\"><code>treegrid</code></a>."
+        },
+        "scrollbar": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/scrollbar_role",
+          "doc": "A <code>scrollbar</code> is a graphical object that controls the scrolling of content within a viewing area."
+        },
+        "search": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/search_role",
+          "doc": "The <code>search</code> role is used to identify the search functionality; the section of the page used to search the page, site, or collection of sites.\n<div>\n```html\n<form role=\"search\">\n  <!-- search input -->\n</form>\n```\n</div>"
+        },
+        "searchbox": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/searchbox_role",
+          "doc": "The <code>searchbox</code> role indicates an element is a type of <code>textbox</code> intended for specifying search criteria."
+        },
+        "section": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/section_role",
+          "doc": "The <strong><code>section</code> role</strong>, an abstract role, is a superclass role for renderable structural containment components.\n<div class=\"notecard warning\">\n<p><strong>Warning:</strong>\nThe <code>section</code> role is an <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles#6._abstract_roles\">abstract role</a>. It is included here for completeness of documentation. It should not be used by web authors.\n</div>"
+        },
+        "sectionhead": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/sectionhead_role",
+          "doc": "The <strong><code>sectionhead</code> role</strong>, an abstract role, is superclass role for labels or summaries of the topic of its related section.\n<div class=\"notecard warning\">\n<p><strong>Warning:</strong>\nThe <code>sectionhead</code> role is an <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles#6._abstract_roles\">abstract role</a>. It is included here for completeness of documentation. It should not be used by web authors.\n</div>"
+        },
+        "select": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/select_role",
+          "doc": "The <strong><code>select</code> role</strong>, an abstract role, is superclass role for form widgets that allows the user to make selections from a set of choices.\n<div class=\"notecard warning\">\n<p><strong>Warning:</strong>\nThe <code>select</code> role is an <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles#6._abstract_roles\">abstract role</a>. It is included here for completeness of documentation. It should not be used by web authors.\n</div>"
+        },
+        "separator": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/separator_role",
+          "doc": "The <code>separator</code> role indicates the element is a divider that separates and distinguishes sections of content or groups of menuitems. The implicit ARIA role of the native thematic break <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/hr\"><code>&lt;hr&gt;</code></a> element is <code>separator</code>."
+        },
+        "slider": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/slider_role",
+          "doc": "The <code>slider</code> role defines an input where the user selects a value from within a given range."
+        },
+        "spinbutton": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/spinbutton_role",
+          "doc": "The <code>spinbutton</code> role defines a type of range that expects the user to select a value from among discrete choices."
+        },
+        "status": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/status_role",
+          "doc": "The <code>status</code> role defines a <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Guides/Live_regions\">live region</a> containing advisory information for the user that is not important enough to be an <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/alert_role\"><code>alert</code></a>."
+        },
+        "structure": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/structure_role",
+          "doc": "The <code>structure</code> role is for document structural elements.\n<div class=\"notecard warning\">\n<p><strong>Warning:</strong>\nThe <code>structure</code> role is an <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles#6._abstract_roles\">abstract role</a>. It is included here for completeness of documentation. It should not be used by web authors. Use HTML and subclass structure roles.\n</div>"
+        },
+        "suggestion": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/suggestion_role",
+          "doc": "The <code>suggestion</code> role semantically denotes a single proposed change to an editable document. This should be used on an element that wraps an element with an <code>insertion</code> role, and one with a <code>deletion</code> role."
+        },
+        "switch": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/switch_role",
+          "doc": "The ARIA <strong><code>switch</code></strong> role is functionally identical to the <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/checkbox_role\">checkbox</a> role, except that instead of representing \"checked\" and \"unchecked\" states, which are fairly generic in meaning, the <code>switch</code> role represents the states \"on\" and \"off.\"\n<p>This example creates a widget and assigns the ARIA <code>switch</code> role to it.\n<div>\n```html\n<button\n  type=\"button\"\n  role=\"switch\"\n  aria-checked=\"true\"\n  id=\"speakerPower\"\n  class=\"switch\">\n  <span aria-hidden=\"true\">off</span>\n  <span aria-hidden=\"false\">on</span>\n</button>\n<label for=\"speakerPower\" class=\"switch\">Speaker power</label>\n```\n</div>"
+        },
+        "tab": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/tab_role",
+          "doc": "The ARIA <code>tab</code> role indicates an interactive element inside a <code>tablist</code> that, when activated, displays its associated <code>tabpanel</code>.\n<div>\n```html\n<button role=\"tab\" aria-selected=\"true\" aria-controls=\"tabpanel-id\" id=\"tab-id\">\n  Tab label\n</button>\n```\n</div>"
+        },
+        "table": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/table_role",
+          "doc": "The <code>table</code> value of the ARIA <code>role</code> attribute identifies the element containing the role as having a non-interactive table structure containing data arranged in rows and columns, similar to the native <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/table\"><code>&lt;table&gt;</code></a> HTML element.\n<div>\n```html\n<div\n  role=\"table\"\n  aria-label=\"Semantic Elements\"\n  aria-describedby=\"semantic_elements_table_desc\"\n  aria-rowcount=\"81\">\n  <div id=\"semantic_elements_table_desc\">\n    Semantic Elements to use instead of ARIA's roles\n  </div>\n  <div role=\"rowgroup\">\n    <div role=\"row\">\n      <span role=\"columnheader\" aria-sort=\"none\">ARIA Role</span>\n      <span role=\"columnheader\" aria-sort=\"none\">Semantic Element</span>\n    </div>"
+        },
+        "tablist": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/tablist_role",
+          "doc": "The <code>tablist</code> role identifies the element that serves as the container for a set of <code>tabs</code>. The tab content are referred to as <code>tabpanel</code> elements."
+        },
+        "tabpanel": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/tabpanel_role",
+          "doc": "The ARIA <code>tabpanel</code> is a container for the resources of layered content associated with a <code>tab</code>."
+        },
+        "term": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/term_role",
+          "doc": "The <code>term</code> role can be used for a word or phrase with an optional corresponding <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/definition_role\"><code>definition</code></a>."
+        },
+        "textbox": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/textbox_role",
+          "doc": "The <code>textbox</code> role is used to identify an element that allows the input of free-form text. Whenever possible, rather than using this role, use an <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> element with <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input/text\">type=\"text\"</a>, for single-line input, or a <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/textarea\"><code>&lt;textarea&gt;</code></a> element for multi-line input."
+        },
+        "timer": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/timer_role",
+          "doc": "The <strong><code>timer</code></strong> role indicates to assistive technologies that an element is a numerical counter listing the amount of elapsed time from a starting point or the remaining time until an end point. Assistive technologies will not announce updates to a timer as it has an implicit <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Attributes/aria-live\"><code>aria-live</code></a> value of <code>off</code>.\n<div>\n```html\n<div role=\"timer\" id=\"eggtimer\">0</div>\n<p>This defines this <code>div</code> element as a timer with no remaining time."
+        },
+        "toolbar": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/toolbar_role",
+          "doc": "The <code>toolbar</code> role defines the containing element as a collection of commonly used function buttons or controls represented in a compact visual form."
+        },
+        "tooltip": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/tooltip_role",
+          "doc": "A <code>tooltip</code> is a contextual text bubble that displays a description for an element that appears on pointer hover or keyboard focus."
+        },
+        "tree": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/tree_role",
+          "doc": "A <code>tree</code> is a widget that allows the user to select one or more items from a hierarchically organized collection."
+        },
+        "treegrid": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/treegrid_role",
+          "doc": "The <code>treegrid</code> role identifies an element as being grid whose rows can be expanded and collapsed in the same manner as for a <code>tree</code>."
+        },
+        "treeitem": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/treeitem_role",
+          "doc": "A <code>treeitem</code> is an item in a <code>tree</code>."
+        },
+        "widget": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/widget_role",
+          "doc": "The <strong><code>widget</code></strong> role, an <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles#6._abstract_roles\">abstract role</a>, is an interactive component of a graphical user interface (GUI).\n<div class=\"notecard warning\">\n<p><strong>Warning:</strong>\nThe <code>widget</code> role is an abstract role used for the ontology. It is included here for completeness of documentation. It should not be used by web authors.\n</div>"
+        },
+        "window": {
+          "url": "$MDN_URL$/web/accessibility/aria/reference/roles/window_role",
+          "doc": "The <code>window</code> role defines a browser or app window.\n<div class=\"notecard warning\">\n<p><strong>Warning:</strong>\nThe <code>window</code> role is an abstract role. It is included here for completeness of documentation. It should not be used by web authors.\n</div>"
+        }
+      }
     }
   },
   "tags": {
@@ -6963,7 +7324,492 @@
         },
         "type": {
           "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input#type",
-          "doc": "A string specifying the type of control to render. For example, to create a checkbox, a value of <code>checkbox</code> is used. If omitted (or an unknown value is specified), the input type <code>text</code> is used, creating a plaintext input field.\n<p>Permitted values are listed in <a href=\"#input_types\">Input types</a> above."
+          "doc": "A string specifying the type of control to render. For example, to create a checkbox, a value of <code>checkbox</code> is used. If omitted (or an unknown value is specified), the input type <code>text</code> is used, creating a plaintext input field.\n<p>Permitted values are listed in <a href=\"#input_types\">Input types</a> above.",
+          "values": {
+            "button": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/button",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "1",
+                "ChromeAndroid": "18",
+                "Edge": "12",
+                "Firefox": "1",
+                "FirefoxAndroid": "4",
+                "Opera": "15",
+                "Safari": "1",
+                "SafariIOS": "1"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2015-07-29",
+                "highDate": "2018-01-29"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>button</code></strong> are rendered as push buttons, which can be programmed to control custom functionality anywhere on a webpage as required when assigned an event handler function (typically for the <a href=\"$MDN_URL$/Web/API/Element/click_event\" ><code>click</code></a> event).\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nWhile <code>&lt;input&gt;</code> elements of type <code>button</code> are still perfectly valid HTML, the <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/button\"><code>&lt;button&gt;</code></a> element is the favored way to create buttons. Given that a <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/button\"><code>&lt;button&gt;</code></a>'s label text is inserted between the opening and closing tags, you can include HTML in the label, even images.\n</div>"
+            },
+            "checkbox": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/checkbox",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "support_of_switch": {
+                  "Safari": "17.4",
+                  "SafariIOS": "17.4"
+                },
+                "support_of_type_checkbox": {
+                  "Chrome": "",
+                  "ChromeAndroid": "",
+                  "Edge": "",
+                  "Firefox": "",
+                  "FirefoxAndroid": "4",
+                  "Opera": "15",
+                  "Safari": "",
+                  "SafariIOS": ""
+                }
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>checkbox</code></strong> are rendered by default as boxes that are checked (ticked) when activated, like you might see in an official government paper form. The exact appearance depends upon the operating system configuration under which the browser is running. Generally this is a square but it may have rounded corners. A checkbox allows you to select single values for submission in a form (or not)."
+            },
+            "color": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/color",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "support_of_alpha": {
+                  "Firefox": "preview",
+                  "Safari": "18.4",
+                  "SafariIOS": "18.4"
+                },
+                "support_of_colorspace": {
+                  "Firefox": "preview",
+                  "Safari": "18.4",
+                  "SafariIOS": "18.4"
+                },
+                "support_of_type_color": {
+                  "Chrome": "20",
+                  "ChromeAndroid": "25",
+                  "Edge": "14",
+                  "Firefox": "29",
+                  "Opera": "12",
+                  "Safari": "12.1",
+                  "SafariIOS": "12.2"
+                }
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>color</code></strong> provide a user interface element that lets a user specify a color, either by using a visual color picker interface or by entering the color into a text field in a <a href=\"$MDN_URL$/Web/CSS/Reference/Values/color_value\">CSS color value</a> format.\n<p>The element's presentation may vary substantially from one browser and/or platform to another—it might be a basic textual input that automatically validates to ensure that the color information is entered in the proper format, or a platform-standard color picker, or some kind of custom color picker window."
+            },
+            "date": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/date",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "20",
+                "ChromeAndroid": "25",
+                "Edge": "12",
+                "Firefox": "57",
+                "FirefoxAndroid": "57",
+                "Opera": "11",
+                "Safari": "14.1",
+                "SafariIOS": "5"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2021-04-26",
+                "highDate": "2023-10-26"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of <strong><code>type=\"date\"</code></strong> create input fields that let the user enter a date. The appearance of the date picker input UI varies based on the browser and operating system. The value is normalized to the format <code>yyyy-mm-dd</code>.\n<p>The resulting value includes the year, month, and day, but <em>not</em> the time. The <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input/time\">time</a> and <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input/datetime-local\">datetime-local</a> input types support time and date+time input."
+            },
+            "datetime-local": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/datetime-local",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "20",
+                "ChromeAndroid": "25",
+                "Edge": "12",
+                "Firefox": "93",
+                "FirefoxAndroid": "93",
+                "Opera": "11",
+                "Safari": "14.1",
+                "SafariIOS": "5"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2021-10-05",
+                "highDate": "2024-04-05"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>datetime-local</code></strong> create input controls that let the user easily enter both a date and a time, including the year, month, and day as well as the time in hours and minutes.\n<p>The control's UI varies in general from browser to browser. The control is intended to represent <em>a local date and time</em>, not necessarily <em>the user's local date and time</em>. In other words, the input allows any valid combination of year, month, day, hour, and minute—even if such a combination is invalid in the user's local time zone (such as the one hour within a daylight saving time spring-forward transition gap)."
+            },
+            "email": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/email",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "5",
+                "ChromeAndroid": "18",
+                "Edge": "12",
+                "Firefox": "1",
+                "FirefoxAndroid": "4",
+                "Opera": "11",
+                "Safari": "5",
+                "SafariIOS": "3"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2015-07-29",
+                "highDate": "2018-01-29"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>email</code></strong> are used to let the user enter and edit an email address, or, if the <a href=\"$MDN_URL$/Web/HTML/Reference/Attributes/multiple\"><code>multiple</code></a> attribute is specified, a list of email addresses.\n<p>The input value is automatically validated to ensure that it's either empty or a properly-formatted email address (or list of addresses) before the form can be submitted. The <a href=\"$MDN_URL$/Web/CSS/Reference/Selectors/:valid\"><code>:valid</code></a> and <a href=\"$MDN_URL$/Web/CSS/Reference/Selectors/:invalid\"><code>:invalid</code></a> CSS pseudo-classes are automatically applied as appropriate to visually denote whether the current value of the field is a valid email address or not."
+            },
+            "file": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/file",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "1",
+                "ChromeAndroid": "18",
+                "Edge": "12",
+                "Firefox": "1",
+                "FirefoxAndroid": "4",
+                "Opera": "11",
+                "Safari": "1",
+                "SafariIOS": "1"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2015-07-29",
+                "highDate": "2018-01-29"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements with <strong><code>type=\"file\"</code></strong> let the user choose one or more files from their device storage. Once chosen, the files can be uploaded to a server using <a href=\"$MDN_URL$/Learn_web_development/Extensions/Forms\">form submission</a>, or manipulated using JavaScript code and <a href=\"$MDN_URL$/Web/API/File_API/Using_files_from_web_applications\">the File API</a>."
+            },
+            "hidden": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/hidden",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "1",
+                "ChromeAndroid": "18",
+                "Edge": "12",
+                "Firefox": "1",
+                "FirefoxAndroid": "4",
+                "Opera": "2",
+                "Safari": "1",
+                "SafariIOS": "1"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2015-07-29",
+                "highDate": "2018-01-29"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>hidden</code></strong> allow web developers to include data in a form that is not visually accessible to users when a form is submitted. For example, the ID of the content that is currently being ordered or edited, or a unique security token. Hidden inputs are completely invisible in the rendered page, but are still submitted as any other form input. While the data is not presented to users in the rendered content, it is still accessible in the HTML output and is editable to users using tools such as their <a href=\"$MDN_URL$/Learn_web_development/Howto/Tools_and_setup/What_are_browser_developer_tools\">browser's developer tools</a>.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nThe <a href=\"$MDN_URL$/Web/API/Element/input_event\" ><code>input</code></a> and <a href=\"$MDN_URL$/Web/API/HTMLElement/change_event\" ><code>change</code></a> events do not apply to this input type. Hidden inputs cannot be focused even using JavaScript (e.g., <code>hiddenInput.focus()</code>).\n</div>"
+            },
+            "image": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/image",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "1",
+                "ChromeAndroid": "18",
+                "Edge": "12",
+                "Firefox": "1",
+                "FirefoxAndroid": "4",
+                "Opera": "15",
+                "Safari": "1",
+                "SafariIOS": "1"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2015-07-29",
+                "highDate": "2018-01-29"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>image</code></strong> are used to create graphical submit buttons, i.e., submit buttons that take the form of an image rather than text."
+            },
+            "month": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/month",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "20",
+                "ChromeAndroid": "25",
+                "Edge": "12",
+                "FirefoxAndroid": "18",
+                "Opera": "11",
+                "SafariIOS": "11.3"
+              },
+              "baseline": {
+                "level": "NONE"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>month</code></strong> create input fields that let the user enter a month and year allowing a month and year to be easily entered.\nThe value is a string whose value is in the format <code>YYYY-MM</code>, where <code>YYYY</code> is the four-digit year and <code>MM</code> is the month number."
+            },
+            "number": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/number",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "7",
+                "ChromeAndroid": "18",
+                "Edge": "12",
+                "Firefox": "29",
+                "FirefoxAndroid": "29",
+                "Opera": "15",
+                "Safari": "5.1",
+                "SafariIOS": "5"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2015-07-29",
+                "highDate": "2018-01-29"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>number</code></strong> are used to let the user enter a number. They include built-in validation to reject non-numerical entries.\n<p>The browser may opt to provide stepper arrows to let the user increase and decrease the value using their mouse or by tapping with a fingertip.\n<p>On browsers that don't support inputs of type <code>number</code>, a <code>number</code> input falls back to type <code>text</code>."
+            },
+            "password": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/password",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "1",
+                "ChromeAndroid": "18",
+                "Edge": "12",
+                "Firefox": "1",
+                "FirefoxAndroid": "4",
+                "Opera": "2",
+                "Safari": "1",
+                "SafariIOS": "1"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2015-07-29",
+                "highDate": "2018-01-29"
+              },
+              "doc": "<code>&lt;input&gt;</code> elements of type <strong><code>password</code></strong> provide a way for the user to securely enter a password.\n<p>The element is presented as a one-line plain text editor control in which the text is obscured so that it cannot be read, usually by replacing each character with a symbol such as the asterisk (\"*\") or a dot (\"•\").\nThis character will vary depending on the <a href=\"$MDN_URL$/Glossary/User_agent\">user agent</a> and operating system."
+            },
+            "radio": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/radio",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "1",
+                "ChromeAndroid": "18",
+                "Edge": "12",
+                "Firefox": "1",
+                "FirefoxAndroid": "4",
+                "Opera": "15",
+                "Safari": "1",
+                "SafariIOS": "1"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2015-07-29",
+                "highDate": "2018-01-29"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>radio</code></strong> are generally used in <strong>radio groups</strong>—collections of radio buttons describing a set of related options.\n<p>Only one radio button in a given group can be selected at the same time. Radio buttons are typically rendered as small circles, which are filled or highlighted when selected."
+            },
+            "range": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/range",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "4",
+                "ChromeAndroid": "57",
+                "Edge": "12",
+                "Firefox": "23",
+                "FirefoxAndroid": "52",
+                "Opera": "11",
+                "Safari": "3.1",
+                "SafariIOS": "5"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2017-03-16",
+                "highDate": "2019-09-16"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>range</code></strong> let the user specify a numeric value which must be no less than a given value, and no more than another given value. The precise value, however, is not considered important. This is typically represented using a slider or dial control rather than a text entry box like the <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input/number\">number</a> input type.\n<p>Because this kind of widget is imprecise, it should only be used if the control's exact value isn't important.\n<p>If the user's browser doesn't support type <code>range</code>, it will fall back and treat it as a <code><a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input/text\">text</a></code> input."
+            },
+            "reset": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/reset",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "1",
+                "ChromeAndroid": "18",
+                "Edge": "12",
+                "Firefox": "1",
+                "FirefoxAndroid": "4",
+                "Opera": "15",
+                "Safari": "1",
+                "SafariIOS": "1"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2015-07-29",
+                "highDate": "2018-01-29"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>reset</code></strong> are rendered as buttons, with a default <a href=\"$MDN_URL$/Web/API/Element/click_event\" ><code>click</code></a> event handler that resets all inputs in the form to their initial values."
+            },
+            "search": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/search",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "5",
+                "ChromeAndroid": "18",
+                "Edge": "12",
+                "Firefox": "4",
+                "FirefoxAndroid": "4",
+                "Opera": "10.6",
+                "Safari": "5",
+                "SafariIOS": "4.2"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2015-07-29",
+                "highDate": "2018-01-29"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>search</code></strong> are text fields designed for the user to enter search queries into. These are functionally identical to <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input/text\"><code>text</code></a> inputs, but may be styled differently by the <a href=\"$MDN_URL$/Glossary/User_agent\">user agent</a>."
+            },
+            "submit": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/submit",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "1",
+                "ChromeAndroid": "18",
+                "Edge": "12",
+                "Firefox": "1",
+                "FirefoxAndroid": "4",
+                "Opera": "15",
+                "Safari": "1",
+                "SafariIOS": "1"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2015-07-29",
+                "highDate": "2018-01-29"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>submit</code></strong> are rendered as buttons. When the <a href=\"$MDN_URL$/Web/API/Element/click_event\" ><code>click</code></a> event occurs (typically because the user clicked the button), the <a href=\"$MDN_URL$/Glossary/User_agent\">user agent</a> attempts to submit the form to the server."
+            },
+            "tel": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/tel",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "3",
+                "ChromeAndroid": "18",
+                "Edge": "12",
+                "Firefox": "4",
+                "FirefoxAndroid": "4",
+                "Opera": "11",
+                "Safari": "4",
+                "SafariIOS": "3"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2015-07-29",
+                "highDate": "2018-01-29"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>tel</code></strong> are used to let the user enter and edit a telephone number. Unlike <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input/email\"><code>&lt;input type=\"email\"&gt;</code></a> and <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input/url\"><code>&lt;input type=\"url\"&gt;</code></a>, the input value is not automatically validated to a particular format before the form can be submitted, because formats for telephone numbers vary so much around the world."
+            },
+            "text": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/text",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "1",
+                "ChromeAndroid": "18",
+                "Edge": "12",
+                "Firefox": "1",
+                "FirefoxAndroid": "4",
+                "Opera": "15",
+                "Safari": "1",
+                "SafariIOS": "1"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2015-07-29",
+                "highDate": "2018-01-29"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>text</code></strong> create basic single-line text fields."
+            },
+            "time": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/time",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "20",
+                "ChromeAndroid": "25",
+                "Edge": "12",
+                "Firefox": "57",
+                "FirefoxAndroid": "57",
+                "Opera": "10",
+                "Safari": "14.1",
+                "SafariIOS": "5"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2021-04-26",
+                "highDate": "2023-10-26"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>time</code></strong> create input fields designed to let the user easily enter a time (hours and minutes, and optionally seconds).\n<p>While the control's user interface appearance is based on the browser and operating system, the features are the same. The value is always a 24-hour <code>HH:mm</code> or <code>HH:mm:ss</code> formatted time, with leading zeros, regardless of the UI's input format."
+            },
+            "url": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/url",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "1",
+                "ChromeAndroid": "18",
+                "Edge": "12",
+                "Firefox": "1",
+                "FirefoxAndroid": "4",
+                "Opera": "11",
+                "Safari": "1",
+                "SafariIOS": "1"
+              },
+              "baseline": {
+                "level": "HIGH",
+                "lowDate": "2015-07-29",
+                "highDate": "2018-01-29"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>url</code></strong> are used to let the user enter and edit a URL.\n<p>The input value is automatically validated to ensure that it's either empty or a properly-formatted URL before the form can be submitted. The <a href=\"$MDN_URL$/Web/CSS/Reference/Selectors/:valid\"><code>:valid</code></a> and <a href=\"$MDN_URL$/Web/CSS/Reference/Selectors/:invalid\"><code>:invalid</code></a> CSS pseudo-classes are automatically applied as appropriate to visually denote whether the current value of the field is a valid URL or not."
+            },
+            "week": {
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/week",
+              "status": [
+                "StandardTrack"
+              ],
+              "compatibility": {
+                "Chrome": "20",
+                "ChromeAndroid": "25",
+                "Edge": "12",
+                "FirefoxAndroid": "18",
+                "Opera": "11",
+                "SafariIOS": "18.2"
+              },
+              "baseline": {
+                "level": "NONE"
+              },
+              "doc": "<a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements of type <strong><code>week</code></strong> create input fields allowing easy entry of a year plus the <a href=\"https://en.wikipedia.org/wiki/ISO_8601#Week_dates\" class=\"external\" target=\"_blank\" >ISO 8601 week number</a> during that year (i.e., week 1 to <a href=\"https://en.wikipedia.org/wiki/ISO_8601#Week_dates\" class=\"external\" target=\"_blank\" >52 or 53</a>)."
+            }
+          }
         },
         "usemap": {
           "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input#usemap",

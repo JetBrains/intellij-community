@@ -23,6 +23,7 @@ import com.intellij.psi.impl.source.xml.SchemaPrefix;
 import com.intellij.psi.meta.PsiMetaData;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.xml.XmlAttribute;
+import com.intellij.psi.xml.XmlAttributeValue;
 import com.intellij.psi.xml.XmlDocument;
 import com.intellij.psi.xml.XmlElement;
 import com.intellij.psi.xml.XmlEntityDecl;
@@ -190,7 +191,9 @@ public class HtmlDocumentationProvider implements DocumentationProvider {
   private MdnSymbolDocumentation getDocumentation(PsiElement element, PsiElement originalElement) {
     XmlTag tagContext = findTagContext(originalElement);
     if (tagContext != null && !(tagContext instanceof HtmlTag)) return null;
-    MdnSymbolDocumentation result = getHtmlMdnDocumentation(element, tagContext);
+    MdnSymbolDocumentation result = getAttributeValueDocumentation(element, originalElement);
+    if (result != null) return result;
+    result = getHtmlMdnDocumentation(element, tagContext);
     if (result == null && tagContext == null) {
       PsiElement declaration =
         doIfNotNull(findDescriptor(element.getManager(), element.getText(), originalElement), PsiMetaData::getDeclaration);
@@ -199,6 +202,25 @@ public class HtmlDocumentationProvider implements DocumentationProvider {
       }
     }
     return result;
+  }
+
+  /**
+   * Returns the documentation of the attribute value at {@code originalElement}, such as {@code checkbox} in {@code <input type="checkbox">}.
+   * The value must resolve to {@code element}, so a lookup item or a link keeps its own documentation.
+   * Without it, the documentation of the attribute stays.
+   */
+  private static @Nullable MdnSymbolDocumentation getAttributeValueDocumentation(@Nullable PsiElement element,
+                                                                               @Nullable PsiElement originalElement) {
+    XmlAttributeValue value = PsiTreeUtil.getParentOfType(originalElement, XmlAttributeValue.class, false);
+    if (element == null || value == null
+        || !(value.getParent() instanceof XmlAttribute attribute) || !(attribute.getParent() instanceof HtmlTag tag)
+        || !ContainerUtil.exists(value.getReferences(), reference -> element.equals(reference.resolve()))) {
+      return null;
+    }
+    String attributeName = StringUtil.toLowerCase(attribute.getLocalName());
+    return MdnDocumentationKt.getHtmlMdnAttributeValueDocumentation(
+      MdnDocumentationKt.getHtmlApiNamespace(attribute.getNamespace(), attribute, attributeName),
+      StringUtil.toLowerCase(tag.getLocalName()), attributeName, value.getValue().trim());
   }
 
   private @Nls String generateDocForHtml(PsiElement element, PsiElement originalElement) {

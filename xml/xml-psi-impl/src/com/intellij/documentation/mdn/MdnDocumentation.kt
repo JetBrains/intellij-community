@@ -147,6 +147,22 @@ fun getHtmlMdnAttributeDocumentation(
   }
 }
 
+/**
+ * Returns the documentation of the [value] of an attribute, such as `checkbox` of the `type` attribute of `<input>`.
+ * Only an attribute with a page for each value has it.
+ */
+fun getHtmlMdnAttributeValueDocumentation(
+  namespace: MdnApiNamespace,
+  tagName: String?,
+  attributeName: String,
+  value: String,
+): MdnSymbolDocumentation? {
+  assert(namespace == MdnApiNamespace.Html || namespace == MdnApiNamespace.MathML || namespace == MdnApiNamespace.Svg)
+  val (source, doc) = getAttributeDocumentation(namespace, tagName, attributeName) ?: return null
+  val valueDoc = (doc as? MdnHtmlAttributeDocumentation)?.values?.get(value.lowercase(Locale.US)) ?: return null
+  return MdnSymbolDocumentationAdapter(value, source, valueDoc)
+}
+
 private fun getTagDocumentation(namespace: MdnApiNamespace, tagName: String): Pair<MdnHtmlDocumentation, MdnHtmlElementDocumentation>? {
   val documentation = getDocumentation(namespace) as? MdnHtmlDocumentation ?: return null
   return documentation.tags[tagName.let { documentation.tagAliases[it] ?: it }]?.let { Pair(documentation, it) }
@@ -179,7 +195,8 @@ private fun mergeWithGlobal(tag: MdnHtmlAttributeDocumentation, global: MdnHtmlA
       tag.status ?: global.status,
       tag.compatibility ?: global.compatibility,
       tag.baseline ?: global.baseline,
-      tag.doc ?: global.doc
+      tag.doc ?: global.doc,
+      values = tag.values ?: global.values,
     )
   } ?: tag
 
@@ -439,6 +456,7 @@ data class MdnHtmlAttributeDocumentation(
   override val baseline: BaselineData?,
   override val doc: String?,
   val details: Map<String, String>? = null,
+  val values: Map<String, MdnHtmlAttributeDocumentation>? = null,
 ) : MdnRawSymbolDocumentation {
   override val sections: Map<String, String>
     get() = details ?: emptyMap()
