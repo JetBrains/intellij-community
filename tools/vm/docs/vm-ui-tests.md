@@ -260,8 +260,9 @@ SSH. `shard` and `flake` take the flag too.
 ```
 
 The image is `community/tools/vm/docker/remote.Dockerfile` with its entrypoint `air-remote`: the base of the worker
-image, an SSH server, `git` and the account `agent`. Its tag is `<AIR_VM_DOCKER_IMAGE>-remote:<12 hex digits>`, a
-digest over both files and the base image. The image takes the path of the worker image. An image on the engine is
+image, an SSH server, `git`, the Node of the worker image and the account `agent`. Its tag is
+`<AIR_VM_DOCKER_IMAGE>-remote:<12 hex digits>`, a digest over both files and the base image. The image takes the
+path of the worker image. An image on the engine is
 used. Else the controller pulls `<AIR_VM_DOCKER_REGISTRY>/<AIR_VM_DOCKER_IMAGE>-remote:<digest>`, and builds the image
 when the registry does not hold it. `AIR_VM_DOCKER_PUSH=1` builds the image and publishes it, as it does for the worker
 image. The logs are `docker-remote-pull.log`, `docker-remote-build.log` and `docker-remote-push.log` of the runtime

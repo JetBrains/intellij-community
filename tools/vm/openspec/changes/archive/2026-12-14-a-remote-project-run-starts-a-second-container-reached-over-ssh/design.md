@@ -24,9 +24,10 @@ The contract is in [the worker lease and the warm daemon](../../../../spec/lane-
 2. **The remote container shares nothing with its worker.** Its create names no share, no volume and no port. A
    shared disk gives the IDE each file of the agent at the same path, so it hides the fault that the mode looks for.
    A shared network does the same for a port.
-3. **The remote container has an image of its own.** The image is the base of the worker image with an SSH server
-   and `git`. It has no display, no Node and no library of the IDE. So it is like the remote machine of a user, and
-   not like the worker. Its recipe is [remote.Dockerfile](../../../../docker/remote.Dockerfile).
+3. **The remote container has an image of its own.** The image is the base of the worker image with an SSH server,
+   `git` and Node. It has no display and no library of the IDE. So it is like the remote machine of a user, and not
+   like the worker. Node is there because test agents are Node programs: the fake `claude` CLI of the bridge and the
+   CLI runtime `pi`. Its recipe is [remote.Dockerfile](../../../../docker/remote.Dockerfile).
 4. **The link is SSH with a key.** SSH needs only a network between the two containers, so the same contract holds
    for a container of another owner and for a real host. The
    [access decision](../2026-12-16-the-guest-agent-writes-the-remote-access-into-the-context-of-the-ide/design.md)
@@ -56,8 +57,8 @@ The contract is in [the worker lease and the warm daemon](../../../../spec/lane-
 
 - **The socket of the engine in the worker.** The lane daemon could then start the container itself. The socket
   gives each process of the worker the control of the engine of the host, and the live lane runs real agents there.
-- **The worker image for both containers.** It needs no second recipe. The second machine then has the display, Node
-  and each library of the IDE, which a remote machine of a user does not have.
+- **The worker image for both containers.** It needs no second recipe. The second machine then has the display and
+  each library of the IDE, which a remote machine of a user does not have.
 - **A test Eel machine in the bridge plugin.** It works in each product without the SSH Eel. It is a second copy of
   the route and of the deployment that the platform has, and it tests no path of a user.
 - **The Docker Eel of the Docker plugin.** It is the path of a user with a container. It needs an engine that the

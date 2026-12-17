@@ -2154,6 +2154,10 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   [@test] ../crates/avl-wire/src/remote_container/docker/tests.rs (`the_create_names_the_container_and_the_image_alone_and_one_exec_reads_the_keys`)
   [@test] ../crates/avl-wire/src/remote_container/docker/tests.rs (`the_dockerfile_reads_the_build_arguments_and_makes_the_account`)
 
+- The image of the remote container carries the Node of the worker image in `/usr/local`. Its stage `node` equals
+  the stage of the worker image, so one release and one pair of checksums serve both images.
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_image_carries_the_node_of_the_worker_image`)
+
 - The image of the remote container has its own tag, a digest of its Dockerfile, its entrypoint and the base pin.
   The controller takes the image as it takes the worker image. An image on the engine is used. Else the controller
   pulls the image from the registry by its tag digest. It builds the image when the pull fails, or when the pulled

@@ -39,6 +39,30 @@ fn the_remote_image_tag_is_the_shared_tag_for_the_settings_of_the_controller() {
     assert_ne!(DOCKERFILE, crate::worker::docker::DOCKERFILE);
 }
 
+/// The lines of the stage `node` of `dockerfile`: from its `FROM` line to the `FROM` line of the image.
+fn node_stage(dockerfile: &str) -> Vec<&str> {
+    dockerfile
+        .lines()
+        .skip_while(|line| !line.ends_with(" AS node"))
+        .take_while(|line| *line != "FROM ${AIR_BASE_IMAGE}")
+        .collect()
+}
+
+/// The remote image carries the Node of the worker image: its stage `node` is the stage of the worker image line for
+/// line, so one release and one pair of checksums serve both images. The files go into `/usr/local`, which is on the
+/// `PATH` of the account, and the layer comes before the revision.
+#[test]
+fn the_remote_image_carries_the_node_of_the_worker_image() {
+    let stage = node_stage(DOCKERFILE);
+    assert!(stage.iter().any(|line| line.starts_with("ARG NODE_VERSION=")), "{DOCKERFILE}");
+    assert_eq!(stage, node_stage(crate::worker::docker::DOCKERFILE));
+    let copy = DOCKERFILE
+        .find("COPY --from=node /opt/node/ /usr/local/")
+        .expect("the image takes the Node of the stage");
+    let revision = DOCKERFILE.find(&format!("ARG {REVISION_BUILD_ARG}")).unwrap();
+    assert!(copy < revision, "the Node layer comes after the revision");
+}
+
 /// The remote container shares nothing with its worker: its create names no share, no volume and no port.
 #[test]
 fn the_remote_create_argv_declares_the_name_and_the_image_alone() {
