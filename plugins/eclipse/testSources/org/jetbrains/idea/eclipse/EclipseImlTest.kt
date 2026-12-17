@@ -1,26 +1,25 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.eclipse
 
+import com.intellij.testFramework.addApplicationLevelLibrary
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.rules.TestNameExtension
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 class EclipseImlTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TempDirectoryExtension()
+  private val tempDir = vfsDeletedTempPathFixture()
 
   @JvmField
   @RegisterExtension
   val testName = TestNameExtension()
 
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val disposable = disposableFixture()
 
   @Test
   fun testWorkspaceOnly() {
@@ -49,7 +48,7 @@ class EclipseImlTest {
 
   @Test
   fun testResolvedGlobalLibrary() {
-    projectModel.addApplicationLevelLibrary("globalLib")
+    projectFixture.get().addApplicationLevelLibrary("globalLib", disposable.get())
     doTest()
   }
 
@@ -84,7 +83,7 @@ class EclipseImlTest {
     val testRoot = testDataRoot.resolve(testDataDir).resolve(testName.methodName.removePrefix("test").decapitalize())
     val commonRoot = testDataRoot.resolve("common").resolve("testModuleWithClasspathStorage")
 
-    checkConvertToStandardStorage(listOf(testRoot, commonRoot), tempDirectory, testRoot.resolve("expected").resolve("expected.iml"),
+    checkConvertToStandardStorage(listOf(testRoot, commonRoot), tempDir.get(), testRoot.resolve("expected").resolve("expected.iml"),
                                   setupPathVariables, listOf("test" to "test/test"))
   }
 }

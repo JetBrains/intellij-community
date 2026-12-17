@@ -138,7 +138,6 @@ jvm_library(
         "//java/openapi:java",
         "//platform/platform-impl:ide-impl",
         "//platform/testFramework",
-        "//libraries/junit4",
         "//java/testFramework",
         "//platform/ide-core-impl",
         "//platform/ide-core",

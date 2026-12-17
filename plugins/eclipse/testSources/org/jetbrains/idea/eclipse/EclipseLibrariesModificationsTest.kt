@@ -11,7 +11,7 @@ import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.rules.TestNameExtension
 import com.intellij.util.ArrayUtilRt
 import com.intellij.util.io.copy
@@ -22,9 +22,7 @@ import kotlin.io.path.div
 
 @TestApplication
 class EclipseLibrariesModificationsTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TempDirectoryExtension()
+  private val tempDir = vfsDeletedTempPathFixture()
 
   @JvmField
   @RegisterExtension
@@ -136,7 +134,7 @@ class EclipseLibrariesModificationsTest {
     fun copyClasspathFile(dir: Path) {
       (dir / "expected" / ".classpath").copy(dir / "test" / ".classpath")
     }
-    loadEditSaveAndCheck(listOf(commonRoot, testRoot), tempDirectory, true, listOf("test" to "test/test"), ::addLibrary,
+    loadEditSaveAndCheck(listOf(commonRoot, testRoot), tempDir.get(), true, listOf("test" to "test/test"), ::addLibrary,
                          ::copyClasspathFile)
   }
 
@@ -180,7 +178,7 @@ class EclipseLibrariesModificationsTest {
       (dir / "expected" / ".classpath").copy(dir / "test" / ".classpath")
       (testRoot / "expected" / "ws-internals.eml").copy(dir / "test" / "ws-internals.eml")
     }
-    loadEditSaveAndCheck(listOf(commonRoot, testRoot), tempDirectory, true, listOf("test" to "test/ws-internals"),
+    loadEditSaveAndCheck(listOf(commonRoot, testRoot), tempDir.get(), true, listOf("test" to "test/ws-internals"),
                          ::addLibrary, ::copyClasspathAndEmlFiles, listOf(".classpath", ".eml"))
   }
 }

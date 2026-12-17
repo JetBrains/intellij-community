@@ -8,7 +8,7 @@ import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.testFramework.TestObservation
 import com.intellij.testFramework.closeOpenedProjectsIfFailAsync
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.useProjectAsync
 import kotlinx.coroutines.runBlocking
@@ -16,19 +16,17 @@ import org.jetbrains.idea.eclipse.importWizard.EclipseProjectOpenProcessor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.createDirectory
 
 @TestApplication
 class EclipseProjectOpenProcessorTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TempDirectoryExtension()
+  private val tempDir = vfsDeletedTempPathFixture()
 
   @Test
   fun testQuickImportOpensProjectWithSingleModule() = runBlocking {
-    val workspace = tempDirectory.newDirectoryPath("workspace")
+    val workspace = tempDir.get().resolve("workspace").createDirectory()
     createEclipseProject(workspace, "single")
 
     assertQuickImportOpensProject(workspace, "single", listOf("single"))
@@ -36,7 +34,7 @@ class EclipseProjectOpenProcessorTest {
 
   @Test
   fun testQuickImportOpensProjectWithManyModules() = runBlocking {
-    val workspace = tempDirectory.newDirectoryPath("workspace")
+    val workspace = tempDir.get().resolve("workspace").createDirectory()
     val moduleA = workspace.resolve("moduleA")
     val moduleB = workspace.resolve("moduleB")
     val moduleC = moduleB.resolve("moduleC")

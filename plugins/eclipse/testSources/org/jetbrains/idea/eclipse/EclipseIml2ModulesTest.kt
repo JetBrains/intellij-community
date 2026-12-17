@@ -2,7 +2,7 @@
 package org.jetbrains.idea.eclipse
 
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.rules.TestNameExtension
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -10,9 +10,7 @@ import kotlin.io.path.div
 
 @TestApplication
 class EclipseIml2ModulesTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TempDirectoryExtension()
+  private val tempDir = vfsDeletedTempPathFixture()
 
   @JvmField
   @RegisterExtension
@@ -37,7 +35,7 @@ class EclipseIml2ModulesTest {
       "test" to "$workspacePath/$projectName/$projectName",
       "ws-internals" to "$workspacePath/ws-internals/ws-internals"
     )
-    checkConvertToStandardStorage(listOf(testRoot, commonRoot), tempDirectory, testRoot / "expected" / "expected.iml",
+    checkConvertToStandardStorage(listOf(testRoot, commonRoot), tempDir.get(), testRoot / "expected" / "expected.iml",
                                   false, imlFilePaths)
   }
 }

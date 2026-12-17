@@ -16,7 +16,6 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.testFramework.StartupActivityTestUtil
 import com.intellij.testFramework.loadProject
-import com.intellij.testFramework.rules.TempDirectory
 import com.intellij.util.PathUtil
 import com.intellij.util.io.FileTextMatcher
 import com.intellij.util.io.assertMatches
@@ -30,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jetbrains.idea.eclipse.conversion.EclipseClasspathReader
 import java.nio.file.Path
+import kotlin.io.path.createDirectory
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.readText
 
@@ -37,23 +37,23 @@ internal val eclipseTestDataRoot: Path
   get() = PluginPathManager.getPluginHome("eclipse").toPath().resolve("testData")
 
 internal fun checkLoadSaveRoundTrip(testDataDirs: List<Path>,
-                                    tempDirectory: TempDirectory,
+                                    tempDir: Path,
                                     setupPathVariables: Boolean = false,
                                     imlFilePaths: List<Pair<String, String>>) {
-  loadEditSaveAndCheck(testDataDirs, tempDirectory, setupPathVariables, imlFilePaths, ::forceSave, {})
+  loadEditSaveAndCheck(testDataDirs, tempDir, setupPathVariables, imlFilePaths, ::forceSave, {})
 }
 
 internal fun checkEmlFileGeneration(testDataDirs: List<Path>,
-                                    tempDirectory: TempDirectory,
+                                    tempDir: Path,
                                     imlFilePaths: List<Pair<String, String>>,
                                     edit: (Project) -> Unit = {},
                                     updateExpectedDir: (Path) -> Unit = {}) {
   val emlFileName = "${imlFilePaths.first().second.substringAfterLast('/')}.eml"
-  loadEditSaveAndCheck(testDataDirs, tempDirectory, false, imlFilePaths, edit, updateExpectedDir, listOf(emlFileName))
+  loadEditSaveAndCheck(testDataDirs, tempDir, false, imlFilePaths, edit, updateExpectedDir, listOf(emlFileName))
 }
 
 internal fun checkConvertToStandardStorage(testDataDirs: List<Path>,
-                                           tempDirectory: TempDirectory,
+                                           tempDir: Path,
                                            expectedIml: Path,
                                            setupPathVariables: Boolean,
                                            imlFilePaths: List<Pair<String, String>>) {
@@ -67,22 +67,22 @@ internal fun checkConvertToStandardStorage(testDataDirs: List<Path>,
     expectedIml.copy(projectDir.resolve("${imlFilePaths.first().second}.iml"))
   }
 
-  loadEditSaveAndCheck(testDataDirs, tempDirectory, setupPathVariables, imlFilePaths, ::edit, ::updateExpectedDir)
+  loadEditSaveAndCheck(testDataDirs, tempDir, setupPathVariables, imlFilePaths, ::edit, ::updateExpectedDir)
 }
 
 
 internal fun loadEditSaveAndCheck(testDataDirs: List<Path>,
-                                  tempDirectory: TempDirectory,
+                                  tempDir: Path,
                                   setupPathVariables: Boolean = false,
                                   imlFilePaths: List<Pair<String, String>>,
                                   edit: (Project) -> Unit,
                                   updateExpectedDir: (Path) -> Unit,
                                   fileSuffixesToCheck: List<String> = listOf("/.classpath", ".iml")) {
-  val originalProjectDir = tempDirectory.newDirectory("original").toPath()
+  val originalProjectDir = tempDir.resolve("original").createDirectory()
   testDataDirs.forEach {
     FileUtil.copyDir(it.toFile(), originalProjectDir.toFile())
   }
-  val projectDir = tempDirectory.newDirectory("project").toPath()
+  val projectDir = tempDir.resolve("project").createDirectory()
   originalProjectDir.toFile().walk().filter { it.name == ".classpath" }.forEach {
     val text = it.readText().replace("\$ROOT\$", projectDir.invariantSeparatorsPathString)
     it.writeText(if (SystemInfo.isWindows) text else text.replace("${EclipseXml.FILE_PROTOCOL}/", EclipseXml.FILE_PROTOCOL))

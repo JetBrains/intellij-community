@@ -3,7 +3,7 @@ package org.jetbrains.idea.eclipse
 
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.rules.TestNameExtension
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -11,9 +11,7 @@ import kotlin.io.path.div
 
 @TestApplication
 class EclipseClasspath2ModulesTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TempDirectoryExtension()
+  private val tempDir = vfsDeletedTempPathFixture()
 
   @JvmField
   @RegisterExtension
@@ -48,7 +46,7 @@ class EclipseClasspath2ModulesTest {
     val testDataRoot = eclipseTestDataRoot
     val testRoot = testDataRoot / "round" / StringUtil.decapitalize(testName.methodName.removePrefix("test"))
     val commonRoot = testDataRoot / "common" / "twoModulesWithClasspathStorage"
-    checkLoadSaveRoundTrip(listOf(testRoot, commonRoot), tempDirectory, false, listOf(
+    checkLoadSaveRoundTrip(listOf(testRoot, commonRoot), tempDir.get(), false, listOf(
       "test" to "$workspacePath/$projectName/$projectName",
       "ws-internals" to "$workspacePath/ws-internals/ws-internals"
     ))

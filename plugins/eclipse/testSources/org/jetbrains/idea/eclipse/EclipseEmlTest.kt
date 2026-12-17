@@ -5,7 +5,7 @@ import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.rules.TestNameExtension
 import com.intellij.util.io.copy
 import org.junit.jupiter.api.Test
@@ -15,9 +15,7 @@ import kotlin.io.path.div
 
 @TestApplication
 class EclipseEmlTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TempDirectoryExtension()
+  private val tempDir = vfsDeletedTempPathFixture()
 
   @JvmField
   @RegisterExtension
@@ -41,6 +39,6 @@ class EclipseEmlTest {
     val testName = testName.methodName.removePrefix("test").decapitalize()
     val testRoot = eclipseTestDataRoot / "eml" / testName
     val commonRoot = eclipseTestDataRoot / "common" / "testModuleWithClasspathStorage"
-    checkEmlFileGeneration(listOf(testRoot, commonRoot), tempDirectory, listOf("test" to "test/$testName"), edit, updateExpectedDir)
+    checkEmlFileGeneration(listOf(testRoot, commonRoot), tempDir.get(), listOf("test" to "test/$testName"), edit, updateExpectedDir)
   }
 }

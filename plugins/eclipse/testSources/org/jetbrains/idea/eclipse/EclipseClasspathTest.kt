@@ -2,7 +2,7 @@
 package org.jetbrains.idea.eclipse
 
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.rules.TestNameExtension
 import com.intellij.util.PathUtil
 import org.junit.jupiter.api.Test
@@ -12,9 +12,7 @@ import kotlin.io.path.copyTo
 
 @TestApplication
 class EclipseClasspathTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TempDirectoryExtension()
+  private val tempDir = vfsDeletedTempPathFixture()
 
   @JvmField
   @RegisterExtension
@@ -173,7 +171,7 @@ class EclipseClasspathTest {
     val commonRoot = testDataRoot.resolve("common").resolve("testModuleWithClasspathStorage")
     val modulePath = "$eclipseProjectDirPath/${PathUtil.getFileName(eclipseProjectDirPath)}"
     loadEditSaveAndCheck(
-      testDataDirs = listOf(testRoot, commonRoot), tempDirectory = tempDirectory,
+      testDataDirs = listOf(testRoot, commonRoot), tempDir = tempDir.get(),
       setupPathVariables = setupPathVariables,
       imlFilePaths = listOf("test" to modulePath),
       edit = ::forceSave,

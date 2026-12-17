@@ -2,16 +2,14 @@
 package org.jetbrains.idea.eclipse
 
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.rules.TestNameExtension
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 class EclipseEml2ModulesTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TempDirectoryExtension()
+  private val tempDir = vfsDeletedTempPathFixture()
 
   @JvmField
   @RegisterExtension
@@ -31,7 +29,7 @@ class EclipseEml2ModulesTest {
     val testName = testName.methodName.removePrefix("test").decapitalize()
     val testRoot = eclipseTestDataRoot.resolve("eml").resolve(testName)
     val commonRoot = eclipseTestDataRoot.resolve("common").resolve("twoModulesWithClasspathStorage")
-    checkEmlFileGeneration(listOf(testRoot, commonRoot), tempDirectory, listOf(
+    checkEmlFileGeneration(listOf(testRoot, commonRoot), tempDir.get(), listOf(
       "test" to "srcPath/sourceRootPaths/sourceRootPaths",
       "ws-internals" to "srcPath/$secondRootName/ws-internals"
     ))
