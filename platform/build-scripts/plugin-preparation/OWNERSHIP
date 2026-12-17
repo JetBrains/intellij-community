@@ -1,0 +1,4 @@
+# review-class: self-approve
+# Backported from 'master' branch, community/platform/build-scripts/OWNERSHIP, rule '/plugin-preparation/src/dist/**'
+/src/devDist/**
+owner 'IJ Build Scripts Maintainers'

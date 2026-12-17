@@ -1,1 +1,4 @@
 owner 'IJPL Editor'
+
+/src/com/intellij/codeStyle/**
+owner 'IJPL Code Style'

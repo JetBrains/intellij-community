@@ -1,1 +1,5 @@
 owner 'IJPL DevEnv'
+
+# review-class: ijpl-tests
+/tests/**
+owner 'IJPL DevEnv'

@@ -1,1 +1,12 @@
 owner 'IJPL DevEnv'
+
+# Backported from 'master' branch, community/platform/terminal/OWNERSHIP, rule "owner 'IJPL UI Terminal'"
+/src/com/intellij/terminal/**
+owner 'IJPL UI Terminal'
+
+# review-class: ijpl-tests
+/testSources/**
+owner 'IJPL DevEnv'
+
+/src/com/intellij/execution/runToolbar/**
+owner 'Rider'

@@ -1,1 +1,9 @@
 owner 'IJPL Code Platform'
+
+# review-class: ijpl-tests
+/testSrc/**
+owner 'IJPL Code Platform'
+
+# Backported from 'master' branch, community/jps/model-test-framework/src/org/jetbrains/jps/model/serialization/OWNERSHIP, rule "owner 'IJPL Unit Tests'"
+/testSrc/org/jetbrains/jps/model/serialization/JpsModelFromTestData.kt
+owner 'IJPL Unit Tests'

@@ -1,1 +1,7 @@
 owner 'Java'
+
+# Backported from 'master' branch, community/plugins/eclipse/gen/OWNERSHIP, review class 'generated'
+/gen/**/*Modifications.kt
+/gen/**/impl/*Impl.kt
+# review-class: generated
+owner 'Java'

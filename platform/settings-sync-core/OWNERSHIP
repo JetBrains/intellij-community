@@ -1,1 +1,5 @@
 owner 'IJPL Engineering Squad'
+
+# review-class: ijpl-tests
+/tests/**
+owner 'IJPL Engineering Squad'

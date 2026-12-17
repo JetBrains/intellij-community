@@ -1,1 +1,5 @@
 owner 'IJPL Remote Development Technology'
+
+# review-class: ijpl-tests
+/testSrc/**
+owner 'IJPL Remote Development Technology'

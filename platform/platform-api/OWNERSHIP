@@ -1,0 +1,20 @@
+owner 'IJPL'
+
+/src/com/intellij/ui/**
+/src/com/intellij/ide/ui/**
+/src/com/intellij/openapi/ui/**
+/src/com/intellij/openapi/util/Dimension*
+/src/com/intellij/openapi/util/Window*
+/src/com/intellij/openapi/wm/**
+/src/com/intellij/util/ui/**
+/src/com/intellij/ide/util/treeView/**
+owner 'IJPL UI'
+
+/src/com/intellij/ide/browsers/**
+owner 'JS/TS Browser'
+
+/src/com/intellij/openapi/fileEditor/**
+owner 'IJPL Editor'
+
+/src/com/intellij/openapi/options/**
+owner 'IJPL Settings'

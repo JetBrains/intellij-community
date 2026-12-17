@@ -1,3 +1,25 @@
+# Backported from 'master' branch, community/build/dist-tools/OWNERSHIP, rule "owner 'IJ Build Scripts Maintainers'"
+/bazel-migrated-test-modules.txt
+/bazel_downloader.cfg
+/bazel_scrubbing.cfg
+/bazel_targets_json.bzl
+/buildifier-tables.json
+/intellij_add_opens.bzl
+/intellij_add_opens_test.bzl
+/intellij_dev.bzl
+/intellij_dev_community.bzl
+/intellij_dev_legacy.bzl
+/jps_to_bazel_targets_json.bzl
+/jpsModelToBazelCommunityOnly.cmd
+/run_build_target.ps1
+/run_build_target.sh
 /src/**
-/tasks/**
+/test_deps_extension.bzl
+/tests-options.bzl
+/dev-dist-tools/**
 owner 'IJ Build Scripts Maintainers'
+
+/dev-dist-tools/crates/dev-launch/src/jvm_args.rs
+# Backported from 'master' branch, community/tools/vm/OWNERSHIP, rule "owner 'Air Plugin'"
+# review-class: self-approve
+owner 'Air Plugin'

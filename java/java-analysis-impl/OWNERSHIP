@@ -1,0 +1,6 @@
+/src/com/intellij/codeInspection/**
+/src/com/siyeh/ig/**
+owner 'Java. Inspections'
+
+/src/com/intellij/refactoring/**
+owner 'Java. Refactorings'

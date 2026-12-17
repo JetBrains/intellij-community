@@ -1,1 +1,10 @@
 owner 'IJPL'
+
+/src/com/intellij/formatting/**
+/src/com/intellij/psi/codeStyle/**
+/src/com/intellij/psi/impl/source/codeStyle/**
+owner 'IJPL Code Style'
+
+/src/com/intellij/injected/editor/**
+/src/com/intellij/openapi/editor/**
+owner 'IJPL Editor'

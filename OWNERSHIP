@@ -3,8 +3,16 @@
 /*.bazelrc
 owner 'Bazel Migration Team'
 
+# review-class: generated
 /MODULE.bazel.lock
 owner 'Bazel Lockfiles'
 
+/.buildifier.json
+/.community.root.marker
+/bazel-build-all-community.cmd
+/bazel.cmd
+/installers.cmd
 /OWNERSHIP
+/test-log.properties
+/tests.cmd
 owner 'IJ Build Scripts Maintainers'

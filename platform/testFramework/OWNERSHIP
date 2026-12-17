@@ -1,0 +1,11 @@
+/resources/META-INF/services/org.junit.platform.launcher.LauncherSessionListener
+owner 'IJ Build Scripts Maintainers'
+
+/testSrc/**
+
+# Backported from 'master' branch, community/platform/testFramework/src/OWNERSHIP, rule "owner 'Functional Automation'"
+/src/**
+
+# Backported from 'master' branch, community/platform/testFramework/testResources/OWNERSHIP, rule "owner 'Functional Automation'"
+/testResources/**
+owner 'Functional Automation'

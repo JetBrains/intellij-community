@@ -1,1 +1,78 @@
 owner 'IJPL'
+
+# review-class: ijpl-tests
+/testSrc/**
+owner 'IJPL'
+
+# Backported from 'master' branch, community/platform/platform-impl/tab-in-editor/testSrc/OWNERSHIP, rule "owner 'IJPL UI'"
+/testSrc/com/intellij/openapi/wm/impl/tabInEditor/PersistentToolWindowEditorTabPathTest.kt
+/testSrc/com/intellij/openapi/wm/impl/tabInEditor/ToolWindowEditorTabActionBaseTest.kt
+/testSrc/com/intellij/openapi/wm/impl/tabInEditor/ToolWindowEditorTabAutoClosingHandlerTest.kt
+/testSrc/com/intellij/openapi/wm/impl/tabInEditor/ToolWindowEditorTabDockContainerTest.kt
+/testSrc/com/intellij/openapi/wm/impl/tabInEditor/ToolWindowEditorTabFileRegistryTest.kt
+/testSrc/com/intellij/openapi/wm/impl/tabInEditor/ToolWindowEditorTabManagerTest.kt
+/testSrc/com/intellij/openapi/wm/impl/tabInEditor/ToolWindowEditorTabPersistenceTest.kt
+/testSrc/com/intellij/openapi/wm/impl/tabInEditor/ToolWindowEditorTabPreCloseCheckTest.kt
+/testSrc/com/intellij/openapi/wm/impl/tabInEditor/ToolWindowEditorTabActionsTest.kt
+/testSrc/com/intellij/openapi/wm/impl/tabInEditor/ToolWindowEditorTabPendingContentTest.kt
+# review-class: ijpl-tests
+owner 'IJPL UI'
+
+/src/com/intellij/codeStyle/**
+/src/com/intellij/formatting/**
+owner 'IJPL Code Style'
+
+/src/com/intellij/codeInsight/actions/ReaderMode*
+/src/com/intellij/codeInsight/hints/**
+/src/com/intellij/openapi/editor/**
+/src/com/intellij/openapi/fileEditor/**
+/src/com/intellij/codeInsight/daemon/impl/**
+owner 'IJPL Editor'
+
+/src/com/intellij/accessibility/**
+/src/com/intellij/ide/ProjectWindowCustomizerService.kt
+/src/com/intellij/notification/**
+/src/com/intellij/toolWindow/**
+/src/com/intellij/ui/**
+/testSrc/com/intellij/toolWindow/**
+/src/com/intellij/ide/actions/**
+/src/com/intellij/ide/navigationToolbar/**
+/src/com/intellij/ide/soundSignals/**
+/src/com/intellij/ide/ui/**
+/src/com/intellij/openapi/ui/**
+/src/com/intellij/openapi/wm/**
+/testSrc/com/intellij/ide/soundSignals/**
+/src/com/intellij/ide/lightEdit/statusBar/**
+/src/com/intellij/openapi/actionSystem/impl/Action*Menu*
+/src/com/intellij/openapi/fileEditor/impl/EditorTabbedContainer.kt
+/src/com/intellij/platform/ide/menu/**
+/src/com/intellij/ui/docking/impl/**
+/src/com/intellij/ui/mac/screenmenu/**
+/src/com/intellij/openapi/application/impl/islands/**
+/src/com/intellij/openapi/fileEditor/impl/tabActions/**
+owner 'IJPL UI'
+
+/src/com/intellij/ide/browsers/**
+owner 'JS/TS Browser'
+
+/src/com/intellij/ide/plugins/**
+owner 'IJPL Plugins Core'
+
+/src/com/intellij/openapi/options/**
+owner 'IJPL Settings'
+
+/src/com/intellij/openapi/progress/**
+/src/com/intellij/openapi/application/rw/**
+owner 'IJPL Threading Model'
+
+# Backported from 'master' branch, community/platform/platform-impl/OWNERSHIP, rule "owner 'IJPL'"
+/src/com/intellij/openapi/ui/playback/**
+/src/com/intellij/openapi/wm/impl/welcomeScreen/learnIde/**
+owner 'IJPL'
+
+# Backported from 'master' branch, community/platform/platform-impl/file-chooser-universal/OWNERSHIP, rule "owner 'IJPL DevEnv'"
+/src/com/intellij/openapi/fileChooser/universal/**
+owner 'IJPL DevEnv'
+
+/src/com/intellij/openapi/editor/impl/multiverse/**
+owner 'IJPL Code Platform'
