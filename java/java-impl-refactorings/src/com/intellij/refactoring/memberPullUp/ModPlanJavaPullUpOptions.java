@@ -7,6 +7,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.PsiReferenceList;
+import com.intellij.psi.impl.light.LightRecordField;
 import com.intellij.refactoring.RefactoringBundle;
 import com.intellij.refactoring.memberPullUp.modplan.ModPlanPullUpOptions;
 import com.intellij.refactoring.modplan.ModPlanOption;
@@ -96,10 +97,12 @@ public final class ModPlanJavaPullUpOptions {
    * <pre>{@code
    * class Source { void a() {} void b() {} }                   // b: "b /src/Source.java:1:33"
    * abstract class Source implements Comparable<String> {}     // the super interface: "Comparable<String> /src/Source.java:1:34"
+   * record Source(String s) {}                                 // the accessor s(): "s /src/Source.java:1:22"
    * }</pre>
    *
    * @return the key of the member of {@code info}, see {@link ModPlanPullUpOptions}: the key of the member itself, and for a super
-   * interface of the source class the key of its entry in the reference list; null if the member has no place
+   * interface of the source class the key of its entry in the reference list; null if the member has no place or is the implicit
+   * field of a record
    */
   public static @Nullable String createMemberInfoKey(@NotNull MemberInfo info) {
     PsiMember member = info.getMember();
@@ -107,6 +110,8 @@ public final class ModPlanJavaPullUpOptions {
     PsiElement element = member instanceof PsiClass aClass && info.getOverrides() != null && referenceList != null
                          ? findReferenceToClass(referenceList, aClass)
                          : member;
+    // The implicit field of a record cannot go to an interface, the only kind of base of a record. PullUpDialog disables it too.
+    if (element instanceof LightRecordField) return null;
     return element == null ? null : ModPlanPullUpOptions.createMemberKey(element);
   }
 

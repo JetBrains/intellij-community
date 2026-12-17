@@ -10,13 +10,16 @@ import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
+import com.intellij.psi.PsiRecordComponent;
 import com.intellij.psi.PsiReferenceList;
 import com.intellij.psi.PsiTypeParameter;
 import com.intellij.psi.SmartPointerManager;
 import com.intellij.psi.SmartPointersKt;
 import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.psi.SmartPsiFileRange;
+import com.intellij.psi.impl.light.LightRecordMethod;
 import com.intellij.psi.search.searches.OverridingMethodsSearch;
+import com.intellij.psi.util.JavaPsiRecordUtil;
 import com.intellij.psi.util.PsiUtil;
 import com.intellij.refactoring.memberPullUp.modplan.ModPlanPullUpOptions;
 import com.intellij.refactoring.memberPullUp.modplan.ModPlanPullUpProvider;
@@ -325,7 +328,8 @@ final class ModPlanJavaPullUpProvider implements ModPlanPullUpProvider {
       MemberInfo info = candidatesByKey.get(key);
       if (info == null) return List.of();
       info.setChecked(true);
-      info.setToAbstract(abstractKeys.contains(key));
+      // The dialog makes the implicit accessor of a record abstract, see PullUpDialog.MyMemberInfoModel#isAbstractWhenDisabled.
+      info.setToAbstract(abstractKeys.contains(key) || info.getMember() instanceof LightRecordMethod);
       chosen.add(info);
     }
     return chosen;
@@ -336,6 +340,8 @@ final class ModPlanJavaPullUpProvider implements ModPlanPullUpProvider {
    * {@link MemberInfo} again from them, on the copies.
    * <ul>
    *   <li>A field or a method: the index of the member. The write moves its copy.</li>
+   *   <li>The implicit accessor of a record component: the index of the component, because a light method has no copy. The write
+   *   finds the accessor of the copy of the component.</li>
    *   <li>A super interface: a pointer to the interface, and the index of the reference list of the source class that names it. The
    *   interface itself does not change, and it is often in another file, so the edit has no copy of it. The write removes the entry from
    *   the copy of the list, and the target class gets a reference to the interface.</li>
@@ -360,7 +366,8 @@ final class ModPlanJavaPullUpProvider implements ModPlanPullUpProvider {
     PsiMember member = info.getMember();
     boolean isSuperType = member instanceof PsiClass && info.getOverrides() != null;
     PsiReferenceList referenceList = info.getSourceReferenceList();
-    int memberIndex = isSuperType ? -1 : addElement(editedElements, member);
+    PsiElement editedMember = member instanceof LightRecordMethod accessor ? accessor.getRecordComponent() : member;
+    int memberIndex = isSuperType ? -1 : addElement(editedElements, editedMember);
     SmartPsiElementPointer<PsiMember> physicalMember = isSuperType ? SmartPointerManager.createPointer(member) : null;
     int referenceListIndex = referenceList == null ? -1 : addElement(editedElements, referenceList);
     List<Integer> overriderIndexes = new ArrayList<>();
@@ -414,8 +421,11 @@ final class ModPlanJavaPullUpProvider implements ModPlanPullUpProvider {
       memberWriteIndex++;
       // The member: for foo, its copy in the copy of Test. For I<String>, the physical interface I, which the write does not change.
       SmartPsiElementPointer<PsiMember> physicalMember = write.physicalMember();
-      PsiMember member = write.memberIndex() >= 0 ? (PsiMember)copies.get(write.memberIndex())
-                                                  : physicalMember == null ? null : physicalMember.getElement();
+      PsiElement memberCopy = write.memberIndex() >= 0 ? copies.get(write.memberIndex()) : null;
+      PsiMember member = memberCopy instanceof PsiRecordComponent componentCopy
+                         ? JavaPsiRecordUtil.getAccessorForRecordComponent(componentCopy)
+                         : memberCopy != null ? (PsiMember)memberCopy
+                                              : physicalMember == null ? null : physicalMember.getElement();
       // The interface was deleted after the analysis.
       if (member == null) continue;
       // For I<String>: the copy of "implements I<String>". The legacy helper removes the entry from it. For foo: null.

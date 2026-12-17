@@ -10,6 +10,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
+import com.intellij.psi.impl.light.LightRecordMethod;
 import com.intellij.refactoring.BaseRefactoringProcessor;
 import com.intellij.refactoring.JavaRefactoringSettings;
 import com.intellij.refactoring.RefactoringBundle;
@@ -112,7 +113,9 @@ final class JavaPullUpQuestion implements ModPlanQuestion.Custom {
       //   void foo() {}             // a checkbox
       //   abstract void bar();      // no checkbox: it is abstract already
       //   static void baz() {}      // no checkbox: a static method cannot be abstract
+      //   record R(int x) {}        // no checkbox for x(): the implicit accessor always goes up as abstract
       boolean canBeAbstract = info.getMember() instanceof PsiMethod method &&
+                              !(method instanceof LightRecordMethod) &&
                               !method.isConstructor() &&
                               !method.hasModifierProperty(PsiModifier.ABSTRACT) &&
                               !method.hasModifierProperty(PsiModifier.STATIC);

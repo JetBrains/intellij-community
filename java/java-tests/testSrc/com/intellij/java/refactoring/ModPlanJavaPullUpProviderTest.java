@@ -8,10 +8,10 @@ import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiJavaCodeReferenceElement;
 import com.intellij.psi.PsiMember;
-import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiStatement;
 import com.intellij.psi.SmartPointerManager;
@@ -29,6 +29,7 @@ import com.intellij.refactoring.modplan.ModPlanOptionValues;
 import com.intellij.refactoring.modplan.ModPlanQuestion;
 import com.intellij.refactoring.modplan.ModPlanRefactoring;
 import com.intellij.refactoring.modplan.ModPlanRequest;
+import com.intellij.refactoring.util.classMembers.MemberInfo;
 import com.intellij.testFramework.DumbModeTestUtils;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IdeaTestUtil;
@@ -521,6 +522,34 @@ public class ModPlanJavaPullUpProviderTest {
     });
 
     assertEquals("Comparable<String> " + getPathOf(source) + ":1:" + (text.indexOf("Comparable") + 1), key);
+  }
+
+  /**
+   * The implicit field and the implicit accessor of a record component have the place of the component. Only the accessor gets a key:
+   * the field cannot go to an interface, the only kind of base of a record.
+   */
+  @Test
+  public void testOnlyTheImplicitAccessorOfARecordComponentHasAKey() {
+    @Language("JAVA") String text = "record Source(String label) {}";
+    PsiClass source = addClass(text);
+
+    List<String> keys = ReadAction.computeBlocking(() -> List.of(
+      String.valueOf(ModPlanJavaPullUpOptions.createMemberInfoKey(new MemberInfo(source.findMethodsByName("label", false)[0]))),
+      String.valueOf(ModPlanJavaPullUpOptions.createMemberInfoKey(new MemberInfo(source.findFieldByName("label", false))))));
+
+    assertEquals(List.of("label " + getPathOf(source) + ":1:" + (text.indexOf("label") + 1), "null"), keys);
+  }
+
+  /** The implicit accessor of a record has no copy of its own, so the write finds it by the copy of the record component. */
+  @Test
+  public void testTheImplicitAccessorOfARecordGoesUpAsAbstract() {
+    addClass("interface Base {}");
+    PsiClass source = addClass("record Source(String label) implements Base {}");
+
+    execute(assertInstanceOf(ModPlan.AcceptedPlan.class, createPlan(source, createOptionValues("Base", findMethod(source, "label")))));
+
+    assertEquals("interface Base {\n    String label();\n}", getText("Base"));
+    assertEquals("record Source(String label) implements Base {}", getText("Source"));
   }
 
   /** Answers the question of the duplicates as the start values of its form do: every match chosen. */

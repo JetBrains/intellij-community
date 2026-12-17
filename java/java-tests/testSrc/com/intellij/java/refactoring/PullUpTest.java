@@ -143,6 +143,14 @@ public class PullUpTest {
            new RefactoringTestUtil.MemberDescriptor("bar", PsiMethod.class, true));
   }
 
+  /** The implicit accessor of a record goes to the interface as abstract, and the record keeps its component. */
+  @Test
+  public void testPullUpRecordAccessor() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    IdeaTestUtil.setModuleLanguageLevel(myFixture.getModule(), LanguageLevel.JDK_16, myFixture.getTestRootDisposable());
+    doTest(new RefactoringTestUtil.MemberDescriptor("label", PsiMethod.class, true));
+  }
+
   @Test
   public void testNotFunctionalAnymore() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
@@ -414,9 +422,9 @@ public class PullUpTest {
       final PsiClass sourceClass = PsiTreeUtil.getParentOfType(elementAt, PsiClass.class);
       assertNotNull(sourceClass);
 
+      // The mock JDK has no java.lang.Record, so a record has no super class.
       PsiClass targetClass = sourceClass.getSuperClass();
-      assertNotNull(targetClass);
-      if (!targetClass.isWritable()) {
+      if (targetClass == null || !targetClass.isWritable()) {
         final PsiClass[] interfaces = sourceClass.getInterfaces();
         assertEquals(1, interfaces.length);
         assertTrue(interfaces[0].isWritable());
