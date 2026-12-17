@@ -38,6 +38,20 @@ class PyUnionTypeTest : PyCodeInsightTestCase() {
   @Nested
   inner class UnionInference {
     @Test
+    @TestFor(issues = ["PY-95062"])
+    fun `calling a union keeps the known result alongside an unknown result`() = test("""
+      from typing import NamedTuple
+
+      class ParameterSet(NamedTuple):
+          values: tuple[object, ...]
+
+      def parse(factory: type[int] | ParameterSet):
+          result = factory()
+          # │      ^^^^^^^^^ WARNING Member 'ParameterSet' of 'type[int] | ParameterSet' is not callable
+          # └ TYPE int | Unknown
+      """.trimIndent())
+
+    @Test
     fun `union of tuples returned from branches`() = test("""
       def x(b=True):
         if b:

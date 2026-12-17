@@ -151,19 +151,15 @@ public class PyNamedTupleType extends PyTupleType implements PyCallableType {
   }
 
   @Override
-  public @Nullable PyNamedTupleType getCallType(@NotNull TypeEvalContext context, @NotNull PyElement callSite) {
-    return isDefinition() ? toInstance() : null;
+  public @Nullable PyType getCallType(@NotNull TypeEvalContext context, @NotNull PyElement callSite) {
+    return isDefinition() ? toInstance() : PyAnyType.getUnknown();
   }
 
   @Override
-  public @Nullable PyNamedTupleType getCallType(@NotNull TypeEvalContext context,
-                                                @Nullable PyElement callSite,
-                                                @NotNull List<PyCallableArgument> arguments) {
-    if (isDefinition()) {
-      return getCallDefinitionType(arguments, context);
-    }
-
-    return null;
+  public @Nullable PyType getCallType(@NotNull TypeEvalContext context,
+                                      @Nullable PyElement callSite,
+                                      @NotNull List<PyCallableArgument> arguments) {
+    return isDefinition() ? getCallDefinitionType(arguments, context) : PyAnyType.getUnknown();
   }
 
   @Override
