@@ -156,7 +156,6 @@ jvm_library(
         "//platform/workspace/jps",
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
         "//platform/util/concurrency",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//platform/scratch/plugin",
     ],

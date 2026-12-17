@@ -106,7 +106,6 @@ jvm_library(
         "//libraries/ai.grazie.spell.gec.engine.local",
         "//platform/util:util-ui",
         "@lib//:search_everywhere_ml-typos-tests-ai-grazie-spell-gec-engine-local-jvm",
-        "//libraries/junit4",
         "//libraries/junit6",
     ],
 )
