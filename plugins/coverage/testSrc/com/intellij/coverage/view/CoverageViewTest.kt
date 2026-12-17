@@ -10,6 +10,7 @@ import com.intellij.coverage.JavaCoverageEngine
 import com.intellij.coverage.coverageIntegrationFixture
 import com.intellij.coverage.coverageProjectFixture
 import com.intellij.coverage.analysis.JavaCoverageAnnotator
+import com.intellij.coverage.analysis.PackageAnnotator
 import com.intellij.coverage.analysis.PackageAnnotator.ClassCoverageInfo
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
@@ -206,13 +207,35 @@ class CoverageViewTest {
     }
   }
 
+  @Test
+  @Timeout(value = TIMEOUT_MS, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  fun `test class without lines does not change the totals of its row`() = runBlocking {
+    // The Kotlin compiler generates such a class for a lambda of an inline function.
+    // The SMAP of the class maps all its lines to the class of the function.
+    val smap = "SMAP\nLibrary.kt\nKotlin\n*S Kotlin\n*F\n+ 1 Library.kt\nlib/LibraryKt\n*L\n1#1,10:1\n*E\n"
+    writeClassFile("foo/FooClass\$inlined\$1", "Library.kt", smap)
+    CoverageViewManager.getInstance(project).stateBean.isShowOnlyModified = false
+    val bundle = coverage.loadIJSuite()
+    coverage.openSuiteAndWait(bundle)
+
+    val treeStructure = CoverageViewTreeStructure(project, bundle)
+    val packageNode = treeStructure.getChildElements(treeStructure.rootElement).filterIsInstance<JavaCoverageNode>()
+      .single { it.qualifiedName == "foo" }
+    val row = treeStructure.getChildElements(packageNode).filterIsInstance<JavaCoverageNode>()
+      .single { it.qualifiedName == "foo.FooClass" }
+    val viewExtension = bundle.coverageEngine.createCoverageViewExtension(project, bundle)
+    val classInfo = PackageAnnotator.getSummaryInfo(bundle.coverageData?.getClassData("foo.FooClass"))
+    Assertions.assertEquals(JavaCoverageAnnotator.getClassCoveredPercentage(classInfo), viewExtension.getPercentage(1, row))
+    Assertions.assertEquals(JavaCoverageAnnotator.getMethodCoveredPercentage(classInfo), viewExtension.getPercentage(2, row))
+  }
+
   /**
    * Writes a class with one method to the production output of the project. The class names [sourceFileName] as its source file.
    */
-  private fun writeClassFile(internalName: String, sourceFileName: String) {
+  private fun writeClassFile(internalName: String, sourceFileName: String, smap: String? = null) {
     val writer = ClassWriter(0)
     writer.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, internalName, null, "java/lang/Object", null)
-    writer.visitSource(sourceFileName, null)
+    writer.visitSource(sourceFileName, smap)
     val method = writer.visitMethod(Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC, "run", "()V", null, null)
     method.visitCode()
     val start = Label()
