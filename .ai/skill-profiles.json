@@ -16,7 +16,7 @@
     "record to remove its own entries only."
   ],
   "areas": {
-    "air": ["acp-sync", "air", "vm-ui-tests"],
+    "air": ["air", "vm-ui-tests"],
     "build": ["bazel-test-migration", "convert-lib-to-product-module", "module-set-pluginization", "plugin-model-analyzer"],
     "clion": ["clion-test-in-tc"],
     "daemon": ["daemon"],
