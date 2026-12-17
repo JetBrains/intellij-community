@@ -26,9 +26,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Service(Service.Level.PROJECT)
-public final class MavenDomElementDescriptorHolder {
+public final class MavenSchemaElementDescriptorHolder {
   private static final String MODEL_VERSION_4_1_0 = "4.1.0";
-  private static final Logger LOG = Logger.getInstance(MavenDomElementDescriptorHolder.class);
+  private static final Logger LOG = Logger.getInstance(MavenSchemaElementDescriptorHolder.class);
 
   private enum FileKind {
     PROJECT_FILE_4_0 {
@@ -74,12 +74,12 @@ public final class MavenDomElementDescriptorHolder {
   private final Project myProject;
   private final Map<FileKind, CachedValue<XmlNSDescriptorImpl>> myDescriptorsMap = new HashMap<>();
 
-  public MavenDomElementDescriptorHolder(Project project) {
+  public MavenSchemaElementDescriptorHolder(Project project) {
     myProject = project;
   }
 
-  public static MavenDomElementDescriptorHolder getInstance(@NotNull Project project) {
-    return project.getService(MavenDomElementDescriptorHolder.class);
+  public static MavenSchemaElementDescriptorHolder getInstance(@NotNull Project project) {
+    return project.getService(MavenSchemaElementDescriptorHolder.class);
   }
 
   public @Nullable XmlElementDescriptor getDescriptor(@NotNull XmlTag tag) {

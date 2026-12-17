@@ -7,10 +7,10 @@ import com.intellij.xml.XmlElementDescriptor
 
 /**
  * Gives a tag of a Maven XML file the descriptor of the bundled Maven schema.
- * The schema comes from the kind of the file, see [MavenDomElementDescriptorHolder].
+ * The schema comes from the kind of the file, see [MavenSchemaElementDescriptorHolder].
  */
 internal class MavenSchemaElementDescriptorProvider : XmlElementDescriptorProvider {
   override fun getDescriptor(tag: XmlTag): XmlElementDescriptor? {
-    return MavenDomElementDescriptorHolder.getInstance(tag.project).getDescriptor(tag)
+    return MavenSchemaElementDescriptorHolder.getInstance(tag.project).getDescriptor(tag)
   }
 }
