@@ -10,7 +10,6 @@ intellij.amper.jvm.microservices.tests
 intellij.amper.kotlin.tests
 intellij.amper.kotlin.native.tests
 intellij.amper.ktor.tests
-intellij.amper.syncTests
 intellij.amper.tests
 intellij.amper.testFramework.tests
 intellij.gradle.codeInsight.groovy.backend.tests.integration
