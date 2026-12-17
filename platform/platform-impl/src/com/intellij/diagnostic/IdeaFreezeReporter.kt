@@ -746,7 +746,7 @@ private class IdeaFreezeSamplingTask(val reportDir: Path, maxDurationMs: Int, co
     job.start()
   }
 
-  override suspend fun processDumpedThreads(infos: Array<ThreadInfo>) {
+  override suspend fun processDumpedThreads(infos: Array<ThreadInfo>, sample: SamplePoint) {
     val causeThread = getCauseThread(infos)
     synchronized(causeThreads) {
       causeThread?.let { causeThreads.add(it) }

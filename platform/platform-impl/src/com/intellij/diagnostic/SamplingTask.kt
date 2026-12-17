@@ -10,29 +10,38 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.lang.management.ManagementFactory
 import java.lang.management.ThreadInfo
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(DelicateCoroutinesApi::class)
-internal abstract class SamplingTask(@JvmField internal val dumpInterval: Int, private val maxDurationMs: Int, coroutineScope: CoroutineScope) {
+internal abstract class SamplingTask(
+  @JvmField internal val dumpInterval: Int,
+  private val maxDurationMs: Int,
+  coroutineScope: CoroutineScope,
+  private val clock: ProcessClock = SystemClock,
+) {
   protected val job: Job
   private val firstThreadDumpCompleted = CountDownLatch(1)
 
-  private val startTime: Long = System.nanoTime()
-  private var currentTime: Long = startTime
-  private val gcStartTime: Long = currentGcTime()
-  private var gcCurrentTime: Long = gcStartTime
+  /** The start of the task, before its first sample. */
+  val start: SamplePoint = SamplePoint(clock.now(), clock.gcTime())
+
+  @Volatile
+  private var lastSample: SamplePoint? = null
   val processCpuLoad: Double = (ManagementFactory.getOperatingSystemMXBean() as OperatingSystemMXBean).processCpuLoad
 
+  /** From the task start to the start of the last sample, in milliseconds. */
   val totalTime: Long
-    get() = TimeUnit.NANOSECONDS.toMillis(currentTime - startTime)
+    get() = lastSample?.let { (it.at - start.at).inWholeMilliseconds } ?: 0
+
+  /** The GC time from the task start to the start of the last sample, in milliseconds. */
   val gcTime: Long
-    get() = gcCurrentTime - gcStartTime
+    get() = lastSample?.let { (it.gcTime - start.gcTime).inWholeMilliseconds } ?: 0
 
   init {
     // lazy start to avoid race with inheritor's constructors
@@ -52,7 +61,7 @@ internal abstract class SamplingTask(@JvmField internal val dumpInterval: Int, p
         samplingFinished()
         break
       }
-      delay(delayDuration)
+      clock.delay(delayDuration)
     }
   }
 
@@ -60,15 +69,16 @@ internal abstract class SamplingTask(@JvmField internal val dumpInterval: Int, p
   protected open fun samplingFinished() {}
 
   private suspend fun dumpThreads() {
-    currentTime = System.nanoTime()
-    gcCurrentTime = currentGcTime()
+    val sample = SamplePoint(clock.now(), clock.gcTime())
+    lastSample = sample
 
     val infos = ThreadDumper.getThreadInfos(THREAD_MX_BEAN, false)
 
-    processDumpedThreads(infos)
+    processDumpedThreads(infos, sample)
   }
 
-  abstract suspend fun processDumpedThreads(infos: Array<ThreadInfo>)
+  /** @param sample the moment of [infos]; under load, the samples are further apart than [dumpInterval] */
+  abstract suspend fun processDumpedThreads(infos: Array<ThreadInfo>, sample: SamplePoint)
 
   open fun stop() {
     if (shouldAwaitFirstThreadDump()) {
@@ -92,6 +102,9 @@ internal abstract class SamplingTask(@JvmField internal val dumpInterval: Int, p
    */
   private fun shouldAwaitFirstThreadDump(): Boolean = job.isActive && Registry.`is`("performance.watcher.await.first.thread.dump")
 }
+
+/** A moment of a [SamplingTask]: the point of the monotonic clock and the total GC time of the process. */
+internal class SamplePoint(@JvmField val at: ComparableTimeMark, val gcTime: Duration)
 
 private val THREAD_MX_BEAN = ManagementFactory.getThreadMXBean()
 private val GC_MX_BEANS = ManagementFactory.getGarbageCollectorMXBeans()

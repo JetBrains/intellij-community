@@ -603,7 +603,7 @@ internal class PerformanceWatcherImpl(providedScope: CoroutineScope) : Performan
       job.start()
     }
 
-    override suspend fun processDumpedThreads(infos: Array<ThreadInfo>) {
+    override suspend fun processDumpedThreads(infos: Array<ThreadInfo>, sample: SamplePoint) {
       // the processing below may start much later; the counters must describe the moment of the thread infos
       val eventQueue = IdeEventQueue.getInstance()
       val postedEventCount = eventQueue.getPostedEventCount()

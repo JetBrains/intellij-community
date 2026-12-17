@@ -23,7 +23,7 @@ internal class SamplingTaskTest {
       job.start()
     }
 
-    override suspend fun processDumpedThreads(infos: Array<ThreadInfo>) {}
+    override suspend fun processDumpedThreads(infos: Array<ThreadInfo>, sample: SamplePoint) {}
 
     override fun samplingFinished() {
       finishedCount.incrementAndGet()
