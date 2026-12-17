@@ -21,12 +21,11 @@ import org.jetbrains.compose.swing.foundation.graphics.background
 import org.jetbrains.compose.swing.foundation.layout.Column
 import org.jetbrains.compose.swing.foundation.layout.fillMaxWidth
 import org.jetbrains.compose.swing.foundation.layout.padding
+import org.jetbrains.compose.swing.foundation.layout.tracksViewportWidth
 import org.jetbrains.compose.swing.foundation.layout.widthIn
 import org.jetbrains.compose.swing.modifier.SwingModifier
 import org.jetbrains.compose.swing.modifier.interaction.rememberFocusRequester
 import org.jetbrains.compose.swing.modifier.listener.mouseWheelListener
-import org.jetbrains.compose.swing.style.background
-import org.jetbrains.compose.swing.style.border
 import org.jetbrains.compose.swing.style.opaque
 import java.awt.Color
 
@@ -36,7 +35,6 @@ internal fun DocumentationToolWindow(
   background: Color,
   modifier: SwingModifier = SwingModifier,
   findRequests: Flow<Unit> = emptyFlow(),
-  propagateSizeChanges: Boolean = false,
 ) {
   val fontSize = remember(browser) { DocumentationFontSizeModel() }
   val pageState = rememberDocumentationPage(browser, isPopup = false)
@@ -90,22 +88,14 @@ internal fun DocumentationToolWindow(
     }
 
     WrappingScrollPane(
+      background = background,
       modifier = SwingModifier
         .fillMaxWidth()
         .weight(1f)
         .mouseWheelListener { handleFontSizeWheel(fontSize, it) },
-      style = {
-        border(JBUI.Borders.empty())
-        opaque(false)
-      },
-      viewportStyle = {
-        background(background)
-        opaque(true)
-      },
       state = scrollState,
-      propagateSizeChanges = propagateSizeChanges,
     ) {
-      Column {
+      Column(SwingModifier.tracksViewportWidth()) {
         DocumentationHtmlPane(
           browser = browser,
           page = page,

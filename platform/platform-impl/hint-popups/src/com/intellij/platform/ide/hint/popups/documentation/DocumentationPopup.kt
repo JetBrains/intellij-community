@@ -64,6 +64,7 @@ import org.jetbrains.compose.swing.foundation.layout.heightIn
 import org.jetbrains.compose.swing.foundation.layout.layout
 import org.jetbrains.compose.swing.foundation.layout.onPlaced
 import org.jetbrains.compose.swing.foundation.layout.padding
+import org.jetbrains.compose.swing.foundation.layout.tracksViewportWidth
 import org.jetbrains.compose.swing.foundation.layout.widthIn
 import org.jetbrains.compose.swing.modifier.SwingModifier
 import org.jetbrains.compose.swing.modifier.listener.focusListener
@@ -138,6 +139,7 @@ internal fun DocumentationPopup(
 
     Box(SwingModifier.fillMaxWidth().weight(1f), propagateMinConstraints = true) {
       WrappingScrollPane(
+        background = background,
         modifier = SwingModifier
           .heightIn(max = JBUI.scale(PopupLayoutConstraints.DOCUMENTATION_MAX_HEIGHT))
           .contentBoundedMinSize(
@@ -145,21 +147,12 @@ internal fun DocumentationPopup(
             minHeight = JBUI.scale(PopupLayoutConstraints.DOCUMENTATION_MIN_HEIGHT),
           )
           .mouseWheelListener { handleFontSizeWheel(fontSize, it) },
-        style = {
-          border(JBUI.Borders.empty())
-          opaque(false)
-        },
-        viewportStyle = {
-          background(background)
-          opaque(true)
-        },
         state = scrollState,
         viewportBorder = JBUI.Borders.empty(),
         reserveVerticalScrollBar = true,
-        propagateSizeChanges = true,
-        scrollBarsEndBefore = toolbarBounds.takeIf { toolbarVisible },
+        toolbarTop = if (toolbarVisible) toolbarBounds?.y else null,
       ) {
-        Column {
+        Column(SwingModifier.tracksViewportWidth()) {
           DocumentationHtmlPane(
             browser = browser,
             page = page,

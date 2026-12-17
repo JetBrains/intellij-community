@@ -48,13 +48,13 @@ import org.jetbrains.compose.swing.foundation.layout.IntrinsicSize
 import org.jetbrains.compose.swing.foundation.layout.Row
 import org.jetbrains.compose.swing.foundation.layout.fillMaxWidth
 import org.jetbrains.compose.swing.foundation.layout.padding
+import org.jetbrains.compose.swing.foundation.layout.tracksViewportWidth
 import org.jetbrains.compose.swing.foundation.layout.width
 import org.jetbrains.compose.swing.foundation.layout.widthIn
 import org.jetbrains.compose.swing.foundation.layout.wrapContentSize
 import org.jetbrains.compose.swing.modifier.SwingModifier
 import org.jetbrains.compose.swing.modifier.interaction.FocusRequester
 import org.jetbrains.compose.swing.modifier.interaction.rememberFocusRequester
-import org.jetbrains.compose.swing.style.background
 import org.jetbrains.compose.swing.style.border
 import org.jetbrains.compose.swing.style.font
 import org.jetbrains.compose.swing.style.opaque
@@ -62,7 +62,6 @@ import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import java.net.URL
 import javax.swing.Icon
-import javax.swing.ScrollPaneConstants
 
 internal data class TooltipLink(val reference: String?, val url: URL?, val inputEvent: InputEvent?)
 
@@ -323,23 +322,12 @@ internal fun TooltipHtml(
   icon: Icon? = null,
   contentEndPadding: Int = 0,
 ) {
-  val background = style.paneBackground
-
   WrappingScrollPane(
+    background = style.paneBackground,
     modifier = modifier,
-    style = {
-      border(JBUI.Borders.empty())
-      opaque(false)
-    },
-    viewportStyle = {
-      background(background)
-      opaque(background != null)
-    },
-    horizontalScrollbar = ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER,
     viewportBorder = JBUI.Borders.empty(),
-    propagateSizeChanges = true,
   ) {
-    Row {
+    Row(SwingModifier.tracksViewportWidth()) {
       icon?.let {
         PopupIcon(it, SwingModifier.padding(end = JBUI.scale(PopupLayoutConstraints.ITEM_GAP)))
       }

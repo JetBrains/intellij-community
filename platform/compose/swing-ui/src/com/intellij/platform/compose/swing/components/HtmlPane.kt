@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.intellij.openapi.util.Disposer
-import com.intellij.platform.compose.swing.components.style.EditorPaneKind
 import com.intellij.ui.components.JBHtmlPane
 import com.intellij.ui.components.JBHtmlPaneConfiguration
 import com.intellij.ui.components.JBHtmlPaneStyleConfiguration
@@ -18,6 +17,7 @@ import org.jetbrains.annotations.Nls
 import org.jetbrains.compose.swing.components.Label
 import org.jetbrains.compose.swing.components.modifier.listener.hyperlinkListener
 import org.jetbrains.compose.swing.components.style.TextStyleScope
+import org.jetbrains.compose.swing.components.text.EditorPaneKind
 import org.jetbrains.compose.swing.foundation.layout.Arrangement
 import org.jetbrains.compose.swing.foundation.layout.Column
 import org.jetbrains.compose.swing.modifier.SwingModifier

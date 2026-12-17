@@ -18,6 +18,7 @@ import com.intellij.platform.compose.swing.components.SearchTextField
 import com.intellij.platform.compose.swing.components.style.textEditorBackground
 import com.intellij.platform.compose.swing.components.style.textEditorOpaque
 import com.intellij.ui.LightColors
+import com.intellij.util.ui.GraphicsUtil
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.NamedColorUtil
 import com.intellij.util.ui.UIUtil
@@ -39,7 +40,6 @@ import org.jetbrains.compose.swing.style.font
 import org.jetbrains.compose.swing.style.foreground
 import org.jetbrains.compose.swing.style.opaque
 import javax.swing.JComponent
-import javax.swing.JLabel
 import javax.swing.KeyStroke
 import javax.swing.SwingConstants
 
@@ -61,7 +61,7 @@ internal fun DocumentationSearchBar(
   val hasNext = selection + 1 < matchCount
 
   val matchFont = JBUI.Fonts.toolbarFont()
-  val minMatchWidth = JLabel(ApplicationBundle.message("editorsearch.matches", 9888)).apply { font = matchFont }.preferredSize.width
+  val minMatchWidth = GraphicsUtil.fontMetrics(matchFont).stringWidth(ApplicationBundle.message("editorsearch.matches", 9888))
   val noMatches = pattern.isNotEmpty() && matchCount == 0
   val matchText = when {
     pattern.isEmpty() -> ""

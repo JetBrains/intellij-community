@@ -19,7 +19,9 @@ import com.intellij.ui.components.JBHtmlPaneStyleConfiguration
 import com.intellij.util.ui.Html
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
+import org.jetbrains.compose.swing.annotations.SwingComponentLibraryApi
 import org.jetbrains.compose.swing.components.modifier.listener.hyperlinkListener
+import org.jetbrains.compose.swing.components.text.EditorPaneKind
 import org.jetbrains.compose.swing.foundation.layout.ConstrainedScope
 import org.jetbrains.compose.swing.modifier.SwingModifier
 import org.jetbrains.compose.swing.modifier.appearance.clientProperty
@@ -56,6 +58,7 @@ internal class TooltipStyle(private val hintHint: HintHint) {
 internal fun infoTooltipStyle(): TooltipStyle = TooltipStyle(HintHint().setAwtTooltip(true).setStatus(HintHint.Status.Info))
 
 @Composable
+@OptIn(SwingComponentLibraryApi::class)
 context(scope: ConstrainedScope)
 internal fun TooltipHtmlPane(
   html: @NlsContexts.Tooltip String,
@@ -68,7 +71,7 @@ internal fun TooltipHtmlPane(
   val preparedHtml = remember(html, style) { style.prepareHtml(html) }
 
   SwingNode(
-    factory = { TooltipPane() },
+    factory = ::TooltipPane,
     modifier = modifier
       .widthBasedLayout()
       .clientProperty(UIUtil.TEXT_COPY_ROOT, true)
@@ -79,7 +82,7 @@ internal fun TooltipHtmlPane(
       }
       .then(if (focusRequester != null) SwingModifier.focusRequester(focusRequester) else SwingModifier)
       .then(if (requestFocus) SwingModifier.initialFocus() else SwingModifier)
-      .styleable {
+      .styleable(EditorPaneKind) {
         border(style.paneBorder)
         style.paneForeground?.let { foreground(it) }
         opaque(style.paneBackground != null)

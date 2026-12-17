@@ -30,11 +30,12 @@ import com.intellij.util.ui.EDT
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.accessibility.ScreenReader
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.compose.swing.annotations.SwingComponentLibraryApi
 import org.jetbrains.compose.swing.components.layout.ScrollState
 import org.jetbrains.compose.swing.components.modifier.listener.hyperlinkListener
-import org.jetbrains.compose.swing.components.style.EditorPanes
 import org.jetbrains.compose.swing.components.style.TextStyleScope
 import org.jetbrains.compose.swing.components.style.highlights
+import org.jetbrains.compose.swing.components.text.EditorPaneKind
 import org.jetbrains.compose.swing.components.text.TextRange
 import org.jetbrains.compose.swing.foundation.layout.ConstrainedScope
 import org.jetbrains.compose.swing.modifier.SwingModifier
@@ -42,10 +43,7 @@ import org.jetbrains.compose.swing.modifier.listener.mouseListener
 import org.jetbrains.compose.swing.modifier.listener.mouseMotionListener
 import org.jetbrains.compose.swing.modifier.listener.propertyChangeListener
 import org.jetbrains.compose.swing.node.SwingNode
-import org.jetbrains.compose.swing.style.ComponentStyleScope
 import org.jetbrains.compose.swing.style.SwingStyle
-import org.jetbrains.compose.swing.style.SwingStyleKind
-import org.jetbrains.compose.swing.style.nestingStyleKind
 import org.jetbrains.compose.swing.style.styleable
 import java.awt.Component
 import java.awt.Rectangle
@@ -56,6 +54,7 @@ import javax.swing.text.JTextComponent
 
 @Composable
 @ApiStatus.Internal
+@OptIn(SwingComponentLibraryApi::class)
 context(scope: ConstrainedScope)
 fun DocumentationHtmlPane(
   browser: DocumentationBrowser,
@@ -113,7 +112,7 @@ fun DocumentationHtmlPane(
         .propertyChangeListener(DocumentationEditorPane.HIGHLIGHTED_LINK_PROPERTY) { highlightedLink = it.newValue as Int }
         .propertyChangeListener(SEARCH_MATCHES_PROPERTY) { onSearchMatchesChange(it.newValue as SearchMatches) }
         .propertyChangeListener(DEFINITION_TOGGLE_BOUNDS_PROPERTY) { onDefinitionToggleBoundsChange(it.newValue as Rectangle?) }
-        .styleable(DocumentationPaneKind) {
+        .styleable(EditorPaneKind) {
           with(style) { applyStyle() }
           highlights(searchRanges, searchPainter)
         },
@@ -133,11 +132,6 @@ fun DocumentationHtmlPane(
     )
   }
 }
-
-private val DocumentationPaneKind: SwingStyleKind<TextStyleScope, Unit> =
-  nestingStyleKind({ base, _ -> object : TextStyleScope, ComponentStyleScope by base {} }) {
-    applyNestedStyle(EditorPanes)
-  }
 
 private fun linkActions(): List<AnAction> = DocumentationLinkHandler.createLinkActions { event ->
   (event.getData(PlatformCoreDataKeys.CONTEXT_COMPONENT) as? ConstrainableDocumentationPane)?.linkHandler

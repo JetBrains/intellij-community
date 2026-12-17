@@ -51,7 +51,7 @@ internal class DocumentationViewFactoryImpl : DocumentationViewFactory {
     lateinit var component: JComponent
     val dataProvider = documentationDataProvider(browser) { component }
     component = composeSwingPopupContent(parentDisposable, dataProvider) {
-      DocumentationToolWindow(browser, background = DocumentationEditorPane.getDefaultBackground(), propagateSizeChanges = true)
+      DocumentationToolWindow(browser, background = DocumentationEditorPane.getDefaultBackground())
     }
     return DocumentationComponentImpl(browser, component)
   }

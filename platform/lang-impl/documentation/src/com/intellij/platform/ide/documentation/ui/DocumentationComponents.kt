@@ -9,6 +9,7 @@ import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.ide.documentation.DOCUMENTATION_BROWSER
+import com.intellij.util.ui.GraphicsUtil
 import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.SwingTextTrimmer
@@ -24,7 +25,6 @@ import org.jetbrains.compose.swing.modifier.appearance.clientProperty
 import org.jetbrains.compose.swing.style.toolTip
 import javax.swing.Icon
 import javax.swing.JComponent
-import javax.swing.JLabel
 
 @ApiStatus.Internal
 fun documentationDataProvider(
@@ -44,7 +44,7 @@ fun ConstrainedScope.DocumentationLocationLabel(
 ) {
   val text: @NlsSafe String = locationText.orEmpty()
   val trimmer = remember { SwingTextTrimmer.createCenterTrimmer(0.8f) }
-  val lineHeight = JLabel().getFontMetrics(JBFont.label()).height
+  val lineHeight = GraphicsUtil.fontMetrics(JBFont.label()).height
 
   Label(
     text,

@@ -6,7 +6,6 @@ import org.jetbrains.compose.swing.components.style.Buttons
 import org.jetbrains.compose.swing.components.style.ButtonStyleScope
 import org.jetbrains.compose.swing.components.style.ComboBoxStyleScope
 import org.jetbrains.compose.swing.components.style.ComboBoxes
-import org.jetbrains.compose.swing.components.style.EditorPanes
 import org.jetbrains.compose.swing.components.style.LabelStyleScope
 import org.jetbrains.compose.swing.components.style.Labels
 import org.jetbrains.compose.swing.components.style.Panels
@@ -193,9 +192,4 @@ internal val ActionToolbarKind: SwingStyleKind<ActionToolbarStyleScope, Unit> =
 internal val IconButtonKind: SwingStyleKind<SwingComponentStyleScope, Unit> =
   nestingStyleKind({ base, _ -> object : SwingComponentStyleScope, ComponentStyleScope by base {} }) {
     applyNestedStyle(IconButtons)
-  }
-
-internal val EditorPaneKind: SwingStyleKind<TextStyleScope, Unit> =
-  nestingStyleKind({ base, _ -> object : TextStyleScope, ComponentStyleScope by base {} }) {
-    applyNestedStyle(EditorPanes)
   }
