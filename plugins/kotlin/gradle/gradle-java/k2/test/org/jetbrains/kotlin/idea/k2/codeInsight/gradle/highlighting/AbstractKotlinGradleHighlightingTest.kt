@@ -3,7 +3,6 @@ package org.jetbrains.kotlin.idea.k2.codeInsight.gradle.highlighting
 
 import com.intellij.gradle.testFramework.annotations.BaseGradleVersionSource
 import com.intellij.testFramework.TestDataPath
-import com.intellij.testFramework.runInEdtAndWait
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.gradle.AbstractGradleCodeInsightTest
 import org.jetbrains.kotlin.gradle.GRADLE_KOTLIN_FIXTURE
@@ -53,20 +52,18 @@ abstract class AbstractKotlinGradleHighlightingTest : AbstractGradleCodeInsightT
                 it.put(CHECK_SYMBOL_NAMES, true.toString())
             }
 
-            runInEdtAndWait {
-                IgnoreTests.runTestIfNotDisabledByFileDirective(
-                    mainFile.virtualFile.toNioPath(),
-                    IgnoreTests.DIRECTIVES.IGNORE_K2
-                ) {
-                    checkHighlighting(
-                        mainFile,
-                        ktsFileHighlighting,
-                        directives,
-                        project,
-                        highlightWarnings = true,
-                        severityOption = SeverityRenderingOption.ALWAYS
-                    )
-                }
+            IgnoreTests.runTestIfNotDisabledByFileDirective(
+                mainFile.virtualFile.toNioPath(),
+                IgnoreTests.DIRECTIVES.IGNORE_K2
+            ) {
+                checkHighlighting(
+                    mainFile,
+                    ktsFileHighlighting,
+                    directives,
+                    project,
+                    highlightWarnings = true,
+                    severityOption = SeverityRenderingOption.ALWAYS
+                )
             }
         }
     }

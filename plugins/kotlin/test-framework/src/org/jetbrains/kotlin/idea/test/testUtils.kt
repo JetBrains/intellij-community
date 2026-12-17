@@ -5,6 +5,7 @@ package org.jetbrains.kotlin.idea.test
 import com.intellij.facet.FacetManager
 import com.intellij.java.library.JavaLibraryModificationTracker
 import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.module.Module
@@ -31,7 +32,8 @@ val IDEA_TEST_DATA_DIR : File =
     }
 
 fun JavaCodeInsightTestFixture.dumpErrorLines(): List<String> {
-    if (InTextDirectivesUtils.isDirectiveDefined(file.text, DISABLE_ERRORS_DIRECTIVE)) return emptyList()
+    val errorsDisabled = runReadActionBlocking { InTextDirectivesUtils.isDirectiveDefined(file.text, DISABLE_ERRORS_DIRECTIVE) }
+    if (errorsDisabled) return emptyList()
     return doHighlighting().filter { it.severity == HighlightSeverity.ERROR }.map {
         "// ERROR: ${it.description.replace('\n', ' ')}"
     }

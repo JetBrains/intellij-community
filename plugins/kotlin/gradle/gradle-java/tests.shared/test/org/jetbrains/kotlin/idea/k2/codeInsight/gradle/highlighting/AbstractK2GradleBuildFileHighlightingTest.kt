@@ -4,10 +4,9 @@ package org.jetbrains.kotlin.idea.k2.codeInsight.gradle.highlighting
 
 import com.intellij.gradle.testFramework.jvm.JavaVersionRestriction
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiManager
-import com.intellij.testFramework.runInEdtAndWait
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleImportingTestFixture.Companion.GRADLE_TO_KGP_VERSION
 import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleImportingTestFixture.Companion.LATEST_STABLE_GRADLE_PLUGIN_VERSION
@@ -106,17 +105,13 @@ abstract class AbstractK2GradleBuildFileHighlightingTest(gradleVersion: String) 
         map { it.relativeToProjectRoot() }
 
     private fun checkHighlighting(file: VirtualFile) {
-        runInEdtAndWait {
-            runReadAction {
-                val psiFile = PsiManager.getInstance(importing.project).findFile(file) as? KtFile
-                    ?: error("Couldn't find psiFile for virtual file: ${file.canonicalPath}")
+        val psiFile = runReadActionBlocking { PsiManager.getInstance(importing.project).findFile(file) as? KtFile
+            ?: error("Couldn't find psiFile for virtual file: ${file.canonicalPath}") }
 
-                val ktsFileUnderTest = File(kotlinGradle.testDataDirectory(), file.relativeToProjectRoot())
-                val ktsFileHighlighting = ktsFileUnderTest.resolveSibling("${ktsFileUnderTest.path}$outputFileExt")
-                val directives = parseDirectives(ktsFileUnderTest.readText())
+        val ktsFileUnderTest = File(kotlinGradle.testDataDirectory(), file.relativeToProjectRoot())
+        val ktsFileHighlighting = ktsFileUnderTest.resolveSibling("${ktsFileUnderTest.path}$outputFileExt")
+        val directives = parseDirectives(ktsFileUnderTest.readText())
 
-                checkHighlighting(psiFile, ktsFileHighlighting, directives, importing.project, highlightWarnings = true)
-            }
-        }
+        checkHighlighting(psiFile, ktsFileHighlighting, directives, importing.project, highlightWarnings = true)
     }
 }

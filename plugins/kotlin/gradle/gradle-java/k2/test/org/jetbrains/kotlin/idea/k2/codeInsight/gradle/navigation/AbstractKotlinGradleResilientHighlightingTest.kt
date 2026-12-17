@@ -6,7 +6,6 @@ import com.intellij.gradle.testFramework.annotations.BaseGradleVersionSource
 import com.intellij.gradle.testFramework.util.withBuildFile
 import com.intellij.gradle.testFramework.util.withSettingsFile
 import com.intellij.testFramework.TestDataPath
-import com.intellij.testFramework.runInEdtAndWait
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.gradle.AbstractGradleCodeInsightTest
 import org.jetbrains.kotlin.idea.base.test.IgnoreTests
@@ -49,21 +48,19 @@ abstract class AbstractKotlinGradleResilientHighlightingTest : AbstractGradleCod
                 it.put(CHECK_SYMBOL_NAMES, true.toString())
             }
 
-          runInEdtAndWait {
             IgnoreTests.runTestIfNotDisabledByFileDirective(
-              mainFile.virtualFile.toNioPath(),
-              IgnoreTests.DIRECTIVES.IGNORE_K2
+                mainFile.virtualFile.toNioPath(),
+                IgnoreTests.DIRECTIVES.IGNORE_K2
             ) {
-              checkHighlighting(
-                mainFile,
-                ktsFileHighlighting,
-                directives,
-                project,
-                highlightWarnings = true,
-                severityOption = HighlightingConfiguration.SeverityRenderingOption.ALWAYS
-              )
+                checkHighlighting(
+                    mainFile,
+                    ktsFileHighlighting,
+                    directives,
+                    project,
+                    highlightWarnings = true,
+                    severityOption = HighlightingConfiguration.SeverityRenderingOption.ALWAYS
+                )
             }
-          }
         }
     }
 

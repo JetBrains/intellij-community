@@ -49,7 +49,7 @@ import kotlin.time.Duration.Companion.minutes
  * With the `IGNORE_K2` directive in the `.kt.after` file, the test does not check the result.
  *
  * [targetClass] gets the class at the caret and returns the class to generate the members in. It runs in a read action.
- * The PSI reads run in read actions. The member collection, the member generation and the result check run on the EDT.
+ * The PSI reads run in read actions. Member collection, member generation, and file comparison run on the EDT.
  */
 @TestOnly
 class KotlinOverrideImplementTester<T : ClassMember>(
@@ -236,8 +236,8 @@ class KotlinOverrideImplementTester<T : ClassMember>(
         }
 
         assertTrue(resultFile.exists())
+        val errorLines = fixture.dumpErrorLines()
         runOnEdt {
-            val errorLines = fixture.dumpErrorLines()
             val currentFile = FileEditorManager.getInstance(fixture.project).currentFile!!
             if (fixture.file.virtualFile != currentFile) {
                 fixture.openFileInEditor(currentFile)
