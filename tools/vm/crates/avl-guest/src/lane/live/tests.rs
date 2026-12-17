@@ -17,7 +17,11 @@ use serde_json::Value;
 
 use super::central::AgentProcesses;
 use super::*;
-use crate::lane::context::{ACP_JSON, BRIDGE_DIR, CLOUD_IDENTITY, CODEX_CONFIG, CONTROL_FILE, LANE_SERVICES_FILE, LaneContext};
+use crate::lane::context::remote::Machine;
+use crate::lane::context::remote::testing::{Scripted, access};
+use crate::lane::context::{
+    ACP_JSON, BRIDGE_DIR, CLOUD_IDENTITY, CODEX_CONFIG, CONTROL_FILE, INPUT_CODE, LANE_SERVICES_FILE, LaneContext, Project,
+};
 use crate::lane::identity::LaneIdentity;
 use crate::lane::services::codex;
 use crate::lane::services::testing::{FIXTURE_JAVA, fixture_agent, fixture_genui_jar};
@@ -191,7 +195,7 @@ impl Fixture {
             config_dir: child("config"),
             system_dir: child("system"),
             plugins_dir: child("plugins"),
-            project_dir: project.display().to_string(),
+            project_dir: Some(project.display().to_string()),
             home_dir: child("home"),
             bin_dir: child("bin"),
         }
@@ -317,8 +321,9 @@ fn one_live_iteration_provisions_seeds_and_tears_down_with_fake_clis() {
     live.provision().unwrap();
     assert!(!login.exists(), "the login input is used once");
     let prepared = fixture.prepared();
-    live.seed(&prepared).unwrap();
-    live.seed(&prepared).unwrap();
+    let project = PathBuf::from(prepared.project_dir.as_deref().unwrap());
+    live.seed(&prepared, &project).unwrap();
+    live.seed(&prepared, &project).unwrap();
     live.refresh().unwrap();
     let index = fixture.account.join(".junie/sessions/index.jsonl");
     fs::write(
@@ -434,8 +439,20 @@ fn a_live_context_names_no_fake_registry_and_no_codex_mock() {
         live,
     };
 
-    let refusal = context(None).write(&prepared).unwrap_err();
-    let ports = context(Some(&live)).write(&prepared).unwrap();
+    let mut project = Project::Local(PathBuf::from(
+        prepared.project_dir.as_ref().expect("the context of the fixture has a project"),
+    ));
+    let refusal = context(None).write(&prepared, &mut project).unwrap_err();
+    // A live run seeds the home and the project of its IDE on the machine of the IDE, so it has no project elsewhere.
+    let remote_access = access("172.17.0.3");
+    let mut ssh = Scripted::new(|_| Ok(()));
+    let mut remote_project = Project::Remote {
+        machine: Machine::of(&prepared, &remote_access, &mut ssh),
+        dir: "/home/agent/air-lane-project/live-lane-key/plain-project".to_owned(),
+    };
+    let remote_refusal = context(Some(&live)).write(&prepared, &mut remote_project).unwrap_err();
+    drop(remote_project);
+    let ports = context(Some(&live)).write(&prepared, &mut project).unwrap();
     let home = Path::new(&prepared.home_dir);
     let codex_config = fs::read_to_string(home.join(CODEX_CONFIG)).unwrap();
     let mut launchers: Vec<String> = fs::read_dir(&prepared.bin_dir)
@@ -446,6 +463,17 @@ fn a_live_context_names_no_fake_registry_and_no_codex_mock() {
     live.end().unwrap();
 
     assert!(refusal.message.contains("launches only in a live run"), "{}", refusal.message);
+    assert_eq!(remote_refusal.code, INPUT_CODE);
+    assert!(
+        remote_refusal.message.contains("this run has its project in a remote container"),
+        "{}",
+        remote_refusal.message
+    );
+    assert_eq!(
+        ssh.attempts,
+        Vec::<String>::new(),
+        "a refused write sends nothing to the remote container"
+    );
     assert_eq!((ports.registry, ports.feedback, ports.codex), (None, None, None));
     let bridge = Path::new(&prepared.config_dir).join(BRIDGE_DIR);
     let services: Value = serde_json::from_slice(&fs::read(bridge.join(LANE_SERVICES_FILE)).unwrap()).unwrap();

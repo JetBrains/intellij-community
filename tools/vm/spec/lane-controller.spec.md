@@ -22,6 +22,8 @@ targets:
   - ../crates/avl-guest/src/ide/reap.rs
   - ../crates/avl-guest/src/lane/identity.rs
   - ../crates/avl-guest/src/lane/context.rs
+  - ../crates/avl-guest/src/lane/context/remote.rs
+  - ../crates/avl-guest/src/lane/context/remote/tar.rs
   - ../crates/avl-guest/src/lane/channel.rs
   - ../crates/avl-guest/src/lane/ide.rs
   - ../crates/avl-guest/src/lane/inputs.rs
@@ -2212,19 +2214,62 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   file, so the context names no remote container.
   [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`a_login_that_never_succeeds_is_refused_and_the_context_names_no_container`)
   [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`the_time_of_a_failed_attempt_counts_against_the_budget`)
-  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`the_process_login_answers_the_exit_and_the_stderr_of_the_command_and_kills_a_slow_one`)
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`the_process_launcher_answers_the_exit_and_the_stderr_of_the_command_and_kills_a_slow_one`)
   [@test] ../crates/avl-wire/src/remote_container/tests.rs (`the_file_is_one_json_line_with_the_address_and_the_host_name`)
   [@test] ../crates/avl-wire/src/remote_container/tests.rs (`the_file_is_below_the_config_directory_of_the_ide`)
   [@test] ../crates/avl-wire/src/remote_container/tests.rs (`the_file_of_an_access_names_the_account_at_the_address`)
 
-- For a run without an access, the guest agent removes that file. It does so in the context of each IDE that it
-  launches or reuses. So no scenario takes the remote container of an earlier run. It removes the SSH files and the
-  launcher too. It keeps both while the config directory holds the file `air-ui-test/remote-driven-project.json` of
-  the bridge. That file says that the project of the IDE is still in the remote container. A later run without an
-  access removes both, after the bridge deleted that file.
-  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`a_run_without_a_remote_container_removes_the_access_and_keeps_the_other_bridge_files`)
-  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`a_run_without_a_remote_container_keeps_the_access_while_the_project_of_the_ide_is_remote`)
-  [@test] ../crates/avl-guest/src/lane/ide/tests.rs (`the_context_of_a_held_ide_follows_the_remote_container_of_each_run`)
+- A lane IDE has its project in one place from a fresh context to the next. The place is the context, or the remote
+  container that the context names. A run with an access gets a fresh context when the context does not hold the
+  files of that access. A run without an access gets a fresh context when the context holds a file of a remote
+  container. So no run moves a project, and no run removes the files of an access from a context.
+  [@test] ../crates/avl-guest/src/lane/ide/tests.rs (`a_run_that_has_its_project_elsewhere_than_the_context_of_the_ide_makes_the_context_again`)
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`a_context_names_the_remote_container_whose_access_it_holds`)
+  [@test] ../crates/avl-guest/src/lane/ide/tests.rs (`the_context_of_an_ide_names_the_remote_container_of_the_run_after_a_login_and_says_so_once`)
+
+- For a run with an access, the fresh context of an IDE has no project directory. The guest agent unpacks the
+  project archive into the remote container. The directory is `air-lane-project/<launch key>` below the home of the
+  account. The archive goes as one `tar` stream through the launcher into a staging directory beside that directory,
+  and a rename makes it that directory. An earlier directory of the launch key goes first. A later run on the
+  context logs in and unpacks nothing.
+  [@test] ../crates/avl-guest/src/lane/ide/tests.rs (`the_project_of_a_fresh_context_is_in_the_remote_container_of_the_run_or_in_the_context`)
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`the_project_of_an_archive_is_unpacked_below_its_root_and_replaces_an_earlier_one`)
+  [@test] ../crates/avl-wire/src/remote_container/tests.rs (`the_project_of_a_context_is_below_the_home_of_the_account_and_the_ide_names_it_through_the_ssh_eel`)
+  [@test] ../crates/avl-wire/src/ide/tests.rs (`a_context_without_a_project_and_a_launch_on_a_remote_project_round_trip`)
+
+- The `tar` stream has the `ustar` format. It holds each file and each directory of the archive with its mode, and no
+  modification time. A name of more than 100 bytes splits at a directory into the prefix and the name. An entry that
+  the format cannot hold is refused: a symbolic link, and a name that fits neither field.
+  [@test] ../crates/avl-guest/src/lane/context/remote/tar/tests.rs (`a_file_is_a_header_block_and_its_bytes_and_two_empty_blocks_end_the_stream`)
+  [@test] ../crates/avl-guest/src/lane/context/remote/tar/tests.rs (`the_tar_of_the_machine_unpacks_the_stream_to_the_entries_of_the_archive`)
+  [@test] ../crates/avl-guest/src/lane/context/remote/tar/tests.rs (`a_long_name_splits_at_a_directory_into_the_prefix_and_the_name`)
+  [@test] ../crates/avl-guest/src/lane/context/remote/tar/tests.rs (`an_entry_that_the_stream_cannot_hold_is_refused`)
+
+- The IDE of a run with an access opens the project by the path `/$ssh.ij-u$<account>@<address><directory>`. The SSH
+  Eel of the platform routes that path to the remote container. The property `air.ui.test.driven.project` holds the
+  same path. The launch checks no project directory on the machine of the IDE. The IDE gets
+  `-Dijent.ssh.backend=openssh`, so the SSH Eel runs the launcher of the context.
+  [@test] ../crates/avl-guest/src/lane/ide/tests.rs (`the_ide_of_a_run_with_a_remote_container_opens_the_routed_path_with_the_ssh_of_its_context`)
+  [@test] ../crates/avl-guest/src/ide/launch/tests.rs (`a_launch_on_a_remote_project_needs_no_project_directory_on_this_machine`)
+
+- The fake agent of such an IDE is the file `.air-lane/acp-fake-agent` below the home of the account in the remote
+  container. The context holds no copy of it. Before each decision about the IDE, the guest agent compares the
+  SHA-256 of that file with the pushed input. A staged file and a rename replace a file that differs.
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`a_copy_in_the_remote_container_follows_the_bytes_of_its_input`)
+
+- The files that the IDE of such a run reads stay in its context, and they name the paths of the remote container.
+  `acp.json` and `control.json` name the fake agent there. The trusted paths name the project as the IDE opens it.
+  For a lane with a Cloud agent, the `git` of the remote container makes the repository of the project and its
+  `origin`. The context gets no launcher of a CLI runtime and no Codex configuration.
+
+- Each command of the guest agent in the remote container runs through the launcher of the context, and it has 2
+  minutes. A command that fails is refused `remote_container_command`. The refusal says whether the launcher did
+  not log in, or the command failed in the remote container.
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`a_command_of_the_machine_runs_through_the_launcher_and_a_failure_names_its_cause`)
+
+- A live run with an access is refused `lane_context_input`, before a command reaches the remote container. A live
+  run seeds the home and the project of its IDE on the machine of the IDE.
+  [@test] ../crates/avl-guest/src/lane/live/tests.rs (`a_live_context_names_no_fake_registry_and_no_codex_mock`)
 
 - After each part of an authored program, and before its `restart-ide` or `reload-air`, the verb lists the trace
   attachments that the IDE queued. It fetches each listed id at once. Each still, capture or file goes to the span of the instruction as a

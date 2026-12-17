@@ -184,7 +184,7 @@ fn a_launch_on_a_context_that_is_not_prepared_is_refused() {
         config_dir: fixture.text("ide/key-1/config"),
         system_dir: fixture.text("ide/key-1/system"),
         plugins_dir: fixture.text("ide/key-1/plugins"),
-        project_dir: fixture.text("ide/key-1/project/BookmarksTestProject"),
+        project_dir: Some(fixture.text("ide/key-1/project/BookmarksTestProject")),
         home_dir: fixture.text("ide/key-1/home"),
         bin_dir: fixture.text("ide/key-1/bin"),
     };
@@ -274,7 +274,7 @@ fn the_prepared_context_runs_the_ide_as_a_supervisor_run() {
     );
     assert_eq!(
         wait_for_file(&tools.join("argv.txt")),
-        format!("@{}\n{}\n", launched.arg_file, prepared_context.project_dir)
+        format!("@{}\n{}\n", launched.arg_file, prepared_context.project_dir.as_deref().unwrap())
     );
     assert_eq!(mode(&launched.arg_file), 0o600);
     for directory in ["jvm", "heap-dump", "snapshots"] {
@@ -339,7 +339,7 @@ fn the_prepared_context_runs_the_ide_as_a_supervisor_run() {
         [
             format!("{}/java", tools.display()),
             format!("@{}", launched.arg_file),
-            prepared_context.project_dir.clone()
+            prepared_context.project_dir.clone().unwrap()
         ]
     );
     assert!(spec.argv.iter().all(|word| !word.contains('=')), "{:?}", spec.argv);
@@ -454,26 +454,44 @@ fn a_publish_replaces_the_file_atomically_and_privately() {
     );
 }
 
-// `reopen_last_projects` omits `project_dir` from `argv` so the IDE reopens its previous projects on a restart.
+// A context without a project has no project directory on this machine, so the launch does not look for one. The IDE
+// gets the directory of the other machine as its last argument, as it gets a directory of this machine.
 #[test]
-fn reopen_last_projects_omits_project_dir_from_launch_argv() {
-    let fixture = Fixture::new();
-    let context = prepared(&fixture.context_document(true));
-    let mut document = fixture.launch_document("restart-1", &context);
-    let paths = LaunchPaths::new(&document);
+fn a_launch_on_a_remote_project_needs_no_project_directory_on_this_machine() {
+    let Some(ide) = FakeIde::new() else {
+        return;
+    };
+    let fixture = &ide.fixture;
+    let mut context_document = fixture.context_document(true);
+    context_document.project = None;
+    let context = prepared(&context_document);
+    assert_eq!(context.project_dir, None);
+    let remote = "/$ssh.ij-u$agent@172.17.0.3/home/agent/air-lane-project/key-1/BookmarksTestProject";
+    let mut document = fixture.launch_document(
+        "launch-1",
+        &IdePrepared {
+            project_dir: Some(remote.to_owned()),
+            ..context
+        },
+    );
 
+    let refusal = refused_launch(&document);
+    assert!(refusal.message.contains("prepare the context first"), "{}", refusal.message);
+
+    document.remote_project = true;
+    let paths = LaunchPaths::new(&document);
     assert_eq!(
         launch_argv(&document, &paths.context.arg_file),
         vec![
             format!("{}/bin/java", document.java_home),
             format!("@{}", paths.context.arg_file),
-            document.project_dir.clone(),
+            remote.to_owned(),
         ]
     );
-
-    document.reopen_last_projects = true;
+    let launched = ide.launch_document(&document);
     assert_eq!(
-        launch_argv(&document, &paths.context.arg_file),
-        vec![format!("{}/bin/java", document.java_home), format!("@{}", paths.context.arg_file)]
+        wait_for_file(&ide.tools.join("argv.txt")),
+        format!("@{}\n{remote}\n", launched.arg_file)
     );
+    ide.gc(true, None, 5);
 }

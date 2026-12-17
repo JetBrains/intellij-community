@@ -5,8 +5,13 @@
 //! - [`RemoteAccess`] is how the machine of the IDE reaches the remote container. The program that starts the remote
 //!   container makes it, and the guest agent gets it. A controller sends it in the run request.
 //! - [`RemoteContainer`] is the file [`FILE`] in the context of a lane IDE. The guest agent writes it from the access
-//!   before a run with a remote container, and removes it before every other run. So a context has the file only
-//!   while its last run had a remote container. The bridge of the lane IDE reads it as its `AirRemoteContainer`.
+//!   when it makes the context of an IDE of a run with a remote container. So a context has the file only when its
+//!   IDE has its project in a remote container. The bridge of the lane IDE reads it as its `AirRemoteContainer`.
+//!
+//! A run with a remote container has every file of the project and of the agent in the remote container, below the
+//! home of the account ([`RemoteAccess::home`]): the project of each lane IDE ([`RemoteAccess::project_root`]), and
+//! what an agent process needs. The machine of the IDE holds no copy of them. The lane IDE names a path of the remote
+//! container as a path of the SSH Eel of the platform ([`RemoteContainer::ide_path`]).
 
 use std::fmt;
 
@@ -18,13 +23,17 @@ pub mod docker;
 mod tests;
 
 /// The file below the config directory of the IDE that holds the [`RemoteContainer`] of the run, as one JSON document.
-/// The guest agent is its only writer. The Kotlin bridge test `AirRemoteContainerContractTest` holds this name and
-/// [`DRIVEN_PROJECT_MARKER_FILE`] to the names of the bridge, so a rename on one side fails the fast lane.
+/// The guest agent is its only writer. The Kotlin bridge test `AirRemoteContainerContractTest` holds this name,
+/// [`EEL_PATH_PREFIX`] and [`PROJECTS_DIR`] to the names of the bridge, so a rename on one side fails the fast lane.
 pub const FILE: &str = "air-ui-test/remote-container.json";
 
-/// The file under the IDE config directory that the Air bridge writes while the driven project lives in the remote
-/// container, and deletes when the driven project moves back to the local one.
-pub const DRIVEN_PROJECT_MARKER_FILE: &str = "air-ui-test/remote-driven-project.json";
+/// What starts a path of the SSH Eel of the platform: the address `<user>@<address>` and the absolute path of the
+/// remote machine follow it. The platform makes this prefix from `/$ssh.ij-` and the mark `u$` of a path with an
+/// account.
+pub const EEL_PATH_PREFIX: &str = "/$ssh.ij-u$";
+
+/// The directory below the home of the account of the remote container that holds the projects of the lane IDEs.
+pub const PROJECTS_DIR: &str = "air-lane-project";
 
 /// How the machine of the IDE reaches the remote container of a run through SSH.
 ///
@@ -52,6 +61,18 @@ impl RemoteAccess {
             host_name: self.host_name.clone(),
         }
     }
+
+    /// The home directory of the account in the remote container, an absolute path of the remote container. The image
+    /// of the remote container makes the account with the home that its name gives.
+    pub fn home(&self) -> String {
+        format!("/home/{}", self.user)
+    }
+
+    /// The directory of the remote container that holds the project of the lane IDE of `launch_key`. Each context has
+    /// a directory of its own, as each context of the machine of the IDE has its own project directory.
+    pub fn project_root(&self, launch_key: &str) -> String {
+        format!("{}/{PROJECTS_DIR}/{launch_key}", self.home())
+    }
 }
 
 impl fmt::Debug for RemoteAccess {
@@ -78,6 +99,12 @@ pub struct RemoteContainer {
 }
 
 impl RemoteContainer {
+    /// The absolute path `path` of the remote container as the lane IDE names it: a path of the SSH Eel of the
+    /// platform. The bridge makes the same path as `AirRemoteContainer.path`.
+    pub fn ide_path(&self, path: &str) -> String {
+        format!("{EEL_PATH_PREFIX}{}{path}", self.address)
+    }
+
     /// The text of [`FILE`]: the document on one line.
     pub fn file_text(&self) -> String {
         format!(

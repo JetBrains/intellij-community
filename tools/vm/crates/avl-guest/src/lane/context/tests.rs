@@ -103,7 +103,7 @@ fn prepared() -> Prepared {
         config_dir: child("config"),
         system_dir: child("system"),
         plugins_dir: child("plugins"),
-        project_dir: child("project/plain-project"),
+        project_dir: Some(child("project/plain-project")),
         home_dir: child("home"),
         bin_dir: child("bin"),
         context_dir: context.display().to_string(),
@@ -112,6 +112,18 @@ fn prepared() -> Prepared {
         _root: root,
         context,
         paths,
+    }
+}
+
+impl Prepared {
+    /// The project directory of the context.
+    fn project_dir(&self) -> PathBuf {
+        PathBuf::from(self.paths.project_dir.as_ref().expect("the context of the fixture has a project"))
+    }
+
+    /// The project of an IDE whose project is in its context.
+    fn project(&self) -> Project<'static> {
+        Project::Local(self.project_dir())
     }
 }
 
@@ -169,7 +181,7 @@ fn written(document: &LaneDocument) -> (Prepared, LaneIdentity, ServicePorts) {
         runtimes: &runtimes,
         live: None,
     }
-    .write(&prepared.paths)
+    .write(&prepared.paths, &mut prepared.project())
     .unwrap();
     (prepared, identity, ports)
 }
@@ -179,7 +191,7 @@ fn written(document: &LaneDocument) -> (Prepared, LaneIdentity, ServicePorts) {
 #[test]
 fn a_bare_context_holds_the_option_files_and_the_token_alone() {
     let prepared = prepared();
-    write_bare(&prepared.paths, "bare-token").unwrap();
+    write_bare(&prepared.paths, &prepared.project(), "bare-token").unwrap();
     let rendered = tree(&prepared.context);
     let files: Vec<&str> = rendered
         .lines()
@@ -305,7 +317,7 @@ fn a_second_write_keeps_the_general_settings_and_the_next_start_file_and_drops_a
         runtimes: &runtimes,
         live: None,
     };
-    context(&owned).write(&prepared.paths).unwrap();
+    context(&owned).write(&prepared.paths, &mut prepared.project()).unwrap();
     let config = Path::new(&prepared.paths.config_dir);
     let general = config.join(OPTIONS_DIR).join(GENERAL_SETTINGS_FILE);
     fs::write(&general, "<application/>").unwrap();
@@ -313,7 +325,7 @@ fn a_second_write_keeps_the_general_settings_and_the_next_start_file_and_drops_a
     fs::write(&next_start, "{}").unwrap();
     fs::set_permissions(config.join(BRIDGE_DIR).join(TOKEN_FILE), fs::Permissions::from_mode(0o644)).unwrap();
 
-    context(&none).write(&prepared.paths).unwrap();
+    context(&none).write(&prepared.paths, &mut prepared.project()).unwrap();
     assert_eq!(fs::read_to_string(&general).unwrap(), "<application/>");
     assert_eq!(fs::read_to_string(&next_start).unwrap(), "{}");
     assert!(!config.join(BRIDGE_DIR).join(CONTROL_FILE).exists());
@@ -425,7 +437,7 @@ fn a_lane_with_a_cloud_agent_makes_its_project_a_repository_with_an_origin() {
     let (cloud, runtimes) = (document_with_a_cloud_agent(), runtimes());
     let identity = identity(&cloud, &runtimes);
     let prepared = prepared();
-    let project = PathBuf::from(&prepared.paths.project_dir);
+    let project = prepared.project_dir();
     fs::write(project.join("README.md"), "plain\n").unwrap();
     fs::create_dir_all(project.join("src")).unwrap();
     fs::write(project.join("src/Main.kt"), "fun main() {}\n").unwrap();
@@ -439,7 +451,7 @@ fn a_lane_with_a_cloud_agent_makes_its_project_a_repository_with_an_origin() {
         runtimes: &runtimes,
         live: None,
     };
-    context.write(&prepared.paths).unwrap();
+    context.write(&prepared.paths, &mut prepared.project()).unwrap();
     let origin = prepared.context.join("project/plain-project-origin.git");
     let facts = [
         ("branch", git_output(&project, &["rev-parse", "--abbrev-ref", "HEAD"])),
@@ -473,7 +485,7 @@ fn a_lane_with_a_cloud_agent_makes_its_project_a_repository_with_an_origin() {
         ]
         .join("\n")
     );
-    context.write(&prepared.paths).unwrap();
+    context.write(&prepared.paths, &mut prepared.project()).unwrap();
     assert_eq!(
         git_output(&project, &["rev-parse", "HEAD"]),
         head,
@@ -481,7 +493,7 @@ fn a_lane_with_a_cloud_agent_makes_its_project_a_repository_with_an_origin() {
     );
 
     let (plain, _, _) = written(&document());
-    let plain_project = PathBuf::from(&plain.paths.project_dir);
+    let plain_project = plain.project_dir();
     assert!(
         !plain_project.join(".git").exists(),
         "a lane without a Cloud agent gets no repository"
@@ -532,6 +544,7 @@ fn the_codex_configuration_ends_with_the_home_configuration_of_the_runtime() {
     let mut runtimes = runtimes();
     runtimes[0].home_config = None;
     let identity = identity(&document, &runtimes);
+    let unwritten = prepared();
     let refusal = LaneContext {
         document: &document,
         identity: &identity,
@@ -541,7 +554,7 @@ fn the_codex_configuration_ends_with_the_home_configuration_of_the_runtime() {
         runtimes: &runtimes,
         live: None,
     }
-    .write(&prepared().paths)
+    .write(&unwritten.paths, &mut unwritten.project())
     .unwrap_err();
     assert_eq!(refusal.code, INPUT_CODE);
     assert!(refusal.message.contains("no 'home_config' input"), "{}", refusal.message);
@@ -581,7 +594,7 @@ fn a_write_deletes_the_installs_of_the_registry_agents_of_the_lane() {
         runtimes: &runtimes,
         live: None,
     }
-    .write(&prepared.paths)
+    .write(&prepared.paths, &mut prepared.project())
     .unwrap();
     assert!(!installs.join("junie").exists());
     assert!(!installs.join(".downloads/junie").exists());
@@ -620,24 +633,24 @@ fn a_changed_input_replaces_its_copy_and_a_running_process_keeps_the_old_file() 
         runtimes: &runtimes,
         live: None,
     };
-    context(&old_agent).write(&prepared.paths).unwrap();
+    context(&old_agent).write(&prepared.paths, &mut prepared.project()).unwrap();
     let home = Path::new(&prepared.paths.home_dir);
     let copy = home.join(FAKE_AGENT);
     let mut running = fs::File::open(&copy).unwrap();
 
-    context(&new_agent).write(&prepared.paths).unwrap();
+    context(&new_agent).write(&prepared.paths, &mut prepared.project()).unwrap();
     let mut seen = String::new();
     io::Read::read_to_string(&mut running, &mut seen).unwrap();
     assert_eq!(seen, "the old fake agent", "the running process keeps the file it opened");
     assert_eq!(fs::read_to_string(&copy).unwrap(), "the new fake agent");
     assert_eq!(fs::metadata(&copy).unwrap().permissions().mode() & 0o777, 0o755);
     assert_eq!(
-        context(&new_agent).refresh_inputs(home).unwrap(),
+        context(&new_agent).refresh_inputs(home, &mut prepared.project()).unwrap(),
         RefreshedInputs::default(),
         "the copies hold the pushed bytes already"
     );
     assert_eq!(
-        context(&old_agent).refresh_inputs(home).unwrap(),
+        context(&old_agent).refresh_inputs(home, &mut prepared.project()).unwrap(),
         RefreshedInputs {
             fake_agent: true,
             genui_fixture_jar: false

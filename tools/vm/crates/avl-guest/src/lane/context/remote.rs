@@ -1,5 +1,5 @@
-//! The remote container of a run in the context of a lane IDE: the file that names it, and the files that let the IDE
-//! log into it through SSH.
+//! The remote container of a run in the context of a lane IDE: the file that names it, the files that let the IDE
+//! log into it through SSH, and what the guest agent puts into it.
 //!
 //! | file | content |
 //! | --- | --- |
@@ -13,21 +13,24 @@
 //! names the configuration with `-F`. So `ssh` reads no file of the home of the account and no configuration of the
 //! machine, and the access is the same on a worker and on a build agent.
 //!
-//! [`apply`] runs before each run, on the context of each IDE of the run. A run with a remote container writes each
-//! file whose text changed, and then logs in once through the launcher, as the IDE will. It writes
+//! [`apply`] runs before each run with a remote container, on the context of each IDE of the run. It writes each file
+//! whose text changed, and then logs in once through the launcher, as the IDE will. It writes
 //! [`remote_container::FILE`] last, so the file names only a remote container that the launcher reached. A login that
 //! fails removes that file.
 //!
-//! A run without a remote container removes [`remote_container::FILE`], so no scenario takes the remote container of an
-//! earlier run. It removes the SSH files and the launcher too, and the `ssh` of the IDE is the `ssh` of the machine
-//! again. The IDE of an earlier run can still have its project in the remote container, which the marker
-//! [`remote_container::DRIVEN_PROJECT_MARKER_FILE`] of the bridge says. The bridge moves the project back in this run,
-//! and the connection of the IDE can need the access until then. So that run keeps the SSH files and the launcher, and
-//! the next run removes them.
+//! A lane IDE has its project in one place from its launch to its end: in its context, or in the remote container
+//! that its context names. [`names`] says whether a context names the remote container of a run, and [`is_remote`]
+//! whether it names one at all. The owner of the lane IDE makes the context again when the answer does not fit the
+//! run. So no run moves a project between two machines, and no run removes these files from a context.
+//!
+//! [`Machine`] is the remote container as the machine of the project and of the agent. Its commands run through the
+//! launcher of a context, so each of them uses the access that the IDE has. It puts the project of a fresh context
+//! and the fake agent into the remote container, below the home of the account. The machine of the IDE gets no copy
+//! of them.
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
@@ -36,14 +39,21 @@ use std::time::{Duration, Instant};
 use avl_wire::ide::IdePrepared;
 use avl_wire::remote_container::{self, RemoteAccess};
 
-use super::{BRIDGE_DIR, create_private_dir, launcher_text, refused, write_failure, write_launcher, write_private};
+use super::{BRIDGE_DIR, create_private_dir, launcher_text, refused, shell_quote, write_failure, write_launcher, write_private};
+use crate::lane::package::sha256_hex;
 use crate::reply::{AgentRefusal, AgentRefusalExt};
 
+mod tar;
+#[cfg(test)]
+pub(crate) mod testing;
 #[cfg(test)]
 mod tests;
 
 /// The refusal code of a remote container that the launcher of a context did not log into.
 pub(crate) const UNREACHABLE_CODE: &str = "remote_container_unreachable";
+
+/// The refusal code of a command of the guest agent that failed in the remote container.
+pub(crate) const COMMAND_CODE: &str = "remote_container_command";
 
 /// The directory of the SSH files below [`BRIDGE_DIR`] of the config directory.
 const SSH_DIR: &str = "remote-ssh";
@@ -73,8 +83,15 @@ const LOGIN_PAUSE: Duration = Duration::from_millis(500);
 /// The timeout of one login attempt, above the `ConnectTimeout` of its `ssh`.
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// The pause between two reads of the state of a login process.
-const LOGIN_POLL: Duration = Duration::from_millis(20);
+/// The pause between two reads of the state of a process of the launcher.
+const PROCESS_POLL: Duration = Duration::from_millis(20);
+
+/// The timeout of one command of the guest agent in the remote container. The longest one sends the fake agent.
+const COMMAND_TIMEOUT: Duration = Duration::from_mins(2);
+
+/// The exit code of `ssh` itself: it did not connect, or it did not log in. A command of the remote container that
+/// exits with it reads as that.
+const SSH_FAILED: i32 = 255;
 
 /// What [`apply`] did to a context.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,22 +100,23 @@ pub(crate) enum Applied {
     Unchanged,
     /// The context names the remote container of the run now.
     Installed,
-    /// The context held files of a remote container, and the run has none.
-    Removed,
 }
 
-/// A login attempt that failed.
-pub(crate) struct FailedLogin {
-    /// What `ssh` said, or why the attempt did not run.
+/// A run of the launcher that failed.
+pub(crate) struct Failed {
+    /// What the command said on its standard error, or why it did not run.
     pub said: String,
-    /// How long the attempt took. [`apply`] counts it against [`LOGIN_BUDGET`].
+    /// The exit code of the command. `None` for a command that did not run, that a signal ended, or that did not end
+    /// in time.
+    pub exit: Option<i32>,
+    /// How long the run took. [`apply`] counts it against [`LOGIN_BUDGET`].
     pub took: Duration,
 }
 
-/// How [`apply`] logs into the remote container. A test gives its own.
-pub(crate) trait Login {
-    /// Runs the login `argv` once.
-    fn attempt(&mut self, argv: &[String]) -> Result<(), FailedLogin>;
+/// How the guest agent runs the launcher of a context. A test gives its own.
+pub(crate) trait Ssh {
+    /// Runs `argv` once with `input` on its standard input, and ends it when it takes longer than `timeout`.
+    fn attempt(&mut self, argv: &[String], input: &[u8], timeout: Duration) -> Result<(), Failed>;
 
     /// The pause between two attempts.
     fn pause(&mut self, duration: Duration) {
@@ -106,43 +124,46 @@ pub(crate) trait Login {
     }
 }
 
-/// The login as a process of this machine, which is killed when it does not end within `timeout`.
-pub(crate) struct ProcessLogin {
-    pub timeout: Duration,
-}
+/// The launcher as a process of this machine.
+pub(crate) struct ProcessSsh;
 
-impl Default for ProcessLogin {
-    fn default() -> Self {
-        Self { timeout: LOGIN_TIMEOUT }
-    }
-}
-
-impl ProcessLogin {
-    /// Runs `argv` and answers what it said on stderr when it did not exit 0.
-    fn run(&self, argv: &[String]) -> Result<(), String> {
+impl ProcessSsh {
+    /// Runs `argv` with `input` on its standard input, and answers its exit code and what it said on stderr when it
+    /// did not exit 0. A process that does not end within `timeout` is killed.
+    fn run(argv: &[String], input: &[u8], timeout: Duration) -> Result<(), (Option<i32>, String)> {
         let Some((program, arguments)) = argv.split_first() else {
-            return Err("the login has no command".to_owned());
+            return Err((None, "the launcher has no command".to_owned()));
         };
         let mut child = Command::new(program)
             .args(arguments)
-            .stdin(Stdio::null())
+            .stdin(if input.is_empty() { Stdio::null() } else { Stdio::piped() })
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|error| format!("cannot start {program}: {error}"))?;
-        let deadline = Instant::now() + self.timeout;
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status,
-                Ok(None) if Instant::now() < deadline => thread::sleep(LOGIN_POLL),
-                Ok(None) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(format!("{program} did not end within {:?}", self.timeout));
-                }
-                Err(error) => return Err(format!("cannot wait for {program}: {error}")),
+            .map_err(|error| (None, format!("cannot start {program}: {error}")))?;
+        let stdin = child.stdin.take();
+        let deadline = Instant::now() + timeout;
+        // The writer is a thread of its own, so a process that reads no input still ends at the timeout. A process
+        // that ends before it read every byte closes the pipe, and the write then fails and ends the thread.
+        let status = thread::scope(|scope| {
+            if let Some(mut stdin) = stdin {
+                scope.spawn(move || {
+                    let _ = stdin.write_all(input);
+                });
             }
-        };
+            loop {
+                match child.try_wait() {
+                    Ok(Some(status)) => break Ok(status),
+                    Ok(None) if Instant::now() < deadline => thread::sleep(PROCESS_POLL),
+                    Ok(None) => {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        break Err((None, format!("{program} did not end within {timeout:?}")));
+                    }
+                    Err(error) => break Err((None, format!("cannot wait for {program}: {error}"))),
+                }
+            }
+        })?;
         if status.success() {
             return Ok(());
         }
@@ -150,31 +171,182 @@ impl ProcessLogin {
         if let Some(mut stderr) = child.stderr.take() {
             let _ = stderr.read_to_string(&mut said);
         }
-        Err(format!("{status}: {}", said.trim()))
+        Err((status.code(), format!("{status}: {}", said.trim())))
     }
 }
 
-impl Login for ProcessLogin {
-    fn attempt(&mut self, argv: &[String]) -> Result<(), FailedLogin> {
+impl Ssh for ProcessSsh {
+    fn attempt(&mut self, argv: &[String], input: &[u8], timeout: Duration) -> Result<(), Failed> {
         let started = Instant::now();
-        self.run(argv).map_err(|said| FailedLogin {
+        Self::run(argv, input, timeout).map_err(|(exit, said)| Failed {
             said,
+            exit,
             took: started.elapsed(),
         })
     }
 }
 
-/// Makes the context `paths` name the remote container of `access`, or no remote container when the run has none, and
-/// answers what changed. The module documentation states the files and their order.
+/// Makes the context `paths` name the remote container of `access`, and answers what changed. The module
+/// documentation states the files and their order.
 ///
 /// A login that does not succeed within [`LOGIN_BUDGET`] is the refusal [`UNREACHABLE_CODE`]. The context then names no
 /// remote container.
-pub(crate) fn apply(paths: &IdePrepared, access: Option<&RemoteAccess>, login: &mut dyn Login) -> Result<Applied, AgentRefusal> {
+pub(crate) fn apply(paths: &IdePrepared, access: &RemoteAccess, ssh: &mut dyn Ssh) -> Result<Applied, AgentRefusal> {
+    Files::of(paths).install(access, ssh)
+}
+
+/// Whether the context `paths` names the remote container of `access`: it holds each file of the access with the text
+/// that [`apply`] writes for it. A remote container that was made again has other keys, and one that started again
+/// can have another address, so the context of an earlier one does not name it.
+pub(crate) fn names(paths: &IdePrepared, access: &RemoteAccess) -> bool {
+    Files::of(paths).hold(access)
+}
+
+/// Whether the context `paths` holds a file of a remote container, so its IDE has or had its project in one.
+pub(crate) fn is_remote(paths: &IdePrepared) -> bool {
     let files = Files::of(paths);
-    match access {
-        Some(access) => files.install(access, login),
-        None => files.remove(),
+    files.address.exists() || files.launcher.exists() || files.ssh_dir.exists()
+}
+
+/// The remote container of a run as the machine of the project and of the agent of one lane IDE. Each command runs
+/// through the launcher of the context of that IDE.
+pub(crate) struct Machine<'a> {
+    launcher: PathBuf,
+    access: &'a RemoteAccess,
+    ssh: &'a mut dyn Ssh,
+}
+
+impl<'a> Machine<'a> {
+    /// The remote container of `access` for the IDE of the context `paths`, which names it already.
+    pub(crate) fn of(paths: &IdePrepared, access: &'a RemoteAccess, ssh: &'a mut dyn Ssh) -> Self {
+        Self {
+            launcher: Files::of(paths).launcher,
+            access,
+            ssh,
+        }
     }
+
+    /// How the machine of the IDE reaches this machine.
+    pub(crate) const fn access(&self) -> &'a RemoteAccess {
+        self.access
+    }
+
+    /// Runs the shell script `script` in the remote container, with `input` on its standard input. `what` says what
+    /// the script does, for the refusal [`COMMAND_CODE`] of a script that fails.
+    pub(crate) fn run(&mut self, what: &str, script: &str, input: &[u8]) -> Result<(), AgentRefusal> {
+        let argv = command_argv(&self.launcher, self.access, script);
+        self.ssh
+            .attempt(&argv, input, COMMAND_TIMEOUT)
+            .map_err(|failed| self.failure(what, &failed))
+    }
+
+    /// Whether the shell script `test` exits 0 in the remote container. An exit of 1 is `false`. Each other failure is
+    /// the refusal [`COMMAND_CODE`], and `what` says there what the script tests.
+    pub(crate) fn test(&mut self, what: &str, test: &str) -> Result<bool, AgentRefusal> {
+        let argv = command_argv(&self.launcher, self.access, test);
+        match self.ssh.attempt(&argv, &[], COMMAND_TIMEOUT) {
+            Ok(()) => Ok(true),
+            Err(failed) if failed.exit == Some(1) => Ok(false),
+            Err(failed) => Err(self.failure(what, &failed)),
+        }
+    }
+
+    fn failure(&self, what: &str, failed: &Failed) -> AgentRefusal {
+        let cause = if failed.exit == Some(SSH_FAILED) {
+            "the launcher of the context did not log into it"
+        } else {
+            "the command failed in it"
+        };
+        AgentRefusal::failure(
+            COMMAND_CODE,
+            format!(
+                "the guest agent cannot {what} in the remote container {}: {cause}: {}",
+                self.access.host_name, failed.said
+            ),
+        )
+    }
+
+    /// Unpacks the zip archive `archive` into the directory `root` of the remote container, and answers the project
+    /// directory `root/archive_root`. An earlier `root` goes first, so the project is the one of the archive.
+    ///
+    /// The archive goes as one `tar` stream into a staging directory beside `root`, which is renamed onto `root`. So a
+    /// killed unpack leaves no half project that a later run takes for a whole one. The remote container needs no
+    /// program but `tar`, which its base image has. The stream states no modification time, so `-m` gives each file
+    /// the time of the unpack.
+    pub(crate) fn unpack_project(&mut self, archive: &Path, archive_root: &str, root: &str) -> Result<String, AgentRefusal> {
+        let stream =
+            tar::of_zip(archive).map_err(|error| refused(format!("cannot read the project archive {}: {error}", archive.display())))?;
+        let staging = format!("{root}.staging");
+        let (quoted_root, quoted_staging) = (shell_quote(root), shell_quote(&staging));
+        self.run(
+            &format!("unpack the project into {root}"),
+            &format!(
+                "set -e; rm -rf {quoted_root} {quoted_staging}; mkdir -p {quoted_staging}; tar -x -m -f - -C {quoted_staging}; \
+                 mv {quoted_staging} {quoted_root}"
+            ),
+            &stream,
+        )?;
+        let archive_root = archive_root.trim_end_matches('/');
+        let project_dir = if archive_root.is_empty() {
+            root.to_owned()
+        } else {
+            format!("{root}/{archive_root}")
+        };
+        let has_entries = format!("[ -n \"$(ls -A {} 2>/dev/null)\" ]", shell_quote(&project_dir));
+        if !self.test(&format!("read the project directory {project_dir}"), &has_entries)? {
+            return Err(refused(format!(
+                "the project archive {} holds no directory {archive_root:?} with files",
+                archive.display()
+            )));
+        }
+        Ok(project_dir)
+    }
+
+    /// Makes the file `copy` of the remote container hold the bytes of the file `input` of this machine, with the
+    /// mode `mode`, and answers whether it replaced the file. `what` names the input in a refusal.
+    ///
+    /// The bytes go into a file beside `copy`, which is renamed onto it. So a process that still runs the old file
+    /// keeps it, and the next process runs the new one.
+    pub(crate) fn replace_copy(&mut self, input: &Path, copy: &str, mode: u32, what: &str) -> Result<bool, AgentRefusal> {
+        let bytes = fs::read(input).map_err(|error| write_failure(format!("cannot read {what} {}: {error}", input.display())))?;
+        let quoted = shell_quote(copy);
+        let same = format!(
+            "[ \"$(sha256sum {quoted} 2>/dev/null | cut -d ' ' -f 1)\" = {} ]",
+            sha256_hex(&bytes)
+        );
+        if self.test(&format!("read the copy {copy} of {what}"), &same)? {
+            return Ok(false);
+        }
+        let staged = shell_quote(&format!("{copy}.staged"));
+        let parent = shell_quote(copy.rsplit_once('/').map_or(".", |(parent, _)| parent));
+        self.run(
+            &format!("replace {copy} with {what}"),
+            &format!("set -e; mkdir -p {parent}; cat > {staged}; chmod {mode:o} {staged}; mv -f {staged} {quoted}"),
+            &bytes,
+        )?;
+        Ok(true)
+    }
+}
+
+/// The command line of the launcher `launcher` that runs `command` in the remote container of `access`. `BatchMode`
+/// makes a missing key or an unknown host key a failure and never a prompt. The account and the address have the form
+/// that the SSH Eel of the platform gives them: `-l` for the account, and the address after `--`.
+fn command_argv(launcher: &Path, access: &RemoteAccess, command: &str) -> Vec<String> {
+    let launcher = launcher.display().to_string();
+    [
+        launcher.as_str(),
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=5",
+        "-l",
+        access.user.as_str(),
+        "--",
+        access.host.as_str(),
+        command,
+    ]
+    .map(str::to_owned)
+    .to_vec()
 }
 
 /// The files of a remote container in one context.
@@ -185,8 +357,6 @@ struct Files {
     config: PathBuf,
     launcher: PathBuf,
     address: PathBuf,
-    /// The marker of the bridge that the project of the IDE is in a remote container.
-    driven_project: PathBuf,
 }
 
 impl Files {
@@ -200,11 +370,27 @@ impl Files {
             ssh_dir,
             launcher: Path::new(&paths.bin_dir).join(LAUNCHER),
             address: config_dir.join(remote_container::FILE),
-            driven_project: config_dir.join(remote_container::DRIVEN_PROJECT_MARKER_FILE),
         }
     }
 
-    fn install(&self, access: &RemoteAccess, login: &mut dyn Login) -> Result<Applied, AgentRefusal> {
+    /// Whether the files hold the texts of `access`, as [`Files::install`] writes them.
+    fn hold(&self, access: &RemoteAccess) -> bool {
+        let Ok(config) = check(access).and_then(|()| ssh_config(access, &self.key, &self.known_hosts)) else {
+            return false;
+        };
+        let command = [SSH.to_owned(), "-F".to_owned(), self.config.display().to_string()];
+        [
+            (&self.key, access.client_key.as_str()),
+            (&self.known_hosts, known_hosts(access).as_str()),
+            (&self.config, config.as_str()),
+            (&self.launcher, launcher_text(&command, &BTreeMap::new()).as_str()),
+            (&self.address, access.container().file_text().as_str()),
+        ]
+        .into_iter()
+        .all(|(file, text)| holds(file, text))
+    }
+
+    fn install(&self, access: &RemoteAccess, ssh: &mut dyn Ssh) -> Result<Applied, AgentRefusal> {
         check(access)?;
         let config = ssh_config(access, &self.key, &self.known_hosts)?;
         let command = [SSH.to_owned(), "-F".to_owned(), self.config.display().to_string()];
@@ -231,7 +417,7 @@ impl Files {
             // Before the login, so a wait that a kill ends leaves no name of an earlier remote container.
             remove_file(&self.address)?;
         }
-        if let Err(refusal) = self.await_login(access, login) {
+        if let Err(refusal) = self.await_login(access, ssh) {
             // The context names only a remote container that its launcher reached in this run.
             remove_file(&self.address)?;
             return Err(refusal);
@@ -243,32 +429,13 @@ impl Files {
         Ok(if changed { Applied::Installed } else { Applied::Unchanged })
     }
 
-    fn remove(&self) -> Result<Applied, AgentRefusal> {
-        let address = remove_file(&self.address)?;
-        if self.driven_project.is_file() {
-            // The IDE still has its project in the remote container, see the module documentation.
-            return Ok(if address { Applied::Removed } else { Applied::Unchanged });
-        }
-        let launcher = remove_file(&self.launcher)?;
-        let ssh_dir = match fs::remove_dir_all(&self.ssh_dir) {
-            Ok(()) => true,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => false,
-            Err(error) => return Err(write_failure(format!("cannot delete {}: {error}", self.ssh_dir.display()))),
-        };
-        Ok(if address || launcher || ssh_dir {
-            Applied::Removed
-        } else {
-            Applied::Unchanged
-        })
-    }
-
     /// Waits until the launcher logs into the remote container with the key of the context, as the lane IDE will. The
     /// refusal names the command and what `ssh` said last, so an operator runs it on the machine of the IDE.
-    fn await_login(&self, access: &RemoteAccess, login: &mut dyn Login) -> Result<(), AgentRefusal> {
-        let argv = self.login_argv(access);
+    fn await_login(&self, access: &RemoteAccess, ssh: &mut dyn Ssh) -> Result<(), AgentRefusal> {
+        let argv = command_argv(&self.launcher, access, "/bin/true");
         let mut waited = Duration::ZERO;
         loop {
-            let failed = match login.attempt(&argv) {
+            let failed = match ssh.attempt(&argv, &[], LOGIN_TIMEOUT) {
                 Ok(()) => return Ok(()),
                 Err(failed) => failed,
             };
@@ -285,30 +452,9 @@ impl Files {
                     ),
                 ));
             }
-            login.pause(LOGIN_PAUSE);
+            ssh.pause(LOGIN_PAUSE);
             waited += LOGIN_PAUSE;
         }
-    }
-
-    /// The login into the remote container through the launcher. `BatchMode` makes a missing key or an unknown host key
-    /// a failure and never a prompt. The account and the address have the form that the SSH Eel of the platform gives
-    /// them: `-l` for the account, and the address after `--`.
-    fn login_argv(&self, access: &RemoteAccess) -> Vec<String> {
-        let launcher = self.launcher.display().to_string();
-        [
-            launcher.as_str(),
-            "-o",
-            "BatchMode=yes",
-            "-o",
-            "ConnectTimeout=5",
-            "-l",
-            access.user.as_str(),
-            "--",
-            access.host.as_str(),
-            "/bin/true",
-        ]
-        .map(str::to_owned)
-        .to_vec()
     }
 }
 

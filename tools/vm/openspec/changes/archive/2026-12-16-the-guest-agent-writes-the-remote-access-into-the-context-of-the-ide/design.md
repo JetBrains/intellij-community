@@ -53,14 +53,14 @@ guest agent makes the access usable for the IDE.**
    that cannot connect. The file that names the container comes last, and a failed login removes it. So a reader
    finds only a container that the machine reached in this run.
 9. **One program writes the file that names the remote container, and one constant names the file.** The file is in
-   the config directory of the context, beside the marker of the driven project that the bridge keeps. The guest
-   agent is its only writer. The constant is in
-   [remote_container.rs](../../../../crates/avl-wire/src/remote_container.rs), and a contract test of the bridge
-   holds the name of the bridge to it.
-10. **A run without an access removes the files.** The remote container outlives its run, and the lane IDE stays
-    warm. The files would name the container to the next run. A warm IDE can still have its project in the remote
-    container, and the bridge moves the project back in that run. The connection of the IDE can need the access
-    until then. So that run removes the name alone, and the next run removes the SSH files and the launcher.
+   the config directory of the context, beside the other files of the bridge. The guest agent is its only writer.
+   The constant is in [remote_container.rs](../../../../crates/avl-wire/src/remote_container.rs), and a contract
+   test of the bridge holds the name of the bridge to it.
+10. **No run removes the files from a context.** The files say that the IDE of the context has its project in the
+    remote container. A run without an access makes the context again, so its IDE finds no file of an earlier run.
+    The
+    [fixture decision](../2026-12-17-the-guest-agent-puts-the-project-and-the-fake-agent-into-the-remote-container/design.md)
+    states why an IDE keeps the place of its project.
 11. **The image takes the registry path of the worker image.** A TeamCity agent gets an image by a pull of a public
     tag, and a build there costs minutes of each build. The pull, the label check and the publish of the worker
     image take a reference and a log. So the second image needs no second pipeline.

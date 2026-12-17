@@ -5,6 +5,7 @@ use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 
 use super::*;
+use crate::lane::context::remote::testing::{LocalHome, Scripted, access, failed, file, has_program, write_archive};
 use crate::lane::testing::{context_plugin, guest_launch_inputs, launch_inputs};
 
 const BRIDGE: &str = "air-integrationTests-bridge";
@@ -121,13 +122,18 @@ fn a_bare_context_disables_no_plugin_and_a_lane_context_disables_those_of_the_do
     let bytes = fs::read(avl_testkit::crate_path!("testdata/lane-context/ui.json")).unwrap();
     let document = avl_wire::program::lane::parse_lane_document(&bytes).unwrap();
     let inputs = guest_launch_inputs();
-    let lane = fresh_context(&inputs, "air-ui-lane", &document, false);
+    let lane = fresh_context(&inputs, "air-ui-lane", &document, false, false);
     assert_eq!(lane.disabled_plugin_ids, ["com.intellij.ml.llm"]);
-    let bare = fresh_context(&inputs, "air-startup", &document, true);
+    let bare = fresh_context(&inputs, "air-startup", &document, true, false);
     assert_eq!(bare.disabled_plugin_ids, Vec::<String>::new());
     assert_eq!(bare.launch_key, "air-startup");
     assert_eq!(bare.ide_root, lane.ide_root);
-    assert_eq!(bare.project.archive, "/p.zip");
+    assert_eq!(bare.project.map(|project| project.archive).as_deref(), Some("/p.zip"));
+    // The project of a run with a remote container goes into the remote container, so the preparation gets none.
+    for bare in [false, true] {
+        let remote = fresh_context(&inputs, "air-ui-lane", &document, bare, true);
+        assert_eq!(remote.project, None, "bare {bare}");
+    }
 }
 
 // A bare IDE starts as the IDE of a user: the stated defaults of the lane without the internal mode, and without the
@@ -216,7 +222,7 @@ fn held_ide_of(key: &str, role: IdeRole, context: &Path, launch_name: &str) -> H
             config_dir: path("config"),
             system_dir: path("system"),
             plugins_dir: path("plugins"),
-            project_dir: path("project"),
+            project_dir: Some(path("project")),
             home_dir: path("home"),
             bin_dir: path("bin"),
         },
@@ -510,11 +516,26 @@ fn a_held_ide_gets_a_changed_fake_agent_before_each_decision_but_fresh() {
     });
     owner.held = Some(held_ide(&context_dir, "start-mve37si6"));
     let copy = context_dir.join("home").join(FAKE_AGENT);
+    let agent_files = AgentFiles {
+        fake_agent: old_agent.clone(),
+        genui_fixture_jar: genui.clone(),
+    };
+    let launch = LaneLaunch {
+        document: &document,
+        vocabulary_digest: "digest",
+        identity: &identity,
+        product_stamp: "stamp",
+        agent_files: &agent_files,
+        plugins: &[],
+        live: None,
+        remote: None,
+    };
     let mut lines: Vec<String> = Vec::new();
     let mut refresh = |agent: &Path, action: IdeAction| {
         let mut noted = Vec::new();
         owner
             .refresh_lane_inputs(
+                &launch,
                 &LaneContext {
                     document: &document,
                     identity: &identity,
@@ -561,109 +582,270 @@ fn a_held_ide_gets_a_changed_fake_agent_before_each_decision_but_fresh() {
     assert_eq!(
         lines,
         [
-            "the fake agent changed: the copy in the context of 'air-ui-lane' is replaced, and the next process runs it",
-            "the jar of the GenUI fixture app server changed: the copy in the context of 'air-ui-lane' is replaced, and \
-             the next process runs it",
+            "the fake agent changed: the copy of the IDE of 'air-ui-lane' is replaced, and the next process runs it",
+            "the jar of the GenUI fixture app server changed: the copy of the IDE of 'air-ui-lane' is replaced, and the \
+             next process runs it",
             "the fake agent changed: the registry of 'air-ui-lane' serves its new package",
-            "the fake agent changed: the copy in the context of 'air-ui-lane' is replaced, and the next process runs it",
+            "the fake agent changed: the copy of the IDE of 'air-ui-lane' is replaced, and the next process runs it",
         ]
     );
 }
 
-// A restart reopens the previous projects only when both the remote container file and the remote driven project
-// marker exist in the config directory of the context. A recycle removes the marker so the replacement IDE boots on the
-// local project and lets Reset switch cleanly.
-#[test]
-fn remote_restart_reopens_last_projects_and_recycle_clears_the_marker() {
-    let root = TempDir::new().unwrap();
-    let config = root.path().join("config");
-    let remote_file = config.join(remote_container::FILE);
-    let marker = config.join(remote_container::DRIVEN_PROJECT_MARKER_FILE);
-
-    assert!(!should_reopen_last_projects(Relaunch::Restart, &config));
-
-    fs::create_dir_all(remote_file.parent().unwrap()).unwrap();
-    fs::write(&remote_file, "{}\n").unwrap();
-    assert!(!should_reopen_last_projects(Relaunch::Restart, &config));
-
-    fs::write(&marker, "{}\n").unwrap();
-    assert!(should_reopen_last_projects(Relaunch::Restart, &config));
-    assert!(!should_reopen_last_projects(Relaunch::Recycle, &config));
-
-    fs::remove_file(&remote_file).unwrap();
-    assert!(
-        !should_reopen_last_projects(Relaunch::Restart, &config),
-        "a marker alone reopens nothing"
-    );
-    fs::write(&remote_file, "{}\n").unwrap();
-
-    before_relaunch(Relaunch::Restart, &config, &mut Records(&mut |_| {})).unwrap();
-    assert!(marker.is_file(), "a restart keeps the remote driven project marker");
-
-    let mut lines = Vec::new();
-    before_relaunch(
-        Relaunch::Recycle,
-        &config,
-        &mut Records(&mut |record| {
-            if let RunEventKind::Output(output) = record {
-                lines.push(output.text);
-            }
-        }),
-    )
-    .unwrap();
-    assert!(!marker.exists(), "a recycle removes the remote driven project marker");
-    assert_eq!(lines, [format!("removed the remote driven project marker {}", marker.display())]);
+/// What a launch of the fixture borrows: the lane document of the lane `UI`, an identity, and the pushed agent files.
+struct LaunchParts {
+    document: LaneDocument,
+    identity: LaneIdentity,
+    agent_files: AgentFiles,
 }
 
-/// A login that succeeds at once, and counts its attempts.
-struct Reached(usize);
+impl LaunchParts {
+    fn new(root: &Path) -> Self {
+        let bytes = fs::read(avl_testkit::crate_path!("testdata/lane-context/ui.json")).unwrap();
+        Self {
+            document: avl_wire::program::lane::parse_lane_document(&bytes).unwrap(),
+            identity: LaneIdentity::new("air-ui-lane", 0),
+            agent_files: AgentFiles {
+                fake_agent: root.join("acp-fake-agent"),
+                genui_fixture_jar: root.join("genui-fixture-app.jar"),
+            },
+        }
+    }
 
-impl Login for Reached {
-    fn attempt(&mut self, _argv: &[String]) -> Result<(), remote::FailedLogin> {
-        self.0 += 1;
-        Ok(())
+    /// A launch with no context plugin, in a run with the remote container `remote`.
+    fn launch<'a>(&'a self, remote: Option<&'a RemoteAccess>) -> LaneLaunch<'a> {
+        LaneLaunch {
+            document: &self.document,
+            vocabulary_digest: "digest",
+            identity: &self.identity,
+            product_stamp: "stamp",
+            agent_files: &self.agent_files,
+            plugins: &[],
+            live: None,
+            remote,
+        }
     }
 }
 
-// The context of a held IDE names the remote container of a run after a login, and says so once. A run without a
-// remote container takes the name out again, logs in nowhere, and says so once.
+/// The text of each output record, in the order of the records.
+#[derive(Default)]
+struct Lines(Vec<String>);
+
+impl Lines {
+    fn sink(&mut self) -> impl FnMut(RunEventKind) + '_ {
+        |record| {
+            if let RunEventKind::Output(output) = record {
+                self.0.push(output.text);
+            }
+        }
+    }
+}
+
+/// The project directory of the IDE of the key `air-ui-lane` in the remote container of the fixture, and that
+/// directory as the IDE opens it.
+const REMOTE_PROJECT: &str = "/home/agent/air-lane-project/air-ui-lane/plain-project";
+const ROUTED_PROJECT: &str = "/$ssh.ij-u$agent@172.17.0.3/home/agent/air-lane-project/air-ui-lane/plain-project";
+
+// The context of an IDE names the remote container of a run after a login, and says so once. Each run logs in again,
+// so a remote container that stopped is a refusal before a scenario runs.
 #[test]
-fn the_context_of_a_held_ide_follows_the_remote_container_of_each_run() {
+fn the_context_of_an_ide_names_the_remote_container_of_the_run_after_a_login_and_says_so_once() {
     let root = TempDir::new().unwrap();
     let held = held_ide(&root.path().join("ide/air-ui-lane"), "start-mve37si6");
-    let remote_file = Path::new(&held.paths.config_dir).join(remote_container::FILE);
-    let launcher = Path::new(&held.paths.bin_dir).join("ssh");
-    let access = RemoteAccess {
-        user: "agent".to_owned(),
-        host: "172.17.0.3".to_owned(),
-        host_name: "air-docker-1-remote".to_owned(),
-        host_key: "ssh-ed25519 AAAAhost".to_owned(),
-        client_key: "key\n".to_owned(),
-    };
-    let mut login = Reached(0);
-    let mut lines = Vec::new();
-    for access in [Some(&access), Some(&access), None, None] {
-        name_remote_container(
-            access,
-            &held.paths,
-            &held.key,
-            &mut login,
-            &mut Records(&mut |record| {
-                if let RunEventKind::Output(output) = record {
-                    lines.push(output.text);
-                }
-            }),
-        )
-        .unwrap();
-        assert_eq!((remote_file.is_file(), launcher.is_file()), (access.is_some(), access.is_some()));
+    let access = access("172.17.0.3");
+    let mut ssh = Scripted::new(|_| Ok(()));
+    let mut lines = Lines::default();
+    for _ in 0..2 {
+        name_remote_container(&access, &held.paths, &held.key, &mut ssh, &mut Records(&mut lines.sink())).unwrap();
+        assert!(remote::names(&held.paths, &access));
     }
-    assert_eq!(login.0, 2, "one login for each run with a remote container");
+    assert_eq!(ssh.attempts.len(), 2, "one login for each run");
     assert_eq!(
-        lines,
+        lines.0,
+        [
+            "the context of 'air-ui-lane' names the remote container air-docker-1-remote at agent@172.17.0.3, and its launcher \
+          logged into it"
+        ]
+    );
+
+    let mut down = Scripted::new(|_| Err(failed(Some(255), "exit status: 255: Connection refused")));
+    let refusal = name_remote_container(&access, &held.paths, &held.key, &mut down, &mut Records(&mut lines.sink())).unwrap_err();
+    assert_eq!(refusal.code, remote::UNREACHABLE_CODE);
+    assert!(
+        !remote::names(&held.paths, &access),
+        "the context names a remote container that the run did not reach"
+    );
+    assert_eq!(lines.0.len(), 1);
+}
+
+// A lane IDE has its project in one place from a fresh context to the next. A run that has the project elsewhere than
+// the context says makes the context again: a run with a remote container on a context with the project, a run without
+// one on a context that names a remote container, and a run with a remote container at another address. A run that has
+// the project where the context says keeps the context.
+#[test]
+fn a_run_that_has_its_project_elsewhere_than_the_context_of_the_ide_makes_the_context_again() {
+    let root = TempDir::new().unwrap();
+    let parts = LaunchParts::new(root.path());
+    let mut owner = IdeOwner::new(launch_inputs(root.path()));
+    // The IDE of the fixture has no run, so a context that fits the run is a relaunch on it.
+    let held = held_ide(&root.path().join("ide/air-ui-lane"), "start-mve37si6");
+    owner.held = Some(held.clone());
+    let decide = |remote: Option<&RemoteAccess>| {
+        let decision = owner.decide(&parts.launch(remote), "air-ui-lane");
+        (decision.action, decision.reason)
+    };
+    let kept = (IdeAction::Relaunch, "the IDE of 'air-ui-lane' exited".to_owned());
+    let (first, moved) = (access("172.17.0.3"), access("172.17.0.4"));
+    let elsewhere = |address: &str| {
+        (
+            IdeAction::Fresh,
+            format!(
+                "the run has its project in the remote container air-docker-1-remote at {address}, and the context of \
+                 'air-ui-lane' does not name it"
+            ),
+        )
+    };
+
+    assert_eq!(decide(None), kept);
+    assert_eq!(decide(Some(&first)), elsewhere("agent@172.17.0.3"));
+
+    remote::apply(&held.paths, &first, &mut Scripted::new(|_| Ok(()))).unwrap();
+    assert_eq!(decide(Some(&first)), kept);
+    assert_eq!(decide(Some(&moved)), elsewhere("agent@172.17.0.4"));
+    assert_eq!(
+        decide(None),
+        (
+            IdeAction::Fresh,
+            "the run has its project on the machine of the IDE, and the context of 'air-ui-lane' names a remote container".to_owned()
+        )
+    );
+}
+
+// The project of a fresh context is where the run has it. A run with a remote container names the remote container in
+// the context, logs in, and unpacks the project archive of the launch inputs there, below a directory of the launch
+// key. The machine of the IDE gets no file of the project. A later run on that context logs in again and unpacks
+// nothing. Every other run has the project that the preparation unpacked into the context.
+#[test]
+fn the_project_of_a_fresh_context_is_in_the_remote_container_of_the_run_or_in_the_context() {
+    if !has_program("tar") {
+        eprintln!("skipped: this machine has no tar");
+        return;
+    }
+    let root = TempDir::new().unwrap();
+    let owner = IdeOwner::new(launch_inputs(root.path()));
+    write_archive(&owner.inputs.project_archive, &[file("plain-project/README.md", "plain\n")]);
+    let access = access("172.17.0.3");
+    let mut ssh = LocalHome::new(&access, &root.path().join("remote-home"));
+    let context = root.path().join("ide/air-ui-lane");
+    let paths = owner.layout(&context, true);
+    assert_eq!(
+        paths.project_dir, None,
+        "the context of a run with a remote container has no project directory"
+    );
+    let mut lines = Lines::default();
+
+    let project = fresh_project(
+        Some(&access),
+        &paths,
+        "air-ui-lane",
+        &owner.inputs,
+        &mut ssh,
+        &mut Records(&mut lines.sink()),
+    )
+    .unwrap_or_else(|refusal| panic!("{refusal}"));
+    assert!(matches!(&project, Project::Remote { dir, .. } if dir == REMOTE_PROJECT));
+    assert_eq!(project.ide_dir(), ROUTED_PROJECT);
+    drop(project);
+    assert!(remote::names(&paths, &access));
+    assert_eq!(fs::read_to_string(ssh.local(REMOTE_PROJECT).join("README.md")).unwrap(), "plain\n");
+    assert!(
+        !context.join(wire_ide::PROJECT_DIR).exists(),
+        "the machine of the IDE holds a project"
+    );
+    assert_eq!(
+        lines.0,
         [
             "the context of 'air-ui-lane' names the remote container air-docker-1-remote at agent@172.17.0.3, and its launcher \
              logged into it",
-            "the run has no remote container: removed files of an earlier one from the context of 'air-ui-lane'"
+            "the remote container air-docker-1-remote holds the project of 'air-ui-lane' in \
+             /home/agent/air-lane-project/air-ui-lane/plain-project",
         ]
     );
+
+    let sent = ssh.commands.len();
+    let project = held_project(
+        Some(&access),
+        &paths,
+        "air-ui-lane",
+        &owner.inputs,
+        &mut ssh,
+        &mut Records(&mut lines.sink()),
+    )
+    .unwrap_or_else(|refusal| panic!("{refusal}"));
+    assert_eq!(project.ide_dir(), ROUTED_PROJECT);
+    drop(project);
+    assert_eq!(ssh.commands[sent..], ["/bin/true"], "a later run logs in and unpacks nothing");
+    assert_eq!(lines.0.len(), 2, "a context that names the remote container already gets no line");
+
+    let local = owner.layout(&root.path().join("ide/air-startup"), false);
+    let directory = root.path().join("ide/air-startup/project/plain-project");
+    assert_eq!(local.project_dir, Some(directory.display().to_string()));
+    let mut unused = Scripted::new(|_| Ok(()));
+    let inputs = &owner.inputs;
+    let project = fresh_project(None, &local, "air-startup", inputs, &mut unused, &mut Records(&mut lines.sink()));
+    assert!(matches!(project, Ok(Project::Local(dir)) if dir == directory));
+    let project = held_project(None, &local, "air-startup", inputs, &mut unused, &mut Records(&mut lines.sink()));
+    assert!(matches!(project, Ok(Project::Local(dir)) if dir == directory));
+    // A context without a project directory is the context of a run with a remote container alone.
+    let project = held_project(None, &paths, "air-ui-lane", inputs, &mut unused, &mut Records(&mut lines.sink()));
+    assert!(
+        matches!(&project, Err(refusal) if refusal.message.contains("the context of 'air-ui-lane' has no project directory")),
+        "{:?}",
+        project.err()
+    );
+    assert_eq!(
+        unused.attempts,
+        Vec::<String>::new(),
+        "a run without a remote container logs in nowhere"
+    );
+    assert_eq!(lines.0.len(), 2);
+}
+
+// The IDE of a run with a remote container opens its project by the path that the platform routes to the remote
+// container, also after a relaunch. It drives that path, and it gets the SSH client of the platform that runs the
+// launcher of its context. Every other IDE opens the project directory of its context and drives its real path.
+#[test]
+fn the_ide_of_a_run_with_a_remote_container_opens_the_routed_path_with_the_ssh_of_its_context() {
+    let root = TempDir::new().unwrap();
+    let parts = LaunchParts::new(root.path());
+    let owner = IdeOwner::new(launch_inputs(root.path()));
+    let context = root.path().join("ide/air-ui-lane");
+    // A bare IDE needs no lane service, so the owner of the fixture launches it.
+    let held = |remote: bool| HeldIde {
+        paths: owner.layout(&context, remote),
+        ..held_ide_of("air-ui-lane", IdeRole::Bare, &context, "start-mve37si6")
+    };
+    let access = access("172.17.0.3");
+
+    let launch = parts.launch(Some(&access));
+    assert_eq!(
+        owner.opened_project(&launch, &held(true)).unwrap(),
+        (ROUTED_PROJECT.to_owned(), true)
+    );
+    let properties = owner.launch_properties(&launch, &held(true)).unwrap();
+    assert_eq!(properties[DRIVEN_PROJECT_PROPERTY], ROUTED_PROJECT);
+    assert_eq!(properties[SSH_BACKEND_PROPERTY], "openssh");
+
+    let directory = context.join("project/plain-project");
+    fs::create_dir_all(&directory).unwrap();
+    let launch = parts.launch(None);
+    assert_eq!(
+        owner.opened_project(&launch, &held(false)).unwrap(),
+        (directory.display().to_string(), false)
+    );
+    let properties = owner.launch_properties(&launch, &held(false)).unwrap();
+    assert_eq!(
+        properties[DRIVEN_PROJECT_PROPERTY],
+        real_path(&directory).unwrap().display().to_string()
+    );
+    assert!(!properties.contains_key(SSH_BACKEND_PROPERTY), "{properties:?}");
 }

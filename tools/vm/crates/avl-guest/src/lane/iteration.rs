@@ -541,11 +541,13 @@ fn execute_selection(
         let ide = variant.map_or_else(String::new, |variant| format!(" of the variant {variant}"));
         stream.note(format!("lane {lane}: ide{ide} {}", decision.action.as_str()));
         // A fresh context got its seed from the context writer. A reused one lost its copies at the end of the last
-        // iteration, and the proxy of this iteration has a new secret, so it gets its seed here.
+        // iteration, and the proxy of this iteration has a new secret, so it gets its seed here. The IDE of a live run
+        // has its project in its context.
         if let Some(live) = live {
             let seeded = daemon
                 .with_ide(|owner| owner.held_paths())
-                .map_or(Ok(()), |paths| live.seed(&paths));
+                .and_then(|paths| paths.project_dir.clone().map(|project| (paths, project)))
+                .map_or(Ok(()), |(paths, project)| live.seed(&paths, Path::new(&project)));
             take_notes(stream, live);
             seeded.map_err(|refusal| refusal_text(&refusal))?;
         }

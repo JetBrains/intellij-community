@@ -74,7 +74,9 @@ pub(crate) fn launch(system: &dyn System, launcher: &Launcher, guest: &Guest, do
     let paths = LaunchPaths::new(document);
     let context = Path::new(&paths.context.dir);
     require_free_slot(system, context)?;
-    for (directory, what) in [(&paths.context.config, "context"), (&document.project_dir, "project")] {
+    // A remote project is a directory of another machine, so this machine cannot look for it.
+    let project = (!document.remote_project).then_some((&document.project_dir, "project"));
+    for (directory, what) in std::iter::once((&paths.context.config, "context")).chain(project) {
         if !is_directory(Path::new(directory)) {
             return Err(refused(format!(
                 "the {what} directory {directory} does not exist; prepare the context first"
@@ -128,17 +130,13 @@ pub(crate) fn launch(system: &dyn System, launcher: &Launcher, guest: &Guest, do
     })
 }
 
-/// The command line of the IDE process: `<javaHome>/bin/java @<argFile>`, plus `<projectDir>` unless
-/// `document.reopen_last_projects` asks the IDE to reopen its previous projects.
+/// The command line of the IDE process: `<javaHome>/bin/java @<argFile> <projectDir>`.
 fn launch_argv(document: &IdeLaunch, arg_file: &str) -> Vec<String> {
-    let mut argv = vec![
+    vec![
         format!("{}/bin/java", document.java_home.trim_end_matches('/')),
         format!("@{arg_file}"),
-    ];
-    if !document.reopen_last_projects {
-        argv.push(document.project_dir.clone());
-    }
-    argv
+        document.project_dir.clone(),
+    ]
 }
 
 /// Refuses a Linux guest where the agent's own environment names no X display. The guest has no Xvfb wrapper: an IDE

@@ -136,15 +136,15 @@ impl LiveRun {
         self.with_central(|central| central.provision(&login, &mut |line| self.note(line)).map(|_| ()))
     }
 
-    /// Seeds the context `paths` of the lane IDE: the launchers, the Central guard and the Node executables of the bin
-    /// directory, and the Central wiring and the agent seeds of the home. A context that this run seeded already stays
-    /// as it is.
-    pub(crate) fn seed(&self, paths: &IdePrepared) -> Result<(), AgentRefusal> {
+    /// Seeds the context `paths` of the lane IDE with the project `project_dir`: the launchers, the Central guard and
+    /// the Node executables of the bin directory, and the Central wiring and the agent seeds of the home. A context
+    /// that this run seeded already stays as it is.
+    pub(crate) fn seed(&self, paths: &IdePrepared, project_dir: &Path) -> Result<(), AgentRefusal> {
         let lane_home = PathBuf::from(&paths.home_dir);
         if self.lock_seeded().as_ref().is_some_and(|seeded| seeded.lane_home == lane_home) {
             return Ok(());
         }
-        let project_dir = PathBuf::from(&paths.project_dir);
+        let project_dir = project_dir.to_path_buf();
         require_isolated_project(&project_dir)?;
         let empty = std::collections::BTreeMap::new();
         let launchers: Vec<Launcher<'_>> = self

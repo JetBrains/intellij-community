@@ -8,14 +8,13 @@ use avl_wire::ide::IdePrepared;
 use avl_wire::remote_container::RemoteAccess;
 use pretty_assertions::assert_eq;
 
+use super::testing::{CLIENT_KEY, Entry, LocalHome, Scripted, access, failed, file, has_program, write_archive};
 use super::*;
 use crate::lane::context::{INPUT_CODE, TOKEN_FILE};
 
-const CLIENT_KEY: &str = "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAAclient\n-----END OPENSSH PRIVATE KEY-----\n";
-
 /// A context below a new temporary directory, in the directory `name`.
 struct Context {
-    _root: tempfile::TempDir,
+    root: tempfile::TempDir,
     paths: IdePrepared,
     files: Files,
 }
@@ -29,56 +28,14 @@ fn context_in(name: &str) -> Context {
         config_dir: child("config"),
         system_dir: child("system"),
         plugins_dir: child("plugins"),
-        project_dir: child("project"),
+        project_dir: None,
         home_dir: child("home"),
         bin_dir: child("bin"),
     };
     Context {
         files: Files::of(&paths),
         paths,
-        _root: root,
-    }
-}
-
-fn access(host: &str) -> RemoteAccess {
-    RemoteAccess {
-        user: "agent".to_owned(),
-        host: host.to_owned(),
-        host_name: "air-docker-1-remote".to_owned(),
-        host_key: "ssh-ed25519 AAAAhost".to_owned(),
-        client_key: CLIENT_KEY.to_owned(),
-    }
-}
-
-/// A login that answers from `answer`, and keeps each command line and each pause.
-struct Scripted<F: FnMut() -> Result<(), String>> {
-    answer: F,
-    attempts: Vec<String>,
-    paused: Vec<Duration>,
-}
-
-impl<F: FnMut() -> Result<(), String>> Scripted<F> {
-    fn new(answer: F) -> Self {
-        Self {
-            answer,
-            attempts: Vec::new(),
-            paused: Vec::new(),
-        }
-    }
-}
-
-impl<F: FnMut() -> Result<(), String>> Login for Scripted<F> {
-    /// A failed attempt takes no time, so the pauses alone spend the budget.
-    fn attempt(&mut self, argv: &[String]) -> Result<(), FailedLogin> {
-        self.attempts.push(argv.join(" "));
-        (self.answer)().map_err(|said| FailedLogin {
-            said,
-            took: Duration::ZERO,
-        })
-    }
-
-    fn pause(&mut self, duration: Duration) {
-        self.paused.push(duration);
+        root,
     }
 }
 
@@ -90,19 +47,27 @@ fn text(file: &Path) -> String {
     fs::read_to_string(file).unwrap()
 }
 
+/// The command line of the launcher of `files` that runs `command` at the address `host`.
+fn line(files: &Files, host: &str, command: &str) -> String {
+    format!(
+        "{} -o BatchMode=yes -o ConnectTimeout=5 -l agent -- {host} {command}",
+        files.launcher.display()
+    )
+}
+
 // The access files are in the context before the login, and the name of the remote container comes after it. The same
 // access again writes no file, and it still proves the login.
 #[test]
 fn a_run_with_a_remote_container_writes_the_access_and_names_the_container_after_the_login() {
     let context = context_in("lane");
     let files = &context.files;
-    let mut login = Scripted::new(|| {
+    let mut login = Scripted::new(|_| {
         assert!(files.key.is_file() && files.known_hosts.is_file() && files.config.is_file() && files.launcher.is_file());
         assert!(!files.address.exists(), "the context names the remote container before the login");
         Ok(())
     });
     assert_eq!(
-        apply(&context.paths, Some(&access("172.17.0.3")), &mut login).unwrap(),
+        apply(&context.paths, &access("172.17.0.3"), &mut login).unwrap(),
         Applied::Installed
     );
 
@@ -130,15 +95,13 @@ fn a_run_with_a_remote_container_writes_the_access_and_names_the_container_after
         files.address,
         Path::new(&context.paths.config_dir).join("air-ui-test/remote-container.json")
     );
-    let line = format!(
-        "{} -o BatchMode=yes -o ConnectTimeout=5 -l agent -- 172.17.0.3 /bin/true",
-        files.launcher.display()
-    );
+    let line = line(files, "172.17.0.3", "/bin/true");
     assert_eq!(login.attempts, std::slice::from_ref(&line));
+    assert_eq!(login.inputs, [Vec::<u8>::new()], "a login sends no input");
 
-    let mut again = Scripted::new(|| Ok(()));
+    let mut again = Scripted::new(|_| Ok(()));
     assert_eq!(
-        apply(&context.paths, Some(&access("172.17.0.3")), &mut again).unwrap(),
+        apply(&context.paths, &access("172.17.0.3"), &mut again).unwrap(),
         Applied::Unchanged
     );
     assert_eq!(again.attempts, [line]);
@@ -150,18 +113,17 @@ fn a_run_with_a_remote_container_writes_the_access_and_names_the_container_after
 fn a_login_that_never_succeeds_is_refused_and_the_context_names_no_container() {
     let context = context_in("lane");
     let files = &context.files;
-    apply(&context.paths, Some(&access("172.17.0.3")), &mut Scripted::new(|| Ok(()))).unwrap();
+    apply(&context.paths, &access("172.17.0.3"), &mut Scripted::new(|_| Ok(()))).unwrap();
 
-    let mut refused = Scripted::new(|| Err("exit status: 255: ssh: connect to host 172.17.0.4 port 22: Connection refused".to_owned()));
-    let refusal = apply(&context.paths, Some(&access("172.17.0.4")), &mut refused).unwrap_err();
+    let said = "exit status: 255: ssh: connect to host 172.17.0.4 port 22: Connection refused";
+    let mut refused = Scripted::new(|_| Err(failed(Some(255), said)));
+    let refusal = apply(&context.paths, &access("172.17.0.4"), &mut refused).unwrap_err();
     assert_eq!(refusal.code, UNREACHABLE_CODE);
     assert_eq!(
         refusal.message,
         format!(
-            "the IDE machine did not log into the remote container air-docker-1-remote within 30 s; `{} -o BatchMode=yes -o \
-             ConnectTimeout=5 -l agent -- 172.17.0.4 /bin/true` said last: exit status: 255: ssh: connect to host 172.17.0.4 \
-             port 22: Connection refused",
-            files.launcher.display()
+            "the IDE machine did not log into the remote container air-docker-1-remote within 30 s; `{}` said last: {said}",
+            line(files, "172.17.0.4", "/bin/true")
         )
     );
     // Sixty pauses of half a second are the budget, and the attempt after the last one ends the wait.
@@ -171,14 +133,11 @@ fn a_login_that_never_succeeds_is_refused_and_the_context_names_no_container() {
     assert!(!files.address.exists(), "the context names a remote container that nothing reached");
 
     let mut late = 0;
-    let mut slow = Scripted::new(|| {
+    let mut slow = Scripted::new(|_| {
         late += 1;
-        if late < 3 { Err("not yet".to_owned()) } else { Ok(()) }
+        if late < 3 { Err(failed(Some(255), "not yet")) } else { Ok(()) }
     });
-    assert_eq!(
-        apply(&context.paths, Some(&access("172.17.0.4")), &mut slow).unwrap(),
-        Applied::Installed
-    );
+    assert_eq!(apply(&context.paths, &access("172.17.0.4"), &mut slow).unwrap(), Applied::Installed);
     assert_eq!(slow.paused.len(), 2);
     assert_eq!(
         text(&files.address),
@@ -186,8 +145,8 @@ fn a_login_that_never_succeeds_is_refused_and_the_context_names_no_container() {
     );
 
     // The same remote container again, and it does not answer: the name of the earlier run goes too.
-    let mut down = Scripted::new(|| Err("exit status: 255".to_owned()));
-    let refusal = apply(&context.paths, Some(&access("172.17.0.4")), &mut down).unwrap_err();
+    let mut down = Scripted::new(|_| Err(failed(Some(255), "exit status: 255")));
+    let refusal = apply(&context.paths, &access("172.17.0.4"), &mut down).unwrap_err();
     assert_eq!(refusal.code, UNREACHABLE_CODE);
     assert!(
         !files.address.exists(),
@@ -199,12 +158,13 @@ fn a_login_that_never_succeeds_is_refused_and_the_context_names_no_container() {
 #[test]
 fn the_time_of_a_failed_attempt_counts_against_the_budget() {
     struct Slow(usize);
-    impl Login for Slow {
-        fn attempt(&mut self, _argv: &[String]) -> Result<(), FailedLogin> {
+    impl Ssh for Slow {
+        fn attempt(&mut self, _argv: &[String], _input: &[u8], timeout: Duration) -> Result<(), Failed> {
             self.0 += 1;
-            Err(FailedLogin {
+            Err(Failed {
                 said: "timed out".to_owned(),
-                took: LOGIN_TIMEOUT,
+                exit: None,
+                took: timeout,
             })
         }
 
@@ -212,79 +172,92 @@ fn the_time_of_a_failed_attempt_counts_against_the_budget() {
     }
     let context = context_in("lane");
     let mut login = Slow(0);
-    let refusal = apply(&context.paths, Some(&access("172.17.0.3")), &mut login).unwrap_err();
+    let refusal = apply(&context.paths, &access("172.17.0.3"), &mut login).unwrap_err();
     assert_eq!(refusal.code, UNREACHABLE_CODE);
     // 15 s, a pause, and 15 s more reach the budget of 30 s.
     assert_eq!(login.0, 2);
 }
 
-// The process login answers the exit of the command with what it said on stderr, and it kills a command that does not
-// end in time.
+// A context names the remote container whose access it holds, file by file. A remote container that was made again has
+// other keys, and one that started again can have another address: the context of the earlier one does not name it.
+// Such a context still holds the files of a remote container, so its IDE has its project in one.
 #[test]
-fn the_process_login_answers_the_exit_and_the_stderr_of_the_command_and_kills_a_slow_one() {
-    let shell = |script: &str| ["/bin/sh", "-c", script].map(str::to_owned);
-    let mut login = ProcessLogin::default();
-    assert!(login.attempt(&shell("exit 0")).is_ok());
-    let failed = login
-        .attempt(&shell("echo 'Permission denied (publickey).' >&2; exit 255"))
-        .unwrap_err();
-    assert_eq!(failed.said, "exit status: 255: Permission denied (publickey).");
-    let failed = login.attempt(&["/nonexistent/ssh".to_owned()]).unwrap_err();
-    assert!(failed.said.starts_with("cannot start /nonexistent/ssh: "), "{}", failed.said);
-    assert_eq!(login.attempt(&[]).unwrap_err().said, "the login has no command");
+fn a_context_names_the_remote_container_whose_access_it_holds() {
+    let context = context_in("lane");
+    let first = access("172.17.0.3");
+    assert!(!names(&context.paths, &first) && !is_remote(&context.paths), "a new context");
 
-    let mut quick = ProcessLogin {
-        timeout: Duration::from_millis(100),
+    apply(&context.paths, &first, &mut Scripted::new(|_| Ok(()))).unwrap();
+    assert!(names(&context.paths, &first) && is_remote(&context.paths));
+
+    let changed = |change: &dyn Fn(&mut RemoteAccess)| {
+        let mut access = access("172.17.0.3");
+        change(&mut access);
+        access
     };
-    let failed = quick.attempt(&shell("exec sleep 30")).unwrap_err();
-    assert_eq!(failed.said, "/bin/sh did not end within 100ms");
-    assert!(
-        failed.took >= quick.timeout && failed.took < Duration::from_secs(20),
-        "{:?}",
-        failed.took
+    for other in [
+        changed(&|access| access.host = "172.17.0.4".to_owned()),
+        changed(&|access| access.host_key = "ssh-ed25519 AAAAother".to_owned()),
+        changed(&|access| access.client_key = CLIENT_KEY.replace("client", "other")),
+        changed(&|access| access.host_name = "air-docker-2-remote".to_owned()),
+        changed(&|access| access.user = "other".to_owned()),
+        // An access that the files cannot state is the access of no context.
+        changed(&|access| access.host = "*".to_owned()),
+    ] {
+        assert!(!names(&context.paths, &other), "{other:?}");
+    }
+
+    // A login that failed removed the name. The access files stay, so the context is still the one of a remote project.
+    apply(&context.paths, &first, &mut Scripted::new(|_| Err(failed(Some(255), "down")))).unwrap_err();
+    assert!(!names(&context.paths, &first));
+    assert!(is_remote(&context.paths));
+
+    // Another file of the bridge is no file of a remote container.
+    let plain = context_in("plain");
+    let bridge = Path::new(&plain.paths.config_dir).join(BRIDGE_DIR);
+    fs::create_dir_all(&bridge).unwrap();
+    fs::write(bridge.join(TOKEN_FILE), "token").unwrap();
+    assert!(!is_remote(&plain.paths));
+}
+
+// The launcher as a process answers the exit of the command with what it said on stderr, gives it the input, and kills
+// a command that does not end in time, also one that reads no input.
+#[test]
+fn the_process_launcher_answers_the_exit_and_the_stderr_of_the_command_and_kills_a_slow_one() {
+    let shell = |script: &str| ["/bin/sh", "-c", script].map(str::to_owned);
+    let long = Duration::from_secs(60);
+    let mut ssh = ProcessSsh;
+    assert!(ssh.attempt(&shell("exit 0"), &[], long).is_ok());
+    let failed = ssh
+        .attempt(&shell("echo 'Permission denied (publickey).' >&2; exit 255"), &[], long)
+        .unwrap_err();
+    assert_eq!(
+        (failed.said.as_str(), failed.exit),
+        ("exit status: 255: Permission denied (publickey).", Some(255))
     );
-}
+    let failed = ssh.attempt(&["/nonexistent/ssh".to_owned()], &[], long).unwrap_err();
+    assert!(failed.said.starts_with("cannot start /nonexistent/ssh: "), "{}", failed.said);
+    assert_eq!(failed.exit, None);
+    assert_eq!(ssh.attempt(&[], &[], long).unwrap_err().said, "the launcher has no command");
 
-// A run without a remote container removes the name and the access of an earlier run, and no other file of the bridge.
-// It logs in nowhere.
-#[test]
-fn a_run_without_a_remote_container_removes_the_access_and_keeps_the_other_bridge_files() {
-    let context = context_in("lane");
-    let files = &context.files;
-    let mut login = Scripted::new(|| Ok(()));
-    assert_eq!(apply(&context.paths, None, &mut login).unwrap(), Applied::Unchanged);
+    let directory = tempfile::tempdir().unwrap();
+    let copy = directory.path().join("copy");
+    // More bytes than a pipe holds, so the command reads while the launcher writes.
+    let input = vec![b'x'; 300_000];
+    ssh.attempt(&shell(&format!("cat > {}", shell_quote(&copy.display().to_string()))), &input, long)
+        .unwrap_or_else(|failed| panic!("{}", failed.said));
+    assert_eq!(fs::read(&copy).unwrap(), input);
+    // A command that ends before it read its input fails with its own exit code.
+    let failed = ssh.attempt(&shell("exit 3"), &input, long).unwrap_err();
+    assert_eq!(failed.exit, Some(3));
 
-    apply(&context.paths, Some(&access("172.17.0.3")), &mut login).unwrap();
-    let token = files.ssh_dir.with_file_name(TOKEN_FILE);
-    fs::write(&token, "token").unwrap();
-    let attempts = login.attempts.len();
-
-    assert_eq!(apply(&context.paths, None, &mut login).unwrap(), Applied::Removed);
-    assert!(!files.address.exists() && !files.launcher.exists() && !files.ssh_dir.exists());
-    assert_eq!(text(&token), "token");
-    assert_eq!(apply(&context.paths, None, &mut login).unwrap(), Applied::Unchanged);
-    assert_eq!(login.attempts.len(), attempts);
-}
-
-// The IDE of an earlier run can still have its project in the remote container, which the marker of the bridge says.
-// A run without a remote container then removes the name alone, so the connection of the IDE keeps its access while
-// the bridge moves the project back. The run after it removes the rest.
-#[test]
-fn a_run_without_a_remote_container_keeps_the_access_while_the_project_of_the_ide_is_remote() {
-    let context = context_in("lane");
-    let files = &context.files;
-    let mut login = Scripted::new(|| Ok(()));
-    apply(&context.paths, Some(&access("172.17.0.3")), &mut login).unwrap();
-    fs::write(&files.driven_project, "{}").unwrap();
-
-    assert_eq!(apply(&context.paths, None, &mut login).unwrap(), Applied::Removed);
-    assert!(!files.address.exists());
-    assert!(files.launcher.is_file() && files.key.is_file() && files.known_hosts.is_file() && files.config.is_file());
-    assert_eq!(apply(&context.paths, None, &mut login).unwrap(), Applied::Unchanged);
-
-    fs::remove_file(&files.driven_project).unwrap();
-    assert_eq!(apply(&context.paths, None, &mut login).unwrap(), Applied::Removed);
-    assert!(!files.launcher.exists() && !files.ssh_dir.exists());
+    let short = Duration::from_millis(100);
+    for input in [&[][..], &input[..]] {
+        let failed = ssh.attempt(&shell("exec sleep 30"), input, short).unwrap_err();
+        assert_eq!(failed.said, "/bin/sh did not end within 100ms");
+        assert_eq!(failed.exit, None);
+        assert!(failed.took >= short && failed.took < Duration::from_secs(20), "{:?}", failed.took);
+    }
 }
 
 #[test]
@@ -323,8 +296,8 @@ fn an_access_that_the_ssh_files_cannot_state_is_refused() {
         changed(&|access| access.host_key = "ssh-ed25519 AAAA\n* ssh-ed25519 BBBB".to_owned()),
         changed(&|access| access.client_key = " \n".to_owned()),
     ] {
-        let mut login = Scripted::new(|| Ok(()));
-        let refusal = apply(&context.paths, Some(&access), &mut login).unwrap_err();
+        let mut login = Scripted::new(|_| Ok(()));
+        let refusal = apply(&context.paths, &access, &mut login).unwrap_err();
         assert_eq!(refusal.code, INPUT_CODE, "{access:?}");
         assert_eq!(login.attempts, Vec::<String>::new());
         assert!(!context.files.ssh_dir.exists(), "{access:?}");
@@ -346,7 +319,7 @@ fn the_ssh_of_the_machine_reads_the_configuration_through_the_launcher() {
     }
     let context = context_in("lane context");
     let files = &context.files;
-    apply(&context.paths, Some(&access("172.17.0.3")), &mut Scripted::new(|| Ok(()))).unwrap();
+    apply(&context.paths, &access("172.17.0.3"), &mut Scripted::new(|_| Ok(()))).unwrap();
     // The form of the SSH Eel of the platform: `-l` for the account, and the address after `--`.
     let output = loop {
         match Command::new(&files.launcher)
@@ -371,4 +344,185 @@ fn the_ssh_of_the_machine_reads_the_configuration_through_the_launcher() {
     ] {
         assert!(printed.lines().any(|printed| printed == line), "no line {line:?} in:\n{printed}");
     }
+}
+
+// A command of the guest agent runs through the launcher of the context, with the account and the address of the
+// access. A failure names what the guest agent wanted, the remote container, and whether `ssh` or the command failed.
+#[test]
+fn a_command_of_the_machine_runs_through_the_launcher_and_a_failure_names_its_cause() {
+    let context = context_in("lane");
+    let access = access("172.17.0.3");
+    let mut ssh = Scripted::new(|command| match command {
+        "ls" | "test -d /home/agent" => Ok(()),
+        "test -d /missing" => Err(failed(Some(1), "exit status: 1: ")),
+        "ssh-down" => Err(failed(Some(255), "exit status: 255: Connection refused")),
+        "slow" => Err(failed(None, "/bin/sh did not end within 120s")),
+        _ => Err(failed(Some(2), "exit status: 2: ls: cannot access")),
+    });
+    let mut machine = Machine::of(&context.paths, &access, &mut ssh);
+    assert_eq!(machine.access(), &access);
+    machine.run("list the home", "ls", b"input").unwrap();
+    assert!(machine.test("find the home", "test -d /home/agent").unwrap());
+    assert!(
+        !machine.test("find the directory", "test -d /missing").unwrap(),
+        "an exit of 1 is the answer no"
+    );
+
+    let message = |refusal: AgentRefusal| {
+        assert_eq!(refusal.code, COMMAND_CODE);
+        refusal.message
+    };
+    assert_eq!(
+        message(machine.run("list the home", "ssh-down", &[]).unwrap_err()),
+        "the guest agent cannot list the home in the remote container air-docker-1-remote: the launcher of the context did not \
+         log into it: exit status: 255: Connection refused"
+    );
+    assert_eq!(
+        message(machine.run("list the home", "ls /none", &[]).unwrap_err()),
+        "the guest agent cannot list the home in the remote container air-docker-1-remote: the command failed in it: exit \
+         status: 2: ls: cannot access"
+    );
+    assert_eq!(
+        message(machine.test("find the directory", "test -d /none").unwrap_err()),
+        "the guest agent cannot find the directory in the remote container air-docker-1-remote: the command failed in it: \
+         exit status: 2: ls: cannot access"
+    );
+    assert_eq!(
+        message(machine.test("find the directory", "slow").unwrap_err()),
+        "the guest agent cannot find the directory in the remote container air-docker-1-remote: the command failed in it: \
+         /bin/sh did not end within 120s"
+    );
+
+    let files = &context.files;
+    assert_eq!(
+        ssh.attempts[..3],
+        ["ls", "test -d /home/agent", "test -d /missing"].map(|command| line(files, "172.17.0.3", command))
+    );
+    assert_eq!(ssh.inputs[..3], [b"input".to_vec(), Vec::new(), Vec::new()]);
+}
+
+/// The entries of the project archive of the fixture: a project below `plain-project`, with a script that the owner
+/// executes.
+const PROJECT: [Entry; 5] = [
+    Entry {
+        name: "plain-project/",
+        text: "",
+        mode: None,
+    },
+    file("plain-project/README.md", "plain\n"),
+    Entry {
+        name: "plain-project/src/",
+        text: "",
+        mode: None,
+    },
+    file("plain-project/src/Main.kt", "fun main() {}\n"),
+    Entry {
+        name: "plain-project/gradlew",
+        text: "#!/bin/sh\n",
+        mode: Some(0o755),
+    },
+];
+
+// The project of a fresh context goes into the remote container as one stream, below the root of the context there.
+// The unpack replaces the project of an earlier context of the same key, and it leaves no staging directory. An
+// archive without the project directory is refused.
+#[test]
+fn the_project_of_an_archive_is_unpacked_below_its_root_and_replaces_an_earlier_one() {
+    if !has_program("tar") {
+        eprintln!("skipped: this machine has no tar");
+        return;
+    }
+    let context = context_in("lane");
+    let archive = context.root.path().join("project.zip");
+    write_archive(&archive, &PROJECT);
+    let access = access("172.17.0.3");
+    let home = context.root.path().join("remote-home");
+    let mut ssh = LocalHome::new(&access, &home);
+    let root = access.project_root("air-ui-lane");
+    assert_eq!(root, "/home/agent/air-lane-project/air-ui-lane");
+    let stale = ssh.local(&format!("{root}/plain-project/stale.txt"));
+    fs::create_dir_all(stale.parent().unwrap()).unwrap();
+    fs::write(&stale, "of an earlier context").unwrap();
+
+    let project = Machine::of(&context.paths, &access, &mut ssh)
+        .unpack_project(&archive, "plain-project", &root)
+        .unwrap();
+    assert_eq!(project, "/home/agent/air-lane-project/air-ui-lane/plain-project");
+    let local = ssh.local(&project);
+    assert_eq!(text(&local.join("README.md")), "plain\n");
+    assert_eq!(text(&local.join("src/Main.kt")), "fun main() {}\n");
+    assert_eq!(mode(&local.join("gradlew")) & 0o100, 0o100, "the script stays executable");
+    assert_eq!(mode(&local.join("README.md")) & 0o111, 0);
+    assert!(!stale.exists(), "a file of an earlier project stays");
+    assert!(!ssh.local(&format!("{root}.staging")).exists(), "the staging directory stays");
+    let modified = fs::metadata(local.join("README.md")).unwrap().modified().unwrap();
+    assert!(
+        modified.elapsed().unwrap() < Duration::from_secs(3600),
+        "the file has the time of the unpack, and not the empty time of the stream"
+    );
+
+    let refusal = Machine::of(&context.paths, &access, &mut ssh)
+        .unpack_project(&archive, "other-project", &root)
+        .unwrap_err();
+    assert_eq!(refusal.code, INPUT_CODE);
+    assert_eq!(
+        refusal.message,
+        format!(
+            "the project archive {} holds no directory \"other-project\" with files",
+            archive.display()
+        )
+    );
+
+    let refusal = Machine::of(&context.paths, &access, &mut ssh)
+        .unpack_project(&context.root.path().join("none.zip"), "plain-project", &root)
+        .unwrap_err();
+    assert_eq!(refusal.code, INPUT_CODE);
+    assert!(
+        refusal.message.starts_with("cannot read the project archive "),
+        "{}",
+        refusal.message
+    );
+}
+
+// The copy of an input in the remote container follows the bytes of the input. A copy with the same bytes stays, so a
+// run that changed nothing sends nothing. A changed input replaces the copy by a rename, with the mode of the copy.
+#[test]
+fn a_copy_in_the_remote_container_follows_the_bytes_of_its_input() {
+    let context = context_in("lane");
+    let input = context.root.path().join("acp-fake-agent");
+    fs::write(&input, "the first fake agent").unwrap();
+    let access = access("172.17.0.3");
+    let home = context.root.path().join("remote-home");
+    let mut ssh = LocalHome::new(&access, &home);
+    let copy = "/home/agent/.air-lane/acp-fake-agent";
+    let local = ssh.local(copy);
+    let replace = |ssh: &mut LocalHome| {
+        Machine::of(&context.paths, &access, ssh)
+            .replace_copy(&input, copy, 0o755, "the fake agent")
+            .unwrap()
+    };
+
+    assert!(replace(&mut ssh), "the remote container has no copy yet");
+    assert_eq!((text(&local), mode(&local)), ("the first fake agent".to_owned(), 0o755));
+    if has_program("sha256sum") {
+        let sent = ssh.commands.len();
+        assert!(!replace(&mut ssh), "the copy holds the bytes already");
+        assert_eq!(ssh.commands.len(), sent + 1, "the comparison is the one command");
+    } else {
+        eprintln!("skipped: this machine has no sha256sum, so each run replaces the copy");
+    }
+
+    fs::write(&input, "the second fake agent").unwrap();
+    assert!(replace(&mut ssh));
+    assert_eq!((text(&local), mode(&local)), ("the second fake agent".to_owned(), 0o755));
+    let left: Vec<String> = fs::read_dir(local.parent().unwrap())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(left, ["acp-fake-agent"], "no staged file stays");
+
+    let refusal = Machine::of(&context.paths, &access, &mut ssh)
+        .replace_copy(&context.root.path().join("none"), copy, 0o755, "the fake agent")
+        .unwrap_err();
+    assert!(refusal.message.starts_with("cannot read the fake agent "), "{}", refusal.message);
 }

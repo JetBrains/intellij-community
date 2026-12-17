@@ -85,11 +85,11 @@ impl Fixture {
             ide_root: self.text("ide"),
             launch_key: LAUNCH_KEY.to_owned(),
             fresh,
-            project: ProjectSource {
+            project: Some(ProjectSource {
                 archive: self.text("project.zip"),
                 archive_root: "BookmarksTestProject".to_owned(),
                 relocate_to: None,
-            },
+            }),
             disabled_plugin_ids: vec!["com.intellij.copyright".to_owned(), "org.jetbrains.junie".to_owned()],
         }
     }
@@ -107,10 +107,10 @@ impl Fixture {
                 (PORT_PROPERTY.to_owned(), "17000".to_owned()),
                 ("user.home".to_owned(), prepared.home_dir.clone()),
             ]),
-            project_dir: prepared.project_dir.clone(),
+            project_dir: prepared.project_dir.clone().expect("the context of the fixture has a project"),
             launch_name: launch_name.to_owned(),
             product_digest: "product-1".to_owned(),
-            reopen_last_projects: false,
+            remote_project: false,
         }
     }
 }
@@ -197,15 +197,16 @@ impl FakeIde {
     /// Prepares the context and launches `launch_name` on it.
     pub(crate) fn launch(&self, launch_name: &str, fresh: bool) -> (IdePrepared, IdeLaunched) {
         let context = prepared(&self.fixture.context_document(fresh));
-        let launched = launch::launch(
-            &LiveSystem,
-            &self.launcher,
-            &NO_DISPLAY_CHECK,
-            &self.fixture.launch_document(launch_name, &context),
-        )
-        .unwrap_or_else(|refusal| panic!("the launch was refused: {refusal}"));
-        assert_eq!(launched.run.phase, Phase::Running, "{launched:?}");
+        let launched = self.launch_document(&self.fixture.launch_document(launch_name, &context));
         (context, launched)
+    }
+
+    /// Launches `document` on its prepared context.
+    pub(crate) fn launch_document(&self, document: &IdeLaunch) -> IdeLaunched {
+        let launched = launch::launch(&LiveSystem, &self.launcher, &NO_DISPLAY_CHECK, document)
+            .unwrap_or_else(|refusal| panic!("the launch was refused: {refusal}"));
+        assert_eq!(launched.run.phase, Phase::Running, "{launched:?}");
+        launched
     }
 
     pub(crate) fn gc(&self, stop_all: bool, keep_product: Option<&str>, keep_logs: u32) -> IdeGcResult {

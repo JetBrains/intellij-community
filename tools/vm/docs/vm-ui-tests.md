@@ -292,13 +292,39 @@ The context then names no remote container.
 
 After the login the guest agent writes the file `air-ui-test/remote-container.json` into the config directory of the
 context: the SSH address and the host name of the remote container, as one JSON document. The bridge in the IDE takes
-the remote container from that file. A run without the flag removes the file from the context, so no scenario takes
-the remote container of an earlier run. It removes the launcher and the SSH files too. An IDE of an earlier run can
-still have its project in the remote container, and the bridge moves the project back in this run. Such a run keeps
-the launcher and the SSH files, and the next run removes them. The suite `remote-container-smoke` of the lane
-`ui` reads the file, and then reads `/etc/hostname` of the remote container through the path
-`/$ssh.ij-u$<address>/etc/hostname`, which the SSH Eel of the platform routes. Without the file the suite aborts its
-scenario, and the run counts the scenario as skipped.
+the remote container from that file.
+
+The guest agent then puts each test fixture of the IDE on the machine that uses it
+([The guest agent puts the project and the fake agent of a lane IDE into the remote container](../openspec/changes/archive/2026-12-17-the-guest-agent-puts-the-project-and-the-fake-agent-into-the-remote-container/design.md)).
+The flag decides the machine, and no fixture is on both machines:
+
+| Fixture | Run without the flag | Run with the flag |
+| --- | --- | --- |
+| The project | `project/<name>` of the context | `/home/agent/air-lane-project/<launch key>/<name>` of the remote container |
+| The fake agent binary | `home/.air-lane/acp-fake-agent` of the context | `/home/agent/.air-lane/acp-fake-agent` of the remote container |
+| The Git remote of the project, for a lane with a Cloud agent | beside the project, in the context | beside the project, in the remote container |
+| `acp.json`, `control.json` and the option files | the context, with the paths of the context | the context, with the paths of the remote container |
+| The launchers of the CLI runtimes and the Codex configuration | the context | none |
+
+The project archive goes into the remote container as one `tar` stream through the launcher, when the guest agent
+makes the context of the IDE. The context then has no project directory. The IDE starts on the path
+`/$ssh.ij-u$<account>@<address><directory>`, which the SSH Eel of the platform routes. So the IDE has its project in
+the remote container from its first start. The platform opens such a path only on a connection that exists. So the
+bridge connects the IDE to the remote container at the start of the IDE, before a project opens. The IDE gets
+`-Dijent.ssh.backend=openssh`, so that connection runs the launcher.
+
+The programs of the product are not fixtures, and the guest agent places none of them: `air-ide`, `air-session`,
+`air-worktree` and a real ACP agent. Air must bring each of them to the machine of the project itself.
+
+An IDE keeps the place of its project until its context is made again. A run with the flag makes the context again
+when the context does not hold the access of its remote container. A run without the flag makes the context again
+when the context names a remote container. So a change of the flag costs one fresh launch of the IDE, and no run moves
+a project between two machines.
+
+The suite `remote-container-smoke` of the lane `ui` reads the file `remote-container.json`. It then reads
+`/etc/hostname` of the remote container through the path `/$ssh.ij-u$<address>/etc/hostname`. It checks that the
+project of the IDE is in the remote container, and it runs the fake agent there through Eel. Without the file the
+suite aborts its scenario, and the run counts the scenario as skipped.
 
 The remote container lives with the container of its worker. A stop of the worker stops it. A removal of the container
 of the worker removes it too: a recreate, `pool gc` and `pool recycle`. A run without the flag leaves it as it is.

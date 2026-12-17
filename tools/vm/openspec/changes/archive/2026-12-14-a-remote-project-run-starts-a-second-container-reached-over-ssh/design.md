@@ -44,8 +44,11 @@ The contract is in [the worker lease and the warm daemon](../../../../spec/lane-
    so each run with the flag writes the file again. A file needs no value of the runner, so the suite documents stay
    as they are. The access decision states the place and the writer of the file. The document is in
    [remote_container.rs](../../../../crates/avl-wire/src/remote_container.rs).
-9. **A run without the flag removes the file.** The remote container outlives its run, and the file would name it to
-   the next run. A scenario of that run would then use a container that the run did not ask for.
+9. **The IDE of a run without the flag has a context without the file.** The remote container outlives its run, and
+   the file would name it to the next run. A scenario of that run would then use a container that the run did not
+   ask for. The
+   [fixture decision](../2026-12-17-the-guest-agent-puts-the-project-and-the-fake-agent-into-the-remote-container/design.md)
+   states that such a run makes the context again.
 10. **The first scenario reads the host name.** The suite `remote-container-smoke` reads `/etc/hostname` through an
     Eel path. The worker has that file too, with another text, so a read that does not go through Eel fails.
 
@@ -72,6 +75,7 @@ The contract is in [the worker lease and the warm daemon](../../../../spec/lane-
 - The mode works on the Docker engine of the host only. Apple `container` gives each container a VM of its own, and
   nothing measured the network between two of them. A lane on TeamCity has no controller, so it needs another owner
   of the container.
-- The project and the fake agent are not in the remote container yet. The smoke suite proves the link alone.
+- The guest agent puts the project and the fake agent into the remote container, as the fixture decision states.
+  The smoke suite proves the link, the place of the project and a run of the fake agent.
 - The fake `docker` of the tests holds one container. So the tests drive the remote container alone, and only a run
   on a worker proves the pair.

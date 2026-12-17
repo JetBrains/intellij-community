@@ -16,6 +16,14 @@
 //! | `home/.codex/config.toml` | the Codex mock model, when the lane serves it |
 //! | `project/<name>/.git`, `project/<name>-origin.git` | the Git remote of the project, when the lane has a Cloud agent |
 //!
+//! The IDE of a run with a remote container has its project there, and its agents run there ([`Project::Remote`]).
+//! The files that the IDE reads stay in its context, and they name the paths of the remote container: the trusted
+//! path of the project as the IDE names it, the fake agent in `acp.json` and in `control.json`. What an agent process
+//! reads goes into the remote container below the home of its account, at the same relative path as in the home of a
+//! context: the fake agent binary and the Git remote of the project. The context then holds no project directory and
+//! no fake agent, so the IDE cannot run an agent on its own machine by mistake. The launchers of the CLI runtimes and
+//! the Codex configuration are for a project in the context only.
+//!
 //! Before the files, the writer deletes each install of a registry agent of the lane that the context holds: its
 //! directories below `system/acp-agents` and its entry in `installed.json`. Every registry agent of a lane is the fake
 //! agent, and the IDE keeps an install of another version, so an install of an older fake agent would outlive the
@@ -29,7 +37,7 @@
 //! A bare IDE gets the option files, the files of [`BARE_OPTION_FILES`] and the token of the bridge only, see
 //! [`write_bare`].
 //!
-//! Each run also names its remote container in the context, or removes that name, see [`remote`].
+//! The context of the IDE of a run with a remote container also names that remote container, see [`remote`].
 //!
 //! The directory `config/air-ui-test` and its files are private to the account. The runtime in the IDE owns
 //! [`NEXT_START_CONTROL_FILE`], so this writer never writes or deletes it.
@@ -328,45 +336,60 @@ impl LaneContext<'_> {
         })
     }
 
-    /// Writes the context files into the prepared context `paths`, and answers the ports of the lane services.
-    pub(crate) fn write(&self, paths: &IdePrepared) -> Result<ServicePorts, AgentRefusal> {
+    /// Writes the context files into the prepared context `paths` of an IDE with the project `project`, and answers
+    /// the ports of the lane services. The module documentation states what follows the place of the project.
+    pub(crate) fn write(&self, paths: &IdePrepared, project: &mut Project<'_>) -> Result<ServicePorts, AgentRefusal> {
         let ports = self.check()?;
-        let (home, project) = (Path::new(&paths.home_dir), Path::new(&paths.project_dir));
+        let home = Path::new(&paths.home_dir);
+        if self.live.is_some() && matches!(project, Project::Remote { .. }) {
+            return Err(refused(
+                "a live run seeds the home and the project of its IDE on the machine of the IDE, and this run has its project in a \
+                 remote container",
+            ));
+        }
         if self.document.agents.iter().any(|agent| agent.delivery == Delivery::Cloud) {
-            prepare_cloud_remote(&real_path(project)?)?;
+            prepare_cloud_remote(project)?;
         }
         forget_fake_agent_installs(paths, self.document)?;
-        let bridge = write_options_and_token(paths, &self.identity.secret(BRIDGE_TOKEN_PURPOSE))?;
+        let bridge = write_options_and_token(paths, project, &self.identity.secret(BRIDGE_TOKEN_PURPOSE))?;
         write_private(&bridge.join(LANE_SERVICES_FILE), &json_document(&self.lane_services(ports))?)?;
         let control = bridge.join(CONTROL_FILE);
-        match self.control_file(home) {
+        let agent = project.fake_agent(home);
+        match self.control_file(home, &agent) {
             Some(file) => write_private(&control, &json_document(&file)?)?,
             None => remove_file_if_present(&control)?,
         }
-        self.refresh_inputs(home)?;
-        let agent = home.join(FAKE_AGENT);
+        self.refresh_inputs(home, project)?;
         if let Some(acp_json) = self.acp_json(&agent) {
             write_file(&home.join(ACP_JSON), acp_json.as_bytes())?;
         }
-        for runtime in self.runtimes {
-            write_launcher(&Path::new(&paths.bin_dir).join(&runtime.name), &runtime.command, &BTreeMap::new())?;
+        if let Project::Local(project) = project {
+            for runtime in self.runtimes {
+                write_launcher(&Path::new(&paths.bin_dir).join(&runtime.name), &runtime.command, &BTreeMap::new())?;
+            }
+            if let Some(port) = ports.codex {
+                let real_project = real_path(project)?;
+                let config = codex_config(&real_project, port, &self.codex_home_config()?);
+                write_file(&home.join(CODEX_CONFIG), config.as_bytes())?;
+            }
         }
-        if let Some(port) = ports.codex {
-            let real_project = real_path(project)?;
-            let config = codex_config(&real_project, port, &self.codex_home_config()?);
-            write_file(&home.join(CODEX_CONFIG), config.as_bytes())?;
-        }
-        if let Some(live) = self.live {
-            live.seed(paths)?;
+        if let (Some(live), Project::Local(project)) = (self.live, &*project) {
+            live.seed(paths, project)?;
         }
         Ok(ports)
     }
 
-    /// Replaces each copy of a lane input below `home` whose bytes differ from the pushed input, and answers which copies
-    /// it replaced. The copy of the fake agent is executable by the owner.
-    pub(crate) fn refresh_inputs(&self, home: &Path) -> Result<RefreshedInputs, AgentRefusal> {
+    /// Replaces each copy of a lane input whose bytes differ from the pushed input, and answers which copies it
+    /// replaced. The copy of the fake agent is on the machine of `project` and executable by the owner. The copy of the
+    /// jar is below `home`, the home of the context.
+    pub(crate) fn refresh_inputs(&self, home: &Path, project: &mut Project<'_>) -> Result<RefreshedInputs, AgentRefusal> {
+        let agent = project.fake_agent(home);
+        let fake_agent = match project {
+            Project::Local(_) => replace_copy(self.fake_agent, Path::new(&agent), 0o755, "the fake agent")?,
+            Project::Remote { machine, .. } => machine.replace_copy(self.fake_agent, &agent, 0o755, "the fake agent")?,
+        };
         Ok(RefreshedInputs {
-            fake_agent: replace_copy(self.fake_agent, &home.join(FAKE_AGENT), 0o755, "the fake agent")?,
+            fake_agent,
             genui_fixture_jar: replace_copy(
                 self.genui_fixture_jar,
                 &home.join(GENUI_FIXTURE_JAR),
@@ -403,8 +426,8 @@ impl LaneContext<'_> {
     }
 
     /// The control file of the agents that the IDE owns, each with its credential and the one of its terminal sign-in.
-    /// `None` when the IDE owns no agent.
-    fn control_file(&self, home: &Path) -> Option<ControlFile> {
+    /// `agent_binary` is the fake agent on the machine of the project. `None` when the IDE owns no agent.
+    fn control_file(&self, home: &Path, agent_binary: &str) -> Option<ControlFile> {
         let credentials: Vec<Credential> = self
             .document
             .agents
@@ -422,7 +445,7 @@ impl LaneContext<'_> {
         (!credentials.is_empty()).then(|| ControlFile {
             schema_version: SCHEMA_VERSION,
             port: self.identity.control_port(),
-            agent_binary: home.join(FAKE_AGENT).display().to_string(),
+            agent_binary: agent_binary.to_owned(),
             agent_java: self.java.display().to_string(),
             genui_fixture_jar: home.join(GENUI_FIXTURE_JAR).display().to_string(),
             credentials,
@@ -430,9 +453,9 @@ impl LaneContext<'_> {
     }
 
     /// `acp.json` with one `agent_servers` entry for each local agent, in document order, or `None` for a lane without
-    /// one. The token of an entry resolves to the copy of the fake agent binary. A controlled agent also gets the
-    /// control environment of its owner.
-    fn acp_json(&self, agent_binary: &Path) -> Option<String> {
+    /// one. The token of an entry resolves to `agent_binary`, the copy of the fake agent binary on the machine of the
+    /// project. A controlled agent also gets the control environment of its owner.
+    fn acp_json(&self, agent_binary: &str) -> Option<String> {
         let entries: Vec<String> = self
             .document
             .agents
@@ -440,7 +463,7 @@ impl LaneContext<'_> {
             .filter(|agent| agent.delivery == Delivery::Local)
             .filter_map(|agent| Some((agent, agent.config_name.as_deref()?, agent.acp_json.as_ref()?)))
             .map(|(agent, name, entry)| {
-                let resolve = |text: &str| text.replace(FAKE_AGENT_TOKEN, &agent_binary.display().to_string());
+                let resolve = |text: &str| text.replace(FAKE_AGENT_TOKEN, agent_binary);
                 let args: Vec<String> = entry.args.iter().map(|arg| json_string(&resolve(arg))).collect();
                 let env: Vec<String> = entry
                     .env
@@ -466,6 +489,52 @@ impl LaneContext<'_> {
             self.identity.control_environment(&agent.key).into()
         } else {
             Vec::new()
+        }
+    }
+}
+
+/// Where the project of a lane IDE is. Its agents run on the same machine.
+pub(crate) enum Project<'a> {
+    /// A directory of this machine, the machine of the IDE: the project directory of the context.
+    Local(PathBuf),
+    /// The directory `dir` of the remote container of the run.
+    Remote { machine: remote::Machine<'a>, dir: String },
+}
+
+impl Project<'_> {
+    /// The directory of the project as the IDE opens it: a path of this machine, or the path that the IDE routes to
+    /// the remote container.
+    pub(crate) fn ide_dir(&self) -> String {
+        match self {
+            Self::Local(dir) => dir.display().to_string(),
+            Self::Remote { machine, dir } => machine.access().container().ide_path(dir),
+        }
+    }
+
+    /// The fake agent binary on the machine of the project, where `home` is the home of the context: [`FAKE_AGENT`]
+    /// below the home of the account that runs the agent.
+    fn fake_agent(&self, home: &Path) -> String {
+        match self {
+            Self::Local(_) => home.join(FAKE_AGENT).display().to_string(),
+            Self::Remote { machine, .. } => format!("{}/{FAKE_AGENT}", machine.access().home()),
+        }
+    }
+
+    /// The paths of the project that the IDE trusts: for a project of this machine its absolute path and its real
+    /// path, and for a project of a remote container the path that the IDE opens.
+    fn trusted_paths(&self) -> Result<Vec<String>, AgentRefusal> {
+        match self {
+            Self::Local(dir) => {
+                let absolute =
+                    std::path::absolute(dir).map_err(|error| write_failure(format!("cannot resolve {}: {error}", dir.display())))?;
+                let mut trusted = vec![absolute];
+                let real = real_path(dir)?;
+                if !trusted.contains(&real) {
+                    trusted.push(real);
+                }
+                Ok(trusted.iter().map(|path| path.display().to_string()).collect())
+            }
+            Self::Remote { .. } => Ok(vec![self.ide_dir()]),
         }
     }
 }
@@ -562,13 +631,11 @@ fn forget_fake_agent_installs(paths: &IdePrepared, document: &LaneDocument) -> R
     write_file(&file, &bytes)
 }
 
-/// Writes the option files into `options`, and creates `new_projects`, an absolute path. `ide.general.xml` is written only when it is
-/// missing. The trusted paths are the absolute project path and its real path.
 /// Writes the context files of a bare IDE into the prepared context `paths`: the option files, the files of
 /// [`BARE_OPTION_FILES`], and `bridge_token` as the token of the bridge. A bare IDE gets no file of the lane services,
 /// of the control server or of an agent, so its home holds nothing of the machine or of the lane.
-pub(crate) fn write_bare(paths: &IdePrepared, bridge_token: &str) -> Result<(), AgentRefusal> {
-    write_options_and_token(paths, bridge_token)?;
+pub(crate) fn write_bare(paths: &IdePrepared, project: &Project<'_>, bridge_token: &str) -> Result<(), AgentRefusal> {
+    write_options_and_token(paths, project, bridge_token)?;
     let options = Path::new(&paths.config_dir).join(OPTIONS_DIR);
     for (name, text) in BARE_OPTION_FILES {
         write_file(&options.join(name), text.as_bytes())?;
@@ -577,12 +644,12 @@ pub(crate) fn write_bare(paths: &IdePrepared, bridge_token: &str) -> Result<(), 
 }
 
 /// Writes the option files and the token of the bridge, which every lane IDE gets, and answers the private directory
-/// of the bridge files.
-fn write_options_and_token(paths: &IdePrepared, bridge_token: &str) -> Result<PathBuf, AgentRefusal> {
+/// of the bridge files. The IDE trusts the paths of `project`.
+fn write_options_and_token(paths: &IdePrepared, project: &Project<'_>, bridge_token: &str) -> Result<PathBuf, AgentRefusal> {
     let config = Path::new(&paths.config_dir);
     write_option_files(
         &config.join(OPTIONS_DIR),
-        Path::new(&paths.project_dir),
+        &project.trusted_paths()?,
         &Path::new(&paths.context_dir).join(NEW_PROJECTS_DIR),
     )?;
     let bridge = config.join(BRIDGE_DIR);
@@ -591,23 +658,14 @@ fn write_options_and_token(paths: &IdePrepared, bridge_token: &str) -> Result<Pa
     Ok(bridge)
 }
 
-fn write_option_files(options: &Path, project: &Path, new_projects: &Path) -> Result<(), AgentRefusal> {
+/// Writes the option files into `options`, and creates `new_projects`, an absolute path. `ide.general.xml` is written
+/// only when it is missing. The IDE trusts each path of `trusted`.
+fn write_option_files(options: &Path, trusted: &[String], new_projects: &Path) -> Result<(), AgentRefusal> {
     create_dirs(options)?;
     create_dirs(new_projects)?;
-    let absolute = std::path::absolute(project).map_err(|error| write_failure(format!("cannot resolve {}: {error}", project.display())))?;
-    let mut trusted = vec![absolute];
-    let real = real_path(project)?;
-    if !trusted.contains(&real) {
-        trusted.push(real);
-    }
     let entries: String = trusted
         .iter()
-        .map(|path| {
-            format!(
-                "        <entry key=\"{}\" value=\"true\" />\n",
-                xml_attribute(&path.display().to_string())
-            )
-        })
+        .map(|path| format!("        <entry key=\"{}\" value=\"true\" />\n", xml_attribute(path)))
         .collect();
     let default_project = xml_attribute(&new_projects.display().to_string());
     for (name, template) in OPTION_FILE_TEMPLATES {
@@ -665,21 +723,58 @@ fn codex_config(project: &Path, port: u16, home_config: &str) -> String {
 /// Makes `project` a Git repository with one commit on [CLOUD_BRANCH], and gives it the `origin` `<name>-origin.git`
 /// beside it: a bare repository that holds the commit. A Cloud launch reads the URL and the remote branch from Git, and
 /// `git ls-remote` proves the branch. The emulated spawner never clones the URL, so the bare repository is the whole
-/// remote. A project that is a repository already stays.
-fn prepare_cloud_remote(project: &Path) -> Result<(), AgentRefusal> {
-    if project.join(".git").symlink_metadata().is_ok() {
-        return Ok(());
-    }
-    let name = project.file_name().unwrap_or_default().to_string_lossy();
-    let origin = project.with_file_name(format!("{name}-origin.git"));
+/// remote. A project that is a repository already stays. The `git` of the machine of the project makes both
+/// repositories, so the project of a remote container gets them there.
+fn prepare_cloud_remote(project: &mut Project<'_>) -> Result<(), AgentRefusal> {
+    let directory = match project {
+        Project::Local(dir) => real_path(dir)?,
+        Project::Remote { dir, .. } => PathBuf::from(&*dir),
+    };
+    let name = directory.file_name().unwrap_or_default().to_string_lossy();
+    let origin = directory.with_file_name(format!("{name}-origin.git"));
     let branch = format!("--initial-branch={CLOUD_BRANCH}");
-    git(project, &["init", &branch])?;
-    git(project, &["add", "--all"])?;
-    git(project, &["commit", "--message", "Initial commit"])?;
-    create_dirs(&origin)?;
-    git(&origin, &["init", "--bare", &branch])?;
-    git(project, &["remote", "add", "origin", &origin.display().to_string()])?;
-    git(project, &["push", "--set-upstream", "origin", CLOUD_BRANCH])
+    let origin_text = origin.display().to_string();
+    let steps: [(&Path, &[&str]); 6] = [
+        (&directory, &["init", &branch]),
+        (&directory, &["add", "--all"]),
+        (&directory, &["commit", "--message", "Initial commit"]),
+        (&origin, &["init", "--bare", &branch]),
+        (&directory, &["remote", "add", "origin", &origin_text]),
+        (&directory, &["push", "--set-upstream", "origin", CLOUD_BRANCH]),
+    ];
+    match project {
+        Project::Local(_) => {
+            if directory.join(".git").symlink_metadata().is_ok() {
+                return Ok(());
+            }
+            create_dirs(&origin)?;
+            steps.iter().try_for_each(|(directory, arguments)| git(directory, arguments))
+        }
+        Project::Remote { machine, .. } => {
+            let quoted = |path: &Path| shell_quote(&path.display().to_string());
+            let commands: Vec<String> = steps
+                .iter()
+                .map(|(directory, arguments)| {
+                    let words: Vec<String> = CLOUD_GIT_CONFIG
+                        .iter()
+                        .chain(arguments.iter())
+                        .map(|word| shell_quote(word))
+                        .collect();
+                    format!("git -C {} {}", quoted(directory), words.join(" "))
+                })
+                .collect();
+            machine.run(
+                &format!("make the Git remote of the project {}", directory.display()),
+                &format!(
+                    "set -e; [ ! -e {}/.git ] || exit 0; export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null; mkdir -p {}; {}",
+                    quoted(&directory),
+                    quoted(&origin),
+                    commands.join("; ")
+                ),
+                &[],
+            )
+        }
+    }
 }
 
 /// Runs `git` with `arguments` in `directory`, with [CLOUD_GIT_CONFIG]. It reads no global and no system configuration,

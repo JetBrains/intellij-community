@@ -4,8 +4,10 @@
 //! The steps, in order: refuse a context document that [`ide::validate_ide_context`] refuses, and a context with a live
 //! IDE run. With `fresh`, delete what a preparation and a launch write: `config`, `system`, `plugins`, the project,
 //! `home`, `bin`, the argument file and the launch record. The log directories, the run directories and `active.json`
-//! of earlier runs stay. Create `config`, `system`, `plugins`, `project`, `home` and `bin`, each private. Write
-//! `config/disabled_plugins.txt`. Unpack the project archive when the project is not there yet. Answer the paths.
+//! of earlier runs stay. Create `config`, `system`, `plugins`, `home` and `bin`, each private. Write
+//! `config/disabled_plugins.txt`. For a context document with a project, create `project`, and unpack the project
+//! archive when the project is not there yet. A context document without a project gets no project directory: its
+//! project is on another machine, and the caller puts it there. Answer the paths.
 
 use std::fs::{self, File};
 use std::io;
@@ -54,20 +56,25 @@ pub(crate) fn prepare(system: &dyn System, document: &IdeContext) -> Result<IdeP
     let paths = PreparePaths::new(document);
     require_free_slot(system, Path::new(&paths.context.dir))?;
     if document.fresh {
-        remove_prepared(&paths, &document.project)?;
+        remove_prepared(&paths, document.project.as_ref())?;
     }
     for directory in [
         &paths.context.config,
         &paths.context.system,
         &paths.context.plugins,
-        &paths.project,
         &paths.home,
         &paths.bin,
     ] {
         create_private_dirs(CODE_PREPARE_FAILED, Path::new(directory))?;
     }
     write_disabled_plugins(&paths.context.config, &document.disabled_plugin_ids)?;
-    let project_dir = unpack_project(&document.project, &paths.project)?;
+    let project_dir = match &document.project {
+        Some(project) => {
+            create_private_dirs(CODE_PREPARE_FAILED, Path::new(&paths.project))?;
+            Some(unpack_project(project, &paths.project)?)
+        }
+        None => None,
+    };
     Ok(IdePrepared {
         context_dir: paths.context.dir,
         config_dir: paths.context.config,
@@ -80,9 +87,10 @@ pub(crate) fn prepare(system: &dyn System, document: &IdeContext) -> Result<IdeP
 }
 
 /// Deletes what a preparation and a launch write: the data directories, the project with its relocated unpack root,
-/// the home, the `bin` directory, the argument file and the launch record.
-fn remove_prepared(paths: &PreparePaths, project: &ProjectSource) -> Result<(), AgentRefusal> {
-    let relocated = project.relocate_to.iter();
+/// the home, the `bin` directory, the argument file and the launch record. The project directory of the context goes
+/// also when `project` is `None`, so a context that gets its project on another machine keeps no earlier project.
+fn remove_prepared(paths: &PreparePaths, project: Option<&ProjectSource>) -> Result<(), AgentRefusal> {
+    let relocated = project.and_then(|project| project.relocate_to.as_ref()).into_iter();
     for directory in [
         &paths.context.config,
         &paths.context.system,

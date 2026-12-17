@@ -24,7 +24,7 @@ fn a_fresh_preparation_lays_out_the_context() {
             config_dir: format!("{context}/config"),
             system_dir: format!("{context}/system"),
             plugins_dir: format!("{context}/plugins"),
-            project_dir: format!("{context}/project/BookmarksTestProject"),
+            project_dir: Some(format!("{context}/project/BookmarksTestProject")),
             home_dir: format!("{context}/home"),
             bin_dir: format!("{context}/bin"),
         }
@@ -40,7 +40,7 @@ fn a_fresh_preparation_lays_out_the_context() {
         assert_eq!(mode(directory), 0o700, "{directory}");
     }
     assert_eq!(
-        fs::read_to_string(format!("{}/src/Main.java", answer.project_dir)).unwrap(),
+        fs::read_to_string(format!("{}/src/Main.java", answer.project_dir.as_deref().unwrap())).unwrap(),
         "class Main {}\n"
     );
     assert_eq!(
@@ -59,7 +59,7 @@ fn a_fresh_preparation_lays_out_the_context() {
 fn a_relaunch_keeps_the_project_and_a_fresh_preparation_unpacks_it_again() {
     let fixture = Fixture::new();
     let paths = prepared(&fixture.context_document(true));
-    let edit = format!("{}/edited.txt", paths.project_dir);
+    let edit = format!("{}/edited.txt", paths.project_dir.as_deref().unwrap());
     fs::write(&edit, "kept").unwrap();
     let seeded_home = format!("{}/.codex/config.toml", paths.home_dir);
     let launcher = format!("{}/claude", paths.bin_dir);
@@ -126,11 +126,12 @@ fn a_fresh_preparation_deletes_a_home_with_a_read_only_directory() {
 fn a_relocated_project_unpacks_into_its_own_root() {
     let fixture = Fixture::new();
     let mut document = fixture.context_document(true);
-    document.project.relocate_to = Some(fixture.text("live/project"));
+    document.project.as_mut().unwrap().relocate_to = Some(fixture.text("live/project"));
     fs::create_dir_all(fixture.path("live/project/stale")).unwrap();
     let answer = prepared(&document);
-    assert_eq!(answer.project_dir, fixture.text("live/project/BookmarksTestProject"));
-    assert!(Path::new(&answer.project_dir).join("src/Main.java").is_file());
+    let project_dir = answer.project_dir.unwrap();
+    assert_eq!(project_dir, fixture.text("live/project/BookmarksTestProject"));
+    assert!(Path::new(&project_dir).join("src/Main.java").is_file());
     assert!(!fixture.path("live/project/stale").exists());
     assert!(!fixture.path("ide/key-1/project/BookmarksTestProject").exists());
 }
@@ -156,7 +157,7 @@ fn a_context_document_that_the_preparation_cannot_act_on_is_refused() {
         );
     }
     let mut document = fixture.context_document(true);
-    document.project.archive_root = "../outside".to_owned();
+    document.project.as_mut().unwrap().archive_root = "../outside".to_owned();
     let refusal = prepare(&LiveSystem, &document).unwrap_err();
     assert!(refusal.message.contains("project.archiveRoot"), "{}", refusal.message);
     assert!(!fixture.context().exists(), "a refused preparation laid out its context");
@@ -166,7 +167,7 @@ fn a_context_document_that_the_preparation_cannot_act_on_is_refused() {
 fn an_archive_without_the_project_directory_is_refused() {
     let fixture = Fixture::new();
     let mut document = fixture.context_document(true);
-    document.project.archive_root = "OtherProject".to_owned();
+    document.project.as_mut().unwrap().archive_root = "OtherProject".to_owned();
     let refusal = prepare(&LiveSystem, &document).unwrap_err();
     assert_eq!(
         (refusal.code.as_ref(), refusal.exit),

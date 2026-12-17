@@ -29,7 +29,19 @@ fn the_file_is_one_json_line_with_the_address_and_the_host_name() {
 #[test]
 fn the_file_is_below_the_config_directory_of_the_ide() {
     assert_eq!(FILE, "air-ui-test/remote-container.json");
-    assert_eq!(DRIVEN_PROJECT_MARKER_FILE, "air-ui-test/remote-driven-project.json");
+}
+
+// The lane IDE opens the project by this path, and the agent runs in the directory behind it.
+#[test]
+fn the_project_of_a_context_is_below_the_home_of_the_account_and_the_ide_names_it_through_the_ssh_eel() {
+    let access = access();
+    assert_eq!(access.home(), "/home/agent");
+    let root = access.project_root("air-ui-0123456789abcdef");
+    assert_eq!(root, "/home/agent/air-lane-project/air-ui-0123456789abcdef");
+    assert_eq!(
+        access.container().ide_path(&format!("{root}/plain-project")),
+        "/$ssh.ij-u$agent@172.17.0.3/home/agent/air-lane-project/air-ui-0123456789abcdef/plain-project"
+    );
 }
 
 #[test]

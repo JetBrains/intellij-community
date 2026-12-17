@@ -131,7 +131,10 @@ pub struct IdeContext {
     /// directories of earlier launches stay, and `ide-gc` trims them. The caller sets it on the first call for a new
     /// context only.
     pub fresh: bool,
-    pub project: ProjectSource,
+    /// The project that the preparation unpacks on this machine. A context whose project is on another machine has
+    /// none: its caller puts the project there, and the launch names it with `remoteProject`.
+    #[serde(default, deserialize_with = "crate::json::non_null", skip_serializing_if = "Option::is_none")]
+    pub project: Option<ProjectSource>,
     #[serde(default)]
     pub disabled_plugin_ids: Vec<String>,
 }
@@ -158,8 +161,10 @@ pub struct IdePrepared {
     pub config_dir: String,
     pub system_dir: String,
     pub plugins_dir: String,
-    /// The directory that the IDE opens: the unpack root joined with `archiveRoot`.
-    pub project_dir: String,
+    /// The directory that the IDE opens: the unpack root joined with `archiveRoot`. Absent for a context without a
+    /// project.
+    #[serde(default, deserialize_with = "crate::json::non_null", skip_serializing_if = "Option::is_none")]
+    pub project_dir: Option<String>,
     /// [`HOME_DIR`] of the context.
     pub home_dir: String,
     /// [`BIN_DIR`] of the context.
@@ -190,7 +195,8 @@ pub struct IdeLaunch {
     /// document.
     #[serde(default)]
     pub properties: BTreeMap<String, String>,
-    /// The directory that the IDE opens, as [`IdePrepared`] answered it. An absolute guest path.
+    /// The directory that the IDE opens. An absolute guest path, as [`IdePrepared`] answered it. With `remote_project`
+    /// it is an absolute path of another machine, in the form that the IDE routes to that machine.
     pub project_dir: String,
     /// The name of this launch. See [`is_launch_name`].
     pub launch_name: String,
@@ -198,10 +204,10 @@ pub struct IdeLaunch {
     /// record names the same digest. Empty means no identity, which no `--keep-product` matches.
     #[serde(default)]
     pub product_digest: String,
-    /// When true, the launch omits `project_dir` from the IDE command line so the IDE reopens the projects that were
-    /// open before a restart. `project_dir` still names the prepared project directory of the context.
+    /// Whether `project_dir` is a directory of another machine. The launch then does not look for the directory on
+    /// this machine.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub reopen_last_projects: bool,
+    pub remote_project: bool,
 }
 
 /// What a launch answers: the log directory and the argument file of the launch, and the state of its run.
@@ -301,7 +307,9 @@ pub fn validate_ide_context(document: &IdeContext) -> Result<(), IdeDocumentErro
         &document.ide_root,
         &document.launch_key,
     )?;
-    validate_project(&document.project)?;
+    if let Some(project) = &document.project {
+        validate_project(project)?;
+    }
     for id in &document.disabled_plugin_ids {
         if id.trim().is_empty() || id.contains(['\n', '\r']) {
             return Err(refuse(format!("{id:?} is not a plugin id")));

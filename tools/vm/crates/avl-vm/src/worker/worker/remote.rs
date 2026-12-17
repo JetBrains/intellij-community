@@ -6,9 +6,11 @@
 //! run request. The guest agent writes the SSH files of the access into the context of each IDE it launches, logs
 //! into the remote container, and then names the remote container in the file `remote_container::FILE` of that
 //! context. So the controller writes no file into the worker, and the home of the worker account holds no SSH file.
+//! The guest agent also puts the project of that IDE and the fake agent into the remote container, so the controller
+//! copies nothing into it.
 //!
-//! A run without `--remote-project` sends no access, and the guest agent then removes those files from the context.
-//! It keeps the SSH files for one more run while the IDE still has its project in the remote container.
+//! A run without `--remote-project` sends no access. The guest agent then makes the context of an IDE again when that
+//! context names a remote container, so the IDE of such a run has its project on the machine of the IDE.
 
 use avl_base::Refusal;
 use avl_host_sys::Ctx;

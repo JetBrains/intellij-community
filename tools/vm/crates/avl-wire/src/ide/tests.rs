@@ -85,20 +85,36 @@ fn a_launch_key_is_one_plain_path_component() {
 fn both_documents_round_trip_at_version_2() {
     assert_eq!(SCHEMA_VERSION, 2);
     let read = context(&context_document()).unwrap();
-    assert_eq!(read.project.archive_root, "BookmarksTestProject");
-    assert_eq!(read.project.relocate_to, None);
+    let project = read.project.as_ref().unwrap();
+    assert_eq!(project.archive_root, "BookmarksTestProject");
+    assert_eq!(project.relocate_to, None);
     assert_eq!(serde_json::to_value(&read).unwrap(), context_document());
 
     let read = launch(&launch_document()).unwrap();
     assert_eq!(read.properties["air.ui.test.http.port"], "17000");
-    assert!(!read.reopen_last_projects);
+    assert!(!read.remote_project);
     assert_eq!(serde_json::to_value(&read).unwrap(), launch_document());
+}
 
-    let mut reopen = launch_document();
-    reopen.as_object_mut().unwrap().insert("reopenLastProjects".to_owned(), json!(true));
-    let read_reopen = launch(&reopen).unwrap();
-    assert!(read_reopen.reopen_last_projects);
-    assert_eq!(serde_json::to_value(&read_reopen).unwrap(), reopen);
+// A context whose project is on another machine names no project, and its launch names the directory of that machine.
+#[test]
+fn a_context_without_a_project_and_a_launch_on_a_remote_project_round_trip() {
+    let mut document = context_document();
+    document.as_object_mut().unwrap().remove("project");
+    let read = context(&document).unwrap();
+    assert_eq!(read.project, None);
+    assert_eq!(serde_json::to_value(&read).unwrap(), document);
+
+    let mut remote = launch_document();
+    let object = remote.as_object_mut().unwrap();
+    object.insert(
+        "projectDir".to_owned(),
+        json!("/$ssh.ij-u$agent@172.17.0.3/home/agent/air-lane-project/a1b2c3/BookmarksTestProject"),
+    );
+    object.insert("remoteProject".to_owned(), json!(true));
+    let read = launch(&remote).unwrap();
+    assert!(read.remote_project);
+    assert_eq!(serde_json::to_value(&read).unwrap(), remote);
 }
 
 // The fields with a default may be absent.
@@ -146,7 +162,7 @@ fn a_context_document_the_agent_cannot_act_on_is_refused() {
     let mut document = context_document();
     document["project"]["relocateTo"] = json!("/tmp/air-live/project");
     assert_eq!(
-        context(&document).unwrap().project.relocate_to.as_deref(),
+        context(&document).unwrap().project.unwrap().relocate_to.as_deref(),
         Some("/tmp/air-live/project")
     );
 }
