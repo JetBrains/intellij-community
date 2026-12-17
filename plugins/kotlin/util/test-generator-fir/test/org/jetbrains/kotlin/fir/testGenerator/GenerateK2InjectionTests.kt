@@ -3,6 +3,7 @@ package org.jetbrains.kotlin.fir.testGenerator
 
 import org.jetbrains.kotlin.idea.k2.injection.AbstractK2AnnotationInjectionTest
 import org.jetbrains.kotlin.idea.k2.injection.AbstractK2InjectionAnnotationInsertionTest
+import org.jetbrains.kotlin.idea.k2.injection.AbstractK2KDocSectionManipulatorTest
 import org.jetbrains.kotlin.idea.k2.injection.AbstractK2KotlinInMarkdownAnalysisTest
 import org.jetbrains.kotlin.idea.k2.injection.AbstractK2KotlinInMarkdownHighlightingTest
 import org.jetbrains.kotlin.testGenerator.generator.TestGenerator
@@ -22,6 +23,10 @@ fun main() {
 
 internal fun MutableTWorkspace.generateK2InjectionTests() {
     testGroup("injection/k2/tests", category = HIGHLIGHTING) {
+        testClass<AbstractK2KDocSectionManipulatorTest>(junit5 = Junit5Suite()) {
+            model("kDocSectionManipulator", testMethodName = "doTestContentChange")
+        }
+
         testClass<AbstractK2AnnotationInjectionTest>(
             generatedClassName = "org.jetbrains.kotlin.idea.k2.injection.K2KotlinAnnotationInjectionTestGenerated",
             junit5 = Junit5Suite()

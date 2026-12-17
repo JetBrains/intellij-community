@@ -26,4 +26,21 @@ abstract class K2IntentionInInjectionTestGenerated {
             runTest("testData/intentions/injected/specifyType/function.kt")
         }
     }
+
+    @TestApplication
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/intentions-k2/tests")
+    @TestMetadata("testData/intentions/injected/splitDeclaration")
+    class SplitDeclaration : AbstractK2IntentionTest() {
+        @Test
+        @TestMetadata("backticks.kt")
+        fun testBackticks() {
+            runTest("testData/intentions/injected/splitDeclaration/backticks.kt")
+        }
+
+        @Test
+        @TestMetadata("tildes.kt")
+        fun testTildes() {
+            runTest("testData/intentions/injected/splitDeclaration/tildes.kt")
+        }
+    }
 }

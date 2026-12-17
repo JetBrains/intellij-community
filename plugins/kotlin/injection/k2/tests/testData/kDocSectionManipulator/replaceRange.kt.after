@@ -1,0 +1,5 @@
+/**
+ * Inline: `println(43)`.
+ * @return the result
+ */
+fun usage() = Unit

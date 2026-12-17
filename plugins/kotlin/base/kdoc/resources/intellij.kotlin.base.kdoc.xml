@@ -6,4 +6,8 @@
     <module name="intellij.platform.core.impl"/>
   </dependencies>
   <!-- endregion -->
+  <extensions defaultExtensionNs="com.intellij">
+    <lang.elementManipulator forClass="org.jetbrains.kotlin.kdoc.psi.impl.KDocSection"
+                             implementationClass="org.jetbrains.kotlin.idea.kdoc.KDocSectionManipulator"/>
+  </extensions>
 </idea-plugin>

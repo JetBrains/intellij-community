@@ -1,0 +1,11 @@
+// K2_AFTER_ERROR: SYNTAX
+/**
+ * ```kotlin
+ * fun sample(a: Int) {
+ *     val v: Int
+ *     v = a + 1
+ *     println(v)
+ * }
+ * ```
+ */
+fun usage() = Unit

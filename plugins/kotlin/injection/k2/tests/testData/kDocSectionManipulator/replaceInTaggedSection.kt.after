@@ -1,0 +1,9 @@
+/**
+ * A sample.
+ * @constructor
+ * ```kotlin
+ * println(43)
+ * ```
+ * @property value the value
+ */
+class Sample(val value: Int)

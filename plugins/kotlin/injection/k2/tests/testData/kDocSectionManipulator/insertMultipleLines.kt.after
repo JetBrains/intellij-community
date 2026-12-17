@@ -1,0 +1,7 @@
+/**
+ * ```kotlin
+ *     val v: Int
+ *     v = 1
+ * ```
+ */
+fun usage() = Unit
