@@ -62,6 +62,7 @@ jvm_library(
         "//platform/progress/shared:ide-progress",
         "//python/python-pyproject:pyproject",
         "//python/python-exec-service/execService.python",
+        "//python/python-doctest:doctest",
         ":python_codeInsight_provided",
     ],
 )

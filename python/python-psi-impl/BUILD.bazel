@@ -79,6 +79,7 @@ jvm_library(
         "//platform/workspace/jps",
         "//platform/backend/workspace",
         "//python/python-parser:parser",
+        "//python/python-doctest:doctest",
         "//python/python-syntax-core:syntax-core",
         "//python/impl.helperLocator:community-helpersLocator",
         "//libraries/hash4j",

@@ -18,6 +18,7 @@
   <content namespace="jetbrains">
     <module name="intellij.python.parser" loading="embedded"/>
     <module name="intellij.python.ast" loading="embedded"/>
+    <module name="intellij.python.doctest" loading="embedded"/>
     <module name="intellij.python.syntax.core" loading="embedded"/>
     <module name="intellij.python.syntax" loading="embedded"/>
     <module name="intellij.python.syntax.core.frontend"/>

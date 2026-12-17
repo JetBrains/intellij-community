@@ -9,6 +9,7 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module" module-name="intellij.python.parser" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.python.ast" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.python.doctest" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.python.syntax.core" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.python.syntax" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.python.syntax.core.frontend" scope="RUNTIME" />

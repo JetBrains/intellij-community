@@ -3,6 +3,7 @@ package com.jetbrains.python.psi.impl.stubs
 
 import com.intellij.psi.stubs.StubRegistry
 import com.intellij.psi.stubs.StubRegistryExtension
+import com.intellij.python.doctest.PyDoctestParserDefinition
 import com.jetbrains.python.PythonParserDefinition
 import com.jetbrains.python.pyi.PyiParserDefinition
 
@@ -42,5 +43,7 @@ internal class PyStubRegistryExtension : StubRegistryExtension {
                                     PyFileStubSerializer(PythonParserDefinition.PYTHON_FILE, "python.FILE"))
     registry.registerStubSerializer(PyiParserDefinition.PYTHON_STUB_FILE,
                                     PyFileStubSerializer(PyiParserDefinition.PYTHON_STUB_FILE, "PythonStub.FILE"))
+    registry.registerStubSerializer(PyDoctestParserDefinition.PYTHON_DOCTEST_FILE,
+                                    PyFileStubSerializer(PyDoctestParserDefinition.PYTHON_DOCTEST_FILE, "PyDocstring.FILE"))
   }
 }

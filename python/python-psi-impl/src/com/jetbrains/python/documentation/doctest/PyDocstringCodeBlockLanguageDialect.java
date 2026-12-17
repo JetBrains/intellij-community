@@ -11,7 +11,7 @@ import org.jetbrains.annotations.ApiStatus;
 /**
  * This is the language of a plain Python code block in a docstring. An rst {@code code-block}
  * directive or a Markdown fence produces this block. A {@code >>>} doctest is different. See
- * {@link PyDoctestLanguageDialect}. This dialect keeps the quick-edit popup on, because the block
+ * {@link com.intellij.python.doctest.PyDoctestLanguageDialect}. This dialect keeps the quick-edit popup on, because the block
  * has no doctest prompt to strip.
  */
 @ApiStatus.Internal

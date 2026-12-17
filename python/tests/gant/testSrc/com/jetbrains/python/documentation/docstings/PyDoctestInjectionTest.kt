@@ -17,7 +17,7 @@ import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.documentation.doctest.PyDocstringCodeBlockLanguageDialect
 import com.jetbrains.python.documentation.doctest.PyDocstringLanguageInjector
 import com.jetbrains.python.documentation.doctest.PyDoctestExamples
-import com.jetbrains.python.documentation.doctest.PyDoctestLanguageDialect
+import com.intellij.python.doctest.PyDoctestLanguageDialect
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.psi.PyFunction
 import org.junit.jupiter.api.Assertions.assertEquals

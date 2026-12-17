@@ -3,7 +3,7 @@ package com.jetbrains.python.codeInsight.typeHints;
 
 import com.intellij.lang.SyntaxTreeBuilder;
 import com.intellij.psi.tree.IElementType;
-import com.jetbrains.python.documentation.doctest.PyDoctestTokenTypes;
+import com.intellij.python.doctest.PyDoctestTokenTypes;
 import com.jetbrains.python.parsing.ExpressionParsing;
 import com.jetbrains.python.parsing.ParsingContext;
 import com.jetbrains.python.parsing.PyParser;

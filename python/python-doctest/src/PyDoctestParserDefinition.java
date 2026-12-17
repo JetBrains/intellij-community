@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.jetbrains.python.documentation.doctest;
+package com.intellij.python.doctest;
 
 import com.intellij.lang.PsiParser;
 import com.intellij.lexer.Lexer;
@@ -9,6 +9,7 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.tree.IFileElementType;
 import com.intellij.psi.tree.TokenSet;
 import com.jetbrains.python.PythonParserDefinition;
+import com.jetbrains.python.ast.impl.PyAstFileElementType;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -17,8 +18,7 @@ import org.jetbrains.annotations.NotNull;
  */
 @ApiStatus.Internal
 public final class PyDoctestParserDefinition extends PythonParserDefinition {
-  public static final IFileElementType PYTHON_DOCTEST_FILE = new PyDocstringFileElementType(PyDoctestLanguageDialect
-                                                                                                .getInstance());
+  public static final IFileElementType PYTHON_DOCTEST_FILE = new PyAstFileElementType(PyDoctestLanguageDialect.getInstance());
 
   @Override
   public @NotNull Lexer createLexer(Project project) {
@@ -43,6 +43,6 @@ public final class PyDoctestParserDefinition extends PythonParserDefinition {
 
   @Override
   public @NotNull PsiFile createFile(@NotNull FileViewProvider viewProvider) {
-    return new PyDoctestFile(viewProvider);
+    return PyDoctestPsiElementFactory.getInstance().createFile(viewProvider);
   }
 }

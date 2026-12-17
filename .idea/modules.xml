@@ -2397,6 +2397,7 @@
       <module fileurl="file://$PROJECT_DIR$/python/python-devkit/intellij.python.devkit.iml" filepath="$PROJECT_DIR$/python/python-devkit/intellij.python.devkit.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-devkit/intellij.python.devkit.tests.iml" filepath="$PROJECT_DIR$/python/python-devkit/intellij.python.devkit.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/django/common/intellij.python.django.common.iml" filepath="$PROJECT_DIR$/python/django/common/intellij.python.django.common.iml" />
+      <module fileurl="file://$PROJECT_DIR$/python/python-doctest/intellij.python.doctest.iml" filepath="$PROJECT_DIR$/python/python-doctest/intellij.python.doctest.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-external-index/intellij.python.externalIndex.iml" filepath="$PROJECT_DIR$/python/python-external-index/intellij.python.externalIndex.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/fastapi/common/intellij.python.fastapi.common.iml" filepath="$PROJECT_DIR$/python/fastapi/common/intellij.python.fastapi.common.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-features-trainer/intellij.python.featuresTrainer.iml" filepath="$PROJECT_DIR$/python/python-features-trainer/intellij.python.featuresTrainer.iml" />

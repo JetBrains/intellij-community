@@ -5,7 +5,7 @@ import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.codeInsight.lookup.LookupElementBuilder
 import com.intellij.lang.Language
 import com.jetbrains.python.PythonLanguage
-import com.jetbrains.python.documentation.doctest.PyDoctestLanguageDialect
+import com.intellij.python.doctest.PyDoctestLanguageDialect
 import org.intellij.plugins.markdown.injection.CodeFenceLanguageProvider
 import java.util.Locale
 

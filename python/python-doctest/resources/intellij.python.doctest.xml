@@ -1,0 +1,22 @@
+<idea-plugin visibility="public">
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <module name="intellij.platform.analysis"/>
+    <module name="intellij.platform.codeStyle"/>
+    <module name="intellij.platform.codeStyle.impl"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.core.impl"/>
+    <module name="intellij.python.ast"/>
+    <module name="intellij.python.parser"/>
+  </dependencies>
+  <!-- endregion -->
+  <extensions defaultExtensionNs="com.intellij">
+    <lang.parserDefinition language="Doctest" implementationClass="com.intellij.python.doctest.PyDoctestParserDefinition"/>
+    <lang.formatter language="Doctest" implementationClass="com.intellij.python.doctest.PyDocstringFormattingModelBuilder"/>
+    <applicationService serviceImplementation="com.intellij.python.doctest.PyDoctestPsiElementFactory"
+                        open="true"/>
+  </extensions>
+  <extensions defaultExtensionNs="Pythonid">
+    <dialectsTokenSetContributor implementation="com.intellij.python.doctest.PyDoctestTokenSetContributor"/>
+  </extensions>
+</idea-plugin>

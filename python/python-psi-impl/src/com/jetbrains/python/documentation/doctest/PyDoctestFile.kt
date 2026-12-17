@@ -4,6 +4,8 @@ package com.jetbrains.python.documentation.doctest
 import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.openapi.fileTypes.FileType
 import com.intellij.psi.FileViewProvider
+import com.intellij.python.doctest.PyDoctestFileType
+import com.intellij.python.doctest.PyDoctestLanguageDialect
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.PyExpressionCodeFragment
 import com.jetbrains.python.psi.impl.PyFileImpl

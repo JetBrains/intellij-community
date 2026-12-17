@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.jetbrains.python.documentation.doctest
+package com.intellij.python.doctest
 
 import com.intellij.formatting.Block
 import com.intellij.formatting.CustomFormattingModelBuilder
@@ -9,10 +9,8 @@ import com.intellij.formatting.Spacing
 import com.intellij.psi.PsiElement
 import com.intellij.psi.formatter.DocumentBasedFormattingModel
 import com.intellij.psi.formatter.common.AbstractBlock
-import org.jetbrains.annotations.ApiStatus
 
-@ApiStatus.Internal
-class PyDocstringFormattingModelBuilder : CustomFormattingModelBuilder {
+internal class PyDocstringFormattingModelBuilder : CustomFormattingModelBuilder {
   override fun isEngagedToFormat(context: PsiElement): Boolean =
     context.containingFile?.language == PyDoctestLanguageDialect.getInstance()
 

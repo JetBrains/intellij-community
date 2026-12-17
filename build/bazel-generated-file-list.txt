@@ -2159,6 +2159,7 @@ python/python-code-insight intellij.python.codeInsight
 python/python-console intellij.python.console
 python/python-copyright intellij.python.copyright
 python/python-devkit intellij.python.devkit intellij.python.devkit.tests
+python/python-doctest intellij.python.doctest
 python/python-exec-service intellij.python.community.execService intellij.python.community.execService.tests
 python/python-exec-service/execService.python intellij.python.community.execService.python
 python/python-exec-service/tests/junit5 intellij.python.community.execService.tests.junit5

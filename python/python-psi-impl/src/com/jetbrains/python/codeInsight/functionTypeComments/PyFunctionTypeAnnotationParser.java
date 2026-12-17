@@ -7,7 +7,7 @@ import com.intellij.psi.tree.IElementType;
 import com.jetbrains.python.PyElementTypes;
 import com.jetbrains.python.PyParsingBundle;
 import com.jetbrains.python.PyTokenTypes;
-import com.jetbrains.python.documentation.doctest.PyDoctestTokenTypes;
+import com.intellij.python.doctest.PyDoctestTokenTypes;
 import com.jetbrains.python.parsing.ExpressionParsing;
 import com.jetbrains.python.parsing.ParsingContext;
 import com.jetbrains.python.parsing.PyParser;

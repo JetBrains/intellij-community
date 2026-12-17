@@ -28,6 +28,7 @@
     <module name="intellij.python.community.execService.python"/>
     <module name="intellij.python.community.impl"/>
     <module name="intellij.python.community.impl.classic"/>
+    <module name="intellij.python.doctest"/>
     <module name="intellij.python.pyproject"/>
   </dependencies>
   <!-- endregion -->

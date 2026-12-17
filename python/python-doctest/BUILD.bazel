@@ -1,0 +1,47 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.python.doctest` start
+content_module_jar(module = ":doctest")
+### auto-generated section `dev intellij.python.doctest` end
+
+### auto-generated section `build intellij.python.doctest` start
+jvm_library(
+    name = "doctest",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.python.doctest",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/analysis-api:analysis",
+        "//platform/code-style-api:codeStyle",
+        "//platform/code-style-impl:codeStyle-impl",
+        "//platform/core-api:core",
+        "//platform/core-impl",
+        "//platform/util",
+        "//python/python-ast:ast",
+        "//python/python-parser:parser",
+    ],
+)
+### auto-generated section `build intellij.python.doctest` end
+
+### auto-generated section `iml intellij.python.doctest` start
+jps_module(
+    name = "intellij.python.doctest",
+    descriptors = ["resources/intellij.python.doctest.xml"],
+    target = "doctest",
+)
+### auto-generated section `iml intellij.python.doctest` end

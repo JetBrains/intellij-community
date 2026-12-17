@@ -17,7 +17,7 @@ import com.jetbrains.python.validation.UnsupportedFeatures
  *
  * An inspection runs only when [PyDocumentationSettings.isInspectDocstring] is on.
  * Syntax and unsupported-feature annotators are always disabled for these code blocks.
- * Doctest fragments ([com.jetbrains.python.documentation.doctest.PyDoctestLanguageDialect]) are handled separately by `PyDoctestVisitorFilter`.
+ * Doctest fragments ([com.intellij.python.doctest.PyDoctestLanguageDialect]) are handled separately by `PyDoctestVisitorFilter`.
  */
 internal class PyDocstringCodeBlockVisitorFilter : PythonVisitorFilter {
   private val disabledAnnotators: Set<Class<*>> = PyInjectedPythonCodeVisitors.disabledAnnotators + setOf(

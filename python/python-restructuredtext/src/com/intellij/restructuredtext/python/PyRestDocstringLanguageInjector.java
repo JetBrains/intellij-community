@@ -8,7 +8,7 @@ import com.intellij.psi.LanguageInjector;
 import com.intellij.psi.PsiLanguageInjectionHost;
 import com.intellij.restructuredtext.psi.RestLine;
 import com.jetbrains.python.documentation.doctest.PyDoctestExamples;
-import com.jetbrains.python.documentation.doctest.PyDoctestLanguageDialect;
+import com.intellij.python.doctest.PyDoctestLanguageDialect;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;

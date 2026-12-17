@@ -25,6 +25,7 @@ import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiLanguageInjectionHost;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.python.doctest.PyDoctestParserDefinition;
 import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -32,7 +33,6 @@ import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.python.PythonTestUtil;
 import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
-import com.jetbrains.python.documentation.doctest.PyDoctestParserDefinition;
 import com.jetbrains.python.fixtures.PyTestFixture;
 import org.junit.jupiter.api.Test;
 
