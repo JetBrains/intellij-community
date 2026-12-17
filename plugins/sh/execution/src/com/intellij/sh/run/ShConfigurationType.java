@@ -22,6 +22,8 @@ public final class ShConfigurationType extends SimpleConfigurationType {
   /**
    * Creates the template with the default values. When {@link ShRunConfigurationNewEditor#isEnabled()},
    * the template has the Command run kind. A new configuration gets the run kind of the template.
+   * The template has no interpreter, because the platform also calls this method to read each stored configuration.
+   * {@link ShRunConfiguration#onNewConfigurationCreated()} gives a new configuration the default shell.
    */
   @Override
   public @NotNull RunConfiguration createTemplateConfiguration(@NotNull Project project) {
@@ -29,8 +31,6 @@ public final class ShConfigurationType extends SimpleConfigurationType {
     if (ShRunConfigurationNewEditor.isEnabled()) {
       configuration.setExecuteScriptFile(false);
     }
-    String defaultShell = EelNioBridgeServiceKt.asNioPath(ShShellDetection.getDefaultShellPathBlocking(project)).toString();
-    configuration.setInterpreterPath(defaultShell);
     String projectPath = project.getBasePath();
     if (projectPath != null) {
       configuration.setScriptWorkingDirectory(projectPath);

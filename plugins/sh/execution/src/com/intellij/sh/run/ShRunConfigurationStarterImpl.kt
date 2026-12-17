@@ -71,7 +71,7 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
    * The configuration is selected according to the run manager's context-selection policy.
    *
    * The read action only reads [file].
-   * The default shell and the creation of a configuration can call the environment of the project, so they run after the read action.
+   * The default shell can call the environment of the project, so it runs after the read action.
    */
   internal suspend fun prepare(file: PsiFile): RunnerAndConfigurationSettings? =
     registrationMutex.withLock {

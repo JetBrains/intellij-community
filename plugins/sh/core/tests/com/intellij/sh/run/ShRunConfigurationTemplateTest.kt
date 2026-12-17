@@ -6,6 +6,7 @@ import com.intellij.execution.RunManager
 import com.intellij.execution.actions.ConfigurationContext
 import com.intellij.execution.actions.RunConfigurationProducer
 import com.intellij.execution.impl.callNewConfigurationCreated
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
@@ -16,6 +17,8 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.psiFileFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
 import com.intellij.testFramework.registerOrReplaceServiceInstance
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -40,6 +43,34 @@ internal class ShRunConfigurationTemplateTest {
   @BeforeEach
   fun setUp() {
     project.registerOrReplaceServiceInstance(ShDefaultShellPathProvider::class.java, defaultShell, disposable)
+  }
+
+  @Test
+  fun `the template has no interpreter and does not ask for the default shell`() {
+    assertThat(createTemplate().interpreterPath).isEmpty()
+    assertThat(defaultShell.calls.get()).isZero()
+  }
+
+  @Test
+  fun `on the EDT, a new configuration gets the default shell, and the terminal is not asked on the EDT`(): Unit = timeoutRunBlocking {
+    val configuration = withContext(Dispatchers.EDT) { createNewConfiguration() }
+
+    assertThat(configuration.interpreterPath).isEqualTo(FAKE_DEFAULT_SHELL)
+    assertThat(defaultShell.callsOnEdt.get()).describedAs("calls of the default shell on the EDT").isZero()
+  }
+
+  @Test
+  fun `a new configuration keeps the interpreter of the template`() {
+    val template = RunManager.getInstance(project).getConfigurationTemplate(factory).configuration as ShRunConfiguration
+    val oldInterpreterPath = template.interpreterPath
+    template.interpreterPath = "/bin/template-shell"
+    try {
+      assertThat(createNewConfiguration().interpreterPath).isEqualTo("/bin/template-shell")
+      assertThat(defaultShell.calls.get()).isZero()
+    }
+    finally {
+      template.interpreterPath = oldInterpreterPath
+    }
   }
 
   @Test

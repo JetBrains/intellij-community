@@ -1416,10 +1416,6 @@ internal class ShRunConfigurationStarterTest {
   @Test
   fun `the gutter reuses a configuration from the context menu until a change of the shebang`(): Unit = timeoutRunBlocking {
     val file = contextShellFixture.get()
-    // The template asks for the default shell, so the test creates it before the read action.
-    withContext(Dispatchers.IO) {
-      RunManager.getInstance(project).getConfigurationTemplate(ShConfigurationType.getInstance())
-    }
     val settings = readAction {
       val context = ConfigurationContext.createEmptyContextForLocation(PsiLocation(file))
       RunConfigurationProducer.EP_NAME.extensionList

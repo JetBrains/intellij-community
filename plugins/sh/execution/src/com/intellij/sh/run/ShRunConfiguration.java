@@ -85,6 +85,18 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
   }
 
   /**
+   * Gives the configuration the default shell when the template has no interpreter.
+   * The Add button of the run configuration dialog calls this method on the EDT, so the lookup shows modal progress.
+   */
+  @Override
+  public void onNewConfigurationCreated() {
+    super.onNewConfigurationCreated();
+    if (myInterpreterPath.isEmpty()) {
+      setInterpreterPath(EelNioBridgeServiceKt.asNioPath(ShShellDetection.getDefaultShellPathBlocking(getProject())).toString());
+    }
+  }
+
+  /**
    * Keeps only the cheap checks on the calling thread. The method can run after each typed character, so it must not touch the
    * file system. {@link AsyncPathVerdictCache} answers the existence question and the executable question, and it reports a problem
    * only for a verdict it already knows.
