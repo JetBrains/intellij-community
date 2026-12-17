@@ -155,10 +155,12 @@ The model builds the presentation and sends it to the user interface:
 - A `recentFiles.presentationContributor` extension may supply the path text. The first non-null answer wins.
 - The model must build a presentation when no extension supplies the path text. The path text is then empty.
 - The model must compute the problem mark itself. It needs the daemon only, and every product ships the daemon.
-- The `backend` module must register the extension for the path text.
+- The `backend` module must register an extension for the path text.
   It needs the file name index, and a light session has no index.
+- A product may register another extension after the extension of the `backend` module.
+  Such an extension needs no index, so it also answers in a light session. JetBrains Light registers one.
 
-Rules for the path text:
+Rules for the path text of the `backend` extension:
 
 - The path text must appear only when the project holds another file with the same name.
 - The path text must be empty while the project is in dumb mode.
@@ -352,8 +354,8 @@ The contract carries four events:
 
 - The model must answer `false` to a request when it cannot resolve the project.
 - A dropped connection must not stop the user interface. It must subscribe again.
-- A light session shows no path text, because the session has no file name index.
-  Every other field of the row stays correct.
+- A light session gets no path text from the `backend` extension, because the session has no file name index.
+  The row then shows the path text of another extension, or none. Every other field of the row stays correct.
 - The popup must omit invalid files and files that the user removed.
 - The model must stay inactive in a unit test, unless the test starts the model itself.
   The virtual file system listener and the daemon listener do nothing in a test.

@@ -65,7 +65,7 @@ fun <T> List<T>.withMissingOpenFiles(open: List<T>): List<T> {
 @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
 internal fun createRecentFileViewModel(virtualFile: VirtualFile, project: Project, workspaceOrder: Int? = null): LocalRecentFilePresentation {
   ProgressManager.checkCanceled()
-  // The path text needs the file name index, so only a process with a backend supplies it. A light session shows none.
+  // The row shows no path text when no contributor answers.
   val pathText = RecentFilePresentationContributor.EP_NAME.extensionList
                    .firstNotNullOfOrNull { it.getPathText(project, virtualFile) } ?: ""
 

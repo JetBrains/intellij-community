@@ -234,8 +234,9 @@ The `frontend` descriptor keeps its content. Only the generated dependency list 
 
 - The popups show no change in the monolith, the frontend, and the backend modes.
 - A light session shows the history, the problem mark, the icon, and the colours of each file.
-- A light session shows an empty path text, because it has no file name index.
-- After the upgrade to a backend, the path text appears once the backend model answers.
+- A light session gets no path text from the `backend` extension, because it has no file name index.
+  A product may register another extension after it. A light session then shows the path text of that extension.
+- After the upgrade to a backend, the path text of the `backend` extension appears once the backend model answers.
 
 ## Data & Backend
 

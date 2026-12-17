@@ -8,17 +8,16 @@ import com.intellij.util.concurrency.annotations.RequiresReadLock
 import org.jetbrains.annotations.ApiStatus
 
 /**
- * Supplies the part of the presentation of a recent file that needs the file name index.
+ * Supplies the path text of a recent file.
  *
- * The recent files model builds every other field itself, so it works without a contributor. The backend module
- * registers the one contributor of the platform: a monolith and a remote development host have the index, and a light
- * session does not, so a light session shows an empty path text.
+ * The recent files model builds every other field itself, so it works without a contributor. The contributor of the
+ * backend module needs the file name index, so it answers only in a process with a backend. A product can register a
+ * contributor that needs no index, as JetBrains Light does.
  */
 @ApiStatus.Internal
 interface RecentFilePresentationContributor {
   /**
-   * Returns the directory that tells [file] apart from another file of the project with the same name,
-   * or null when there is no such file.
+   * Returns the text that tells where [file] is, or null when this contributor has no text for [file].
    */
   @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
   fun getPathText(project: Project, file: VirtualFile): String?
