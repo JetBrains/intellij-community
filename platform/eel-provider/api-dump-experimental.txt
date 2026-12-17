@@ -12,6 +12,9 @@ f:com.intellij.platform.eel.provider.EelProviderProjectUtilKt
 - s:ownsPath(com.intellij.platform.eel.EelMachine,java.nio.file.Path):Z
 - s:toEelApiBlocking(com.intellij.platform.eel.EelDescriptor):com.intellij.platform.eel.EelApi
 - s:toEelApiBlocking(com.intellij.platform.eel.EelMachine,com.intellij.platform.eel.EelDescriptor):com.intellij.platform.eel.EelApi
+*f:com.intellij.platform.eel.provider.utils.EelFileSystemApiBlocking
+- sf:INSTANCE:com.intellij.platform.eel.provider.utils.EelFileSystemApiBlocking
+- sf:createTemporaryFile(com.intellij.platform.eel.EelApi,java.lang.String,java.lang.String,Z):java.nio.file.Path
 *f:com.intellij.platform.eel.provider.utils.EelProjectUtils
 - sf:INSTANCE:com.intellij.platform.eel.provider.utils.EelProjectUtils
 - sf:createTemporaryDirectory(com.intellij.openapi.project.Project):java.nio.file.Path
