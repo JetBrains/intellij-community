@@ -809,6 +809,17 @@ open class IdeStatusBarImpl @Internal constructor(
     }
   }
 
+  /**
+   * Adds [widget] to the left side of the status bar and removes it when [parentDisposable] is disposed.
+   */
+  @RequiresEdt
+  @Internal
+  fun addWidgetToLeft(widget: StatusBarWidget, parentDisposable: Disposable) {
+    addWidget(widget, Position.LEFT, LoadingOrder.ANY)
+    val id = widget.ID()
+    Disposer.register(parentDisposable) { removeWidget(id) }
+  }
+
   @RequiresEdt
   @Internal
   fun addWidget(widget: StatusBarWidget, anchor: LoadingOrder) {
