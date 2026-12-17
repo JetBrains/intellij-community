@@ -1,9 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.projectView.tests
 
-import com.intellij.ide.projectView.impl.ProjectViewToolWindowFactory
+import com.intellij.ide.projectView.impl.isProjectViewSplitAsync
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesProvider
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
 import com.intellij.openapi.wm.ex.ProjectFrameCapability
@@ -16,6 +17,8 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import com.intellij.ide.projectView.impl.ProjectViewToolWindowFactory as LegacyProjectViewToolWindowFactory
+import com.intellij.platform.projectView.frontend.window.ProjectViewToolWindowFactory as SplitProjectViewToolWindowFactory
 
 @TestApplication
 @RunInEdt
@@ -34,7 +37,7 @@ class ProjectViewToolWindowFactoryTest {
     )
 
     runBlocking {
-      assertThat(ProjectViewToolWindowFactory().isApplicableAsync(project)).isFalse()
+      assertThat(createFactory().isApplicableAsync(project)).isFalse()
     }
   }
 
@@ -47,8 +50,15 @@ class ProjectViewToolWindowFactoryTest {
     )
 
     runBlocking {
-      assertThat(ProjectViewToolWindowFactory().isApplicableAsync(project)).isTrue()
+      assertThat(createFactory().isApplicableAsync(project)).isTrue()
     }
+  }
+
+  /**
+   * Creates the factory of the Project tool window for the Project View that the registry enables.
+   */
+  private suspend fun createFactory(): ToolWindowFactory {
+    return if (isProjectViewSplitAsync()) SplitProjectViewToolWindowFactory() else LegacyProjectViewToolWindowFactory()
   }
 
   private fun provider(capabilities: Set<ProjectFrameCapability>): ProjectFrameCapabilitiesProvider {
