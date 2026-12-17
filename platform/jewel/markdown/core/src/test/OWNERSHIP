@@ -1,0 +1,4 @@
+# review-class: ijpl-tests
+/kotlin/**
+/resources/**
+owner 'IJPL Compose'

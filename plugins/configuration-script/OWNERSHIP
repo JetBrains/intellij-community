@@ -1,1 +1,6 @@
 owner 'IJPL'
+
+# review-class: ijpl-tests
+/test/**
+/testJava/**
+owner 'IJPL'

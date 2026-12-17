@@ -1,1 +1,9 @@
 owner 'IJPL'
+
+/src/com/intellij/notification/**
+/src/com/intellij/openapi/ui/**
+/src/com/intellij/openapi/wm/**
+owner 'IJPL UI'
+
+/src/com/intellij/openapi/options/**
+owner 'IJPL Settings'

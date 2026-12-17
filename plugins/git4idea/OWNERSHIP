@@ -1,1 +1,20 @@
 owner 'IJPL Version Control Experience'
+
+# Backported from 'master' branch, community/plugins/git4idea/testSrc/OWNERSHIP, rule "owner 'IJPL Version Control Experience'"
+# Backported from 'master' branch, community/plugins/git4idea/tests/disabled/OWNERSHIP, rule "owner 'IJPL Version Control Experience'"
+/tests/git4idea/**
+# review-class: ijpl-tests
+owner 'IJPL Version Control Experience'
+
+/tests/git4idea/attributes/GitCheckAttrParserTest.java
+/tests/git4idea/branch/GitBranchesTreeTest.kt
+/tests/git4idea/config/GitExecutableDetectorWindowsTest.java
+/tests/git4idea/log/GitSha1Test.kt
+/tests/git4idea/push/GitPushSpecParserTest.java
+/tests/git4idea/repo/GitDataHoldersInitializerTest.kt
+/tests/git4idea/tests/GitConsoleFoldingImplTest.java
+/tests/git4idea/tests/GitStandardProgressAnalyzerTest.java
+/tests/git4idea/tests/GitUtilsTest.java
+/tests/git4idea/tests/GitVersionTest.java
+/tests/git4idea/validators/GitRefNameValidatorTest.java
+owner 'IJPL Version Control Experience'

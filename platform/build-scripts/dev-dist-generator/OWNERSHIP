@@ -1,0 +1,3 @@
+# review-class: self-approve
+# Backported from 'master' branch, community/platform/build-scripts/OWNERSHIP, rule '/dist-generator/**'
+owner 'IJ Build Scripts Maintainers'
