@@ -15,8 +15,6 @@ import java.text.SimpleDateFormat
 import java.util.TimeZone
 
 /**
- * The JUnit 6 replacement of [TaskManagerTestCase].
- *
  * Gives the [TaskManagerImpl] of the project of [projectFixture].
  * Before and after each test, the fixture resets the task manager to the default task and no repositories.
  * After each test, it also stops the connection threads of the Apache Commons HTTP client.

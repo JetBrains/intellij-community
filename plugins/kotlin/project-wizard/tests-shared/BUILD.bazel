@@ -58,7 +58,6 @@ jvm_library(
         "//plugins/gradle/java/testFramework",
         "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
         "//libraries/kotlinc/kotlin-analysis-api-surface:libraries-kotlinc-kotlin-analysis-api-surface",
-        "//libraries/junit4",
         "//platform/core-impl",
         "//plugins/kotlin/jps/util/runtime",
         "//libraries/kotlin/tooling-core:libraries-kotlin-tooling-core",

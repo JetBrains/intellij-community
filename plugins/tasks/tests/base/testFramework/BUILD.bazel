@@ -23,7 +23,6 @@ jvm_library(
         "//platform/lang-api:lang",
         "//plugins/tasks/tasks-api:tasks",
         "//platform/vcs-api:vcs",
-        "//libraries/junit4",
         "//platform/ide-core-impl",
         "//platform/ide-core",
         "//java/testFramework",

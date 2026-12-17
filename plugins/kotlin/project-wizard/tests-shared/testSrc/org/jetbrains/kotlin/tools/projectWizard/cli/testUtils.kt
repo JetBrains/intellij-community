@@ -2,14 +2,13 @@
 
 package org.jetbrains.kotlin.tools.projectWizard.cli
 
-import com.intellij.testFramework.UsefulTestCase
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.tools.projectWizard.core.ExceptionError
 import org.jetbrains.kotlin.tools.projectWizard.core.TaskResult
 import org.jetbrains.kotlin.tools.projectWizard.core.div
 import org.jetbrains.kotlin.tools.projectWizard.core.onFailure
 import org.jetbrains.kotlin.tools.projectWizard.plugins.buildSystem.BuildSystemType
-import org.junit.Assert.fail
+import org.junit.jupiter.api.fail
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.stream.Collectors
@@ -110,6 +109,6 @@ fun TaskResult<Any>.assertSuccess() {
                 throw error.exception
             }
         }
-        UsefulTestCase.fail(errors.joinToString("\n"))
+        fail(errors.joinToString("\n"))
     }
 }
