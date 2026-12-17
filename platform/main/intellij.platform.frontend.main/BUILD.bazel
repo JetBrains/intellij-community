@@ -26,6 +26,7 @@ jvm_library(
         "//platform/remote-topics/frontend",
         "//platform/buildView/frontend",
         "//platform/completion/frontend",
+        "//platform/projectView/frontend",
     ],
 )
 ### auto-generated section `build intellij.platform.frontend.main` end
