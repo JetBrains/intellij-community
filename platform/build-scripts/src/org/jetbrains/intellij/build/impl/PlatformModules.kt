@@ -155,7 +155,6 @@ private fun createPlatformLayout(
     productProperties = productProperties,
     outputProvider = outputProvider,
     bundledPluginModules = { bundledPluginModules },
-    bypassFilter = productProperties.loadAllBundledPluginsWithModularLoader,
   )
 
   addModule(UTIL_RT_JAR, productLayout = productLayout, layout = layout)
