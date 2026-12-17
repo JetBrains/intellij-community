@@ -81,6 +81,7 @@ import java.nio.file.Path
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.CoroutineContext
 import kotlin.io.path.fileSize
@@ -121,6 +122,7 @@ internal class PerformanceWatcherImpl(providedScope: CoroutineScope) : Performan
   @Volatile
   private var lastSampling = System.nanoTime()
   private var currentEdtEventChecker: FreezeCheckerTask? = null
+  private val freezeIds = AtomicLong()
   private val jitWatcher = JitWatcher()
   private val edtUnresponsiveIntervalLazy: RegistryValue by lazy {
     RegistryManager.getInstance().get("performance.watcher.unresponsive.interval.ms")
@@ -492,6 +494,7 @@ internal class PerformanceWatcherImpl(providedScope: CoroutineScope) : Performan
   }
 
   private inner class FreezeCheckerTask(private val taskStart: Long) {
+    private val startedAt = SystemClock.now()
     private val state = AtomicReference<CheckerState>(CheckerState.CHECKING)
 
     fun stop() {
@@ -527,13 +530,14 @@ internal class PerformanceWatcherImpl(providedScope: CoroutineScope) : Performan
       val freezeFolder = "${THREAD_DUMPS_PREFIX}freeze-${formatTime(ZonedDateTime.now())}-${buildName()}"
       val reportDir = logDir.resolve(freezeFolder)
       Files.createDirectories(reportDir)
+      val freeze = FreezeSession(freezeIds.incrementAndGet(), reportDir, startedAt)
 
       try {
         EP_NAME.forEachExtensionSafeAsync {
-          it.uiFreezeStarted(reportDir, coroutineScope)
+          it.uiFreezeStarted(freeze, coroutineScope)
         }
 
-        val dumpTask = PerformanceWatcherSamplingTask(freezeFolder, taskStart)
+        val dumpTask = PerformanceWatcherSamplingTask(freeze, freezeFolder, taskStart)
         publisher?.uiFreezeStarted(reportDir)
 
         return dumpTask
@@ -555,21 +559,25 @@ internal class PerformanceWatcherImpl(providedScope: CoroutineScope) : Performan
         val freezeDir = logDir.resolve(freezeFolder)
 
         EP_NAME.forEachExtensionSafeAsync {
-          it.uiFreezeFinished(durationMs, freezeDir)
+          it.uiFreezeFinished(task.freeze, durationMs)
         }
         publisher?.uiFreezeFinished(durationMs, freezeDir)
 
         val reportDir = postProcessReportFolder(durationMs, task, logDir.resolve(freezeFolder), logDir)
 
         EP_NAME.forEachExtensionSafeAsync {
-          it.uiFreezeRecorded(durationMs, reportDir)
+          it.uiFreezeRecorded(task.freeze, durationMs, reportDir)
         }
       }
     }
   }
 
   @OptIn(DelicateCoroutinesApi::class)
-  inner class PerformanceWatcherSamplingTask(@JvmField val freezeFolder: String, private val taskStart: Long) :
+  inner class PerformanceWatcherSamplingTask(
+    @JvmField val freeze: FreezeSession,
+    @JvmField val freezeFolder: String,
+    private val taskStart: Long,
+  ) :
     SamplingTask(dumpInterval, maxDumpDuration, coroutineScope) {
 
     private val dumpTasks: MutableList<Job> = ContainerUtil.createConcurrentList()
@@ -604,7 +612,7 @@ internal class PerformanceWatcherImpl(providedScope: CoroutineScope) : Performan
         Files.writeString(parent.resolve(DURATION_FILE_NAME), durationInSeconds.toString())
 
         EP_NAME.forEachExtensionSafeAsync {
-          it.dumpedThreads(file, threadDump)
+          it.dumpedThreads(freeze, file, threadDump)
         }
 
         currentCoroutineContext().ensureActive()

@@ -7,7 +7,6 @@ import com.intellij.openapi.application.readActionBlocking
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.util.SystemProperties
-import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 private const val UI_RESPONSE_LOGGING_INTERVAL_MS = 100000
@@ -19,7 +18,7 @@ internal class FusFreezeReporter : FreezeListener {
   private val isDebugEnabled = DebugAttachDetector.isDebugEnabled()
   private val TOLERABLE_UI_LATENCY = SystemProperties.getIntProperty("fus.freeze.tolerable.ui.latency", 100)
 
-  override suspend fun uiFreezeFinished(durationMs: Long, reportDir: Path?) {
+  override suspend fun uiFreezeFinished(freeze: FreezeSession, durationMs: Long) {
     if (!isDebugEnabled) {
       LifecycleUsageTriggerCollector.onFreeze(durationMs)
     }

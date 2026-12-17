@@ -100,7 +100,7 @@ internal class IdeaFreezeReporter : FreezeListener {
     }
   }
 
-  override suspend fun uiFreezeStarted(reportDir: Path, coroutineScope: CoroutineScope) {
+  override suspend fun uiFreezeStarted(freeze: FreezeSession, coroutineScope: CoroutineScope) {
     val telemetry = FreezeReporterTelemetry.start()
     telemetry.freezeDetected()
     if (!DEBUG && DebugAttachDetector.isAttached()) {
@@ -125,11 +125,11 @@ internal class IdeaFreezeReporter : FreezeListener {
     }
 
     freezeTelemetry = telemetry
-    dumpTask = IdeaFreezeSamplingTask(reportDir, maxDumpDuration, coroutineScope)
+    dumpTask = IdeaFreezeSamplingTask(freeze.reportDir, maxDumpDuration, coroutineScope)
   }
 
   @Suppress("BlockingMethodInNonBlockingContext")
-  override suspend fun dumpedThreads(toFile: Path, dump: ThreadDump) {
+  override suspend fun dumpedThreads(freeze: FreezeSession, toFile: Path, dump: ThreadDump) {
     val dumpTask = dumpTask ?: return
 
     currentDumps.add(dump)
@@ -159,12 +159,12 @@ internal class IdeaFreezeReporter : FreezeListener {
     }
   }
 
-  override suspend fun uiFreezeFinished(durationMs: Long, reportDir: Path?) {
+  override suspend fun uiFreezeFinished(freeze: FreezeSession, durationMs: Long) {
     (dumpTask ?: return).stop()
-    reportDir?.let { cleanup(it) }
+    cleanup(freeze.reportDir)
   }
 
-  override suspend fun uiFreezeRecorded(durationMs: Long, reportDir: Path?) {
+  override suspend fun uiFreezeRecorded(freeze: FreezeSession, durationMs: Long, reportDir: Path?) {
     val dumpTask = dumpTask
     if (dumpTask == null) {
       return

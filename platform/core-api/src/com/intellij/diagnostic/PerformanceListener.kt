@@ -5,31 +5,51 @@ import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.ApiStatus.Internal
 import java.nio.file.Path
+import kotlin.time.ComparableTimeMark
+
+/**
+ * One detected UI freeze. The platform passes the same instance to every [FreezeListener] call about this freeze,
+ * so a listener can keep the data of overlapping freezes apart.
+ *
+ * Equality is identity.
+ *
+ * @param id a number unique within the IDE session
+ * @param reportDir the folder that collects the freeze data while the freeze lasts;
+ * [FreezeListener.uiFreezeRecorded] receives the final folder separately
+ * @param startedAt the start of the frozen EDT event
+ */
+@Internal
+class FreezeSession(val id: Long, val reportDir: Path, val startedAt: ComparableTimeMark) {
+  override fun toString(): String = "FreezeSession(#$id, $reportDir)"
+}
 
 /**
  * Plugins must use [com.intellij.openapi.diagnostic.ErrorReportSink] instead.
  */
 @Internal
 interface FreezeListener {
-  suspend fun uiFreezeStarted(reportDir: Path, coroutineScope: CoroutineScope) {
+  /**
+   * Invoked when the EDT has been unresponsive for the freeze threshold. The data folder is [FreezeSession.reportDir].
+   * Freezes may overlap: a new freeze may start before an older one is recorded.
+   */
+  suspend fun uiFreezeStarted(freeze: FreezeSession, coroutineScope: CoroutineScope) {
   }
 
   /**
-   * Invoked after the UI has become responsive again following a [.uiFreezeStarted] event.
+   * Invoked after the UI has become responsive again following a [uiFreezeStarted] event.
+   * The data folder is still [FreezeSession.reportDir]; the final folder is provided in [uiFreezeRecorded].
    *
    * @param durationMs freeze duration in milliseconds
-   * @param reportDir  folder where all freeze report data is collected (maybe temporary,
-   * the final folder will be provided in [.uiFreezeRecorded])
    */
-  suspend fun uiFreezeFinished(durationMs: Long, reportDir: Path?) {}
+  suspend fun uiFreezeFinished(freeze: FreezeSession, durationMs: Long) {}
 
   /**
    * Invoked after the UI has become responsive again and all data is saved into the final report folder location
    *
    * @param durationMs freeze duration in milliseconds
-   * @param reportDir  folder where all freeze report data is collected
+   * @param reportDir  the final folder where all freeze report data is collected
    */
-  suspend fun uiFreezeRecorded(durationMs: Long, reportDir: Path?) {}
+  suspend fun uiFreezeRecorded(freeze: FreezeSession, durationMs: Long, reportDir: Path?) {}
 
   /**
    * Invoked on each UI response sampled every `performance.watcher.sampling.interval.ms` set in the Registry.
@@ -50,9 +70,10 @@ interface FreezeListener {
   )
 
   /**
-   * Invoked after thread state has been dumped to a file.
+   * Invoked after thread state has been dumped to a file during [freeze].
+   * It may arrive after [uiFreezeFinished], but always before [uiFreezeRecorded].
    */
-  suspend fun dumpedThreads(toFile: Path, dump: ThreadDump) {}
+  suspend fun dumpedThreads(freeze: FreezeSession, toFile: Path, dump: ThreadDump) {}
 }
 
 @Deprecated("Use ErrorReportSink instead. Not called by the platform anymore.")
