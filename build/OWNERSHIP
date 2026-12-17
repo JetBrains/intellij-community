@@ -1,3 +1,13 @@
+/bazel_downloader.cfg
+/bazel_scrubbing.cfg
+/bazel_targets_json.bzl
+/intellij_dev.bzl
+/intellij_dev_community.bzl
+/jps_to_bazel_targets_json.bzl
+/jpsModelToBazelCommunityOnly.cmd
+/run_build_target.ps1
+/run_build_target.sh
 /src/**
-/tasks/**
+/test_deps_extension.bzl
+/tests-options.bzl
 owner 'IJ Build Scripts Maintainers'

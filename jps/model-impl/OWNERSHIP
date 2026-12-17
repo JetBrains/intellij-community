@@ -1,0 +1,5 @@
+owner 'IJPL Code Platform'
+
+# review-class: ijpl-tests
+/testSrc/**
+owner 'IJPL Code Platform'

@@ -1,0 +1,6 @@
+owner 'IJPL NLP'
+
+# review-class: ijpl-tests
+/testData/**
+/testSrc/**
+owner 'IJPL NLP'
