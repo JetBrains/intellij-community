@@ -13,6 +13,7 @@ import com.intellij.openapi.project.Project
 import java.util.function.Predicate
 import javax.swing.JComponent
 
+@Suppress("SplitModeApiUsage")
 internal class XRayInlaySettingsConfigurable(val project: Project) : Configurable, SearchableConfigurable, Configurable.NoScroll, Configurable.VariableProjectAppLevel, InlaySettingsConfigurableApi {
 
   private val panel: XRayInlaySettingsPanel by lazy { XRayInlaySettingsPanel(project) }
