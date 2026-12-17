@@ -7,6 +7,7 @@ import com.intellij.platform.distributionContent.DistPlatformJars
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.ProductProperties
+import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
@@ -20,12 +21,14 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * [products] is the discovery, [platformJars] the source-derived platform rows of every product. [pluginJars] derives
  * the plugin population once per extra population, because two readers state two extra sets and a plugin's packing
- * does not depend on which one asked.
+ * does not depend on which one asked. [bundledPluginModulesResolver] computes the bundled plugins of each product once
+ * for the derivation and for its readers.
  */
 @ApiStatus.Internal
 class ProductDerivation internal constructor(
   @JvmField val products: List<DiscoveredProduct>,
   @JvmField val platformJars: DistPlatformJars,
+  @JvmField val bundledPluginModulesResolver: BundledPluginModulesResolver,
   private val outputProvider: ModuleOutputProvider,
 ) {
   /** The products that have a `ProductProperties` class, in discovery order. */
@@ -39,7 +42,13 @@ class ProductDerivation internal constructor(
     val key = java.util.Set.copyOf(extraPopulation)
     return pluginJarsByExtraPopulation.computeIfAbsent(key) {
       lazy {
-        derivePluginJars(products = properties, extraPopulation = key, platformJars = platformJars, outputProvider = outputProvider)
+        derivePluginJars(
+          products = properties,
+          extraPopulation = key,
+          platformJars = platformJars,
+          outputProvider = outputProvider,
+          bundledPluginModulesResolver = bundledPluginModulesResolver,
+        )
       }
     }.value
   }
@@ -55,11 +64,21 @@ class ProductDerivation internal constructor(
 fun deriveProducts(projectRoot: Path, outputProvider: ModuleOutputProvider): ProductDerivation {
   val normalizedRoot = projectRoot.toAbsolutePath().normalize()
   return spanBuilder("derive products").setAttribute("projectRoot", normalizedRoot.toString()).use { span ->
-    val products = discoverAllProducts(projectRoot = normalizedRoot, outputProvider = outputProvider)
+    val bundledPluginModulesResolver = BundledPluginModulesResolver(outputProvider)
+    val products = discoverAllProducts(
+      projectRoot = normalizedRoot,
+      outputProvider = outputProvider,
+      bundledPluginModulesResolver = bundledPluginModulesResolver,
+    )
     span.setAttribute("productCount", products.size.toLong())
     ProductDerivation(
       products = products,
-      platformJars = deriveDistPlatformJars(products = products, outputProvider = outputProvider),
+      platformJars = deriveDistPlatformJars(
+        products = products,
+        outputProvider = outputProvider,
+        bundledPluginModulesResolver = bundledPluginModulesResolver,
+      ),
+      bundledPluginModulesResolver = bundledPluginModulesResolver,
       outputProvider = outputProvider,
     )
   }

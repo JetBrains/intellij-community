@@ -114,7 +114,7 @@ fun createPlatformLayout(
   validateImplicitPlatformModule: Boolean = false,
   useModularLoader: Boolean = false,
   isEmbeddedFrontendEnabled: Boolean = productProperties.embeddedFrontendRootModule != null,
-  bundledPluginModules: List<String> = getBundledPluginModules(productProperties, outputProvider),
+  bundledPluginModules: List<String> = computeBundledPluginModulesForProduct(productProperties, outputProvider),
   markModuleForScrambling: (moduleName: String, isEmbedded: Boolean) -> Boolean = { _, _ -> false },
 ): PlatformLayout {
   return createPlatformLayout(

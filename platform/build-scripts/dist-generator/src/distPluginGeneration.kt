@@ -28,6 +28,7 @@ import org.jetbrains.intellij.build.dev.LayoutAssetPreparation
 import org.jetbrains.intellij.build.dev.LayoutAssetTransform
 import org.jetbrains.intellij.build.dev.devBuildPathIdentity
 import org.jetbrains.intellij.build.dist.JarSourceRecipe
+import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.impl.LibraryEntriesLayoutPatcher
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.SUPPORTED_DISTRIBUTIONS
@@ -842,6 +843,7 @@ private fun requireNoModuleExcludes(layout: PluginLayout) {
 internal fun enumerateGeneratedDistPluginRequests(
   products: List<DiscoveredProduct>,
   outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
   additionalModulesByProduct: Map<String, List<String>>,
   half: DistHalf,
   testPlugins: List<TestPluginSpec>,
@@ -857,6 +859,7 @@ internal fun enumerateGeneratedDistPluginRequests(
     enumerateDistPluginRequests(
       product = product,
       outputProvider = outputProvider,
+      bundledPluginModulesResolver = bundledPluginModulesResolver,
       variants = variants,
       extraPluginModules = half.extraPluginModules(product.name, contextPluginModules) ?: return@flatMap emptyList(),
       testPlugins = testPlugins,

@@ -343,8 +343,8 @@ class BuildContextImpl internal constructor(
   }
 
   private val bundledPluginModulesForModularLoader by lazy {
-    productProperties.rootModuleForModularLoader?.let {
-      getBundledPluginModules(productProperties, outputProvider)
+    productProperties.rootModuleForModularLoader?.let { rootModule ->
+      loadRawProductModules(rootModule, outputProvider).bundledPluginMainModules.map { it.name }
     }
   }
 

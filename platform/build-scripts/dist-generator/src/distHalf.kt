@@ -9,9 +9,9 @@ import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.dev.LayoutAssetSource
 import org.jetbrains.intellij.build.dev.devBuildPathIdentity
+import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.impl.DevPlatformEntryPatch
 import org.jetbrains.intellij.build.impl.PluginLayout
-import org.jetbrains.intellij.build.impl.getBundledPluginModules
 import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
 import java.nio.file.Path
 
@@ -229,7 +229,7 @@ enum class DistUpdatePlugins {
 fun DistHalf.updatePluginModules(
   products: List<DiscoveredProduct>,
   platformJars: DistPlatformJars,
-  outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
 ): Map<String, List<String>> {
   val properties = LinkedHashMap<String, ProductProperties>()
   for (product in products) {
@@ -238,7 +238,7 @@ fun DistHalf.updatePluginModules(
   return updatePluginModules(
     properties = properties,
     publishedRows = publishedRowsByProduct(platformJars),
-    bundledPluginModules = { getBundledPluginModules(it, outputProvider) },
+    bundledPluginModules = bundledPluginModulesResolver::getBundledPluginModules,
   )
 }
 

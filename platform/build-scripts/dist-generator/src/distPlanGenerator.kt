@@ -37,6 +37,7 @@ import org.jetbrains.intellij.build.dev.LayoutAssetSource
 import org.jetbrains.intellij.build.dist.isNativeTreeAsset
 import org.jetbrains.intellij.build.findProductSvgIconInSources
 import org.jetbrains.intellij.build.impl.BazelTargetsInfo
+import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.impl.DevPlatformPatchOwner
 import org.jetbrains.intellij.build.impl.LibraryPackMode
 import org.jetbrains.intellij.build.impl.PlatformLayout
@@ -45,7 +46,6 @@ import org.jetbrains.intellij.build.impl.commonExecutableFilePatterns
 import org.jetbrains.intellij.build.impl.createContentModuleFilter
 import org.jetbrains.intellij.build.impl.createPlatformLayout
 import org.jetbrains.intellij.build.impl.createProductModeContentModuleFilter
-import org.jetbrains.intellij.build.impl.getBundledPluginModules
 import org.jetbrains.intellij.build.impl.getLibNameBySourceFile
 import org.jetbrains.intellij.build.impl.getPluginLayoutsByJpsModuleNames
 import org.jetbrains.intellij.build.impl.isProductContentModuleScrambled
@@ -387,6 +387,7 @@ internal fun computeDistPluginExecutions(
 internal fun computeDistPlan(
   half: DistHalf,
   outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
   products: List<DiscoveredProduct>,
   walk: DescriptorWalk,
   sections: DistBuildSections,
@@ -416,6 +417,7 @@ internal fun computeDistPlan(
       half = half,
       index = index,
       outputProvider = outputProvider,
+      bundledPluginModulesResolver = bundledPluginModulesResolver,
       products = products,
       walk = walk,
       verdicts = verdicts,
@@ -1046,6 +1048,7 @@ internal class DescriptorWalk(
 internal fun walkDescriptors(
   projectRoot: Path,
   outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
   products: List<DiscoveredProduct>,
 ): DescriptorWalk {
   val collector = DescriptorCollector(projectRoot = projectRoot, outputProvider = outputProvider)
@@ -1081,14 +1084,14 @@ internal fun walkDescriptors(
     products.withIndex().toList().mapConcurrent { (index, product) ->
       if (contentByProduct.get(index) == null) return@mapConcurrent null
       val properties = product.properties as? ProductProperties ?: return@mapConcurrent null
-      val bundledPluginModules = getBundledPluginModules(properties, outputProvider)
-      val frontendProperties = properties.embeddedFrontendProperties?.invoke()
+      val bundledPluginModules = bundledPluginModulesResolver.getBundledPluginModules(properties)
+      val frontendProperties = bundledPluginModulesResolver.getEmbeddedFrontendProperties(properties)
       val frontendOnlyPluginModules = if (frontendProperties == null) {
         emptyList()
       }
       else {
         val bundled = bundledPluginModules.toHashSet()
-        getBundledPluginModules(frontendProperties, outputProvider).filterNot { it in bundled }
+        bundledPluginModulesResolver.getBundledPluginModules(frontendProperties).filterNot { it in bundled }
       }
       bundledPluginModules to frontendOnlyPluginModules
     }
@@ -1218,6 +1221,7 @@ private fun collectDescriptorFiles(
   half: DistHalf,
   index: DistBazelIndex,
   outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
   products: List<DiscoveredProduct>,
   walk: DescriptorWalk,
   verdicts: DistToolVerdicts,
@@ -1274,6 +1278,7 @@ private fun collectDescriptorFiles(
       half = half,
       index = index,
       outputProvider = outputProvider,
+      bundledPluginModulesResolver = bundledPluginModulesResolver,
       product = product,
       moduleToSetChain = moduleToSetChain,
       // A module the spec names itself, and not one a module set brought in - that one belongs to the set. The
@@ -1576,6 +1581,7 @@ private fun collectComponentPlan(
   /** The index of the run, which spells a label for a plan package of [half]. Its project root is the root of [half]. */
   index: DistBazelIndex,
   outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
   product: DiscoveredProduct,
   moduleToSetChain: Map<String, List<String>>,
   /** The content modules the product spec names itself, as opposed to the ones a module set contains. */
@@ -1664,6 +1670,7 @@ private fun collectComponentPlan(
   val layout = createPlatformLayout(
     productProperties = properties,
     outputProvider = outputProvider,
+    bundledPluginModules = bundledPluginModulesResolver.getBundledPluginModules(properties),
     markModuleForScrambling = { moduleName, isEmbedded ->
       scramblesInstaller && isProductContentModuleScrambled(
         moduleName = moduleName,
@@ -1944,7 +1951,7 @@ private fun collectComponentPlan(
   // A modular-loader product reads the repository at every start, so its plan carries the component whatever its rows ask.
   val modularLoader = properties.rootModuleForModularLoader != null
   val hasRuntimeModuleRepository = runtimeModuleRepository || modularLoader
-  val frontendProperties = if (!hasRuntimeModuleRepository) null else properties.embeddedFrontendProperties?.invoke()
+  val frontendProperties = if (!hasRuntimeModuleRepository) null else bundledPluginModulesResolver.getEmbeddedFrontendProperties(properties)
   val embeddedFrontend = frontendProperties?.let(embeddedFrontendOf)
   if (hasRuntimeModuleRepository) {
     checkRuntimeModuleRepositoryComponents(
@@ -1952,7 +1959,7 @@ private fun collectComponentPlan(
       properties = properties,
       embeddedFrontend = embeddedFrontend,
       frontendProperties = frontendProperties,
-      outputProvider = outputProvider,
+      bundledPluginModulesResolver = bundledPluginModulesResolver,
       pluginRequests = pluginRequests,
     )
   }
@@ -1972,7 +1979,7 @@ private fun collectComponentPlan(
       zkm = checkNotNull(half.zkm) { "The installer product '${product.name}' scrambles with ZKM, and the ${half.name} half cannot plan a ZKM run" },
       contentModulesToScramble = properties.contentModulesToScramble + scrambledProductModules,
       layout = layout,
-      bundledPluginLayouts = getPluginLayoutsByJpsModuleNames(getBundledPluginModules(properties, outputProvider), properties.productLayout),
+      bundledPluginLayouts = getPluginLayoutsByJpsModuleNames(bundledPluginModulesResolver.getBundledPluginModules(properties), properties.productLayout),
       publishedPluginLayouts = publishedPluginLayouts,
       communityRoot = index.communityRoot,
       projectRoot = index.projectRoot,
@@ -1985,13 +1992,14 @@ private fun collectComponentPlan(
   val launchModel = computeDevProductLaunchModel(
     properties = properties,
     outputProvider = outputProvider,
+    bundledPluginModulesResolver = bundledPluginModulesResolver,
     buildDateInSeconds = PINNED_BUILD_DATE_IN_SECONDS,
     macCustomizer = macCustomizer,
     linuxCustomizer = linuxCustomizer,
     windowsCustomizer = windowsCustomizer,
   )
   val macAppIcons = if (launchModel.macBundle == null) null else macAppIconLabels(checkNotNull(macCustomizer), properties, index)
-  val bundledModules = getBundledPluginModules(properties, outputProvider).toSet()
+  val bundledModules = bundledPluginModulesResolver.getBundledPluginModules(properties).toSet()
   fun copies(declared: List<DistLauncherCopy>?): Map<String, String> {
     return declared.orEmpty()
       .filter { it.bundledModule == null || it.bundledModule in bundledModules }
@@ -2027,6 +2035,7 @@ private fun collectComponentPlan(
         properties = properties,
         project = jpsProject,
         outputProvider = outputProvider,
+        bundledPluginModulesResolver = bundledPluginModulesResolver,
         index = index,
         binder = half.assetBinder,
       )
@@ -2149,14 +2158,14 @@ private fun checkRuntimeModuleRepositoryComponents(
   properties: ProductProperties,
   embeddedFrontend: String?,
   frontendProperties: ProductProperties?,
-  outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
   pluginRequests: List<DistPluginRequest>,
 ) {
-  val bundledPluginModules = getBundledPluginModules(properties, outputProvider)
+  val bundledPluginModules = bundledPluginModulesResolver.getBundledPluginModules(properties)
   checkBundledPluginsHaveComponents(product = product, properties = properties, mainModules = bundledPluginModules, pluginRequests = pluginRequests)
 
   if (frontendProperties != null) {
-    val frontendOnlyPlugins = getBundledPluginModules(frontendProperties, outputProvider).filterNot { it in bundledPluginModules }
+    val frontendOnlyPlugins = bundledPluginModulesResolver.getBundledPluginModules(frontendProperties).filterNot { it in bundledPluginModules }
     checkBundledPluginsHaveComponents(
       product = requireNotNull(embeddedFrontend) { "'$product' embeds a frontend without a split product key" },
       properties = frontendProperties,
@@ -3962,13 +3971,14 @@ private fun thirdPartyLibrariesTable(
   properties: ProductProperties,
   project: JpsProject,
   outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
   index: DistBazelIndex,
   binder: DistAssetBinder,
 ): ThirdPartyLibrariesPlan {
   val moduleNames = layout.includedModules.mapTo(HashSet()) { it.moduleName }
   val licenseEntries = sortedSetOf<String>()
   // The plan also holds the plugins that the product adds or updates, and only the bundled ones are in the installer.
-  val bundledPluginModules = getBundledPluginModules(properties, outputProvider).toHashSet()
+  val bundledPluginModules = bundledPluginModulesResolver.getBundledPluginModules(properties).toHashSet()
   for (plugin in plugins) {
     if (plugin.mainModule !in bundledPluginModules) {
       continue

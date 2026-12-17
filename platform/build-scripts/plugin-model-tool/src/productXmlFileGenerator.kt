@@ -7,7 +7,7 @@ import com.intellij.platform.runtime.product.impl.ProductModeLoadingRules
 import kotlinx.serialization.json.Json
 import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.dev.createProductProperties
-import org.jetbrains.intellij.build.impl.getBundledPluginModules
+import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.mapConcurrent
 import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
 import org.jetbrains.intellij.build.productLayout.discovery.PRODUCT_REGISTRY_PATH
@@ -23,9 +23,14 @@ import java.nio.file.Path
  *
  * @param projectRoot The project root path
  * @param outputProvider Module output provider for creating ProductProperties
+ * @param bundledPluginModulesResolver The resolver of the run that computes the bundled plugins of each product
  * @return List of discovered products with ProductProperties instances
  */
-fun discoverAllProducts(projectRoot: Path, outputProvider: ModuleOutputProvider): List<DiscoveredProduct> {
+fun discoverAllProducts(
+  projectRoot: Path,
+  outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
+): List<DiscoveredProduct> {
   val jsonContent = Files.readString(projectRoot.resolve(PRODUCT_REGISTRY_PATH))
   val productToConfiguration = Json.decodeFromString<ProductConfigurationRegistry>(jsonContent).products
 
@@ -48,7 +53,7 @@ fun discoverAllProducts(projectRoot: Path, outputProvider: ModuleOutputProvider)
         .map { TargetName(it) }
         .toList(),
       coreClassloaderModules = productProperties.productLayout.productImplementationModules.map { TargetName(it) },
-      bundledPluginModules = getBundledPluginModules(productProperties, outputProvider).map(::TargetName),
+      bundledPluginModules = bundledPluginModulesResolver.getBundledPluginModules(productProperties).map(::TargetName),
       productModeId = productProperties.productMode.id,
       productModeExcludedModules = ProductModeLoadingRules.getIncompatibleRootModules(productProperties.productMode)
         .mapTo(LinkedHashSet()) { ContentModuleName(it.name) },

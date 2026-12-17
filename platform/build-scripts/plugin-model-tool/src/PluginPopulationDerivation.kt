@@ -8,18 +8,17 @@ import com.intellij.platform.distributionContent.NonBundledPluginRow
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.ProductProperties
+import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.impl.PluginDescriptorFileCache
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.collectCompatiblePluginsToPublish
 import org.jetbrains.intellij.build.impl.createPlatformLayout
-import org.jetbrains.intellij.build.impl.getBundledPluginModules
 import org.jetbrains.intellij.build.impl.getPluginLayoutsByJpsModuleNames
 import org.jetbrains.intellij.build.mapConcurrent
 import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
 import io.opentelemetry.api.trace.Span
-import org.jetbrains.jps.model.JpsProject
 import java.time.Instant
 import java.util.TreeMap
 import java.util.TreeSet
@@ -38,10 +37,12 @@ val DIST_ON_DEMAND_PLUGIN_MODULES: Set<String> = setOf("intellij.devkit")
 fun deriveDistPlatformJars(
   products: List<DiscoveredProduct>,
   outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
 ): DistPlatformJars {
   return deriveDistPlatformJars(
     products = products.mapNotNull { product -> (product.properties as? ProductProperties)?.let { product.name to it } }.toMap(),
     outputProvider = outputProvider,
+    bundledPluginModulesResolver = bundledPluginModulesResolver,
   )
 }
 
@@ -60,6 +61,7 @@ private const val PRODUCT_DERIVATION_CONCURRENCY = 6
 fun deriveDistPlatformJars(
   products: Map<String, ProductProperties>,
   outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
 ): DistPlatformJars {
   // Every product walks the whole project for a plugin descriptor, and the answer of that walk is the same for each
   // of them. One cache for the derivation turns 22 walks over the file system into one.
@@ -71,6 +73,7 @@ fun deriveDistPlatformJars(
         properties = properties,
         outputProvider = outputProvider,
         descriptorFiles = descriptorFiles,
+        bundledPluginModulesResolver = bundledPluginModulesResolver,
       )
     }
   }
@@ -94,9 +97,10 @@ private fun deriveProductPlatformJars(
   properties: ProductProperties,
   outputProvider: ModuleOutputProvider,
   descriptorFiles: PluginDescriptorFileCache,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
 ): ProductPlatformJars {
   // the bundled plugin list is read once, and the layout and the compatible-plugin walk both take it
-  val bundledPluginModules = getBundledPluginModules(properties, outputProvider)
+  val bundledPluginModules = bundledPluginModulesResolver.getBundledPluginModules(properties)
   val layout = createPlatformLayout(productProperties = properties, outputProvider = outputProvider, bundledPluginModules = bundledPluginModules)
   val rows = derivePlatformJars(product = product, layout = layout, findModule = outputProvider::findRequiredModule)
 
@@ -177,11 +181,12 @@ fun derivePluginPopulation(
   extraPopulation: Set<String>,
   platformJars: DistPlatformJars,
   outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
 ): Set<String> {
   val population = TreeSet<String>()
   for (properties in products) {
     val productLayout = properties.productLayout
-    population.addAll(getBundledPluginModules(properties, outputProvider))
+    population.addAll(bundledPluginModulesResolver.getBundledPluginModules(properties))
     population.addAll(productLayout.pluginModulesToPublish)
   }
   population.addAll(extraPopulation)
@@ -238,6 +243,7 @@ fun derivePluginJars(
   extraPopulation: Set<String>,
   platformJars: DistPlatformJars,
   outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
 ): DerivedPluginJars {
   val layoutsByMainModule = TreeMap<String, MutableList<PluginLayout>>()
   for (properties in products) {
@@ -250,6 +256,7 @@ fun derivePluginJars(
     extraPopulation = extraPopulation,
     platformJars = platformJars,
     outputProvider = outputProvider,
+    bundledPluginModulesResolver = bundledPluginModulesResolver,
   )
 
   val platformMembers = platformJars.platformJars.flatMapTo(HashSet()) { it.members }
@@ -303,7 +310,7 @@ fun derivePluginJars(
   val productPlugins = products.map { properties ->
     DerivedProductPlugins(
       properties = properties,
-      bundledPluginModules = getBundledPluginModules(properties, outputProvider).filterTo(LinkedHashSet()) { it in population },
+      bundledPluginModules = bundledPluginModulesResolver.getBundledPluginModules(properties).filterTo(LinkedHashSet()) { it in population },
     )
   }
   return DerivedPluginJars(plugins = plugins, population = population, products = productPlugins)

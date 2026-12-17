@@ -18,10 +18,11 @@ import org.jetbrains.intellij.build.PLATFORM_LOADER_JAR
 import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.WindowsDistributionCustomizer
 import org.jetbrains.intellij.build.dependencies.DependenciesProperties
+import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.impl.PlatformJarNames.PLATFORM_CORE_NIO_FS
 import org.jetbrains.intellij.build.impl.SnapshotBuildNumber
 import org.jetbrains.intellij.build.impl.copyDeclaredDistFiles
-import org.jetbrains.intellij.build.impl.getBundledPluginModules
+import org.jetbrains.intellij.build.impl.computeBundledPluginModulesForProduct
 import org.jetbrains.intellij.build.impl.hasIcnsForFrontendMacApp
 import org.jetbrains.intellij.build.impl.ideaPropertiesSettingsDir
 import org.jetbrains.intellij.build.impl.macAppIcons
@@ -604,6 +605,7 @@ internal fun productJvmArguments(product: ProductLaunchInputs, bundledRuntimeVer
 fun computeDevProductLaunchModel(
   properties: ProductProperties,
   outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
   buildDateInSeconds: Long,
   macCustomizer: MacDistributionCustomizer?,
   linuxCustomizer: LinuxDistributionCustomizer? = null,
@@ -618,7 +620,7 @@ fun computeDevProductLaunchModel(
       properties = productProperties,
       applicationInfo = applicationInfoOf(productProperties),
       buildNumber = buildNumber,
-      bundledPluginModules = getBundledPluginModules(productProperties, outputProvider),
+      bundledPluginModules = bundledPluginModulesResolver.getBundledPluginModules(productProperties),
       useModularLoader = productProperties.rootModuleForModularLoader != null,
       generateRuntimeModuleRepository = generateRuntimeModuleRepository,
       applicationInfoOf = applicationInfoOf,

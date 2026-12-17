@@ -20,6 +20,7 @@ import org.jetbrains.intellij.build.buildSpan
 import org.jetbrains.intellij.build.dev.DevPluginPreparationRecipe
 import org.jetbrains.intellij.build.dev.DevPluginResourceExclusions
 import org.jetbrains.intellij.build.dist.ReusableJarArtifact
+import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.getPluginLayoutsByJpsModuleNames
 import org.jetbrains.intellij.build.mapConcurrent
@@ -933,6 +934,7 @@ internal class DistSectionInputs private constructor(
      */
     fun compute(
       outputProvider: ModuleOutputProvider,
+      bundledPluginModulesResolver: BundledPluginModulesResolver,
       products: List<DiscoveredProduct>,
       walk: DescriptorWalk,
       derivation: PluginPackingDerivation,
@@ -958,6 +960,7 @@ internal class DistSectionInputs private constructor(
           return enumerateGeneratedDistPluginRequests(
             products = products,
             outputProvider = outputProvider,
+            bundledPluginModulesResolver = bundledPluginModulesResolver,
             additionalModulesByProduct = additionalModulesByProduct,
             half = half,
             testPlugins = testPlugins,

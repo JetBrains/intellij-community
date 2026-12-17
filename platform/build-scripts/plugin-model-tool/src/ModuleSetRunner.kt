@@ -11,6 +11,7 @@ import org.jetbrains.intellij.build.BuildTracer
 import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.buildSpan
 import org.jetbrains.intellij.build.impl.BazelModuleOutputProvider
+import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.impl.JpsModuleOutputProvider
 import org.jetbrains.intellij.build.impl.bazelOutputRoot
 import org.jetbrains.intellij.build.productLayout.CommunityModuleSets
@@ -241,7 +242,7 @@ private fun jsonResponse(
   val allModuleSets = communityModuleSetsWithMeta + ultimateModuleSetsWithMeta
 
   // Discover regular products and add passed test products
-  val regularProducts = discoverAllProducts(projectRoot, outputProvider).asSequence().map {
+  val regularProducts = discoverAllProducts(projectRoot, outputProvider, BundledPluginModulesResolver(outputProvider)).asSequence().map {
     // For test products (properties = null), use "test-product" as source file
     val props = it.properties // Store in local val to enable smart cast
     val sourceFile = if (props == null) {

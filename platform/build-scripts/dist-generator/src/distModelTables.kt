@@ -8,6 +8,7 @@ import com.intellij.platform.distributionContent.DistPlatformJars
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.ProductProperties
+import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
 import java.nio.file.Path
 import java.util.TreeSet
@@ -54,6 +55,7 @@ fun deriveContentPluginPopulation(
   outputProvider: ModuleOutputProvider,
   products: List<DiscoveredProduct>,
   platformTable: DistPlatformJars,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
 ): Set<String> {
   return derivePluginPopulation(
     products = products.mapNotNull { it.properties as? ProductProperties },
@@ -63,6 +65,7 @@ fun deriveContentPluginPopulation(
     ),
     platformJars = platformTable,
     outputProvider = outputProvider,
+    bundledPluginModulesResolver = bundledPluginModulesResolver,
   )
 }
 
@@ -98,6 +101,7 @@ internal fun derivePluginPackings(
       extraPopulation = extraPopulation,
       platformJars = platformRows,
       outputProvider = outputProvider,
+      bundledPluginModulesResolver = derivation.bundledPluginModulesResolver,
     )
     registryLayouts = derivation.products
       .filter { it.name in splitProducts }
@@ -118,6 +122,6 @@ internal fun derivePluginPackings(
     runConfigurations = runConfigurations,
     registryLayouts = registryLayouts,
     contextPluginModules = contextPluginModules,
-    updatePluginModules = half.updatePluginModules(derivation.products, platformRows, outputProvider),
+    updatePluginModules = half.updatePluginModules(derivation.products, platformRows, derivation.bundledPluginModulesResolver),
   )
 }

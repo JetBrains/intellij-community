@@ -15,6 +15,7 @@ import org.jetbrains.intellij.build.buildSpan
 import org.jetbrains.intellij.build.impl.BazelModuleOutputProvider
 import org.jetbrains.intellij.build.impl.BazelModuleOutputProviderState
 import org.jetbrains.intellij.build.impl.BazelTargetsInfo
+import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.productLayout.TestPluginSpec
 import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
 import org.jetbrains.intellij.build.productLayout.model.error.FileDiff
@@ -77,6 +78,7 @@ fun TaskScope.forkDistHalves(
         half = half,
         root = root,
         outputProvider = outputProvider,
+        bundledPluginModulesResolver = productDerivation.bundledPluginModulesResolver,
         products = products,
         derivation = derivationTask.await(),
         verifyPlanUnits = verifyPlanUnits,
@@ -90,6 +92,7 @@ fun TaskScope.forkDistHalves(
     half = half,
     projectRoot = projectRoot,
     outputProvider = outputProvider,
+    bundledPluginModulesResolver = productDerivation.bundledPluginModulesResolver,
     products = products,
     testPlugins = testPlugins,
     verifyPlanUnits = verifyPlanUnits,
@@ -106,6 +109,7 @@ class DistHalvesRun internal constructor(
   /** The monorepo root. */
   private val projectRoot: Path,
   private val outputProvider: ModuleOutputProvider,
+  private val bundledPluginModulesResolver: BundledPluginModulesResolver,
   private val products: List<DiscoveredProduct>,
   private val testPlugins: List<TestPluginSpec>,
   private val verifyPlanUnits: Boolean,
@@ -131,6 +135,7 @@ class DistHalvesRun internal constructor(
         half = half,
         root = half.root(projectRoot),
         outputProvider = outputProvider,
+        bundledPluginModulesResolver = bundledPluginModulesResolver,
         products = products,
         derivation = derivation,
         verifyPlanUnits = verifyPlanUnits,
@@ -212,6 +217,7 @@ internal fun computeDistBazelFiles(
   half: DistHalf,
   root: Path,
   outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
   products: List<DiscoveredProduct>,
   derivation: PluginPackingDerivation,
   verifyPlanUnits: Boolean,
@@ -231,12 +237,14 @@ internal fun computeDistBazelFiles(
     walkDescriptors(
       projectRoot = root,
       outputProvider = outputProvider,
+      bundledPluginModulesResolver = bundledPluginModulesResolver,
       products = products,
     )
   }
   val sections = buildSpan("generate distribution build sections") {
     val inputs = DistSectionInputs.compute(
       outputProvider = outputProvider,
+      bundledPluginModulesResolver = bundledPluginModulesResolver,
       products = products,
       walk = walk,
       derivation = derivation,
@@ -273,6 +281,7 @@ internal fun computeDistBazelFiles(
     computeDistPlan(
       half = half,
       outputProvider = outputProvider,
+      bundledPluginModulesResolver = bundledPluginModulesResolver,
       products = products,
       walk = walk,
       sections = sections,
@@ -447,6 +456,7 @@ internal fun computeCommunityHalf(
     half = half,
     root = communityRoot,
     outputProvider = outputProvider,
+    bundledPluginModulesResolver = derivation.bundledPluginModulesResolver,
     products = derivation.products,
     derivation = packings,
     verifyPlanUnits = verifyPlanUnits,

@@ -9,10 +9,10 @@ import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
 import org.jetbrains.intellij.build.PluginBundlingRestrictions
 import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.dev.devModePluginCandidates
+import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.SUPPORTED_DISTRIBUTIONS
 import org.jetbrains.intellij.build.impl.SupportedDistribution
-import org.jetbrains.intellij.build.impl.getBundledPluginModules
 import org.jetbrains.intellij.build.impl.getPluginLayoutsByJpsModuleNames
 import org.jetbrains.intellij.build.productLayout.TestPluginSpec
 import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
@@ -82,6 +82,7 @@ data class DistPluginRequest(
 internal fun enumerateDistPluginRequests(
   product: DiscoveredProduct,
   outputProvider: ModuleOutputProvider,
+  bundledPluginModulesResolver: BundledPluginModulesResolver,
   variants: List<PluginSymbolicVariant>,
   extraPluginModules: List<String>,
   testPlugins: List<TestPluginSpec>,
@@ -99,7 +100,7 @@ internal fun enumerateDistPluginRequests(
   return enumerateDistPluginRequests(
     product = product.name,
     properties = properties,
-    bundledPluginModules = getBundledPluginModules(properties, outputProvider),
+    bundledPluginModules = bundledPluginModulesResolver.getBundledPluginModules(properties),
     variants = variants,
     additionalModules = additionalModules,
     extraPluginModules = extraPluginModules,

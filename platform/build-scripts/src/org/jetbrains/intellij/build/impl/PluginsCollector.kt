@@ -114,11 +114,40 @@ private fun parseContentModuleInfo(data: ByteArray, locationSource: String?): Co
   )
 }
 
-/** Reads bundled plugins from the product declaration, including modular loader includes. */
+/**
+ * Computes bundled plugins from the product declaration, including modular loader includes.
+ * Inside the build scripts use [BuildContext::getBundledPluginModules] instead. Otherwise, if it's called often, use [BundledPluginModulesResolver] instead to cache the results.
+ */
 @ApiStatus.Internal
-fun getBundledPluginModules(productProperties: ProductProperties, outputProvider: ModuleOutputProvider): List<String> {
+fun computeBundledPluginModulesForProduct(productProperties: ProductProperties, outputProvider: ModuleOutputProvider): List<String> {
   val rootModule = productProperties.rootModuleForModularLoader ?: return productProperties.productLayout.bundledPluginModules
   return loadRawProductModules(rootModule, outputProvider).bundledPluginMainModules.map { it.name }
+}
+
+/**
+ * Computes and caches lists of bundled modules for products.
+ */
+@ApiStatus.Internal
+class BundledPluginModulesResolver(private val outputProvider: ModuleOutputProvider) {
+  private val bundledPluginModulesByProduct = ConcurrentHashMap<ProductProperties, List<String>>()
+  private val embeddedFrontendByProduct = ConcurrentHashMap<ProductProperties, Optional<ProductProperties>>()
+
+  /**
+   * Returns the list of bundled plugins for [productProperties] and caches the result.
+   */
+  fun getBundledPluginModules(productProperties: ProductProperties): List<String> {
+    return bundledPluginModulesByProduct.computeIfAbsent(productProperties) { computeBundledPluginModulesForProduct(it, outputProvider) }
+  }
+
+  /**
+   * Returns the embedded frontend of [productProperties], or `null` when the product has none.
+   * The same instance for each call, so the result can be passed to [getBundledPluginModules] to avoid recomputations.
+   */
+  fun getEmbeddedFrontendProperties(productProperties: ProductProperties): ProductProperties? {
+    return embeddedFrontendByProduct.computeIfAbsent(productProperties) {
+      Optional.ofNullable(it.embeddedFrontendProperties?.invoke())
+    }.orElse(null)
+  }
 }
 
 /**
@@ -194,7 +223,7 @@ fun collectCompatiblePluginsToPublish(
   platformLayout: PlatformLayout,
   productProperties: ProductProperties,
   outputProvider: ModuleOutputProvider,
-  bundledPluginModules: List<String> = getBundledPluginModules(productProperties, outputProvider),
+  bundledPluginModules: List<String> = computeBundledPluginModulesForProduct(productProperties, outputProvider),
   modules: List<JpsModule> = outputProvider.getAllModules(),
   sourceOnly: Boolean = true,
   descriptorFiles: PluginDescriptorFileCache = PluginDescriptorFileCache(outputProvider),

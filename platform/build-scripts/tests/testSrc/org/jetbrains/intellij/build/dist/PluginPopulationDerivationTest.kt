@@ -11,12 +11,13 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.jetbrains.intellij.build.ApplicationInfoProperties
 import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.ProductProperties
+import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.impl.JpsModuleOutputProviderState
 import org.jetbrains.intellij.build.impl.PRODUCT_DESCRIPTOR_META_PATH
 import org.jetbrains.intellij.build.impl.PlatformLayout
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.collectCompatiblePluginsToPublish
-import org.jetbrains.intellij.build.impl.getBundledPluginModules
+import org.jetbrains.intellij.build.impl.computeBundledPluginModulesForProduct
 import org.jetbrains.jps.model.JpsElementFactory
 import org.jetbrains.jps.model.JpsProject
 import org.jetbrains.jps.model.java.JavaResourceRootType
@@ -49,16 +50,17 @@ class PluginPopulationDerivationTest {
       extraPopulation = setOf("demo.extra", "demo.absent"),
       platformJars = platformJars,
       outputProvider = outputProvider,
+      bundledPluginModulesResolver = BundledPluginModulesResolver(outputProvider),
     )
 
-    assertThat(getBundledPluginModules(properties, outputProvider)).containsExactlyInAnyOrder("demo.direct", "demo.inherited")
+    assertThat(computeBundledPluginModulesForProduct(properties, outputProvider)).containsExactlyInAnyOrder("demo.direct", "demo.inherited")
     assertThat(derived.bundledPluginModules(properties)).containsExactlyInAnyOrder("demo.direct", "demo.inherited")
     assertThat(derived.population).containsExactlyInAnyOrder("demo.direct", "demo.inherited", "demo.published", "demo.compatible", "demo.extra")
     assertThat(derived.plugins.map { it.mainModule }).containsExactlyElementsOf(derived.population)
     assertThat(properties.productLayout.bundledPluginModules).containsExactly("demo.legacy")
 
     properties.rootModuleForModularLoader = null
-    assertThat(getBundledPluginModules(properties, outputProvider)).containsExactly("demo.legacy")
+    assertThat(computeBundledPluginModulesForProduct(properties, outputProvider)).containsExactly("demo.legacy")
   }
 
   @Test
@@ -100,7 +102,7 @@ class PluginPopulationDerivationTest {
       productLayout.bundledPluginModules = persistentListOf("demo.legacy")
     }
 
-    assertThatThrownBy { getBundledPluginModules(properties, sourceOnlyProvider(project)) }
+    assertThatThrownBy { computeBundledPluginModulesForProduct(properties, sourceOnlyProvider(project)) }
       .hasMessageContaining("Cannot find product-modules.xml file in demo.root")
   }
 

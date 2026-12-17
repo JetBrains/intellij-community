@@ -15,6 +15,7 @@ import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.classPath.launchBootClassPathJarNames
 import org.jetbrains.intellij.build.classPath.splitDistributionCoreClassPathJarNames
+import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.impl.MAC_APP_TEMPLATE_PATH
 import org.jetbrains.intellij.build.impl.createPlatformLayout
 import org.jetbrains.intellij.build.impl.getOsDistributionBuilder
@@ -142,9 +143,11 @@ fun renderSplitPlatformResources(
     // A dev build context has an empty macOS customizer, so the customizer comes from the product, as a release build
     // context creates it.
     val macCustomizer = context.productProperties.createMacCustomizer(context.paths.projectHome)
+    val bundledPluginModulesResolver = BundledPluginModulesResolver(context.outputProvider)
     val model = computeDevProductLaunchModel(
       properties = context.productProperties,
       outputProvider = context.outputProvider,
+      bundledPluginModulesResolver = bundledPluginModulesResolver,
       buildDateInSeconds = buildDateInSeconds,
       macCustomizer = macCustomizer,
       linuxCustomizer = context.productProperties.createLinuxCustomizer(context.paths.projectHome),

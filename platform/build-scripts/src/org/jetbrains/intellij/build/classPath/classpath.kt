@@ -34,7 +34,7 @@ import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.ProjectLibraryData
 import org.jetbrains.intellij.build.impl.ScopedCachedDescriptorContainer
 import org.jetbrains.intellij.build.impl.filterAndProcessContentModules
-import org.jetbrains.intellij.build.impl.getBundledPluginModules
+import org.jetbrains.intellij.build.impl.computeBundledPluginModulesForProduct
 import org.jetbrains.intellij.build.impl.nameToJarFileName
 import org.jetbrains.intellij.build.impl.projectStructureMapping.CustomAssetEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
@@ -229,7 +229,7 @@ fun launchBootClassPathJarNames(coreClassPathJarNames: Collection<String>, skipN
  */
 @ApiStatus.Internal
 fun bundledPluginsWithIdeaClassloader(productProperties: ProductProperties, outputProvider: ModuleOutputProvider): List<String> {
-  return getBundledPluginModules(productProperties, outputProvider).filter { mainModule ->
+  return computeBundledPluginModulesForProduct(productProperties, outputProvider).filter { mainModule ->
     getEmbeddedContentModulesOfPluginsWithUseIdeaClassloader(
       pluginMainModule = mainModule,
       cacheContainer = null,

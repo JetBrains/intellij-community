@@ -4,6 +4,7 @@ package com.intellij.platform.buildScripts.distGenerator
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.intellij.build.ApplicationInfoProperties
 import org.jetbrains.intellij.build.ProductProperties
+import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.productLayout.ProductContentBuildResult
 import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
 import org.jetbrains.intellij.build.productLayout.discovery.ProductConfiguration
@@ -76,10 +77,12 @@ class DistUnresolvedContentModulesTest {
     val output = ByteArrayOutputStream()
     val original = System.out
     System.setOut(PrintStream(output, true, Charsets.UTF_8))
+    val outputProvider = SourceRootModuleOutputProvider(project)
     val walk = try {
       walkDescriptors(
         projectRoot = projectRoot,
-        outputProvider = SourceRootModuleOutputProvider(project),
+        outputProvider = outputProvider,
+        bundledPluginModulesResolver = BundledPluginModulesResolver(outputProvider),
         products = products.toList(),
       )
     }
