@@ -499,7 +499,7 @@ class UnindexedFilesScanner(
         tracer.spanBuilder("runBlocking in scanning").useWithScope(context = SCANNING_DISPATCHER) {
           providers.forEachConcurrent(SCANNING_PARALLELISM) { provider ->
             try {
-              tracer.spanBuilder("Scanning of ${provider.debugName}").use {
+              tracer.spanBuilder("Scanning of ${provider.debugName}").useWithScope {
                 scanSingleProvider(provider, sessions, indexableFilesDeduplicateFilter, sharedExplanationLogger)
               }
             }
@@ -553,7 +553,7 @@ class UnindexedFilesScanner(
             getFilesToScan(fileScannerVisitors, scanningStatistics, provider, thisProviderDeduplicateFilter)
           }
           PushedFilePropertiesUpdaterImpl.finishVisitors(fileScannerVisitors)
-          tracer.spanBuilder("Scanning gathered files").use { span ->
+          tracer.spanBuilder("Scanning gathered files").useWithScope { span ->
             scanFiles(provider, scanningStatistics, sharedExplanationLogger, files, span)
           }
         }
