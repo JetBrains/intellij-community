@@ -16,6 +16,7 @@ import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.progress.ProgressManager
+import com.intellij.openapi.project.BaseProjectDirectories.Companion.getBaseDirectories
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.roots.ProjectFileIndex
@@ -34,6 +35,7 @@ import com.intellij.platform.lsp.api.LspServerDescriptor
 import com.intellij.platform.lsp.api.LspServerManager
 import com.intellij.platform.lsp.api.LspServerState
 import com.intellij.platform.lsp.api.LspServerSupportProvider
+import com.intellij.platform.lsp.api.ProjectWideLspClientDescriptor
 import com.intellij.platform.lsp.impl.documentSync.LspOpenedFilesService
 import com.intellij.platform.lsp.impl.features.navigation.LspDynamicFiles
 import com.intellij.platform.lsp.impl.serviceView.LspServiceViewSupport
@@ -42,6 +44,7 @@ import com.intellij.util.EventDispatcher
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.intellij.util.containers.ContainerUtil
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -50,6 +53,7 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.seconds
 
 private val logger = logger<LspClientManagerImpl>()
 
@@ -64,6 +68,9 @@ internal fun getApplicableProviders(project: Project): Sequence<LspIntegrationPr
   TECH_AWARE_INTEGRATION_PROVIDERS.lazySequence(project) + TECH_AWARE_SERVER_SUPPORT_PROVIDERS.lazySequence(project)
 
 private const val MAX_LSP_CLIENTS = 10
+
+/** How long the automatic starts wait for the saved roots of the project, see [awaitProjectRootsRestored]. */
+private val PROJECT_ROOTS_RESTORE_TIMEOUT = 10.seconds
 
 /**
  * The stable identity of a server: the same across sessions, so a restarted client can recognize its predecessor's files.
@@ -100,6 +107,13 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
    */
   private val startJobs = ConcurrentHashMap<Class<out LspIntegrationProvider>, Job>()
 
+  /**
+   * Completes once the saved roots of the project are among its base directories, or after [PROJECT_ROOTS_RESTORE_TIMEOUT], see
+   * [awaitProjectRootsRestored]. Until then, the automatic starts wait: the descriptors made now would miss these roots,
+   * for example a [ProjectWideLspClientDescriptor].
+   */
+  private val projectRootsRestored = CompletableDeferred<Unit>()
+
   @TestOnly
   private val lsp4jServerWrappers = ContainerUtil.createLockFreeCopyOnWriteList<Lsp4jServerWrapper>()
 
@@ -111,6 +125,7 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
     assert(!project.isDefault) { "LspClientManager doesn't make sense for the default project" }
     addExtensionPointListener()
     addWorkspaceModelListener()
+    waitForProjectRoots()
   }
 
   override fun getClients(providerClass: Class<out LspIntegrationProvider>): Collection<LspClientImpl> =
@@ -186,6 +201,7 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
     val providerClass = provider.javaClass
     val requestStamp = startRequestStamp()
     val job = cs.launch(start = CoroutineStart.LAZY) {
+      projectRootsRestored.await()
       val descriptorsToStart = readAction {
         val clients = getClients(providerClass)
         val descriptorsToStart = mutableListOf<LspClientDescriptor>()
@@ -254,6 +270,7 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
 
     val requestStamp = startRequestStamp()
     cs.launch {
+      projectRootsRestored.await()
       val clientsToStart = readAction {
         buildList {
           for (provider in getApplicableProviders(project)) {
@@ -528,6 +545,20 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
       if (changedProject == null || changedProject === project) onProvidersChanged()
     }
   }
+
+  private fun waitForProjectRoots() {
+    cs.launch {
+      if (!awaitProjectRootsRestored(project, PROJECT_ROOTS_RESTORE_TIMEOUT)) {
+        logger.info("The saved roots of ${project.name} are not among its base directories after $PROJECT_ROOTS_RESTORE_TIMEOUT; " +
+                    "the LSP clients start with ${project.getBaseDirectories()}")
+      }
+      projectRootsRestored.complete(Unit)
+      LspOpenedFilesService.getInstance(project).processFilesWaitingForProjectRoots()
+    }
+  }
+
+  /** Whether the saved roots of the project are back, see [projectRootsRestored]. */
+  internal fun areProjectRootsRestored(): Boolean = projectRootsRestored.isCompleted
 
   private fun addWorkspaceModelListener() {
     cs.launch {

@@ -48,15 +48,23 @@ internal class LspOpenedFilesService(private val project: Project) {
     if (!TrustedProjects.isProjectTrusted(project)) return
     if (!LspIntegrationProvider.hasAnyExtensions()) return
 
+    val manager = LspClientManagerImpl.getInstanceImpl(project)
     // captured before any scheduling: a stop that comes after this report must win over the starts it requests
-    val requestStamp = LspClientManagerImpl.getInstanceImpl(project).startRequestStamp()
+    val requestStamp = manager.startRequestStamp()
     // a changed stamp needs a new batch too: the in-flight batch may carry the old stamp, and its starts are stale
     var changed = false
     // LSP servers are external processes: never send the content of files opened in the safe mode to them
     files.asSequence()
       .filter { TrustedFiles.isTrusted(it, project) }
       .forEach { if (openedFilesToHandle.put(it, requestStamp) != requestStamp) changed = true }
-    if (changed) scheduleOpenedFilesProcessing()
+    // the files of a report before the saved project roots are back wait in openedFilesToHandle, see processFilesWaitingForProjectRoots;
+    // the check comes after the put, so that a file put just before the roots come back is not left behind
+    if (changed && manager.areProjectRootsRestored()) scheduleOpenedFilesProcessing()
+  }
+
+  /** Called once the saved project roots are back, see [LspClientManagerImpl]: processes the files that [processOpenedFiles] got before. */
+  fun processFilesWaitingForProjectRoots() {
+    if (openedFilesToHandle.isNotEmpty()) scheduleOpenedFilesProcessing()
   }
 
   private fun scheduleOpenedFilesProcessing() {

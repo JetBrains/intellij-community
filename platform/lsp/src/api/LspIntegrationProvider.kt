@@ -18,6 +18,10 @@ import org.jetbrains.annotations.ApiStatus
  * or framework. In [LSP terminology](https://microsoft.github.io/language-server-protocol/) the IDE is the client, which is why
  * the IDE-side [LspClient] is named after the client rather than the server.
  *
+ * The platform calls [fileOpened] and [projectOpened] once the saved roots of the project are among its base directories, see
+ * [BaseProjectDirectories][com.intellij.openapi.project.BaseProjectDirectories], or after 10 seconds. While a project opens, the calls
+ * wait, so a [ProjectWideLspClientDescriptor] made in them gets its roots.
+ *
  * @see [fileOpened]
  * @see [https://microsoft.github.io/language-server-protocol/](https://microsoft.github.io/language-server-protocol/)
  */
