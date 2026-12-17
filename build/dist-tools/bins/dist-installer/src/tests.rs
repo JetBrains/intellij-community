@@ -1088,3 +1088,56 @@ fn sign_native_jar_signs_mach_o_with_kinds_verification_parity_and_in_place_safe
     assert_eq!(report["signedFiles"], serde_json::json!(["mac/libnative.dylib"]));
     assert!(dev_overlay.is_file());
 }
+
+#[test]
+fn keymap_plugins_writes_six_archives_and_json_report() {
+    let temporary = TempDir::new();
+    let keymaps_dir = temporary.path().join("keymaps");
+    let out_dir = temporary.path().join("out");
+    for name in [
+        "Mac OS X",
+        "Mac OS X 10.5+",
+        "Default for GNOME",
+        "Default for KDE",
+        "Default for XWin",
+        "Emacs",
+        "Sublime Text",
+        "Sublime Text (Mac OS X)",
+    ] {
+        write_file(keymaps_dir.join(format!("{name}.xml")), "<keymap name=\"test\"/>");
+    }
+
+    let (code, report, stderr) = run_json(&[
+        "keymap-plugins".to_owned(),
+        format!("--keymaps={}", keymaps_dir.display()),
+        "--build-number=271.5592.1".to_owned(),
+        format!("--out={}", out_dir.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 0, "stderr={stderr}, report={report}");
+    assert_eq!(stderr, "");
+    assert_eq!(report["ok"], Value::Bool(true));
+    assert_eq!(report["command"], Value::String("keymap-plugins".to_owned()));
+    let plugins = report["plugins"].as_array().unwrap();
+    assert_eq!(plugins.len(), 6);
+    for plugin in plugins {
+        let zip_path = Path::new(plugin["zip"].as_str().unwrap());
+        assert!(zip_path.is_file(), "missing {}", zip_path.display());
+        let xml = plugin["pluginXml"].as_str().unwrap();
+        assert!(xml.contains("<version>271.5592.1</version>"));
+        assert!(xml.contains("since-build=\"271.5592\""));
+    }
+
+    // Build number without a dot is refused in JSON mode.
+    let (code, report, stderr) = run_json(&[
+        "keymap-plugins".to_owned(),
+        format!("--keymaps={}", keymaps_dir.display()),
+        "--build-number=271".to_owned(),
+        format!("--out={}", out_dir.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 1);
+    assert_eq!(stderr, "");
+    assert_eq!(report["ok"], Value::Bool(false));
+    assert!(report["error"].as_str().unwrap().contains("has no dot"));
+}

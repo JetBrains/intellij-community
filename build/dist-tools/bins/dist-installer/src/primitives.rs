@@ -108,6 +108,19 @@ pub(crate) struct HelpPluginSummary {
     pub(crate) plugin_xml: String,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct KeymapPluginOutput {
+    pub(crate) zip: String,
+    pub(crate) plugin_xml: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct KeymapPluginsSummary {
+    pub(crate) plugins: Vec<KeymapPluginOutput>,
+}
+
 pub(crate) enum SignNativeJarTarget {
     Overlay { input: Input, overlay: PathBuf },
     SignedJar { library: PathBuf, out: PathBuf },
@@ -254,6 +267,19 @@ pub(crate) fn help_plugin(request: &HelpPluginRequest) -> Result<HelpPluginSumma
         directory_name: output.directory_name,
         plugin_xml: output.plugin_xml,
     })
+}
+
+pub(crate) fn write_keymap_plugins(keymaps: &Path, build_number: &str, out: &Path) -> Result<KeymapPluginsSummary> {
+    fs::create_dir_all(out).with_context(|| format!("cannot create {}", out.display()))?;
+    let written = pluginrepo::published_plugins::keymaps::write_keymap_plugins(keymaps, build_number, out)?;
+    let plugins = written
+        .into_iter()
+        .map(|plugin| KeymapPluginOutput {
+            zip: out.join(&plugin.file_name).display().to_string(),
+            plugin_xml: plugin.descriptor,
+        })
+        .collect();
+    Ok(KeymapPluginsSummary { plugins })
 }
 
 pub(crate) fn sign_native_jar(request: &SignNativeJarRequest) -> Result<SignNativeJarSummary> {

@@ -33,6 +33,8 @@ const USAGE: &str = "usage: dist-installer <command> [options]
               [--zh-cn-topics=<dir> --zh-cn-search=<dir>] [--expected-directory=<name>] --out=<file>
               [--format=text|json]
                                                   write an offline help plugin zip
+  keymap-plugins --keymaps=<dir> --build-number=<value> --out=<dir> [--format=text|json]
+                                                  write the six keymap plugin zips into --out
   sign-native-jar (--library=<jar> | --candidates=<zip>) (--overlay=<zip> | --out=<jar>)
                   --sign-client=<exe> --sign-options=<file> --sign-credentials=<file>
                   [--kinds=all|mac|windows] [--allow-unsigned] [--signed-files=<list>] [--format=text|json]
@@ -105,6 +107,16 @@ Writes the offline help plugin zip <ProductWithoutSpaces>Help.zip.
   --expected-directory=<name> optional: expected top-level plugin directory name
   --out=<file>                output zip path
   --format=text|json          optional: output format, default text";
+
+const KEYMAP_PLUGINS_USAGE: &str =
+    "usage: dist-installer keymap-plugins --keymaps=<dir> --build-number=<value> --out=<dir> [--format=text|json]
+
+Writes the six keymap plugin zips into --out from the <keymap>.xml files in --keymaps.
+
+  --keymaps=<dir>        directory containing <keymap>.xml files
+  --build-number=<value> product build number (part before the last dot becomes since-build)
+  --out=<dir>            target directory where keymap plugin zips are written
+  --format=text|json     optional: output format, default text";
 
 const SIGN_NATIVE_JAR_USAGE: &str =
     "usage: dist-installer sign-native-jar (--library=<jar> | --candidates=<zip>) (--overlay=<zip> | --out=<jar>)
@@ -230,8 +242,7 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
                 |error| {
                     error
                         .downcast_ref::<junk_files::Problems>()
-                        .map(|problems| problems.paths().to_vec())
-                        .unwrap_or_default()
+                        .map_or_default(|problems| problems.paths().to_vec())
                 },
                 output,
             )
@@ -254,8 +265,7 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
                 |error| {
                     error
                         .downcast_ref::<native_signatures::Problems>()
-                        .map(|problems| problems.entries().to_vec())
-                        .unwrap_or_default()
+                        .map_or_default(|problems| problems.entries().to_vec())
                 },
                 output,
             )
@@ -283,8 +293,7 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
                 |error| {
                     error
                         .downcast_ref::<class_files::Problems>()
-                        .map(|problems| problems.lines().to_vec())
-                        .unwrap_or_default()
+                        .map_or_default(|problems| problems.lines().to_vec())
                 },
                 output,
             )
@@ -373,6 +382,24 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
                 out,
             };
             finish_primitive("help-plugin", format, primitives::help_plugin(&request), output)
+        }
+        "keymap-plugins" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{KEYMAP_PLUGINS_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let keymaps = required(&mut options, "--keymaps", KEYMAP_PLUGINS_USAGE)?;
+            let build_number = required_string(&mut options, "--build-number", KEYMAP_PLUGINS_USAGE)?;
+            let out = required(&mut options, "--out", KEYMAP_PLUGINS_USAGE)?;
+            let format = output_format(&mut options, KEYMAP_PLUGINS_USAGE)?;
+            finish(options, KEYMAP_PLUGINS_USAGE)?;
+            finish_primitive(
+                "keymap-plugins",
+                format,
+                primitives::write_keymap_plugins(&keymaps, &build_number, &out),
+                output,
+            )
         }
         "sign-native-jar" => {
             let mut options = cli::parse(arguments)?;
@@ -520,11 +547,15 @@ fn finish_primitive<T: Serialize>(command: &str, format: OutputFormat, result: R
 }
 
 fn required(options: &mut cli::Options, name: &str, usage: &str) -> Result<PathBuf> {
+    Ok(PathBuf::from(required_string(options, name, usage)?))
+}
+
+fn required_string(options: &mut cli::Options, name: &str, usage: &str) -> Result<String> {
     let value = options.require(name).map_err(|error| anyhow!("{error:#}\n{usage}"))?;
     if value.is_empty() {
         bail!("{name} must not be empty\n{usage}");
     }
-    Ok(PathBuf::from(value))
+    Ok(value)
 }
 
 fn optional_string(options: &mut cli::Options, name: &str, usage: &str) -> Result<Option<String>> {

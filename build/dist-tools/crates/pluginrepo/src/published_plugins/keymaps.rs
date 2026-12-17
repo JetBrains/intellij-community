@@ -28,14 +28,14 @@ M10,5 L14,5 L14,9 L10,9 L10,5 Z M16,11 L20,11 L20,15 L16,15 L16,11 Z M25,21 L11,
 
 /// One keymap plugin: the file name of its zip, and its descriptor.
 #[derive(Debug)]
-pub(crate) struct KeymapPlugin {
-    pub(crate) file_name: String,
-    pub(crate) descriptor: String,
+pub struct KeymapPlugin {
+    pub file_name: String,
+    pub descriptor: String,
 }
 
 /// Writes the zip of each keymap plugin into `out`, which exists. `keymaps` holds `<keymap>.xml` of each keymap of
 /// [`KEYMAP_GROUPS`]. `build_number` is the version of each plugin, and its part before the last dot is the since build.
-pub(crate) fn write_keymap_plugins(keymaps: &Path, build_number: &str, out: &Path) -> Result<Vec<KeymapPlugin>> {
+pub fn write_keymap_plugins(keymaps: &Path, build_number: &str, out: &Path) -> Result<Vec<KeymapPlugin>> {
     let Some((since_build, _)) = build_number.rsplit_once('.') else {
         bail!("the build number {build_number} has no dot, and a keymap plugin needs the part before the last dot as its since build");
     };

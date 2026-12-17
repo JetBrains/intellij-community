@@ -26,6 +26,8 @@ This tool runs installer validation checks and self-contained distribution primi
 - `help-plugin` writes the offline help plugin archive `--out=<file>` from `--product-name` or `--application-info`,
   `--build-number` or `--build-number-file`, `--main-jar` (jar or classes directory), optional `--lib-jar`, and help
   resource directories (`--topics`, `--search`, optional `--images`, optional `--zh-cn-topics` and `--zh-cn-search`).
+- `keymap-plugins` writes the six keymap plugin archives into `--out=<dir>` from the `<keymap>.xml` files in
+  `--keymaps=<dir>` and `--build-number=<value>`.
 - `sign-native-jar` signs unsigned macOS and Windows binaries of `--library=<jar>` or `--candidates=<zip>` with
   `--sign-client`, `--sign-options`, and `--sign-credentials`, and writes either an overlay zip (`--overlay=<zip>`) or a
   signed jar (`--out=<jar>`, with `--library`).
@@ -65,7 +67,7 @@ legacy Kotlin generator:
 |---|---|---|
 | No command, an unknown command, a positional argument, an unknown option, or an option in the wrong form | command dispatch or `cli` | The error names the command or argument. |
 | Missing `--dir`, missing `--rules`, an empty `--out`, an unsupported `--format`, or an unsupported `--kinds` | command dispatch | The command prints its usage (or JSON error when `--format=json`). |
-| Missing `--spec`, `--dir`, `--file`, `--main-jar`, `--topics`, `--search`, `--out`, `--sign-client`, `--sign-options`, or `--sign-credentials` | command dispatch | The command prints its usage (or JSON error when `--format=json`). |
+| Missing `--spec`, `--dir`, `--file`, `--keymaps`, `--main-jar`, `--topics`, `--search`, `--out`, `--sign-client`, `--sign-options`, or `--sign-credentials` | command dispatch | The command prints its usage (or JSON error when `--format=json`). |
 | Mutually exclusive options (`--application-info`/`--product-name`, `--build-number`/`--build-number-file`, `--library`/`--candidates`, `--overlay`/`--out`, `--candidates` with `--out`, unpaired `--zh-cn-*`) | command dispatch | The error names the conflicting options. |
 | A rule file that is not valid JSON or has an unknown field | `check-class-files` | The error names the rule file. |
 | One version prefix in more than one rule file | `check-class-files` | The error names both files and the prefix. |
@@ -77,6 +79,7 @@ legacy Kotlin generator:
 | Invalid JSON spec, empty `buildNumber`, missing `pluginXml`/`pluginXmlFile`, missing zip, or invalid bundle definition | `plugin-repository-xml` | The error names the offending path or field. |
 | Missing or unreadable archive file | `blockmap` | The error names the archive path. |
 | Empty `--build-number-file`, invalid `ApplicationInfo.xml`, or directory name mismatch with `--expected-directory` | `help-plugin` | The error names the file or mismatched name. |
+| Missing `<keymap>.xml` file or `--build-number` without a dot | `keymap-plugins` | The error names the missing file or invalid build number. |
 | `--overlay` resolving to the same file as `--library` or `--candidates`, signing client failure, or unsigned client output (without `--allow-unsigned`) | `sign-native-jar` | The error names the path or entry and leaves the input untouched. |
 
 The command does not create its output file when a check fails. Bazel also removes action outputs before it runs the command.
