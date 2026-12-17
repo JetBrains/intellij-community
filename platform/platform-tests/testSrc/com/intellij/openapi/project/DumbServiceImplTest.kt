@@ -58,6 +58,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
@@ -913,6 +914,58 @@ class DumbServiceImplTest {
       dumbService.state.first { !it.isDumb }
     }
     return@runBlocking
+  }
+
+  /**
+   * The unload of a plugin cancels the coroutines of the plugin and waits for them inside a modal progress, see
+   * `DynamicPluginsSupportImpl.cancelAndJoinPluginScopes`. A dumb task of such a coroutine ends there only when the
+   * decrement of the dumb counter needs no non-modal EDT dispatch.
+   */
+  @Test
+  fun `DumbService_runInDumbMode ends when a modal progress cancels it and waits for it`(): Unit = timeoutRunBlocking {
+    val dumbTaskStarted = Job()
+    val dumbTask = launch(Dispatchers.Default) {
+      dumbService.runInDumbMode("Test dumb task that a modal progress cancels") {
+        dumbTaskStarted.complete()
+        awaitCancellation()
+      }
+    }
+    withTimeout(10.seconds) {
+      dumbTaskStarted.join()
+      dumbService.state.first { it.isDumb }
+      withModalProgress(project, "test") {
+        dumbTask.cancelAndJoin()
+      }
+      dumbService.state.first { !it.isDumb }
+    }
+  }
+
+  /**
+   * As the test above, but the dumb task ends by itself after the modal progress started. The decrement of the dumb
+   * counter then waits for the end of the progress, and the progress cancels the coroutine and waits for it.
+   */
+  @Test
+  fun `DumbService_runInDumbMode that ends under a modal progress does not hold the progress that waits for it`(): Unit = timeoutRunBlocking {
+    val dumbTaskStarted = Job()
+    val endDumbTask = Job()
+    val dumbTaskEnded = Job()
+    val dumbTask = launch(Dispatchers.Default) {
+      dumbService.runInDumbMode("Test dumb task that ends under a modal progress") {
+        dumbTaskStarted.complete()
+        endDumbTask.join()
+        dumbTaskEnded.complete()
+      }
+    }
+    withTimeout(10.seconds) {
+      dumbTaskStarted.join()
+      dumbService.state.first { it.isDumb }
+      withModalProgress(project, "test") {
+        endDumbTask.complete()
+        dumbTaskEnded.join()
+        dumbTask.cancelAndJoin()
+      }
+      dumbService.state.first { !it.isDumb }
+    }
   }
 
   private fun waitForSmartModeFiveSecondsOrThrow() {

@@ -10,6 +10,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
+import com.intellij.openapi.application.contextModality
 import com.intellij.openapi.application.impl.ApplicationImpl
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.components.service
@@ -57,6 +58,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -368,12 +370,19 @@ open class DumbServiceImpl @NonInjectable @VisibleForTesting constructor(
       return block()
     }
     finally {
-      // in the case of cancellation, this block won't execute if NonCancellable is omitted
       if (counterIncremented) {
-        withContext(Dispatchers.EDT + NonCancellable) {
-          decrementDumbCounterBlocking()
+        // The decrement runs in the scope of the service, and this coroutine waits for it only while it is not cancelled.
+        // The decrement needs a write action on the EDT, and a modal progress lets no such action of another context run.
+        // The unload of a plugin cancels this coroutine and waits for it inside such a progress, so a wait that ignores
+        // the cancellation never ends there.
+        val modality = currentCoroutineContext().contextModality() ?: ModalityState.nonModal()
+        val decrement = scope.launch(modality.asContextElement() + Dispatchers.EDT) {
+          writeIntentReadAction {
+            decrementDumbCounterBlocking()
+          }
           LOG.info("[$project]: finished dumb task without visible indicator: $debugReason")
         }
+        decrement.join()
       }
     }
   }
