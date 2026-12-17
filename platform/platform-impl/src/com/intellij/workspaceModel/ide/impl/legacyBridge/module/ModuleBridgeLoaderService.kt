@@ -111,6 +111,12 @@ class ModuleBridgeLoaderService {
                   } else if (!initFacetsAfterTrackedLibraries) {
                       globalWsmAppliedToProjectWsm.complete(project)
                   }
+                  // The delayed sync with the disk skips a start that ignores the cache, so this start syncs here.
+                  if (!workspaceModel.loadedFromCache) {
+                      val projectEntities = projectModelSynchronizer.loadProjectToEmptyStorage(project, workspaceModel)
+                      projectModelSynchronizer.applyLoadedStorage(projectEntities, workspaceModel)
+                      project.messageBus.syncPublisher(JpsProjectLoadedListener.LOADED).loaded()
+                  }
               } else {
                   LOG.info("Workspace model loaded without cache. Loading real project state into workspace model. ${Thread.currentThread()}")
                   val projectSyncJob = launch {
