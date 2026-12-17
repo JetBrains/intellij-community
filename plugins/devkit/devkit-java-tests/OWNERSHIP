@@ -1,0 +1,5 @@
+# review-class: ijpl-tests
+owner 'IJPL DevKit'
+
+/testSrc/org/jetbrains/idea/devkit/threadingModelHelper/**
+owner 'IJPL Threading Model'

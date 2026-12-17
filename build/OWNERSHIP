@@ -1,0 +1,4 @@
+/jpsModelToBazelCommunityOnly.cmd
+/src/**
+/tests-options.bzl
+owner 'IJ Build Scripts Maintainers'

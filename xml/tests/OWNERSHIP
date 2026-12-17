@@ -1,0 +1,3 @@
+# Backported from 'master' branch, community/xml/tests/js/testSrc/com/intellij/codeInsight/template/emmet/OWNERSHIP, rule "owner 'JS/TS Engineering'"
+/src/com/intellij/codeInsight/template/emmet/**
+owner 'JS/TS Engineering'
