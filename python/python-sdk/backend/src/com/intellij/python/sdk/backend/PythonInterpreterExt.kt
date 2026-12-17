@@ -122,8 +122,12 @@ fun PythonInterpreter.getPythonInfo(): PyResult<PythonInfo> {
   }
   associationProblem()?.let { return it }
 
-  // The environment's own version first, since it is exact; then the SDK's, which carries a `Python ` prefix.
-  val recorded = environment?.version ?: sdk.versionString?.let { VERSION_NUMBER_RE.find(it)?.value }
+  // The environment's own version first, since it is exact. Then the one that the flow of the interpreter records, see
+  // [PythonInterpreterDetails.version], and last the one of the SDK, which a new interpreter has before its first update.
+  // Both carry a `Python ` prefix.
+  val recorded = (environment?.version
+                  ?: PythonInterpreterDetails.getInstance(project).version(this)?.let { VERSION_NUMBER_RE.find(it)?.value }
+                  ?: sdk.versionString?.let { VERSION_NUMBER_RE.find(it)?.value })
   return recordedPythonInfo(recorded)?.let { PyResult.success(it) }
          ?: PyResult.localizedError(PySdkBundle.message("python.sdk.version.not.recorded", sdk.name))
 }
