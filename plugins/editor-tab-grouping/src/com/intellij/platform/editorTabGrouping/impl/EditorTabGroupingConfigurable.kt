@@ -8,6 +8,7 @@ import com.intellij.ui.IslandsState
 import com.intellij.ui.dsl.builder.bind
 import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.panel
+import com.intellij.ui.dsl.builder.toNullableProperty
 import com.intellij.ui.layout.ComponentPredicate
 import com.intellij.ui.layout.and
 import com.intellij.ui.layout.selected
@@ -25,19 +26,15 @@ internal class EditorTabGroupingConfigurable : EditorTabsOptionsCustomSection {
       group(EditorTabGroupingBundle.message("settings.group.title")) {
         lateinit var groupingEnabled: JCheckBox
         row {
-          val label = if (light) EditorTabGroupingBundle.message("settings.group.enabled")
+          val label = if (light) EditorTabGroupingBundle.message("settings.group.by")
                       else EditorTabGroupingBundle.message("settings.group.by.directory")
-          groupingEnabled = checkBox(label)
-            .bindSelected(settings::groupByDirectory)
-            .component
-        }
-        if (light) {
-          indent {
-            row {
-              checkBox(EditorTabGroupingBundle.message("settings.group.by.project"))
-                .bindSelected(settings::groupByProject)
-                .enabledIf(groupingEnabled.selected)
-            }
+          groupingEnabled = checkBox(label).bindSelected(settings::groupByDirectory).component
+          if (light) {
+            segmentedButton(listOf(false, true)) { byProject ->
+              text = if (byProject) EditorTabGroupingBundle.message("settings.group.project")
+                     else EditorTabGroupingBundle.message("settings.group.directory")
+            }.bind(settings::groupByProject.toNullableProperty())
+              .enabledIf(groupingEnabled.selected)
           }
         }
         row {

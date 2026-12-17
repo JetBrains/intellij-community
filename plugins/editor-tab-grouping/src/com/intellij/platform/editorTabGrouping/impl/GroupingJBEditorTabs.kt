@@ -5,6 +5,7 @@ import com.intellij.ide.setToolTipText
 import com.intellij.ide.ui.UISettings
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionGroup
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileEditor.EditorTabKey
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
@@ -22,6 +23,8 @@ import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.ClientProperty
 import com.intellij.ui.IslandsState
+import com.intellij.ui.SimpleColoredText
+import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.scale.JBUIScale
 import com.intellij.ui.tabs.JBTabs
 import com.intellij.ui.tabs.TabInfo
@@ -35,6 +38,11 @@ import java.util.IdentityHashMap
 import java.util.function.Supplier
 import javax.swing.UIManager
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.TestOnly
 
 private const val GROUP_LABEL_EXTRA_PX = 1
@@ -48,6 +56,7 @@ internal open class GroupingJBEditorTabs(
   private val isIslandsTheme: () -> Boolean = IslandsState::isEnabled,
   resolver: DirectoryGroupResolver = DirectoryGroupResolver(),
   private val groupByProject: () -> Boolean = EditorTabGroupingSettings.getInstance()::groupByProject,
+  private val tabProjects: (TabFile) -> Flow<Project>? = ::airTabProjects,
 ) : EditorTabs(project, parentDisposable, groupingScope, tabListOptions, window) {
 
   private val groupHeaderFontSize = JBUI.Fonts.miniFont().size.toFloat()
@@ -67,6 +76,7 @@ internal open class GroupingJBEditorTabs(
       }
 
       override fun tabRemoved(tabToRemove: TabInfo) {
+        shortenedLabels.remove(tabToRemove)
         collapser.tabRemoved(tabToRemove)
         if (rearranging || resettingDropTarget) return
         regroup()
@@ -81,6 +91,7 @@ internal open class GroupingJBEditorTabs(
 
   private val fallbackProject = project
   private val ownerConnections = mutableMapOf<Project, SimpleMessageBusConnection>()
+  private val projectObservers = mutableMapOf<Any, Job>()
   private val tabFiles = mutableMapOf<Any, TabFile>()
 
   @Suppress("SplitModeApiUsage")
@@ -98,7 +109,7 @@ internal open class GroupingJBEditorTabs(
     })
     connection.subscribe(FileEditorManagerListener.Before.FILE_EDITOR_MANAGER, object : FileEditorManagerListener.Before {
       override fun beforeFileClosed(source: FileEditorManager, file: VirtualFile) {
-        if (TabFile(file, project) in tabFiles.values) collapser.fileCloseStarted()
+        if (tabFiles.values.any { it.project === project && it.file == file }) collapser.fileCloseStarted()
       }
     })
     connection.subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
@@ -139,23 +150,48 @@ internal open class GroupingJBEditorTabs(
       tabs.asSequence().filter { it !== dropInfo }.mapNotNullTo(keys) { it.`object` }
       dragCandidate?.`object`?.let(keys::add)
     }
+    val byProject = groupByProject()
+    projectObservers.entries.removeIf { (key, job) ->
+      if (byProject && key in keys) return@removeIf false
+      job.cancel()
+      tabFiles.remove(key)
+      true
+    }
     tabFiles.keys.retainAll(keys)
     for (key in keys) {
-      if (key in tabFiles) continue
-      tabFiles[key] = when (key) {
-        is EditorTabKey -> key.tabFile() ?: continue
-        is VirtualFile -> TabFile(key, fallbackProject ?: continue)
-        else -> continue
+      val tab = tabFiles.getOrPut(key) { resolveTab(key) ?: continue }
+      if (byProject && key !in projectObservers) {
+        tabProjects(tab)?.let { projectObservers[key] = observeTabProject(key, it) }
       }
     }
     val files = tabFiles.values.toSet()
     updateSubscriptions(files)
-    controller.refresh(files, settings.groupByDirectory, groupByProject())
+    controller.refresh(files, settings.groupByDirectory, byProject)
     rebuildSnapshot()
+  }
+
+  private fun resolveTab(key: Any): TabFile? = when (key) {
+    is EditorTabKey -> key.tabFile()
+    is VirtualFile -> fallbackProject?.let { TabFile(key, it) }
+    else -> null
+  }
+
+  private fun observeTabProject(key: Any, projects: Flow<Project>): Job {
+    return groupingScope.launch(Dispatchers.Default) {
+      projects.collect { target ->
+        withContext(Dispatchers.EDT) {
+          val current = tabFiles[key] ?: return@withContext
+          if (current.groupingProject === target || target.isDisposed) return@withContext
+          tabFiles[key] = current.copy(groupingProject = target)
+          invalidateGroupCache()
+        }
+      }
+    }
   }
 
   private fun updateSubscriptions(files: Set<TabFile>) {
     val owners = files.mapTo(mutableSetOf()) { it.project }
+    files.mapTo(owners) { it.groupingProject }
     for (owner in ownerConnections.keys - owners) ownerConnections.remove(owner)?.disconnect()
     for (owner in owners) {
       if (!owner.isDisposed) ownerConnections.getOrPut(owner) { subscribeToProject(owner) }
@@ -165,34 +201,70 @@ internal open class GroupingJBEditorTabs(
   private fun rebuildSnapshot() {
     snapshot = TabGroupingSnapshot(tabs.filter { it !== dropInfo }, controller.minimumGroupSize, ::groupForDirectly)
     invalidateLayoutCaches()
-    updateGroupTooltips()
+    updateTabPresentations()
     collapser.updateLabels()
     repaint()
   }
 
-  /** Adds the group name and size above the base tooltip of each tab in a shown group. */
-  private fun updateGroupTooltips() {
+  /** Light appends the owning project as a separate gray fragment on tabs with the same title. */
+  private fun projectTabTitle(info: TabInfo): SimpleColoredText? {
+    val text = info.coloredText
+    if (text.texts.size != 2 || text.attributes[1] != SimpleTextAttributes.GRAYED_ATTRIBUTES) return null
+    val owner = tabFiles[info.`object`]?.project ?: return null
+    if (text.texts[1] != "  ${owner.name}") return null
+    return SimpleColoredText(text.texts[0], text.attributes[0])
+  }
+
+  private val shortenedLabels = mutableSetOf<TabInfo>()
+
+  private fun updateTabPresentations() {
     val active = isGroupingActive()
+    val byProject = active && groupByProject()
     for (info in tabs) {
-      if (info === dropInfo) continue
-      val label = info.tabLabel ?: continue
-      val group = if (active) snapshot.groups[info] else null
-      if (group == null || !isVisibleGroup(info.isPinned, group.key)) {
-        label.setToolTipText(info.tooltipHtmlText)
-        continue
-      }
-      val header = EditorTabGroupingBundle.message("tab.tooltip.group", group.name)
-      val builder = HtmlBuilder().append(HtmlChunk.text(header))
-      val collapsedMembers = collapser.collapsedMembers(info)
-      if (collapsedMembers == null) {
-        info.tooltipHtmlText?.let { builder.append(HtmlChunk.br()).append(it) }
-      }
-      else {
-        // A group tab stands for the whole group, so it lists the tabs of the group and not the tooltip of its file.
-        for (member in collapsedMembers) builder.append(HtmlChunk.br()).append(HtmlChunk.text(member.text))
-      }
-      label.setToolTipText(builder.toFragment())
+      updateTabPresentation(info, active, byProject)
     }
+  }
+
+  private fun tabTitleChanged(info: TabInfo) {
+    val active = isGroupingActive()
+    val byProject = active && groupByProject()
+    updateTabPresentation(info, active, byProject)
+    val group = snapshot.groups[info] ?: return
+    val representative = collapser.groupTab(info.isPinned to group.key) ?: return
+    if (representative === info) collapser.labelOverwritten(info)
+    else updateTabPresentation(representative, active, byProject)
+  }
+
+  private fun updateTabPresentation(info: TabInfo, active: Boolean, byProject: Boolean) {
+    if (info === dropInfo) return
+    val label = info.tabLabel ?: return
+    val group = snapshot.groups[info]?.takeIf { active && isVisibleGroup(info.isPinned, it.key) }
+    val members = collapser.collapsedMembers(info)
+    val title = if (byProject && group != null && members == null) projectTabTitle(info) else null
+    if (title != null) {
+      shortenedLabels.add(info)
+      label.setText(title)
+    }
+    else if (shortenedLabels.remove(info) && members == null) {
+      label.setText(info.coloredText)
+    }
+
+    if (group == null || (byProject && members == null)) {
+      label.setToolTipText(info.tooltipHtmlText)
+      return
+    }
+    val header = EditorTabGroupingBundle.message("tab.tooltip.group", group.name)
+    val builder = HtmlBuilder().append(HtmlChunk.text(header))
+    if (members == null) {
+      info.tooltipHtmlText?.let { builder.append(HtmlChunk.br()).append(it) }
+    }
+    else {
+      for (member in members) {
+        val name = if (byProject) projectTabTitle(member)?.toString() ?: member.text else member.text
+        builder.append(HtmlChunk.br()).append(HtmlChunk.text(name))
+      }
+    }
+    label.setToolTipText(builder.toFragment())
   }
 
   internal fun logicalGroupSizes(): Map<Pair<Boolean, String>, Int> = snapshot.sizes
@@ -243,6 +315,7 @@ internal open class GroupingJBEditorTabs(
   }
 
   override fun setTabsFromWindow(tabs: List<TabInfo>) {
+    shortenedLabels.clear()
     collapser.reset()
     super.setTabsFromWindow(tabs)
     regroup()
@@ -256,10 +329,7 @@ internal open class GroupingJBEditorTabs(
     when (event.propertyName) {
       // One collapse update changes many tabs, and it rebuilds the snapshot one time at its end.
       TabInfo.HIDDEN -> if (!collapser.isUpdating) rebuildSnapshot()
-      TabInfo.TEXT -> {
-        updateGroupTooltips()
-        collapser.labelOverwritten(event.source as TabInfo)
-      }
+      TabInfo.TEXT -> tabTitleChanged(event.source as TabInfo)
       TabInfo.ICON, TabInfo.TAB_ACTION_GROUP -> collapser.labelOverwritten(event.source as TabInfo)
     }
   }

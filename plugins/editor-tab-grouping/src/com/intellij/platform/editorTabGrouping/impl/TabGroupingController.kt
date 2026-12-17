@@ -69,7 +69,7 @@ internal class TabGroupingController(
   fun invalidate(paths: List<String>? = null, owner: Project? = null) {
     if (!enabled || (byProject && paths != null)) return
     val affected = files.filter { tab ->
-      if (owner != null && tab.project !== owner) return@filter false
+      if (owner != null && tab.groupingProject !== owner) return@filter false
       if (paths == null) return@filter true
       val current = tab.file.path
       val previous = resolvedPaths[tab]

@@ -142,13 +142,11 @@ class EditorTabGroupingProviderTest {
   }
 
   @Test
-  fun `an agent session stays in Agents when the project changes in either mode`() {
+  fun `an agent session joins the project only in project mode`() {
     val session = TabFile(LightVirtualFile("session"), project, isAgent = true)
-    val moved = session.copy(project = MockProjectEx(disposable))
-    for (byProject in listOf(true, false)) {
-      assertEquals(agentsTabGroup(), EditorTabGroupingProvider.resolveGroup(session, byProject))
-      assertEquals(agentsTabGroup(), EditorTabGroupingProvider.resolveGroup(moved, byProject))
-    }
+    val file = TabFile(LightVirtualFile("File.kt"), project)
+    assertEquals(EditorTabGroupingProvider.resolveGroup(file, true), EditorTabGroupingProvider.resolveGroup(session, true))
+    assertEquals(agentsTabGroup(), EditorTabGroupingProvider.resolveGroup(session, false))
     assertEquals(0, fileIndex.contentRootCallCount)
   }
 

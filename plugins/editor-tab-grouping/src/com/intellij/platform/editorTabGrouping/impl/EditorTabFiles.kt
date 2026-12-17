@@ -12,6 +12,7 @@ internal data class TabFile(
   val file: VirtualFile,
   val project: Project,
   val isAgent: Boolean = isAirEditorTabClass(file.javaClass.name),
+  val groupingProject: Project = project,
 )
 
 internal fun EditorTabKey.tabFile(): TabFile? {

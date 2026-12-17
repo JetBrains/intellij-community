@@ -5,12 +5,14 @@ import com.intellij.ide.ui.UISettings
 import com.intellij.mock.MockProjectEx
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectNameListener
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.ui.awt.RelativePoint
@@ -24,6 +26,8 @@ import javax.swing.JLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
@@ -129,6 +133,42 @@ class GroupingJBEditorTabsBehaviorTest {
       assertEquals("Sample", controller.group(a)?.name)
       assertEquals(controller.group(a), controller.group(b))
       assertNotEquals(controller.group(a)?.key, controller.group(other)?.key)
+    }
+  }
+
+  @Test
+  fun `an open session follows its project without changing its owner`(): Unit = timeoutRunBlocking {
+    val scope = this
+    val target = object : MockProjectEx(disposable) {
+      override fun getProjectFilePath(): String = "/member/target"
+    }
+    val selection = MutableStateFlow<Project>(project)
+    val session = LightVirtualFile("Session")
+    withContext(Dispatchers.EDT) {
+      val window = createTestEditorWindow(project, tabsDisposable)
+      val tabs = GroupingJBEditorTabs(
+        project, tabsDisposable, scope, TabListOptions(), window,
+        groupByProject = { true },
+        tabProjects = { tab -> selection.takeIf { tab.file === session } },
+      )
+      val agent = TabInfo(JLabel()).setObject(TestEditorTabKey(session, project))
+      val other = TabInfo(JLabel()).setObject(TestEditorTabKey(makeFile("/member/File.kt"), target))
+      try {
+        tabs.setTabsFromWindow(listOf(agent, other))
+        tabs.awaitGroupResolution()
+        val group = checkNotNull(tabs.groupFor(other))
+        val original = checkNotNull(tabs.groupFor(agent))
+        assertNotEquals(group, original)
+        selection.value = target
+        waitUntil { tabs.groupFor(agent) == group }
+        selection.value = project
+        waitUntil { tabs.groupFor(agent) == original }
+      }
+      finally {
+        EditorTabGroupingSettings.getInstance().groupByDirectory = false
+        tabs.tabsChanged()
+      }
+      selection.subscriptionCount.first { it == 0 }
     }
   }
 

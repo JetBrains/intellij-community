@@ -10,7 +10,8 @@ internal open class DirectoryGroupResolver {
   open suspend fun resolve(files: List<TabFile>, byProject: Boolean): Map<TabFile, TabGroup?> = withContext(Dispatchers.Default) {
     readAction {
       files.associateWith { tab ->
-        if (tab.file.isValid && !tab.project.isDisposed) EditorTabGroupingProvider.resolveGroup(tab, byProject) else null
+        if (!tab.file.isValid || tab.project.isDisposed || tab.groupingProject.isDisposed) null
+        else EditorTabGroupingProvider.resolveGroup(tab, byProject)
       }
     }
   }

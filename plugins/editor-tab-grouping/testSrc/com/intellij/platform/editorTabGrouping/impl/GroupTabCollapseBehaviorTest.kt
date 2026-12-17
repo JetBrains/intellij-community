@@ -13,11 +13,13 @@ import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.tabs.TabInfo
 import com.intellij.ui.tabs.TabsListener
 import com.intellij.ui.tabs.impl.TabLabel.ActionsPosition
@@ -613,6 +615,61 @@ class GroupTabCollapseBehaviorTest {
 
       tabs.popupInfo = beta1
       assertEquals(listOf(closeGroup, other), tabs.popupGroup!!.getChildren(null).toList())
+    }
+  }
+
+  @Test
+  fun `only grouped project labels omit the qualifier and keep the original tooltip`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      var byProject = true
+      val tabs = TestGroupingJBEditorTabs(project, tabsDisposable, this, TabListOptions(), true) { byProject }
+      val info = tab("File.kt", "/project/Alpha/File.kt").setTooltipText(HtmlChunk.text("Original"))
+      val suffix = "  ${project.name}"
+      info.append(suffix, SimpleTextAttributes.GRAYED_ATTRIBUTES)
+      tabs.addTabSilently(info, 0)
+      tabs.awaitGroupResolution()
+      assertEquals(listOf("File.kt"), tabs.visibleLabelTexts())
+      assertEquals("File.kt$suffix", info.text)
+      assertEquals("Original", info.tabLabel!!.toolTipText)
+
+      info.setText("Renamed").append("  other", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+      assertEquals(listOf("Renamed  other"), tabs.visibleLabelTexts())
+      info.setText("Renamed").append(suffix, SimpleTextAttributes.GRAYED_ATTRIBUTES)
+      assertEquals(listOf("Renamed"), tabs.visibleLabelTexts())
+      byProject = false
+      tabs.tabsChanged()
+      assertEquals(listOf("Renamed$suffix"), tabs.visibleLabelTexts())
+      byProject = true
+      tabs.tabsChanged()
+      assertEquals(listOf("Renamed"), tabs.visibleLabelTexts())
+      EditorTabGroupingSettings.getInstance().groupByDirectory = false
+      tabs.tabsChanged()
+      assertEquals(listOf("Renamed$suffix"), tabs.visibleLabelTexts())
+    }
+  }
+
+  @Test
+  fun `only the collapsed project has a group tooltip`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val tabs = TestGroupingJBEditorTabs(project, tabsDisposable, this, TabListOptions(), true) { true }
+      val first = tab("New Session", "/project/Alpha/New")
+      first.append("  ${project.name}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+      val other = object : MockProjectEx(disposable) {
+        override fun getProjectFilePath(): String = "/other/project"
+        override fun getName(): String = "Other"
+      }
+      val outside = TabInfo(JLabel()).setObject(TestEditorTabKey(makeFile("/other/File.kt"), other)).setText("Other.kt")
+      tabs.addTabSilently(first, 0)
+      tabs.addTabSilently(tab("File.kt", "/project/Alpha/File.kt"), 1)
+      tabs.addTabSilently(outside, 2)
+      tabs.awaitGroupResolution()
+      tabs.select(outside, false)
+      val key = checkNotNull(tabs.groupFor(first)).key
+      val collapsed = checkNotNull(tabs.collapsedGroupTabForTest(false, key))
+      assertEquals("Tab Group: ${project.name}<br/>New Session<br/>File.kt", collapsed.tabLabel!!.toolTipText)
+      tabs.select(collapsed, false)
+      assertNull(collapsed.tabLabel!!.toolTipText)
+      assertTrue("New Session" in tabs.visibleLabelTexts())
     }
   }
 

@@ -12,8 +12,10 @@ internal data class TabGroup(val name: String, val key: String)
 
 internal const val AGENTS_GROUP_KEY = "air:agents"
 
+internal const val AIR_SESSION_FILE = "com.intellij.air.thread.view.AgentThreadViewVirtualFile"
+
 private val AIR_EDITOR_TAB_CLASS_NAMES = setOf(
-  "com.intellij.air.thread.view.AgentThreadViewVirtualFile",
+  AIR_SESSION_FILE,
   "com.intellij.air.frontend.agents.AgentsPageVirtualFile",
 )
 
@@ -44,14 +46,13 @@ internal object EditorTabGroupingProvider {
   }
 
   fun resolveGroup(tab: TabFile, byProject: Boolean): TabGroup? {
-    val (file, project) = tab
-    // A user can change the project of an Air session. We can miss that change, so agent sessions always stay separate.
-    if (tab.isAgent) return agentsTabGroup()
     if (byProject) {
+      val project = tab.groupingProject
       val identity = project.projectFilePath ?: project.basePath ?: project.locationHash
       return TabGroup(project.name, "project:$identity")
     }
-    return resolveDirectoryGroup(file, project)
+    if (tab.isAgent) return agentsTabGroup()
+    return resolveDirectoryGroup(tab.file, tab.project)
   }
 
   fun resolveDirectoryGroup(file: VirtualFile, project: Project): TabGroup? {
