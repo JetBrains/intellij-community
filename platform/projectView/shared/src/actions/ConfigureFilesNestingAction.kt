@@ -43,7 +43,7 @@ internal class ConfigureFilesNestingAction : DumbAwareAction(), ActionRemoteBeha
 
     val project = event.project ?: return false
 
-    return ProjectViewActionSupport.getInstance(project).getActionState()?.fileNestingState?.isFileNestingAvailable == true
+    return ProjectViewActionSupport.getInstanceOrNull(project)?.getActionState()?.fileNestingState?.isFileNestingAvailable == true
   }
 
   override fun actionPerformed(event: AnActionEvent) {
@@ -60,7 +60,7 @@ internal class ConfigureFilesNestingAction : DumbAwareAction(), ActionRemoteBeha
     }
 
     val project = event.project ?: return
-    val projectViewActionSupport = ProjectViewActionSupport.getInstance(project)
+    val projectViewActionSupport = ProjectViewActionSupport.getInstanceOrNull(project) ?: return
     val model = FileNestingModel(projectViewActionSupport.getActionState()?.fileNestingState ?: return)
     val dialog = FileNestingInProjectViewDialog(project, model)
     dialog.reset(model.isFileNestingOn)

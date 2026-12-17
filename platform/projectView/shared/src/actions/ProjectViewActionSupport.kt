@@ -2,6 +2,7 @@
 package com.intellij.platform.projectView.actions
 
 import com.intellij.ide.projectView.NodeSortKey
+import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.project.Project
 import com.intellij.platform.projectView.settings.NestingRuleDTO
 import com.intellij.platform.projectView.settings.ProjectViewPaneOptionDTO
@@ -14,6 +15,16 @@ import org.jetbrains.annotations.ApiStatus
 interface ProjectViewActionSupport {
   companion object {
     @JvmStatic fun getInstance(project: Project): ProjectViewActionSupport = ProjectViewToolWindowService.getInstance(project).getActionSupport()
+
+    /**
+     * Returns the action support of the split Project View, or `null` if the product has no [ProjectViewToolWindowService].
+     *
+     * Only the frontend module of the split Project View registers this service.
+     * The shared module can be loaded without it, for example, in a backend product.
+     */
+    @JvmStatic fun getInstanceOrNull(project: Project): ProjectViewActionSupport? {
+      return project.serviceOrNull<ProjectViewToolWindowService>()?.getActionSupport()
+    }
   }
 
   fun getActionState(): ProjectViewPaneSettingsStateDTO?

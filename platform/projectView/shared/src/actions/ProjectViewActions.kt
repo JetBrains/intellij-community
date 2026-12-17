@@ -135,7 +135,8 @@ internal abstract class SortKeyAction(
     }
     if (!state) return
     val project = e.project ?: return
-    ProjectViewActionSupport.getInstance(project).requestSortKeyChange(sortKey)
+    val projectViewActionSupport = ProjectViewActionSupport.getInstanceOrNull(project) ?: return
+    projectViewActionSupport.requestSortKeyChange(sortKey)
     val menu = e.getActionMenu()
     if (menu != null) {
       LOG.debug { "Requested a sort key change to $sortKey, action menu update pending" }
@@ -144,7 +145,7 @@ internal abstract class SortKeyAction(
   }
 
   private fun getSortKeyState(e: AnActionEvent): ProjectViewSortKeyStateDTO? {
-    return ProjectViewActionSupport.getInstance(e.project ?: return null).getActionState()?.sortKeyState
+    return ProjectViewActionSupport.getInstanceOrNull(e.project ?: return null)?.getActionState()?.sortKeyState
   }
 }
 
@@ -293,7 +294,7 @@ private open class FrontendOption(private val event: AnActionEvent, private val 
   
   protected fun service(): ProjectViewActionSupport? {
     val project = event.project ?: return null
-    return ProjectViewActionSupport.getInstance(project)
+    return ProjectViewActionSupport.getInstanceOrNull(project)
   }
 }
 
