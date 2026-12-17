@@ -275,7 +275,7 @@ class MdnSymbolDocumentationAdapter(
     }
 
   override val footnote: String
-    get() = "By <a href='${doc.url}/contributors.txt'>Mozilla Contributors</a>, <a href='https://creativecommons.org/licenses/by-sa/2.5/'>CC BY-SA 2.5</a>"
+    get() = "By <a href='$pageUrl/contributors.txt'>Mozilla Contributors</a>, <a href='https://creativecommons.org/licenses/by-sa/2.5/'>CC BY-SA 2.5</a>"
       .fixUrls()
 
   override fun getDocumentation(withDefinition: Boolean): String =
@@ -287,8 +287,12 @@ class MdnSymbolDocumentationAdapter(
   ) =
     buildDoc(this, withDefinition, additionalSectionsContent)
 
+  /** The URL of the MDN page without the fragment. The URL of an element attribute points to a fragment of the element page. */
+  private val pageUrl: String?
+    get() = doc.url?.substringBefore('#')
+
   private fun String.fixUrls(): String =
-    fixMdnUrls(replace(Regex("<a[ \n\t]+href=[ \t]*['\"]#([^'\"]*)['\"]"), "<a href=\"${escapeReplacement(doc.url ?: "")}#$1\""),
+    fixMdnUrls(replace(Regex("<a[ \n\t]+href=[ \t]*['\"]#([^'\"]*)['\"]"), "<a href=\"${escapeReplacement(pageUrl ?: "")}#$1\""),
                source.lang)
 
   private fun renderBaseline(): String {
