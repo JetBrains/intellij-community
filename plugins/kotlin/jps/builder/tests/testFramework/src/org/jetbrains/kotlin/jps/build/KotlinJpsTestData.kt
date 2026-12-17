@@ -3,11 +3,10 @@ package org.jetbrains.kotlin.jps.build
 
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.testFramework.UsefulTestCase
 import com.intellij.testFramework.common.BazelTestUtil
 import com.intellij.platform.bazel.runfiles.BazelLabel
-import junit.framework.ComparisonFailure
 import org.jetbrains.kotlin.idea.artifacts.KotlinJpsBuilderTestArtifacts
+import org.opentest4j.AssertionFailedError
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -120,14 +119,14 @@ object KotlinJpsTestData {
 
     val targetName = if (foundName != null && ".bta-" in foundName) foundName else overwriteName
     val target = overlaySourceRoot.resolve(relativePath).resolve(targetName)
-    if (UsefulTestCase.OVERWRITE_TESTDATA) {
+    if (java.lang.Boolean.getBoolean("idea.tests.overwrite.data")) {
       target.parent.createDirectories()
       target.writeText(actualText.trimEnd() + "\n")
       println("File $target created.")
       return
     }
     val expectedPath = foundName?.let { name -> roots.reversed().map { it.resolve(relativePath).resolve(name) }.firstOrNull { it.isRegularFile() } }
-    throw ComparisonFailure(
+    throw AssertionFailedError(
       "Golden file of $relativePath: ${expectedPath ?: "none of $names"}. Run with idea.tests.overwrite.data=true to write $target",
       expected?.trimEnd() ?: "",
       actualText.trimEnd(),

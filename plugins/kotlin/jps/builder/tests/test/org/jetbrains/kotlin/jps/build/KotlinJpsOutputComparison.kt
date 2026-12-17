@@ -2,9 +2,9 @@
 package org.jetbrains.kotlin.jps.build
 
 import com.intellij.openapi.util.io.FileUtil
-import junit.framework.ComparisonFailure
 import org.jetbrains.org.objectweb.asm.ClassReader
 import org.jetbrains.org.objectweb.asm.util.TraceClassVisitor
+import org.opentest4j.AssertionFailedError
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -34,7 +34,7 @@ internal object KotlinJpsOutputComparison {
     if (forgiveExtraFiles && changedPaths.isEmpty() && actualString.lines().containsAll(expectedString.lines())) return
     if (expectedString == actualString) return
 
-    throw ComparisonFailure(
+    throw AssertionFailedError(
       "The output of the incremental build differs from the output of a rebuild",
       expectedString.replaceFirst(ROOT_PLACEHOLDER, expected.absolutePath),
       actualString.replaceFirst(ROOT_PLACEHOLDER, actual.absolutePath),

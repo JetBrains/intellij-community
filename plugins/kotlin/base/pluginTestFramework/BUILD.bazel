@@ -48,7 +48,6 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//libraries/kotlinc/kotlin-analysis-api-surface:libraries-kotlinc-kotlin-analysis-api-surface",
         "//libraries/kotlinc/kotlin-analysis-api-implementation:libraries-kotlinc-kotlin-analysis-api-implementation",
-        "//libraries/junit4",
         "//jps/model-serialization",
         "//platform/projectModel-api:projectModel",
         "//platform/core-impl",

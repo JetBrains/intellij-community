@@ -28,7 +28,6 @@ jvm_library(
         "//platform/testFramework",
         "//plugins/kotlin/base/testFramework",
         "//plugins/kotlin/jvm-debugger/testFramework",
-        "//libraries/junit4",
     ],
 )
 ### auto-generated section `build intellij.kotlin.jvm.debugger.test.testFramework` end

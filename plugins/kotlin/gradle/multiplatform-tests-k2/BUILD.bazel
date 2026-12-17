@@ -38,7 +38,6 @@ jvm_library(
     ],
     deps = [
         # do not sort,
-        "//libraries/junit4",
         "//plugins/kotlin/jps/util/runtime",
         "//plugins/kotlin/base/project-model",
         "//platform/analysis-api:analysis",

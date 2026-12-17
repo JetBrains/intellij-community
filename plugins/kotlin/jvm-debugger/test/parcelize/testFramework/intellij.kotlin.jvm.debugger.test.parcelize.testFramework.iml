@@ -19,6 +19,5 @@
     <orderEntry type="module" module-name="intellij.kotlin.base.testFramework" />
     <orderEntry type="module" module-name="kotlin.jvm-debugger.testFramework" />
     <orderEntry type="module" module-name="intellij.kotlin.base.plugin.testFramework" />
-    <orderEntry type="module" module-name="intellij.libraries.junit4" />
   </component>
 </module>

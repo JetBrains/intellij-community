@@ -17,7 +17,6 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//plugins/kotlin/jps/util/runtime",
         "//jps/jps-builders:build",

@@ -196,7 +196,6 @@ jvm_library(
         "//java/openapi:java",
         "//java/java-impl:impl",
         "//java/testFramework",
-        "//libraries/junit4",
         "//platform/testFramework",
         "//plugins/kotlin/base/testFramework",
         "//plugins/kotlin/tests-common:common-testFramework",

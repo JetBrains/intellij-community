@@ -219,7 +219,6 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//platform/testFramework",
         "//plugins/gradle/testFramework",
-        "//libraries/junit4",
         "//platform/observable",
         "//plugins/kotlin/base/testFramework",
         "@lib//:kotlinc-kotlin-compiler-tests",
