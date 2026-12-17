@@ -477,6 +477,8 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
     recommended.render(IdeBundle.message("plugin.bundles.details.recommended"), item.recommended)
     rowFactory?.rowsRendered(bindings)
     recommended.component.isVisible = item.recommended.isNotEmpty()
+    included.revalidateGrid()
+    recommended.revalidateGrid()
     contents.revalidate()
     contents.repaint()
   }
@@ -519,10 +521,14 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
 
   private inner class MemberGroup {
     private val heading = bundleLabel().apply { font = JBFont.label().asBold() }
-    private val rowPanel = JPanel(BundleMemberGridLayout {
-      if (viewportWidth == 0) JBUI.scale(MAX_MEMBER_WIDTH)
-      else (viewportWidth - contents.insets.left - contents.insets.right).coerceAtLeast(0)
-    }).apply { isOpaque = false }
+    private val rowPanel = JPanel(BundleMemberGridLayout(
+      availableWidth = {
+        if (viewportWidth == 0) return@BundleMemberGridLayout JBUI.scale(MAX_MEMBER_WIDTH)
+        val contentInsets = contents.insets
+        (viewportWidth - contentInsets.left - contentInsets.right).coerceAtLeast(0)
+      },
+      largestGroupSize = { displayed?.let { maxOf(it.included.size, it.recommended.size) } ?: 0 },
+    )).apply { isOpaque = false }
     private val emptyLabel = bundleLabel(IdeBundle.message("plugin.bundles.details.empty"))
     val component: JComponent = JPanel(ListLayout.vertical(ROW_GAP)).apply {
       isOpaque = false
@@ -568,7 +574,10 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
   }
 }
 
-private class BundleMemberGridLayout(private val availableWidth: () -> Int) : LayoutManager {
+private class BundleMemberGridLayout(
+  private val availableWidth: () -> Int,
+  private val largestGroupSize: () -> Int,
+) : LayoutManager {
   override fun addLayoutComponent(name: String?, component: Component) = Unit
 
   override fun removeLayoutComponent(component: Component) = Unit
@@ -587,7 +596,8 @@ private class BundleMemberGridLayout(private val availableWidth: () -> Int) : La
 
     val gap = JBUI.scale(ROW_GAP)
     val width = availableWidth()
-    val columns = ((width + gap) / (JBUI.scale(MIN_MEMBER_COLUMN_WIDTH) + gap)).coerceAtLeast(1)
+    val columnLimit = maxOf(cells.size, largestGroupSize())
+    val columns = ((width + gap) / (JBUI.scale(MIN_MEMBER_COLUMN_WIDTH) + gap)).coerceIn(1, columnLimit)
     val cellWidth = ((width - gap * (columns - 1)) / columns).coerceAtMost(JBUI.scale(MAX_MEMBER_WIDTH))
     val leftToRight = target.componentOrientation.isLeftToRight
     var y = 0

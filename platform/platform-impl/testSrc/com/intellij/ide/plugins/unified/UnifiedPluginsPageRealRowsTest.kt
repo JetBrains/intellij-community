@@ -186,6 +186,21 @@ internal class UnifiedPluginsPageRealRowsTest {
         layoutRecursively(scrollPane)
         assertThat(cardWithError.component.height).isEqualTo(normalHeight)
         assertThat(nextCard.y).isEqualTo(yWithError - errorHeight)
+
+        val descriptor = checkNotNull(bundle.descriptor)
+        val oneRecommended = descriptor.copy(recommended = descriptor.recommended.take(1))
+        view.render(bundle.copy(descriptor = oneRecommended), members, PluginBundleActionState.READY)
+        scrollPane.setSize(JBUI.scale(720), JBUI.scale(160))
+        layoutRecursively(scrollPane)
+        val includedRow = groups[0].first()
+        val recommendedRow = groups[1].first()
+        assertThat(recommendedRow.width).isEqualTo(includedRow.width)
+
+        val oneInEachGroup = oneRecommended.copy(included = descriptor.included.take(1))
+        view.render(bundle.copy(descriptor = oneInEachGroup), members, PluginBundleActionState.READY)
+        layoutRecursively(scrollPane)
+        assertThat(recommendedRow.width).isEqualTo(JBUI.scale(360))
+        assertThat(includedRow.width).isEqualTo(recommendedRow.width)
       }
     }
   }
