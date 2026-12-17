@@ -655,7 +655,6 @@ c:com.intellij.openapi.externalSystem.model.project.ModuleData
 - getGroup():java.lang.String
 - getId():java.lang.String
 - getIdeGrouping():java.lang.String
-- getIdeModuleGroup():java.lang.String[]
 - getIdeParentGrouping():java.lang.String
 - getLinkedExternalProjectPath():java.lang.String
 - getModuleFileDirectoryPath():java.lang.String
@@ -673,7 +672,6 @@ c:com.intellij.openapi.externalSystem.model.project.ModuleData
 - setDescription(java.lang.String):V
 - setExternalCompilerOutputPath(com.intellij.openapi.externalSystem.model.project.ExternalSystemSourceType,java.lang.String):V
 - setGroup(java.lang.String):V
-- setIdeModuleGroup(java.lang.String[]):V
 - setInheritProjectCompileOutputPath(Z):V
 - setModuleName(java.lang.String):V
 - setModuleNameDeduplicationStrategy(com.intellij.openapi.externalSystem.model.project.ModuleNameDeduplicationStrategy):V

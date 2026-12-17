@@ -104,7 +104,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import static com.intellij.openapi.util.text.StringUtil.isEmpty;
 import static com.intellij.openapi.util.text.StringUtil.isNotEmpty;
 import static com.intellij.openapi.util.text.StringUtil.join;
 import static com.intellij.openapi.util.text.StringUtil.split;
@@ -158,18 +157,11 @@ public final class CommonGradleProjectResolverExtension extends AbstractProjectR
   }
 
   @Override
-  @SuppressWarnings("deprecation")
   public @NotNull DataNode<ModuleData> createModule(@NotNull IdeaModule gradleModule, @NotNull DataNode<ProjectData> projectDataNode) {
     DataNode<ModuleData> mainModuleNode = createMainModule(resolverCtx, gradleModule, projectDataNode);
     final ModuleData mainModuleData = mainModuleNode.getData();
     final String mainModuleConfigPath = mainModuleData.getLinkedExternalProjectPath();
     final String mainModuleFileDirectoryPath = mainModuleData.getModuleFileDirectoryPath();
-
-    String[] moduleGroup = null;
-    if (!resolverCtx.isUseQualifiedModuleNames()) {
-      moduleGroup = getIdeModuleGroup(mainModuleData.getInternalName(), gradleModule);
-      mainModuleData.setIdeModuleGroup(moduleGroup);
-    }
 
     if (resolverCtx.isResolveModulePerSourceSet()) {
       ExternalProject externalProject = getExternalProject(gradleModule, resolverCtx);
@@ -189,7 +181,6 @@ public final class CommonGradleProjectResolverExtension extends AbstractProjectR
                                                      externalProject.getVersion()));
         }
         sourceSetData.setVersion(externalProject.getVersion());
-        sourceSetData.setIdeModuleGroup(moduleGroup);
 
         final Set<File> artifacts = FileCollectionFactory.createCanonicalFileSet();
         if ("main".equals(sourceSet.getName())) {
@@ -235,17 +226,6 @@ public final class CommonGradleProjectResolverExtension extends AbstractProjectR
     File buildScriptSource = ideaModule.getGradleProject().getBuildScript().getSourceFile();
     GradleProjectBuildScriptData buildProjectData = new GradleProjectBuildScriptData(buildScriptSource);
     mainModuleNode.createChild(GradleProjectBuildScriptData.KEY, buildProjectData);
-  }
-
-  private static String @NotNull [] getIdeModuleGroup(String moduleName, IdeaModule gradleModule) {
-    final String gradlePath = gradleModule.getGradleProject().getPath();
-    final String rootName = gradleModule.getProject().getName();
-    if (isEmpty(gradlePath) || ":".equals(gradlePath)) {
-      return new String[]{moduleName};
-    }
-    else {
-      return (rootName + gradlePath).split(":");
-    }
   }
 
   @Override

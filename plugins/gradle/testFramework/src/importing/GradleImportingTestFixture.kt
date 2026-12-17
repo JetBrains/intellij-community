@@ -149,7 +149,6 @@ import org.jetbrains.plugins.gradle.util.GradleConstants
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Assumptions
@@ -1108,17 +1107,6 @@ class GradleImportingTestFixture internal constructor(
   fun assertProjectLibraries(vararg expectedNames: String) {
     val actualNames = LibraryTablesRegistrar.getInstance().getLibraryTable(project).libraries.map { it.name ?: "<unnamed>" }
     assertUnorderedElementsAreEqual(actualNames, *expectedNames)
-  }
-
-  fun assertModuleGroupPath(moduleName: String, vararg expected: String) {
-    val path = ModuleManager.getInstance(project).getModuleGroupPath(getModule(moduleName))
-    if (expected.isEmpty()) {
-      assertNull(path)
-    }
-    else {
-      assertNotNull(path)
-      assertOrderedElementsAreEqual(path!!.asList(), *expected)
-    }
   }
 
   private fun getContentRoot(moduleName: String): ContentEntry {

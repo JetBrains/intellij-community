@@ -276,16 +276,6 @@ private fun KotlinMppGradleProjectResolver.Context.createMppGradleSourceSetDataN
 
     val externalProject = resolverCtx.getExtraProject(gradleModule, ExternalProject::class.java) ?: return
 
-    val moduleGroup: Array<String>? = if (!resolverCtx.isUseQualifiedModuleNames) {
-        val gradlePath = gradleModule.gradleProject.path
-        val isRootModule = gradlePath.isEmpty() || gradlePath == ":"
-        if (isRootModule) {
-            arrayOf(mainModuleData.internalName)
-        } else {
-            gradlePath.split(":").drop(1).toTypedArray()
-        }
-    } else null
-
     val sourceSetMap = projectDataNode.getUserData(GradleProjectResolver.RESOLVED_SOURCE_SETS)!!
 
     val sourceSetToCompilationData = LinkedHashMap<String, MutableSet<GradleSourceSetData>>()
@@ -345,8 +335,6 @@ private fun KotlinMppGradleProjectResolver.Context.createMppGradleSourceSetDataN
                         KotlinCompilation.MAIN_COMPILATION_NAME
                     )
                 }
-
-                it.ideModuleGroup = moduleGroup
             }
             val compilationSdkData = existingSourceSetDataNode?.find(ModuleSdkData.KEY)?.data
                 ?: ModuleSdkData(gradleModule.jdkNameIfAny)
@@ -443,8 +431,6 @@ private fun KotlinMppGradleProjectResolver.Context.createMppGradleSourceSetDataN
                     }
                 }
             }
-
-            it.ideModuleGroup = moduleGroup
 
             sourceSetToCompilationData[sourceSet.name]?.let { compilationDataRecords ->
                 if (sourceSet.actualPlatforms.singleOrNull() == KotlinPlatform.NATIVE) {

@@ -23,7 +23,6 @@ import com.intellij.openapi.externalSystem.settings.ExternalProjectSettings;
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil;
 import com.intellij.openapi.externalSystem.util.ExternalSystemUtil;
 import com.intellij.openapi.module.Module;
-import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.progress.Task;
@@ -392,18 +391,6 @@ public abstract class ExternalSystemImportingTestCase extends NioExternalSystemT
       actualNames.add(name == null ? "<unnamed>" : name);
     }
     assertUnorderedElementsAreEqual(actualNames, expectedNames);
-  }
-
-  protected void assertModuleGroupPath(String moduleName, String... expected) {
-    String[] path = ModuleManager.getInstance(getMyProject()).getModuleGroupPath(getModule(moduleName));
-
-    if (expected.length == 0) {
-      assertNull(path);
-    }
-    else {
-      assertNotNull(path);
-      assertOrderedElementsAreEqual(Arrays.asList(path), expected);
-    }
   }
 
   private ContentEntry getContentRoot(String moduleName) {
