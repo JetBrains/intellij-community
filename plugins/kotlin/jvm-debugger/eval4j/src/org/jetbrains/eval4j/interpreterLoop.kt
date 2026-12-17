@@ -89,8 +89,11 @@ class Eval4JIllegalStateException(message: String, cause: Throwable) : IllegalSt
 
 class BrokenCode(cause: Throwable) : ThrownFromEvalExceptionBase(cause)
 
-// Interpreting exceptions should not be sent to EA
-// but, for now, report -- we want to analyze evaluation errors (they happen)
+/**
+ * Signals a JVM exception, such as a [NullPointerException], that an instruction of the interpreted code causes.
+ * [interpreterLoop] creates an exception of the same class in the evaluated VM and throws it in the interpreted code.
+ * The exception leaves [interpreterLoop] only when the evaluated VM cannot create it.
+ */
 class Eval4JInterpretingException(override val cause: Throwable) : RuntimeException(cause)
 
 class ThrownFromEvaluatedCodeException(val exception: ObjectValue) : RuntimeException() {
@@ -119,31 +122,27 @@ fun interpreterLoop(
 
     class ResultException(val result: InterpreterResult) : RuntimeException()
 
-    fun exceptionCaught(exceptionValue: Value, instanceOf: (Type) -> Boolean): Boolean {
+    fun exceptionCaught(exceptionValue: Value, matches: (Type?) -> Boolean): Boolean {
         val catchBlocks = handlers[m.instructions.indexOf(currentInsn)] ?: listOf()
         for (catch in catchBlocks) {
-            val exceptionTypeInternalName = catch.type
-            if (exceptionTypeInternalName != null) {
-                val exceptionType = Type.getObjectType(exceptionTypeInternalName)
-                if (instanceOf(exceptionType)) {
-                    val handled = handler.exceptionCaught(frame, currentInsn, exceptionValue)
-                    if (handled != null) throw ResultException(handled)
-                    frame.clearStack()
-                    frame.push(exceptionValue)
-                    goto(catch.handler)
-                    return true
-                }
-            }
+            if (!matches(catch.type?.let(Type::getObjectType))) continue
+            val handled = handler.exceptionCaught(frame, currentInsn, exceptionValue)
+            if (handled != null) throw ResultException(handled)
+            frame.clearStack()
+            frame.push(exceptionValue)
+            goto(catch.handler)
+            return true
         }
         return false
     }
 
     fun exceptionCaught(exceptionValue: Value): Boolean = exceptionCaught(exceptionValue) { exceptionType ->
-        eval.isInstanceOf(exceptionValue, exceptionType)
+        exceptionType == null || eval.isInstanceOf(exceptionValue, exceptionType)
     }
 
     fun exceptionFromEvalCaught(exception: Throwable, exceptionValue: Value): Boolean {
         return exceptionCaught(exceptionValue) { exceptionType ->
+            if (exceptionType == null) return@exceptionCaught false
             try {
                 val exceptionClass = exception::class.java
                 val clazz = Class.forName(
@@ -260,6 +259,12 @@ fun interpreterLoop(
                         if (handled != null) return handled
                         if (exceptionCaught(e.exception)) continue@loop
                         return ExceptionThrown(e.exception, ExceptionKind.FROM_EVALUATED_CODE)
+                    } catch (e: Eval4JInterpretingException) {
+                        val exceptionValue = createExceptionInEvaluatedVm(eval, e)
+                        val handled = handler.exceptionThrown(frame, currentInsn, exceptionValue)
+                        if (handled != null) return handled
+                        if (exceptionCaught(exceptionValue)) continue@loop
+                        return ExceptionThrown(exceptionValue, ExceptionKind.FROM_EVALUATED_CODE)
                     }
                 }
             }
@@ -272,6 +277,25 @@ fun interpreterLoop(
     } catch (e: ResultException) {
         return e.result
     }
+}
+
+private fun createExceptionInEvaluatedVm(eval: Eval, e: Eval4JInterpretingException): ObjectValue {
+    val exception = e.cause
+    val exceptionType = Type.getType(exception::class.java)
+    val message = exception.message
+    val constructorDesc = if (message == null) "()V" else "(Ljava/lang/String;)V"
+    val constructor = MethodDescription(exceptionType.internalName, "<init>", constructorDesc, false)
+    val created = try {
+        val arguments = if (message == null) listOf() else listOf(eval.loadString(message))
+        eval.invokeMethod(eval.newInstance(exceptionType), constructor, arguments, invokeSpecial = true)
+    } catch (creationFailure: ThrownFromEvalExceptionBase) {
+        e.addSuppressed(creationFailure)
+        throw e
+    } catch (creationFailure: ThrownFromEvaluatedCodeException) {
+        e.addSuppressed(creationFailure)
+        throw e
+    }
+    return created as? ObjectValue ?: ObjectValue(created.obj(), exceptionType)
 }
 
 private fun <T : Value> Frame<T>.getStackTop(i: Int = 0) = this.getStack(this.stackSize - 1 - i) ?: throwBrokenCodeException(

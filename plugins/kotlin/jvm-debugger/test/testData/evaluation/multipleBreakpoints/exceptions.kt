@@ -21,12 +21,12 @@ fun fail() {
 fun classCast() {
     val o = Base()
     // EXPRESSION: o as Derived
-    // RESULT: java.lang.ClassCastException : exceptions.Base cannot be cast to exceptions.Derived
+    // RESULT: Method threw 'java.lang.ClassCastException: exceptions.Base cannot be cast to exceptions.Derived' exception.
     //Breakpoint!
     val a = 1
 
     // EXPRESSION: o as Derived
-    // RESULT: java.lang.ClassCastException : exceptions.Base cannot be cast to exceptions.Derived
+    // RESULT: Method threw 'java.lang.ClassCastException: exceptions.Base cannot be cast to exceptions.Derived' exception.
     //Breakpoint!
     val b = 1
 }
@@ -46,7 +46,7 @@ fun genericClassCast() {
         val c = ArrayList<Int>()
         (c as? ArrayList<String>)?.add("a")
         // EXPRESSION: c.get(0) + 1
-        // RESULT: java.lang.ClassCastException : java.lang.String cannot be cast to java.lang.Number
+        // RESULT: Method threw 'java.lang.ClassCastException: java.lang.String cannot be cast to java.lang.Number' exception.
         //Breakpoint!
         val b = 1
     }

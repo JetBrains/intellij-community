@@ -239,7 +239,7 @@ class KotlinEvaluator(val codeFragment: KtCodeFragment, private val sourcePositi
                     )
                 }
 
-                if (isApplicationInternalMode()) {
+                if (isApplicationInternalMode() && errorType != StatisticsEvaluationResult.USER_EXCEPTION) {
                     reportErrorWithAttachments(context, codeFragment, e,
                                                prepareBytecodes(compiledData),
                                                "Can't perform evaluation: $errorType. Compiled by ${compiledData.compilerType} compiler")
@@ -304,7 +304,9 @@ class KotlinEvaluator(val codeFragment: KtCodeFragment, private val sourcePositi
                 }
                 try {
                     evaluateWithEval4J(context, compiledData, classLoaderRef).also {
-                        reportErrorWithAttachments(context, codeFragment, original, headerMessage = "Eval4J success, but compiling evaluator failed with: ")
+                        if (it is ValueReturned) {
+                            reportErrorWithAttachments(context, codeFragment, original, headerMessage = "Eval4J success, but compiling evaluator failed with: ")
+                        }
                     }
                 } catch (e: Throwable) {
                     throw original.also { it.addSuppressed(e) }

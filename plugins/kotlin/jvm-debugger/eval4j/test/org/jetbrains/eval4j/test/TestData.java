@@ -51,6 +51,29 @@ class TestData extends BaseTestData {
         return "str";
     }
 
+    static int catchNullArrayLength() {
+        int[] array = null;
+        try {
+            return array.length;
+        } catch (NullPointerException ignored) {
+            return 42;
+        }
+    }
+
+    static int runFinallyBeforeOuterCatch() {
+        var divisor = 0;
+        var result = 0;
+        try {
+            try {
+                return 1 / divisor;
+            } finally {
+                result = 42;
+            }
+        } catch (ArithmeticException ignored) {
+            return result;
+        }
+    }
+
     static void checkCastNull() {
         CheckCastToNull klass = new CheckCastToNull();
         klass.f1(null);

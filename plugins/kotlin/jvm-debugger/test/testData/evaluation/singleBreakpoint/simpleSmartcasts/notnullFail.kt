@@ -10,4 +10,4 @@ fun test(nullable: String?) =
     nullable != null && nullable.length == 2
 
 // EXPRESSION: nullable.length
-// RESULT: java.lang.NullPointerException
+// RESULT: Method threw 'java.lang.NullPointerException' exception.

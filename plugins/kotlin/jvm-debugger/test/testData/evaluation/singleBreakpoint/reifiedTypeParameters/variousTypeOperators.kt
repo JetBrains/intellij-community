@@ -50,7 +50,7 @@ fun main() {
 // RESULT: "5": Ljava/lang/String;
 
 // EXPRESSION: (Any() as T11).toString()
-// RESULT: javalangClassCastExceptionjavalangObjectcannotbecasttojavalangInteger
+// RESULT: MethodthrewjavalangClassCastExceptionjavalangObjectcannotbecasttojavalangIntegerexception
 
 // EXPRESSION: (5 as? T11).toString()
 // RESULT: "5": Ljava/lang/String;

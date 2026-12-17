@@ -32,4 +32,4 @@ class CastLoaders
 // RESULT: 0: Z
 
 // EXPRESSION: c1 as CastLoaders
-// RESULT: java.lang.ClassCastException : CastLoaders cannot be cast to CastLoaders
+// RESULT: Method threw 'java.lang.ClassCastException: CastLoaders cannot be cast to CastLoaders' exception.
