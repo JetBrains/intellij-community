@@ -69,7 +69,6 @@ jvm_library(
         "//plugins/editorconfig:editorconfig-plugin",
         "@lib//:studio-platform",
         "//plugins/copyright",
-        "//libraries/junit4",
         "//platform/workspace/jps/tests/testFramework",
         "//plugins/devkit/intellij.devkit.workspaceModel/tests/testFramework",
         "//libraries/junit6-params",

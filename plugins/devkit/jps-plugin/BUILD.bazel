@@ -104,7 +104,6 @@ jvm_library(
         "//platform/testFramework",
         "//platform/bazel-runfiles",
         "//java/compiler/instrumentation-util",
-        "//libraries/junit4",
         "//jps/jps-builders/testFramework",
         "//jps/model-test-framework:model-testFramework",
         "//libraries/junit6",

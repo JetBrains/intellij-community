@@ -6,8 +6,9 @@ import com.intellij.codeInsight.daemon.LineMarkerInfo.LineMarkerGutterIconRender
 import com.intellij.codeInsight.navigation.NavigationGutterIconRenderer
 import com.intellij.psi.PsiElement
 import com.intellij.psi.presentation.java.SymbolPresentationUtil
-import com.intellij.testFramework.UsefulTestCase
-import junit.framework.TestCase
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import javax.swing.Icon
 
 object DevKitGutterTargetsChecker {
@@ -19,14 +20,13 @@ object DevKitGutterTargetsChecker {
     targetTextMapper: (PsiElement) -> String,
     vararg expectedTargets: String
   ) {
-    TestCase.assertNotNull("gutterMark expected to be not null", gutterMark)
-    TestCase.assertEquals(tooltip, gutterMark!!.getTooltipText())
-    TestCase.assertEquals(icon, gutterMark.getIcon())
+    assertNotNull(gutterMark, "gutterMark expected to be not null")
+    assertEquals(tooltip, gutterMark!!.getTooltipText())
+    assertEquals(icon, gutterMark.getIcon())
 
     val targetElements: MutableCollection<PsiElement>
     if (gutterMark is LineMarkerGutterIconRenderer<*>) {
-      val renderer = UsefulTestCase.assertInstanceOf(gutterMark, LineMarkerGutterIconRenderer::class.java)
-      val lineMarkerInfo = renderer.getLineMarkerInfo()
+      val lineMarkerInfo = gutterMark.getLineMarkerInfo()
       val handler = lineMarkerInfo.getNavigationHandler()
 
       if (handler is NavigationGutterIconRenderer) {
@@ -40,10 +40,7 @@ object DevKitGutterTargetsChecker {
       throw IllegalArgumentException("${gutterMark.javaClass}: gutter not supported")
     }
 
-    UsefulTestCase.assertSameElements(
-      targetElements.map(targetTextMapper),
-      *expectedTargets
-    )
+    assertThat(targetElements.map(targetTextMapper)).containsExactlyInAnyOrder(*expectedTargets)
   }
 
   @JvmStatic

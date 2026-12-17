@@ -5,7 +5,7 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.ContentEntry
 import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.pom.java.LanguageLevel
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.ProjectDescriptor
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaProject
 import com.intellij.testFramework.fixtures.kotlin.KotlinTester
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
@@ -19,7 +19,7 @@ import org.jetbrains.idea.devkit.inspections.quickfix.lightDevKitInspectionFixtu
  * Declare it in a static field or in a companion object.
  */
 fun cancellationCheckInLoopsProjectFixture(): TestFixture<LightJavaProject> =
-  lightJavaProjectFixture(object : ProjectDescriptor(LanguageLevel.HIGHEST) {
+  lightJavaProjectFixture(object : JavaLightProjectDescriptor(LanguageLevel.HIGHEST) {
     override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
       super.configureModule(module, model, contentEntry)
       KotlinTester.configureKotlinStdLib(model)

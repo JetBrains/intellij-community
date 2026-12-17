@@ -113,7 +113,6 @@ jvm_library(
         "//platform/code-style-api:codeStyle",
         "//platform/util/concurrency",
         "//plugins/devkit/intellij.devkit.themes:themes-tests_test_lib",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//java/compiler/testFramework",

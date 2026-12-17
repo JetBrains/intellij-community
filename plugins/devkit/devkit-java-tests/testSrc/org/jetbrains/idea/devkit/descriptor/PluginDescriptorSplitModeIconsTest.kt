@@ -2,39 +2,41 @@
 package org.jetbrains.idea.devkit.descriptor
 
 import com.intellij.devkit.core.icons.DevkitCoreIcons
-import com.intellij.ide.IconProvider
 import com.intellij.icons.AllIcons.Nodes.Plugin
+import com.intellij.ide.IconProvider
 import com.intellij.openapi.application.invokeAndWaitIfNeeded
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.project.IntelliJProjectUtil
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.ui.DeferredIconImpl
 import com.intellij.ui.IconTestUtil
 import com.intellij.ui.RetrievableIcon
 import com.intellij.ui.icons.CompositeIcon
 import com.intellij.util.PsiIconUtil
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.idea.devkit.build.PluginBuildConfiguration
 import org.jetbrains.idea.devkit.module.PluginModuleType
 import org.jetbrains.jps.model.java.JavaResourceRootType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import javax.swing.Icon
+import kotlinx.coroutines.runBlocking
 
 @TestApplication
 internal class PluginDescriptorSplitModeIconsTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val tempDir = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(tempDir, openAfterCreation = true)
 
   private val project
-    get() = projectModel.project
+    get() = projectFixture.get()
 
   @Test
   @RegistryKey(key = "devkit.plugin.directory.icons", value = "true")
@@ -142,11 +144,11 @@ internal class PluginDescriptorSplitModeIconsTest {
   }
 
   private fun createModuleDescriptor(moduleName: String, descriptorName: String, descriptorText: String) {
-    val moduleRoot = projectModel.baseProjectDir.newVirtualDirectory(moduleName)
+    val moduleRoot = tempDir.get().newVirtualDirectory(moduleName)
     val module = PsiTestUtil.addModule(project, PluginModuleType.getInstance(), moduleName, moduleRoot)
-    val resourcesRoot = projectModel.baseProjectDir.newVirtualDirectory("$moduleName/resources")
+    val resourcesRoot = tempDir.get().newVirtualDirectory("$moduleName/resources")
     PsiTestUtil.addSourceRoot(module, resourcesRoot, JavaResourceRootType.RESOURCE)
-    projectModel.baseProjectDir.newVirtualFile("$moduleName/resources/$descriptorName", descriptorText.toByteArray())
+    tempDir.get().newVirtualFile("$moduleName/resources/$descriptorName", descriptorText.toByteArray())
   }
 
   private fun createFrontendPluginDescriptor(descriptorText: String) {
@@ -158,18 +160,18 @@ internal class PluginDescriptorSplitModeIconsTest {
   }
 
   private fun createPluginDescriptor(moduleName: String, descriptorText: String) {
-    val moduleRoot = projectModel.baseProjectDir.newVirtualDirectory(moduleName)
+    val moduleRoot = tempDir.get().newVirtualDirectory(moduleName)
     val module = PsiTestUtil.addModule(project, PluginModuleType.getInstance(), moduleName, moduleRoot)
-    val resourcesRoot = projectModel.baseProjectDir.newVirtualDirectory("$moduleName/resources")
+    val resourcesRoot = tempDir.get().newVirtualDirectory("$moduleName/resources")
     PsiTestUtil.addSourceRoot(module, resourcesRoot, JavaResourceRootType.RESOURCE)
     val descriptorFile =
-      projectModel.baseProjectDir.newVirtualFile("$moduleName/resources/META-INF/plugin.xml", descriptorText.toByteArray())
+      tempDir.get().newVirtualFile("$moduleName/resources/META-INF/plugin.xml", descriptorText.toByteArray())
     PluginBuildConfiguration.getInstance(module)!!.setPluginXmlFromVirtualFile(descriptorFile)
   }
 
   private fun assertFileIcon(relativePath: String, expectedIcon: Icon) {
     assertIcon(expectedIcon) {
-      val file = PsiManager.getInstance(project).findFile(projectModel.baseProjectDir.virtualFileRoot.findFileByRelativePath(relativePath)!!)!!
+      val file = PsiManager.getInstance(project).findFile(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir.get().resolve(relativePath))!!)!!
       PsiIconUtil.getIconFromProviders(file, 0)
     }
   }
@@ -177,7 +179,7 @@ internal class PluginDescriptorSplitModeIconsTest {
   private fun assertDirectoryIcon(relativePath: String, expectedIcon: Icon) {
     assertIcon(expectedIcon) {
       val directory = PsiManager.getInstance(project)
-        .findDirectory(projectModel.baseProjectDir.virtualFileRoot.findFileByRelativePath(relativePath)!!)!!
+        .findDirectory(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir.get().resolve(relativePath))!!)!!
       getScaffoldingDirectoryIconProvider().getIcon(directory, 0)
     }
   }

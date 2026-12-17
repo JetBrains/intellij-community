@@ -131,7 +131,6 @@ jvm_library(
         "//plugins/kotlin/base/testFramework",
         "//platform/analysis-api:analysis",
         "//platform/testFramework/junit5",
-        "//libraries/junit4",
         "//plugins/devkit/intellij.devkit.workspaceModel/tests/testFramework",
         "@lib//:studio-platform",
         "//platform/scratch/plugin",

@@ -3,23 +3,24 @@ package org.jetbrains.idea.devkit.actions
 
 import com.intellij.devkit.scaffolding.addModuleToCommunityProjectStructureIfNeededForTests
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import kotlinx.coroutines.runBlocking
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import org.assertj.core.api.Assertions.assertThat
 import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import kotlin.io.path.readText
+import kotlinx.coroutines.runBlocking
 
 @TestApplication
 internal class ScaffoldingCommunityProjectStructureTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val tempDir = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(tempDir, openAfterCreation = true)
 
   private val project
-    get() = projectModel.project
+    get() = projectFixture.get()
 
   @Test
   fun `add module under community to community modules xml`() {
@@ -31,7 +32,7 @@ internal class ScaffoldingCommunityProjectStructureTest {
           "$projectDirMacro/plugins/devkit/intellij.devkit.core/intellij.devkit.core.iml",
         ),
       )
-      val moduleRoot = projectModel.baseProjectDir.newVirtualDirectory("community/plugins/new.module/intellij.new.module.shared")
+      val moduleRoot = tempDir.get().newVirtualDirectory("community/plugins/new.module/intellij.new.module.shared")
       createFile("community/plugins/new.module/intellij.new.module.shared/intellij.new.module.shared.iml", moduleImlText())
 
       addModuleToCommunityProjectStructureIfNeededForTests(project, moduleRoot, "intellij.new.module.shared", SHARED_TEMPLATE_NAME)
@@ -51,7 +52,7 @@ internal class ScaffoldingCommunityProjectStructureTest {
     runBlocking {
       val initialModulesXml = communityModulesXmlText("$projectDirMacro/platform/util/intellij.platform.util.iml")
       createFile("community/.idea/modules.xml", initialModulesXml)
-      val moduleRoot = projectModel.baseProjectDir.newVirtualDirectory("plugins/outside.community/intellij.outside.community.shared")
+      val moduleRoot = tempDir.get().newVirtualDirectory("plugins/outside.community/intellij.outside.community.shared")
       createFile("plugins/outside.community/intellij.outside.community.shared/intellij.outside.community.shared.iml", moduleImlText())
 
       addModuleToCommunityProjectStructureIfNeededForTests(project, moduleRoot, "intellij.outside.community.shared", SHARED_TEMPLATE_NAME)
@@ -61,7 +62,7 @@ internal class ScaffoldingCommunityProjectStructureTest {
   }
 
   private fun createFile(relativePath: String, @Language("XML") text: String) =
-    projectModel.baseProjectDir.newVirtualFile(relativePath, text.toByteArray())
+    tempDir.get().newVirtualFile(relativePath, text.toByteArray())
 
   private fun loadCommunityModulesXmlText(): String {
     return projectRootPath().resolve("community/.idea/modules.xml").readText()

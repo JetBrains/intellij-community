@@ -46,7 +46,7 @@ class PathAnnotationInspectionFixture internal constructor(
 /**
  * Creates a [PathAnnotationInspectionFixture] for one test. Declare it as an instance field.
  *
- * Give it a project of [com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_17].
+ * Give it a project of [com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_17].
  * [fileExtension] is the extension of the test file.
  */
 @JvmOverloads

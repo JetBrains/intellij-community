@@ -46,7 +46,7 @@ open class LightDevKitInspectionFixture(
   companion object {
     /**
      * Checks the highlighting of `<testName>.<fileExtension>`, applies the quick fix [fixName] and checks `<testName>_after.<fileExtension>`.
-     * It is the JUnit 5 form of [DevKitInspectionFixTestBase.doTest]. Call it from any thread. It applies the quick fix on the EDT.
+     * Call it from any thread. It applies the quick fix on the EDT.
      */
     @JvmStatic
     fun doFixTest(fixture: JavaCodeInsightTestFixture, fixName: String, fileExtension: String, testName: String) {

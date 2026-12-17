@@ -44,8 +44,8 @@ See [Testing: Plugin Descriptor](#testing-plugin-descriptor)
 ## Tests
 
 Use _light_ tests only ideally.
-See existing base classes like `org.jetbrains.idea.devkit.inspections.PluginModuleTestCase`
-or `org.jetbrains.idea.devkit.inspections.quickfix.LightDevKitInspectionFixTestBase`.
+See the existing fixtures like `org.jetbrains.idea.devkit.inspections.PluginModuleFixture`
+or `org.jetbrains.idea.devkit.inspections.quickfix.LightDevKitInspectionFixture`.
 
 Add required classes in the test as "mock" containing the minimum set of required signatures.
 Same for declaring platform extension points, declare them as "fake" directly in the testdata `plugin.xml`.
@@ -63,4 +63,4 @@ Kotlin test data: add `@file:Suppress("MISSING_DEPENDENCY_SUPERCLASS")` to mute 
 
 ### Testing: Plugin Descriptor
 
-Extend from `org.jetbrains.idea.devkit.inspections.PluginXmlDomInspectionTestBase`.
+Use `org.jetbrains.idea.devkit.inspections.PluginXmlDomInspectionFixture`.

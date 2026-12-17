@@ -3,38 +3,39 @@ package org.jetbrains.idea.devkit.actions
 
 import com.intellij.devkit.scaffolding.addModuleToEnclosingPluginIfPresentForTests
 import com.intellij.devkit.scaffolding.findEnclosingPluginXmlForTests
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import org.assertj.core.api.Assertions.assertThat
 import org.intellij.lang.annotations.Language
 import org.jetbrains.jps.model.java.JavaResourceRootType
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 
 @TestApplication
 internal class ScaffoldingPluginXmlRegistrationTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val tempDir = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(tempDir, openAfterCreation = true)
 
   private val project
-    get() = projectModel.project
+    get() = projectFixture.get()
 
   @Test
   fun `prefer direct parent plugin xml to sibling content-module owner for backend module`() {
     runBlocking {
-      val root = projectModel.baseProjectDir.newVirtualDirectory("plugin-root")
+      val root = tempDir.get().newVirtualDirectory("plugin-root")
       val directPluginXml = createFile("plugin-root/resources/META-INF/plugin.xml", pluginXmlText())
 
       createContentModule("plugin-root/existing.content")
@@ -53,7 +54,7 @@ internal class ScaffoldingPluginXmlRegistrationTest {
   @Test
   fun `add frontend module to unique plugin xml inferred from sibling content module`() {
     runBlocking {
-      val root = projectModel.baseProjectDir.newVirtualDirectory("content-root")
+      val root = tempDir.get().newVirtualDirectory("content-root")
       createContentModule("content-root/existing.content")
       val ownerPluginXml = createPluginModule("owner.plugin", "owner.plugin", pluginXmlText("existing.content"))
       waitUntilIndexed()
@@ -70,7 +71,7 @@ internal class ScaffoldingPluginXmlRegistrationTest {
   @Test
   fun `add shared module to unique plugin xml inferred from sibling content module`() {
     runBlocking {
-      val root = projectModel.baseProjectDir.newVirtualDirectory("content-root")
+      val root = tempDir.get().newVirtualDirectory("content-root")
       createContentModule("content-root/existing.content")
       val ownerPluginXml = createPluginModule("owner.plugin", "owner.plugin", pluginXmlText("existing.content"))
       waitUntilIndexed()
@@ -87,7 +88,7 @@ internal class ScaffoldingPluginXmlRegistrationTest {
   @Test
   fun `add module to plugin xml inferred from sibling content module with descriptor in single-file resource root`() {
     runBlocking {
-      val root = projectModel.baseProjectDir.newVirtualDirectory("content-root")
+      val root = tempDir.get().newVirtualDirectory("content-root")
       val module = createModuleRoot("existing.content", "content-root/existing.content")
       val descriptor = createFile("content-root/existing.content/resources/existing.content.xml", contentModuleXmlText())
       PsiTestUtil.addSourceRoot(module, descriptor, JavaResourceRootType.RESOURCE)
@@ -104,7 +105,7 @@ internal class ScaffoldingPluginXmlRegistrationTest {
   @Test
   fun `skip module registration when sibling content module has multiple owners`() {
     runBlocking {
-      val root = projectModel.baseProjectDir.newVirtualDirectory("content-root")
+      val root = tempDir.get().newVirtualDirectory("content-root")
       createContentModule("content-root/existing.content")
       val ownerPluginXml1 = createPluginModule("owner.plugin.one", "owner.plugin.one", pluginXmlText("existing.content"))
       val ownerPluginXml2 = createPluginModule("owner.plugin.two", "owner.plugin.two", pluginXmlText("existing.content"))
@@ -131,16 +132,16 @@ internal class ScaffoldingPluginXmlRegistrationTest {
   }
 
   private fun createModuleRoot(moduleName: String, modulePath: String): Module {
-    return PsiTestUtil.addModule(project, JavaModuleType.getModuleType(), moduleName, projectModel.baseProjectDir.newVirtualDirectory(modulePath))
+    return PsiTestUtil.addModule(project, JavaModuleType.getModuleType(), moduleName, tempDir.get().newVirtualDirectory(modulePath))
   }
 
   private fun addResourcesRoot(module: Module, modulePath: String) {
-    val resourcesDir = projectModel.baseProjectDir.newVirtualDirectory("$modulePath/resources")
+    val resourcesDir = tempDir.get().newVirtualDirectory("$modulePath/resources")
     PsiTestUtil.addSourceRoot(module, resourcesDir, JavaResourceRootType.RESOURCE)
   }
 
   private fun createFile(relativePath: String, @Language("XML") text: String) =
-    projectModel.baseProjectDir.newVirtualFile(relativePath, text.toByteArray())
+    tempDir.get().newVirtualFile(relativePath, text.toByteArray())
 
   private fun waitUntilIndexed() {
     IndexingTestUtil.waitUntilIndexesAreReady(project)

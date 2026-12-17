@@ -31,7 +31,6 @@ import org.jetbrains.jps.model.module.JpsTypedModule;
 import org.jetbrains.jps.model.serialization.JpsProjectData;
 import org.junit.jupiter.api.Test;
 
-import static com.intellij.testFramework.UsefulTestCase.assertOneElement;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -46,7 +45,8 @@ public class JpsPluginProjectSerializationTest {
     JpsProjectData projectData =
       JpsProjectData.loadFromTestData(testDataRoot.resolve("pluginProject/pluginProject.ipr").toAbsolutePath().toString(), getClass());
     JpsProject project = projectData.getProject();
-    JpsModule module = assertOneElement(project.getModules());
+    assertEquals(1, project.getModules().size());
+    JpsModule module = project.getModules().get(0);
     assertEquals(JpsPluginModuleType.INSTANCE, module.getModuleType());
     JpsTypedModule<JpsSimpleElement<JpsPluginModuleProperties>> pluginModule = module.asTyped(JpsPluginModuleType.INSTANCE);
     assertNotNull(pluginModule);

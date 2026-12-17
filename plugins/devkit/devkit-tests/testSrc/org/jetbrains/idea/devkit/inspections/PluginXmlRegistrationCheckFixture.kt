@@ -180,3 +180,21 @@ fun pluginXmlRegistrationCheckFixture(
     tempDirFixture.tearDown()
   }
 }
+
+private val DEPENDENCY_MODULE_CLASSES = listOf(
+  "DependencyModuleClass",
+  "MyLanguageExtension",
+  "MyLanguageExtensionPoint",
+  "MyFileTypeExtension",
+  "MyFileTypeExtensionPoint",
+  "DependencyModuleAction",
+  "DependencyModuleClassWithEpName",
+  "MyServiceInterface",
+  "MyServiceImplementation",
+)
+
+private val MAIN_MODULE_CLASSES = listOf(
+  "MainModuleClass",
+  "MainModuleBeanClass",
+  "MyServiceImplementation2",
+)

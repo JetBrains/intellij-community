@@ -64,7 +64,7 @@ import com.intellij.workspaceModel.ide.impl.jps.serialization.SerializationConte
 import com.intellij.workspaceModel.ide.impl.jps.serialization.saveAffectedEntities
 import com.intellij.workspaceModel.ide.legacyBridge.impl.java.JAVA_SOURCE_ROOT_ENTITY_TYPE_ID
 import com.maddyhome.idea.copyright.CopyrightProfile
-import junit.framework.AssertionFailedError
+import org.opentest4j.AssertionFailedError
 import kotlinx.coroutines.runBlocking
 import org.editorconfig.Utils
 import org.editorconfig.configmanagement.extended.EditorConfigCodeStyleSettingsModifier

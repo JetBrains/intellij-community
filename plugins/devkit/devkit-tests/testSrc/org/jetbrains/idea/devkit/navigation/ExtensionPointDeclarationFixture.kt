@@ -20,8 +20,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 /**
  * The fixture of the tests of the extension point gutter of a class. Create it with [extensionPointDeclarationFixture].
  *
- * Each `doTest` method is the body of one test of `ExtensionPointDeclarationRelatedItemLineMarkerProviderTestBase`.
- * Give each test class a test method with the same name for each of them, so that the test names stay the same.
+ * Each `doTest` method is the body of one test. Give each test class a test method with the same name for each of them.
  * The module has the real `platform-extensions`, `platform-ide` and `platform-core` libraries.
  */
 class ExtensionPointDeclarationFixture internal constructor(

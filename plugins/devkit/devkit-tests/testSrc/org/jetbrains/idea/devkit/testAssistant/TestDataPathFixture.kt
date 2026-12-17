@@ -66,7 +66,7 @@ class TestDataPathFixture internal constructor(
  * Creates a [TestDataPathFixture] with a new heavy project for each test. Declare it as an instance field.
  *
  * [testDataPath] is the absolute test data path. When [addContentRoot] is `true`, the fixture adds the temp directory once more
- * as a plain content root, as `TestDataPathTestCase.tuneFixture` does. [tune] gets the module builder after that, before the project opens.
+ * as a plain content root. [tune] gets the module builder after that, before the project opens.
  */
 @JvmOverloads
 fun testDataPathFixture(
