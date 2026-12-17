@@ -2369,6 +2369,75 @@ internal class UnifiedPluginsPageSessionTest {
       }
     }
 
+  // @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
+  @Test
+  fun `refresh retries the Marketplace bundle catalog and failed descriptors`(
+    @TempDir directory: Path,
+    @TestDisposable disposable: Disposable,
+  ): Unit = uiTest {
+    fun catalogEntry(id: String, name: String): PluginBundleRepositoryEntry {
+      val result = BundleSearchResult(id, name, "1.0", "https://example.com/$id.json", emptyList(), emptyList())
+      return PluginBundleRepository.fromMarketplace(result).copy(descriptorUri = directory.resolve("$id.json").toUri())
+    }
+    suspend fun writeDescriptor(entry: PluginBundleRepositoryEntry) {
+      withContext(Dispatchers.IO) {
+        Path.of(entry.descriptorUri).writeText("""
+          {"id":"${entry.id.value}","name":"${entry.name}","vendor":"Team","version":"1.0","description":""}
+        """.trimIndent())
+      }
+    }
+
+    val ready = catalogEntry("ready", "Ready Bundle")
+    val unavailable = catalogEntry("unavailable", "Unavailable Bundle")
+    writeDescriptor(ready)
+    val initialRequest = CompletableDeferred<Unit>()
+    val descriptorFailed = CompletableDeferred<Unit>()
+    val attempts = AtomicInteger()
+    val logProcessor = LoggedErrorProcessor.executeWith(object : LoggedErrorProcessor() {
+      override fun processWarn(category: String, message: String, t: Throwable?): Boolean {
+        if (category == "#${UnifiedPluginBundleSource::class.java.name}" && message == "Cannot load Marketplace bundle 'unavailable'") {
+          descriptorFailed.complete(Unit)
+          return false
+        }
+        return true
+      }
+    })
+    Disposer.register(disposable) { logProcessor.finish() }
+    val session = createSession(
+      null,
+      marketplaceProvider = FixedMarketplaceDataProvider(marketplaceBundleCatalog = {
+        when (attempts.incrementAndGet()) {
+          1 -> {
+            initialRequest.complete(Unit)
+            throw java.io.IOException("Marketplace unavailable")
+          }
+          2 -> listOf(ready, unavailable)
+          else -> throw java.io.IOException("Marketplace unavailable again")
+        }
+      }),
+      bundleRegistry = PluginBundleRegistry(directory),
+    )
+    try {
+      val content = session.getComponent()
+      fun bundleRows() = componentsOfType(content, JToggleButton::class.java)
+        .mapNotNull { it.accessibleContext.accessibleName?.substringBefore(',') }
+
+      initialRequest.await()
+      session.refresh()
+      waitUntilAssertSucceeds { assertThat(bundleRows()).contains("Ready Bundle") }
+      descriptorFailed.await()
+      assertThat(bundleRows()).doesNotContain("Unavailable Bundle")
+
+      writeDescriptor(unavailable)
+      session.refresh()
+      waitUntilAssertSucceeds { assertThat(bundleRows()).contains("Ready Bundle", "Unavailable Bundle") }
+      assertThat(attempts).hasValue(3)
+    }
+    finally {
+      Disposer.dispose(session)
+    }
+  }
+
   @Test
   fun `page refresh recalculates plugin updates`(): Unit =
     uiTest {

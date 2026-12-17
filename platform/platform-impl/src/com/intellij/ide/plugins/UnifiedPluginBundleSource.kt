@@ -20,6 +20,7 @@ import com.intellij.util.ui.ImageUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,20 +51,26 @@ internal class UnifiedPluginBundleSource(
   private val descriptorDispatcher = Dispatchers.IO.limitedParallelism(4)
   private val mutableState = MutableStateFlow<List<UnifiedPluginBundleItem>>(emptyList())
   private val installedRevision = MutableStateFlow(0L)
+  private val marketplaceRefreshRevision = MutableStateFlow(0L)
   private val requestedMemberIds = MutableStateFlow<Set<PluginId>>(emptySet())
   private val mutableMarketplaceMembers = MutableStateFlow<Map<PluginId, PluginItemState>>(emptyMap())
   val state = mutableState.asStateFlow()
   val marketplaceMembers = mutableMarketplaceMembers.asStateFlow()
 
   fun start() {
-    val marketplaceCatalog = MutableStateFlow<List<PluginBundleRepositoryEntry>>(emptyList())
+    val marketplaceCatalog = MutableStateFlow(MarketplaceCatalog(0, emptyList()))
     scope.launch {
-      try {
-        marketplaceCatalog.value = loadMarketplaceBundles()
-      }
-      catch (e: Exception) {
-        rethrowControlFlowException(e)
-        LOG.info("Cannot load plugin bundles from Marketplace", e)
+      marketplaceRefreshRevision.collectLatest { revision ->
+        val entries = try {
+          loadMarketplaceBundles()
+        }
+        catch (e: Exception) {
+          rethrowControlFlowException(e)
+          LOG.info("Cannot load plugin bundles from Marketplace", e)
+          marketplaceCatalog.value.entries
+        }
+        currentCoroutineContext().ensureActive()
+        marketplaceCatalog.value = MarketplaceCatalog(revision, entries)
       }
     }
     scope.launch {
@@ -87,21 +94,26 @@ internal class UnifiedPluginBundleSource(
     scope.launch {
       val requests = HashMap<PluginBundleRepositoryEntry, Job>()
       val loadedBundles = MutableStateFlow<Map<PluginBundleRepositoryEntry, UnifiedPluginBundleItem>>(emptyMap())
-      var revision = -1L
+      var installedCatalogRevision = -1L
+      var marketplaceCatalogRevision = 0L
       var installed = emptyList<UnifiedPluginBundleItem>()
       combine(
         catalog.distinctUntilChanged(), marketplaceCatalog, installedRevision, loadedBundles,
-      ) { custom, marketplace, newRevision, loaded ->
-        if (revision != newRevision) {
+      ) { custom, marketplace, installedRevision, loaded ->
+        if (installedCatalogRevision != installedRevision) {
           installed = readInstalled()
-          revision = newRevision
+          installedCatalogRevision = installedRevision
         }
+        val retryMarketplace = marketplace.revision != marketplaceCatalogRevision
+        marketplaceCatalogRevision = marketplace.revision
         val installedIds = installed.mapTo(HashSet(), UnifiedPluginBundleItem::id)
-        val marketplaceEntries = marketplace.filterNot { it.id in installedIds }.distinctBy { it.id }
+        val marketplaceEntries = marketplace.entries.filterNot { it.id in installedIds }.distinctBy { it.id }
         val customEntries = custom.filterNot { it.id in installedIds }.distinctBy { it.id }
         val entries = marketplaceEntries + customEntries
         val entrySet = entries.toHashSet()
-        requests.keys.filterNot(entrySet::contains).forEach { requests.remove(it)?.cancel() }
+        requests.keys.filter { entry ->
+          entry !in entrySet || (retryMarketplace && entry.isMarketplace && entry !in loaded)
+        }.forEach { requests.remove(it)?.cancel() }
         if (loaded.keys.any { it !in entrySet }) {
           loadedBundles.update { it.filterKeys(entrySet::contains) }
         }
@@ -127,6 +139,10 @@ internal class UnifiedPluginBundleSource(
 
   fun refreshInstalled() {
     installedRevision.update { it + 1 }
+  }
+
+  fun refreshMarketplace() {
+    marketplaceRefreshRevision.update { it + 1 }
   }
 
   fun requestMarketplaceMembers(ids: Set<PluginId>) {
@@ -163,6 +179,8 @@ internal class UnifiedPluginBundleSource(
       UnifiedPluginBundleItem(repositoryEntry = entry, descriptorFailed = true)
     }
   }
+
+  private data class MarketplaceCatalog(val revision: Long, val entries: List<PluginBundleRepositoryEntry>)
 }
 
 internal data class UnifiedPluginBundleItem(

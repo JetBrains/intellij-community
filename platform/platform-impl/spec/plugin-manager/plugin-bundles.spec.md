@@ -143,6 +143,10 @@ A JSON descriptor carries the identity, presentation, and plugin entries of one 
 - Log a descriptor failure with the bundle ID. Continue loading the other bundles.
   [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`shows Marketplace bundles alongside configured repository bundles`)
 
+- Refresh requests the Marketplace catalog again and retries descriptors that failed to load.
+- Keep the last successful Marketplace catalog if Refresh cannot load a new one.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`refresh retries the Marketplace bundle catalog and failed descriptors`)
+
 ## Installed Bundles
 
 - Store the downloaded descriptor as `{config}/plugin-bundles/<bundle-id>.json`. Preserve the original bytes.

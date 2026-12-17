@@ -863,6 +863,7 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
 
   internal fun refresh() {
     pageSource.refresh()
+    bundleSource?.refreshMarketplace()
     recalculatePluginUpdates()
   }
 
