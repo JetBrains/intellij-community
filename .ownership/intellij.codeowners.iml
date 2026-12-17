@@ -30,43 +30,69 @@
     <orderEntry type="library" name="kotlin-stdlib" level="project" />
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
-      <library name="jetbrains.patronus.codeowners.lib.ownership" type="repository">
-        <properties maven-id="org.jetbrains.patronus:codeowners-lib-ownership:2026.04.09-1517">
+      <library name="jetbrains.patronus.codeowners.lib.core" type="repository">
+        <properties maven-id="org.jetbrains.patronus:codeowners-lib-core:2026.11.30-1877">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-ownership/2026.04.09-1517/codeowners-lib-ownership-2026.04.09-1517.jar">
-              <sha256sum>2f155bba83f73e89e84685bbb3597d7316bdcb1e69142652638c212af5f94fc0</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-core/2026.11.30-1877/codeowners-lib-core-2026.11.30-1877.jar">
+              <sha256sum>00cf1598f88d951be8ec5cf1f6e9efaa45bb198d61058084bd0f516323f125d3</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-core/2026.04.09-1517/codeowners-lib-core-2026.04.09-1517.jar">
-              <sha256sum>e45ef8e37723f34f23736f546658f6e59b4e88c46b13e8635346c99da31d9d98</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/patronus/gitignore/2026.11.30-1877/gitignore-2026.11.30-1877.jar">
+              <sha256sum>6e9c636c5ac9a276220d7ddeb10d3c67f1581cb7d77b5f1b920129397e1f0cc0</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/patronus/gitignore/2026.04.09-1517/gitignore-2026.04.09-1517.jar">
-              <sha256sum>a10131c4613d82046a3931b1b1eeb3998a945441d1d7d50e09a781521a126588</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/patronus/logging/2026.11.30-1877/logging-2026.11.30-1877.jar">
+              <sha256sum>b2abba2be845690e98d76555ad8534d2d8d9b120392e738f12a26c5231758aa6</sha256sum>
             </artifact>
           </verification>
           <exclude>
             <dependency maven-id="org.jetbrains.kotlin:kotlin-stdlib" />
-            <dependency maven-id="org.jetbrains.patronus:logging" />
             <dependency maven-id="org.jetbrains.patronus:patronus-api-annotations" />
             <dependency maven-id="org.slf4j:slf4j-api" />
             <dependency maven-id="org.jetbrains.kotlinx:kotlinx-coroutines-slf4j" />
-            <dependency maven-id="com.charleskorn.kaml:kaml-jvm" />
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-ownership/2026.04.09-1517/codeowners-lib-ownership-2026.04.09-1517.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-core/2026.04.09-1517/codeowners-lib-core-2026.04.09-1517.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/gitignore/2026.04.09-1517/gitignore-2026.04.09-1517.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-core/2026.11.30-1877/codeowners-lib-core-2026.11.30-1877.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/gitignore/2026.11.30-1877/gitignore-2026.11.30-1877.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/logging/2026.11.30-1877/logging-2026.11.30-1877.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-ownership/2026.04.09-1517/codeowners-lib-ownership-2026.04.09-1517-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-core/2026.04.09-1517/codeowners-lib-core-2026.04.09-1517-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/gitignore/2026.04.09-1517/gitignore-2026.04.09-1517-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-core/2026.11.30-1877/codeowners-lib-core-2026.11.30-1877-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/gitignore/2026.11.30-1877/gitignore-2026.11.30-1877-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/logging/2026.11.30-1877/logging-2026.11.30-1877-sources.jar!/" />
+        </SOURCES>
+      </library>
+    </orderEntry>
+    <orderEntry type="module-library" exported="">
+      <library name="jetbrains.patronus.codeowners.lib.serialization" type="repository">
+        <properties maven-id="org.jetbrains.patronus:codeowners-lib-serialization:2026.11.30-1877">
+          <verification>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-serialization/2026.11.30-1877/codeowners-lib-serialization-2026.11.30-1877.jar">
+              <sha256sum>dad6d7b8772220f6920caebaaf9a03637d723f4aba53234c9c0c94b9c1b56f26</sha256sum>
+            </artifact>
+          </verification>
+          <exclude>
+            <dependency maven-id="org.jetbrains.patronus:codeowners-lib-core" />
+            <dependency maven-id="org.jetbrains.kotlin:kotlin-stdlib" />
+            <dependency maven-id="org.jetbrains.patronus:patronus-api-annotations" />
+            <dependency maven-id="org.jetbrains.patronus:logging" />
+            <dependency maven-id="com.charleskorn.kaml:kaml-jvm" />
+            <dependency maven-id="org.jetbrains.kotlinx:kotlinx-serialization-json-jvm" />
+          </exclude>
+        </properties>
+        <CLASSES>
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-serialization/2026.11.30-1877/codeowners-lib-serialization-2026.11.30-1877.jar!/" />
+        </CLASSES>
+        <JAVADOC />
+        <SOURCES>
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/patronus/codeowners-lib-serialization/2026.11.30-1877/codeowners-lib-serialization-2026.11.30-1877-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
     <orderEntry type="module" module-name="intellij.libraries.kotlinx.serialization.core" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinx.serialization.json" scope="RUNTIME" />
     <orderEntry type="library" scope="RUNTIME" name="slf4j-api" level="project" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinx.coroutines.slf4j" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.kaml" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.squareup.okio.jvm" scope="RUNTIME" />
     <orderEntry type="library" scope="RUNTIME" name="slf4j-jdk14" level="project" />
