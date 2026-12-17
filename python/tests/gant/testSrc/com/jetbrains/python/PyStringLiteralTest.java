@@ -152,6 +152,39 @@ public class PyStringLiteralTest {
   }
 
   @Test
+  public void testEscaperOffsetInGluedStringElements() {
+    final PyStringLiteralExpression expr = createLiteralFromText("'ab' u'cd'");
+    final LiteralTextEscaper<? extends PsiLanguageInjectionHost> escaper = expr.createLiteralTextEscaper();
+    // The whole value of both elements: the quotes, the space and the prefix between them are not a part of it
+    final TextRange range = TextRange.create(1, 9);
+    ReadAction.runBlocking(() -> assertEquals(1, escaper.getOffsetInHost(0, range)));
+    assertEquals(2, escaper.getOffsetInHost(1, range));
+    // An offset on the seam belongs to the element before it: a literal fragment is matched with
+    // offset + intersectionLength >= offsetInDecoded, so 'c' resolves to the position right after 'b'
+    assertEquals(3, escaper.getOffsetInHost(2, range));
+    assertEquals(8, escaper.getOffsetInHost(3, range));
+    assertEquals(9, escaper.getOffsetInHost(4, range));
+    assertEquals(-1, escaper.getOffsetInHost(5, range));
+  }
+
+  @Test
+  public void testValueOffsetToTextOffset() {
+    ReadAction.runBlocking(() -> {
+      final PyStringLiteralExpression prefixed = createLiteralFromText("u'abc'");
+      // The offset of 'a' in the value is 0, and the prefix and the quote put it at 2 in the text
+      assertEquals(2, prefixed.valueOffsetToTextOffset(0));
+      assertEquals(4, prefixed.valueOffsetToTextOffset(2));
+
+      final PyStringLiteralExpression escaped = createLiteralFromText("'a\\nb'");
+      // The escape sequence is one character of the value and two of the text
+      assertEquals(4, escaped.valueOffsetToTextOffset(2));
+
+      final PyStringLiteralExpression glued = createLiteralFromText("'ab' u'cd'");
+      assertEquals(8, glued.valueOffsetToTextOffset(3));
+    });
+  }
+
+  @Test
   public void testStringValue() {
     ReadAction.runBlocking(() -> {
       assertEquals("foo", createLiteralFromText("\"\"\"foo\"\"\"").getStringValue());

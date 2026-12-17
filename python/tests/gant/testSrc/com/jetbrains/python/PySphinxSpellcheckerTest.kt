@@ -86,6 +86,36 @@ class PySphinxSpellcheckerTest {
     )
   }
 
+  /** Only the marker of a prose-carrying directive is markup: the argument after it stays a part of the prose. */
+  @Test
+  fun testProseDirectiveMarkerIsNotATypo() {
+    doTest(
+      """
+      def f():
+          $TQ
+          .. versionadded:: 3.4
+          .. note:: A bare <TYPO descr="Typo: In word 'exeption'">exeption</TYPO> is still a typo.
+          $TQ
+          pass
+      """
+    )
+  }
+
+  /** Every other directive carries code, a path or an option as its argument, so the whole line is markup. */
+  @Test
+  fun testOtherDirectiveLineIsNotATypo() {
+    doTest(
+      """
+      def f():
+          $TQ
+          .. image:: exeption.png
+          A bare <TYPO descr="Typo: In word 'exeption'">exeption</TYPO> is still a typo.
+          $TQ
+          pass
+      """
+    )
+  }
+
   private fun doTest(@org.intellij.lang.annotations.Language("Python") text: String) {
     py.fixture.configureByText("a.py", text.trimIndent())
     py.fixture.checkHighlighting(true, false, true)
