@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -93,6 +94,7 @@ import kotlin.io.path.useDirectoryEntries
 import kotlin.math.min
 import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
 
@@ -104,6 +106,7 @@ private const val THREAD_DUMPS_PREFIX = "threadDumps-"
 private const val DURATION_FILE_NAME = ".duration"
 private const val PID_FILE_NAME = ".pid"
 private const val MAXIMUM_REQUESTED_CHECKS = 3600
+private val DUMP_PROCESSING_TIMEOUT = 2.minutes
 private val ideStartTime = ZonedDateTime.now()
 
 private val EP_NAME = ExtensionPointName<FreezeListener>("com.intellij.diagnostic.freezeListener")
@@ -592,6 +595,7 @@ internal class PerformanceWatcherImpl(providedScope: CoroutineScope) : Performan
     SamplingTask(dumpInterval, maxDumpDuration, coroutineScope) {
 
     private val dumpTasks: MutableList<Job> = ContainerUtil.createConcurrentList()
+    private val folderWrites = FreezeFolderWrites()
     var threadInfos: UList<Array<ThreadInfo>> = UList()
       private set
 
@@ -625,30 +629,45 @@ internal class PerformanceWatcherImpl(providedScope: CoroutineScope) : Performan
 
     @Suppress("BlockingMethodInNonBlockingContext")
     private suspend fun dumpedThreads(threadDump: ThreadDump) {
-      threadInfos = threadInfos.add(threadDump.threadInfos)
+      // the listeners write into the folder too, so they run under the same guard
+      folderWrites.writeIfOpen {
+        threadInfos = threadInfos.add(threadDump.threadInfos)
 
-      val file = dumpThreads(pathPrefix = "$freezeFolder/", appendMillisecondsToFileName = false, rawDump = threadDump.rawDump) ?: return
-      try {
-        val durationInSeconds = TimeUnit.SECONDS.convert(System.nanoTime() - taskStart, TimeUnit.NANOSECONDS)
-        val parent = file.parent
-        Files.createDirectories(parent)
-        Files.writeString(parent.resolve(DURATION_FILE_NAME), durationInSeconds.toString())
+        val file = dumpThreads(pathPrefix = "$freezeFolder/", appendMillisecondsToFileName = false, rawDump = threadDump.rawDump)
+                   ?: return@writeIfOpen
+        try {
+          val durationInSeconds = TimeUnit.SECONDS.convert(System.nanoTime() - taskStart, TimeUnit.NANOSECONDS)
+          val parent = file.parent
+          Files.createDirectories(parent)
+          Files.writeString(parent.resolve(DURATION_FILE_NAME), durationInSeconds.toString())
 
-        EP_NAME.forEachExtensionSafeAsync {
-          it.dumpedThreads(freeze, file, threadDump)
+          EP_NAME.forEachExtensionSafeAsync {
+            it.dumpedThreads(freeze, file, threadDump)
+          }
+
+          currentCoroutineContext().ensureActive()
+          publisher?.dumpedThreads(file, threadDump)
         }
-
-        currentCoroutineContext().ensureActive()
-        publisher?.dumpedThreads(file, threadDump)
-      }
-      catch (e: IOException) {
-        LOG.info("Failed to write the duration file", e)
+        catch (e: IOException) {
+          LOG.info("Failed to write the duration file", e)
+        }
       }
     }
 
     suspend fun waitDumpProcessing() {
       job.join()
       dumpTasks.joinAll()
+    }
+
+    /**
+     * Lets no dump write into the freeze folder anymore, before the folder is moved or deleted.
+     * With [cancelDumpProcessing], the unfinished dump processing also stops at its next suspension point.
+     */
+    suspend fun closeFolder(cancelDumpProcessing: Boolean) {
+      if (cancelDumpProcessing) {
+        dumpTasks.forEach { it.cancel() }
+      }
+      folderWrites.close()
     }
   }
 
@@ -826,11 +845,18 @@ internal class PooledThreadDumper(
 @Suppress("BlockingMethodInNonBlockingContext")
 private suspend fun postProcessReportFolder(durationMs: Long, task: PerformanceWatcherSamplingTask, dir: Path, logDir: Path): Path? {
   if (Files.notExists(dir)) {
+    task.closeFolder(cancelDumpProcessing = true)
     return null
   }
 
   LOG.debug { "Awaiting the $dir dumping tasks to finish" }
-  task.waitDumpProcessing()
+  val processed = withTimeoutOrNull(DUMP_PROCESSING_TIMEOUT) { task.waitDumpProcessing() } != null
+  if (!processed) {
+    // a hung dump must not hold back the report forever; the report uses the dumps processed so far
+    LOG.warn("The thread dumps of $dir were not processed in $DUMP_PROCESSING_TIMEOUT")
+  }
+  // a dump that ends later must not create the folder again after it is moved or deleted below
+  task.closeFolder(cancelDumpProcessing = !processed)
 
   if (task.threadInfos.asIterable().none()) {
     // the freeze ended before the first thread dump; a report without a dump is misleading

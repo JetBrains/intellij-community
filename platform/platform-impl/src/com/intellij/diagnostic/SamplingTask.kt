@@ -39,6 +39,8 @@ internal abstract class SamplingTask(@JvmField internal val dumpInterval: Int, p
     job = coroutineScope.launch(CoroutineName("freeze dumper") + blockingDispatcher, start = CoroutineStart.LAZY) {
       dumpThreadsLoop()
     }
+    // a loop that fails or is canceled before its first dump must not keep a waiting stop() forever
+    job.invokeOnCompletion { firstThreadDumpCompleted.countDown() }
   }
 
   private suspend fun dumpThreadsLoop() {
@@ -69,7 +71,7 @@ internal abstract class SamplingTask(@JvmField internal val dumpInterval: Int, p
   abstract suspend fun processDumpedThreads(infos: Array<ThreadInfo>)
 
   open fun stop() {
-    if (Registry.`is`("performance.watcher.await.first.thread.dump")) {
+    if (shouldAwaitFirstThreadDump()) {
       firstThreadDumpCompleted.await()
     }
     job.cancel()
@@ -77,11 +79,18 @@ internal abstract class SamplingTask(@JvmField internal val dumpInterval: Int, p
 
   @Suppress("BlockingMethodInNonBlockingContext")
   open suspend fun stopAndWait() {
-    if (Registry.`is`("performance.watcher.await.first.thread.dump")) {
+    if (shouldAwaitFirstThreadDump()) {
       firstThreadDumpCompleted.await()
     }
     job.cancelAndJoin()
   }
+
+  /**
+   * The subclasses start the loop in their constructors, so the job is supposed to be started by now; skip waiting if it is not.
+   * A job that was never started takes no first dump, and only the cancellation after the wait would complete it.
+   * A job that is done has already counted the first dump down.
+   */
+  private fun shouldAwaitFirstThreadDump(): Boolean = job.isActive && Registry.`is`("performance.watcher.await.first.thread.dump")
 }
 
 private val THREAD_MX_BEAN = ManagementFactory.getThreadMXBean()
