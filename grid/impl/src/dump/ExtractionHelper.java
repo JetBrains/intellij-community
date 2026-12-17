@@ -5,6 +5,7 @@ import com.intellij.database.datagrid.DataGridNotifications;
 import com.intellij.database.datagrid.GridUtil;
 import com.intellij.database.extractors.DataExtractor;
 import com.intellij.ide.actions.RevealFileAction;
+import com.intellij.openapi.util.text.HtmlChunk;
 import com.intellij.util.PathUtil;
 import com.intellij.util.io.Out;
 import com.intellij.notification.NotificationGroupManager;
@@ -131,7 +132,7 @@ public interface ExtractionHelper {
       @NotNull NotificationType type = !info.getErrorSummary().isEmpty() ? NotificationType.ERROR : NotificationType.INFORMATION;
       @NotNull String path = myFile.getPath();
       NotificationGroupManager.getInstance().getNotificationGroup(DataGridNotifications.EXTRACTORS_GROUP_ID)
-        .createNotification(title, content + " <a href=\"" + OPEN_FILE_DESC + "\">" + PathUtil.getFileName(path) + "</a>", type)
+        .createNotification(title, content + " " + HtmlChunk.link(OPEN_FILE_DESC, PathUtil.getFileName(path)), type)
         .setDisplayId("FileExtractionHelper.finished")
         .setListener(new RevealFileAction.OpenFileLinkListener(project, path, OPEN_FILE_DESC))
         .addAction(new GridUtil.GridRevealFileAction(path))
