@@ -31,6 +31,21 @@
     }
   },
   "dataTypes": {
+    "-moz-image-rect": {
+      "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Values/-moz-image-rect",
+      "status": [
+        "Obsolete"
+      ],
+      "compatibility": {},
+      "doc": "<div class=\"notecard nonstandard\"><p><strong>Non-standard:</strong> This feature is not standardized. We do not recommend using non-standard features in production, as they have limited browser support, and may change or be removed. However, they can be a suitable alternative in specific cases where no standard option exists.</div>\n<div class=\"notecard deprecated\"><p><strong>Deprecated:</strong> This feature is no longer recommended. Though some browsers might still support it, it may have already been removed from the relevant web standards, may be in the process of being dropped, or may only be kept for compatibility purposes. Avoid using it, and update existing code if possible; see the <a href=\"#browser_compatibility\">compatibility table</a> at the bottom of this page to guide your decision. Be aware that this feature may cease to work at any time.</div>\n<p>The <strong><code>-moz-image-rect</code></strong> value for <a href=\"$MDN_URL$/Web/CSS\">CSS</a> <a href=\"$MDN_URL$/Web/CSS/Reference/Properties/background-image\"><code>background-image</code></a> lets you use a portion of a larger image as a background.",
+      "values": {
+        "&lt;url&gt;": "The URI of the image from which to take the sub-image.",
+        "top": "The top edge, specified as an <a href=\"$MDN_URL$/Web/CSS/Reference/Values/integer\"><code>&lt;integer&gt;</code></a> or <a href=\"$MDN_URL$/Web/CSS/Reference/Values/percentage\"><code>&lt;percentage&gt;</code></a>, of the sub-image within the specified image.",
+        "right": "The right edge, specified as an <a href=\"$MDN_URL$/Web/CSS/Reference/Values/integer\"><code>&lt;integer&gt;</code></a> or <a href=\"$MDN_URL$/Web/CSS/Reference/Values/percentage\"><code>&lt;percentage&gt;</code></a>, of the sub-image within the specified image.",
+        "bottom": "The bottom edge, specified as an <a href=\"$MDN_URL$/Web/CSS/Reference/Values/integer\"><code>&lt;integer&gt;</code></a> or <a href=\"$MDN_URL$/Web/CSS/Reference/Values/percentage\"><code>&lt;percentage&gt;</code></a>, of the sub-image within the specified image.",
+        "left": "The left edge, specified as an <a href=\"$MDN_URL$/Web/CSS/Reference/Values/integer\"><code>&lt;integer&gt;</code></a> or <a href=\"$MDN_URL$/Web/CSS/Reference/Values/percentage\"><code>&lt;percentage&gt;</code></a>, of the sub-image within the specified image."
+      }
+    },
     "calc-constant": {
       "url": "$MDN_URL$/web/css/calc-constant",
       "status": [
@@ -268,6 +283,13 @@
         "Obsolete"
       ],
       "doc": "Before about 2010, the <a href=\"$MDN_URL$/Web/CSS\">CSS</a> <a href=\"$MDN_URL$/Web/CSS/:visited\"><code>:visited</code></a> selector allowed websites to uncover a user's browsing history and figure out what sites the user had visited. This was done through <a href=\"$MDN_URL$/Web/API/Window/getComputedStyle\"><code>window.getComputedStyle</code></a> and other techniques. This process was quick to execute, and made it possible not only to determine where the user had been on the web, but could also be used to guess a lot of information about the user's identity.\n<p>To mitigate this problem, browsers have limited the amount of information that can be obtained from visited links."
+    },
+    "rule-list": {
+      "url": "$MDN_URL$/web/css/reference/values/rule-list",
+      "status": [
+        "Obsolete"
+      ],
+      "doc": "The <strong><code>&lt;rule-list&gt;</code></strong> <a href=\"$MDN_URL$/Web/CSS\">CSS</a> <a href=\"$MDN_URL$/Web/CSS/Reference/Values/Data_types\">data type</a> represents a sequence of <strong>zero or more CSS rules</strong>. It is used to define places in CSS where multiple rules may appear, such as the top level of a stylesheet or inside grouping at-rules like <code>@media</code> or <code>@supports</code>.\n<p>A <code>&lt;rule-list&gt;</code> is not written directly. Instead, it describes how the CSS parser collects and interprets rules inside a block or stylesheet."
     },
     "scroll-snap-coordinate": {
       "url": "$MDN_URL$/web/CSS/scroll-snap-coordinate",

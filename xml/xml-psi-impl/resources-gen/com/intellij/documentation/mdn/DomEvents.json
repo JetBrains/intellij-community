@@ -120,12 +120,16 @@
         "Chrome": "1",
         "ChromeAndroid": "18",
         "Edge": "12",
+        "Firefox": "83",
+        "FirefoxAndroid": "83",
         "Opera": "12.1",
         "Safari": "3",
         "SafariIOS": "1"
       },
       "baseline": {
-        "level": "NONE"
+        "level": "HIGH",
+        "lowDate": "2020-11-17",
+        "highDate": "2023-05-17"
       },
       "doc": "The <code>load</code> event fires on an <code>SVGElement</code> when it is loaded in the browser, e.g., in the DOM in the case of an embedded <code>&lt;svg&gt;</code>. It is basically the same as the standard <code>load</code> DOM event.\nThis event is not cancelable and does not bubble."
     },
@@ -149,7 +153,7 @@
         "lowDate": "2015-07-29",
         "highDate": "2018-01-29"
       },
-      "doc": "The <strong><code>abort</code></strong> event is fired when the resource was not fully loaded, but not as the result of an error.\nThis event is not cancelable and does not bubble."
+      "doc": "The <strong><code>abort</code></strong> event is fired when media resource loading is stopped before completion, but not as the result of an error.\nThis is usually achieved by removing the <code>src</code> attribute or setting it to the empty string (<code>\"\"</code>), then calling <code>load()</code>.\nThis event is not cancelable and does not bubble."
     },
     "addstream": {
       "url": "$MDN_URL$/web/api/rtcpeerconnection/addstream_event",
@@ -216,15 +220,20 @@
         "StandardTrack"
       ],
       "compatibility": {
+        "Chrome": "145",
+        "ChromeAndroid": "145",
+        "Edge": "145",
         "Firefox": "54",
         "FirefoxAndroid": "54",
+        "Opera": "129",
         "Safari": "13.1",
         "SafariIOS": "13.4"
       },
       "baseline": {
-        "level": "NONE"
+        "level": "LOW",
+        "lowDate": "2026-02-14"
       },
-      "doc": "The <strong><code>animationcancel</code></strong> event is fired when a <a href=\"$MDN_URL$/Web/CSS/Guides/Animations\">CSS Animation</a> unexpectedly aborts. In other words, any time it stops running without sending an <a href=\"$MDN_URL$/Web/API/Element/animationend_event\" ><code>animationend</code></a> event. This might happen when the <a href=\"$MDN_URL$/Web/CSS/Reference/Properties/animation-name\"><code>animation-name</code></a> is changed such that the animation is removed, or when the animating node is hidden using CSS. Therefore, either directly or because any of its containing nodes are hidden.\nAn event handler for this event can be added by setting the <code>onanimationcancel</code> property, or using <a href=\"$MDN_URL$/Web/API/EventTarget/addEventListener\" ><code>addEventListener()</code></a>."
+      "doc": "The <strong><code>animationcancel</code></strong> event is fired when a <a href=\"$MDN_URL$/Web/CSS/Guides/Animations\">CSS Animation</a> unexpectedly aborts. In other words, any time it stops running without sending an <a href=\"$MDN_URL$/Web/API/Element/animationend_event\" ><code>animationend</code></a> event. This might happen when the <a href=\"$MDN_URL$/Web/CSS/Reference/Properties/animation-name\"><code>animation-name</code></a> is changed such that the animation is removed, or when the animating node is hidden using CSS. Therefore, either directly or because any of its containing nodes are hidden."
     },
     "animationend": {
       "url": "$MDN_URL$/web/api/element/animationend_event",
@@ -316,6 +325,7 @@
         "Chrome": "139",
         "ChromeAndroid": "139",
         "Edge": "139",
+        "Firefox": "160",
         "Opera": "20",
         "Safari": "14.1",
         "SafariIOS": "14.5"
@@ -352,6 +362,7 @@
         "Chrome": "139",
         "ChromeAndroid": "139",
         "Edge": "139",
+        "Firefox": "160",
         "Opera": "20",
         "Safari": "14.1",
         "SafariIOS": "14.5"
@@ -432,7 +443,7 @@
         "Deprecated"
       ],
       "compatibility": {},
-      "doc": "The <strong><code>beforescriptexecute</code></strong> event is fired when a script is about to be executed. Cancelling the event prevents the script from executing.\nIt is a proprietary event specific to Gecko (Firefox)."
+      "doc": "The <strong><code>beforescriptexecute</code></strong> event is fired when a script is about to be executed. Canceling the event prevents the script from executing.\nIt is a proprietary event specific to Gecko (Firefox)."
     },
     "beforeunload": {
       "url": "$MDN_URL$/web/api/window/beforeunload_event",
@@ -473,7 +484,7 @@
         "level": "LOW",
         "lowDate": "2025-12-12"
       },
-      "doc": "The <strong><code>beginEvent</code></strong> event of the <a href=\"$MDN_URL$/Web/API/SVGAnimationElement\"><code>SVGAnimationElement</code></a> interface is fired when the element local timeline begins to play. It will be raised each time the element begins the active duration (i.e., when it restarts, but not when it repeats).\nIt may be raised both in the course of normal (i.e., scheduled or interactive) timeline play, as well as in the case that the element was begun with a DOM method.\nThis event is not cancelable and does not bubble."
+      "doc": "The <strong><code>beginEvent</code></strong> event of the <a href=\"$MDN_URL$/Web/API/SVGAnimationElement\"><code>SVGAnimationElement</code></a> interface is fired when the element local timeline begins to play. It will be raised each time the element begins the active duration (i.e., when it restarts, but not when it repeats).\nIt may be raised both in the course of normal (i.e., scheduled or interactive) timeline play and in the case that the element was begun with a DOM method.\nThis event is not cancelable and does not bubble."
     },
     "blocked": {
       "url": "$MDN_URL$/web/api/idbopendbrequest/blocked_event",
@@ -525,6 +536,7 @@
         "StandardTrack"
       ],
       "compatibility": {
+        "Chrome": "33",
         "Edge": "14",
         "Firefox": "49",
         "FirefoxAndroid": "62",
@@ -579,7 +591,7 @@
         "lowDate": "2022-03-14",
         "highDate": "2024-09-14"
       },
-      "doc": "The <strong><code>cancel</code></strong> event fires on a <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/dialog\"><code>&lt;dialog&gt;</code></a> element when the user triggers a close request.\nThe <code>cancel</code> event handler can be used to override the default behavior on receiving a close request, and prevent the dialog from closing.\nIf the default behavior is not prevented, the dialog will close and fire a <a href=\"$MDN_URL$/Web/API/HTMLDialogElement/close_event\" ><code>close</code></a> event.\nClose requests might be triggered by:\nThis event is cancelable and does not bubble."
+      "doc": "The <strong><code>cancel</code></strong> event fires on a <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/dialog\"><code>&lt;dialog&gt;</code></a> element when the user triggers a close request.\nThe <code>cancel</code> event handler can be used to override the default behavior on receiving a close request, and prevent the dialog from closing.\nIf the default behavior is not prevented, the dialog will close and fire a <a href=\"$MDN_URL$/Web/API/HTMLDialogElement/close_event\" ><code>close</code></a> event.\nClose requests might be triggered by:\nThe event does not bubble. Whether it is cancelable depends on how the close request was triggered.\nCalls to <a href=\"$MDN_URL$/Web/API/HTMLDialogElement/requestClose\" ><code>requestClose()</code></a> fire a cancelable event.\nPlatform close requests, such as pressing <kbd>Esc</kbd>, are only cancelable when allowed by user activation.\nIf a platform close request is canceled, a subsequent close request without intervening user activation may fire a non-cancelable <code>cancel</code> event and close the dialog."
     },
     "canplay": {
       "url": "$MDN_URL$/web/api/htmlmediaelement/canplay_event",
@@ -645,7 +657,7 @@
         "lowDate": "2015-07-29",
         "highDate": "2018-01-29"
       },
-      "doc": "The <code>change</code> event is fired for <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a>, <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/select\"><code>&lt;select&gt;</code></a>, and <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/textarea\"><code>&lt;textarea&gt;</code></a> elements when the user modifies the element's value. Unlike the <a href=\"$MDN_URL$/Web/API/Element/input_event\" ><code>input</code></a> event, the <code>change</code> event is not necessarily fired for each alteration to an element's <code>value</code>.\nDepending on the kind of element being changed and the way the user interacts with the element, the <code>change</code> event fires at a different moment:\nThe HTML specification lists <a href=\"https://html.spec.whatwg.org/multipage/forms.html#concept-input-apply\" class=\"external\" target=\"_blank\">the <code>&lt;input&gt;</code> types that should fire the <code>change</code> event</a>."
+      "doc": "The <code>change</code> event is fired for <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a>, <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/select\"><code>&lt;select&gt;</code></a>, and <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/textarea\"><code>&lt;textarea&gt;</code></a> elements when the user modifies the element's value. Unlike the <a href=\"$MDN_URL$/Web/API/Element/input_event\" ><code>input</code></a> event, the <code>change</code> event is not necessarily fired for each alteration to an element's <code>value</code>.\nDepending on the kind of element being changed and the way the user interacts with the element, the <code>change</code> event fires at a different moment:\nThe HTML specification lists <a href=\"https://html.spec.whatwg.org/multipage/forms.html#concept-input-apply\" class=\"external\" target=\"_blank\" >the <code>&lt;input&gt;</code> types that should fire the <code>change</code> event</a>."
     },
     "click": {
       "url": "$MDN_URL$/web/api/element/click_event",
@@ -733,7 +745,7 @@
         "lowDate": "2015-07-29",
         "highDate": "2018-01-29"
       },
-      "doc": "The <strong><code>compositionend</code></strong> event is fired when a text composition system such as an <a href=\"$MDN_URL$/Glossary/Input_method_editor\">input method editor</a> completes or cancels the current composition session.\nFor example, this event could be fired after a user finishes entering a Chinese character using a <a href=\"https://en.wikipedia.org/wiki/Pinyin\" class=\"external\" target=\"_blank\">Pinyin</a> <a href=\"$MDN_URL$/Glossary/Input_method_editor\">Input method editor</a>."
+      "doc": "The <strong><code>compositionend</code></strong> event is fired when a text composition system such as an <a href=\"$MDN_URL$/Glossary/Input_method_editor\">input method editor</a> completes or cancels the current composition session.\nFor example, this event could be fired after a user finishes entering a Chinese character using a <a href=\"https://en.wikipedia.org/wiki/Pinyin\" class=\"external\" target=\"_blank\" >Pinyin</a> <a href=\"$MDN_URL$/Glossary/Input_method_editor\">Input method editor</a>."
     },
     "compositionstart": {
       "url": "$MDN_URL$/web/api/element/compositionstart_event",
@@ -755,7 +767,7 @@
         "lowDate": "2015-07-29",
         "highDate": "2018-01-29"
       },
-      "doc": "The <strong><code>compositionstart</code></strong> event is fired when a text composition system such as an <a href=\"$MDN_URL$/Glossary/Input_method_editor\">input method editor</a> starts a new composition session.\nFor example, this event could be fired after a user starts entering a Chinese character using a <a href=\"https://en.wikipedia.org/wiki/Pinyin\" class=\"external\" target=\"_blank\">Pinyin</a> <a href=\"$MDN_URL$/Glossary/Input_method_editor\">Input method editor</a>."
+      "doc": "The <strong><code>compositionstart</code></strong> event is fired when a text composition system such as an <a href=\"$MDN_URL$/Glossary/Input_method_editor\">input method editor</a> starts a new composition session.\nFor example, this event could be fired after a user starts entering a Chinese character using a <a href=\"https://en.wikipedia.org/wiki/Pinyin\" class=\"external\" target=\"_blank\" >Pinyin</a> <a href=\"$MDN_URL$/Glossary/Input_method_editor\">Input method editor</a>."
     },
     "compositionupdate": {
       "url": "$MDN_URL$/web/api/element/compositionupdate_event",
@@ -777,7 +789,7 @@
         "lowDate": "2015-07-29",
         "highDate": "2018-01-29"
       },
-      "doc": "The <strong><code>compositionupdate</code></strong> event is fired when a new character is received in the context of a text composition session controlled by a text composition system such as an <a href=\"$MDN_URL$/Glossary/Input_method_editor\">input method editor</a>.\nFor example, this event could be fired while a user enters a Chinese character using a <a href=\"https://en.wikipedia.org/wiki/Pinyin\" class=\"external\" target=\"_blank\">Pinyin</a> <a href=\"$MDN_URL$/Glossary/Input_method_editor\">Input method editor</a>."
+      "doc": "The <strong><code>compositionupdate</code></strong> event is fired when a new character is received in the context of a text composition session controlled by a text composition system such as an <a href=\"$MDN_URL$/Glossary/Input_method_editor\">input method editor</a>.\nFor example, this event could be fired while a user enters a Chinese character using a <a href=\"https://en.wikipedia.org/wiki/Pinyin\" class=\"external\" target=\"_blank\" >Pinyin</a> <a href=\"$MDN_URL$/Glossary/Input_method_editor\">Input method editor</a>."
     },
     "connect": {
       "url": "$MDN_URL$/web/api/sharedworkerglobalscope/connect_event",
@@ -786,6 +798,7 @@
       ],
       "compatibility": {
         "Chrome": "4",
+        "ChromeAndroid": "148",
         "Edge": "79",
         "Firefox": "29",
         "FirefoxAndroid": "29",
@@ -794,7 +807,8 @@
         "SafariIOS": "16"
       },
       "baseline": {
-        "level": "NONE"
+        "level": "LOW",
+        "lowDate": "2026-05-05"
       },
       "doc": "The <strong><code>connect</code></strong> event is fired in shared workers at their <a href=\"$MDN_URL$/Web/API/SharedWorkerGlobalScope\"><code>SharedWorkerGlobalScope</code></a> when a new client connects.\nThis event is not cancelable and does not bubble."
     },
@@ -837,7 +851,7 @@
         "lowDate": "2015-07-29",
         "highDate": "2018-01-29"
       },
-      "doc": "The <strong><code>copy</code></strong> event of the <a href=\"$MDN_URL$/Web/API/Clipboard_API\">Clipboard API</a> fires when the user initiates a copy action through the browser's user interface.\nThe event's default action is to copy the selection (if any) to the clipboard.\nA handler for this event can <em>modify</em> the clipboard contents by calling <a href=\"$MDN_URL$/Web/API/DataTransfer/setData\" ><code>setData(format, data)</code></a> on the event's <a href=\"$MDN_URL$/Web/API/ClipboardEvent/clipboardData\"><code>ClipboardEvent.clipboardData</code></a> property, and cancelling the event's default action using <a href=\"$MDN_URL$/Web/API/Event/preventDefault\" ><code>event.preventDefault()</code></a>.\nHowever, the handler cannot <em>read</em> the clipboard data.\nIt's possible to construct and dispatch a <a href=\"$MDN_URL$/Web/API/Document_Object_Model/Events#creating_and_dispatching_events\">synthetic</a> <code>copy</code> event, but this will not affect the system clipboard.\nThis event <a href=\"$MDN_URL$/Learn_web_development/Core/Scripting/Event_bubbling\">bubbles</a> up the DOM tree, eventually to <a href=\"$MDN_URL$/Web/API/Document\"><code>Document</code></a> and <a href=\"$MDN_URL$/Web/API/Window\"><code>Window</code></a>, is <a href=\"$MDN_URL$/Web/API/Event/cancelable\">cancelable</a> and is <a href=\"$MDN_URL$/Web/API/Event/composed\">composed</a>."
+      "doc": "The <strong><code>copy</code></strong> event of the <a href=\"$MDN_URL$/Web/API/Clipboard_API\">Clipboard API</a> fires when the user initiates a copy action through the browser's user interface.\nThe event's default action is to copy the selection (if any) to the clipboard.\nA handler for this event can <em>modify</em> the clipboard contents by calling <a href=\"$MDN_URL$/Web/API/DataTransfer/setData\" ><code>setData(format, data)</code></a> on the event's <a href=\"$MDN_URL$/Web/API/ClipboardEvent/clipboardData\"><code>ClipboardEvent.clipboardData</code></a> property, and canceling the event's default action using <a href=\"$MDN_URL$/Web/API/Event/preventDefault\" ><code>event.preventDefault()</code></a>.\nHowever, the handler cannot <em>read</em> the clipboard data.\nIt's possible to construct and dispatch a <a href=\"$MDN_URL$/Web/API/Document_Object_Model/Events#creating_and_dispatching_events\">synthetic</a> <code>copy</code> event, but this will not affect the system clipboard.\nThis event <a href=\"$MDN_URL$/Learn_web_development/Core/Scripting/Event_bubbling\">bubbles</a> up the DOM tree, eventually to <a href=\"$MDN_URL$/Web/API/Document\"><code>Document</code></a> and <a href=\"$MDN_URL$/Web/API/Window\"><code>Window</code></a>, is <a href=\"$MDN_URL$/Web/API/Event/cancelable\">cancelable</a> and is <a href=\"$MDN_URL$/Web/API/Event/composed\">composed</a>."
     },
     "cuechange": {
       "url": "$MDN_URL$/web/api/texttrack/cuechange_event",
@@ -881,7 +895,7 @@
         "lowDate": "2015-07-29",
         "highDate": "2018-01-29"
       },
-      "doc": "The <strong><code>cut</code></strong> event of the <a href=\"$MDN_URL$/Web/API/Clipboard_API\">Clipboard API</a> is fired when the user has initiated a \"cut\" action through the browser's user interface.\nIf the user attempts a cut action on uneditable content, the <code>cut</code> event still fires but the event object contains no data.\nThe event's default action is to copy the current selection (if any) to the system clipboard and remove it from the document.\nA handler for this event can <em>modify</em> the clipboard contents by calling <a href=\"$MDN_URL$/Web/API/DataTransfer/setData\" ><code>setData(format, data)</code></a> on the event's <a href=\"$MDN_URL$/Web/API/ClipboardEvent/clipboardData\"><code>ClipboardEvent.clipboardData</code></a> property, and cancelling the default action using <a href=\"$MDN_URL$/Web/API/Event/preventDefault\" ><code>event.preventDefault()</code></a>.\nNote though that cancelling the default action will also prevent the document from being updated. So an event handler which wants to emulate the default action for \"cut\" while modifying the clipboard must also manually remove the selection from the document.\nThe handler cannot <em>read</em> the clipboard data.\nIt's possible to construct and dispatch a <a href=\"$MDN_URL$/Web/API/Document_Object_Model/Events#creating_and_dispatching_events\">synthetic</a> <code>cut</code> event, but this will not affect the system clipboard or the document's contents.\nThis event <a href=\"$MDN_URL$/Learn_web_development/Core/Scripting/Event_bubbling\">bubbles</a> up the DOM tree, eventually to <a href=\"$MDN_URL$/Web/API/Document\"><code>Document</code></a> and <a href=\"$MDN_URL$/Web/API/Window\"><code>Window</code></a>, is <a href=\"$MDN_URL$/Web/API/Event/cancelable\">cancelable</a> and is <a href=\"$MDN_URL$/Web/API/Event/composed\">composed</a>."
+      "doc": "The <strong><code>cut</code></strong> event of the <a href=\"$MDN_URL$/Web/API/Clipboard_API\">Clipboard API</a> is fired when the user has initiated a \"cut\" action through the browser's user interface.\nIf the user attempts a cut action on uneditable content, the <code>cut</code> event still fires but the event object contains no data.\nThe event's default action is to copy the current selection (if any) to the system clipboard and remove it from the document.\nA handler for this event can <em>modify</em> the clipboard contents by calling <a href=\"$MDN_URL$/Web/API/DataTransfer/setData\" ><code>setData(format, data)</code></a> on the event's <a href=\"$MDN_URL$/Web/API/ClipboardEvent/clipboardData\"><code>ClipboardEvent.clipboardData</code></a> property, and canceling the default action using <a href=\"$MDN_URL$/Web/API/Event/preventDefault\" ><code>event.preventDefault()</code></a>.\nNote though that canceling the default action will also prevent the document from being updated. So an event handler which wants to emulate the default action for \"cut\" while modifying the clipboard must also manually remove the selection from the document.\nThe handler cannot <em>read</em> the clipboard data.\nIt's possible to construct and dispatch a <a href=\"$MDN_URL$/Web/API/Document_Object_Model/Events#creating_and_dispatching_events\">synthetic</a> <code>cut</code> event, but this will not affect the system clipboard or the document's contents.\nThis event <a href=\"$MDN_URL$/Learn_web_development/Core/Scripting/Event_bubbling\">bubbles</a> up the DOM tree, eventually to <a href=\"$MDN_URL$/Web/API/Document\"><code>Document</code></a> and <a href=\"$MDN_URL$/Web/API/Window\"><code>Window</code></a>, is <a href=\"$MDN_URL$/Web/API/Event/cancelable\">cancelable</a> and is <a href=\"$MDN_URL$/Web/API/Event/composed\">composed</a>."
     },
     "datachannel": {
       "url": "$MDN_URL$/web/api/rtcpeerconnection/datachannel_event",
@@ -934,6 +948,7 @@
       ],
       "compatibility": {
         "Chrome": "57",
+        "ChromeAndroid": "132",
         "Edge": "12",
         "Firefox": "52",
         "FirefoxAndroid": "52",
@@ -942,7 +957,8 @@
         "SafariIOS": "11"
       },
       "baseline": {
-        "level": "NONE"
+        "level": "LOW",
+        "lowDate": "2025-01-14"
       },
       "doc": "The <strong><code>devicechange</code></strong> event is sent to a <a href=\"$MDN_URL$/Web/API/MediaDevices\"><code>MediaDevices</code></a> instance whenever a media device such as a camera, microphone, or speaker is connected to or removed from the system.\nThis event is not cancelable and does not bubble."
     },
@@ -966,8 +982,9 @@
         "SafariIOS": "4.2"
       },
       "baseline": {
-        "level": "LOW",
-        "lowDate": "2023-09-18"
+        "level": "HIGH",
+        "lowDate": "2023-09-18",
+        "highDate": "2026-03-18"
       },
       "doc": "The <strong><code>devicemotion</code></strong> event is fired at a regular interval and indicates the acceleration rate of the device with/without the contribution of the gravity force at that time. It also provides information about the rate of rotation, if available.\nThis event is not cancelable and does not bubble."
     },
@@ -991,8 +1008,9 @@
         "SafariIOS": "4.2"
       },
       "baseline": {
-        "level": "LOW",
-        "lowDate": "2023-09-18"
+        "level": "HIGH",
+        "lowDate": "2023-09-18",
+        "highDate": "2026-03-18"
       },
       "doc": "The <strong><code>deviceorientation</code></strong> event is fired when fresh data is available from an orientation sensor about the current orientation of the device as compared to the Earth coordinate frame. This data is gathered from a magnetometer inside the device.\nSee <a href=\"$MDN_URL$/Web/API/Device_orientation_events/Orientation_and_motion_data_explained\">Orientation and motion data explained</a> for details.\nThis event is not cancelable and does not bubble."
     },
@@ -1024,7 +1042,7 @@
         "lowDate": "2015-07-29",
         "highDate": "2018-01-29"
       },
-      "doc": "The <code>drag</code> event is fired every few hundred milliseconds as an element or text selection is being dragged by the user.\nThis event is cancelable and may bubble up to the <a href=\"$MDN_URL$/Web/API/Document\"><code>Document</code></a> and <a href=\"$MDN_URL$/Web/API/Window\"><code>Window</code></a> objects."
+      "doc": "The <code>drag</code> event is fired repeatedly as an element or text selection is being dragged by the user. The firing frequency depends on the browser, operating system, and pointer movement; do not rely on a fixed interval.\nThe firing frequency depends on the browser, operating system, and pointer movement. The <code>drag</code> event can continue to fire while the pointer is stationary, and can fire more frequently while it is moving. Do not rely on a fixed interval or expect an event for every pointer movement. The <a href=\"https://html.spec.whatwg.org/multipage/dnd.html#drag-and-drop-processing-model\" class=\"external\" target=\"_blank\" >HTML specification</a> uses a firing frequency of roughly 350 ms (±200 ms). In practice, browsers use native drag updates and platform-specific timers to dispatch these events, so this interval does not describe all browser behavior.\nThis event is cancelable and may bubble up to the <a href=\"$MDN_URL$/Web/API/Document\"><code>Document</code></a> and <a href=\"$MDN_URL$/Web/API/Window\"><code>Window</code></a> objects."
     },
     "dragend": {
       "url": "$MDN_URL$/web/api/htmlelement/dragend_event",
@@ -1112,7 +1130,7 @@
         "lowDate": "2015-07-29",
         "highDate": "2018-01-29"
       },
-      "doc": "The <code>dragover</code> event is fired when an element or text selection is being dragged over a valid drop target (every few hundred milliseconds).\nThis event is cancelable and may bubble up to the <a href=\"$MDN_URL$/Web/API/Document\"><code>Document</code></a> and <a href=\"$MDN_URL$/Web/API/Window\"><code>Window</code></a> objects."
+      "doc": "The <code>dragover</code> event is fired repeatedly when an element or text selection is being dragged over a potential drop target.\nThe firing frequency depends on the browser, operating system, and pointer movement. The <code>dragover</code> event can continue to fire while the pointer is stationary, and can fire more frequently while it is moving. Do not rely on a fixed interval or expect an event for every pointer movement. The <a href=\"https://html.spec.whatwg.org/multipage/dnd.html#drag-and-drop-processing-model\" class=\"external\" target=\"_blank\" >HTML specification</a> uses a firing frequency of roughly 350 ms (±200 ms). In practice, browsers use native drag updates and platform-specific timers to dispatch these events, so this interval does not describe all browser behavior.\nThis event is cancelable and may bubble up to the <a href=\"$MDN_URL$/Web/API/Document\"><code>Document</code></a> and <a href=\"$MDN_URL$/Web/API/Window\"><code>Window</code></a> objects."
     },
     "dragstart": {
       "url": "$MDN_URL$/web/api/htmlelement/dragstart_event",
@@ -1211,6 +1229,7 @@
         "Chrome": "139",
         "ChromeAndroid": "139",
         "Edge": "139",
+        "Firefox": "160",
         "Opera": "20",
         "Safari": "14.1",
         "SafariIOS": "14.5"
@@ -1231,10 +1250,13 @@
         "Edge": "79",
         "Firefox": "93",
         "FirefoxAndroid": "93",
-        "Opera": "22"
+        "Opera": "22",
+        "Safari": "26.5",
+        "SafariIOS": "26.5"
       },
       "baseline": {
-        "level": "NONE"
+        "level": "LOW",
+        "lowDate": "2026-05-11"
       },
       "doc": "The <strong><code>endEvent</code></strong> event of the <a href=\"$MDN_URL$/Web/API/SVGAnimationElement\"><code>SVGAnimationElement</code></a> interface is fired when at the active end of the animation is reached.\nThis event is not cancelable and does not bubble."
     },
@@ -1266,14 +1288,19 @@
         "StandardTrack"
       ],
       "compatibility": {
-        "Chrome": "",
-        "ChromeAndroid": "",
-        "Edge": "",
-        "Firefox": "",
+        "Chrome": "1",
+        "ChromeAndroid": "18",
+        "Edge": "12",
+        "Firefox": "1",
         "FirefoxAndroid": "4",
         "Opera": "12.1",
-        "Safari": "",
-        "SafariIOS": ""
+        "Safari": "1",
+        "SafariIOS": "1"
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2015-07-29",
+        "highDate": "2018-01-29"
       },
       "doc": "The <code>error</code> event is fired on an element when a resource failed to load, or can't be used. For example, if a script has an execution error or an image can't be found or is invalid.\nThis event is not cancelable and does not bubble."
     },
@@ -1305,12 +1332,19 @@
         "StandardTrack"
       ],
       "compatibility": {
+        "Chrome": "1",
+        "ChromeAndroid": "18",
+        "Edge": "12",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
         "Opera": "11.6",
         "Safari": "5",
         "SafariIOS": "4.2"
       },
       "baseline": {
-        "level": "NONE"
+        "level": "HIGH",
+        "lowDate": "2017-03-07",
+        "highDate": "2019-09-07"
       },
       "doc": "The <strong><code>focusin</code></strong> event fires when an element has received focus, after the <a href=\"$MDN_URL$/Web/API/Element/focus_event\" ><code>focus</code></a> event. The two events differ in that <code>focusin</code> bubbles, while <code>focus</code> does not.\nThe opposite of <code>focusin</code> is the <a href=\"$MDN_URL$/Web/API/Element/focusout_event\" ><code>focusout</code></a> event, which fires when the element has lost focus.\nThe <code>focusin</code> event is not cancelable."
     },
@@ -1320,12 +1354,19 @@
         "StandardTrack"
       ],
       "compatibility": {
+        "Chrome": "1",
+        "ChromeAndroid": "18",
+        "Edge": "12",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
         "Opera": "11.6",
         "Safari": "5",
         "SafariIOS": "4.2"
       },
       "baseline": {
-        "level": "NONE"
+        "level": "HIGH",
+        "lowDate": "2017-03-07",
+        "highDate": "2019-09-07"
       },
       "doc": "The <strong><code>focusout</code></strong> event fires when an element has lost focus, after the <a href=\"$MDN_URL$/Web/API/Element/blur_event\" ><code>blur</code></a> event. The two events differ in that <code>focusout</code> bubbles, while <code>blur</code> does not.\nThe opposite of <code>focusout</code> is the <a href=\"$MDN_URL$/Web/API/Element/focusin_event\" ><code>focusin</code></a> event, which fires when the element has received focus.\nThe <code>focusout</code> event is not cancelable."
     },
@@ -1400,6 +1441,7 @@
         "Edge": "143",
         "Firefox": "89",
         "FirefoxAndroid": "89",
+        "Opera": "127",
         "Safari": "16",
         "SafariIOS": "16"
       },
@@ -1420,6 +1462,7 @@
         "Edge": "143",
         "Firefox": "89",
         "FirefoxAndroid": "89",
+        "Opera": "127",
         "Safari": "16",
         "SafariIOS": "16"
       },
@@ -1445,14 +1488,16 @@
         "SafariIOS": "15.4"
       },
       "baseline": {
-        "level": "LOW",
-        "lowDate": "2024-04-16"
+        "level": "HIGH",
+        "lowDate": "2024-04-16",
+        "highDate": "2026-10-16"
       },
       "doc": "A <strong><code>gatheringstatechange</code></strong> event is sent to an <a href=\"$MDN_URL$/Web/API/RTCIceTransport\"><code>RTCIceTransport</code></a> when its <a href=\"$MDN_URL$/Glossary/ICE\">ICE</a> candidate gathering state changes.\nThe gathering state, whose actual status can be found in the transport object's <a href=\"$MDN_URL$/Web/API/RTCIceTransport/gatheringState\" ><code>gatheringState</code></a> property, indicates whether or not the ICE agent has begun gathering candidates on this transport, and if so, if it has finished doing so.\nThis event is not cancelable and does not bubble."
     },
     "gesturechange": {
       "url": "$MDN_URL$/web/api/element/gesturechange_event",
       "compatibility": {
+        "Safari": "9.1",
         "SafariIOS": "2"
       },
       "doc": "The <strong><code>gesturechange</code></strong> event is fired when digits move during a touch gesture.\nIt is a proprietary event specific to WebKit."
@@ -1460,6 +1505,7 @@
     "gestureend": {
       "url": "$MDN_URL$/web/api/element/gestureend_event",
       "compatibility": {
+        "Safari": "9.1",
         "SafariIOS": "2"
       },
       "doc": "The <strong><code>gestureend</code></strong> event is fired when there are no longer multiple fingers contacting the touch surface, thus ending the gesture.\nIt is a proprietary event specific to WebKit."
@@ -1467,6 +1513,7 @@
     "gesturestart": {
       "url": "$MDN_URL$/web/api/element/gesturestart_event",
       "compatibility": {
+        "Safari": "9.1",
         "SafariIOS": "2"
       },
       "doc": "The <strong><code>gesturestart</code></strong> event is fired when multiple fingers contact the touch surface, thus starting a new gesture. During the gesture, <a href=\"$MDN_URL$/Web/API/Element/gesturechange_event\" ><code>gesturechange</code></a> events will be fired. When the gesture has ended, a <a href=\"$MDN_URL$/Web/API/Element/gestureend_event\" ><code>gestureend</code></a> event will be fired.\nIt is a proprietary event specific to WebKit."
@@ -1601,7 +1648,7 @@
         "lowDate": "2020-01-15",
         "highDate": "2022-07-15"
       },
-      "doc": "The <strong><code>input</code></strong> event fires when the <code>value</code> of an <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a>, <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/select\"><code>&lt;select&gt;</code></a>, or <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/textarea\"><code>&lt;textarea&gt;</code></a> element has been changed as a direct result of a user action (such as typing in a textbox or checking a checkbox).\nThe event also applies to elements with <a href=\"$MDN_URL$/Web/API/HTMLElement/contentEditable\" ><code>contenteditable</code></a> enabled, and to any element when <a href=\"$MDN_URL$/Web/API/Document/designMode\" ><code>designMode</code></a> is turned on. In the case of <code>contenteditable</code> and <code>designMode</code>, the event target is the <em>editing host</em>. If these properties apply to multiple elements, the editing host is the nearest ancestor element whose parent isn't editable.\nFor <code>&lt;input&gt;</code> elements with <code>type=checkbox</code> or <code>type=radio</code>, the <code>input</code> event should fire whenever a user toggles the control, per the <a href=\"https://html.spec.whatwg.org/multipage/input.html#the-input-element:event-input-2\" class=\"external\" target=\"_blank\">HTML Living Standard specification</a>. However, historically this has not always been the case. Check compatibility, or use the <a href=\"$MDN_URL$/Web/API/HTMLElement/change_event\" ><code>change</code></a> event instead for elements of these types.\nFor <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/textarea\"><code>&lt;textarea&gt;</code></a> and <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> elements that accept text input (<code>type=text</code>, <code>type=tel</code>, etc.), the interface is <a href=\"$MDN_URL$/Web/API/InputEvent\"><code>InputEvent</code></a>; for others, the interface is <a href=\"$MDN_URL$/Web/API/Event\"><code>Event</code></a>.\nThe <code>input</code> event is fired every time the <code>value</code> of the element changes. This is unlike the <a href=\"$MDN_URL$/Web/API/HTMLElement/change_event\" ><code>change</code></a> event, which only fires when the value is committed, such as by pressing the enter key or selecting a value from a list of options. Note that the <code>input</code> event is not fired when JavaScript changes an element's <code>value</code> programmatically."
+      "doc": "The <strong><code>input</code></strong> event fires when the <code>value</code> of an <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a>, <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/select\"><code>&lt;select&gt;</code></a>, or <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/textarea\"><code>&lt;textarea&gt;</code></a> element has been changed as a direct result of a user action (such as typing in a textbox or checking a checkbox).\nThe event also applies to elements with <a href=\"$MDN_URL$/Web/API/HTMLElement/contentEditable\" ><code>contenteditable</code></a> enabled, and to any element when <a href=\"$MDN_URL$/Web/API/Document/designMode\" ><code>designMode</code></a> is turned on. In the case of <code>contenteditable</code> and <code>designMode</code>, the event target is the <em>editing host</em>. If these properties apply to multiple elements, the editing host is the nearest ancestor element whose parent isn't editable."
     },
     "install": {
       "url": "$MDN_URL$/web/api/window/appinstalled_event",
@@ -1678,7 +1725,7 @@
         "Safari": "1.3",
         "SafariIOS": ""
       },
-      "doc": "The <strong><code>keypress</code></strong> event is fired when a <a href=\"https://w3c.github.io/uievents/#unicode-character-categories\" class=\"external\" target=\"_blank\">letter, number, punctuation, or symbol</a> key is pressed, or else when the <kbd>Enter</kbd> key is pressed — including when the <kbd>Enter</kbd> key is pressed in combination with the <kbd>Shift</kbd> key or <kbd>Ctrl</kbd> key. Otherwise, when a modifier key such as the <kbd>Alt</kbd>, <kbd>Shift</kbd>, <kbd>Ctrl</kbd>, <kbd>Meta</kbd>, <kbd>Esc</kbd>, or <kbd>Option</kbd> key is pressed in isolation, the <code>keypress</code> event is <em>not</em> fired.\nThe event <a href=\"$MDN_URL$/Learn_web_development/Core/Scripting/Event_bubbling\">bubbles</a>. It can reach <a href=\"$MDN_URL$/Web/API/Document\"><code>Document</code></a> and <a href=\"$MDN_URL$/Web/API/Window\"><code>Window</code></a>."
+      "doc": "The <strong><code>keypress</code></strong> event is fired when a <a href=\"https://w3c.github.io/uievents/#unicode-character-categories\" class=\"external\" target=\"_blank\" >letter, number, punctuation, or symbol</a> key is pressed, or else when the <kbd>Enter</kbd> key is pressed — including when the <kbd>Enter</kbd> key is pressed in combination with the <kbd>Shift</kbd> key or <kbd>Ctrl</kbd> key. Otherwise, when a modifier key such as the <kbd>Alt</kbd>, <kbd>Shift</kbd>, <kbd>Ctrl</kbd>, <kbd>Meta</kbd>, <kbd>Esc</kbd>, or <kbd>Option</kbd> key is pressed in isolation, the <code>keypress</code> event is <em>not</em> fired.\nThe event <a href=\"$MDN_URL$/Learn_web_development/Core/Scripting/Event_bubbling\">bubbles</a>. It can reach <a href=\"$MDN_URL$/Web/API/Document\"><code>Document</code></a> and <a href=\"$MDN_URL$/Web/API/Window\"><code>Window</code></a>."
     },
     "keyup": {
       "url": "$MDN_URL$/web/api/element/keyup_event",
@@ -1700,7 +1747,7 @@
         "lowDate": "2015-07-29",
         "highDate": "2018-01-29"
       },
-      "doc": "The <strong><code>keyup</code></strong> event is fired when a key is released.\nThe <a href=\"$MDN_URL$/Web/API/Element/keydown_event\"><code>keydown</code></a> and <code>keyup</code> events provide a code indicating which key is pressed, while <code>keypress</code> indicates which character was entered. For example, a lowercase \"a\" will be reported as 65 by <code>keydown</code> and <code>keyup</code>, but as 97 by <code>keypress</code>. An uppercase \"A\" is reported as 65 by all events.\nThe event target of a key event is the currently focused element which is processing the keyboard activity. This includes: <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a>, <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/textarea\"><code>&lt;textarea&gt;</code></a>, anything that is <a href=\"$MDN_URL$/Web/HTML/Reference/Global_attributes/contenteditable\"><code>contentEditable</code></a>, and anything else that can be interacted with the keyboard, such as <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/a\"><code>&lt;a&gt;</code></a>, <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/button\"><code>&lt;button&gt;</code></a>, and <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/summary\"><code>&lt;summary&gt;</code></a>. If no suitable element is in focus, the event target will be the <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/body\"><code>&lt;body&gt;</code></a> or the root. The event <a href=\"$MDN_URL$/Learn_web_development/Core/Scripting/Event_bubbling\">bubbles</a>. It can reach <a href=\"$MDN_URL$/Web/API/Document\"><code>Document</code></a> and <a href=\"$MDN_URL$/Web/API/Window\"><code>Window</code></a>.\nThe event target might change between different key events. For example, the <code>keydown</code> target for pressing the <kbd>Tab</kbd> key would be different from the <code>keyup</code> target, because the focus has changed."
+      "doc": "The <strong><code>keyup</code></strong> event is fired when a key is released.\nThe <a href=\"$MDN_URL$/Web/API/Element/keydown_event\"><code>keydown</code></a> and <code>keyup</code> events provide a code indicating which key is pressed, while <code>keypress</code> indicates which character was entered. For example, a lowercase \"a\" will be reported as 65 by <code>keydown</code> and <code>keyup</code>, but as 97 by <code>keypress</code>. An uppercase \"A\" is reported as 65 by all events.\nThe event target of a key event is the currently focused element which is processing the keyboard activity. This includes: <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a>, <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/textarea\"><code>&lt;textarea&gt;</code></a>, anything that is <a href=\"$MDN_URL$/Web/HTML/Reference/Global_attributes/contenteditable\"><code>contentEditable</code></a>, and anything else that can be interacted with the keyboard, such as <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/a\"><code>&lt;a&gt;</code></a>, <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/button\"><code>&lt;button&gt;</code></a>, and <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/summary\"><code>&lt;summary&gt;</code></a>. If no suitable element is in focus, the event target will be the <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/body\"><code>&lt;body&gt;</code></a> or the root. The event <a href=\"$MDN_URL$/Learn_web_development/Core/Scripting/Event_bubbling\">bubbles</a>. It can reach <a href=\"$MDN_URL$/Web/API/Document\"><code>Document</code></a> and <a href=\"$MDN_URL$/Web/API/Window\"><code>Window</code></a>.\nThe event target might change between different key events. For example, the <code>keydown</code> target for pressing the <kbd>Tab</kbd> key would be different from the <code>keyup</code> target, because the focus has changed.\nBecause the event fires after the key is released, modifier-key properties (<a href=\"$MDN_URL$/Web/API/KeyboardEvent/ctrlKey\" ><code>ctrlKey</code></a>, <a href=\"$MDN_URL$/Web/API/KeyboardEvent/altKey\" ><code>altKey</code></a>, <a href=\"$MDN_URL$/Web/API/KeyboardEvent/shiftKey\" ><code>shiftKey</code></a>, and <a href=\"$MDN_URL$/Web/API/KeyboardEvent/metaKey\" ><code>metaKey</code></a>) reflect the state after release. For example, <code>ctrlKey</code> is <code>false</code> on the <code>keyup</code> event for the <kbd>Control</kbd> key itself. If another key is released while the <kbd>Control</kbd> key remains pressed, <code>ctrlKey</code> is <code>true</code> on that key's <code>keyup</code> event."
     },
     "languagechange": {
       "url": "$MDN_URL$/web/api/window/languagechange_event",
@@ -1745,7 +1792,7 @@
         "lowDate": "2015-07-29",
         "highDate": "2018-01-29"
       },
-      "doc": "The <strong><code>load</code></strong> event is fired when the whole page has loaded, including all dependent resources such as stylesheets, scripts (including async, deferred, and module scripts), iframes, and images, except those that are <a href=\"$MDN_URL$/Web/Performance/Guides/Lazy_loading#images_and_iframes\">loaded lazily</a>.\nThis is in contrast to <a href=\"$MDN_URL$/Web/API/Document/DOMContentLoaded_event\" ><code>DOMContentLoaded</code></a>, which is fired as soon as the page DOM has been loaded, without waiting for resources to finish loading.\nThis event is not cancelable and does not bubble.\nTo avoid running a script before the DOM it manipulates has been fully constructed, you can place the script at the end of the document body, immediately before the closing <code>&lt;/body&gt;</code> tag, without wrapping it in an event listener. You should usually only use the <code>load</code> event to wait for external resources, such as images or deferred scripts, to load."
+      "doc": "The <strong><code>load</code></strong> event is fired when the whole page has loaded, including all dependent resources such as stylesheets, scripts (including async, deferred, and module scripts), iframes, and images, except those that are <a href=\"$MDN_URL$/Web/Performance/Guides/Lazy_loading#images_iframes_videos_and_audio\">loaded lazily</a>.\nThis is in contrast to <a href=\"$MDN_URL$/Web/API/Document/DOMContentLoaded_event\" ><code>DOMContentLoaded</code></a>, which is fired as soon as the page DOM has been loaded, without waiting for resources to finish loading.\nThis event is not cancelable and does not bubble.\nTo avoid running a script before the DOM it manipulates has been fully constructed, you can place the script at the end of the document body, immediately before the closing <code>&lt;/body&gt;</code> tag, without wrapping it in an event listener. You should usually only use the <code>load</code> event to wait for external resources, such as images or deferred scripts, to load."
     },
     "loadeddata": {
       "url": "$MDN_URL$/web/api/htmlmediaelement/loadeddata_event",
@@ -1808,6 +1855,11 @@
           "SafariIOS": "3"
         }
       },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2015-07-29",
+        "highDate": "2018-01-29"
+      },
       "doc": "The <strong><code>loadend</code></strong> event is fired when a request has completed, whether successfully (after <a href=\"$MDN_URL$/Web/API/XMLHttpRequestEventTarget/load_event\" ><code>load</code></a>) or unsuccessfully (after <a href=\"$MDN_URL$/Web/API/XMLHttpRequestEventTarget/abort_event\" ><code>abort</code></a> or <a href=\"$MDN_URL$/Web/API/XMLHttpRequestEventTarget/error_event\" ><code>error</code></a>)."
     },
     "loadstart": {
@@ -1826,6 +1878,11 @@
           "Safari": "4",
           "SafariIOS": "3"
         }
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2015-07-29",
+        "highDate": "2018-01-29"
       },
       "doc": "The <strong><code>loadstart</code></strong> event is fired when a request has started to load data."
     },
@@ -1876,7 +1933,6 @@
     "merchantvalidation": {
       "url": "$MDN_URL$/web/api/paymentrequest/merchantvalidation_event",
       "status": [
-        "StandardTrack",
         "Deprecated"
       ],
       "compatibility": {
@@ -1899,7 +1955,8 @@
         "Opera": "41",
         "Safari": "15.4",
         "SafariIOS": "15.4",
-        "Nodejs": "15.4.0"
+        "Nodejs": "15.4.0",
+        "Deno": "2.6"
       },
       "baseline": {
         "level": "HIGH",
@@ -2141,7 +2198,7 @@
         "lowDate": "2017-09-19",
         "highDate": "2020-03-19"
       },
-      "doc": "A <strong><code>negotiationneeded</code></strong> event is sent to the <a href=\"$MDN_URL$/Web/API/RTCPeerConnection\"><code>RTCPeerConnection</code></a> when negotiation of the connection through the signaling channel is required.\nThis occurs both during the initial setup of the connection as well as any time a change to the communication environment requires reconfiguring the connection.\nThe <code>negotiationneeded</code> event is first dispatched to the <a href=\"$MDN_URL$/Web/API/RTCPeerConnection\"><code>RTCPeerConnection</code></a> when media is first added to the connection. This starts the process of <a href=\"$MDN_URL$/Glossary/ICE\">ICE</a> negotiation by instructing your code to begin exchanging ICE candidates through the signaling server. See <a href=\"$MDN_URL$/Web/API/WebRTC_API/Signaling_and_video_calling#signaling_transaction_flow\">Signaling transaction flow</a> for a description of the signaling process that begins with a <code>negotiationneeded</code> event.\nThis event is not cancelable and does not bubble."
+      "doc": "A <strong><code>negotiationneeded</code></strong> event is sent to the <a href=\"$MDN_URL$/Web/API/RTCPeerConnection\"><code>RTCPeerConnection</code></a> when negotiation of the connection through the signaling channel is required.\nThis occurs both during the initial setup of the connection and any time a change to the communication environment requires reconfiguring the connection.\nThe <code>negotiationneeded</code> event is first dispatched to the <a href=\"$MDN_URL$/Web/API/RTCPeerConnection\"><code>RTCPeerConnection</code></a> when media is first added to the connection. This starts the process of <a href=\"$MDN_URL$/Glossary/ICE\">ICE</a> negotiation by instructing your code to begin exchanging ICE candidates through the signaling server. See <a href=\"$MDN_URL$/Web/API/WebRTC_API/Signaling_and_video_calling#signaling_transaction_flow\">Signaling transaction flow</a> for a description of the signaling process that begins with a <code>negotiationneeded</code> event.\nThis event is not cancelable and does not bubble."
     },
     "nomatch": {
       "url": "$MDN_URL$/web/api/speechrecognition/nomatch_event",
@@ -2152,6 +2209,7 @@
         "Chrome": "139",
         "ChromeAndroid": "139",
         "Edge": "139",
+        "Firefox": "160",
         "Opera": "20",
         "Safari": "14.1",
         "SafariIOS": "14.5"
@@ -2301,7 +2359,7 @@
         "lowDate": "2015-07-29",
         "highDate": "2018-01-29"
       },
-      "doc": "The <strong><code>pageshow</code></strong> event is sent to a <a href=\"$MDN_URL$/Web/API/Window\"><code>Window</code></a> when the browser displays the window's document due to navigation.\nThis includes:"
+      "doc": "The <strong><code>pageshow</code></strong> event is sent to a <a href=\"$MDN_URL$/Web/API/Window\"><code>Window</code></a> when the browser navigates to a new document.\nThis includes:"
     },
     "paste": {
       "url": "$MDN_URL$/web/api/element/paste_event",
@@ -2381,7 +2439,7 @@
       "baseline": {
         "level": "NONE"
       },
-      "doc": "The <strong><code>paymentmethodchange</code></strong> event is delivered the <a href=\"$MDN_URL$/Web/API/Payment_Request_API\">Payment Request API</a> to a <a href=\"$MDN_URL$/Web/API/PaymentRequest\"><code>PaymentRequest</code></a> object when the user changes the payment method within a given payment handler.\nFor example, if the user switches from one credit card to another on their <a href=\"https://www.apple.com/apple-pay/\" class=\"external\" target=\"_blank\">Apple Pay</a> account, a <code>paymentmethodchange</code> event is fired to let you know about the change.\nThis event is not cancelable and does not bubble."
+      "doc": "The <strong><code>paymentmethodchange</code></strong> event is delivered the <a href=\"$MDN_URL$/Web/API/Payment_Request_API\">Payment Request API</a> to a <a href=\"$MDN_URL$/Web/API/PaymentRequest\"><code>PaymentRequest</code></a> object when the user changes the payment method within a given payment handler.\nFor example, if the user switches from one credit card to another on their <a href=\"https://www.apple.com/apple-pay/\" class=\"external\" target=\"_blank\" >Apple Pay</a> account, a <code>paymentmethodchange</code> event is fired to let you know about the change.\nThis event is not cancelable and does not bubble."
     },
     "periodicsync": {
       "url": "$MDN_URL$/web/api/serviceworkerglobalscope/periodicsync_event",
@@ -2539,6 +2597,7 @@
       ],
       "compatibility": {
         "Chrome": "36",
+        "ChromeAndroid": "144",
         "Edge": "13",
         "Firefox": "50",
         "FirefoxAndroid": "50",
@@ -2557,6 +2616,7 @@
       ],
       "compatibility": {
         "Chrome": "36",
+        "ChromeAndroid": "144",
         "Edge": "13",
         "Firefox": "50",
         "FirefoxAndroid": "50",
@@ -2588,7 +2648,7 @@
         "lowDate": "2020-07-28",
         "highDate": "2023-01-28"
       },
-      "doc": "The <code>pointermove</code> event is fired when a pointer changes coordinates, and the pointer has not been <a href=\"$MDN_URL$/Web/API/Element/pointercancel_event\">canceled</a> by a browser <a href=\"$MDN_URL$/Web/CSS/Reference/Properties/touch-action\">touch-action</a>. It's very similar to the <a href=\"$MDN_URL$/Web/API/Element/mousemove_event\" ><code>mousemove</code></a> event, but with more features.\nThese events happen whether or not any pointer buttons are pressed. They can fire at a very high rate, depends on how fast the user moves the pointer, how fast the machine is, what other tasks and processes are happening, etc."
+      "doc": "The <code>pointermove</code> event is fired when a pointer changes coordinates, and the pointer has not been <a href=\"$MDN_URL$/Web/API/Element/pointercancel_event\">canceled</a> by a browser <a href=\"$MDN_URL$/Web/CSS/Reference/Properties/touch-action\">touch-action</a>. The event is also fired when a pointer changes any of its other properties, provided the change doesn't produce some other pointer event. This includes any change to pressure, tangential pressure, tilt, twist, contact geometry (width and height), or <a href=\"https://w3c.github.io/pointerevents/#dfn-chorded-buttons\" class=\"external\" target=\"_blank\" >chorded buttons</a>.\nThe <code>pointermove</code> event may have coalesced events if there is already another <code>pointermove</code> event with the same pointer ID that hasn't been dispatched in the event loop.\nIf events are coalesced, the <code>target</code> of the dispatched event is the same as the last coalesced one.\nFor information on coalesced events, see the <a href=\"$MDN_URL$/Web/API/PointerEvent/getCoalescedEvents\"><code>PointerEvent.getCoalescedEvents()</code></a> documentation.\nThis event is very similar to the <a href=\"$MDN_URL$/Web/API/Element/mousemove_event\" ><code>mousemove</code></a> event, but with more features. These events happen whether or not any pointer buttons are pressed. They can fire at a very high rate, depends on how fast the user moves the pointer, how fast the machine is, what other tasks and processes are happening, etc.\nThe difference between <a href=\"$MDN_URL$/Web/API/Element/pointerrawupdate_event\" ><code>pointerrawupdate</code></a> and <code>pointermove</code> is in their firing frequency.\nA browser may delay <code>pointermove</code> events to improve performance, while <code>pointerrawupdate</code> events are dispatched as soon and as frequently as the browser can produce them.\nFor most use cases, you should prefer <code>pointermove</code> to avoid performance issues."
     },
     "pointerout": {
       "url": "$MDN_URL$/web/api/element/pointerout_event",
@@ -2694,6 +2754,11 @@
           "Safari": "4",
           "SafariIOS": "3"
         }
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2015-07-29",
+        "highDate": "2018-01-29"
       },
       "doc": "The <strong><code>progress</code></strong> event is fired periodically when a request receives more data."
     },
@@ -2887,7 +2952,7 @@
         "lowDate": "2015-07-29",
         "highDate": "2018-01-29"
       },
-      "doc": "The <strong><code>resize</code></strong> event fires when the document view (window) has been resized.\nThis event is not cancelable and does not bubble.\nIn some earlier browsers it was possible to register <code>resize</code> event handlers on any HTML element. It is still possible to set <code>onresize</code> attributes or use <a href=\"$MDN_URL$/Web/API/EventTarget/addEventListener\" ><code>addEventListener()</code></a> to set a handler on any element. However, <code>resize</code> events are only fired on the <a href=\"$MDN_URL$/Web/API/Window\" ><code>window</code></a> object (i.e., returned by <a href=\"$MDN_URL$/Web/API/Document/defaultView\"><code>document.defaultView</code></a>). Only handlers registered on the <code>window</code> object will receive <code>resize</code> events.\nWhile the <code>resize</code> event fires only for the window nowadays, you can get resize notifications for other elements using the <a href=\"$MDN_URL$/Web/API/ResizeObserver\">ResizeObserver</a> API.\nIf the resize event is triggered too many times for your application, see <a href=\"https://bencentra.com/code/2015/02/27/optimizing-window-resize.html\" class=\"external\" target=\"_blank\">Optimizing window.onresize</a> to control the time after which the event fires."
+      "doc": "The <strong><code>resize</code></strong> event fires when the document view (window) has been resized.\nThis event is not cancelable and does not bubble.\nIn some earlier browsers it was possible to register <code>resize</code> event handlers on any HTML element.\nIt is still possible to set <code>onresize</code> attributes (but note that this replaces other event listeners added using <code>onresize</code>, if any) or use <a href=\"$MDN_URL$/Web/API/EventTarget/addEventListener\" ><code>addEventListener()</code></a> to set a handler on any element.\nHowever, <code>resize</code> events are only fired on the <a href=\"$MDN_URL$/Web/API/Window\" ><code>window</code></a> object (i.e., returned by <a href=\"$MDN_URL$/Web/API/Document/defaultView\"><code>document.defaultView</code></a>).\nOnly handlers registered on the <code>window</code> object will receive <code>resize</code> events.\nWhile the <code>resize</code> event fires only for the window nowadays, you can get resize notifications for other elements using the <a href=\"$MDN_URL$/Web/API/ResizeObserver\">ResizeObserver</a> API.\nIf the resize event is triggered too many times for your application, see <a href=\"https://bencentra.com/code/2015/02/27/optimizing-window-resize.html\" class=\"external\" target=\"_blank\" >Optimizing window.onresize</a> to control the time after which the event fires."
     },
     "resourcetimingbufferfull": {
       "url": "$MDN_URL$/web/api/performance/resourcetimingbufferfull_event",
@@ -2903,7 +2968,8 @@
         "Opera": "33",
         "Safari": "11",
         "SafariIOS": "11",
-        "Nodejs": "18.8.0"
+        "Nodejs": "18.8.0",
+        "Deno": "2.7"
       },
       "baseline": {
         "level": "HIGH",
@@ -2921,6 +2987,7 @@
         "Chrome": "139",
         "ChromeAndroid": "139",
         "Edge": "139",
+        "Firefox": "160",
         "Opera": "20",
         "Safari": "14.1",
         "SafariIOS": "14.5"
@@ -2928,7 +2995,7 @@
       "baseline": {
         "level": "NONE"
       },
-      "doc": "The <strong><code>result</code></strong> event of the <a href=\"$MDN_URL$/Web/API/Web_Speech_API\">Web Speech API</a> is fired when the speech recognition service returns a result — a word or phrase has been positively recognized and this has been communicated back to the app"
+      "doc": "The <strong><code>result</code></strong> event of the <a href=\"$MDN_URL$/Web/API/SpeechRecognition\"><code>SpeechRecognition</code></a> interface is fired when the speech recognition service returns a result.\nThis can be a final result, or an interim result that may still change (if <a href=\"$MDN_URL$/Web/API/SpeechRecognition/interimResults\" ><code>interimResults</code></a> is <code>true</code>)."
     },
     "resume": {
       "url": "$MDN_URL$/web/api/speechsynthesisutterance/resume_event",
@@ -3048,7 +3115,7 @@
         "lowDate": "2015-07-29",
         "highDate": "2018-01-29"
       },
-      "doc": "The <strong><code>select</code></strong> event fires when some text has been selected."
+      "doc": "The <strong><code>select</code></strong> event of the <a href=\"$MDN_URL$/Web/API/HTMLInputElement\"><code>HTMLInputElement</code></a> interface fires when the selection's extent or direction is changed programmatically, or when the user selects text.\nThis event is not fired when nothing is selected and the caret is moved by the user. Only the <a href=\"$MDN_URL$/Web/API/HTMLInputElement/selectionchange_event\" ><code>selectionchange</code></a> event fires in this case."
     },
     "selectedcandidatepairchange": {
       "url": "$MDN_URL$/web/api/rtcicetransport/selectedcandidatepairchange_event",
@@ -3059,12 +3126,15 @@
         "Chrome": "75",
         "ChromeAndroid": "75",
         "Edge": "79",
+        "Firefox": "154",
+        "FirefoxAndroid": "154",
         "Opera": "62",
         "Safari": "16.4",
         "SafariIOS": "16.4"
       },
       "baseline": {
-        "level": "NONE"
+        "level": "LOW",
+        "lowDate": "2026-08-18"
       },
       "doc": "A <strong><code>selectedcandidatepairchange</code></strong> event is sent to an <a href=\"$MDN_URL$/Web/API/RTCIceTransport\"><code>RTCIceTransport</code></a> when the <a href=\"$MDN_URL$/Glossary/ICE\">ICE</a> agent selects a new pair of candidates that describe the endpoints of a viable connection.\nThe pair of candidates is in turn described by an <a href=\"$MDN_URL$/Web/API/RTCIceCandidatePair\"><code>RTCIceCandidatePair</code></a> object which contains one <a href=\"$MDN_URL$/Web/API/RTCIceCandidate\"><code>RTCIceCandidate</code></a> representing the local end of the connection, and another representing the remote end of the connection.\nTogether, the candidates can be used to establish a connection to be used by the <a href=\"$MDN_URL$/Web/API/RTCIceTransport\"><code>RTCIceTransport</code></a>, and, by extension, by an <a href=\"$MDN_URL$/Web/API/RTCPeerConnection\"><code>RTCPeerConnection</code></a>.\nThis event is not cancelable and does not bubble."
     },
@@ -3087,7 +3157,7 @@
         "level": "LOW",
         "lowDate": "2024-09-16"
       },
-      "doc": "The <strong><code>selectionchange</code></strong> event of the <a href=\"$MDN_URL$/Web/API/Selection\">Selection API</a> is fired when the text selection within an <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> element is changed.\nThis includes both changes in the selected range of characters, or if the caret moves.\nThis event is not cancelable.\nThe event is usually processed by adding an event listener on the <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a>, and in the handler function read by the <a href=\"$MDN_URL$/Web/API/HTMLInputElement\"><code>HTMLInputElement</code></a> <code>selectionStart</code>, <code>selectionEnd</code> and <code>selectionDirection</code> properties.\nIt is also possible to add a listener on the <code>onselectionchange</code> event handler, and within the handler function use <a href=\"$MDN_URL$/Web/API/Document/getSelection\"><code>Document.getSelection()</code></a> to get the <a href=\"$MDN_URL$/Web/API/Selection\" ><code>Selection</code></a>. However this is not very useful for getting changes to <em>text</em> selections."
+      "doc": "The <strong><code>selectionchange</code></strong> event of the <a href=\"$MDN_URL$/Web/API/Selection\">Selection API</a> is fired when the text selection within an <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> element is changed in either extent or direction, whether the selection is a caret or a range of characters.\nThis event is not cancelable."
     },
     "selectstart": {
       "url": "$MDN_URL$/web/api/node/selectstart_event",
@@ -3191,6 +3261,7 @@
         "Chrome": "139",
         "ChromeAndroid": "139",
         "Edge": "139",
+        "Firefox": "160",
         "Opera": "20",
         "Safari": "14.1",
         "SafariIOS": "14.5"
@@ -3209,6 +3280,7 @@
         "Chrome": "139",
         "ChromeAndroid": "139",
         "Edge": "139",
+        "Firefox": "160",
         "Opera": "20",
         "Safari": "14.1",
         "SafariIOS": "14.5"
@@ -3285,6 +3357,7 @@
         "Chrome": "139",
         "ChromeAndroid": "139",
         "Edge": "139",
+        "Firefox": "160",
         "Opera": "20",
         "Safari": "14.1",
         "SafariIOS": "14.5"
@@ -3292,7 +3365,7 @@
       "baseline": {
         "level": "NONE"
       },
-      "doc": "The <strong><code>start</code></strong> event of the <a href=\"$MDN_URL$/Web/API/Web_Speech_API\">Web Speech API</a> <a href=\"$MDN_URL$/Web/API/SpeechRecognition\"><code>SpeechRecognition</code></a> object is fired when the speech recognition service has begun listening to incoming audio with intent to recognize grammars associated with the current <code>SpeechRecognition</code>."
+      "doc": "The <strong><code>start</code></strong> event of the <a href=\"$MDN_URL$/Web/API/SpeechRecognition\"><code>SpeechRecognition</code></a> interface is fired when the speech recognition service has begun listening to incoming audio with the intention of recognizing speech."
     },
     "statechange": {
       "url": "$MDN_URL$/web/api/rtcicetransport/statechange_event",
@@ -3310,8 +3383,9 @@
         "SafariIOS": "15.4"
       },
       "baseline": {
-        "level": "LOW",
-        "lowDate": "2024-04-16"
+        "level": "HIGH",
+        "lowDate": "2024-04-16",
+        "highDate": "2026-10-16"
       },
       "doc": "A <strong><code>statechange</code></strong> event occurs when the <a href=\"$MDN_URL$/Web/API/RTCIceTransport\"><code>RTCIceTransport</code></a> changes state. The <a href=\"$MDN_URL$/Web/API/RTCIceTransport/state\" ><code>state</code></a> can be used to determine how far through the process of examining, verifying, and selecting a valid candidate pair is prior to successfully connecting the two peers for WebRTC communications.\nThis event is not cancelable and does not bubble."
     },
@@ -3357,7 +3431,7 @@
         "lowDate": "2015-07-29",
         "highDate": "2018-01-29"
       },
-      "doc": "The <strong><code>submit</code></strong> event fires when a <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/form\"><code>&lt;form&gt;</code></a> is submitted.\nNote that the <code>submit</code> event fires on the <code>&lt;form&gt;</code> element itself, and not on any <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/button\"><code>&lt;button&gt;</code></a> or <code><a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input/submit\">&lt;input type=\"submit\"&gt;</a></code> inside it. However, the <a href=\"$MDN_URL$/Web/API/SubmitEvent\"><code>SubmitEvent</code></a> which is sent to indicate the form's submit action has been triggered includes a <a href=\"$MDN_URL$/Web/API/SubmitEvent/submitter\" ><code>submitter</code></a> property, which is the button that was invoked to trigger the submit request.\nThe <code>submit</code> event fires when:\nHowever, the event is <em>not</em> sent to the form when a script calls the <a href=\"$MDN_URL$/Web/API/HTMLFormElement/submit\" ><code>form.submit()</code></a> method directly."
+      "doc": "The <strong><code>submit</code></strong> event fires when a <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/form\"><code>&lt;form&gt;</code></a> is submitted."
     },
     "success": {
       "url": "$MDN_URL$/web/api/idbrequest/success_event",
@@ -3419,6 +3493,11 @@
           "Safari": "7",
           "SafariIOS": "7"
         }
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2015-07-29",
+        "highDate": "2018-01-29"
       },
       "doc": "The <strong><code>timeout</code></strong> event is fired when progression is terminated due to preset time expiring."
     },
@@ -3694,8 +3773,6 @@
         "StandardTrack"
       ],
       "compatibility": {
-        "Chrome": "",
-        "ChromeAndroid": "",
         "Edge": "",
         "Firefox": "",
         "FirefoxAndroid": "4",
@@ -3844,6 +3921,9 @@
         "Deprecated"
       ],
       "compatibility": {},
+      "baseline": {
+        "level": "NONE"
+      },
       "doc": "The <strong><code>vrdisplayactivate</code></strong> event of the <a href=\"$MDN_URL$/Web/API/WebVR_API\">WebVR API</a> is fired when a VR display is able to be presented to, for example if an HMD has been moved to bring it out of standby, or woken up by being put on.\nThis event is not cancelable and does not bubble."
     },
     "vrdisplayconnect": {
@@ -3852,6 +3932,9 @@
         "Deprecated"
       ],
       "compatibility": {},
+      "baseline": {
+        "level": "NONE"
+      },
       "doc": "The <strong><code>vrdisplayconnect</code></strong> event of the <a href=\"$MDN_URL$/Web/API/WebVR_API\">WebVR API</a> is fired when a compatible VR display is connected to the computer.\nThis event is not cancelable and does not bubble."
     },
     "vrdisplayconnected": {
@@ -3860,6 +3943,9 @@
         "Deprecated"
       ],
       "compatibility": {},
+      "baseline": {
+        "level": "NONE"
+      },
       "doc": "The <strong><code>vrdisplayconnect</code></strong> event of the <a href=\"$MDN_URL$/Web/API/WebVR_API\">WebVR API</a> is fired when a compatible VR display is connected to the computer.\nThis event is not cancelable and does not bubble."
     },
     "vrdisplaydeactivate": {
@@ -3868,6 +3954,9 @@
         "Deprecated"
       ],
       "compatibility": {},
+      "baseline": {
+        "level": "NONE"
+      },
       "doc": "The <strong><code>vrdisplaydeactivate</code></strong> event of the <a href=\"$MDN_URL$/Web/API/WebVR_API\">WebVR API</a> is fired when a VR display can no longer be presented to, for example if an HMD has gone into standby or sleep mode due to a period of inactivity.\nThis event is not cancelable and does not bubble."
     },
     "vrdisplaydisconnect": {
@@ -3876,6 +3965,9 @@
         "Deprecated"
       ],
       "compatibility": {},
+      "baseline": {
+        "level": "NONE"
+      },
       "doc": "The <strong><code>vrdisplaydisconnect</code></strong> event of the <a href=\"$MDN_URL$/Web/API/WebVR_API\">WebVR API</a> is fired when a compatible VR display is disconnected from the computer.\nThis event is not cancelable and does not bubble."
     },
     "vrdisplaydisconnected": {
@@ -3884,6 +3976,9 @@
         "Deprecated"
       ],
       "compatibility": {},
+      "baseline": {
+        "level": "NONE"
+      },
       "doc": "The <strong><code>vrdisplaydisconnect</code></strong> event of the <a href=\"$MDN_URL$/Web/API/WebVR_API\">WebVR API</a> is fired when a compatible VR display is disconnected from the computer.\nThis event is not cancelable and does not bubble."
     },
     "vrdisplaypresentchange": {
@@ -3892,6 +3987,9 @@
         "Deprecated"
       ],
       "compatibility": {},
+      "baseline": {
+        "level": "NONE"
+      },
       "doc": "The <strong><code>vrdisplaypresentchange</code></strong> event of the <a href=\"$MDN_URL$/Web/API/WebVR_API\">WebVR API</a> is fired when the presenting state of a VR display changes — i.e., goes from presenting to not presenting, or vice versa.\nThis event is not cancelable and does not bubble."
     },
     "waiting": {
