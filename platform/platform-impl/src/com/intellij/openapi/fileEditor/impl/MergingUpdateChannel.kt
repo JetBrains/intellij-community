@@ -6,8 +6,12 @@ import it.unimi.dsi.fastutil.objects.ReferenceLinkedOpenHashSet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlin.time.Duration
+
+private val LOG = logger<MergingUpdateChannel<*>>()
 
 // https://github.com/Kotlin/kotlinx.coroutines/issues/1302
 internal class MergingUpdateChannel<T>(private val delay: Duration, private val update: suspend (Collection<T>) -> Unit) {
@@ -40,10 +44,11 @@ internal class MergingUpdateChannel<T>(private val delay: Duration, private val 
         update(toUpdate)
       }
       catch (e: CancellationException) {
-        throw e
+        currentCoroutineContext().ensureActive()
+        LOG.error(Throwable("Unexpected cancellation exception", e))
       }
       catch (e: Throwable) {
-        logger<MergingUpdateChannel<*>>().error(e)
+        LOG.error(e)
       }
     }
   }
