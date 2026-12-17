@@ -53,6 +53,8 @@ fn runtimes() -> Vec<CliRuntime> {
         CliRuntime {
             name: "codex".to_owned(),
             command: vec!["/runtimes/codex/bin/codex".to_owned()],
+            package: PathBuf::from("/runtimes/codex"),
+            entry: "bin/codex".to_owned(),
             identity: "codex-1".to_owned(),
             version: None,
             home_config: Some(lane_context_testdata("codex-home.toml")),
@@ -60,6 +62,8 @@ fn runtimes() -> Vec<CliRuntime> {
         CliRuntime {
             name: "pi".to_owned(),
             command: vec!["/runtimes/node/bin/node".to_owned(), "/runtimes/pi/it's/cli.js".to_owned()],
+            package: PathBuf::from("/runtimes/pi"),
+            entry: "it's/cli.js".to_owned(),
             identity: "pi-1".to_owned(),
             version: None,
             home_config: None,

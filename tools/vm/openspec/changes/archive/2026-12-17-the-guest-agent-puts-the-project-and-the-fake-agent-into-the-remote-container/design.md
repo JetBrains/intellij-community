@@ -82,8 +82,9 @@ fixture there once.**
 ## Consequences
 
 - A change of the flag between two runs costs one fresh launch of each IDE.
-- The context of a run with a remote container has no launcher of a CLI runtime and no Codex configuration. A
-  scenario that needs the Codex CLI or `pi` fails in such a run, until the runtimes are in the remote container.
+- The context of a run with a remote container has no launcher of a CLI runtime and no Codex configuration. The
+  [CLI runtime decision](../2026-12-18-the-guest-agent-puts-the-cli-runtimes-and-the-codex-configuration-into-the-remote-container/design.md)
+  puts them into the remote container.
 - The bridge has no code that moves a project, and no marker file. Its step of the state reset checks the place of
   the project and the connection.
 - The remote container keeps the project directory of a launch key until its container is removed.

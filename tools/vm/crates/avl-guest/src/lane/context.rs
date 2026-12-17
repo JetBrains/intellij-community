@@ -19,10 +19,11 @@
 //! The IDE of a run with a remote container has its project there, and its agents run there ([`Project::Remote`]).
 //! The files that the IDE reads stay in its context, and they name the paths of the remote container: the trusted
 //! path of the project as the IDE names it, the fake agent in `acp.json` and in `control.json`. What an agent process
-//! reads goes into the remote container below the home of its account, at the same relative path as in the home of a
-//! context: the fake agent binary and the Git remote of the project. The context then holds no project directory and
-//! no fake agent, so the IDE cannot run an agent on its own machine by mistake. The launchers of the CLI runtimes and
-//! the Codex configuration are for a project in the context only.
+//! reads goes into the remote container below the home of its account: the fake agent binary and the Codex
+//! configuration at the same relative path as in the home of a context, the Git remote of the project beside the
+//! project, and each declared CLI runtime with its launcher, see [`remote::Machine::place_runtime`]. The context then
+//! holds no project directory, no fake agent, no launcher of a CLI runtime and no Codex configuration, so the IDE
+//! cannot run an agent on its own machine by mistake.
 //!
 //! Before the files, the writer deletes each install of a registry agent of the lane that the context holds: its
 //! directories below `system/acp-agents` and its entry in `installed.json`. Every registry agent of a lane is the fake
@@ -196,6 +197,10 @@ pub(crate) struct CliRuntime {
     pub name: String,
     /// The interpreter, when the runtime has one, then the entry point. Each one is an absolute guest path.
     pub command: Vec<String>,
+    /// The directory of the package of the runtime, and the entry point below it. A remote container gets a copy of
+    /// the whole package, or of the store that holds it, because an entry point can need the files beside it.
+    pub package: PathBuf,
+    pub entry: String,
     pub identity: String,
     /// The `version` of the manifest, which the live lane pins the release track of the Central CLI to.
     pub version: Option<String>,
@@ -363,14 +368,25 @@ impl LaneContext<'_> {
         if let Some(acp_json) = self.acp_json(&agent) {
             write_file(&home.join(ACP_JSON), acp_json.as_bytes())?;
         }
-        if let Project::Local(project) = project {
-            for runtime in self.runtimes {
-                write_launcher(&Path::new(&paths.bin_dir).join(&runtime.name), &runtime.command, &BTreeMap::new())?;
+        match project {
+            Project::Local(project) => {
+                for runtime in self.runtimes {
+                    write_launcher(&Path::new(&paths.bin_dir).join(&runtime.name), &runtime.command, &BTreeMap::new())?;
+                }
+                if let Some(port) = ports.codex {
+                    let trusted = trusted_directories(&real_path(project)?);
+                    let config = codex_config(&trusted, port, &self.codex_home_config()?);
+                    write_file(&home.join(CODEX_CONFIG), config.as_bytes())?;
+                }
             }
-            if let Some(port) = ports.codex {
-                let real_project = real_path(project)?;
-                let config = codex_config(&real_project, port, &self.codex_home_config()?);
-                write_file(&home.join(CODEX_CONFIG), config.as_bytes())?;
+            Project::Remote { machine, dir } => {
+                for runtime in self.runtimes {
+                    machine.place_runtime(runtime)?;
+                }
+                if let Some(port) = ports.codex {
+                    let config = codex_config(&[], port, &self.codex_home_config()?);
+                    machine.write_codex_config(dir, &config)?;
+                }
             }
         }
         if let (Some(live), Project::Local(project)) = (self.live, &*project) {
@@ -684,9 +700,9 @@ fn write_option_files(options: &Path, trusted: &[String], new_projects: &Path) -
     Ok(())
 }
 
-/// The `config.toml` of Codex: the mock model on `port`, the trust of the project and of the first directory above it
-/// that holds a `.git` entry, and then `home_config`, the answers to the one-time screens. So Codex asks nothing.
-fn codex_config(project: &Path, port: u16, home_config: &str) -> String {
+/// The directories that Codex trusts for the project `project` of this machine: the project, and the first directory
+/// above it that holds a `.git` entry.
+fn trusted_directories(project: &Path) -> Vec<PathBuf> {
     let mut trusted = vec![project.to_path_buf()];
     if let Some(root) = project
         .ancestors()
@@ -695,6 +711,12 @@ fn codex_config(project: &Path, port: u16, home_config: &str) -> String {
     {
         trusted.push(root.to_path_buf());
     }
+    trusted
+}
+
+/// The `config.toml` of Codex: the mock model on `port`, the trust of the directories `trusted`, and then
+/// `home_config`, the answers to the one-time screens. So Codex asks nothing.
+fn codex_config(trusted: &[PathBuf], port: u16, home_config: &str) -> String {
     let projects: String = trusted
         .iter()
         .map(|directory| {
@@ -846,7 +868,7 @@ fn json_string(text: &str) -> String {
     serde_json::Value::from(text).to_string()
 }
 
-fn toml_string(text: &str) -> String {
+pub(super) fn toml_string(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 

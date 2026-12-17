@@ -305,7 +305,20 @@ The flag decides the machine, and no fixture is on both machines:
 | The fake agent binary | `home/.air-lane/acp-fake-agent` of the context | `/home/agent/.air-lane/acp-fake-agent` of the remote container |
 | The Git remote of the project, for a lane with a Cloud agent | beside the project, in the context | beside the project, in the remote container |
 | `acp.json`, `control.json` and the option files | the context, with the paths of the context | the context, with the paths of the remote container |
-| The launchers of the CLI runtimes and the Codex configuration | the context | none |
+| A declared CLI runtime, such as Codex and Pi | the runfiles of the lane, with the launcher `bin/<name>` of the context | `/home/agent/.air-lane/cli/<name>/<identity>`, with the launcher `/home/agent/.local/bin/<name>` |
+| The Codex configuration | `home/.codex/config.toml` of the context | `/home/agent/.codex/config.toml` of the remote container |
+
+A CLI runtime goes into the remote container as its whole package, and its interpreter when it has one. A package of
+a `node_modules` store goes with the store, and the links of the store stay links. So Node finds the dependencies of
+the package there. The identity
+of the runtime names the directory of the copy, so a remote container that has the copy gets no file again. The first
+copy of Codex and Pi is about 670 MB and takes about 7 seconds. The launcher directory `.local/bin` is on the `PATH`
+of a login shell of the account, and Air reads the environment of a login shell.
+
+The Codex mock model listens on the loopback of the machine of the IDE. The bridge opens a reverse tunnel through Eel
+from a free loopback port of the remote container to the model, as it does for the control channel of the fake agent.
+It then writes that port into the `base_url` of the Codex configuration of the remote container. The contexts of a
+run share the home of the account there. So that configuration trusts the project of each context.
 
 The project archive goes into the remote container as one `tar` stream through the launcher, when the guest agent
 makes the context of the IDE. The context then has no project directory. The IDE starts on the path

@@ -71,6 +71,8 @@ fn a_runtime_flag_names_the_manifest_of_one_cli_runtime() {
             CliRuntime {
                 name: "pi".to_owned(),
                 command: vec![path("_main/tools/node"), path("_main/tools/pi/package/cli.js")],
+                package: runfiles.join("_main/tools/pi/package"),
+                entry: "cli.js".to_owned(),
                 identity: sha256_hex(format!("{pi_manifest}nodelock-pi").as_bytes()),
                 version: Some("1.0".to_owned()),
                 home_config: None,
@@ -78,6 +80,8 @@ fn a_runtime_flag_names_the_manifest_of_one_cli_runtime() {
             CliRuntime {
                 name: "codex".to_owned(),
                 command: vec![path("_main/tools/codex/bin/codex")],
+                package: runfiles.join("_main/tools/codex/bin"),
+                entry: "codex".to_owned(),
                 identity: sha256_hex(format!("{codex_manifest}lock-codex").as_bytes()),
                 version: Some("0.9".to_owned()),
                 home_config: Some(runfiles.join("_main/tools/codex/home.toml")),

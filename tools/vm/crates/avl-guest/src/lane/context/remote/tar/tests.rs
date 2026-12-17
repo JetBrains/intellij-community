@@ -12,7 +12,7 @@ use super::*;
 /// A directory of 60 letters, so two of them and a file name are longer than the name field of a header.
 const LONG_DIRECTORY: &str = "a-directory-with-a-name-of-sixty-letters-for-the-prefix-test";
 
-fn archive_of(entries: &[Entry]) -> (tempfile::TempDir, std::path::PathBuf) {
+fn archive_of(entries: &[Entry]) -> (tempfile::TempDir, PathBuf) {
     let directory = tempfile::tempdir().unwrap();
     let archive = directory.path().join("project.zip");
     write_archive(&archive, entries);
@@ -125,6 +125,158 @@ fn the_tar_of_the_machine_unpacks_the_stream_to_the_entries_of_the_archive() {
             "project/gradlew".to_owned(),
         ]
     );
+}
+
+// The `tar` of the machine unpacks a stream of files to their tree below the names of the sources. A symbolic link
+// gives the file or the directory that it names. A relative link to a place below its tree stays a link, also in a
+// directory behind a followed link. The account that unpacks owns the copy: each directory gets the mode 755, and a
+// file the mode 755 or 644 by its owner execute bit, also when the source is read-only. A name and a link that are
+// longer than their fields of the header keep their whole text.
+#[test]
+fn the_tar_of_the_machine_unpacks_a_stream_of_files_to_their_tree() {
+    if !has_program("tar") {
+        eprintln!("skipped: this machine has no tar");
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let package = directory.path().join("store/package");
+    let write = |path: &Path, text: &str, mode: u32| {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    write(&package.join("bin/cli"), "#!/bin/sh\n", 0o555);
+    write(&package.join("resources/data.txt"), "data\n", 0o444);
+    fs::create_dir(package.join("empty")).unwrap();
+    let outside = directory.path().join("output/shared");
+    write(&outside.join("lib.js"), "export {}\n", 0o444);
+    std::os::unix::fs::symlink(&outside, package.join("shared")).unwrap();
+    std::os::unix::fs::symlink(package.join("resources/data.txt"), package.join("data-link.txt")).unwrap();
+    // The links of a store of packages: relative, to a place below the tree.
+    std::os::unix::fs::symlink("../resources/data.txt", package.join("bin/data")).unwrap();
+    std::os::unix::fs::symlink("lib.js", outside.join("main.js")).unwrap();
+    // A relative link that leaves the tree.
+    std::os::unix::fs::symlink("../../output/shared/lib.js", package.join("leaving.js")).unwrap();
+    let long_name = "n".repeat(NAME_LENGTH + 20);
+    write(&package.join(&long_name), "long\n", 0o444);
+    let long_link = format!("{}resources/data.txt", "./".repeat(NAME_LENGTH / 2));
+    std::os::unix::fs::symlink(&long_link, package.join("long-link.txt")).unwrap();
+    fs::set_permissions(package.join("resources"), fs::Permissions::from_mode(0o555)).unwrap();
+    let interpreter = directory.path().join("node");
+    write(&interpreter, "node\n", 0o555);
+    // The source of the package is a link to it, as a path of a build is.
+    let link = directory.path().join("package-link");
+    std::os::unix::fs::symlink(&package, &link).unwrap();
+
+    let stream = of_files(&[
+        Source {
+            name: "package",
+            path: &link,
+        },
+        Source {
+            name: "interpreter",
+            path: &interpreter,
+        },
+    ])
+    .unwrap();
+    fs::set_permissions(package.join("resources"), fs::Permissions::from_mode(0o755)).unwrap();
+    let file = directory.path().join("files.tar");
+    fs::write(&file, stream).unwrap();
+    let unpacked = directory.path().join("unpacked");
+    fs::create_dir(&unpacked).unwrap();
+    let output = Command::new("tar")
+        .args(["-x", "-m", "-f"])
+        .arg(&file)
+        .arg("-C")
+        .arg(&unpacked)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+
+    let mode = |path: &str| fs::symlink_metadata(unpacked.join(path)).unwrap().permissions().mode() & 0o777;
+    let text = |path: &str| fs::read_to_string(unpacked.join(path)).unwrap();
+    assert_eq!(
+        (text("package/bin/cli"), mode("package/bin/cli")),
+        ("#!/bin/sh\n".to_owned(), 0o755)
+    );
+    assert_eq!(
+        (text("package/resources/data.txt"), mode("package/resources/data.txt")),
+        ("data\n".to_owned(), 0o644)
+    );
+    assert_eq!(
+        mode("package/resources"),
+        0o755,
+        "a read-only directory is one that its owner can change"
+    );
+    assert!(unpacked.join("package/empty").is_dir());
+    assert_eq!(text("package/shared/lib.js"), "export {}\n");
+    assert!(
+        fs::symlink_metadata(unpacked.join("package/shared")).unwrap().is_dir()
+            && fs::symlink_metadata(unpacked.join("package/data-link.txt")).unwrap().is_file(),
+        "a link is the directory or the file that it names"
+    );
+    assert_eq!(text("package/data-link.txt"), "data\n");
+    let link = |path: &str| fs::read_link(unpacked.join(path)).unwrap().display().to_string();
+    assert_eq!(
+        (link("package/bin/data"), text("package/bin/data")),
+        ("../resources/data.txt".to_owned(), "data\n".to_owned())
+    );
+    assert_eq!(
+        (link("package/shared/main.js"), text("package/shared/main.js")),
+        ("lib.js".to_owned(), "export {}\n".to_owned()),
+        "a directory behind a followed link is a tree of its own"
+    );
+    assert!(fs::symlink_metadata(unpacked.join("package/leaving.js")).unwrap().is_file());
+    assert_eq!(text("package/leaving.js"), "export {}\n");
+    assert_eq!(text(&format!("package/{long_name}")), "long\n");
+    assert_eq!(
+        (link("package/long-link.txt"), text("package/long-link.txt")),
+        (long_link, "data\n".to_owned())
+    );
+    assert_eq!((text("interpreter"), mode("interpreter")), ("node\n".to_owned(), 0o755));
+
+    // A source that is absent is refused with what the reader said.
+    let refusal = of_files(&[Source {
+        name: "package",
+        path: &directory.path().join("none"),
+    }])
+    .unwrap_err();
+    assert!(refusal.starts_with("cannot read "), "{refusal}");
+
+    // A link to a directory that holds it has no end, so it is refused.
+    let endless = directory.path().join("endless");
+    fs::create_dir(&endless).unwrap();
+    std::os::unix::fs::symlink(&endless, endless.join("again")).unwrap();
+    let refusal = of_files(&[Source {
+        name: "package",
+        path: &endless,
+    }])
+    .unwrap_err();
+    assert!(refusal.ends_with("/again is a link to a directory that holds it"), "{refusal}");
+}
+
+// A link stays a link when its target is relative and names a place below the top of its tree, by the names alone.
+#[test]
+fn a_link_stays_a_link_when_its_relative_target_is_below_the_top_of_its_tree() {
+    let top = Path::new("/store");
+    let link = Path::new("/store/a/node_modules/b");
+    let stays = |target: &str| stays_below(top, link, Path::new(target));
+    assert!(stays("../../b/node_modules/b"));
+    assert!(stays("./c"));
+    assert!(stays("../.."), "the top itself is in the tree");
+    assert!(!stays("../../../b"), "one step above the top");
+    assert!(!stays("/store/b"), "an absolute target is followed");
+    assert!(!stays_below(Path::new("/other"), link, Path::new("c")), "a link of another tree");
+}
+
+// A record of an extended header starts with its own length, which counts its digits.
+#[test]
+fn a_record_of_an_extended_header_starts_with_its_own_length() {
+    assert_eq!(record("path", "a"), b"9 path=a\n");
+    let value = "v".repeat(91);
+    let long = record("path", &value);
+    assert_eq!(long.len(), 101, "98 bytes and two digits are 100 bytes, which have three digits");
+    assert_eq!(long, format!("101 path={value}\n").into_bytes());
 }
 
 // A name that fits the name field is the whole name. A longer one splits at a directory, so both parts fit their

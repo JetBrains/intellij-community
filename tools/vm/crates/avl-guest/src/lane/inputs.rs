@@ -247,7 +247,9 @@ fn declared_runtime(name: &str, manifest: &Path, runfiles_root: &Path) -> Result
             .filter(|value| !value.is_empty())
     };
     let require = |key: &str| value(key).ok_or_else(|| refused(format!("the declared CLI runtime '{name}' has no '{key}' input: {shown}")));
-    let entry = resolve(&require("package")?, runfiles_root).join(require("entry")?);
+    let package = resolve(&require("package")?, runfiles_root);
+    let entry_name = require("entry")?;
+    let entry = package.join(&entry_name);
     let lock = resolve(&require("lock")?, runfiles_root);
     let node = value("node").map(|node| resolve(&node, runfiles_root));
     let home_config = value("home_config").map(|config| resolve(&config, runfiles_root));
@@ -287,6 +289,8 @@ fn declared_runtime(name: &str, manifest: &Path, runfiles_root: &Path) -> Result
     Ok(CliRuntime {
         name: name.to_owned(),
         command,
+        package,
+        entry: entry_name,
         identity: sha256_hex(&digested),
         version: value("version"),
         home_config,

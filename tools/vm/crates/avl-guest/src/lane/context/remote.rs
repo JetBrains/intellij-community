@@ -24,9 +24,9 @@
 //! run. So no run moves a project between two machines, and no run removes these files from a context.
 //!
 //! [`Machine`] is the remote container as the machine of the project and of the agent. Its commands run through the
-//! launcher of a context, so each of them uses the access that the IDE has. It puts the project of a fresh context
-//! and the fake agent into the remote container, below the home of the account. The machine of the IDE gets no copy
-//! of them.
+//! launcher of a context, so each of them uses the access that the IDE has. It puts the project of a fresh context,
+//! the fake agent, the declared CLI runtimes and the Codex configuration into the remote container, below the home
+//! of the account. The machine of the IDE gets no copy of them.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -39,7 +39,10 @@ use std::time::{Duration, Instant};
 use avl_wire::ide::IdePrepared;
 use avl_wire::remote_container::{self, RemoteAccess};
 
-use super::{BRIDGE_DIR, create_private_dir, launcher_text, refused, shell_quote, write_failure, write_launcher, write_private};
+use super::{
+    BRIDGE_DIR, CODEX_CONFIG, CliRuntime, create_private_dir, launcher_text, refused, shell_quote, toml_string, write_failure,
+    write_launcher, write_private,
+};
 use crate::lane::package::sha256_hex;
 use crate::reply::{AgentRefusal, AgentRefusalExt};
 
@@ -309,10 +312,16 @@ impl<'a> Machine<'a> {
     /// keeps it, and the next process runs the new one.
     pub(crate) fn replace_copy(&mut self, input: &Path, copy: &str, mode: u32, what: &str) -> Result<bool, AgentRefusal> {
         let bytes = fs::read(input).map_err(|error| write_failure(format!("cannot read {what} {}: {error}", input.display())))?;
+        self.replace_bytes(&bytes, copy, mode, what)
+    }
+
+    /// Makes the file `copy` of the remote container hold `bytes`, with the mode `mode`, and answers whether it
+    /// replaced the file, as [`Machine::replace_copy`] does for the bytes of a file.
+    fn replace_bytes(&mut self, bytes: &[u8], copy: &str, mode: u32, what: &str) -> Result<bool, AgentRefusal> {
         let quoted = shell_quote(copy);
         let same = format!(
             "[ \"$(sha256sum {quoted} 2>/dev/null | cut -d ' ' -f 1)\" = {} ]",
-            sha256_hex(&bytes)
+            sha256_hex(bytes)
         );
         if self.test(&format!("read the copy {copy} of {what}"), &same)? {
             return Ok(false);
@@ -322,11 +331,143 @@ impl<'a> Machine<'a> {
         self.run(
             &format!("replace {copy} with {what}"),
             &format!("set -e; mkdir -p {parent}; cat > {staged}; chmod {mode:o} {staged}; mv -f {staged} {quoted}"),
-            &bytes,
+            bytes,
         )?;
         Ok(true)
     }
+
+    /// Puts the CLI runtime `runtime` into the remote container, with its launcher on the `PATH` of a login shell of
+    /// the account, and answers whether it sent the files of the runtime.
+    ///
+    /// The copy is the package of the runtime, or the store that holds the package ([`package_tree`]), and its
+    /// interpreter when it has one. Its directory is
+    /// [`CLI_DIR`]`/<name>/<identity>` below the home of the account, so a copy that exists holds the files of
+    /// that identity, and a run that changed nothing sends nothing. The entry of the launcher tells that the copy
+    /// exists, so a copy that an earlier layout of this program made is replaced. The copy of another identity of the
+    /// runtime goes first. The files go as one `tar` stream into a staging directory, which is renamed, as the project
+    /// does.
+    ///
+    /// The launcher is [`LAUNCHER_DIR`]`/<name>` below that home. The `.profile` of the account puts that directory
+    /// on the `PATH` of a login shell when it exists, and the IDE reads the environment of a login shell. The
+    /// directory [`CLI_DIR`] is not on that `PATH`.
+    pub(crate) fn place_runtime(&mut self, runtime: &CliRuntime) -> Result<bool, AgentRefusal> {
+        let home = self.access.home();
+        let name = &runtime.name;
+        let identity = runtime.identity.get(..IDENTITY_LENGTH).unwrap_or(&runtime.identity);
+        let copies = format!("{home}/{CLI_DIR}/{name}");
+        let root = format!("{copies}/{identity}");
+        let interpreter = match runtime.command.as_slice() {
+            [interpreter, _entry] => Some(Path::new(interpreter)),
+            _ => None,
+        };
+        let what = format!("the CLI runtime '{name}'");
+        let (tree, package) = package_tree(&runtime.package);
+        let package = package
+            .to_str()
+            .ok_or_else(|| refused(format!("the path of the package of {what} is not UTF-8")))?;
+        let mut sources = vec![tar::Source { name: PACKAGE, path: tree }];
+        let mut command = Vec::new();
+        if let Some(path) = interpreter {
+            sources.push(tar::Source { name: INTERPRETER, path });
+            command.push(format!("{root}/{INTERPRETER}"));
+        }
+        let entry = if package.is_empty() {
+            format!("{root}/{PACKAGE}/{}", runtime.entry)
+        } else {
+            format!("{root}/{PACKAGE}/{package}/{}", runtime.entry)
+        };
+        let sent = !self.test(
+            &format!("read the copy {root} of {what}"),
+            &format!("[ -e {} ]", shell_quote(&entry)),
+        )?;
+        command.push(entry);
+        if sent {
+            let stream = tar::of_files(&sources).map_err(|error| refused(format!("cannot read {what}: {error}")))?;
+            let staging = shell_quote(&format!("{copies}.staging"));
+            let (copies, root) = (shell_quote(&copies), shell_quote(&root));
+            self.run(
+                &format!("unpack {what}"),
+                &format!(
+                    "set -e; rm -rf {copies} {staging}; mkdir -p {staging}; tar -x -m -f - -C {staging}; mkdir -p {copies}; \
+                     mv {staging} {root}"
+                ),
+                &stream,
+            )?;
+        }
+        let launcher = launcher_text(&command, &BTreeMap::new());
+        self.replace_bytes(
+            launcher.as_bytes(),
+            &format!("{home}/{LAUNCHER_DIR}/{name}"),
+            0o755,
+            &format!("the launcher of {what}"),
+        )?;
+        Ok(sent)
+    }
+
+    /// Writes the Codex configuration of the remote container: `config`, and then the trust of each project that a
+    /// context put into this remote container, of which `project` is one.
+    ///
+    /// The contexts of a run have one home in the remote container, and each of them has a project of its own there.
+    /// So the configuration trusts each of these projects, and an IDE that runs again after the IDE of another
+    /// context still finds its project trusted. Each project has one part file below [`CODEX_TRUST_DIR`], which its
+    /// path names, and the configuration ends with the parts. The configuration replaces the earlier one by a rename.
+    pub(crate) fn write_codex_config(&mut self, project: &str, config: &str) -> Result<(), AgentRefusal> {
+        let home = self.access.home();
+        let file = format!("{home}/{CODEX_CONFIG}");
+        let directory = shell_quote(file.rsplit_once('/').map_or(".", |(directory, _)| directory));
+        let parts = shell_quote(&format!("{home}/{CODEX_TRUST_DIR}"));
+        let part = shell_quote(&format!(
+            "{home}/{CODEX_TRUST_DIR}/{}.toml",
+            &sha256_hex(project.as_bytes())[..IDENTITY_LENGTH]
+        ));
+        let trust = shell_quote(&format!("\n[projects.{}]\ntrust_level = \"trusted\"\n", toml_string(project)));
+        let (staged, file) = (shell_quote(&format!("{file}.staged")), shell_quote(&file));
+        self.run(
+            "write the Codex configuration",
+            &format!(
+                "set -e; mkdir -p {parts} {directory}; printf '%s' {trust} > {part}; cat - {parts}/*.toml > {staged}; \
+                 mv -f {staged} {file}"
+            ),
+            config.as_bytes(),
+        )
+    }
 }
+
+/// The directory of the trust parts of the Codex configuration, below the home of the account of the remote
+/// container: one file for each project that a context put there.
+pub(crate) const CODEX_TRUST_DIR: &str = ".air-lane/codex-trust";
+
+/// The directory of the copies of the CLI runtimes, below the home of the account of the remote container.
+pub(crate) const CLI_DIR: &str = ".air-lane/cli";
+
+/// The directory of the launchers of the CLI runtimes, below that home.
+pub(crate) const LAUNCHER_DIR: &str = ".local/bin";
+
+/// The names of the package, or of its store, and of the interpreter of a CLI runtime in its copy.
+const PACKAGE: &str = "package";
+const INTERPRETER: &str = "interpreter";
+
+/// The name of the directory of a store of packages.
+const PACKAGE_STORE: &str = "node_modules";
+
+/// The directory that the copy of the package `package` of a CLI runtime holds, and the path of the package below it.
+///
+/// A package of a store needs the store. The dependencies of a package are links beside it, and Node resolves an
+/// import from the real path of the file that imports. So the directory is the outermost [`PACKAGE_STORE`] on the path
+/// of the package. A package of no store is the directory itself.
+fn package_tree(package: &Path) -> (&Path, &Path) {
+    let store = package
+        .ancestors()
+        .filter(|directory| directory.file_name().is_some_and(|name| name == PACKAGE_STORE))
+        .last();
+    match store.and_then(|store| package.strip_prefix(store).ok().map(|below| (store, below))) {
+        Some(found) => found,
+        None => (package, Path::new("")),
+    }
+}
+
+/// How many letters of the identity of a CLI runtime name its copy.
+const IDENTITY_LENGTH: usize = 16;
 
 /// The command line of the launcher `launcher` that runs `command` in the remote container of `access`. `BatchMode`
 /// makes a missing key or an unknown host key a failure and never a prompt. The account and the address have the form

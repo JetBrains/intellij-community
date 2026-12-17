@@ -2266,6 +2266,38 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   For a lane with a Cloud agent, the `git` of the remote container makes the repository of the project and its
   `origin`. The context gets no launcher of a CLI runtime and no Codex configuration.
 
+- Each declared CLI runtime of such an IDE goes into the remote container when the guest agent makes the context. The
+  copy is the package of the runtime, and its interpreter when it has one. A package of a `node_modules` store goes
+  with the whole store, which is the outermost `node_modules` directory on the path of the package. The directory
+  of the copy is
+  `.air-lane/cli/<name>/<identity>` below the home of the account, with the first 16 letters of the identity. A
+  copy whose entry point exists stays, so a run that changed nothing sends no file. The copy of another identity of the
+  runtime goes first. The launcher is `.local/bin/<name>` below that home, which a login shell of the account has on
+  its `PATH`.
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`a_cli_runtime_goes_into_the_remote_container_once_with_its_launcher_on_the_login_path`)
+  [@test] ../crates/avl-guest/src/lane/inputs/tests.rs (`a_runtime_flag_names_the_manifest_of_one_cli_runtime`)
+
+- The copy of a CLI runtime goes as one `tar` stream of files of the machine of the IDE. The stream holds what a
+  symbolic link names. A relative link to a place below the directory that holds it stays a link. A store links a
+  package to its dependencies in this way. Each directory gets the mode 755. A file gets the mode 755 when
+  its owner can execute it, and the mode 644 otherwise. A name or a link that is too long for its field of the header
+  goes in an extended header.
+  [@test] ../crates/avl-guest/src/lane/context/remote/tar/tests.rs (`the_tar_of_the_machine_unpacks_a_stream_of_files_to_their_tree`)
+  [@test] ../crates/avl-guest/src/lane/context/remote/tar/tests.rs (`a_link_stays_a_link_when_its_relative_target_is_below_the_top_of_its_tree`)
+  [@test] ../crates/avl-guest/src/lane/context/remote/tar/tests.rs (`a_record_of_an_extended_header_starts_with_its_own_length`)
+
+- For a lane with the Codex mock model, the Codex configuration is `.codex/config.toml` below the home of the account
+  in the remote container. It starts with the configuration of the lane. Then it trusts the project of each context
+  that the guest agent put into that remote container. The contexts of a run share that home, so the write of one
+  context keeps the trust of the others.
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`the_codex_configuration_of_the_remote_container_trusts_the_project_of_each_context`)
+
+- The Codex mock model listens on the loopback of the machine of the IDE. The bridge opens a reverse Eel tunnel from
+  an ephemeral loopback port of the remote container to the model. It then writes that port into the `base_url` of
+  the Codex configuration there. An IDE without lane services and a lane without the model get no tunnel.
+  [@test] ../../../../plugins/air/tests/integration/bridge/tests/AirRemoteCodexModelTest.kt (`the Codex configuration gets the tunnel port in the loopback URL of its model only`)
+  [@test] ../../../../plugins/air/tests/integration/bridge/tests/AirRemoteCodexModelTest.kt (`the port of the Codex mock model comes from the lane-services file of the IDE`)
+
 - Each command of the guest agent in the remote container runs through the launcher of the context, and it has 2
   minutes. A command that fails is refused `remote_container_command`. The refusal says whether the launcher did
   not log in, or the command failed in the remote container.

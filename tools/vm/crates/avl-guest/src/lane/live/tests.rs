@@ -132,6 +132,8 @@ impl Fixture {
             CliRuntime {
                 name: name.to_owned(),
                 command: vec![command.display().to_string()],
+                package: root.join(format!("runtimes/{name}")),
+                entry: name.to_owned(),
                 identity: format!("{name}-1"),
                 version: version.map(str::to_owned),
                 home_config: None,

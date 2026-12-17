@@ -526,3 +526,194 @@ fn a_copy_in_the_remote_container_follows_the_bytes_of_its_input() {
         .unwrap_err();
     assert!(refusal.message.starts_with("cannot read the fake agent "), "{}", refusal.message);
 }
+
+/// A CLI runtime of the directory `root` of this machine: the package `<name>-package` with the entry `bin/<name>`
+/// and a file beside it, and the interpreter `node` when `interpreter` asks for one.
+fn runtime_in(root: &Path, name: &str, identity: &str, interpreter: bool) -> CliRuntime {
+    let package = root.join(format!("{name}-package"));
+    let entry = package.join("bin").join(name);
+    let node = root.join("node");
+    fs::create_dir_all(entry.parent().unwrap()).unwrap();
+    // The files of a build are read-only, so a second runtime of the directory replaces them.
+    for (file, content) in [(&entry, format!("the entry of {identity}")), (&node, "the interpreter".to_owned())] {
+        let _ = fs::remove_file(file);
+        fs::write(file, content).unwrap();
+        fs::set_permissions(file, fs::Permissions::from_mode(0o555)).unwrap();
+    }
+    fs::write(package.join("resource.txt"), "beside the entry").unwrap();
+    let command = interpreter
+        .then_some(&node)
+        .into_iter()
+        .chain([&entry])
+        .map(|path| path.display().to_string())
+        .collect();
+    CliRuntime {
+        name: name.to_owned(),
+        command,
+        package,
+        entry: format!("bin/{name}"),
+        identity: identity.to_owned(),
+        version: None,
+        home_config: None,
+    }
+}
+
+// A CLI runtime goes into the remote container as its package, in a directory that its identity names, and its
+// launcher is in the directory that a login shell of the account has on its `PATH`. A run that changed nothing sends
+// no file. A runtime of another identity replaces the copy. A runtime with an interpreter gets a copy of it, and its
+// launcher runs the entry with that copy.
+#[test]
+fn a_cli_runtime_goes_into_the_remote_container_once_with_its_launcher_on_the_login_path() {
+    if !has_program("tar") || !has_program("sha256sum") {
+        eprintln!("skipped: this machine has no tar or no sha256sum");
+        return;
+    }
+    let context = context_in("lane");
+    let access = access("172.17.0.3");
+    let home = context.root.path().join("remote-home");
+    let mut ssh = LocalHome::new(&access, &home);
+    let inputs = context.root.path().join("inputs");
+    let first = runtime_in(&inputs, "codex", "0123456789abcdef0123456789abcdef", false);
+    let place = |ssh: &mut LocalHome, runtime: &CliRuntime| Machine::of(&context.paths, &access, ssh).place_runtime(runtime).unwrap();
+
+    assert!(place(&mut ssh, &first), "the remote container has no copy yet");
+    let copy = "/home/agent/.air-lane/cli/codex/0123456789abcdef";
+    let entry = ssh.local(&format!("{copy}/package/bin/codex"));
+    assert_eq!(
+        (text(&entry), mode(&entry)),
+        ("the entry of 0123456789abcdef0123456789abcdef".to_owned(), 0o755)
+    );
+    assert_eq!(text(&ssh.local(&format!("{copy}/package/resource.txt"))), "beside the entry");
+    let launcher = ssh.local("/home/agent/.local/bin/codex");
+    assert_eq!(
+        (text(&launcher), mode(&launcher)),
+        (format!("#!/bin/sh\nexec '{copy}/package/bin/codex' \"$@\"\n"), 0o755)
+    );
+    assert!(
+        !ssh.local("/home/agent/.air-lane/cli/codex.staging").exists(),
+        "the staging directory stays"
+    );
+
+    let sent = ssh.commands.len();
+    assert!(!place(&mut ssh, &first), "the copy of this identity is there already");
+    assert_eq!(
+        ssh.commands.len(),
+        sent + 2,
+        "one command reads the copy, and one compares the launcher"
+    );
+
+    let second = runtime_in(&inputs, "codex", "fedcba9876543210fedcba9876543210", true);
+    assert!(place(&mut ssh, &second));
+    let copy = "/home/agent/.air-lane/cli/codex/fedcba9876543210";
+    assert_eq!(
+        text(&ssh.local(&format!("{copy}/package/bin/codex"))),
+        "the entry of fedcba9876543210fedcba9876543210"
+    );
+    let interpreter = ssh.local(&format!("{copy}/interpreter"));
+    assert_eq!((text(&interpreter), mode(&interpreter)), ("the interpreter".to_owned(), 0o755));
+    assert_eq!(
+        text(&launcher),
+        format!("#!/bin/sh\nexec '{copy}/interpreter' '{copy}/package/bin/codex' \"$@\"\n")
+    );
+    let copies: Vec<String> = fs::read_dir(ssh.local("/home/agent/.air-lane/cli/codex"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(copies, ["fedcba9876543210"], "the copy of the earlier identity stays");
+
+    // A copy without the entry of the launcher is the copy of another layout, so the runtime goes again.
+    fs::remove_file(ssh.local(&format!("{copy}/package/bin/codex"))).unwrap();
+    assert!(place(&mut ssh, &second));
+    assert_eq!(
+        text(&ssh.local(&format!("{copy}/package/bin/codex"))),
+        "the entry of fedcba9876543210fedcba9876543210"
+    );
+
+    // A package of a store goes with the store, so the links to its dependencies stay links there.
+    let store = inputs.join("node_modules");
+    let stored = runtime_in(&store.join(".store/pi@1"), "pi", "1111111111111111", true);
+    let dependency = store.join(".store/jiti@2/node_modules/jiti");
+    fs::create_dir_all(&dependency).unwrap();
+    fs::write(dependency.join("index.js"), "the dependency").unwrap();
+    std::os::unix::fs::symlink("../jiti@2/node_modules/jiti", store.join(".store/pi@1/jiti")).unwrap();
+    assert!(place(&mut ssh, &stored));
+    let copy = "/home/agent/.air-lane/cli/pi/1111111111111111";
+    assert_eq!(
+        text(&ssh.local("/home/agent/.local/bin/pi")),
+        format!("#!/bin/sh\nexec '{copy}/interpreter' '{copy}/package/.store/pi@1/pi-package/bin/pi' \"$@\"\n")
+    );
+    let linked = ssh.local(&format!("{copy}/package/.store/pi@1/jiti"));
+    assert_eq!(
+        (
+            fs::read_link(&linked).unwrap().display().to_string(),
+            text(&linked.join("index.js"))
+        ),
+        ("../jiti@2/node_modules/jiti".to_owned(), "the dependency".to_owned())
+    );
+    assert_eq!(
+        package_tree(Path::new("/runfiles/node_modules/.store/pi@1/node_modules/pi")),
+        (Path::new("/runfiles/node_modules"), Path::new(".store/pi@1/node_modules/pi")),
+        "the store is the outermost one"
+    );
+    assert_eq!(
+        package_tree(Path::new("/downloads/claude")),
+        (Path::new("/downloads/claude"), Path::new(""))
+    );
+
+    let mut absent = runtime_in(&inputs, "pi", "0000000000000000", false);
+    absent.package = inputs.join("none");
+    let refusal = Machine::of(&context.paths, &access, &mut ssh).place_runtime(&absent).unwrap_err();
+    assert_eq!(refusal.code, INPUT_CODE);
+    assert!(
+        refusal.message.starts_with("cannot read the CLI runtime 'pi': cannot read "),
+        "{}",
+        refusal.message
+    );
+}
+
+// The Codex configuration of the remote container is the configuration of the lane, and then the trust of the project
+// of each context that the guest agent put there. The contexts of a run share the home of the account, so a second
+// context adds its project and keeps the first one. A context that writes again adds nothing.
+#[test]
+fn the_codex_configuration_of_the_remote_container_trusts_the_project_of_each_context() {
+    let context = context_in("lane");
+    let access = access("172.17.0.3");
+    let home = context.root.path().join("remote-home");
+    let mut ssh = LocalHome::new(&access, &home);
+    let config = "model = \"mock-model\"\n\n[projects]\n";
+    let lane = "/home/agent/air-lane-project/air-ui-lane/plain-project";
+    let variant = "/home/agent/air-lane-project/air-ui-lane-light/plain-project";
+    let write = |ssh: &mut LocalHome, project: &str, config: &str| {
+        Machine::of(&context.paths, &access, ssh)
+            .write_codex_config(project, config)
+            .unwrap();
+    };
+    // The launcher of the test runs each command in the home of this machine, so a trusted path is a path of it.
+    let trust = |ssh: &LocalHome, project: &str| format!("\n[projects.\"{}\"]\ntrust_level = \"trusted\"\n", ssh.local(project).display());
+    let file = ssh.local("/home/agent/.codex/config.toml");
+
+    write(&mut ssh, lane, config);
+    assert_eq!(text(&file), format!("{config}{}", trust(&ssh, lane)));
+
+    write(&mut ssh, variant, config);
+    let written = text(&file);
+    assert!(written.starts_with(config), "{written}");
+    assert!(
+        written.contains(&trust(&ssh, lane)) && written.contains(&trust(&ssh, variant)),
+        "{written}"
+    );
+    assert_eq!(written.len(), config.len() + trust(&ssh, lane).len() + trust(&ssh, variant).len());
+
+    let other = "model = \"other-model\"\n\n[projects]\n";
+    write(&mut ssh, lane, other);
+    let written = text(&file);
+    assert!(
+        written.starts_with(other),
+        "the configuration of the lane is the one of the last write: {written}"
+    );
+    assert_eq!(written.len(), other.len() + trust(&ssh, lane).len() + trust(&ssh, variant).len());
+    assert!(
+        !ssh.local("/home/agent/.codex/config.toml.staged").exists(),
+        "the staged file stays"
+    );
+}
