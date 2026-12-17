@@ -87,8 +87,7 @@ private val TECH_AWARE_PROVIDERS = TechnologyAwareProjectExtensionPointName(Edit
 @ApiStatus.Internal
 class EditorNotificationsImpl(private val project: Project, coroutineScope: CoroutineScope) : EditorNotifications(), Disposable {
   /**
-   * The scope passed in constructor can be a project scope,
-   * for example, in [com.intellij.httpClient.http.request.utils.prepareEditorNotifications].
+   * The scope passed in constructor can be a project scope, for example, in a test.
    * Since it's canceled in [dispose], we have to create a child.
    */
   private val coroutineScope = coroutineScope.childScope("EditorNotificationsImpl")
