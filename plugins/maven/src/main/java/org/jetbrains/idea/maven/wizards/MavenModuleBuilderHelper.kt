@@ -1,9 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.maven.wizards
 
+import com.intellij.ide.fileTemplates.FileTemplateManager
 import com.intellij.ide.util.openInEditor
 import com.intellij.openapi.GitSilentFileAdderProvider
-import com.intellij.openapi.application.*
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -45,6 +49,7 @@ import org.jetbrains.idea.maven.project.MavenProjectsManager
 import org.jetbrains.idea.maven.statistics.MavenActionsUsagesCollector
 import org.jetbrains.idea.maven.statistics.MavenActionsUsagesCollector.trigger
 import org.jetbrains.idea.maven.utils.MavenActivityKey
+import org.jetbrains.idea.maven.utils.MavenFileTemplateGroupFactory
 import org.jetbrains.idea.maven.utils.MavenLog
 import org.jetbrains.idea.maven.utils.MavenUtil
 import org.jetbrains.idea.maven.utils.NioFiles
@@ -81,6 +86,11 @@ open class MavenModuleBuilderHelper(
     else {
       PsiFile.EMPTY_ARRAY
     }
+
+    // Loads the file templates on the calling thread.
+    // The first request for a file template reads the templates of all plugins from the disk.
+    // Without this call, the write command makes the first request on the EDT.
+    FileTemplateManager.getInstance(project).getJ2eeTemplate(MavenFileTemplateGroupFactory.MAVEN_PROJECT_XML_TEMPLATE)
 
     val pom = WriteCommandAction.writeCommandAction(project, *psiFiles).withName(myCommandName).compute<VirtualFile?, RuntimeException> {
       val vcsFileAdder = GitSilentFileAdderProvider.create(project)
