@@ -147,7 +147,7 @@ jvm_library(
         "//libraries/jetcheck",
         "//platform/util:util-ui",
         "//platform/searchEverywhere/shared:searchEverywhere",
-        "//platform/searchEverywhere/backend",
+        "//platform/searchEverywhere/testFramework",
         "//plugins/yaml/spellchecker",
         "//aether-dependency-resolver/plugin",
         "//java/langInjection",
