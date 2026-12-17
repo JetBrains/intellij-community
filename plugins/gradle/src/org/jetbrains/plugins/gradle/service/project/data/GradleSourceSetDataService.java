@@ -6,16 +6,12 @@ import com.intellij.openapi.externalSystem.model.Key;
 import com.intellij.openapi.externalSystem.model.project.ModuleData;
 import com.intellij.openapi.externalSystem.service.project.IdeModifiableModelsProvider;
 import com.intellij.openapi.externalSystem.service.project.manage.AbstractModuleDataService;
-import com.intellij.openapi.externalSystem.settings.ExternalProjectSettings;
 import com.intellij.openapi.externalSystem.util.ExternalSystemConstants;
 import com.intellij.openapi.externalSystem.util.Order;
 import com.intellij.openapi.module.Module;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.plugins.gradle.model.data.GradleSourceSetData;
 import org.jetbrains.plugins.gradle.util.GradleConstants;
-
-import static com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil.getSettings;
-import static org.jetbrains.plugins.gradle.util.GradleConstants.SYSTEM_ID;
 
 /**
  * @author Vladislav.Soroka
@@ -42,16 +38,12 @@ public final class GradleSourceSetDataService extends AbstractModuleDataService<
     Module parentModule = parentModuleNode.getUserData(MODULE_KEY);
     assert parentModule != null;
 
-    String projectPath = sourceSetModuleNode.getData().getLinkedExternalProjectPath();
     String actualModuleName = modelsProvider.getModifiableModuleModel().getActualName(parentModule);
-    ExternalProjectSettings settings = getSettings(parentModule.getProject(), SYSTEM_ID).getLinkedProjectSettings(projectPath);
-    if (settings != null && settings.isUseQualifiedModuleNames()) {
-      String sourceSetModuleInternalName = sourceSetModuleNode.getData().getInternalName();
-      if (!sourceSetModuleInternalName.startsWith(actualModuleName)) {
-        String sourceSetName = sourceSetModuleNode.getData().getModuleName();
-        String adjustedInternalName = findDeduplicatedModuleName(actualModuleName + "." + sourceSetName, modelsProvider);
-        sourceSetModuleNode.getData().setInternalName(adjustedInternalName);
-      }
+    String sourceSetModuleInternalName = sourceSetModuleNode.getData().getInternalName();
+    if (!sourceSetModuleInternalName.startsWith(actualModuleName)) {
+      String sourceSetName = sourceSetModuleNode.getData().getModuleName();
+      String adjustedInternalName = findDeduplicatedModuleName(actualModuleName + "." + sourceSetName, modelsProvider);
+      sourceSetModuleNode.getData().setInternalName(adjustedInternalName);
     }
     return super.createModule(sourceSetModuleNode, modelsProvider);
   }

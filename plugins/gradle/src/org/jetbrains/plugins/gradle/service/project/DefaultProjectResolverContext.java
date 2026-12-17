@@ -152,10 +152,6 @@ public class DefaultProjectResolverContext extends GradleExecutionContextImpl im
       LOG.debug("The phased Gradle sync isn't applicable: unsupported sync mode with isResolveModulePerSourceSet = false");
       return false;
     }
-    if (!context.isUseQualifiedModuleNames()) {
-      LOG.debug("The phased Gradle sync isn't applicable: unsupported sync mode with isUseQualifiedModuleNames = false");
-      return false;
-    }
     if (context.isBuildSrcProject() && Registry.is("gradle.phased.sync.bridge.disabled")) {
       // With older Gradle versions, buildSrc has its own separate resolve (as opposed to being a composite build) and this causes issues.
       // As of now, it's simpler to just skip the sync contributors in these cases.
@@ -205,11 +201,6 @@ public class DefaultProjectResolverContext extends GradleExecutionContextImpl im
   @Override
   public boolean isResolveModulePerSourceSet() {
     return getSettings().isResolveModulePerSourceSet();
-  }
-
-  @Override
-  public boolean isUseQualifiedModuleNames() {
-    return getSettings().isUseQualifiedModuleNames();
   }
 
   @Override

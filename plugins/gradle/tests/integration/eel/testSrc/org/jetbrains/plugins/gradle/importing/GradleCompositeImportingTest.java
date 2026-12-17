@@ -285,8 +285,6 @@ public class GradleCompositeImportingTest {
                          "apply plugin: 'java'\n" +
                          "group = 'my.group.lib_2'");
 
-    // check for non-qualified module names
-    importing.getCurrentExternalProjectSettings().setUseQualifiedModuleNames(false);
     importing.importProject(importing.script(it -> {
       it.withJavaPlugin()
         .addImplementationDependency(it.project(":runtime"))
@@ -294,14 +292,14 @@ public class GradleCompositeImportingTest {
         .addImplementationDependency("my.group.lib_2:runtime");
     }));
 
-    importing.assertModules("app", "app_main", "app_test",
-                  "app-runtime", "app-runtime_main", "app-runtime_test",
-                  "lib1", "lib1-runtime", "lib1-runtime_main", "lib1-runtime_test",
-                  "lib2", "lib2-runtime", "lib2-runtime_main", "lib2-runtime_test");
+    importing.assertModules("app", "app.main", "app.test",
+                  "app.runtime", "app.runtime.main", "app.runtime.test",
+                  "lib1", "lib1.runtime", "lib1.runtime.main", "lib1.runtime.test",
+                  "lib2", "lib2.runtime", "lib2.runtime.main", "lib2.runtime.test");
 
-    importing.assertModuleModuleDepScope("app_main", "app-runtime_main", COMPILE);
-    importing.assertModuleModuleDepScope("app_main", "lib1-runtime_main", COMPILE);
-    importing.assertModuleModuleDepScope("app_main", "lib2-runtime_main", COMPILE);
+    importing.assertModuleModuleDepScope("app.main", "app.runtime.main", COMPILE);
+    importing.assertModuleModuleDepScope("app.main", "lib1.runtime.main", COMPILE);
+    importing.assertModuleModuleDepScope("app.main", "lib2.runtime.main", COMPILE);
   }
 
 
@@ -309,12 +307,10 @@ public class GradleCompositeImportingTest {
   public void testCompositeBuildWithProjectNameDuplicates() throws Exception {
     GradleImportingTestFixture importing = importingFixture.get();
     IdeModifiableModelsProvider modelsProvider = ProjectDataManager.getInstance().createModifiableModelsProvider(importing.getProject());
-    modelsProvider.newModule(importing.getProjectPath() + "/api.iml", JavaModuleType.getModuleType().getId());
-    modelsProvider.newModule(importing.getProjectPath() + "/api_main.iml", JavaModuleType.getModuleType().getId());
-    modelsProvider.newModule(importing.getProjectPath() + "/my-app-api.iml", JavaModuleType.getModuleType().getId());
-    modelsProvider.newModule(importing.getProjectPath() + "/my-app-api_main.iml", JavaModuleType.getModuleType().getId());
-    modelsProvider.newModule(importing.getProjectPath() + "/my-utils-api.iml", JavaModuleType.getModuleType().getId());
-    modelsProvider.newModule(importing.getProjectPath() + "/my-utils-api_main.iml", JavaModuleType.getModuleType().getId());
+    modelsProvider.newModule(importing.getProjectPath() + "/my-app.api.iml", JavaModuleType.getModuleType().getId());
+    modelsProvider.newModule(importing.getProjectPath() + "/my-app.api.main.iml", JavaModuleType.getModuleType().getId());
+    modelsProvider.newModule(importing.getProjectPath() + "/my-utils.api.iml", JavaModuleType.getModuleType().getId());
+    modelsProvider.newModule(importing.getProjectPath() + "/my-utils.api.main.iml", JavaModuleType.getModuleType().getId());
     EdtTestUtil.runInEdtAndWait(() -> ApplicationManager.getApplication().runWriteAction(modelsProvider::commit));
 
     importing.createSettingsFile("""
@@ -364,40 +360,38 @@ public class GradleCompositeImportingTest {
                            .project(":api", it -> { it.addApiDependency("junit:junit:4.11"); })
                            .generate());
 
-    // check for non-qualified module names
-    importing.getCurrentExternalProjectSettings().setUseQualifiedModuleNames(false);
     importing.importProject();
 
-    String myAppApiModuleName = importing.getTestDir().getFileName() + "-my-app-api";
-    String myAppApiMainModuleName = importing.getTestDir().getFileName() + "-my-app-api_main";
-    String myUtilsApiMainModuleName = "org.sample-my-utils-api_main";
+    String myAppApiModuleName = importing.getTestDir().getFileName() + ".my-app.api";
+    String myAppApiMainModuleName = myAppApiModuleName + ".main";
+    String myUtilsApiMainModuleName = "org.sample.my-utils.api.main";
     importing.assertModules(
       // non-gradle modules
-      "api", "api_main", "my-app-api", "my-app-api_main", "my-utils-api", "my-utils-api_main",
+      "my-app.api", "my-app.api.main", "my-utils.api", "my-utils.api.main",
       // generated modules by gradle import
       "adhoc",
-      "my-app", "my-app_main", "my-app_test",
-      myAppApiModuleName, myAppApiMainModuleName, "my-app-api_test",
+      "my-app", "my-app.main", "my-app.test",
+      myAppApiModuleName, myAppApiMainModuleName, myAppApiModuleName + ".test",
       "my-utils",
-      "org.sample-my-utils-api", myUtilsApiMainModuleName, "my-utils-api_test",
-      "string-utils", "string-utils_main", "string-utils_test",
-      "number-utils", "number-utils_main", "number-utils_test"
+      "org.sample.my-utils.api", myUtilsApiMainModuleName, "org.sample.my-utils.api.test",
+      "my-utils.string-utils", "my-utils.string-utils.main", "my-utils.string-utils.test",
+      "my-utils.number-utils", "my-utils.number-utils.main", "my-utils.number-utils.test"
     );
 
     String[] emptyModules =
       new String[]{
         // non-gradle modules
-        "api", "api_main", "my-app-api", "my-app-api_main", "my-utils-api", "my-utils-api_main",
+        "my-app.api", "my-app.api.main", "my-utils.api", "my-utils.api.main",
         // generated modules by gradle import
-        "adhoc", "my-app", myAppApiModuleName, "my-utils", "string-utils", "number-utils"};
+        "adhoc", "my-app", myAppApiModuleName, "my-utils", "my-utils.string-utils", "my-utils.number-utils"};
     for (String rootModule : emptyModules) {
       importing.assertModuleLibDeps(rootModule);
       importing.assertModuleModuleDeps(rootModule);
     }
-    importing.assertModuleModuleDeps("my-app_main", "number-utils_main", "string-utils_main");
-    importing.assertModuleModuleDepScope("my-app_main", "number-utils_main", COMPILE);
-    importing.assertModuleModuleDepScope("my-app_main", "string-utils_main", COMPILE);
-    importing.assertModuleLibDepScope("my-app_main", "Gradle: org.apache.commons:commons-lang3:3.4", COMPILE);
+    importing.assertModuleModuleDeps("my-app.main", "my-utils.number-utils.main", "my-utils.string-utils.main");
+    importing.assertModuleModuleDepScope("my-app.main", "my-utils.number-utils.main", COMPILE);
+    importing.assertModuleModuleDepScope("my-app.main", "my-utils.string-utils.main", COMPILE);
+    importing.assertModuleLibDepScope("my-app.main", "Gradle: org.apache.commons:commons-lang3:3.4", COMPILE);
 
     // my-app api project
     importing.assertModuleModuleDeps(myAppApiMainModuleName);
@@ -405,9 +399,7 @@ public class GradleCompositeImportingTest {
     importing.assertModuleLibDepScope(myAppApiMainModuleName, "Gradle: commons-lang:commons-lang:2.6", COMPILE);
 
     importing.assertModuleModuleDeps(myUtilsApiMainModuleName);
-    //assertModuleLibDeps("my-utils-api_main", "Gradle: junit:junit:4.11");
     importing.assertModuleLibDepScope(myUtilsApiMainModuleName, "Gradle: junit:junit:4.11", COMPILE);
-    //assertModuleLibDepScope("my-utils-api_main", "Gradle: org.hamcrest:hamcrest-core:1.3", COMPILE);
   }
 
   @Test

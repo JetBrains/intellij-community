@@ -29,8 +29,6 @@ public abstract class ExternalProjectSettings implements Comparable<ExternalProj
     this.myModules = modules;
   }
 
-  private boolean myUseQualifiedModuleNames = true;
-
   /**
    * @deprecated left for settings backward-compatibility
    */
@@ -40,7 +38,6 @@ public abstract class ExternalProjectSettings implements Comparable<ExternalProj
 
   // Used to gradually migrate new project to the new defaults.
   public void setupNewProjectDefault() {
-    myUseQualifiedModuleNames = true;
   }
 
   public String getExternalProjectPath() {
@@ -77,21 +74,6 @@ public abstract class ExternalProjectSettings implements Comparable<ExternalProj
     myCreateEmptyContentRootDirectories = createEmptyContentRootDirectories;
   }
 
-  public boolean isUseQualifiedModuleNames() {
-    return myUseQualifiedModuleNames;
-  }
-
-  /**
-   * @deprecated qualified module names are used by default, so there is no need to call with method with {@code true}; and {@code false}
-   * shouldn't be used as a parameter as well, because all plugins are supposed to use qualified module names for grouping (see IDEA-166061 
-   * for details). 
-   */
-  @SuppressWarnings("DeprecatedIsStillUsed")
-  @Deprecated
-  public void setUseQualifiedModuleNames(boolean useQualifiedModuleNames) {
-    myUseQualifiedModuleNames = useQualifiedModuleNames;
-  }
-
   @Override
   public int compareTo(@NotNull ExternalProjectSettings that) {
     return Comparing.compare(myExternalProjectPath, that.myExternalProjectPath);
@@ -124,6 +106,5 @@ public abstract class ExternalProjectSettings implements Comparable<ExternalProj
     receiver.myExternalProjectPath = myExternalProjectPath;
     receiver.myModules = myModules != null ? new HashSet<>(myModules) : new HashSet<>();
     receiver.myCreateEmptyContentRootDirectories = myCreateEmptyContentRootDirectories;
-    receiver.myUseQualifiedModuleNames = myUseQualifiedModuleNames;
   }
 }

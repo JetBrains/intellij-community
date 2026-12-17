@@ -11,7 +11,6 @@ import com.intellij.openapi.externalSystem.model.project.ModuleData;
 import com.intellij.openapi.externalSystem.model.project.ModuleDependencyData;
 import com.intellij.openapi.externalSystem.model.project.ProjectData;
 import com.intellij.openapi.externalSystem.service.project.nameGenerator.ModuleNameGenerator;
-import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.module.ModuleUtilCore;
@@ -89,7 +88,7 @@ public class IdeModelsProviderImpl implements IdeModelsProvider {
   public @Nullable Module findIdeModule(@NotNull ModuleData module) {
     Module cachedIdeModule = myIdeModulesCache.get(module);
     if (cachedIdeModule == null) {
-      for (String candidate : suggestModuleNameCandidates(module)) {
+      for (String candidate : ModuleNameGenerator.generate(module, ".")) {
         Module ideModule = findIdeModule(candidate);
         if (ideModule != null && isApplicableIdeModule(module, ideModule)) {
           myIdeModulesCache.put(module, ideModule);
@@ -101,13 +100,6 @@ public class IdeModelsProviderImpl implements IdeModelsProvider {
       return cachedIdeModule;
     }
     return null;
-  }
-
-  protected Iterable<String> suggestModuleNameCandidates(@NotNull ModuleData module) {
-    var settings = ExternalSystemApiUtil.getSettings(myProject, module.getOwner());
-    var projectSettings = settings.getLinkedProjectSettings(module.getLinkedExternalProjectPath());
-    var delimiter = projectSettings != null && !projectSettings.isUseQualifiedModuleNames() ? "-" : ".";
-    return ModuleNameGenerator.generate(module, delimiter);
   }
 
   private static boolean isApplicableIdeModule(@NotNull ModuleData moduleData, @NotNull Module ideModule) {
@@ -127,7 +119,7 @@ public class IdeModelsProviderImpl implements IdeModelsProvider {
 
   @Override
   public @Nullable UnloadedModuleDescription getUnloadedModuleDescription(@NotNull ModuleData moduleData) {
-    for (String moduleName : suggestModuleNameCandidates(moduleData)) {
+    for (String moduleName : ModuleNameGenerator.generate(moduleData, ".")) {
       UnloadedModuleDescription unloadedModuleDescription = ModuleManager.getInstance(myProject).getUnloadedModuleDescription(moduleName);
 
       // TODO external system module options should be honored to handle duplicated module names issues

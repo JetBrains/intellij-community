@@ -42,8 +42,6 @@ public interface ProjectResolverContext extends GradleExecutionContext, UserData
 
   boolean isResolveModulePerSourceSet();
 
-  boolean isUseQualifiedModuleNames();
-
   boolean isDelegatedBuild();
 
   @NotNull

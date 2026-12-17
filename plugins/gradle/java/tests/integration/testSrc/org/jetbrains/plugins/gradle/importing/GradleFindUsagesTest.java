@@ -142,23 +142,6 @@ public class GradleFindUsagesTest {
   }
 
   @Test
-  public void testIncludedBuildSrcClassesUsages_nonQN() throws Exception {
-    createProjectWithIncludedBuildAndBuildSrcModules("testIncludedBuildSrcClassesUsages_nonQN");
-    // check for non-qualified module names
-    importing().getCurrentExternalProjectSettings().setUseQualifiedModuleNames(false);
-
-    importing().importProject();
-    importing().assertModules("multiproject", "app",
-                  "multiproject_multiproject-buildSrc", "multiproject_multiproject-buildSrc_main", "multiproject_multiproject-buildSrc_test",
-                  "gradle-plugin", "gradle-plugin_test", "gradle-plugin_main",
-                  "gradle-plugin_gradle-plugin-buildSrc", "gradle-plugin_gradle-plugin-buildSrc_main", "gradle-plugin_gradle-plugin-buildSrc_test");
-
-    assertUsages("testIncludedBuildSrcClassesUsages_nonQN.BuildSrcClass", 2);
-    assertUsages("testIncludedBuildSrcClassesUsages_nonQN.IncludedBuildSrcClass", 1);
-    assertUsages("testIncludedBuildSrcClassesUsages_nonQN.IncludedBuildClass", 2);
-  }
-
-  @Test
   public void testBuildSrcLocalPropertyUsages() throws Exception {
     importing().createProjectSubFile("settings.gradle", "rootProject.name = 'multiproject'\n" + "include ':app'");
 
@@ -200,22 +183,6 @@ public class GradleFindUsagesTest {
   }
 
   @Test
-  public void testIncludedBuildSrcClassesUsages_merged_nonQN() throws Exception {
-    createProjectWithIncludedBuildAndBuildSrcModules("testIncludedBuildSrcClassesUsages_merged_nonQN");
-    // check for non-qualified module names
-    importing().getCurrentExternalProjectSettings().setUseQualifiedModuleNames(false);
-
-    importing().importProjectUsingSingeModulePerGradleProject();
-    importing().assertModules("multiproject", "app",
-                  "multiproject_multiproject-buildSrc",
-                  "gradle-plugin",
-                  "gradle-plugin_gradle-plugin-buildSrc");
-    assertUsages(pair("testIncludedBuildSrcClassesUsages_merged_nonQN.BuildSrcClass", 2),
-                 pair("testIncludedBuildSrcClassesUsages_merged_nonQN.IncludedBuildSrcClass", 1));
-    assertUsages("testIncludedBuildSrcClassesUsages_merged_nonQN.IncludedBuildClass", 2);
-  }
-
-  @Test
   public void testIncludedBuildSrcClassesUsages_qualified_names() throws Exception {
     createProjectWithIncludedBuildAndBuildSrcModules("testIncludedBuildSrcClassesUsages_qualified_names");
     importing().importProject();
@@ -231,8 +198,6 @@ public class GradleFindUsagesTest {
   @Test
   public void testIncludedBuildSrcClassesUsages_merged_qualified_names() throws Exception {
     createProjectWithIncludedBuildAndBuildSrcModules("testIncludedBuildSrcClassesUsages_merged_qualified_names");
-    // check for qualified module names
-    importing().getCurrentExternalProjectSettings().setUseQualifiedModuleNames(true);
     importing().importProjectUsingSingeModulePerGradleProject();
     importing().assertModules("multiproject", "multiproject.app",
                   "multiproject.buildSrc",

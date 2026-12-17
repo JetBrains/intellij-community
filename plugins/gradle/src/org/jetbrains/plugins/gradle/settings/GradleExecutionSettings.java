@@ -47,7 +47,6 @@ public class GradleExecutionSettings extends ExternalSystemExecutionSettings {
   private @Nullable String myJavaHome = null;
   private @Nullable String myIdeProjectPath = null;
   private boolean resolveModulePerSourceSet = true;
-  private boolean useQualifiedModuleNames = false;
   private boolean delegatedBuild = true;
   private boolean downloadSources = false;
   private boolean isParallelModelFetch = false;
@@ -111,7 +110,6 @@ public class GradleExecutionSettings extends ExternalSystemExecutionSettings {
     myJavaHome = settings.myJavaHome;
     myIdeProjectPath = settings.myIdeProjectPath;
     resolveModulePerSourceSet = settings.resolveModulePerSourceSet;
-    useQualifiedModuleNames = settings.useQualifiedModuleNames;
     delegatedBuild = settings.delegatedBuild;
     downloadSources = settings.downloadSources;
     isParallelModelFetch = settings.isParallelModelFetch;
@@ -165,14 +163,6 @@ public class GradleExecutionSettings extends ExternalSystemExecutionSettings {
 
   public void setResolveModulePerSourceSet(boolean resolveModulePerSourceSet) {
     this.resolveModulePerSourceSet = resolveModulePerSourceSet;
-  }
-
-  public boolean isUseQualifiedModuleNames() {
-    return useQualifiedModuleNames;
-  }
-
-  public void setUseQualifiedModuleNames(boolean useQualifiedModuleNames) {
-    this.useQualifiedModuleNames = useQualifiedModuleNames;
   }
 
   public boolean isDelegatedBuild() {

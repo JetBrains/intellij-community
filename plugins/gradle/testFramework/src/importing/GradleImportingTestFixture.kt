@@ -285,7 +285,7 @@ class GradleImportingTestFixture internal constructor(
     options.beforeSetUp.run()
     assumeGradleVersion()
 
-    projectSettings = GradleProjectSettings().withQualifiedModuleNames()
+    projectSettings = GradleProjectSettings()
     try {
       setUpExternalSystemTestCase()
       ExternalSystemExecutionOutputPrinter.install(executionOutputDisposable)

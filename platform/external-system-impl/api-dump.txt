@@ -561,7 +561,6 @@ c:com.intellij.openapi.externalSystem.service.project.IdeModelsProviderImpl
 - getSourceRoots(com.intellij.openapi.module.Module):com.intellij.openapi.vfs.VirtualFile[]
 - getSourceRoots(com.intellij.openapi.module.Module,Z):com.intellij.openapi.vfs.VirtualFile[]
 - getUnloadedModuleDescription(com.intellij.openapi.externalSystem.model.project.ModuleData):com.intellij.openapi.module.UnloadedModuleDescription
-- p:suggestModuleNameCandidates(com.intellij.openapi.externalSystem.model.project.ModuleData):java.lang.Iterable
 c:com.intellij.openapi.externalSystem.service.project.IdeModifiableModelsProviderImpl
 - com.intellij.openapi.externalSystem.service.project.AbstractIdeModifiableModelsProvider
 - sf:LOG:com.intellij.openapi.diagnostic.Logger

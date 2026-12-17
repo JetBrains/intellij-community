@@ -8,6 +8,7 @@ import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.externalSystem.model.project.LibraryData;
 import com.intellij.openapi.externalSystem.model.project.ModuleData;
+import com.intellij.openapi.externalSystem.service.project.nameGenerator.ModuleNameGenerator;
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil;
 import com.intellij.openapi.module.ModifiableModuleModel;
 import com.intellij.openapi.module.Module;
@@ -124,7 +125,7 @@ public abstract class AbstractIdeModifiableModelsProvider extends IdeModelsProvi
   @Override
   public @NotNull Module newModule(@NotNull ModuleData moduleData) {
     String imlName = null;
-    for (String candidate: suggestModuleNameCandidates(moduleData)) {
+    for (String candidate: ModuleNameGenerator.generate(moduleData, ".")) {
       Module module = findIdeModule(candidate);
       if (module == null) {
         imlName = candidate;

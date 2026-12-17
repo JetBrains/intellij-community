@@ -1239,12 +1239,10 @@ a:com.intellij.openapi.externalSystem.settings.ExternalProjectSettings
 - getModules():java.util.Set
 - hashCode():I
 - isCreateEmptyContentRootDirectories():Z
-- isUseQualifiedModuleNames():Z
 - setCreateEmptyContentRootDirectories(Z):V
 - setExternalProjectPath(java.lang.String):V
 - setModules(java.util.Set):V
 - setUseAutoImport(Z):V
-- setUseQualifiedModuleNames(Z):V
 - setupNewProjectDefault():V
 com.intellij.openapi.externalSystem.settings.ExternalSystemSettingsListener
 - onBulkChangeEnd():V
