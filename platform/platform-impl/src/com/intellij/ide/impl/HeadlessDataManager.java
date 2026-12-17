@@ -7,9 +7,8 @@ import com.intellij.openapi.actionSystem.CustomizedDataContext;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.DataProvider;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.UserDataHolder;
-import com.intellij.util.containers.ContainerUtil;
+import com.intellij.openapi.util.UserDataHolderBase;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -18,7 +17,6 @@ import org.jetbrains.concurrency.AsyncPromise;
 import org.jetbrains.concurrency.Promise;
 
 import java.awt.Component;
-import java.util.Map;
 import java.util.function.Supplier;
 
 // not final - used in Google's bazel plugin (in tests)
@@ -98,30 +96,7 @@ public class HeadlessDataManager extends DataManagerImpl {
     HeadlessContext(@Nullable DataContext parent, @Nullable DataProvider provider) {
       super(parent == null ? EMPTY_CONTEXT : parent,
             provider == null ? o -> null : provider,
-            new MyUserDataHolder());
-    }
-  }
-
-  private static class MyUserDataHolder implements UserDataHolder {
-    private Map<Key<?>, Object> myUserData;
-
-    @Override
-    public <T> T getUserData(@NotNull Key<T> key) {
-      //noinspection unchecked
-      return (T)getOrCreateMap().get(key);
-    }
-
-    @Override
-    public <T> void putUserData(@NotNull Key<T> key, @Nullable T value) {
-      getOrCreateMap().put(key, value);
-    }
-
-    private @NotNull Map<Key<?>, Object> getOrCreateMap() {
-      Map<Key<?>, Object> userData = myUserData;
-      if (userData == null) {
-        myUserData = userData = ContainerUtil.createWeakValueMap();
-      }
-      return userData;
+            new UserDataHolderBase());
     }
   }
 }
