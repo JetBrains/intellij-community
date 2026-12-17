@@ -928,6 +928,7 @@ public final class DaemonListeners implements Disposable {
             removeHighlightersOnPluginUnload(documentMarkupModel, pluginDescriptor);
           }
         }
+        HighlightInfoUpdaterImpl.clearHighlightingData(editor.getDocument());
       }
     }
   }

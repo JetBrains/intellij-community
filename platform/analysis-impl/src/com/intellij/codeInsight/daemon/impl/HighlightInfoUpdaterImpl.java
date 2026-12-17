@@ -123,11 +123,16 @@ public final class HighlightInfoUpdaterImpl extends HighlightInfoUpdater impleme
           FileViewProvider[] array = (map == null ? Map.<FileViewProvider, Map<Object, ToolHighlights>>of() : map).keySet().toArray(new FileViewProvider[0]);
           Project docProject = array.length == 0 ? null : array[0].getManager().getProject();
           if (docProject == project) {
-            document.putUserData(VISITED_PSI_ELEMENTS, null);
+            clearHighlightingData(document);
           }
         });
       }
     });
+  }
+
+  public static void clearHighlightingData(@NotNull Document document) {
+    document.putUserData(VISITED_PSI_ELEMENTS, null);
+    document.putUserData(EVICTED_PSI_ELEMENTS, null);
   }
 
   private boolean isAssertInvariants() {

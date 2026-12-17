@@ -3,9 +3,13 @@ package com.intellij.codeInsight.daemon.impl
 
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzerSettings
+import com.intellij.codeInsight.daemon.impl.analysis.HighlightInfoHolder
+import com.intellij.ide.plugins.DynamicPlugins
 import com.intellij.lang.ExternalLanguageAnnotators
 import com.intellij.lang.annotation.AnnotationHolder
+import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.annotation.ExternalAnnotator
+import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
@@ -40,12 +44,20 @@ import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.testFramework.loadDescriptorInTest
+import com.intellij.platform.testFramework.plugins.dependsIntellijModulesLang
+import com.intellij.platform.testFramework.plugins.extension
+import com.intellij.platform.testFramework.plugins.extensions
+import com.intellij.platform.testFramework.plugins.includeClassFile
+import com.intellij.platform.testFramework.plugins.plugin
 import com.intellij.psi.AbstractFileViewProvider
 import com.intellij.psi.PsiDocumentManager
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
+import com.intellij.testFramework.junit5.SystemProperty
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.TestFixture
@@ -58,6 +70,7 @@ import com.intellij.testFramework.junit5.fixture.sourceRootFixture
 import com.intellij.testFramework.junit5.fixture.virtualFileFixture
 import com.intellij.testFramework.junit5.highlighting.fixture.awaitHighlighting
 import com.intellij.testFramework.junit5.highlighting.fixture.highlightingFixture
+import com.intellij.util.ref.GCWatcher
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +79,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.beans.PropertyChangeListener
+import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.JComponent
 import javax.swing.JPanel
@@ -159,6 +174,50 @@ class DaemonCodeAnalyzerTest {
     localEditor.get().awaitHighlighting()
 
     assertFalse(wasInNonCancelableSection)
+  }
+
+  @Test
+  @SystemProperty(propertyKey = "intellij.indexes.skip.reload.on.plugin.load.unload", propertyValue = "true")
+  fun `plugin unload releases the annotator and highlight visitor without another highlighting pass`(
+    @TempDir pluginsDir: Path,
+    @TestDisposable disposable: Disposable,
+  ): Unit = timeoutRunBlocking(timeout = 30.seconds) {
+    val descriptor = withContext(Dispatchers.IO) {
+      loadDescriptorInTest(plugin {
+        dependsIntellijModulesLang()
+        extensions("""<annotator language="TEXT" implementationClass="${UnloadTestAnnotator::class.java.name}"/>""")
+        extension<UnloadTestHighlightVisitor>("com.intellij.highlightVisitor")
+        includeClassFile<UnloadTestAnnotator>()
+        includeClassFile<UnloadTestHighlightVisitor>()
+      }, pluginsDir)
+    }
+    val document = localEditor.get().document
+    val analyzer = highlighting.get()
+    withContext(Dispatchers.EDT) {
+      assertTrue(DynamicPlugins.loadPlugin(descriptor))
+    }
+    val watcher = try {
+      waitUntil("Both the annotator and the highlight visitor must highlight the open file") {
+        readAction {
+          val highlights = DaemonCodeAnalyzerImpl.getHighlights(document, HighlightSeverity.WARNING, project.get()).filter {
+            (it.toolId as? Class<*>)?.classLoader === descriptor.pluginClassLoader
+          }
+          highlights.any { it.isFromAnnotator } && highlights.any { it.isFromHighlightVisitor }
+        }
+      }
+      withContext(Dispatchers.EDT) {
+        analyzer.disableUpdateByTimer(disposable)
+      }
+      GCWatcher.tracking(requireNotNull(descriptor.pluginClassLoader))
+    }
+    finally {
+      withContext(NonCancellable) {
+        withContext(Dispatchers.EDT) {
+          assertTrue(DynamicPlugins.unloadPlugin(descriptor))
+        }
+      }
+    }
+    watcher.ensureCollectedWithinTimeout(5000)
   }
 
   @Test
@@ -325,6 +384,28 @@ class DaemonCodeAnalyzerTest {
     UIUtil.dispatchAllInvocationEvents()
     assertFalse(listenerInvoked.get())
   }
+}
+
+internal class UnloadTestAnnotator : Annotator, DumbAware {
+  override fun annotate(element: PsiElement, holder: AnnotationHolder) {
+    if (element is PsiFile) {
+      holder.newAnnotation(HighlightSeverity.WARNING, "Test warning").range(element).create()
+    }
+  }
+}
+
+internal class UnloadTestHighlightVisitor : HighlightVisitor, DumbAware {
+  override fun suitableForFile(psiFile: PsiFile): Boolean = psiFile.language == PlainTextLanguage.INSTANCE
+
+  override fun analyze(psiFile: PsiFile, updateWholeFile: Boolean, holder: HighlightInfoHolder, action: Runnable): Boolean {
+    action.run()
+    holder.add(HighlightInfo.newHighlightInfo(HighlightInfoType.WARNING).range(psiFile).description("Visitor warning").create())
+    return true
+  }
+
+  override fun visit(element: PsiElement) {}
+
+  override fun clone(): HighlightVisitor = UnloadTestHighlightVisitor()
 }
 
 private class NonHighlightableFileEditor(private val virtualFile: VirtualFile) : UserDataHolderBase(), FileEditor {
