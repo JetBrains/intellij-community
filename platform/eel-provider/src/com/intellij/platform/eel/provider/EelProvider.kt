@@ -110,6 +110,8 @@ fun Project.getEelDescriptor(): EelDescriptor {
   "com.intellij.ide.lightProducts.LightProjectOpeningKt",
   "com.intellij.platform.testFramework.junit5.eel.EelProjectUtilsTest",
   "com.intellij.rustrover.solana.runconfig.anchor.AnchorTestCommandLineStateTest",
+  "git4idea.config.GitExecutableEelEnvironmentTest",
+  "git4idea.roots.GitRootEnvironmentTest",
   "com.jetbrains.php.config.interpreters.eel.PhpFakeEelEnvironment",
   "com.jetbrains.thinclient.connection.ThinClientRdProjectViewSession",
 )
