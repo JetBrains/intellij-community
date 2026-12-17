@@ -22,7 +22,6 @@ import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterDetails
-import com.intellij.util.PlatformUtils
 import com.jetbrains.python.PYTHONPATH
 import com.jetbrains.python.facet.LibraryContributingFacet
 import com.jetbrains.python.library.PythonLibraryType
@@ -144,8 +143,10 @@ private fun addLibrariesFromModule(module: Module,
 /**
  * The class roots of the libraries of [module] that go to the `PYTHONPATH`, in the order of the module.
  *
- * A root in an archive, such as a JAR, has no local path, so it is left out. A directory is kept, whatever its name.
- * A library of a Python facet is left out. PyCharm takes only a Python library.
+ * Only a Python library, see [PythonLibraryType], gives roots, in each IDE. A web library of the module, or the library
+ * of its interpreter, is no Python code for the process: the interpreter brings its own standard library. A root in an
+ * archive, such as a JAR, has no local path, so it is left out. A directory is kept, whatever its name. A library of a
+ * Python facet is left out.
  */
 @ApiStatus.Internal
 fun pythonPathLibraryRoots(module: Module): List<Path> = buildList {
@@ -153,7 +154,7 @@ fun pythonPathLibraryRoots(module: Module): List<Path> = buildList {
     if (entry !is LibraryOrderEntry) continue
     val name = entry.libraryName
     if (name != null && name.endsWith(LibraryContributingFacet.PYTHON_FACET_LIBRARY_NAME_SUFFIX)) continue
-    if (PlatformUtils.isPyCharm() && (entry.library as? LibraryEx)?.kind !== PythonLibraryType.getInstance().kind) continue
+    if ((entry.library as? LibraryEx)?.kind !== PythonLibraryType.getInstance().kind) continue
     entry.getRootFiles(OrderRootType.CLASSES).mapNotNullTo(this) { it.toNioPathOrNull() }
   }
 }
