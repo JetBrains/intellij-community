@@ -4,44 +4,52 @@ package com.intellij.polySymbols.context
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.polySymbols.PolyContextName
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.CachedValueProvider
 
+/**
+ * Gives the names of a PolyContext kind. Register the provider at the `com.intellij.polySymbols.context` extension point
+ * with the `kind` attribute only. Then one provider can give each name of the kind.
+ *
+ * A registration with the deprecated `name` attribute gives only that name, and the deprecated `isEnabled` methods say
+ * if the name applies.
+ */
 interface PolyContextProvider {
+
   /**
-   * Determines whether a particular, parsed file should have a particular PolyContext (like web framework) enabled.
+   * Gives the name of the context for a particular, parsed file, or `null` if the provider has no name for it.
    * Such files will for example have dedicated JS expressions injected. This API serves for a purpose of enabling the
    * support in particular files, when the support should not be provided on a directory level.
    * It is a responsibility of the context provider to cache value if needed.
    */
-  fun isEnabled(file: PsiFile): Boolean = false
+  fun getContextName(file: PsiFile): PolyContextName? = null
 
   /**
-   * Determines whether a particular file should have a particular PolyContext (like web framework) enabled.
+   * Gives the name of the context for a particular file, or `null` if the provider has no name for it.
    * This method is used before creating a PsiFile, so it should not try to use PsiManager to find a PsiFile.
    * This API serves for a purpose of enabling the support in particular files, when the support should not be provided
    * on a directory level. It is a responsibility of the context provider to cache value if needed.
    */
-  fun isEnabled(file: VirtualFile, project: Project): Boolean = false
+  fun getContextName(project: Project, file: VirtualFile): PolyContextName? = null
 
   /**
-   * Determines whether files within a particular folder should have a particular PolyContext (like web framework)
-   * enabled. Amongst others, html files in such folders might be parsed with dedicated parser, so
-   * JS expressions will be part of PSI tress instead of being injected.
+   * Gives the names of the context for files within a particular folder. Amongst others, html files in such folders
+   * might be parsed with dedicated parser, so JS expressions will be part of PSI tress instead of being injected.
    * It is a responsibility of the context provider to include all dependencies of the value.
    * The result is being cached.
    *
    * It is important that result is stable as any change will result in full reload of code insight
    * and clear of all caches.
    *
-   * Since there might be many contexts of the same kind within the same project, the result is a proximity score of how
-   * far from the parent folder with detected context particular folder is. 0 means that passed
-   * {@code directory} is the root of the project.
+   * Since there might be many contexts of the same kind within the same project, the result gives a proximity score
+   * for each name: how far from the parent folder with detected context particular folder is. 0 means that passed
+   * [directory] is the root of the project. The name with the lowest proximity wins.
    *
-   * @return {@code null} if not enabled, otherwise a proximity score
+   * @return an empty map if the provider has no name for the folder, otherwise a proximity score for each name
    */
-  fun isEnabled(project: Project, directory: VirtualFile): CachedValueProvider.Result<Int?> =
-    CachedValueProvider.Result(null, ModificationTracker.NEVER_CHANGED)
+  fun getContextNames(project: Project, directory: VirtualFile): CachedValueProvider.Result<Map<PolyContextName, Int>> =
+    CachedValueProvider.Result(emptyMap(), ModificationTracker.NEVER_CHANGED)
 
   /**
    * You can forbid context on a particular file to allow for cooperation between different
@@ -52,9 +60,31 @@ interface PolyContextProvider {
    * It is important that result is stable as any change will result in full reload of code insight
    * and clear of all caches.
    *
-   * You can register a context provider with only a context kind, and it's {@code isForbidden} method will always be called
-   * and will allow you to forbid any context of the particular kind.
+   * The method forbids each name of the registered kind that the directory of the file gives.
+   * The names of the file providers and of a `.ws-context` file stay.
+   * With the deprecated `name` attribute, the method forbids only that name, also when a context rule gives it for the file.
    */
   fun isForbidden(contextFile: VirtualFile, project: Project): Boolean = false
+
+  /**
+   * Determines whether a particular, parsed file should have the registered context name enabled.
+   */
+  @Deprecated("Register the provider without a name and override getContextName(PsiFile)")
+  fun isEnabled(file: PsiFile): Boolean = false
+
+  /**
+   * Determines whether a particular file should have the registered context name enabled.
+   */
+  @Deprecated("Register the provider without a name and override getContextName(Project, VirtualFile)")
+  fun isEnabled(file: VirtualFile, project: Project): Boolean = false
+
+  /**
+   * Gives the proximity of the registered context name for files within a particular folder.
+   *
+   * @return `null` if not enabled, otherwise a proximity score
+   */
+  @Deprecated("Register the provider without a name and override getContextNames(Project, VirtualFile)")
+  fun isEnabled(project: Project, directory: VirtualFile): CachedValueProvider.Result<Int?> =
+    CachedValueProvider.Result(null, ModificationTracker.NEVER_CHANGED)
 
 }

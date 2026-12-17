@@ -53,8 +53,8 @@ class PolyContextSyncedContextTest(testInfo: TestInfo) {
 
   @Test
   fun `a context provider of the frontend wins over the context from the backend`() = timeoutRunBlocking {
-    registerProvider("provider", object : PolyContextProvider {
-      override fun isEnabled(file: PsiFile): Boolean = true
+    registerProvider(object : PolyContextProvider {
+      override fun getContextName(file: PsiFile): String = "provider"
     })
     consume(mapOf(kind to "backend"))
     assertEquals("provider", getContext())
@@ -62,9 +62,9 @@ class PolyContextSyncedContextTest(testInfo: TestInfo) {
 
   @Test
   fun `the context from the backend hides the local discovery`() = timeoutRunBlocking {
-    registerProvider("local", object : PolyContextProvider {
-      override fun isEnabled(project: Project, directory: VirtualFile): CachedValueProvider.Result<Int?> =
-        CachedValueProvider.Result(0, ModificationTracker.NEVER_CHANGED)
+    registerProvider(object : PolyContextProvider {
+      override fun getContextNames(project: Project, directory: VirtualFile): CachedValueProvider.Result<Map<String, Int>> =
+        CachedValueProvider.Result(mapOf("local" to 0), ModificationTracker.NEVER_CHANGED)
     })
     assertEquals("local", getContext())
     consume(emptyMap())
@@ -175,8 +175,8 @@ class PolyContextSyncedContextTest(testInfo: TestInfo) {
   private fun findPsiFile(): PsiFile =
     PsiManager.getInstance(project).findFile(virtualFile)!!
 
-  private fun registerProvider(name: String, provider: PolyContextProvider) {
+  private fun registerProvider(provider: PolyContextProvider) {
     PolyContext.POLY_SYMBOLS_CONTEXT_EP.point!!
-      .registerExtension(PolyContextProviderExtensionPoint(kind, name, provider), disposableFixture.get())
+      .registerExtension(PolyContextProviderExtensionPoint(kind, provider), disposableFixture.get())
   }
 }

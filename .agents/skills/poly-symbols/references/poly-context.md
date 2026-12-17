@@ -42,23 +42,32 @@ registrations with `.inContext { it.framework == MyFramework.ID }`
 
 ## `PolyContextProvider` — direct/dynamic detection
 
-Implement `isEnabled()` (or `isForbidden()`) and register at EP `com.intellij.polySymbols.context`.
-Results are called very often — **cache them** (`CachedValuesManager`).
+Register the provider at EP `com.intellij.polySymbols.context` with the `kind` attribute only, and
+implement the `getContextName` methods. One provider can give each name of its kind. Results are
+called very often — **cache them** (`CachedValuesManager`).
+
+| Method | Location | Order |
+|---|---|---|
+| `getContextName(PsiFile)` | a parsed file | first, before `.ws-context` |
+| `getContextName(Project, VirtualFile)` | a file before parsing | second, before `.ws-context` |
+| `getContextNames(Project, VirtualFile)` | a directory: a proximity for each name, the lowest wins | after `.ws-context` and the file-name rules |
+| `isForbidden(VirtualFile, Project)` | forbids each name that the directory gives for the file | |
 
 ```kotlin
 PolyContext.get("stimulus-context", psiElement) == "true"
 ```
 
-**Blocking**: `isForbidden()` with name `"any"` suppresses an entire context kind.
+The `name` attribute of the registration and the `isEnabled` methods are deprecated (IJPL-265358).
+A registration with a name gives only that name, and its `isForbidden` forbids only that name.
 
-Real examples in this repo/docs: `StimulusContextProvider` (checks for a JS import, caches the
-result), `PyTemplatesWebContextBlocker` (forbids `framework` when Python templating is detected).
+Real examples in this repo: `StimulusContextProvider` (checks for a JS import, caches the result),
+`PyTemplatesWebContextBlocker` (forbids `framework` in the Python template folders).
 For a full custom-detector example, see `VueFileContextProvider`
-(`contrib/vuejs/vuejs-backend/src/org/jetbrains/vuejs/context/VueFileContextProvider.kt`) — returns
-true unconditionally for `.vue` files, and for any HTML-compatible file whose `<script src="...">`
-matches a known Vue CDN/filename pattern (a cached-value scan, not a per-call check). Angular's
-equivalent is `AngularCliContextProvider` (`contrib/Angular/.../org/angular2/cli/`), registered at
-`polySymbols.context kind="framework" name="angular"`.
+(`contrib/vuejs/vuejs-backend/src/org/jetbrains/vuejs/context/VueFileContextProvider.kt`) — gives
+`vue` for `.vue` files, and for any HTML-compatible file whose `<script src="...">` matches a known
+Vue CDN/filename pattern (a cached-value scan, not a per-call check). Angular's directory-level
+equivalent is `AngularCliContextProvider` (`contrib/Angular/.../org/angular2/cli/`): its
+`getContextNames` gives `angular` with the depth of the Angular CLI source directory.
 
 ## Context rules — the declarative, faster alternative
 

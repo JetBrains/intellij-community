@@ -287,13 +287,7 @@ private fun findContextInDirOrFileCached(kind: PolyContextKind, locationInfo: Lo
     ?.let { return it }
 
   val proximityPerContextFromRulesConfig = rulesConfigInDir.getProximityPerContext(kind)
-  val proximityPerContextFromExtensions = POLY_SYMBOLS_CONTEXT_EP.allOf(kind).asSequence()
-    .mapNotNull {
-      val name = it.key
-      val proximity = contextInfo.getProximityFromExtensions(dir, kind, name)
-      proximity?.let { Pair(name, proximity) }
-    }
-    .toMap(HashMap())
+  val proximityPerContextFromExtensions = contextInfo.getProximityFromExtensions(dir, kind)
 
   return proximityPerContextFromRulesConfig.keys
     .asSequence().plus(proximityPerContextFromExtensions.keys)
@@ -481,40 +475,28 @@ private fun isForbiddenFromProviders(
   project: Project,
   disableWhen: List<PolyContextKindRules.DisablementRules>?,
 ): Boolean =
-  POLY_SYMBOLS_CONTEXT_EP.allFor(kind, name).any { it.isForbidden(file, project) }
+  POLY_SYMBOLS_CONTEXT_EP.entriesOf(kind).any { it.registeredName == name && it.isForbidden(file, project) }
   || disableWhen?.any { matchFileName(file.name, it.fileNamePatterns) || matchFileExt(file.name, it.fileExtensions) } == true
 
 private fun isAnyForbidden(kind: PolyContextKind, context: VirtualFile, project: Project): Boolean =
-  POLY_SYMBOLS_CONTEXT_EP.forAny(kind).any { it.isForbidden(context, project) }
+  POLY_SYMBOLS_CONTEXT_EP.entriesOf(kind).any { it.registeredName == null && it.isForbidden(context, project) }
 
 private fun findEnabledFromProviders(kind: PolyContextKind, psiFile: PsiFile): PolyContextName? =
-  POLY_SYMBOLS_CONTEXT_EP.allOf(kind).entries
-    .firstOrNull { (_, providers) -> providers.any { it.isEnabled(psiFile) } }
-    ?.key
+  POLY_SYMBOLS_CONTEXT_EP.entriesOf(kind).firstNotNullOfOrNull { it.getContextName(psiFile) }
 
 private fun findEnabledFromProviders(kind: PolyContextKind, file: VirtualFile, project: Project): PolyContextName? =
-  POLY_SYMBOLS_CONTEXT_EP.allOf(kind).entries
-    .firstOrNull { (_, providers) -> providers.any { it.isEnabled(file, project) } }
-    ?.key
+  POLY_SYMBOLS_CONTEXT_EP.entriesOf(kind).firstNotNullOfOrNull { it.getContextName(project, file) }
 
 private fun webContextProximityFromProviders(
   kind: PolyContextKind,
-  name: PolyContextName,
   project: Project,
   directory: VirtualFile,
-): CachedValueProvider.Result<Int?> {
+): CachedValueProvider.Result<Map<PolyContextName, Int>> {
   val dependencies = mutableSetOf<Any>()
-  var proximity: Int? = null
-  for (provider in POLY_SYMBOLS_CONTEXT_EP.allFor(kind, name)) {
-    val result = provider.isEnabled(project, directory)
-    result.value?.let {
-      if (proximity == null) {
-        proximity = it
-      }
-      else {
-        proximity.coerceAtMost(it)
-      }
-    }
+  val proximity = HashMap<PolyContextName, Int>()
+  for (entry in POLY_SYMBOLS_CONTEXT_EP.entriesOf(kind)) {
+    val result = entry.getContextNames(project, directory)
+    result.value.forEach { (name, value) -> proximity.merge(name, value, ::minOf) }
     dependencies.addAll(result.dependencyItems)
   }
   if (dependencies.isEmpty()) {
@@ -689,12 +671,12 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
     previousPackageVersions.computeIfAbsent(key) { Java11Shim.INSTANCE.createConcurrentWeakMap() }
       .put(contextFile, version)
 
-  fun getProximityFromExtensions(dir: VirtualFile, kind: PolyContextKind, name: PolyContextName): Int? =
+  fun getProximityFromExtensions(dir: VirtualFile, kind: PolyContextKind): Map<PolyContextName, Int> =
     getCachedDataForDir(dir)
       .proximity
-      .computeIfAbsent(Pair(kind, name)) {
+      .computeIfAbsent(kind) {
         CachedValuesManager.getManager(project).createCachedValue {
-          webContextProximityFromProviders(kind, name, project, dir)
+          webContextProximityFromProviders(kind, project, dir)
         }
       }
       .value
@@ -728,8 +710,8 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
     private val directory: VirtualFile,
   ) {
 
-    val proximity: MutableMap<Pair<PolyContextKind, PolyContextName>, CachedValue<Int?>> =
-      ConcurrentHashMap<Pair<PolyContextKind, PolyContextName>, CachedValue<Int?>>()
+    val proximity: MutableMap<PolyContextKind, CachedValue<Map<PolyContextName, Int>>> =
+      ConcurrentHashMap<PolyContextKind, CachedValue<Map<PolyContextName, Int>>>()
 
     val packages: MutableMap<String, CachedValue<Map<String, FoundPackage<*>>>> =
       ConcurrentHashMap<String, CachedValue<Map<String, FoundPackage<*>>>>()

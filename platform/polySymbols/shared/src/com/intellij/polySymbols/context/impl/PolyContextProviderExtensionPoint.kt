@@ -14,8 +14,12 @@ class PolyContextProviderExtensionPoint : BaseKeyedLazyInstance<PolyContextProvi
   @Attribute("kind")
   var kind: String? = null
 
+  /**
+   * The only context name that the provider gives, with the deprecated `isEnabled` methods.
+   * The name `any` and a registration without a name use the `getContextName` methods of the provider.
+   */
+  @Deprecated("Register the provider without a name and implement the getContextName methods of PolyContextProvider")
   @Attribute("name")
-  @RequiredElement
   var name: String? = null
 
   @Attribute("implementation")
@@ -25,16 +29,28 @@ class PolyContextProviderExtensionPoint : BaseKeyedLazyInstance<PolyContextProvi
   constructor() : super()
 
   @TestOnly
-  constructor(kind: String?, name: String, instance: PolyContextProvider) : super(instance) {
-    this.name = name
+  constructor(kind: String?, instance: PolyContextProvider) : super(instance) {
     this.kind = kind
     implementation = instance::class.java.name
     pluginDescriptor = DefaultPluginDescriptor("test")
+  }
+
+  @Suppress("DEPRECATION")
+  @TestOnly
+  @Deprecated("Register the provider without a name and implement the getContextName methods of PolyContextProvider")
+  constructor(kind: String?, name: String, instance: PolyContextProvider) : this(kind, instance) {
+    this.name = name
   }
 
   override fun getImplementationClassName(): String? {
     return implementation
   }
 
-  override fun getKey(): String = "$kind:$name"
+  @Suppress("DEPRECATION")
+  override fun getKey(): String = "$kind:${name ?: ANY_NAME}"
+
+  internal companion object {
+    /** The registration name that gives each name of the kind with the `getContextName` methods. */
+    const val ANY_NAME: String = "any"
+  }
 }
