@@ -665,11 +665,50 @@ download_file(
 
 all_test_dep_targets = ["@kotlin_test_deps//:" + t.name for t in _files]
 
+def _read_property(content, key):
+    # Return the last value of `key` in a Java `.properties` text, or None. The last entry wins,
+    # the same as java.util.Properties.
+    value = None
+    for raw_line in content.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or line.startswith("!"):
+            continue
+        name, separator, raw_value = line.partition("=")
+        if separator and name.strip() == key:
+            value = raw_value.strip()
+    return value
+
+def _is_cooperative_mode(repository_ctx, community_root):
+    # The cooperative development switch sets `kotlincArtifactsMode=BOOTSTRAP` in model.properties.
+    # Read that marker so the test run detects the co-op mode without an environment variable.
+    resources_dir = community_root.get_child("plugins").get_child("kotlin").get_child("util").get_child("project-model-updater").get_child("resources")
+    mode = None
+    model_properties = resources_dir.get_child("model.properties")
+    if model_properties.exists:
+        mode = _read_property(repository_ctx.read(model_properties, watch = "yes"), "kotlincArtifactsMode")
+    return mode == "BOOTSTRAP"
+
 def _kotlin_test_deps_impl(repository_ctx):
     downloads = []
     home_dir = repository_ctx.getenv("HOME")
     m2_dir = repository_ctx.path(home_dir).get_child(".m2").get_child("repository") if home_dir else None
-    is_snapshot = repository_ctx.getenv("JPS_TO_BAZEL_TREAT_KOTLIN_DEV_VERSION_AS_SNAPSHOT") == kotlinCompilerCliVersion
+
+    community_root = repository_ctx.path(Label("@community//:.community.root.marker")).dirname
+
+    # The cooperative development mode is marked by `kotlincArtifactsMode=BOOTSTRAP` in model.properties.
+    # Detect it from that marker so the test run needs no environment variable.
+    # The co-op switch also rewrites `kotlinCompilerCliVersion` to the `255-dev-255` bootstrap version.
+    # So check that cheap marker first and skip the model.properties read on every normal (non-co-op) call.
+    # `JPS_TO_BAZEL_TREAT_KOTLIN_DEV_VERSION_AS_SNAPSHOT` variable stays as a fallback.
+    is_snapshot = (
+        (kotlinCompilerCliVersion.find("255-dev-255") != -1 and _is_cooperative_mode(repository_ctx, community_root)) or
+        repository_ctx.getenv("JPS_TO_BAZEL_TREAT_KOTLIN_DEV_VERSION_AS_SNAPSHOT") == kotlinCompilerCliVersion
+    )
+
+    # The cooperative publish writes the co-op compiler jars to `lib/kotlin-snapshot` of the community root.
+    # The TeamCity build chain also fills `~/.m2`, but a local publish does not. So search both places.
+    kotlin_snapshot_dir = community_root.get_child("lib").get_child("kotlin-snapshot") if is_snapshot else None
+
     for file in _files:
         if not file.sha256:
             fail("kotlin_test_deps requires a non-empty sha256 for " + file.name)
@@ -680,12 +719,33 @@ def _kotlin_test_deps_impl(repository_ctx):
         # See docs about this process:
         # https://github.com/JetBrains/intellij-community/blob/master/plugins/kotlin/docs/cooperative-development/environment-setup.md
         if file.url.find(kotlinCompilerCliVersion) != -1 and is_snapshot:
-            m2_file = m2_dir.get_child(file.url.removeprefix(kotlincRepositoryUrl + "/"))
-            repository_ctx.file(
-                file.name,
-                content = repository_ctx.read(m2_file, watch = "no"),
-                executable = False,
-            )
+            maven_relative_path = file.url.removeprefix(kotlincRepositoryUrl + "/")
+            local_file = None
+
+            # `lib/kotlin-snapshot` holds the jars of a local publish; `~/.m2` holds the jars of the TeamCity chain.
+            for search_dir in [kotlin_snapshot_dir, m2_dir]:
+                if not search_dir:
+                    continue
+                candidate = search_dir.get_child(maven_relative_path)
+                if candidate.exists:
+                    local_file = candidate
+                    break
+
+            if not local_file:
+                fail(
+                    "kotlin_test_deps cannot find the co-op jar '" + maven_relative_path + "' of version " +
+                    kotlinCompilerCliVersion + ". Run `Kotlin Coop: Publish Compiler JARs` so it writes to '" +
+                    str(kotlin_snapshot_dir) + "'. See " +
+                    "https://github.com/JetBrains/intellij-community/blob/master/plugins/kotlin/docs/cooperative-development/environment-setup.md",
+                )
+
+            # Symlink the live jar, do not copy it. A copy freezes the jar at the first fetch, so a republish by
+            # `Kotlin Coop: Publish Compiler JARs` does not reach the tests until `bazel fetch --force`. The symlink
+            # serves the current jar through the Bazel run files, and `watch` re-fetches the repository when the jar
+            # changes, so a `bazel test` re-runs. This follows the `broken_plugins` repository rule in
+            # `build/platform_downloads.bzl`.
+            repository_ctx.watch(local_file)
+            repository_ctx.symlink(local_file, file.name)
         else:
             downloads.append(repository_ctx.download(
                 url = file.url,
