@@ -984,10 +984,6 @@ internal class NativeFileHandlerImpl(private val context: BuildContext) : Native
     return isNativeDistributionEntry(name)
   }
 
-  override fun isCompatibleWithTargetPlatform(name: String): Boolean {
-    return !isNative(name) || NativeFilesMatcher.isCompatibleWithTargetPlatform(name, context.options.targetOs, context.options.targetArch)
-  }
-
   override fun sign(name: String, dataSupplier: () -> ByteBuffer): Path? {
     if (!context.isMacCodeSignEnabled || context.proprietaryBuildTools.signTool.signNativeFileMode != SignNativeFileMode.ENABLED) {
       return null

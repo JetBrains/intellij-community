@@ -101,6 +101,20 @@ fun checkJunkFiles(tool: Path, root: Path) {
   }
 }
 
+/**
+ * Checks each `.jar` file below [root] for unsigned macOS and Windows binaries with `dist-installer native-signatures`.
+ * [tool] is the binary of [org.jetbrains.intellij.build.NativeBinaryDownloader.getDistTool]. The error lists each problem entry.
+ */
+@ApiStatus.Internal
+fun checkNativeSignatures(tool: Path, root: Path) {
+  withDistInstallerTempDirectory { directory ->
+    val failure = runDistInstaller(tool = tool, command = "native-signatures", arguments = listOf("--dir=$root"), directory = directory)
+    if (failure != null) {
+      throw IllegalStateException(failure.message)
+    }
+  }
+}
+
 private val reportJson = Json {
   ignoreUnknownKeys = true
 }

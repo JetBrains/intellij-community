@@ -144,8 +144,6 @@ private fun writeJar(tempDir: Path, sources: List<Source>): Map<ZipSource, List<
 
     override fun isNative(name: String): Boolean = isNativeDistributionEntry(name)
 
-    override fun isCompatibleWithTargetPlatform(name: String): Boolean = true
-
     override fun sign(name: String, dataSupplier: () -> ByteBuffer): Path? = null
   }
   buildJar(targetFile = Files.createTempDirectory(tempDir, "written").resolve("out.jar"), sources = sources, nativeFileHandler = handler)

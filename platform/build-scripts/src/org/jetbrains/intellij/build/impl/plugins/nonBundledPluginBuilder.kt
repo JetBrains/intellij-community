@@ -116,6 +116,7 @@ private fun buildNonBundledPlugins(
 
   // buildPlugins pluginBuilt listener is called concurrently
   val pluginSpecs = ConcurrentLinkedQueue<PluginRepositorySpec>()
+  val archivesForBlockMap = ConcurrentLinkedQueue<Path>()
   val isPluginArchiveEnabled = !context.isStepSkipped(BuildOptions.ARCHIVE_PLUGINS)
   val prepareCustomPluginRepository = context.productProperties.productLayout.prepareCustomPluginRepositoryForPublishedPlugins && isPluginArchiveEnabled
   val isPluginValidationEnabled = !isUpdateFromSources && !context.isStepSkipped(BuildOptions.VALIDATE_PLUGINS_TO_BE_PUBLISHED)
@@ -215,10 +216,11 @@ private fun buildNonBundledPlugins(
           source = pluginDirOrFile,
           target = destFile,
           compress = compressPluginArchive,
-          withBlockMap = compressPluginArchive,
           context = context,
-          distInstallerTool = distInstallerTool,
         )
+        if (compressPluginArchive) {
+          archivesForBlockMap.add(destFile)
+        }
 
         if (isPluginValidationEnabled) {
           validatePublishedPlugin(file = destFile, mainModule = pluginBuildResult.mainModule, context = context)
@@ -228,6 +230,13 @@ private fun buildNonBundledPlugins(
       entries
     }
   }.flatten()
+
+  if (archivesForBlockMap.isNotEmpty()) {
+    val files = archivesForBlockMap.sorted()
+    spanBuilder("build plugin blockmaps").setAttribute("count", files.size.toLong()).use {
+      buildBlockMaps(files = files, tool = distInstallerTool.value)
+    }
+  }
 
   val helpPluginSpec = buildHelpPlugin(
     pluginVersion = context.pluginBuildNumber,
@@ -336,8 +345,6 @@ private fun archivePlugin(
   optimizedZip: Boolean,
   executables: List<String>,
   fileModes: Map<String, Int>,
-  withBlockMap: Boolean,
-  distInstallerTool: Lazy<Path>,
   context: BuildContext,
 ) {
   spanBuilder("archive plugin")
@@ -355,11 +362,6 @@ private fun archivePlugin(
         context = context,
       )
     }
-  if (withBlockMap) {
-    spanBuilder("build plugin blockmap").setAttribute("file", target.toString()).use {
-      buildBlockMap(target, distInstallerTool.value)
-    }
-  }
 }
 
 /**
@@ -426,17 +428,47 @@ internal fun buildKeymapPlugins(targetDir: Path, context: BuildContext): List<Pa
 }
 
 /**
- * Builds a blockmap and hash files for a plugin using `dist-installer blockmap`.
+ * Builds blockmap and hash files for [files] using `dist-installer blockmap` in command-line-bounded batches.
  */
-internal fun buildBlockMap(file: Path, tool: Path) {
-  withDistInstallerTempDirectory { directory ->
-    runDistInstallerPrimitive(
-      tool = tool,
-      command = "blockmap",
-      arguments = listOf("--file=$file"),
-      directory = directory,
-    )
+internal fun buildBlockMaps(files: Collection<Path>, tool: Path) {
+  val chunks = chunkBlockMapArguments(files.toList())
+  if (chunks.isEmpty()) {
+    return
   }
+  withDistInstallerTempDirectory { directory ->
+    for (arguments in chunks) {
+      runDistInstallerPrimitive(
+        tool = tool,
+        command = "blockmap",
+        arguments = arguments,
+        directory = directory,
+      )
+    }
+  }
+}
+
+internal fun chunkBlockMapArguments(files: List<Path>, maxCommandLineLength: Int = 24_000): List<List<String>> {
+  if (files.isEmpty()) {
+    return emptyList()
+  }
+  val chunks = ArrayList<List<String>>()
+  var current = ArrayList<String>()
+  var currentLength = 0
+  for (file in files) {
+    val argument = "--file=$file"
+    val addedLength = argument.length + 1
+    if (current.isNotEmpty() && currentLength + addedLength > maxCommandLineLength) {
+      chunks.add(current)
+      current = ArrayList()
+      currentLength = 0
+    }
+    current.add(argument)
+    currentLength += addedLength
+  }
+  if (current.isNotEmpty()) {
+    chunks.add(current)
+  }
+  return chunks
 }
 
 /**

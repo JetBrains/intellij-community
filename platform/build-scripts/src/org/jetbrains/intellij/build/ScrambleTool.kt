@@ -15,11 +15,6 @@ import java.nio.file.Path
  */
 interface ScrambleTool {
   /**
-   * @return list of modules used by the tool which needs to be compiled before [scramble] method is invoked
-   */
-  val additionalModulesToCompile: List<String>
-
-  /**
    * Scramble [PluginLayout.mainJarName] in "[BuildPaths.distAllDir]/lib" directory.
    *
    * [coScrambleEntries] are extra plugin jars (already laid out under their plugin target dirs)

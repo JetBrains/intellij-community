@@ -38,8 +38,6 @@ internal interface NativeFileHandler {
 
   fun isNative(name: String): Boolean
 
-  fun isCompatibleWithTargetPlatform(name: String): Boolean
-
   fun sign(name: String, dataSupplier: () -> ByteBuffer): Path?
 }
 

@@ -4,9 +4,15 @@ package org.jetbrains.intellij.build.impl
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.jetbrains.intellij.build.ideaCommunityClassFileRules
+import org.jetbrains.intellij.build.impl.plugins.chunkBlockMapArguments
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
+import kotlin.io.path.readLines
 import kotlin.io.path.writeText
 
 /**
@@ -112,5 +118,66 @@ class DistInstallerChecksTest {
       .contains("dist-installer junk-files returned invalid JSON (exit code 0)")
       .contains("not-json")
       .doesNotContain("stderr:")
+  }
+
+  @Test
+  fun `native signatures check passes and fails through dist-installer`(@TempDir tempDir: Path) {
+    assumeTrue(File.separatorChar == '/')
+    val argsLog = tempDir.resolve("args.txt")
+    val passingTool = writeFakeDistInstaller(
+      file = tempDir.resolve("fake-pass.sh"),
+      argsLog = argsLog,
+      stdout = """{"ok":true,"command":"native-signatures","problems":[]}""",
+      exitCode = 0,
+    )
+    val root = tempDir.resolve("dist")
+    Files.createDirectories(root)
+
+    checkNativeSignatures(tool = passingTool, root = root)
+    assertThat(argsLog.readLines()).containsExactly("native-signatures", "--dir=$root", "--format=json")
+
+    val failingTool = writeFakeDistInstaller(
+      file = tempDir.resolve("fake-fail.sh"),
+      argsLog = argsLog,
+      stdout = """{"ok":false,"command":"native-signatures","error":"1 unsigned native entries","problems":["lib/a.jar!/libfoo.dylib"]}""",
+      exitCode = 1,
+    )
+    assertThatThrownBy { checkNativeSignatures(tool = failingTool, root = root) }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessage("1 unsigned native entries")
+  }
+
+  @Test
+  fun `blockmap arguments are batched within command line length limit`() {
+    assertThat(chunkBlockMapArguments(emptyList())).isEmpty()
+
+    val files = listOf(Path.of("/tmp/a.zip"), Path.of("/tmp/b.zip"), Path.of("/tmp/c.zip"))
+    assertThat(chunkBlockMapArguments(files, maxCommandLineLength = 24_000)).containsExactly(
+      listOf("--file=/tmp/a.zip", "--file=/tmp/b.zip", "--file=/tmp/c.zip"),
+    )
+
+    // Each "--file=/tmp/X.zip" is 17 chars + 1 separator = 18 chars; 36 fits two entries, not three.
+    assertThat(chunkBlockMapArguments(files, maxCommandLineLength = 36)).containsExactly(
+      listOf("--file=/tmp/a.zip", "--file=/tmp/b.zip"),
+      listOf("--file=/tmp/c.zip"),
+    )
+
+    // A single argument longer than the limit still goes into its own batch.
+    assertThat(chunkBlockMapArguments(listOf(Path.of("/tmp/very-long-name.zip")), maxCommandLineLength = 10)).containsExactly(
+      listOf("--file=/tmp/very-long-name.zip"),
+    )
+  }
+
+  private fun writeFakeDistInstaller(file: Path, argsLog: Path, stdout: String, exitCode: Int): Path {
+    file.writeText(
+      """
+      |#!/bin/sh
+      |printf '%s\n' "$@" > "$argsLog"
+      |printf '%s\n' '$stdout'
+      |exit $exitCode
+      """.trimMargin(),
+    )
+    Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rwxr-xr-x"))
+    return file
   }
 }
