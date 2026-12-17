@@ -438,7 +438,7 @@ fn scan(xml: &str) -> (Vec<Suite>, Integrity) {
             let case = TestCase {
                 class_name: tag.attribute("classname").unwrap_or_default(),
                 name: tag.attribute("name").unwrap_or_default(),
-                suite_name: state.current.as_ref().map_or_default(|suite| suite.name.clone()),
+                suite_name: state.current.as_ref().map(|suite| suite.name.clone()).unwrap_or_default(),
                 outcome: Outcome::Passed,
                 failure: None,
                 time_seconds: tag.seconds("time"),
