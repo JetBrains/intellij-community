@@ -3,7 +3,8 @@ package org.jetbrains.uast.test.env.kotlin
 
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.platform.testFramework.core.FileComparisonFailedError
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.fail
 import java.io.File
 
 private fun String.trimTrailingWhitespacesAndAddNewlineAtEOF(): String = this.split('\n')
@@ -15,7 +16,7 @@ private fun String.trimTrailingWhitespacesAndAddNewlineAtEOF(): String = this.sp
 fun assertEqualsToFile(description: String, expected: File, actual: String) {
     if (!expected.exists()) {
         expected.writeText(actual)
-        TestCase.fail("File didn't exist. New file was created (${expected.canonicalPath}).")
+        fail("File didn't exist. New file was created (${expected.canonicalPath}).")
     }
 
     val expectedText = StringUtil.convertLineSeparators(expected.readText().trim()).trimTrailingWhitespacesAndAddNewlineAtEOF()

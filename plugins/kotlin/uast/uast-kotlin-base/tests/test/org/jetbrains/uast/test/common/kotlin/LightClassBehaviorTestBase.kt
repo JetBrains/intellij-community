@@ -28,7 +28,6 @@ import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.KeyedLazyInstance
 import com.intellij.util.ProcessingContext
-import junit.framework.TestCase
 import org.jetbrains.kotlin.asJava.toLightElements
 import org.jetbrains.kotlin.asJava.unwrapped
 import org.jetbrains.kotlin.load.java.JvmAnnotationNames
@@ -48,6 +47,7 @@ import org.jetbrains.uast.UMethod
 import org.jetbrains.uast.UParameter
 import org.jetbrains.uast.toUElement
 import org.jetbrains.uast.visitor.AbstractUastVisitor
+import org.junit.jupiter.api.Assertions
 
 // NB: Similar to [UastResolveApiFixtureTestBase], but focusing on light classes, not `resolve`
 interface LightClassBehaviorTestBase {
@@ -70,8 +70,8 @@ interface LightClassBehaviorTestBase {
             val offset = fooMethodName.textOffset
             val range = fooMethodName.textRange
 
-            TestCase.assertTrue(offset > 0)
-            TestCase.assertEquals(offset, range.startOffset)
+            Assertions.assertTrue(offset > 0)
+            Assertions.assertEquals(offset, range.startOffset)
         }
     }
 
@@ -96,18 +96,18 @@ interface LightClassBehaviorTestBase {
             val ktClass = aClass.sourcePsi as KtClassOrObject
             val ktProperty = ktClass.declarations.filterIsInstance<KtProperty>().single()
 
-            TestCase.assertNotSame(getAMethod.textOffset, setAMethod.textOffset)
+            Assertions.assertNotSame(getAMethod.textOffset, setAMethod.textOffset)
 
-            TestCase.assertTrue(getAMethod.textOffset > 0)
-            TestCase.assertNotSame(getAMethod.textOffset, ktProperty.textOffset)
-            TestCase.assertEquals(getAMethod.textOffset, ktProperty.getter?.textOffset)
-            TestCase.assertEquals(getAMethod.textOffset, getAMethod.textRange.startOffset)
+            Assertions.assertTrue(getAMethod.textOffset > 0)
+            Assertions.assertNotSame(getAMethod.textOffset, ktProperty.textOffset)
+            Assertions.assertEquals(getAMethod.textOffset, ktProperty.getter?.textOffset)
+            Assertions.assertEquals(getAMethod.textOffset, getAMethod.textRange.startOffset)
 
-            TestCase.assertTrue(setAMethod.textOffset > 0)
-            TestCase.assertNotSame(setAMethod.textOffset, ktProperty.textOffset)
-            TestCase.assertEquals(setAMethod.textOffset, ktProperty.setter?.textOffset)
-            TestCase.assertEquals(setAMethod.textOffset, setAMethod.textRange.startOffset)
-            TestCase.assertEquals("set(v) {}", setAMethod.text)
+            Assertions.assertTrue(setAMethod.textOffset > 0)
+            Assertions.assertNotSame(setAMethod.textOffset, ktProperty.textOffset)
+            Assertions.assertEquals(setAMethod.textOffset, ktProperty.setter?.textOffset)
+            Assertions.assertEquals(setAMethod.textOffset, setAMethod.textRange.startOffset)
+            Assertions.assertEquals("set(v) {}", setAMethod.text)
         }
     }
 
@@ -127,19 +127,19 @@ interface LightClassBehaviorTestBase {
             val foo = uFile.findElementByTextFromPsi<UMethod>("foo", strict = false)
                 .orFail("can't find fun foo")
             val fooMethodJavaPsiModifierList = foo.javaPsi.modifierList
-            TestCase.assertTrue(fooMethodJavaPsiModifierList.textOffset > 0)
-            TestCase.assertFalse(fooMethodJavaPsiModifierList.textRange.isEmpty)
-            TestCase.assertEquals(fooMethodJavaPsiModifierList.textOffset, fooMethodJavaPsiModifierList.textRange.startOffset)
-            TestCase.assertEquals("@MyAnnotation", fooMethodJavaPsiModifierList.text)
+            Assertions.assertTrue(fooMethodJavaPsiModifierList.textOffset > 0)
+            Assertions.assertFalse(fooMethodJavaPsiModifierList.textRange.isEmpty)
+            Assertions.assertEquals(fooMethodJavaPsiModifierList.textOffset, fooMethodJavaPsiModifierList.textRange.startOffset)
+            Assertions.assertEquals("@MyAnnotation", fooMethodJavaPsiModifierList.text)
 
             val fooMethodSourcePsiModifierList = (foo.sourcePsi as KtModifierListOwner).modifierList!!
-            TestCase.assertTrue(fooMethodSourcePsiModifierList.textOffset > 0)
-            TestCase.assertFalse(fooMethodSourcePsiModifierList.textRange.isEmpty)
-            TestCase.assertEquals(fooMethodSourcePsiModifierList.textOffset, fooMethodSourcePsiModifierList.textRange.startOffset)
-            TestCase.assertEquals("@MyAnnotation", fooMethodSourcePsiModifierList.text)
+            Assertions.assertTrue(fooMethodSourcePsiModifierList.textOffset > 0)
+            Assertions.assertFalse(fooMethodSourcePsiModifierList.textRange.isEmpty)
+            Assertions.assertEquals(fooMethodSourcePsiModifierList.textOffset, fooMethodSourcePsiModifierList.textRange.startOffset)
+            Assertions.assertEquals("@MyAnnotation", fooMethodSourcePsiModifierList.text)
 
-            TestCase.assertEquals(fooMethodJavaPsiModifierList.textOffset, fooMethodSourcePsiModifierList.textOffset)
-            TestCase.assertEquals(fooMethodJavaPsiModifierList.textRange, fooMethodSourcePsiModifierList.textRange)
+            Assertions.assertEquals(fooMethodJavaPsiModifierList.textOffset, fooMethodSourcePsiModifierList.textOffset)
+            Assertions.assertEquals(fooMethodJavaPsiModifierList.textRange, fooMethodSourcePsiModifierList.textRange)
         }
     }
 
@@ -176,7 +176,7 @@ interface LightClassBehaviorTestBase {
 
                 lightElementsBefore += lightElements
                 for (lightElement in lightElements) {
-                    TestCase.assertTrue(lightElement.isValid)
+                    Assertions.assertTrue(lightElement.isValid)
                 }
                 lightElements
             }
@@ -197,7 +197,7 @@ interface LightClassBehaviorTestBase {
 
             runReadAction {
                 for (namedElement in lightElements) {
-                    TestCase.assertFalse(namedElement.isValid)
+                    Assertions.assertFalse(namedElement.isValid)
                 }
             }
         }
@@ -205,13 +205,13 @@ interface LightClassBehaviorTestBase {
         val recreatedDeclarations = findDeclaration()
         runReadAction {
             for (namedDeclaration in recreatedDeclarations) {
-                TestCase.assertTrue(namedDeclaration.name, namedDeclaration !in declarationsBefore)
+                Assertions.assertTrue(namedDeclaration !in declarationsBefore, namedDeclaration.name)
 
                 val lightElements = namedDeclaration.toLightElements()
                 if (lightElements.isEmpty()) error("Light elements for ${namedDeclaration.name} is not found")
                 for (lightElement in lightElements) {
-                    TestCase.assertTrue(lightElement.isValid)
-                    TestCase.assertTrue(lightElement !in lightElementsBefore)
+                    Assertions.assertTrue(lightElement.isValid)
+                    Assertions.assertTrue(lightElement !in lightElementsBefore)
                 }
             }
         }
@@ -241,9 +241,9 @@ interface LightClassBehaviorTestBase {
             val lightClass = uClass.javaPsi
             val lightAnnotationBeforeModification = lightClass.modifierList?.findAnnotation(annotationQualifiedName)
 
-            TestCase.assertNotNull(
-                "Light class should have annotation in the modifier list at the start",
-                lightAnnotationBeforeModification
+            Assertions.assertNotNull(
+                lightAnnotationBeforeModification,
+                "Light class should have annotation in the modifier list at the start"
             )
 
             lightClass to lightAnnotationBeforeModification?.unwrapped as KtAnnotationEntry
@@ -257,9 +257,9 @@ interface LightClassBehaviorTestBase {
 
         runReadAction {
             val lightAnnotationAfterModification = lightClass.modifierList?.findAnnotation(annotationQualifiedName)
-            TestCase.assertNull(
-                "Light class should not have annotation in the modifier list after its removal",
-                lightAnnotationAfterModification
+            Assertions.assertNull(
+                lightAnnotationAfterModification,
+                "Light class should not have annotation in the modifier list after its removal"
             )
         }
     }
@@ -283,17 +283,17 @@ interface LightClassBehaviorTestBase {
             val getAMethod = aClass.javaPsi.findMethodsByName("getA").single() as PsiMethod
             val getAMethodModifierList = getAMethod.modifierList
 
-            TestCase.assertTrue(getAMethodModifierList.textOffset > 0)
-            TestCase.assertFalse(getAMethodModifierList.textRange.isEmpty)
-            TestCase.assertEquals(getAMethodModifierList.textOffset, getAMethodModifierList.textRange.startOffset)
-            TestCase.assertEquals("@MyAnnotation", getAMethodModifierList.text)
+            Assertions.assertTrue(getAMethodModifierList.textOffset > 0)
+            Assertions.assertFalse(getAMethodModifierList.textRange.isEmpty)
+            Assertions.assertEquals(getAMethodModifierList.textOffset, getAMethodModifierList.textRange.startOffset)
+            Assertions.assertEquals("@MyAnnotation", getAMethodModifierList.text)
 
             val ktClass = aClass.sourcePsi as KtClassOrObject
             val ktProperty = ktClass.declarations.filterIsInstance<KtProperty>().single()
             val ktPropertyAccessorModifierList = ktProperty.getter!!.modifierList!!
 
-            TestCase.assertEquals(getAMethodModifierList.textOffset, ktPropertyAccessorModifierList.textOffset)
-            TestCase.assertEquals(getAMethodModifierList.textRange, ktPropertyAccessorModifierList.textRange)
+            Assertions.assertEquals(getAMethodModifierList.textOffset, ktPropertyAccessorModifierList.textOffset)
+            Assertions.assertEquals(getAMethodModifierList.textRange, ktPropertyAccessorModifierList.textRange)
         }
     }
 
@@ -334,26 +334,26 @@ interface LightClassBehaviorTestBase {
 
             val upTo = uFile.findElementByTextFromPsi<UMethod>("upTo", strict = false)
                 .orFail("can't find fun upTo")
-            TestCase.assertTrue(upTo.javaPsi.hasModifier(JvmModifier.FINAL))
-            TestCase.assertTrue(upTo.javaPsi.containingClass!!.hasModifier(JvmModifier.FINAL))
-            TestCase.assertTrue(upTo.javaPsi.parameterList.parameters[0].annotations.any { it.isNotNull })
+            Assertions.assertTrue(upTo.javaPsi.hasModifier(JvmModifier.FINAL))
+            Assertions.assertTrue(upTo.javaPsi.containingClass!!.hasModifier(JvmModifier.FINAL))
+            Assertions.assertTrue(upTo.javaPsi.parameterList.parameters[0].annotations.any { it.isNotNull })
 
             val isFinished = uFile.findElementByTextFromPsi<UMethod>("isFinished", strict = false)
                 .orFail("can't find accessor isFinished")
-            TestCase.assertTrue(isFinished.javaPsi.hasModifier(JvmModifier.FINAL))
-            TestCase.assertTrue(isFinished.javaPsi.containingClass!!.hasModifier(JvmModifier.FINAL))
+            Assertions.assertTrue(isFinished.javaPsi.hasModifier(JvmModifier.FINAL))
+            Assertions.assertTrue(isFinished.javaPsi.containingClass!!.hasModifier(JvmModifier.FINAL))
 
             val isAtLeast = uFile.findElementByTextFromPsi<UMethod>("isAtLeast", strict = false)
                 .orFail("can't find fun isAtLeast")
-            TestCase.assertTrue(isAtLeast.javaPsi.hasModifier(JvmModifier.FINAL))
-            TestCase.assertTrue(isAtLeast.javaPsi.containingClass!!.hasModifier(JvmModifier.FINAL))
-            TestCase.assertTrue(isAtLeast.javaPsi.parameterList.parameters[0].annotations.any { it.isNotNull })
+            Assertions.assertTrue(isAtLeast.javaPsi.hasModifier(JvmModifier.FINAL))
+            Assertions.assertTrue(isAtLeast.javaPsi.containingClass!!.hasModifier(JvmModifier.FINAL))
+            Assertions.assertTrue(isAtLeast.javaPsi.parameterList.parameters[0].annotations.any { it.isNotNull })
 
             val done = uFile.findElementByTextFromPsi<UMethod>("done", strict = false)
                 .orFail("can't find fun done")
-            TestCase.assertTrue(done.javaPsi.hasModifier(JvmModifier.FINAL))
-            TestCase.assertTrue(done.javaPsi.containingClass!!.hasModifier(JvmModifier.FINAL))
-            TestCase.assertTrue(done.javaPsi.parameterList.parameters[0].annotations.any { it.isNotNull })
+            Assertions.assertTrue(done.javaPsi.hasModifier(JvmModifier.FINAL))
+            Assertions.assertTrue(done.javaPsi.containingClass!!.hasModifier(JvmModifier.FINAL))
+            Assertions.assertTrue(done.javaPsi.parameterList.parameters[0].annotations.any { it.isNotNull })
         }
     }
 
@@ -395,17 +395,17 @@ interface LightClassBehaviorTestBase {
                     visitedMethod.add(node)
 
                     val throwTypes = node.javaPsi.throwsList.referencedTypes
-                    TestCase.assertEquals(node.name, 1, throwTypes.size)
-                    TestCase.assertEquals("MyException", throwTypes.single().className)
+                    Assertions.assertEquals(1, throwTypes.size, node.name)
+                    Assertions.assertEquals("MyException", throwTypes.single().className)
 
                     return super.visitMethod(node)
                 }
             })
 
-            TestCase.assertNotNull(visitedMethod.singleOrNull { it.isConstructor })
-            TestCase.assertNotNull(visitedMethod.singleOrNull { it.name == "readSomething" })
-            TestCase.assertNotNull(visitedMethod.singleOrNull { it.name == "getFoo" })
-            TestCase.assertNotNull(visitedMethod.singleOrNull { it.name == "getBoo" })
+            Assertions.assertNotNull(visitedMethod.singleOrNull { it.isConstructor })
+            Assertions.assertNotNull(visitedMethod.singleOrNull { it.name == "readSomething" })
+            Assertions.assertNotNull(visitedMethod.singleOrNull { it.name == "getFoo" })
+            Assertions.assertNotNull(visitedMethod.singleOrNull { it.name == "getBoo" })
         }
     }
 
@@ -426,9 +426,9 @@ interface LightClassBehaviorTestBase {
                 .orFail("can't find class FooComparator")
 
             val lc = fooComparator.javaPsi
-            TestCase.assertTrue(lc.extendsList?.referenceElements?.isEmpty() == true)
-            TestCase.assertTrue(lc.implementsList?.referenceElements?.size == 1)
-            TestCase.assertEquals("java.util.Comparator<Foo>", lc.implementsList?.referenceElements?.single()?.reference?.canonicalText)
+            Assertions.assertTrue(lc.extendsList?.referenceElements?.isEmpty() == true)
+            Assertions.assertTrue(lc.implementsList?.referenceElements?.size == 1)
+            Assertions.assertEquals("java.util.Comparator<Foo>", lc.implementsList?.referenceElements?.single()?.reference?.canonicalText)
         }
     }
 
@@ -457,7 +457,7 @@ interface LightClassBehaviorTestBase {
             val mtd = sub.methods.find { it.name == "parseResult" }
                 .orFail("can't find method parseResult")
 
-            TestCase.assertEquals("java.lang.Boolean", mtd.returnType?.canonicalText)
+            Assertions.assertEquals("java.lang.Boolean", mtd.returnType?.canonicalText)
         }
     }
 
@@ -470,9 +470,9 @@ interface LightClassBehaviorTestBase {
             }
         }
 
-        TestCase.assertEquals(1 + (1.takeIf { nullabilityAnnotation != null } ?: 0), psiType.annotations.size)
+        Assertions.assertEquals(1 + (1.takeIf { nullabilityAnnotation != null } ?: 0), psiType.annotations.size)
         val annotation = annotations.minus(listOfNotNull(nullabilityAnnotation)).single()
-        TestCase.assertEquals(fqName, annotation.qualifiedName)
+        Assertions.assertEquals(fqName, annotation.qualifiedName)
     }
 
     fun checkAnnotationOnPsiType(myFixture: JavaCodeInsightTestFixture) {
@@ -504,7 +504,7 @@ interface LightClassBehaviorTestBase {
                 .orFail("can't find fun test")
             val lightMethod = test.javaPsi
 
-            TestCase.assertNotNull(lightMethod.returnType)
+            Assertions.assertNotNull(lightMethod.returnType)
             checkPsiType(lightMethod.returnType!!)
 
             lightMethod.parameterList.parameters.forEach { psiParameter ->
@@ -539,7 +539,7 @@ interface LightClassBehaviorTestBase {
                 (psiType as? PsiClassType)?.parameters?.get(0)
                     ?: (psiType as? PsiArrayType)?.componentType
 
-            TestCase.assertNotNull(lightMethod.returnType)
+            Assertions.assertNotNull(lightMethod.returnType)
             checkPsiType(firstTypeArgument(lightMethod.returnType)!!)
 
             lightMethod.parameterList.parameters.forEach { psiParameter ->
@@ -569,7 +569,7 @@ interface LightClassBehaviorTestBase {
                 .orFail("can't find class FrameData")
             val ctor = cls.javaPsi.constructors.single()
             val states = ctor.parameterList.parameters.last()
-            TestCase.assertEquals("java.util.List<StateInfo>", states.type.canonicalText)
+            Assertions.assertEquals("java.util.List<StateInfo>", states.type.canonicalText)
         }
     }
 
@@ -630,7 +630,7 @@ interface LightClassBehaviorTestBase {
 
                     val t = lc.type.canonicalText
                     if (t.contains("Map")) {
-                        TestCase.assertEquals("java.util.Map<PowerCategory,? extends PowerCategoryDisplayLevel>", t)
+                        Assertions.assertEquals("java.util.Map<PowerCategory,? extends PowerCategoryDisplayLevel>", t)
                     }
 
                     return super.visitParameter(node)
@@ -660,12 +660,12 @@ interface LightClassBehaviorTestBase {
             val fld = uFile.findElementByTextFromPsi<UField>("mCallbacks", strict = false)
                 .orFail("can't find var mCallbacks")
             val mCallbacks = fld.javaPsi as? PsiField
-            TestCase.assertEquals("java.util.List<? extends RoomDatabase.Callback>", mCallbacks?.type?.canonicalText)
+            Assertions.assertEquals("java.util.List<? extends RoomDatabase.Callback>", mCallbacks?.type?.canonicalText)
 
             val top = uFile.findElementByTextFromPsi<UField>("sum", strict = false)
                 .orFail("can't find val sum")
             val sum = top.javaPsi as? PsiField
-            TestCase.assertEquals("kotlin.jvm.functions.Function1<java.lang.Integer,java.lang.Integer>", sum?.type?.canonicalText)
+            Assertions.assertEquals("kotlin.jvm.functions.Function1<java.lang.Integer,java.lang.Integer>", sum?.type?.canonicalText)
         }
     }
 
@@ -703,14 +703,14 @@ interface LightClassBehaviorTestBase {
                 .orFail("can't find AbstractAlarm")
             val builder = abstractAlarm.innerClasses.find { it.name == "Builder" }
                 .orFail("can't find AbstractAlarm.Builder")
-            TestCase.assertEquals(2, builder.javaPsi.typeParameters.size)
+            Assertions.assertEquals(2, builder.javaPsi.typeParameters.size)
             val self = builder.javaPsi.typeParameters[0]
-            TestCase.assertEquals(
+            Assertions.assertEquals(
                 "AbstractAlarm.Builder<Self,Built>",
                 self.bounds.joinToString { (it as? PsiType)?.canonicalText ?: "??" }
             )
             val built = builder.javaPsi.typeParameters[1]
-            TestCase.assertEquals(
+            Assertions.assertEquals(
                 "AbstractAlarm<Built,Self>",
                 built.bounds.joinToString { (it as? PsiType)?.canonicalText ?: "??" }
             )
@@ -742,7 +742,7 @@ interface LightClassBehaviorTestBase {
                 .orFail("can't convert to UClass")
             val lc = klass.uAnnotations.single().javaPsi!!
             val intValues = (lc.findAttributeValue("value") as? PsiArrayInitializerMemberValue)?.initializers
-            TestCase.assertEquals(
+            Assertions.assertEquals(
                 "[1, 2]",
                 intValues?.joinToString(separator = ", ", prefix = "[", postfix = "]") { annoValue ->
                     (annoValue as? PsiLiteralExpression)?.value?.toString() ?: annoValue.text
@@ -750,7 +750,7 @@ interface LightClassBehaviorTestBase {
             )
 
             val flagValue = (lc.findAttributeValue("flag") as? PsiLiteralExpression)?.value
-            TestCase.assertEquals("false", flagValue?.toString())
+            Assertions.assertEquals("false", flagValue?.toString())
         }
     }
 
@@ -789,7 +789,7 @@ interface LightClassBehaviorTestBase {
                 .orFail("can't convert to UMethod")
             val lc = foo.uAnnotations.single().javaPsi!!
             val annos = (lc.findAttributeValue("allowlistAnnotations") as? PsiArrayInitializerMemberValue)?.initializers
-            TestCase.assertEquals(
+            Assertions.assertEquals(
                 "[KAllowlist]",
                 annos?.joinToString(separator = ", ", prefix = "[", postfix = "]") { annoValue ->
                     (annoValue as? PsiClassObjectAccessExpression)?.type?.canonicalText ?: annoValue.text
@@ -797,7 +797,7 @@ interface LightClassBehaviorTestBase {
             )
 
             val flagValue = (lc.findAttributeValue("allowedInTestonlyTargets") as? PsiLiteralExpression)?.value
-            TestCase.assertEquals("false", flagValue?.toString())
+            Assertions.assertEquals("false", flagValue?.toString())
         }
     }
 
@@ -831,10 +831,10 @@ interface LightClassBehaviorTestBase {
                 ?: error("expected the only one annotation")
             val annotationMemberValue =
                 annotation.findDeclaredAttributeValue("name") as? PsiLiteralValue ?: error("expected PsiLiteralValue annotation")
-            TestCase.assertEquals("aName", annotationMemberValue.value)
+            Assertions.assertEquals("aName", annotationMemberValue.value)
             val references = annotationMemberValue.references
-            TestCase.assertEquals(1, references.size)
-            TestCase.assertTrue(references[0].resolve() != null)
+            Assertions.assertEquals(1, references.size)
+            Assertions.assertTrue(references[0].resolve() != null)
         }
     }
 
@@ -883,13 +883,13 @@ interface LightClassBehaviorTestBase {
             val aContainingFile = aClass.javaPsi.containingFile
             val bContainingFile = bClass.javaPsi.containingFile
             val fooContainingFile = fooFunction.javaPsi.containingFile
-            TestCase.assertFalse(aContainingFile is KtFile)
-            TestCase.assertFalse(bContainingFile is KtFile)
-            TestCase.assertFalse(fooContainingFile is KtFile)
-            TestCase.assertFalse("different instances of fakeFile are expected", aContainingFile === bContainingFile)
-            TestCase.assertFalse("different instances of fakeFile are expected", aContainingFile === fooContainingFile)
-            TestCase.assertTrue("fakeFiles should be equal to each other", aContainingFile == bContainingFile)
-            TestCase.assertTrue("fakeFiles should be equal to each other", aContainingFile == fooContainingFile)
+            Assertions.assertFalse(aContainingFile is KtFile)
+            Assertions.assertFalse(bContainingFile is KtFile)
+            Assertions.assertFalse(fooContainingFile is KtFile)
+            Assertions.assertFalse(aContainingFile === bContainingFile, "different instances of fakeFile are expected")
+            Assertions.assertFalse(aContainingFile === fooContainingFile, "different instances of fakeFile are expected")
+            Assertions.assertTrue(aContainingFile == bContainingFile, "fakeFiles should be equal to each other")
+            Assertions.assertTrue(aContainingFile == fooContainingFile, "fakeFiles should be equal to each other")
         }
     }
 
@@ -921,10 +921,10 @@ interface LightClassBehaviorTestBase {
             val bClass = uFile2.findElementByTextFromPsi<UClass>("buzz", strict = false).orFail("can't find function buzz")
             val aContainingFile = aClass.javaPsi.containingFile
             val bContainingFile = bClass.javaPsi.containingFile
-            TestCase.assertFalse(aContainingFile is KtFile)
-            TestCase.assertFalse(bContainingFile is KtFile)
-            TestCase.assertFalse("different instances of fakeFile are expected", aContainingFile === bContainingFile)
-            TestCase.assertTrue("fakeFiles should be equal to each other", aContainingFile == bContainingFile)
+            Assertions.assertFalse(aContainingFile is KtFile)
+            Assertions.assertFalse(bContainingFile is KtFile)
+            Assertions.assertFalse(aContainingFile === bContainingFile, "different instances of fakeFile are expected")
+            Assertions.assertTrue(aContainingFile == bContainingFile, "fakeFiles should be equal to each other")
         }
     }
 

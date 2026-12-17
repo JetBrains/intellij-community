@@ -24,17 +24,12 @@ import com.intellij.psi.PsiParameter
 import com.intellij.psi.PsiType
 import com.intellij.psi.PsiTypes
 import com.intellij.psi.impl.source.PsiClassReferenceType
-import com.intellij.testFramework.UsefulTestCase
 import com.intellij.testFramework.assertInstanceOf
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
-import junit.framework.TestCase
 import org.intellij.lang.annotations.Language
 import org.jetbrains.kotlin.builtins.StandardNames.ENUM_VALUES
 import org.jetbrains.kotlin.builtins.StandardNames.ENUM_VALUE_OF
 import org.jetbrains.kotlin.idea.base.test.JUnit4Assertions.assertSameElements
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCaseBase
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCaseBase.assertContainsElements
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCaseBase.assertDoesntContain
 import org.jetbrains.kotlin.idea.test.MockLibraryFacility
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.util.OperatorNameConventions
@@ -79,6 +74,7 @@ import org.jetbrains.uast.toUElementOfType
 import org.jetbrains.uast.tryResolve
 import org.jetbrains.uast.util.isConstructorCall
 import org.jetbrains.uast.visitor.AbstractUastVisitor
+import org.junit.jupiter.api.Assertions
 import java.io.File
 import kotlin.test.assertEquals
 
@@ -95,14 +91,14 @@ interface UastResolveApiFixtureTestBase {
         runReadAction {
             val refs = file.findUElementByTextFromPsi<UQualifiedReferenceExpression>("s.toUpperCase()")
             val receiver = refs.receiver
-            TestCase.assertEquals(CommonClassNames.JAVA_LANG_STRING, (receiver.getExpressionType() as PsiClassType).resolve()!!.qualifiedName!!)
+            Assertions.assertEquals(CommonClassNames.JAVA_LANG_STRING, (receiver.getExpressionType() as PsiClassType).resolve()!!.qualifiedName!!)
             val resolve = (receiver as UReferenceExpression).resolve()
 
             val variable = file.findUElementByTextFromPsi<UVariable>("val s = \"abc\"")
-            TestCase.assertEquals(resolve, variable.javaPsi)
-            TestCase.assertTrue(
-                "resolved expression $resolve should be equivalent to ${variable.sourcePsi}",
-                PsiManager.getInstance(project).areElementsEquivalent(resolve, variable.sourcePsi)
+            Assertions.assertEquals(resolve, variable.javaPsi)
+            Assertions.assertTrue(
+                PsiManager.getInstance(project).areElementsEquivalent(resolve, variable.sourcePsi),
+                "resolved expression $resolve should be equivalent to ${variable.sourcePsi}"
             )
         }
     }
@@ -173,11 +169,11 @@ interface UastResolveApiFixtureTestBase {
                 "fun foo(a: Int, b: Int): Int = TODO()"
             )
 
-            TestCase.assertEquals(PsiTypes.intType(), functionCall.getExpressionType())
+            Assertions.assertEquals(PsiTypes.intType(), functionCall.getExpressionType())
 
             val firstArgument = main.findElementByText<UElement>("1")
             val firstParameter = functionCall.getArgumentForParameter(0)
-            TestCase.assertEquals(firstArgument, firstParameter)
+            Assertions.assertEquals(firstArgument, firstParameter)
         }
     }
 
@@ -211,7 +207,7 @@ interface UastResolveApiFixtureTestBase {
                 "void print(java.lang.Object)"
             )
 
-            TestCase.assertEquals("kotlin.Unit", functionCall.getExpressionType()?.canonicalText)
+            Assertions.assertEquals("kotlin.Unit", functionCall.getExpressionType()?.canonicalText)
         }
     }
 
@@ -260,7 +256,7 @@ interface UastResolveApiFixtureTestBase {
                 "public void setParameter(String name, String value){}"
             )
 
-            TestCase.assertEquals(PsiTypes.voidType(), functionCall.getExpressionType())
+            Assertions.assertEquals(PsiTypes.voidType(), functionCall.getExpressionType())
         }
     }
 
@@ -286,14 +282,14 @@ interface UastResolveApiFixtureTestBase {
             val main = myFixture.file.toUElement()!!.findElementByTextFromPsi<UElement>("foo").getContainingUMethod()!!
             (main.findElementByText<UElement>("foo = \"java superclass setter\"") as UBinaryExpression).leftOperand.let { it as UReferenceExpression }.let { assignment ->
                     val resolvedDeclaration = assignment.resolve()
-                    KotlinLightCodeInsightFixtureTestCaseBase.assertEquals(
+                    Assertions.assertEquals(
                         "native void setFoo(@org.jetbrains.annotations.Nls String s);",
                         resolvedDeclaration?.text
                     )
                 }
             (main.findElementByText<UElement>("this.foo = \"java superclass qualified setter\"") as UBinaryExpression).leftOperand.let { it as UReferenceExpression }.let { assignment ->
                     val resolvedDeclaration = assignment.resolve()
-                    KotlinLightCodeInsightFixtureTestCaseBase.assertEquals(
+                    Assertions.assertEquals(
                         "native void setFoo(@org.jetbrains.annotations.Nls String s);",
                         resolvedDeclaration?.text
                     )
@@ -334,7 +330,7 @@ interface UastResolveApiFixtureTestBase {
                 "fun foo(a: Int, b: Int): Int = TODO()"
             )
             assertDoesntContain(resolvedDeclarationsStrings, "fun foo(string: String) = TODO()")
-            TestCase.assertEquals(PsiTypes.intType(), functionCall.getExpressionType())
+            Assertions.assertEquals(PsiTypes.intType(), functionCall.getExpressionType())
         }
     }
 
@@ -379,7 +375,7 @@ interface UastResolveApiFixtureTestBase {
                 main.findElementByText<UElement>("foo$i").uastParent as UCallExpression
             }
 
-            UsefulTestCase.assertSameElements(
+            assertSameElements(
                 functionCalls
                     .map { it.resolve()?.text ?: "<null>" },
                 "fun foo1(vararg args: Int) = TODO()",
@@ -422,7 +418,7 @@ interface UastResolveApiFixtureTestBase {
                 "fun MyClass(string: String): MyClass = MyClass(1)"
             )
             assertDoesntContain(resolvedDeclarationsStrings, "fun foo(): Int = TODO()")
-            TestCase.assertEquals(PsiType.getTypeByName("MyClass", project, file.resolveScope), functionCall.getExpressionType())
+            Assertions.assertEquals(PsiType.getTypeByName("MyClass", project, file.resolveScope), functionCall.getExpressionType())
         }
     }
 
@@ -456,7 +452,7 @@ interface UastResolveApiFixtureTestBase {
                 "operator fun invoke(i1: Int, i2: Int): Int = TODO()",
                 "operator fun invoke(i1: Int, i2: Int, i3: Int): Int = TODO()"
             )
-            TestCase.assertEquals(PsiTypes.intType(), functionCall.getExpressionType())
+            Assertions.assertEquals(PsiTypes.intType(), functionCall.getExpressionType())
         }
     }
 
@@ -487,7 +483,7 @@ interface UastResolveApiFixtureTestBase {
                 resolvedDeclarationsStrings,
                 "@JvmOverloads\n                    fun foo(i1: Int = 1, i2: Int = 2): Int = TODO()"
             )
-            TestCase.assertEquals(PsiTypes.intType(), functionCall.getExpressionType())
+            Assertions.assertEquals(PsiTypes.intType(), functionCall.getExpressionType())
         }
     }
 
@@ -514,22 +510,22 @@ interface UastResolveApiFixtureTestBase {
                 object : AbstractUastVisitor() {
                     override fun visitCallExpression(node: UCallExpression): Boolean {
                         val resolved = node.resolve()
-                        TestCase.assertNotNull(resolved)
-                        TestCase.assertTrue(resolved!!.isConstructor)
+                        Assertions.assertNotNull(resolved)
+                        Assertions.assertTrue(resolved!!.isConstructor)
 
                         val resolvedViaReference = node.classReference?.resolve()
-                        TestCase.assertNotNull(resolvedViaReference)
-                        TestCase.assertTrue(resolvedViaReference is PsiClass)
-                        TestCase.assertTrue((resolvedViaReference as PsiClass).name?.startsWith("LocalClass") == true)
+                        Assertions.assertNotNull(resolvedViaReference)
+                        Assertions.assertTrue(resolvedViaReference is PsiClass)
+                        Assertions.assertTrue((resolvedViaReference as PsiClass).name?.startsWith("LocalClass") == true)
 
                         // KTIJ-17870
                         val type = node.getExpressionType()
-                        TestCase.assertTrue(type is PsiClassType)
-                        TestCase.assertTrue((type as PsiClassType).name.startsWith("LocalClass"))
+                        Assertions.assertTrue(type is PsiClassType)
+                        Assertions.assertTrue((type as PsiClassType).name.startsWith("LocalClass"))
                         val resolvedFromType = type.resolve()
-                        TestCase.assertNotNull(resolvedFromType)
-                        TestCase.assertTrue(resolvedFromType is PsiClass)
-                        TestCase.assertTrue((resolvedFromType as PsiClass).name?.startsWith("LocalClass") == true)
+                        Assertions.assertNotNull(resolvedFromType)
+                        Assertions.assertTrue(resolvedFromType is PsiClass)
+                        Assertions.assertTrue((resolvedFromType as PsiClass).name?.startsWith("LocalClass") == true)
 
                         return super.visitCallExpression(node)
                     }
@@ -554,7 +550,7 @@ interface UastResolveApiFixtureTestBase {
                 .orFail("cant convert to UCallExpression")
             val resolved = uCallExpression.resolve()
                 .orFail("cant resolve from $uCallExpression")
-            TestCase.assertEquals("bar", resolved.name)
+            Assertions.assertEquals("bar", resolved.name)
         }
     }
 
@@ -573,7 +569,7 @@ interface UastResolveApiFixtureTestBase {
                 .orFail("cant convert to USimpleNameReferenceExpression")
             val resolved = j.resolve() as? KtProperty
             // With @JvmName("getJavaClass") on getter
-            TestCase.assertEquals("java", resolved?.name)
+            Assertions.assertEquals("java", resolved?.name)
         }
     }
 
@@ -593,8 +589,8 @@ interface UastResolveApiFixtureTestBase {
                 .orFail("cant convert to UCallExpression")
             val resolved = uCallExpression.resolve()
                 .orFail("cant resolve from $uCallExpression")
-            TestCase.assertTrue("Not resolved to local class default constructor", resolved.isConstructor)
-            TestCase.assertEquals("LocalClass", resolved.name)
+            Assertions.assertTrue(resolved.isConstructor, "Not resolved to local class default constructor")
+            Assertions.assertEquals("LocalClass", resolved.name)
         }
     }
 
@@ -615,10 +611,10 @@ interface UastResolveApiFixtureTestBase {
                 .orFail("cant convert to UCallExpression")
             // KTIJ-21555
             val notResolved = uCallExpression.resolve()
-            TestCase.assertNull(notResolved)
+            Assertions.assertNull(notResolved)
             val resolved = uCallExpression.classReference?.resolve() as? PsiClass
-            TestCase.assertNotNull(resolved)
-            TestCase.assertEquals("JavaClass", resolved!!.name)
+            Assertions.assertNotNull(resolved)
+            Assertions.assertEquals("JavaClass", resolved!!.name)
         }
     }
 
@@ -636,8 +632,8 @@ interface UastResolveApiFixtureTestBase {
                 .orFail("cant convert to UCallExpression")
             val resolved = uCallExpression.resolve()
                 .orFail("cant resolve from $uCallExpression")
-            TestCase.assertTrue("Not resolved to Kotlin class default constructor", resolved.isConstructor)
-            TestCase.assertEquals("KotlinClass", resolved.name)
+            Assertions.assertTrue(resolved.isConstructor, "Not resolved to Kotlin class default constructor")
+            Assertions.assertEquals("KotlinClass", resolved.name)
         }
     }
 
@@ -658,7 +654,7 @@ interface UastResolveApiFixtureTestBase {
             val o = myFixture.file.toUElement()!!.findElementByTextFromPsi<UObjectLiteralExpression>("object : JavaClass() { }")
             val resolved = (o.classReference?.resolve() as? PsiClass)
                 .orFail("cant resolve Java class as a super type of an anonymous object")
-            TestCase.assertEquals("JavaClass", resolved.name)
+            Assertions.assertEquals("JavaClass", resolved.name)
         }
     }
 
@@ -674,7 +670,7 @@ interface UastResolveApiFixtureTestBase {
             val compiledAnnotationParameter = myFixture.file.toUElement()!!.findElementByTextFromPsi<USimpleNameReferenceExpression>("message")
             val resolved = (compiledAnnotationParameter.resolve() as? PsiMethod)
                 .orFail("cant resolve annotation parameter")
-            TestCase.assertEquals("message", resolved.name)
+            Assertions.assertEquals("message", resolved.name)
         }
     }
 
@@ -696,10 +692,10 @@ interface UastResolveApiFixtureTestBase {
         runReadAction {
             val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
                 .orFail("cant convert to UCallExpression")
-            TestCase.assertEquals("it", (uCallExpression.receiver as? USimpleNameReferenceExpression)?.identifier)
+            Assertions.assertEquals("it", (uCallExpression.receiver as? USimpleNameReferenceExpression)?.identifier)
             val resolved = (uCallExpression.receiver?.tryResolve() as? PsiParameter)
                 .orFail("cant resolve explicit lambda parameter")
-            TestCase.assertEquals("it", resolved.name)
+            Assertions.assertEquals("it", resolved.name)
         }
     }
 
@@ -719,16 +715,16 @@ interface UastResolveApiFixtureTestBase {
         runReadAction {
             val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
                 .orFail("cant convert to UCallExpression")
-            TestCase.assertEquals("it", (uCallExpression.receiver as? USimpleNameReferenceExpression)?.identifier)
+            Assertions.assertEquals("it", (uCallExpression.receiver as? USimpleNameReferenceExpression)?.identifier)
             // No source for implicit lambda parameter. Expect to be resolved to fake PsiParameter used inside ULambdaExpression
             val resolved = (uCallExpression.receiver?.tryResolve() as? PsiParameter)
                 .orFail("cant resolve implicit lambda parameter")
-            TestCase.assertEquals("it", resolved.name)
+            Assertions.assertEquals("it", resolved.name)
 
             // Inspired by https://issuetracker.google.com/issues/298483892
             val uParameter = resolved.toUElementOfType<UParameter>()
-            TestCase.assertNotNull(uParameter)
-            TestCase.assertEquals(resolved.name, uParameter!!.name)
+            Assertions.assertNotNull(uParameter)
+            Assertions.assertEquals(resolved.name, uParameter!!.name)
         }
     }
 
@@ -766,11 +762,11 @@ interface UastResolveApiFixtureTestBase {
             val assign = myFixture.file.findUElementByTextFromPsi<UBinaryExpression>("x = it", strict = false)
                 .orFail("cant convert to UBinaryExpression")
             val ref = assign.rightOperand as USimpleNameReferenceExpression
-            TestCase.assertEquals("it", ref.identifier)
+            Assertions.assertEquals("it", ref.identifier)
             // No source for implicit lambda parameter. Expect to be resolved to fake PsiParameter used inside ULambdaExpression
             val resolved = (ref.resolve() as? PsiParameter)
                 .orFail("cant resolve implicit lambda parameter")
-            TestCase.assertEquals("it", resolved.name)
+            Assertions.assertEquals("it", resolved.name)
         }
     }
 
@@ -807,7 +803,7 @@ interface UastResolveApiFixtureTestBase {
                 .orFail("cant convert to UReferenceExpression")
             val resolved = (ref.resolve() as? PsiParameter)
                 .orFail("cant resolve lambda parameter")
-            TestCase.assertFalse(resolved.annotations.any { it.isNullnessAnnotation })
+            Assertions.assertFalse(resolved.annotations.any { it.isNullnessAnnotation })
         }
     }
 
@@ -833,11 +829,11 @@ interface UastResolveApiFixtureTestBase {
                 .orFail("cant convert to UCallExpression")
             val resolved = uCallExpression.resolve()
                 .orFail("cant resolve from $uCallExpression")
-            TestCase.assertEquals("bar", resolved.name)
+            Assertions.assertEquals("bar", resolved.name)
 
-            TestCase.assertEquals(2, resolved.annotations.size)
-            TestCase.assertTrue(resolved.hasAnnotation("MyAnnotation"))
-            TestCase.assertTrue(resolved.hasAnnotation("kotlin.jvm.JvmSynthetic"))
+            Assertions.assertEquals(2, resolved.annotations.size)
+            Assertions.assertTrue(resolved.hasAnnotation("MyAnnotation"))
+            Assertions.assertTrue(resolved.hasAnnotation("kotlin.jvm.JvmSynthetic"))
         }
     }
 
@@ -858,32 +854,32 @@ interface UastResolveApiFixtureTestBase {
             // https://issuetracker.google.com/221280939 (null default value)
             val getOrDefaultExt = uFile.findElementByTextFromPsi<UCallExpression>("getOrDefault(\"a\", null)", strict = false)
                 .orFail("cant convert to UCallExpression")
-            TestCase.assertEquals(2, getOrDefaultExt.valueArgumentCount)
-            TestCase.assertEquals("a", getOrDefaultExt.valueArguments[0].evaluate())
-            TestCase.assertEquals(null, getOrDefaultExt.valueArguments[1].evaluate())
+            Assertions.assertEquals(2, getOrDefaultExt.valueArgumentCount)
+            Assertions.assertEquals("a", getOrDefaultExt.valueArguments[0].evaluate())
+            Assertions.assertEquals(null, getOrDefaultExt.valueArguments[1].evaluate())
             val getOrDefaultExtResolved = getOrDefaultExt.resolve()
                 .orFail("cant resolve from $getOrDefaultExt")
-            TestCase.assertEquals("getOrDefault", getOrDefaultExtResolved.name)
-            TestCase.assertEquals("CollectionsJDK8Kt", getOrDefaultExtResolved.containingClass?.name)
+            Assertions.assertEquals("getOrDefault", getOrDefaultExtResolved.name)
+            Assertions.assertEquals("CollectionsJDK8Kt", getOrDefaultExtResolved.containingClass?.name)
 
             val getOrDefault = uFile.findElementByTextFromPsi<UCallExpression>("getOrDefault(\"a\", \"b\")", strict = false)
                 .orFail("cant convert to UCallExpression")
-            TestCase.assertEquals(2, getOrDefault.valueArgumentCount)
-            TestCase.assertEquals("a", getOrDefault.valueArguments[0].evaluate())
-            TestCase.assertEquals("b", getOrDefault.valueArguments[1].evaluate())
+            Assertions.assertEquals(2, getOrDefault.valueArgumentCount)
+            Assertions.assertEquals("a", getOrDefault.valueArguments[0].evaluate())
+            Assertions.assertEquals("b", getOrDefault.valueArguments[1].evaluate())
             val getOrDefaultResolved = getOrDefault.resolve()
                 .orFail("cant resolve from $getOrDefault")
-            TestCase.assertTrue(getOrDefaultResolved is PsiCompiledElement)
-            TestCase.assertEquals("getOrDefault", getOrDefaultResolved.name)
-            TestCase.assertEquals("Map", getOrDefaultResolved.containingClass?.name)
+            Assertions.assertTrue(getOrDefaultResolved is PsiCompiledElement)
+            Assertions.assertEquals("getOrDefault", getOrDefaultResolved.name)
+            Assertions.assertEquals("Map", getOrDefaultResolved.containingClass?.name)
 
             val remove = uFile.findElementByTextFromPsi<UCallExpression>("remove", strict = false)
                 .orFail("cant convert to UCallExpression")
             val removeResolved = remove.resolve()
                 .orFail("cant resolve from $remove")
-            TestCase.assertTrue(removeResolved is PsiCompiledElement)
-            TestCase.assertEquals("remove", removeResolved.name)
-            TestCase.assertEquals("Map", removeResolved.containingClass?.name)
+            Assertions.assertTrue(removeResolved is PsiCompiledElement)
+            Assertions.assertEquals("remove", removeResolved.name)
+            Assertions.assertEquals("Map", removeResolved.containingClass?.name)
         }
     }
 
@@ -902,8 +898,8 @@ interface UastResolveApiFixtureTestBase {
                 .orFail("cant convert to UCallExpression")
             val resolved = uCallExpression.resolve()
                 .orFail("cant resolve from $uCallExpression")
-            TestCase.assertEquals("add", resolved.name)
-            TestCase.assertEquals("ListIterator", resolved.containingClass?.name)
+            Assertions.assertEquals("add", resolved.name)
+            Assertions.assertEquals("ListIterator", resolved.containingClass?.name)
         }
     }
 
@@ -926,35 +922,35 @@ interface UastResolveApiFixtureTestBase {
                 .orFail("cant convert to UCallExpression")
             val withDefaultCapitalizeResolved = withDefaultCapitalize.resolve()
                 .orFail("cant resolve from $withDefaultCapitalize")
-            TestCase.assertEquals("capitalize", withDefaultCapitalizeResolved.name)
-            TestCase.assertEquals(1, withDefaultCapitalizeResolved.parameterList.parametersCount)
-            TestCase.assertEquals("java.lang.String", withDefaultCapitalizeResolved.parameterList.parameters[0].type.canonicalText)
+            Assertions.assertEquals("capitalize", withDefaultCapitalizeResolved.name)
+            Assertions.assertEquals(1, withDefaultCapitalizeResolved.parameterList.parametersCount)
+            Assertions.assertEquals("java.lang.String", withDefaultCapitalizeResolved.parameterList.parameters[0].type.canonicalText)
 
             val withoutDefaultCapitalize = uFile.findElementByTextFromPsi<UCallExpression>("capitalize(Locale.US)", strict = false)
                 .orFail("cant convert to UCallExpression")
             val withoutDefaultCapitalizeResolved = withoutDefaultCapitalize.resolve()
                 .orFail("cant resolve from $withoutDefaultCapitalize")
-            TestCase.assertEquals("capitalize", withoutDefaultCapitalizeResolved.name)
-            TestCase.assertEquals(2, withoutDefaultCapitalizeResolved.parameterList.parametersCount)
-            TestCase.assertEquals("java.lang.String", withoutDefaultCapitalizeResolved.parameterList.parameters[0].type.canonicalText)
-            TestCase.assertEquals("java.util.Locale", withoutDefaultCapitalizeResolved.parameterList.parameters[1].type.canonicalText)
+            Assertions.assertEquals("capitalize", withoutDefaultCapitalizeResolved.name)
+            Assertions.assertEquals(2, withoutDefaultCapitalizeResolved.parameterList.parametersCount)
+            Assertions.assertEquals("java.lang.String", withoutDefaultCapitalizeResolved.parameterList.parameters[0].type.canonicalText)
+            Assertions.assertEquals("java.util.Locale", withoutDefaultCapitalizeResolved.parameterList.parameters[1].type.canonicalText)
 
             val withDefaultUpperCase = uFile.findElementByTextFromPsi<UCallExpression>("toUpperCase()", strict = false)
                 .orFail("cant convert to UCallExpression")
             val withDefaultUpperCaseResolved = withDefaultUpperCase.resolve()
                 .orFail("cant resolve from $withDefaultUpperCase")
-            TestCase.assertEquals("toUpperCase", withDefaultUpperCaseResolved.name)
-            TestCase.assertEquals(1, withDefaultUpperCaseResolved.parameterList.parametersCount)
-            TestCase.assertEquals("java.lang.String", withDefaultUpperCaseResolved.parameterList.parameters[0].type.canonicalText)
+            Assertions.assertEquals("toUpperCase", withDefaultUpperCaseResolved.name)
+            Assertions.assertEquals(1, withDefaultUpperCaseResolved.parameterList.parametersCount)
+            Assertions.assertEquals("java.lang.String", withDefaultUpperCaseResolved.parameterList.parameters[0].type.canonicalText)
 
             val withoutDefaultUpperCase = uFile.findElementByTextFromPsi<UCallExpression>("toUpperCase(Locale.US)", strict = false)
                 .orFail("cant convert to UCallExpression")
             val withoutDefaultUpperCaseResolved = withoutDefaultUpperCase.resolve()
                 .orFail("cant resolve from $withoutDefaultUpperCase")
-            TestCase.assertEquals("toUpperCase", withoutDefaultUpperCaseResolved.name)
-            TestCase.assertEquals(2, withoutDefaultUpperCaseResolved.parameterList.parametersCount)
-            TestCase.assertEquals("java.lang.String", withoutDefaultUpperCaseResolved.parameterList.parameters[0].type.canonicalText)
-            TestCase.assertEquals("java.util.Locale", withoutDefaultUpperCaseResolved.parameterList.parameters[1].type.canonicalText)
+            Assertions.assertEquals("toUpperCase", withoutDefaultUpperCaseResolved.name)
+            Assertions.assertEquals(2, withoutDefaultUpperCaseResolved.parameterList.parametersCount)
+            Assertions.assertEquals("java.lang.String", withoutDefaultUpperCaseResolved.parameterList.parameters[0].type.canonicalText)
+            Assertions.assertEquals("java.util.Locale", withoutDefaultUpperCaseResolved.parameterList.parameters[1].type.canonicalText)
         }
     }
 
@@ -982,11 +978,11 @@ interface UastResolveApiFixtureTestBase {
             resolved.parameters.forEachIndexed { index, _ ->
                 val arg = uCallExpression.getArgumentForParameter(index)
                 if (index == 0) {
-                    TestCase.assertNotNull("Value parameter ch of function boo", arg)
-                    TestCase.assertEquals('x', arg?.evaluate())
+                    Assertions.assertNotNull(arg, "Value parameter ch of function boo")
+                    Assertions.assertEquals('x', arg?.evaluate())
                 } else {
                     // 2nd parameter has a default value, and is not passed.
-                    TestCase.assertNull(arg)
+                    Assertions.assertNull(arg)
                 }
             }
         }
@@ -1018,12 +1014,12 @@ interface UastResolveApiFixtureTestBase {
                 val arg = uCallExpression.getArgumentForParameter(index)
                 if (index == 0) {
                     // Extension receiver parameter
-                    TestCase.assertNotNull("Extension receiver parameter", arg)
-                    TestCase.assertEquals("foo", (arg as? USimpleNameReferenceExpression)?.identifier)
+                    Assertions.assertNotNull(arg, "Extension receiver parameter")
+                    Assertions.assertEquals("foo", (arg as? USimpleNameReferenceExpression)?.identifier)
                 } else {
                     // one and only parameter becomes 2nd parameter in JVM bytecode.
-                    TestCase.assertNotNull("Value parameter ch of function boo", arg)
-                    TestCase.assertEquals('x', arg?.evaluate())
+                    Assertions.assertNotNull(arg, "Value parameter ch of function boo")
+                    Assertions.assertEquals('x', arg?.evaluate())
                 }
             }
         }
@@ -1052,8 +1048,8 @@ interface UastResolveApiFixtureTestBase {
 
             resolved.parameters.forEachIndexed { index, _ ->
                 val arg = uCallExpression.getArgumentForParameter(index)
-                TestCase.assertNotNull("vararg chars of function boo", arg)
-                TestCase.assertTrue(arg is UExpressionList)
+                Assertions.assertNotNull(arg, "vararg chars of function boo")
+                Assertions.assertTrue(arg is UExpressionList)
                 val varargValues = (arg as UExpressionList).expressions.map { it.evaluate() }
                 assertSameElements(listOf('x', 'y', 'z'), varargValues) {
                     varargValues.joinToString(separator = ", ", prefix = "[", postfix = "]")
@@ -1086,12 +1082,12 @@ interface UastResolveApiFixtureTestBase {
             resolved.parameters.forEachIndexed { index, _ ->
                 val arg = uCallExpression.getArgumentForParameter(index)
                 if (index == 0) {
-                    TestCase.assertNotNull("Value parameter ch of function boo", arg)
-                    TestCase.assertEquals('x', arg?.evaluate())
+                    Assertions.assertNotNull(arg, "Value parameter ch of function boo")
+                    Assertions.assertEquals('x', arg?.evaluate())
                 } else {
                     // That suspend function has only one parameter. Anything else is generated by the compiler.
                     // But, at least, UCallExpression#getArgumentForParameter should not raise an out-of-bound exception.
-                    TestCase.assertNull(arg)
+                    Assertions.assertNull(arg)
                 }
             }
         }
@@ -1124,9 +1120,9 @@ interface UastResolveApiFixtureTestBase {
 
             resolved.parameters.forEachIndexed { index, _ ->
                 val arg = uCallExpression.getArgumentForParameter(index)
-                TestCase.assertNotNull(arg)
-                TestCase.assertTrue(arg is ULambdaExpression)
-                TestCase.assertEquals("Test.Foo", (arg as ULambdaExpression).functionalInterfaceType?.canonicalText)
+                Assertions.assertNotNull(arg)
+                Assertions.assertTrue(arg is ULambdaExpression)
+                Assertions.assertEquals("Test.Foo", (arg as ULambdaExpression).functionalInterfaceType?.canonicalText)
             }
         }
     }
@@ -1158,9 +1154,9 @@ interface UastResolveApiFixtureTestBase {
 
             resolved.parameters.forEachIndexed { index, _ ->
                 val arg = uCallExpression.getArgumentForParameter(index)
-                TestCase.assertNotNull(arg)
-                TestCase.assertTrue(arg is UCallableReferenceExpression)
-                TestCase.assertEquals("uiMethod", (arg as UCallableReferenceExpression).callableName)
+                Assertions.assertNotNull(arg)
+                Assertions.assertTrue(arg is UCallableReferenceExpression)
+                Assertions.assertEquals("uiMethod", (arg as UCallableReferenceExpression).callableName)
             }
         }
     }
@@ -1203,8 +1199,8 @@ interface UastResolveApiFixtureTestBase {
                 val arg = uCallExpression.getArgumentForParameter(1)
                     .orFail("cant get the first argument (except for the extension receiver)")
                 val psiParam = uCallExpression.getParameterForArgument(arg)
-                TestCase.assertNotNull(psiParam)
-                TestCase.assertEquals("urlString", psiParam!!.name)
+                Assertions.assertNotNull(psiParam)
+                Assertions.assertEquals("urlString", psiParam!!.name)
             }
         } finally {
           mockLibraryFacility.tearDown(myFixture.module)
@@ -1232,49 +1228,49 @@ interface UastResolveApiFixtureTestBase {
         runReadAction {
             val uFile = myFixture.file.toUElement()!!
             val myEnum = uFile.findElementByTextFromPsi<UClass>("MyEnum", strict = false)
-            TestCase.assertNotNull("can't convert enum class MyEnum", myEnum)
+            Assertions.assertNotNull(myEnum, "can't convert enum class MyEnum")
 
             val syntheticMethods = setOf(ENUM_VALUES.identifier, ENUM_VALUE_OF.identifier)
             var metValues = false
             var metValueOf = false
             myEnum.methods.forEach { mtd ->
                 if (!mtd.isConstructor) {
-                    TestCase.assertNotNull("Null return type of $mtd", mtd.returnType)
+                    Assertions.assertNotNull(mtd.returnType, "Null return type of $mtd")
                 }
                 if (mtd.name in syntheticMethods) {
                     when (mtd.name) {
                         ENUM_VALUES.identifier -> metValues = true
                         ENUM_VALUE_OF.identifier -> metValueOf = true
                     }
-                    TestCase.assertTrue(
-                        "Missing nullness annotations on $mtd",
-                        mtd.javaPsi.modifierList.annotations.any { it.isNullnessAnnotation }
+                    Assertions.assertTrue(
+                        mtd.javaPsi.modifierList.annotations.any { it.isNullnessAnnotation },
+                        "Missing nullness annotations on $mtd"
                     )
                 }
             }
-            TestCase.assertTrue("Expect to meet synthetic values() methods in an enum class", metValues)
-            TestCase.assertTrue("Expect to meet synthetic valueOf(String) methods in an enum class", metValueOf)
+            Assertions.assertTrue(metValues, "Expect to meet synthetic values() methods in an enum class")
+            Assertions.assertTrue(metValueOf, "Expect to meet synthetic valueOf(String) methods in an enum class")
 
             val testValueOf = uFile.findElementByTextFromPsi<UMethod>("testValueOf", strict = false)
-            TestCase.assertNotNull("testValueOf should be successfully converted", testValueOf)
+            Assertions.assertNotNull(testValueOf, "testValueOf should be successfully converted")
             val valueOfCall = testValueOf.findElementByText<UElement>("valueOf").uastParent as UCallExpression
             val resolvedValueOfCall = valueOfCall.resolve()
-            TestCase.assertNotNull("Unresolved MyEnum.valueOf(String)", resolvedValueOfCall)
-            TestCase.assertNotNull("Null return type of $resolvedValueOfCall", resolvedValueOfCall?.returnType)
-            TestCase.assertTrue(
-                "Missing nullness annotations on $resolvedValueOfCall",
-                resolvedValueOfCall!!.annotations.any { it.isNullnessAnnotation }
+            Assertions.assertNotNull(resolvedValueOfCall, "Unresolved MyEnum.valueOf(String)")
+            Assertions.assertNotNull(resolvedValueOfCall?.returnType, "Null return type of $resolvedValueOfCall")
+            Assertions.assertTrue(
+                resolvedValueOfCall!!.annotations.any { it.isNullnessAnnotation },
+                "Missing nullness annotations on $resolvedValueOfCall"
             )
 
             val testValues = uFile.findElementByTextFromPsi<UMethod>("testValues", strict = false)
-            TestCase.assertNotNull("testValues should be successfully converted", testValues)
+            Assertions.assertNotNull(testValues, "testValues should be successfully converted")
             val valuesCall = testValues.findElementByText<UElement>("values").uastParent as UCallExpression
             val resolvedValuesCall = valuesCall.resolve()
-            TestCase.assertNotNull("Unresolved MyEnum.values()", resolvedValuesCall)
-            TestCase.assertNotNull("Null return type of $resolvedValuesCall", resolvedValuesCall?.returnType)
-            TestCase.assertTrue(
-                "Missing nullness annotations on $resolvedValuesCall",
-                resolvedValuesCall!!.annotations.any { it.isNullnessAnnotation }
+            Assertions.assertNotNull(resolvedValuesCall, "Unresolved MyEnum.values()")
+            Assertions.assertNotNull(resolvedValuesCall?.returnType, "Null return type of $resolvedValuesCall")
+            Assertions.assertTrue(
+                resolvedValuesCall!!.annotations.any { it.isNullnessAnnotation },
+                "Missing nullness annotations on $resolvedValuesCall"
             )
         }
     }
@@ -1307,36 +1303,36 @@ interface UastResolveApiFixtureTestBase {
                 .orFail("cant convert to UArrayAccessExpression")
             val setResolved = (set.resolve() as? PsiMethod)
                 .orFail("cant resolve from $set")
-            TestCase.assertEquals("set", setResolved.name)
-            TestCase.assertEquals(2, setResolved.parameterList.parameters.size)
-            TestCase.assertEquals("long", setResolved.parameterList.parameters[0].type.canonicalText)
-            TestCase.assertEquals("E", setResolved.parameterList.parameters[1].type.canonicalText)
-            TestCase.assertEquals("void", setResolved.returnType?.canonicalText)
+            Assertions.assertEquals("set", setResolved.name)
+            Assertions.assertEquals(2, setResolved.parameterList.parameters.size)
+            Assertions.assertEquals("long", setResolved.parameterList.parameters[0].type.canonicalText)
+            Assertions.assertEquals("E", setResolved.parameterList.parameters[1].type.canonicalText)
+            Assertions.assertEquals("void", setResolved.returnType?.canonicalText)
 
             val op = uFile.findElementByTextFromPsi<UBinaryExpression>("array[42L] =", strict = false)
                 .orFail("cant convert to UBinaryExpression")
             val opResolved = op.resolveOperator()
                 .orFail("cant resolve from $op")
-            TestCase.assertEquals(setResolved, opResolved)
+            Assertions.assertEquals(setResolved, opResolved)
 
             val get = uFile.findElementByTextFromPsi<UArrayAccessExpression>("array[42]", strict = false)
                 .orFail("cant convert to UArrayAccessExpression")
             val getResolved = (get.resolve() as? PsiMethod)
                 .orFail("cant resolve from $get")
-            TestCase.assertEquals("get", getResolved.name)
-            TestCase.assertEquals(1, getResolved.parameterList.parameters.size)
-            TestCase.assertEquals("int", getResolved.parameterList.parameters[0].type.canonicalText)
-            TestCase.assertEquals("E", getResolved.returnType?.canonicalText)
+            Assertions.assertEquals("get", getResolved.name)
+            Assertions.assertEquals(1, getResolved.parameterList.parameters.size)
+            Assertions.assertEquals("int", getResolved.parameterList.parameters[0].type.canonicalText)
+            Assertions.assertEquals("E", getResolved.returnType?.canonicalText)
 
             val augmented = uFile.findElementByTextFromPsi<UBinaryExpression>("array[42L] +=", strict = false)
                 .orFail("cant convert to UBinaryExpression")
             val augmentedResolved = augmented.resolveOperator()
                 .orFail("cant resolve from $augmented")
             // NB: not exactly same as above one, which is `E get(int)`, whereas this one is `E get(long)`
-            TestCase.assertEquals(getResolved.name, augmentedResolved.name)
-            TestCase.assertEquals(1, augmentedResolved.parameterList.parameters.size)
-            TestCase.assertEquals("long", augmentedResolved.parameterList.parameters[0].type.canonicalText)
-            TestCase.assertEquals("E", augmentedResolved.returnType?.canonicalText)
+            Assertions.assertEquals(getResolved.name, augmentedResolved.name)
+            Assertions.assertEquals(1, augmentedResolved.parameterList.parameters.size)
+            Assertions.assertEquals("long", augmentedResolved.parameterList.parameters[0].type.canonicalText)
+            Assertions.assertEquals("E", augmentedResolved.returnType?.canonicalText)
         }
     }
 
@@ -1370,16 +1366,16 @@ interface UastResolveApiFixtureTestBase {
                         val resolved = node.resolveOperator()
                         val receiverType = node.leftOperand.getExpressionType()
                         if (receiverType in PsiTypes.primitiveTypes()) {
-                            TestCase.assertNull("${resolved?.containingClass?.name}#${resolved?.name}", resolved)
+                            Assertions.assertNull(resolved, "${resolved?.containingClass?.name}#${resolved?.name}")
                         } else {
-                            TestCase.assertEquals(node.sourcePsi?.text, "plus", resolved?.name)
+                            Assertions.assertEquals("plus", resolved?.name, node.sourcePsi?.text)
                         }
                         count++
                         return super.visitBinaryExpression(node)
                     }
                 }
             )
-            TestCase.assertEquals(4, count)
+            Assertions.assertEquals(4, count)
         }
     }
 
@@ -1416,69 +1412,69 @@ interface UastResolveApiFixtureTestBase {
 
             val minusU = uFile.findElementByTextFromPsi<UPrefixExpression>("-u", strict = false)
                 .orFail("cant convert to UPrefixExpression")
-            TestCase.assertEquals("-", minusU.operatorIdentifier?.name)
+            Assertions.assertEquals("-", minusU.operatorIdentifier?.name)
             val unaryMinus = minusU.resolveOperator()
-            TestCase.assertEquals("unaryMinus", unaryMinus?.name)
-            TestCase.assertEquals("Point", unaryMinus?.containingClass?.name)
+            Assertions.assertEquals("unaryMinus", unaryMinus?.name)
+            Assertions.assertEquals("Point", unaryMinus?.containingClass?.name)
 
             val plusU = uFile.findElementByTextFromPsi<UPrefixExpression>("+u", strict = false)
                 .orFail("cant convert to UPrefixExpression")
-            TestCase.assertEquals("+", plusU.operatorIdentifier?.name)
+            Assertions.assertEquals("+", plusU.operatorIdentifier?.name)
             val unaryPlus = plusU.resolveOperator()
-            TestCase.assertEquals("unaryPlus", unaryPlus?.name)
-            TestCase.assertEquals("MainKt", unaryPlus?.containingClass?.name)
+            Assertions.assertEquals("unaryPlus", unaryPlus?.name)
+            Assertions.assertEquals("MainKt", unaryPlus?.containingClass?.name)
 
             val minusMinusU = uFile.findElementByTextFromPsi<UPrefixExpression>("--u", strict = false)
                 .orFail("cant convert to UPrefixExpression")
-            TestCase.assertEquals("--", minusMinusU.operatorIdentifier?.name)
+            Assertions.assertEquals("--", minusMinusU.operatorIdentifier?.name)
             val dec1 = minusMinusU.resolveOperator()
-            TestCase.assertEquals("dec", dec1?.name)
-            TestCase.assertEquals("MainKt", dec1?.containingClass?.name)
+            Assertions.assertEquals("dec", dec1?.name)
+            Assertions.assertEquals("MainKt", dec1?.containingClass?.name)
 
             val plusPlusU = uFile.findElementByTextFromPsi<UPrefixExpression>("++u", strict = false)
                 .orFail("cant convert to UPrefixExpression")
-            TestCase.assertEquals("++", plusPlusU.operatorIdentifier?.name)
+            Assertions.assertEquals("++", plusPlusU.operatorIdentifier?.name)
             val inc1 = plusPlusU.resolveOperator()
-            TestCase.assertEquals("inc", inc1?.name)
-            TestCase.assertEquals("Point", inc1?.containingClass?.name)
+            Assertions.assertEquals("inc", inc1?.name)
+            Assertions.assertEquals("Point", inc1?.containingClass?.name)
 
             val uMinusMinus = uFile.findElementByTextFromPsi<UPostfixExpression>("u--", strict = false)
                 .orFail("cant convert to UPostfixExpression")
-            TestCase.assertEquals("--", uMinusMinus.operatorIdentifier?.name)
+            Assertions.assertEquals("--", uMinusMinus.operatorIdentifier?.name)
             val dec2 = uMinusMinus.resolveOperator()
-            TestCase.assertEquals("dec", dec2?.name)
-            TestCase.assertEquals("MainKt", dec2?.containingClass?.name)
+            Assertions.assertEquals("dec", dec2?.name)
+            Assertions.assertEquals("MainKt", dec2?.containingClass?.name)
 
             val uPlusPlus = uFile.findElementByTextFromPsi<UPostfixExpression>("u++", strict = false)
                 .orFail("cant convert to UPostfixExpression")
-            TestCase.assertEquals("++", uPlusPlus.operatorIdentifier?.name)
+            Assertions.assertEquals("++", uPlusPlus.operatorIdentifier?.name)
             val inc2 = uPlusPlus.resolveOperator()
-            TestCase.assertEquals("inc", inc2?.name)
-            TestCase.assertEquals("Point", inc2?.containingClass?.name)
+            Assertions.assertEquals("inc", inc2?.name)
+            Assertions.assertEquals("Point", inc2?.containingClass?.name)
 
             val uPlusOne = uFile.findElementByTextFromPsi<UBinaryExpression>("u + 1", strict = false)
                 .orFail("cant convert to UBinaryExpression")
-            TestCase.assertEquals("+", uPlusOne.operatorIdentifier?.name)
+            Assertions.assertEquals("+", uPlusOne.operatorIdentifier?.name)
             val plusOne = uPlusOne.resolveOperator()
-            TestCase.assertEquals("plus", plusOne?.name)
-            TestCase.assertEquals("increment", plusOne?.parameters?.get(0)?.name)
-            TestCase.assertEquals("Point", plusOne?.containingClass?.name)
+            Assertions.assertEquals("plus", plusOne?.name)
+            Assertions.assertEquals("increment", plusOne?.parameters?.get(0)?.name)
+            Assertions.assertEquals("Point", plusOne?.containingClass?.name)
 
             val uPlusV = uFile.findElementByTextFromPsi<UBinaryExpression>("u + v", strict = false)
                 .orFail("cant convert to UBinaryExpression")
-            TestCase.assertEquals("+", uPlusV.operatorIdentifier?.name)
+            Assertions.assertEquals("+", uPlusV.operatorIdentifier?.name)
             var plusPoint = uPlusV.resolveOperator()
-            TestCase.assertEquals("plus", plusPoint?.name)
-            TestCase.assertEquals("other", plusPoint?.parameters?.get(0)?.name)
-            TestCase.assertEquals("Point", plusPoint?.containingClass?.name)
+            Assertions.assertEquals("plus", plusPoint?.name)
+            Assertions.assertEquals("other", plusPoint?.parameters?.get(0)?.name)
+            Assertions.assertEquals("Point", plusPoint?.containingClass?.name)
 
             val xPlusEq = uFile.findElementByTextFromPsi<UBinaryExpression>("x +=", strict = false)
                 .orFail("cant convert to UBinaryExpression")
-            TestCase.assertEquals("+", uPlusV.operatorIdentifier?.name)
+            Assertions.assertEquals("+", uPlusV.operatorIdentifier?.name)
             plusPoint = xPlusEq.resolveOperator()
-            TestCase.assertEquals("plus", plusPoint?.name)
-            TestCase.assertEquals("other", plusPoint?.parameters?.get(0)?.name)
-            TestCase.assertEquals("Point", plusPoint?.containingClass?.name)
+            Assertions.assertEquals("plus", plusPoint?.name)
+            Assertions.assertEquals("other", plusPoint?.parameters?.get(0)?.name)
+            Assertions.assertEquals("Point", plusPoint?.containingClass?.name)
         }
     }
 
@@ -1622,23 +1618,23 @@ interface UastResolveApiFixtureTestBase {
                                 cnt++
                                 val anno = node.uAnnotations.single()
                                 val resolved = anno.resolve()
-                                TestCase.assertNotNull(txt, resolved)
-                                TestCase.assertEquals("test.pkg.Anno", resolved!!.qualifiedName)
+                                Assertions.assertNotNull(resolved, txt)
+                                Assertions.assertEquals("test.pkg.Anno", resolved!!.qualifiedName)
                             }
                             "setProp" -> {
                                 cnt++
                                 val param = node.uastParameters.single()
                                 val anno = param.uAnnotations.single()
                                 val resolved = anno.resolve()
-                                TestCase.assertNotNull(txt, resolved)
-                                TestCase.assertEquals("test.pkg.Anno", resolved!!.qualifiedName)
+                                Assertions.assertNotNull(resolved, txt)
+                                Assertions.assertEquals("test.pkg.Anno", resolved!!.qualifiedName)
                             }
                         }
                         return super.visitMethod(node)
                     }
                 }
             )
-            TestCase.assertEquals(2, cnt)
+            Assertions.assertEquals(2, cnt)
         }
     }
 
@@ -1660,10 +1656,10 @@ interface UastResolveApiFixtureTestBase {
             val resolved = uCallExpression.resolve()
             val txt = uCallExpression.sourcePsi?.text
             if (isK2) {
-                TestCase.assertNotNull(txt, resolved)
-                TestCase.assertEquals(txt, "hashCode", resolved!!.name)
+                Assertions.assertNotNull(resolved, txt)
+                Assertions.assertEquals("hashCode", resolved!!.name, txt)
             } else {
-                TestCase.assertNull(txt, resolved)
+                Assertions.assertNull(resolved, txt)
             }
         }
     }
@@ -1690,13 +1686,13 @@ interface UastResolveApiFixtureTestBase {
             val plusEq = uFile.findElementByTextFromPsi<UBinaryExpression>("x.foo +=", strict = false)
                 .orFail("cant convert to UBinaryExpression")
             val wholePlusEq = plusEq.resolveOperator()
-            TestCase.assertNull("${wholePlusEq?.containingClass?.name}#${wholePlusEq?.name}", wholePlusEq)
+            Assertions.assertNull(wholePlusEq, "${wholePlusEq?.containingClass?.name}#${wholePlusEq?.name}")
             // `x.foo` from `x.foo += 42`
             val left = (plusEq.leftOperand as? UResolvable)?.resolve() as? PsiMethod
             if (isK2) {
-                TestCase.assertEquals("getFoo", left?.name)
+                Assertions.assertEquals("getFoo", left?.name)
             } else {
-                TestCase.assertEquals("setFoo", left?.name)
+                Assertions.assertEquals("setFoo", left?.name)
             }
 
             val plusEqMulti = (plusEq as UMultiResolvable).multiResolve()
@@ -1710,13 +1706,13 @@ interface UastResolveApiFixtureTestBase {
             val plusPlus = uFile.findElementByTextFromPsi<UUnaryExpression>("x.foo++", strict = false)
                 .orFail("cant convert to UUnaryExpression")
             val wholePlusPlus = plusPlus.resolveOperator()
-            TestCase.assertNull("${wholePlusPlus?.containingClass?.name}#${wholePlusPlus?.name}", wholePlusPlus)
+            Assertions.assertNull(wholePlusPlus, "${wholePlusPlus?.containingClass?.name}#${wholePlusPlus?.name}")
             // `x.foo` from `x.foo++`
             val operand = (plusPlus.operand as? UResolvable)?.resolve() as? PsiMethod
             if (isK2) {
-                TestCase.assertEquals("getFoo", operand?.name)
+                Assertions.assertEquals("getFoo", operand?.name)
             } else {
-                TestCase.assertEquals("setFoo", operand?.name)
+                Assertions.assertEquals("setFoo", operand?.name)
             }
 
             val plusPlusMulti = (plusPlus as UMultiResolvable).multiResolve()
@@ -1792,15 +1788,15 @@ interface UastResolveApiFixtureTestBase {
         runReadAction {
             val visitor = PropertyAccessorVisitor { it.endsWith("foo") || it.endsWith("setFoo") }
             myFixture.file.toUElement()!!.accept(visitor)
-            TestCase.assertEquals(2, visitor.resolvedElements.size)
+            Assertions.assertEquals(2, visitor.resolvedElements.size)
             val nodes = visitor.resolvedElements.keys
-            TestCase.assertTrue(nodes.any { it is USimpleNameReferenceExpression })
+            Assertions.assertTrue(nodes.any { it is USimpleNameReferenceExpression })
             // Will create on-the-fly accessor call for Java synthetic property
-            TestCase.assertTrue(nodes.any { it is UCallExpression})
+            Assertions.assertTrue(nodes.any { it is UCallExpression})
             // Both simple name reference (`foo`) and its on-the-fly accessor call are resolved to the same Java synthetic property accessor.
             val resolvedPsiElements = visitor.resolvedElements.values.toSet()
-            TestCase.assertEquals(1, resolvedPsiElements.size)
-            TestCase.assertEquals("setFoo", (resolvedPsiElements.single() as PsiMethod).name)
+            Assertions.assertEquals(1, resolvedPsiElements.size)
+            Assertions.assertEquals("setFoo", (resolvedPsiElements.single() as PsiMethod).name)
         }
     }
 
@@ -1832,15 +1828,15 @@ interface UastResolveApiFixtureTestBase {
         runReadAction {
             val visitor = PropertyAccessorVisitor { it.endsWith("foo") || it.endsWith("getFoo") }
             myFixture.file.toUElement()!!.accept(visitor)
-            TestCase.assertEquals(2, visitor.resolvedElements.size)
+            Assertions.assertEquals(2, visitor.resolvedElements.size)
             val nodes = visitor.resolvedElements.keys
-            TestCase.assertTrue(nodes.any { it is USimpleNameReferenceExpression })
+            Assertions.assertTrue(nodes.any { it is USimpleNameReferenceExpression })
             // Will create on-the-fly accessor call for Java synthetic property
-            TestCase.assertTrue(nodes.any { it is UCallExpression})
+            Assertions.assertTrue(nodes.any { it is UCallExpression})
             // Both simple name reference (`foo`) and its on-the-fly accessor call are resolved to the same Java synthetic property accessor.
             val resolvedPsiElements = visitor.resolvedElements.values.toSet()
-            TestCase.assertEquals(1, resolvedPsiElements.size)
-            TestCase.assertEquals("getFoo", (resolvedPsiElements.single() as PsiMethod).name)
+            Assertions.assertEquals(1, resolvedPsiElements.size)
+            Assertions.assertEquals("getFoo", (resolvedPsiElements.single() as PsiMethod).name)
         }
     }
 
@@ -1863,14 +1859,14 @@ interface UastResolveApiFixtureTestBase {
         runReadAction {
             val visitor = PropertyAccessorVisitor { it.endsWith("foo") || it.endsWith("getFoo") }
             myFixture.file.toUElement()!!.accept(visitor)
-            TestCase.assertEquals(1, visitor.resolvedElements.size)
+            Assertions.assertEquals(1, visitor.resolvedElements.size)
             val nodes = visitor.resolvedElements.keys
-            TestCase.assertTrue(nodes.all { it is USimpleNameReferenceExpression })
+            Assertions.assertTrue(nodes.all { it is USimpleNameReferenceExpression })
             // Should not create on-the-fly accessor call for Kotlin property
-            TestCase.assertTrue(nodes.none { it is UCallExpression})
+            Assertions.assertTrue(nodes.none { it is UCallExpression})
             val resolvedPsiElements = visitor.resolvedElements.values.toSet()
-            TestCase.assertEquals(1, resolvedPsiElements.size)
-            TestCase.assertEquals("getFoo", (resolvedPsiElements.single() as PsiMethod).name)
+            Assertions.assertEquals(1, resolvedPsiElements.size)
+            Assertions.assertEquals("getFoo", (resolvedPsiElements.single() as PsiMethod).name)
         }
     }
 
@@ -1952,15 +1948,15 @@ interface UastResolveApiFixtureTestBase {
                                 return super.visitSimpleNameReferenceExpression(node)
                             }
                             val resolved = node.resolve() as? PsiMethod
-                            TestCase.assertNotNull(resolved)
-                            TestCase.assertEquals("getValue", resolved!!.name)
-                            TestCase.assertEquals("getValue", node.resolvedName)
+                            Assertions.assertNotNull(resolved)
+                            Assertions.assertEquals("getValue", resolved!!.name)
+                            Assertions.assertEquals("getValue", node.resolvedName)
                             cnt++
                             return super.visitSimpleNameReferenceExpression(node)
                         }
                     }
                 )
-                TestCase.assertEquals(1, cnt)
+                Assertions.assertEquals(1, cnt)
             }
         } finally {
           mockLibraryFacility.tearDown(myFixture.module)
@@ -2015,9 +2011,9 @@ interface UastResolveApiFixtureTestBase {
                 return super.visitSimpleNameReferenceExpression(node)
 
             val resolved = node.resolve()
-            TestCase.assertNotNull(resolved)
-            TestCase.assertEquals("prop", (resolved as PsiField).name)
-            TestCase.assertEquals("Test", resolved.containingClass?.name)
+            Assertions.assertNotNull(resolved)
+            Assertions.assertEquals("prop", (resolved as PsiField).name)
+            Assertions.assertEquals("Test", resolved.containingClass?.name)
 
             return super.visitSimpleNameReferenceExpression(node)
         }
@@ -2044,8 +2040,8 @@ interface UastResolveApiFixtureTestBase {
                 .orFail("cant convert to UCallExpression")
             val bar = uCallExpression.resolve()
                 .orFail("cant resolve $uCallExpression")
-            TestCase.assertEquals("bar", bar.name)
-            TestCase.assertEquals("Foo", bar.containingClass?.name)
+            Assertions.assertEquals("bar", bar.name)
+            Assertions.assertEquals("Foo", bar.containingClass?.name)
         }
     }
     
@@ -2075,7 +2071,7 @@ interface UastResolveApiFixtureTestBase {
                 .orFail("cant resolve $uCallExpression")
             // NB: the return type is not a substituted type, String, but the original one, T, since it's resolved to
             // the original function Box#foo()T, not a fake overridden one in SubBox.
-            TestCase.assertEquals("T", foo.returnType?.canonicalText)
+            Assertions.assertEquals("T", foo.returnType?.canonicalText)
         }
     }
 
@@ -2105,9 +2101,9 @@ interface UastResolveApiFixtureTestBase {
                         // Without proper parent / containing file chain,
                         // resolve() triggers an exception from [ClsJavaCodeReferenceElementImpl.diagnoseNoFile]
                         val psiClass = (node.type as? PsiClassType)?.resolve()
-                        TestCase.assertNotNull(psiClass)
+                        Assertions.assertNotNull(psiClass)
                         // Enum entry ENUM_ENTRY_1 is the only one that has an explicit super type: its containing enum class
-                        TestCase.assertEquals("MyEnum", psiClass?.name)
+                        Assertions.assertEquals("MyEnum", psiClass?.name)
                         return super.visitTypeReferenceExpression(node)
                     }
                 }
@@ -2147,25 +2143,25 @@ interface UastResolveApiFixtureTestBase {
 
                     override fun visitLambdaExpression(node: ULambdaExpression): Boolean {
                         val superClass = (node.functionalInterfaceType as? PsiClassReferenceType)?.resolve()
-                        TestCase.assertNotNull(superClass)
+                        Assertions.assertNotNull(superClass)
                         val superMethod = superClass!!.methods.singleOrNull { it.isAbstract() }
                         if (isK2) {
                             // SLC does not model a member with `value` class in its signature
-                            TestCase.assertNull(superMethod)
+                            Assertions.assertNull(superMethod)
                         } else {
-                            TestCase.assertNotNull(superMethod)
+                            Assertions.assertNotNull(superMethod)
                         }
 
                         val superUClass = superClass.toUElementOfType<UClass>()
-                        TestCase.assertNotNull(superUClass)
+                        Assertions.assertNotNull(superUClass)
                         val superUMethod = superUClass!!.methods.singleOrNull { it.isAbstract() }
-                        TestCase.assertNotNull(superUMethod)
+                        Assertions.assertNotNull(superUMethod)
                         if (isK2) {
                             // In K2 UAST, we'll see a fake [UMethod].
-                            TestCase.assertTrue(superUMethod!!.javaPsi is UastFakeLightMethodBase)
+                            Assertions.assertTrue(superUMethod!!.javaPsi is UastFakeLightMethodBase)
                         } else {
                             // In K1 UAST, we'll see a [UMethod] that uses the ULC element.
-                            TestCase.assertEquals(superMethod, superUMethod!!.javaPsi)
+                            Assertions.assertEquals(superMethod, superUMethod!!.javaPsi)
                         }
 
                         return super.visitLambdaExpression(node)
@@ -2196,14 +2192,14 @@ interface UastResolveApiFixtureTestBase {
                 object : AbstractUastVisitor() {
                     override fun visitCallExpression(node: UCallExpression): Boolean {
                         val resolved = node.resolve()
-                        TestCase.assertNotNull(resolved)
-                        TestCase.assertEquals(OperatorNameConventions.INVOKE.identifier, resolved!!.name)
+                        Assertions.assertNotNull(resolved)
+                        Assertions.assertEquals(OperatorNameConventions.INVOKE.identifier, resolved!!.name)
 
                         val receiver = node.receiver
-                        TestCase.assertNotNull(receiver)
+                        Assertions.assertNotNull(receiver)
                         val resolvedReceiverName = (node.receiver as? UReferenceExpression)?.resolvedName
-                        TestCase.assertNotNull(resolvedReceiverName)
-                        TestCase.assertTrue(
+                        Assertions.assertNotNull(resolvedReceiverName)
+                        Assertions.assertTrue(
                             resolvedReceiverName!!.startsWith("lambda") ||
                                     resolvedReceiverName.startsWith("getLambda")
                         )
@@ -2292,9 +2288,9 @@ interface UastResolveApiFixtureTestBase {
         check(call != null) {
             "Call should be present in the test"
         }
-        TestCase.assertTrue(call is KotlinUFunctionCallExpression)
+        Assertions.assertTrue(call is KotlinUFunctionCallExpression)
         val ktCall = call as KotlinUFunctionCallExpression
-        TestCase.assertTrue("expected method name to be one of ${names}", ktCall.isMethodNameOneOf(names))
+        Assertions.assertTrue(ktCall.isMethodNameOneOf(names), "expected method name to be one of ${names}")
     }
 
     fun checkParentOfParameterOfCatchClause(myFixture: JavaCodeInsightTestFixture) {
@@ -2318,8 +2314,8 @@ interface UastResolveApiFixtureTestBase {
 
                 override fun visitSimpleNameReferenceExpression(node: USimpleNameReferenceExpression): Boolean {
                     val resolved = node.resolve()?.toUElement()
-                    TestCase.assertTrue(resolved?.uastParent is UCatchClause)
-                    TestCase.assertEquals(catchClause, resolved)
+                    Assertions.assertTrue(resolved?.uastParent is UCatchClause)
+                    Assertions.assertEquals(catchClause, resolved)
                     return super.visitSimpleNameReferenceExpression(node)
                 }
             })
@@ -2365,9 +2361,9 @@ interface UastResolveApiFixtureTestBase {
             // NO_ERROR, ERROR_UNSUPPORTED, ERROR_PHONE_UNAVAILABLE
             val varargs = metaAnnotation.attributeValues.single().expression as UCallExpression
             for (value in varargs.valueArguments) {
-                TestCase.assertTrue(value is USimpleNameReferenceExpression)
+                Assertions.assertTrue(value is USimpleNameReferenceExpression)
                 val resolved = (value as USimpleNameReferenceExpression).resolve()
-                TestCase.assertEquals(remote.javaPsi, (resolved as PsiField).containingClass)
+                Assertions.assertEquals(remote.javaPsi, (resolved as PsiField).containingClass)
             }
         }
     }
@@ -2409,15 +2405,15 @@ interface UastResolveApiFixtureTestBase {
 
                     override fun visitThisExpression(node: UThisExpression): Boolean {
                         val resolved = node.resolve()
-                        TestCase.assertNotNull(resolved)
+                        Assertions.assertNotNull(resolved)
 
                         if (currentMethod == "ext" || currentMethod == "getExt") {
-                            TestCase.assertTrue(resolved is PsiParameter)
-                            TestCase.assertEquals("\$this\$ext", (resolved as PsiParameter).name)
-                            TestCase.assertEquals("Foo", resolved.type.canonicalText)
+                            Assertions.assertTrue(resolved is PsiParameter)
+                            Assertions.assertEquals("\$this\$ext", (resolved as PsiParameter).name)
+                            Assertions.assertEquals("Foo", resolved.type.canonicalText)
                         } else {
-                            TestCase.assertTrue(resolved is PsiClass)
-                            TestCase.assertEquals("Foo", (resolved as PsiClass).name)
+                            Assertions.assertTrue(resolved is PsiClass)
+                            Assertions.assertEquals("Foo", (resolved as PsiClass).name)
                         }
 
                         return super.visitThisExpression(node)
@@ -2470,8 +2466,8 @@ interface UastResolveApiFixtureTestBase {
                 object : AbstractUastVisitor() {
                     override fun visitCallExpression(node: UCallExpression): Boolean {
                         val resolved = node.resolve()
-                        TestCase.assertNotNull(resolved)
-                        TestCase.assertTrue(resolved!!.name in callables)
+                        Assertions.assertNotNull(resolved)
+                        Assertions.assertTrue(resolved!!.name in callables)
 
                         return super.visitCallExpression(node)
                     }
@@ -2480,31 +2476,31 @@ interface UastResolveApiFixtureTestBase {
 
                     override fun visitThisExpression(node: UThisExpression): Boolean {
                         val resolved = node.resolve()
-                        TestCase.assertNotNull(resolved)
+                        Assertions.assertNotNull(resolved)
 
                         val text = node.sourcePsi?.text ?: "not this?"
                         if (text.contains("@Foo")) {
                             // this@Foo
-                            TestCase.assertTrue(resolved is PsiClass)
-                            TestCase.assertEquals("Foo", (resolved as PsiClass).name)
+                            Assertions.assertTrue(resolved is PsiClass)
+                            Assertions.assertEquals("Foo", (resolved as PsiClass).name)
                         } else {
                             // this@apply, this, this@outer
-                            TestCase.assertTrue(resolved is PsiParameter)
-                            TestCase.assertEquals("<this>", (resolved as PsiParameter).name)
+                            Assertions.assertTrue(resolved is PsiParameter)
+                            Assertions.assertEquals("<this>", (resolved as PsiParameter).name)
 
                             when (text) {
                                 "this" -> {
                                     // `this` is deliberately tested always *after* labeled `this`
-                                    TestCase.assertEquals(lastThis!!.type.canonicalText, resolved.type.canonicalText)
+                                    Assertions.assertEquals(lastThis!!.type.canonicalText, resolved.type.canonicalText)
                                 }
                                 "this@apply" -> {
-                                    TestCase.assertEquals(
+                                    Assertions.assertEquals(
                                         "java.util.List<? extends java.lang.Integer>",
                                         resolved.type.canonicalText
                                     )
                                 }
                                 "this@outer" -> {
-                                    TestCase.assertEquals("some.MyCoroutineScope", resolved.type.canonicalText)
+                                    Assertions.assertEquals("some.MyCoroutineScope", resolved.type.canonicalText)
                                 }
                                 else -> error("unexpected UThisExpression: $text")
                             }
@@ -2573,7 +2569,7 @@ interface UastResolveApiFixtureTestBase {
                 object : AbstractUastVisitor() {
                     override fun visitThisExpression(node: UThisExpression): Boolean {
                         val r = node.resolve()
-                        TestCase.assertNotNull(r)
+                        Assertions.assertNotNull(r)
                         resolved.add(r!!.toUElement()!!)
                         return super.visitThisExpression(node)
                     }
@@ -2586,23 +2582,23 @@ interface UastResolveApiFixtureTestBase {
             fun isUClassNamedHello(element: UElement) =
                 element is UClass && element.name == "Hello"
 
-            TestCase.assertTrue(isUParameterNamedThis(resolved[0]))
-            TestCase.assertTrue(isUParameterNamedThis(resolved[1]))
-            TestCase.assertTrue(isUParameterNamedThis(resolved[2]))
-            TestCase.assertTrue(isUClassNamedHello(resolved[3]))
-            TestCase.assertTrue(isUClassNamedHello(resolved[4]))
-            TestCase.assertTrue(isUParameterNamedThis(resolved[5]))
-            TestCase.assertTrue(isUParameterNamedThis(resolved[6]))
-            TestCase.assertTrue(isUParameterNamedThis(resolved[7]))
-            TestCase.assertTrue(isUClassNamedHello(resolved[8]))
-            TestCase.assertTrue(isUParameterNamedThis(resolved[9]))
-            TestCase.assertTrue(isUParameterNamedThis(resolved[10]))
-            TestCase.assertTrue(isUParameterNamedThis(resolved[11]))
-            TestCase.assertTrue(isUClassNamedHello(resolved[12]))
-            TestCase.assertTrue(isUParameterNamedThis(resolved[13]))
-            TestCase.assertTrue(isUParameterNamedThis(resolved[14]))
-            TestCase.assertTrue(isUParameterNamedThis(resolved[15]))
-            TestCase.assertTrue(isUClassNamedHello(resolved[16]))
+            Assertions.assertTrue(isUParameterNamedThis(resolved[0]))
+            Assertions.assertTrue(isUParameterNamedThis(resolved[1]))
+            Assertions.assertTrue(isUParameterNamedThis(resolved[2]))
+            Assertions.assertTrue(isUClassNamedHello(resolved[3]))
+            Assertions.assertTrue(isUClassNamedHello(resolved[4]))
+            Assertions.assertTrue(isUParameterNamedThis(resolved[5]))
+            Assertions.assertTrue(isUParameterNamedThis(resolved[6]))
+            Assertions.assertTrue(isUParameterNamedThis(resolved[7]))
+            Assertions.assertTrue(isUClassNamedHello(resolved[8]))
+            Assertions.assertTrue(isUParameterNamedThis(resolved[9]))
+            Assertions.assertTrue(isUParameterNamedThis(resolved[10]))
+            Assertions.assertTrue(isUParameterNamedThis(resolved[11]))
+            Assertions.assertTrue(isUClassNamedHello(resolved[12]))
+            Assertions.assertTrue(isUParameterNamedThis(resolved[13]))
+            Assertions.assertTrue(isUParameterNamedThis(resolved[14]))
+            Assertions.assertTrue(isUParameterNamedThis(resolved[15]))
+            Assertions.assertTrue(isUClassNamedHello(resolved[16]))
         }
     }
 
@@ -2828,16 +2824,16 @@ interface UastResolveApiFixtureTestBase {
                 else -> arg
             } as USimpleNameReferenceExpression
             val resolved = selector.resolve()
-            TestCase.assertNotNull(node.asRenderString(), resolved)
+            Assertions.assertNotNull(resolved, node.asRenderString())
             val expectedMember = expectedMembers[count]
             if (expectedMember.isField) {
-                TestCase.assertTrue("Expected PsiField but got $resolved", resolved is PsiField)
-                TestCase.assertEquals(expectedMember.name, (resolved as PsiField).name)
-                TestCase.assertEquals(expectedMember.containingClassName, resolved.containingClass?.name)
+                Assertions.assertTrue(resolved is PsiField, "Expected PsiField but got $resolved")
+                Assertions.assertEquals(expectedMember.name, (resolved as PsiField).name)
+                Assertions.assertEquals(expectedMember.containingClassName, resolved.containingClass?.name)
             } else {
-                TestCase.assertTrue("Expected PsiMethod but got $resolved", resolved is PsiMethod)
-                TestCase.assertEquals(expectedMember.name, (resolved as PsiMethod).name)
-                TestCase.assertEquals(expectedMember.containingClassName, resolved.containingClass?.name)
+                Assertions.assertTrue(resolved is PsiMethod, "Expected PsiMethod but got $resolved")
+                Assertions.assertEquals(expectedMember.name, (resolved as PsiMethod).name)
+                Assertions.assertEquals(expectedMember.containingClassName, resolved.containingClass?.name)
             }
             count++
 
@@ -2845,7 +2841,7 @@ interface UastResolveApiFixtureTestBase {
         }
 
         override fun afterVisitFile(node: UFile) {
-            TestCase.assertEquals(expectedMembers.size, count)
+            Assertions.assertEquals(expectedMembers.size, count)
 
             super.afterVisitFile(node)
         }
@@ -2875,11 +2871,11 @@ interface UastResolveApiFixtureTestBase {
                 uFile.accept(object : AbstractUastVisitor() {
                     override fun visitCallExpression(node: UCallExpression): Boolean {
                         val resolved = node.resolve()
-                        TestCase.assertNotNull(resolved)
+                        Assertions.assertNotNull(resolved)
 
-                        TestCase.assertTrue(resolved!!.isConstructor)
+                        Assertions.assertTrue(resolved!!.isConstructor)
                         val containingClass = resolved.containingClass
-                        TestCase.assertEquals("Test", containingClass?.name)
+                        Assertions.assertEquals("Test", containingClass?.name)
 
                         return super.visitCallExpression(node)
                     }
@@ -2915,9 +2911,9 @@ interface UastResolveApiFixtureTestBase {
                 uFile.accept(object : AbstractUastVisitor() {
                     override fun visitAnnotation(node: UAnnotation): Boolean {
                         val resolved = node.resolve()
-                        TestCase.assertNotNull(resolved)
+                        Assertions.assertNotNull(resolved)
 
-                        TestCase.assertEquals("Anno", resolved!!.name)
+                        Assertions.assertEquals("Anno", resolved!!.name)
                         return super.visitAnnotation(node)
                     }
                 })
@@ -2964,25 +2960,25 @@ interface UastResolveApiFixtureTestBase {
 
                     override fun visitCallExpression(node: UCallExpression): Boolean {
                         val resolved = node.resolve()
-                        TestCase.assertNotNull(resolved)
-                        TestCase.assertEquals("mock", resolved!!.name)
+                        Assertions.assertNotNull(resolved)
+                        Assertions.assertEquals("mock", resolved!!.name)
                         if (first) {
-                            TestCase.assertEquals("Mock", resolved.containingClass?.name)
-                            TestCase.assertFalse(resolved.hasModifier(JvmModifier.STATIC))
+                            Assertions.assertEquals("Mock", resolved.containingClass?.name)
+                            Assertions.assertFalse(resolved.hasModifier(JvmModifier.STATIC))
                             first = false
                         } else {
-                            TestCase.assertEquals(
+                            Assertions.assertEquals(
                                 if (withJvmName) "Mocking" else "MockingKt",
                                 resolved.containingClass?.name
                             )
-                            TestCase.assertTrue(resolved.hasModifier(JvmModifier.STATIC))
+                            Assertions.assertTrue(resolved.hasModifier(JvmModifier.STATIC))
                         }
-                        TestCase.assertNotNull(resolved.returnType)
-                        TestCase.assertEquals("MyClass", resolved.returnType!!.canonicalText)
+                        Assertions.assertNotNull(resolved.returnType)
+                        Assertions.assertEquals("MyClass", resolved.returnType!!.canonicalText)
 
-                        TestCase.assertEquals(1, resolved.typeParameters.size)
+                        Assertions.assertEquals(1, resolved.typeParameters.size)
                         val typeParam = resolved.typeParameters.single()
-                        TestCase.assertEquals("T", typeParam.name)
+                        Assertions.assertEquals("T", typeParam.name)
 
                         return super.visitCallExpression(node)
                     }
@@ -3027,19 +3023,19 @@ interface UastResolveApiFixtureTestBase {
                 uFile.accept(object : AbstractUastVisitor() {
                     override fun visitCallExpression(node: UCallExpression): Boolean {
                         val resolved = node.resolve()
-                        TestCase.assertNotNull(resolved)
-                        TestCase.assertEquals("mock", resolved!!.name)
-                        TestCase.assertNotNull(resolved.returnType)
+                        Assertions.assertNotNull(resolved)
+                        Assertions.assertEquals("mock", resolved!!.name)
+                        Assertions.assertNotNull(resolved.returnType)
                         val expected =
                             if (isK2)
                                 "CustomLoggingApi"
                             else
                                 "<ErrorType>"
-                        TestCase.assertEquals(expected, resolved.returnType!!.canonicalText)
+                        Assertions.assertEquals(expected, resolved.returnType!!.canonicalText)
 
-                        TestCase.assertEquals(1, resolved.typeParameters.size)
+                        Assertions.assertEquals(1, resolved.typeParameters.size)
                         val typeParam = resolved.typeParameters.single()
-                        TestCase.assertEquals("T", typeParam.name)
+                        Assertions.assertEquals("T", typeParam.name)
 
                         return super.visitCallExpression(node)
                     }
@@ -3105,8 +3101,8 @@ interface UastResolveApiFixtureTestBase {
                     override fun visitCallExpression(node: UCallExpression): Boolean {
                         if (node.methodName == "mock" || node.methodName == "nonReifiedMock") {
                             val resolved = node.resolve()
-                            TestCase.assertNotNull(resolved)
-                            TestCase.assertEquals(node.methodName, resolved!!.name)
+                            Assertions.assertNotNull(resolved)
+                            Assertions.assertEquals(node.methodName, resolved!!.name)
                             val parentCall =
                                 (node.uastParent as? UCallExpression)?.methodIdentifier?.name ?: "unconstrained"
                             val target = if (node.methodName == "mock") observed else observedNonReified
@@ -3116,7 +3112,7 @@ interface UastResolveApiFixtureTestBase {
                     }
                 })
 
-                TestCase.assertEquals(
+                Assertions.assertEquals(
                     listOf(
                         "takeA" to "pkg.Foo.A",
                         "unresolvedMethod" to "T",
@@ -3124,9 +3120,8 @@ interface UastResolveApiFixtureTestBase {
                         "takeMissing" to "T",
                         "unconstrained" to "T",
                     ),
-                    observed,
-                )
-                TestCase.assertEquals(
+                    observed)
+                Assertions.assertEquals(
                     listOf(
                         "takeA" to "T",
                         "unresolvedMethod" to "T",
@@ -3134,8 +3129,7 @@ interface UastResolveApiFixtureTestBase {
                         "takeMissing" to "T",
                         "unconstrained" to "T",
                     ),
-                    observedNonReified,
-                )
+                    observedNonReified)
             }
         } finally {
             mockLibraryFacility.tearDown(myFixture.module)
@@ -3182,7 +3176,7 @@ interface UastResolveApiFixtureTestBase {
                     override fun visitImportStatement(node: UImportStatement): Boolean {
                         val txt = node.sourcePsi?.text
                         val resolved = node.resolve()
-                        TestCase.assertNotNull(txt, resolved)
+                        Assertions.assertNotNull(resolved, txt)
                         return super.visitImportStatement(node)
                     }
 
@@ -3193,25 +3187,25 @@ interface UastResolveApiFixtureTestBase {
                         }
                         val txt = node.sourcePsi?.text
                         val resolved = node.resolve()
-                        TestCase.assertNotNull(txt, resolved)
+                        Assertions.assertNotNull(resolved, txt)
 
                         val containingClass = resolved!!.containingClass
                         val expectedName =
                             if (isK2) "MyStringsKt" // multi-file facade
                             else "MyStringsKt__MyStringJVMKt" // multi-file class part
-                        TestCase.assertEquals(txt, expectedName, containingClass?.name)
+                        Assertions.assertEquals(expectedName, containingClass?.name, txt)
 
-                        TestCase.assertEquals(txt, 1, resolved.parameterList.parametersCount)
+                        Assertions.assertEquals(1, resolved.parameterList.parametersCount, txt)
                         val rcv = resolved.parameterList.parameters.single()
                         val rcvType = if (!isK2 && resolved.name == "needFake") "java.lang.Object" else "T"
-                        TestCase.assertEquals(txt, rcvType, rcv.type.canonicalText)
+                        Assertions.assertEquals(rcvType, rcv.type.canonicalText, txt)
 
-                        TestCase.assertEquals(txt, 2, resolved.annotations.size)
-                        TestCase.assertTrue(txt, resolved.hasAnnotation("test.pkg.MyAnnotation"))
+                        Assertions.assertEquals(2, resolved.annotations.size, txt)
+                        Assertions.assertTrue(resolved.hasAnnotation("test.pkg.MyAnnotation"), txt)
                         val anno = resolved.annotations.find { it.qualifiedName == "test.pkg.MyAnnotation" }
                         val attrVal = anno?.findAttributeValue("myAttr")
                         val expected = if (resolved.name == "needFake") "myAttrValue" else "defaultValue"
-                        TestCase.assertEquals(txt, expected, (attrVal as? PsiLiteral)?.value)
+                        Assertions.assertEquals(expected, (attrVal as? PsiLiteral)?.value, txt)
 
                         return super.visitCallExpression(node)
                     }
@@ -3219,13 +3213,13 @@ interface UastResolveApiFixtureTestBase {
                     override fun visitCallableReferenceExpression(node: UCallableReferenceExpression): Boolean {
                         val txt = node.sourcePsi?.text
                         val resolved = node.resolve() as? PsiMethod
-                        TestCase.assertNotNull(txt, resolved)
+                        Assertions.assertNotNull(resolved, txt)
 
                         val containingClass = resolved!!.containingClass
                         val expectedName =
                             if (isK2) "MyStringsKt" // multi-file facade
                             else "MyStringsKt__MyStringJVMKt" // multi-file class part
-                        TestCase.assertEquals(txt, expectedName, containingClass?.name)
+                        Assertions.assertEquals(expectedName, containingClass?.name, txt)
 
                         return super.visitCallableReferenceExpression(node)
                     }
@@ -3303,21 +3297,21 @@ interface UastResolveApiFixtureTestBase {
                         if (node.operator == UastBinaryOperator.ASSIGN) {
                             val txt = node.sourcePsi?.text
                             val resolved = node.resolveOperator()
-                            TestCase.assertNotNull(txt, resolved)
+                            Assertions.assertNotNull(resolved, txt)
 
                             val containingClass = resolved!!.containingClass
                             val expectedName = "ReifiedPropKt"
-                            TestCase.assertEquals(txt, expectedName, containingClass?.name)
+                            Assertions.assertEquals(expectedName, containingClass?.name, txt)
 
                             val propName = (node.leftOperand as? UQualifiedReferenceExpression)?.selector?.let { (it as? USimpleNameReferenceExpression)?.identifier }
                                 ?: (node.leftOperand as? USimpleNameReferenceExpression)?.identifier
                             if (propName != null && propName in propertyNames) {
-                                TestCase.assertEquals(txt, setterName(propName), resolved.name)
+                                Assertions.assertEquals(setterName(propName), resolved.name, txt)
                             }
 
-                            TestCase.assertEquals(txt, 1, resolved.typeParameters.size)
-                            TestCase.assertEquals(txt, "T", resolved.typeParameters[0].name)
-                            TestCase.assertTrue(txt, resolved.hasModifierProperty(PsiModifier.STATIC))
+                            Assertions.assertEquals(1, resolved.typeParameters.size, txt)
+                            Assertions.assertEquals("T", resolved.typeParameters[0].name, txt)
+                            Assertions.assertTrue(resolved.hasModifierProperty(PsiModifier.STATIC), txt)
                         }
                         return super.visitBinaryExpression(node)
                     }
@@ -3326,19 +3320,19 @@ interface UastResolveApiFixtureTestBase {
                         if (node.identifier in propertyNames) {
                             val txt = node.sourcePsi?.text
                             val resolved = node.resolve() as? PsiMethod
-                            TestCase.assertNotNull(txt, resolved)
+                            Assertions.assertNotNull(resolved, txt)
 
                             val containingClass = resolved!!.containingClass
                             val expectedName = "ReifiedPropKt"
-                            TestCase.assertEquals(txt, expectedName, containingClass?.name)
+                            Assertions.assertEquals(expectedName, containingClass?.name, txt)
 
                             val parent = (node.uastParent as? UQualifiedReferenceExpression)?.uastParent
                             val isWrite = parent is UBinaryExpression && parent.operator == UastBinaryOperator.ASSIGN && parent.leftOperand == node.uastParent
                             val expectedMethodName = if (isWrite) setterName(node.identifier) else getterName(node.identifier)
-                            TestCase.assertEquals(txt, expectedMethodName, resolved.name)
-                            TestCase.assertEquals(txt, 1, resolved.typeParameters.size)
-                            TestCase.assertEquals(txt, "T", resolved.typeParameters[0].name)
-                            TestCase.assertTrue(txt, resolved.hasModifierProperty(PsiModifier.STATIC))
+                            Assertions.assertEquals(expectedMethodName, resolved.name, txt)
+                            Assertions.assertEquals(1, resolved.typeParameters.size, txt)
+                            Assertions.assertEquals("T", resolved.typeParameters[0].name, txt)
+                            Assertions.assertTrue(resolved.hasModifierProperty(PsiModifier.STATIC), txt)
                         }
                         return super.visitSimpleNameReferenceExpression(node)
                     }
@@ -3347,15 +3341,15 @@ interface UastResolveApiFixtureTestBase {
                         if (node.callableName in propertyNames) {
                             val txt = node.sourcePsi?.text
                             val resolved = node.resolve() as? PsiMethod
-                            TestCase.assertNotNull(txt, resolved)
+                            Assertions.assertNotNull(resolved, txt)
 
                             val containingClass = resolved!!.containingClass
                             val expectedName = "ReifiedPropKt"
-                            TestCase.assertEquals(txt, expectedName, containingClass?.name)
-                            TestCase.assertEquals(txt, getterName(node.callableName), resolved.name)
-                            TestCase.assertEquals(txt, 1, resolved.typeParameters.size)
-                            TestCase.assertEquals(txt, "T", resolved.typeParameters[0].name)
-                            TestCase.assertTrue(txt, resolved.hasModifierProperty(PsiModifier.STATIC))
+                            Assertions.assertEquals(expectedName, containingClass?.name, txt)
+                            Assertions.assertEquals(getterName(node.callableName), resolved.name, txt)
+                            Assertions.assertEquals(1, resolved.typeParameters.size, txt)
+                            Assertions.assertEquals("T", resolved.typeParameters[0].name, txt)
+                            Assertions.assertTrue(resolved.hasModifierProperty(PsiModifier.STATIC), txt)
                         }
                         return super.visitCallableReferenceExpression(node)
                     }
@@ -3407,13 +3401,13 @@ interface UastResolveApiFixtureTestBase {
 
                     override fun visitCallExpression(node: UCallExpression): Boolean {
                         val resolved = node.resolve()
-                        TestCase.assertNotNull(resolved)
-                        TestCase.assertEquals("mock", resolved!!.name)
+                        Assertions.assertNotNull(resolved)
+                        Assertions.assertEquals("mock", resolved!!.name)
                         if (first) {
-                            TestCase.assertEquals("Companion", resolved.containingClass?.name)
+                            Assertions.assertEquals("Companion", resolved.containingClass?.name)
                             first = false
                         } else {
-                            TestCase.assertEquals("Named", resolved.containingClass?.name)
+                            Assertions.assertEquals("Named", resolved.containingClass?.name)
                         }
 
                         return super.visitCallExpression(node)
@@ -3451,8 +3445,8 @@ interface UastResolveApiFixtureTestBase {
                 val uCallExpression = myFixture.file.findElementAt(myFixture.caretOffset).toUElement().getUCallExpression()
                     .orFail("cant convert to UCallExpression")
                 val resolved = uCallExpression.resolve()
-                TestCase.assertNotNull(resolved)
-                TestCase.assertEquals("notFoo", resolved!!.name)
+                Assertions.assertNotNull(resolved)
+                Assertions.assertEquals("notFoo", resolved!!.name)
             }
         } finally {
             mockLibraryFacility.tearDown(myFixture.module)
@@ -3484,8 +3478,8 @@ interface UastResolveApiFixtureTestBase {
                 val p = myFixture.file.findElementAt(myFixture.caretOffset).toUElement()?.getParentOfType<USimpleNameReferenceExpression>()
                     .orFail("cant convert to USimpleNameReferenceExpression")
                 val resolved = p.resolve() as? PsiMethod
-                TestCase.assertNotNull(resolved)
-                TestCase.assertEquals("ownPropGetter", resolved!!.name)
+                Assertions.assertNotNull(resolved)
+                Assertions.assertEquals("ownPropGetter", resolved!!.name)
             }
         } finally {
             mockLibraryFacility.tearDown(myFixture.module)
@@ -3525,8 +3519,8 @@ interface UastResolveApiFixtureTestBase {
                 val ext = myFixture.file.findElementAt(myFixture.caretOffset).toUElement()?.getParentOfType<USimpleNameReferenceExpression>()
                     .orFail("cant convert to USimpleNameReferenceExpression")
                 val resolved = ext.resolve() as? PsiMethod
-                TestCase.assertNotNull(resolved)
-                TestCase.assertEquals("ownPropSetter", resolved!!.name)
+                Assertions.assertNotNull(resolved)
+                Assertions.assertEquals("ownPropSetter", resolved!!.name)
             }
         } finally {
             mockLibraryFacility.tearDown(myFixture.module)
@@ -3614,14 +3608,14 @@ interface UastResolveApiFixtureTestBase {
                     .orFail("cant convert to UBinaryExpression")
                 val resolvedOp = eq.resolveOperator()
                 if (isK2) {
-                    TestCase.assertNotNull(resolvedOp)
-                    TestCase.assertEquals("setProtoType", resolvedOp!!.name)
+                    Assertions.assertNotNull(resolvedOp)
+                    Assertions.assertEquals("setProtoType", resolvedOp!!.name)
                 } else {
-                    TestCase.assertNull(resolvedOp)
+                    Assertions.assertNull(resolvedOp)
                 }
                 val resolvedLHS = (eq.leftOperand as USimpleNameReferenceExpression).resolve() as? PsiMethod
-                TestCase.assertNotNull(resolvedLHS)
-                TestCase.assertEquals("setProtoType", resolvedLHS!!.name)
+                Assertions.assertNotNull(resolvedLHS)
+                Assertions.assertEquals("setProtoType", resolvedLHS!!.name)
             }
         } finally {
           mockLibraryFacility.tearDown(myFixture.module)
@@ -3833,12 +3827,12 @@ interface UastResolveApiFixtureTestBase {
                 ?.getParentOfType<USimpleNameReferenceExpression>()
                 .orFail("Cannot find USimpleNameReferenceExpression")
             val resolved = ref.resolve()
-            TestCase.assertNotNull(resolved)
-            TestCase.assertTrue(
-                "Expected resolved element to be PsiMethod ($expectedMethodName), but was ${resolved?.javaClass?.name}: $resolved",
-                resolved is PsiMethod
+            Assertions.assertNotNull(resolved)
+            Assertions.assertTrue(
+                resolved is PsiMethod,
+                "Expected resolved element to be PsiMethod ($expectedMethodName), but was ${resolved?.javaClass?.name}: $resolved"
             )
-            TestCase.assertEquals(expectedMethodName, (resolved as PsiMethod).name)
+            Assertions.assertEquals(expectedMethodName, (resolved as PsiMethod).name)
         }
     }
 
@@ -3851,5 +3845,22 @@ interface UastResolveApiFixtureTestBase {
         val mockLibraryFacility = MockLibraryFacility(file, attachSources = false)
         mockLibraryFacility.setUp(module)
         return mockLibraryFacility
+    }
+}
+
+private fun <T> assertContainsElements(actual: Collection<T>, vararg expected: T) {
+    if (!actual.containsAll(expected.asList())) {
+        Assertions.assertEquals(expected.joinToString("\n"), actual.joinToString("\n"))
+    }
+}
+
+private fun <T> assertDoesntContain(actual: Collection<T>, vararg notExpected: T) {
+    val found = notExpected.filter { it in actual }
+    Assertions.assertTrue(found.isEmpty()) { "Unexpected elements $found in $actual" }
+}
+
+private fun <T> assertSameElements(actual: Collection<T>, vararg expected: T) {
+    if (actual.size != expected.size || actual.toSet() != expected.toSet()) {
+        Assertions.assertEquals(expected.joinToString("\n"), actual.joinToString("\n"))
     }
 }

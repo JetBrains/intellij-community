@@ -4,7 +4,6 @@ package org.jetbrains.uast.test.kotlin
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiRecursiveElementVisitor
 import com.intellij.psi.impl.source.tree.LeafPsiElement
-import junit.framework.TestCase
 import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtFile
@@ -15,7 +14,7 @@ import org.jetbrains.uast.UastLanguagePlugin
 import org.jetbrains.uast.sourcePsiElement
 import org.jetbrains.uast.test.common.kotlin.RenderLogTestBase
 import org.jetbrains.uast.visitor.UastVisitor
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions
 import java.io.File
 import java.util.Stack
 import kotlin.collections.get
@@ -56,10 +55,10 @@ interface AbstractKotlinRenderLogTest : RenderLogTestBase {
             override fun visitElement(node: UElement): Boolean {
                 val parent = node.uastParent
                 if (parent == null) {
-                    Assert.assertTrue("Wrong parent of $node", parentStack.empty())
+                    Assertions.assertTrue(parentStack.empty(), "Wrong parent of $node")
                 }
                 else {
-                    Assert.assertEquals("Wrong parent of $node", parentStack.peek(), parent)
+                    Assertions.assertEquals(parentStack.peek(), parent, "Wrong parent of $node")
                 }
                 node.sourcePsiElement?.let {
                     parentMap[it, node.asLogString()] = parentStack.reversed().joinToString { it.asLogString() }
@@ -79,12 +78,12 @@ interface AbstractKotlinRenderLogTest : RenderLogTestBase {
                 val uElement =  UastLanguagePlugin.byLanguage(KotlinLanguage.INSTANCE)!!.convertElementWithParent(element, null)
                 val expectedParents = parentMap[element, uElement?.asLogString()]
                 if (expectedParents != null) {
-                    TestCase.assertNotNull("Expected to be able to convert PSI element $element", uElement)
+                    Assertions.assertNotNull(uElement, "Expected to be able to convert PSI element $element")
                     val parents = generateSequence(uElement!!.uastParent) { it.uastParent }.joinToString { it.asLogString() }
-                    TestCase.assertEquals(
-                        "Inconsistent parents for ${uElement.asRenderString()}(${uElement.asLogString()})(${uElement.javaClass}) (converted from $element[${element.text}])",
+                    Assertions.assertEquals(
                         expectedParents,
-                        parents
+                        parents,
+                        "Inconsistent parents for ${uElement.asRenderString()}(${uElement.asLogString()})(${uElement.javaClass}) (converted from $element[${element.text}])"
                     )
                 }
                 super.visitElement(element)
@@ -128,16 +127,16 @@ interface AbstractKotlinRenderLogTest : RenderLogTestBase {
                 }
 
                 node.sourcePsi?.let {
-                    TestCase.assertTrue(
+                    Assertions.assertTrue(
+                        it is LeafPsiElement || it is KtElement || it is LeafPsiElement,
                         "sourcePsi should be physical but ${it.javaClass} found for [${it.text}] " +
-                                "for ${node.javaClass}->${node.uastParent?.javaClass}",
-                        it is LeafPsiElement || it is KtElement || it is LeafPsiElement
+                                "for ${node.javaClass}->${node.uastParent?.javaClass}"
                     )
                 }
                 node.javaPsi?.let {
-                    TestCase.assertTrue(
+                    Assertions.assertTrue( it !is KtElement,
                         "javaPsi should be light but ${it.javaClass} found for [${it.text}] " +
-                                "for ${node.javaClass}->${node.uastParent?.javaClass}", it !is KtElement
+                                "for ${node.javaClass}->${node.uastParent?.javaClass}"
                     )
                 }
 

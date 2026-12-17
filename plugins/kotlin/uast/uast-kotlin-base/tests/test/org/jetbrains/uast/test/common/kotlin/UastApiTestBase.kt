@@ -15,8 +15,6 @@ import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifier
 import com.intellij.psi.PsiType
 import com.intellij.psi.PsiTypes
-import com.intellij.testFramework.UsefulTestCase
-import junit.framework.TestCase
 import org.jetbrains.kotlin.asJava.toLightAnnotation
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
@@ -74,16 +72,17 @@ import org.jetbrains.uast.sourcePsiElement
 import org.jetbrains.uast.toUElement
 import org.jetbrains.uast.toUElementOfType
 import org.jetbrains.uast.visitor.AbstractUastVisitor
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.fail
 import kotlin.test.fail as kfail
 
 interface UastApiTestBase {
 
     fun checkCallbackForAnnotationParameters(uFilePath: String, uFile: UFile) {
         val annotation = uFile.findElementByText<UAnnotation>("@IntRange(from = 10, to = 0)")
-        TestCase.assertEquals(10L, annotation.findAttributeValue("from")?.evaluate())
+        Assertions.assertEquals(10L, annotation.findAttributeValue("from")?.evaluate())
         val toAttribute = annotation.findAttributeValue("to")!!
-        TestCase.assertEquals(0L, toAttribute.evaluate())
+        Assertions.assertEquals(0L, toAttribute.evaluate())
         KotlinTestUtils.assertInstanceOf(annotation.psi.toUElement(), UAnnotation::class.java)
         KotlinTestUtils.assertInstanceOf(
             (annotation.psi as KtAnnotationEntry).toLightAnnotation().toUElement(),
@@ -98,72 +97,72 @@ interface UastApiTestBase {
 
     private fun checkFindAttributeDefaultValue(uFile: UFile) {
         val witDefaultValue = uFile.findElementByText<UAnnotation>("@WithDefaultValue")
-        TestCase.assertEquals(42, witDefaultValue.findAttributeValue("value")!!.evaluate())
-        TestCase.assertEquals(42, witDefaultValue.findAttributeValue(null)!!.evaluate())
+        Assertions.assertEquals(42, witDefaultValue.findAttributeValue("value")!!.evaluate())
+        Assertions.assertEquals(42, witDefaultValue.findAttributeValue(null)!!.evaluate())
     }
 
     private fun checkLiteralArraysTypes(uFile: UFile) {
         uFile.findElementByTextFromPsi<UCallExpression>("intArrayOf(1, 2, 3)").let { field ->
-            Assert.assertEquals("int[]", field.returnType?.canonicalText)
+            Assertions.assertEquals("int[]", field.returnType?.canonicalText)
         }
         uFile.findElementByTextFromPsi<UCallExpression>("[1, 2, 3]").let { field ->
-            Assert.assertEquals("int[]", field.returnType?.canonicalText)
-            Assert.assertEquals("int", field.typeArguments.single().canonicalText)
+            Assertions.assertEquals("int[]", field.returnType?.canonicalText)
+            Assertions.assertEquals("int", field.typeArguments.single().canonicalText)
         }
         uFile.findElementByTextFromPsi<UCallExpression>("[\"a\", \"b\", \"c\"]").let { field ->
-            Assert.assertEquals("java.lang.String[]", field.returnType?.canonicalText)
-            Assert.assertEquals("java.lang.String", field.typeArguments.single().canonicalText)
+            Assertions.assertEquals("java.lang.String[]", field.returnType?.canonicalText)
+            Assertions.assertEquals("java.lang.String", field.typeArguments.single().canonicalText)
         }
     }
 
     fun checkCallbackForStringTemplateInClass(uFilePath: String, uFile: UFile) {
         val literalExpression = uFile.findElementByText<ULiteralExpression>("lorem")
         val psi = literalExpression.psi!!
-        TestCase.assertTrue(psi is KtLiteralStringTemplateEntry)
+        Assertions.assertTrue(psi is KtLiteralStringTemplateEntry)
         val literalExpressionAgain = psi.toUElement()
-        TestCase.assertTrue(literalExpressionAgain is ULiteralExpression)
+        Assertions.assertTrue(literalExpressionAgain is ULiteralExpression)
     }
 
     fun checkCallbackForStringTemplateWithVar(uFilePath: String, uFile: UFile) {
         val index = uFile.psi.text.indexOf("foo")
         val stringTemplate = uFile.psi.findElementAt(index)!!.getParentOfType<KtStringTemplateExpression>(false)
         val uLiteral = stringTemplate.toUElementOfType<ULiteralExpression>()
-        TestCase.assertNull(uLiteral)
+        Assertions.assertNull(uLiteral)
     }
 
     fun checkCallbackForNameContainingFile(uFilePath: String, uFile: UFile) {
         val foo = uFile.findElementByText<UClass>("class Foo")
-        TestCase.assertEquals(uFile.psi, foo.nameIdentifier!!.containingFile)
+        Assertions.assertEquals(uFile.psi, foo.nameIdentifier!!.containingFile)
 
         val bar = uFile.findElementByText<UMethod>("fun bar() {}")
-        TestCase.assertEquals(uFile.psi, bar.nameIdentifier!!.containingFile)
+        Assertions.assertEquals(uFile.psi, bar.nameIdentifier!!.containingFile)
 
         val xyzzy = uFile.findElementByText<UVariable>("val xyzzy: Int = 0")
-        TestCase.assertEquals(uFile.psi, xyzzy.nameIdentifier!!.containingFile)
+        Assertions.assertEquals(uFile.psi, xyzzy.nameIdentifier!!.containingFile)
     }
 
     fun checkCallbackForDefaultImpls(uFilePath: String, uFile: UFile) {
         val bar = uFile.findElementByText<UMethod>("fun bar() = \"Hello!\"")
-        TestCase.assertFalse(bar.containingFile.text!!, bar.psi.modifierList.hasExplicitModifier(PsiModifier.DEFAULT))
-        TestCase.assertTrue(bar.containingFile.text!!, bar.psi.modifierList.hasModifierProperty(PsiModifier.DEFAULT))
+        Assertions.assertFalse(bar.psi.modifierList.hasExplicitModifier(PsiModifier.DEFAULT), bar.containingFile.text!!)
+        Assertions.assertTrue(bar.psi.modifierList.hasModifierProperty(PsiModifier.DEFAULT), bar.containingFile.text!!)
     }
 
     fun checkCallbackForParameterPropertyWithAnnotation(uFilePath: String, uFile: UFile) {
         val test1 = uFile.classes.find { it.name == "Test1" }!!
 
         val constructor1 = test1.methods.find { it.name == "Test1" }!!
-        TestCase.assertTrue(constructor1.uastParameters.first().annotations.any { it.qualifiedName == "MyAnnotation" })
+        Assertions.assertTrue(constructor1.uastParameters.first().annotations.any { it.qualifiedName == "MyAnnotation" })
 
         val getter1 = test1.methods.find { it.name == "getBar" }!!
-        TestCase.assertFalse(getter1.annotations.any { it.qualifiedName == "MyAnnotation" })
+        Assertions.assertFalse(getter1.annotations.any { it.qualifiedName == "MyAnnotation" })
 
         val setter1 = test1.methods.find { it.name == "setBar" }!!
-        TestCase.assertFalse(setter1.annotations.any { it.qualifiedName == "MyAnnotation" })
-        TestCase.assertFalse(setter1.uastParameters.first().annotations.any { it.qualifiedName == "MyAnnotation" })
+        Assertions.assertFalse(setter1.annotations.any { it.qualifiedName == "MyAnnotation" })
+        Assertions.assertFalse(setter1.uastParameters.first().annotations.any { it.qualifiedName == "MyAnnotation" })
 
         val test2 = uFile.classes.find { it.name == "Test2" }!!
         val constructor2 = test2.methods.find { it.name == "Test2" }!!
-        TestCase.assertFalse(constructor2.uastParameters.first().annotations.any { it.qualifiedName?.startsWith("MyAnnotation") ?: false })
+        Assertions.assertFalse(constructor2.uastParameters.first().annotations.any { it.qualifiedName?.startsWith("MyAnnotation") ?: false })
 
         val getter2 = test2.methods.find { it.name == "getBar" }!!
         getter2.annotations.single { it.qualifiedName == "MyAnnotation" }
@@ -178,12 +177,12 @@ interface UastApiTestBase {
     fun checkCallbackForTypeInAnnotation(uFilePath: String, uFile: UFile) {
         val index = uFile.psi.text.indexOf("Test")
         val element = uFile.psi.findElementAt(index)!!.getParentOfType<KtUserType>(false)!!
-        TestCase.assertNotNull(element.getUastParentOfType(UAnnotation::class.java))
+        Assertions.assertNotNull(element.getUastParentOfType(UAnnotation::class.java))
     }
 
     fun checkCallbackForElvisType(uFilePath: String, uFile: UFile) {
         val elvisExpression = uFile.findElementByText<UExpression>("text ?: return")
-        TestCase.assertEquals("String", elvisExpression.getExpressionType()!!.presentableText)
+        Assertions.assertEquals("String", elvisExpression.getExpressionType()!!.presentableText)
     }
 
     fun checkCallbackForIfStatement(uFilePath: String, uFile: UFile) {
@@ -191,35 +190,35 @@ interface UastApiTestBase {
         val element = psiFile.findElementAt(psiFile.text.indexOf("\"abc\""))!!
         val binaryExpression = element.getParentOfType<KtBinaryExpression>(false)!!
         val uBinaryExpression = uFile.languagePlugin.convertElementWithParent(binaryExpression, null)!!
-        UsefulTestCase.assertInstanceOf(uBinaryExpression.uastParent, UIfExpression::class.java)
+        Assertions.assertInstanceOf(UIfExpression::class.java, uBinaryExpression.uastParent)
     }
 
     fun checkCallbackForWhenStringLiteral(uFilePath: String, uFile: UFile) {
         uFile.findElementByTextFromPsi<UInjectionHost>("\"abc\"").let { literalExpression ->
             val psi = literalExpression.psi!!
-            Assert.assertTrue(psi is KtStringTemplateExpression)
-            UsefulTestCase.assertInstanceOf(literalExpression.uastParent, USwitchClauseExpressionWithBody::class.java)
+            Assertions.assertTrue(psi is KtStringTemplateExpression)
+            Assertions.assertInstanceOf(USwitchClauseExpressionWithBody::class.java, literalExpression.uastParent)
         }
 
         uFile.findElementByTextFromPsi<UInjectionHost>("\"def\"").let { literalExpression ->
             val psi = literalExpression.psi!!
-            Assert.assertTrue(psi is KtStringTemplateExpression)
-            UsefulTestCase.assertInstanceOf(literalExpression.uastParent, USwitchClauseExpressionWithBody::class.java)
+            Assertions.assertTrue(psi is KtStringTemplateExpression)
+            Assertions.assertInstanceOf(USwitchClauseExpressionWithBody::class.java, literalExpression.uastParent)
         }
 
         uFile.findElementByTextFromPsi<UInjectionHost>("\"def1\"").let { literalExpression ->
             val psi = literalExpression.psi!!
-            Assert.assertTrue(psi is KtStringTemplateExpression)
-            UsefulTestCase.assertInstanceOf(literalExpression.uastParent, UBlockExpression::class.java)
+            Assertions.assertTrue(psi is KtStringTemplateExpression)
+            Assertions.assertInstanceOf(UBlockExpression::class.java, literalExpression.uastParent)
         }
     }
 
     fun checkCallbackForWhenAndDestructing(uFilePath: String, uFile: UFile) {
         uFile.findElementByTextFromPsi<UExpression>("val (bindingContext, statementFilter) = arr").let { e ->
             val uBlockExpression = e.getParentOfType<UBlockExpression>()
-            Assert.assertNotNull(uBlockExpression)
+            Assertions.assertNotNull(uBlockExpression)
             val uMethod = uBlockExpression!!.getParentOfType<UMethod>()
-            Assert.assertNotNull(uMethod)
+            Assertions.assertNotNull(uMethod)
         }
     }
 
@@ -237,7 +236,7 @@ interface UastApiTestBase {
         enumEntry.accept(object : AbstractUastVisitor() {
             override fun visitCallExpression(node: UCallExpression): Boolean {
                 val methodIdentifier = node.methodIdentifier
-                TestCase.assertEquals("SYSTEM", methodIdentifier?.name)
+                Assertions.assertEquals("SYSTEM", methodIdentifier?.name)
                 return super.visitCallExpression(node)
             }
         })
@@ -248,7 +247,7 @@ interface UastApiTestBase {
         enumEntry.accept(object : AbstractUastVisitor() {
             override fun visitCallExpression(node: UCallExpression): Boolean {
                 val methodIdentifier = node.methodIdentifier
-                TestCase.assertEquals("SHEET", methodIdentifier?.name)
+                Assertions.assertEquals("SHEET", methodIdentifier?.name)
                 return super.visitCallExpression(node)
             }
         })
@@ -260,7 +259,7 @@ interface UastApiTestBase {
 
     private fun UFile.checkUastSuperTypes(refText: String, superTypes: List<String>) {
         findElementByTextFromPsi<UClass>(refText, false).let {
-            TestCase.assertEquals("base classes", superTypes, it.uastSuperTypes.map { it.getQualifiedName() })
+            Assertions.assertEquals(superTypes, it.uastSuperTypes.map { it.getQualifiedName() }, "base classes")
         }
     }
 
@@ -287,7 +286,7 @@ interface UastApiTestBase {
         val g = (uFile.psi as KtFile).declarations.single { it.name == "G" } as KtTypeAlias
         val originalType = g.getTypeReference()!!.typeElement as KtFunctionType
         val originalTypeParameters = originalType.parameterList.toUElement() as UDeclarationsExpression
-        Assert.assertTrue((originalTypeParameters.declarations.single() as UParameter).type.isValid)
+        Assertions.assertTrue((originalTypeParameters.declarations.single() as UParameter).type.isValid)
     }
 
     fun checkCallbackForAnnotationComplex(uFilePath: String, uFile: UFile) {
@@ -305,11 +304,11 @@ interface UastApiTestBase {
                     ?: throw AssertionError("haven't got annotation from $referenceExpression(${referenceExpression?.javaClass})")
 
                 checkLeak(convertedUAnnotation)
-                TestCase.assertEquals("Annotation", convertedUAnnotation.qualifiedName)
+                Assertions.assertEquals("Annotation", convertedUAnnotation.qualifiedName)
                 val lightAnnotation = convertedUAnnotation.getAsJavaPsiElement(PsiAnnotation::class.java)
                     ?: throw AssertionError("can't get lightAnnotation from $convertedUAnnotation")
-                TestCase.assertEquals("Annotation", lightAnnotation.qualifiedName)
-                TestCase.assertEquals("Annotation", (convertedUAnnotation as UAnchorOwner).uastAnchor?.sourcePsi?.text)
+                Assertions.assertEquals("Annotation", lightAnnotation.qualifiedName)
+                Assertions.assertEquals("Annotation", (convertedUAnnotation as UAnchorOwner).uastAnchor?.sourcePsi?.text)
             }
     }
 
@@ -326,29 +325,29 @@ interface UastApiTestBase {
         }
 
         uFile.annotationAndParam("sv1") { annotation, paramname ->
-            TestCase.assertEquals("Annotation", annotation.qualifiedName)
-            TestCase.assertEquals(null, paramname)
+            Assertions.assertEquals("Annotation", annotation.qualifiedName)
+            Assertions.assertEquals(null, paramname)
         }
         uFile.annotationAndParam("sv2") { annotation, paramname ->
-            TestCase.assertEquals("Annotation", annotation.qualifiedName)
-            TestCase.assertEquals(null, paramname)
+            Assertions.assertEquals("Annotation", annotation.qualifiedName)
+            Assertions.assertEquals(null, paramname)
         }
         uFile.annotationAndParam("sar1") { annotation, paramname ->
-            TestCase.assertEquals("Annotation", annotation.qualifiedName)
-            TestCase.assertEquals("strings", paramname)
+            Assertions.assertEquals("Annotation", annotation.qualifiedName)
+            Assertions.assertEquals("strings", paramname)
         }
         uFile.annotationAndParam("sar2") { annotation, paramname ->
-            TestCase.assertEquals("Annotation", annotation.qualifiedName)
-            TestCase.assertEquals("strings", paramname)
+            Assertions.assertEquals("Annotation", annotation.qualifiedName)
+            Assertions.assertEquals("strings", paramname)
         }
         uFile.annotationAndParam("[sar]1") { annotation, paramname ->
-            TestCase.assertEquals("Annotation", annotation.qualifiedName)
-            TestCase.assertEquals("strings", paramname)
+            Assertions.assertEquals("Annotation", annotation.qualifiedName)
+            Assertions.assertEquals("strings", paramname)
             val attributeValue = annotation.findAttributeValue(paramname)!!
             val uastAnnotationParamValue = annotation.toUElementOfType<UAnnotation>()!!.findAttributeValue(paramname)!!
 
             fun assertEqualUast(expected: UElement, psiElement: PsiElement, converter: (PsiElement) -> UElement? = { it.toUElement() }) {
-                TestCase.assertEquals("${psiElement.javaClass} should have been converted to ${expected}", expected, converter(psiElement))
+                Assertions.assertEquals(expected, converter(psiElement), "${psiElement.javaClass} should have been converted to ${expected}")
             }
             assertEqualUast(uastAnnotationParamValue, attributeValue)
             assertEqualUast(
@@ -361,15 +360,15 @@ interface UastApiTestBase {
             ) { it.toUElementOfType<UInjectionHost>() }
         }
         uFile.annotationAndParam("[sar]2") { annotation, paramname ->
-            TestCase.assertEquals("Annotation", annotation.qualifiedName)
-            TestCase.assertEquals("strings", paramname)
+            Assertions.assertEquals("Annotation", annotation.qualifiedName)
+            Assertions.assertEquals("strings", paramname)
         }
     }
 
     fun checkCallbackForParametersDisorder(uFilePath: String, uFile: UFile) {
         fun assertArguments(argumentsInPositionalOrder: List<String?>?, refText: String) =
             uFile.findElementByTextFromPsi<UCallExpression>(refText).let { call ->
-                Assert.assertEquals(
+                Assertions.assertEquals(
                     argumentsInPositionalOrder,
                     call.resolve()?.let { psiMethod ->
                         (0 until psiMethod.parameterList.parametersCount).map {
@@ -401,56 +400,56 @@ interface UastApiTestBase {
 
     private fun checkUtilsStreamLambda(uFile: UFile) {
         val lambda = uFile.findElementByTextFromPsi<ULambdaExpression>("{ it.isEmpty() }")
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "java.util.function.Predicate<? super java.lang.String>",
             lambda.functionalInterfaceType?.canonicalText
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "kotlin.jvm.functions.Function1<? super java.lang.String,? extends java.lang.Boolean>",
             lambda.getExpressionType()?.canonicalText
         )
         val uCallExpression = lambda.uastParent as? UCallExpression ?: throw AssertionError("UCallExpression expected")
-        TestCase.assertTrue(uCallExpression.valueArguments.contains(lambda))
+        Assertions.assertTrue(uCallExpression.valueArguments.contains(lambda))
     }
 
     private fun checkLambdaParamCall(uFile: UFile) {
         val lambdaCall = uFile.findElementByTextFromPsi<UCallExpression>("selectItemFunction()")
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "UIdentifier (Identifier (selectItemFunction))",
             lambdaCall.methodIdentifier?.asLogString()
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "selectItemFunction",
             lambdaCall.methodIdentifier?.name
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "invoke",
             lambdaCall.methodName
         )
         val receiver = lambdaCall.receiver ?: kfail("receiver expected")
-        TestCase.assertEquals("UReferenceExpression", receiver.asLogString())
+        Assertions.assertEquals("UReferenceExpression", receiver.asLogString())
         val uParameter = (receiver as UReferenceExpression).resolve().toUElement() ?: kfail("UElement expected")
-        TestCase.assertEquals("UParameter (name = selectItemFunction)", uParameter.asLogString())
+        Assertions.assertEquals("UParameter (name = selectItemFunction)", uParameter.asLogString())
     }
 
     private fun checkLocalLambdaCall(uFile: UFile) {
         val lambdaCall = uFile.findElementByTextFromPsi<UCallExpression>("baz()")
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "UIdentifier (Identifier (baz))",
             lambdaCall.methodIdentifier?.asLogString()
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "baz",
             lambdaCall.methodIdentifier?.name
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "invoke",
             lambdaCall.methodName
         )
         val receiver = lambdaCall.receiver ?: kfail("receiver expected")
-        TestCase.assertEquals("UReferenceExpression", receiver.asLogString())
+        Assertions.assertEquals("UReferenceExpression", receiver.asLogString())
         val uParameter = (receiver as UReferenceExpression).resolve().toUElement() ?: kfail("UElement expected")
-        TestCase.assertEquals("ULocalVariable (name = baz)", uParameter.asLogString())
+        Assertions.assertEquals("ULocalVariable (name = baz)", uParameter.asLogString())
     }
 
     fun checkCallbackForLocalDeclarations(uFilePath: String, uFile: UFile) {
@@ -461,62 +460,62 @@ interface UastApiTestBase {
     private fun checkLocalDeclarationCall(uFile: UFile) {
         val localFunction =
             uFile.findElementByTextFromPsi<UElement>("bar() == Local()", strict = true).findElementByText<UCallExpression>("bar()")
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "UIdentifier (Identifier (bar))",
             localFunction.methodIdentifier?.asLogString()
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "bar",
             localFunction.methodIdentifier?.name
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "bar",
             localFunction.methodName
         )
         val localFunctionResolved = localFunction.resolve()
-        TestCase.assertNotNull(localFunctionResolved)
+        Assertions.assertNotNull(localFunctionResolved)
         val receiver = localFunction.receiver ?: kfail("receiver expected")
-        TestCase.assertEquals("UReferenceExpression", receiver.asLogString())
+        Assertions.assertEquals("UReferenceExpression", receiver.asLogString())
         val uVariable = (receiver as UReferenceExpression).resolve().toUElement() ?: kfail("UElement expected")
-        TestCase.assertEquals("ULocalVariable (name = bar)", uVariable.asLogString())
-        TestCase.assertEquals((uVariable as ULocalVariable).uastInitializer, localFunctionResolved.toUElement())
+        Assertions.assertEquals("ULocalVariable (name = bar)", uVariable.asLogString())
+        Assertions.assertEquals((uVariable as ULocalVariable).uastInitializer, localFunctionResolved.toUElement())
     }
 
     private fun checkLocalConstructorCall(uFile: UFile) {
         val localFunction =
             uFile.findElementByTextFromPsi<UElement>("bar() == Local()", strict = true).findElementByText<UCallExpression>("Local()")
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "UIdentifier (Identifier (Local))",
             localFunction.methodIdentifier?.asLogString()
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "Local",
             localFunction.methodIdentifier?.name
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "<init>",
             localFunction.methodName
         )
         val localFunctionResolved = localFunction.resolve()
-        TestCase.assertNotNull(localFunctionResolved)
+        Assertions.assertNotNull(localFunctionResolved)
         val classReference = localFunction.classReference ?: kfail("classReference expected")
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "USimpleNameReferenceExpression (identifier = Local, resolvesTo = PsiClass: Local)",
             classReference.asLogString()
         )
         val localClass = classReference.resolve().toUElement() ?: kfail("UElement expected")
-        TestCase.assertEquals("UClass (name = Local)", localClass.asLogString())
+        Assertions.assertEquals("UClass (name = Local)", localClass.asLogString())
         val localPrimaryConstructor = localFunctionResolved.toUElementOfType<UMethod>() ?: kfail("constructor expected")
-        TestCase.assertTrue(localPrimaryConstructor.isConstructor)
-        TestCase.assertEquals(localClass.javaPsi, (localPrimaryConstructor.javaPsi as PsiMethod).containingClass)
+        Assertions.assertTrue(localPrimaryConstructor.isConstructor)
+        Assertions.assertEquals(localClass.javaPsi, (localPrimaryConstructor.javaPsi as PsiMethod).containingClass)
     }
 
     fun checkCallbackForElvis(uFilePath: String, uFile: UFile) {
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "UTypeReferenceExpression (name = java.lang.String)",
             uFile.findElementByTextFromPsi<UMethod>("fun foo(bar: String): String? = null").returnTypeReference?.asLogString()
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             null,
             uFile.findElementByTextFromPsi<UMethod>("fun bar() = 42").returnTypeReference?.asLogString()
         )
@@ -526,32 +525,32 @@ interface UastApiTestBase {
         run {
             val localVariable = uFile.findElementByTextFromPsi<UVariable>("val varWithType: String? = \"Not Null\"")
             val typeReference = localVariable.typeReference
-            TestCase.assertEquals("java.lang.String", typeReference?.getQualifiedName())
+            Assertions.assertEquals("java.lang.String", typeReference?.getQualifiedName())
             val sourcePsi = typeReference?.sourcePsi ?: kfail("no sourcePsi")
-            TestCase.assertTrue("sourcePsi = $sourcePsi should be physical", sourcePsi.isPhysical)
-            TestCase.assertEquals("String?", sourcePsi.text)
+            Assertions.assertTrue(sourcePsi.isPhysical, "sourcePsi = $sourcePsi should be physical")
+            Assertions.assertEquals("String?", sourcePsi.text)
         }
 
         run {
             val localVariable = uFile.findElementByTextFromPsi<UVariable>("val varWithoutType = \"lorem ipsum\"")
             val typeReference = localVariable.typeReference
-            TestCase.assertEquals("java.lang.String", typeReference?.getQualifiedName())
-            TestCase.assertNull(typeReference?.sourcePsi)
+            Assertions.assertEquals("java.lang.String", typeReference?.getQualifiedName())
+            Assertions.assertNull(typeReference?.sourcePsi)
         }
 
         run {
             val localVariable = uFile.findElementByTextFromPsi<UVariable>("parameter: Int")
             val typeReference = localVariable.typeReference
-            TestCase.assertEquals("int", typeReference?.type?.presentableText)
+            Assertions.assertEquals("int", typeReference?.type?.presentableText)
             val sourcePsi = typeReference?.sourcePsi ?: kfail("no sourcePsi")
-            TestCase.assertTrue("sourcePsi = $sourcePsi should be physical", sourcePsi.isPhysical)
-            TestCase.assertEquals("Int", sourcePsi.text)
+            Assertions.assertTrue(sourcePsi.isPhysical, "sourcePsi = $sourcePsi should be physical")
+            Assertions.assertEquals("Int", sourcePsi.text)
         }
     }
 
     fun checkCallbackForReifiedReturnType(uFilePath: String, uFile: UFile) {
         val methods = uFile.classes.flatMap { it.methods.asIterable() }
-        TestCase.assertEquals("""
+        Assertions.assertEquals("""
                 function1 -> PsiType:void
                 function2 -> PsiType:T
                 function2CharSequence -> PsiType:T extends PsiType:CharSequence
@@ -584,7 +583,7 @@ interface UastApiTestBase {
             }
         })
         for (method in methods.drop(3)) {
-            TestCase.assertEquals("assert return types comparable for '${method.name}'", method.returnType, method.returnType)
+            Assertions.assertEquals(method.returnType, method.returnType, "assert return types comparable for '${method.name}'")
         }
     }
 
@@ -592,25 +591,25 @@ interface UastApiTestBase {
         val methods = uFile.classes.flatMap { it.methods.asIterable() }
 
         for (method in methods) {
-            TestCase.assertNotNull("method ${method.name} should have source", method.sourcePsi)
-            TestCase.assertEquals(
-                "method ${method.name} should be equals to converted from sourcePsi",
+            Assertions.assertNotNull(method.sourcePsi, "method ${method.name} should have source")
+            Assertions.assertEquals(
                 method,
-                method.sourcePsi.toUElement()
+                method.sourcePsi.toUElement(),
+                "method ${method.name} should be equals to converted from sourcePsi"
             )
-            TestCase.assertEquals("method ${method.name} should be equals to converted from javaPsi", method, method.javaPsi.toUElement())
+            Assertions.assertEquals(method, method.javaPsi.toUElement(), "method ${method.name} should be equals to converted from javaPsi")
 
             for (parameter in method.uastParameters) {
-                TestCase.assertNotNull("parameter ${parameter.name} should have source", parameter.sourcePsi)
-                TestCase.assertEquals(
-                    "parameter ${parameter.name} of method ${method.name} should be equals to converted from sourcePsi",
+                Assertions.assertNotNull(parameter.sourcePsi, "parameter ${parameter.name} should have source")
+                Assertions.assertEquals(
                     parameter,
-                    parameter.sourcePsi.toUElementOfType<UParameter>()
+                    parameter.sourcePsi.toUElementOfType<UParameter>(),
+                    "parameter ${parameter.name} of method ${method.name} should be equals to converted from sourcePsi"
                 )
-                TestCase.assertEquals(
-                    "parameter ${parameter.name} of method ${method.name} should be equals to converted from javaPsi",
+                Assertions.assertEquals(
                     parameter,
-                    parameter.javaPsi.toUElement()
+                    parameter.javaPsi.toUElement(),
+                    "parameter ${parameter.name} of method ${method.name} should be equals to converted from javaPsi"
                 )
             }
         }
@@ -628,11 +627,11 @@ interface UastApiTestBase {
                     val methodParameters = psiMethod.getSignature(classResolveResult.substitutor).parameterTypes.toList()
                     val lambdaParameters = node.parameters.map { it.type }
 
-                    TestCase.assertEquals("parameter lists size are different", methodParameters.size, lambdaParameters.size)
+                    Assertions.assertEquals(methodParameters.size, lambdaParameters.size, "parameter lists size are different")
                     methodParameters.zip(lambdaParameters).forEachIndexed { index, (interfaceParamType, lambdaParamType) ->
-                        TestCase.assertTrue(
-                            "unexpected types for param $index: $lambdaParamType cannot be assigned to $interfaceParamType",
-                            interfaceParamType.isAssignableFrom(lambdaParamType)
+                        Assertions.assertTrue(
+                            interfaceParamType.isAssignableFrom(lambdaParamType),
+                            "unexpected types for param $index: $lambdaParamType cannot be assigned to $interfaceParamType"
                         )
                     }
                 }.onFailure {
@@ -643,9 +642,9 @@ interface UastApiTestBase {
             }
         })
 
-        TestCase.assertTrue(
-            errors.joinToString(separator = "\n", postfix = "", prefix = "") { it },
-            errors.isEmpty()
+        Assertions.assertTrue(
+            errors.isEmpty(),
+            errors.joinToString(separator = "\n", postfix = "", prefix = "") { it }
         )
     }
 
@@ -657,7 +656,7 @@ interface UastApiTestBase {
                 return super.visitCallExpression(node)
             }
         })
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             """
                 TypeBase() -> typeArguments: [PsiType:T]
                 getGenericSuperclass() -> typeArguments: []
@@ -668,57 +667,57 @@ interface UastApiTestBase {
     }
 
     fun checkCallbackForSAM(uFilePath: String, uFile: UFile, t: String, v: String) {
-        TestCase.assertNull(uFile.findElementByText<ULambdaExpression>("{ /* Not SAM */ }").functionalInterfaceType)
-        TestCase.assertEquals(
+        Assertions.assertNull(uFile.findElementByText<ULambdaExpression>("{ /* Not SAM */ }").functionalInterfaceType)
+        Assertions.assertEquals(
             "java.lang.Runnable",
             uFile.findElementByText<ULambdaExpression>("{/* Variable */}").functionalInterfaceType?.canonicalText
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "java.lang.Runnable",
             uFile.findElementByText<ULambdaExpression>("{/* Assignment */}").functionalInterfaceType?.canonicalText
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "java.lang.Runnable",
             uFile.findElementByText<ULambdaExpression>("{/* Type Cast */}").functionalInterfaceType?.canonicalText
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "java.lang.Runnable",
             uFile.findElementByText<ULambdaExpression>("{/* Argument */}").functionalInterfaceType?.canonicalText
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "java.lang.Runnable",
             uFile.findElementByText<ULambdaExpression>("{/* Return */}").functionalInterfaceType?.canonicalText
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "java.lang.Runnable",
             uFile.findElementByText<ULambdaExpression>("{ /* SAM */ }").functionalInterfaceType?.canonicalText
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "java.lang.Runnable",
             uFile.findElementByText<ULambdaExpression>("{ return@Runnable }").functionalInterfaceType?.canonicalText
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "java.lang.Runnable",
             uFile.findElementByText<ULambdaExpression>("{ return@l }").functionalInterfaceType?.canonicalText
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "java.lang.Runnable",
             uFile.findElementByText<ULambdaExpression>("{ println(\"hello1\") }").functionalInterfaceType?.canonicalText
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "java.lang.Runnable",
             uFile.findElementByText<ULambdaExpression>("{ println(\"hello2\") }").functionalInterfaceType?.canonicalText
         )
         val call = uFile.findElementByText<UCallExpression>("Runnable { println(\"hello2\") }")
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "java.lang.Runnable",
             (call.classReference?.resolve() as? PsiClass)?.qualifiedName
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "java.util.function.Supplier<$t>",
             uFile.findElementByText<ULambdaExpression>("{ \"Supplier\" }").functionalInterfaceType?.canonicalText
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "java.util.concurrent.Callable<$v>",
             uFile.findElementByText<ULambdaExpression>("{ \"Callable\" }").functionalInterfaceType?.canonicalText
         )
@@ -731,14 +730,14 @@ interface UastApiTestBase {
         val m = simpleClass.methods.find { it.name == "method" }
             ?: throw IllegalStateException("Target function not found at ${uFile.asRefNames()}")
         // type delegated from LC
-        TestCase.assertEquals(PsiTypes.voidType(), m.returnType)
+        Assertions.assertEquals(PsiTypes.voidType(), m.returnType)
         // type through the base service
         val service = ApplicationManager.getApplication().getService(BaseKotlinUastResolveProviderService::class.java)
-        TestCase.assertEquals(PsiTypes.voidType(), service.getType(m.sourcePsi as KtDeclaration, m as UElement))
+        Assertions.assertEquals(PsiTypes.voidType(), service.getType(m.sourcePsi as KtDeclaration, m as UElement))
 
         val functionCall = m.findElementByText<UElement>("println").uastParent as KotlinUFunctionCallExpression
         // type through the base service: KotlinUElementWithType#getExpressionType
-        TestCase.assertEquals("kotlin.Unit", functionCall.getExpressionType()?.canonicalText)
+        Assertions.assertEquals("kotlin.Unit", functionCall.getExpressionType()?.canonicalText)
     }
 
     fun checkSwitchYieldTargets(uFilePath: String, uFile: UFile) {
@@ -756,8 +755,8 @@ interface UastApiTestBase {
             }
 
             override fun visitYieldExpression(node: UYieldExpression): Boolean {
-                TestCase.assertNotNull(node.jumpTarget)
-                TestCase.assertTrue(node.jumpTarget in switches)
+                Assertions.assertNotNull(node.jumpTarget)
+                Assertions.assertTrue(node.jumpTarget in switches)
                 return super.visitYieldExpression(node)
             }
         })
@@ -766,18 +765,18 @@ interface UastApiTestBase {
     fun checkCallbackForRetention(uFilePath: String, uFile: UFile) {
         val anno = uFile.classes.find { it.name == "Anno" }
             ?: throw IllegalStateException("Target class not found at ${uFile.asRefNames()}")
-        TestCase.assertTrue("@Anno is not an annotation?!", anno.isAnnotationType)
+        Assertions.assertTrue(anno.isAnnotationType, "@Anno is not an annotation?!")
         for (psi in anno.javaPsi.annotations) {
             val uAnnotation = anno.uAnnotations.find { it.javaPsi == psi } ?: continue
             val rebuiltAnnotation = psi.toUElement(UAnnotation::class.java)
-            TestCase.assertNotNull("Should be able to rebuild UAnnotation from $psi", rebuiltAnnotation)
-            TestCase.assertEquals(uAnnotation.qualifiedName, rebuiltAnnotation!!.qualifiedName)
+            Assertions.assertNotNull(rebuiltAnnotation, "Should be able to rebuild UAnnotation from $psi")
+            Assertions.assertEquals(uAnnotation.qualifiedName, rebuiltAnnotation!!.qualifiedName)
 
             if (rebuiltAnnotation.qualifiedName?.endsWith("Retention") == true) {
                 val value = rebuiltAnnotation.findAttributeValue("value")
                 val reference = value as? UReferenceExpression
-                TestCase.assertNotNull("Can't find the reference to @Retention value", reference)
-                TestCase.assertEquals("SOURCE", (reference?.referenceNameElement as? UIdentifier)?.name)
+                Assertions.assertNotNull(reference, "Can't find the reference to @Retention value")
+                Assertions.assertEquals("SOURCE", (reference?.referenceNameElement as? UIdentifier)?.name)
             }
         }
     }
@@ -819,15 +818,15 @@ interface UastApiTestBase {
             }
 
             override fun visitReturnExpression(node: UReturnExpression): Boolean {
-                TestCase.assertNotNull(node.jumpTarget)
+                Assertions.assertNotNull(node.jumpTarget)
                 when (val returnTarget = node.jumpTarget) {
                     is UMethod -> { // return@foo
-                        TestCase.assertTrue(returnTarget in methods)
+                        Assertions.assertTrue(returnTarget in methods)
                     }
                     is ULambdaExpression -> { // return@forEach
-                        TestCase.assertTrue(returnTarget in lambdas)
+                        Assertions.assertTrue(returnTarget in lambdas)
                     }
-                    else -> TestCase.fail("Unexpected return target: $returnTarget")
+                    else -> fail("Unexpected return target: $returnTarget")
                 }
                 return super.visitReturnExpression(node)
             }
@@ -901,27 +900,27 @@ interface UastApiTestBase {
 
             private inline fun <reified T : UJumpExpression> checkLoopJumpTarget(node: T) {
                 val name = T::class.java.simpleName
-                TestCase.assertNotNull("$name.jumpTarget should not be null", node.jumpTarget)
+                Assertions.assertNotNull(node.jumpTarget, "$name.jumpTarget should not be null")
                 val jumpTarget = node.jumpTarget
-                TestCase.assertTrue(
-                    "$name.jumpTarget should be ULoopExpression but was: ${jumpTarget?.javaClass?.name}",
-                    jumpTarget is ULoopExpression
+                Assertions.assertTrue(
+                    jumpTarget is ULoopExpression,
+                    "$name.jumpTarget should be ULoopExpression but was: ${jumpTarget?.javaClass?.name}"
                 )
                 if (node.label != null) {
                     val matchingLabel = labels.lastOrNull { it.label == node.label }
-                    TestCase.assertNotNull("Matching label for $name@${node.label} not found", matchingLabel)
-                    TestCase.assertEquals(
-                        "$name jump target for $name@${node.label} should be the target loop",
+                    Assertions.assertNotNull(matchingLabel, "Matching label for $name@${node.label} not found")
+                    Assertions.assertEquals(
                         matchingLabel?.expression,
-                        jumpTarget
+                        jumpTarget,
+                        "$name jump target for $name@${node.label} should be the target loop"
                     )
                 } else {
                     val innermostLoop = loops.lastOrNull()
-                    TestCase.assertNotNull("Enclosing loop for $name not found", innermostLoop)
-                    TestCase.assertEquals(
-                        "Unlabeled $name jump target should be the innermost loop",
+                    Assertions.assertNotNull(innermostLoop, "Enclosing loop for $name not found")
+                    Assertions.assertEquals(
                         innermostLoop,
-                        jumpTarget
+                        jumpTarget,
+                        "Unlabeled $name jump target should be the innermost loop"
                     )
                 }
             }
@@ -929,19 +928,19 @@ interface UastApiTestBase {
     }
 
     fun checkCallbackForComplexStrings(uFilePath: String, uFile: UFile) {
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "\"\"\"\n        text=text\n    \"\"\".trimIndent()",
             uFile.findElementByText<UInjectionHost>("\"\"\"\n        text=text\n    \"\"\"").getStringRoomExpression().sourcePsi?.text
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "\"\"\"\n        | margined\n    \"\"\".trimMargin()",
             uFile.findElementByText<UInjectionHost>("\"\"\"\n        | margined\n    \"\"\"").getStringRoomExpression().sourcePsi?.text
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "\"bar\"",
             uFile.findElementByTextFromPsi<UInjectionHost>("\"bar\"").getStringRoomExpression().sourcePsi?.text
         )
-        TestCase.assertEquals(
+        Assertions.assertEquals(
             "\"abc\" + \"cde\" + \"efg\"",
             uFile.findElementByTextFromPsi<UInjectionHost>("\"efg\"").getStringRoomExpression().sourcePsi?.text
         )

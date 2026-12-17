@@ -21,7 +21,7 @@ import org.jetbrains.uast.toUElementOfExpectedTypes
 import org.jetbrains.uast.toUElementOfType
 import org.jetbrains.uast.visitor.AbstractUastVisitor
 import org.jetbrains.uast.withContainingElements
-import org.junit.ComparisonFailure
+import org.opentest4j.AssertionFailedError
 import kotlin.test.assertIsNot
 import kotlin.test.assertNotNull
 import kotlin.test.fail
@@ -74,7 +74,7 @@ private fun assertParents(node: UElement, uastAnchor: UIdentifier?) {
     // dropping node itself because we allow children to share identifiers with parents (primary constructor for instance)
     val parentsSuffix = node.withContainingElements.drop(1).log()
     if (!anchorParentParents.endsWith(parentsSuffix))
-        throw ComparisonFailure(
+        throw AssertionFailedError(
             "wrong parents for '${uastAnchor.sourcePsi?.text}' owner: $node[${node.sourcePsi}[${node.sourcePsi?.text}]]",
             nodeParents,
             anchorParentParents

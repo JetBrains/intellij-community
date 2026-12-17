@@ -9,7 +9,6 @@ import com.intellij.psi.PsiField
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.PsiParameter
-import junit.framework.TestCase
 import org.jetbrains.kotlin.asJava.elements.KtLightMethod
 import org.jetbrains.kotlin.psi.KtImportDirective
 import org.jetbrains.kotlin.psi.KtNamedFunction
@@ -27,7 +26,7 @@ import org.jetbrains.uast.UThisExpression
 import org.jetbrains.uast.getParentOfType
 import org.jetbrains.uast.toUElement
 import org.jetbrains.uast.visitor.AbstractUastVisitor
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions
 
 interface UastResolveApiTestBase {
 
@@ -43,9 +42,9 @@ interface UastResolveApiTestBase {
                 return super.visitBinaryExpression(node)
             }
         })
-        Assert.assertEquals("Expect != (String.equals)", 1, resolvedBinaryOperators.size)
+        Assertions.assertEquals(1, resolvedBinaryOperators.size, "Expect != (String.equals)")
         val op = resolvedBinaryOperators.single()
-        Assert.assertEquals("equals", op.name)
+        Assertions.assertEquals("equals", op.name)
 
         val kt44412 = facade.methods.find { it.name == "kt44412" }
             ?: throw IllegalStateException("Target function not found at ${uFile.asRefNames()}")
@@ -62,8 +61,8 @@ interface UastResolveApiTestBase {
                 return super.visitPrefixExpression(node)
             }
         })
-        Assert.assertEquals("Kotlin built-in >= (int.compareTo) and == (int.equals) are not resolvable", 0, resolvedBinaryOperators.size)
-        Assert.assertEquals("Kotlin built-in ++ (int.inc), ++i and ++j are not resolvable", 0, resolvedUnaryOperators.size)
+        Assertions.assertEquals(0, resolvedBinaryOperators.size, "Kotlin built-in >= (int.compareTo) and == (int.equals) are not resolvable")
+        Assertions.assertEquals(0, resolvedUnaryOperators.size, "Kotlin built-in ++ (int.inc), ++i and ++j are not resolvable")
     }
 
     fun checkCallbackForIf(filePath: String, uFile: UFile) {
@@ -78,7 +77,7 @@ interface UastResolveApiTestBase {
                 return super.visitBinaryExpression(node)
             }
         })
-        Assert.assertEquals("Kotlin built-in * (int.times) and + (int.plus) are not resolvable", 0, resolvedOperators.size)
+        Assertions.assertEquals(0, resolvedOperators.size, "Kotlin built-in * (int.times) and + (int.plus) are not resolvable")
     }
 
     fun checkCallbackForMethodReference(filePath: String, uFile: UFile) {
@@ -93,10 +92,10 @@ interface UastResolveApiTestBase {
                 return super.visitCallableReferenceExpression(node)
             }
         })
-        Assert.assertNotNull("Foo::bar is not resolved", barReference)
+        Assertions.assertNotNull(barReference, "Foo::bar is not resolved")
         val barReferenceOrigin = (barReference as KtLightMethod).kotlinOrigin
-        Assert.assertTrue("Foo::bar is not a function", barReferenceOrigin is KtNamedFunction)
-        Assert.assertEquals("Foo.bar", (barReferenceOrigin as KtNamedFunction).fqName?.asString())
+        Assertions.assertTrue(barReferenceOrigin is KtNamedFunction, "Foo::bar is not a function")
+        Assertions.assertEquals("Foo.bar", (barReferenceOrigin as KtNamedFunction).fqName?.asString())
     }
 
     fun checkCallbackForImports(filePath: String, uFile: UFile) {
@@ -138,7 +137,7 @@ interface UastResolveApiTestBase {
 
                 else -> false
             }
-            Assert.assertTrue("Unexpected import: $resolvedImport", expected)
+            Assertions.assertTrue(expected, "Unexpected import: $resolvedImport")
         }
     }
 
@@ -155,15 +154,15 @@ interface UastResolveApiTestBase {
                 return super.visitThisExpression(node)
             }
         })
-        Assert.assertNotNull("plain `this` has `null` label, but resolved to extension receiver", thisReference)
-        TestCase.assertEquals("java.lang.String", (thisReference as PsiParameter).type.canonicalText)
+        Assertions.assertNotNull(thisReference, "plain `this` has `null` label, but resolved to extension receiver")
+        Assertions.assertEquals("java.lang.String", (thisReference as PsiParameter).type.canonicalText)
     }
 
     fun checkCallbackForResolve(uFilePath: String, uFile: UFile) {
         fun UElement.assertResolveCall(callText: String, methodName: String = callText.substringBefore("(")) {
             this.findElementByTextFromPsi<UCallExpression>(callText).let {
                 val resolve = it.resolve() ?: throw AssertionError("resolving '$callText'")
-                TestCase.assertEquals(methodName, resolve.name)
+                Assertions.assertEquals(methodName, resolve.name)
             }
         }
 
@@ -192,18 +191,18 @@ interface UastResolveApiTestBase {
             if (uAnnotation.qualifiedName?.endsWith("Retention") == true) {
                 val value = uAnnotation.findAttributeValue("value")
                 val reference = value as? UReferenceExpression
-                TestCase.assertNotNull("Can't find the reference to @Retention value", reference)
+                Assertions.assertNotNull(reference, "Can't find the reference to @Retention value")
                 // Resolve @Retention value
                 val resolvedValue = reference!!.resolve()
-                TestCase.assertNotNull("Can't resolve @Retention value", resolvedValue)
-                TestCase.assertEquals("SOURCE", (resolvedValue as? PsiNamedElement)?.name)
+                Assertions.assertNotNull(resolvedValue, "Can't resolve @Retention value")
+                Assertions.assertEquals("SOURCE", (resolvedValue as? PsiNamedElement)?.name)
             }
         }
 
         // Lookup @Anno directly from the source file
         val anno = uFile.classes.find { it.name == "Anno" }
             ?: throw IllegalStateException("Target class not found at ${uFile.asRefNames()}")
-        TestCase.assertTrue("@Anno is not an annotation?!", anno.isAnnotationType)
+        Assertions.assertTrue(anno.isAnnotationType, "@Anno is not an annotation?!")
         anno.uAnnotations.forEach(::checkRetentionAndResolve)
 
         // Lookup @Anno indirectly from an annotated test class
@@ -213,12 +212,12 @@ interface UastResolveApiTestBase {
             ?: throw IllegalStateException("Target annotation not found at ${testClass.asSourceString()}")
         // Resolve @Anno to PsiClass
         val resolvedAnno = annoOnTestClass.resolve()
-        TestCase.assertNotNull("Can't resolve @Anno on TestClass", resolvedAnno)
+        Assertions.assertNotNull(resolvedAnno, "Can't resolve @Anno on TestClass")
         for (psi in resolvedAnno!!.annotations) {
             val uAnnotation = anno.uAnnotations.find { it.javaPsi == psi } ?: continue
             val rebuiltAnnotation = psi.toUElement(UAnnotation::class.java)
-            TestCase.assertNotNull("Should be able to rebuild UAnnotation from $psi", rebuiltAnnotation)
-            TestCase.assertEquals(uAnnotation.qualifiedName, rebuiltAnnotation!!.qualifiedName)
+            Assertions.assertNotNull(rebuiltAnnotation, "Should be able to rebuild UAnnotation from $psi")
+            Assertions.assertEquals(uAnnotation.qualifiedName, rebuiltAnnotation!!.qualifiedName)
             // Check Retention on a rebuilt UAnnotation
             checkRetentionAndResolve(rebuiltAnnotation)
         }
@@ -230,6 +229,6 @@ interface UastResolveApiTestBase {
         val k_delegate = safeClass.fields.find { it.name == "k\$delegate" }
             ?: throw IllegalStateException("Target field not found at ${safeClass.name}")
         // Without retrieving delegate expression type, it would be just "Lazy" (w/o type argument).
-        TestCase.assertEquals("kotlin.Lazy<? extends SimpleSafeClass>", k_delegate.type.canonicalText)
+        Assertions.assertEquals("kotlin.Lazy<? extends SimpleSafeClass>", k_delegate.type.canonicalText)
     }
 }
