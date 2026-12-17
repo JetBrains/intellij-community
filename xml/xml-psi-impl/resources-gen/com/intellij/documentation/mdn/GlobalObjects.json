@@ -27211,6 +27211,102 @@
         "iterable": "If an <a href=\"$MDN_URL$/Web/JavaScript/Reference/Statements/for...of\">iterable object</a> is passed, all of its elements will be added to the new <code>WeakSet</code>. <code>null</code> is treated as <code>undefined</code>."
       }
     },
+    "arguments.callee": {
+      "url": "https://developer.mozilla.org/docs/Web/JavaScript/Reference/Functions/arguments/callee",
+      "status": [
+        "StandardTrack",
+        "Deprecated"
+      ],
+      "compatibility": {
+        "Chrome": "1",
+        "ChromeAndroid": "18",
+        "Edge": "12",
+        "Firefox": "1",
+        "FirefoxAndroid": "4",
+        "Opera": "4",
+        "Safari": "1",
+        "SafariIOS": "1",
+        "Nodejs": "",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "NONE"
+      },
+      "doc": "<div class=\"notecard note\">\n<p><strong>Note:</strong>\nAccessing <code>arguments.callee</code> in <a href=\"$MDN_URL$/Web/JavaScript/Reference/Strict_mode\">strict mode</a> will throw a <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/TypeError\"><code>TypeError</code></a>. If a function must reference itself, either give the <a href=\"$MDN_URL$/Web/JavaScript/Reference/Operators/function\">function expression</a> a name or use a <a href=\"$MDN_URL$/Web/JavaScript/Reference/Statements/function\">function declaration</a>.\n</div>\n<p>The <strong><code>arguments.callee</code></strong> data property contains the currently executing function that the arguments belong to."
+    },
+    "arguments.length": {
+      "url": "https://developer.mozilla.org/docs/Web/JavaScript/Reference/Functions/arguments/length",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "1",
+        "ChromeAndroid": "18",
+        "Edge": "12",
+        "Firefox": "1",
+        "FirefoxAndroid": "4",
+        "Opera": "4",
+        "Safari": "1",
+        "SafariIOS": "1",
+        "Nodejs": "",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2015-07-29",
+        "highDate": "2018-01-29"
+      },
+      "doc": "The <strong><code>arguments.length</code></strong> data property contains the number of arguments passed to the function."
+    },
+    "arguments.symbol.iterator": {
+      "url": "https://developer.mozilla.org/docs/Web/JavaScript/Reference/Functions/arguments/Symbol.iterator",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "52",
+        "ChromeAndroid": "52",
+        "Edge": "12",
+        "Firefox": "46",
+        "FirefoxAndroid": "46",
+        "Opera": "39",
+        "Safari": "9",
+        "SafariIOS": "9",
+        "Nodejs": "4.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2016-07-27",
+        "highDate": "2019-01-27"
+      },
+      "doc": "The <strong><code>[Symbol.iterator]()</code></strong> method of <a href=\"$MDN_URL$/Web/JavaScript/Reference/Functions/arguments\"><code>arguments</code></a> objects implements the <a href=\"$MDN_URL$/Web/JavaScript/Reference/Iteration_protocols\">iterable protocol</a> and allows <code>arguments</code> objects to be consumed by most syntaxes expecting iterables, such as the <a href=\"$MDN_URL$/Web/JavaScript/Reference/Operators/Spread_syntax\">spread syntax</a> and <a href=\"$MDN_URL$/Web/JavaScript/Reference/Statements/for...of\"><code>for...of</code></a> loops. It returns an <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/Iterator\">array iterator object</a> that yields the value of each index in the <code>arguments</code> object.\n<p>The initial value of this property is the same function object as the initial value of the <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/Array/values\"><code>Array.prototype.values</code></a> property (and also the same as <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/Array/Symbol.iterator\"><code>Array.prototype[Symbol.iterator]()</code></a>).",
+      "returns": "The same return value as <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/Array/values\"><code>Array.prototype.values()</code></a>: a new <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/Iterator\">iterable iterator object</a> that yields the value of each index in the <code>arguments</code> object."
+    },
+    "arguments": {
+      "url": "https://developer.mozilla.org/docs/Web/JavaScript/Reference/Functions/arguments",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "1",
+        "ChromeAndroid": "18",
+        "Edge": "12",
+        "Firefox": "1",
+        "FirefoxAndroid": "4",
+        "Opera": "3",
+        "Safari": "1",
+        "SafariIOS": "1",
+        "Nodejs": "",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2015-07-29",
+        "highDate": "2018-01-29"
+      },
+      "doc": "<strong><code>arguments</code></strong> is an array-like object accessible inside <a href=\"$MDN_URL$/Web/JavaScript/Guide/Functions\">functions</a> that contains the values of the arguments passed to that function."
+    },
     "webassembly.compile": {
       "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/compile_static",
       "status": [

@@ -45,6 +45,7 @@ fun getJsMdnDocumentation(namespace: MdnApiNamespace, qualifiedName: String): Md
   val mdnQualifiedName = qualifiedName.let {
     when {
       it.startsWith("HTMLDocument") -> it.removePrefix("HTML")
+      it == "IArguments" || it.startsWith("IArguments.") -> "arguments" + it.removePrefix("IArguments")
       it.contains('.') -> it.replace("Constructor", "")
       it.endsWith("Constructor") -> "$it.$it"
       else -> it
