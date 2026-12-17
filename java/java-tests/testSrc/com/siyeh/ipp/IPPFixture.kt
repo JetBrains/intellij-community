@@ -80,8 +80,21 @@ class IPPFixture internal constructor(
     assertNotAvailable(intentionName, fixture.filterAvailableIntentions(intentionName))
   }
 
+  /**
+   * Configures [source] and checks that no intention of [intentionClass] is available at the `/*_*/` marker.
+   * Use it when another action has the same text as the intention.
+   */
+  fun doTestIntentionNotAvailable(@Language("JAVA") source: String, intentionClass: Class<out CommonIntentionAction>) {
+    configureAtMarker(source)
+    assertNotAvailable(intentionClass)
+  }
+
   fun assertIntentionNotAvailable(intentionClass: Class<out CommonIntentionAction>) {
     fixture.configureByFile(getTestName(false) + ".java")
+    assertNotAvailable(intentionClass)
+  }
+
+  private fun assertNotAvailable(intentionClass: Class<out CommonIntentionAction>) {
     val result = fixture.availableIntentions.filter {
       intentionClass.isInstance(IntentionActionDelegate.unwrap(it)) || intentionClass.isInstance(it.asModCommandAction())
     }
