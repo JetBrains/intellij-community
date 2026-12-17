@@ -60,14 +60,19 @@ internal class DistPluginPlanRecord(
 
   /**
    * The projection as the plan file holds it: [DistPluginBuildPlan.projection] without the direct plain-copy file
-   * assets (which go straight to `dist_complex_plugin(files = ...)`), and with the operations in the order of
-   * the recipe. The record checks that the recipe states the operations of the plan.
+   * assets and pure plain-copy `layout-assets` tree operations (which go straight to `dist_complex_plugin(files = ...)`),
+   * and with the remaining operations in the order of the recipe.
    */
   val fileProjection: PluginPackingProjection
     get() {
-      val directDestinations = directPlainCopyFiles(plan).mapTo(HashSet()) { it.destination }
-      val assets = if (directDestinations.isEmpty()) plan.projection.assets else plan.projection.assets.filter { it.destination !in directDestinations }
-      return plan.projection.copy(assets = assets, operations = preparationRecipe?.operations.orEmpty())
+      val ops = preparationRecipe?.operations.orEmpty()
+      val extraction = extractDirectPlainCopyFiles(plan, ops)
+      if (extraction.liftedAssetIndexes.isEmpty()) {
+        return plan.projection.copy(operations = ops)
+      }
+      val assets = plan.projection.assets.filterIndexed { index, _ -> index !in extraction.liftedAssetIndexes }
+      val remainingOps = if (extraction.liftedOperationIds.isEmpty()) ops else ops.filter { it.id !in extraction.liftedOperationIds }
+      return plan.projection.copy(assets = assets, operations = remainingOps)
     }
 
   /**

@@ -4,6 +4,7 @@ package com.intellij.platform.buildScripts.distGenerator
 
 import com.intellij.platform.util.putMoreLikelyPluginJarsFirst
 import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
+import org.jetbrains.intellij.build.dev.DevPluginPreparationOperation
 import org.jetbrains.intellij.build.dist.JarWriterRecipe
 import org.jetbrains.intellij.build.dist.PluginPackingAsset
 import org.jetbrains.intellij.build.impl.PluginLayout
@@ -374,21 +375,128 @@ internal class DirectPlainCopyFile(
 )
 
 /**
- * The plain-copy file assets of [plan] that can bypass `dev-plan.json` and `plugin-remainder-packer`.
- *
- * Excludes conditional assets, directory/source-tree assets, assets with glob characters when executable, compiled module
- * outputs, and any destination that lies at or below a tree asset of [plan] (so `DistPlacementInfo` stays valid).
+ * The result of lifting direct plain-copy files out of a complex plugin plan:
+ * - [files]: the plain-copy files passed directly to `dist_complex_plugin(files = ...)`.
+ * - [liftedAssetIndexes]: indexes in `plan.projection.assets` removed from `dev-plan.json`.
+ * - [liftedOperationIds]: operation IDs removed from `dev-plan.json` (`layout-assets` tree operations whose every
+ *   entry is a plain-copy file).
  */
-internal fun directPlainCopyFiles(plan: DistPluginBuildPlan): List<DirectPlainCopyFile> {
-  val selected = plan.selectedPlan()
-  val treeDestinations = selected.assets.mapNotNull { planned ->
-    planned.asset.destination.takeIf { planned.asset.kind == "tree" }
+internal class DirectPlainCopyExtraction(
+  @JvmField val files: List<DirectPlainCopyFile>,
+  @JvmField val liftedAssetIndexes: Set<Int>,
+  @JvmField val liftedOperationIds: Set<String>,
+) {
+  companion object {
+    val EMPTY: DirectPlainCopyExtraction = DirectPlainCopyExtraction(emptyList(), emptySet(), emptySet())
   }
+}
+
+/**
+ * Extracts non-conditional plain-copy file assets (both top-level `kind == "file"` assets and pure plain-copy
+ * `layout-assets` tree operations with `transform == null`) that can bypass `dev-plan.json` and
+ * `plugin-remainder-packer`.
+ *
+ * Excludes conditional assets, directory/source-tree assets, assets with glob characters when executable, compiled
+ * module outputs, and any destination that lies at or below a remaining tree asset of [plan] (so `DistPlacementInfo`
+ * stays valid).
+ */
+internal fun extractDirectPlainCopyFiles(
+  plan: DistPluginBuildPlan,
+  operations: List<DevPluginPreparationOperation> = plan.projection.operations,
+): DirectPlainCopyExtraction {
+  val selected = plan.selectedPlan()
   val rawInputs = plan.requiredRawInputs.associateBy { it.id }
   val compiled = plan.catalogue.moduleRoots.values.flatten().toHashSet()
-  val result = ArrayList<DirectPlainCopyFile>()
-  for (planned in selected.assets) {
+
+  // Step 1: find pure plain-copy `layout-assets` tree operations (`format == "tree"`, every entry `transform == null`).
+  val candidateOps = ArrayList<Triple<Int, String, List<DirectPlainCopyFile>>>()
+  val operationsByOutput = operations.associateBy { it.output }
+  for ((assetIndex, planned) in selected.assets.withIndex()) {
     if (planned.artifact != null) continue
+    val asset = planned.asset
+    if (asset.kind != "tree" || asset.recipe != null || asset.classPath) continue
+    val outputId = asset.inputs.singleOrNull() ?: continue
+    val operation = operationsByOutput.get(outputId) ?: continue
+    if (operation.kind != "layout-assets") continue
+    val layoutAssets = operation.layoutAssets ?: continue
+    if (layoutAssets.format != "tree" || layoutAssets.assets.isEmpty() || asset.destination != layoutAssets.root) continue
+    // The operation's output must be consumed only by this single tree asset.
+    val otherAssetUses = selected.assets.withIndex().any { (i, other) -> i != assetIndex && outputId in other.asset.inputs }
+    val otherOpUses = operations.any { it.id != operation.id && it.inputs.any { ref -> ref.artifact == outputId } }
+    if (otherAssetUses || otherOpUses) continue
+
+    val opFiles = ArrayList<DirectPlainCopyFile>(layoutAssets.assets.size)
+    val seenDestinations = HashSet<String>()
+    var allPlain = true
+    for (layoutAsset in layoutAssets.assets) {
+      if (layoutAsset.transform != null || layoutAsset.destination.isEmpty() || layoutAsset.mode !in setOf(0, 420, 493)) {
+        allPlain = false
+        break
+      }
+      val fullDestination = if (layoutAssets.root.isEmpty()) layoutAsset.destination else "${layoutAssets.root}/${layoutAsset.destination}"
+      val executable = layoutAsset.mode == 493
+      if (executable && fullDestination.any { it in GLOB_CHARACTERS }) {
+        allPlain = false
+        break
+      }
+      val sourceIndex = layoutAsset.sources.singleOrNull()
+      val ref = sourceIndex?.let { operation.inputs.getOrNull(it) }
+      if (ref == null || ref.path.isNotEmpty()) {
+        allPlain = false
+        break
+      }
+      val input = rawInputs.get(ref.artifact)?.takeIf { it.condition == null }
+      if (input == null || input.kind == "directory" || input.sourceTreePrefix != null || input.id in compiled) {
+        allPlain = false
+        break
+      }
+      if (!seenDestinations.add(fullDestination)) {
+        allPlain = false
+        break
+      }
+      opFiles.add(DirectPlainCopyFile(destination = fullDestination, inputId = input.id, label = input.label, executable = executable))
+    }
+    if (allPlain) {
+      candidateOps.add(Triple(assetIndex, operation.id, opFiles))
+    }
+  }
+
+  val liftedAssetIndexes = HashSet<Int>()
+  val liftedOperationIds = HashSet<String>()
+  val candidateOpAssetIndexes = candidateOps.mapTo(HashSet()) { it.first }
+  val remainingTreeDestinations = selected.assets.withIndex().mapNotNull { (index, planned) ->
+    planned.asset.destination.takeIf { planned.asset.kind == "tree" && index !in candidateOpAssetIndexes }
+  }
+  val remainingNonOpDestinations = selected.assets.withIndex().mapNotNullTo(HashSet()) { (index, planned) ->
+    planned.asset.destination.takeIf { index !in candidateOpAssetIndexes && planned.asset.kind != "tree" }
+  }
+
+  val result = ArrayList<DirectPlainCopyFile>()
+  val liftedDestinations = HashSet<String>()
+  for ((assetIndex, opId, opFiles) in candidateOps) {
+    val safe = opFiles.all { file ->
+      file.destination !in liftedDestinations &&
+      file.destination !in remainingNonOpDestinations &&
+      remainingTreeDestinations.none { tree -> tree.isEmpty() || file.destination == tree || file.destination.startsWith("$tree/") }
+    }
+    if (safe) {
+      liftedAssetIndexes.add(assetIndex)
+      liftedOperationIds.add(opId)
+      for (file in opFiles) {
+        liftedDestinations.add(file.destination)
+        result.add(file)
+      }
+    }
+  }
+
+  // Recompute remaining tree destinations in case any candidate op was not lifted.
+  val finalTreeDestinations = selected.assets.withIndex().mapNotNull { (index, planned) ->
+    planned.asset.destination.takeIf { planned.asset.kind == "tree" && index !in liftedAssetIndexes }
+  }
+
+  // Step 2: find top-level plain-copy `kind == "file"` assets that do not sit below a remaining tree.
+  for ((assetIndex, planned) in selected.assets.withIndex()) {
+    if (planned.artifact != null || assetIndex in liftedAssetIndexes) continue
     val asset = planned.asset
     if (asset.kind != "file" || asset.recipe != null || asset.symlinkTarget != null || asset.classPath || asset.destination.isEmpty()) {
       continue
@@ -398,13 +506,20 @@ internal fun directPlainCopyFiles(plan: DistPluginBuildPlan): List<DirectPlainCo
     if (executable && asset.destination.any { it in GLOB_CHARACTERS }) continue
     val input = asset.inputs.singleOrNull()?.let(rawInputs::get)?.takeIf { it.condition == null } ?: continue
     if (input.kind == "directory" || input.sourceTreePrefix != null || input.id in compiled) continue
-    if (treeDestinations.any { tree -> tree.isEmpty() || asset.destination == tree || asset.destination.startsWith("$tree/") }) {
+    if (asset.destination in liftedDestinations) continue
+    if (finalTreeDestinations.any { tree -> tree.isEmpty() || asset.destination == tree || asset.destination.startsWith("$tree/") }) {
       continue
     }
+    liftedAssetIndexes.add(assetIndex)
+    liftedDestinations.add(asset.destination)
     result.add(DirectPlainCopyFile(destination = asset.destination, inputId = input.id, label = input.label, executable = executable))
   }
+
   // Keep at least one asset in the plan file so the remainder packer always has a non-empty asset table.
-  return if (result.size == selected.assets.size) emptyList() else result
+  if (result.isEmpty() || liftedAssetIndexes.size == selected.assets.size) {
+    return DirectPlainCopyExtraction.EMPTY
+  }
+  return DirectPlainCopyExtraction(files = result, liftedAssetIndexes = liftedAssetIndexes, liftedOperationIds = liftedOperationIds)
 }
 
 /** One verbatim copy of a simple plugin. [prefix] is set for a directory copy of a source tree, and [tree] for a directory artifact. */

@@ -112,7 +112,7 @@ internal fun renderDistPluginExecutionTargets(
   val plan = record.plan
   requireNotNull(record.preparationRecipe) { "The execution record is incomplete: no preparation recipe" }
   val selected = plan.selectedPlan()
-  val directFiles = directPlainCopyFiles(plan)
+  val directFiles = extractDirectPlainCopyFiles(plan, record.preparationRecipe?.operations.orEmpty()).files
   val remainderSelected = record.fileProjection.plan(plan.reusableArtifacts)
   val remainderRequiredInputs = remainderSelected.requiredInputs.toHashSet()
   val executablePatterns = TreeSet<String>(pluginExecutables(entry.layout(key.variant), distribution, selected.assets.map { it.asset }))
