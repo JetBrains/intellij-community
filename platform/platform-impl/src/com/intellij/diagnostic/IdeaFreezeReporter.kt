@@ -144,7 +144,8 @@ internal class IdeaFreezeReporter : FreezeListener {
 
       val sampled = state.sampler.sampled(end = null)
       val duration = sampled.summary.coverage.inWholeMilliseconds + performanceWatcher.unresponsiveInterval
-      val event = createEvent(state, sampled, duration, attachments = emptyList(), dir, performanceWatcher, finished = false) ?: return
+      val stalls = processStallsBetween(freeze.startedAt, SystemClock.now())
+      val event = createEvent(state, sampled, stalls, duration, attachments = emptyList(), dir, performanceWatcher, finished = false) ?: return
       try {
         Files.createDirectories(dir)
         Files.writeString(dir.resolve(MESSAGE_FILE_NAME), event.message)
@@ -202,7 +203,8 @@ internal class IdeaFreezeReporter : FreezeListener {
       }
 
       // the sampler stops a while after the freeze end, and under load much later; those samples show a responsive EDT
-      val sampled = state.sampler.sampled(end = freeze.startedAt + durationMs.milliseconds)
+      val freezeEnd = freeze.startedAt + durationMs.milliseconds
+      val sampled = state.sampler.sampled(end = freezeEnd)
       val dumps = state.dumpsSnapshot()
       if (!sampled.isValid() || dumps.size < MIN_DUMPS_COUNT_FOR_ANALYSIS) {
         LOG.debug("Ignoring freeze, not enough dumps collected")
@@ -216,7 +218,8 @@ internal class IdeaFreezeReporter : FreezeListener {
         EP_NAME.forEachExtensionSafe { attachments.addAll(it.getAttachments(reportDir)) }
       }
 
-      val loggingEvent = createEvent(state, sampled, durationMs, attachments, reportDir, PerformanceWatcher.getInstance(), finished = true)
+      val stalls = processStallsBetween(freeze.startedAt, freezeEnd)
+      val loggingEvent = createEvent(state, sampled, stalls, durationMs, attachments, reportDir, PerformanceWatcher.getInstance(), finished = true)
       if (loggingEvent != null) {
         processDumps(dumps, loggingEvent, durationMs, telemetry)
       }
@@ -297,6 +300,7 @@ internal class IdeaFreezeReporter : FreezeListener {
   private fun createEvent(
     state: FreezeReportState,
     sampled: SampledFreeze,
+    processStalls: List<ProcessStall>,
     duration: Long,
     attachments: List<Attachment>,
     reportDir: Path?,
@@ -346,6 +350,10 @@ ${if (finished) "" else if (appClosing) "IDE is closing. " else "IDE KILLED! "}$
     val gcTime = formatGcTime(sampled.summary)
     if (gcTime != null) {
       message += ", $gcTime, Class loading: $classLoadingRatio%"
+    }
+    val stallText = formatProcessStalls(processStalls)
+    if (stallText != null) {
+      message += ", $stallText"
     }
     if (DebugAttachDetector.isDebugEnabled()) {
       message += ", debug agent: on"
@@ -804,6 +812,10 @@ private class IdeaFreezeSamplingTask(val reportDir: Path, maxDurationMs: Int, co
       }
     }
   }
+}
+
+private fun processStallsBetween(from: ComparableTimeMark, to: ComparableTimeMark): List<ProcessStall> {
+  return (PerformanceWatcher.getInstance() as? PerformanceWatcherImpl)?.processStallsBetween(from, to) ?: emptyList()
 }
 
 private class SampledFreeze(@JvmField val causeThreads: List<ThreadInfo>, @JvmField val summary: SamplingSummary, @JvmField val intervalMs: Int) {

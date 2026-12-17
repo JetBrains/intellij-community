@@ -223,12 +223,21 @@ internal class PerformanceWatcherImpl(providedScope: CoroutineScope) : Performan
     }
   }
 
+  @Volatile
+  private var processStallWatcher: ProcessStallWatcher? = null
+
+  /** The process stalls reported between [from] and [to]; none when the process stall watcher does not run. */
+  internal fun processStallsBetween(from: ComparableTimeMark, to: ComparableTimeMark): List<ProcessStall> {
+    return processStallWatcher?.stallsBetween(from, to) ?: emptyList()
+  }
+
   private fun startProcessStallWatcher() {
     val watcher = ProcessStallWatcher(
       sliceMs = Registry.intValue("performance.watcher.stall.slice.ms", 250).toLong().coerceAtLeast(10),
       slicesPerTick = Registry.intValue("performance.watcher.stall.slices.per.tick", 4).coerceAtLeast(1),
       reportThresholdMs = Registry.intValue("performance.watcher.stall.report.threshold.ms", 1000).toLong().coerceAtLeast(1),
     )
+    processStallWatcher = watcher
     @OptIn(DelicateCoroutinesApi::class)
     coroutineScope.launchWithSafeContext(CoroutineName("Process stall watcher") + blockingDispatcher) {
       watcher.run()

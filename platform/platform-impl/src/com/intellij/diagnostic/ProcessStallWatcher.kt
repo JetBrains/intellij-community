@@ -4,7 +4,10 @@ package com.intellij.diagnostic
 import com.intellij.openapi.diagnostic.logger
 import java.lang.management.ManagementFactory
 import java.util.concurrent.TimeUnit
+import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.nanoseconds
 
 private val LOG = logger<ProcessStallWatcher>()
 
@@ -34,6 +37,9 @@ internal class ProcessStallWatcher(
 
   private var lastGcTime = clock.gcTime()
 
+  /** The last reported stalls, oldest first, so that a freeze report can name the stalls during the freeze. */
+  private val recentStalls = ArrayDeque<ProcessStall>()
+
   /** Runs the ticks until the caller cancels the coroutine. The caller selects the dispatcher. */
   suspend fun run() {
     LOG.debug("process stall watcher started")
@@ -62,13 +68,36 @@ internal class ProcessStallWatcher(
     lastGcTime = gcTime
 
     if (lateInTickNs >= reportThresholdNs) {
+      val stall = ProcessStall(clock.now(), lateInTickNs.nanoseconds, gcDelta)
+      synchronized(recentStalls) {
+        if (recentStalls.size == MAX_RECENT_STALLS) {
+          recentStalls.removeFirst()
+        }
+        recentStalls.addLast(stall)
+      }
       val lateMs = TimeUnit.NANOSECONDS.toMillis(lateInTickNs)
       warn("Process stall: the watcher woke up $lateMs ms late " +
            "over the last ${sliceMs * slicesPerTick} ms of requested delay " +
            "(GC time: ${gcDelta.inWholeMilliseconds} ms, system load average: ${systemLoadAverage()})")
     }
   }
+
+  /** The reported stalls whose tick ended between [from] and [to], both included. */
+  fun stallsBetween(from: ComparableTimeMark, to: ComparableTimeMark): List<ProcessStall> {
+    return synchronized(recentStalls) { recentStalls.filter { it.reportedAt in from..to } }
+  }
 }
+
+/**
+ * A process stall that [ProcessStallWatcher] reported.
+ *
+ * @param reportedAt the end of the watcher tick that saw the stall
+ * @param late the summed lateness of the watcher in that tick
+ * @param gcTime the GC time of the process in that tick
+ */
+internal class ProcessStall(@JvmField val reportedAt: ComparableTimeMark, val late: Duration, val gcTime: Duration)
+
+private const val MAX_RECENT_STALLS = 64
 
 private fun systemLoadAverage(): String {
   val loadAverage = ManagementFactory.getOperatingSystemMXBean().systemLoadAverage

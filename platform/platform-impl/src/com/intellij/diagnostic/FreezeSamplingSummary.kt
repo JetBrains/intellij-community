@@ -54,6 +54,15 @@ internal fun formatSampledTime(summary: SamplingSummary, intervalMs: Int): Strin
   return result.toString()
 }
 
+/** Formats the process stalls of a freeze message, for example, `process stalls: 2 (7300ms late)`; `null` without stalls. */
+internal fun formatProcessStalls(stalls: List<ProcessStall>): String? {
+  if (stalls.isEmpty()) {
+    return null
+  }
+  val lateMs = stalls.sumOf { it.late.inWholeMilliseconds }
+  return "process stalls: ${stalls.size} (${lateMs}ms late)"
+}
+
 /** Formats the GC part of a freeze message, for example, `GC time: 2559ms (6%)`; `null` when the samples cover no time. */
 internal fun formatGcTime(summary: SamplingSummary): String? {
   val coverageMs = summary.coverage.inWholeMilliseconds

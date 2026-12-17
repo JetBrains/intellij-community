@@ -84,4 +84,20 @@ internal class ProcessStallWatcherTest {
     assertEquals(1, warnings.size, "expected the 400 ms threshold to report a 400 ms stall, got $warnings")
     assertTrue("400 ms" in warnings.single(), "expected the warning to report the lateness: ${warnings.single()}")
   }
+
+  @Test
+  fun `a freeze report finds the reported stalls of its time window`() {
+    val clock = FakeClock(0, 1200, 0, 0, 0, 0, 0, 0, 1500, 0, 0, 0)
+    val watcher = newWatcher(clock, mutableListOf())
+
+    runBlocking {
+      watcher.tick() // reported at 2200 ms
+      watcher.tick() // on time, ends at 3200 ms
+      watcher.tick() // reported at 5700 ms
+    }
+
+    assertEquals(listOf(1200L, 1500L), watcher.stallsBetween(clock.markAt(0), clock.markAt(6_000_000_000)).map { it.late.inWholeMilliseconds })
+    assertEquals(listOf(1500L), watcher.stallsBetween(clock.markAt(3_000_000_000), clock.markAt(6_000_000_000)).map { it.late.inWholeMilliseconds })
+    assertTrue(watcher.stallsBetween(clock.markAt(2_300_000_000), clock.markAt(5_000_000_000)).isEmpty())
+  }
 }

@@ -50,4 +50,13 @@ internal class FreezeSamplingSummaryTest {
     assertThat(formatSampledTime(summary, intervalMs = 100)).isEqualTo("Sampled time: 0ms (0 samples over 0ms), sampling rate: 100ms")
     assertThat(formatGcTime(summary)).isNull()
   }
+
+  @Test
+  fun `process stalls show their count and summed lateness`() {
+    val stalls = listOf(ProcessStall(point(2000).at, 1200.milliseconds, 300.milliseconds),
+                        ProcessStall(point(9000).at, 6100.milliseconds, 0.milliseconds))
+
+    assertThat(formatProcessStalls(stalls)).isEqualTo("process stalls: 2 (7300ms late)")
+    assertThat(formatProcessStalls(emptyList())).isNull()
+  }
 }
