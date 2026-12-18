@@ -15223,7 +15223,7 @@ class UpstreamConnection {
       }
     });
   }
-  static _LONG_TIMEOUT_TOOLS = /* @__PURE__ */ new Set(["lint_files", "reformat_file", "optimize_imports", "open_file_in_editor", "container_exec"]);
+  static _LONG_TIMEOUT_TOOLS = /* @__PURE__ */ new Set(["lint_files", "reformat_file", "optimize_imports", "open_file_in_editor", "container_exec", "check_zero_tolerance"]);
   _resolveTimeoutMs(toolName) {
     let ctx = requestContext.getStore();
     if (ctx?.clientTimeoutMs !== void 0)
