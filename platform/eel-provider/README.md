@@ -15,3 +15,5 @@ Please do not add new code here by default:
   on `core` and must stay there).
 - Implementations go to `intellij.platform.eel.impl` /
   `intellij.platform.eel.impl.base`.
+
+Read the main [Eel Documentation](../eel/docs/README.md) for architecture, API rules, and module layout.
