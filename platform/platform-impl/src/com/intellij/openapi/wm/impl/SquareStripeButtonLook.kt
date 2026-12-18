@@ -80,7 +80,9 @@ internal open class SquareStripeButtonLook(private val button: AbstractSquareStr
         return ActionButtonComponent.NORMAL
       }
     }
-    return super.getState(button)
+    // ActionButton reports keyboard focus as SELECTED. Return NORMAL instead, so a focused button doesn't get hover background
+    val state = super.getState(button)
+    return if (state == ActionButtonComponent.SELECTED) ActionButtonComponent.NORMAL else state
   }
 
   override fun paintBorder(g: Graphics, component: JComponent, state: Int) {

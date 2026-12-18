@@ -12,8 +12,10 @@ import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowAnchor
 import com.intellij.openapi.wm.WindowManager
 import com.intellij.openapi.wm.impl.AbstractDroppableStripe
+import com.intellij.openapi.wm.impl.AbstractSquareStripeButton
 import com.intellij.openapi.wm.impl.LayoutData
 import com.intellij.openapi.wm.impl.SquareStripeButton
+import com.intellij.openapi.wm.impl.installItemsFocusTraversal
 import com.intellij.toolWindow.extendedToolWindowsUi.ToolWindowStripeExtension
 import com.intellij.ui.ComponentUtil
 import com.intellij.ui.UIBundle
@@ -22,6 +24,7 @@ import com.intellij.util.ui.JBUI
 import org.jetbrains.annotations.ApiStatus
 import java.awt.BorderLayout
 import java.awt.Color
+import java.awt.Component
 import java.awt.Graphics
 import java.awt.Graphics2D
 import java.awt.LayoutManager
@@ -57,6 +60,11 @@ abstract class ToolWindowToolbar(private val isPrimary: Boolean, val anchor: Too
 
   private var hasVisibleButtons = false
   private val visibleButtonsListeners = mutableListOf<() -> Unit>()
+
+  init {
+    // not in `init()`, which a subclass replaces: a focusable button outside a focus cycle root joins the Tab order of the frame
+    installItemsFocusTraversal(this, ::getFocusableButtons)
+  }
 
   protected open fun init() {
     layout = myResizeManager.createLayout()
@@ -178,6 +186,12 @@ abstract class ToolWindowToolbar(private val isPrimary: Boolean, val anchor: Too
   }
 
   fun hasVisibleButtons(): Boolean = hasVisibleButtons
+
+  private fun getFocusableButtons(): List<Component> {
+    return ComponentUtil.findComponentsOfType(this, AbstractSquareStripeButton::class.java)
+      .filter { it.isShowing && it.isEnabled }
+      .sortedBy { if (anchor.isHorizontal) it.locationOnScreen.x else it.locationOnScreen.y }
+  }
 
   fun reset() {
     topStripe.reset()
