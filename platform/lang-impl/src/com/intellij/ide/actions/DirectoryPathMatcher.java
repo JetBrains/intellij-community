@@ -4,6 +4,7 @@ package com.intellij.ide.actions;
 import com.intellij.ide.util.gotoByName.GotoFileModel;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.BaseProjectDirectories;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider;
@@ -205,6 +206,7 @@ final class DirectoryPathMatcher {
     Set<VirtualFile> roots = new HashSet<>(BaseProjectDirectories.getBaseDirectories(model.getProject()));
 
     for (Module module : ModuleManager.getInstance(model.getProject()).getModules()) {
+      ProgressManager.checkCanceled();
       for (OrderEntry entry : ModuleRootManager.getInstance(module).getOrderEntries()) {
         if (entry instanceof LibraryOrSdkOrderEntry) {
           Collections.addAll(roots, ((LibraryOrSdkOrderEntry)entry).getRootFiles(OrderRootType.CLASSES));
@@ -213,6 +215,7 @@ final class DirectoryPathMatcher {
       }
     }
     for (AdditionalLibraryRootsProvider provider : AdditionalLibraryRootsProvider.EP_NAME.getExtensionList()) {
+      ProgressManager.checkCanceled();
       for (SyntheticLibrary descriptor : provider.getAdditionalProjectLibraries(model.getProject())) {
         roots.addAll(descriptor.getSourceRoots());
         roots.addAll(descriptor.getBinaryRoots());
@@ -220,6 +223,7 @@ final class DirectoryPathMatcher {
     }
     return roots.stream()
       .map(root -> {
+        ProgressManager.checkCanceled();
         VirtualFile top = model.getTopLevelRoot(root);
         return top != null ? top : root;
       })
