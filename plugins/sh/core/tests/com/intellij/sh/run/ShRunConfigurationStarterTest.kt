@@ -1437,6 +1437,25 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
+  fun `the gutter reuses a configuration from the context menu of a shell file without a shebang`(): Unit = timeoutRunBlocking {
+    val file = scriptFixture.get()
+    val settings = readAction {
+      val context = ConfigurationContext.createEmptyContextForLocation(PsiLocation(file))
+      RunConfigurationProducer.EP_NAME.extensionList
+        .single { it.configurationType == ShConfigurationType.getInstance() }
+        .createConfigurationFromContext(context)!!.configurationSettings
+    }
+    withContext(Dispatchers.EDT) {
+      RunManager.getInstance(project).setTemporaryConfiguration(settings)
+    }
+    val configuration = settings.configuration as ShRunConfiguration
+    assertThat(configuration.interpreterPath).isEqualTo(FAKE_DEFAULT_SHELL)
+    assertThat(configuration.interpreterOptions).isEmpty()
+
+    assertThat(starter.prepare(file)).isSameAs(settings)
+  }
+
+  @Test
   fun `the context menu finds the configuration of a shell file only with the interpreter of the file`(): Unit = timeoutRunBlocking {
     val file = contextMenuShellFixture.get()
     val producer = RunConfigurationProducer.EP_NAME.extensionList.single { it.configurationType == ShConfigurationType.getInstance() }
