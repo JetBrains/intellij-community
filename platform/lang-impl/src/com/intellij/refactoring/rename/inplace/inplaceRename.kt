@@ -283,6 +283,8 @@ fun startInplaceRenameOfRanges(project: Project, editor: Editor, ranges: Inplace
         override fun getRefactoringKey(): Any = RenameElementAction::class.java
 
         override fun resumeRefactoring(project: Project, editor: Editor): Boolean {
+          // Out of the ranges, the Rename action shows that the rename is not finished, as InplaceRenameContinuation does.
+          if (!isInvokedOnASegment(templateState, editor.caretModel.offset)) return false
           templateState.gotoEnd(true)
           listener.moreOptionsRequested()
           return true

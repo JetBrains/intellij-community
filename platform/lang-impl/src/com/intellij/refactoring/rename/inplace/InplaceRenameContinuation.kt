@@ -35,14 +35,14 @@ internal class InplaceRenameContinuation(
     showDialogAndRename(project, target, newName)
     return true
   }
+}
 
-  private fun isInvokedOnASegment(templateState: TemplateState, offset: Int): Boolean {
-    for (i in 0 until templateState.segmentsCount) {
-      val segmentRange = templateState.getSegmentRange(i)
-      if (segmentRange.containsOffset(offset)) {
-        return true
-      }
+internal fun isInvokedOnASegment(templateState: TemplateState, offset: Int): Boolean {
+  for (i in 0 until templateState.segmentsCount) {
+    val segmentRange = templateState.getSegmentRange(i)
+    if (segmentRange.containsOffset(offset)) {
+      return true
     }
-    return false
   }
+  return false
 }
