@@ -83,7 +83,7 @@ class EmbeddedClientLauncher private constructor(private val moduleRepository: R
       PlatformUtils.PYCHARM_PREFIX, PlatformUtils.PYCHARM_CE_PREFIX -> RuntimeModuleId.legacyJpsModule("intellij.pycharm.frontend.split")
       PlatformUtils.RIDER_PREFIX -> RuntimeModuleId.legacyJpsModule("intellij.rider.frontend.split")
       PlatformUtils.GOIDE_PREFIX -> RuntimeModuleId.legacyJpsModule("intellij.goland.frontend.split")
-      PlatformUtils.DBE_PREFIX -> RuntimeModuleId.legacyJpsModule("intellij.datagrip.frontend.split")
+      PlatformUtils.DBE_PREFIX -> null
       PlatformUtils.CLION_PREFIX -> RuntimeModuleId.legacyJpsModule("intellij.clion.ide.frontend.split")
       PlatformUtils.PHP_PREFIX -> RuntimeModuleId.legacyJpsModule("intellij.phpstorm.frontend.split")
       PlatformUtils.WEB_PREFIX -> RuntimeModuleId.legacyJpsModule("intellij.webstorm.frontend.split")
