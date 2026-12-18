@@ -8,7 +8,6 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.PathMacroManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.impl.wsl.WslConstants
 import com.intellij.platform.eel.EelPlatform
 import com.intellij.platform.eel.provider.asEelPath
@@ -37,7 +36,6 @@ import org.jetbrains.plugins.terminal.util.TerminalEnvironment.TERMINAL_EMULATOR
 import org.jetbrains.plugins.terminal.util.TerminalEnvironment.TERM_SESSION_ID
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedClass
 import java.nio.file.Files
@@ -54,11 +52,6 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
   @TestDisposable
   private lateinit var testRootDisposable: Disposable
 
-  @BeforeEach
-  fun setUp() {
-    // Keep EelApi enabled so LocalOptionsConfigurer does not rewrite Unix shell paths on Windows hosts.
-    Registry.get("terminal.use.EelApi").setValue(true, testRootDisposable)
-  }
   @Test
   fun testZsh() {
     setStartOptions(tempDirectory)

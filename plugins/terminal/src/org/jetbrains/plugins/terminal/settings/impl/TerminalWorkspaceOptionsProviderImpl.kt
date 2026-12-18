@@ -3,11 +3,9 @@ package org.jetbrains.plugins.terminal.settings.impl
 
 // @spec community/plugins/terminal/openspec/specs/settings/spec.md
 
-import com.intellij.execution.wsl.WslPath
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.openapi.workspace.Workspace
 import com.intellij.platform.eel.EelApi
@@ -32,8 +30,6 @@ import org.jetbrains.plugins.terminal.findProjectDefaultStartingDirectory
 import org.jetbrains.plugins.terminal.getUserHomePath
 import org.jetbrains.plugins.terminal.settings.TerminalLocalOptions
 import org.jetbrains.plugins.terminal.settings.TerminalWorkspaceOptionsProvider
-import org.jetbrains.plugins.terminal.shouldUseEelApi
-import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -90,16 +86,7 @@ class TerminalWorkspaceOptionsProviderImpl(private val workspace: Workspace) : T
 
   override suspend fun getDefaultShellCommandLine(): String {
     val startingDirectory = startingDirectory ?: getDefaultStartingDirectory()
-    if (shouldUseEelApi()) {
-      return findDefaultShellCommandLine(startingDirectory.getEelDescriptor())
-    }
-    if (SystemInfo.isWindows) {
-      val wslDistributionName = WslPath.parseWindowsUncPath(startingDirectory.toString())?.distributionId
-      if (wslDistributionName != null) {
-        return "wsl.exe --distribution $wslDistributionName"
-      }
-    }
-    return withContext(Dispatchers.IO) { findLocalShellPath() }
+    return findDefaultShellCommandLine(startingDirectory.getEelDescriptor())
   }
 
   /**
@@ -111,21 +98,6 @@ class TerminalWorkspaceOptionsProviderImpl(private val workspace: Workspace) : T
 }
 
 private fun isLocal(directory: Path): Boolean = directory.getEelDescriptor() === LocalEelDescriptor
-
-private fun findLocalShellPath(): String {
-  val shell = System.getenv("SHELL")?.let { NioFiles.toPath(it) }
-  if (shell != null && Files.exists(shell)) {
-    return shell.toString()
-  }
-  if (SystemInfo.isUnix) {
-    val bashPath = NioFiles.toPath("/bin/bash")
-    if (bashPath != null && Files.exists(bashPath)) {
-      return bashPath.toString()
-    }
-    return "/bin/sh"
-  }
-  return "powershell.exe"
-}
 
 /**
  * The default shell of the terminal in [eelDescriptor], in its spelling: `powershell.exe` in Windows. Elsewhere, the first

@@ -41,7 +41,7 @@ object TerminalEnvironment {
    * Propagates environment variables to WSL via `WSLENV`:
    * https://devblogs.microsoft.com/commandline/share-environment-vars-between-wsl-and-windows/
    *
-   * Takes effect only when shell is running in WSL via wsl.exe without IJEnt (`terminal.use.EelApi` is disabled).
+   * Takes effect only for a local `wsl.exe` shell command. This occurs when the WSL command is not translated to IJEnt.
    */
   @JvmStatic
   fun setWslEnv(

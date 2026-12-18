@@ -41,8 +41,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import static org.jetbrains.plugins.terminal.TerminalStartupKt.shouldUseEelApi;
-import static org.jetbrains.plugins.terminal.TerminalStartupKt.startLocalProcess;
 import static org.jetbrains.plugins.terminal.TerminalStartupKt.startProcess;
 import static org.jetbrains.plugins.terminal.util.TerminalUtilKt.toExistentNioDirectory;
 
@@ -133,13 +131,7 @@ public class LocalTerminalDirectRunner extends AbstractTerminalRunner<Process> {
 
     try {
       long startNano = System.nanoTime();
-      TerminalProcessHolder processHolder;
-      if (shouldUseEelApi()) {
-        processHolder = startProcess(eelDescriptor, command, envs, workingDirectoryEelPath, initialTermSize);
-      }
-      else {
-        processHolder = startLocalProcess(command, envs, workingDir, initialTermSize);
-      }
+      TerminalProcessHolder processHolder = startProcess(eelDescriptor, command, envs, workingDirectoryEelPath, initialTermSize);
       LOG.info("Started " + processHolder.getPtyProcess().getClass().getName() + " in " + TimeoutUtil.getDurationMillis(startNano)
                + " ms from " + stringifyProcessInfo(command, workingDir, initialTermSize, envs, !LOG.isDebugEnabled()));
       return processHolder;

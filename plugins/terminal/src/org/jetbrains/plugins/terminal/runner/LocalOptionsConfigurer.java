@@ -4,7 +4,6 @@ package org.jetbrains.plugins.terminal.runner;
 // @spec community/plugins/terminal/openspec/specs/startup/spec.md
 
 import com.intellij.execution.configuration.EnvironmentVariablesData;
-import com.intellij.execution.wsl.WslPath;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.workspace.ProjectWorkspacesKt;
@@ -15,7 +14,6 @@ import com.intellij.platform.eel.provider.RemoteProjectPathProviderKt;
 import com.intellij.terminal.ui.TerminalWidget;
 import com.intellij.util.EnvironmentRestorer;
 import com.intellij.util.containers.ContainerUtil;
-import com.intellij.util.system.OS;
 import kotlin.Unit;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -195,18 +193,13 @@ public final class LocalOptionsConfigurer {
     if (shellCommand != null) {
       return shellCommand;
     }
-    String shellPath = fixShellPath(getShellPath(project), workingDir);
-    return LocalTerminalStartCommandBuilder.convertShellPathToCommand(shellPath, workingDir);
+    return LocalTerminalStartCommandBuilder.convertShellPathToCommand(getShellPath(project), workingDir);
   }
 
   private static @Nullable List<String> fixShellCommand(
     @Nullable List<String> shellCommand,
     boolean isRequestedWorkingDirectoryInvalid
   ) {
-    if (OS.CURRENT == OS.Windows && !TerminalStartupKt.shouldUseEelApi() &&
-        isUnixPath(ContainerUtil.getFirstItem(shellCommand))) {
-      return null; // use the default shell path
-    }
     if (isRequestedWorkingDirectoryInvalid && isUnixPath(ContainerUtil.getFirstItem(shellCommand))) {
       // When switching between Host and DevContainer projects,
       // terminal tabs are stored in the same place (unfortunately).
@@ -214,16 +207,6 @@ public final class LocalOptionsConfigurer {
       return null;
     }
     return shellCommand;
-  }
-
-  private static @NotNull String fixShellPath(@NotNull String shellPath, @NotNull Path workingDirectory) {
-    if (OS.CURRENT == OS.Windows && !TerminalStartupKt.shouldUseEelApi() && isUnixPath(shellPath)) {
-      WslPath wslPath = WslPath.parseWindowsUncPath(workingDirectory.toString());
-      if (wslPath != null) {
-        return "wsl.exe --distribution " + wslPath.getDistributionId();
-      }
-    }
-    return shellPath;
   }
 
   private static boolean isUnixPath(@Nullable String path) {

@@ -8,14 +8,12 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.io.OSAgnosticPathUtil
-import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelExecApi
 import com.intellij.platform.eel.EelExecPosixApi
 import com.intellij.platform.eel.EelExecWindowsApi
 import com.intellij.platform.eel.EelPlatform
-import com.intellij.platform.eel.EelProcess
 import com.intellij.platform.eel.ExecuteProcessException
 import com.intellij.platform.eel.environmentVariables
 import com.intellij.platform.eel.path.EelPath
@@ -78,24 +76,24 @@ fun startProcess(
 ): TerminalProcessHolder {
   return runBlockingMaybeCancellable {
     val eelApi = eelDescriptor.toEelApi()
-    val process = doStartProcess(eelApi, command, envs, workingDirectory, initialTermSize)
+    @Suppress("checkedExceptions")
+    val process = eelApi.exec.spawnProcess(command.first())
+      .args(command.drop(1))
+      .env(envs)
+      .workingDirectory(workingDirectory)
+      .interactionOptions(EelExecApi.Pty(initialTermSize.columns, initialTermSize.rows, true))
+      .eelIt()
     TerminalProcessHolder(process, eelApi)
   }
 }
 
 internal fun buildStartupEelContext(workingDir: Path, shellCommand: List<String>): TerminalStartupEelContext {
-  if (!shouldUseEelApi()) {
-    return TerminalStartupEelContext(
-      workingDirectory = workingDir.asEelPath(),
-      shellCommand = ShellExecCommandImpl(shellCommand),
-      platform = localEel.platform,
-    )
-  }
   return runBlockingMaybeCancellable {
     try {
       doBuildStartupEelContext(workingDir, shellCommand)
     }
     catch (e: Exception) {
+      rethrowControlFlowException(e)
       log.warn("Cannot find EelDescriptor", e)
       TerminalStartupEelContext(
         workingDirectory = workingDir.asEelPath(),
@@ -156,39 +154,6 @@ internal class TerminalStartupEelContext(
   val eelDescriptor: EelDescriptor
     get() = workingDirectory.descriptor
 }
-
-@Throws(ExecuteProcessException::class)
-internal fun startLocalProcess(
-  command: List<String>,
-  envs: Map<String, String>,
-  workingDirectory: String,
-  initialTermSize: TermSize,
-): TerminalProcessHolder {
-  return runBlockingMaybeCancellable {
-    val eelWorkingDirectory = EelPath.parse(workingDirectory, LocalEelDescriptor)
-    val eelProcess = doStartProcess(localEel, command, envs, eelWorkingDirectory, initialTermSize)
-    TerminalProcessHolder(eelProcess, localEel)
-  }
-}
-
-@Throws(ExecuteProcessException::class)
-private suspend fun doStartProcess(
-  eelApi: EelApi,
-  command: List<String>,
-  envs: Map<String, String>,
-  workingDirectory: EelPath,
-  initialTermSize: TermSize,
-): EelProcess {
-  val execOptions = eelApi.exec.spawnProcess(command.first())
-    .args(command.takeLast(command.size - 1))
-    .env(envs)
-    .workingDirectory(workingDirectory)
-    .interactionOptions(EelExecApi.Pty(initialTermSize.columns, initialTermSize.rows, true))
-  @Suppress("checkedExceptions")
-  return execOptions.eelIt()
-}
-
-internal fun shouldUseEelApi(): Boolean = Registry.`is`("terminal.use.EelApi", true)
 
 /**
  * @return The environment variables of this EelApi.
