@@ -6,6 +6,7 @@ import kotlinx.collections.immutable.persistentSetOf
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.assertj.core.api.Assertions.entry
+import org.jetbrains.intellij.build.dev.LayoutAssetSource
 import org.jetbrains.intellij.build.impl.BazelTargetsInfo
 import org.jetbrains.jps.model.JpsElementFactory
 import org.jetbrains.jps.model.java.JpsJavaLibraryType
@@ -522,6 +523,19 @@ class DistHalfTest {
     assertThatThrownBy { check(embeddingProducts = listOf("Idea")) }.hasMessageContaining("embedded descriptor")
     assertThatThrownBy { check(hasPlatformPatches = true) }.hasMessageContaining("platform patch")
     assertThatThrownBy { check(runtimeModuleRepositoryProducts = listOf("Idea")) }.hasMessageContaining("runtime module repository")
+  }
+
+  @Test
+  fun `the community half binder refuses a closed source and names it`() {
+    val source = LayoutAssetSource.CidrDependency(name = "cmake", platform = "mac", arch = "aarch64")
+    val index = DistBazelIndex(
+      targets = BazelTargetsInfo.TargetsFile(modules = emptyMap(), projectLibraries = emptyMap(), pluginDistributionTargets = emptyMap()),
+      projectRoot = dir,
+    )
+    assertThatThrownBy { CommunityDistHalf.assetBinder.bind(source, index) }
+      .isInstanceOf(DistUnplannableLayoutException::class.java)
+      .hasMessageContaining("community half")
+      .hasMessageContaining(source.toString())
   }
 }
 

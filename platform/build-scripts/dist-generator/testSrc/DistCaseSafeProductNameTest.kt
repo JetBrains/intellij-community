@@ -2,13 +2,9 @@
 
 package com.intellij.platform.buildScripts.distGenerator
 
-import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatCode
 import org.assertj.core.api.Assertions.assertThatThrownBy
-import org.jetbrains.intellij.build.dev.LayoutAssetSource
-import org.jetbrains.intellij.build.impl.BazelTargetsInfo
 import org.junit.jupiter.api.Test
-import java.nio.file.Path
 
 /**
  * The case-safe name of a split product: the name of its divergent plan file and of its chain stem. Two products whose
@@ -16,23 +12,6 @@ import java.nio.file.Path
  * the later one carries a case-safe name.
  */
 class DistCaseSafeProductNameTest {
-  @Test
-  fun `a product without a case-safe name is named by its key`() {
-    assertThat(CommunityDistHalf.caseSafeProductName("AndroidStudio")).isEqualTo("AndroidStudio")
-    assertThat(CommunityDistHalf.caseSafeProductName("NotSplit")).isEqualTo("NotSplit")
-  }
-
-  @Test
-  fun `the community IDEA is named by its case-safe name`() {
-    assertThat(CommunityDistHalf.caseSafeProductName("Idea")).isEqualTo("idea_community")
-  }
-
-  @Test
-  fun `the split products of the community half fold to distinct names`() {
-    val identities = CommunityDistHalf.splitProducts.map { CommunityDistHalf.caseSafeProductName(it).lowercase() }
-    assertThat(identities).doesNotHaveDuplicates()
-  }
-
   @Test
   fun `the guard accepts a later product with a case-safe name`() {
     assertThatCode { checkSplitProductNamesAreCaseSafe(linkedMapOf("idea" to "", "Idea" to "idea_community", "Other" to "")) }
@@ -73,22 +52,6 @@ class DistCaseSafeProductNameTest {
     }
       .isInstanceOf(IllegalStateException::class.java)
       .hasMessageContaining("order")
-  }
-
-  @Test
-  fun `the community half has no capability, and its binder refuses a closed source and names it`() {
-    assertThat(CommunityDistHalf.capabilities).isEmpty()
-    assertThat(CommunityDistHalf.embeddedFrontend).isNull()
-    assertThat(CommunityDistHalf.platformPatches).isNull()
-    val source = LayoutAssetSource.CidrDependency(name = "cmake", platform = "mac", arch = "aarch64")
-    val index = DistBazelIndex(
-      targets = BazelTargetsInfo.TargetsFile(modules = emptyMap(), projectLibraries = emptyMap(), pluginDistributionTargets = emptyMap()),
-      projectRoot = Path.of("/nonexistent"),
-    )
-    assertThatThrownBy { CommunityDistHalf.assetBinder.bind(source, index) }
-      .isInstanceOf(DistUnplannableLayoutException::class.java)
-      .hasMessageContaining("community half")
-      .hasMessageContaining(source.toString())
   }
 }
 

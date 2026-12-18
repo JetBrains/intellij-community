@@ -2,6 +2,7 @@
 package com.intellij.platform.buildScripts.distGenerator
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatCode
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.jetbrains.intellij.build.dist.JarSourceRecipe
 import org.junit.jupiter.api.Test
@@ -266,6 +267,15 @@ class DistOwnershipTest {
     assertThat(ultimate.requesters("@community//python")).containsExactly("intellij.python")
     community.addDirectory("//python", "helpers/pydev")
     assertThat(ultimate.missingIn(community, "@community//python")).isEmpty()
+  }
+
+  @Test
+  fun `the same set of foreign plugins passes the fixpoint check and a changed set names the difference`() {
+    assertThatCode { requireForeignFixpoint(foreign = setOf("intellij.a", "intellij.b"), second = setOf("intellij.b", "intellij.a")) }
+      .doesNotThrowAnyException()
+    assertThatThrownBy { requireForeignFixpoint(foreign = setOf("intellij.a", "intellij.b"), second = setOf("intellij.c", "intellij.a")) }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessage("The second computation of the ultimate half changes the foreign community plugins. It adds [intellij.c] and removes [intellij.b].")
   }
 
   /** The plans of a community half whose own package of [communityPlugin] holds one plan file and one call. */
