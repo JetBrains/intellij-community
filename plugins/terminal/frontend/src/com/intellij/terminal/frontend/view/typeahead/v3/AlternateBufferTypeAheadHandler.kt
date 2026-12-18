@@ -5,17 +5,17 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.terminal.frontend.view.typeahead.TerminalLogicalPosition
 import org.jetbrains.plugins.terminal.view.TerminalOutputModel
 
-internal class AlternateBufferTypeAheadHandler : TerminalTypeAheadBufferHandler {
+internal class AlternateBufferTypeAheadHandler(private val terminalWidth: () -> Int) : TerminalTypeAheadBufferHandler {
   private var hardRightBorder: TerminalLogicalPosition? = null
 
   override fun initializeRegion(
     text: String,
     cursorPosition: TerminalLogicalPosition,
-    terminalWidth: Int,
   ): TerminalTypeAheadRegion {
-    hardRightBorder = cursorPosition.copy(columnIndex = terminalWidth)
+    val width = terminalWidth()
+    hardRightBorder = cursorPosition.copy(columnIndex = width)
     LOG.debug { "Initialized the alternate region: hardRightBorder=$hardRightBorder" }
-    return TerminalTypeAheadRegion(cursorPosition.copy(columnIndex = 0), terminalWidth)
+    return TerminalTypeAheadRegion(cursorPosition.copy(columnIndex = 0), width)
   }
 
   override fun onRealStateUpdated(state: TerminalTypeAheadRealState) {

@@ -29,9 +29,8 @@ The design favors predictable ownership and recovery over broad emulation of app
 
 ### Scope
 
-The current integration enables V3 for the primary buffer through an experimental registry key.
-The operation layer also contains bounded editing support for the alternate buffer.
-The view does not yet connect that support to the alternate editor.
+The current integration selects V3 for both buffers through an experimental registry key.
+Each buffer has its own controller, handler, and prediction state.
 
 The current input path connects printable input, Backspace, and Enter.
 The operation layer also supports Delete, but the input path does not yet invoke it.
@@ -63,12 +62,12 @@ A visual wrap does not by itself create a new logical line or a new epoch.
 
 | Owner | Responsibility | Activation |
 | --- | --- | --- |
-| `TerminalKeyEventsHandlerImpl` | Classify supported input and notify typeahead while forwarding real input. | Installed for the primary editor. |
+| `TerminalKeyEventsHandlerImpl` | Classify supported input and notify typeahead while forwarding real input. | Installed for both editors. |
 | `TerminalTypeAheadOperations` | Calculate one candidate state from one operation. | Called by the buffer handlers. |
 | `TerminalTypeAheadPrediction` | Carry text, positions, an identifier, and an epoch number. | Used by the operation layer and queue. |
 | `TerminalTypeAheadOutputModelControllerV3` | Own the queue, trust, real state, document writes, confirmation, and rollback. | Selected by `terminal.type.ahead.v3`. |
 | `PrimaryBufferTypeAheadHandler` | Own real and predicted editable ends, select operations, and prepare model updates. | Supplied by the primary view. |
-| `AlternateBufferTypeAheadHandler` | Own the hard border, calculate bounded operations, and prepare model updates. | Implemented without alternate editor activation. |
+| `AlternateBufferTypeAheadHandler` | Own the hard border, calculate bounded operations, and prepare model updates. | Supplied by the alternate controller when V3 is selected. |
 | `TerminalTypeAheadUtils` | Prepare replacements and transform event text, styles, and hyperlinks. | Called by the controller and handlers. |
 | `MutableTerminalOutputModel` | Store the document, cursor, styles, and hyperlinks shown by the editor. | Existing terminal model. |
 | `TerminalViewImpl` | Select the controller and connect it to the editor. | At creation of a terminal view. |
@@ -514,10 +513,15 @@ Separate timers for every prediction add lifecycle state that the first implemen
 
 ### D20: Enable the prototype through the existing registry mechanism
 
-**Choice.** The registry key `terminal.type.ahead.v3` selects V3 when the primary controller is created.
+**Choice.** The registry key `terminal.type.ahead.v3` selects V3 when the two buffer controllers are created.
 The key defaults to false.
 An enabled key selects V3 for both local and remote terminals.
-The disabled path keeps the plain local controller and V2 for remote use.
+The disabled path keeps the plain primary controller locally and V2 remotely.
+The alternate controller stays plain when V3 is disabled.
+The alternate editor remains lazy and receives its existing controller when first created.
+The alternate handler reads the current grid width through its provider when it initializes a region.
+The primary handler needs no width provider.
+Buffer switches and changed geometry flush both controllers before further output uses the new context.
 
 V3 checks prediction eligibility in its own private `isTypeAheadEnabled` method before typing and Backspace.
 The check uses only the application mode and the existing `enableInMonolith` flag.
@@ -536,7 +540,6 @@ Further operating conditions remain a separate V3 decision.
 
 **Alternatives rejected.** Replacing V2 by default exposes unfinished input and lifecycle behavior to normal use.
 Adding a separate user setting duplicates the experimental registry switch.
-Enabling alternate prediction at the same time requires unresolved boundary and lifecycle integration.
 A shared eligibility function would couple policies that the two implementations may change independently.
 
 ## Alternatives rejected
@@ -655,7 +658,6 @@ They are not accepted guarantees of the design.
 | Unsupported key notification | Arrow keys, Tab, byte results, and other actions do not consistently suspend V3. Define event classification before broad use. |
 | Modified Enter | The intended scope is plain Enter. The current handler also notifies typeahead for modified Enter. |
 | Delete integration | The primitive exists. The controller interface and keyboard path still need an agreed Delete action. |
-| Alternate buffer activation | The view uses a plain controller and no typeahead for that editor. Resize handling remains unresolved. |
 | Buffer and session transitions | Review reset behavior for buffer switches, reconnects, and restored snapshots. Existing flush paths alone do not prove complete coverage. |
 | Trimmed scrollback | Confirm that saved line coordinates remain valid, or reset before restoration uses removed coordinates. |
 | Prompt and left boundary | Column zero is the current primary origin. Prompt-aware restrictions remain a separate decision. |

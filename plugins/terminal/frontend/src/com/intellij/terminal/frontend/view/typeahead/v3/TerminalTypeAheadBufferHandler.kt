@@ -13,12 +13,11 @@ internal interface TerminalTypeAheadBufferHandler {
    * Initializes the editing boundaries and returns the region for real state tracking.
    * The returned region excludes the soft boundary used to select editing operations.
    * [text] contains the complete logical line in primary, or the screen row in alternate, starting at column zero.
-   * [cursorPosition] identifies that line and its cursor column. [terminalWidth] is the screen width in terminal columns.
+   * [cursorPosition] identifies that line and its cursor column.
    */
   fun initializeRegion(
     text: String,
     cursorPosition: TerminalLogicalPosition,
-    terminalWidth: Int,
   ): TerminalTypeAheadRegion
 
   /** Receives the updated real state so the handler can adjust its internal boundaries. */

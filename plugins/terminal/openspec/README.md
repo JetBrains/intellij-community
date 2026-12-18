@@ -70,5 +70,6 @@ A markdown link stays relative to the spec file. A delta writes it from the fold
 | [`settings`](specs/settings/spec.md) | The start options of a terminal tab in a workspace: their default values, their storage, their trust and the Settings window. |
 | [`startup`](specs/startup/spec.md) | Where and with which shell the process of a new terminal tab starts, for each entry point, in a project and in a JetBrains Focus workspace. |
 | [`startup-metrics`](specs/startup-metrics/spec.md) | The times from the user action that opens a Reworked terminal tab to its startup events, in FUS and in two OpenTelemetry spans. |
+| [`typeahead`](specs/typeahead/spec.md) | V3 predicts input in both buffers, resets across buffer or geometry changes, and ignores trailing spaces after the primary cursor. |
 
 The other areas of the Terminal have no spec yet.

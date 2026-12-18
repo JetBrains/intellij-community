@@ -1,6 +1,7 @@
 package com.intellij.terminal.frontend.view.impl
 
 // @spec community/plugins/terminal/openspec/specs/startup-metrics/spec.md
+// @spec community/plugins/terminal/openspec/specs/typeahead/spec.md
 
 import com.intellij.execution.impl.EditorTextDecorationApplier
 import com.intellij.execution.impl.createEditorTextDecorationApplier
@@ -52,6 +53,7 @@ import com.intellij.terminal.frontend.view.impl.dnd.TerminalViewDropHandler
 import com.intellij.terminal.frontend.view.inlineCompletion.TerminalInlineCompletionController
 import com.intellij.terminal.frontend.view.typeahead.TerminalTypeAhead
 import com.intellij.terminal.frontend.view.typeahead.TerminalTypeAheadOutputModelControllerV2
+import com.intellij.terminal.frontend.view.typeahead.v3.AlternateBufferTypeAheadHandler
 import com.intellij.terminal.frontend.view.typeahead.v3.PrimaryBufferTypeAheadHandler
 import com.intellij.terminal.frontend.view.typeahead.v3.TerminalTypeAheadOutputModelControllerV3
 import com.intellij.terminal.refreshVfsOnFocusChange
@@ -164,6 +166,7 @@ class TerminalViewImpl(
   val alternateBufferEditorDeferred: Deferred<EditorImpl> = mutableAlternateBufferEditorDeferred
 
   private val alternateBufferOutputModel: MutableTerminalOutputModel
+  private val alternateBufferModelController: TerminalOutputModelController
 
   @VisibleForTesting
   val outputEditorDecorationApplier: EditorTextDecorationApplier
@@ -259,7 +262,13 @@ class TerminalViewImpl(
     // The session controller writes to the alternate model before the view switches to it.
     // So the model is created here, and its editor is created on the first switch (see getOrCreateAlternateBufferEditor).
     alternateBufferOutputModel = MutableTerminalOutputModelImpl(DocumentImpl("", true), maxOutputLength = 0)
-    val alternateBufferModelController = TerminalOutputModelControllerImpl(project, alternateBufferOutputModel)
+    alternateBufferModelController = createOutputModelController(
+      project,
+      alternateBufferOutputModel,
+      shellIntegrationDeferred,
+      coroutineScope.childScope("TerminalAlternateTypeAheadOutputModelController"),
+      isAlternateBuffer = true,
+    )
 
     outputEditor = TerminalEditorFactory.createOutputEditor(project, settings, coroutineScope.childScope("TerminalOutputEditor"))
     outputEditor.putUserData(TerminalInput.KEY, terminalInput)
@@ -276,9 +285,6 @@ class TerminalViewImpl(
       coroutineScope.childScope("TerminalTypeAheadOutputModelController")
     )
     val typeAhead = outputModelController as? TerminalTypeAhead
-    if (typeAhead != null) {
-      outputEditor.putUserData(TerminalTypeAhead.KEY, typeAhead)
-    }
 
     val outputEditorFeatures = installBufferEditorFeatures(
       editor = outputEditor,
@@ -520,6 +526,7 @@ class TerminalViewImpl(
     val geometry = gridGeometry ?: return
     // A window drag changes the size in pixels many times before the grid changes.
     if (geometry == lastSentGeometry) return
+    controller.applyPendingUpdates()
     if (terminalInput.sendResize(geometry)) {
       lastSentGeometry = geometry
     }
@@ -565,17 +572,22 @@ class TerminalViewImpl(
     outputModel: MutableTerminalOutputModel,
     shellIntegrationDeferred: Deferred<TerminalShellIntegration>,
     coroutineScope: CoroutineScope,
+    isAlternateBuffer: Boolean = false,
   ): TerminalOutputModelController {
     return if (RegistryManager.getInstance().get("terminal.type.ahead.v3").asBoolean()) {
       TerminalTypeAheadOutputModelControllerV3(
         project,
         outputModel,
         coroutineScope,
-        handler = PrimaryBufferTypeAheadHandler(),
-        terminalWidth = { outputEditor.calculateTerminalSize()?.columns ?: 0 },
+        handler = if (isAlternateBuffer) {
+          AlternateBufferTypeAheadHandler { gridSize?.columns ?: 0 }
+        }
+        else {
+          PrimaryBufferTypeAheadHandler()
+        },
       )
     }
-    else if (IdeProductMode.isMonolith) {
+    else if (isAlternateBuffer || IdeProductMode.isMonolith) {
       TerminalOutputModelControllerImpl(project, outputModel)
     }
     else {
@@ -601,7 +613,7 @@ class TerminalViewImpl(
       editor = editor,
       model = alternateBufferOutputModel,
       scrollingModel = null,
-      typeAhead = null,
+      typeAhead = alternateBufferModelController as? TerminalTypeAhead,
       coroutineScope = coroutineScope.childScope("TerminalAlternateBuffer"),
     )
     mutableAlternateBufferEditorDeferred.complete(editor)
@@ -623,6 +635,7 @@ class TerminalViewImpl(
 
     editor.putUserData(TerminalView.KEY, this@TerminalViewImpl)
     editor.putUserData(TerminalOutputModel.KEY, model)
+    editor.putUserData(TerminalTypeAhead.KEY, typeAhead)
 
     val keyEventsHandler = TerminalKeyEventsHandlerImpl(
       editor,

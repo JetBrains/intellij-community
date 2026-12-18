@@ -32,7 +32,6 @@ internal class TerminalTypeAheadOutputModelControllerV3(
   private val outputModel: MutableTerminalOutputModel,
   private val coroutineScope: CoroutineScope,
   private val handler: TerminalTypeAheadBufferHandler,
-  private val terminalWidth: () -> Int,
   private val enableInMonolith: Boolean = false,
 ) : TerminalTypeAheadOutputModelController {
   override val model: MutableTerminalOutputModel = outputModel
@@ -374,7 +373,7 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     val lineStart = outputModel.getStartOfLine(lineIndex)
     val lineEnd = outputModel.getEndOfLine(lineIndex)
     val text = outputModel.getText(lineStart, lineEnd).toString()
-    val region = handler.initializeRegion(text, cursorPosition, terminalWidth())
+    val region = handler.initializeRegion(text, cursorPosition)
     val startOffset = (lineStart + region.startPosition.columnIndex.toLong()).coerceAtMost(lineEnd)
     val endOffset = if (region.endColumn != null) (lineStart + region.endColumn.toLong()).coerceAtMost(lineEnd) else lineEnd
     val state = TerminalTypeAheadRealState(

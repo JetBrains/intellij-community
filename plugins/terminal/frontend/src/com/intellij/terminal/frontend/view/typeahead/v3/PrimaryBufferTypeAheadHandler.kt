@@ -13,7 +13,6 @@ internal class PrimaryBufferTypeAheadHandler : TerminalTypeAheadBufferHandler {
   override fun initializeRegion(
     text: String,
     cursorPosition: TerminalLogicalPosition,
-    terminalWidth: Int,
   ): TerminalTypeAheadRegion {
     val region = TerminalTypeAheadRegion(cursorPosition.copy(columnIndex = 0), null)
     val state = realState

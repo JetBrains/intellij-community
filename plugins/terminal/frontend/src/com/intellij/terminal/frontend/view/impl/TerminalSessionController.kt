@@ -1,6 +1,8 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.frontend.view.impl
 
+// @spec community/plugins/terminal/openspec/specs/typeahead/spec.md
+
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
@@ -96,11 +98,9 @@ internal class TerminalSessionController(
   private fun invokeBaseHandler(event: TerminalOutputEvent) {
     when (event) {
       is TerminalInitialStateEvent -> {
+        applyPendingUpdates()
         sessionModel.updateTerminalState(event.sessionState.toTerminalState())
         startupOptionsDeferred.complete(event.startupOptions.toOptions())
-
-        outputModelController.applyPendingUpdates()
-        alternateBufferModelController.applyPendingUpdates()
 
         outputModelController.model.restoreFromState(event.outputModelState.toState())
         alternateBufferModelController.model.restoreFromState(event.alternateBufferState.toState())
@@ -115,6 +115,9 @@ internal class TerminalSessionController(
       }
       is TerminalStateChangedEvent -> {
         val state = event.state.toTerminalState()
+        if (state.isAlternateScreenBuffer != sessionModel.terminalState.value.isAlternateScreenBuffer) {
+          applyPendingUpdates()
+        }
         sessionModel.updateTerminalState(state)
       }
       is TerminalBeepEvent -> {
@@ -136,6 +139,12 @@ internal class TerminalSessionController(
       alternateBufferModelController
     }
     else outputModelController
+  }
+
+  /** Flushes both buffers before their identity or geometry changes. */
+  fun applyPendingUpdates() {
+    outputModelController.applyPendingUpdates()
+    alternateBufferModelController.applyPendingUpdates()
   }
 
   fun addTerminationCallback(parentDisposable: Disposable, onTerminated: Runnable) {
