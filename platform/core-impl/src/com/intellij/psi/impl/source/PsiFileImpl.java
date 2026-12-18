@@ -182,7 +182,7 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
   }
 
   private @NotNull FileTrees getTrees() {
-    return Objects.requireNonNull(PsiVersionedField.get(myTrees, myCreationVersion));
+    return PsiVersionedField.getRequired(myTrees, this, myCreationVersion);
   }
 
   protected void init(@NotNull IElementType elementType, @NotNull IElementType contentElementType) {
@@ -204,7 +204,10 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
 
   public @Nullable FileElement getTreeElement() {
     FileElement node = derefTreeElement();
-    if (node != null) return node;
+    if (node != null) {
+      node.assertPsiIdentity(this);
+      return node;
+    }
 
     if (!getViewProvider().correspondsToRealFile()) {
       return loadTreeElement();
@@ -381,6 +384,7 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
       finally {
         myLoadingAst = false;
       }
+      treeElement.assertPsiIdentity(this);
 
       if (LOG.isDebugEnabled() && viewProvider.correspondsToRealFile()) {
         LOG.debug("Loaded text for file " + viewProvider.getVirtualFile().getPresentableUrl());

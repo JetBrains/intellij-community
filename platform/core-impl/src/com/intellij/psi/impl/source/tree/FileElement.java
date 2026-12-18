@@ -9,14 +9,19 @@ import com.intellij.lang.Language;
 import com.intellij.lang.LighterAST;
 import com.intellij.lang.LighterASTNode;
 import com.intellij.lang.TreeBackedLighterAST;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.RecursionManager;
 import com.intellij.openapi.util.StackOverflowPreventedException;
+import com.intellij.psi.AbstractFileViewProvider;
+import com.intellij.psi.FileViewProvider;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiInvalidElementAccessException;
 import com.intellij.psi.StubBuilder;
 import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.impl.source.CharTableImpl;
 import com.intellij.psi.impl.source.PsiFileImpl;
+import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning;
 import com.intellij.psi.impl.source.tree.mvcc.PsiVersionedField;
 import com.intellij.psi.stubs.LanguageStubDefinition;
 import com.intellij.psi.stubs.LanguageStubDescriptor;
@@ -36,6 +41,7 @@ import java.util.List;
 
 public class FileElement extends LazyParseableElement implements FileASTNode {
   public static final FileElement[] EMPTY_ARRAY = new FileElement[0];
+  private static final Logger LOG = Logger.getInstance(FileElement.class);
   private static final VarHandleWrapper myStubbedSpineAccessor = VarHandleWrapper.getFactory().create(FileElement.class, "myStubbedSpine", Object.class);
   private volatile CharTable myCharTable = new CharTableImpl();
   private volatile boolean myDetached;
@@ -49,6 +55,47 @@ public class FileElement extends LazyParseableElement implements FileASTNode {
   @Override
   protected PsiElement createPsiNoLock() {
     return myDetached ? null : super.createPsiNoLock();
+  }
+
+  /**
+   * Reports an error when {@code file} is not the PSI file of this file element in the current PSI version.
+   * <p>
+   * A reader in {@code freezePsiVersion} at version V cannot see the PSI file that a reader at a newer version stored.
+   * So the frozen reader can create a second PSI file.
+   * Code must not use that PSI file at a newer version, because the readers of that version get the other PSI file.
+   * <p>
+   * The method checks the PSI of this file element and the root of the view provider.
+   * A second root of a view provider has its own file element, so the check of the file element alone does not find it.
+   * The roots of a view provider are versioned also when this file element is not.
+   * <p>
+   * The check reads the PSI version several times.
+   * So do not call it on a path that runs for each PSI element, for example the resolution of a spine ref.
+   */
+  @ApiStatus.Internal
+  public void assertPsiIdentity(@NotNull PsiFile file) {
+    if (!InternalPsiVersioning.isVersionedSyntaxTreeEnabled()) {
+      return;
+    }
+    if (isVersioned()) {
+      PsiElement cached = getCachedPsi();
+      if (cached != null && cached != file) {
+        LOG.error(new IllegalStateException(
+          "Another PSI file wraps " + this + " in the PSI version " + InternalPsiVersioning.getCurrentPsiVersion() +
+          ": used " + file + "@" + System.identityHashCode(file) + ", cached " + cached + "@" + System.identityHashCode(cached) +
+          ". A PSI file from a frozen PSI version is used at a newer version."));
+      }
+    }
+    FileViewProvider viewProvider = file.getViewProvider();
+    if (!(viewProvider instanceof AbstractFileViewProvider)) {
+      return;
+    }
+    PsiFile root = ((AbstractFileViewProvider)viewProvider).getCachedPsi(file.getLanguage());
+    if (root != null && root != file) {
+      LOG.error(new IllegalStateException(
+        "The view provider has another root for " + file.getLanguage() + ": used " + file + "@" + System.identityHashCode(file) +
+        ", cached " + root + "@" + System.identityHashCode(root) +
+        ". A PSI file from a frozen PSI version is used at a newer version."));
+    }
   }
 
   public void detachFromFile() {

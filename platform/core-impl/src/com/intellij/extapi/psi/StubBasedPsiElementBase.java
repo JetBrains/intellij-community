@@ -131,7 +131,7 @@ public class StubBasedPsiElementBase<T extends StubElement> extends ASTDelegateP
   }
 
   private @NotNull SubstrateRef getSubstrateRef() {
-    return Objects.requireNonNull(PsiVersionedField.get(mySubstrateRef, myCreationVersion));
+    return PsiVersionedField.getRequired(mySubstrateRef, this, myCreationVersion);
   }
 
   /**

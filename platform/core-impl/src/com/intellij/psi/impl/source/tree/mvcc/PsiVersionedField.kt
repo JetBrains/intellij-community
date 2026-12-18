@@ -35,6 +35,39 @@ object PsiVersionedField {
   }
 
   /**
+   * Returns the value of the field content [stored] of [owner] for the current PSI version.
+   *
+   * @throws VersionedPsiConsistencyException when the field has no value for this version
+   */
+  @JvmStatic
+  fun <T : Any> getRequired(stored: Any?, owner: Any, ownerVersion: Long): T {
+    return getRequired(stored, owner, ownerVersion, InternalPsiVersioning.getCurrentPsiVersion())
+  }
+
+  /**
+   * Returns the value of the field content [stored] of [owner] for [queryVersion].
+   *
+   * @throws VersionedPsiConsistencyException when the field has no value for [queryVersion]
+   */
+  @JvmStatic
+  fun <T : Any> getRequired(stored: Any?, owner: Any, ownerVersion: Long, queryVersion: Long): T {
+    return get<T>(stored, ownerVersion, queryVersion) ?: throw missingValueException(stored, owner, ownerVersion, queryVersion)
+  }
+
+  private fun missingValueException(stored: Any?, owner: Any, ownerVersion: Long, queryVersion: Long): VersionedPsiConsistencyException {
+    // `toString` of a PSI element can read the same field, so the message identifies the owner by its class and identity hash code
+    val ownerId = "${owner.javaClass.name}@${System.identityHashCode(owner)}"
+    val reason = when {
+      isReachable(ownerVersion, queryVersion) -> "The field has no value for this version (stored: ${stored?.javaClass?.name})."
+      else -> "This version cannot see the version that created the object. " +
+              "Get the object again in the PSI version that reads it."
+    }
+    return VersionedPsiConsistencyException.MissingValue(
+      "$ownerId was created in the PSI version $ownerVersion, but it is read in the PSI version $queryVersion. $reason"
+    )
+  }
+
+  /**
    * Returns the field content after [newValue] is stored for [versionOfNewValue], or [storedCurrently] itself when nothing changes.
    *
    * A `null` for a version that is not [associatedStoredVersion] always gets an explicit entry.

@@ -16,4 +16,9 @@ internal sealed class VersionedPsiConsistencyException(message: String) : Runtim
    * At any given moment, either all elements inside a particular PSI tree are versioned, or they all are non-versioned.
    */
   class TreeElement(message: String) : VersionedPsiConsistencyException(message)
+
+  /**
+   * A reader can use a PSI object only at a version that can see the version that created the object.
+   */
+  class MissingValue(message: String) : VersionedPsiConsistencyException(message)
 }
