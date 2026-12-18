@@ -514,7 +514,10 @@ private fun renderBody(
   }
   descriptor?.separateJar?.ifNotEmpty { call.option("separate_jar", it) }
   declaredPackaging?.treeFiles?.ifNotEmpty { call.option("tree_files", it.sorted()) }
-  descriptors.map { it.variant }.filter { it.isNotEmpty() }.ifNotEmpty { call.option("variants", it) }
+  val variants = descriptors.map { it.variant }
+  if (variants.any { it.isNotEmpty() }) {
+    call.option("variants", variants)
+  }
   descriptor?.versionSuffix?.ifNotEmpty { call.option("version_suffix", it) }
 
   return call.render().trim()

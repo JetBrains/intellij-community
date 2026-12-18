@@ -295,8 +295,10 @@ internal class DistBuildSections private constructor(
     val classified = ordered.map { entry ->
       val draft = pendingSections.get(entry.mainModule)
       // A plugin without a neutral descriptor entry has no residue classes. Treat every product as baseline so the
-      // first pass still decides packaging; non-neutral plans stay on the plan file.
-      val baseline = residueClasses.get(entry.mainModule)?.isBaseline(entry.product) ?: true
+      // first pass still decides packaging; non-neutral plans stay on the plan file. When some products plan a neutral
+      // variant and others plan only per-platform variants, only products that plan the neutral variant can be baseline.
+      val neutralClasses = residueClasses.get(entry.mainModule)
+      val baseline = neutralClasses == null || (neutralClasses.plans(entry.product) && neutralClasses.isBaseline(entry.product))
       val decidesSection = baseline && decidedPlugins.add(entry.mainModule)
       val packaging = classifySimplePluginPackaging(
         entry = entry,
