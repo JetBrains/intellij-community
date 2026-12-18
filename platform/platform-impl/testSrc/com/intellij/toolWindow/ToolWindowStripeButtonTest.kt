@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import javax.accessibility.AccessibleRole
 import javax.accessibility.AccessibleState
 import javax.swing.JPanel
 
@@ -81,13 +82,14 @@ internal class ToolWindowStripeButtonTest {
   fun `the stripe button reports when an empty tool window opens and closes`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     withWindow(savedChoice = true) { manager, window ->
       val context = manager.getEntry(ID)!!.stripeButton!!.getComponent().accessibleContext
+      assertThat(context.accessibleRole).isEqualTo(AccessibleRole.PUSH_BUTTON)
       assertThat(context.accessibleStateSet.toArray()).doesNotContain(AccessibleState.CHECKED, AccessibleState.PRESSED)
 
       manager.showToolWindow(ID)
 
       assertThat(window.isVisible).isTrue()
       assertThat(window.contentManager.isEmpty).isTrue()
-      assertThat(context.accessibleStateSet.toArray()).contains(AccessibleState.CHECKED, AccessibleState.PRESSED)
+      assertThat(context.accessibleStateSet.toArray()).contains(AccessibleState.PRESSED).doesNotContain(AccessibleState.CHECKED)
 
       manager.hideToolWindow(ID, moveFocus = false)
 

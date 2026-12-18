@@ -71,6 +71,8 @@ import java.awt.event.MouseEvent
 import java.awt.image.BufferedImage
 import java.util.function.Supplier
 import javax.accessibility.AccessibleContext
+import javax.accessibility.AccessibleState
+import javax.accessibility.AccessibleStateSet
 import javax.swing.Icon
 import javax.swing.UIManager
 import kotlin.math.abs
@@ -243,6 +245,10 @@ internal class SquareStripeButton(val toolWindow: ToolWindowImpl, private var sy
   override fun getAccessibleContext(): AccessibleContext {
     if (accessibleContext == null) {
       accessibleContext = object : AccessibleActionButton() {
+        // ActionButton reports a selected button as both pressed and checked. We can keep only pressed to avoid extra state announcement.
+        override fun getAccessibleStateSet(): AccessibleStateSet =
+          super.getAccessibleStateSet().apply { remove(AccessibleState.CHECKED) }
+
         override fun getAccessibleDescription(): String? {
           return super.getAccessibleDescription()
                  ?: KeymapUtil.getFirstKeyboardShortcutText(ActivateToolWindowAction.Manager.getActionIdForToolWindow(toolWindow.id)).ifEmpty { null }
