@@ -26,11 +26,21 @@ import com.intellij.psi.util.PsiUtilCore
 import com.intellij.util.diff.DiffTree
 import com.intellij.util.diff.DiffTreeChangeBuilder
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.VisibleForTesting
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
 private val LOG = Logger.getInstance(BlockSupportImpl::class.java)
+
+/**
+ * The maximum count of children that a range reparse walks to find an old safe point before or after a change.
+ * Each answer of [IReparseableChildrenElementType.isSafePoint] can walk the siblings, for example to find an error before the child.
+ * In a container with no safe point near the change, an unbounded walk makes each keystroke cost the square of the child count.
+ * When the walk passes this limit, the range reparse refuses the change, and the node reparse runs.
+ */
+@VisibleForTesting
+const val SAFE_POINT_WALK_LIMIT: Int = 64
 
 /**
  * The minimum text length of a node whose range reparse stops at a range of more than half of the node.
@@ -73,6 +83,7 @@ internal class RangeReparser(
    * That safe point must not start with whitespace or a comment, see [isCut].
    * The parse gets the text up to the end of that old safe point, and it must stop at that safe point, see [StopAtOldSafePoint].
    * Otherwise, the method gives `null`.
+   * The walks to both safe points pass at most [SAFE_POINT_WALK_LIMIT] children. A longer walk also gives `null`.
    * The new children replace the old children of the range.
    * In a node of [LARGE_NODE_LENGTH] or more, a range of more than half of the node gives `null`.
    * Then the node reparse replaces the node in one change.
@@ -126,8 +137,12 @@ internal class RangeReparser(
     // So the range starts at that item.
     // A change before the first item, after the opening token or the trivia of the node, has no changed item.
     var safePoint = safePointAtOrBefore(reparseable, node, firstChanged)
-    while (safePoint != null && hasEmptyChildBefore(safePoint)) {
+    while (safePoint != null && safePoint !== node && hasEmptyChildBefore(safePoint)) {
       safePoint = safePointAtOrBefore(reparseable, node, safePoint.treePrev)
+    }
+    if (safePoint === node) {
+      // No old safe point is near the change, so the range would be long. The node reparse costs less.
+      return null
     }
     val first: ASTNode
     if (safePoint == null) {
@@ -305,10 +320,18 @@ internal fun isCut(type: IReparseableChildrenElementType, container: ASTNode, ch
 internal fun isOldSafePoint(type: IReparseableChildrenElementType, container: ASTNode, child: ASTNode): Boolean =
   child.textLength > 0 && !TreeUtil.isWhitespaceOrComment(child) && type.isSafePoint(container, child)
 
-/** Returns [child] or the nearest child before it that is an old safe point of [container], or null. */
+/**
+ * Returns [child] or the nearest child before it that is an old safe point of [container].
+ * Returns null when no child before [child] is an old safe point.
+ * Returns [container] when the walk passes [SAFE_POINT_WALK_LIMIT] children and finds no old safe point.
+ */
 private fun safePointAtOrBefore(type: IReparseableChildrenElementType, container: ASTNode, child: ASTNode?): ASTNode? {
+  var steps = 0
   var prev = child
   while (prev != null && !isOldSafePoint(type, container, prev)) {
+    if (++steps >= SAFE_POINT_WALK_LIMIT) {
+      return container
+    }
     prev = prev.treePrev
   }
   return prev
@@ -440,14 +463,17 @@ internal class StopAtOldSafePoint(
   /**
    * Returns the old end offset of the text of a parse: the end of the first old child after the change that [isCut] accepts.
    * Returns -1 when no such child is after the change, because then the parse cannot stop.
+   * Returns -1 also when no such child is among the first [SAFE_POINT_WALK_LIMIT] children of the walk.
    */
   fun windowEnd(): Int {
+    var steps = 0
     var child = firstCandidate
-    while (child != null) {
+    while (child != null && steps < SAFE_POINT_WALK_LIMIT) {
       if (isCut(type, container, child)) {
         return child.startOffset + child.textLength
       }
       child = child.treeNext
+      steps++
     }
     return -1
   }

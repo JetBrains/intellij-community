@@ -95,6 +95,42 @@ class RangeReparseGuardsTest {
   }
 
   @Test
+  fun testNoSafePointNearTheChangeRefusesTheRangeReparseAfterABoundedWalk() = runInEdtAndWait {
+    // After `e`, no child is a safe point, as after an error element of a JSON container. Only the closing `}` is one.
+    var calls = 0
+    val type = FakeContainerType(isSafePoint = { calls++; !it.startsWith("x") }, declares = { true })
+    val (holder, newText, changedRange) = changeFarFromTheStart(type)
+    calls = 0
+    val result = BlockSupportImpl.reparseIncrementally(holder, holder.treeElement, changedRange, newText, false)
+    assertNull(result, "the range reparse and the node reparse of the container")
+    assertTrue(calls <= SAFE_POINT_WALK_LIMIT) { "the walks to the safe points must stop at the limit, but isSafePoint ran $calls times" }
+  }
+
+  @Test
+  fun testSafePointsNearTheChangeKeepTheRangeReparseOfALargeContainer() = runInEdtAndWait {
+    var calls = 0
+    val type = FakeContainerType(isSafePoint = { calls++; true }, declares = { true })
+    val (holder, newText, changedRange) = changeFarFromTheStart(type)
+    calls = 0
+    val result = BlockSupportImpl.reparseIncrementally(holder, holder.treeElement, changedRange, newText, false)
+    val range = assertInstanceOf(NodeReparse.RangeReplaced::class.java, result)
+    // The char before the change is the space after `x149`, so the range starts at `x149`.
+    assertEquals("x149", range.firstOldChild.text)
+    assertTrue(calls in 1..SAFE_POINT_WALK_LIMIT) { "isSafePoint ran $calls times" }
+  }
+
+  /**
+   * A container of 200 tokens after `a b e`. The change renames the token `x150`.
+   * A dummy holder has no copy for the full parse of the unit test oracle, so the reparse runs without the oracle.
+   */
+  private fun changeFarFromTheStart(type: FakeContainerType): Triple<DummyHolder, String, TextRange> {
+    val oldText = "a b e " + (1..200).joinToString(" ") { "x$it" } + " }"
+    val (holder, _) = tree(type, oldText)
+    val offset = oldText.indexOf("x150 ")
+    return Triple(holder, oldText.replaceRange(offset, offset + 1, "y"), TextRange(offset, offset + 1))
+  }
+
+  @Test
   fun testReplayOfARangeReparseOnABackgroundThreadMatchesTheFullParse() {
     val oldText = "{\"a\": 1, \"b\": 2, \"c\": 3}"
     val newText = "{\"a\": 1, \"b\": 2, \"k\": 0, \"c\": 3}"
