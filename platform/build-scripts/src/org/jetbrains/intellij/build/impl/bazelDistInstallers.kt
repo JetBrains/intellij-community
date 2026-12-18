@@ -154,13 +154,27 @@ private fun localLayoutFile(metadata: Path): Path {
 }
 
 /**
- * One staged home: [dir] is the OS and architecture directory of the build, and [home] is the IDE home in it. [home] is
- * `Contents` of [dir] on macOS, else [dir]. [content] maps each jar of [home] to its modules and libraries.
+ * The IDE home directory inside [export]: `Contents` on macOS, or [BazelDistExport.export] itself elsewhere.
  */
-private class StagedHome(
+internal fun bazelExportHome(export: BazelDistExport): Path {
+  return if (export.os == OsFamily.MACOS) export.export.resolve(MAC_HOME_DIR_NAME) else export.export
+}
+
+/**
+ * Whether [export] still requires a writable staged home on disk before OS artifact assembly.
+ * Linux archives are built directly in Bazel, so Linux exports are never staged.
+ */
+internal fun needsStagedHome(export: BazelDistExport): Boolean = export.os != OsFamily.LINUX
+
+/**
+ * One prepared export: [exportHome] is the IDE home directly inside the Bazel export (used for Linux publishing and SBOM
+ * checksums), [stagedHome] is the writable staged home when [needsStagedHome] is true, and [content] maps each jar of the
+ * export to its modules and libraries.
+ */
+private class PreparedExport(
   @JvmField val export: BazelDistExport,
-  @JvmField val dir: Path,
-  @JvmField val home: Path,
+  @JvmField val exportHome: Path,
+  @JvmField val stagedHome: Path?,
   @JvmField val content: BazelDistContent,
 ) {
   val os: OsFamily
@@ -168,7 +182,7 @@ private class StagedHome(
   val arch: JvmArchitecture
     get() = export.arch
 
-  override fun toString(): String = "${bazelDistPlatform(os, arch)} ($home)"
+  override fun toString(): String = "${bazelDistPlatform(os, arch)} (${stagedHome ?: exportHome})"
 }
 
 /**
@@ -202,7 +216,7 @@ fun buildDistributionsFromBazelDist(
   }
   prepareDistributionBuild(context)
 
-  val homes = stageHomes(inputs, context)
+  val exports = prepareExports(inputs, context)
 
   publishBazelArtifacts(context = context, artifacts = inputs.artifacts)
 
@@ -213,16 +227,16 @@ fun buildDistributionsFromBazelDist(
     if (context.productProperties.buildSourcesArchive) {
       fork("build sources archive") {
         context.executeStep(spanBuilder("build sources archive"), BuildOptions.SOURCES_ARCHIVE_STEP) {
-          buildSourcesArchive(modules = homes.asSequence().flatMap { it.content.moduleNames() }.distinct(), context = context)
+          buildSourcesArchive(modules = exports.asSequence().flatMap { it.content.moduleNames() }.distinct(), context = context)
         }
       }
     }
 
-    val distributions = buildArtifactsFromHomes(context, homes)
+    val distributions = buildArtifactsFromExports(context, exports)
 
     fork("generate software bill of materials") {
       context.executeStep(spanBuilder("generate software bill of materials"), SoftwareBillOfMaterials.STEP_ID) {
-        generateSoftwareBillOfMaterials(context = context, homes = homes, distributions = distributions)
+        generateSoftwareBillOfMaterials(context = context, exports = exports, distributions = distributions)
       }
     }
     join()
@@ -230,10 +244,10 @@ fun buildDistributionsFromBazelDist(
 }
 
 /**
- * Stages the export of each platform that the build targets into its OS and architecture directory, see
- * [getOsAndArchSpecificDistDirectory]. The directory loses its old content, such as the small files of the plan.
+ * Prepares each requested export: loads its runtime content manifest and stages a writable home only for platforms where
+ * [needsStagedHome] is true (skipping Linux, whose `.tar.gz` is already built by Bazel).
  */
-private fun stageHomes(inputs: BazelDistInstallerInputs, context: BuildContext): List<StagedHome> {
+private fun prepareExports(inputs: BazelDistInstallerInputs, context: BuildContext): List<PreparedExport> {
   val exports = inputs.exports.filter { context.shouldBuildDistributionForOS(it.os, it.arch) }
   val missing = supportedAndRequestedDistributions(context)
     .filter { (os, arch) -> context.shouldBuildDistributionForOS(os, arch) && exports.none { it.os == os && it.arch == arch } }
@@ -244,22 +258,28 @@ private fun stageHomes(inputs: BazelDistInstallerInputs, context: BuildContext):
   return spanBuilder("stage the homes of the Bazel distribution exports").use {
     taskScope {
       val tasks = exports.map { export ->
-        fork("stage ${bazelDistPlatform(export.os, export.arch)}") {
-          val dir = getOsAndArchSpecificDistDirectory(osFamily = export.os, arch = export.arch, libc = export.libc, context = context)
-          NioFiles.deleteRecursively(dir)
-          runProcess(
-            args = listOf(
-              inputs.distTool.toString(),
-              "--export=${export.export}",
-              "--layout=${export.layout}",
-              "--out=$dir",
-            ),
-            inheritOut = true,
-          )
-          StagedHome(
+        fork("prepare ${bazelDistPlatform(export.os, export.arch)}") {
+          val stagedHome = if (needsStagedHome(export)) {
+            val dir = getOsAndArchSpecificDistDirectory(osFamily = export.os, arch = export.arch, libc = export.libc, context = context)
+            NioFiles.deleteRecursively(dir)
+            runProcess(
+              args = listOf(
+                inputs.distTool.toString(),
+                "--export=${export.export}",
+                "--layout=${export.layout}",
+                "--out=$dir",
+              ),
+              inheritOut = true,
+            )
+            if (export.os == OsFamily.MACOS) dir.resolve(MAC_HOME_DIR_NAME) else dir
+          }
+          else {
+            null
+          }
+          PreparedExport(
             export = export,
-            dir = dir,
-            home = if (export.os == OsFamily.MACOS) dir.resolve(MAC_HOME_DIR_NAME) else dir,
+            exportHome = bazelExportHome(export),
+            stagedHome = stagedHome,
             content = readBazelDistContent(export.content),
           )
         }
@@ -314,8 +334,15 @@ private fun buildPublishedPlugins(context: BuildContext, inputs: BazelDistInstal
 
     val resolvedZips = resolvePublishedPluginZips(repositoryDir = context.nonBundledPlugins, zips = zips)
     if (!context.isStepSkipped(BuildOptions.VALIDATE_PLUGINS_TO_BE_PUBLISHED)) {
-      for ((zip, file) in resolvedZips) {
-        validatePublishedPlugin(file = file, mainModule = zip.module, context = context)
+      spanBuilder("validate published plugins").setAttribute("count", resolvedZips.size.toLong()).use {
+        taskScope {
+          for ((zip, file) in resolvedZips) {
+            fork("validate published plugin ${zip.module}") {
+              validatePublishedPlugin(file = file, mainModule = zip.module, context = context)
+            }
+          }
+          join()
+        }
       }
     }
   }
@@ -381,15 +408,15 @@ internal fun resolvePublishedPluginZips(repositoryDir: Path, zips: List<Publishe
 }
 
 /**
- * Builds the artifacts of each home, see [OsSpecificDistributionBuilder.buildArtifactsFromHome]. Bazel already signed all
- * native binaries (inside jars and loose files) before staging the homes. A Linux home publishes the archive of Bazel,
- * see [LinuxDistributionBuilder.publishBazelArchive].
+ * Builds the artifacts of each export, see [OsSpecificDistributionBuilder.buildArtifactsFromHome]. Bazel already signed all
+ * native binaries (inside jars and loose files). A Linux export publishes the archive of Bazel directly without staging a
+ * home, see [LinuxDistributionBuilder.publishBazelArchive].
  */
-private fun buildArtifactsFromHomes(context: BuildContext, homes: List<StagedHome>): List<DistributionForOsTaskResult> {
-  return context.executeStep(spanBuilder("build OS-specific distributions from the staged homes"), BuildOptions.OS_SPECIFIC_DISTRIBUTIONS_STEP) {
-    val tasks = homes.mapNotNull { home ->
-      val builder = getOsDistributionBuilder(os = home.os, libcImpl = home.export.libc, context = context) ?: return@mapNotNull null
-      val stepId = "${home.os.osId} ${home.arch.name}"
+private fun buildArtifactsFromExports(context: BuildContext, exports: List<PreparedExport>): List<DistributionForOsTaskResult> {
+  return context.executeStep(spanBuilder("build OS-specific distributions from the Bazel exports"), BuildOptions.OS_SPECIFIC_DISTRIBUTIONS_STEP) {
+    val tasks = exports.mapNotNull { prepared ->
+      val builder = getOsDistributionBuilder(os = prepared.os, libcImpl = prepared.export.libc, context = context) ?: return@mapNotNull null
+      val stepId = "${prepared.os.osId} ${prepared.arch.name}"
       if (context.options.buildStepsToSkip.contains(stepId)) {
         Span.current().addEvent("skip step", Attributes.of(AttributeKey.stringKey("id"), stepId))
         return@mapNotNull null
@@ -398,14 +425,15 @@ private fun buildArtifactsFromHomes(context: BuildContext, homes: List<StagedHom
       fork("$stepId build step") {
         spanBuilder(stepId).use {
           if (builder is LinuxDistributionBuilder) {
-            val archive = checkNotNull(home.export.linuxArchive) { "The Linux export $home has no archive" }
-            builder.publishBazelArchive(archive = archive, home = home.home, arch = home.arch)
+            val archive = checkNotNull(prepared.export.linuxArchive) { "The Linux export $prepared has no archive" }
+            builder.publishBazelArchive(archive = archive, export = prepared.exportHome, arch = prepared.arch)
           }
           else {
-            builder.buildArtifactsFromHome(home = home.home, arch = home.arch, productInfoWithoutRuntime = home.export.productInfoWithoutRuntime)
+            val stagedHome = checkNotNull(prepared.stagedHome) { "The export $prepared has no staged home" }
+            builder.buildArtifactsFromHome(home = stagedHome, arch = prepared.arch, productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime)
           }
-          // the home, not `Contents` of the app on macOS: the software bill of materials names each file relative to it
-          DistributionForOsTaskResult(builder = builder, arch = home.arch, libc = home.export.libc, outDir = home.home)
+          // the Bazel export home directly, decoupled from staged homes: SBOM reads jar checksums relative to it
+          DistributionForOsTaskResult(builder = builder, arch = prepared.arch, libc = prepared.export.libc, outDir = prepared.exportHome)
         }
       }
     }
@@ -415,37 +443,37 @@ private fun buildArtifactsFromHomes(context: BuildContext, homes: List<StagedHom
 }
 
 /**
- * Writes the software bill of materials of each home of [homes] that has a distribution in [distributions], from the jars of
- * the home and their modules and libraries, see [contentFileEntries]. Each home gets its own documents, so each document
- * names the jars of its own home. A build without distributions writes none.
+ * Writes the software bill of materials of each export of [exports] that has a distribution in [distributions], from the jars
+ * of the Bazel export home and their modules and libraries, see [contentFileEntries]. Each export gets its own documents,
+ * independent of staged homes. A build without distributions writes none.
  */
-private fun generateSoftwareBillOfMaterials(context: BuildContext, homes: List<StagedHome>, distributions: List<DistributionForOsTaskResult>) {
+private fun generateSoftwareBillOfMaterials(context: BuildContext, exports: List<PreparedExport>, distributions: List<DistributionForOsTaskResult>) {
   if (distributions.isEmpty()) {
     Span.current().addEvent("skip the software bill of materials: the build writes no distribution")
     return
   }
-  for (home in homes) {
-    val homeDistributions = distributions.filter { it.builder.targetOs == home.os && it.arch == home.arch }
-    if (homeDistributions.isEmpty()) {
+  for (prepared in exports) {
+    val exportDistributions = distributions.filter { it.builder.targetOs == prepared.os && it.arch == prepared.arch }
+    if (exportDistributions.isEmpty()) {
       continue
     }
-    SoftwareBillOfMaterialsImpl(context = context, distributions = homeDistributions, distributionFiles = contentFileEntries(home, context)).generate()
+    SoftwareBillOfMaterialsImpl(context = context, distributions = exportDistributions, distributionFiles = contentFileEntries(prepared, context)).generate()
   }
 }
 
 /**
- * The entries of the content of [home], in the form that [SoftwareBillOfMaterialsImpl] reads: a [ModuleOutputEntry] for each
- * module of a jar, and a [LibraryFileEntry] for each file of each library of a jar. The path of an entry is the jar in the
- * home. The library file is the file of the library in the project model.
+ * The entries of the content of [prepared], in the form that [SoftwareBillOfMaterialsImpl] reads: a [ModuleOutputEntry] for
+ * each module of a jar, and a [LibraryFileEntry] for each file of each library of a jar. The path of an entry is the jar in
+ * [PreparedExport.exportHome]. The library file is the file of the library in the project model.
  *
  * A library entry of the content names the file name of its library file, so each entry gives the one library file that
  * the jar holds, as `JarPackager` reports it. A module library entry names the owning module only, and the file name
  * picks the library of that module. The bill takes a library only when a module of the home depends on it at run time.
  */
-private fun contentFileEntries(home: StagedHome, context: BuildContext): List<DistributionFileEntry> {
+private fun contentFileEntries(prepared: PreparedExport, context: BuildContext): List<DistributionFileEntry> {
   val result = ArrayList<DistributionFileEntry>()
   val seenFiles = HashSet<List<String?>>()
-  val entries = home.content.plugins.flatMap { it.entries }
+  val entries = prepared.content.plugins.flatMap { it.entries }
   val jarModules = entries.filter { it.kind == BazelDistContentEntry.Kind.MODULE }.groupBy({ it.path }, { it.name })
   val libraries by lazy { JpsLibraryIndex(BazelTargetsInfo.loadBazelTargetsJson(context.paths.projectHome)) }
   for (layoutEntry in entries) {
@@ -456,7 +484,7 @@ private fun contentFileEntries(home: StagedHome, context: BuildContext): List<Di
     else {
       libraries.jpsEntry(layoutEntry, label, jarModules.get(layoutEntry.path) ?: emptyList())
     }
-    val path = home.home.resolve(entry.path)
+    val path = prepared.exportHome.resolve(entry.path)
     val relativeOutputFile = entry.path.substringAfterLast('/')
     if (entry.kind != BazelDistContentEntry.Kind.MODULE && !seenFiles.add(listOf(entry.path, entry.kind.id, entry.name, entry.libraryFile))) {
       continue

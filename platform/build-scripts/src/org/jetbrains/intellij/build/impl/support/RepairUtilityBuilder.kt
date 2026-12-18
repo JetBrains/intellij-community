@@ -146,6 +146,8 @@ private fun findBinary(os: OsFamily, arch: JvmArchitecture): Binary {
   return binary
 }
 
+internal fun canBuildRepairUtilityBinaries(context: BuildContext): Boolean = canBinariesBeBuilt(context)
+
 private fun canBinariesBeBuilt(context: BuildContext): Boolean {
   return !SystemInfoRt.isWindows &&
          !context.isStepSkipped(REPAIR_UTILITY_BUNDLE_STEP) &&

@@ -27,6 +27,46 @@ class BazelDistInstallersTest {
   }
 
   @Test
+  fun `Linux exports skip staging and export home resolves Contents on macOS`(@TempDir tempDir: Path) {
+    val macExport = BazelDistExport(
+      os = OsFamily.MACOS,
+      arch = JvmArchitecture.aarch64,
+      libc = org.jetbrains.intellij.build.MacLibcImpl.DEFAULT,
+      export = tempDir.resolve("mac.dist"),
+      layout = tempDir.resolve("mac.json"),
+      content = tempDir.resolve("mac-content.json"),
+      productInfoWithoutRuntime = tempDir.resolve("mac-pi.json"),
+    )
+    val linuxExport = BazelDistExport(
+      os = OsFamily.LINUX,
+      arch = JvmArchitecture.x64,
+      libc = org.jetbrains.intellij.build.LinuxLibcImpl.GLIBC,
+      export = tempDir.resolve("linux.dist"),
+      layout = tempDir.resolve("linux.json"),
+      content = tempDir.resolve("linux-content.json"),
+      productInfoWithoutRuntime = tempDir.resolve("linux-pi.json"),
+      linuxArchive = tempDir.resolve("linux.tar.gz"),
+    )
+    val windowsExport = BazelDistExport(
+      os = OsFamily.WINDOWS,
+      arch = JvmArchitecture.x64,
+      libc = org.jetbrains.intellij.build.WindowsLibcImpl.DEFAULT,
+      export = tempDir.resolve("win.dist"),
+      layout = tempDir.resolve("win.json"),
+      content = tempDir.resolve("win-content.json"),
+      productInfoWithoutRuntime = tempDir.resolve("win-pi.json"),
+    )
+
+    assertThat(bazelExportHome(macExport)).isEqualTo(tempDir.resolve("mac.dist/Contents"))
+    assertThat(bazelExportHome(linuxExport)).isEqualTo(tempDir.resolve("linux.dist"))
+    assertThat(bazelExportHome(windowsExport)).isEqualTo(tempDir.resolve("win.dist"))
+
+    assertThat(needsStagedHome(linuxExport)).isFalse()
+    assertThat(needsStagedHome(macExport)).isTrue()
+    assertThat(needsStagedHome(windowsExport)).isTrue()
+  }
+
+  @Test
   fun `the content of an export names each jar with its modules, without the frontend-only plugins`(@TempDir tempDir: Path) {
     val content = readBazelDistContent(writeLayout(tempDir.resolve("layout.json"), LAYOUT))
 

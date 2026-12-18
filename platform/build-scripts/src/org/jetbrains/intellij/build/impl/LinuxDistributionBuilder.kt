@@ -26,6 +26,7 @@ import org.jetbrains.intellij.build.impl.productInfo.validateProductJson
 import org.jetbrains.intellij.build.impl.productInfo.writeProductInfoJson
 import org.jetbrains.intellij.build.impl.qodana.generateQodanaLaunchData
 import org.jetbrains.intellij.build.impl.stdioMcpRunner.generateStdioMcpRunnerLaunchData
+import org.jetbrains.intellij.build.impl.support.canBuildRepairUtilityBinaries
 import org.jetbrains.intellij.build.impl.support.generateInstallationIntegrityManifest
 import org.jetbrains.intellij.build.io.copyFile
 import org.jetbrains.intellij.build.io.moveFileToDir
@@ -169,8 +170,8 @@ class LinuxDistributionBuilder(
 
   /**
    * Publishes [archive], the `.tar.gz` of a Bazel installer export with the runtime, as the `.tar.gz` of [buildArtifacts]: under
-   * the same name, with `product-info.json` of [home] beside it, the signed checksums, the snaps and the repair utility manifest.
-   * [home] is the staged home of the same export.
+   * the same name, with `product-info.json` of [export] beside it, the signed checksums, the snaps and the repair utility manifest.
+   * [export] is the Bazel export home directory (no separate staged home is needed).
    *
    * Bazel writes the archive with the modes and the links of the export, see `ide_linux_archive` of `build/ide_installers.bzl`.
    * The validation action `dist check-linux-archive` of the rule checks the root directory, compares the archive with the export
@@ -178,7 +179,7 @@ class LinuxDistributionBuilder(
    * [rootDirectoryName] of the customizer states. This method checks `product-info.json` against its schema and its build
    * number against the build number of the build, so the root directory of the archive is [rootDirectoryName]. The archive keeps every runtime file, see [buildDistributionsFromBazelDist].
    */
-  fun publishBazelArchive(archive: Path, home: Path, arch: JvmArchitecture) {
+  fun publishBazelArchive(archive: Path, export: Path, arch: JvmArchitecture) {
     check(!customizer.buildArtifactWithoutRuntime) { "A Bazel installer export gives no Linux .tar.gz without the runtime" }
     context.executeStep(
       spanBuilder("Build Linux artifacts").setAttribute("arch", arch.name).setAttribute("targetLibcImpl", targetLibcImpl.name),
@@ -193,7 +194,7 @@ class LinuxDistributionBuilder(
           Files.createDirectories(tarPath.parent)
           Files.copy(archive, tarPath, StandardCopyOption.REPLACE_EXISTING)
           val tarProductInfoJsonPath = tarPath.resolveProductInfoJsonSibling()
-          copyFile(home.resolve(PRODUCT_INFO_FILE_NAME), tarProductInfoJsonPath)
+          copyFile(export.resolve(PRODUCT_INFO_FILE_NAME), tarProductInfoJsonPath)
           val exportBuildNumber = decodeProductJson(Files.readString(tarProductInfoJsonPath), context).buildNumber
           check(exportBuildNumber == context.buildNumber) {
             "The export of $archive has the build number $exportBuildNumber, and the build has ${context.buildNumber}. " +
@@ -212,13 +213,16 @@ class LinuxDistributionBuilder(
       }
 
       if (tarGzPath != null) {
-        bundleRepairUtility(tarGzPath, arch)
+        bundleRepairUtilityFromExport(export, arch)
       }
     }
   }
 
   private fun bundleRepairUtility(tarGzPath: Path, arch: JvmArchitecture) {
     context.executeStep(spanBuilder("bundle repair utility"), BuildOptions.REPAIR_UTILITY_BUNDLE_STEP) {
+      if (!canBuildRepairUtilityBinaries(context)) {
+        return@executeStep
+      }
       val tempTar = Files.createTempDirectory(context.paths.tempDir, "tar-")
       try {
         unTar(tarGzPath, tempTar)
@@ -226,6 +230,54 @@ class LinuxDistributionBuilder(
       }
       finally {
         NioFiles.deleteRecursively(tempTar)
+      }
+    }
+  }
+
+  private fun bundleRepairUtilityFromExport(export: Path, arch: JvmArchitecture) {
+    context.executeStep(spanBuilder("bundle repair utility"), BuildOptions.REPAIR_UTILITY_BUNDLE_STEP) {
+      if (!canBuildRepairUtilityBinaries(context)) {
+        return@executeStep
+      }
+      val tempDir = Files.createTempDirectory(context.paths.tempDir, "linux-export-manifest-")
+      try {
+        copyExportWithoutDevMetadata(export, tempDir)
+        generateInstallationIntegrityManifest(unpackedDistribution = tempDir, OsFamily.LINUX, arch, context)
+      }
+      finally {
+        NioFiles.deleteRecursively(tempDir)
+      }
+    }
+  }
+
+  private fun copyExportWithoutDevMetadata(export: Path, targetDir: Path) {
+    val skippedRootFiles = setOf("core-classpath.txt", "fingerprint.txt")
+    Files.walk(export).use { stream ->
+      for (source in stream) {
+        if (source == export) continue
+        val relative = export.relativize(source)
+        if (relative.nameCount == 1 && relative.toString() in skippedRootFiles) {
+          continue
+        }
+        val destination = targetDir.resolve(relative)
+        when {
+          Files.isSymbolicLink(source) -> {
+            Files.createDirectories(destination.parent)
+            Files.createSymbolicLink(destination, Files.readSymbolicLink(source))
+          }
+          Files.isDirectory(source) -> {
+            Files.createDirectories(destination)
+          }
+          else -> {
+            Files.createDirectories(destination.parent)
+            try {
+              Files.createLink(destination, source)
+            }
+            catch (_: Exception) {
+              Files.copy(source, destination, StandardCopyOption.COPY_ATTRIBUTES)
+            }
+          }
+        }
       }
     }
   }
