@@ -36,12 +36,14 @@ fun runTestBuildForFrontend(
       assertThat(context.useModularLoader)
         .withFailMessage { "Frontend distribution must use the modular loader, but $frontendProperties doesn't use it" }
         .isTrue()
-      val rootModule = frontendProperties.rootModuleForModularLoader
-      assertThat(rootModule)
-        .withFailMessage { "Root module for the modular loader is not specified in $frontendProperties" }
-        .isNotNull()
-      RuntimeModuleRepositoryChecker.checkProductModules(rootModule!!, context, softly)
-      RuntimeModuleRepositoryChecker.checkBundledPluginsArePresent(rootModule, context, isEmbeddedVariant = false, softly)
+      if (!frontendProperties.loadAllBundledPluginsWithModularLoader) {
+        val rootModule = frontendProperties.rootModuleForModularLoader
+        assertThat(rootModule)
+          .withFailMessage { "Root module for the modular loader is not specified in $frontendProperties" }
+          .isNotNull()
+        RuntimeModuleRepositoryChecker.checkProductModules(rootModule!!, context, softly)
+        RuntimeModuleRepositoryChecker.checkBundledPluginsArePresent(rootModule, context, isEmbeddedVariant = false, softly)
+      }
       checkRefusedModulesStayInDescriptorWithoutJar(context, softly)
     }
   )

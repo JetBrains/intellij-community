@@ -24,6 +24,7 @@ import com.intellij.platform.runtime.repository.RuntimeModuleLoadingRule
 import com.intellij.platform.runtime.repository.RuntimeModuleRepository
 import com.intellij.platform.runtime.repository.RuntimePluginHeader
 import com.intellij.util.PlatformUtils
+import com.intellij.util.SystemProperties
 import com.intellij.util.lang.PathClassLoader
 import com.intellij.util.lang.ZipEntryResolverPool
 import kotlinx.coroutines.CompletableDeferred
@@ -38,6 +39,9 @@ import kotlin.io.path.name
 
 internal class ModuleBasedProductLoadingStrategy(internal val moduleRepository: RuntimeModuleRepository) : ProductLoadingStrategy() {
   private val productModules by lazy {
+    if (java.lang.Boolean.getBoolean(LOAD_ALL_BUNDLED_PLUGINS_PROPERTY)) {
+      error("If '$LOAD_ALL_BUNDLED_PLUGINS_PROPERTY' is 'true', product-modules must not be accessed")
+    }
     val rootModuleId = System.getProperty(PLATFORM_ROOT_MODULE_PROPERTY)
     if (rootModuleId == null) {
       error("'$PLATFORM_ROOT_MODULE_PROPERTY' system property is not specified")

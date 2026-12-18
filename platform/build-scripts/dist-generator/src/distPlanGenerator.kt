@@ -1949,7 +1949,7 @@ private fun collectComponentPlan(
     staleTargetNames.sorted().joinToString(separator = "\n") { "  $it" }
   }
   // A modular-loader product reads the repository at every start, so its plan carries the component whatever its rows ask.
-  val modularLoader = properties.rootModuleForModularLoader != null
+  val modularLoader = properties.rootModuleForModularLoader != null || properties.loadAllBundledPluginsWithModularLoader
   val hasRuntimeModuleRepository = runtimeModuleRepository || modularLoader
   val frontendProperties = if (!hasRuntimeModuleRepository) null else bundledPluginModulesResolver.getEmbeddedFrontendProperties(properties)
   val embeddedFrontend = frontendProperties?.let(embeddedFrontendOf)

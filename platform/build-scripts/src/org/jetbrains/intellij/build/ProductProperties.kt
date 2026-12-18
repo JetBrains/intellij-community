@@ -249,6 +249,14 @@ abstract class ProductProperties {
   var embeddedFrontendRootModule: String? = null
 
   /**
+   * Specifies whether the product distribution should include an embedded frontend variant (JetBrains Client).
+   * Use this property instead of [embeddedFrontendRootModule] to automatically include in the embedded frontend all plugins bundled with the full variant that can be loaded in the
+   * frontend mode.
+   */
+  @ApiStatus.Experimental
+  var includeEmbeddedFrontend: Boolean = false
+
+  /**
    * Specifies a factory function which will be used to generate launchers for the embedded frontend variant (JetBrains Client).
    */
   @ApiStatus.Experimental
@@ -277,7 +285,7 @@ abstract class ProductProperties {
    * and the launcher gets `-Dintellij.platform.load.all.bundled.plugins=true`.
    * The build drops each plugin from this list that [productMode] cannot load. A plugin goes when its main descriptor, or the descriptor
    * of a `required` or `embedded` content module, depends on a module that [productMode] does not load or on a dropped plugin.
-   * This property makes sense only if [rootModuleForModularLoader] is set to a non-null value.
+   * If this property is set to `true`, [rootModuleForModularLoader] should be set to `null`.
    */
   @ApiStatus.Experimental
   var loadAllBundledPluginsWithModularLoader: Boolean = false

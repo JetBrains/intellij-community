@@ -245,7 +245,7 @@ class BuildContextImpl internal constructor(
     get() = if (useModularLoader) "com.intellij.platform.runtime.loader.IntellijLoader" else productProperties.mainClassName
 
   override val useModularLoader: Boolean
-    get() = productProperties.rootModuleForModularLoader != null && options.useModularLoader
+    get() = (productProperties.rootModuleForModularLoader != null || productProperties.loadAllBundledPluginsWithModularLoader) && options.useModularLoader
 
   override val generateRuntimeModuleRepository: Boolean
     get() = useModularLoader || options.generateRuntimeModuleRepository
@@ -389,7 +389,7 @@ class BuildContextImpl internal constructor(
   override fun getContentModuleFilter(): ContentModuleFilter = _contentModuleFilter
 
   override val isEmbeddedFrontendEnabled: Boolean
-    get() = productProperties.embeddedFrontendRootModule != null && options.enableEmbeddedFrontend
+    get() = (productProperties.embeddedFrontendRootModule != null || productProperties.includeEmbeddedFrontend) && options.enableEmbeddedFrontend
 
   override fun shouldBuildDistributions(): Boolean = !options.targetOs.isEmpty()
 

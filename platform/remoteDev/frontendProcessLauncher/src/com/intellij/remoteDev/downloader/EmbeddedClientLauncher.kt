@@ -58,7 +58,7 @@ class EmbeddedClientLauncher private constructor(private val moduleRepository: R
       val moduleRepositoryPath = RuntimeModuleIntrospection.moduleRepositoryPath ?: return null
       try {
         val moduleId = getRootFrontendModule()
-        if (moduleRepository.findModuleHeader(moduleId) == null) {
+        if (moduleId != null && moduleRepository.findModuleHeader(moduleId) == null) {
           LOG.warn("Failed to load embedded client: $moduleId is not found in $moduleRepositoryPath")
           return null
         }
@@ -70,7 +70,7 @@ class EmbeddedClientLauncher private constructor(private val moduleRepository: R
       return EmbeddedClientLauncher(moduleRepository, moduleRepositoryPath)
     }
 
-    private fun getRootFrontendModule(): RuntimeModuleId = getRootFrontendModuleForIde(PlatformUtils.getPlatformPrefix())
+    private fun getRootFrontendModule(): RuntimeModuleId? = getRootFrontendModuleForIde(PlatformUtils.getPlatformPrefix())
 
     /**
      * Returns root module for the frontend part of the IDE with the given [platformPrefix].
@@ -78,7 +78,7 @@ class EmbeddedClientLauncher private constructor(private val moduleRepository: R
      * its own launcher included in the distribution, where the correct module is set by the build scripts.
      */
     @VisibleForTesting
-    fun getRootFrontendModuleForIde(platformPrefix: String): RuntimeModuleId = when (platformPrefix) {
+    fun getRootFrontendModuleForIde(platformPrefix: String): RuntimeModuleId? = when (platformPrefix) {
       PlatformUtils.IDEA_PREFIX, PlatformUtils.IDEA_CE_PREFIX -> RuntimeModuleId.legacyJpsModule("intellij.idea.frontend.split")
       PlatformUtils.PYCHARM_PREFIX, PlatformUtils.PYCHARM_CE_PREFIX -> RuntimeModuleId.legacyJpsModule("intellij.pycharm.frontend.split")
       PlatformUtils.RIDER_PREFIX -> RuntimeModuleId.legacyJpsModule("intellij.rider.frontend.split")
@@ -284,7 +284,7 @@ class EmbeddedClientLauncher private constructor(private val moduleRepository: R
     vmParametersList.addAll(customizableOptions)
 
     val build = ApplicationInfo.getInstance().build
-    val jetBrainsClientOptions = listOf(
+    val jetBrainsClientOptions = listOfNotNull(
       "-Djb.vmOptionsFile=${vmOptionsFile.pathString}",
       "-Didea.vendor.name=JetBrains",
       "-Didea.paths.selector=${PathManager.getPathsSelector()}",
@@ -294,7 +294,7 @@ class EmbeddedClientLauncher private constructor(private val moduleRepository: R
       "-Dnosplash=true",
       "-Didea.paths.customizer=com.intellij.platform.ide.impl.startup.multiProcess.FrontendProcessPathCustomizer",
       "-Dintellij.platform.runtime.repository.path=${moduleRepositoryPath.pathString}",
-      "-Dintellij.platform.root.module=${getRootFrontendModule().name}",
+      getRootFrontendModule()?.let { rootModule -> "-Dintellij.platform.root.module=${rootModule.name}" },
       "-Dintellij.platform.product.mode=${ProductMode.FRONTEND.id}",
       "-Dintellij.platform.full.ide.product.code=${build.productCode}",
       "-Dsplash=true",

@@ -79,6 +79,8 @@ fun renderAdditionalJvmArguments(
   }
   if (jvm.rootModule != null) {
     result.add("-Dintellij.platform.root.module=${jvm.rootModule}")
+  }
+  if (jvm.productMode != null) {
     result.add("-Dintellij.platform.product.mode=${jvm.productMode}")
   }
 

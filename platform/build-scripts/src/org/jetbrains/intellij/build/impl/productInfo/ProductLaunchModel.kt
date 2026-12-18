@@ -682,7 +682,7 @@ fun computeDevProductLaunchModel(
       applicationInfo = applicationInfoOf(productProperties),
       buildNumber = buildNumber,
       bundledPluginModules = bundledPluginModulesResolver.getBundledPluginModules(productProperties),
-      useModularLoader = productProperties.rootModuleForModularLoader != null,
+      useModularLoader = productProperties.rootModuleForModularLoader != null || productProperties.loadAllBundledPluginsWithModularLoader,
       generateRuntimeModuleRepository = generateRuntimeModuleRepository,
       applicationInfoOf = applicationInfoOf,
     )
@@ -737,7 +737,7 @@ private fun hasMacAppIcons(customizer: MacDistributionCustomizer, properties: Pr
  */
 @ApiStatus.Internal
 fun devMacAppIcons(customizer: MacDistributionCustomizer, properties: ProductProperties, isEap: Boolean): Map<String, Path> {
-  return macAppIcons(customizer, properties, isEap, embeddedFrontendEnabled = properties.embeddedFrontendRootModule != null)
+  return macAppIcons(customizer, properties, isEap, embeddedFrontendEnabled = properties.embeddedFrontendRootModule != null || properties.includeEmbeddedFrontend)
 }
 
 private val launchModelJson = Json {
