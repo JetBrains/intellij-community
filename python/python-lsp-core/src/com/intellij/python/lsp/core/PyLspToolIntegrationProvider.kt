@@ -741,17 +741,18 @@ abstract class PyLspToolDescriptor(
     val fresh = ModuleRoots(
       sourceRoots = if (usesSourceRoots) {
         // The longer path comes first, so a server takes the module name from the deepest source root, as classic mode does.
-        served.flatMap { it.sourceRoots().mapNotNull(::absolutePathOf) }.distinct().sortedByDescending { it.length }
+        served.flatMap { it.sourceRoots().mapNotNull(::rootPathOf) }.distinct().sortedByDescending { it.length }
       }
       else emptyList(),
-      excludedRoots = if (usesExcludedRoots) served.flatMap { it.excludeRoots.mapNotNull(::absolutePathOf) }.distinct() else emptyList(),
+      excludedRoots = if (usesExcludedRoots) served.flatMap { it.excludeRoots.mapNotNull(::rootPathOf) }.distinct() else emptyList(),
     )
     if (fresh == cachedModuleRoots) return false
     cachedModuleRoots = fresh
     return true
   }
 
-  private fun absolutePathOf(file: VirtualFile): String? = file.fileSystem.getNioPath(file)?.toString()
+  /** The absolute path of a source or excluded root, as [sourceRoots] and [excludedRoots] give it, or `null`. */
+  protected open fun rootPathOf(file: VirtualFile): String? = file.fileSystem.getNioPath(file)?.toString()
 
   private data class ModuleRoots(
     val sourceRoots: List<String> = emptyList(),

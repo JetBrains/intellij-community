@@ -1,9 +1,11 @@
 package com.intellij.python.ty
 
+import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.lsp.api.LspClient
@@ -24,6 +26,7 @@ import org.eclipse.lsp4j.WorkspaceFolder
 import org.eclipse.lsp4j.WorkspaceFoldersChangeEvent
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
+import java.nio.file.Path
 
 /** The configuration section ty asks for; see `Session::request_uninitialized_workspace_folder_configurations`. */
 private const val TY_CONFIGURATION_SECTION = "ty"
@@ -64,6 +67,26 @@ class TyLspClientDescriptor(
   override val usesSourceRoots: Boolean get() = true
 
   override val usesExcludedRoots: Boolean get() = true
+
+  /** The path as ty sees it, so a root of a project in WSL or Docker is a POSIX path there. */
+  override fun rootPathOf(file: VirtualFile): String = getFilePath(file)
+
+  /**
+   * The drive of the working directory of ty, or `null` when ty does not run on Windows. See [tyExcludePattern].
+   *
+   * It is the drive of the first content root, in lowercase as in the workspace folder URIs, see [getFileUri]. ty
+   * takes the paths of a project from these URIs, and it matches a pattern case-sensitively. A root of a project in WSL
+   * or Docker has no drive, and its ty runs there.
+   */
+  private val workingDrive: Char? by lazy {
+    if (!SystemInfoRt.isWindows) null else roots.firstOrNull()?.let(::getFilePath)?.let(::windowsDriveOf)?.lowercaseChar()
+  }
+
+  override suspend fun resolveCommandLine(): GeneralCommandLine {
+    val commandLine = super.resolveCommandLine()
+    val drive = workingDrive ?: return commandLine
+    return commandLine.withWorkingDirectory(Path.of("$drive:\\"))
+  }
 
   // ty says "Please refer to the logs for more details" and writes the details, such as a project load error, to stderr.
   override val offerServerLogInNotifications: Boolean = true
@@ -122,21 +145,21 @@ class TyLspClientDescriptor(
    * `environment.root` is "the root paths of the project, used for finding first-party modules". It
    * replaces ty's own layout detection, so the content roots are appended to keep the project root
    * first-party the way ty's default does. `src.exclude`, in contrast, is appended to ty's defaults
-   * such as `node_modules` and `.git`. Its paths are absolute on purpose. A relative pattern is
-   * resolved against the directory of the config file it came from, which an inline client
-   * configuration does not have, and is then ignored without a message.
+   * such as `node_modules` and `.git`. Its patterns come from [tyExcludePattern], because for one pattern
+   * that ty cannot parse it reports a failed project load and drops `src`, or all these options in older
+   * versions.
    */
   private fun tyClientOptions(): Map<String, Any>? {
     val sourceRoots = sourceRoots()
-    val excludedRoots = excludedRoots()
-    if (sourceRoots.isEmpty() && excludedRoots.isEmpty()) return null
+    val excludePatterns = excludedRoots().mapNotNull { tyExcludePattern(it, workingDrive) }
+    if (sourceRoots.isEmpty() && excludePatterns.isEmpty()) return null
     val configuration = buildMap<String, Any> {
       if (sourceRoots.isNotEmpty()) {
-        val contentRoots = roots.mapNotNull { it.fileSystem.getNioPath(it)?.toString() }
+        val contentRoots = roots.map(::getFilePath)
         put("environment", mapOf("root" to (sourceRoots + contentRoots).distinct()))
       }
-      if (excludedRoots.isNotEmpty()) {
-        put("src", mapOf("exclude" to excludedRoots))
+      if (excludePatterns.isNotEmpty()) {
+        put("src", mapOf("exclude" to excludePatterns))
       }
     }
     return mapOf("configuration" to configuration)
@@ -211,3 +234,46 @@ fun tySysPrefixOf(executable: VirtualFile): VirtualFile? {
 }
 
 private val PREFIX_SUBDIRECTORIES: Set<String> = setOf("bin", "scripts")
+
+/**
+ * The `src.exclude` pattern of the excluded root at [path], or `null` when ty cannot name the root.
+ *
+ * ty parses the pattern as a portable glob. Only letters, digits, `_`, `-`, `.` and `/` stand for themselves there, and
+ * two dots in a row read as a parent directory. A backslash escapes any other character, but not a separator, so a
+ * POSIX name with a backslash in it cannot go out.
+ *
+ * ty reads a pattern that starts with `/` as absolute, and anchors any other one at its working directory, because a
+ * client setting has no configuration file to anchor at. A Windows path starts with its drive, which no pattern can
+ * name, so it goes out relative to the root of [workingDrive], where a ty on Windows starts. A path on another drive
+ * cannot go out.
+ */
+@ApiStatus.Internal
+@VisibleForTesting
+fun tyExcludePattern(path: String, workingDrive: Char?): String? {
+  val drive = windowsDriveOf(path)
+  if (drive == null) {
+    return if (path.startsWith('/') && '\\' !in path) escapedForTyGlob(path) else null
+  }
+  if (workingDrive == null || !drive.equals(workingDrive, ignoreCase = true)) return null
+  return "./" + escapedForTyGlob(path.substring(3).replace('\\', '/'))
+}
+
+/** The drive letter of a Windows path such as `C:\a` or `C:/a`, or `null` for any other path. */
+private fun windowsDriveOf(path: String): Char? =
+  if (path.length >= 3 && path[0].lowercaseChar() in 'a'..'z' && path[1] == ':' && path[2] in "\\/") path[0] else null
+
+/** [path] with a backslash before each character that a ty glob does not read as itself. */
+private fun escapedForTyGlob(path: String): String {
+  val escaped = StringBuilder()
+  var index = 0
+  while (index < path.length) {
+    val codePoint = path.codePointAt(index)
+    val next = index + Character.charCount(codePoint)
+    val literal = Character.isLetterOrDigit(codePoint) || codePoint == '_'.code || codePoint == '-'.code || codePoint == '/'.code ||
+                  codePoint == '.'.code && path.getOrNull(next) != '.'
+    if (!literal) escaped.append('\\')
+    escaped.appendCodePoint(codePoint)
+    index = next
+  }
+  return escaped.toString()
+}
