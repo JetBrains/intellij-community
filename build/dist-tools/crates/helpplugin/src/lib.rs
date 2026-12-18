@@ -4,20 +4,28 @@
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
-use std::io::{self, Cursor, Read as _};
+use std::io::{self, BufWriter, Cursor, Read as _, Write as _};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
 
 use anyhow::{Context as _, Result, bail};
 use appinfo::ApplicationInfo;
 use appinfo::plugin_stamps::plugin_build_number;
 use jarpack::Writer;
 use walkdir::WalkDir;
-use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use pluginrepo::plugin_repository::{PLUGIN_XML_ENTRY, ZipItem, write_zip};
+use pluginrepo::plugin_repository::PLUGIN_XML_ENTRY;
 
 const INDEXER_PREFIX: &str = "com/jetbrains/builtInHelp/indexer/";
+const MAX_COMPRESSION_THREADS: usize = 8;
+
+enum HelpZipEntry {
+    Bytes { data: Vec<u8>, compression: CompressionMethod },
+    File { source: PathBuf, compression: CompressionMethod },
+}
 
 /// The inputs of [`write_help_plugin`].
 pub struct HelpPlugin<'a> {
@@ -193,16 +201,17 @@ pub fn write_help_plugin_for_product(request: &HelpPluginForProduct<'_>) -> Resu
     let assets_jar_entry = format!("{directory_name}/lib/help-{product_lower_case}-assets.jar");
     entries.insert(
         main_jar_entry,
-        ZipItem::Bytes {
+        HelpZipEntry::Bytes {
             data: main_jar,
-            mode: 0o644,
+            compression: CompressionMethod::Deflated,
         },
     );
+    // `assets_jar` and `lib_jars` are already compressed zips; store them directly without a second deflate pass.
     entries.insert(
         assets_jar_entry,
-        ZipItem::Bytes {
+        HelpZipEntry::Bytes {
             data: assets_jar,
-            mode: 0o644,
+            compression: CompressionMethod::Stored,
         },
     );
     for lib_jar in request.lib_jars {
@@ -215,9 +224,9 @@ pub fn write_help_plugin_for_product(request: &HelpPluginForProduct<'_>) -> Resu
         }
         entries.insert(
             entry,
-            ZipItem::File {
+            HelpZipEntry::File {
                 source: lib_jar.clone(),
-                mode: 0o644,
+                compression: CompressionMethod::Stored,
             },
         );
     }
@@ -227,11 +236,43 @@ pub fn write_help_plugin_for_product(request: &HelpPluginForProduct<'_>) -> Resu
     {
         fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
     }
-    write_zip(request.out, &entries)?;
+    write_help_zip(request.out, &entries)?;
     Ok(HelpPluginOutput {
         directory_name,
         plugin_xml: descriptor,
     })
+}
+
+fn write_help_zip(file: &Path, entries: &BTreeMap<String, HelpZipEntry>) -> Result<()> {
+    let output = File::create(file).with_context(|| format!("cannot create {}", file.display()))?;
+    let mut writer = ZipWriter::new(BufWriter::new(output));
+    let base_options = SimpleFileOptions::default()
+        .last_modified_time(zip::DateTime::default())
+        .unix_permissions(0o644);
+    for (name, item) in entries {
+        match item {
+            HelpZipEntry::Bytes { data, compression } => {
+                writer
+                    .start_file(name.as_str(), base_options.compression_method(*compression))
+                    .with_context(|| format!("cannot add {name} to {}", file.display()))?;
+                writer
+                    .write_all(data)
+                    .with_context(|| format!("cannot write {name} into {}", file.display()))?;
+            }
+            HelpZipEntry::File { source, compression } => {
+                writer
+                    .start_file(name.as_str(), base_options.compression_method(*compression))
+                    .with_context(|| format!("cannot add {name} to {}", file.display()))?;
+                let mut input = File::open(source).with_context(|| format!("cannot read {}", source.display()))?;
+                io::copy(&mut input, &mut writer).with_context(|| format!("cannot copy {} into {}", source.display(), file.display()))?;
+            }
+        }
+    }
+    writer
+        .finish()
+        .and_then(|mut output| output.flush().map_err(Into::into))
+        .with_context(|| format!("cannot write {}", file.display()))?;
+    Ok(())
 }
 
 /// Packs `<product>-help.jar` from `main_jar` (jar file or classes directory), excluding
@@ -261,7 +302,7 @@ fn build_main_jar(main_jar: &Path, descriptor: &[u8]) -> Result<Vec<u8>> {
         }
     } else {
         let file = File::open(main_jar).with_context(|| format!("cannot open {}", main_jar.display()))?;
-        let mut archive = zip::ZipArchive::new(file).with_context(|| format!("{} is not a jar", main_jar.display()))?;
+        let mut archive = ZipArchive::new(file).with_context(|| format!("{} is not a jar", main_jar.display()))?;
         for index in 0..archive.len() {
             let mut entry = archive.by_index(index)?;
             if entry.is_dir() {
@@ -309,11 +350,77 @@ fn build_assets_jar(
     }
 
     let options = SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated)
+        .compression_method(CompressionMethod::Deflated)
         .last_modified_time(zip::DateTime::default())
         .unix_permissions(0o644);
+    let items: Vec<(String, PathBuf)> = files.into_iter().collect();
+    if items.len() <= 1 {
+        return pack_asset_chunk(&items, options);
+    }
+
+    let workers = thread::available_parallelism()
+        .map_or(4, usize::from)
+        .clamp(1, MAX_COMPRESSION_THREADS)
+        .min(items.len());
+    if workers == 1 {
+        return pack_asset_chunk(&items, options);
+    }
+
+    let target_chunks = (workers * 4).min(items.len());
+    let chunk_size = items.len().div_ceil(target_chunks);
+    let chunks: Vec<&[(String, PathBuf)]> = items.chunks(chunk_size).collect();
+    let next_chunk = AtomicUsize::new(0);
+    let mut packed_chunks: Vec<Option<Vec<u8>>> = vec![None; chunks.len()];
+
+    type PackedChunk = (usize, Vec<u8>);
+    let worker_results: Vec<Result<Vec<PackedChunk>>> = thread::scope(|scope| {
+        let mut handles = Vec::with_capacity(workers);
+        for _ in 0..workers {
+            let chunks = &chunks;
+            let next_chunk = &next_chunk;
+            handles.push(scope.spawn(move || {
+                let mut local = Vec::new();
+                loop {
+                    let index = next_chunk.fetch_add(1, Ordering::Relaxed);
+                    if index >= chunks.len() {
+                        break;
+                    }
+                    let packed = pack_asset_chunk(chunks[index], options)?;
+                    local.push((index, packed));
+                }
+                Ok(local)
+            }));
+        }
+        handles
+            .into_iter()
+            .map(|handle| {
+                handle
+                    .join()
+                    .unwrap_or_else(|_| Err(anyhow::anyhow!("help asset compression worker panicked")))
+            })
+            .collect()
+    });
+
+    for result in worker_results {
+        for (index, bytes) in result? {
+            packed_chunks[index] = Some(bytes);
+        }
+    }
+
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
-    for (name, source) in &files {
+    for bytes in packed_chunks.into_iter().flatten() {
+        let mut chunk_archive = ZipArchive::new(Cursor::new(bytes))?;
+        for index in 0..chunk_archive.len() {
+            let entry = chunk_archive.by_index_raw(index)?;
+            zip.raw_copy_file(entry)?;
+        }
+    }
+    Ok(zip.finish()?.into_inner())
+}
+
+fn pack_asset_chunk(items: &[(String, PathBuf)], options: SimpleFileOptions) -> Result<Vec<u8>> {
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, source) in items {
         zip.start_file(name, options)?;
         let mut reader = File::open(source).with_context(|| format!("cannot read {}", source.display()))?;
         io::copy(&mut reader, &mut zip).with_context(|| format!("cannot pack {name} from {}", source.display()))?;

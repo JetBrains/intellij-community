@@ -110,6 +110,18 @@ fn write_help_plugin_excludes_indexer_and_packs_assets_and_libs() {
     assert_eq!(xml, help_plugin_xml("271.4694.0", "271.4694", "GoLand"));
 
     // Check assets jar: topics, images, search, zh-cn/topics, zh-cn/search, no __index__.
+    assert_eq!(
+        archive.by_name("GoLandHelp/lib/goland-help.jar").unwrap().compression(),
+        zip::CompressionMethod::Deflated
+    );
+    assert_eq!(
+        archive.by_name("GoLandHelp/lib/help-goland-assets.jar").unwrap().compression(),
+        zip::CompressionMethod::Stored
+    );
+    assert_eq!(
+        archive.by_name("GoLandHelp/lib/lucene-codecs-10.6.1.jar").unwrap().compression(),
+        zip::CompressionMethod::Stored
+    );
     let mut assets_bytes = Vec::new();
     archive
         .by_name("GoLandHelp/lib/help-goland-assets.jar")
@@ -118,7 +130,11 @@ fn write_help_plugin_excludes_indexer_and_packs_assets_and_libs() {
         .unwrap();
     let mut assets_archive = zip::ZipArchive::new(Cursor::new(assets_bytes)).unwrap();
     let asset_names: Vec<String> = (0..assets_archive.len())
-        .map(|i| assets_archive.by_index(i).unwrap().name().to_owned())
+        .map(|i| {
+            let entry = assets_archive.by_index(i).unwrap();
+            assert_eq!(entry.compression(), zip::CompressionMethod::Deflated);
+            entry.name().to_owned()
+        })
         .collect();
     assert_eq!(
         asset_names,
