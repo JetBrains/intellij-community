@@ -100,13 +100,12 @@ private fun untrackedBatches(repository: GitRepository, files: List<FilePath>, w
   val root = repository.root
   // Size the longer command when both passes are necessary.
   val budget = createUntrackedCommand(repository, ignoredOnly = withIgnored).remainingCommandLineSpace()
-  val relativeStart = root.path.length + if (root.path.endsWith('/')) 0 else 1
   val result = mutableListOf<List<String>>()
   var batch = mutableListOf<String>()
   var size = 0
   for (file in files) {
     if (file.isDirectory || !FileUtil.startsWith(file.path, root.path, root.isCaseSensitive, true)) return null
-    val path = file.path.substring(relativeStart)
+    val path = FileUtil.getRelativePath(root.path, file.path, '/', root.isCaseSensitive) ?: return null
     // Decoding an invalid file name can replace bytes with this character.
     if (path.isEmpty() || REPLACEMENT_CHARACTER in path) return null
     val cost = commandArgumentSize(path)
