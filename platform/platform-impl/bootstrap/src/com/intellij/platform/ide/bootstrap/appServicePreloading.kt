@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:ApiStatus.Internal
 package com.intellij.platform.ide.bootstrap
 
@@ -41,6 +41,8 @@ fun preloadCriticalServices(
     app.serviceAsync<PathMacros>()
   }
 
+  val registryManagerJob = asyncScope.launch { app.serviceAsync<RegistryManager>() }
+
   val managingFsJob = asyncScope.launch {
     // loading is started by StartupUtil, here we just "join" it
     span("ManagingFS preloading") {
@@ -48,6 +50,9 @@ fun preloadCriticalServices(
       // cache it to field
       ManagingFS.getInstance()
     }
+
+    // the registry is needed for VFS components
+    registryManagerJob.join()
 
     // PlatformVirtualFileManager also wants ManagingFS
     launch(CoroutineName("VirtualFileManager preloading")) { app.serviceAsync<VirtualFileManager>() }
@@ -64,10 +69,6 @@ fun preloadCriticalServices(
 
     pathMacroJob.join()
 
-    val registryManagerJob = asyncScope.launch {
-      app.serviceAsync<RegistryManager>()
-    }
-
     // FileTypeManager requires appStarter execution
     launch {
       appRegistered.join()
@@ -78,6 +79,7 @@ fun preloadCriticalServices(
   preloadScope.launch(CoroutineName("Eel MultiRoutingFileSystem backend")) {
     serviceAsync<MultiRoutingFileSystemBackend.InitializationService>()
   }
+
   preloadScope.launch(CoroutineName("usage statistics consent") + Dispatchers.IO) {
     // read consents from disk and cache them, so they can be safely accessed on EDT
     app.getServiceAsyncIfDefined(ConsentOptionsProvider::class.java)?.isSendingUsageStatsAllowed
