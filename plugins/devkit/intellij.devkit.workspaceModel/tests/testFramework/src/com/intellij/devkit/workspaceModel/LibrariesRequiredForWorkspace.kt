@@ -36,6 +36,7 @@ internal object LibrariesRequiredForWorkspace {
   private val gradleToolingExtension = ModuleLibrary("intellij.gradle.toolingExtension")
   private val gradleExternalSystemImpl = ModuleLibrary("intellij.platform.externalSystem.impl")
   private val pyCommon = ModuleLibrary("intellij.python.community.common")
+  private val pyToolsCommon = ModuleLibrary("intellij.python.pytools.common")
   private val cidrProjectModel = ModuleLibrary("intellij.cidr.projectModel")
   private val cidrPsiBase = ModuleLibrary("intellij.cidr.psi.base")
   private val cidrUtilExecution = ModuleLibrary("intellij.cidr.util.execution")
@@ -91,7 +92,7 @@ internal object LibrariesRequiredForWorkspace {
         listOf(gradle, gradleToolingExtension)
       }
       "intellij.python.pyproject" -> {
-        listOf(pyCommon)
+        listOf(pyCommon, pyToolsCommon)
       }
       "intellij.clion.openfolder" -> {
         listOf(cidrProjectModel)
