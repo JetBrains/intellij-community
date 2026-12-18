@@ -25,6 +25,7 @@ import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.actionSystem.Toggleable
 import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.actionSystem.impl.ActionButton
+import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.DumbAwareToggleAction
 import com.intellij.openapi.util.ScalableIcon
@@ -69,6 +70,7 @@ import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
 import java.awt.image.BufferedImage
 import java.util.function.Supplier
+import javax.accessibility.AccessibleContext
 import javax.swing.Icon
 import javax.swing.UIManager
 import kotlin.math.abs
@@ -236,6 +238,18 @@ internal class SquareStripeButton(val toolWindow: ToolWindowImpl, private var sy
     HelpTooltip.setMasterPopupOpenCondition(this) { !((parent as? AbstractDroppableStripe)?.isDroppingButton() ?: false) }
 
     setOrUpdateShowName(ResizeStripeManager.isShowNames())
+  }
+
+  override fun getAccessibleContext(): AccessibleContext {
+    if (accessibleContext == null) {
+      accessibleContext = object : AccessibleActionButton() {
+        override fun getAccessibleDescription(): String? {
+          return super.getAccessibleDescription()
+                 ?: KeymapUtil.getFirstKeyboardShortcutText(ActivateToolWindowAction.Manager.getActionIdForToolWindow(toolWindow.id)).ifEmpty { null }
+        }
+      }
+    }
+    return accessibleContext
   }
 
   override fun checkSkipPressForEvent(e: MouseEvent): Boolean = e.button != MouseEvent.BUTTON1
