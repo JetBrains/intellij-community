@@ -181,9 +181,9 @@ cd community && ./bazel.cmd test //build/dist-tools/... //tools/bt/... //build/r
 RUSTC_BOOTSTRAP=1 cargo clippy -Zbuild-std=std,panic_abort --target x86_64-pc-windows-msvc --workspace --all-targets
 ```
 
-From the ultimate root, also run `./bazel.cmd test @community//build/dist-tools/... //build/dist-tools/...`.
-The clippy tests of a community crate run only from `community/`, because the clippy aspect skips a target of an
-external repository.
+From the ultimate root, also run `./community/tools/bt.cmd @community//build/dist-tools/... //build/dist-tools/...`.
+The clippy tests of a community crate run only from `community/` through `./bazel.cmd test`, because `bt.cmd` resolves
+the ultimate root and the clippy aspect skips a target of an external repository.
 
 ## Where things live
 

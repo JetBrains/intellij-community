@@ -7,46 +7,49 @@ description: Run or troubleshoot IntelliJ tests with `bt.cmd` or `tests.cmd`.
 
 ## Quick Start
 
-Run the tests of a module with bt first:
+Run tests with `bt.cmd`. In a community checkout, the wrapper is `./tools/bt.cmd`.
+
+Pass a bare class name, `ClassName#method`, or FQN for a single test. bt resolves the owning module and target through the pinned `accio`, so you do not need to guess `--module`. Pass one or more Bazel labels, target patterns, or directories to run several targets in one call.
 
 ```bash
-./community/tools/bt.cmd --module <module> --filter <FQN>
-```
-
-- `--module`: the JPS module that holds the test classes. Always use the module of the test itself. The module name is the name of the `.iml` file in the test directory, without the extension.
-- `--filter`: an FQN, `FQN#method`, or a package. A package is a dotted name whose segments start with a lower-case letter. A package value runs all the test classes in that package.
-
-In a community checkout, the wrapper is `./tools/bt.cmd`.
-
-```bash
-# Single test class (FQN)
-./community/tools/bt.cmd --module intellij.platform.util.tests \
-    --filter com.intellij.openapi.util.io.FileUtilLightTest
+# Single test class (bare name or FQN)
+./community/tools/bt.cmd FileUtilLightTest
+./community/tools/bt.cmd com.intellij.openapi.util.io.FileUtilLightTest
 
 # Specific test method
-./community/tools/bt.cmd --module intellij.platform.util.tests \
-    --filter 'com.intellij.openapi.util.io.FileUtilLightTest#isAncestor'
+./community/tools/bt.cmd 'FileUtilLightTest#isAncestor'
 
-# All test classes of a package
-./community/tools/bt.cmd --module intellij.platform.util.tests \
-    --filter com.intellij.openapi.util.io
+# Multiple targets, patterns, or directories in one run
+./community/tools/bt.cmd //a:test //b:test
+./community/tools/bt.cmd //a/... //b/...
+./community/tools/bt.cmd dir1 dir2
+
+# Whole module or all test classes of a package
+./community/tools/bt.cmd --module intellij.platform.util.tests
+./community/tools/bt.cmd --module intellij.platform.util.tests --filter com.intellij.openapi.util.io
 ```
 
-bt runs a module when the migrated list names it, or when a `bt.json` area owns its directory. The [bt README](../../../tools/bt/README.md#modules) gives the resolution rules.
+- `--module`: the JPS test module (the `.iml` name without the extension). Use it for a whole module or with `--filter <package>` for a package.
+- `--filter` (alias `--test_filter`): an FQN, `FQN#method`, a dotted package, or a Rust libtest filter. A package needs at least one dot whose segments start with a lower-case letter.
+
+bt runs a module when the migrated list names it, or when a `bt.json` area owns its directory. The [bt README](../../../tools/bt/README.md#modules) gives the resolution rules. Use `./bazel.cmd test` only for CI or as an emergency fallback when `bt.cmd` itself is broken.
 
 ### The rules of a bt run
 
 bt prints a short summary of the run, the digest. The rules:
 
 - **Read the whole digest. Do not filter or cut it.** Do not pipe it to `grep`, `rg`, `head`, `tail`, `sed`, `awk`, `cut` or a similar tool. The first line of a test run gives the status: `PASS`, `FAIL`, `NO TESTS`, `BUILD FAILED` or `INFRA`. A pipe that drops the first line hides the result. The exit code gives the same status. A refusal prints no digest. It prints its message on stderr and exits 2, or 6 for a broken repository or host.
-- **One selector and one `--filter` for each run.** bt refuses a second class name, a second directory and a second `--filter`. To run several classes, run each class in its own call, or give their package. `--filter` needs one target: one `--module`, one label, or a lane of one target.
+- **Multi-target runs accept labels, patterns, or directories.** Pass several labels, target patterns, or directories in one call. bt runs them with `-k` and accepts no `--filter`. Explicit labels keep their tags, while patterns and directories add the area wildcard guards. To run several classes, run each class in its own call or pass their package.
 - **`--module` is the test module.** Its name usually ends with `.tests`.
-- **bt checks `--filter` before the build.** It changes a value with a clear meaning into the form of the runner, and a `note` line names the change. `pkg.Class.method` and a simple `Class#method` become the FQN `Class#method`. `pkg.Outer.Inner#method` becomes `pkg.Outer$Inner#method`, and a nested class without a method becomes its outer class. `pkg.*` becomes the package. bt refuses a regex, a list and another wildcard with exit 2, before the build.
+- **bt checks `--filter` before the build.** It changes a value with a clear meaning into the form of the runner, and a `note` line names the change. `pkg.Class.method` and a simple `Class#method` become the FQN `Class#method`. `pkg.Outer.Inner#method` becomes `pkg.Outer$Inner#method`, and a nested class without a method becomes its outer class. `pkg.*` becomes the package. A package requires at least one dot (`a.b`). Rust libtest filters (`mod::test`, trailing `::` like `local_ahp_tests::`, or single-segment `snake_case` like `contract`) and class filters disable sharding. bt refuses a regex, a list and another wildcard with exit 2, before the build.
 - **A `--filter` class is a prefix.** It also runs the classes whose names start with it. A `Class#method` runs only the named method. The method is the exact name, so a `*` in it is no wildcard.
 - **The `env` of a rule can change the filter.** A target that sets `JB_TEST_FILTER` in the `env` of its rule runs only the classes of its rule. A target that sets `JB_TEST_JUNIT5_FILTERS` in its rule drops a package filter.
 - **Read the package from the `package` line of the file, not from its directory.** A class or a package that does not exist gives `NO TESTS`. A method that does not exist gives `NO TESTS`, and the cause names the `#method` filter.
 - **`--lane <name>` alone runs the lane.** bt refuses `--lane` beside a selector.
-- **A cached result is not a new run.** For one target, the PASS line marks it `cached`. For several targets, the `cost` line of the digest counts the cached targets. Use `--no-cache` to run a passed test again.
+- **`--affected` narrows any lane, pattern, or directory.** Pass `--lane <name> --affected` or `<pattern|dir>... --affected` to run only the test targets that changed paths reach since the merge base with `master` (or `--base <rev>`).
+- **A cached result is not a new run.** For one target, the PASS line marks it `cached`. For several targets, the `cost` line of the digest counts the cached targets. Use `--no-cache` (or `--nocache_test_results`) to run a passed test again.
+- **Live streaming for full test output.** With `--verbose` or `--test_output=all|streamed` (direct or after `--`), bt streams Bazel output line by line to stderr without the 256 KiB cap.
+- **Class-time budget is advisory by default.** When a lane sets `classTimeBudget`, violations appear in the digest as `class-time budget (advisory)` and keep exit 0. Pass `--enforce-time-budget` to fail with exit 3.
 - **The digest names the log of a failed run on its `log` line.** The logs of the last run are in `out/bazel-testlogs/<package>/<target>/`. A community target of the ultimate root is under `external/community+/`, and a sharded run adds `shard_<n>_of_<m>/`. The directory has `test.log`, `test.xml`, and `test.outputs/logs/idea.log` when the test writes one. The next run of the target writes over them. For a failed shard, bt keeps a copy in `out/bt-runs/<run>/`, and the digest names it on its `kept` line.
 - **A compile error gives `BUILD FAILED`** with the first six errors of the compiler. The digest leaves out the warnings. A label or a pattern that Bazel cannot load gives `BUILD FAILED` with the error of Bazel, such as `no such package`. An error in a `BUILD.bazel` file can give `BUILD FAILED` with no error. bt then writes the last lines of the Bazel output to the stderr, and these can miss the error. Then run again with `--verbose`.
 
@@ -54,16 +57,23 @@ bt prints a short summary of the run, the digest. The rules:
 
 | Option | Effect |
 |--------|--------|
-| `--filter <value>` | Runs one class, one method, or one package of the target. |
-| `--no-cache` | Runs the tests again when Bazel has a cached result. |
-| `--dry-run` | Prints the resolved label, the filter, and the Bazel command. Runs nothing. |
+| `--filter <value>` | Runs one class, one `Class#method`, one dotted package, or one Rust libtest filter (alias: `--test_filter`). |
+| `--affected` | With `--lane` or with labels, target patterns, or directories: runs only the test targets that changed paths reach. |
+| `--base <rev>` | With `--affected`: compares against the merge base of `HEAD` and `<rev>` (default `master`). |
+| `--no-cache` | Runs the tests again when Bazel has a cached result (alias: `--nocache_test_results`). |
+| `--test-env <NAME>` | Forwards a host environment variable into the test sandbox, repeatable (alias: `--test_env`). |
+| `--test_output <mode>` | Sets Bazel `--test_output`: `summary`, `errors`, `all`, or `streamed`. `all` and `streamed` stream live to stderr. |
+| `--unsharded` | Runs each target in one shard, regardless of `shard_count` (alias: `--shards 1`). |
+| `--enforce-time-budget` | Exits 3 when a class exceeds a lane's `classTimeBudget` (advisory by default). |
+| `--verbose` | Streams Bazel output live to stderr. |
+| `--dry-run` | Prints the resolved labels, filter, and Bazel command (plus `--affected` query details). Runs nothing. |
 | `--json` | Writes one JSON object to stdout and nothing else. |
 | `--host <host>` | Runs the working tree, local changes included, on another machine of the user through `brd-host` of Branch Deck. The `brd-host` skill (`brd-host skill install`) gives the rules. |
 | `-- --flaky_test_attempts=3` | Runs a failed test up to 3 times. `tests.cmd` uses `-Dintellij.build.test.attempt.count=3` for this. |
 | `-- --test_arg=--jvm_flag=-Dkey=value` | Sets a system property in the test JVM. `tests.cmd` uses `-Dpass.key=value` for this. |
 | `-- --test_arg=--jvm_flag=-Xmx8g` | Sets the heap of the test JVM. `tests.cmd` uses `-Dintellij.build.test.jvm.memory.options=-Xmx8g` for this. |
 
-bt gives all arguments after `--` to Bazel without a change. Run `./community/tools/bt.cmd --help` for all selectors and options. To attach a debugger, use `tests.cmd`. The section [Additional JVM options](#additional-jvm-options) shows the flags.
+bt passes all arguments after `--` to Bazel without a change, and recognizes `--test_filter=...` and `--test_output=...` there to disable sharding and stream live output. Run `./community/tools/bt.cmd --help` for all selectors and options. To attach a debugger, use `tests.cmd`. The section [Additional JVM options](#additional-jvm-options) shows the flags.
 
 | Exit code | Meaning |
 |-----------|---------|
@@ -76,7 +86,7 @@ bt gives all arguments after `--` to Bazel without a change. Run `./community/to
 
 ### `bt build`
 
-`bt build` runs `bazel build -k` with the UI of bazel silenced and answers one digest: `BUILD OK`, or `BUILD FAILED` with the compile errors.
+`bt build` runs `bazel build --config=bt -k` with the UI of bazel silenced and answers one digest: `BUILD OK`, or `BUILD FAILED` with the compile errors.
 
 ```bash
 ./community/tools/bt.cmd build //plugins/air/...
@@ -87,27 +97,32 @@ bt gives all arguments after `--` to Bazel without a change. Run `./community/to
 
 ### Rust tests and clippy
 
-For Rust workspaces that Bazel builds, run tests and clippy with `bt.cmd` or `./bazel.cmd test` instead of `cargo test`
-or `cargo clippy`. Bazel reuses the remote cache and the local disk cache. `cargo test` bypasses the Bazel cache and
-compiles a separate `target/` directory in each `branch-deck` slot.
+For Rust workspaces that Bazel builds, run tests and clippy with `bt.cmd` instead of `cargo test` or `cargo clippy`.
+Bazel reuses the remote cache and the local disk cache. `cargo test` bypasses the Bazel cache and compiles a separate
+`target/` directory in each `branch-deck` slot.
 
-Pass a Bazel label or subtree to `bt.cmd`. To filter a single Rust test case, prefer `--filter <rust::path>`. It works
-with Rust tests and disables sharding. Passing `-- --test_filter=<case>` to `bt.cmd` or `--test_filter=<case>` to
-`./bazel.cmd test` also works:
+Pass one or more Bazel labels, subtrees, or directories to `bt.cmd`. To filter Rust tests, pass `--filter` (or native
+`--test_filter`) with a libtest path (`proto::tests::case`), a module prefix with trailing `::` (`local_ahp_tests::`),
+or a single-segment `snake_case` name (`contract`). Each form disables sharding. Add `--test_output=streamed` or
+`--test_output=all` to stream live test output to stderr:
 
 ```bash
 # Run all tests, clippy, and rustfmt targets of a Rust crate or workspace
 ./community/tools/bt.cmd //plugins/air/native/shared/air-core/...
 
-# Run one Rust test target
-./community/tools/bt.cmd //plugins/air/native/shared/air-core:air-core-test
+# Run multiple targets in one call
+./community/tools/bt.cmd //plugins/air/native/shared/air-core:air-core-test //plugins/air/native/shared/air-core:air-core-clippy //plugins/air/native/shared/air-core:air-core-rustfmt
 
-# Filter a single Rust test case (preferred: disables sharding)
+# Run only affected Rust targets under one or more subtrees
+./community/tools/bt.cmd //plugins/air/native/shared/air-core/... --affected
+
+# Filter Rust test cases (disables sharding)
 ./community/tools/bt.cmd //plugins/air/native/shared/air-core:air-core-test --filter proto::tests::the_derived_id_matches_the_vectors_of_the_contract
+./community/tools/bt.cmd //plugins/air/native/shared/air-core:air-core-test --filter local_ahp_tests::
+./community/tools/bt.cmd //plugins/air/native/shared/air-core:air-core-test --filter contract
 
-# Alternate forms via Bazel --test_filter
-./community/tools/bt.cmd //plugins/air/native/shared/air-core:air-core-test -- --test_filter=proto::tests::the_derived_id_matches_the_vectors_of_the_contract
-./bazel.cmd test //plugins/air/native/shared/air-core:air-core-test --test_filter=proto::tests::the_derived_id_matches_the_vectors_of_the_contract
+# Native Bazel flag spellings and live streaming
+./community/tools/bt.cmd //plugins/air/native/shared/air-core:air-core-test --test_filter=contract --test_output=streamed
 ```
 
 Use `cargo` only for tasks outside Bazel: `cargo fmt` to apply formatting, `manual` tests (such as Docker or sbx tests),
