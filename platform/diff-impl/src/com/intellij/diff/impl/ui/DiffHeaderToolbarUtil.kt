@@ -24,16 +24,21 @@ import javax.swing.JPanel
 object DiffHeaderToolbarUtil {
   private val DEFAULT_GAP = UnscaledGaps(left = 10)
 
+  /**
+   * Lays out a header with the [statusComponent] before the [rightComponents].
+   * The [statusComponent] fills the height of the header, so its text centers like the text of a toolbar button.
+   */
   @JvmStatic
   fun createLayoutPanel(
     leftComponent: JComponent,
+    statusComponent: JComponent,
     vararg rightComponents: JComponent,
   ): JPanel {
-    return createLayoutPanel(leftComponent, rightComponents.map { it to DEFAULT_GAP })
+    return createLayoutPanel(leftComponent, statusComponent, rightComponents.map { it to DEFAULT_GAP })
   }
 
   /**
-   * Lays out the header of the diff.
+   * Lays out the header of the diff, as [createLayoutPanel] does.
    * The toolbars, the [separator] and the [diffToolChooser] have smaller gaps before them than the other components.
    */
   @JvmStatic
@@ -46,8 +51,7 @@ object DiffHeaderToolbarUtil {
     diffToolChooser: JComponent,
     rightToolbar: JComponent,
   ): JPanel {
-    return createLayoutPanel(leftComponent, listOf(
-      statusComponent to DEFAULT_GAP,
+    return createLayoutPanel(leftComponent, statusComponent, listOf(
       progressBar to DEFAULT_GAP,
       separator to UnscaledGaps(left = 4),
       rightToolbarBeforeDiffToolChooser to UnscaledGaps(left = 4),
@@ -66,11 +70,16 @@ object DiffHeaderToolbarUtil {
     }
   }
 
-  private fun createLayoutPanel(leftComponent: JComponent, rightComponents: List<Pair<JComponent, UnscaledGaps>>): JPanel {
+  private fun createLayoutPanel(
+    leftComponent: JComponent,
+    statusComponent: JComponent,
+    rightComponents: List<Pair<JComponent, UnscaledGaps>>,
+  ): JPanel {
     return panel {
       customizeSpacingConfiguration(EmptySpacingConfiguration()) {
         row {
           cell(leftComponent).align(AlignX.LEFT + AlignY.CENTER).resizableColumn()
+          cell(statusComponent).align(AlignX.RIGHT + AlignY.FILL).customize(DEFAULT_GAP)
           rightComponents.forEach { (component, gaps) ->
             cell(component).align(AlignX.RIGHT + AlignY.CENTER).customize(gaps)
           }
