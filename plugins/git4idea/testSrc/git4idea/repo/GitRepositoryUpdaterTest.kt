@@ -33,7 +33,7 @@ class GitRepositoryUpdaterTest {
   private val context: GitPlatformTestContext get() = contextFixture.get()
 
   @Test
-  fun `a change to gitignore refreshes only its worktree`(): Unit = with(context) {
+  fun `a change to gitignore skips unrelated worktrees`(): Unit = with(context) {
     val main = initRepositoryWithRefFormat(usingReftable = false)
     tac(".gitignore")
     val linked = (1..4).map { index ->
@@ -74,36 +74,12 @@ class GitRepositoryUpdaterTest {
         AsyncVfsEventsPostProcessorImpl.waitEventsProcessed()
         awaitUpdates()
         assertThat(repositories.filter(::isUntracked)).containsExactlyElementsOf(repositories.drop(index + 1))
-        assertThat(repositories.filter { updates.getValue(it).get() > 0 }).containsExactly(target)
+        // The linked worktrees are inside the main checkout, so their edits also refresh the enclosing root.
+        assertThat(repositories.filter { updates.getValue(it).get() > 0 }).containsExactlyInAnyOrderElementsOf(setOf(target, main))
       }
     }
     finally {
       connection.disconnect()
-    }
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = [".gitignore", "global.gitignore"])
-  fun `a change to an external gitignore refreshes the repository that uses it`(name: String): Unit = with(context) {
-    val repo = initRepositoryWithRefFormat(usingReftable = false)
-    val excludes = projectNioRoot.resolveSibling(name)
-    excludes.writeText("")
-    git("config core.excludesFile '${excludes.toString().replace('\\', '/')}'")
-    val ignore = checkNotNull(VfsUtil.findFile(excludes, true))
-    val probe = projectNioRoot.resolve("a.generated-temp-file")
-    probe.writeText("test")
-    processChangesOutsideIde()
-    fun isUntracked() = repo.untrackedFilesHolder.retrieveUntrackedFilePaths().any { it.name == probe.fileName.toString() }
-    assertThat(isUntracked()).isTrue()
-    val cache = GitProjectConfigurationCache.getInstance(project)
-    cache.computeCachedValue(GitProjectConfigurationCache.RepositoryConfigKey(repo.root, "core.excludesFile")) { null }
-
-    excludes.writeText("*.generated-temp-file\n")
-    VfsUtil.markDirtyAndRefresh(false, false, true, ignore)
-    AsyncVfsEventsPostProcessorImpl.waitEventsProcessed()
-
-    timeoutRunBlocking {
-      waitUntil("The external excludes file hides the probe", timeout = 5.seconds) { !isUntracked() }
     }
   }
 

@@ -6,7 +6,6 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.progress.util.BackgroundTaskUtil
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.FileUtil
-import com.intellij.openapi.vcs.VcsException
 import com.intellij.openapi.vcs.changes.VcsDirtyScopeManager
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VfsUtilCore
@@ -21,14 +20,8 @@ import com.intellij.vcsUtil.VcsUtil
 import com.intellij.vfs.AsyncVfsEventsListener
 import com.intellij.vfs.AsyncVfsEventsPostProcessor
 import git4idea.GitLocalBranch
-import git4idea.commands.Git
-import git4idea.commands.GitCommand
-import git4idea.commands.GitLineHandler
 import git4idea.index.vfs.GitIndexFileSystemRefresher.Companion.refreshRoots
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
-import java.nio.file.InvalidPathException
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.coroutineContext
 
@@ -84,7 +77,6 @@ internal class GitRepositoryUpdater(
     var gitignoreChanged = false
     var worktreesChanged = false
 
-    val excludesCandidates = mutableSetOf<String>()
     val toReloadVfs = HashSet<VirtualFile>()
     for (event in events) {
       coroutineContext.ensureActive()
@@ -151,7 +143,7 @@ internal class GitRepositoryUpdater(
           }
         }
       }
-      else if (!gitignoreChanged && event.fileSystem == repository.root.fileSystem && affectsIgnoreRules(event, excludesCandidates)) {
+      else if (!gitignoreChanged && affectsIgnoreRules(event)) {
         gitignoreChanged = true
       }
     }
@@ -184,14 +176,9 @@ internal class GitRepositoryUpdater(
     }
     if (indexChanged || externallyCommitted || headMoved || headChanged || currentBranchChanged || headMovedInReftable ||
         gitignoreChanged) {
-      invalidateIgnoreState()
-    }
-    else if (excludesCandidates.isNotEmpty()) {
-      repository.coroutineScope.launch(excludesDispatcher) {
-        val excludes = readExcludesFile() ?: return@launch
-        coroutineContext.ensureActive()
-        if (excludesCandidates.any { FileUtil.pathsEqual(it, excludes) }) invalidateIgnoreState()
-      }
+      VcsDirtyScopeManager.getInstance(repository.project).rootDirty(repository.root)
+      repository.untrackedFilesHolder.invalidate()
+      repository.resolvedConflictsFilesHolder.invalidate()
     }
     if (indexChanged) {
       refreshRoots(repository.project, listOf(repository.root))
@@ -201,49 +188,17 @@ internal class GitRepositoryUpdater(
     }
   }
 
-  private fun invalidateIgnoreState() {
-    VcsDirtyScopeManager.getInstance(repository.project).rootDirty(repository.root)
-    repository.untrackedFilesHolder.invalidate()
-    repository.resolvedConflictsFilesHolder.invalidate()
-  }
-
-  private fun readExcludesFile(): String? {
+  private fun affectsIgnoreRules(event: VFileEvent): Boolean {
     val root = repository.root
-    val handler = GitLineHandler(repository.project, root, GitCommand.CONFIG)
-    handler.setEnableInteractiveCallbacks(false)
-    handler.setSilent(true)
-    handler.addParameters("--null", "--path", "--get", "core.excludesFile")
-    try {
-      val result = Git.getInstance().runCommand(handler)
-      val path = result.getOutputOrThrow(1).substringBefore('\u0000')
-      if (result.exitCode != 0 || path.isEmpty()) return null
-      val workingDir = root.toNioPath()
-      val converted = handler.executable.convertFilePathBack(path, workingDir)
-      return workingDir.resolve(converted).normalize().toString()
-    }
-    catch (_: VcsException) {
-      return null
-    }
-    catch (_: InvalidPathException) {
-      return null
-    }
-  }
+    if (event.fileSystem != root.fileSystem) return false
 
-  private fun affectsIgnoreRules(event: VFileEvent, excludesCandidates: MutableSet<String>): Boolean {
-    fun isIgnoreFile(path: String): Boolean {
-      if (!path.endsWith(GitRepositoryFiles.GITIGNORE)) return false
-      val root = repository.root
-      val owner = GitRepositoryManager.getInstance(repository.project).getRepositoryForFileQuick(VcsUtil.getFilePath(path, false))
-      if (owner != null && owner.root != root) return false
-      if (path.endsWith("/${GitRepositoryFiles.GITIGNORE}") && FileUtil.isAncestor(root.path, path, true)) return true
-      excludesCandidates.add(path)
-      return false
-    }
+    fun matches(path: String): Boolean =
+      path.endsWith("/${GitRepositoryFiles.GITIGNORE}") && FileUtil.startsWith(path, root.path, root.isCaseSensitive, true)
 
     return when (event) {
-      is VFileMoveEvent -> isIgnoreFile(event.oldPath) || isIgnoreFile(event.newPath)
-      is VFilePropertyChangeEvent -> event.isRename && (isIgnoreFile(event.oldPath) || isIgnoreFile(event.newPath))
-      else -> isIgnoreFile(event.path)
+      is VFileMoveEvent -> matches(event.oldPath) || matches(event.newPath)
+      is VFilePropertyChangeEvent -> event.isRename && (matches(event.oldPath) || matches(event.newPath))
+      else -> matches(event.path)
     }
   }
 
@@ -268,9 +223,5 @@ internal class GitRepositoryUpdater(
    */
   private data class HeadInfo(val currentRevision: String?, val currentBranch: GitLocalBranch?) {
     constructor(info: GitRepoInfo) : this(info.currentRevision, info.currentBranch)
-  }
-
-  private companion object {
-    val excludesDispatcher = Dispatchers.IO.limitedParallelism(4)
   }
 }
