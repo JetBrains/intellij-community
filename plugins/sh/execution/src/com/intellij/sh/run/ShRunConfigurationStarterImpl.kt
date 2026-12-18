@@ -25,7 +25,6 @@ import com.intellij.psi.PsiFile
 import com.intellij.sh.parser.ShShebangParserUtil
 import com.intellij.sh.psi.ShFile
 import com.intellij.testFramework.LightVirtualFile
-import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -160,8 +159,6 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
     return ScriptFileContext(virtualFile, directory.path, shebang, file is ShFile)
   }
 
-  /** The first call in a project also creates the configuration template. */
-  @RequiresBackgroundThread
   private suspend fun createScriptFileConfiguration(
     script: ScriptFileContext,
     interpreter: ScriptInterpreter,
@@ -203,9 +200,6 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
    * A new configuration gets them in place of the settings of the configuration template.
    * Newly created configurations are temporary and receive a unique name based on [name].
    * Follows the same selection policy as [prepare].
-   *
-   * The first configuration of a project also creates the configuration template, which can call the environment of the project.
-   * So the lookup and the creation run in [Dispatchers.IO].
    */
   internal suspend fun prepareCommand(
     command: String,
@@ -233,10 +227,8 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
   ): RunnerAndConfigurationSettings {
     val runManager = RunManager.getInstanceAsync(project)
     val commandShell = shell.orEmpty()
-    return withContext(Dispatchers.IO) {
-      findMarkdownConfiguration(runManager, name.takeIf { matchesName }, command, workingDirectory, commandShell)
-      ?: createMarkdownConfiguration(runManager, name, command, workingDirectory, commandShell)
-    }
+    return findMarkdownConfiguration(runManager, name.takeIf { matchesName }, command, workingDirectory, commandShell)
+           ?: createMarkdownConfiguration(runManager, name, command, workingDirectory, commandShell)
   }
 
   /** A [name] of `null` matches each name. Another [name] matches itself and the [name] with a number. */
