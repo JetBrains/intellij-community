@@ -163,6 +163,7 @@ def _platform_downloads_impl(module_ctx):
             strip_prefix = jbr_runtime_archive_root(platform, runtime_build),
             excludes = ["**/.DS_Store"],
             executable_list = platform_parts(platform).os != "windows",
+            patronus_filegroups_only = True,
         )
 
     broken_plugins(name = "broken_plugins")
