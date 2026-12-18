@@ -18,9 +18,10 @@ class JvmCodeMcpReferencesTest : McpReferencesTestBase() {
     Path.of(PathManager.getCommunityHomePath(), "plugins/mcp-server/mcpserver.toolsets/skills/resources/bundledSkills")
 
   // 263 only: this branch has no `ImportsToolset`, so no `add_missing_imports` tool. The `jvm-imports` skill requires
-  // that tool and never becomes available here, so the tool checks leave it out. The `refactor-jvm-jb` reference
-  // describes master's `rename_refactoring`, so no reference is compared (see `plugins/air/BRANCH-263-DIVERGENCE.md`).
+  // that tool and never becomes available here, so the checks leave it out (see `plugins/air/BRANCH-263-DIVERGENCE.md`).
   override val registeredSkills: List<BundledSkill> = JVM_CODE_REGISTERED_SKILLS - JVM_IMPORTS_SKILL
+
+  override val generatedReferenceSkillIds: Set<String> = setOf(JvmCodeBundledSkillsProvider.REFACTOR_JVM_SKILL_ID)
 
   override fun availableTools() = buildList {
     addAll(toolsetTools(RefactoringToolset()))

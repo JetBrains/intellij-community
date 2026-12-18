@@ -1,6 +1,6 @@
 ---
 name: refactor-jvm-jb
-description: Apply IDE refactorings to Java and Kotlin code. Supported operations include rename. Use whenever a request needs a supported operation, even without naming this skill or as part of a larger task. Rename requests include "rename X to Y", "change the class name", and renaming a method, field, or variable with its usages. Exclude plain text replacement and operations not listed here.
+description: Apply IDE refactorings to Java and Kotlin code. The supported operation is rename. Use whenever a request needs a supported operation, even without naming this skill or as part of a larger task. Rename requests include "rename X to Y", "change the class name", and renaming a method, field, or variable with its usages. Exclude plain text replacement and operations not listed here.
 allowed-tools: execute_tool
 metadata:
   author: JetBrains
@@ -48,8 +48,8 @@ it has no engine that reports the affected files without a write. Run the rename
 variables named after a class, as its settings allow. Pass `false` when the user wants only the selected
 symbol renamed, and keep the same value when applying a preview. Do not check automatic renames separately.
 
-`--searchInComments` and `--searchInText` default to `false`, so comments, string literals and plain-text
-occurrences keep the old name. Pass `true` only when the user asks to rename them too.
+The rename changes code references only. Comments, string literals and plain-text occurrences keep the old
+name. Edit them separately only when the user asks to rename them too.
 
 ## Point at the symbol
 
