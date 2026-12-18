@@ -5329,50 +5329,6 @@ java_library(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlin/kotlin-build-tools-api-2.5.20-dev-9039.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-9039_http//file",
-    out = "org.jetbrains.kotlin/kotlin-build-tools-api-2.5.20-dev-9039.jar",
-    allow_symlink = True,
-    visibility = ["//visibility:public"],
-)
-
-jvm_import(
-    name = "kotlinc-kotlin-build-tools-api",
-    jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-9039_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-9039-sources_http//file",
-    visibility = ["//visibility:public"],
-)
-
-java_library(
-    name = "kotlinc-kotlin-build-tools-api-provided",
-    neverlink = True,
-    visibility = ["//visibility:public"],
-    exports = [":kotlinc-kotlin-build-tools-api"],
-)
-
-copy_file(
-    name = "org.jetbrains.kotlin/kotlin-build-tools-api-jps-2.5.20-dev-9039.jar_copy",
-    src = "@org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-9039_http//file",
-    out = "org.jetbrains.kotlin/kotlin-build-tools-api-jps-2.5.20-dev-9039.jar",
-    allow_symlink = True,
-    visibility = ["//visibility:public"],
-)
-
-jvm_import(
-    name = "kotlinc-kotlin-build-tools-api-jps",
-    jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-9039_http//file",
-    source_jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-9039-sources_http//file",
-    visibility = ["//visibility:public"],
-)
-
-java_library(
-    name = "kotlinc-kotlin-build-tools-api-jps-provided",
-    neverlink = True,
-    visibility = ["//visibility:public"],
-    exports = [":kotlinc-kotlin-build-tools-api-jps"],
-)
-
-copy_file(
     name = "org.jetbrains.kotlin/kotlin-build-tools-cri-impl-2.5.20-dev-9039.jar_copy",
     src = "@org_jetbrains_kotlin-kotlin-build-tools-cri-impl-2_5_20-dev-9039_http//file",
     out = "org.jetbrains.kotlin/kotlin-build-tools-cri-impl-2.5.20-dev-9039.jar",
@@ -11679,6 +11635,36 @@ jvm_import(
     name = "libraries-kotlinc-kotlin-build-common-kotlinc-kotlin-build-common",
     jar = "@org_jetbrains_kotlin-kotlin-build-common-for-ide-2_5_20-dev-9039_http//file",
     source_jar = "@org_jetbrains_kotlin-kotlin-build-common-for-ide-2_5_20-dev-9039-sources_http//file",
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "org.jetbrains.kotlin/kotlin-build-tools-api-jps-2.5.20-dev-9039.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-9039_http//file",
+    out = "org.jetbrains.kotlin/kotlin-build-tools-api-jps-2.5.20-dev-9039.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+jvm_import(
+    name = "libraries-kotlinc-kotlin-build-tools-api-jps-kotlinc-kotlin-build-tools-api-jps",
+    jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-9039_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-9039-sources_http//file",
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "org.jetbrains.kotlin/kotlin-build-tools-api-2.5.20-dev-9039.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-9039_http//file",
+    out = "org.jetbrains.kotlin/kotlin-build-tools-api-2.5.20-dev-9039.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+jvm_import(
+    name = "libraries-kotlinc-kotlin-build-tools-api-kotlinc-kotlin-build-tools-api",
+    jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-9039_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-9039-sources_http//file",
     visibility = ["//visibility:public"],
 )
 

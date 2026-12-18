@@ -4152,34 +4152,6 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-9039_http",
-    downloaded_file_path = "kotlin-build-tools-api-2.5.20-dev-9039.jar",
-    sha256 = "b689a9b7309b29d7032a684451253c1d397c4e9ffedbd7f613e5697e799d8169",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-api/2.5.20-dev-9039/kotlin-build-tools-api-2.5.20-dev-9039.jar",
-)
-
-http_file(
-    name = "org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-9039-sources_http",
-    downloaded_file_path = "kotlin-build-tools-api-2.5.20-dev-9039-sources.jar",
-    sha256 = "718ee4929e43c6984fdbba8fdc47ee5b190e0d34dad68eb820c9c7b4ff803192",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-api/2.5.20-dev-9039/kotlin-build-tools-api-2.5.20-dev-9039-sources.jar",
-)
-
-http_file(
-    name = "org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-9039_http",
-    downloaded_file_path = "kotlin-build-tools-api-jps-2.5.20-dev-9039.jar",
-    sha256 = "4b18ad3fa667030bae9554cad91a63e06ee33cfbe2a24884aa6df83ad26a289a",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-api-jps/2.5.20-dev-9039/kotlin-build-tools-api-jps-2.5.20-dev-9039.jar",
-)
-
-http_file(
-    name = "org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-9039-sources_http",
-    downloaded_file_path = "kotlin-build-tools-api-jps-2.5.20-dev-9039-sources.jar",
-    sha256 = "c9353f12b908f5638f91f61c63f6e49344cc6aa37d798a14013afeb0ade01135",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-api-jps/2.5.20-dev-9039/kotlin-build-tools-api-jps-2.5.20-dev-9039-sources.jar",
-)
-
-http_file(
     name = "org_jetbrains_kotlin-kotlin-build-tools-cri-impl-2_5_20-dev-9039_http",
     downloaded_file_path = "kotlin-build-tools-cri-impl-2.5.20-dev-9039.jar",
     sha256 = "d7c4dac8014759bdf8a2dc7dc5ac92490d23be8c4b06b003967bcf4ace8666ea",
@@ -9476,6 +9448,34 @@ http_file(
     downloaded_file_path = "kotlin-build-common-for-ide-2.5.20-dev-9039-sources.jar",
     sha256 = "214121846be68665c57606cfdb52fdb44c8eb08a9d7aa825969188cb4b9bb57e",
     url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-common-for-ide/2.5.20-dev-9039/kotlin-build-common-for-ide-2.5.20-dev-9039-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-9039_http",
+    downloaded_file_path = "kotlin-build-tools-api-jps-2.5.20-dev-9039.jar",
+    sha256 = "4b18ad3fa667030bae9554cad91a63e06ee33cfbe2a24884aa6df83ad26a289a",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-api-jps/2.5.20-dev-9039/kotlin-build-tools-api-jps-2.5.20-dev-9039.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-9039-sources_http",
+    downloaded_file_path = "kotlin-build-tools-api-jps-2.5.20-dev-9039-sources.jar",
+    sha256 = "c9353f12b908f5638f91f61c63f6e49344cc6aa37d798a14013afeb0ade01135",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-api-jps/2.5.20-dev-9039/kotlin-build-tools-api-jps-2.5.20-dev-9039-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-9039_http",
+    downloaded_file_path = "kotlin-build-tools-api-2.5.20-dev-9039.jar",
+    sha256 = "b689a9b7309b29d7032a684451253c1d397c4e9ffedbd7f613e5697e799d8169",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-api/2.5.20-dev-9039/kotlin-build-tools-api-2.5.20-dev-9039.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-9039-sources_http",
+    downloaded_file_path = "kotlin-build-tools-api-2.5.20-dev-9039-sources.jar",
+    sha256 = "718ee4929e43c6984fdbba8fdc47ee5b190e0d34dad68eb820c9c7b4ff803192",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-api/2.5.20-dev-9039/kotlin-build-tools-api-2.5.20-dev-9039-sources.jar",
 )
 
 http_file(

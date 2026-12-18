@@ -32,8 +32,8 @@
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation.cli.options" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.build.common" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.daemon.client" />
-    <orderEntry type="library" name="kotlinc.kotlin-build-tools-api" level="project" />
-    <orderEntry type="library" name="kotlinc.kotlin-build-tools-api-jps" level="project" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.build.tools.api" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.build.tools.api.jps" />
     <orderEntry type="module" module-name="intellij.kotlin.jps.util.runtime" />
     <orderEntry type="module" module-name="intellij.platform.jps.build" />
     <orderEntry type="module" module-name="intellij.platform.jps.build.dependencyGraph" />

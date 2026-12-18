@@ -167,6 +167,8 @@ dist_plugin(
         "intellij.libraries.kotlinc.kotlin.analysis.api.fir.diagnostics": "//libraries/kotlinc/kotlin-analysis-api-fir-diagnostics:libraries-kotlinc-kotlin-analysis-api-fir-diagnostics",
         "intellij.libraries.kotlinc.kotlin.analysis.api.scripting.support": "//libraries/kotlinc/kotlin-analysis-api-scripting-support:libraries-kotlinc-kotlin-analysis-api-scripting-support",
         "intellij.libraries.kotlinc.kotlin.build.common": "//libraries/kotlinc/kotlin-build-common:libraries-kotlinc-kotlin-build-common",
+        "intellij.libraries.kotlinc.kotlin.build.tools.api": "//libraries/kotlinc/kotlin-build-tools-api:libraries-kotlinc-kotlin-build-tools-api",
+        "intellij.libraries.kotlinc.kotlin.build.tools.api.jps": "//libraries/kotlinc/kotlin-build-tools-api-jps:libraries-kotlinc-kotlin-build-tools-api-jps",
         "intellij.libraries.kotlinc.kotlin.daemon.client": "//libraries/kotlinc/kotlin-daemon-client:libraries-kotlinc-kotlin-daemon-client",
         "intellij.libraries.kotlinc.kotlinx.serialization.compiler.plugin": "//libraries/kotlinc/kotlinx-serialization-compiler-plugin:libraries-kotlinc-kotlinx-serialization-compiler-plugin",
         "intellij.libraries.kotlinc.scripting.compiler.plugin": "//libraries/kotlinc/scripting-compiler-plugin:libraries-kotlinc-scripting-compiler-plugin",

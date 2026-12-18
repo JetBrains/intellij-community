@@ -199,6 +199,8 @@
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.fir.diagnostics" required-if-available="intellij.platform.backend"/>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.scripting.support" required-if-available="intellij.platform.backend"/>
     <module name="intellij.libraries.kotlinc.kotlin.build.common" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.libraries.kotlinc.kotlin.build.tools.api" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.libraries.kotlinc.kotlin.build.tools.api.jps" required-if-available="intellij.platform.backend"/>
     <module name="intellij.libraries.kotlinc.kotlin.daemon.client" required-if-available="intellij.platform.backend"/>
     <module name="intellij.libraries.kotlinc.kotlinx.serialization.compiler.plugin" required-if-available="intellij.platform.backend"/>
     <module name="intellij.libraries.kotlinc.scripting.compiler.plugin" required-if-available="intellij.platform.backend"/>

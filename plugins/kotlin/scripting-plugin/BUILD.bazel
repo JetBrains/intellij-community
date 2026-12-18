@@ -14,6 +14,7 @@ dist_plugin(
         "intellij.libraries.kotlinc.kotlin.scripting.compiler.impl": "//libraries/kotlinc/kotlin-scripting-compiler-impl:libraries-kotlinc-kotlin-scripting-compiler-impl",
         "intellij.libraries.kotlinc.kotlin.scripting.jvm": "//libraries/kotlinc/kotlin-scripting-jvm:libraries-kotlinc-kotlin-scripting-jvm",
         "intellij.kotlin.buildToolsRuntime": "//plugins/kotlin/build-tools-runtime",
+        "intellij.libraries.kotlinc.kotlin.build.tools.api": "//libraries/kotlinc/kotlin-build-tools-api:libraries-kotlinc-kotlin-build-tools-api",
         "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface": "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
         "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation": "//libraries/kotlinc/kotlin-analysis-api-syntax-implementation:libraries-kotlinc-kotlin-analysis-api-syntax-implementation",
         "intellij.libraries.kotlinc.kotlin.analysis.api.platform.interface": "//libraries/kotlinc/kotlin-analysis-api-platform-interface:libraries-kotlinc-kotlin-analysis-api-platform-interface",
@@ -72,6 +73,10 @@ dev_plugin(
             "intellij.libraries.kotlinc.kotlin.scripting.jvm",
             "@lib//:libraries-kotlinc-kotlin-scripting-jvm-kotlinc-kotlin-scripting-jvm",
         ],
+        "lib/intellij.libraries.kotlinc.kotlin.build.tools.api.jar": [
+            "intellij.libraries.kotlinc.kotlin.build.tools.api",
+            "@lib//:libraries-kotlinc-kotlin-build-tools-api-kotlinc-kotlin-build-tools-api",
+        ],
         "lib/intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface.jar": [
             "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface",
             "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-surface-kotlinc-kotlin-analysis-api-syntax-surface",
@@ -110,7 +115,6 @@ dev_plugin(
         ],
         "lib/kotlin-scripting-plugin.jar": [
             "intellij.kotlin.jsr223.plugin",
-            "@lib//:kotlinc-kotlin-build-tools-api",
             "@lib//:kotlinc-kotlin-build-tools-cri-impl",
             "@lib//:kotlinc-kotlin-build-tools-impl",
         ],
@@ -131,6 +135,7 @@ dev_plugin(
         "//libraries/kotlinc/kotlin-analysis-api-scripting-support:libraries-kotlinc-kotlin-analysis-api-scripting-support": "intellij.libraries.kotlinc.kotlin.analysis.api.scripting.support",
         "//libraries/kotlinc/kotlin-analysis-api-syntax-implementation:libraries-kotlinc-kotlin-analysis-api-syntax-implementation": "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation",
         "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface": "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface",
+        "//libraries/kotlinc/kotlin-build-tools-api:libraries-kotlinc-kotlin-build-tools-api": "intellij.libraries.kotlinc.kotlin.build.tools.api",
         "//libraries/kotlinc/kotlin-script-runtime:libraries-kotlinc-kotlin-script-runtime": "intellij.libraries.kotlinc.kotlin.script.runtime",
         "//libraries/kotlinc/kotlin-scripting-common:libraries-kotlinc-kotlin-scripting-common": "intellij.libraries.kotlinc.kotlin.scripting.common",
         "//libraries/kotlinc/kotlin-scripting-compiler-impl:libraries-kotlinc-kotlin-scripting-compiler-impl": "intellij.libraries.kotlinc.kotlin.scripting.compiler.impl",

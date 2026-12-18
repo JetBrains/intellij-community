@@ -50,7 +50,6 @@ abstract class KotlinPluginBuilder(val kind: KotlinPluginKind = System.getProper
 
     private val LIBRARIES_UNPACKED = java.util.List.of(
       "kotlinc.kotlin-gradle-statistics",
-      "kotlinc.kotlin-build-tools-api",
       "kotlinc.kotlin-build-tools-impl",
       "kotlinc.kotlin-build-tools-cri-impl",
     )
@@ -58,8 +57,6 @@ abstract class KotlinPluginBuilder(val kind: KotlinPluginKind = System.getProper
     private val LIBRARIES = java.util.List.of(
       "vavr",
       "javax-inject",
-      // The IDE hands the jar of this library over to the build process, so the library cannot be part of the main jar
-      "kotlinc.kotlin-build-tools-api-jps",
     )
 
   }
@@ -147,7 +144,6 @@ abstract class KotlinPluginBuilder(val kind: KotlinPluginKind = System.getProper
 
       withKotlincInPluginDirectory(spec = spec)
 
-      spec.withProjectLibraryUnpackedIntoJar("kotlinc.kotlin-build-tools-api", spec.mainJarName)
       spec.withProjectLibraryUnpackedIntoJar("kotlinc.kotlin-build-tools-impl", spec.mainJarName)
       spec.withProjectLibraryUnpackedIntoJar("kotlinc.kotlin-build-tools-cri-impl", spec.mainJarName)
 

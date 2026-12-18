@@ -6,6 +6,7 @@
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation"/>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.surface"/>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface"/>
+    <module name="intellij.libraries.kotlinc.kotlin.build.tools.api"/>
     <module name="intellij.platform.core"/>
   </dependencies>
   <!-- endregion -->

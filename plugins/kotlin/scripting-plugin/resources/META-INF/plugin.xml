@@ -27,6 +27,7 @@
 
   <content namespace="jetbrains">
     <module name="intellij.kotlin.buildToolsRuntime" loading="embedded"/>
+    <module name="intellij.libraries.kotlinc.kotlin.build.tools.api" loading="embedded"/>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface" loading="embedded"/>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation" loading="embedded"/>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.platform.interface" loading="embedded"/>

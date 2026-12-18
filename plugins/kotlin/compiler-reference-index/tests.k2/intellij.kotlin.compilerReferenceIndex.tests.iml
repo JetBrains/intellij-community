@@ -10,7 +10,7 @@
     <orderEntry type="module" module-name="intellij.kotlin.plugin.community.main" scope="RUNTIME" />
     <orderEntry type="library" scope="TEST" name="kotlin-stdlib" level="project" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface" scope="TEST" />
-    <orderEntry type="library" scope="TEST" name="kotlinc.kotlin-build-tools-api" level="project" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.build.tools.api" scope="TEST" />
     <orderEntry type="module" module-name="intellij.kotlin.jps.util.runtime" scope="TEST" />
     <orderEntry type="module" module-name="intellij.kotlin.compilerReferenceIndex" scope="TEST" />
     <orderEntry type="module" module-name="intellij.kotlin.base.compilerConfiguration" scope="TEST" />

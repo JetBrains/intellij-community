@@ -29,6 +29,6 @@
     <orderEntry type="module" module-name="intellij.platform.jps.build.javac.rt" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.jps.build.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.kotlin.builder.jps.testFramework" scope="TEST" />
-    <orderEntry type="library" scope="TEST" name="kotlinc.kotlin-build-tools-api" level="project" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.build.tools.api" scope="TEST" />
   </component>
 </module>

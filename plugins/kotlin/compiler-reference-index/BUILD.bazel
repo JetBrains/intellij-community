@@ -52,7 +52,7 @@ jvm_library(
         "//libraries/kotlinc/kotlin-analysis-api-implementation:libraries-kotlinc-kotlin-analysis-api-implementation",
         "//libraries/kotlinc/kotlin-build-common:libraries-kotlinc-kotlin-build-common",
         "//plugins/kotlin/jps/util/runtime",
-        "@lib//:kotlinc-kotlin-build-tools-api",
+        "//libraries/kotlinc/kotlin-build-tools-api:libraries-kotlinc-kotlin-build-tools-api",
         "//platform/analysis-api:analysis",
         "//platform/core-api:core",
         "//platform/editor-ui-api:editor-ui",
