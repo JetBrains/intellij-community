@@ -85,21 +85,4 @@ class ModuleOutputPatcher {
 
   /** Every patched path of [moduleName], in the order it was stated. */
   internal fun getPatchedSources(moduleName: String): Map<String, Source> = patches.get(moduleName) ?: emptyMap()
-
-  internal fun getPatchedContent(moduleName: String): Map<String, ByteArray> {
-    val pathToSource = patches.get(moduleName) ?: return emptyMap()
-    val result = LinkedHashMap<String, ByteArray>(pathToSource.size)
-    for ((path, source) in pathToSource) {
-      if (source is InMemoryContentSource) {
-        result.put(path, source.data)
-      }
-    }
-    return result
-  }
-
-  /** Whether [path] of [moduleName] is patched, whichever kind states it. */
-  fun hasPatch(moduleName: String, path: String): Boolean = patches.get(moduleName)?.containsKey(path) == true
-
-  /** How many paths of [moduleName] are patched, over both kinds. */
-  fun patchCount(moduleName: String): Int = patches.get(moduleName)?.size ?: 0
 }

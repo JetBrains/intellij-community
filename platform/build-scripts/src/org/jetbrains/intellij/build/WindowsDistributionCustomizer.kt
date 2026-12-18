@@ -128,12 +128,6 @@ class WindowsCustomizerBuilder @PublishedApi internal constructor(private val pr
   private var installDirNameHandler: ((BuildContext) -> String)? = null
 
   /**
-   * Gets the current copyAdditionalFiles handler for wrapping purposes.
-   * @return the current handler, or null if none is set
-   */
-  fun getCopyAdditionalFilesHandler(): ((Path, JvmArchitecture, BuildContext) -> Unit)? = copyAdditionalFilesHandler
-
-  /**
    * Adds custom logic for copying additional files to the Windows distribution.
    * This handler is called after the base copyAdditionalFiles logic.
    *

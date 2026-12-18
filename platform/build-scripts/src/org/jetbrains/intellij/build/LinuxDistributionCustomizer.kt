@@ -94,12 +94,6 @@ class LinuxCustomizerBuilder @PublishedApi internal constructor(private val proj
   private var rootDirectoryNameHandler: ((ApplicationInfoProperties, String) -> String)? = null
   private var executableFilePatternsHandler: ((Sequence<String>, Boolean, JvmArchitecture, LibcImpl, BuildContext) -> Sequence<String>)? = null
 
-  /**
-   * Gets the current copyAdditionalFiles handler for wrapping purposes.
-   * @return the current handler, or `null` if none is set
-   */
-  fun getCopyAdditionalFilesHandler(): ((Path, JvmArchitecture, BuildContext) -> Unit)? = copyAdditionalFilesHandler
-
   /** Returns the handler that [executableFilePatterns] set, so that a wrapper can extend it, or `null`. */
   fun getExecutableFilePatternsHandler(): ((Sequence<String>, Boolean, JvmArchitecture, LibcImpl, BuildContext) -> Sequence<String>)? = executableFilePatternsHandler
 
@@ -237,12 +231,6 @@ open class LinuxDistributionCustomizer {
    * If `true`, a separate `*[org.jetbrains.intellij.build.impl.NO_RUNTIME_SUFFIX].tar.gz` artifact without a runtime will be produced.
    */
   var buildArtifactWithoutRuntime: Boolean = false
-
-  @Deprecated(message = "IJI-2568", replaceWith = ReplaceWith("snaps += Snap(name = value, description = TODO())"))
-  var snapName: String? = null
-
-  @Deprecated(message = "IJI-2568", replaceWith = ReplaceWith("snaps += Snap(name = TODO(), description = value)"))
-  var snapDescription: String? = null
 
   /**
    * Add an instance of [Snap] if a .snap package should be produced.

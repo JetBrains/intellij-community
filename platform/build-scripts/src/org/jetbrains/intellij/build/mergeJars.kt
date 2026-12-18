@@ -1,5 +1,4 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:JvmName("JarBuilder")
 package org.jetbrains.intellij.build
 
 import io.opentelemetry.api.common.AttributeKey
@@ -56,7 +55,7 @@ internal class NativeLibraryOverlay(
       loaded = true
       signedEntries = nativeFileHandler.signLibraryEntries(sourceFile)
     }
-    return signedEntries[name]
+    return signedEntries.get(name)
   }
 }
 

@@ -90,11 +90,6 @@ sealed class BaseLayoutSpec(private val layout: BaseLayout) {
     layout.excludeFromModule(moduleName, excludedPattern)
   }
 
-  @Deprecated("Move the files out of module resource/source roots instead of excluding them in build scripts")
-  fun excludeFromModule(moduleName: String, excludedPatterns: List<String>) {
-    layout.excludeFromModule(moduleName, excludedPatterns)
-  }
-
   /**
    * Include contents of JARs of the project library [libraryName] into JAR [jarName]
    */

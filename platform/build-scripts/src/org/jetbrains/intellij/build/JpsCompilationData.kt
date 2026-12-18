@@ -25,9 +25,7 @@ class JpsCompilationData(
    */
   @JvmField
   var outputForAllModulesIsAvailable: Boolean = false
-  
-  @JvmField
-  val builtArtifacts: MutableSet<String> = LinkedHashSet()
+
   @JvmField
   var statisticsReported: Boolean = false
   @JvmField

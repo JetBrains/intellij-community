@@ -182,12 +182,6 @@ sealed class BaseLayout {
     }
   }
 
-  fun excludeFromModule(moduleName: String, excludedPatterns: List<String>) {
-    moduleExcludes = moduleExcludes.mutate {
-      it.computeIfAbsent(moduleName) { mutableListOf() }.addAll(excludedPatterns)
-    }
-  }
-
   @Deprecated("Project Library should be provided as a content module")
   fun withProjectLibrary(libraryName: String) {
     includedProjectLibraries.add(ProjectLibraryData(libraryName = libraryName, reason = "withProjectLibrary", owner = null))

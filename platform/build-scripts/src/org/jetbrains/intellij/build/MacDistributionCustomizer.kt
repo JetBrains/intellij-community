@@ -165,12 +165,6 @@ class MacCustomizerBuilder @PublishedApi internal constructor(private val projec
   private var distributionUUIDHandler: ((BuildContext, UUID?) -> UUID)? = null
   private var executableFilePatternsHandler: ((Sequence<String>, Boolean, JvmArchitecture, BuildContext) -> Sequence<String>)? = null
 
-  /**
-   * Gets the current copyAdditionalFiles handler for wrapping purposes.
-   * @return the current handler, or `null` if none is set
-   */
-  fun getCopyAdditionalFilesHandler(): ((Path, JvmArchitecture, BuildContext) -> Unit)? = copyAdditionalFilesHandler
-
   /** Returns the handler that [executableFilePatterns] set, so that a wrapper can extend it, or `null`. */
   fun getExecutableFilePatternsHandler(): ((Sequence<String>, Boolean, JvmArchitecture, BuildContext) -> Sequence<String>)? = executableFilePatternsHandler
 
