@@ -8,26 +8,23 @@ import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.project.stateStore
-import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.createOrLoadProject
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.useProjectAsync
 import com.intellij.util.io.createDirectories
 import com.intellij.workspaceModel.ide.impl.WorkspaceModelCacheImpl
 import com.intellij.workspaceModel.ide.impl.legacyBridge.module.WEB_MODULE_ENTITY_TYPE_ID_NAME
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Paths
 import kotlin.properties.Delegates
 
 @TestApplication
 internal class ModuleAttachProcessorTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirManager = TemporaryDirectoryExtension()
+  private val tempDirFixture = tempPathFixture()
 
   @TestDisposable
   lateinit var testDisposable: Disposable
@@ -35,7 +32,7 @@ internal class ModuleAttachProcessorTest {
   @Test
   fun `attach with iml`(): Unit = runBlocking {
     var existingProjectDir: String by Delegates.notNull()
-    createOrLoadProject(tempDirManager) { existingProject ->
+    createOrLoadProject(tempDirFixture.get()) { existingProject ->
       existingProjectDir = existingProject.basePath!!
       backgroundWriteAction {
         ModuleManager.getInstance(existingProject).newModule("$existingProjectDir/test.iml", WEB_MODULE_ENTITY_TYPE_ID_NAME)
@@ -43,7 +40,7 @@ internal class ModuleAttachProcessorTest {
       existingProject.stateStore.save()
     }
 
-    createOrLoadProject(tempDirManager) { currentProject ->
+    createOrLoadProject(tempDirFixture.get()) { currentProject ->
       currentProject.stateStore.save()
       assertThat(ModuleAttachProcessor().attachToProjectAsync(currentProject, Paths.get(existingProjectDir), null)).isTrue()
     }
@@ -53,7 +50,7 @@ internal class ModuleAttachProcessorTest {
   fun `attach with iml and with wsm cache`(): Unit = runBlocking {
     WorkspaceModelCacheImpl.forceEnableCaching(testDisposable)
 
-    val existingProjectDir = tempDirManager.newPath("test", refreshVfs = false)
+    val existingProjectDir = tempDirFixture.get().resolve("test")
     ProjectManagerEx.getInstanceEx().openProjectAsync(existingProjectDir)!!.useProjectAsync(true) { existingProject ->
       backgroundWriteAction {
         ModuleManager.getInstance(existingProject).newModule("$existingProjectDir/test.iml", WEB_MODULE_ENTITY_TYPE_ID_NAME)
@@ -61,7 +58,7 @@ internal class ModuleAttachProcessorTest {
       existingProject.stateStore.save()
     }
 
-    createOrLoadProject(tempDirManager) { currentProject ->
+    createOrLoadProject(tempDirFixture.get()) { currentProject ->
       currentProject.stateStore.save()
       assertThat(ModuleAttachProcessor().attachToProjectAsync(currentProject, existingProjectDir, null)).isTrue()
       val modules = currentProject.workspaceModel.currentSnapshot.entities(ModuleEntity::class.java).toList()
@@ -71,9 +68,9 @@ internal class ModuleAttachProcessorTest {
 
   @Test
   fun `attach without iml`(): Unit = runBlocking {
-    createOrLoadProject(tempDirManager) { currentProject ->
+    createOrLoadProject(tempDirFixture.get()) { currentProject ->
       currentProject.stateStore.save()
-      val existingProjectDir = tempDirManager.newPath().createDirectories()
+      val existingProjectDir = tempDirFixture.get().resolve("existing").createDirectories()
       assertThat(ModuleAttachProcessor().isEnabled(currentProject, existingProjectDir, null)).isFalse()
     }
   }

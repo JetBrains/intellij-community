@@ -12,8 +12,13 @@ import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.containers.TreeNodeProcessingResult
 import com.intellij.util.indexing.testEntities.IndexingTestEntity
@@ -27,26 +32,26 @@ import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexImpl
 import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 internal class IndexingIteratorsProviderImplTest {
-  @RegisterExtension
-  private val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
-  private val project: Project get() = projectModel.project
+  private val project: Project get() = projectFixture.get()
   private val workspaceModel get() = project.workspaceModel
-  private val disposable get() = projectModel.disposableRule.disposable
+  private val disposable get() = disposableFixture.get()
 
 
   @Test
   fun `iterates indexable content below non-indexable content`() = timeoutRunBlocking {
-    val project = projectModel.project
-    val module = projectModel.createModule()
-    val nonIndexableRoot = projectModel.baseProjectDir.newVirtualDirectory("non-indexable")
-    val nonIndexableFile = projectModel.baseProjectDir.newVirtualFile("non-indexable/non-indexable.txt")
-    val indexableRoot = projectModel.baseProjectDir.newVirtualDirectory("non-indexable/indexable")
-    val indexableFile = projectModel.baseProjectDir.newVirtualFile("non-indexable/indexable/indexable.txt")
+    val project = projectFixture.get()
+    val module = projectFixture.get().createModule()
+    val nonIndexableRoot = projectDirFixture.get().newVirtualDirectory("non-indexable")
+    val nonIndexableFile = projectDirFixture.get().newVirtualFile("non-indexable/non-indexable.txt")
+    val indexableRoot = projectDirFixture.get().newVirtualDirectory("non-indexable/indexable")
+    val indexableFile = projectDirFixture.get().newVirtualFile("non-indexable/indexable/indexable.txt")
 
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(ModuleNonIndexableFileSetContributor(module), disposable)
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(ModuleContentFileSetContributor(module), disposable)

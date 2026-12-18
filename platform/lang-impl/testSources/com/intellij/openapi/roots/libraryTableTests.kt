@@ -8,7 +8,11 @@ import com.intellij.openapi.roots.libraries.CustomLibraryTableDescription
 import com.intellij.openapi.roots.libraries.LibraryTable
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.platform.testFramework.projectModel.library.MockCustomLibraryTableDescription
+import com.intellij.testFramework.addApplicationLevelLibrary
+import com.intellij.testFramework.addLibraryToTable
+import com.intellij.testFramework.addProjectLevelLibrary
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.removeLibraryOnDispose
 import org.assertj.core.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -16,10 +20,10 @@ import org.junit.jupiter.api.Test
 @TestApplication
 class ProjectLibraryTableTest : LibraryTableTestCase() {
   override val libraryTable: LibraryTable
-    get() = projectModel.projectLibraryTable
+    get() = LibraryTablesRegistrar.getInstance().getLibraryTable(projectFixture.get())
 
   override fun createLibrary(name: String, setup: (LibraryEx.ModifiableModelEx) -> Unit): LibraryEx {
-    return projectModel.addProjectLevelLibrary(name, setup)
+    return projectFixture.get().addProjectLevelLibrary(name, setup)
   }
 
   @Test
@@ -43,11 +47,11 @@ class ApplicationLibraryTableTest : LibraryTableTestCase() {
     get() = LibraryTablesRegistrar.getInstance().libraryTable
 
   override fun createLibrary(name: String, setup: (LibraryEx.ModifiableModelEx) -> Unit): LibraryEx {
-    return projectModel.addApplicationLevelLibrary(name, setup)
+    return projectFixture.get().addApplicationLevelLibrary(name, disposableFixture.get(), setup)
   }
 
   override fun createLibrary(name: String, model: LibraryTable.ModifiableModel): LibraryEx {
-    return projectModel.createLibraryAndDisposeOnTearDown(name, model)
+    return (model.createLibrary(name) as LibraryEx).also { removeLibraryOnDispose(it, disposableFixture.get()) }
   }
 }
 
@@ -63,6 +67,6 @@ class CustomLibraryTableTest : LibraryTableTestCase() {
   }
 
   override fun createLibrary(name: String, setup: (LibraryEx.ModifiableModelEx) -> Unit): LibraryEx {
-    return projectModel.addLibrary(name, libraryTable)
+    return projectFixture.get().addLibraryToTable(name, libraryTable).also { removeLibraryOnDispose(it, disposableFixture.get()) }
   }
 }

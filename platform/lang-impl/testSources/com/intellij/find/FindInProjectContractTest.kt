@@ -15,8 +15,8 @@ import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
-import com.intellij.openapi.progress.util.ProgressIndicatorBase
 import com.intellij.openapi.progress.coroutineToIndicator
+import com.intellij.openapi.progress.util.ProgressIndicatorBase
 import com.intellij.openapi.progress.util.ProgressWrapper
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootModificationUtil
@@ -30,10 +30,14 @@ import com.intellij.psi.search.LocalSearchScope
 import com.intellij.testFramework.IndexingTestUtil.Companion.waitUntilIndexesAreReady
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.LocalTimeCounter
 import com.intellij.util.Processor
@@ -53,7 +57,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.lang.management.ManagementFactory
 import java.util.Collections.synchronizedList
 import java.util.concurrent.Callable
@@ -67,6 +70,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.LockSupport
 import java.util.function.Consumer
+import kotlin.io.path.createParentDirectories
+import kotlin.io.path.writeBytes
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -90,10 +95,10 @@ class FindInProjectContractTest {
     const val FEEDER_COUNT = 4
   }
 
-  @RegisterExtension
-  private val projectModel: ProjectModelExtension = ProjectModelExtension()
-  private val baseDir get() = projectModel.baseProjectDir
-  private val project get() = projectModel.project
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val baseDir get() = projectDirFixture.get()
+  private val project get() = projectFixture.get()
 
   @TestDisposable
   private lateinit var disposable: Disposable
@@ -256,12 +261,12 @@ class FindInProjectContractTest {
   @Test
   @Timeout(value = 60, unit = TimeUnit.SECONDS)
   fun `the files of an excluded searched directory are kept when the directory is transient and the engine gives cached files`() {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     val content = baseDir.newVirtualDirectory("content")
     baseDir.newVirtualFile("content/kept.txt", "kept file with data".toByteArray())
     // the excluded directory enters the VFS with its children unlisted, so `gen` stays out of the VFS until a lookup caches it
-    baseDir.newFileNio("content/excluded/gen/hit.txt", "hit file with data".toByteArray())
-    val excluded = checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(baseDir.rootPath.resolve("content/excluded")))
+    baseDir.resolve("content/excluded/gen/hit.txt").createParentDirectories().writeBytes("hit file with data".toByteArray())
+    val excluded = checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(baseDir.resolve("content/excluded")))
     // the root and its exclusion arrive in one change: the scan of a content root lists every directory that is not excluded yet
     ModuleRootModificationUtil.updateModel(module) { model -> model.addContentEntry(content).addExcludeFolder(excluded) }
     VfsTestUtil.syncRefresh()

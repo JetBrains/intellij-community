@@ -11,7 +11,10 @@ import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.indexing.testEntities.NonIndexableKindFileSetTestContributor
 import com.intellij.util.indexing.testEntities.NonIndexableTestEntity
@@ -20,15 +23,14 @@ import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
  * The index-based [FileSearchEverywhereContributor] does not find a file under a non-indexable root.
  */
 @TestApplication
 class FileSearchEverywhereContributorNonIndexableFilesTest {
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   @TestDisposable
   private lateinit var disposable: Disposable
@@ -36,10 +38,10 @@ class FileSearchEverywhereContributorNonIndexableFilesTest {
   @Test
   fun `the index-based contributor does not find a non-indexable file`(): Unit = runBlocking {
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(NonIndexableKindFileSetTestContributor(), disposable)
-    val project = projectModel.project
+    val project = projectFixture.get()
     val urlManager = project.workspaceModel.getVirtualFileUrlManager()
-    val nonIndexableRoot = projectModel.baseProjectDir.newVirtualDirectory("dir1").toVirtualFileUrl(urlManager)
-    projectModel.baseProjectDir.newVirtualFile("dir1/file1")
+    val nonIndexableRoot = projectDirFixture.get().newVirtualDirectory("dir1").toVirtualFileUrl(urlManager)
+    projectDirFixture.get().newVirtualFile("dir1/file1")
     project.workspaceModel.update { storage ->
       storage.addEntity(NonIndexableTestEntity(nonIndexableRoot, NonPersistentEntitySource))
     }

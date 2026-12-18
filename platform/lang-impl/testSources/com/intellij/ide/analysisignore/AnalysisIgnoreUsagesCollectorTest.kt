@@ -6,32 +6,34 @@ import com.intellij.internal.statistic.beans.MetricEvent
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 private const val ENABLED = "ide.analysisignore.file.enabled"
 
 @TestApplication
 class AnalysisIgnoreUsagesCollectorTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
-  private val service get() = AnalysisIgnoreService.getInstance(projectModel.project)
+  private val service get() = AnalysisIgnoreService.getInstance(projectFixture.get())
 
   private lateinit var module: Module
   private lateinit var projectRoot: VirtualFile
 
   @BeforeEach
   fun setUp() {
-    projectRoot = projectModel.baseProjectDir.newVirtualDirectory("projectRoot")
-    module = projectModel.createModule()
+    projectRoot = projectDirFixture.get().newVirtualDirectory("projectRoot")
+    module = projectFixture.get().createModule()
     // The service reads a new file only in indexable content, and a module content root is what makes the tree indexable content.
     PsiTestUtil.addSourceContentToRoots(module, projectRoot)
   }
@@ -71,7 +73,7 @@ class AnalysisIgnoreUsagesCollectorTest {
   }
 
   private fun collect(): Set<MetricEvent> =
-    FUCollectorTestCase.collectProjectStateCollectorEvents(AnalysisIgnoreUsagesCollector::class.java, projectModel.project)
+    FUCollectorTestCase.collectProjectStateCollectorEvents(AnalysisIgnoreUsagesCollector::class.java, projectFixture.get())
 
   private fun Set<MetricEvent>.dataOf(eventId: String): Map<String, Any> = single { it.eventId == eventId }.data.build()
 
@@ -83,5 +85,5 @@ class AnalysisIgnoreUsagesCollectorTest {
   }
 
   private fun writeAnalysisIgnoreFile(relativeDirPath: String, vararg lines: String): VirtualFile =
-    projectModel.baseProjectDir.newVirtualFile("$relativeDirPath/$ANALYSIS_IGNORE_FILE_NAME", lines.joinToString("\n").toByteArray())
+    projectDirFixture.get().newVirtualFile("$relativeDirPath/$ANALYSIS_IGNORE_FILE_NAME", lines.joinToString("\n").toByteArray())
 }

@@ -6,31 +6,36 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.projectRoots.Sdk
+import com.intellij.openapi.projectRoots.SimpleJavaSdkType
 import com.intellij.openapi.roots.impl.RootConfigurationAccessor
+import com.intellij.testFramework.addSdk
+import com.intellij.testFramework.createModule
+import com.intellij.testFramework.createSdk
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 class SdkInRootModelTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
   lateinit var module: Module
 
   @BeforeEach
   fun setUp() {
-    module = projectModel.createModule()
+    module = projectFixture.get().createModule()
   }
 
   @Test
   fun `set module sdk`() {
     val model = createModifiableModel(module)
-    val sdk = projectModel.addSdk("my sdk")
+    val sdk = projectFixture.get().addSdk("my sdk", disposableFixture.get())
     model.sdk = sdk
     assertThat(model.isSdkInherited).isFalse()
     assertThat(model.sdk).isEqualTo(sdk)
@@ -60,8 +65,8 @@ class SdkInRootModelTest {
 
   @Test
   fun `inherit project sdk`() {
-    val sdk = projectModel.addSdk("my sdk")
-    runWriteActionAndWait { projectModel.projectRootManager.projectSdk = sdk }
+    val sdk = projectFixture.get().addSdk("my sdk", disposableFixture.get())
+    runWriteActionAndWait { ProjectRootManager.getInstance(projectFixture.get()).projectSdk = sdk }
     val model = createModifiableModel(module)
     model.inheritSdk()
     assertThat(model.isSdkInherited).isTrue()
@@ -91,7 +96,7 @@ class SdkInRootModelTest {
   @Test
   fun `set module sdk by name`() {
     val model = createModifiableModel(module)
-    model.setInvalidSdk("my sdk", projectModel.sdkType.name)
+    model.setInvalidSdk("my sdk", SimpleJavaSdkType.getInstance().name)
     assertThat(model.isSdkInherited).isFalse()
     assertThat(model.sdk).isNull()
     assertThat(model.sdkName).isEqualTo("my sdk")
@@ -104,7 +109,7 @@ class SdkInRootModelTest {
     assertThat(committed.isSdkInherited).isFalse()
     assertThat(committed.sdk).isNull()
     assertThat(committedEntry.isValid).isFalse()
-    val sdk = projectModel.addSdk("my sdk")
+    val sdk = projectFixture.get().addSdk("my sdk", disposableFixture.get())
     assertThat(committed.sdk).isEqualTo(sdk)
     val committedEntry2 = dropModuleSourceEntry(committed, 1).single() as JdkOrderEntry
     assertThat(committedEntry2.isValid).isTrue()
@@ -112,7 +117,7 @@ class SdkInRootModelTest {
 
   @Test
   fun `inherit project sdk by name`() {
-    runWriteActionAndWait { projectModel.projectRootManager.setProjectSdkName("my sdk", projectModel.sdkType.name) }
+    runWriteActionAndWait { ProjectRootManager.getInstance(projectFixture.get()).setProjectSdkName("my sdk", SimpleJavaSdkType.getInstance().name) }
     val model = createModifiableModel(module)
     model.inheritSdk()
     assertThat(model.isSdkInherited).isTrue()
@@ -127,7 +132,7 @@ class SdkInRootModelTest {
     val committedEntry = dropModuleSourceEntry(committed, 1).single() as JdkOrderEntry
     assertThat(committedEntry.presentableName).isEqualTo("< my sdk >")
     assertThat(committedEntry.isValid).isFalse()
-    val sdk = projectModel.addSdk("my sdk")
+    val sdk = projectFixture.get().addSdk("my sdk", disposableFixture.get())
     assertThat(committed.sdk).isEqualTo(sdk)
     val committedEntry2 = dropModuleSourceEntry(committed, 1).single() as JdkOrderEntry
     assertThat(committedEntry2.isValid).isTrue()
@@ -135,7 +140,7 @@ class SdkInRootModelTest {
 
   @Test
   fun `rename sdk`() {
-    val sdk = projectModel.addSdk("foo")
+    val sdk = projectFixture.get().addSdk("foo", disposableFixture.get())
     val model = createModifiableModel(module)
     model.sdk = sdk
     commitModifiableRootModel(model)
@@ -152,8 +157,8 @@ class SdkInRootModelTest {
 
   @Test
   fun `rename project sdk`() {
-    val sdk = projectModel.addSdk("foo")
-    runWriteActionAndWait { projectModel.projectRootManager.projectSdk = sdk }
+    val sdk = projectFixture.get().addSdk("foo", disposableFixture.get())
+    runWriteActionAndWait { ProjectRootManager.getInstance(projectFixture.get()).projectSdk = sdk }
     val model = createModifiableModel(module)
     model.inheritSdk()
     commitModifiableRootModel(model)
@@ -170,25 +175,25 @@ class SdkInRootModelTest {
 
   @Test
   fun `set module sdk from accessor`() {
-    val sdk = projectModel.createSdk("my sdk")
+    val sdk = projectFixture.get().createSdk("my sdk")
     val model = createModifiableModel(module, object : RootConfigurationAccessor() {
       override fun getSdk(existing: Sdk?, sdkName: String?): Sdk? {
         return if (sdkName == "my sdk") sdk else existing
       }
     })
-    model.setInvalidSdk("my sdk", projectModel.sdkType.name)
+    model.setInvalidSdk("my sdk", SimpleJavaSdkType.getInstance().name)
     assertThat(model.sdk).isEqualTo(sdk)
     assertThat(model.sdkName).isEqualTo("my sdk")
     val committed = commitModifiableRootModel(model)
     assertThat(committed.isSdkInherited).isFalse()
     assertThat(committed.sdk).isNull()
-    projectModel.addSdk(sdk)
+    projectFixture.get().addSdk(sdk, disposableFixture.get())
     assertThat(committed.sdk).isEqualTo(sdk)
   }
 
   @Test
   fun `set project sdk from accessor`() {
-    val sdk = projectModel.createSdk("my sdk")
+    val sdk = projectFixture.get().createSdk("my sdk")
     val model = createModifiableModel(module, object : RootConfigurationAccessor() {
       override fun getProjectSdk(project: Project): Sdk = sdk
       override fun getProjectSdkName(project: Project): String = "my sdk"
@@ -199,14 +204,14 @@ class SdkInRootModelTest {
     val committed = commitModifiableRootModel(model)
     assertThat(committed.isSdkInherited).isTrue()
     assertThat(committed.sdk).isNull()
-    projectModel.addSdk(sdk)
-    runWriteActionAndWait { projectModel.projectRootManager.projectSdk = sdk }
+    projectFixture.get().addSdk(sdk, disposableFixture.get())
+    runWriteActionAndWait { ProjectRootManager.getInstance(projectFixture.get()).projectSdk = sdk }
     assertThat(committed.sdk).isEqualTo(sdk)
   }
 
   @Test
   fun `set project sdk from accessor by name`() {
-    val sdk = projectModel.createSdk("my sdk")
+    val sdk = projectFixture.get().createSdk("my sdk")
     val model = createModifiableModel(module, object : RootConfigurationAccessor() {
       override fun getProjectSdkName(project: Project): String = "my sdk"
     })
@@ -216,8 +221,8 @@ class SdkInRootModelTest {
     val committed = commitModifiableRootModel(model)
     assertThat(committed.isSdkInherited).isTrue()
     assertThat(committed.sdk).isNull()
-    projectModel.addSdk(sdk)
-    runWriteActionAndWait { projectModel.projectRootManager.projectSdk = sdk }
+    projectFixture.get().addSdk(sdk, disposableFixture.get())
+    runWriteActionAndWait { ProjectRootManager.getInstance(projectFixture.get()).projectSdk = sdk }
     assertThat(committed.sdk).isEqualTo(sdk)
   }
 

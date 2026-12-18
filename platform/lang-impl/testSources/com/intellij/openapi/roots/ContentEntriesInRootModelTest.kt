@@ -2,25 +2,26 @@
 package com.intellij.openapi.roots
 
 import com.intellij.openapi.module.Module
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.jps.model.java.JavaSourceRootType
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 class ContentEntriesInRootModelTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   lateinit var module: Module
 
   @BeforeEach
   fun setUp() {
-    module = projectModel.createModule()
+    module = projectFixture.get().createModule()
   }
 
   @Test
@@ -46,7 +47,7 @@ class ContentEntriesInRootModelTest {
 
   @Test
   fun `add edit remove content folder`() {
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("content")
+    val contentRoot = projectDirFixture.get().newVirtualDirectory("content")
     run {
       val model = createModifiableModel(module)
       val contentEntry = model.addContentEntry(contentRoot)
@@ -77,7 +78,7 @@ class ContentEntriesInRootModelTest {
 
   @Test
   fun `add remove excluded pattern`() {
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("content")
+    val contentRoot = projectDirFixture.get().newVirtualDirectory("content")
     ModuleRootModificationUtil.addContentRoot(module, contentRoot)
 
     run {
@@ -114,8 +115,8 @@ class ContentEntriesInRootModelTest {
 
   @Test
   fun `add edit remove source folder`() {
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("content")
-    val srcRoot = projectModel.baseProjectDir.newVirtualDirectory("content/src")
+    val contentRoot = projectDirFixture.get().newVirtualDirectory("content")
+    val srcRoot = projectDirFixture.get().newVirtualDirectory("content/src")
     run {
       val model = createModifiableModel(module)
       val contentEntry = model.addContentEntry(contentRoot)
@@ -158,8 +159,8 @@ class ContentEntriesInRootModelTest {
 
   @Test
   fun `add test source folder`() {
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("content")
-    val srcRoot = projectModel.baseProjectDir.newVirtualDirectory("content/src")
+    val contentRoot = projectDirFixture.get().newVirtualDirectory("content")
+    val srcRoot = projectDirFixture.get().newVirtualDirectory("content/src")
     val model = createModifiableModel(module)
     val contentEntry = model.addContentEntry(contentRoot)
     val sourceFolder = contentEntry.addSourceFolder(srcRoot, true)
@@ -177,9 +178,9 @@ class ContentEntriesInRootModelTest {
 
   @Test
   fun `add remove excluded folder`() {
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("content")
-    val excludedRoot1 = projectModel.baseProjectDir.newVirtualDirectory("content/excluded1")
-    val excludedRoot2 = projectModel.baseProjectDir.newVirtualDirectory("content/excluded2")
+    val contentRoot = projectDirFixture.get().newVirtualDirectory("content")
+    val excludedRoot1 = projectDirFixture.get().newVirtualDirectory("content/excluded1")
+    val excludedRoot2 = projectDirFixture.get().newVirtualDirectory("content/excluded2")
     run {
       val model = createModifiableModel(module)
       val contentEntry = model.addContentEntry(contentRoot)
@@ -217,7 +218,7 @@ class ContentEntriesInRootModelTest {
   @Test
   fun `dispose modifiable model`() {
     val model = createModifiableModel(module)
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("content")
+    val contentRoot = projectDirFixture.get().newVirtualDirectory("content")
     model.addContentEntry(contentRoot)
     model.dispose()
     assertThat(ModuleRootManager.getInstance(module).contentEntries).isEmpty()
@@ -226,8 +227,8 @@ class ContentEntriesInRootModelTest {
   @Test
   fun `remove content root before commit`() {
     val model = createModifiableModel(module)
-    val contentRoot1 = projectModel.baseProjectDir.newVirtualDirectory("content1")
-    val contentRoot2 = projectModel.baseProjectDir.newVirtualDirectory("content2")
+    val contentRoot1 = projectDirFixture.get().newVirtualDirectory("content1")
+    val contentRoot2 = projectDirFixture.get().newVirtualDirectory("content2")
     model.addContentEntry(contentRoot1)
     val entry = model.addContentEntry(contentRoot2)
     assertThat(model.contentRoots).containsExactly(contentRoot1, contentRoot2)
@@ -239,7 +240,7 @@ class ContentEntriesInRootModelTest {
 
   @Test
   fun clear() {
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("content1")
+    val contentRoot = projectDirFixture.get().newVirtualDirectory("content1")
     ModuleRootModificationUtil.addContentRoot(module, contentRoot)
     val model = createModifiableModel(module)
     model.clear()
@@ -252,7 +253,7 @@ class ContentEntriesInRootModelTest {
 
   @Test
   fun `test source roots are determined correctly for content roots`() {
-    val projectDir = projectModel.baseProjectDir
+    val projectDir = projectDirFixture.get()
     val firstContentRoot = projectDir.newVirtualDirectory("src")
     val secondContentRoot = projectDir.newVirtualDirectory("src/main")
 

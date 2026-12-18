@@ -19,14 +19,19 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.toVirtualFileUrl
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.testFramework.IndexingTestUtil.Companion.waitUntilIndexesAreReady
+import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.LightVirtualFile
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.usageView.UsageInfo
 import com.intellij.usages.FindUsagesProcessPresentation
 import com.intellij.util.Processor
@@ -42,7 +47,6 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.Collections.synchronizedList
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
@@ -64,12 +68,13 @@ import java.util.concurrent.atomic.AtomicInteger
 @RegistryKey("find.in.files.in.non.indexable.enable", "true")
 @Timeout(value = 60, unit = TimeUnit.SECONDS)
 class FindInProjectPipelineTest {
-  @RegisterExtension
-  private val projectModel: ProjectModelExtension = ProjectModelExtension()
-  private val baseDir get() = projectModel.baseProjectDir
-  private val project get() = projectModel.project
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
+  private val baseDir get() = projectDirFixture.get()
+  private val project get() = projectFixture.get()
 
-  private val disposable: Disposable get() = projectModel.disposableRule.disposable
+  private val disposable: Disposable get() = disposableFixture.get()
 
   private lateinit var searcherFiles: List<VirtualFile>
   private lateinit var walkFiles: List<VirtualFile>
@@ -92,7 +97,7 @@ class FindInProjectPipelineTest {
 
   @Test
   fun `a previous-search file is scanned before any searcher runs`(): Unit = runBlocking {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     PsiTestUtil.addContentRoot(module, baseDir.newVirtualDirectory("content"))
     val priorityFile = baseDir.newVirtualFile("content/priority.txt", "priority file with data".toByteArray())
     VfsTestUtil.syncRefresh()
@@ -227,7 +232,7 @@ class FindInProjectPipelineTest {
 
   @Test
   fun `a stop on a priority file ends the search before any searcher runs`(): Unit = runBlocking {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     PsiTestUtil.addContentRoot(module, baseDir.newVirtualDirectory("content"))
     val priorityFile = baseDir.newVirtualFile("content/priority.txt", "priority file with data".toByteArray())
     VfsTestUtil.syncRefresh()
@@ -284,7 +289,7 @@ class FindInProjectPipelineTest {
 
   @Test
   fun `a searcher file under an excluded directory is not reported in a directory search`(): Unit = runBlocking {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     val root = baseDir.newVirtualDirectory("root")
     PsiTestUtil.addContentRoot(module, root)
     PsiTestUtil.addExcludedRoot(module, baseDir.newVirtualDirectory("root/excluded"))

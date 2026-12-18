@@ -4,28 +4,32 @@ package com.intellij.openapi.roots
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.roots.impl.libraries.LibraryEx
 import com.intellij.openapi.roots.libraries.DummyLibraryProperties
+import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.testFramework.addProjectLevelLibrary
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 class LibraryTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   @Test
   fun `empty library`() {
-    val library = projectModel.addProjectLevelLibrary("a")
+    val library = projectFixture.get().addProjectLevelLibrary("a")
     assertThat(library.name).isEqualTo("a")
     assertThat(library.presentableName).isEqualTo("a")
     assertThat(library.getUrls(OrderRootType.CLASSES)).isEmpty()
-    assertThat(library.table).isEqualTo(projectModel.projectLibraryTable)
+    assertThat(library.table).isEqualTo(LibraryTablesRegistrar.getInstance().getLibraryTable(projectFixture.get()))
     assertThat(library.excludedRoots).isEmpty()
     assertThat(library.getInvalidRootUrls(OrderRootType.CLASSES)).isEmpty()
     assertThat(library.source).isNull()
@@ -35,9 +39,9 @@ class LibraryTest {
 
   @Test
   fun `add remove roots`() {
-    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("classes")
-    val sourceRoot = projectModel.baseProjectDir.newVirtualDirectory("src")
-    val library = projectModel.addProjectLevelLibrary("a") {
+    val classesRoot = projectDirFixture.get().newVirtualDirectory("classes")
+    val sourceRoot = projectDirFixture.get().newVirtualDirectory("src")
+    val library = projectFixture.get().addProjectLevelLibrary("a") {
       it.addRoot(classesRoot, OrderRootType.CLASSES)
     }
     checkConsistency(library)
@@ -70,9 +74,9 @@ class LibraryTest {
 
   @Test
   fun `add remove invalid root`() {
-    val classesRootDir = projectModel.baseProjectDir.newVirtualDirectory("lib")
+    val classesRootDir = projectDirFixture.get().newVirtualDirectory("lib")
     val classesUrl = "${classesRootDir.url}/classes"
-    val library = projectModel.addProjectLevelLibrary("a") {
+    val library = projectFixture.get().addProjectLevelLibrary("a") {
       it.addRoot(classesUrl, OrderRootType.CLASSES)
       assertThat(it.getUrls(OrderRootType.CLASSES)).containsExactly(classesUrl)
       assertThat(it.getFiles(OrderRootType.CLASSES)).isEmpty()
@@ -97,15 +101,15 @@ class LibraryTest {
 
   @Test
   fun `add invalid root and make it valid`() {
-    val classesRootDir = projectModel.baseProjectDir.newVirtualDirectory("lib")
+    val classesRootDir = projectDirFixture.get().newVirtualDirectory("lib")
     val classesUrl = "${classesRootDir.url}/classes"
-    val library = projectModel.addProjectLevelLibrary("a") {
+    val library = projectFixture.get().addProjectLevelLibrary("a") {
       it.addRoot(classesUrl, OrderRootType.CLASSES)
     }
     checkConsistency(library)
     assertThat(library.isValid(classesUrl, OrderRootType.CLASSES)).isFalse()
     assertThat(library.getInvalidRootUrls(OrderRootType.CLASSES)).containsExactly(classesUrl)
-    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("lib/classes")
+    val classesRoot = projectDirFixture.get().newVirtualDirectory("lib/classes")
     assertThat(library.getUrls(OrderRootType.CLASSES)).containsExactly(classesUrl)
     assertThat(library.getFiles(OrderRootType.CLASSES)).containsExactly(classesRoot)
     assertThat(library.getInvalidRootUrls(OrderRootType.CLASSES)).isEmpty()
@@ -114,11 +118,11 @@ class LibraryTest {
 
   @Test
   fun `add remove jar directory`() {
-    val jarDir = projectModel.baseProjectDir.newVirtualDirectory("jarDir")
-    val jarDirSrc = projectModel.baseProjectDir.newVirtualDirectory("jarDirSrc")
-    val jarDirRec = projectModel.baseProjectDir.newVirtualDirectory("jarDirRec")
-    val jarDirSrcRec = projectModel.baseProjectDir.newVirtualDirectory("jarDirSrcRec")
-    val library = projectModel.addProjectLevelLibrary("a") {
+    val jarDir = projectDirFixture.get().newVirtualDirectory("jarDir")
+    val jarDirSrc = projectDirFixture.get().newVirtualDirectory("jarDirSrc")
+    val jarDirRec = projectDirFixture.get().newVirtualDirectory("jarDirRec")
+    val jarDirSrcRec = projectDirFixture.get().newVirtualDirectory("jarDirSrcRec")
+    val library = projectFixture.get().addProjectLevelLibrary("a") {
       it.addJarDirectory(jarDir, false)
       it.addJarDirectory(jarDirRec, true)
       it.addJarDirectory(jarDirSrc.url, false, OrderRootType.SOURCES)
@@ -141,11 +145,11 @@ class LibraryTest {
     assertThat(library.getFiles(OrderRootType.CLASSES)).isEmpty()
 
     fun VirtualFile.toJarRoot() = JarFileSystem.getInstance().getJarRootForLocalFile(this)
-    val classesRoot = projectModel.baseProjectDir.newVirtualFile("jarDir/a.jar").toJarRoot()
-    projectModel.baseProjectDir.newVirtualFile("jarDir/subDir/b.jar")
+    val classesRoot = projectDirFixture.get().newVirtualFile("jarDir/a.jar").toJarRoot()
+    projectDirFixture.get().newVirtualFile("jarDir/subDir/b.jar")
     assertThat(library.getFiles(OrderRootType.CLASSES)).containsExactly(classesRoot)
-    val classesRootRec1 = projectModel.baseProjectDir.newVirtualFile("jarDirRec/a.jar").toJarRoot()
-    val classesRootRec2 = projectModel.baseProjectDir.newVirtualFile("jarDirRec/subDir/a.jar").toJarRoot()
+    val classesRootRec1 = projectDirFixture.get().newVirtualFile("jarDirRec/a.jar").toJarRoot()
+    val classesRootRec2 = projectDirFixture.get().newVirtualFile("jarDirRec/subDir/a.jar").toJarRoot()
     assertThat(library.getFiles(OrderRootType.CLASSES)).containsExactly(classesRoot, classesRootRec1, classesRootRec2)
     checkConsistency(library)
 
@@ -159,9 +163,9 @@ class LibraryTest {
 
   @Test
   fun `add remove excluded root`() {
-    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("classes")
-    val excludedRoot = projectModel.baseProjectDir.newVirtualDirectory("classes/exc")
-    val library = projectModel.addProjectLevelLibrary("a") {
+    val classesRoot = projectDirFixture.get().newVirtualDirectory("classes")
+    val excludedRoot = projectDirFixture.get().newVirtualDirectory("classes/exc")
+    val library = projectFixture.get().addProjectLevelLibrary("a") {
       it.addRoot(classesRoot, OrderRootType.CLASSES)
       it.addExcludedRoot(excludedRoot.url)
       assertThat(it.excludedRootUrls).containsExactly(excludedRoot.url)
@@ -177,9 +181,9 @@ class LibraryTest {
 
   @Test
   fun `remove excluded root when parent is removed`() {
-    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("classes")
-    val excludedRoot = projectModel.baseProjectDir.newVirtualDirectory("classes/exc")
-    val library = projectModel.addProjectLevelLibrary("a") {
+    val classesRoot = projectDirFixture.get().newVirtualDirectory("classes")
+    val excludedRoot = projectDirFixture.get().newVirtualDirectory("classes/exc")
+    val library = projectFixture.get().addProjectLevelLibrary("a") {
       it.addRoot(classesRoot, OrderRootType.CLASSES)
       it.addExcludedRoot(excludedRoot.url)
     }
@@ -193,7 +197,7 @@ class LibraryTest {
 
   @Test
   fun rename() {
-    val library = projectModel.addProjectLevelLibrary("a")
+    val library = projectFixture.get().addProjectLevelLibrary("a")
     edit(library) {
       it.name = "b"
       assertThat(it.isChanged).isTrue()
@@ -205,10 +209,10 @@ class LibraryTest {
 
   @Test
   fun `move roots up and down`() {
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val src = projectModel.baseProjectDir.newVirtualDirectory("src")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
-    val library = projectModel.addProjectLevelLibrary("a") {
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val src = projectDirFixture.get().newVirtualDirectory("src")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
+    val library = projectFixture.get().addProjectLevelLibrary("a") {
       it.addRoot(root1, OrderRootType.CLASSES)
       it.addRoot(src, OrderRootType.SOURCES)
       it.addRoot(root2, OrderRootType.CLASSES)
@@ -232,7 +236,7 @@ class LibraryTest {
 
   @Test
   fun `set dummy properties for library without type`() {
-    val library = projectModel.addProjectLevelLibrary("a")
+    val library = projectFixture.get().addProjectLevelLibrary("a")
     edit(library) {
       it.properties = DummyLibraryProperties.INSTANCE
     }
@@ -241,12 +245,12 @@ class LibraryTest {
 
   @Test
   fun `root set listener`() {
-    val library = projectModel.addProjectLevelLibrary("a")
+    val library = projectFixture.get().addProjectLevelLibrary("a")
     var changeCount = 0
     library.rootProvider.addRootSetChangedListener { changeCount++ }
     edit(library) { model ->
       assertThat(changeCount).isEqualTo(0)
-      model.addRoot(projectModel.baseProjectDir.newVirtualDirectory("classes"), OrderRootType.CLASSES)
+      model.addRoot(projectDirFixture.get().newVirtualDirectory("classes"), OrderRootType.CLASSES)
       assertThat(changeCount).isEqualTo(0)
     }
     assertThat(changeCount).isEqualTo(1)
@@ -254,7 +258,7 @@ class LibraryTest {
 
   @Test
   fun `commit without changes`() {
-    val library = projectModel.addProjectLevelLibrary("a")
+    val library = projectFixture.get().addProjectLevelLibrary("a")
     var changeCount = 0
     library.rootProvider.addRootSetChangedListener { changeCount++ }
     edit(library) { model ->
@@ -268,10 +272,10 @@ class LibraryTest {
     val mavenModuleName = "maven"
     val gradleModuleName = "gradle"
     val libraryName = "kotlin"
-    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("classes").url
+    val classesRoot = projectDirFixture.get().newVirtualDirectory("classes").url
 
-    val mavenModule = projectModel.createModule(mavenModuleName)
-    val gradleModule = projectModel.createModule(gradleModuleName)
+    val mavenModule = projectFixture.get().createModule(mavenModuleName)
+    val gradleModule = projectFixture.get().createModule(gradleModuleName)
     ModuleRootModificationUtil.addModuleLibrary(mavenModule, libraryName, listOf(classesRoot), emptyList())
     ModuleRootModificationUtil.addModuleLibrary(gradleModule, libraryName, listOf(classesRoot), emptyList())
 
@@ -281,7 +285,7 @@ class LibraryTest {
     assertThat(gradleModuleLibrary).isNotNull
     assertThat(mavenModuleLibrary!!.hasSameContent(gradleModuleLibrary!!))
 
-    val projectLevelLibrary = projectModel.addProjectLevelLibrary(libraryName) { libraryModel ->
+    val projectLevelLibrary = projectFixture.get().addProjectLevelLibrary(libraryName) { libraryModel ->
       libraryModel.addRoot(classesRoot, OrderRootType.CLASSES)
     }
     assertThat(projectLevelLibrary.hasSameContent(gradleModuleLibrary))

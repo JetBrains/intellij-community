@@ -7,14 +7,15 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualFile
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertInstanceOf
-import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
  * A text usage is anchored on the file range. Its [com.intellij.usageView.UsageInfo.getElement] reports the element
@@ -22,12 +23,12 @@ import org.junit.jupiter.api.extension.RegisterExtension
  */
 @TestApplication
 class PsiUsage2UsageInfoTest {
-  @RegisterExtension
-  private val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   private fun psiFile(): PsiFile = runBlocking {
-    val file = projectModel.baseProjectDir.newVirtualFile("usage.txt", "alpha beta gamma".toByteArray())
-    readAction { checkNotNull(PsiManager.getInstance(projectModel.project).findFile(file)) }
+    val file = projectDirFixture.get().newVirtualFile("usage.txt", "alpha beta gamma".toByteArray())
+    readAction { checkNotNull(PsiManager.getInstance(projectFixture.get()).findFile(file)) }
   }
 
   @Test

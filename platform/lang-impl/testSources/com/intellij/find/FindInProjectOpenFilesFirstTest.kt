@@ -9,8 +9,12 @@ import com.intellij.testFramework.IndexingTestUtil.Companion.waitUntilIndexesAre
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.CommonProcessors.CollectProcessor
 import com.intellij.util.Processor
@@ -20,7 +24,6 @@ import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.Collections.synchronizedList
 
 /**
@@ -30,10 +33,10 @@ import java.util.Collections.synchronizedList
  */
 @TestApplication
 class FindInProjectOpenFilesFirstTest {
-  @RegisterExtension
-  private val projectModel: ProjectModelExtension = ProjectModelExtension()
-  private val baseDir get() = projectModel.baseProjectDir
-  private val project get() = projectModel.project
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val baseDir get() = projectDirFixture.get()
+  private val project get() = projectFixture.get()
 
   private lateinit var root: VirtualFile
   private lateinit var keptFile: VirtualFile
@@ -42,7 +45,7 @@ class FindInProjectOpenFilesFirstTest {
 
   @BeforeEach
   fun setup(): Unit = runBlocking {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     root = baseDir.newVirtualDirectory("root")
     PsiTestUtil.addContentRoot(module, root)
     val excluded = baseDir.newVirtualDirectory("root/excluded")

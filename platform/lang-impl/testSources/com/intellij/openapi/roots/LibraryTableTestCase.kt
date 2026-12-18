@@ -12,17 +12,19 @@ import com.intellij.platform.backend.workspace.WorkspaceModelTopics
 import com.intellij.platform.workspace.jps.entities.LibraryEntity
 import com.intellij.platform.workspace.storage.VersionedStorageChange
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.renameLibrary
 import com.intellij.workspaceModel.ide.impl.legacyBridge.LegacyBridgeModifiableBase
 import com.intellij.workspaceModel.ide.impl.legacyBridge.library.LibraryBridgeImpl
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 abstract class LibraryTableTestCase {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  protected val projectDirFixture = vfsDeletedTempPathFixture()
+  protected val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  protected val disposableFixture = disposableFixture()
 
   @TestDisposable
   lateinit var disposable: Disposable
@@ -49,7 +51,7 @@ abstract class LibraryTableTestCase {
     val library = createLibrary("a")
     assertThat(libraryTable.getLibraryByName("a")).isSameAs(library)
     
-    projectModel.renameLibrary(library, "b")
+    projectFixture.get().renameLibrary(library, "b")
     assertThat(library.isDisposed).isFalse()
     assertThat(libraryTable.libraries.single()).isSameAs(library)
     assertThat(libraryTable.getLibraryByName("a")).isNull()
@@ -79,7 +81,7 @@ abstract class LibraryTableTestCase {
     val library = createLibrary("a")
     assertThat(events).containsExactly("added a")
     events.clear()
-    projectModel.renameLibrary(library, "b")
+    projectFixture.get().renameLibrary(library, "b")
     assertThat(events).containsExactly("renamed b")
     events.clear()
     runWriteActionAndWait { libraryTable.removeLibrary(library) }
@@ -184,7 +186,7 @@ abstract class LibraryTableTestCase {
   fun `check events count at library update`() {
     var eventsCount = 0
     val libraryNames = listOf("a", "b", "c")
-    projectModel.project.messageBus.connect().subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
+    projectFixture.get().messageBus.connect().subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
       override fun changed(event: VersionedStorageChange) {
         eventsCount++
       }

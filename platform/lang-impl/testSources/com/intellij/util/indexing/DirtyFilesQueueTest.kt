@@ -37,13 +37,14 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LightProjectDescriptor.TEST_MODULE_NAME
 import com.intellij.testFramework.LoggedErrorProcessor
-import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.TestActionEvent.createTestEvent
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.testFramework.useProjectAsync
 import com.intellij.testFramework.utils.vfs.createFile
 import com.intellij.util.CommonProcessors
@@ -53,10 +54,10 @@ import com.intellij.util.indexing.PersistentDirtyFilesQueue.getQueuesDir
 import com.intellij.util.indexing.diagnostic.IndexDiagnosticDumper
 import com.intellij.util.indexing.diagnostic.IndexDiagnosticDumper.Companion.readJsonIndexingActivityDiagnostic
 import com.intellij.util.indexing.diagnostic.IndexDiagnosticDumperUtils
-import com.intellij.util.indexing.diagnostic.shouldDumpInUnitTestMode
 import com.intellij.util.indexing.diagnostic.dto.JsonIndexingActivityDiagnostic
 import com.intellij.util.indexing.diagnostic.dto.JsonProjectScanningHistory
 import com.intellij.util.indexing.diagnostic.dto.JsonProjectScanningHistoryTimes
+import com.intellij.util.indexing.diagnostic.shouldDumpInUnitTestMode
 import com.intellij.util.indexing.events.FileIndexingRequest
 import com.intellij.util.indexing.mocks.FakeFileType
 import com.intellij.util.indexing.testEntities.TestModuleEntitySource
@@ -72,7 +73,6 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit.SECONDS
 import java.util.concurrent.atomic.AtomicInteger
@@ -94,8 +94,7 @@ private class DoNoRethrowBrokenIndexingErrors : LoggedErrorProcessor() {
 
 @TestApplication
 class DirtyFilesQueueTest {
-  @RegisterExtension
-  val tempDir = TemporaryDirectoryExtension()
+  private val tempDirFixture = tempPathFixture()
   val nameToPathMap = mutableMapOf<String, Path>()
 
   private lateinit var testNameRule: TestInfo
@@ -149,17 +148,17 @@ class DirtyFilesQueueTest {
     assumeProjectRequestCursorFeaturesEnabled()
     runBlocking {
       openProject("${testNameRule.methodName}-A") { projectA, moduleA ->
-        val srcA = tempDir.createVirtualDir("src-A")
+        val srcA = tempDirFixture.get().newVirtualDirectory("src-A")
         moduleA.createContentRoot(projectA, srcA)
         IndexingTestUtil.waitUntilIndexesAreReady(projectA)
 
         openProject("${testNameRule.methodName}-B") { projectB, moduleB ->
-          val srcB = tempDir.createVirtualDir("src-B")
+          val srcB = tempDirFixture.get().newVirtualDirectory("src-B")
           moduleB.createContentRoot(projectB, srcB)
           IndexingTestUtil.waitUntilIndexesAreReady(projectB)
 
           val foreignFile = edtWriteAction {
-            tempDir.createVirtualDir("outside-projects").createFile("foreign.txt")
+            tempDirFixture.get().newVirtualDirectory("outside-projects").createFile("foreign.txt")
           }
           val fileBasedIndex = FileBasedIndex.getInstance() as FileBasedIndexImpl
           fileBasedIndex.changedFilesCollector.waitForVfsEventsExecuted(10, SECONDS) { }
@@ -210,12 +209,12 @@ class DirtyFilesQueueTest {
       val filetype = FakeFileType()
       registerFiletype(filetype)
       openProject("${testNameRule.methodName}-A") { projectA, moduleA ->
-        val srcA = tempDir.createVirtualDir("src-owned-A")
+        val srcA = tempDirFixture.get().newVirtualDirectory("src-owned-A")
         moduleA.createContentRoot(projectA, srcA)
         IndexingTestUtil.waitUntilIndexesAreReady(projectA)
 
         openProject("${testNameRule.methodName}-B") { projectB, moduleB ->
-          val srcB = tempDir.createVirtualDir("src-owned-B")
+          val srcB = tempDirFixture.get().newVirtualDirectory("src-owned-B")
           moduleB.createContentRoot(projectB, srcB)
           IndexingTestUtil.waitUntilIndexesAreReady(projectB)
 
@@ -276,7 +275,7 @@ class DirtyFilesQueueTest {
       TransientStateIndexExtension.generation = 1
 
       openProject("${testNameRule.methodName}-B") { projectB, moduleB ->
-        val srcB = tempDir.createVirtualDir("src-transient-B")
+        val srcB = tempDirFixture.get().newVirtualDirectory("src-transient-B")
         moduleB.createContentRoot(projectB, srcB)
         IndexingTestUtil.waitUntilIndexesAreReady(projectB)
         val cursorTrigger = edtWriteAction { srcB.createFile("cursor-trigger.txt") }
@@ -285,7 +284,7 @@ class DirtyFilesQueueTest {
         forceUpdate(fileBasedIndex, projectB)
 
         val file = openProject("${testNameRule.methodName}-A", waitForIndexesAfterAction = false) { projectA, moduleA ->
-          val srcA = tempDir.createVirtualDir("src-transient-A")
+          val srcA = tempDirFixture.get().newVirtualDirectory("src-transient-A")
           moduleA.createContentRoot(projectA, srcA)
           IndexingTestUtil.waitUntilIndexesAreReady(projectA)
           val file = edtWriteAction {
@@ -348,7 +347,7 @@ class DirtyFilesQueueTest {
       val filetype = FakeFileType()
       registerFiletype(filetype)
       openProject(testNameRule.methodName) { project, module ->
-        val src = tempDir.createVirtualDir("src-restricted-update")
+        val src = tempDirFixture.get().newVirtualDirectory("src-restricted-update")
         module.createContentRoot(project, src)
         IndexingTestUtil.waitUntilIndexesAreReady(project)
         val restrictedFile = edtWriteAction { src.createFile("restricted.${filetype.defaultExtension}") }
@@ -392,11 +391,11 @@ class DirtyFilesQueueTest {
     assumeProjectRequestCursorFeaturesEnabled()
     runBlocking {
       openProject("${testNameRule.methodName}-A") { projectA, moduleA ->
-        val srcA = tempDir.createVirtualDir("src-new-project-A")
+        val srcA = tempDirFixture.get().newVirtualDirectory("src-new-project-A")
         moduleA.createContentRoot(projectA, srcA)
         IndexingTestUtil.waitUntilIndexesAreReady(projectA)
 
-        val foreignFile = edtWriteAction { tempDir.createVirtualDir("outside-new-project").createFile("foreign.txt") }
+        val foreignFile = edtWriteAction { tempDirFixture.get().newVirtualDirectory("outside-new-project").createFile("foreign.txt") }
         val fileBasedIndex = FileBasedIndex.getInstance() as FileBasedIndexImpl
         waitForVfsEvents(fileBasedIndex)
         forceUpdate(fileBasedIndex, projectA)
@@ -413,7 +412,7 @@ class DirtyFilesQueueTest {
           }
 
           openProject("${testNameRule.methodName}-B") { projectB, moduleB ->
-            val srcB = tempDir.createVirtualDir("src-new-project-B")
+            val srcB = tempDirFixture.get().newVirtualDirectory("src-new-project-B")
             moduleB.createContentRoot(projectB, srcB)
             IndexingTestUtil.waitUntilIndexesAreReady(projectB)
             forceUpdate(fileBasedIndex, projectB)
@@ -442,7 +441,7 @@ class DirtyFilesQueueTest {
       val filetype = FakeFileType()
       registerFiletype(filetype)
       openProject(testNameRule.methodName) { project, module ->
-        val src = tempDir.createVirtualDir("src-rescheduled")
+        val src = tempDirFixture.get().newVirtualDirectory("src-rescheduled")
         module.createContentRoot(project, src)
         IndexingTestUtil.waitUntilIndexesAreReady(project)
         val file = edtWriteAction { src.createFile("rescheduled.${filetype.defaultExtension}") }
@@ -495,7 +494,7 @@ class DirtyFilesQueueTest {
   fun `request published while snapshot is processed is visited by next update`() {
     runBlocking {
       openProject(testNameRule.methodName) { project, _ ->
-        val firstFile = edtWriteAction { tempDir.createVirtualDir("outside-snapshot").createFile("first.txt") }
+        val firstFile = edtWriteAction { tempDirFixture.get().newVirtualDirectory("outside-snapshot").createFile("first.txt") }
         val secondFile = edtWriteAction { firstFile.parent.createFile("second.txt") }
         val fileBasedIndex = FileBasedIndex.getInstance() as FileBasedIndexImpl
         waitForVfsEvents(fileBasedIndex)
@@ -563,7 +562,7 @@ class DirtyFilesQueueTest {
     assumeProjectRequestCursorFeaturesEnabled()
     runBlocking {
       openProject(testNameRule.methodName) { project, _ ->
-        val file = edtWriteAction { tempDir.createVirtualDir("outside-retry").createFile("retry.txt") }
+        val file = edtWriteAction { tempDirFixture.get().newVirtualDirectory("outside-retry").createFile("retry.txt") }
         val fileBasedIndex = FileBasedIndex.getInstance() as FileBasedIndexImpl
         waitForVfsEvents(fileBasedIndex)
         forceUpdate(fileBasedIndex, project)
@@ -614,7 +613,7 @@ class DirtyFilesQueueTest {
   fun `test queues removed from disk after invalidating caches`() {
     runBlocking {
       openProject(testNameRule.methodName) { project, module ->
-        val src = tempDir.createVirtualDir("src")
+        val src = tempDirFixture.get().newVirtualDirectory("src")
         module.createContentRoot(project, src)
         IndexingTestUtil.waitUntilIndexesAreReady(project) // scanning due to model change
         edtWriteAction { src.createFile("A.txt") }
@@ -757,7 +756,7 @@ class DirtyFilesQueueTest {
       openProject(testNameRule.methodName) { project, module ->
         val fileBasedIndex = FileBasedIndex.getInstance() as FileBasedIndexImpl
         registerFiletype(filetype)
-        val src = tempDir.createVirtualDir("src")
+        val src = tempDirFixture.get().newVirtualDirectory("src")
 
         module.createContentRoot(project, src)
         IndexingTestUtil.waitUntilIndexesAreReady(project) // scanning due to model change
@@ -795,7 +794,7 @@ class DirtyFilesQueueTest {
       val commonPrefix2 = "common_prefix_2_" + (0 until 10).map { Random.nextInt('A'.code, 'Z'.code).toChar() }.joinToString("")
 
       val files: List<VirtualFile> = openProject(testNameRule.methodName) { project, module ->
-        val src = tempDir.createVirtualDir("src")
+        val src = tempDirFixture.get().newVirtualDirectory("src")
         module.createContentRoot(project, src)
         IndexingTestUtil.waitUntilIndexesAreReady(project) // scanning due to model change
         val files = edtWriteAction {
@@ -884,7 +883,7 @@ class DirtyFilesQueueTest {
         val fileBasedIndex = FileBasedIndex.getInstance() as FileBasedIndexImpl
         val filetype = FakeFileType()
         registerFiletype(filetype)
-        val src = tempDir.createVirtualDir("src")
+        val src = tempDirFixture.get().newVirtualDirectory("src")
 
         module.createContentRoot(project, src)
         IndexingTestUtil.waitUntilIndexesAreReady(project) // scanning due to model change
@@ -914,7 +913,7 @@ class DirtyFilesQueueTest {
         val fileBasedIndex = FileBasedIndex.getInstance() as FileBasedIndexImpl
         val filetype = FakeFileType()
         registerFiletype(filetype)
-        val src = tempDir.createVirtualDir("src")
+        val src = tempDirFixture.get().newVirtualDirectory("src")
         module.createContentRoot(project, src)
         val file = edtWriteAction {
           src.createFile("A.${filetype.defaultExtension}")
@@ -943,7 +942,7 @@ class DirtyFilesQueueTest {
     waitForIndexesAfterAction: Boolean = true,
     action: suspend (Project, ModuleEntity) -> T,
   ): T {
-    val projectFile = nameToPathMap.computeIfAbsent(name) { n -> tempDir.newPath("project_$n") }
+    val projectFile = nameToPathMap.computeIfAbsent(name) { n -> tempDirFixture.get().resolve("project_$n") }
     val reopenProject = ProjectUtil.isValidProjectPath(projectFile)
     projectFile.createDirectories()
     @Suppress("DATA_CLASS_INVISIBLE_COPY_USAGE_WARNING")

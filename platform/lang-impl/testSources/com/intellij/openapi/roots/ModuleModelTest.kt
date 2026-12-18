@@ -8,27 +8,29 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.roots.impl.ModifiableModelCommitter
 import com.intellij.openapi.roots.impl.RootConfigurationAccessor
+import com.intellij.testFramework.addProjectLevelLibrary
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.annotations.NotNull
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 class ModuleModelTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   @Test
   fun `add remove module`() {
-    val manager = projectModel.moduleManager
+    val manager = ModuleManager.getInstance(projectFixture.get())
 
     val a = edit { model ->
       assertThat(model.isChanged).isFalse()
       assertThat(model.modules).isEmpty()
-      val a = projectModel.createModule("a", model)
+      val a = projectFixture.get().createModule("a", model)
       assertThat(model.isChanged).isTrue()
       assertThat(model.modules).containsExactly(a)
       assertThat(model.getActualName(a)).isEqualTo("a")
@@ -62,10 +64,10 @@ class ModuleModelTest {
 
   @Test
   fun `rename module`() {
-    val manager = projectModel.moduleManager
+    val manager = ModuleManager.getInstance(projectFixture.get())
 
     val module = edit { model ->
-      val module = projectModel.createModule("a", model)
+      val module = projectFixture.get().createModule("a", model)
       model.renameModule(module, "b")
       assertThat(model.isChanged).isTrue()
       assertThat(model.modules).containsExactly(module)
@@ -101,44 +103,44 @@ class ModuleModelTest {
   @Test
   fun `remove model before committing`() {
     val a = edit { model ->
-      val a = projectModel.createModule("a", model)
+      val a = projectFixture.get().createModule("a", model)
       model.disposeModule(a)
       assertThat(model.modules).isEmpty()
       assertThat(model.findModuleByName("a")).isNull()
       a
     }
-    assertThat(projectModel.moduleManager.modules).isEmpty()
+    assertThat(ModuleManager.getInstance(projectFixture.get()).modules).isEmpty()
     assertThat(a.isDisposed).isTrue()
   }
 
   @Test
   fun `add module and dispose model`() {
-    val a = projectModel.createModule("a")
+    val a = projectFixture.get().createModule("a")
     val model = createModifiableModuleModel()
-    val b = projectModel.createModule("b", model)
+    val b = projectFixture.get().createModule("b", model)
     assertThat(model.modules).containsExactlyInAnyOrder(a, b)
     runWriteActionAndWait { model.dispose() }
     assertThat(b.isDisposed).isTrue()
     assertThat(a.isDisposed).isFalse()
-    assertThat(projectModel.moduleManager.modules).containsExactly(a)
+    assertThat(ModuleManager.getInstance(projectFixture.get()).modules).containsExactly(a)
   }
 
   @Test
   fun `remove module and dispose model`() {
-    val a = projectModel.createModule("a")
+    val a = projectFixture.get().createModule("a")
     val model = createModifiableModuleModel()
     model.disposeModule(a)
     assertThat(model.modules).isEmpty()
     runWriteActionAndWait { model.dispose() }
     assertThat(a.isDisposed).isFalse()
-    assertThat(projectModel.moduleManager.modules).containsExactly(a)
+    assertThat(ModuleManager.getInstance(projectFixture.get()).modules).containsExactly(a)
   }
 
   @Test
   fun `commit root model before committing module model`() {
-    val library = projectModel.addProjectLevelLibrary("lib")
+    val library = projectFixture.get().addProjectLevelLibrary("lib")
     val moduleModel = createModifiableModuleModel()
-    val module = projectModel.createModule("a", moduleModel)
+    val module = projectFixture.get().createModule("a", moduleModel)
     val model = createModifiableModel(module)
     val entry = model.addLibraryEntry(library)
     assertThat(entry.ownerModule).isEqualTo(module)
@@ -153,26 +155,26 @@ class ModuleModelTest {
 
   @Test
   fun `commit root model and dispose module`() {
-    val library = projectModel.addProjectLevelLibrary("lib")
+    val library = projectFixture.get().addProjectLevelLibrary("lib")
     val moduleModel = createModifiableModuleModel()
-    val module = projectModel.createModule("a", moduleModel)
+    val module = projectFixture.get().createModule("a", moduleModel)
     val model = createModifiableModel(module)
     model.addLibraryEntry(library)
     commitModifiableRootModel(model)
     runWriteActionAndWait { moduleModel.dispose() }
-    assertThat(projectModel.moduleManager.modules).isEmpty()
+    assertThat(ModuleManager.getInstance(projectFixture.get()).modules).isEmpty()
   }
 
   @Test
   fun `create two modules with dependency between them`() {
     val moduleModel = createModifiableModuleModel()
-    val a = projectModel.createModule("a", moduleModel)
-    val b = projectModel.createModule("b", moduleModel)
+    val a = projectFixture.get().createModule("a", moduleModel)
+    val b = projectFixture.get().createModule("b", moduleModel)
     assertThat(moduleModel.modules).containsExactlyInAnyOrder(a, b)
     val model = createModifiableModel(a)
     model.addModuleOrderEntry(b)
     runWriteActionAndWait { ModifiableModelCommitter.multiCommit(listOf(model), moduleModel) }
-    val moduleManager = projectModel.moduleManager
+    val moduleManager = ModuleManager.getInstance(projectFixture.get())
     assertThat(moduleManager.modules).containsExactlyInAnyOrder(a, b)
     assertThat(getSortedModules()).containsExactly(b, a)
     runReadAction {
@@ -186,20 +188,20 @@ class ModuleModelTest {
   @Test
   fun `commit multiple modules with module-level libraries`() {
     val moduleModel = createModifiableModuleModel()
-    val a = projectModel.createModule("a", moduleModel)
-    val b = projectModel.createModule("b", moduleModel)
+    val a = projectFixture.get().createModule("a", moduleModel)
+    val b = projectFixture.get().createModule("b", moduleModel)
     val modelA = createModifiableModel(a)
     val libraryAModel = modelA.moduleLibraryTable.createLibrary().modifiableModel
-    val aRoot = projectModel.baseProjectDir.newVirtualDirectory("a-classes")
+    val aRoot = projectDirFixture.get().newVirtualDirectory("a-classes")
     libraryAModel.addRoot(aRoot, OrderRootType.CLASSES)
     libraryAModel.commit()
     val modelB = createModifiableModel(b)
     val libraryBModel = modelB.moduleLibraryTable.createLibrary().modifiableModel
-    val bRoot = projectModel.baseProjectDir.newVirtualDirectory("b-classes")
+    val bRoot = projectDirFixture.get().newVirtualDirectory("b-classes")
     libraryBModel.addRoot(bRoot, OrderRootType.CLASSES)
     libraryBModel.commit()
     runWriteActionAndWait { ModifiableModelCommitter.multiCommit(listOf(modelA, modelB), moduleModel) }
-    val moduleManager = projectModel.moduleManager
+    val moduleManager = ModuleManager.getInstance(projectFixture.get())
     assertThat(moduleManager.modules).containsExactlyInAnyOrder(a, b)
     assertThat((ModuleRootManager.getInstance(a).orderEntries[1] as LibraryOrderEntry).library!!.getFiles(OrderRootType.CLASSES)).containsExactly(aRoot)
     assertThat((ModuleRootManager.getInstance(b).orderEntries[1] as LibraryOrderEntry).library!!.getFiles(OrderRootType.CLASSES)).containsExactly(bRoot)
@@ -208,14 +210,14 @@ class ModuleModelTest {
   @Test
   fun `create two modules with circular dependency between them`() {
     val moduleModel = createModifiableModuleModel()
-    val a = projectModel.createModule("a", moduleModel)
-    val b = projectModel.createModule("b", moduleModel)
+    val a = projectFixture.get().createModule("a", moduleModel)
+    val b = projectFixture.get().createModule("b", moduleModel)
     val modelA = createModifiableModel(a)
     modelA.addModuleOrderEntry(b)
     val modelB = createModifiableModel(b)
     modelB.addModuleOrderEntry(a)
     runWriteActionAndWait { ModifiableModelCommitter.multiCommit(listOf(modelA, modelB), moduleModel) }
-    val moduleManager = projectModel.moduleManager
+    val moduleManager = ModuleManager.getInstance(projectFixture.get())
     assertThat(moduleManager.modules).containsExactlyInAnyOrder(a, b)
     assertThat(getSortedModules()).containsExactlyInAnyOrder(a, b)
     assertThat(moduleManager.findModuleByName("a")).isEqualTo(a)
@@ -230,8 +232,8 @@ class ModuleModelTest {
 
   @Test
   fun `rename module referenced from modifiable model`() {
-    val a = projectModel.createModule("a")
-    val b = projectModel.createModule("b")
+    val a = projectFixture.get().createModule("a")
+    val b = projectFixture.get().createModule("b")
     ModuleRootModificationUtil.addDependency(a, b)
     val moduleModel = createModifiableModuleModel()
     val modelA = createModifiableModel(a, ModifiableModuleModelAccessor(moduleModel))
@@ -240,7 +242,7 @@ class ModuleModelTest {
     assertThat(moduleEntry.module).isEqualTo(b)
 
     runWriteActionAndWait { ModifiableModelCommitter.multiCommit(listOf(modelA), moduleModel) }
-    val moduleManager = projectModel.moduleManager
+    val moduleManager = ModuleManager.getInstance(projectFixture.get())
     assertThat(moduleManager.modules).containsExactlyInAnyOrder(a, b)
     val committedEntry = dropModuleSourceEntry(ModuleRootManager.getInstance(a), 1).single() as ModuleOrderEntry
     assertThat(committedEntry.module).isEqualTo(b)
@@ -250,8 +252,8 @@ class ModuleModelTest {
   @Test
   fun `rename newly created module referenced from modifiable model`() {
     val moduleModel = createModifiableModuleModel()
-    val a = projectModel.createModule("a", moduleModel)
-    val b = projectModel.createModule("b", moduleModel)
+    val a = projectFixture.get().createModule("a", moduleModel)
+    val b = projectFixture.get().createModule("b", moduleModel)
     val modelA = runReadAction { ModuleRootManagerEx.getInstanceEx(a).getModifiableModelForMultiCommit(ModifiableModuleModelAccessor(moduleModel)) }
     modelA.addModuleOrderEntry(b)
     moduleModel.renameModule(b, "c")
@@ -259,7 +261,7 @@ class ModuleModelTest {
     assertThat(moduleEntry.module).isEqualTo(b)
 
     runWriteActionAndWait { ModifiableModelCommitter.multiCommit(listOf(modelA), moduleModel) }
-    val moduleManager = projectModel.moduleManager
+    val moduleManager = ModuleManager.getInstance(projectFixture.get())
     assertThat(moduleManager.modules).containsExactlyInAnyOrder(a, b)
     val committedEntry = dropModuleSourceEntry(ModuleRootManager.getInstance(a), 1).single() as ModuleOrderEntry
     assertThat(committedEntry.module).isEqualTo(b)
@@ -269,20 +271,20 @@ class ModuleModelTest {
   @Test
   fun `rename module after creating modifiable root model for it`() {
     val moduleModel = createModifiableModuleModel()
-    val a = projectModel.createModule("a", moduleModel)
+    val a = projectFixture.get().createModule("a", moduleModel)
     val rootModel = runReadAction {
       ModuleRootManagerEx.getInstanceEx(a).getModifiableModelForMultiCommit(ModifiableModuleModelAccessor(moduleModel))
     }
-    val root = projectModel.baseProjectDir.newVirtualDirectory("root")
+    val root = projectDirFixture.get().newVirtualDirectory("root")
     rootModel.addContentEntry(root)
     moduleModel.renameModule(a, "b")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
     rootModel.addContentEntry(root2)
     assertThat(rootModel.module).isEqualTo(a)
     assertThat(rootModel.contentRoots).containsExactly(root, root2)
 
     runWriteActionAndWait { ModifiableModelCommitter.multiCommit(listOf(rootModel), moduleModel) }
-    val moduleManager = projectModel.moduleManager
+    val moduleManager = ModuleManager.getInstance(projectFixture.get())
     assertThat(moduleManager.modules).containsExactly(a)
     assertThat(ModuleRootManager.getInstance(a).contentRoots).containsExactly(root, root2)
   }
@@ -292,9 +294,9 @@ class ModuleModelTest {
     val antModuleName = "ant"
     val mavenModuleName = "maven"
     val gradleModuleName = "gradle"
-    val moduleManager = ModuleManager.getInstance(projectModel.project)
+    val moduleManager = ModuleManager.getInstance(projectFixture.get())
 
-    val antModule = projectModel.createModule(antModuleName)
+    val antModule = projectFixture.get().createModule(antModuleName)
     var modules = moduleManager.modules
     assertThat(modules.size).isEqualTo(1)
     assertThat(modules[0].name).isEqualTo(antModuleName)
@@ -315,45 +317,45 @@ class ModuleModelTest {
 
   @Test
   fun `set and remove module group`() {
-    val module = projectModel.createModule()
-    assertThat(projectModel.moduleManager.hasModuleGroups()).isFalse()
+    val module = projectFixture.get().createModule()
+    assertThat(ModuleManager.getInstance(projectFixture.get()).hasModuleGroups()).isFalse()
     edit { model ->
       assertThat(model.hasModuleGroups()).isFalse()
       model.setModuleGroupPath(module, arrayOf("foo", "bar"))
       assertThat(model.hasModuleGroups()).isTrue()
     }
-    assertThat(projectModel.moduleManager.hasModuleGroups()).isTrue()
-    assertThat(projectModel.moduleManager.getModuleGroupPath(module)).containsExactly("foo", "bar")
+    assertThat(ModuleManager.getInstance(projectFixture.get()).hasModuleGroups()).isTrue()
+    assertThat(ModuleManager.getInstance(projectFixture.get()).getModuleGroupPath(module)).containsExactly("foo", "bar")
     edit { model ->
       assertThat(model.hasModuleGroups()).isTrue()
       model.setModuleGroupPath(module, null)
       assertThat(model.hasModuleGroups()).isFalse()
     }
-    assertThat(projectModel.moduleManager.hasModuleGroups()).isFalse()
-    assertThat(projectModel.moduleManager.getModuleGroupPath(module)).isNull()
+    assertThat(ModuleManager.getInstance(projectFixture.get()).hasModuleGroups()).isFalse()
+    assertThat(ModuleManager.getInstance(projectFixture.get()).getModuleGroupPath(module)).isNull()
   }
 
   @Test
   fun `set module group after changing module name`() {
-    val module = projectModel.createModule("foo")
+    val module = projectFixture.get().createModule("foo")
     edit { model ->
       model.renameModule(module, "bar")
       model.setModuleGroupPath(module, arrayOf("group"))
       assertThat(model.hasModuleGroups()).isTrue()
     }
-    assertThat(projectModel.moduleManager.hasModuleGroups()).isTrue()
-    assertThat(projectModel.moduleManager.getModuleGroupPath(module)).containsExactly("group")
+    assertThat(ModuleManager.getInstance(projectFixture.get()).hasModuleGroups()).isTrue()
+    assertThat(ModuleManager.getInstance(projectFixture.get()).getModuleGroupPath(module)).containsExactly("group")
   }
 
   @Test
   fun `remove module and add module with same name`() {
-    val module = projectModel.createModule("foo")
+    val module = projectFixture.get().createModule("foo")
     edit { model ->
       model.disposeModule(module)
-      val updatedModule = projectModel.createModule("foo", model)
+      val updatedModule = projectFixture.get().createModule("foo", model)
       assertThat(model.modules).containsExactly(updatedModule)
     }
-    val updatedModule = projectModel.moduleManager.modules.single()
+    val updatedModule = ModuleManager.getInstance(projectFixture.get()).modules.single()
     assertThat(updatedModule.name).isEqualTo("foo")
     assertThat(module).isNotSameAs(updatedModule)
   }
@@ -366,11 +368,11 @@ class ModuleModelTest {
 
   private fun createModifiableModuleModel(): @NotNull ModifiableModuleModel {
     //we need to get module manager outside of read action because it may lazily initialize the project requiring write action
-    val moduleManager = projectModel.moduleManager
+    val moduleManager = ModuleManager.getInstance(projectFixture.get())
     return runReadAction { moduleManager.getModifiableModel() }
   }
 
-  private fun getSortedModules() = runReadAction { projectModel.moduleManager.sortedModules }
+  private fun getSortedModules() = runReadAction { ModuleManager.getInstance(projectFixture.get()).sortedModules }
 
   private fun <T> edit(action: (ModifiableModuleModel) -> T): T {
     val model = createModifiableModuleModel()

@@ -2,30 +2,31 @@
 package com.intellij.openapi.roots
 
 import com.intellij.openapi.module.Module
+import com.intellij.testFramework.addProjectLevelLibrary
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 class ConcurrentRootModelModificationTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   lateinit var module: Module
 
   @BeforeEach
   fun setUp() {
-    module = projectModel.createModule()
+    module = projectFixture.get().createModule()
   }
 
   @Test
   fun `commit one model and dispose another`() {
-    val foo = projectModel.addProjectLevelLibrary("foo")
-    val bar = projectModel.addProjectLevelLibrary("bar")
+    val foo = projectFixture.get().addProjectLevelLibrary("foo")
+    val bar = projectFixture.get().addProjectLevelLibrary("bar")
     val model1 = createModifiableModel(module)
     val model2 = createModifiableModel(module)
     model1.addLibraryEntry(foo)
@@ -38,8 +39,8 @@ class ConcurrentRootModelModificationTest {
 
   @Test
   fun `last committed model wins`() {
-    val foo = projectModel.addProjectLevelLibrary("foo")
-    val bar = projectModel.addProjectLevelLibrary("bar")
+    val foo = projectFixture.get().addProjectLevelLibrary("foo")
+    val bar = projectFixture.get().addProjectLevelLibrary("bar")
     val model1 = createModifiableModel(module)
     model1.addLibraryEntry(foo)
     val model2 = createModifiableModel(module)

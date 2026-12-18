@@ -30,7 +30,10 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.usages.FindUsagesProcessPresentation
 import com.intellij.util.indexing.testEntities.IndexableKindFileSetTestContributor
@@ -47,7 +50,6 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.io.IOException
@@ -60,14 +62,14 @@ import kotlin.coroutines.cancellation.CancellationException
 @Timeout(30)
 @RegistryKey("find.in.files.eel.remote.search", "true")
 internal class EelDirectorySearchEngineTest {
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   @TestDisposable
   private lateinit var disposable: Disposable
 
-  private val baseDir get() = projectModel.baseProjectDir
-  private val project get() = projectModel.project
+  private val baseDir get() = projectDirFixture.get()
+  private val project get() = projectFixture.get()
   private val descriptor = FakeEelDescriptor("remote")
 
   @BeforeEach
@@ -224,7 +226,7 @@ internal class EelDirectorySearchEngineTest {
   @Test
   fun `name search resolves a hit with attributes to a virtual file`(): Unit = timeoutRunBlocking {
     val root = baseDir.newVirtualDirectory("root")
-    val path = Files.createFile(Files.createDirectories(baseDir.rootPath.resolve("root/dir")).resolve("file.txt"))
+    val path = Files.createFile(Files.createDirectories(baseDir.resolve("root/dir")).resolve("file.txt"))
     val fileInfo = EelPosixFileInfoImpl(
       type = EelPosixFileInfoImpl.Regular(0),
       permissions = EelPosixFileInfoImpl.Permissions(0, 0, 0),
@@ -466,8 +468,8 @@ internal class EelDirectorySearchEngineTest {
     searchApiOf: suspend (EelDescriptor) -> EelSearchApi?,
   ): EelDirectorySearchEngine = EelDirectorySearchEngine(EelSearchEdges(
     descriptorOf = { descriptor },
-    eelPathOf = { EelPath.parse("/data/${baseDir.rootPath.relativize(it).joinToString("/")}", descriptor) },
-    nioPathOf = { path -> baseDir.rootPath.resolve(path.toString().removePrefix("/data/")) },
+    eelPathOf = { EelPath.parse("/data/${baseDir.relativize(it).joinToString("/")}", descriptor) },
+    nioPathOf = { path -> baseDir.resolve(path.toString().removePrefix("/data/")) },
     searchApiOf = searchApiOf,
   ))
 

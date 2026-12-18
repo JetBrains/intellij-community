@@ -14,7 +14,10 @@ import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.CommonProcessors.CollectProcessor
 import com.intellij.util.Processor
@@ -30,10 +33,9 @@ import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
-import java.io.File
 import java.nio.file.Files
 import java.util.Collections.synchronizedList
+import kotlin.io.path.createDirectory
 
 /**
  * Run with `-cp intellij.idea.ultimate.test.main`
@@ -41,10 +43,10 @@ import java.util.Collections.synchronizedList
 @TestApplication
 @RegistryKey("find.in.files.in.non.indexable.enable", "true")
 class SearchInNonIndexableTest() {
-  @RegisterExtension
-  private val projectModel: ProjectModelExtension = ProjectModelExtension()
-  private val baseDir get() = projectModel.baseProjectDir
-  private val project get() = projectModel.project
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val baseDir get() = projectDirFixture.get()
+  private val project get() = projectFixture.get()
   private val workspaceModel get() = project.workspaceModel
   private val urlManager get() = workspaceModel.getVirtualFileUrlManager()
 
@@ -63,8 +65,8 @@ class SearchInNonIndexableTest() {
     baseDir.newVirtualFile("non-indexable/file2", "this is a file with some <DELETED>".toByteArray())
 
     //do NOT use newVirtualDirectory() to avoid caching dir/files into VFS:
-    val externalDir = baseDir.newDirectory("external-dir")
-    Files.writeString(File(externalDir, "external-file1").toPath(), "this is an external file with some data")
+    val externalDir = baseDir.resolve("external-dir").createDirectory()
+    Files.writeString(externalDir.resolve("external-file1"), "this is an external file with some data")
 
     val indexableDir = baseDir.newVirtualDirectory("indexable").toVirtualFileUrl(urlManager)
     baseDir.newVirtualFile("indexable/infile1", "this is a file with some data and indexes".toByteArray())
@@ -146,7 +148,7 @@ class SearchInNonIndexableTest() {
   fun `string could be found in a directory outside VFS`(): Unit = runBlocking {
     val model = model(stringToFind = "external").apply {
       isProjectScope = false
-      directoryName = baseDir.rootPath.toString() + "/external-dir/"
+      directoryName = baseDir.toString() + "/external-dir/"
     }
     model.customScope
 
@@ -169,7 +171,7 @@ class SearchInNonIndexableTest() {
   fun `don't traverse non indexable when scope is directory`() {
     val model = model("a").apply {
       isProjectScope = false
-      directoryName = baseDir.rootPath.resolve("indexable").toString()
+      directoryName = baseDir.resolve("indexable").toString()
     }
 
     val usages = synchronizedList<UsageInfo?>(ArrayList())
@@ -180,7 +182,7 @@ class SearchInNonIndexableTest() {
 
     assertThat(usages).isNotEmpty()
 
-    val files = usages.map { baseDir.rootPath.relativize(it!!.virtualFile!!.toNioPath()).toString() }.distinct()
+    val files = usages.map { baseDir.relativize(it!!.virtualFile!!.toNioPath()).toString() }.distinct()
     assertThat(files).noneMatch { it.contains("non-indexable") }
   }
 

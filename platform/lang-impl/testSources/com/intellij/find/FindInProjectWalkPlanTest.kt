@@ -11,11 +11,16 @@ import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.IndexingTestUtil.Companion.waitUntilIndexesAreReady
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.addModuleLevelLibrary
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.CommonProcessors.CollectProcessor
 import com.intellij.util.Processor
@@ -26,7 +31,6 @@ import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.Collections.synchronizedList
 
 /**
@@ -36,10 +40,10 @@ import java.util.Collections.synchronizedList
 @TestApplication
 @RegistryKey("find.in.files.in.non.indexable.enable", "true")
 class FindInProjectWalkPlanTest {
-  @RegisterExtension
-  private val projectModel: ProjectModelExtension = ProjectModelExtension()
-  private val baseDir get() = projectModel.baseProjectDir
-  private val project get() = projectModel.project
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val baseDir get() = projectDirFixture.get()
+  private val project get() = projectFixture.get()
 
   @TestDisposable
   private lateinit var disposable: Disposable
@@ -71,8 +75,8 @@ class FindInProjectWalkPlanTest {
     baseDir.newVirtualFile("lib/lib.txt", "library xzqx text".toByteArray())
     VfsTestUtil.syncRefresh()
     // the module has no content root, so the library root is not under module content
-    val module = projectModel.createModule()
-    projectModel.addModuleLevelLibrary(module, "lib") { it.addRoot(libraryRoot, OrderRootType.CLASSES) }
+    val module = projectFixture.get().createModule()
+    module.addModuleLevelLibrary("lib") { it.addRoot(libraryRoot, OrderRootType.CLASSES) }
 
     assertThat(findUsages(createFindModel("zq")).map { it.virtualFile!!.name }).doesNotContain("lib.txt")
 

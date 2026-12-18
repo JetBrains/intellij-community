@@ -15,10 +15,14 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.IndexingTestUtil.Companion.waitUntilIndexesAreReady
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.useProjectAsync
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.CommonProcessors.CollectProcessor
@@ -30,7 +34,6 @@ import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.Collections.synchronizedList
 
 /**
@@ -41,10 +44,10 @@ import java.util.Collections.synchronizedList
 @TestApplication
 @RegistryKey("find.in.files.in.non.indexable.enable", "true")
 class FindInProjectOwnerTest {
-  @RegisterExtension
-  private val projectModel: ProjectModelExtension = ProjectModelExtension()
-  private val baseDir get() = projectModel.baseProjectDir
-  private val project get() = projectModel.project
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val baseDir get() = projectDirFixture.get()
+  private val project get() = projectFixture.get()
 
   @TestDisposable
   private lateinit var disposable: Disposable
@@ -86,7 +89,7 @@ class FindInProjectOwnerTest {
     val shared = root("excluded/shared")
     val own = root("excluded/own")
     // one model change adds the content root and its excluded folders, so the scan lists no excluded folder as content first
-    ModuleRootModificationUtil.updateModel(projectModel.createModule()) { model ->
+    ModuleRootModificationUtil.updateModel(projectFixture.get().createModule()) { model ->
       val entry = model.addContentEntry(excluded)
       entry.addExcludeFolder(shared)
       entry.addExcludeFolder(own)

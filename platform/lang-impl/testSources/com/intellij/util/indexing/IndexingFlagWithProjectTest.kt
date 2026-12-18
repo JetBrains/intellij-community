@@ -11,10 +11,10 @@ import com.intellij.openapi.util.io.ByteSequence
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.util.application
 import com.intellij.util.indexing.dependencies.AppIndexingDependenciesService
 import com.intellij.util.indexing.dependencies.IsFileChangedResult
@@ -24,14 +24,12 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import kotlin.io.path.writeBytes
 
 @TestApplication
 class IndexingFlagWithProjectTest {
 
-  @JvmField
-  @RegisterExtension
-  val temp = TempDirectoryExtension()
+  private val tempDirFixture = vfsDeletedTempPathFixture()
 
   private val projectFixture = projectFixture(openAfterCreation = true)
 
@@ -42,8 +40,8 @@ class IndexingFlagWithProjectTest {
     var token = depService.newScanningTokenOnProjectOpen(true)
 
     val vFile = edtWriteAction {
-      val file = temp.newFile("test", "content".toByteArray())
-      VfsUtil.findFileByIoFile(file, true) ?: throw AssertionError("File not found: $file")
+      val file = tempDirFixture.get().resolve("test").apply { writeBytes("content".toByteArray()) }
+      VfsUtil.findFile(file, true) ?: throw AssertionError("File not found: $file")
     }
 
     var stamp = token.getFileIndexingStamp(vFile)
@@ -86,8 +84,8 @@ class IndexingFlagWithProjectTest {
     }), disposable)
 
     val vFile = edtWriteAction {
-      val file = temp.newFile(fileName, byteArrayOf(1, 2, 3, 22))
-      VfsUtil.findFileByIoFile(file, true) ?: throw AssertionError("File not found: $file")
+      val file = tempDirFixture.get().resolve(fileName).apply { writeBytes(byteArrayOf(1, 2, 3, 22)) }
+      VfsUtil.findFile(file, true) ?: throw AssertionError("File not found: $file")
     }
 
     val token = depService.newScanningToken()

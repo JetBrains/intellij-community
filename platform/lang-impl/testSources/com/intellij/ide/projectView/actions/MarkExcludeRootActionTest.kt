@@ -26,20 +26,22 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.workspaceModel.ide.OptionalExclusionContributor
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 class MarkExcludeRootActionTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   @TestDisposable
   lateinit var testDisposable: Disposable
@@ -49,37 +51,37 @@ class MarkExcludeRootActionTest {
 
   @BeforeEach
   fun setUp() {
-    module = projectModel.createModule()
-    contentRoot = projectModel.baseProjectDir.newVirtualDirectory("module/content")
+    module = projectFixture.get().createModule()
+    contentRoot = projectDirFixture.get().newVirtualDirectory("module/content")
     ModuleRootModificationUtil.addContentRoot(module, contentRoot)
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get())
   }
 
   @Test
   fun `mark exclude is enabled for a file inside a content root`() {
-    val file = projectModel.baseProjectDir.newVirtualFile("module/content/note.txt")
+    val file = projectDirFixture.get().newVirtualFile("module/content/note.txt")
     assertEnabled(MarkExcludeRootAction(), file)
   }
 
   @Test
   fun `mark exclude is enabled for a mixed file plus directory selection`() {
-    val dir = projectModel.baseProjectDir.newVirtualDirectory("module/content/sub")
-    val file = projectModel.baseProjectDir.newVirtualFile("module/content/note.txt")
+    val dir = projectDirFixture.get().newVirtualDirectory("module/content/sub")
+    val file = projectDirFixture.get().newVirtualFile("module/content/note.txt")
     assertEnabled(MarkExcludeRootAction(), dir, file)
   }
 
   @Test
   fun `mark exclude is disabled for a file inside an already-excluded directory`() {
-    val excluded = projectModel.baseProjectDir.newVirtualDirectory("module/content/excluded")
-    val file = projectModel.baseProjectDir.newVirtualFile("module/content/excluded/inside.txt")
+    val excluded = projectDirFixture.get().newVirtualDirectory("module/content/excluded")
+    val file = projectDirFixture.get().newVirtualFile("module/content/excluded/inside.txt")
     excludeFolderOnContentRoot(excluded)
     assertDisabled(MarkExcludeRootAction(), file)
   }
 
   @Test
   fun `excluding a file marks it as excluded`() {
-    val file = projectModel.baseProjectDir.newVirtualFile("module/content/generated.bin")
-    val fileIndex = ProjectFileIndex.getInstance(projectModel.project)
+    val file = projectDirFixture.get().newVirtualFile("module/content/generated.bin")
+    val fileIndex = ProjectFileIndex.getInstance(projectFixture.get())
     assertThat(runReadActionBlocking { fileIndex.isExcluded(file) }).isFalse()
 
     invoke(MarkExcludeRootAction(), file)
@@ -89,8 +91,8 @@ class MarkExcludeRootActionTest {
 
   @Test
   fun `unmark selects the line that excluded the file and keeps the file as it is`() {
-    val file = projectModel.baseProjectDir.newVirtualFile("module/content/generated.bin")
-    val fileIndex = ProjectFileIndex.getInstance(projectModel.project)
+    val file = projectDirFixture.get().newVirtualFile("module/content/generated.bin")
+    val fileIndex = ProjectFileIndex.getInstance(projectFixture.get())
 
     // The .analysisignore contributor takes the exclusion, and the file of the content root gets the line.
     invoke(MarkExcludeRootAction(), file)
@@ -107,7 +109,7 @@ class MarkExcludeRootActionTest {
 
     assertThat(runReadActionBlocking { fileIndex.isExcluded(file) }).isTrue()
     assertThat(VfsUtilCore.loadText(ignoreFile)).isEqualTo("/generated.bin\n")
-    val editorManager = FileEditorManager.getInstance(projectModel.project)
+    val editorManager = FileEditorManager.getInstance(projectFixture.get())
     ApplicationManager.getApplication().invokeAndWait {
       val editor = (editorManager.getSelectedEditor(ignoreFile) as? TextEditor)?.editor
       assertThat(editor?.selectionModel?.selectedText).isEqualTo("/generated.bin")
@@ -117,7 +119,7 @@ class MarkExcludeRootActionTest {
 
   @Test
   fun `excluding a file fires a virtual-file-appearance event for it`() {
-    val file = projectModel.baseProjectDir.newVirtualFile("module/content/generated.bin")
+    val file = projectDirFixture.get().newVirtualFile("module/content/generated.bin")
     val changed = mutableListOf<VirtualFile>()
     ApplicationManager.getApplication().messageBus.connect(testDisposable)
       .subscribe(VirtualFileAppearanceListener.TOPIC, VirtualFileAppearanceListener { changed.add(it) })
@@ -129,7 +131,7 @@ class MarkExcludeRootActionTest {
 
   @Test
   fun `unmarking a file fires a virtual-file-appearance event for it`() {
-    val file = projectModel.baseProjectDir.newVirtualFile("module/content/generated.bin")
+    val file = projectDirFixture.get().newVirtualFile("module/content/generated.bin")
     invoke(MarkExcludeRootAction(), file)
 
     val changed = mutableListOf<VirtualFile>()
@@ -143,8 +145,8 @@ class MarkExcludeRootActionTest {
 
   @Test
   fun `actions that do not accept files stay disabled when a file is in the selection`() {
-    val dir = projectModel.baseProjectDir.newVirtualDirectory("module/content/sub")
-    val file = projectModel.baseProjectDir.newVirtualFile("module/content/note.txt")
+    val dir = projectDirFixture.get().newVirtualDirectory("module/content/sub")
+    val file = projectDirFixture.get().newVirtualFile("module/content/note.txt")
 
     val directoryOnlyAction = object : MarkRootActionBase() {
       override fun modifyRoots(file: VirtualFile, entry: ContentEntry) {}
@@ -158,14 +160,14 @@ class MarkExcludeRootActionTest {
 
   @Test
   fun `unmark is enabled for a file that an exclusion contributor can cancel`() {
-    val file = projectModel.baseProjectDir.newVirtualFile("module/content/contributed.txt")
+    val file = projectDirFixture.get().newVirtualFile("module/content/contributed.txt")
     maskExclusionContributors(canCancel = true)
     assertEnabled(UnmarkRootAction(), file)
   }
 
   @Test
   fun `unmark is disabled for a file that no exclusion contributor can cancel`() {
-    val file = projectModel.baseProjectDir.newVirtualFile("module/content/contributed.txt")
+    val file = projectDirFixture.get().newVirtualFile("module/content/contributed.txt")
     maskExclusionContributors(canCancel = false)
     assertDisabled(UnmarkRootAction(), file)
   }
@@ -180,21 +182,21 @@ class MarkExcludeRootActionTest {
 
   @Test
   fun `MarkRootGroup switches to Mark File As when selection contains only files`() {
-    val file = projectModel.baseProjectDir.newVirtualFile("module/content/note.txt")
+    val file = projectDirFixture.get().newVirtualFile("module/content/note.txt")
     assertThat(isFilesOnlySelection(arrayOf(file))).isTrue()
   }
 
   @Test
   fun `MarkRootGroup treats a selection containing a directory as not files-only`() {
-    val dir = projectModel.baseProjectDir.newVirtualDirectory("module/content/sub")
-    val file = projectModel.baseProjectDir.newVirtualFile("module/content/note.txt")
+    val dir = projectDirFixture.get().newVirtualDirectory("module/content/sub")
+    val file = projectDirFixture.get().newVirtualFile("module/content/note.txt")
     assertThat(isFilesOnlySelection(arrayOf(dir))).isFalse()
     assertThat(isFilesOnlySelection(arrayOf(dir, file))).isFalse()
   }
 
   private fun isFilesOnlySelection(files: Array<VirtualFile>): Boolean {
     val context = SimpleDataContext.builder()
-      .add(CommonDataKeys.PROJECT, projectModel.project)
+      .add(CommonDataKeys.PROJECT, projectFixture.get())
       .add(PlatformCoreDataKeys.MODULE, module)
       .add(CommonDataKeys.VIRTUAL_FILE_ARRAY, files)
       .build()
@@ -210,14 +212,14 @@ class MarkExcludeRootActionTest {
       }
       entry.addExcludeFolder(file)
     }
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get())
   }
 
   private fun invoke(action: AnAction, vararg files: VirtualFile) {
     ApplicationManager.getApplication().invokeAndWait {
       action.actionPerformed(buildEvent(action, files))
     }
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get())
   }
 
   private fun assertEnabled(action: AnAction, vararg files: VirtualFile) {
@@ -240,7 +242,7 @@ class MarkExcludeRootActionTest {
 
   private fun buildEvent(action: AnAction, files: Array<out VirtualFile>): AnActionEvent {
     val context = SimpleDataContext.builder()
-      .add(CommonDataKeys.PROJECT, projectModel.project)
+      .add(CommonDataKeys.PROJECT, projectFixture.get())
       .add(PlatformCoreDataKeys.MODULE, module)
       .add(CommonDataKeys.VIRTUAL_FILE_ARRAY, files)
       .build()

@@ -9,16 +9,20 @@ import com.intellij.openapi.roots.libraries.Library
 import com.intellij.openapi.roots.libraries.LibraryTable
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.platform.testFramework.projectModel.library.MockCustomLibraryTableDescription
+import com.intellij.testFramework.addApplicationLevelLibrary
+import com.intellij.testFramework.addLibraryToTable
+import com.intellij.testFramework.addProjectLevelLibrary
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.removeLibraryOnDispose
 import org.junit.jupiter.api.BeforeEach
 
 @TestApplication
 class ProjectLevelLibrariesInRootModelTest : LibrariesFromLibraryTableInRootModelTestCase() {
   override val libraryTable: LibraryTable
-    get() = projectModel.projectLibraryTable
+    get() = LibraryTablesRegistrar.getInstance().getLibraryTable(projectFixture.get())
 
-  override fun createLibrary(name: String): Library = projectModel.addProjectLevelLibrary(name)
+  override fun createLibrary(name: String): Library = projectFixture.get().addProjectLevelLibrary(name)
 }
 
 @TestApplication
@@ -26,10 +30,10 @@ class ApplicationLevelLibrariesInRootModelTest : LibrariesFromLibraryTableInRoot
   override val libraryTable: LibraryTable
     get() = LibraryTablesRegistrar.getInstance().libraryTable
 
-  override fun createLibrary(name: String): Library = projectModel.addApplicationLevelLibrary(name)
+  override fun createLibrary(name: String): Library = projectFixture.get().addApplicationLevelLibrary(name, disposableFixture.get())
 
   override fun createLibrary(name: String, model: LibraryTable.ModifiableModel): LibraryEx {
-    return projectModel.createLibraryAndDisposeOnTearDown(name, model)
+    return (model.createLibrary(name) as LibraryEx).also { removeLibraryOnDispose(it, disposableFixture.get()) }
   }
 }
 
@@ -47,5 +51,5 @@ class LibrariesFromCustomTableInRootModelTest : LibrariesFromLibraryTableInRootM
       MockCustomLibraryTableDescription(), disposable)
   }
 
-  override fun createLibrary(name: String): Library = projectModel.addLibrary(name, libraryTable)
+  override fun createLibrary(name: String): Library = projectFixture.get().addLibraryToTable(name, libraryTable).also { removeLibraryOnDispose(it, disposableFixture.get()) }
 }

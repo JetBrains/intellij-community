@@ -12,11 +12,17 @@ import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.refreshAndFindVirtualDirectory
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.testFramework.IndexingTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileIndex
 import com.intellij.workspaceModel.ide.OptionalExclusionUtil
 import com.intellij.workspaceModel.ide.registerProjectRoot
@@ -31,7 +37,6 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Files
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -46,15 +51,15 @@ private const val DEFAULTS = "ide.analysisignore.defaults.enabled"
  */
 @TestApplication
 class AnalysisIgnoreDefaultExclusionsTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
-  private val project get() = projectModel.project
+  private val project get() = projectFixture.get()
   private val fileIndex get() = WorkspaceFileIndex.getInstance(project)
   private val service get() = AnalysisIgnoreService.getInstance(project)
   private val settings get() = AnalysisIgnoreDefaultsSettings.getInstance()
-  private val disposable get() = projectModel.disposableRule.disposable
+  private val disposable get() = disposableFixture.get()
 
   private lateinit var module: Module
   private lateinit var projectRoot: VirtualFile
@@ -62,8 +67,8 @@ class AnalysisIgnoreDefaultExclusionsTest {
 
   @BeforeEach
   fun setUp() {
-    projectRoot = projectModel.baseProjectDir.newVirtualDirectory("projectRoot")
-    module = projectModel.createModule()
+    projectRoot = projectDirFixture.get().newVirtualDirectory("projectRoot")
+    module = projectFixture.get().createModule()
     ModuleRootModificationUtil.addContentRoot(module, projectRoot)
     runBlocking { registerProjectRoot(project, urlOf(projectRoot)) }
     service.syncDefaultsBlocking()
@@ -225,7 +230,7 @@ class AnalysisIgnoreDefaultExclusionsTest {
     val subRoot = dir("projectRoot/sub")
     val buildDir = dir("projectRoot/sub/build")
     val yarnElsewhere = dir("projectRoot/other/.yarn")
-    ModuleRootModificationUtil.addContentRoot(projectModel.createModule("sub"), subRoot)
+    ModuleRootModificationUtil.addContentRoot(projectFixture.get().createModule("sub"), subRoot)
     IndexingTestUtil.suspendUntilIndexesAreReady(project)
 
     withContext(Dispatchers.EDT) { assertTrue(OptionalExclusionUtil.exclude(project, buildDir)) }
@@ -266,7 +271,7 @@ class AnalysisIgnoreDefaultExclusionsTest {
   fun `a content root without a project root gets no defaults`() = runBlocking {
     val otherRoot = dir("other")
     val yarnBelow = dir("other/sub/.yarn")
-    ModuleRootModificationUtil.addContentRoot(projectModel.createModule("other"), otherRoot)
+    ModuleRootModificationUtil.addContentRoot(projectFixture.get().createModule("other"), otherRoot)
     service.syncDefaultsBlocking()
     IndexingTestUtil.suspendUntilIndexesAreReady(project)
 
@@ -536,14 +541,14 @@ class AnalysisIgnoreDefaultExclusionsTest {
   private fun urlOf(file: VirtualFile) = WorkspaceModel.getInstance(project).getVirtualFileUrlManager().storeAndGet(file.url)
 
   private fun textOfIgnoreFile(relativeDirPath: String): String {
-    val ignoreFile = requireNotNull(projectModel.baseProjectDir.virtualFileRoot.findFileByRelativePath("$relativeDirPath/$ANALYSIS_IGNORE_FILE_NAME")) {
+    val ignoreFile = requireNotNull(checkNotNull(projectDirFixture.get().refreshAndFindVirtualDirectory()).findFileByRelativePath("$relativeDirPath/$ANALYSIS_IGNORE_FILE_NAME")) {
       "No $ANALYSIS_IGNORE_FILE_NAME in $relativeDirPath"
     }
     return VfsUtilCore.loadText(ignoreFile)
   }
 
-  private fun dir(relativePath: String): VirtualFile = projectModel.baseProjectDir.newVirtualDirectory(relativePath)
+  private fun dir(relativePath: String): VirtualFile = projectDirFixture.get().newVirtualDirectory(relativePath)
 
   private fun writeAnalysisIgnoreFile(relativeDirPath: String, vararg lines: String): VirtualFile =
-    projectModel.baseProjectDir.newVirtualFile("$relativeDirPath/$ANALYSIS_IGNORE_FILE_NAME", lines.joinToString("\n").toByteArray())
+    projectDirFixture.get().newVirtualFile("$relativeDirPath/$ANALYSIS_IGNORE_FILE_NAME", lines.joinToString("\n").toByteArray())
 }

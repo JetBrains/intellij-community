@@ -9,25 +9,24 @@ import com.intellij.openapi.vfs.VirtualFileWithId
 import com.intellij.psi.impl.cache.impl.id.IdIndex
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.util.indexing.dependencies.ReadWriteFileIndexingStampImpl
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import kotlin.io.path.writeBytes
 
 @TestApplication
 @RunInEdt
 class IndexingFlagTest {
 
-  @JvmField
-  @RegisterExtension
-  val temp = TempDirectoryExtension()
+  private val tempDirFixture = vfsDeletedTempPathFixture()
 
   @Test
   fun testTumbler() {
     val fileBasedIndexTumbler = FileBasedIndexTumbler("IndexingFlagTest")
     WriteIntentReadAction.compute(Computable {
-      val vFile = temp.newVirtualFile("test", "content".toByteArray())
+      val vFile = tempDirFixture.get().newVirtualFile("test", "content".toByteArray())
 
 
       val fileIndexingStamp = ReadWriteFileIndexingStampImpl(1)
@@ -49,8 +48,8 @@ class IndexingFlagTest {
   @Test
   fun indexingFlagIsKeptThroughVFSReload() {
     WriteIntentReadAction.compute(Computable {
-      val file = temp.newFile("test", "content".toByteArray())
-      val vFileBefore = VfsUtil.findFileByIoFile(file, true) ?: throw AssertionError("File not found: $file")
+      val file = tempDirFixture.get().resolve("test").apply { writeBytes("content".toByteArray()) }
+      val vFileBefore = VfsUtil.findFile(file, true) ?: throw AssertionError("File not found: $file")
 
       val fileIndexingStamp = ReadWriteFileIndexingStampImpl(1)
       IndexingFlag.setFileIndexed(vFileBefore, fileIndexingStamp)
@@ -61,7 +60,7 @@ class IndexingFlagTest {
         "resetting vfs"
       )
 
-      val vFileAfter = VfsUtil.findFileByIoFile(file, true) ?: throw AssertionError("File not found: $file")
+      val vFileAfter = VfsUtil.findFile(file, true) ?: throw AssertionError("File not found: $file")
 
       // should not throw exceptions, should be marked as indexed
       val indexed = IndexingFlag.isFileIndexed(vFileAfter, fileIndexingStamp)

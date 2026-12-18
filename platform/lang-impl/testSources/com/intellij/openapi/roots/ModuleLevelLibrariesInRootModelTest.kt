@@ -3,6 +3,7 @@ package com.intellij.openapi.roots
 
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.roots.impl.ModifiableModelCommitter
 import com.intellij.openapi.roots.impl.OrderEntryUtil
 import com.intellij.openapi.roots.impl.RootConfigurationAccessor
@@ -13,28 +14,30 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.storage.MutableEntityStorage
+import com.intellij.testFramework.addProjectLevelLibrary
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.workspaceModel.ide.impl.legacyBridge.RootConfigurationAccessorForWorkspaceModel
 import com.intellij.workspaceModel.ide.impl.legacyBridge.module.ModuleManagerBridgeImpl
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 
 @TestApplication
 class ModuleLevelLibrariesInRootModelTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   lateinit var module: Module
 
   @BeforeEach
   fun setUp() {
-    module = projectModel.createModule()
+    module = projectFixture.get().createModule()
   }
 
   @Test
@@ -70,7 +73,7 @@ class ModuleLevelLibrariesInRootModelTest {
       assertThat((committedEntry.library as LibraryEx).isDisposed).isFalse()
     }
 
-    val root = projectModel.baseProjectDir.newVirtualDirectory("lib")
+    val root = projectDirFixture.get().newVirtualDirectory("lib")
     run {
       val model = createModifiableModel(module)
       val library = model.moduleLibraryTable.libraries.single()
@@ -204,7 +207,7 @@ class ModuleLevelLibrariesInRootModelTest {
     val model = createModifiableModel(module)
     val library = model.moduleLibraryTable.createLibrary("foo")
     val libraryModel = library.modifiableModel
-    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("classes")
+    val classesRoot = projectDirFixture.get().newVirtualDirectory("classes")
     libraryModel.addRoot(classesRoot, OrderRootType.CLASSES)
     assertThat(libraryModel.getFiles(OrderRootType.CLASSES)).containsExactly(classesRoot)
     assertThat((getSingleLibraryOrderEntry(model)).getRootFiles(OrderRootType.CLASSES)).isEmpty()
@@ -222,7 +225,7 @@ class ModuleLevelLibrariesInRootModelTest {
       if (obtainViaLibraryTable) model.moduleLibraryTable.libraries.single()
       else getSingleLibraryOrderEntry(model).library!!
     val libraryModel = library.modifiableModel
-    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("classes")
+    val classesRoot = projectDirFixture.get().newVirtualDirectory("classes")
     libraryModel.addRoot(classesRoot, OrderRootType.CLASSES)
     assertThat(libraryModel.getFiles(OrderRootType.CLASSES)).containsExactly(classesRoot)
     libraryModel.commit()
@@ -236,7 +239,7 @@ class ModuleLevelLibrariesInRootModelTest {
     addLibrary("foo")
     val library = getSingleLibraryOrderEntry(ModuleRootManager.getInstance(module)).library!!
     val libraryModel = library.modifiableModel
-    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("classes")
+    val classesRoot = projectDirFixture.get().newVirtualDirectory("classes")
     libraryModel.addRoot(classesRoot, OrderRootType.CLASSES)
     runWriteActionAndWait { libraryModel.commit() }
     val entry = getSingleLibraryOrderEntry(ModuleRootManager.getInstance(module))
@@ -261,7 +264,7 @@ class ModuleLevelLibrariesInRootModelTest {
 
   @Test
   fun `replace project library with custom scope by module library`() {
-    ModuleRootModificationUtil.addDependency(module, projectModel.addProjectLevelLibrary("foo"), DependencyScope.TEST, true)
+    ModuleRootModificationUtil.addDependency(module, projectFixture.get().addProjectLevelLibrary("foo"), DependencyScope.TEST, true)
     val model = createModifiableModel(module)
     val oldEntry = getSingleLibraryOrderEntry(model)
     assertThat(oldEntry.libraryName).isEqualTo("foo")
@@ -283,7 +286,7 @@ class ModuleLevelLibrariesInRootModelTest {
   fun `change library scope`() {
     addLibrary("foo") {
       val model = it.modifiableModel
-      model.addRoot(projectModel.baseProjectDir.newVirtualDirectory("root"), OrderRootType.CLASSES)
+      model.addRoot(projectDirFixture.get().newVirtualDirectory("root"), OrderRootType.CLASSES)
       model.commit()
     }
     val library = getSingleLibraryOrderEntry(ModuleRootManager.getInstance(module)).library
@@ -310,23 +313,23 @@ class ModuleLevelLibrariesInRootModelTest {
     addLibrary("a")
     addLibrary("b")
 
-    val builder = MutableEntityStorage.from(WorkspaceModel.getInstance(projectModel.project).currentSnapshot)
-    val moduleModel = (projectModel.moduleManager as ModuleManagerBridgeImpl).getModifiableModel(builder)
+    val builder = MutableEntityStorage.from(WorkspaceModel.getInstance(projectFixture.get()).currentSnapshot)
+    val moduleModel = (ModuleManager.getInstance(projectFixture.get()) as ModuleManagerBridgeImpl).getModifiableModel(builder)
     moduleModel.disposeModule(module)
-    val newModule = projectModel.createModule("module", moduleModel)
+    val newModule = projectFixture.get().createModule("module", moduleModel)
     val rootModel = ModuleRootManagerEx.getInstanceEx(newModule).getModifiableModelForMultiCommit(RootAccessorWithWorkspaceModel(builder))
     rootModel.moduleLibraryTable.createLibrary("a")
     runWriteActionAndWait { ModifiableModelCommitter.multiCommit(listOf(rootModel), moduleModel) }
 
-    assertThat(projectModel.moduleManager.modules).containsExactly(newModule)
-    val libraryEntry = dropModuleSourceEntry(ModuleRootManager.getInstance(projectModel.moduleManager.modules.single()), 1).single()
+    assertThat(ModuleManager.getInstance(projectFixture.get()).modules).containsExactly(newModule)
+    val libraryEntry = dropModuleSourceEntry(ModuleRootManager.getInstance(ModuleManager.getInstance(projectFixture.get()).modules.single()), 1).single()
     assertThat((libraryEntry as LibraryOrderEntry).library!!.name).isEqualTo("a")
   }
 
   @Test
   fun `two libraries with the same name`() {
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("lib1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("lib2")
+    val root1 = projectDirFixture.get().newVirtualDirectory("lib1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("lib2")
     val model = createModifiableModel(module)
     val lib1 = model.moduleLibraryTable.createLibrary("foo")
     addClassesRoot(lib1, root1)
@@ -345,8 +348,8 @@ class ModuleLevelLibrariesInRootModelTest {
 
   @Test
   fun `two unnamed libraries`() {
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("lib1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("lib2")
+    val root1 = projectDirFixture.get().newVirtualDirectory("lib1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("lib2")
     val model = createModifiableModel(module)
     val lib1 = model.moduleLibraryTable.createLibrary()
     addClassesRoot(lib1, root1)
@@ -375,8 +378,8 @@ class ModuleLevelLibrariesInRootModelTest {
 
   private fun doTestMultiCommitForModuleLevelLibrary(newScope: DependencyScope) {
     addLibrary("a")
-    val builder = MutableEntityStorage.from(WorkspaceModel.getInstance(projectModel.project).currentSnapshot)
-    val moduleModel = (projectModel.moduleManager as ModuleManagerBridgeImpl).getModifiableModel(builder)
+    val builder = MutableEntityStorage.from(WorkspaceModel.getInstance(projectFixture.get()).currentSnapshot)
+    val moduleModel = (ModuleManager.getInstance(projectFixture.get()) as ModuleManagerBridgeImpl).getModifiableModel(builder)
     val rootModel = ModuleRootManagerEx.getInstanceEx(module).getModifiableModelForMultiCommit(RootAccessorWithWorkspaceModel(builder))
     getSingleLibraryOrderEntry(rootModel).scope = newScope
     runWriteActionAndWait { ModifiableModelCommitter.multiCommit(listOf(rootModel), moduleModel) }

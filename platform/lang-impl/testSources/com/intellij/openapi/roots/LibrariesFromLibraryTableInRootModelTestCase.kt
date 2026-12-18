@@ -9,21 +9,26 @@ import com.intellij.openapi.roots.impl.libraries.LibraryEx
 import com.intellij.openapi.roots.libraries.Library
 import com.intellij.openapi.roots.libraries.LibraryTable
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.createModule
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.removeModule
+import com.intellij.testFramework.renameLibrary
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 abstract class LibrariesFromLibraryTableInRootModelTestCase {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  protected val projectDirFixture = vfsDeletedTempPathFixture()
+  protected val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  protected val disposableFixture = disposableFixture()
 
   lateinit var module: Module
 
   @BeforeEach
   fun setUp() {
-    module = projectModel.createModule()
+    module = projectFixture.get().createModule()
   }
 
   protected abstract fun createLibrary(name: String): Library
@@ -86,7 +91,7 @@ abstract class LibrariesFromLibraryTableInRootModelTestCase {
     val libraryEntry = model.addLibraryEntry(library)
     assertThat(libraryEntry.library).isEqualTo(library)
     val libraryModel = library.modifiableModel
-    val libRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
+    val libRoot = projectDirFixture.get().newVirtualDirectory("lib")
     libraryModel.addRoot(libRoot, OrderRootType.CLASSES)
     runWriteActionAndWait { libraryModel.commit() }
     val committed = commitModifiableRootModel(model)
@@ -102,7 +107,7 @@ abstract class LibrariesFromLibraryTableInRootModelTestCase {
     val libraryEntry = model.addLibraryEntry(library)
     assertThat(libraryEntry.library).isEqualTo(library)
     val libraryModel = library.modifiableModel
-    val libRoot = projectModel.baseProjectDir.newVirtualDirectory("lib")
+    val libRoot = projectDirFixture.get().newVirtualDirectory("lib")
     libraryModel.addRoot(libRoot, OrderRootType.CLASSES)
 
     val committed = commitModifiableRootModel(model)
@@ -255,7 +260,7 @@ abstract class LibrariesFromLibraryTableInRootModelTestCase {
   fun `rename library`() {
     val a = createLibrary("a")
     ModuleRootModificationUtil.addDependency(module, a)
-    projectModel.renameLibrary(a, "b")
+    projectFixture.get().renameLibrary(a, "b")
     val libraryEntry = getSingleLibraryOrderEntry(ModuleRootManager.getInstance(module))
     assertThat(libraryEntry.library).isEqualTo(a)
     assertThat(libraryEntry.libraryName).isEqualTo("b")
@@ -302,7 +307,7 @@ abstract class LibrariesFromLibraryTableInRootModelTestCase {
     model.addInvalidLibrary("bar", libraryTable.tableLevel)
     commitModifiableRootModel(model)
 
-    projectModel.renameLibrary(library, "bar")
+    projectFixture.get().renameLibrary(library, "bar")
 
     val libraryEntry = getSingleLibraryOrderEntry(ModuleRootManager.getInstance(module))
     assertThat(libraryEntry.library).isEqualTo(library)
@@ -391,7 +396,7 @@ abstract class LibrariesFromLibraryTableInRootModelTestCase {
   fun `remove module which refers to library`() {
     val library = createLibrary("foo")
     ModuleRootModificationUtil.addDependency(module, library)
-    projectModel.removeModule(module)
+    projectFixture.get().removeModule(module)
     assertThat(libraryTable.libraries).containsExactly(library)
   }
 }

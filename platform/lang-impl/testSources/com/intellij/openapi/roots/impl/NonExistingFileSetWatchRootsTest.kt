@@ -12,13 +12,16 @@ import com.intellij.openapi.util.EmptyRunnable
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.WatchRoots
 import com.intellij.openapi.vfs.impl.local.LocalFileSystemImpl
+import com.intellij.openapi.vfs.refreshAndFindVirtualDirectory
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.pollAssertionsAsync
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.TimeoutUtil
 import com.intellij.util.indexing.testEntities.IndexableKindFileSetTestContributor
@@ -32,7 +35,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
@@ -45,20 +47,18 @@ import kotlin.time.Duration.Companion.seconds
  */
 @TestApplication
 internal class NonExistingFileSetWatchRootsTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
   /** No watch root covers this directory: the project and its file sets are in another directory. */
-  @JvmField
-  @RegisterExtension
-  val outsideProjectDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val outsideProjectDirFixture = vfsDeletedTempPathFixture()
 
-  private val disposable: Disposable get() = projectModel.disposableRule.disposable
+  private val disposable: Disposable get() = disposableFixture.get()
 
   @Test
   fun `a file set root that does not exist yet is watched`(): Unit = timeoutRunBlocking(timeout = 30.seconds) {
-    val rootPath = outsideProjectDir.rootPath.resolve("future").resolve("fileset")
+    val rootPath = outsideProjectDirFixture.get().resolve("future").resolve("fileset")
     addFileSetWithNonExistingRoot(rootPath)
     collectWatchRoots()
 
@@ -70,8 +70,8 @@ internal class NonExistingFileSetWatchRootsTest {
 
   @Test
   fun `a new module file is watched before the first save`(): Unit = timeoutRunBlocking(timeout = 30.seconds) {
-    val moduleFile = outsideProjectDir.rootPath.resolve("main/main.iml")
-    projectModel.createModule("main", outsideProjectDir.rootPath)
+    val moduleFile = outsideProjectDirFixture.get().resolve("main/main.iml")
+    projectFixture.get().createModule("main", outsideProjectDirFixture.get())
     collectWatchRoots()
 
     readAction {
@@ -89,8 +89,8 @@ internal class NonExistingFileSetWatchRootsTest {
     watcher.startup(null)
     try {
       // The directory is in the VFS already, and it is not watched.
-      val watchedDir = outsideProjectDir.virtualFileRoot
-      val rootPath = outsideProjectDir.rootPath.resolve("future").resolve("fileset")
+      val watchedDir = checkNotNull(outsideProjectDirFixture.get().refreshAndFindVirtualDirectory())
+      val rootPath = outsideProjectDirFixture.get().resolve("future").resolve("fileset")
 
       addFileSetWithNonExistingRoot(rootPath)
       collectWatchRoots()
@@ -122,8 +122,8 @@ internal class NonExistingFileSetWatchRootsTest {
     val watcher = fileSystem.fileWatcher
     watcher.startup(null)
     try {
-      val parent = outsideProjectDir.virtualFileRoot
-      val filePath = outsideProjectDir.rootPath.resolve("file.txt")
+      val parent = checkNotNull(outsideProjectDirFixture.get().refreshAndFindVirtualDirectory())
+      val filePath = outsideProjectDirFixture.get().resolve("file.txt")
       val path = filePath.invariantSeparatorsPathString
       WatchRoots.getInstance().watch(filePath, false).use {
         pollAssertionsAsync(total = 30.seconds, interval = 200.milliseconds) {
@@ -153,7 +153,7 @@ internal class NonExistingFileSetWatchRootsTest {
   /** Registers a recursive CONTENT file set whose root does not exist: its parent does not exist either. */
   private suspend fun addFileSetWithNonExistingRoot(rootPath: Path) {
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(IndexableKindFileSetTestContributor(), disposable)
-    val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+    val workspaceModel = WorkspaceModel.getInstance(projectFixture.get())
     @Suppress("UsagesOfObsoleteApi")
     val rootUrl = workspaceModel.getVirtualFileUrlManager().fromPath(rootPath.toString())
     workspaceModel.update { storage ->
@@ -163,14 +163,14 @@ internal class NonExistingFileSetWatchRootsTest {
 
   /** Collects the watch roots, as a project open or any other roots change does. */
   private fun collectWatchRoots() {
-    WorkspaceFileIndexEx.getInstance(projectModel.project).initializeBlocking()
+    WorkspaceFileIndexEx.getInstance(projectFixture.get()).initializeBlocking()
     runWriteAction {
-      ProjectRootManagerEx.getInstanceEx(projectModel.project)
+      ProjectRootManagerEx.getInstanceEx(projectFixture.get())
         .makeRootsChange(EmptyRunnable.getInstance(), RootsChangeRescanningInfo.NO_RESCAN_NEEDED)
     }
   }
 
   private fun watchedRootPaths(): Pair<Set<String>, Set<String>> {
-    return (ProjectRootManager.getInstance(projectModel.project) as ProjectRootManagerComponent).watchedRootPaths
+    return (ProjectRootManager.getInstance(projectFixture.get()) as ProjectRootManagerComponent).watchedRootPaths
   }
 }

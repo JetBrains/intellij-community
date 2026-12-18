@@ -5,27 +5,26 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.workspaceModel.ide.registerProjectRoot
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 @Timeout(30)
 internal class ProjectPathPatternPackageSetTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
-  @JvmField
-  @RegisterExtension
-  val tempDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val tempDirFixture = vfsDeletedTempPathFixture()
 
   @Test
   fun `pattern uses the base project directory instead of the content root`(): Unit = timeoutRunBlocking {
@@ -38,15 +37,15 @@ internal class ProjectPathPatternPackageSetTest {
 
   @Test
   fun `file outside the base project directories does not match`(): Unit = timeoutRunBlocking {
-    val file = tempDir.newVirtualFile("outside/src/Foo.kt")
+    val file = tempDirFixture.get().newVirtualFile("outside/src/Foo.kt")
 
     assertFalse(contains(compile("projectPath:**"), file))
   }
 
   @Test
   fun `pattern uses the base directory that contains the file`(): Unit = timeoutRunBlocking {
-    val file = tempDir.newVirtualFile("attached/src/Foo.kt")
-    registerProjectRoot(projectModel.project, file.parent.parent.toNioPath())
+    val file = tempDirFixture.get().newVirtualFile("attached/src/Foo.kt")
+    registerProjectRoot(projectFixture.get(), file.parent.parent.toNioPath())
 
     assertTrue(contains(compile("projectPath:src//*"), file))
   }
@@ -59,11 +58,11 @@ internal class ProjectPathPatternPackageSetTest {
   }
 
   private suspend fun createNestedModuleFile(): VirtualFile {
-    registerProjectRoot(projectModel.project, projectModel.projectRootDir)
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("language-server/analyzer")
-    val module = projectModel.createModule("language-server.analyzer")
+    registerProjectRoot(projectFixture.get(), projectDirFixture.get())
+    val contentRoot = projectDirFixture.get().newVirtualDirectory("language-server/analyzer")
+    val module = projectFixture.get().createModule("language-server.analyzer")
     PsiTestUtil.addContentRoot(module, contentRoot)
-    return projectModel.baseProjectDir.newVirtualFile("language-server/analyzer/src/Foo.kt")
+    return projectDirFixture.get().newVirtualFile("language-server/analyzer/src/Foo.kt")
   }
 
   private fun compile(pattern: String): PackageSetBase {
@@ -71,6 +70,6 @@ internal class ProjectPathPatternPackageSetTest {
   }
 
   private suspend fun contains(packageSet: PackageSetBase, file: VirtualFile): Boolean {
-    return readAction { packageSet.contains(file, projectModel.project, null) }
+    return readAction { packageSet.contains(file, projectFixture.get(), null) }
   }
 }

@@ -9,9 +9,13 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.util.CommonProcessors
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileIndex
 import kotlinx.coroutines.runBlocking
@@ -19,7 +23,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 private const val ENABLED = "ide.analysisignore.file.enabled"
 private const val DEFAULTS = "ide.analysisignore.defaults.enabled"
@@ -27,26 +30,25 @@ private const val MARKER_TEXT = "analysisignore reindex marker"
 
 @TestApplication
 class AnalysisIgnoreReindexTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   @Test
   @RegistryKey(key = ENABLED, value = "true")
   fun `a file excluded from the first scan is indexed after the exclusion is removed`() = runBlocking {
-    val projectRoot = projectModel.baseProjectDir.newVirtualDirectory("projectRoot")
-    val marker = projectModel.baseProjectDir.newVirtualFile("projectRoot/vet/Marker.txt", MARKER_TEXT.toByteArray())
-    val excludeFile = projectModel.baseProjectDir.newVirtualFile("projectRoot/.analysisignore", "vet".toByteArray())
+    val projectRoot = projectDirFixture.get().newVirtualDirectory("projectRoot")
+    val marker = projectDirFixture.get().newVirtualFile("projectRoot/vet/Marker.txt", MARKER_TEXT.toByteArray())
+    val excludeFile = projectDirFixture.get().newVirtualFile("projectRoot/.analysisignore", "vet".toByteArray())
 
     // The first scan of this content finds the file and excludes `vet` before any file below it is indexed.
-    PsiTestUtil.addSourceContentToRoots(projectModel.createModule(), projectRoot)
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    PsiTestUtil.addSourceContentToRoots(projectFixture.get().createModule(), projectRoot)
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get())
     assertFalse(isInContent(marker))
     assertEquals(emptySet<VirtualFile>(), filesWithMarkerText())
 
     writeAction { excludeFile.delete(this) }
-    AnalysisIgnoreService.getInstance(projectModel.project).processNow()
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    AnalysisIgnoreService.getInstance(projectFixture.get()).processNow()
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get())
 
     assertTrue(isInContent(marker))
     assertEquals(setOf(marker), filesWithMarkerText())
@@ -56,21 +58,21 @@ class AnalysisIgnoreReindexTest {
   @Test
   @RegistryKey(key = ENABLED, value = "true")
   fun `a file in a source root excluded from the first scan is indexed after the exclusion is removed`() = runBlocking {
-    val projectRoot = projectModel.baseProjectDir.newVirtualDirectory("projectRoot")
-    val sourceRoot = projectModel.baseProjectDir.newVirtualDirectory("projectRoot/src/main/java")
-    val marker = projectModel.baseProjectDir.newVirtualFile("projectRoot/src/main/java/vet/Marker.txt", MARKER_TEXT.toByteArray())
-    val excludeFile = projectModel.baseProjectDir.newVirtualFile("projectRoot/.analysisignore", "vet".toByteArray())
+    val projectRoot = projectDirFixture.get().newVirtualDirectory("projectRoot")
+    val sourceRoot = projectDirFixture.get().newVirtualDirectory("projectRoot/src/main/java")
+    val marker = projectDirFixture.get().newVirtualFile("projectRoot/src/main/java/vet/Marker.txt", MARKER_TEXT.toByteArray())
+    val excludeFile = projectDirFixture.get().newVirtualFile("projectRoot/.analysisignore", "vet".toByteArray())
 
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     PsiTestUtil.addContentRoot(module, projectRoot)
     PsiTestUtil.addSourceRoot(module, sourceRoot)
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get())
     assertFalse(isInContent(marker))
     assertEquals(emptySet<VirtualFile>(), filesWithMarkerText())
 
     writeAction { excludeFile.delete(this) }
-    AnalysisIgnoreService.getInstance(projectModel.project).processNow()
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    AnalysisIgnoreService.getInstance(projectFixture.get()).processNow()
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get())
 
     assertTrue(isInContent(marker))
     assertEquals(setOf(marker), filesWithMarkerText())
@@ -83,20 +85,20 @@ class AnalysisIgnoreReindexTest {
   @Test
   @RegistryKey(key = ENABLED, value = "true")
   fun `a file in a content root of another module excluded from the first scan is indexed after the exclusion is removed`() = runBlocking {
-    val projectRoot = projectModel.baseProjectDir.newVirtualDirectory("projectRoot")
-    val sourceRoot = projectModel.baseProjectDir.newVirtualDirectory("projectRoot/src/main/java")
-    val marker = projectModel.baseProjectDir.newVirtualFile("projectRoot/src/main/java/vet/Marker.txt", MARKER_TEXT.toByteArray())
-    val excludeFile = projectModel.baseProjectDir.newVirtualFile("projectRoot/.analysisignore", "vet".toByteArray())
+    val projectRoot = projectDirFixture.get().newVirtualDirectory("projectRoot")
+    val sourceRoot = projectDirFixture.get().newVirtualDirectory("projectRoot/src/main/java")
+    val marker = projectDirFixture.get().newVirtualFile("projectRoot/src/main/java/vet/Marker.txt", MARKER_TEXT.toByteArray())
+    val excludeFile = projectDirFixture.get().newVirtualFile("projectRoot/.analysisignore", "vet".toByteArray())
 
-    PsiTestUtil.addContentRoot(projectModel.createModule("root"), projectRoot)
-    PsiTestUtil.addSourceContentToRoots(projectModel.createModule("main"), sourceRoot)
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    PsiTestUtil.addContentRoot(projectFixture.get().createModule("root"), projectRoot)
+    PsiTestUtil.addSourceContentToRoots(projectFixture.get().createModule("main"), sourceRoot)
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get())
     assertFalse(isInContent(marker))
     assertEquals(emptySet<VirtualFile>(), filesWithMarkerText())
 
     writeAction { excludeFile.delete(this) }
-    AnalysisIgnoreService.getInstance(projectModel.project).processNow()
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    AnalysisIgnoreService.getInstance(projectFixture.get()).processNow()
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get())
 
     assertTrue(isInContent(marker))
     assertEquals(setOf(marker), filesWithMarkerText())
@@ -106,33 +108,33 @@ class AnalysisIgnoreReindexTest {
   @RegistryKey(key = ENABLED, value = "true")
   @RegistryKey(key = DEFAULTS, value = "false")
   fun `a file indexed before the exclusion leaves the index and comes back`() = runBlocking {
-    val projectRoot = projectModel.baseProjectDir.newVirtualDirectory("projectRoot")
-    val marker = projectModel.baseProjectDir.newVirtualFile("projectRoot/vet/Marker.txt", MARKER_TEXT.toByteArray())
-    PsiTestUtil.addSourceContentToRoots(projectModel.createModule(), projectRoot)
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    val projectRoot = projectDirFixture.get().newVirtualDirectory("projectRoot")
+    val marker = projectDirFixture.get().newVirtualFile("projectRoot/vet/Marker.txt", MARKER_TEXT.toByteArray())
+    PsiTestUtil.addSourceContentToRoots(projectFixture.get().createModule(), projectRoot)
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get())
     assertEquals(setOf(marker), filesWithMarkerText())
 
-    val excludeFile = projectModel.baseProjectDir.newVirtualFile("projectRoot/.analysisignore", "vet".toByteArray())
-    AnalysisIgnoreService.getInstance(projectModel.project).processNow()
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    val excludeFile = projectDirFixture.get().newVirtualFile("projectRoot/.analysisignore", "vet".toByteArray())
+    AnalysisIgnoreService.getInstance(projectFixture.get()).processNow()
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get())
     assertFalse(isInContent(marker))
     assertEquals(emptySet<VirtualFile>(), filesWithMarkerText())
 
     writeAction { excludeFile.delete(this) }
-    AnalysisIgnoreService.getInstance(projectModel.project).processNow()
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    AnalysisIgnoreService.getInstance(projectFixture.get()).processNow()
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get())
     assertTrue(isInContent(marker))
     assertEquals(setOf(marker), filesWithMarkerText())
   }
 
   private suspend fun isInContent(file: VirtualFile): Boolean = readAction {
-    WorkspaceFileIndex.getInstance(projectModel.project).isInContent(file)
+    WorkspaceFileIndex.getInstance(projectFixture.get()).isInContent(file)
   }
 
   /** The files of the project whose indexed content holds [MARKER_TEXT]. An unindexed file is absent here. */
   private suspend fun filesWithMarkerText(): Set<VirtualFile> = readAction {
     val processor = CommonProcessors.CollectProcessor<VirtualFile>()
-    service<TextSearchService>().processFilesWithText(MARKER_TEXT, processor, GlobalSearchScope.projectScope(projectModel.project))
+    service<TextSearchService>().processFilesWithText(MARKER_TEXT, processor, GlobalSearchScope.projectScope(projectFixture.get()))
     processor.results.toSet()
   }
 }

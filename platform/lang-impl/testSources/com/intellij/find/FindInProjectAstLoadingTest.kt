@@ -11,14 +11,17 @@ import com.intellij.testFramework.IndexingTestUtil.Companion.waitUntilIndexesAre
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.CommonProcessors.CollectProcessor
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.Collections.synchronizedList
 import java.util.concurrent.CancellationException
 
@@ -29,8 +32,8 @@ import java.util.concurrent.CancellationException
  */
 @TestApplication
 class FindInProjectAstLoadingTest {
-  @RegisterExtension
-  private val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   @TestDisposable
   private lateinit var disposable: Disposable
@@ -38,12 +41,12 @@ class FindInProjectAstLoadingTest {
   @Test
   fun `the scan finds usages without loading the AST of the file`(): Unit = runBlocking {
     Registry.get("ast.loading.filter").setValue(true, disposable)
-    val module = projectModel.createModule()
-    val root = projectModel.baseProjectDir.newVirtualDirectory("root")
+    val module = projectFixture.get().createModule()
+    val root = projectDirFixture.get().newVirtualDirectory("root")
     PsiTestUtil.addContentRoot(module, root)
-    val file = projectModel.baseProjectDir.newVirtualFile("root/a.txt", "one needle\ntwo needle\n".toByteArray())
+    val file = projectDirFixture.get().newVirtualFile("root/a.txt", "one needle\ntwo needle\n".toByteArray())
     VfsTestUtil.syncRefresh()
-    waitUntilIndexesAreReady(projectModel.project)
+    waitUntilIndexesAreReady(projectFixture.get())
 
     val usages = synchronizedList<UsageInfo?>(ArrayList())
     val model = FindModel().apply {
@@ -54,25 +57,25 @@ class FindInProjectAstLoadingTest {
       isWithSubdirectories = true
     }
     val presentation = FindInProjectUtil.setupProcessPresentation(false, FindInProjectUtil.setupViewPresentation(false, model))
-    FindInProjectUtil.findUsages(model, projectModel.project, presentation, emptySet(), CollectProcessor(usages))
+    FindInProjectUtil.findUsages(model, projectFixture.get(), presentation, emptySet(), CollectProcessor(usages))
 
     assertThat(usages).hasSize(2)
-    val psiFile = readAction { PsiManager.getInstance(projectModel.project).findFile(file) } as PsiFileImpl
+    val psiFile = readAction { PsiManager.getInstance(projectFixture.get()).findFile(file) } as PsiFileImpl
     assertThat(psiFile.treeElement).describedAs("the AST of the scanned file").isNull()
   }
 
   @Test
   fun `a usage consumer loads the AST of the usage file and of another file`(): Unit = runBlocking {
     Registry.get("ast.loading.filter").setValue(true, disposable)
-    val module = projectModel.createModule()
-    val root = projectModel.baseProjectDir.newVirtualDirectory("root")
+    val module = projectFixture.get().createModule()
+    val root = projectDirFixture.get().newVirtualDirectory("root")
     PsiTestUtil.addContentRoot(module, root)
-    val file = projectModel.baseProjectDir.newVirtualFile("root/a.txt", "one needle\ntwo needle\n".toByteArray())
-    val other = projectModel.baseProjectDir.newVirtualFile("root/b.txt", "no match here\n".toByteArray())
+    val file = projectDirFixture.get().newVirtualFile("root/a.txt", "one needle\ntwo needle\n".toByteArray())
+    val other = projectDirFixture.get().newVirtualFile("root/b.txt", "no match here\n".toByteArray())
     VfsTestUtil.syncRefresh()
-    waitUntilIndexesAreReady(projectModel.project)
+    waitUntilIndexesAreReady(projectFixture.get())
 
-    val psiManager = PsiManager.getInstance(projectModel.project)
+    val psiManager = PsiManager.getInstance(projectFixture.get())
     val usages = synchronizedList<UsageInfo?>(ArrayList())
     val failures = synchronizedList<Throwable>(ArrayList())
     val model = FindModel().apply {
@@ -95,7 +98,7 @@ class FindInProjectAstLoadingTest {
         failures.add(e)
       }
     }
-    FindInProjectUtil.findUsages(model, projectModel.project, presentation, emptySet()) { usage ->
+    FindInProjectUtil.findUsages(model, projectFixture.get(), presentation, emptySet()) { usage ->
       //a reference search resolves the usage in the tree of its file (findElementAt) and may resolve into another file:
       recordFailure { usage.element!!.findElementAt(usage.navigationOffset) }
       recordFailure { psiManager.findFile(other)!!.node }

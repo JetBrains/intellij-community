@@ -24,9 +24,13 @@ import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.util.indexing.roots.IndexableFileScanner
 import com.intellij.util.indexing.roots.IndexableFilesDeduplicateFilter
 import com.intellij.util.indexing.roots.ProjectIndexableFilesIteratorImpl
@@ -49,7 +53,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 private const val ENABLED = "ide.analysisignore.file.enabled"
 
@@ -57,12 +60,11 @@ private const val DEFAULTS = "ide.analysisignore.defaults.enabled"
 
 @TestApplication
 class AnalysisIgnoreTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
-  private val fileIndex get() = WorkspaceFileIndex.getInstance(projectModel.project)
-  private val service get() = AnalysisIgnoreService.getInstance(projectModel.project)
+  private val fileIndex get() = WorkspaceFileIndex.getInstance(projectFixture.get())
+  private val service get() = AnalysisIgnoreService.getInstance(projectFixture.get())
 
   private lateinit var module: Module
   private lateinit var projectRoot: VirtualFile
@@ -71,8 +73,8 @@ class AnalysisIgnoreTest {
 
   @BeforeEach
   fun setUp() {
-    projectRoot = projectModel.baseProjectDir.newVirtualDirectory("projectRoot")
-    module = projectModel.createModule()
+    projectRoot = projectDirFixture.get().newVirtualDirectory("projectRoot")
+    module = projectFixture.get().createModule()
     // A module content root is what makes the tree indexable content, and that is the content that the scanning of a project walks and
     // therefore the content in which AnalysisIgnoreIndexableFileScanner finds a file. Refer to the scanner for the reason that a
     // ProjectRootEntity alone is not enough.
@@ -286,7 +288,7 @@ class AnalysisIgnoreTest {
   @RegistryKey(key = ENABLED, value = "true")
   fun `a pattern excludes a content root of another module of the very same name`() = runBlocking {
     val buildDir = dir("projectRoot/build")
-    PsiTestUtil.addContentRoot(projectModel.createModule("other"), buildDir)
+    PsiTestUtil.addContentRoot(projectFixture.get().createModule("other"), buildDir)
     val excludeFile = writeAnalysisIgnoreFile("projectRoot", "build")
 
     discover(excludeFile)
@@ -425,7 +427,7 @@ class AnalysisIgnoreTest {
   @RegistryKey(key = ENABLED, value = "true")
   fun `a project root below the file is subject to the patterns`() = runBlocking {
     val attachedDir = dir("projectRoot/attached")
-    registerProjectRoot(projectModel.project, urlOf(attachedDir))
+    registerProjectRoot(projectFixture.get(), urlOf(attachedDir))
     val excludeFile = writeAnalysisIgnoreFile("projectRoot", "attached")
 
     discover(excludeFile)
@@ -1012,7 +1014,7 @@ class AnalysisIgnoreTest {
   fun `a project root without a module content root is not scanned`() = runBlocking {
     val attachedRoot = dir("attached")
     dir("attached/out")
-    registerProjectRoot(projectModel.project, urlOf(attachedRoot))
+    registerProjectRoot(projectFixture.get(), urlOf(attachedRoot))
 
     // A ProjectRootEntity registers a CONTENT_NON_INDEXABLE file set, IndexingIteratorsProviderImpl creates no iterator for such a file
     // set, and thus the scanning of the project never hands this directory to a scanner. A .analysisignore file here has no effect. This is
@@ -1041,7 +1043,7 @@ class AnalysisIgnoreTest {
   @Test
   @RegistryKey(key = ENABLED, value = "true")
   fun `the scanner visits the content of the project and nothing else`() {
-    val session = AnalysisIgnoreIndexableFileScanner().startSession(projectModel.project)
+    val session = AnalysisIgnoreIndexableFileScanner().startSession(projectFixture.get())
 
     assertNotNull(session.createVisitor(object : ContentOrigin {}))
     // A library, an SDK or a jar must not exclude anything, and a visitor for such an origin would add the test of the name to every file
@@ -1058,7 +1060,7 @@ class AnalysisIgnoreTest {
   @Test
   @RegistryKey(key = ENABLED, value = "false")
   fun `the scanner creates no visitor while the feature is switched off`() {
-    val session = AnalysisIgnoreIndexableFileScanner().startSession(projectModel.project)
+    val session = AnalysisIgnoreIndexableFileScanner().startSession(projectFixture.get())
 
     // The visitor runs for every file of the project, and thus a switched-off feature must cost nothing at all.
     assertNull(session.createVisitor(object : ContentOrigin {}))
@@ -1269,7 +1271,7 @@ class AnalysisIgnoreTest {
   @Test
   @RegistryKey(key = ENABLED, value = "true")
   fun `renaming a file to the ignore name asks for a read of it`() = runBlocking {
-    val plainFile = projectModel.baseProjectDir.newVirtualFile("projectRoot/notes.txt", "build".toByteArray())
+    val plainFile = projectDirFixture.get().newVirtualFile("projectRoot/notes.txt", "build".toByteArray())
 
     val changes = collectAnalysisIgnoreVfsChanges(
       listOf(VFilePropertyChangeEvent(this@AnalysisIgnoreTest, plainFile, VirtualFile.PROP_NAME, "notes.txt", ANALYSIS_IGNORE_FILE_NAME))
@@ -1406,7 +1408,7 @@ class AnalysisIgnoreTest {
   private suspend fun scanContentOf(root: VirtualFile): List<VirtualFile> = withContext(Dispatchers.IO) {
     val visitors = visitorsOf()
     val visited = ArrayList<VirtualFile>()
-    ProjectIndexableFilesIteratorImpl(root).iterateFiles(projectModel.project, ContentIterator { fileOrDir ->
+    ProjectIndexableFilesIteratorImpl(root).iterateFiles(projectFixture.get(), ContentIterator { fileOrDir ->
       PushedFilePropertiesUpdaterImpl.applyScannersToFile(fileOrDir, visitors)
       visited.add(fileOrDir)
       true
@@ -1416,7 +1418,7 @@ class AnalysisIgnoreTest {
 
   /** The visitors of one session of the scanner, as [com.intellij.util.indexing.UnindexedFilesScanner] builds them for one origin. */
   private fun visitorsOf(): List<IndexableFileScanner.IndexableFileVisitor> {
-    val session = AnalysisIgnoreIndexableFileScanner().startSession(projectModel.project)
+    val session = AnalysisIgnoreIndexableFileScanner().startSession(projectFixture.get())
     return listOfNotNull(session.createVisitor(object : ContentOrigin {}))
   }
 
@@ -1441,7 +1443,7 @@ class AnalysisIgnoreTest {
     for ((baseDir, patterns) in files) {
       storage.addEntity(AnalysisIgnoreEntity(urlOf(baseDir), patterns, AnalysisIgnoreEntitySource))
     }
-    WorkspaceModel.getInstance(projectModel.project).update("Test: the entities of the session before") {
+    WorkspaceModel.getInstance(projectFixture.get()).update("Test: the entities of the session before") {
       it.replaceBySource({ source -> source === AnalysisIgnoreEntitySource }, storage)
     }
   }
@@ -1451,7 +1453,7 @@ class AnalysisIgnoreTest {
    * makes: one `Replaced` change whose two sides name two directories.
    */
   private suspend fun moveContentRoot(from: VirtualFile, to: VirtualFile) {
-    WorkspaceModel.getInstance(projectModel.project).update("Test: a content root moves") { builder ->
+    WorkspaceModel.getInstance(projectFixture.get()).update("Test: a content root moves") { builder ->
       val entity = builder.entities(ContentRootEntity::class.java).first { it.url == urlOf(from) }
       builder.modifyContentRootEntity(entity) { url = urlOf(to) }
     }
@@ -1469,7 +1471,7 @@ class AnalysisIgnoreTest {
    * there is none. Every kind is asked for, and thus EXCLUDED here means out of the index altogether and not out of one kind of it.
    */
   private suspend fun fileInfo(file: VirtualFile, honorExclusion: Boolean = true): WorkspaceFileInternalInfo = readAction {
-    WorkspaceFileIndexEx.getInstance(projectModel.project).getFileInfo(
+    WorkspaceFileIndexEx.getInstance(projectFixture.get()).getFileInfo(
       file,
       honorExclusion = honorExclusion,
       includeContentSets = true,
@@ -1482,11 +1484,11 @@ class AnalysisIgnoreTest {
   }
 
   /** The snapshot of the Workspace Model now. A write builds a new snapshot, and thus the same one says that nothing wrote. */
-  private fun snapshot() = WorkspaceModel.getInstance(projectModel.project).currentSnapshot
+  private fun snapshot() = WorkspaceModel.getInstance(projectFixture.get()).currentSnapshot
 
   /** Returns the patterns of each `.analysisignore` file as its entity holds them, by the directory that holds that file. */
   private suspend fun patternsByFile(): Map<String, List<String>> = readAction {
-    WorkspaceModel.getInstance(projectModel.project).currentSnapshot
+    WorkspaceModel.getInstance(projectFixture.get()).currentSnapshot
       .entities(AnalysisIgnoreEntity::class.java)
       .associate { entity -> entity.baseDir.url to entity.patterns }
   }
@@ -1495,19 +1497,19 @@ class AnalysisIgnoreTest {
   private fun excludedUrlsOfPatterns(): Set<String> = excludedUrls() - excludedUrlsWithoutPatterns
 
   private fun excludedUrls(): Set<String> {
-    val urls = ProjectManagerEx.getInstanceEx().getAllExcludedUrls(projectModel.project)
+    val urls = ProjectManagerEx.getInstanceEx().getAllExcludedUrls(projectFixture.get())
     return urls.filterTo(HashSet()) { VfsUtilCore.isEqualOrAncestor(projectRoot.url, it) }
   }
 
   private fun urlOf(file: VirtualFile): VirtualFileUrl =
-    WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager().getOrCreateFromUrl(file.url)
+    WorkspaceModel.getInstance(projectFixture.get()).getVirtualFileUrlManager().getOrCreateFromUrl(file.url)
 
-  private fun dir(relativePath: String): VirtualFile = projectModel.baseProjectDir.newVirtualDirectory(relativePath)
+  private fun dir(relativePath: String): VirtualFile = projectDirFixture.get().newVirtualDirectory(relativePath)
 
-  private fun file(relativePath: String): VirtualFile = projectModel.baseProjectDir.newVirtualFile(relativePath)
+  private fun file(relativePath: String): VirtualFile = projectDirFixture.get().newVirtualFile(relativePath)
 
   private fun writeAnalysisIgnoreFile(relativeDirPath: String, vararg lines: String): VirtualFile =
-    projectModel.baseProjectDir.newVirtualFile("$relativeDirPath/$ANALYSIS_IGNORE_FILE_NAME", lines.joinToString("\n").toByteArray())
+    projectDirFixture.get().newVirtualFile("$relativeDirPath/$ANALYSIS_IGNORE_FILE_NAME", lines.joinToString("\n").toByteArray())
 
   /** The condition of the index for [lines] in a file of [baseDir], as the contributor builds it. */
   private fun matcherOf(baseDir: VirtualFile, caseSensitive: Boolean, vararg lines: String): AnalysisIgnoreMatcher =

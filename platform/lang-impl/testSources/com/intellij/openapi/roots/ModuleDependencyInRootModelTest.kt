@@ -4,30 +4,33 @@ package com.intellij.openapi.roots
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.roots.impl.RootConfigurationAccessor
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.removeModule
+import com.intellij.testFramework.renameModule
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 class ModuleDependencyInRootModelTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   lateinit var mainModule: Module
 
   @BeforeEach
   fun setUp() {
-    mainModule = projectModel.createModule("main")
+    mainModule = projectFixture.get().createModule("main")
   }
 
   @Test
   fun `add edit remove module dependency`() {
-    val depModule = projectModel.createModule("dep")
+    val depModule = projectFixture.get().createModule("dep")
     run {
       val model = createModifiableModel(mainModule)
       val entry = model.addModuleOrderEntry(depModule)
@@ -78,7 +81,7 @@ class ModuleDependencyInRootModelTest {
 
   @Test
   fun `add same module twice`() {
-    val depModule = projectModel.createModule("dep")
+    val depModule = projectFixture.get().createModule("dep")
     run {
       val model = createModifiableModel(mainModule)
       val entry1 = model.addModuleOrderEntry(depModule)
@@ -105,8 +108,8 @@ class ModuleDependencyInRootModelTest {
 
   @Test
   fun `add multiple dependencies at once`() {
-    val dep1 = projectModel.createModule("dep1")
-    val dep2 = projectModel.createModule("dep2")
+    val dep1 = projectFixture.get().createModule("dep1")
+    val dep2 = projectFixture.get().createModule("dep2")
     val model = createModifiableModel(mainModule)
     model.addModuleEntries(listOf(dep1, dep2), DependencyScope.RUNTIME, true)
     fun checkEntry(entry: ModuleOrderEntry) {
@@ -128,8 +131,8 @@ class ModuleDependencyInRootModelTest {
 
   @Test
   fun `remove module dependency if there are several equal entries`() {
-    val dep1Module = projectModel.createModule("dep1")
-    val dep2Module = projectModel.createModule("dep2")
+    val dep1Module = projectFixture.get().createModule("dep1")
+    val dep2Module = projectFixture.get().createModule("dep2")
     run {
       val model = createModifiableModel(mainModule)
       model.addModuleOrderEntry(dep1Module)
@@ -157,13 +160,13 @@ class ModuleDependencyInRootModelTest {
 
   @Test
   fun `remove referenced module`() {
-    val depModule = projectModel.createModule("dep")
+    val depModule = projectFixture.get().createModule("dep")
     run {
       val model = createModifiableModel(mainModule)
       model.addModuleOrderEntry(depModule)
       commitModifiableRootModel(model)
     }
-    projectModel.removeModule(depModule)
+    projectFixture.get().removeModule(depModule)
 
     run {
       val entry = dropModuleSourceEntry(ModuleRootManager.getInstance(mainModule), 1).single() as ModuleOrderEntry
@@ -171,7 +174,7 @@ class ModuleDependencyInRootModelTest {
       assertThat(entry.moduleName).isEqualTo("dep")
     }
 
-    val newModule = projectModel.createModule("dep")
+    val newModule = projectFixture.get().createModule("dep")
     run {
       val entry = dropModuleSourceEntry(ModuleRootManager.getInstance(mainModule), 1).single() as ModuleOrderEntry
       assertThat(entry.module).isEqualTo(newModule)
@@ -195,7 +198,7 @@ class ModuleDependencyInRootModelTest {
       assertThat(entry.presentableName).isEqualTo("foo")
     }
 
-    val fooModule = projectModel.createModule("foo")
+    val fooModule = projectFixture.get().createModule("foo")
     run {
       val entry = dropModuleSourceEntry(ModuleRootManager.getInstance(mainModule), 1).single() as ModuleOrderEntry
       assertThat(entry.module).isEqualTo(fooModule)
@@ -204,8 +207,8 @@ class ModuleDependencyInRootModelTest {
 
   @Test
   fun `change order`() {
-    val a = projectModel.createModule("a")
-    val b = projectModel.createModule("b")
+    val a = projectFixture.get().createModule("a")
+    val b = projectFixture.get().createModule("b")
     run {
       val model = createModifiableModel(mainModule)
       model.addModuleOrderEntry(a)
@@ -241,9 +244,9 @@ class ModuleDependencyInRootModelTest {
 
   @Test
   fun `rename module`() {
-    val a = projectModel.createModule("a")
+    val a = projectFixture.get().createModule("a")
     ModuleRootModificationUtil.addDependency(mainModule, a)
-    projectModel.renameModule(a, "b")
+    projectFixture.get().renameModule(a, "b")
     val entry = dropModuleSourceEntry(ModuleRootManager.getInstance(mainModule), 1).single() as ModuleOrderEntry
     assertThat(entry.module).isEqualTo(a)
     assertThat(entry.moduleName).isEqualTo("b")
@@ -251,10 +254,10 @@ class ModuleDependencyInRootModelTest {
 
   @Test
   fun `rename module and commit after committing root model`() {
-    val a = projectModel.createModule("a")
+    val a = projectFixture.get().createModule("a")
     val model = createModifiableModel(mainModule)
     model.addModuleOrderEntry(a)
-    val moduleModel = runReadAction { projectModel.moduleManager.getModifiableModel() }
+    val moduleModel = runReadAction { ModuleManager.getInstance(projectFixture.get()).getModifiableModel() }
     moduleModel.renameModule(a, "b")
     val entry = dropModuleSourceEntry(model, 1).single() as ModuleOrderEntry
     assertThat(entry.module).isEqualTo(a)
@@ -271,12 +274,12 @@ class ModuleDependencyInRootModelTest {
 
   @Test
   fun `add invalid module and rename module to that name`() {
-    val module = projectModel.createModule("foo")
+    val module = projectFixture.get().createModule("foo")
     val model = createModifiableModel(mainModule)
     model.addInvalidModuleEntry("bar")
     commitModifiableRootModel(model)
 
-    projectModel.renameModule(module, "bar")
+    projectFixture.get().renameModule(module, "bar")
 
     val moduleEntry = dropModuleSourceEntry(ModuleRootManager.getInstance(mainModule), 1).single() as ModuleOrderEntry
     assertThat(moduleEntry.module).isEqualTo(module)
@@ -284,7 +287,7 @@ class ModuleDependencyInRootModelTest {
 
   @Test
   fun `dispose model without committing`() {
-    val a = projectModel.createModule("a")
+    val a = projectFixture.get().createModule("a")
     val model = createModifiableModel(mainModule)
     val entry = model.addModuleOrderEntry(a)
     assertThat(entry.module).isEqualTo(a)
@@ -294,8 +297,8 @@ class ModuleDependencyInRootModelTest {
 
   @Test
   fun `add not yet committed module`() {
-    val moduleModel = runReadAction { projectModel.moduleManager.getModifiableModel() }
-    val a = projectModel.createModule("a", moduleModel)
+    val moduleModel = runReadAction { ModuleManager.getInstance(projectFixture.get()).getModifiableModel() }
+    val a = projectFixture.get().createModule("a", moduleModel)
     run {
       val model = createModifiableModel(mainModule)
       val entry = model.addModuleOrderEntry(a)
@@ -313,8 +316,8 @@ class ModuleDependencyInRootModelTest {
 
   @Test
   fun `add not yet committed module and do not commit it`() {
-    val moduleModel = runReadAction { projectModel.moduleManager.getModifiableModel() }
-    val a = projectModel.createModule("a", moduleModel)
+    val moduleModel = runReadAction { ModuleManager.getInstance(projectFixture.get()).getModifiableModel() }
+    val a = projectFixture.get().createModule("a", moduleModel)
     run {
       val model = createModifiableModel(mainModule)
       val entry = model.addModuleOrderEntry(a)
@@ -333,8 +336,8 @@ class ModuleDependencyInRootModelTest {
 
   @Test
   fun `add not yet committed module with configuration accessor`() {
-    val moduleModel = runReadAction { projectModel.moduleManager.getModifiableModel() }
-    val a = projectModel.createModule("a", moduleModel)
+    val moduleModel = runReadAction { ModuleManager.getInstance(projectFixture.get()).getModifiableModel() }
+    val a = projectFixture.get().createModule("a", moduleModel)
     run {
       val model = createModifiableModel(mainModule, object : RootConfigurationAccessor() {
         override fun getModule(module: Module?, moduleName: String?): Module? {
@@ -356,9 +359,9 @@ class ModuleDependencyInRootModelTest {
 
   @Test
   fun `edit order entry located after removed entry`() {
-    val foo = projectModel.createModule("foo")
+    val foo = projectFixture.get().createModule("foo")
     ModuleRootModificationUtil.addDependency(mainModule, foo)
-    val bar = projectModel.createModule("bar")
+    val bar = projectFixture.get().createModule("bar")
     ModuleRootModificationUtil.addDependency(mainModule, bar)
     val model = createModifiableModel(mainModule)
     val fooEntry = model.findModuleOrderEntry(foo)!!

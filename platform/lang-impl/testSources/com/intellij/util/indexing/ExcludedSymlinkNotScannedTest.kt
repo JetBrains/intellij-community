@@ -11,43 +11,39 @@ import com.intellij.openapi.vfs.VFileProperty
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileFilter
 import com.intellij.testFramework.IndexingTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 class ExcludedSymlinkNotScannedTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
-  @JvmField
-  @RegisterExtension
-  val externalRootWithSymlinkToData = TempDirectoryExtension()
-
-  @JvmField
-  @RegisterExtension
-  val externalRootWithData = TempDirectoryExtension()
+  private val externalRootWithSymlinkToData = vfsDeletedTempPathFixture()
+  private val externalRootWithData = vfsDeletedTempPathFixture()
 
   @Test
   fun `dirty files scanning must not scan files via excluded symlinks`(): Unit = runBlocking {
     assumeTrue(IoTestUtil.isSymLinkCreationSupported, "Can't create symlinks")
 
-    val project = projectModel.project
-    val module = projectModel.createModule()
+    val project = projectFixture.get()
+    val module = projectFixture.get().createModule()
 
-    val dataFile = externalRootWithData.newVirtualFile("target/data.txt", "data".toByteArray())
+    val dataFile = externalRootWithData.get().newVirtualFile("target/data.txt", "data".toByteArray())
 
-    val dirWithSymlinkToData = externalRootWithSymlinkToData.newVirtualDirectory("target")
+    val dirWithSymlinkToData = externalRootWithSymlinkToData.get().newVirtualDirectory("target")
     createSymlink(dirWithSymlinkToData, "data.txt", dataFile)
 
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("content")
+    val contentRoot = projectDirFixture.get().newVirtualDirectory("content")
     val symlinkToDirWithSymlink = createSymlink(contentRoot, "work", dirWithSymlinkToData)
 
 

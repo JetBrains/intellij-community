@@ -4,24 +4,25 @@ package com.intellij.openapi.roots
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.jps.model.module.UnknownSourceRootType
 import org.jetbrains.jps.model.serialization.JpsModelSerializerExtension
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
 @TestApplication
 class CustomSourceRootTypeTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   @TempDir
   lateinit var tempDirectory: Path
@@ -34,13 +35,13 @@ class CustomSourceRootTypeTest {
   @BeforeEach
   fun setUp() {
     tempDirectory = tempDirectory.toRealPath()
-    module = projectModel.createModule()
+    module = projectFixture.get().createModule()
     JpsModelSerializerExtension.getExtensions()
   }
 
   @Test
   fun `load unload custom source root`() {
-    val srcDir = projectModel.baseProjectDir.newVirtualDirectory("src")
+    val srcDir = projectDirFixture.get().newVirtualDirectory("src")
     runWithRegisteredExtension {
       val model = createModifiableModel(module)
       model.addContentEntry(srcDir).addSourceFolder(srcDir, TestCustomSourceRootType.INSTANCE, TestCustomSourceRootProperties("hello"))
@@ -65,7 +66,7 @@ class CustomSourceRootTypeTest {
   @Test
   fun `edit custom root properties`() {
     TestCustomRootModelSerializerExtension.registerTestCustomSourceRootType(Files.createTempDirectory(tempDirectory, "").toFile(), disposable)
-    val srcDir = projectModel.baseProjectDir.newVirtualDirectory("src")
+    val srcDir = projectDirFixture.get().newVirtualDirectory("src")
     val committed = run {
       val model = createModifiableModel(module)
       model.addContentEntry(srcDir).addSourceFolder(srcDir, TestCustomSourceRootType.INSTANCE, TestCustomSourceRootProperties("foo"))
@@ -97,7 +98,7 @@ class CustomSourceRootTypeTest {
   @Test
   fun `discard changes in custom properties if model is disposed`() {
     TestCustomRootModelSerializerExtension.registerTestCustomSourceRootType(Files.createTempDirectory(tempDirectory, "").toFile(), disposable)
-    val srcDir = projectModel.baseProjectDir.newVirtualDirectory("src")
+    val srcDir = projectDirFixture.get().newVirtualDirectory("src")
     val committed = run {
       val model = createModifiableModel(module)
       model.addContentEntry(srcDir).addSourceFolder(srcDir, TestCustomSourceRootType.INSTANCE, TestCustomSourceRootProperties("foo"))

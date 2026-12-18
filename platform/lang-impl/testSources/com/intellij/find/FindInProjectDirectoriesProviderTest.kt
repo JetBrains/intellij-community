@@ -20,11 +20,16 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.IndexingTestUtil.Companion.waitUntilIndexesAreReady
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.addModuleLevelLibrary
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.CommonProcessors.CollectProcessor
 import com.intellij.util.Processor
@@ -41,7 +46,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.Collections.synchronizedList
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -54,10 +58,10 @@ import java.util.concurrent.atomic.AtomicInteger
 @TestApplication
 @RegistryKey("find.in.files.in.non.indexable.enable", "true")
 class FindInProjectDirectoriesProviderTest {
-  @RegisterExtension
-  private val projectModel: ProjectModelExtension = ProjectModelExtension()
-  private val baseDir get() = projectModel.baseProjectDir
-  private val project get() = projectModel.project
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val baseDir get() = projectDirFixture.get()
+  private val project get() = projectFixture.get()
 
   @TestDisposable
   private lateinit var disposable: Disposable
@@ -117,7 +121,7 @@ class FindInProjectDirectoriesProviderTest {
 
   @Test
   fun `a module search does not ask the provider`(): Unit = runBlocking {
-    val module = projectModel.createModule("a")
+    val module = projectFixture.get().createModule("a")
     val moduleRoot = baseDir.newVirtualDirectory("content")
     baseDir.newVirtualFile("content/module.txt", "module file with zq data".toByteArray())
     PsiTestUtil.addContentRoot(module, moduleRoot)
@@ -133,10 +137,10 @@ class FindInProjectDirectoriesProviderTest {
 
   @Test
   fun `a custom scope that searches in libraries reaches the library files`(): Unit = runBlocking {
-    val module = projectModel.createModule("a")
+    val module = projectFixture.get().createModule("a")
     val libraryRoot = baseDir.newVirtualDirectory("lib")
     baseDir.newVirtualFile("lib/lib.txt", "library file with zq data".toByteArray())
-    projectModel.addModuleLevelLibrary(module, "lib") { it.addRoot(libraryRoot.url, OrderRootType.CLASSES) }
+    module.addModuleLevelLibrary("lib") { it.addRoot(libraryRoot.url, OrderRootType.CLASSES) }
     registerProvider(listOf(firstRoot))
 
     // a pattern without a trigram has no index candidates, so the walk alone decides
@@ -174,7 +178,7 @@ class FindInProjectDirectoriesProviderTest {
 
   @Test
   fun `an excluded root is walked and the excluded subdirectory of another root is skipped`(): Unit = runBlocking {
-    val module = projectModel.createModule("a")
+    val module = projectFixture.get().createModule("a")
     val contentRoot = baseDir.newVirtualDirectory("content")
     val excludedDirectory = baseDir.newVirtualDirectory("content/excluded")
     val bannedRoot = baseDir.newVirtualDirectory("banned")

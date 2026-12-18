@@ -23,10 +23,10 @@ import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.projectImport.ProjectAttachProcessor
 import com.intellij.projectImport.ProjectEntitiesAttacher
-import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.useProjectAsync
 import com.intellij.util.SystemProperties
 import com.intellij.util.indexing.testEntities.TestModuleEntitySource
@@ -36,16 +36,13 @@ import com.intellij.workspaceModel.ide.WsmProjectSettingsEntityUtils
 import com.intellij.workspaceModel.ide.impl.WorkspaceModelCacheImpl
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.name
 
 @TestApplication
 internal class WorkspaceModelCacheAttachProcessorTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirManager = TemporaryDirectoryExtension()
+  private val tempDirFixture = tempPathFixture()
 
   @TestDisposable
   lateinit var testDisposable: Disposable
@@ -61,7 +58,7 @@ internal class WorkspaceModelCacheAttachProcessorTest {
         }
       }
     }, testDisposable)
-    val attachedProjectPath = tempDirManager.newPath("attached_project", refreshVfs = false).also { it.createDirectories() }
+    val attachedProjectPath = tempDirFixture.get().resolve("attached_project").createDirectories()
     val moduleName = "attached_project_module"
     ProjectManagerEx.getInstanceEx().openProjectAsync(attachedProjectPath)!!.useProjectAsync(true) { project ->
       WorkspaceModel.getInstance(project).update("Add a test module") {
@@ -70,7 +67,7 @@ internal class WorkspaceModelCacheAttachProcessorTest {
     }
     assertThat(attachedProjectPath.resolve("attached_project_module.iml")).doesNotExist()
 
-    val newProjectPath = tempDirManager.newPath("new_project", refreshVfs = false).also { it.createDirectories() }
+    val newProjectPath = tempDirFixture.get().resolve("new_project").createDirectories()
     ProjectManagerEx.getInstanceEx().openProjectAsync(newProjectPath)!!.useProjectAsync { newProject ->
       assertThat(attachToProjectAsync(newProject, attachedProjectPath)).isTrue()
       val modules = newProject.workspaceModel.currentSnapshot.entities(ModuleEntity::class.java).toList()
@@ -83,12 +80,12 @@ internal class WorkspaceModelCacheAttachProcessorTest {
   fun `test ProjectRootEntity migration`(): Unit = runBlocking {
     ProjectAttachProcessor.EP_NAME.point.registerExtension(WorkspaceModelCacheAttachProcessor(), testDisposable)
     WorkspaceModelCacheImpl.forceEnableCaching(testDisposable)
-    val attachedProjectPath = tempDirManager.newPath("attached_project", refreshVfs = false).also { it.createDirectories() }
+    val attachedProjectPath = tempDirFixture.get().resolve("attached_project").createDirectories()
     ProjectManagerEx.getInstanceEx().openProjectAsync(attachedProjectPath, OpenProjectTask { projectRootDir = attachedProjectPath })!!.useProjectAsync(true) { project ->
       assertThat(project.workspaceModel.currentSnapshot.entities(ProjectRootEntity::class.java).toList()).hasSize(1)
     }
 
-    val newProjectPath = tempDirManager.newPath("new_project", refreshVfs = false).also { it.createDirectories() }
+    val newProjectPath = tempDirFixture.get().resolve("new_project").createDirectories()
     ProjectManagerEx.getInstanceEx().openProjectAsync(newProjectPath, OpenProjectTask { projectRootDir = newProjectPath })!!.useProjectAsync { newProject ->
       assertThat(attachToProjectAsync(newProject, attachedProjectPath)).isTrue()
       assertThat(newProject.workspaceModel.currentSnapshot.entities(ProjectRootEntity::class.java).toList()).hasSize(2)
@@ -100,7 +97,7 @@ internal class WorkspaceModelCacheAttachProcessorTest {
     registerAttachProcessors()
     val attachedProjectPath = createProjectWithModule("attached_project")
 
-    val newProjectPath = tempDirManager.newPath("new_project", refreshVfs = false).also { it.createDirectories() }
+    val newProjectPath = tempDirFixture.get().resolve("new_project").createDirectories()
     ProjectManagerEx.getInstanceEx().openProjectAsync(newProjectPath, OpenProjectTask { projectRootDir = newProjectPath })!!.useProjectAsync { newProject ->
       val primaryModule = addModule(newProject, newProjectPath)
       assertThat(attachToProjectAsync(newProject, attachedProjectPath)).isTrue()
@@ -114,7 +111,7 @@ internal class WorkspaceModelCacheAttachProcessorTest {
     registerAttachProcessors()
     val attachedProjectPath = createProjectWithModule("attached_project")
 
-    val newProjectPath = tempDirManager.newPath("new_project", refreshVfs = false).also { it.createDirectories() }
+    val newProjectPath = tempDirFixture.get().resolve("new_project").createDirectories()
     ProjectManagerEx.getInstanceEx().openProjectAsync(newProjectPath, OpenProjectTask { projectRootDir = newProjectPath })!!.useProjectAsync { newProject ->
       addModule(newProject, newProjectPath)
       assertThat(attachToProjectAsync(newProject, attachedProjectPath)).isTrue()
@@ -132,7 +129,7 @@ internal class WorkspaceModelCacheAttachProcessorTest {
   fun `test do not duplicate global entities`(): Unit = runBlocking {
     ProjectAttachProcessor.EP_NAME.point.registerExtension(WorkspaceModelCacheAttachProcessor(), testDisposable)
     WorkspaceModelCacheImpl.forceEnableCaching(testDisposable)
-    val attachedProjectPath = tempDirManager.newPath("attached_project", refreshVfs = false).also { it.createDirectories() }
+    val attachedProjectPath = tempDirFixture.get().resolve("attached_project").createDirectories()
     ProjectManagerEx.getInstanceEx().openProjectAsync(attachedProjectPath)!!.useProjectAsync(true) { project ->
       val sdk = SimpleJavaSdkType().createJdk("_other", SystemProperties.getJavaHome())
       writeAction {
@@ -145,7 +142,7 @@ internal class WorkspaceModelCacheAttachProcessorTest {
       }
     }
 
-    val newProjectPath = tempDirManager.newPath("new_project", refreshVfs = false).also { it.createDirectories() }
+    val newProjectPath = tempDirFixture.get().resolve("new_project").createDirectories()
     ProjectManagerEx.getInstanceEx().openProjectAsync(newProjectPath, OpenProjectTask { projectRootDir = newProjectPath })!!
       .useProjectAsync { newProject ->
         newProject.workspaceModel.update("Set project sdk") {
@@ -169,7 +166,7 @@ internal class WorkspaceModelCacheAttachProcessorTest {
    * then closes the project to save its workspace model cache.
    */
   private suspend fun createProjectWithModule(name: String): Path {
-    val projectPath = tempDirManager.newPath(name, refreshVfs = false).also { it.createDirectories() }
+    val projectPath = tempDirFixture.get().resolve(name).createDirectories()
     ProjectManagerEx.getInstanceEx().openProjectAsync(projectPath, OpenProjectTask { projectRootDir = projectPath })!!.useProjectAsync(true) { project ->
       addModule(project, projectPath)
     }

@@ -255,7 +255,6 @@ jvm_library(
         "//platform/vcs-api:vcs",
         "//libraries/oro-matcher",
         "//platform/libraries/cglib",
-        "//libraries/junit4",
         "//platform/platform-impl:ide-impl",
         "//platform/indexing-impl/backend",
         "//platform/welcome-screen-impl:welcomeScreen-impl",
