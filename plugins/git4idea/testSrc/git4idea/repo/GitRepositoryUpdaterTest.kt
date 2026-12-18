@@ -43,13 +43,22 @@ class GitRepositoryUpdaterTest {
     }.map { path ->
       registerRepo(project, path)
     }
-    processChangesOutsideIde()
     val repositories = linked + main
+    val probe = "a.generated-temp-file"
+    for (repo in repositories) repo.root.toNioPath().resolve(probe).writeText("test")
+    processChangesOutsideIde()
+    fun isUntracked(repo: GitRepository): Boolean =
+      repo.untrackedFilesHolder.retrieveUntrackedFilePaths().any { it.path == "${repo.root.path}/$probe" }
     val updates = repositories.associateWith { AtomicInteger() }
-    fun awaitUpdates() = timeoutRunBlocking {
-      for (repo in repositories) repo.untrackedFilesHolder.awaitNotBusy()
+    fun awaitUpdates() {
+      changeListManager.waitUntilRefreshed()
+      timeoutRunBlocking {
+        for (repo in repositories) repo.untrackedFilesHolder.awaitNotBusy()
+      }
     }
+    for (repo in repositories) repo.untrackedFilesHolder.invalidate()
     awaitUpdates()
+    assertThat(repositories.filter(::isUntracked)).containsExactlyElementsOf(repositories)
     val connection = project.messageBus.connect()
     try {
       connection.subscribe(GitRefreshListener.TOPIC, object : GitRefreshListener {
@@ -57,19 +66,40 @@ class GitRepositoryUpdaterTest {
           updates[repository]?.incrementAndGet()
         }
       })
-      for (target in repositories) {
+      for ((index, target) in repositories.withIndex()) {
         updates.values.forEach { it.set(0) }
         val ignore = checkNotNull(target.root.findChild(".gitignore"))
         ignore.toNioPath().writeText("*.generated-temp-file\n")
         VfsUtil.markDirtyAndRefresh(false, false, true, ignore)
         AsyncVfsEventsPostProcessorImpl.waitEventsProcessed()
         awaitUpdates()
+        assertThat(repositories.filter(::isUntracked)).containsExactlyElementsOf(repositories.drop(index + 1))
         assertThat(repositories.filter { updates.getValue(it).get() > 0 }).containsExactly(target)
       }
     }
     finally {
       connection.disconnect()
     }
+  }
+
+  @Test
+  fun `a change to an external gitignore refreshes the repository that uses it`(): Unit = with(context) {
+    val repo = initRepositoryWithRefFormat(usingReftable = false)
+    val excludes = projectNioRoot.resolveSibling(".gitignore")
+    excludes.writeText("")
+    git("config core.excludesFile '${excludes.toString().replace('\\', '/')}'")
+    val ignore = checkNotNull(VfsUtil.findFile(excludes, true))
+    val probe = projectNioRoot.resolve("a.generated-temp-file")
+    probe.writeText("test")
+    processChangesOutsideIde()
+    fun isUntracked() = repo.untrackedFilesHolder.retrieveUntrackedFilePaths().any { it.name == probe.fileName.toString() }
+    assertThat(isUntracked()).isTrue()
+
+    excludes.writeText("*.generated-temp-file\n")
+    VfsUtil.markDirtyAndRefresh(false, false, true, ignore)
+    AsyncVfsEventsPostProcessorImpl.waitEventsProcessed()
+
+    assertThat(isUntracked()).isFalse()
   }
 
   @ParameterizedTest(name = "reftable: {0}")

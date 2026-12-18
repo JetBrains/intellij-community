@@ -190,9 +190,17 @@ internal class GitRepositoryUpdater(
 
   private fun affectsIgnoreRules(event: VFileEvent): Boolean {
     fun isIgnoreFile(path: String): Boolean {
-      if (!path.endsWith("/${GitRepositoryFiles.GITIGNORE}") || !FileUtil.isAncestor(repository.root.path, path, true)) return false
-      val owner = GitRepositoryManager.getInstance(repository.project).getRepositoryForFileQuick(VcsUtil.getFilePath(path, false))
-      return owner == null || owner.root == repository.root
+      if (!path.endsWith("/${GitRepositoryFiles.GITIGNORE}")) return false
+      val root = repository.root
+      if (FileUtil.isAncestor(root.path, path, true)) {
+        val owner = GitRepositoryManager.getInstance(repository.project).getRepositoryForFileQuick(VcsUtil.getFilePath(path, false))
+        if (owner == null || owner.root == root) return true
+      }
+      val excludes = GitProjectConfigurationCache.getInstance(repository.project).readRepositoryConfig(root, "core.excludesFile")
+                     ?: return false
+      val expanded = FileUtil.expandUserHome(excludes)
+      val absolute = if (FileUtil.isAbsolute(expanded)) expanded else "${root.path}/$expanded"
+      return FileUtil.pathsEqual(path, absolute)
     }
 
     return when (event) {
