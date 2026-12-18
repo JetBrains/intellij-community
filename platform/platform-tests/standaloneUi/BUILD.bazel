@@ -2,6 +2,63 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+_STANDALONE_UI_TEST_ENV_INHERIT = [
+    "DISPLAY",
+]
+
+_STANDALONE_UI_TEST_JVM_FLAGS = [
+    "-Djava.awt.headless=false",
+    "-Dintellij.test.standalone=true",
+]
+
+# Each class runs in a fresh JVM. JreHiDpiUtil caches the JRE-HiDPI flag, and SunGraphicsEnvironment reads
+# sun.java2d.uiScale.enabled once per JVM. A shared JVM lets one class fix the flag for the next class, so the
+# classes must not share a JVM. Each target selects one class and keeps the fresh JVM that the class needs.
+jps_test(
+    name = "standaloneUi_java2d_uiscale_enabled_test",
+    env = {
+        "JB_TEST_JUNIT5_FILTERS": "include-classname=com.intellij.ui.scale.standalone.Java2DUiScaleEnabledPropTest",
+    },
+    env_inherit = _STANDALONE_UI_TEST_ENV_INHERIT,
+    jvm_flags = _STANDALONE_UI_TEST_JVM_FLAGS,
+    tags = ["platform-standalone-ui-tests"],
+    runtime_deps = [":standaloneUi_test_lib"],
+)
+
+jps_test(
+    name = "standaloneUi_java2d_uiscale_disabled_test",
+    env = {
+        "JB_TEST_JUNIT5_FILTERS": "include-classname=com.intellij.ui.scale.standalone.Java2DUiScaleDisabledPropTest",
+    },
+    env_inherit = _STANDALONE_UI_TEST_ENV_INHERIT,
+    jvm_flags = _STANDALONE_UI_TEST_JVM_FLAGS,
+    tags = ["platform-standalone-ui-tests"],
+    runtime_deps = [":standaloneUi_test_lib"],
+)
+
+jps_test(
+    name = "standaloneUi_hidpi_test",
+    env = {
+        "JB_TEST_JUNIT5_FILTERS": "include-classname=com.intellij.ui.scale.standalone.HidpiPropTest",
+    },
+    env_inherit = _STANDALONE_UI_TEST_ENV_INHERIT,
+    jvm_flags = _STANDALONE_UI_TEST_JVM_FLAGS,
+    tags = ["platform-standalone-ui-tests"],
+    runtime_deps = [":standaloneUi_test_lib"],
+)
+
+jps_test(
+    name = "standaloneUi_user_scale_test",
+    env = {
+        "JB_TEST_JUNIT5_FILTERS": "include-classname=com.intellij.ui.scale.standalone.UserScalePropTest",
+    },
+    env_inherit = _STANDALONE_UI_TEST_ENV_INHERIT,
+    jvm_flags = _STANDALONE_UI_TEST_JVM_FLAGS,
+    tags = ["platform-standalone-ui-tests"],
+    runtime_deps = [":standaloneUi_test_lib"],
+)
+### skip generation section `test intellij.platform.tests.standaloneUi`
+
 ### auto-generated section `build intellij.platform.tests.standaloneUi` start
 jvm_library(
     name = "standaloneUi_test_lib",
@@ -240,10 +297,3 @@ jps_module(
     target = "standaloneUi_test_lib",
 )
 ### auto-generated section `iml intellij.platform.tests.standaloneUi` end
-
-### auto-generated section `test intellij.platform.tests.standaloneUi` start
-jps_test(
-    name = "standaloneUi_test",
-    runtime_deps = [":standaloneUi_test_lib"],
-)
-### auto-generated section `test intellij.platform.tests.standaloneUi` end

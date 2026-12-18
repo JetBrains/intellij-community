@@ -36,6 +36,7 @@ intellij.platform.ijent.impl.tests.wsl
 intellij.platform.images.build.tests.smoke
 intellij.platform.testFramework.tests.smoke
 intellij.platform.tests.lowLevelPerformance
+intellij.platform.tests.standaloneUi
 intellij.platform.tests.wslPyEnv
 intellij.platform.tests.editorStress
 intellij.platform.tests.eelLocalApi
