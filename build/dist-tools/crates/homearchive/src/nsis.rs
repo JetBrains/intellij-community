@@ -207,15 +207,9 @@ pub fn build_nsis_installer(options: &NsisOptions<'_>) -> Result<()> {
         (None, _) => "echo uninstaller not published".to_owned(),
         (Some(uninstaller_copy), Some((client, sign_config, credentials, _))) => {
             let script = prepare_uninstaller_sign_script(&nsi_conf_dir, client, sign_config, credentials.url.as_deref(), uninstaller_copy)?;
-            format!("'{}' '%1'", script.display())
+            format_uninstaller_sign_cmd(&script, cfg!(windows))
         }
-        (Some(uninstaller_copy), None) => {
-            if cfg!(windows) {
-                format!("COPY /B /Y $\\\"%1$\\\" $\\\"{}$\\\"", uninstaller_copy.display())
-            } else {
-                format!("cp -f '%1' '{}'", uninstaller_copy.display())
-            }
-        }
+        (Some(uninstaller_copy), None) => format_uninstaller_copy_cmd(uninstaller_copy, cfg!(windows)),
     };
 
     let config_nsi = render_config_nsi(&ConfigNsiParams {
@@ -814,6 +808,69 @@ impl Credentials {
     }
 }
 
+fn posix_single_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
+}
+
+fn format_uninstaller_sign_cmd(script: &Path, windows: bool) -> String {
+    if windows {
+        format!("$\\\"{}$\\\" $\\\"%1$\\\"", script.display())
+    } else {
+        format!("{} '%1'", posix_single_quote(&script.display().to_string()))
+    }
+}
+
+fn format_uninstaller_copy_cmd(uninstaller_copy: &Path, windows: bool) -> String {
+    if windows {
+        format!("COPY /B /Y $\\\"%1$\\\" $\\\"{}$\\\"", uninstaller_copy.display())
+    } else {
+        format!("cp -f '%1' {}", posix_single_quote(&uninstaller_copy.display().to_string()))
+    }
+}
+
+fn render_unix_uninstaller_sign_script(
+    nsi_conf_dir: &Path,
+    client: &Path,
+    sign_config: &WindowsSignConfig,
+    server_url: Option<&str>,
+    signed_dir: &Path,
+    uninstaller_copy: &Path,
+) -> String {
+    let conf_uninst = posix_single_quote(&nsi_conf_dir.join("Uninstall.exe").display().to_string());
+    let signed_uninst = posix_single_quote(&signed_dir.join("Uninstall.exe").display().to_string());
+    let copy_path = posix_single_quote(&uninstaller_copy.display().to_string());
+    let client_path = posix_single_quote(&client.display().to_string());
+    let signed_flag = posix_single_quote(&format!("-signed-files-dir={}", signed_dir.display()));
+    let ct_flag = posix_single_quote(&format!("-denoted-content-type={}", sign_config.content_type));
+
+    let mut args = vec![client_path, "'-log-format=text'".to_owned()];
+    if let Some(url) = server_url {
+        args.push(posix_single_quote(&format!("-server-url={url}")));
+    }
+    if !sign_config.extensions.is_empty() {
+        let joined = sign_config
+            .extensions
+            .iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        args.push(posix_single_quote(&format!("-extensions={joined}")));
+    }
+    args.push(ct_flag);
+    args.push(signed_flag);
+    args.push(conf_uninst.clone());
+
+    format!(
+        "#!/bin/sh\n\
+set -eu\n\
+mv -f \"$1\" {conf_uninst}\n\
+{}\n\
+cp -f {signed_uninst} {copy_path}\n\
+mv -f {signed_uninst} \"$1\"\n",
+        args.join(" "),
+    )
+}
+
 fn prepare_uninstaller_sign_script(
     nsi_conf_dir: &Path,
     client: &Path,
@@ -823,18 +880,6 @@ fn prepare_uninstaller_sign_script(
 ) -> Result<PathBuf> {
     let signed_dir = nsi_conf_dir.join("_signed");
     fs::create_dir_all(&signed_dir)?;
-    let extensions_flag = if sign_config.extensions.is_empty() {
-        String::new()
-    } else {
-        let joined = sign_config
-            .extensions
-            .iter()
-            .map(|(k, v)| format!("{k}={v}"))
-            .collect::<Vec<_>>()
-            .join(",");
-        format!(" -extensions={joined}")
-    };
-    let server_flag = server_url.map_or_else(String::new, |url| format!(" -server-url={url}"));
 
     let script_path = nsi_conf_dir.join(if cfg!(windows) {
         "sign-uninstaller.cmd"
@@ -842,6 +887,18 @@ fn prepare_uninstaller_sign_script(
         "sign-uninstaller.sh"
     });
     let content = if cfg!(windows) {
+        let extensions_flag = if sign_config.extensions.is_empty() {
+            String::new()
+        } else {
+            let joined = sign_config
+                .extensions
+                .iter()
+                .map(|(k, v)| format!("{k}={v}"))
+                .collect::<Vec<_>>()
+                .join(",");
+            format!(" -extensions={joined}")
+        };
+        let server_flag = server_url.map_or_else(String::new, |url| format!(" -server-url={url}"));
         format!(
             "@ECHO OFF\r\n\
 MOVE /Y \"%1\" \"{conf}\\Uninstall.exe\"\r\n\
@@ -856,19 +913,7 @@ MOVE /Y \"{signed}\\Uninstall.exe\" \"%1\"\r\n",
             copy = uninstaller_copy.display(),
         )
     } else {
-        format!(
-            "#!/bin/sh\n\
-set -eu\n\
-mv -f \"$1\" \"{conf}/Uninstall.exe\"\n\
-\"{client}\" -log-format=text{server_flag}{extensions_flag} -denoted-content-type={ct} -signed-files-dir=\"{signed}\" \"{conf}/Uninstall.exe\"\n\
-cp -f \"{signed}/Uninstall.exe\" \"{copy}\"\n\
-mv -f \"{signed}/Uninstall.exe\" \"$1\"\n",
-            conf = nsi_conf_dir.display(),
-            client = client.display(),
-            ct = sign_config.content_type,
-            signed = signed_dir.display(),
-            copy = uninstaller_copy.display(),
-        )
+        render_unix_uninstaller_sign_script(nsi_conf_dir, client, sign_config, server_url, &signed_dir, uninstaller_copy)
     };
     fs::write(&script_path, content).with_context(|| format!("cannot write {}", script_path.display()))?;
     #[cfg(unix)]

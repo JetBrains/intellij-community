@@ -431,3 +431,108 @@ printf '{"launch":[]}' > product-info.json
     let outcome = check_nsis_zip(&fake_exe, &zip, Some(&fake_7z), false).unwrap();
     assert_eq!(outcome, CheckNsisZipOutcome::Checked(2));
 }
+
+#[test]
+fn uninstfinalize_command_uses_nsis_windows_quotes_on_windows_and_posix_quotes_on_unix() {
+    use super::{format_uninstaller_copy_cmd, format_uninstaller_sign_cmd};
+
+    let win_script = Path::new(r"C:\work dir\sign-uninstaller.cmd");
+    assert_eq!(
+        format_uninstaller_sign_cmd(win_script, true),
+        r#"$\"C:\work dir\sign-uninstaller.cmd$\" $\"%1$\""#,
+    );
+
+    let unix_script = Path::new("/tmp/it's $dir/sign-uninstaller.sh");
+    assert_eq!(
+        format_uninstaller_sign_cmd(unix_script, false),
+        "'/tmp/it'\\''s $dir/sign-uninstaller.sh' '%1'",
+    );
+
+    let win_copy = Path::new(r"C:\out dir\Uninstall.exe");
+    assert_eq!(
+        format_uninstaller_copy_cmd(win_copy, true),
+        r#"COPY /B /Y $\"%1$\" $\"C:\out dir\Uninstall.exe$\""#,
+    );
+
+    let unix_copy = Path::new("/tmp/o'ut $dir/Uninstall.exe");
+    assert_eq!(
+        format_uninstaller_copy_cmd(unix_copy, false),
+        "cp -f '%1' '/tmp/o'\\''ut $dir/Uninstall.exe'",
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn unix_uninstaller_sign_script_safely_quotes_special_characters() {
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::process::Command;
+
+    use super::{WindowsSignConfig, render_unix_uninstaller_sign_script};
+
+    let temp = testkit::TempDir::new();
+    let tricky_dir = temp.path().join("dir with $VAR `id` 'quote'");
+    let conf_dir = tricky_dir.join("conf");
+    let signed_dir = conf_dir.join("_signed");
+    let out_dir = tricky_dir.join("out");
+    fs::create_dir_all(&signed_dir).unwrap();
+    fs::create_dir_all(&out_dir).unwrap();
+
+    let args_log = temp.path().join("args.log");
+    let fake_client = tricky_dir.join("client 'bin' $X.sh");
+    fs::write(
+        &fake_client,
+        format!(
+            "#!/bin/sh\nset -eu\nprintf '%s\\n' \"$@\" > '{}'\nsigned_dir=\"\"\nfor arg in \"$@\"; do\n  case \"$arg\" in\n    -signed-files-dir=*) signed_dir=\"${{arg#-signed-files-dir=}}\" ;;\n  esac\n  last=\"$arg\"\ndone\nprintf 'SIGNED:' > \"$signed_dir/$(basename \"$last\")\"\ncat \"$last\" >> \"$signed_dir/$(basename \"$last\")\"\n",
+            args_log.display(),
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake_client, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let sign_config = WindowsSignConfig {
+        content_type: "application/x-exe; name=$foo".to_owned(),
+        extensions: vec![
+            ("jsign_replace".to_owned(), "true".to_owned()),
+            ("note".to_owned(), "a $b 'c' d".to_owned()),
+        ],
+    };
+    let uninstaller_copy = out_dir.join("Uninstall 'GO'.exe");
+    let server_url = "https://sign.example.test/api?a=1&b=$2&c='3'";
+    let script_body = render_unix_uninstaller_sign_script(
+        &conf_dir,
+        &fake_client,
+        &sign_config,
+        Some(server_url),
+        &signed_dir,
+        &uninstaller_copy,
+    );
+    assert!(script_body.contains("'-server-url=https://sign.example.test/api?a=1&b=$2&c='\\''3'\\'''"));
+    assert!(script_body.contains("'-denoted-content-type=application/x-exe; name=$foo'"));
+    assert!(script_body.contains("'-extensions=jsign_replace=true,note=a $b '\\''c'\\'' d'"));
+
+    let script_path = conf_dir.join("sign-uninstaller.sh");
+    fs::write(&script_path, script_body).unwrap();
+    fs::set_permissions(&script_path, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let temp_uninst = temp.path().join("tmp uninst $1.exe");
+    fs::write(&temp_uninst, b"RAW-UNINST").unwrap();
+
+    let status = Command::new(&script_path).arg(&temp_uninst).status().unwrap();
+    assert!(status.success(), "sign-uninstaller.sh failed with {status}");
+    assert_eq!(fs::read(&temp_uninst).unwrap(), b"SIGNED:RAW-UNINST");
+    assert_eq!(fs::read(&uninstaller_copy).unwrap(), b"SIGNED:RAW-UNINST");
+
+    let recorded = fs::read_to_string(&args_log).unwrap();
+    let lines: Vec<&str> = recorded.lines().collect();
+    assert_eq!(
+        lines,
+        vec![
+            "-log-format=text",
+            "-server-url=https://sign.example.test/api?a=1&b=$2&c='3'",
+            "-extensions=jsign_replace=true,note=a $b 'c' d",
+            "-denoted-content-type=application/x-exe; name=$foo",
+            &format!("-signed-files-dir={}", signed_dir.display()),
+            &conf_dir.join("Uninstall.exe").display().to_string(),
+        ]
+    );
+}

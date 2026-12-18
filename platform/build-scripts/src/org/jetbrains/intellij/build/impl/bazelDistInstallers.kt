@@ -175,13 +175,21 @@ internal fun bazelExportHome(export: BazelDistExport): Path {
 
 /**
  * Whether [export] still requires a writable staged home on disk before OS artifact assembly.
- * Linux `.tar.gz`, macOS `.mac.zip`, and Windows `.win.zip` + `.exe` (when provided by Bazel) need no staging.
+ * Linux `.tar.gz`, macOS `.mac.zip`, and Windows `.win.zip` + `.exe` (plus any required without-runtime zips)
+ * need no staging when provided by Bazel.
  */
-internal fun needsStagedHome(export: BazelDistExport, skipWindowsExeInstaller: Boolean = false): Boolean {
+internal fun needsStagedHome(
+  export: BazelDistExport,
+  skipWindowsExeInstaller: Boolean = false,
+  needMacWithoutRuntime: Boolean = false,
+  needWindowsWithoutRuntime: Boolean = false,
+): Boolean {
   return when (export.os) {
     OsFamily.LINUX -> false
-    OsFamily.MACOS -> export.macZip == null
-    OsFamily.WINDOWS -> export.windowsZip == null || (!skipWindowsExeInstaller && export.windowsExe == null)
+    OsFamily.MACOS -> export.macZip == null || (needMacWithoutRuntime && export.macZipWithoutRuntime == null)
+    OsFamily.WINDOWS -> export.windowsZip == null ||
+                        (!skipWindowsExeInstaller && export.windowsExe == null) ||
+                        (needWindowsWithoutRuntime && export.windowsZipWithoutRuntime == null)
     else -> true
   }
 }
@@ -312,11 +320,20 @@ private fun prepareExports(inputs: BazelDistInstallerInputs, context: BuildConte
   }
 
   val skipWindowsExeInstaller = context.isStepSkipped(BuildOptions.WINDOWS_EXE_INSTALLER_STEP)
+  val needMacWithoutRuntime = context.macDistributionCustomizer?.buildArtifactWithoutRuntime == true
+  val needWindowsWithoutRuntime = !context.isStepSkipped(BuildOptions.WINDOWS_ZIP_STEP) &&
+                                  context.windowsDistributionCustomizer?.buildZipArchiveWithoutBundledJre == true
   return spanBuilder("stage the homes of the Bazel distribution exports").use {
     taskScope {
       val tasks = exports.map { export ->
         fork("prepare ${bazelDistPlatform(export.os, export.arch)}") {
-          val stagedHome = if (needsStagedHome(export, skipWindowsExeInstaller = skipWindowsExeInstaller)) {
+          val stagedHome = if (needsStagedHome(
+              export = export,
+              skipWindowsExeInstaller = skipWindowsExeInstaller,
+              needMacWithoutRuntime = needMacWithoutRuntime,
+              needWindowsWithoutRuntime = needWindowsWithoutRuntime,
+            )
+          ) {
             val dir = getOsAndArchSpecificDistDirectory(osFamily = export.os, arch = export.arch, libc = export.libc, context = context)
             NioFiles.deleteRecursively(dir)
             runProcess(
@@ -470,6 +487,7 @@ internal fun resolvePublishedPluginZips(repositoryDir: Path, zips: List<Publishe
  * home, see [LinuxDistributionBuilder.publishBazelArchive].
  */
 private fun buildArtifactsFromExports(context: BuildContext, exports: List<PreparedExport>): List<DistributionForOsTaskResult> {
+  val skipWindowsExeInstaller = context.isStepSkipped(BuildOptions.WINDOWS_EXE_INSTALLER_STEP)
   return context.executeStep(spanBuilder("build OS-specific distributions from the Bazel exports"), BuildOptions.OS_SPECIFIC_DISTRIBUTIONS_STEP) {
     val tasks = exports.mapNotNull { prepared ->
       val builder = getOsDistributionBuilder(os = prepared.os, libcImpl = prepared.export.libc, context = context) ?: return@mapNotNull null
@@ -491,16 +509,20 @@ private fun buildArtifactsFromExports(context: BuildContext, exports: List<Prepa
                 bazelMacZip = prepared.export.macZip,
                 bazelMacZipWithoutRuntime = prepared.export.macZipWithoutRuntime,
                 export = prepared.exportHome,
+                stagedHome = prepared.stagedHome,
                 arch = prepared.arch,
                 productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime,
               )
             }
-            builder is WindowsDistributionBuilder && prepared.stagedHome == null -> {
+            builder is WindowsDistributionBuilder &&
+            prepared.export.windowsZip != null &&
+            (skipWindowsExeInstaller || prepared.export.windowsExe != null) -> {
               builder.publishBazelArtifacts(
                 export = prepared.exportHome,
+                stagedHome = prepared.stagedHome,
                 arch = prepared.arch,
                 productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime,
-                bazelZip = checkNotNull(prepared.export.windowsZip) { "The Windows export $prepared has no windowsZip" },
+                bazelZip = prepared.export.windowsZip,
                 bazelZipWithoutRuntime = prepared.export.windowsZipWithoutRuntime,
                 bazelExe = prepared.export.windowsExe,
                 bazelUninstaller = prepared.export.windowsUninstaller,

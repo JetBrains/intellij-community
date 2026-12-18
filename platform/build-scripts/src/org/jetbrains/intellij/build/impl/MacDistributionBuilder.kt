@@ -189,6 +189,7 @@ class MacDistributionBuilder(
     bazelMacZip: Path,
     bazelMacZipWithoutRuntime: Path?,
     export: Path,
+    stagedHome: Path? = null,
     arch: JvmArchitecture,
     productInfoWithoutRuntime: Path,
   ) {
@@ -219,8 +220,14 @@ class MacDistributionBuilder(
           validateProductJson(macZipWithoutRuntime, pathInArchive = "${zipRoot}/${productInfoPathPrefix}", context)
         }
         else {
+          // Never feed the raw Bazel export into stageHomeWithoutRuntime: it contains dev-only root metadata files
+          // (core-classpath.txt, fingerprint.txt) that fail buildMacZip's Contents root check.
+          val sourceHome = stagedHome ?: context.paths.tempDir.resolve("mac.export-clean.${arch.name}").also { cleanExport ->
+            NioFiles.deleteRecursively(cleanExport)
+            copyExportWithoutDevMetadata(export, cleanExport)
+          }
           val stage = context.paths.tempDir.resolve("mac.home-without-runtime.${arch.name}")
-          val stagedWithoutRuntime = stageHomeWithoutRuntime(export, productInfoPath, productInfoWithoutRuntime, stage, context.options.buildDateInSeconds)
+          val stagedWithoutRuntime = stageHomeWithoutRuntime(sourceHome, productInfoPath, productInfoWithoutRuntime, stage, context.options.buildDateInSeconds)
           val compressionLevel = if (publishSitArchive || publishZipOnly) Deflater.DEFAULT_COMPRESSION else Deflater.BEST_SPEED
           buildMacZip(
             this@MacDistributionBuilder, macZipWithoutRuntime, zipRoot, arch, productJsonWithoutRuntime,

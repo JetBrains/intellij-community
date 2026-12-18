@@ -211,6 +211,7 @@ internal class WindowsDistributionBuilder(
    */
   internal fun publishBazelArtifacts(
     export: Path,
+    stagedHome: Path? = null,
     arch: JvmArchitecture,
     productInfoWithoutRuntime: Path,
     bazelZip: Path,
@@ -238,12 +239,24 @@ internal class WindowsDistributionBuilder(
 
       if (customizer.buildZipArchiveWithoutBundledJre && !context.isStepSkipped(BuildOptions.WINDOWS_ZIP_STEP)) {
         val zipNameSuffix = suffix(arch) + customizer.zipArchiveWithoutBundledJreSuffix
-        val preBuiltNoJbr = checkNotNull(bazelZipWithoutRuntime) {
-          "Windows export $export for ${arch.dirName} has no windowsZipWithoutRuntime"
-        }
         fork("publish Windows ${zipNameSuffix}.zip distribution") {
           createChecksumAndGpgSignFiles(context) {
-            publishPreBuiltWinZip(preBuiltNoJbr, productInfoWithoutRuntime, zipNameSuffix, arch)
+            if (bazelZipWithoutRuntime != null) {
+              publishPreBuiltWinZip(bazelZipWithoutRuntime, productInfoWithoutRuntime, zipNameSuffix, arch)
+            }
+            else {
+              val sourceHome = stagedHome ?: context.paths.tempDir.resolve("win.export-clean.${arch.name}").also { cleanExport ->
+                NioFiles.deleteRecursively(cleanExport)
+                copyExportWithoutDevMetadata(export, cleanExport)
+              }
+              val stage = context.paths.tempDir.resolve("win.home-without-runtime${zipNameSuffix}")
+              stageHomeWithoutRuntime(sourceHome, PRODUCT_INFO_FILE_NAME, productInfoWithoutRuntime, stage, context.options.buildDateInSeconds)
+              createBuildWinZipTask(
+                WinContent(directories = listOf(stage), productJsonFile = stage.resolve(PRODUCT_INFO_FILE_NAME)),
+                zipNameSuffix,
+                arch,
+              )
+            }
           }
         }
       }

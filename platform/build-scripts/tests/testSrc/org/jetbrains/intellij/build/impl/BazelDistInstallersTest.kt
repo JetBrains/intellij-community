@@ -63,7 +63,7 @@ class BazelDistInstallersTest {
 
     assertThat(needsStagedHome(linuxExport)).isFalse()
     assertThat(needsStagedHome(macExport)).isTrue()
-    assertThat(needsStagedHome(BazelDistExport(
+    val macWithZip = BazelDistExport(
       os = OsFamily.MACOS,
       arch = JvmArchitecture.aarch64,
       libc = org.jetbrains.intellij.build.MacLibcImpl.DEFAULT,
@@ -72,7 +72,22 @@ class BazelDistInstallersTest {
       content = tempDir.resolve("mac-content.json"),
       productInfoWithoutRuntime = tempDir.resolve("mac-pi.json"),
       macZip = tempDir.resolve("mac.zip"),
-    ))).isFalse()
+    )
+    assertThat(needsStagedHome(macWithZip)).isFalse()
+    assertThat(needsStagedHome(macWithZip, needMacWithoutRuntime = true)).isTrue()
+    val macWithBothZips = BazelDistExport(
+      os = OsFamily.MACOS,
+      arch = JvmArchitecture.aarch64,
+      libc = org.jetbrains.intellij.build.MacLibcImpl.DEFAULT,
+      export = tempDir.resolve("mac.dist"),
+      layout = tempDir.resolve("mac.json"),
+      content = tempDir.resolve("mac-content.json"),
+      productInfoWithoutRuntime = tempDir.resolve("mac-pi.json"),
+      macZip = tempDir.resolve("mac.zip"),
+      macZipWithoutRuntime = tempDir.resolve("mac-no-jdk.zip"),
+    )
+    assertThat(needsStagedHome(macWithBothZips, needMacWithoutRuntime = true)).isFalse()
+
     assertThat(needsStagedHome(windowsExport)).isTrue()
     val windowsWithZip = BazelDistExport(
       os = OsFamily.WINDOWS,
@@ -86,7 +101,8 @@ class BazelDistInstallersTest {
     )
     assertThat(needsStagedHome(windowsWithZip)).isTrue()
     assertThat(needsStagedHome(windowsWithZip, skipWindowsExeInstaller = true)).isFalse()
-    assertThat(needsStagedHome(BazelDistExport(
+    assertThat(needsStagedHome(windowsWithZip, skipWindowsExeInstaller = true, needWindowsWithoutRuntime = true)).isTrue()
+    val windowsWithZipAndExe = BazelDistExport(
       os = OsFamily.WINDOWS,
       arch = JvmArchitecture.x64,
       libc = org.jetbrains.intellij.build.WindowsLibcImpl.DEFAULT,
@@ -97,7 +113,23 @@ class BazelDistInstallersTest {
       windowsZip = tempDir.resolve("win.zip"),
       windowsExe = tempDir.resolve("win.exe"),
       windowsUninstaller = tempDir.resolve("Uninstall.exe"),
-    ))).isFalse()
+    )
+    assertThat(needsStagedHome(windowsWithZipAndExe)).isFalse()
+    assertThat(needsStagedHome(windowsWithZipAndExe, needWindowsWithoutRuntime = true)).isTrue()
+    val windowsWithAllArtifacts = BazelDistExport(
+      os = OsFamily.WINDOWS,
+      arch = JvmArchitecture.x64,
+      libc = org.jetbrains.intellij.build.WindowsLibcImpl.DEFAULT,
+      export = tempDir.resolve("win.dist"),
+      layout = tempDir.resolve("win.json"),
+      content = tempDir.resolve("win-content.json"),
+      productInfoWithoutRuntime = tempDir.resolve("win-pi.json"),
+      windowsZip = tempDir.resolve("win.zip"),
+      windowsZipWithoutRuntime = tempDir.resolve("win-no-jbr.zip"),
+      windowsExe = tempDir.resolve("win.exe"),
+      windowsUninstaller = tempDir.resolve("Uninstall.exe"),
+    )
+    assertThat(needsStagedHome(windowsWithAllArtifacts, needWindowsWithoutRuntime = true)).isFalse()
   }
 
   @Test
@@ -208,9 +240,9 @@ class BazelDistInstallersTest {
         "distTool": "_main/build/dist-tools/bins/dist/dist_opt",
         "artifacts": "_main/build/light_installer_artifacts",
         "exports": [
-          {"platform": "darwin_aarch64", "export": "_main/build/darwin.dist", "launch": "_main/build/light_installer_launch_darwin_aarch64.metadata", "content": "_main/build/darwin.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macZip": "_main/build/darwin.mac.zip"},
+          {"platform": "darwin_aarch64", "export": "_main/build/darwin.dist", "launch": "_main/build/light_installer_launch_darwin_aarch64.metadata", "content": "_main/build/darwin.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macZip": "_main/build/darwin.mac.zip", "macZipWithoutRuntime": "_main/build/darwin-no-jdk.mac.zip"},
           {"platform": "linux_x64", "export": "_main/build/linux.dist", "launch": "_main/build/light_installer_launch_linux_x64.metadata", "content": "_main/build/linux.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz"},
-          {"platform": "windows_x64", "export": "_main/build/win.dist", "launch": "_main/build/light_installer_launch_windows_x64.metadata", "content": "_main/build/win.json", "productInfoWithoutRuntime": "_main/build/win-product-info.json", "windowsZip": "_main/build/win.zip", "windowsExe": "_main/build/win.exe", "windowsUninstaller": "_main/build/win.Uninstall.exe"}
+          {"platform": "windows_x64", "export": "_main/build/win.dist", "launch": "_main/build/light_installer_launch_windows_x64.metadata", "content": "_main/build/win.json", "productInfoWithoutRuntime": "_main/build/win-product-info.json", "windowsZip": "_main/build/win.zip", "windowsZipWithoutRuntime": "_main/build/win-no-jbr.zip", "windowsExe": "_main/build/win.exe", "windowsUninstaller": "_main/build/win.Uninstall.exe"}
         ],
         "publishedPlugins": "_main/build/light_installer_published_plugins"
       }
@@ -223,10 +255,12 @@ class BazelDistInstallersTest {
     assertThat(mac.layout).isEqualTo(runfiles.resolve("_main/build/light_installer_launch_darwin_aarch64.metadata/Contents/local-layout.json"))
     assertThat(mac.linuxArchive).isNull()
     assertThat(mac.macZip).isEqualTo(runfiles.resolve("_main/build/darwin.mac.zip"))
+    assertThat(mac.macZipWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/darwin-no-jdk.mac.zip"))
     assertThat(mac.productInfoWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/darwin-product-info.json"))
     assertThat(linux.layout).isEqualTo(runfiles.resolve("_main/build/light_installer_launch_linux_x64.metadata/local-layout.json"))
     assertThat(linux.linuxArchive).isEqualTo(runfiles.resolve("_main/build/linux.tar.gz"))
     assertThat(win.windowsZip).isEqualTo(runfiles.resolve("_main/build/win.zip"))
+    assertThat(win.windowsZipWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/win-no-jbr.zip"))
     assertThat(win.windowsExe).isEqualTo(runfiles.resolve("_main/build/win.exe"))
     assertThat(win.windowsUninstaller).isEqualTo(runfiles.resolve("_main/build/win.Uninstall.exe"))
     assertThat(inputs.distTool).isEqualTo(runfiles.resolve("_main/build/dist-tools/bins/dist/dist_opt"))

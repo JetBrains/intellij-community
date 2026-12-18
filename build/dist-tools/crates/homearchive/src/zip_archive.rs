@@ -432,8 +432,15 @@ fn write_local_header<W: Write>(writer: &mut W, entry: &CompressedEntry, dos_tim
     let needs_zip64 = compressed_size >= u64::from(u32::MAX) || entry.uncompressed_size >= u64::from(u32::MAX);
     let extra_len: u16 = if needs_zip64 { 20 } else { 0 };
     let version_needed = if needs_zip64 { VERSION_NEEDED_45 } else { VERSION_NEEDED_20 };
-    let comp32 = u32::try_from(compressed_size).unwrap_or(u32::MAX);
-    let uncomp32 = u32::try_from(entry.uncompressed_size).unwrap_or(u32::MAX);
+    // ZIP APPNOTE 4.5.3 requires both LFH size fields to be 0xFFFFFFFF whenever the LFH ZIP64 extra field is present.
+    let (comp32, uncomp32) = if needs_zip64 {
+        (u32::MAX, u32::MAX)
+    } else {
+        (
+            u32::try_from(compressed_size).unwrap_or(u32::MAX),
+            u32::try_from(entry.uncompressed_size).unwrap_or(u32::MAX),
+        )
+    };
 
     let mut header = Vec::with_capacity(30 + name_bytes.len() + usize::from(extra_len));
     header.extend_from_slice(&LOCAL_FILE_HEADER_SIG.to_le_bytes());

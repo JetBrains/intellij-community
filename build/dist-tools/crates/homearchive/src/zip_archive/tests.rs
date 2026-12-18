@@ -193,3 +193,33 @@ fn unix_to_dos_datetime_encodes_known_utc_timestamp() {
     assert_eq!(time, 0);
     assert_eq!(date, (44 << 9) | (1 << 5) | 1);
 }
+
+#[test]
+fn zip64_local_header_sets_both_32bit_sizes_to_sentinel_when_only_uncompressed_overflows() {
+    let uncompressed_size = u64::from(u32::MAX) + 128;
+    let entry = super::CompressedEntry {
+        archive_name: "large.bin".to_owned(),
+        unix_mode: 0o100_644,
+        method: super::METHOD_DEFLATED,
+        crc32: 0xdead_beef,
+        uncompressed_size,
+        compressed_data: vec![1, 2, 3, 4],
+    };
+
+    let mut header = Vec::new();
+    let written = super::write_local_header(&mut header, &entry, 0, 0).unwrap();
+    assert_eq!(written, header.len() as u64);
+
+    let name_len = entry.archive_name.len();
+    assert_eq!(header.len(), 30 + name_len + 20);
+    assert_eq!(u16::from_le_bytes(header[4..6].try_into().unwrap()), super::VERSION_NEEDED_45);
+    assert_eq!(u32::from_le_bytes(header[18..22].try_into().unwrap()), u32::MAX);
+    assert_eq!(u32::from_le_bytes(header[22..26].try_into().unwrap()), u32::MAX);
+    assert_eq!(u16::from_le_bytes(header[28..30].try_into().unwrap()), 20);
+
+    let extra = &header[30 + name_len..];
+    assert_eq!(u16::from_le_bytes(extra[0..2].try_into().unwrap()), super::ZIP64_EXTRA_ID);
+    assert_eq!(u16::from_le_bytes(extra[2..4].try_into().unwrap()), 16);
+    assert_eq!(u64::from_le_bytes(extra[4..12].try_into().unwrap()), uncompressed_size);
+    assert_eq!(u64::from_le_bytes(extra[12..20].try_into().unwrap()), 4);
+}
