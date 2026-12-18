@@ -297,6 +297,7 @@ c:com.intellij.execution.testframework.sm.runner.SMTestProxy
 - collectChildren():java.util.List
 - collectChildren(com.intellij.execution.testframework.Filter):java.util.List
 - dispose():V
+- flush():V
 - getAllTests():java.util.List
 - getChildren():java.util.List
 - getChildren(com.intellij.execution.testframework.Filter):java.util.List

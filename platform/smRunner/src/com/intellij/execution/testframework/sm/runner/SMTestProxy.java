@@ -763,19 +763,36 @@ public class SMTestProxy extends AbstractTestProxy implements Navigatable {
 
   protected void addAfterLastPassed(Printable printable) {
     if (myTreeBuildBeforeStart) {
-      int idx = 0;
-      synchronized (myNestedPrintables) {
-        for (Printable proxy : myNestedPrintables) {
-          if (proxy instanceof SMTestProxy && !((SMTestProxy)proxy).isFinal()) {
-            break;
-          }
-          idx++;
-        }
-      }
-      insert(printable, idx);
+      insert(printable, getFirstNotFinalChildIndex());
     }
     else {
       addLast(printable);
+    }
+  }
+
+  private int getFirstNotFinalChildIndex() {
+    int idx = 0;
+    synchronized (myNestedPrintables) {
+      for (Printable proxy : myNestedPrintables) {
+        if (proxy instanceof SMTestProxy testProxy && !testProxy.isFinal()) break;
+        idx++;
+      }
+    }
+    return idx;
+  }
+
+  /**
+   * Keeps the first child that is not final, and each printable after it, in memory.
+   * The output of this child is not complete.
+   */
+  @Override
+  public void flush() {
+    synchronized (myNestedPrintables) {
+      List<Printable> notFlushed = myNestedPrintables.subList(getFirstNotFinalChildIndex(), myNestedPrintables.size());
+      List<Printable> kept = new ArrayList<>(notFlushed);
+      notFlushed.clear();
+      super.flush();
+      myNestedPrintables.addAll(kept);
     }
   }
 
