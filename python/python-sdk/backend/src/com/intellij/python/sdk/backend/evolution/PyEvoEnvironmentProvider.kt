@@ -121,6 +121,12 @@ class EvoPyProject(
    * its environment is gone.
    */
   val entryKey: PythonInterpreterKey? = null,
+  /**
+   * The Python projects that this project depends on directly, as the snapshot states them: the dependencies that its
+   * `pyproject.toml` declares, or else the project links that the user set. A dependency that is not a Python project is
+   * not in the list.
+   */
+  val dependencies: List<PyProject> = emptyList(),
 ) {
   /**
    * This project's wire identity. See [keyOf].

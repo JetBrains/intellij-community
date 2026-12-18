@@ -35,6 +35,8 @@ import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
+import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
+import kotlinx.coroutines.flow.first
 
 /** Tests the graph that [ModuleHost] reads from the modules of the workspace model. */
 @TestApplication
@@ -78,6 +80,15 @@ internal class ModuleHostSnapshotTest {
     assertThat(app.excludedRoots).containsExactly(pathOf("app/.venv"))
     assertThat(app.dependencies).containsExactly(NodeKey.Module(ModuleId("lib")))
     assertThat(app.interpreter).isNull()
+  }
+
+  @Test
+  fun `the snapshot of the model states the dependencies of a project`(): Unit = timeoutRunBlocking {
+    val snapshot = EvoPyProjectModel.getInstance(projectFixture.get()).snapshotFlow()
+      .first { snapshot -> snapshot.evoPyProjects.any { it.pyProject.name == "app" } }
+
+    val app = snapshot.evoPyProjects.single { it.pyProject.name == "app" }
+    assertThat(app.dependencies.map { it.name }).containsExactly("lib")
   }
 
   @Test

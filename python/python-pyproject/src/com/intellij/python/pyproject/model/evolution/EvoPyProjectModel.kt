@@ -343,8 +343,9 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
     val projectsByKey = graph.projects.associate { node ->
       val reference = node.interpreter
       val entryKey = (reference as? StoredInterpreterReference.Library)?.key
-      val pyProject = read.pyProjects.getValue(node.key)
-      node.key to EvoPyProject(pyProject, reference?.let { registry.find(it) }, entryKey)
+      // The graph allows a dependency that is not one of its projects. Such a dependency is not a Python project.
+      val dependencies = node.dependencies.mapNotNull(read.pyProjects::get)
+      node.key to EvoPyProject(read.pyProjects.getValue(node.key), reference?.let { registry.find(it) }, entryKey, dependencies)
     }
 
     // A project in no workspace is a workspace of one, its own root. The graph answers only a workspace whose root and
