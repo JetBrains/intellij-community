@@ -24,6 +24,7 @@ import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtil
 import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtilCore
 import com.jetbrains.python.codeInsight.dataflow.scope.impl.ScopeImpl
 import com.jetbrains.python.codeInsight.typing.PyTypingTypeProvider
+import com.jetbrains.python.documentation.PythonDocumentationProvider
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.inspections.PyRedeclarationInspection
 import com.jetbrains.python.inspections.PyTypeCheckerInspection
@@ -344,6 +345,104 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
       val targets = runReadActionBlocking { (0 until calls).map { file.findTopLevelAttribute("r$it")!! } }
       assertEquals(1L, perf.probe.work { inferAll(file, targets) }[Counter.TYPE_PARAMETER_FRAGMENT_PARSES], "calls=$calls")
     }
+  }
+
+  /**
+   * The key of the cache of the type parameters of a class holds the type context, but not the stack of the type
+   * aliases that the evaluation runs inside of, so an evaluation under an alias takes the bypass and computes them
+   * again. That is the state of almost every `collectTypeParameters` stack of a loaded editor: of the 1630 such stacks
+   * of the snapshots of PY-94137, 1260 are under `getTypeFromTypeAlias` and 3 are under neither an alias nor a
+   * recursion guard. A gate that queries a class at the top level never reaches the bypass.
+   *
+   * It fails today at one evaluation per level of the chain, and it holds once PY-95169 is fixed.
+   */
+  @Test
+  @TestFor(issues = ["PY-94137", "PY-95169"], classes = [PyTypingTypeProvider::class])
+  fun `a chain of type aliases over one generic class evaluates its type parameters once`() {
+    assertGrowth("type_alias_chain/type parameter evaluations", ALIAS_DEPTHS, PyGrowth.CONSTANT,
+                 PyKnownDefect("PY-95169", PyGrowth.LINEAR)) { depth ->
+      aliasChainWork(depth, SITES)[Counter.TYPE_PARAMETER_EVALUATIONS]
+    }
+  }
+
+  /**
+   * The ceiling on the constant that the gate above cannot see. [assertGrowth] reads the exponent of the growth, so
+   * work that is ten times larger at every depth keeps its shape and stays green; this bound is the one that catches
+   * it. A bypass costs exactly one evaluation, so the chain takes one per level today and the bound holds with no
+   * slack.
+   *
+   * It is not a signal of the fix of PY-95169, because no bypass at all satisfies it too. The gate above is the one
+   * that fails once the evaluations become constant.
+   */
+  @Test
+  @TestFor(issues = ["PY-94137", "PY-95169"], classes = [PyTypingTypeProvider::class])
+  fun `a query under a type alias bypasses the cache at most once per level of the chain`() {
+    val depth = ALIAS_DEPTHS.last()
+    val work = aliasChainWork(depth, SITES)
+    assertExpectation("type_alias_chain/type parameter bypasses",
+                      "a chain of $depth aliases bypasses the cache at most $depth times: " +
+                      "queries=${work[Counter.TYPE_PARAMETER_QUERIES]} " +
+                      "evaluations=${work[Counter.TYPE_PARAMETER_EVALUATIONS]} bypasses=${work[Counter.TYPE_PARAMETER_BYPASSES]}",
+                      work[Counter.TYPE_PARAMETER_BYPASSES] <= depth)
+  }
+
+  @Test
+  @TestFor(issues = ["PY-94137"], classes = [PyTypingTypeProvider::class])
+  fun `the uses of a type alias share the evaluation of the type parameters of its class`() {
+    assertGrowth("type_alias_uses/type parameter evaluations", ALIAS_USE_SIZES, PyGrowth.CONSTANT) { uses ->
+      aliasChainWork(ALIAS_DEPTHS.first(), uses)[Counter.TYPE_PARAMETER_EVALUATIONS]
+    }
+  }
+
+  /**
+   * The gates above count the work of the chain, so they also need to say what the chain means. The pair is the type of
+   * the annotation `r0: A(depth-1)` and the type of the member read through it. `PyType.name` gives the bare class name
+   * of a parameterized type, so the arguments only show through the renderer of the documentation.
+   */
+  @Test
+  fun `a chain of type aliases gives the type of the innermost parameter`() {
+    val names = (1..4).map { depth ->
+      val (file, targets) = configureAliasChain(depth, uses = 1)
+      runReadActionBlocking {
+        val context = TypeEvalContext.codeAnalysis(file.project, file)
+        val annotation = PythonDocumentationProvider.getTypeName(context.getType(file.findTopLevelAttribute("r0")!!), context)
+        val member = PythonDocumentationProvider.getTypeName(context.getType(targets.single()), context)
+        "$depth: $annotation / $member"
+      }
+    }
+    // A0 is C[int], and each further alias wraps the previous one, so the member of an A(n) has the type A(n-1).
+    assertEquals(listOf("1: C[int] / int",
+                        "2: C[C[int]] / C[int]",
+                        "3: C[C[C[int]]] / C[C[int]]",
+                        "4: C[C[C[C[int]]]] / C[C[C[int]]]"), names)
+  }
+
+  private fun aliasChainWork(depth: Int, uses: Int): PyPerfProbe.Work {
+    val (file, targets) = configureAliasChain(depth, uses)
+    return perf.probe.work { inferAll(file, targets) }
+  }
+
+  /**
+   * A generic class `C`, a chain of `N` type aliases over it, and [uses] reads of a member through the last alias.
+   * The returned targets hold the member type, so their evaluation unwinds the whole chain.
+   */
+  private fun configureAliasChain(depth: Int, uses: Int): Pair<PyFile, List<PyTargetExpression>> {
+    val code = buildString {
+      appendLine("""
+        class C[T]:
+            def get(self) -> T: ...
+
+        type A0 = C[int]
+      """.trimIndent())
+      for (i in 1 until depth) appendLine("type A$i = C[A${i - 1}]")
+      appendLine()
+      for (k in 0 until uses) {
+        appendLine("r$k: A${depth - 1} = C()")
+        appendLine("v$k = r$k.get()")
+      }
+    }
+    val file = myFixture.configureByText("alias_chain_${depth}_$uses.py", code) as PyFile
+    return file to runReadActionBlocking { (0 until uses).map { file.findTopLevelAttribute("v$it")!! } }
   }
 
   @PerformanceUnitTest
@@ -840,6 +939,8 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
     val OVERLOAD_SIZES = listOf(10, 20, 40)
     val UNION_SIZES = listOf(10, 20, 40)
     val TYPE_PARAMETER_SIZES = listOf(10, 20, 40)
+    val ALIAS_DEPTHS = listOf(4, 8, 16)
+    val ALIAS_USE_SIZES = listOf(10, 20, 40)
     val NESTED_GLOBALS_SIZES = listOf(25, 50, 100)
     val METHOD_SIZES = listOf(50, 100, 200)
     val MEMBER_SIZES = listOf(100, 200, 400)
