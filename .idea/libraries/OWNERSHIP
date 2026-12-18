@@ -1,0 +1,15 @@
+/kotlinc_incremental_compilation_impl_tests.xml
+/kotlinc_kotlin_build_common_tests.xml
+/kotlinc_kotlin_build_tools_api.xml
+/kotlinc_kotlin_build_tools_api_jps.xml
+/kotlinc_kotlin_build_tools_cri_impl.xml
+/kotlinc_kotlin_build_tools_impl.xml
+/kotlinc_kotlin_compiler_tests.xml
+/kotlinc_kotlin_dist.xml
+/kotlinc_kotlin_gradle_statistics.xml
+/kotlinc_kotlin_jps_plugin_classpath.xml
+/kotlinc_kotlin_jps_plugin_classpath_bootstrap_for_tests.xml
+/kotlinc_kotlin_jps_plugin_tests.xml
+/kotlinc_kotlin_objcexport_header_generator.xml
+/kotlinc_kotlin_swift_export.xml
+owner 'Kotlin Compiler Promotion'
