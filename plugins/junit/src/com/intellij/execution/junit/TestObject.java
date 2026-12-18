@@ -56,6 +56,7 @@ import com.intellij.psi.PsiJavaModule;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiPackage;
+import com.intellij.psi.PsiRequiresStatement;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.GlobalSearchScopesCore;
 import com.intellij.refactoring.listeners.RefactoringElementListener;
@@ -83,18 +84,30 @@ import org.jetbrains.idea.maven.utils.library.RepositoryLibraryProperties;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.module.Configuration;
+import java.lang.module.FindException;
+import java.lang.module.ModuleDescriptor;
+import java.lang.module.ModuleFinder;
+import java.lang.module.ModuleReader;
+import java.lang.module.ModuleReference;
+import java.lang.module.ResolutionException;
+import java.lang.module.ResolvedModule;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
@@ -394,6 +407,15 @@ public abstract class TestObject extends JavaTestFrameworkRunnableState<JUnitCon
     final PathsList targetList = isModularized ? javaParameters.getModulePath() : javaParameters.getClassPath();
     for (int i = additionalDependencies.size() - 1; i >= 0; i--) {
       targetList.addFirst(additionalDependencies.get(i));
+    }
+
+    if (isModularized) {
+      ModuleGraphCompletion completion = new ModuleGraphCompletion(javaParameters, globalSearchScope, psiFacade);
+      for (String path : completion.getModulePathEntries()) {
+        javaParameters.getClassPath().remove(path);
+        javaParameters.getModulePath().add(path);
+      }
+      getOrCreateJigsawOptions(javaParameters).getParametersList().addAll(completion.getJigsawOptions());
     }
   }
 
@@ -772,5 +794,238 @@ public abstract class TestObject extends JavaTestFrameworkRunnableState<JUnitCon
   @Override
   public boolean isDumbAware() {
     return true;
+  }
+
+  /**
+   * The changes that repair the module graph of the test process after a part of the class path went to the module path.
+   * <p>
+   * A qualified export of a module in the graph does not reach a module on the class path.
+   * Such a module goes to the module path and becomes a root module.
+   * <p>
+   * A patched module gives its reads and its opens to the unnamed module only.
+   * The modules of the graph get the same reads and opens.
+   */
+  private static final class ModuleGraphCompletion {
+    private static final String ALL_UNNAMED = "ALL-UNNAMED";
+
+    private final JavaParameters myParameters;
+    private final GlobalSearchScope myScope;
+    private final JavaPsiFacade myPsiFacade;
+    /**
+     * A copy of the parameters that takes the changes.
+     */
+    private final JavaParameters myCompleted = new JavaParameters();
+    private final List<String> myOptions;
+    private final Set<String> myRootModules = new LinkedHashSet<>();
+    private final List<String> myNewRootModules = new ArrayList<>();
+    /**
+     * {@code null} when the resolution fails. The completion then holds no change:
+     * a module that goes to the module path without the reads and the opens breaks more tests than it repairs.
+     */
+    private final @Nullable ModuleGraph myGraph;
+
+    ModuleGraphCompletion(JavaParameters parameters, GlobalSearchScope scope, JavaPsiFacade psiFacade) {
+      myParameters = parameters;
+      myScope = scope;
+      myPsiFacade = psiFacade;
+
+      parameters.getVMParametersList().copyTo(myCompleted.getVMParametersList());
+      myCompleted.getClassPath().addAll(parameters.getClassPath().getPathList());
+      myCompleted.getModulePath().addAll(parameters.getModulePath().getPathList());
+
+      myOptions = getOrCreateJigsawOptions(myCompleted).getParametersList().getList();
+      for (int i = 1; i < myOptions.size(); i++) {
+        if (myOptions.get(i - 1).equals("--add-modules")) {
+          myRootModules.addAll(StringUtil.split(myOptions.get(i), ","));
+        }
+      }
+      myGraph = resolveGraph();
+    }
+
+    /**
+     * @return the class path entries that go to the module path
+     */
+    List<String> getModulePathEntries() {
+      if (myGraph == null) return List.of();
+
+      List<String> entries = new ArrayList<>(myCompleted.getModulePath().getPathList());
+      entries.removeAll(myParameters.getModulePath().getPathList());
+      return entries;
+    }
+
+    /**
+     * @return the Jigsaw options to add
+     */
+    List<String> getJigsawOptions() {
+      if (myGraph == null) return List.of();
+
+      List<String> jigsawOptions = new ArrayList<>();
+      if (!myNewRootModules.isEmpty()) {
+        jigsawOptions.add("--add-modules");
+        jigsawOptions.add(String.join(",", myNewRootModules));
+      }
+      for (int i = 1; i < myOptions.size(); i++) {
+        String option = myOptions.get(i - 1);
+        String value = myOptions.get(i);
+        if (!option.equals("--add-reads") && !option.equals("--add-opens") || !value.endsWith("=" + ALL_UNNAMED)) continue;
+
+        Set<String> targets = new TreeSet<>(myGraph.getModuleNames());
+        targets.remove(value.substring(0, StringUtil.indexOfAny(value, "/=")));
+        String valueForGraph = StringUtil.trimEnd(value, ALL_UNNAMED) + String.join(",", targets);
+        if (!targets.isEmpty() && !myOptions.contains(valueForGraph)) {
+          jigsawOptions.add(option);
+          jigsawOptions.add(valueForGraph);
+        }
+      }
+      return jigsawOptions;
+    }
+
+    private @Nullable ModuleGraph resolveGraph() {
+      while (true) {
+        ModuleGraph graph = ModuleGraph.resolve(myCompleted.getModulePath(), myRootModules);
+        if (graph == null) return null;
+
+        List<String> newRootModules = moveToModulePath(graph.getFriendModules());
+        if (newRootModules.isEmpty()) return graph;
+
+        myNewRootModules.addAll(newRootModules);
+        myRootModules.addAll(newRootModules);
+      }
+    }
+
+    /**
+     * @return the modules that are new on the module path
+     */
+    private List<String> moveToModulePath(Set<String> moduleNames) {
+      PathsList modulePath = myCompleted.getModulePath();
+      List<String> movedModules = new ArrayList<>();
+      ReadAction.runBlocking(() -> DumbModeAccessType.RELIABLE_DATA_ONLY.ignoreDumbMode(() -> {
+        for (String moduleName : moduleNames) {
+          PsiJavaModule module = myPsiFacade.findModule(moduleName, myScope);
+          if (module == null || !findsRequiredModules(module, new HashSet<>())) continue;
+
+          int modulePathSize = modulePath.getPathList().size();
+          JavaParametersUtil.putDependenciesOnModulePath(myCompleted, module, true);
+          if (modulePath.getPathList().size() > modulePathSize) {
+            movedModules.add(moduleName);
+          }
+        }
+      }));
+      return movedModules;
+    }
+
+    /**
+     * The JVM does not start when a module in the module graph requires a module that it does not find.
+     * On the class path, such a module causes no failure.
+     */
+    private boolean findsRequiredModules(PsiJavaModule module, Set<String> visitedModules) {
+      for (PsiRequiresStatement statement : module.getRequires()) {
+        String moduleName = statement.getModuleName();
+        if (moduleName == null || statement.hasModifierProperty(PsiModifier.STATIC) || !visitedModules.add(moduleName)) continue;
+
+        PsiJavaModule requiredModule = myPsiFacade.findModule(moduleName, myScope);
+        if (requiredModule == null || !findsRequiredModules(requiredModule, visitedModules)) return false;
+      }
+      return true;
+    }
+  }
+
+  /**
+   * The modules of a module path that the JVM resolves from the root modules.
+   */
+  private static final class ModuleGraph {
+    private final Map<String, ModuleDescriptor> myModules;
+
+    private ModuleGraph(Map<String, ModuleDescriptor> modules) {
+      myModules = modules;
+    }
+
+    static @Nullable ModuleGraph resolve(PathsList modulePath, Set<String> rootModules) {
+      LenientModuleFinder finder = new LenientModuleFinder(modulePath);
+      try {
+        List<String> foundRootModules = ContainerUtil.filter(rootModules, finder::isOnModulePath);
+        Configuration configuration = Configuration.empty().resolveAndBind(finder, ModuleFinder.of(), foundRootModules);
+
+        Map<String, ModuleDescriptor> modules = new TreeMap<>();
+        for (ResolvedModule module : configuration.modules()) {
+          if (finder.isOnModulePath(module.name())) {
+            modules.put(module.name(), module.reference().descriptor());
+          }
+        }
+        return new ModuleGraph(modules);
+      }
+      catch (FindException | ResolutionException | IllegalArgumentException e) {
+        // IllegalArgumentException: a descriptor can require a module whose name is not a valid name in the Java language.
+        LOG.info(e);
+        return null;
+      }
+    }
+
+    Set<String> getModuleNames() {
+      return myModules.keySet();
+    }
+
+    /**
+     * @return the modules outside the graph that get a qualified export or a qualified opens from a module of the graph
+     */
+    Set<String> getFriendModules() {
+      Set<String> friendModules = new TreeSet<>();
+      for (ModuleDescriptor descriptor : myModules.values()) {
+        descriptor.exports().forEach(exports -> friendModules.addAll(exports.targets()));
+        descriptor.opens().forEach(opens -> friendModules.addAll(opens.targets()));
+      }
+      friendModules.removeAll(myModules.keySet());
+      return friendModules;
+    }
+  }
+
+  /**
+   * Finds each module by name, so that the resolution of the module graph does not stop at a module that is not on the module path.
+   * A module of the IDE runtime stands for the module of the project JDK that has the same name.
+   * Each other module has no content here: only the project JDK holds it, or its descriptor is not readable.
+   */
+  private static final class LenientModuleFinder implements ModuleFinder {
+    private final Map<String, ModuleReference> myModules = new TreeMap<>();
+    private final Map<String, ModuleReference> myModulesWithoutContent = new HashMap<>();
+
+    LenientModuleFinder(PathsList modulePath) {
+      for (String path : modulePath.getPathList()) {
+        try {
+          for (ModuleReference module : ModuleFinder.of(Path.of(path)).findAll()) {
+            myModules.putIfAbsent(module.descriptor().name(), module);
+          }
+        }
+        catch (FindException | InvalidPathException e) {
+          // The IDE runtime does not read a descriptor that has a later class file version.
+          LOG.info(e);
+        }
+      }
+    }
+
+    boolean isOnModulePath(String name) {
+      return myModules.containsKey(name);
+    }
+
+    @Override
+    public Optional<ModuleReference> find(String name) {
+      ModuleReference module = myModules.get(name);
+      if (module != null) return Optional.of(module);
+
+      Optional<ModuleReference> runtimeModule = ModuleFinder.ofSystem().find(name);
+      if (runtimeModule.isPresent()) return runtimeModule;
+
+      return Optional.of(myModulesWithoutContent.computeIfAbsent(name, moduleName ->
+        new ModuleReference(ModuleDescriptor.newModule(moduleName).build(), null) {
+          @Override
+          public ModuleReader open() {
+            throw new UnsupportedOperationException();
+          }
+        }));
+    }
+
+    @Override
+    public Set<ModuleReference> findAll() {
+      return new HashSet<>(myModules.values());
+    }
   }
 }

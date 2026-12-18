@@ -55,6 +55,7 @@ jvm_library(
         "//xml/plugin",
         "//java/manifest",
         "//platform/bazel-runfiles",
+        "//plugins/junit6_rt:junit-v6-rt",
     ],
     deps = [
         # do not sort,

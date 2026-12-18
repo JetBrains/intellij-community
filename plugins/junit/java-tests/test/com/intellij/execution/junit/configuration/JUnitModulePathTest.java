@@ -85,12 +85,19 @@ public class JUnitModulePathTest {
     JavaParameters params4Tests = configuration.getTestObject().createJavaParameters4Tests();
     ParamsGroup moduleOptions = JavaTestFrameworkRunnableState.getJigsawOptions(params4Tests);
     assertNotNull(moduleOptions);
-    // m1 has no 'requires' → getAllRequires is empty → only ALL-UNNAMED opens; launcher added by appendJUnitLauncherClasses
+    // m1 has no 'requires' → getAllRequires is empty → the first opens are only for ALL-UNNAMED;
+    // appendJUnitLauncherClasses adds the launcher, and the reads and the opens for the modules of the launcher graph
     assertEquals("--patch-module m1=" + CompilerModuleExtension.getInstance(module).getCompilerOutputPathForTests().getPath() +
-                          " --add-reads m1=ALL-UNNAMED" +
-                          " --add-opens m1/p=ALL-UNNAMED" +
-                          " --add-modules m1" +
-                          " --add-modules org.junit.platform.launcher", moduleOptions.getParametersList().getParametersString());
+                 " --add-reads m1=ALL-UNNAMED" +
+                 " --add-opens m1/p=ALL-UNNAMED" +
+                 " --add-modules m1" +
+                 " --add-modules org.junit.platform.launcher" +
+                 " --add-reads m1=" + "org.apiguardian.api,org.junit.jupiter.api,org.junit.jupiter.engine," +
+                                "org.junit.platform.commons,org.junit.platform.engine,org.junit.platform.launcher," +
+                                "org.opentest4j" +
+                 " --add-opens m1/p=" + "org.apiguardian.api,org.junit.jupiter.api,org.junit.jupiter.engine," +
+                                "org.junit.platform.commons,org.junit.platform.engine,org.junit.platform.launcher," +
+                                "org.opentest4j", moduleOptions.getParametersList().getParametersString());
 
     PathsList modulePath = params4Tests.getModulePath();
     //production module output is on the module path
@@ -115,10 +122,16 @@ public class JUnitModulePathTest {
     ParamsGroup moduleOptions = JavaTestFrameworkRunnableState.getJigsawOptions(params4Tests);
     assertNotNull(moduleOptions);
     assertEquals("--patch-module m1=" + CompilerModuleExtension.getInstance(module).getCompilerOutputPathForTests().getPath() +
-                          " --add-reads m1=ALL-UNNAMED" +
-                          " --add-opens m1/p=ALL-UNNAMED" +
-                          " --add-modules m1" +
-                          " --add-modules org.junit.platform.launcher", moduleOptions.getParametersList().getParametersString());
+                 " --add-reads m1=ALL-UNNAMED" +
+                 " --add-opens m1/p=ALL-UNNAMED" +
+                 " --add-modules m1" +
+                 " --add-modules org.junit.platform.launcher" +
+                 " --add-reads m1=" + "org.apiguardian.api,org.junit.jupiter.api,org.junit.jupiter.engine," +
+                                "org.junit.platform.commons,org.junit.platform.engine,org.junit.platform.launcher," +
+                                "org.opentest4j" +
+                 " --add-opens m1/p=" + "org.apiguardian.api,org.junit.jupiter.api,org.junit.jupiter.engine," +
+                                "org.junit.platform.commons,org.junit.platform.engine,org.junit.platform.launcher," +
+                                "org.opentest4j", moduleOptions.getParametersList().getParametersString());
 
     checkLibrariesOnPathList(module, params4Tests.getClassPath());
 
@@ -128,6 +141,29 @@ public class JUnitModulePathTest {
 
     //test output on the classpath
     assertFalse(modulePath.getPathList().contains(getCompilerOutputPath(module, true)), "module path: " + modulePath.getPathsString());
+  }
+
+  @Test
+  public void testModuleInfoInProductionOfLaterJava() throws Exception {
+    Module module = myFixture.createEmptyModule();
+    // the class file version of out/production/module-info.class is later than the version that the IDE runtime reads
+    JUnitConfiguration configuration = setupConfiguration(
+      new JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-engine", "5.5.2"),
+      "modulePath/prodLaterJava", module);
+    JavaParameters params4Tests = configuration.getTestObject().createJavaParameters4Tests();
+    ParamsGroup moduleOptions = JavaTestFrameworkRunnableState.getJigsawOptions(params4Tests);
+    assertNotNull(moduleOptions);
+    assertEquals("--patch-module m1=" + CompilerModuleExtension.getInstance(module).getCompilerOutputPathForTests().getPath() +
+                 " --add-reads m1=ALL-UNNAMED" +
+                 " --add-opens m1/p=ALL-UNNAMED" +
+                 " --add-modules m1" +
+                 " --add-modules org.junit.platform.launcher" +
+                 " --add-reads m1=" + "org.apiguardian.api,org.junit.jupiter.api,org.junit.jupiter.engine," +
+                                "org.junit.platform.commons,org.junit.platform.engine,org.junit.platform.launcher," +
+                                "org.opentest4j" +
+                 " --add-opens m1/p=" + "org.apiguardian.api,org.junit.jupiter.api,org.junit.jupiter.engine," +
+                                "org.junit.platform.commons,org.junit.platform.engine,org.junit.platform.launcher," +
+                                "org.opentest4j", moduleOptions.getParametersList().getParametersString());
   }
 
   private static void checkLibrariesOnPathList(Module module, PathsList classPath) {
