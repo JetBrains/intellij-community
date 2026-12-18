@@ -8,6 +8,8 @@ import com.intellij.openapi.diagnostic.ThrottledLogger;
 import com.intellij.openapi.vfs.newvfs.AttributeInputStream;
 import com.intellij.openapi.vfs.newvfs.AttributeOutputStream;
 import com.intellij.openapi.vfs.newvfs.FileAttribute;
+import com.intellij.platform.util.io.storages.mmapped.MMappedFileStorage.FileRegionAllocatorFactory;
+import com.intellij.platform.util.io.storages.mmapped.MMappedFileStorageFactory;
 import com.intellij.serviceContainer.AlreadyDisposedException;
 import com.intellij.util.Processor;
 import com.intellij.util.io.blobstorage.ByteBufferReader;
@@ -23,6 +25,7 @@ import java.nio.file.Path;
 import java.util.Set;
 import java.util.function.IntPredicate;
 
+import static com.intellij.util.SystemProperties.getBooleanProperty;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 /**
@@ -52,6 +55,14 @@ public final class FSRecords {
 
   /** Not a constant value but just key for a value, because could be changed (see TurbochargedSharedIndexes) */
   public static final String IDE_USE_FS_ROOTS_DATA_LOADER = "idea.fs.roots.data.loader";
+
+  /**
+   * true: VFS storages allocate new pages without explicitly filling them up with zeroes.
+   * It makes VFS creation from scratch much faster, but may end up with sparse file regions, badly behaving on out-of-disk-space.
+   *
+   * @see FileRegionAllocatorFactory
+   */
+  private static final boolean SKIP_FILE_REGION_ZEROING = getBooleanProperty("vfs.storages.skip-file-region-zeroing", false);
 
 
   /**
@@ -112,7 +123,9 @@ public final class FSRecords {
         "Current instance: " + oldImpl
       );
     }
-    FSRecordsImpl _impl = FSRecordsImpl.connect(getCacheDir(), errorHandler);
+    MMappedFileStorageFactory mmappedStorageDefaults = MMappedFileStorageFactory.withDefaults()
+      .pageRegionAllocator(SKIP_FILE_REGION_ZEROING ? FileRegionAllocatorFactory.SPARSE : FileRegionAllocatorFactory.ZERO_FILLING);
+    FSRecordsImpl _impl = FSRecordsImpl.connect(getCacheDir(), errorHandler, mmappedStorageDefaults);
     impl = _impl;
     return _impl;
   }
