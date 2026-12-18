@@ -9,6 +9,7 @@ import com.intellij.modcommand.ModPsiUpdater
 import com.intellij.modcommand.Presentation
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
+import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
 import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.psi.util.startOffset
@@ -50,6 +51,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtCallableReferenceExpression
 import org.jetbrains.kotlin.psi.KtClass
+import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtNamedFunction
@@ -59,6 +61,7 @@ import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.KtThisExpression
 import org.jetbrains.kotlin.psi.psiUtil.allChildren
+import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.containingClass
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 import org.jetbrains.kotlin.psi.psiUtil.getNonStrictParentOfType
@@ -271,7 +274,7 @@ class ReplaceInstanceReceiverWithClassNameFix(
         val operationToken = element.operationTokenNode.psi
         val replacementText = element.allChildren.joinToString("") { child ->
             when (child) {
-                receiver -> elementContext
+                receiver -> elementContext + receiver.commentsText()
                 operationToken -> "."
                 else -> child.text
             }
@@ -281,6 +284,11 @@ class ReplaceInstanceReceiverWithClassNameFix(
             element = element.replaced(replacement),
             callableShortenStrategy = { ShortenStrategy.DO_NOT_SHORTEN },
         )
+    }
+
+    /** Keeps the comments of the replaced receiver, as in `(e /* c */).foo()`. An end-of-line comment ends with a line break. */
+    private fun KtExpression.commentsText(): String = collectDescendantsOfType<PsiComment>().joinToString("") { comment ->
+        if (comment.tokenType == KtTokens.EOL_COMMENT) " ${comment.text}\n" else " ${comment.text}"
     }
 
     override fun getActionPresentation(context: ActionContext, element: KtQualifiedExpression): Presentation =
