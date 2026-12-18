@@ -658,6 +658,7 @@ f:com.intellij.util.text.StringSearcher
 - getPatternLength():I
 - hashCode():I
 - isCaseSensitive():Z
+- isForwardDirection():Z
 - isHandleEscapeSequences():Z
 - isJavaIdentifier():Z
 - processOccurrences(java.lang.CharSequence,java.util.function.IntPredicate):Z
