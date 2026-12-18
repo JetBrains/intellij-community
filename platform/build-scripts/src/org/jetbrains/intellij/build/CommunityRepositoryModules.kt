@@ -7,6 +7,7 @@ import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesDownloader
+import org.jetbrains.intellij.build.dev.ClassicDevRun
 import org.jetbrains.intellij.build.dev.LayoutAsset
 import org.jetbrains.intellij.build.dev.LayoutAssetMapping
 import org.jetbrains.intellij.build.dev.LayoutAssetSource
@@ -907,10 +908,24 @@ private fun copyMavenLibraries(libraries: List<BundledMavenDownloader.MavenLibra
 }
 
 /**
- * The distribution omits the Ant distribution of the Ant plugin. The plugin is a marketplace plugin that no
- * distribution product includes, and it finds `community/lib/ant` itself when it runs from sources.
+ * The Ant distribution in `dist/` of the Ant plugin, matching [copyAnt] and the `ant_distribution` target in
+ * `community/plugins/ant/BUILD.bazel`. The classic dev build skips it because the Ant plugin reads
+ * `community/lib/ant` directly when running from sources.
  */
-private val ANT_DISTRIBUTION_DEV_SPEC: LayoutAssetSpec = LayoutAssetSpec.OMITTED
+private val ANT_DISTRIBUTION_DEV_SPEC: LayoutAssetSpec = LayoutAssetSpec(
+  sources = listOf(
+    LayoutAssetSource.BazelTarget(
+      label = "@lib//:ant_distribution_files",
+      kind = "directory",
+      fileName = "ant",
+      prefix = "ant",
+    ),
+  ),
+  assets = listOf(
+    LayoutAsset(destination = "dist", sources = listOf(0)),
+  ),
+  classicDev = ClassicDevRun.SKIP,
+)
 
 /**
  * Copies the Ant distribution to the `dist` directory of the Ant plugin. The jars keep their names, and the `BUILD.bazel` file is

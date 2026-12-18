@@ -18,6 +18,8 @@ jps_test(
 dist_plugin(
     content_modules = {"intellij.ant.jps": "//plugins/ant/jps-plugin:jps"},
     descriptor = "resources/META-INF/plugin.xml",
+    file_prefixes = {"dist": "ant"},
+    files = {"dist": "@lib//:ant_distribution_files"},
     jars = {"lib/ant.jar": ["intellij.ant"]},
     main_module = "intellij.ant",
     module_jar_paths = {"intellij.ant.jps": "lib/intellij.ant.jps.jar"},

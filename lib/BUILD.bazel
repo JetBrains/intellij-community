@@ -49,6 +49,16 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
+# The full Ant distribution (`ant/` root and `ant/lib/`), used by `ANT_DISTRIBUTION_DEV_SPEC` of `intellij.ant`.
+filegroup(
+    name = "ant_distribution_files",
+    srcs = [
+        ":ant_distribution_root_files",
+        "//ant/lib:ant_distribution_lib_files",
+    ],
+    visibility = ["//visibility:public"],
+)
+
 # The JMH annotation processor. The BUILD generator adds it to `plugins` of a module whose annotation processing
 # profile is enabled and whose dependencies hold jmh-generator-annprocess.
 java_plugin(
