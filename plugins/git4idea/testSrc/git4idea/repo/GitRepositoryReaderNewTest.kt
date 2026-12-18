@@ -4,10 +4,15 @@ package git4idea.repo
 import com.intellij.dvcs.repo.Repository.State
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.eel.channels.EelDelicateApi
+import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.platform.eel.provider.setEelDescriptor
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import git4idea.GitLocalBranch
 import git4idea.branch.GitBranchUtil
+import git4idea.config.GitVersionSpecialty
 import git4idea.test.GitPlatformTestContext
 import git4idea.test.GitScenarios.conflict
 import git4idea.test.addCommit
@@ -227,6 +232,28 @@ abstract class GitRepositoryReaderNewTest(private val usingReftable: Boolean) {
     assertThat(repo.isFresh).isTrue()
     assertThat(repo.currentRevision).isNull()
     assertThat(repo.currentBranch?.name).isEqualTo("master")
+  }
+
+  @Test
+  @OptIn(EelDelicateApi::class)
+  fun `test the Git of the repository root decides on the options when the project has another environment`(): Unit = with(context) {
+    val hasIncludeRootRefs = GitVersionSpecialty.FOR_EACH_REF_SUPPORTS_INCLUDE_ROOT_REFS.existsIn(project)
+    assumeTrue(hasIncludeRootRefs, "Git before 2.45 has no --include-root-refs")
+    makeCommit("file.txt")
+    git("checkout --orphan orphan")
+    project.setEelDescriptor(object : EelDescriptor {
+      override val name: String = "git-test-environment-of-the-project"
+      override val osFamily = LocalEelDescriptor.osFamily
+    })
+
+    try {
+      val state = readState()
+      assertThat(state.currentBranch?.name).describedAs("The Git of the root supports --include-root-refs").isEqualTo("orphan")
+      assertThat(state.localBranches.keys.map { it.name }).describedAs("The command of the reader passes").containsExactly("master")
+    }
+    finally {
+      project.setEelDescriptor(LocalEelDescriptor)
+    }
   }
 
   @Test

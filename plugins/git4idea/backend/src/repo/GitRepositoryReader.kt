@@ -234,7 +234,8 @@ internal class GitRepositoryReader(private val project: Project, private val git
     try {
       val handler = GitLineHandler(project, gitFiles.rootDir, GitCommand.FOR_EACH_REF)
       handler.isEnableInteractiveCallbacks = false // the method might be called in GitRepository constructor
-      val includesRootRefs = GitVersionSpecialty.FOR_EACH_REF_SUPPORTS_INCLUDE_ROOT_REFS.existsIn(project)
+      // The Git executable of the handler runs the command. The host project of a workspace can have another Git executable.
+      val includesRootRefs = GitVersionSpecialty.FOR_EACH_REF_SUPPORTS_INCLUDE_ROOT_REFS.existsIn(project, handler.executable)
       if (includesRootRefs) {
         // A reftable repository keeps CHERRY_PICK_HEAD and REVERT_HEAD in its tables. No files with these names exist.
         // For a detached HEAD, the line of HEAD has the HEAD mark.
