@@ -22,6 +22,7 @@ fn file_entry(path: &str, executable: bool, mode: Option<u32>) -> LocalLayoutFil
     }
 }
 
+#[cfg(unix)]
 fn link_entry(path: &str, target: &str) -> LocalLayoutFile {
     LocalLayoutFile {
         path: path.to_owned(),
@@ -152,15 +153,15 @@ fn macos_zip_preserves_app_root_modes_symlinks_and_without_runtime() {
     #[cfg(unix)]
     std::os::unix::fs::symlink("goland", contents.join("MacOS/goland-link")).unwrap();
 
-    let mut layout_files = vec![
+    let layout_files = vec![
         file_entry("Info.plist", false, Some(0o644)),
         file_entry("MacOS/goland", true, Some(0o755)),
         file_entry("bin/goland.vmoptions", false, Some(0o644)),
         file_entry("jbr/Contents/Home/bin/java", true, Some(0o755)),
         file_entry("Resources/product-info.json", false, Some(0o644)),
+        #[cfg(unix)]
+        link_entry("MacOS/goland-link", "goland"),
     ];
-    #[cfg(unix)]
-    layout_files.push(link_entry("MacOS/goland-link", "goland"));
 
     let layout = temp.path().join("launch/Contents/local-layout.json");
     write_layout(&layout, layout_files, vec![]);
