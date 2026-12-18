@@ -14,7 +14,9 @@ import com.intellij.execution.configurations.RunProfileState;
 import com.intellij.execution.configurations.RuntimeConfigurationError;
 import com.intellij.execution.configurations.RuntimeConfigurationException;
 import com.intellij.execution.runners.ExecutionEnvironment;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.options.SettingsEditor;
+import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.InvalidDataException;
 import com.intellij.openapi.util.JDOMExternalizerUtil;
@@ -87,14 +89,18 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
   /**
    * Gives the configuration the default shell when the template has no interpreter.
    * The Add button of the run configuration dialog calls this method on the EDT, so the lookup shows modal progress.
-   * When the user cancels the progress, the method throws {@link com.intellij.openapi.progress.ProcessCanceledException},
-   * and the dialog adds no configuration.
+   * When the user cancels the progress, the configuration keeps an empty interpreter.
    */
   @Override
   public void onNewConfigurationCreated() {
     super.onNewConfigurationCreated();
-    if (myInterpreterPath.isEmpty()) {
+    if (!myInterpreterPath.isEmpty()) return;
+    try {
       setInterpreterPath(EelNioBridgeServiceKt.asNioPath(ShShellDetection.getDefaultShellPathBlocking(getProject())).toString());
+    }
+    catch (ProcessCanceledException e) {
+      // only the EDT shows the progress, so on another thread the cancel is not from the user
+      if (!ApplicationManager.getApplication().isDispatchThread()) throw e;
     }
   }
 

@@ -8,7 +8,6 @@ import com.intellij.execution.actions.RunConfigurationProducer
 import com.intellij.execution.impl.callNewConfigurationCreated
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.impl.CoreProgressManager
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
@@ -64,15 +63,15 @@ internal class ShRunConfigurationTemplateTest {
   }
 
   @Test
-  fun `a cancel of the progress stops a new configuration at once, also when the lookup does not return`(): Unit = timeoutRunBlocking {
+  fun `a cancel of the progress gives a new configuration an empty interpreter at once, also when the lookup does not return`(): Unit = timeoutRunBlocking {
     val answer = CompletableDeferred<Unit>()
     defaultShell.answer = answer
     try {
-      val creation = async(Dispatchers.EDT) { runCatching { createNewConfiguration() } }
+      val creation = async(Dispatchers.EDT) { createNewConfiguration() }
       defaultShell.called.await()
       CoreProgressManager.getCurrentIndicators().single { it.isModal }.cancel()
 
-      assertThat(creation.await().exceptionOrNull()).isInstanceOf(ProcessCanceledException::class.java)
+      assertThat(creation.await().interpreterPath).isEmpty()
     }
     finally {
       answer.complete(Unit)
