@@ -11030,6 +11030,12 @@ abstract class HighLevelQuickFixTestGenerated {
         }
 
         @Test
+        @TestMetadata("replaceIsCheckWithNullCheckInWhenKeepsCommentAboveBranch.kt")
+        fun testReplaceIsCheckWithNullCheckInWhenKeepsCommentAboveBranch() {
+            runTest("../../../idea/tests/testData/quickfix/expressions/replaceIsCheckWithNullCheckInWhenKeepsCommentAboveBranch.kt")
+        }
+
+        @Test
         @TestMetadata("replaceIsCheckWithNullCheckInWhenWithGuard.kt")
         fun testReplaceIsCheckWithNullCheckInWhenWithGuard() {
             runTest("../../../idea/tests/testData/quickfix/expressions/replaceIsCheckWithNullCheckInWhenWithGuard.kt")

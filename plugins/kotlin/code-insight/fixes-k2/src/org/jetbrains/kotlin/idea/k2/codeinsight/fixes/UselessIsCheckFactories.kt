@@ -4,6 +4,7 @@ package org.jetbrains.kotlin.idea.k2.codeinsight.fixes
 import com.intellij.codeInspection.util.IntentionFamilyName
 import com.intellij.modcommand.ActionContext
 import com.intellij.modcommand.ModPsiUpdater
+import com.intellij.psi.impl.source.PostprocessReformattingAspect
 import org.jetbrains.kotlin.analysis.api.diagnostics.KaSeverity
 import org.jetbrains.kotlin.analysis.api.diagnostics.diagnostics
 import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
@@ -176,8 +177,16 @@ private class ReplaceWhenIsCheckWithNullCheckFix(
         val newExpression = whenExpression.generateExpressionWithoutSubject { condition ->
             condition.generateNullCheckCondition(subject, element)
         }
+        // Without this anchor, a comment above the first branch goes to the copy of the subject in the new condition
+        val openBrace = whenExpression.openBrace
+        val newOpenBrace = (newExpression as? KtWhenExpression)?.openBrace
+        if (openBrace != null && newOpenBrace != null) {
+            commentSaver.elementCreatedByText(newOpenBrace, whenExpression, openBrace.textRangeInParent)
+        }
 
         val result = whenExpression.replace(newExpression)
+        // Format the new `when` before the restore, so that the postponed formatting does not move a restored comment
+        PostprocessReformattingAspect.getInstance(result.project).doPostponedFormatting(result.containingFile.viewProvider)
         commentSaver.restore(result)
     }
 
