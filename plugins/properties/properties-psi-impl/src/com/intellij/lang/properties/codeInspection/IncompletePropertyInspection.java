@@ -161,9 +161,9 @@ public final class IncompletePropertyInspection extends LocalInspectionTool {
         String localeName = locale.getDisplayLanguage();
         if (localeName.isEmpty()) localeName = PropertiesUtil.getSuffix(f);
         PsiFile targetPsiFile = f.getContainingFile();
-        actions.add(ModCommand.psiUpdateStep(targetPsiFile,
+        actions.add(ModCommand.psiUpdateStep(property,
           PropertiesBundle.message("add.missing.translation.quick.fix.name", localeName),
-          (file, updater) -> addPropertyWithTemplate(file, updater, key, value)));
+          (_, updater) -> addPropertyWithTemplate(updater.getWritable(targetPsiFile), updater, key, value)));
       }
 
       if (actions.isEmpty()) return ModCommand.nop();

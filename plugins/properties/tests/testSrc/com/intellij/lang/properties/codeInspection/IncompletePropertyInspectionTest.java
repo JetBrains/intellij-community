@@ -6,9 +6,11 @@ import com.intellij.codeInspection.ex.InspectionProfileImpl;
 import com.intellij.lang.properties.PropertiesImplUtil;
 import com.intellij.lang.properties.psi.PropertiesFile;
 import com.intellij.modcommand.ActionContext;
+import com.intellij.modcommand.ModChooseAction;
 import com.intellij.modcommand.ModCommand;
 import com.intellij.modcommand.ModCommandAction;
 import com.intellij.modcommand.ModCommandExecutor;
+import com.intellij.modcommand.Presentation;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.project.Project;
@@ -29,6 +31,8 @@ import java.util.List;
 
 import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
 import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -122,6 +126,32 @@ public class IncompletePropertyInspectionTest {
     myFixture.configureFromExistingVirtualFile(myFixture.addFileToProject("p.properties", "<caret>key=value\n").getVirtualFile());
 
     assertNotNull(myFixture.findSingleIntention("Add missing translation"));
+  }
+
+  @Test
+  public void testAddMissingTranslationStepsHighlightOnlyTheCurrentFile() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    String longerContent = "other=a value that makes this file longer than the file in the editor\n";
+    myFixture.addFileToProject("p_en.properties", longerContent);
+    myFixture.addFileToProject("p_fr.properties", longerContent);
+    myFixture.configureFromExistingVirtualFile(myFixture.addFileToProject("p.properties", "<caret>key=value\n").getVirtualFile());
+
+    ModCommandAction modAction = myFixture.findSingleIntention("Add missing translation").asModCommandAction();
+    assertNotNull(modAction, "Intention is expected to be a ModCommandAction");
+
+    ActionContext context = ReadAction.computeBlocking(() -> ActionContext.from(myFixture.getEditor(), myFixture.getFile()));
+    ModChooseAction chooser = assertInstanceOf(ModChooseAction.class, ReadAction.computeBlocking(() -> modAction.perform(context)));
+    assertEquals(2, chooser.actions().size());
+
+    int editorTextLength = myFixture.getEditor().getDocument().getTextLength();
+    for (ModCommandAction step : chooser.actions()) {
+      Presentation presentation = ReadAction.computeBlocking(() -> step.getPresentation(context));
+      assertNotNull(presentation);
+      for (Presentation.HighlightRange highlight : presentation.rangesToHighlight()) {
+        assertTrue(highlight.range().getEndOffset() <= editorTextLength,
+                   "The popup puts " + highlight.range() + " on the editor of p.properties, which has " + editorTextLength + " characters");
+      }
+    }
   }
 
   @Test
