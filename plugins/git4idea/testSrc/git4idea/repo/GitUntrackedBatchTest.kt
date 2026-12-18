@@ -37,6 +37,8 @@ internal class GitUntrackedBatchTest {
       VcsUtil.getFilePath(file, false)
     }
     assertThat(paths.sumOf { it.path.length - repo.root.path.length }).isEqualTo(7560)
+    assertThat(untrackedStatusHandler(repo, paths.take(78), withIgnored = false).isLargeCommandLine).isFalse()
+    assertThat(untrackedStatusHandler(repo, paths, withIgnored = false).isLargeCommandLine).isTrue()
     paths.first().ioFile.writeText("new")
     val result = checkNotNull(readUntrackedBatch(repo, paths, withIgnored = false))
     assertThat(result.untracked).containsExactly(paths.first())
@@ -91,7 +93,7 @@ internal class GitUntrackedBatchTest {
       val last = projectNioRoot.resolve("last.txt")
       first.writeText("first")
       last.writeText("last")
-      val count = if (SystemInfo.isMac || SystemInfo.isLinux) 400 else 100
+      val count = if (SystemInfo.isMac || SystemInfo.isLinux) 1600 else 100
       val removed = (1..count).map { projectNioRoot.resolve("removed-$it-" + "x".repeat(80)) }
       val paths = (listOf(first) + removed + listOf(last)).map { VcsUtil.getFilePath(it, false) }
       holder.markPossiblyUntracked(paths)
@@ -164,18 +166,32 @@ internal class GitUntrackedBatchTest {
   }
 
   @Test
+  fun `keep more than 1024 scattered paths when they fit the command budget`(): Unit = with(context.get()) {
+    val repo = initRepositoryWithRefFormat(usingReftable = false)
+    val paths = (1..1025).map { VcsUtil.getFilePath(projectNioRoot.resolve("d$it/file.txt"), false) }
+    val last = paths.last()
+    last.ioFile.parentFile.mkdirs()
+    last.ioFile.writeText("new")
+    assertThat(untrackedStatusHandler(repo, paths, withIgnored = false).isLargeCommandLine).isTrue()
+    val result = checkNotNull(readUntrackedBatch(repo, paths, withIgnored = false))
+    assertThat(result.untracked).containsExactly(last)
+  }
+
+  @Test
   fun `leave full refreshes directories and oversized lists to status`(): Unit = with(context.get()) {
     val repo = initRepositoryWithRefFormat(usingReftable = false)
     fun path(name: String) = VcsUtil.getFilePath(projectNioRoot.resolve(name).toFile(), false)
     val paths = (1..100).map { path("file-$it-" + "a".repeat(80)) }
     val folder = VcsUtil.getFilePath(projectNioRoot.resolve("folder").toFile(), true)
     assertThat(readUntrackedBatch(repo, emptyList(), withIgnored = true)).isNull()
-    assertThat(readUntrackedBatch(repo, paths.take(2), withIgnored = true)).isNull()
+    assertThat(untrackedStatusHandler(repo, paths.take(2), withIgnored = true).isLargeCommandLine).isFalse()
     assertThat(readUntrackedBatch(repo, paths + folder, withIgnored = true)).isNull()
     val sibling = VcsUtil.getFilePath(projectNioRoot.resolveSibling(projectNioRoot.fileName.toString() + "-other").resolve("a"), false)
     assertThat(readUntrackedBatch(repo, paths + sibling, withIgnored = false)).isNull()
-    assertThat(readUntrackedBatch(repo, List(900) { path("file-$it-" + "a".repeat(160)) }, withIgnored = true)).isNull()
-    assertThat(readUntrackedBatch(repo, List(10_000) { path("file-$it") }, withIgnored = true)).isNull()
+    // Fits four Unix batches by character count but overflows in UTF-8.
+    val multibyte = List(3_000) { path("file-$it-" + "я".repeat(90)) }
+    assertThat(readUntrackedBatch(repo, multibyte, withIgnored = false)).isNull()
+    assertThat(readUntrackedBatch(repo, List(10_000) { path("file-$it-" + "x".repeat(60)) }, withIgnored = false)).isNull()
   }
 
   @Test
@@ -188,7 +204,7 @@ internal class GitUntrackedBatchTest {
       val folder = Files.createDirectories(projectNioRoot.resolve("src/generated"))
       val paths = (1..1025).map { VcsUtil.getFilePath(folder.resolve("file-$it.txt"), false) }
       assertThat(untrackedStatusFolder(repo, paths)).isEqualTo(VcsUtil.getFilePath(folder, true))
-      assertThat(untrackedStatusFolder(repo, paths.take(100))).isNull()
+      assertThat(untrackedStatusHandler(repo, paths.take(100), withIgnored = true).isLargeCommandLine).isFalse()
       assertThat(untrackedStatusFolder(repo, paths + VcsUtil.getFilePath(projectNioRoot.resolve("src/other"), false))).isNull()
 
       val extra = folder.resolve("extra.txt")

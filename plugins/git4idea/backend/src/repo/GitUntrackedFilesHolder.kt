@@ -26,6 +26,7 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.platform.vcs.impl.shared.SingleTaskRunner
+import com.intellij.util.execution.ParametersListUtil
 import com.intellij.vcsUtil.VcsFileUtil
 import com.intellij.vcsUtil.VcsUtil
 import git4idea.GitContentRevision
@@ -38,9 +39,10 @@ import git4idea.config.GitVersionSpecialty
 import git4idea.ignore.GitRepositoryIgnoredFilesHolder
 import git4idea.index.LightFileStatus.StatusRecord
 import git4idea.index.NUL
-import git4idea.index.getFileStatus
+import git4idea.index.createStatusHandler
 import git4idea.index.isIgnored
 import git4idea.index.isUntracked
+import git4idea.index.runStatus
 import git4idea.status.GitRefreshListener
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -379,11 +381,7 @@ class GitUntrackedFilesHolder internal constructor(
           is DirtyScope.Files -> dirtyScope.files
         }
         coroutineToIndicator {
-          readUntrackedBatch(repository, dirtyFiles, withIgnored) ?: run {
-            val folder = untrackedStatusFolder(repository, dirtyFiles)
-            if (folder == null) readStatus(dirtyFiles, withIgnored)
-            else readStatus(listOf(folder), withIgnored).copy(folder = folder)
-          }
+          readStatus(dirtyFiles, withIgnored)
         }
       }
     }
@@ -394,7 +392,25 @@ class GitUntrackedFilesHolder internal constructor(
   }
 
   private fun readStatus(files: List<FilePath>, withIgnored: Boolean): GitUntrackedRefreshResult {
-    val statuses = getFileStatus(project, repoRoot, files, withRenames = false, withUntracked = true, withIgnored = withIgnored)
+    val handler = untrackedStatusHandler(repository, files, withIgnored)
+    if (!handler.isLargeCommandLine()) return readStatus(handler)
+
+    // GitUtil.createHandlerWithPaths would discard every path here. Try a narrower query first.
+    // Prefer one scoped status for generated files in the same directory, even if they fit in several batches.
+    val parent = files.firstOrNull()?.parentPath
+    val sameParent = parent != null && files.all { it.parentPath == parent }
+    if (!sameParent) readUntrackedBatch(repository, files, withIgnored)?.let { return it }
+    val folder = untrackedStatusFolder(repository, files)
+    if (folder != null) {
+      val scoped = untrackedStatusHandler(repository, listOf(folder), withIgnored)
+      if (!scoped.isLargeCommandLine()) return readStatus(scoped).copy(folder = folder)
+    }
+    if (sameParent) readUntrackedBatch(repository, files, withIgnored)?.let { return it }
+    return readStatus(untrackedStatusHandler(repository, emptyList(), withIgnored))
+  }
+
+  private fun readStatus(handler: GitLineHandler): GitUntrackedRefreshResult {
+    val statuses = runStatus(handler)
     val untracked = HashSet<FilePath>()
     val ignored = HashSet<FilePath>()
     for (status in statuses) {
@@ -491,42 +507,34 @@ private data class UpdatedValue<T>(val old: T, val new: T)
 
 // Git 2.27 can also match .gitignore when the pathspec is just ".git".
 private const val ROOT_ANCHOR = ".git/HEAD"
-// Leave room for the executable, configuration and options in the status command.
-private const val STATUS_COMMAND_RESERVE = 1024
-// Each batch reads the index once per pass. Bound the work before falling back to status.
-private const val MAX_BATCH_FILES = 1024
+// Each batch reads the index once per pass. Bound the number of reads, regardless of path count.
 private const val MAX_BATCHES = 4
-// Budget 32 KiB for a local Unix command, including 256 bytes for fixed arguments.
-private const val UNIX_PATH_BYTES = 32 * 1024 - 256
-// Leave space below the 7,600-character limit on other launchers.
-private const val PORTABLE_PATH_CHARS = 6 * 1024
+private const val UNIX_COMMAND_BYTES = 128 * 1024
 
-// GitUtil.createHandlerWithPaths drops all paths when the command line is too long. Avoid that
-// full walk for file-only refreshes. A directory pathspec needs status to expand its children.
+internal fun untrackedStatusHandler(repository: GitRepository, files: List<FilePath>, withIgnored: Boolean): GitLineHandler {
+  val handler = createStatusHandler(repository.project, repository.root,
+                                    withRenames = false, withUntracked = true, withIgnored = withIgnored)
+  handler.endOptions()
+  handler.addRelativePaths(files)
+  return handler
+}
+
+// Only called when the original status command exceeds the platform limit.
 internal fun readUntrackedBatch(repository: GitRepository, files: List<FilePath>, withIgnored: Boolean): GitUntrackedRefreshResult? {
-  if (files.size !in 2..MAX_BATCH_FILES) return null
+  if (files.size < 2) return null
   val root = repository.root
-  // Reserve space for the executable, configuration and status options. Count a separator and
-  // possible quotes for every relative path before GitUtil can discard the entire path list.
-  val pathLength = files.sumOf { it.path.length - root.path.length + 2 }
-  if (pathLength <= VcsFileUtil.FILE_PATH_LIMIT - STATUS_COMMAND_RESERVE) return null
   val project = repository.project
   val executable = GitExecutableManager.getInstance().getExecutable(project, root.toNioPath())
   if (!executable.isLocal) return null
   if (withIgnored && !GitVersionSpecialty.LS_FILES_REPORTS_NESTED_IGNORED_FILES.existsIn(project, executable)) return null
 
-  val batches = untrackedBatches(root, files) ?: return null
+  val batches = untrackedBatches(repository, files, withIgnored) ?: return null
   val untracked = HashSet<FilePath>()
   val ignored = HashSet<FilePath>()
   try {
     val git = Git.getInstance()
     fun collect(paths: List<String>, ignoredOnly: Boolean) {
-      val handler = GitLineHandler(project, root, GitCommand.LS_FILES)
-      handler.setSilent(true)
-      handler.addCustomEnvironmentVariable("GIT_LITERAL_PATHSPECS", "1")
-      handler.addParameters("--others", "--exclude-standard", "-z")
-      if (ignoredOnly) handler.addParameters("--ignored", "--directory")
-      handler.endOptions()
+      val handler = UntrackedCommand(repository, ignoredOnly)
       handler.addParameters(paths)
       if (ignoredOnly) {
         // Keep the common prefix at the root so Git can report ignored ancestors above it.
@@ -552,15 +560,13 @@ internal fun readUntrackedBatch(repository: GitRepository, files: List<FilePath>
   return GitUntrackedRefreshResult(untracked, ignored).takeIf { it.isConsistentWith(files, root.isCaseSensitive) }
 }
 
-// When the exact paths exceed the batch budget, replace the same subtree that Git reads.
+// A directory query must replace the same subtree that Git reads.
 internal fun untrackedStatusFolder(repository: GitRepository, files: List<FilePath>): FilePath? {
   if (files.size < 2) return null
   val root = repository.root
-  if (files.sumOf { it.path.length - root.path.length } <= VcsFileUtil.FILE_PATH_LIMIT) return null
   if (!root.isInLocalFileSystem) return null
   val base = root.toNioPath()
   if (!GitExecutableManager.getInstance().getExecutable(repository.project, base).isLocal) return null
-  if (files.size <= MAX_BATCH_FILES && untrackedBatches(root, files) != null) return null
 
   var folder = files.first().ioFile.toPath().parent ?: return null
   for (file in files) {
@@ -570,7 +576,7 @@ internal fun untrackedStatusFolder(repository: GitRepository, files: List<FilePa
     if (folder.nameCount < base.nameCount + 2) return null
   }
   val relative = base.relativize(folder).joinToString("/")
-  if (relative.length >= VcsFileUtil.FILE_PATH_LIMIT / 2 || !isLiteralGitPath(relative)) return null
+  if (!isLiteralGitPath(relative)) return null
   var current = folder
   while (current != base) {
     if (Files.isSymbolicLink(current) || Files.exists(current.resolve(".git"))) return null
@@ -591,10 +597,30 @@ private fun isLiteralGitPath(path: String): Boolean = path.isNotEmpty() && path.
   }
 }
 
-private fun untrackedBatches(root: VirtualFile, files: List<FilePath>): List<List<String>>? {
-  // Reserve room for options and quotes. Bound the number of index reads per refresh.
-  val useBytes = SystemInfo.isMac || SystemInfo.isLinux
-  val budget = (if (useBytes) UNIX_PATH_BYTES else PORTABLE_PATH_CHARS) - ROOT_ANCHOR.length - 1
+private class UntrackedCommand(repository: GitRepository, ignoredOnly: Boolean) :
+  GitLineHandler(repository.project, repository.root, GitCommand.LS_FILES) {
+  init {
+    setSilent(true)
+    addCustomEnvironmentVariable("GIT_LITERAL_PATHSPECS", "1")
+    addParameters("--others", "--exclude-standard", "-z")
+    if (ignoredOnly) addParameters("--ignored", "--directory")
+    endOptions()
+  }
+
+  fun remainingSpace(): Int = if (SystemInfo.isMac || SystemInfo.isLinux) {
+    UNIX_COMMAND_BYTES - myCommandLine.getCommandLineList(null).sumOf { it.toByteArray().size + 1 }
+  }
+  else {
+    VcsFileUtil.FILE_PATH_LIMIT - myCommandLine.commandLineString.length
+  }
+}
+
+private fun untrackedBatches(repository: GitRepository, files: List<FilePath>, withIgnored: Boolean): List<List<String>>? {
+  val root = repository.root
+  // Size the longer pass including its optional anchor. Unix argv uses NUL-terminated UTF-8 strings.
+  val command = UntrackedCommand(repository, ignoredOnly = withIgnored)
+  if (withIgnored) command.addParameters(ROOT_ANCHOR)
+  val budget = command.remainingSpace()
   val relativeStart = root.path.length + if (root.path.endsWith('/')) 0 else 1
   val result = mutableListOf<List<String>>()
   var batch = mutableListOf<String>()
@@ -603,7 +629,8 @@ private fun untrackedBatches(root: VirtualFile, files: List<FilePath>): List<Lis
     if (file.isDirectory || !FileUtil.startsWith(file.path, root.path, root.isCaseSensitive, true)) return null
     val path = file.path.substring(relativeStart)
     if (path.isEmpty() || '\uFFFD' in path) return null
-    val cost = (if (useBytes) path.toByteArray().size else path.length) + 3
+    val cost = if (SystemInfo.isMac || SystemInfo.isLinux) path.toByteArray().size + 1
+               else ParametersListUtil.escape(path).length + 1
     if (cost > budget) return null
     if (size + cost > budget) {
       result.add(batch)

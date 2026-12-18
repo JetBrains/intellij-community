@@ -80,14 +80,28 @@ fun getFileStatus(
   expandIgnoredDirectories: Boolean = false,
 ): List<LightFileStatus.StatusRecord> {
   val h = GitUtil.createHandlerWithPaths(files) {
-    val h = GitLineHandler(project, root, GitCommand.STATUS)
-    h.setSilent(true)
-    h.appendParameters(GitExecutableManager.getInstance().tryGetVersion(project) ?: GitVersion.NULL,
-                       withRenames = withRenames, withUntracked = withUntracked, withIgnored = withIgnored,
-                       expandIgnoredDirectories = expandIgnoredDirectories)
-    h
+    createStatusHandler(project, root, withRenames, withUntracked, withIgnored, expandIgnoredDirectories)
   }
+  return runStatus(h)
+}
 
+internal fun createStatusHandler(
+  project: Project,
+  root: VirtualFile,
+  withRenames: Boolean,
+  withUntracked: Boolean,
+  withIgnored: Boolean,
+  expandIgnoredDirectories: Boolean = false,
+): GitLineHandler {
+  val h = GitLineHandler(project, root, GitCommand.STATUS)
+  h.setSilent(true)
+  h.appendParameters(GitExecutableManager.getInstance().tryGetVersion(project) ?: GitVersion.NULL,
+                     withRenames, withUntracked, withIgnored, expandIgnoredDirectories)
+  return h
+}
+
+@Throws(VcsException::class)
+internal fun runStatus(h: GitLineHandler): List<LightFileStatus.StatusRecord> {
   val output: String = Git.getInstance().runCommand(h).getOutputOrThrow()
   return parseGitStatusOutput(output)
 }
