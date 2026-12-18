@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 /*
  * @author Jeka
@@ -25,42 +25,75 @@ import com.intellij.openapi.module.Module;
 import com.intellij.openapi.options.SettingsEditor;
 import com.intellij.openapi.options.SettingsEditorGroup;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.DefaultJDOMExternalizer;
-import com.intellij.openapi.util.InvalidDataException;
-import com.intellij.openapi.util.WriteExternalException;
 import org.jdom.Element;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.Collection;
 
 public class RemoteConfiguration extends ModuleBasedConfiguration<JavaRunConfigurationModule, Element>
   implements RunConfigurationWithSuppressedDefaultRunAction, RemoteRunProfile {
-  @Override
-  public void writeExternal(final @NotNull Element element) throws WriteExternalException {
-    super.writeExternal(element);
-    DefaultJDOMExternalizer.writeExternal(this, element);
-  }
-
-  @Override
-  public void readExternal(final @NotNull Element element) throws InvalidDataException {
-    super.readExternal(element);
-    DefaultJDOMExternalizer.readExternal(this, element);
-  }
-
-  public boolean USE_SOCKET_TRANSPORT = true;
-  public boolean SERVER_MODE;
-  public String SHMEM_ADDRESS = "javadebug";
-  public String HOST = "localhost";
-  public String PORT = "5005";
-  public boolean AUTO_RESTART;
-
   public RemoteConfiguration(final Project project, ConfigurationFactory configurationFactory) {
     super(new JavaRunConfigurationModule(project, true), configurationFactory);
   }
 
+  @Override
+  protected @NotNull RemoteConfigurationOptions getOptions() {
+    return (RemoteConfigurationOptions)super.getOptions();
+  }
+
+  public boolean isUseSocketTransport() {
+    return getOptions().getUseSocketTransport();
+  }
+
+  public void setUseSocketTransport(boolean useSocketTransport) {
+    getOptions().setUseSocketTransport(useSocketTransport);
+  }
+
+  public boolean isServerMode() {
+    return getOptions().getServerMode();
+  }
+
+  public void setServerMode(boolean serverMode) {
+    getOptions().setServerMode(serverMode);
+  }
+
+  public @Nullable String getShmemAddress() {
+    return getOptions().getShmemAddress();
+  }
+
+  public void setShmemAddress(@Nullable String shmemAddress) {
+    getOptions().setShmemAddress(shmemAddress);
+  }
+
+  public @Nullable String getHost() {
+    return getOptions().getHost();
+  }
+
+  public void setHost(@Nullable String host) {
+    getOptions().setHost(host);
+  }
+
+  public @Nullable String getPort() {
+    return getOptions().getPort();
+  }
+
+  public void setPort(@Nullable String port) {
+    getOptions().setPort(port);
+  }
+
+  public boolean isAutoRestart() {
+    return getOptions().getAutoRestart();
+  }
+
+  public void setAutoRestart(boolean autoRestart) {
+    getOptions().setAutoRestart(autoRestart);
+  }
+
   public RemoteConnection createRemoteConnection() {
-    return new RemoteConnection(USE_SOCKET_TRANSPORT, HOST, USE_SOCKET_TRANSPORT ? PORT : SHMEM_ADDRESS, SERVER_MODE);
+    boolean useSocketTransport = isUseSocketTransport();
+    return new RemoteConnection(useSocketTransport, getHost(), useSocketTransport ? getPort() : getShmemAddress(), isServerMode());
   }
 
   @Override
@@ -69,10 +102,10 @@ public class RemoteConfiguration extends ModuleBasedConfiguration<JavaRunConfigu
     if (debuggerSettings != null) {
       // sync self state with execution environment's state if available
       debuggerSettings.LOCAL = false;
-      debuggerSettings.setDebugPort(USE_SOCKET_TRANSPORT ? PORT : SHMEM_ADDRESS);
-      debuggerSettings.setTransport(USE_SOCKET_TRANSPORT ? DebuggerSettings.SOCKET_TRANSPORT : DebuggerSettings.SHMEM_TRANSPORT);
+      debuggerSettings.setDebugPort(isUseSocketTransport() ? getPort() : getShmemAddress());
+      debuggerSettings.setTransport(isUseSocketTransport() ? DebuggerSettings.SOCKET_TRANSPORT : DebuggerSettings.SHMEM_TRANSPORT);
     }
-    return new RemoteStateState(getProject(), createRemoteConnection(), this, AUTO_RESTART);
+    return new RemoteStateState(getProject(), createRemoteConnection(), this, isAutoRestart());
   }
 
   @Override

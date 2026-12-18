@@ -25,13 +25,13 @@ class GradleJvmDebuggerBackend : DebuggerBackendExtension {
     val description = splitParameters(processParameters)
 
     val configuration = runSettings.configuration as RemoteConfiguration
-    configuration.HOST = "localhost"
+    configuration.host = "localhost"
 
     val debuggerPort = description[ForkedDebuggerHelper.DEBUG_SERVER_PORT_KEY]
     val localDebuggerPort = GradleDebuggerSupport.getDebuggeeLocalPort(project, debuggerPort)
-    configuration.PORT = localDebuggerPort
-    configuration.USE_SOCKET_TRANSPORT = true
-    configuration.SERVER_MODE = true
+    configuration.port = localDebuggerPort
+    configuration.isUseSocketTransport = true
+    configuration.isServerMode = true
     configuration.putUserData(RUNTIME_MODULE_DIR_KEY, description[ForkedDebuggerHelper.RUNTIME_MODULE_DIR_KEY])
     return runSettings
   }

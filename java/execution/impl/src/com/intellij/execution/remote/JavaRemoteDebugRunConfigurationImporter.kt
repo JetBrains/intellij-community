@@ -22,12 +22,12 @@ class JavaRemoteDebugRunConfigurationImporter : RunConfigurationImporter {
     }
 
     with(runConfiguration) {
-      USE_SOCKET_TRANSPORT = (cfg["transport"] as? String) != "SHARED_MEM"
-      SERVER_MODE = (cfg["mode"] as? String) == "LISTEN"
-      PORT = (cfg["port"] as? Number)?.toInt()?.toString()
-      HOST = cfg["host"] as? String
-      SHMEM_ADDRESS = cfg["sharedMemoryAddress"] as? String
-      AUTO_RESTART = (cfg["autoRestart"] as? Boolean) ?: false
+      isUseSocketTransport = (cfg["transport"] as? String) != "SHARED_MEM"
+      isServerMode = (cfg["mode"] as? String) == "LISTEN"
+      port = (cfg["port"] as? Number)?.toInt()?.toString()
+      host = cfg["host"] as? String
+      shmemAddress = cfg["sharedMemoryAddress"] as? String
+      isAutoRestart = (cfg["autoRestart"] as? Boolean) ?: false
     }
   }
 

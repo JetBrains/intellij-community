@@ -110,21 +110,21 @@ public class RemoteConfigurable extends SettingsEditor<RemoteConfiguration> {
 
   @Override
   protected void resetEditorFrom(@NotNull RemoteConfiguration rc) {
-    ui.modeCombo.setSelectedItem(rc.SERVER_MODE ? Mode.LISTEN : Mode.ATTACH);
-    ui.autoRestart.setSelected(rc.AUTO_RESTART);
+    ui.modeCombo.setSelectedItem(rc.isServerMode() ? Mode.LISTEN : Mode.ATTACH);
+    ui.autoRestart.setSelected(rc.isAutoRestart());
 
     if (SystemInfo.isWindows) {
-      ui.transportCombo.setSelectedItem(rc.USE_SOCKET_TRANSPORT ? Transport.SOCKET : Transport.SHMEM);
-      if (!rc.USE_SOCKET_TRANSPORT) {
-        ui.address.setText(rc.SHMEM_ADDRESS);
+      ui.transportCombo.setSelectedItem(rc.isUseSocketTransport() ? Transport.SOCKET : Transport.SHMEM);
+      if (!rc.isUseSocketTransport()) {
+        ui.address.setText(rc.getShmemAddress());
       }
     }
 
-    if (!SystemInfo.isWindows || rc.USE_SOCKET_TRANSPORT) {
-      rc.USE_SOCKET_TRANSPORT = true;
+    if (!SystemInfo.isWindows || rc.isUseSocketTransport()) {
+      rc.setUseSocketTransport(true);
 
-      ui.hostName.setText(rc.HOST);
-      ui.port.setText(rc.PORT);
+      ui.hostName.setText(rc.getHost());
+      ui.port.setText(rc.getPort());
     }
 
     myModuleSelector.reset(rc);
@@ -132,28 +132,17 @@ public class RemoteConfigurable extends SettingsEditor<RemoteConfiguration> {
 
   @Override
   protected void applyEditorTo(@NotNull RemoteConfiguration rc) throws ConfigurationException {
-    rc.HOST = ui.hostName.getText().trim();
-    if (rc.HOST.isEmpty()) {
-      rc.HOST = null;
-    }
+    rc.setHost(StringUtil.nullize(ui.hostName.getText().trim()));
+    rc.setPort(StringUtil.nullize(ui.port.getText().trim()));
+    rc.setShmemAddress(StringUtil.nullize(ui.address.getText().trim()));
 
-    rc.PORT = ui.port.getText().trim();
-    if (rc.PORT.isEmpty()) {
-      rc.PORT = null;
-    }
-
-    rc.SHMEM_ADDRESS = ui.address.getText().trim();
-    if (rc.SHMEM_ADDRESS.isEmpty()) {
-      rc.SHMEM_ADDRESS = null;
-    }
-
-    rc.USE_SOCKET_TRANSPORT = ui.transportCombo.getSelectedItem() == Transport.SOCKET;
-    if (rc.USE_SOCKET_TRANSPORT) {
+    rc.setUseSocketTransport(ui.transportCombo.getSelectedItem() == Transport.SOCKET);
+    if (rc.isUseSocketTransport()) {
       ComponentValidator.getInstance(ui.port).ifPresent(v -> v.revalidate());
     }
 
-    rc.SERVER_MODE = ui.modeCombo.getSelectedItem() == Mode.LISTEN;
-    rc.AUTO_RESTART = rc.SERVER_MODE && ui.autoRestart.isSelected();
+    rc.setServerMode(ui.modeCombo.getSelectedItem() == Mode.LISTEN);
+    rc.setAutoRestart(rc.isServerMode() && ui.autoRestart.isSelected());
     myModuleSelector.applyTo(rc);
   }
 
