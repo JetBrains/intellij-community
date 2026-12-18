@@ -154,18 +154,18 @@ internal class McpServerPopupModelImpl(
   override fun copySseConfig(): Boolean =
     copyToClipboard(McpClient.json.encodeToString(createSseServerJsonEntry(McpServerService.getInstance().port,
                                                                            project.getPathForMcp(),
-                                                                           McpServerServiceImpl.getInstance().getGlobalAuthToken())))
+                                                                           McpServerService.getInstance().getGlobalAuthToken())))
 
   override fun copyStdioConfig(): Boolean =
     copyToClipboard(McpClient.json.encodeToString(createStdioMcpServerJsonConfiguration(McpServerService.getInstance().port,
                                                                                         project.getPathForMcp(),
-                                                                                        McpServerServiceImpl.getInstance()
+                                                                                        McpServerService.getInstance()
                                                                                           .getGlobalAuthToken())))
 
   override fun copyStreamConfig(): Boolean =
     copyToClipboard(McpClient.json.encodeToString(createStreamableServerJsonEntry(McpServerService.getInstance().port,
                                                                                   project.getPathForMcp(),
-                                                                                  McpServerServiceImpl.getInstance().getGlobalAuthToken())))
+                                                                                  McpServerService.getInstance().getGlobalAuthToken())))
 
   override fun copySseUrl(): Boolean = sseUrl?.let { copyToClipboard(it) } ?: false
 

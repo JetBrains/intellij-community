@@ -6,7 +6,6 @@ import com.intellij.mcpserver.annotations.McpToolHintValue.TRUE
 import com.intellij.mcpserver.annotations.McpToolHints
 import com.intellij.mcpserver.impl.IJ_MCP_AUTH_TOKEN
 import com.intellij.mcpserver.impl.McpServerService
-import com.intellij.mcpserver.impl.McpServerServiceImpl
 import com.intellij.mcpserver.impl.util.asTool
 import com.intellij.mcpserver.impl.util.network.McpServerConnectionAddressProvider
 import com.intellij.mcpserver.impl.util.projectPathParameterName
@@ -58,7 +57,7 @@ class TransportTest {
     val secondProject by secondProjectFixture
 
     @JvmStatic
-    fun getTransports(): Array<TransportHolder> = transports { McpServerServiceImpl.getInstance().globalToken }
+    fun getTransports(): Array<TransportHolder> = transports { McpServerService.getInstance().globalToken }
 
     @JvmStatic
     fun getTransportsWithoutToken(): Array<TransportHolder> = transports { null }

@@ -8,7 +8,6 @@ import com.intellij.mcpserver.clients.impl.VSCodeClient
 import com.intellij.mcpserver.createStdioMcpServerCommandLine
 import com.intellij.mcpserver.impl.IJ_MCP_AUTH_TOKEN
 import com.intellij.mcpserver.impl.McpServerService
-import com.intellij.mcpserver.impl.McpServerServiceImpl
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -280,7 +279,7 @@ class McpClientTest {
 
   @Test
   fun `global config with the current auth token is correct`() {
-    val token = McpServerServiceImpl.getInstance().globalToken
+    val token = McpServerService.getInstance().globalToken
     val client = PromotionAwareMcpClient(
       linkedMapOf("fallback" to ExistingConfig(url = "http://localhost:64342/stream", type = "http",
                                                headers = mapOf(IJ_MCP_AUTH_TOKEN to token)))
