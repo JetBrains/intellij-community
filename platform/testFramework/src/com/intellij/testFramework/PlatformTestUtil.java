@@ -62,10 +62,12 @@ import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.openapi.vfs.ex.temp.TempFileSystem;
 import com.intellij.openapi.vfs.newvfs.ManagingFS;
 import com.intellij.platform.testFramework.core.FileComparisonFailedError;
+import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiReference;
+import com.intellij.psi.impl.PsiDocumentManagerEx;
 import com.intellij.psi.impl.source.resolve.reference.impl.PsiMultiReference;
 import com.intellij.testFramework.common.DumpKt;
 import com.intellij.testFramework.common.TestApplicationKt;
@@ -679,6 +681,27 @@ public final class PlatformTestUtil {
         throw new TimeoutException("Could not wait for " + alarm + "to finish");
       }
       dispatchAllEventsInIdeEventQueue();
+    }
+  }
+
+  /**
+   * Drops the uncommitted documents of {@code project} and of the default project, if the default project exists.
+   */
+  public static void clearUncommittedDocuments(@NotNull Project project) {
+    PsiDocumentManagerEx documentManager = (PsiDocumentManagerEx)PsiDocumentManager.getInstance(project);
+    documentManager.clearUncommittedDocuments();
+
+    ProjectManagerEx projectManager = ProjectManagerEx.getInstanceEx();
+    if (projectManager.isDefaultProjectInitialized()) {
+      try {
+        Project defaultProject = projectManager.getDefaultProject();
+        PsiDocumentManager psiDocumentManager = defaultProject.getServiceIfCreated(PsiDocumentManager.class);
+        if (psiDocumentManager instanceof PsiDocumentManagerEx impl) {
+          impl.clearUncommittedDocuments();
+        }
+      }
+      catch (Throwable ignored) {
+      }
     }
   }
 

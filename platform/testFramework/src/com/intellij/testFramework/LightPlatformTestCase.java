@@ -58,7 +58,6 @@ import com.intellij.psi.PsiManager;
 import com.intellij.psi.codeStyle.CodeStyleSettings;
 import com.intellij.psi.codeStyle.CommonCodeStyleSettings;
 import com.intellij.psi.codeStyle.CustomCodeStyleSettings;
-import com.intellij.psi.impl.PsiDocumentManagerEx;
 import com.intellij.psi.impl.source.tree.injected.InjectedLanguageManagerImpl;
 import com.intellij.testFramework.common.TestApplicationKt;
 import com.intellij.util.IncorrectOperationException;
@@ -480,21 +479,7 @@ public abstract class LightPlatformTestCase extends UsefulTestCase implements Da
   }
 
   public static void clearUncommittedDocuments(@NotNull Project project) {
-    PsiDocumentManagerEx documentManager = (PsiDocumentManagerEx)PsiDocumentManager.getInstance(project);
-    documentManager.clearUncommittedDocuments();
-
-    ProjectManagerEx projectManager = ProjectManagerEx.getInstanceEx();
-    if (projectManager.isDefaultProjectInitialized()) {
-      try {
-        Project defaultProject = projectManager.getDefaultProject();
-        PsiDocumentManager psiDocumentManager = defaultProject.getServiceIfCreated(PsiDocumentManager.class);
-        if (psiDocumentManager instanceof PsiDocumentManagerEx impl) {
-          impl.clearUncommittedDocuments();
-        }
-      }
-      catch (Throwable ignored) {
-      }
-    }
+    PlatformTestUtil.clearUncommittedDocuments(project);
   }
 
   public static void checkEditorsReleased() {
