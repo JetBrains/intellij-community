@@ -398,6 +398,48 @@ class MarkdownEditorWithPreviewLivePreviewTest {
   }
 
   @Test
+  fun testLivePreviewLayoutAddsAndRemovesThePlaceholder(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      myFixture.configureByText("empty.md", "")
+      val editorWithPreview = createEditor()
+      val editor = editorWithPreview.editor as EditorImpl
+
+      for (showWhenFocused in listOf(false, true)) {
+        editor.showPlaceholderWhenFocused = showWhenFocused
+
+        editorWithPreview.setLivePreviewLayout()
+        editorWithPreview.waitForFont(StartupUiUtil.labelFont.fontName)
+        assertEquals(MarkdownBundle.message("markdown.live.preview.empty.placeholder"), editor.placeholder?.toString(),
+                     "Live preview must set the placeholder")
+        assertTrue(editor.showPlaceholderWhenFocused, "Live preview must show the placeholder in a focused editor")
+
+        editorWithPreview.setLayout(Layout.SHOW_EDITOR)
+        editorWithPreview.waitForFont(EditorColorsManager.getInstance().globalScheme.editorFontName)
+        assertNull(editor.placeholder, "Editor Only must remove the placeholder")
+        assertEquals(showWhenFocused, editor.showPlaceholderWhenFocused, "Editor Only must restore the focus flag of the placeholder")
+      }
+    }
+  }
+
+  @Test
+  fun testLivePreviewLayoutSetsNoPlaceholderInAReadOnlyDocument(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      myFixture.configureByText("empty.md", "")
+      val editorWithPreview = createEditor()
+      val editor = editorWithPreview.editor as EditorImpl
+      editor.document.setReadOnly(true)
+      try {
+        editorWithPreview.setLivePreviewLayout()
+        editorWithPreview.waitForFont(StartupUiUtil.labelFont.fontName)
+        assertNull(editor.placeholder, "Live preview must set no placeholder in a read-only document")
+      }
+      finally {
+        editor.document.setReadOnly(false)
+      }
+    }
+  }
+
+  @Test
   fun testPreviewFontSizeChangeUpdatesThePaddings(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       val editorWithPreview = createEditor()

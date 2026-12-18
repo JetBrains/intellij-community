@@ -40,6 +40,7 @@ import com.intellij.ui.components.JBScrollPane
 import com.intellij.util.text.CharArrayUtil
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.StartupUiUtil
+import org.intellij.plugins.markdown.MarkdownBundle
 import org.intellij.plugins.markdown.editor.livepreview.isLivePreviewEnabled
 import org.intellij.plugins.markdown.highlighting.MarkdownHighlighterColors
 import org.intellij.plugins.markdown.lang.MarkdownFileType
@@ -75,6 +76,8 @@ internal val LIVE_PREVIEW_GRAY_FENCE_KEYS: Set<TextAttributesKey> =
  * Adds 0.75 font sizes of padding between the gutter markers and the text, except in a diff.
  * The gutter paints the caret row through this padding.
  * A change of the font size updates the paddings.
+ * Shows a gray placeholder in an empty document of a main editor while live preview is on. A placeholder of the editor stays.
+ * A viewer and a document that is read-only when live preview turns on get no placeholder.
  * Keeps the caret out of the virtual space after the end of a line while live preview is on.
  * Restores the font of the global scheme and the saved settings from before live preview when live preview turns off.
  * A setting without an override before live preview follows the global settings again after live preview.
@@ -111,6 +114,9 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
 
   /** The gutter border before live preview. */
   private var preLivePreviewGutterBorder: Border? = null
+
+  /** The flag that shows the placeholder in a focused editor, before live preview. Null while the placeholder is not from live preview. */
+  private var preLivePreviewShowPlaceholderWhenFocused: Boolean? = null
 
   /** A setting before live preview. A null [override] means that the setting had no override. */
   private class SavedSetting(
@@ -170,6 +176,7 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
       preLivePreviewGutterBackground = editor.gutterComponentEx.isPaintBackground
       preLivePreviewContentBorder = editor.contentComponent.border
       preLivePreviewGutterBorder = editor.gutterComponentEx.border
+      applyPlaceholder()
     }
     applyFont()
     if (editor is EditorImpl) editor.putUserData(ChangeEditorFontSizeStrategy.KEY, fontSizeStrategy)
@@ -198,6 +205,7 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
     preLivePreviewSettings = null
     setTextColumnMargins(0, 0)
     applyFenceAttributes()
+    restorePlaceholder()
     settings.runWithDeferredEditorRefresh {
       for (setting in savedSettings) {
         val override = setting.override
@@ -211,6 +219,22 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
   }
 
   override fun dispose() = Unit
+
+  private fun applyPlaceholder() {
+    if (editor !is EditorImpl || editor.editorKind != EditorKind.MAIN_EDITOR || editor.placeholder != null) return
+    if (editor.isViewer || !editor.document.isWritable) return
+    preLivePreviewShowPlaceholderWhenFocused = editor.showPlaceholderWhenFocused
+    editor.placeholder = MarkdownBundle.message("markdown.live.preview.empty.placeholder")
+    // A new file opens with the focus in the editor.
+    editor.showPlaceholderWhenFocused = true
+  }
+
+  private fun restorePlaceholder() {
+    val showWhenFocused = preLivePreviewShowPlaceholderWhenFocused ?: return
+    preLivePreviewShowPlaceholderWhenFocused = null
+    editor.setPlaceholder(null)
+    editor.setShowPlaceholderWhenFocused(showWhenFocused)
+  }
 
   private fun installSoftWrapPainter() {
     if (!editor.document.isInBulkUpdate) {
