@@ -1,5 +1,10 @@
 # Java Debugger
 
+## jb-jdi
+
+JetBrains maintains [`jb-jdi`](https://github.com/JetBrains/intellij-deps-jdi), our fork of the OpenJDK JDI client.
+You can modify the JDI client directly in that repository when needed.
+
 ## Tests
 
 The sources are under `java/debugger/` in the public Community checkout and `community/java/debugger/` in the full checkout.

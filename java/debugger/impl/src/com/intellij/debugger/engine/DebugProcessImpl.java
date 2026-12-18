@@ -103,7 +103,6 @@ import com.intellij.ui.classFilter.DebuggerClassFilterProvider;
 import com.intellij.util.Alarm;
 import com.intellij.util.BazelEnvironmentUtil;
 import com.intellij.util.EventDispatcher;
-import com.intellij.util.ExceptionUtil;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.concurrency.EdtScheduler;
 import com.intellij.util.concurrency.Semaphore;
@@ -126,7 +125,6 @@ import com.jetbrains.jdi.ClassLoaderReferenceImpl;
 import com.jetbrains.jdi.ExactClassNotLoadedException;
 import com.jetbrains.jdi.MethodImpl;
 import com.jetbrains.jdi.SocketAttachingConnector;
-import com.jetbrains.jdi.SocketTransportService;
 import com.jetbrains.jdi.VirtualMachineImpl;
 import com.jetbrains.jdi.VirtualMachineManagerImpl;
 import com.sun.jdi.ArrayReference;
@@ -159,8 +157,6 @@ import com.sun.jdi.connect.Connector;
 import com.sun.jdi.connect.IllegalConnectorArgumentsException;
 import com.sun.jdi.connect.ListeningConnector;
 import com.sun.jdi.connect.VMStartException;
-import com.sun.jdi.connect.spi.ClosedConnectionException;
-import com.sun.jdi.connect.spi.Connection;
 import com.sun.jdi.event.LocatableEvent;
 import com.sun.jdi.request.EventRequest;
 import com.sun.jdi.request.EventRequestManager;
@@ -184,7 +180,6 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 
 import java.io.IOException;
-import java.io.InterruptedIOException;
 import java.lang.reflect.InvocationTargetException;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
@@ -201,7 +196,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.StringTokenizer;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -248,8 +242,7 @@ public abstract class DebugProcessImpl extends UserDataHolderBase implements Deb
   private JavaDebugProcess myXDebugProcess;
 
   private volatile Map<String, Connector.Argument> myArguments;
-  /** The thread that connects and handshakes a socket attach in progress; a stop interrupts it: see {@link #attachSocket}. */
-  private volatile @Nullable Thread mySocketConnect;
+  private volatile @Nullable SocketAttachingConnector.AttachCancellation myAttachCancellation;
 
   private final List<NodeRenderer> myRenderers = new ArrayList<>();
   private final MutableSharedFlow<Unit> myRenderersUpdated = CoroutineUtilsKt.createMutableSharedFlow(1, 1);
@@ -541,11 +534,11 @@ public abstract class DebugProcessImpl extends UserDataHolderBase implements Deb
   }
 
   private void stopConnecting() {
-    Thread socketConnect = mySocketConnect;
+    var cancellation = myAttachCancellation;
     Map<String, Connector.Argument> arguments = myArguments;
     try {
-      if (socketConnect != null) {
-        socketConnect.interrupt();
+      if (cancellation != null) {
+        cancellation.cancel();
       }
       if (arguments == null) {
         return;
@@ -903,82 +896,21 @@ public abstract class DebugProcessImpl extends UserDataHolderBase implements Deb
     }
   }
 
-  /** A socket attach of jb-jdi goes through {@link #attachSocket}, so a stop can end it; any other connector attaches itself. */
   private VirtualMachine attach(AttachingConnector connector) throws IOException, IllegalConnectorArgumentsException {
-    if (!(connector instanceof SocketAttachingConnector)) {
+    if (!(connector instanceof SocketAttachingConnector socketConnector)) {
       return connector.attach(myArguments);
     }
-    // the address and the timeout as SocketAttachingConnector.attach reads them
-    String host = checkedConnectorArgument("hostname");
-    String address = (host.isEmpty() ? "" : host + ":") + checkedConnectorArgument("port");
-    String timeout = checkedConnectorArgument("timeout");
-    return attachSocket(address, timeout.isEmpty() ? 0 : Integer.decode(timeout));
-  }
-
-  /** The check {@code connector.attach} makes on an argument, so a bad one fails as it fails there. */
-  private @NotNull String checkedConnectorArgument(String name) throws IllegalConnectorArgumentsException {
-    Connector.Argument argument = myArguments.get(name);
-    if (argument == null) {
-      throw new IllegalConnectorArgumentsException("Argument missing", name);
-    }
-    String value = StringUtil.notNullize(argument.value());
-    if (value.isEmpty() ? argument.mustSpecify() : !argument.isValid(value)) {
-      throw new IllegalConnectorArgumentsException(value.isEmpty() ? "Argument unspecified" : "Argument invalid", name);
-    }
-    return value;
-  }
-
-  /**
-   * Connects and handshakes on a virtual thread, then creates the VM on this thread. The JDWP handshake has no timeout,
-   * and an interrupt does not end a socket read of a platform thread, so a peer that never answered kept the manager
-   * thread after a stop. The interrupt of a virtual thread closes the socket it waits on; that thread does socket I/O only.
-   * {@link #stopConnecting} interrupts the connect and the handshake only. It does not close the connection while the VM
-   * is created: jb-jdi creates it under the lock of the VM manager, and the reader of a closed connection takes that lock
-   * before it wakes the creation, so both would hang, and every later attach with them. A peer that answers the handshake
-   * but not JDWP still keeps this thread after a stop.
-   */
-  private VirtualMachine attachSocket(String address, long attachTimeout) throws IOException {
-    SocketTransportService transport = new SocketTransportService();
-    CompletableFuture<Connection> connected = new CompletableFuture<>();
-    Thread connecting = Thread.ofVirtual().name("JDWP connect " + address).start(() -> {
-      try {
-        Connection connection = transport.attach(address, attachTimeout, 0);
-        if (!connected.complete(connection)) {
-          connection.close(); // given up
-        }
-      }
-      catch (Throwable e) {
-        connected.completeExceptionally(e);
-      }
-    });
-    Connection connection;
+    var cancellation = new SocketAttachingConnector.AttachCancellation();
+    myAttachCancellation = cancellation;
     try {
-      mySocketConnect = connecting;
       if (myIsStopped.get()) {
-        connecting.interrupt(); // a stop before the field was set
+        cancellation.cancel();
       }
-      connection = connected.get();
-    }
-    catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      connecting.interrupt();
-      if (!connected.cancel(false) && connected.state() == Future.State.SUCCESS) {
-        connected.resultNow().close(); // connected before the cancel
-      }
-      throw new InterruptedIOException();
-    }
-    catch (java.util.concurrent.ExecutionException e) {
-      ExceptionUtil.rethrowUnchecked(e.getCause());
-      throw e.getCause() instanceof IOException ioException ? ioException : new IOException(e.getCause());
+      return socketConnector.attach(myArguments, cancellation);
     }
     finally {
-      mySocketConnect = null;
+      myAttachCancellation = null;
     }
-    if (myIsStopped.get()) {
-      connection.close(); // a stop after the handshake
-      throw new ClosedConnectionException();
-    }
-    return VirtualMachineManagerImpl.virtualMachineManager().createVirtualMachine(connection);
   }
 
   public void showStatusText(final @Nls String text) {
