@@ -615,23 +615,20 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
                                             builder: MutableEntityStorage,
                                             connectionId: ConnectionId) {
     if (entityOrEntities is List<*>) {
+      if (connectionId.isOneToOne) error("Unexpected list in one-to-one connection")
       val entityLink = EntityLink(true, connectionId)
       if (entityLinks[entityLink] === entityOrEntities) {
-        var detached: ArrayList<Any>? = null
+        var detached: ArrayList<Any?>? = null
         for (entity in entityOrEntities) {
           if (entity is ModifiableWorkspaceEntityBase<*, *>) {
-            val result = detached ?: ArrayList<Any>().also { detached = it }
+            builder.addEntity(entity)
+          } else {
+            val result = detached ?: ArrayList<Any?>().also { detached = it }
             result.add(entity)
           }
         }
         entityLinks[entityLink] = detached ?: emptyList<Any>()
       }
-      for (item in entityOrEntities) {
-        if (item is ModifiableWorkspaceEntityBase<*, *>) {
-          builder.addEntity(item as ModifiableWorkspaceEntityBase<T, *>)
-        }
-      }
-      if (connectionId.isOneToOne) error("Only one-to-many connection is supported")
       @Suppress("UNCHECKED_CAST")
       entityOrEntities as List<WorkspaceEntity.Builder<out WorkspaceEntity>>
       val withBuilder_entity = entityOrEntities.filter { it is ModifiableWorkspaceEntityBase<*, *> && it.diff != null }
