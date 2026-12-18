@@ -384,6 +384,112 @@ internal class MainToolbarSlotsTest {
       }
       assertThat(disposedOnPureUiCount.get()).isEqualTo(3)
     }
+
+  @Test
+  fun `slot excludedActionIds dynamically hides and restores built-in toolbar actions`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.Default) {
+      val uiContext = Dispatchers.UI + ModalityState.any().asContextElement()
+      val slotsFlow = MutableStateFlow<List<MainToolbarSlot>>(emptyList())
+      val toolbarScope = childScope("MainToolbarExcludedActionsTest")
+      val actionManager = ActionManager.getInstance()
+      val actionId = "MainToolbarSlotsTest.ReplaceableAction"
+      val testAction = object : DumbAwareAction("Replaceable") {
+        override fun actionPerformed(e: AnActionEvent) = Unit
+      }
+      val rightActionGroup = actionManager.getAction("MainToolbarRight") as DefaultActionGroup
+      actionManager.registerAction(actionId, testAction)
+      rightActionGroup.add(testAction)
+
+      try {
+        val toolbar = withContext(uiContext) {
+          MainToolbar(
+            coroutineScope = toolbarScope,
+            frame = null,
+            isFullScreen = { false },
+            slots = slotsFlow,
+          )
+        }
+        toolbar.init()
+
+        val rightToolbar = withContext(uiContext) {
+          toolbar.components.filterIsInstance<ActionToolbarImpl>()[2]
+        }
+
+        awaitCondition {
+          withContext(uiContext) { testAction in rightToolbar.actions }
+        }
+
+        // Mounting a slot with excludedActionIds hides the built-in action.
+        slotsFlow.value = listOf(
+          MainToolbarSlot(
+            key = "app:run-replacement",
+            group = HorizontalLayout.Group.RIGHT,
+            excludedActionIds = setOf(actionId),
+          ) { _, _ -> JButton("Custom Run") },
+        )
+        awaitCondition {
+          withContext(uiContext) { testAction !in rightToolbar.actions }
+        }
+        withContext(uiContext) {
+          assertThat(toolbar.components.filterIsInstance<JButton>().map { it.text }).containsExactly("Custom Run")
+        }
+
+        // Clearing excludedActionIds on the same slot key restores the built-in action while keeping the slot mounted.
+        slotsFlow.value = listOf(
+          MainToolbarSlot(
+            key = "app:run-replacement",
+            group = HorizontalLayout.Group.RIGHT,
+            excludedActionIds = emptySet(),
+          ) { _, _ -> JButton("Should Not Recreate") },
+        )
+        awaitCondition {
+          withContext(uiContext) { testAction in rightToolbar.actions }
+        }
+        withContext(uiContext) {
+          assertThat(toolbar.components.filterIsInstance<JButton>().map { it.text }).containsExactly("Custom Run")
+        }
+
+        // Re-applying excludedActionIds hides the built-in action again, and unmounting the slot restores it.
+        slotsFlow.value = listOf(
+          MainToolbarSlot(
+            key = "app:run-replacement",
+            group = HorizontalLayout.Group.RIGHT,
+            excludedActionIds = setOf(actionId),
+          ) { _, _ -> JButton("Should Not Recreate") },
+        )
+        awaitCondition {
+          withContext(uiContext) { testAction !in rightToolbar.actions }
+        }
+
+        slotsFlow.value = emptyList()
+        awaitCondition {
+          withContext(uiContext) { testAction in rightToolbar.actions }
+        }
+
+        // A slot whose content returns null does not hide the built-in action.
+        val nullSlotInvoked = AtomicBoolean()
+        slotsFlow.value = listOf(
+          MainToolbarSlot(
+            key = "app:null-replacement",
+            group = HorizontalLayout.Group.RIGHT,
+            excludedActionIds = setOf(actionId),
+          ) { _, _ ->
+            nullSlotInvoked.set(true)
+            null
+          },
+        )
+        awaitCondition { nullSlotInvoked.get() }
+        withContext(uiContext) {
+          assertThat(rightToolbar.actionGroup.getChildren(null)).contains(testAction)
+          assertThat(rightToolbar.actions).contains(testAction)
+        }
+      }
+      finally {
+        rightActionGroup.remove(testAction)
+        actionManager.unregisterAction(actionId)
+        toolbarScope.coroutineContext.job.cancelAndJoin()
+      }
+    }
 }
 
 private class TrackingSlotButton(text: String, private val fixedPreferredSize: Dimension) : JButton(text) {

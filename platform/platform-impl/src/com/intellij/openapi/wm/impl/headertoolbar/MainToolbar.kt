@@ -127,6 +127,7 @@ private const val DYNAMIC_SLOTS_WIDTH_KEY = "MainToolbar.dynamicSlotsWidth"
  * Describes a dynamic component slot mounted in a [HorizontalLayout.Group] of [MainToolbar].
  *
  * [MainToolbar] keeps an existing slot component and lifetime while [key] stays in the slot list.
+ * [excludedActionIds] lists top-level built-in action IDs to hide while the slot component is mounted.
  * [content] runs on `Dispatchers.UI` with a child [CoroutineScope] and a [Disposable] for the slot.
  * [MainToolbar] cancels the scope and disposes the [Disposable] on `Dispatchers.UI` when the slot leaves or the toolbar closes.
  */
@@ -134,6 +135,7 @@ private const val DYNAMIC_SLOTS_WIDTH_KEY = "MainToolbar.dynamicSlotsWidth"
 class MainToolbarSlot(
   val key: Any,
   val group: HorizontalLayout.Group,
+  val excludedActionIds: Set<String> = emptySet(),
   val content: (CoroutineScope, Disposable) -> JComponent?,
 )
 
@@ -202,6 +204,8 @@ class MainToolbar internal constructor(
   private val builtInComponents = EnumMap<HorizontalLayout.Group, MutableList<JComponent>>(HorizontalLayout.Group::class.java)
   private var mountedSlots = LinkedHashMap<Any, MountedSlot>()
   private var slotsJob: Job? = null
+  @Volatile
+  private var slotExcludedActionIds: Set<String> = emptySet()
 
   private class MountedSlot(
     val key: Any,
@@ -355,7 +359,11 @@ class MainToolbar internal constructor(
 
   private suspend fun doInit(customTitleBar: WindowDecorations.CustomTitleBar?, suppressesFirstUpdateFastTrack: Boolean) {
     val schema = CustomActionsSchema.getInstanceAsync()
-    val actionGroups = computeMainActionGroups(schema, projectFrameTypeId = frame?.rootPane?.getProjectFrameTypeId())
+    val actionGroups = computeMainActionGroups(
+      schema,
+      projectFrameTypeId = frame?.rootPane?.getProjectFrameTypeId(),
+      dynamicExcludedActionIds = ::slotExcludedActionIds,
+    )
     val customizationGroup = schema.getCorrectedActionAsync(MAIN_TOOLBAR_ID)
     val customizationGroupPopupHandler = customizationGroup?.let {
       CustomizationUtil.createToolbarCustomizationHandler(it, MAIN_TOOLBAR_ID, this, ActionPlaces.MAIN_TOOLBAR)
@@ -504,6 +512,8 @@ class MainToolbar internal constructor(
       runSlots[slot.key] = MountedSlot(slot.key, slot.group, slotScope, slotDisposable, component, alreadyClosed = closed)
     }
 
+    updateSlotExcludedActionIds(collectExcludedActionIds(runSlots, desired))
+
     if (syncSlotLayout(runSlots, desired, forceLayoutSync = layoutChanged) || layoutChanged) {
       revalidate()
       repaint()
@@ -558,9 +568,44 @@ class MainToolbar internal constructor(
     return changed
   }
 
+  private fun collectExcludedActionIds(
+    runSlots: LinkedHashMap<Any, MountedSlot>,
+    desired: List<MainToolbarSlot>,
+  ): Set<String> {
+    var result: MutableSet<String>? = null
+    for (slot in desired) {
+      if (slot.excludedActionIds.isEmpty() || runSlots[slot.key]?.component == null) continue
+      val target = result ?: LinkedHashSet<String>().also { result = it }
+      target.addAll(slot.excludedActionIds)
+    }
+    return result ?: emptySet()
+  }
+
+  @RequiresEdt
+  private fun updateSlotExcludedActionIds(newExcludedActionIds: Set<String>) {
+    if (slotExcludedActionIds == newExcludedActionIds) return
+    slotExcludedActionIds = newExcludedActionIds
+    updateBuiltInToolbarActions()
+  }
+
+  private fun updateBuiltInToolbarActions() {
+    for (groupComponents in builtInComponents.values) {
+      for (component in groupComponents) {
+        if (component is ActionToolbarImpl) {
+          component.updateActionsAsync()
+        }
+      }
+    }
+  }
+
   @RequiresEdt
   private fun clearMountedSlotsNow(targetSlots: LinkedHashMap<Any, MountedSlot>): List<MountedSlot> {
-    if (targetSlots.isEmpty()) return emptyList()
+    if (targetSlots.isEmpty()) {
+      if (mountedSlots === targetSlots) {
+        updateSlotExcludedActionIds(emptySet())
+      }
+      return emptyList()
+    }
     val entries = targetSlots.values.toList()
     targetSlots.clear()
     var removedAny = false
@@ -572,6 +617,9 @@ class MainToolbar internal constructor(
         }
       }
       mounted.closeOnUi()
+    }
+    if (mountedSlots === targetSlots) {
+      updateSlotExcludedActionIds(emptySet())
     }
     if (removedAny) {
       revalidate()
@@ -897,12 +945,13 @@ internal suspend fun computeMainActionGroups(projectFrameTypeId: String? = null)
 private suspend fun computeMainActionGroups(
   customActionSchema: CustomActionsSchema,
   projectFrameTypeId: String? = null,
+  dynamicExcludedActionIds: (() -> Set<String>)? = null,
 ): List<Pair<ActionGroup, HorizontalLayout.Group>> {
   val excludedActionIds = serviceAsync<ProjectFrameTypeService>().getExcludedActionIds(projectFrameTypeId, ActionPlaces.MAIN_TOOLBAR)
   val result = ArrayList<Pair<ActionGroup, HorizontalLayout.Group>>(3)
   for (info in getMainToolbarGroups()) {
     customActionSchema.getCorrectedActionAsync(info.id, info.name)?.let { actionGroup ->
-      result.add(filterTopLevelMainToolbarActions(actionGroup, excludedActionIds) to info.align)
+      result.add(filterTopLevelMainToolbarActions(actionGroup, excludedActionIds, dynamicExcludedActionIds) to info.align)
     }
   }
   return result
@@ -926,25 +975,37 @@ internal fun blockingComputeMainActionGroups(
     .toList()
 }
 
-private fun filterTopLevelMainToolbarActions(actionGroup: ActionGroup, excludedActionIds: Set<String>): ActionGroup {
-  if (excludedActionIds.isEmpty()) {
+private fun filterTopLevelMainToolbarActions(
+  actionGroup: ActionGroup,
+  excludedActionIds: Set<String>,
+  dynamicExcludedActionIds: (() -> Set<String>)? = null,
+): ActionGroup {
+  if (excludedActionIds.isEmpty() && dynamicExcludedActionIds == null) {
     return actionGroup
   }
-  return MainToolbarTopLevelActionGroupFilter(actionGroup, excludedActionIds)
+  return MainToolbarTopLevelActionGroupFilter(actionGroup, excludedActionIds, dynamicExcludedActionIds)
 }
 
 private class MainToolbarTopLevelActionGroupFilter(
   delegate: ActionGroup,
   private val excludedActionIds: Set<String>,
-  private val actionManager: ActionManager = ActionManager.getInstance(),
+  private val dynamicExcludedActionIds: (() -> Set<String>)? = null,
 ) : ActionGroupWrapper(delegate) {
   override fun getChildren(e: AnActionEvent?): Array<AnAction> {
+    val dynamicExcluded = dynamicExcludedActionIds?.invoke() ?: emptySet()
+    if (excludedActionIds.isEmpty() && dynamicExcluded.isEmpty()) {
+      return delegate.getChildren(e)
+    }
+    val actionManager = ActionManager.getInstance()
     return delegate.getChildren(e)
-      .filterNot { action -> actionId(action)?.let(excludedActionIds::contains) == true }
+      .filterNot { action ->
+        val id = actionId(action, actionManager) ?: return@filterNot false
+        id in excludedActionIds || id in dynamicExcluded
+      }
       .toTypedArray()
   }
 
-  private fun actionId(action: AnAction): String? {
+  private fun actionId(action: AnAction, actionManager: ActionManager): String? {
     var current = action
     while (true) {
       current = when (current) {
