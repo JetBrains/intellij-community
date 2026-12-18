@@ -184,13 +184,11 @@ def _platform_downloads_impl(module_ctx):
         name = "nsis_extracted",
         url = nsis_url("NSIS", pinned(dependencies, _DEPENDENCIES, "nsisBuild")),
         strip_prefix = "NSIS",
-        patronus_filegroups_only = True,
     )
     extracted_download_repo(
         name = "nsisbi_extracted",
         url = nsis_url("NSISBI", pinned(dependencies, _DEPENDENCIES, "nsisbiBuild")),
         strip_prefix = "NSIS",
-        patronus_filegroups_only = True,
     )
 
     # the same watched inputs always produce the same repositories, so this stays out of MODULE.bazel.lock
