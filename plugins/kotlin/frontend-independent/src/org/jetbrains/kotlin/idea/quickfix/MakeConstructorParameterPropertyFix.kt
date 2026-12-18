@@ -47,7 +47,8 @@ class MakeConstructorParameterPropertyFix(
 }
 
 fun KtNameReferenceExpression.getPrimaryConstructorParameterWithSameName(): KtParameter? {
-    return nonStaticOuterClasses()
-        .mapNotNull { ktClass -> ktClass.primaryConstructor?.valueParameters?.firstOrNull { it.name == getReferencedName() } }
-        .firstOrNull()
+    val referencedName = getReferencedName()
+    return nonStaticOuterClasses().firstNotNullOfOrNull { ktClass ->
+        ktClass.primaryConstructor?.valueParameters?.firstOrNull { it.name == referencedName }
+    }
 }

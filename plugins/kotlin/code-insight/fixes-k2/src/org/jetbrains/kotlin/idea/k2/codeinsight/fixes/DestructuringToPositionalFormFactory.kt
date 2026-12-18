@@ -13,7 +13,6 @@ import org.jetbrains.kotlin.idea.codeinsights.impl.base.quickFix.ConvertToPositi
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry
-import org.jetbrains.kotlin.psi.psiUtil.getNonStrictParentOfType
 import org.jetbrains.kotlin.resolve.calls.util.isSingleUnderscore
 
 internal object DestructuringToPositionalFormFactory {
@@ -32,17 +31,16 @@ internal object DestructuringToPositionalFormFactory {
     val convertToPositionalFormOnUnresolvedReference =
         KotlinQuickFixFactory.ModCommandBased { diagnostic: KaFirDiagnostic.UnresolvedReference ->
             val psi = diagnostic.psi
-            if (!psi.languageVersionSettings.supportsFeature(LanguageFeature.EnableNameBasedDestructuringShortForm)) {
-                return@ModCommandBased emptyList()
-            }
-
-            val entry = psi.getNonStrictParentOfType<KtDestructuringDeclarationEntry>()
-                ?: return@ModCommandBased emptyList()
+            val entry = psi as? KtDestructuringDeclarationEntry ?: return@ModCommandBased emptyList()
 
             val declaration = entry.parent as? KtDestructuringDeclaration ?: return@ModCommandBased emptyList()
 
             if (psi.textRange != entry.nameIdentifier?.textRange) return@ModCommandBased emptyList()
             if (declaration.isFullForm || declaration.hasSquareBrackets()) return@ModCommandBased emptyList()
+
+            if (!psi.languageVersionSettings.supportsFeature(LanguageFeature.EnableNameBasedDestructuringShortForm)) {
+                return@ModCommandBased emptyList()
+            }
 
             val type = declaration.getDestructuredClassType() ?: return@ModCommandBased emptyList()
             if (!isPositionalDestructuringType(type) && !type.isSubtypeOf(StandardClassIds.MapEntry)) return@ModCommandBased emptyList()
