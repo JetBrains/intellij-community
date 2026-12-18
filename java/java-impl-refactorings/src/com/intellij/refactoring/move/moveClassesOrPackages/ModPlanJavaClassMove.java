@@ -163,7 +163,7 @@ final class ModPlanJavaClassMove {
       return refusal(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, myWholeFiles.getFirst());
     }
     var affectedUsages = MoveClassesOrPackagesUtil.extractAffectedUsages(usages, found.usagesToSkip());
-    return editsOf(affectedUsages, movedClasses, targetPackage, ModPlanJavaMoveUtil.conflictsOf(detected));
+    return editsOf(affectedUsages, movedClasses, targetPackage, ModPlanConflicts.builder().addBrokenConflicts(detected).build());
   }
 
   private static @NotNull MoveClassesOrPackagesUtil.UsagesContext usagesOf(PsiElement @NotNull [] movedElements,

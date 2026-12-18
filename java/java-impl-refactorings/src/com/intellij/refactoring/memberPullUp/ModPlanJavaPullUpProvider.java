@@ -31,7 +31,6 @@ import com.intellij.refactoring.modplan.ModPlanEdit;
 import com.intellij.refactoring.modplan.ModPlanOptionValues;
 import com.intellij.refactoring.modplan.ModPlanRefactoring;
 import com.intellij.refactoring.modplan.ModPlanRequest;
-import com.intellij.refactoring.move.moveClassesOrPackages.ModPlanJavaMoveUtil;
 import com.intellij.refactoring.util.DocCommentPolicy;
 import com.intellij.refactoring.util.RefactoringHierarchyUtil;
 import com.intellij.refactoring.util.classMembers.MemberInfo;
@@ -264,8 +263,8 @@ final class ModPlanJavaPullUpProvider implements ModPlanPullUpProvider {
     // key of each member, and the lookup finds the member in the target class after the write.
     SmartPsiElementPointer<PsiClass> targetPointer = SmartPointerManager.createPointer(targetClass);
     List<ModPlanJavaMovedMembers.Key> movedMemberKeys = ModPlanJavaMovedMembers.createKeys(memberInfos, sourceClass, targetClass);
-    ModPlanConflicts conflicts = ModPlanJavaMoveUtil.conflictsOf(JavaPullUpHandler.findConflicts(
-      infos, sourceClass, targetClass, method -> PullUpProcessor.checkedInterfacesContain(Arrays.asList(infos), method)));
+    ModPlanConflicts conflicts = ModPlanConflicts.builder().addBrokenConflicts(JavaPullUpHandler.findConflicts(
+      infos, sourceClass, targetClass, method -> PullUpProcessor.checkedInterfacesContain(Arrays.asList(infos), method))).build();
     return new Analysis(new ModPlanAnalysisResult.Found(List.of(edit), conflicts),
                         usagePlaces,
                         new WriteEvents(targetClass,

@@ -13,6 +13,7 @@ import com.intellij.psi.findElement
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.usages.impl.UnknownUsagesInUnloadedModules
 import com.intellij.util.concurrency.annotations.RequiresReadLock
+import com.intellij.util.containers.MultiMap
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.Unmodifiable
 import java.util.Collections
@@ -108,6 +109,18 @@ class ModPlanConflicts(conflicts: List<ModPlanConflict>) {
      */
     @RequiresReadLock
     fun broken(element: PsiElement?, message: @Nls String): Builder = add(element, message, ModPlanConflictKind.BROKEN)
+
+    /**
+     * Adds a broken conflict for each message of [legacyConflicts], the conflicts that a legacy processor collects for its conflicts
+     * dialog, as [broken] does for one. For example, `{field x: ["There is already a field x"]}` gives one broken conflict at `x`.
+     */
+    @RequiresReadLock
+    fun addBrokenConflicts(legacyConflicts: MultiMap<PsiElement, @Nls String>): Builder {
+      for ((element, messages) in legacyConflicts.entrySet()) {
+        messages.forEach { broken(element, it) }
+      }
+      return this
+    }
 
     /**
      * Adds a place that the refactoring does not change, such as a non-code usage in a comment, a string or a non-code file.

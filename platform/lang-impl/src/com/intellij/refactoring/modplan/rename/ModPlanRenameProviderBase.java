@@ -32,7 +32,6 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -233,14 +232,9 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
         !subject.isSameSymbol(elementsForRename.subjects().getFirst())) {
       return result;
     }
-    ModPlanConflicts.Builder conflictsOfNames = ModPlanConflicts.builder();
-    for (Map.Entry<PsiElement, Collection<@DialogMessage String>> entry : findNameConflicts(element, newName, renamed).entrySet()) {
-      for (@DialogMessage String message : entry.getValue()) {
-        conflictsOfNames.broken(entry.getKey(), message);
-      }
-    }
+    ModPlanConflicts conflictsOfNames = ModPlanConflicts.builder().addBrokenConflicts(findNameConflicts(element, newName, renamed)).build();
     // The conflicts of the names come first in the list, then the ones of the usages.
-    return new ModPlanAnalysisResult.Found(edits, conflictsOfNames.build().merge(conflicts));
+    return new ModPlanAnalysisResult.Found(edits, conflictsOfNames.merge(conflicts));
   }
 
   /**

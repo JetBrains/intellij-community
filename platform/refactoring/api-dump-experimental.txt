@@ -180,6 +180,7 @@
 - f:toShowConflicts(com.intellij.psi.PsiElement):java.util.Map
 - f:toShowConflictsWithNonCodeUsages(com.intellij.psi.PsiElement):java.util.Map
 *f:com.intellij.refactoring.modplan.ModPlanConflicts$Builder
+- f:addBrokenConflicts(com.intellij.util.containers.MultiMap):com.intellij.refactoring.modplan.ModPlanConflicts$Builder
 - f:broken(com.intellij.psi.PsiElement,java.lang.String):com.intellij.refactoring.modplan.ModPlanConflicts$Builder
 - f:build():com.intellij.refactoring.modplan.ModPlanConflicts
 - f:changedNonCodeUsage(com.intellij.psi.PsiElement,com.intellij.openapi.util.TextRange):com.intellij.refactoring.modplan.ModPlanConflicts$Builder

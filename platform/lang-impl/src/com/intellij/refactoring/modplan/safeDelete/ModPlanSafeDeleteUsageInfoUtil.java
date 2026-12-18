@@ -119,12 +119,7 @@ public final class ModPlanSafeDeleteUsageInfoUtil {
                                                              @NotNull List<UsageInfo> preprocessedUsages,
                                                              @NotNull MultiMap<PsiElement, String> initialConflictMessages,
                                                              @Nullable ModPlanEdit preparation) {
-    ModPlanConflicts.Builder initialConflicts = ModPlanConflicts.builder();
-    for (var entry : initialConflictMessages.entrySet()) {
-      for (String message : entry.getValue()) {
-        initialConflicts.broken(entry.getKey(), message);
-      }
-    }
+    ModPlanConflicts.Builder initialConflicts = ModPlanConflicts.builder().addBrokenConflicts(initialConflictMessages);
 
     ModPlanConflicts.Builder conflicts = ModPlanConflicts.builder();
     Set<UsageInfo> blockingUsages = new LinkedHashSet<>(foundUsages);

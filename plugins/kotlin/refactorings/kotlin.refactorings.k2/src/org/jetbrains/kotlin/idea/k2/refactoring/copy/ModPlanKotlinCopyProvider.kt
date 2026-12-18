@@ -318,11 +318,7 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
     ): ModPlanConflicts {
         if (declarations.isEmpty() || directory == null) return ModPlanConflicts.EMPTY
         val messages = collectInternalUsageConflicts(declarations, declarations, FqName(newPackage), directory)
-        val conflicts = ModPlanConflicts.builder()
-        for ([element, elementMessages] in messages.entrySet()) {
-            elementMessages.forEach { conflicts.broken(element, it) }
-        }
-        return conflicts.build()
+        return ModPlanConflicts.builder().addBrokenConflicts(messages).build()
     }
 
     /**

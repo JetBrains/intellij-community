@@ -11,10 +11,10 @@ import com.intellij.refactoring.memberPullUp.modplan.ModPlanPullUpProvider
 import com.intellij.refactoring.modplan.ModPlanAnalysisResult
 import com.intellij.refactoring.modplan.ModPlanChain
 import com.intellij.refactoring.modplan.ModPlanChainBuilder
+import com.intellij.refactoring.modplan.ModPlanConflicts
 import com.intellij.refactoring.modplan.ModPlanEdit
 import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.refactoring.modplan.ModPlanRequest
-import com.intellij.refactoring.move.moveClassesOrPackages.ModPlanJavaMoveUtil
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.idea.refactoring.canRefactorElement
 import org.jetbrains.kotlin.idea.refactoring.memberInfo.KotlinMemberInfo
@@ -88,7 +88,7 @@ internal class ModPlanKotlinPullUpProvider : ModPlanPullUpProvider {
             return ModPlanPullUpProvider.Analysis.createRefusal(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE)
         }
 
-        val conflicts = ModPlanJavaMoveUtil.conflictsOf(KotlinPullUpConflictSearcher.getInstance().collectConflicts(source, target, infos))
+        val conflicts = ModPlanConflicts.builder().addBrokenConflicts(KotlinPullUpConflictSearcher.getInstance().collectConflicts(source, target, infos)).build()
         val analysis = when (target) {
             is KtClass -> ModPlanKotlinPullUpAnalyzer(source, target, infos).createAnalysis()
             else -> ModPlanKotlinPullUpJavaAnalyzer(source, target as PsiClass, infos).createAnalysis()
