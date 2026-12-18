@@ -34,6 +34,7 @@ internal enum class UnifiedPluginQueryCommand(val command: String) {
   Bundled("/bundled"),
   UserInstalled("/userInstalled"),
   Downloaded("/downloaded"),
+  GetsUpdates(SearchWords.GETS_UPDATES.value),
   Suggested(SearchWords.SUGGESTED.value),
   StaffPicks(SearchWords.STAFF_PICKS.value),
   Internal(SearchWords.INTERNAL.value),
@@ -205,6 +206,7 @@ internal class UnifiedPluginsQuery private constructor(
       UnifiedPluginQueryCommand.Bundled,
       UnifiedPluginQueryCommand.UserInstalled,
       UnifiedPluginQueryCommand.Downloaded,
+      UnifiedPluginQueryCommand.GetsUpdates,
     )
     private val PRIMARY_MARKETPLACE_COMMANDS = setOf(
       UnifiedPluginQueryCommand.Suggested,

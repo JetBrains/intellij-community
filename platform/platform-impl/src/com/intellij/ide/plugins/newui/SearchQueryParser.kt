@@ -135,6 +135,7 @@ abstract class SearchQueryParser {
     @JvmField var userInstalled: Boolean = false
     @JvmField var invalid: Boolean = false
     @JvmField var needUpdate: Boolean = false
+    @JvmField var getsUpdates: Boolean = false
     @JvmField var attributes: Boolean = false
 
     init {
@@ -174,7 +175,7 @@ abstract class SearchQueryParser {
         }
       }
 
-      attributes = enabled || disabled || bundled || updatedBundled || userInstalled || invalid || needUpdate
+      attributes = enabled || disabled || bundled || updatedBundled || userInstalled || invalid || needUpdate || getsUpdates
     }
 
     protected open fun handleAttribute(name: String, value: String) {
@@ -198,6 +199,9 @@ abstract class SearchQueryParser {
       }
       else if ("/outdated" == name) {
         needUpdate = true
+      }
+      else if (SearchWords.GETS_UPDATES.value == name) {
+        getsUpdates = true
       }
       else if (SearchWords.VENDOR.value == name) {
         vendors.add(value)

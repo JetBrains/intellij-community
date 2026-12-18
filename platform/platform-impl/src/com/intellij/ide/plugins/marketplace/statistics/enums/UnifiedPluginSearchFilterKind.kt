@@ -16,4 +16,5 @@ internal enum class UnifiedPluginSearchFilterKind {
   USER_INSTALLED,
   DOWNLOADED,
   BUILT_IN,
+  GETS_UPDATES,
 }

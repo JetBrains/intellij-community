@@ -42,10 +42,10 @@ internal class UnifiedPluginSearchStatisticsTest {
       val field = group.events.last { it.eventId == "unified.search" }.getFields()
         .filterIsInstance<StringListEventField>().single { it.name == "filter_kinds" }
 
-      assertEquals(if (recorder == "FUS") 15 else 20, group.version)
+      assertEquals(if (recorder == "FUS") 16 else 21, group.version)
       assertEquals(
         listOf("{enum:VENDOR|CATEGORY|TAG|REPOSITORY|UPDATE_SOURCE|OUTDATED|ENABLED|DISABLED|INVALID|UPDATED_BUNDLED|" +
-               "BUNDLED|USER_INSTALLED|DOWNLOADED|BUILT_IN}"),
+               "BUNDLED|USER_INSTALLED|DOWNLOADED|BUILT_IN|GETS_UPDATES}"),
         field.validationRule,
       )
     }
@@ -74,6 +74,7 @@ internal class UnifiedPluginSearchStatisticsTest {
         UnifiedPluginSearchFilterKind.DISABLED,
         UnifiedPluginSearchFilterKind.BUNDLED,
         UnifiedPluginSearchFilterKind.UPDATE_SOURCE,
+        UnifiedPluginSearchFilterKind.GETS_UPDATES,
       ),
       sourceKinds = setOf(UnifiedPluginSearchSourceKind.LOCAL, UnifiedPluginSearchSourceKind.MARKETPLACE),
       sort = MarketplaceTabSearchSortByOptions.NAME,
@@ -89,7 +90,7 @@ internal class UnifiedPluginSearchStatisticsTest {
 
     val event = events.single { it.event.id == "unified.search" }
     assertEquals(UnifiedPluginSearchQueryShape.TEXT_AND_CONTROLS.toString(), event.event.data["query_shape"])
-    assertEquals(listOf("VENDOR", "TAG", "DISABLED", "BUNDLED", "UPDATE_SOURCE"), event.event.data["filter_kinds"])
+    assertEquals(listOf("VENDOR", "TAG", "DISABLED", "BUNDLED", "UPDATE_SOURCE", "GETS_UPDATES"), event.event.data["filter_kinds"])
     assertEquals(listOf("LOCAL", "MARKETPLACE"), event.event.data["source_kinds"])
     assertEquals(MarketplaceTabSearchSortByOptions.NAME.toString(), event.event.data["sort"])
     assertEquals(1, event.event.data["sessionId"])
@@ -114,6 +115,7 @@ internal class UnifiedPluginSearchStatisticsTest {
       "/userInstalled" to UnifiedPluginSearchFilterKind.USER_INSTALLED,
       "/downloaded" to UnifiedPluginSearchFilterKind.DOWNLOADED,
       "/built-in" to UnifiedPluginSearchFilterKind.BUILT_IN,
+      "/getsUpdates" to UnifiedPluginSearchFilterKind.GETS_UPDATES,
     )
     for ((command, kind) in filters) {
       for (text in listOf("", "Private query ")) {
@@ -147,10 +149,11 @@ internal class UnifiedPluginSearchStatisticsTest {
 
   @Test
   fun `filter kinds keep only effective installed state and deduplicate commands`() {
-    val statistics = statisticsFor("/enabled /disabled /enabled /invalid /bundled /downloaded /bundled")
+    val statistics = statisticsFor("/enabled /disabled /enabled /invalid /bundled /downloaded /bundled /getsUpdates")
 
     assertEquals(
-      setOf(UnifiedPluginSearchFilterKind.INVALID, UnifiedPluginSearchFilterKind.BUNDLED, UnifiedPluginSearchFilterKind.DOWNLOADED),
+      setOf(UnifiedPluginSearchFilterKind.INVALID, UnifiedPluginSearchFilterKind.BUNDLED,
+            UnifiedPluginSearchFilterKind.DOWNLOADED, UnifiedPluginSearchFilterKind.GETS_UPDATES),
       statistics.filterKinds,
     )
   }

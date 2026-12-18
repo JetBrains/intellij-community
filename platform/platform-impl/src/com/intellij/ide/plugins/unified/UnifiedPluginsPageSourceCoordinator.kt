@@ -11,6 +11,7 @@ import com.intellij.ide.plugins.newui.PluginUiModel
 import com.intellij.ide.plugins.newui.SearchQueryParser
 import com.intellij.ide.plugins.newui.isRestartRequired
 import com.intellij.openapi.extensions.PluginId
+import com.intellij.openapi.updateSettings.impl.PluginUpdateExclusionService
 import com.intellij.openapi.updateSettings.impl.getPresentableName
 import com.intellij.openapi.util.text.StringUtil
 import kotlinx.coroutines.CoroutineDispatcher
@@ -722,6 +723,7 @@ private fun filterPluginItems(
       (!parser.userInstalled || !model.isBundled && !model.isBundledUpdate) &&
       (!parser.invalid || input?.errors?.isNotEmpty() == true) &&
       (!parser.needUpdate || input?.enabled == true && input.updateDescriptor != null) &&
+      (!parser.getsUpdates || model.isUpdateable && PluginUpdateExclusionService.getInstance().allowedUpdate(model.pluginId)) &&
       (parser.updateSources.isEmpty() ||
        (parser.updateSources.contains(item.updateSourceId.getPresentableName()) &&
         input?.installedPlugin?.isUpdateable == true))

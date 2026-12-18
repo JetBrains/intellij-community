@@ -177,6 +177,36 @@ internal class UnifiedPluginsQueryTest {
   }
 
   @Test
+  fun `getsUpdates routes only to local sections and combines with the installed filter`() {
+    for (query in listOf("/getsUpdates", "/disabled /getsUpdates /enabled")) {
+      val parsed = UnifiedPluginsQuery.parse(query)
+      val route = PluginsQueryState(query, query).sourceRoute()
+
+      assertThat(parsed.installedOnlyCommands).containsExactly(UnifiedPluginQueryCommand.GetsUpdates)
+      assertThat(parsed.hasInstalledConstraint).isTrue()
+      assertThat(route.local.eligible).isTrue()
+      assertThat(route.local.query).isEqualTo(query.removePrefix("/disabled "))
+      assertThat(route.internal.eligible).isFalse()
+      assertThat(route.marketplace.eligible).isFalse()
+      assertThat(route.repositories.eligible).isFalse()
+      assertThat(route.marketplaceMode).isEqualTo(UnifiedPluginMarketplaceSourceMode.Inactive)
+    }
+  }
+
+  @Test
+  fun `search controls preserve getsUpdates`() {
+    val query = UnifiedPluginsQuery.parse("Plugin /getsUpdates /enabled")
+
+    assertThat(query.withInstalledFilter(UnifiedPluginInstalledFilter.Disabled, selected = true))
+      .isEqualTo("Plugin /getsUpdates /disabled")
+    assertThat(query.withAttribute(UnifiedPluginQueryAttribute.Vendor, "JetBrains", selected = true))
+      .isEqualTo("Plugin /getsUpdates /enabled /vendor:JetBrains")
+    assertThat(query.withSort(MarketplaceTabSearchSortByOptions.NAME))
+      .isEqualTo("Plugin /getsUpdates /enabled /sortBy:name")
+    assertThat(UnifiedPluginsQuery.parse("/getsUpdates").hasPopupFilter).isFalse()
+  }
+
+  @Test
   fun `local projection applies only the last manually entered installed filter`() {
     val route = PluginsQueryState(
       "Kotlin /enabled /invalid /disabled",

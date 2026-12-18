@@ -13,7 +13,8 @@ enum class SearchWords(@NonNls val value: String) {
   STAFF_PICKS("/staffPicks"),
   SUGGESTED("/suggested"),
   INTERNAL("/internal"),
-  PLUGIN_UPDATE_SOURCE("/updatesFrom:");
+  PLUGIN_UPDATE_SOURCE("/updatesFrom:"),
+  GETS_UPDATES("/getsUpdates");
 
   companion object {
     @JvmStatic

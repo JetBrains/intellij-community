@@ -6,6 +6,7 @@ import com.intellij.ide.plugins.PluginManagerConfigurable
 import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.ide.plugins.PluginUtils
 import com.intellij.ide.plugins.RepositoryHelper
+import com.intellij.ide.plugins.newui.SearchQueryParser
 import com.intellij.ide.plugins.newui.SearchWords
 import com.intellij.notification.Notification
 import com.intellij.notification.NotificationGroupManager
@@ -81,7 +82,10 @@ object PluginsMissingUpdateSourceNotifier {
           project,
           configurable,
           Runnable {
-            configurable.navigateToInstalled(SearchWords.PLUGIN_UPDATE_SOURCE.value + null.getPresentableName())
+            val query =
+              "${SearchWords.PLUGIN_UPDATE_SOURCE.value}${SearchQueryParser.wrapAttribute(null.getPresentableName())}"+
+              " " + SearchWords.GETS_UPDATES.value
+            configurable.navigateToInstalled(query)
           }
         )
       }

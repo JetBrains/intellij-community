@@ -15,6 +15,8 @@ targets:
   - ../../src/com/intellij/ide/plugins/newui/PluginDetailsPageComponent.kt
   - ../../src/com/intellij/ide/plugins/newui/PluginImagesComponent.kt
   - ../../src/com/intellij/ide/plugins/newui/PluginUpdateModeButton.kt
+  - ../../src/com/intellij/ide/plugins/newui/SearchQueryParser.kt
+  - ../../src/com/intellij/ide/plugins/newui/SearchWords.kt
   - ../../src/com/intellij/ide/plugins/unified/LegacyPluginDetailsPresenter.kt
   - ../../src/com/intellij/ide/plugins/unified/PluginRowReconciler.kt
   - ../../src/com/intellij/ide/plugins/unified/PluginRowView.kt
@@ -52,6 +54,7 @@ targets:
   - ../../testSrc/com/intellij/ide/plugins/unified/LegacyPluginRowFactoryTest.kt
   - ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginInternalSourceCoordinatorTest.kt
   - ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginInventoryTest.kt
+  - ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginGetsUpdatesFilterTest.kt
   - ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginLocalDataProviderTest.kt
   - ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginLocalSourceCoordinatorTest.kt
   - ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginMarketplaceDataProviderTest.kt
@@ -277,6 +280,28 @@ Untested: Product welcome buttons on a remote backend keep the Settings route be
     `installed and repository constraints leave every filtered source ready and empty`
   )
 
+- `/getsUpdates` must select only Installed and Bundled plugins that allow updates.
+- A bundled plugin must permit bundled updates to match `/getsUpdates`.
+- Ignore Updates must exclude a plugin from `/getsUpdates`. Manual Update and Auto-Update must permit it.
+- Disabled plugins and plugins without an available update must remain eligible for `/getsUpdates`.
+- `/getsUpdates` must combine with other filters and remain in the query when search controls change.
+- The Filter menu must omit `/getsUpdates`.
+  [@test] ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginGetsUpdatesFilterTest.kt (
+    `installed parser recognizes getsUpdates without a text query`;
+    `getsUpdates includes only local plugins that allow updates`;
+    `getsUpdates combines with the unknown source without changing the source filter`;
+    `getsUpdates uses the current update exclusions`
+  )
+  [@test] ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginsQueryTest.kt (
+    `getsUpdates routes only to local sections and combines with the installed filter`;
+    `search controls preserve getsUpdates`
+  )
+
+- The action in the notification for a missing update source must open Installed.
+- Its query must put the filter for an unknown update source first and `/getsUpdates` second.
+
+Untested: No focused test verifies the notification action's Installed navigation and query filter order.
+
 - The filter control must offer Tag, Vendor, Category, Repository, and installed-status filters.
 - Vendor must appear beside Tag, before the Installed separator.
 - Repository choices must appear only when repository values exist.
@@ -452,7 +477,7 @@ Untested: Community tests verify the Enter handler, but they do not verify the S
 - The event must report the query shape, filter kinds, source kinds, effective sort, and each section result count.
 - The event must distinguish `/outdated`, `/enabled`, `/disabled`, `/invalid`, and `/updatedBundled`.
 - Only the effective installed-state command must count.
-- The event must distinguish `/bundled`, `/userInstalled`, and `/downloaded`.
+- The event must distinguish `/bundled`, `/userInstalled`, `/downloaded`, and `/getsUpdates`.
 - Repeated filters must count once.
 - Attribute kinds must include `UPDATE_SOURCE` without its value.
 - Source modes and sort must use their existing fields, not filter kinds.

@@ -66,6 +66,7 @@ private val UnifiedPluginQueryCommand.searchFilterKind: UnifiedPluginSearchFilte
     UnifiedPluginQueryCommand.UserInstalled -> UnifiedPluginSearchFilterKind.USER_INSTALLED
     UnifiedPluginQueryCommand.Downloaded -> UnifiedPluginSearchFilterKind.DOWNLOADED
     UnifiedPluginQueryCommand.BuiltIn -> UnifiedPluginSearchFilterKind.BUILT_IN
+    UnifiedPluginQueryCommand.GetsUpdates -> UnifiedPluginSearchFilterKind.GETS_UPDATES
     UnifiedPluginQueryCommand.Suggested,
     UnifiedPluginQueryCommand.StaffPicks,
     UnifiedPluginQueryCommand.Internal -> null
