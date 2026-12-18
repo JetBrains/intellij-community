@@ -5,6 +5,7 @@ import com.intellij.diff.tools.util.base.TextDiffSettingsHolder.TextDiffSettings
 import com.intellij.diff.tools.util.base.TextDiffViewerUtil.IgnorePolicySettingAction
 import com.intellij.icons.AllIcons
 import com.intellij.ide.HelpTooltip
+import com.intellij.ide.ui.UISettings
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionToolbar
@@ -101,6 +102,7 @@ private class IgnorePolicyOptionAction(
 /**
  * Paints the "Ignore:" label in the inactive text color and the policy in the text color.
  * Opens a popup that highlights the current policy, and looks pressed while the popup is open.
+ * Measures the text with the antialiasing and the fractional metrics of the painting, so the chevron follows the painted text.
  */
 private class IgnorePolicyButton(
   private val selector: IgnorePolicyToolbarSelector,
@@ -108,6 +110,10 @@ private class IgnorePolicyButton(
   presentation: Presentation,
   place: String,
 ) : ActionButtonWithText(selector, presentation, place, ActionToolbar.DEFAULT_MINIMUM_BUTTON_SIZE) {
+  init {
+    UISettings.setupComponentAntialiasing(this)
+    UISettings.setupFractionalMetrics(this)
+  }
 
   override fun actionPerformed(event: AnActionEvent) {
     HelpTooltip.hide(this)
