@@ -32,6 +32,7 @@ import com.intellij.util.ArrayUtil;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.text.CharArrayUtil;
+import com.intellij.util.text.ChunkedStringSearch;
 import com.intellij.util.text.StringSearcher;
 import org.intellij.plugins.intelliLang.Configuration;
 import java.util.Set;
@@ -419,9 +420,9 @@ public final class InjectorUtils {
 
     int s0 = 0;
     int s1 = contents.length();
-    for (int idx = searcher.scan(contents, contentsArray, s0, s1);
+    for (int idx = ChunkedStringSearch.scan(searcher, contents, contentsArray, s0, s1);
          idx != -1;
-         idx = searcher.scan(contents, contentsArray, idx + 1, s1)) {
+         idx = ChunkedStringSearch.scan(searcher, contents, contentsArray, idx + 1, s1)) {
       PsiComment element = PsiTreeUtil.findElementOfClassAtOffset(file, idx, PsiComment.class, false);
       if (element != null) {
         String str = ElementManipulators.getValueText(element).trim();
