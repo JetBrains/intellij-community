@@ -2808,17 +2808,11 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
         ChildInfo duplicate = findExistingChildInfo(children.children, name, parent.isCaseSensitive());
         if (duplicate != null) return children;
 
-        insertedChildInfo = makeChildRecord(parent, parentId, name, childData, fs, null, false);
-        if (isNewEmptyDirectory) {
-          // When creating an empty directory, we need to make sure every file created inside will fire a "file-created"
-          // event, for `VirtualFilePointerManager` to get those events to update its pointers properly (because currently
-          // it ignores empty directory creation events for performance reasons).
-          // The flag is set before the child is published in the parent's list, so nobody sees the directory without it:
-          vfsPeer.updateRecordFields(
-            insertedChildInfo.getId(),
-            record -> record.addFlags(Flags.CHILDREN_CACHED)
-          );
-        }
+        // (children=[], allChildren=true) is how makeChildRecord() learns that the new directory is empty:
+        insertedChildInfo = makeChildRecord(
+          parent, parentId, name, childData, fs,
+          /*children: */ isNewEmptyDirectory ? ChildInfo.EMPTY_ARRAY : null, /*allChildren: */ isNewEmptyDirectory
+        );
         return children.insert(insertedChildInfo);
       }
     }
@@ -2838,6 +2832,8 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
     incStructuralModificationCount();
   }
 
+  /// Creates a persistent record for a new child of the parent. Does not add the child to the parent's children list.
+  /// If a new child is a directory, and known to be empty (children=[], allChildren=true) => marks it with [Flags#CHILDREN_CACHED]
   private @NotNull ChildInfo makeChildRecord(@NotNull VirtualFile parentFile,
                                              int parentId,
                                              @NotNull CharSequence name,
@@ -2855,6 +2851,21 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
     int nameId = vfsPeer.updateRecordFields(newChildId, parentId, attributes, name.toString(), /* cleanAttributeRef: */ true);
     if (attributes.isDirectory()) {
       vfsPeer.loadDirectoryData(newChildId, parentFile, name, fs);
+
+      boolean isEmptyDirectory = allChildren && (children != null && children.length == 0);
+      if (isEmptyDirectory) {
+        // If children are non-empty => CHILDREN_CACHED must be set true only _after_ the actual children are saved,
+        // (see saveScannedChildrenRecursively()) -- but for empty children we can do it immediately:
+        vfsPeer.updateRecordFields(
+          newChildId,
+          record -> record.addFlags(Flags.CHILDREN_CACHED)
+        );
+        // It is important to set CHILDREN_CACHED on the directory that is now empty: without CHILDREN_CACHED VFS won't
+        // deliver a notifications about new file(s) created in the directory later -- because without `CHILDREN_CACHED=true`
+        // VFS assumes this new file is not really 'new' (=just created), but rather 'was not yet cached'. CHILDREN_CACHED
+        // provides a disambiguation: directory content _was fully cached_, and it was empty then, so if now it is not
+        // empty => something has changed
+      }
     }
 
     return new ChildInfoImpl(newChildId, nameId, attributes, children, symLinkTarget, allChildren);
