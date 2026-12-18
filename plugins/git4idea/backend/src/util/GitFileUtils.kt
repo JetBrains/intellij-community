@@ -320,7 +320,8 @@ object GitFileUtils {
   ) {
     if (paths.isEmpty()) return
 
-    val pathspecFromFileEnabled = GitVersionSpecialty.PATHSPEC_FROM_FILE_SUPPORTED.existsIn(project) && Registry.`is`("git.use.pathspec.from.file")
+    val pathspecFromFileEnabled = GitVersionSpecialty.PATHSPEC_FROM_FILE_SUPPORTED.existsIn(project, root) &&
+                                  Registry.`is`("git.use.pathspec.from.file")
     if (pathspecFromFileEnabled && command in PATHSPEC_FROM_FILE_SUPPORTED_COMMANDS) {
       val handler = GitLineHandler(project, root, command).apply {
         setup()

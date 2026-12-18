@@ -7,6 +7,7 @@ import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vcs.VcsException
+import com.intellij.openapi.vfs.VirtualFile
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryManager
 import kotlin.reflect.KProperty1
@@ -30,12 +31,9 @@ internal class GitSetupProjectConfig : ProjectActivity {
                                   settings: GitVcsOptions) {
     val settingsValue = configVar.settingsGetter(settings) ?: return
 
-    if (!configVar.condition(project, settingsValue)) {
-      return
-    }
-
     val rootsToUpdate = mutableListOf<GitRepository>()
     for (repo in GitRepositoryManager.getInstance(project).repositories) {
+      if (!configVar.condition(project, repo.root, settingsValue)) continue
       val value = GitConfigUtil.getValue(project, repo.root, configVar.gitName)
       if (value == null) rootsToUpdate.add(repo)
     }
@@ -52,16 +50,16 @@ internal class GitSetupProjectConfig : ProjectActivity {
 
   private enum class ConfigVariables(val gitName: String,
                                      val settingsGetter: KProperty1<GitVcsOptions, String?>,
-                                     val condition: (project: Project, value: String) -> Boolean = { _, _ -> true }) {
+                                     val condition: (project: Project, root: VirtualFile, value: String) -> Boolean = { _, _, _ -> true }) {
     GC_AUTO("gc.auto", GitVcsOptions::gcAuto),
-    CORE_FS_MONITOR("core.fsmonitor", GitVcsOptions::coreFsMonitor, { project, value ->
+    CORE_FS_MONITOR("core.fsmonitor", GitVcsOptions::coreFsMonitor, { project, root, value ->
       when {
-        GitConfigUtil.getBooleanValue(value) != null -> GitVersionSpecialty.SUPPORTS_BOOLEAN_FSMONITOR_OPTION.existsIn(project)
+        GitConfigUtil.getBooleanValue(value) != null -> GitVersionSpecialty.SUPPORTS_BOOLEAN_FSMONITOR_OPTION.existsIn(project, root)
         else -> true
       }
     }),
     CORE_UNTRACKED_CACHE("core.untrackedcache", GitVcsOptions::coreUntrackedCache),
-    CORE_LONGPATHS("core.longpaths", GitVcsOptions::coreLongpaths, { _, _ -> SystemInfo.isWindows }),
+    CORE_LONGPATHS("core.longpaths", GitVcsOptions::coreLongpaths, { _, _, _ -> SystemInfo.isWindows }),
     FEATURE_MANY_FILES("feature.manyFiles", GitVcsOptions::featureManyFiles),
   }
 }

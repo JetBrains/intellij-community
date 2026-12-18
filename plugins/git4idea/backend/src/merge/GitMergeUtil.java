@@ -506,7 +506,7 @@ public final class GitMergeUtil {
       }
     }
 
-    String[] parameters = GitVersionSpecialty.ADD_REJECTS_SPARSE_FILES_FOR_CONFLICTS.existsIn(project)
+    String[] parameters = GitVersionSpecialty.ADD_REJECTS_SPARSE_FILES_FOR_CONFLICTS.existsIn(project, root)
                           ? new String[]{"--sparse"} : ArrayUtil.EMPTY_STRING_ARRAY;
     GitFileUtils.addPaths(project, root, toAdd, true, false, parameters);
     GitFileUtils.deletePaths(project, root, toDelete, parameters);

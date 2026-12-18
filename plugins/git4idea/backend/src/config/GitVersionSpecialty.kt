@@ -5,7 +5,9 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vcs.AbstractVcs
+import com.intellij.openapi.vfs.VirtualFile
 import git4idea.repo.GitRepository
+import org.jetbrains.annotations.ApiStatus
 
 /**
  * This enum stores the collection of bugs and features of different versions of Git.
@@ -184,6 +186,9 @@ enum class GitVersionSpecialty(val version: GitVersion) {
    * This method should not be called from [com.intellij.openapi.actionSystem.AnAction.update],
    * use [existsIn] and [GitExecutableManager.getVersion] instead
    * (it will not execute an external process).
+   *
+   * The answer is for the Git executable of the project. The host project of a workspace has no repository of its own.
+   * For a command in a repository root, use the overload with a root or with a repository.
    */
   fun existsIn(project: Project): Boolean {
     val gitVersion = GitExecutableManager.getInstance().tryGetVersion(project)
@@ -199,7 +204,25 @@ enum class GitVersionSpecialty(val version: GitVersion) {
     return existsIn(gitVersion ?: GitVersion.NULL)
   }
 
-  fun existsIn(repository: GitRepository): Boolean = existsIn(repository.project)
+  /**
+   * Checks the version of the Git executable that runs a command in [root].
+   * The host project of a workspace can have a Git executable that differs from the Git executable of the root.
+   *
+   * The lookup of the executable runs on the thread of the caller. Call this function on a background thread.
+   */
+  @ApiStatus.Internal
+  fun existsIn(project: Project, root: VirtualFile): Boolean {
+    val executable = GitExecutableManager.getInstance().getExecutableForDirectory(project, root.toNioPath())
+    return existsIn(project, executable)
+  }
 
+  /**
+   * Checks the version of the Git executable that runs a command in the root of [repository].
+   */
+  fun existsIn(repository: GitRepository): Boolean = existsIn(repository.project, repository.root)
+
+  /**
+   * Checks the version of the Git executable of the project of [vcs].
+   */
   fun existsIn(vcs: AbstractVcs): Boolean = existsIn(vcs.project)
 }

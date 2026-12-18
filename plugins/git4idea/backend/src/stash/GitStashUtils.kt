@@ -452,7 +452,8 @@ private fun createStashHandler(project: Project, root: VirtualFile, files: Colle
   handler.addParameters("push")
   handler.addParameters(parameters)
   if (files.isNotEmpty()) {
-    if (GitVersionSpecialty.STASH_PUSH_PATHSPEC_FROM_FILE_SUPPORTED.existsIn(GitExecutableManager.getInstance().getVersion(project))) {
+    val version = GitExecutableManager.getInstance().getVersion(handler.executable)
+    if (GitVersionSpecialty.STASH_PUSH_PATHSPEC_FROM_FILE_SUPPORTED.existsIn(version)) {
       handler.addParameters("--pathspec-from-file=-")
       handler.setInputProcessor(GitHandlerInputProcessorUtil.writeLines(VcsFileUtil.toRelativePaths(root, files),
                                                                         "\n", handler.charset, false))
