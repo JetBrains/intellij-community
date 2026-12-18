@@ -38,6 +38,7 @@ public abstract class LibraryScopeBase extends GlobalSearchScope implements Root
     return myEntries.containsKey(getFileRoot(file));
   }
 
+  @ApiStatus.Internal
   @Override
   public @NotNull Collection<@NotNull VirtualFile> getBoundRoots() {
     return myEntries.keySet();

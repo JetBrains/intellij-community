@@ -130,6 +130,7 @@ public final class LibraryRuntimeClasspathScope extends GlobalSearchScope implem
     return myEntries.containsKey(getFileRoot(file));
   }
 
+  @ApiStatus.Internal
   @Override
   public @NotNull Collection<@NotNull VirtualFile> getBoundRoots() {
     return myEntries.keySet();
