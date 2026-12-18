@@ -22,5 +22,11 @@
     <module name="intellij.platform.trialPromotion.idesWithFreeTier"/>
     <module name="intellij.platform.trialPromotion.idesWithFreeTier.jcef" loading="optional"/>
     <module name="intellij.platform.trialPromotion.idesWithFreeTier.welcomeScreen"/>
+    <!-- Inline logpoints. PyCharm declares these modules in the PyCharm Customization plugin.
+         In JetBrains Light, the Java LSP plugin declares the shared, frontend and backend modules. -->
+    <module name="intellij.debugger.logpoints.shared"/>
+    <module name="intellij.debugger.logpoints.backend"/>
+    <module name="intellij.debugger.logpoints.frontend"/>
+    <module name="intellij.debugger.logpoints.frontend.split"/>
   </content>
 </idea-plugin>

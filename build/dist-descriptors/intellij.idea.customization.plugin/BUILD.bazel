@@ -37,6 +37,10 @@ dist_plugin(
         "intellij.platform.trialPromotion.idesWithFreeTier",
         "intellij.platform.trialPromotion.idesWithFreeTier.jcef",
         "intellij.platform.trialPromotion.idesWithFreeTier.welcomeScreen",
+        "intellij.debugger.logpoints.shared",
+        "intellij.debugger.logpoints.backend",
+        "intellij.debugger.logpoints.frontend",
+        "intellij.debugger.logpoints.frontend.split",
     ],
     stamp_class_modes = [
         "frontend",

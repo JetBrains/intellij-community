@@ -115,10 +115,6 @@
     <module name="intellij.debugger.jvm.advanced.java"/>
     <module name="intellij.debugger.jvm.advanced.mcpServer" loading="optional"/>
     <module name="intellij.java.mcp" loading="optional"/>
-    <module name="intellij.debugger.logpoints.shared"/>
-    <module name="intellij.debugger.logpoints.backend"/>
-    <module name="intellij.debugger.logpoints.frontend"/>
-    <module name="intellij.debugger.logpoints.frontend.split"/>
     <module name="intellij.debugger.jvm.advanced.java.logpoints"/>
     <module name="intellij.debugger.logpoints.java"/>
     <module name="intellij.java.copyright"/>
