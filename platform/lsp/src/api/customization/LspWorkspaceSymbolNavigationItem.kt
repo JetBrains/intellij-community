@@ -14,8 +14,10 @@ import javax.swing.Icon
  * Navigation item for LSP Workspace Symbol. Construct with server and original WorkspaceSymbol.
  */
 data class LspWorkspaceSymbolNavigationItem(
-  private val lspClient: LspClient,
-  private val workspaceSymbol: WorkspaceSymbol,
+  /** The client of the server that sent [workspaceSymbol]. */
+  val lspClient: LspClient,
+  /** The symbol from the `workspace/symbol` response. Do not change it. */
+  val workspaceSymbol: WorkspaceSymbol,
 ) : NavigationItem {
 
   @Deprecated("Use the LspClient constructor")

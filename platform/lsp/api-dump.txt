@@ -529,12 +529,16 @@ f:com.intellij.platform.lsp.api.customization.LspWorkspaceSymbolNavigationItem
 - <init>(com.intellij.platform.lsp.api.LspServer,org.eclipse.lsp4j.WorkspaceSymbol):V
 - canNavigate():Z
 - canNavigateToSource():Z
+- f:component1():com.intellij.platform.lsp.api.LspClient
+- f:component2():org.eclipse.lsp4j.WorkspaceSymbol
 - f:copy(com.intellij.platform.lsp.api.LspClient,org.eclipse.lsp4j.WorkspaceSymbol):com.intellij.platform.lsp.api.customization.LspWorkspaceSymbolNavigationItem
 - bs:copy$default(com.intellij.platform.lsp.api.customization.LspWorkspaceSymbolNavigationItem,com.intellij.platform.lsp.api.LspClient,org.eclipse.lsp4j.WorkspaceSymbol,I,java.lang.Object):com.intellij.platform.lsp.api.customization.LspWorkspaceSymbolNavigationItem
 - equals(java.lang.Object):Z
+- f:getLspClient():com.intellij.platform.lsp.api.LspClient
 - getName():java.lang.String
 - getPresentation():com.intellij.navigation.ItemPresentation
 - f:getQualifiedName():java.lang.String
+- f:getWorkspaceSymbol():org.eclipse.lsp4j.WorkspaceSymbol
 - hashCode():I
 - navigate(Z):V
 c:com.intellij.platform.lsp.api.customization.LspWorkspaceSymbolSupport
