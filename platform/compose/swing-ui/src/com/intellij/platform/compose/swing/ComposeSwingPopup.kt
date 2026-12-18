@@ -7,11 +7,14 @@ import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.ui.popup.ComponentPopupBuilder
 import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.openapi.ui.popup.JBPopupFactory
+import com.intellij.openapi.ui.popup.PopupShowOptions
 import com.intellij.openapi.util.Disposer
 import com.intellij.ui.ScreenUtil
+import com.intellij.ui.awt.RelativePoint
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.compose.swing.foundation.layout.Alignment
 import org.jetbrains.compose.swing.foundation.layout.ConstrainedScope
+import java.awt.Component
 import java.awt.ComponentOrientation
 import java.awt.Dimension
 import java.awt.Insets
@@ -58,7 +61,13 @@ public fun JBPopupFactory.createComposeSwingPopup(
   }
   Disposer.register(created, composition)
   host.popup = created
-  return created
+  if (positionProvider == null) return created
+  val popup = AnchorTrackingPopup(created, host)
+  Disposer.register(created, Disposable {
+    host.anchor = null
+    Disposer.dispose(popup)
+  })
+  return popup
 }
 
 /**
@@ -145,9 +154,12 @@ public class AnchorAlignmentPositionProvider(
  */
 internal class ComposeSwingPopupHost(private val positionProvider: PopupPositionProvider?) : ComposeSwingPanel(IntrinsicContentMeasurePolicy()) {
   var popup: JBPopup? = null
+  var anchor: Component? = null
   private var validating = false
 
   private val showingPopup: JBPopup? get() = popup?.takeIf { it.isVisible }
+
+  internal fun resolveAnchor(): Component? = anchor ?: popup?.owner
 
   // The IDE popup is sized before it is shown, so addNotify places it before the first frame.
   override fun addNotify() {
@@ -155,7 +167,7 @@ internal class ComposeSwingPopupHost(private val positionProvider: PopupPosition
     val provider = positionProvider ?: return
     val popup = popup ?: return
     val window = SwingUtilities.getWindowAncestor(this) ?: return
-    popup.place(window, window.size, provider)
+    popup.place(window, window.size, provider, resolveAnchor())
   }
 
   override fun isValidateRoot(): Boolean = showingPopup != null
@@ -179,28 +191,80 @@ internal class ComposeSwingPopupHost(private val positionProvider: PopupPosition
   }
 }
 
+/**
+ * Preserves the caller's anchor component when a popup is shown through methods that wrap it in a [RelativePoint].
+ *
+ * [RelativePoint] normalizes a showing component to its root pane, so [JBPopup.getOwner] no longer points to the anchor.
+ * Recording the original anchor here lets [ComposeSwingPopupHost] place the popup against the real anchor component.
+ */
+private class AnchorTrackingPopup(
+  private val delegate: JBPopup,
+  private val host: ComposeSwingPopupHost,
+) : JBPopup by delegate {
+  override fun showUnderneathOf(componentUnder: Component) {
+    host.anchor = componentUnder
+    delegate.showUnderneathOf(componentUnder)
+  }
+
+  override fun show(point: RelativePoint) {
+    host.anchor = point.originalComponent
+    delegate.show(point)
+  }
+
+  override fun show(owner: Component) {
+    host.anchor = owner
+    delegate.show(owner)
+  }
+
+  override fun showInCenterOf(component: Component) {
+    host.anchor = component
+    delegate.showInCenterOf(component)
+  }
+
+  override fun showInScreenCoordinates(owner: Component, point: Point) {
+    host.anchor = owner
+    delegate.showInScreenCoordinates(owner, point)
+  }
+
+  override fun show(showOptions: PopupShowOptions) {
+    host.anchor = null
+    delegate.show(showOptions)
+  }
+
+  override fun dispose() {
+    host.anchor = null
+    Disposer.dispose(delegate)
+  }
+}
+
 private fun ComposeSwingPanel.withData(dataProvider: UiDataProvider?): JComponent =
   if (dataProvider == null) this else UiDataProvider.wrapComponent(this, dataProvider)
 
 /** Gives the popup the preferred size of [host], the size of its content, and places it by [positionProvider]. */
-private fun JBPopup.followContent(host: JComponent, positionProvider: PopupPositionProvider?) {
+private fun JBPopup.followContent(host: ComposeSwingPopupHost, positionProvider: PopupPositionProvider?) {
   val contentSize = host.preferredSize
   if (contentSize == host.size) return
   val window = SwingUtilities.getWindowAncestor(host) ?: return
+  val anchor = host.resolveAnchor()
   if (positionProvider != null) {
     // pack keeps the popup on the screen from the place it has, so the popup first goes where its new size puts it.
-    place(window, Dimension(window.width + contentSize.width - host.width, window.height + contentSize.height - host.height), positionProvider)
+    place(window, Dimension(window.width + contentSize.width - host.width, window.height + contentSize.height - host.height), positionProvider, anchor)
   }
   pack(true, true)
-  positionProvider?.let { place(window, window.size, it) }
+  positionProvider?.let { place(window, window.size, it, anchor) }
   // pack and setLocation set the window bounds and lay nothing out. The window lays the content out at its new size
   // here, so the content shows no frame at the old size.
   window.validate()
 }
 
-/** Places the popup window [window] of [windowSize] against the owner of the popup by [positionProvider]. */
-private fun JBPopup.place(window: Window, windowSize: Dimension, positionProvider: PopupPositionProvider) {
-  val owner = owner?.takeIf { it.isShowing } ?: return
+/** Places the popup window [window] of [windowSize] against [anchorComponent] by [positionProvider]. */
+private fun JBPopup.place(
+  window: Window,
+  windowSize: Dimension,
+  positionProvider: PopupPositionProvider,
+  anchorComponent: Component?,
+) {
+  val owner = anchorComponent?.takeIf { it.isShowing } ?: return
   val anchor = Rectangle(owner.locationOnScreen, owner.size)
   val bounds = popupWindowBounds(positionProvider, anchor, ScreenUtil.getScreenRectangle(anchor.location), owner.componentOrientation, windowSize)
   setLocation(popupLocationArgument(bounds.location, window.location, locationOnScreen, content.insets))

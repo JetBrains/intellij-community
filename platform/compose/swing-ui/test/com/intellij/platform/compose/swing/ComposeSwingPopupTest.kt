@@ -13,18 +13,25 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.ui.awt.RelativePoint
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.compose.swing.components.Label
+import org.jetbrains.compose.swing.foundation.layout.Alignment
 import org.jetbrains.compose.swing.foundation.layout.height
 import org.jetbrains.compose.swing.foundation.layout.width
 import org.jetbrains.compose.swing.modifier.SwingModifier
 import org.junit.jupiter.api.Test
 import java.awt.Container
 import java.awt.Dimension
+import java.awt.Point
+import javax.swing.JButton
 import javax.swing.JLabel
+import javax.swing.JRootPane
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -147,6 +154,37 @@ class ComposeSwingPopupTest {
     Disposer.dispose(parent)
 
     assertTrue(disposed)
+  }
+
+  @Test
+  fun positionedPopupPreservesRealAnchorAcrossShowMethodsAndDisposesComposition() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val rootPane = JRootPane()
+    val button = JButton("Run")
+    rootPane.contentPane.add(button)
+    val provider = AnchorAlignmentPositionProvider(Alignment.BottomStart, Alignment.TopStart)
+
+    var disposed = false
+    val popup = JBPopupFactory.getInstance().createComposeSwingPopup(positionProvider = provider) {
+      Label("popup")
+      DisposableEffect(Unit) { onDispose { disposed = true } }
+    }
+    val host = UIUtil.findComponentOfType(popup.content, ComposeSwingPopupHost::class.java)!!
+    try {
+      popup.showUnderneathOf(button)
+      assertSame(button, host.resolveAnchor(), "showUnderneathOf must preserve the button anchor rather than the root pane")
+
+      popup.show(RelativePoint(button, Point(0, 0)))
+      assertSame(button, host.resolveAnchor(), "show(RelativePoint) must preserve originalComponent as anchor")
+
+      popup.show(button)
+      assertSame(button, host.resolveAnchor(), "show(Component) must preserve the component anchor")
+    }
+    finally {
+      Disposer.dispose(popup)
+    }
+
+    assertTrue(disposed, "disposing a positioned popup must dispose its composition")
+    assertNull(host.anchor, "disposing a positioned popup must clear the tracked anchor")
   }
 
   /** The text of every label in this container, which is what the popup reads before it shows. */
