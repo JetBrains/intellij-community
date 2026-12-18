@@ -4,6 +4,7 @@ package com.intellij.platform.buildScripts.distGenerator
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatCode
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.assertj.core.api.Assertions.entry
 import org.jetbrains.intellij.build.dev.LayoutAssetSource
@@ -536,6 +537,80 @@ class DistHalfTest {
       .isInstanceOf(DistUnplannableLayoutException::class.java)
       .hasMessageContaining("community half")
       .hasMessageContaining(source.toString())
+  }
+
+  @Test
+  fun `a run from the community root and a run from the monorepo root find one community root`() {
+    val communityRoot = Files.createDirectories(dir.resolve("community"))
+    Files.writeString(communityRoot.resolve(".community.root.marker"), "")
+    val nested = Files.createDirectories(communityRoot.resolve("platform/build-scripts"))
+
+    assertThat(findCommunityRoot(communityRoot)).isEqualTo(communityRoot)
+    assertThat(findCommunityRoot(dir)).isEqualTo(communityRoot)
+    assertThat(findCommunityRoot(nested)).isEqualTo(communityRoot)
+  }
+
+  @Test
+  fun `a directory without a community root above it fails and names the start`() {
+    val start = Files.createDirectories(dir.resolve("elsewhere"))
+
+    assertThatThrownBy { findCommunityRoot(start) }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessageContaining(start.toString())
+      .hasMessageContaining(".community.root.marker")
+  }
+
+  @Test
+  fun `the guard accepts a later product with a case-safe name`() {
+    assertThatCode { checkSplitProductNamesAreCaseSafe(linkedMapOf("idea" to "", "Idea" to "idea_community", "Other" to "")) }
+      .doesNotThrowAnyException()
+  }
+
+  @Test
+  fun `the guard names both products that fold to one name`() {
+    assertThatThrownBy { checkSplitProductNamesAreCaseSafe(linkedMapOf("idea" to "", "Other" to "", "Idea" to "")) }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessageContaining("'idea'")
+      .hasMessageContaining("'Idea'")
+      .hasMessageContaining("caseSafeName")
+  }
+
+  @Test
+  fun `the guard refuses a case-safe name that does not start with the folded key`() {
+    assertThatThrownBy { checkSplitProductNamesAreCaseSafe(linkedMapOf("Idea" to "Idea_community")) }
+      .isInstanceOf(IllegalArgumentException::class.java)
+      .hasMessageContaining("'Idea_community'")
+      .hasMessageContaining("'idea_'")
+  }
+
+  @Test
+  fun `a half extends another half that it holds in the same order with equal values`() {
+    val upstream = syntheticHalf(linkedMapOf("A" to SplitDistribution(), "B" to SplitDistribution(caseSafeName = "b_x")))
+
+    val extending = linkedMapOf("A" to SplitDistribution(), "C" to SplitDistribution(), "B" to SplitDistribution(caseSafeName = "b_x"))
+    assertThatCode { checkSplitDistributionsExtend(upstream, syntheticHalf(extending)) }.doesNotThrowAnyException()
+    assertThatThrownBy { checkSplitDistributionsExtend(upstream, syntheticHalf(linkedMapOf("A" to SplitDistribution()))) }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessageContaining("'B'")
+    assertThatThrownBy { checkSplitDistributionsExtend(upstream, syntheticHalf(linkedMapOf("A" to SplitDistribution(), "B" to SplitDistribution()))) }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessageContaining("'B'")
+    assertThatThrownBy {
+      checkSplitDistributionsExtend(upstream, syntheticHalf(linkedMapOf("B" to SplitDistribution(caseSafeName = "b_x"), "A" to SplitDistribution())))
+    }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessageContaining("order")
+  }
+}
+
+/** A half that states only [splitDistributions] and delegates every other fact to the community half. */
+private fun syntheticHalf(splitDistributions: Map<String, SplitDistribution>): DistHalf {
+  return object : DistHalf by CommunityDistHalf {
+    override val name: String
+      get() = "synthetic"
+
+    override val splitDistributions: Map<String, SplitDistribution>
+      get() = splitDistributions
   }
 }
 

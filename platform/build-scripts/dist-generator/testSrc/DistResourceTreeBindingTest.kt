@@ -8,7 +8,12 @@ import org.assertj.core.api.Assertions.entry
 import org.jetbrains.intellij.build.ApplicationInfoProperties
 import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.dev.DevPluginResourceExclusions
+import org.jetbrains.intellij.build.dev.LayoutAsset
+import org.jetbrains.intellij.build.dev.LayoutAssetOwner
+import org.jetbrains.intellij.build.dev.LayoutAssetSource
+import org.jetbrains.intellij.build.dev.LayoutAssetSpec
 import org.jetbrains.intellij.build.dist.PluginPackingAsset
+import org.jetbrains.intellij.build.impl.BazelTargetsInfo
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.jps.model.JpsElementFactory
 import org.jetbrains.jps.model.java.JpsJavaModuleType
@@ -100,7 +105,64 @@ class DistResourceTreeBindingTest {
       .hasMessageContaining("destination 'helpers'")
       .hasMessageContaining("one by one")
   }
+
+  @Test
+  fun `files of platform directories at the plugin root are declared files`() {
+    val bindings = bindLayoutAssets(LayoutAssetSpec(
+      sources = listOf(
+        LayoutAssetSource.BazelTarget(label = "@tool_extracted//:macos-aarch64/tool", kind = "file", fileName = "tool"),
+        LayoutAssetSource.BazelTarget(label = "@tool_extracted//:linux-x86_64/tool", kind = "file", fileName = "tool"),
+      ),
+      assets = listOf(
+        LayoutAsset(destination = "macos-aarch64/tool", sources = listOf(0), mode = 493),
+        LayoutAsset(destination = "linux-x86_64/tool", sources = listOf(1), mode = 493),
+      ),
+    ))
+
+    assertThat(bindings.operations).isEmpty()
+    assertThat(bindings.facts.effects).isEmpty()
+    assertThat(bindings.facts.declaredAssets.getValue(DECLARED_FILES_KEY)).containsExactly(
+      PluginPackingAsset(destination = "macos-aarch64/tool", inputs = listOf("layout-source:$DECLARED_FILES_KEY:0"), mode = 493, classPath = false),
+      PluginPackingAsset(destination = "linux-x86_64/tool", inputs = listOf("layout-source:$DECLARED_FILES_KEY:1"), mode = 493, classPath = false),
+    )
+  }
+
+  @Test
+  fun `files without a mode stay a prepared tree`() {
+    val bindings = bindLayoutAssets(LayoutAssetSpec(
+      sources = listOf(
+        LayoutAssetSource.BazelTarget(label = "@tool_extracted//:bin/a", kind = "file", fileName = "a"),
+        LayoutAssetSource.BazelTarget(label = "@tool_extracted//:bin/b", kind = "file", fileName = "b"),
+      ),
+      assets = listOf(
+        LayoutAsset(destination = "bin/a", sources = listOf(0)),
+        LayoutAsset(destination = "bin/b", sources = listOf(1)),
+      ),
+    ))
+
+    assertThat(bindings.facts.declaredAssets).isEmpty()
+    assertThat(bindings.operations.single().layoutAssets!!.root).isEqualTo("bin")
+  }
+
+  private fun bindLayoutAssets(spec: LayoutAssetSpec): GeneratedLayoutAssetBindings {
+    val owner = object : LayoutAssetOwner {
+      override val layoutAssetSpec: LayoutAssetSpec = spec
+    }
+    return generateLayoutAssetBindings(
+      key = DECLARED_FILES_KEY,
+      owner = owner,
+      requestedFormat = "tree",
+      index = DistBazelIndex(
+        targets = BazelTargetsInfo.TargetsFile(modules = emptyMap(), projectLibraries = emptyMap(), pluginDistributionTargets = emptyMap()),
+        projectRoot = checkout,
+      ),
+      binder = CommunityDistHalf.assetBinder,
+      outputProvider = SourceRootModuleOutputProvider(JpsElementFactory.getInstance().createModel().project),
+    )
+  }
 }
+
+private const val DECLARED_FILES_KEY = "platform-resource-generator:0"
 
 private class SyntheticProperties : ProductProperties() {
   override val baseFileName: String = "synthetic"
