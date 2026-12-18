@@ -556,7 +556,11 @@ jvm_library(
     ),
     module_name = "intellij.idea.community.main.tests",
     visibility = ["//visibility:public"],
-    runtime_deps = ["//platform/platform-impl/presentation-assistant"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/platform-impl/presentation-assistant",
+        "//plugins/mcp-server/mcpserver.toolsets/skills:skills-tests",
+    ],
 )
 
 jvm_library(
@@ -586,6 +590,7 @@ jvm_library(
         "//platform/platform-impl/initial-config-import:ide-initialConfigImport-tests_test_lib",
         "//platform/non-modal-welcome-screen:ide-nonModalWelcomeScreen-tests_test_lib",
         "//platform/platform-impl/presentation-assistant:presentation-assistant_test_lib",
+        "//plugins/mcp-server/mcpserver.toolsets/skills:skills-tests_test_lib",
     ],
     deps = [
         # do not sort,

@@ -38,6 +38,24 @@ jvm_library(
         "//plugins/mcp-server/mcpserver.skills",
     ],
 )
+
+jvm_library(
+    name = "skills_test_lib",
+    testonly = True,
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.mcpserver.toolsets.skills",
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        ":skills",
+        "//platform/core-api:core_test_lib",
+        "//plugins/mcp-server/mcpserver.skills:mcpserver.skills_test_lib",
+        "//plugins/mcp-server/mcpserver.toolsets:mcpserver.toolsets_test_lib",
+    ],
+)
 ### auto-generated section `build intellij.mcpserver.toolsets.skills` end
 
 ### auto-generated section `iml intellij.mcpserver.toolsets.skills` start
@@ -52,6 +70,21 @@ exports_files(
 
 ### auto-generated section `build intellij.mcpserver.toolsets.skills.tests` start
 jvm_library(
+    name = "skills-tests",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.mcpserver.toolsets.skills.tests",
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
+    ],
+)
+
+jvm_library(
     name = "skills-tests_test_lib",
     testonly = True,
     srcs = glob(
@@ -62,25 +95,38 @@ jvm_library(
         ],
         allow_empty = True,
     ),
-    associates = ["//plugins/mcp-server/mcpserver.toolsets/skills"],
+    associates = [
+        "//plugins/mcp-server/mcpserver.toolsets/skills",
+        "//plugins/mcp-server/mcpserver.toolsets/skills:skills_test_lib",
+    ],
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
-        "//platform/main/intellij.platform.monolith.main:monolith-main",
-        "//community-resources:customization",
+        ":skills-tests",
+        "//platform/main/intellij.platform.monolith.main:monolith-main_test_lib",
+        "//community-resources:customization_test_lib",
     ],
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
         "//libraries/junit6",
+        "//libraries/junit6:junit6_test_lib",
         "//platform/testFramework/junit5",
+        "//platform/testFramework/junit5:junit5_test_lib",
         "//platform/testFramework",
+        "//platform/testFramework:testFramework_test_lib",
         "//platform/util",
+        "//platform/util:util_test_lib",
         "//plugins/mcp-server/mcpserver.skills",
+        "//plugins/mcp-server/mcpserver.skills:mcpserver.skills_test_lib",
         "//plugins/mcp-server/mcpserver.testFramework",
+        "//plugins/mcp-server/mcpserver.testFramework:mcpserver.testFramework_test_lib",
         "//plugins/mcp-server/mcpserver.plugin",
+        "//plugins/mcp-server/mcpserver.plugin:mcpserver.plugin_test_lib",
         "//plugins/mcp-server:mcpserver",
+        "//plugins/mcp-server:mcpserver_test_lib",
         "//plugins/mcp-server/mcpserver.toolsets",
+        "//plugins/mcp-server/mcpserver.toolsets:mcpserver.toolsets_test_lib",
     ],
 )
 ### auto-generated section `build intellij.mcpserver.toolsets.skills.tests` end
