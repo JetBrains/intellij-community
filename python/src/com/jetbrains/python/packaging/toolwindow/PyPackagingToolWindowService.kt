@@ -19,10 +19,7 @@ import com.intellij.python.pyproject.model.evolution.currentPythonInterpreter
 import com.intellij.python.pyproject.model.evolution.evoPyProjects
 import com.intellij.python.requirements.pyRequirement
 import com.intellij.python.sdk.backend.PythonInterpreter
-import com.intellij.python.sdk.backend.PythonInterpreterDetails
 import com.intellij.python.sdk.backend.asItem
-import com.intellij.python.sdk.backend.key
-import com.jetbrains.python.NON_INTERACTIVE_ROOT_TRACE_CONTEXT
 import com.jetbrains.python.PyBundle.message
 import com.jetbrains.python.TraceContext
 import com.jetbrains.python.getOrNull
@@ -30,12 +27,12 @@ import com.jetbrains.python.onFailure
 import com.jetbrains.python.packaging.PyPackageName
 import com.jetbrains.python.packaging.common.PythonPackage
 import com.jetbrains.python.packaging.common.PythonPackageDetails
-import com.jetbrains.python.packaging.common.PythonPackageManagementListener
 import com.jetbrains.python.packaging.common.PythonRepositoryPackageSpecification
 import com.jetbrains.python.packaging.conda.CondaPackage
 import com.jetbrains.python.packaging.management.PyWorkspaceMember
 import com.jetbrains.python.packaging.management.PythonPackageInstallRequest
 import com.jetbrains.python.packaging.management.PythonPackageManager
+import com.jetbrains.python.packaging.management.PythonPackageManagerService
 import com.jetbrains.python.packaging.management.findPackageSpecification
 import com.jetbrains.python.packaging.management.toInstallRequest
 import com.jetbrains.python.packaging.management.ui.PythonPackageManagerUI
@@ -62,34 +59,40 @@ import com.jetbrains.python.statistics.PythonPackagesIdsHolder.Companion.PYTHON_
 import com.jetbrains.python.statistics.PythonPackagesIdsHolder.Companion.PYTHON_PACKAGE_INSTALLED
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 
+/**
+ * The Python Packages tool window: the bound interpreter, the search, and the actions on packages.
+ *
+ * The rows come from the [PyPackagesData] of the bound interpreter, which the Dependencies tab of Settings shares. This
+ * service never builds them. One render coroutine follows the binding, the panel, the rows, the module dependencies and
+ * the search, so a stale render cannot overwrite a newer one.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 @Service(Service.Level.PROJECT)
 internal class PyPackagingToolWindowService(val project: Project, val serviceScope: CoroutineScope) : Disposable {
-  // Written on EDT when the tool window builds its content, read from every background coroutine
-  // here. Volatile like `interpreterContext` / `installedPackages`, otherwise a refresh already in flight
-  // when the panel is attached can still observe `null` and silently drop its render.
-  @Volatile private var toolWindowPanel: PyPackagingToolWindowPanel? = null
-  @Volatile private var installedPackages: List<DisplayablePackage> = emptyList()
+  private val binding = MutableStateFlow<PythonInterpreter?>(null)
+  private val panel = MutableStateFlow<PyPackagingToolWindowPanel?>(null)
+  private val query = MutableStateFlow("")
 
-  /**
-   * Names of rows that should render with a module glyph instead of a package glyph — uv/poetry
-   * workspace members plus every JPS module carrying its own `pyproject.toml`. Populated once per
-   * SDK refresh in [refreshInstalledPackagesImpl]; the renderer reads it from
-   * [PyPackagingToolWindowService.getInstance] so it does not have to re-query the workspace on
-   * every paint.
-   */
-  @Volatile var moduleAliasNames: Set<String> = emptySet()
-    private set
-  private var searchJob: Job? = null
-  private var currentQuery: String = ""
-  internal val activeSearchQuery: String get() = currentQuery
+  /** Incremented by [rerunSearch], so the render runs the search again for the same query. */
+  private val searchEpoch = MutableStateFlow(0)
+
+  private val toolWindowPanel: PyPackagingToolWindowPanel? get() = panel.value
+  internal val activeSearchQuery: String get() = query.value
 
   // --- Shared "active installations" state (PY-91529) --------------------------------------------
   // The state itself is per-SDK (installs happen per interpreter — see [PyActiveInstalls]); this
@@ -143,23 +146,13 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
   }
   // -----------------------------------------------------------------------------------------------
 
-  private data class InterpreterContext(
-    val interpreter: PythonInterpreter,
-    val managerUI: PythonPackageManagerUI
-  ) {
-    val manager: PythonPackageManager
-      get() = managerUI.manager
-  }
-
-  @Volatile private var interpreterContext: InterpreterContext? = null
-
   /** The interpreter this tool window shows, or `null` when it shows none. */
   internal val currentInterpreter: PythonInterpreter?
-    get() = interpreterContext?.interpreter
+    get() = binding.value
 
-  /** The package manager of [currentInterpreter]. A reader uses it instead of building its own. */
+  /** The current package manager of [currentInterpreter]. A reader uses it instead of building its own. */
   internal val currentPackageManager: PythonPackageManager?
-    get() = interpreterContext?.manager
+    get() = currentInterpreter?.let { project.service<PythonPackageManagerService>().cachedFor(it) }
 
   /**
    * The first Python project that uses [currentInterpreter], or `null` when none does.
@@ -177,34 +170,26 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
     get() = service<PyPackageRepositories>().invalidRepositories.filter { it.enabled }.map(::PyInvalidRepositoryViewData)
 
   init {
-    subscribeToChanges()
+    followSharedInterpreter()
+    render()
+    renderRefreshIndicator()
   }
 
+  /**
+   * Attaches [toolWindowPanel]. The service can already be bound, for example by the install dialog. It keeps that
+   * binding when it agrees with the interpreter to open on, see [shouldReplayBoundInterpreter], and else binds that
+   * interpreter. The render then draws the header and the rows into the new panel (PY-91300).
+   */
   fun initialize(toolWindowPanel: PyPackagingToolWindowPanel) {
-    this.toolWindowPanel = toolWindowPanel
     serviceScope.launch(Dispatchers.IO) {
       val interpreterToOpenOn = project.currentPythonInterpreter()
-      val boundInterpreter = interpreterContext?.interpreter
-      if (shouldReplayBoundInterpreter(boundInterpreter, interpreterToOpenOn)) {
-        checkNotNull(boundInterpreter)
-        publishInterpreterToPanel(boundInterpreter)
-        withContext(Dispatchers.EDT) {
-          toolWindowPanel.contentVisible = true
-          // `installedPackages` is already in memory from the earlier binding, so replaying the
-          // active query paints it into the new panel without a second package-manager round-trip.
-          // Its terminal `resetSearch` / `showSearchResult` also clears the loading state that
-          // `publishInterpreterToPanel` just raised.
-          handleSearch(currentQuery)
-        }
-        return@launch
-      }
-      initForInterpreter(interpreterToOpenOn)
+      if (!shouldReplayBoundInterpreter(binding.value, interpreterToOpenOn)) bind(interpreterToOpenOn)
+      panel.value = toolWindowPanel
     }
   }
 
   suspend fun detailsForPackage(selectedPackage: DisplayablePackage): PythonPackageDetails? {
-    val context = interpreterContext ?: return null
-    val packageManager = context.manager
+    val packageManager = currentPackageManager ?: return null
 
     return withContext(Dispatchers.IO) {
       PythonPackagesToolwindowStatisticsCollector.requestDetailsEvent.log(project)
@@ -239,12 +224,6 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
   }
 
   private fun isNonPipCondaPackage(pkg: PythonPackage): Boolean = pkg is CondaPackage && !pkg.installedWithPip
-
-  /**
-   * Finds all packages (both installed and requirements) that match the given query.
-   */
-  @ApiStatus.Internal
-  fun findAllMatchingPackages(query: String): List<DisplayablePackage> = pruneTreeByQuery(installedPackages, query)
 
   /**
    * [path] holds the packages between this one and the top of the result, so a package that repeats
@@ -286,80 +265,160 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
     return result
   }
 
+  /**
+   * Finds all packages (both installed and requirements) that match the given query. Reads the current state of the
+   * packages of the bound interpreter, so it does not wait for a render.
+   */
+  @ApiStatus.Internal
+  fun findAllMatchingPackages(query: String): List<DisplayablePackage> {
+    val interpreter = currentInterpreter ?: return emptyList()
+    val content = PyPackagesData.ofOrNull(interpreter)?.state?.value?.content ?: return emptyList()
+    return pruneTreeByQuery(rowsOf(content, moduleDependenciesOf(interpreter, EvoPyProjectModel.getInstance(project).snapshotOrNull())), query)
+  }
+
+
   fun rerunSearch() {
-    handleSearch(currentQuery)
+    searchEpoch.update { it + 1 }
   }
 
   fun handleSearch(query: String) {
-    currentQuery = query
+    this.query.value = query
+  }
 
-    val context = interpreterContext ?: return
-    val packageManager = context.manager
-    val prevSelected = toolWindowPanel?.getSelectedPackage()
-
-    searchJob?.cancel()
-    searchJob = serviceScope.launch {
-      if (query.isNotEmpty()) {
-        val allMatches = pruneTreeByQuery(installedPackages, query)
-        val comparator = createNameComparator(query, PyPIPackageRanking().downloads.await())
-        val installedNormalized = packageManager.listInstalledPackagesSnapshot()
-          .mapTo(HashSet()) { PyPackageName.normalizePackageName(it.name) }
-        var shouldRerun = false
-        val packagesFromRepos =
-          packageManager
-            .repositoryManager
-            .searchPackages(query)
-            .mapNotNull { (repository, result) ->
-              if (result.pages.isEmpty()) return@mapNotNull null
-              val allNames = mutableListOf<String>()
-              var pageInvalidated = false
-              // Drains every page already produced by the cache.search call for this typed
-              // query. Bounded by the per-query match count (PyPI typed query ≈ hundreds, not
-              // 800k). Eager flatten + single global sort gives the same priority order the
-              // install dialog shows, paginated visually via tree.loadMore.
-              for (page in result.pages) {
-                val contents = page.contents().successOrNull
-                if (contents == null) {
-                  pageInvalidated = true
-                  break
-                }
-                allNames.addAll(contents)
-              }
-              if (pageInvalidated) {
-                shouldRerun = true
-                return@mapNotNull null
-              }
-              val sortedAll = allNames.asSequence()
-                .filterOutInstalled(repository, installedNormalized)
-                .sortedWith(compareBy(comparator) { it.name })
-                .toList()
-              if (sortedAll.isEmpty()) return@mapNotNull null
-              val displayable = sortedAll.take(PACKAGES_LIMIT)
-              val exactMatch = displayable.indexOfFirst { StringUtil.equalsIgnoreCase(it.name, query) }
-              PyPackagesViewData(repository, result, displayable, exactMatch, sortedAll)
-            }
-            .toList()
-
-        if (shouldRerun) {
-          rerunSearch()
-          return@launch
+  /**
+   * Draws the header, the rows and the search into the panel. The header is drawn again only for a new interpreter or a
+   * new panel. A newer value cancels a render that runs, so the panel always ends with the newest state.
+   */
+  private fun render() {
+    val rows = binding.flatMapLatest { interpreter -> interpreter?.packagesState()?.map { interpreter to it } ?: flowOf(null) }
+    val snapshots = EvoPyProjectModel.getInstance(project).snapshotFlow()
+    serviceScope.launch {
+      var drawnHeader: Pair<PythonInterpreter?, PyPackagingToolWindowPanel>? = null
+      combine(binding, panel, rows, snapshots, combine(query, searchEpoch) { query, _ -> query }) { interpreter, panel, rows, snapshot, query ->
+        RenderInput(interpreter, panel, rows?.takeIf { it.first == interpreter }?.second, moduleDependenciesOf(interpreter, snapshot), query)
+      }.collectLatest { input ->
+        val panel = input.panel ?: return@collectLatest
+        if (drawnHeader != (input.interpreter to panel)) {
+          drawHeader(panel, input.interpreter)
+          drawnHeader = input.interpreter to panel
         }
-
-        if (isActive) {
-          withContext(Dispatchers.EDT) {
-            toolWindowPanel?.showSearchResult(allMatches, packagesFromRepos + invalidRepositories)
-            prevSelected?.name?.let { toolWindowPanel?.selectPackageName(it) }
-          }
-        }
+        val interpreter = input.interpreter ?: return@collectLatest
+        val state = input.state ?: return@collectLatest
+        drawRows(panel, interpreter, state, input.dependencies, input.query)
       }
-      else {
+    }
+  }
 
-        if (isActive) {
-          withContext(Dispatchers.EDT) {
-            toolWindowPanel?.resetSearch(installedPackages, currentInterpreter)
-            prevSelected?.name?.let { toolWindowPanel?.selectPackageName(it) }
+  private data class RenderInput(
+    val interpreter: PythonInterpreter?,
+    val panel: PyPackagingToolWindowPanel?,
+    val state: PyPackagesState?,
+    val dependencies: List<ModuleDepName>,
+    val query: String,
+  )
+
+  private suspend fun drawHeader(panel: PyPackagingToolWindowPanel, interpreter: PythonInterpreter?) {
+    val item = interpreter?.asItem()
+    withContext(Dispatchers.EDT) {
+      if (item == null) {
+        panel.packageListController.setLoadingState(false)
+        panel.contentVisible = false
+        panel.setInterpreterPath(null)
+        panel.packageListController.showNoSdkMessage()
+        return@withContext
+      }
+      panel.startLoadingSdk(item.name)
+      panel.setInterpreterPath(item.fullName)
+      panel.syncSdkControllerSelection(interpreter)
+      panel.contentVisible = true
+      panel.setEmpty()
+    }
+  }
+
+  private suspend fun drawRows(
+    panel: PyPackagingToolWindowPanel,
+    interpreter: PythonInterpreter,
+    state: PyPackagesState,
+    dependencies: List<ModuleDepName>,
+    query: String,
+  ) {
+    when (val content = state.content) {
+      // The header shows the loading state until the first build ends.
+      PyPackagesContent.NotLoaded -> return
+      is PyPackagesContent.Unavailable -> {
+        showPackagesUnavailable(panel, interpreter, content.node)
+        return
+      }
+      is PyPackagesContent.Ready, is PyPackagesContent.Failed -> Unit
+    }
+    val rows = rowsOf(state.content, dependencies)
+    val prevSelected = withContext(Dispatchers.EDT) { panel.getSelectedPackage() }
+    if (query.isEmpty()) {
+      withContext(Dispatchers.EDT) {
+        panel.resetSearch(rows, interpreter)
+        prevSelected?.name?.let { panel.selectPackageName(it) }
+      }
+      return
+    }
+    val packageManager = currentPackageManager ?: return
+    val allMatches = pruneTreeByQuery(rows, query)
+    val comparator = createNameComparator(query, PyPIPackageRanking().downloads.await())
+    val installedNormalized = packageManager.listInstalledPackagesSnapshot()
+      .mapTo(HashSet()) { PyPackageName.normalizePackageName(it.name) }
+    var shouldRerun = false
+    val packagesFromRepos =
+      packageManager
+        .repositoryManager
+        .searchPackages(query)
+        .mapNotNull { (repository, result) ->
+          if (result.pages.isEmpty()) return@mapNotNull null
+          val allNames = mutableListOf<String>()
+          var pageInvalidated = false
+          // Drains every page already produced by the cache.search call for this typed
+          // query. Bounded by the per-query match count (PyPI typed query ≈ hundreds, not
+          // 800k). Eager flatten + single global sort gives the same priority order the
+          // install dialog shows, paginated visually via tree.loadMore.
+          for (page in result.pages) {
+            val contents = page.contents().successOrNull
+            if (contents == null) {
+              pageInvalidated = true
+              break
+            }
+            allNames.addAll(contents)
           }
+          if (pageInvalidated) {
+            shouldRerun = true
+            return@mapNotNull null
+          }
+          val sortedAll = allNames.asSequence()
+            .filterOutInstalled(repository, installedNormalized)
+            .sortedWith(compareBy(comparator) { it.name })
+            .toList()
+          if (sortedAll.isEmpty()) return@mapNotNull null
+          val displayable = sortedAll.take(PACKAGES_LIMIT)
+          val exactMatch = displayable.indexOfFirst { StringUtil.equalsIgnoreCase(it.name, query) }
+          PyPackagesViewData(repository, result, displayable, exactMatch, sortedAll)
         }
+        .toList()
+
+    if (shouldRerun) {
+      rerunSearch()
+      return
+    }
+
+    withContext(Dispatchers.EDT) {
+      panel.showSearchResult(allMatches, packagesFromRepos + invalidRepositories)
+      prevSelected?.name?.let { panel.selectPackageName(it) }
+    }
+  }
+
+  /** Shows the refresh indicator while a build runs for a change that shows it. */
+  private fun renderRefreshIndicator() {
+    val indicator = binding.flatMapLatest { interpreter -> interpreter?.packagesState()?.map { it.showsIndicator } ?: flowOf(false) }
+    serviceScope.launch {
+      combine(panel, indicator.distinctUntilChanged()) { panel, visible -> panel to visible }.collectLatest { (panel, visible) ->
+        if (panel == null) return@collectLatest
+        withContext(Dispatchers.EDT) { panel.setRefreshIndicatorVisible(visible) }
       }
     }
   }
@@ -377,9 +436,8 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
     dependencyGroup: PyDependencyGroup? = null,
     trace: TraceContext? = null,
   ) {
-    val context = interpreterContext ?: return
-    val managerUI = context.managerUI
-    val pyProject = workspaceMember?.let { context.manager.workspaceSupport?.resolvePyProject(it) }
+    val managerUI = currentManagerUI() ?: return
+    val pyProject = workspaceMember?.let { managerUI.manager.workspaceSupport?.resolvePyProject(it) }
 
     withContext(trace ?: TraceContext(message("trace.context.packaging.tool.window.install"))) {
       PythonPackagesToolwindowStatisticsCollector.installPackageEvent.log(project)
@@ -394,11 +452,11 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
   }
 
   suspend fun installPackage(pkg: PythonPackage, options: List<String> = emptyList()) {
-    val context = interpreterContext ?: return
+    val managerUI = currentManagerUI() ?: return
     withContext(TraceContext(message("trace.context.packaging.tool.window.install"))) {
-      val installRequest = context.manager.findPackageSpecification(pkg.name, pkg.version)?.toInstallRequest() ?: return@withContext
+      val installRequest = managerUI.manager.findPackageSpecification(pkg.name, pkg.version)?.toInstallRequest() ?: return@withContext
       PythonPackagesToolwindowStatisticsCollector.installPackageEvent.log(project)
-      context.managerUI.installPackagesRequestBackground(installRequest, options)?.let {
+      managerUI.installPackagesRequestBackground(installRequest, options)?.let {
         handleActionCompleted(
           text = message("python.packaging.notification.installed", installRequest.title),
           displayId = PYTHON_PACKAGE_INSTALLED
@@ -409,8 +467,7 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
   }
 
   suspend fun deletePackage(vararg selectedPackages: InstalledPackage) {
-    val context = interpreterContext ?: return
-    val managerUI = context.managerUI
+    val managerUI = currentManagerUI() ?: return
 
     withContext(TraceContext(message("trace.context.packaging.tool.window.delete"))) {
       PythonPackagesToolwindowStatisticsCollector.uninstallPackageEvent.log(project)
@@ -432,6 +489,9 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
     }
   }
 
+  /** The UI of the current package manager of [currentInterpreter]. Built for each action, so a replaced manager is never used. */
+  private fun currentManagerUI(): PythonPackageManagerUI? = currentPackageManager?.let(PythonPackageManagerUI::forPackageManager)
+
   /**
    * Signals to the tool-window view that a package install / uninstall has finished, so the
    * view can reset its own UI state (search text, focus owner, …). Service side just knows
@@ -444,66 +504,20 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
     }
   }
 
-  /**
-   * Pushes everything the view derives from the interpreter alone: header interpreter path, package-list
-   * header name and loading state, module list selection. Extracted from [initForInterpreter] because a
-   * panel can be attached *after* the service is already bound to that interpreter, in which case
-   * [initForInterpreter] short-circuits and only this part has to be replayed — see [initialize]
-   * (PY-91300).
-   */
-  private suspend fun publishInterpreterToPanel(interpreter: PythonInterpreter) {
-    val item = interpreter.asItem()
-    withContext(Dispatchers.EDT) {
-      toolWindowPanel?.let {
-        it.startLoadingSdk(item.name)
-        it.setInterpreterPath(item.fullName)
-        it.syncSdkControllerSelection(interpreter)
-      }
-    }
+  /** Binds [interpreter] at once. Does not wait for its packages. A bind of the bound interpreter changes nothing. */
+  private fun bind(interpreter: PythonInterpreter?) {
+    if (project.isDisposed) return
+    binding.value = interpreter
   }
 
+  /**
+   * Binds [interpreter], then waits until its packages cover every change made before the call. Waits for the packages
+   * only, and never for the render, so a caller under a modal dialog does not wait for the dialog to close.
+   */
   @ApiStatus.Internal
   suspend fun initForInterpreter(interpreter: PythonInterpreter?) {
-    if (project.isDisposed) return
-    if (interpreter != null && interpreter == currentInterpreter) {
-      return
-    }
-
-    val previousInterpreter = currentInterpreter
-
-    if (interpreter == null) {
-      interpreterContext = null
-      withContext(Dispatchers.EDT) {
-        toolWindowPanel?.let {
-          it.packageListController.setLoadingState(false)
-          it.contentVisible = false
-          it.setInterpreterPath(null)
-        }
-      }
-      showNoInterpreterMessage()
-      return
-    }
-
-    // Context first so callbacks launched from publishInterpreterToPanel can compare against it.
-    interpreterContext = InterpreterContext(
-      interpreter = interpreter,
-      managerUI = PythonPackageManagerUI.forPythonInterpreter(interpreter)
-    )
-
-    publishInterpreterToPanel(interpreter)
-
-    withContext(Dispatchers.EDT) {
-      toolWindowPanel?.let {
-        it.contentVisible = currentInterpreter != null
-        if (currentInterpreter == null || currentInterpreter != previousInterpreter) {
-          it.setEmpty()
-        }
-      }
-    }
-
-    withContext(NON_INTERACTIVE_ROOT_TRACE_CONTEXT) {
-      refreshInstalledPackages()
-    }
+    bind(interpreter)
+    interpreter?.awaitPackagesData()
   }
 
   /**
@@ -512,9 +526,8 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
    * An empty list in this state read as "this project has no packages", which is not what a `uv tree` the tool
    * refused to run means (PY-90174).
    */
-  private suspend fun showPackagesUnavailable(state: PackagesUnavailableNode, context: InterpreterContext) {
-    val manager = context.manager
-    val updateLocked = manager.updateLockedAction()
+  private suspend fun showPackagesUnavailable(panel: PyPackagingToolWindowPanel, interpreter: PythonInterpreter, state: PackagesUnavailableNode) {
+    val updateLocked = currentPackageManager?.updateLockedAction()
     val actions = buildList {
       state.failedProcess?.let { failed ->
         // The process already wrote its command and its output to the Process Output tool window, so link to it
@@ -528,153 +541,29 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
         add(PackagesUnavailableAction(fixCommand) {
           serviceScope.launch {
             updateLocked().onFailure { thisLogger().warn("Failed to update the lock file: $it") }
-            refreshInstalledPackages()
+            withContext(Dispatchers.Default) { PyPackagesData.of(interpreter) }.refreshAndAwait()
           }
         })
       }
     }
     withContext(Dispatchers.EDT) {
-      if (interpreterContext?.interpreter != context.interpreter) return@withContext
-      installedPackages = emptyList()
-      toolWindowPanel?.packageListController?.showPackagesUnavailableMessage(state.description, actions)
+      panel.packageListController.showPackagesUnavailableMessage(state.description, actions)
     }
   }
 
-  private fun showNoInterpreterMessage() {
-    serviceScope.launch(Dispatchers.EDT) {
-      installedPackages = emptyList()
-      toolWindowPanel?.packageListController?.showNoSdkMessage()
-    }
-  }
-
-  private fun subscribeToChanges() {
-    followSharedInterpreter()
-    followPackageManager()
-    subscribeToPackageManagementChanges()
-  }
-
-  /**
-   * Rebinds this view when the bound manager no longer [PythonPackageManager.matchesInterpreter] its interpreter.
-   * A manager answers from the stored dependency file of the interpreter, and [PythonInterpreterDetails.changes] reports
-   * each write of that file. The rebind runs off the event thread.
-   */
-  private fun followPackageManager() {
-    serviceScope.launch(Dispatchers.IO + NON_INTERACTIVE_ROOT_TRACE_CONTEXT) {
-      PythonInterpreterDetails.getInstance(project).changes.collect { key ->
-        val context = interpreterContext ?: return@collect
-        if (key != null && key != context.interpreter.key) return@collect
-        if (!context.manager.matchesInterpreter()) rebind(context)
-      }
-    }
-  }
-
-  /** Binds this view to the current manager of the interpreter of [context], while [context] is still the bound one. */
-  private suspend fun rebind(context: InterpreterContext) {
-    if (project.isDisposed || interpreterContext !== context) return
-    interpreterContext = InterpreterContext(context.interpreter, PythonPackageManagerUI.forPythonInterpreter(context.interpreter))
-    refreshInstalledPackages()
-  }
-
-  /**
-   * Follows the interpreter every Python surface shows, so this view and the interpreter widget never name different
-   * ones.
-   *
-   * The resolving used to live here as well — the file's own module, the project's roots, the SDK topic — and it
-   * answered differently from the widget's: a file whose module carried no interpreter cleared this view while the
-   * widget kept showing the workspace's (PY-90174). [EvoPyProjectModel.interpreter] is the one answer now, and it
-   * already re-emits on everything those listeners watched, since a module's interpreter is part of the module entity
-   * the structure is computed from.
-   */
+  /** Follows the interpreter every Python surface shows, so this view and the interpreter widget never name different ones. */
   private fun followSharedInterpreter() {
     serviceScope.launch {
-      EvoPyProjectModel.getInstance(project).interpreter.collect { initForInterpreter(it) }
+      EvoPyProjectModel.getInstance(project).interpreter.collect { bind(it) }
     }
   }
 
-
-  private fun subscribeToPackageManagementChanges() {
-    project.messageBus.connect(serviceScope)
-      .subscribe(PythonPackageManager.PACKAGE_MANAGEMENT_TOPIC, object : PythonPackageManagementListener {
-        override fun packagesChanged(interpreter: PythonInterpreter) {
-          refreshIfBound(interpreter, showIndicator = true)
-        }
-
-        override fun outdatedPackagesChanged(interpreter: PythonInterpreter) {
-          refreshIfBound(interpreter, showIndicator = false)
-        }
-
-        override fun declaredPackagesChanged(interpreter: PythonInterpreter) {
-          refreshIfBound(interpreter, showIndicator = false)
-        }
-      })
-  }
-
-  /** Refreshes the installed packages in the background when this view shows [interpreter]. */
-  private fun refreshIfBound(interpreter: PythonInterpreter, showIndicator: Boolean) {
-    val context = interpreterContext ?: return
-    if (context.interpreter != interpreter) return
-    serviceScope.launch(Dispatchers.IO + NON_INTERACTIVE_ROOT_TRACE_CONTEXT) {
-      refreshInstalledPackages(showIndicator)
-    }
-  }
-
-
-
-
-  suspend fun refreshInstalledPackages(showIndicator: Boolean = true) {
+  /** Requests a build of the packages of the bound interpreter, and waits until the build ends. */
+  suspend fun refreshInstalledPackages() {
     if (project.isDisposed) return
-    val context = interpreterContext ?: return
-    
-    if (showIndicator) {
-      showRefreshIndicatorIfNeeded()
-    }
-    
-    try {
-      refreshInstalledPackagesImpl(context)
-    }
-    finally {
-      if (showIndicator) {
-        hideRefreshIndicatorIfNeeded()
-      }
-    }
+    val interpreter = currentInterpreter ?: return
+    withContext(Dispatchers.Default) { PyPackagesData.of(interpreter) }.refreshAndAwait()
   }
-
-  private suspend fun showRefreshIndicatorIfNeeded() {
-      withContext(Dispatchers.EDT) {
-        toolWindowPanel?.setRefreshIndicatorVisible(true)
-      }
-  }
-
-  private suspend fun hideRefreshIndicatorIfNeeded() {
-      withContext(Dispatchers.EDT) {
-        toolWindowPanel?.setRefreshIndicatorVisible(false)
-    }
-  }
-
-  private suspend fun refreshInstalledPackagesImpl(context: InterpreterContext) {
-    val result = buildDisplayablePackages(project, null, context.manager)
-    // Drop the write if the bound context moved on while we were building.
-    if (interpreterContext?.interpreter != context.interpreter) return
-    if (result.unavailable != null) {
-      showPackagesUnavailable(result.unavailable, context)
-      return
-    }
-    withContext(Dispatchers.Default) {
-      val topLevelNames = result.packages.mapTo(HashSet()) { it.name }
-      val moduleDeps = result.jpsModuleDependencyNames
-        .filter { it.value !in topLevelNames }
-        .map { ModuleDependencyDisplayablePackage(it.value) }
-      if (interpreterContext?.interpreter != context.interpreter) return@withContext
-      installedPackages = (result.packages + moduleDeps).sortedWith(compareBy({ getBuilderSortPriority(it) }, { it.name.lowercase() }))
-      moduleAliasNames = result.moduleAliasNames.mapTo(HashSet()) { it.value }
-    }
-    if (interpreterContext?.interpreter != context.interpreter) return
-    withContext(Dispatchers.EDT) {
-      if (interpreterContext?.interpreter != context.interpreter) return@withContext
-      handleSearch(query = currentQuery)
-    }
-  }
-
 
   private suspend fun handleActionCompleted(text: @Nls String, displayId: String) {
     VirtualFileManager.getInstance().asyncRefresh()
@@ -693,31 +582,50 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
   }
 
   override fun dispose() {
-    searchJob?.cancel()
     serviceScope.cancel()
   }
 
   fun reloadPackages() {
-    val context = interpreterContext
-    if (context == null) {
+    val interpreter = currentInterpreter
+    if (interpreter == null) {
       serviceScope.launch(Dispatchers.EDT) {
         toolWindowPanel?.packageListController?.setLoadingState(false)
+        toolWindowPanel?.packageListController?.showNoSdkMessage()
       }
-      showNoInterpreterMessage()
       return
     }
     serviceScope.launch(Dispatchers.Default + TraceContext(message("trace.context.packaging.tool.window"), serviceScope)) {
-      withContext(TraceContext(message("trace.context.packaging.tool.window.sdk.reload", context.interpreter.asItem().name))) {
-        context.managerUI.reloadPackagesBackground()
-        refreshInstalledPackages()
+      val trace = TraceContext(message("trace.context.packaging.tool.window.sdk.reload", interpreter.asItem().name))
+      withContext(trace) {
+        PythonPackageManagerUI.forPythonInterpreter(interpreter).reloadPackagesBackground()
+        PyPackagesData.of(interpreter).refreshAndAwait(trace = trace)
       }
     }
   }
 
   /**
+   * The top-level rows of [content] for the tool window, with a row for each module dependency. A failed build keeps the
+   * rows of the last build that gave rows.
+   */
+  private fun rowsOf(content: PyPackagesContent, dependencies: List<ModuleDepName>): List<DisplayablePackage> {
+    val packages = when (content) {
+      is PyPackagesContent.Ready -> content.packages
+      is PyPackagesContent.Failed -> content.previous?.packages
+      PyPackagesContent.NotLoaded, is PyPackagesContent.Unavailable -> null
+    }
+    return packages?.let { toolWindowRows(it, dependencies) }.orEmpty()
+  }
+
+  /** The module dependencies of the first Python project of [snapshot] that uses [interpreter]. */
+  private fun moduleDependenciesOf(interpreter: PythonInterpreter?, snapshot: EvoPyProjectModel.Snapshot?): List<ModuleDepName> {
+    if (interpreter == null || snapshot == null) return emptyList()
+    return moduleDependencyNames(snapshot.evoPyProjects.firstOrNull { it.interpreter == interpreter })
+  }
+
+  /**
    * Drops repository hits whose PEP 503 normalized name matches an entry in [installedNormalized],
    * then wraps the rest in [InstallablePackage]. The caller computes the installed set once per
-   * search (see [handleSearch]) so every repository filters against the same bound venv.
+   * search (see [drawRows]) so every repository filters against the same bound venv.
    */
   private fun Sequence<String>.filterOutInstalled(
     repository: PyPackageRepository,

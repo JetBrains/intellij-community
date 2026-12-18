@@ -1,11 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.configuration.interpreter
 
-import com.intellij.execution.ExecutionException
 import com.intellij.icons.AllIcons
 import com.intellij.ide.ui.laf.darcula.DarculaUIUtil.BW
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
@@ -32,7 +30,6 @@ import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.icons.PythonIcons
 import com.jetbrains.python.packaging.PyPackageName
 import com.jetbrains.python.packaging.common.PythonPackage
-import com.jetbrains.python.packaging.common.PythonPackageManagementListener
 import com.jetbrains.python.packaging.management.PyWorkspaceMember
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.packaging.management.ui.PythonPackageManagerUI
@@ -40,7 +37,6 @@ import com.jetbrains.python.packaging.packageRequirements.PackageTreeNode
 import com.jetbrains.python.packaging.toolwindow.ModuleDepName
 import com.jetbrains.python.packaging.toolwindow.PyPackageIcons
 import com.jetbrains.python.packaging.toolwindow.WorkspaceMemberName
-import com.jetbrains.python.packaging.toolwindow.buildDisplayablePackages
 import com.jetbrains.python.packaging.toolwindow.model.DependencyGroupNode
 import com.jetbrains.python.packaging.toolwindow.model.DisplayablePackage
 import com.jetbrains.python.packaging.toolwindow.model.InstallablePackage
@@ -55,7 +51,27 @@ import com.jetbrains.python.packaging.toolwindow.ui.PyInstallPackageDialogLaunch
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
 import org.jetbrains.annotations.ApiStatus
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import com.intellij.openapi.application.UI
+import com.intellij.openapi.components.service
+import com.intellij.platform.util.coroutines.childScope
+import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
+import com.intellij.util.cancelOnDispose
+import com.jetbrains.python.packaging.management.PythonPackageManagerService
+import com.jetbrains.python.packaging.toolwindow.PyInterpreterPackages
+import com.jetbrains.python.packaging.toolwindow.PyPackagesContent
+import com.jetbrains.python.packaging.toolwindow.PyPackagesData
+import com.jetbrains.python.packaging.toolwindow.awaitPackagesData
+import com.jetbrains.python.packaging.toolwindow.moduleDependencyNames
+import com.jetbrains.python.packaging.toolwindow.packagesState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.TestOnly
 import java.awt.BorderLayout
@@ -67,7 +83,6 @@ import java.awt.Point
 import java.awt.Rectangle
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
-import java.io.IOException
 import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JPanel
@@ -190,6 +205,7 @@ internal fun classifyPkgRow(
  * [com.jetbrains.python.packaging.management.DependencyTreeProvider] when available, falls back to a flat
  * list. Uninstall + change-version go through the public launchers; install opens the shared dialog.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @ApiStatus.Internal
 class PyPackagesTreePane(
   private val pyProject: PyProject,
@@ -315,76 +331,80 @@ class PyPackagesTreePane(
   private var searchQuery: String = ""
   private var currentInterpreter: PythonInterpreter? = null
 
-  /** Cached package manager for [currentInterpreter]; kept alongside so the loader / reload paths do not resolve it twice. */
-  private var currentManager: PythonPackageManager? = null
+  /** The interpreter of [setInterpreter], which the pane follows. */
+  private val selected = MutableStateFlow<PythonInterpreter?>(null)
 
-  /** The load of the shown packages that runs now, see [loadInterpreter] and [refreshCurrentInterpreter]. */
-  private var loadJob: Job? = null
+  /** The interpreter and the generation of the packages that the tree shows now, see [awaitPackagesShown]. */
+  private val shown = MutableStateFlow<Pair<PythonInterpreter, Long>?>(null)
 
-  init {
-    project.messageBus.connect(parentDisposable).subscribe(
-      PythonPackageManager.PACKAGE_MANAGEMENT_TOPIC,
-      object : PythonPackageManagementListener {
-        override fun packagesChanged(interpreter: PythonInterpreter) {
-          if (interpreter != currentInterpreter) return
-          ApplicationManager.getApplication().invokeLater({ reloadCurrentInterpreter() }, project.disposed)
-        }
-
-        override fun declaredPackagesChanged(interpreter: PythonInterpreter) {
-          PyPackageCoroutine.launch(project, Dispatchers.EDT) {
-            if (interpreter == currentInterpreter) refreshCurrentInterpreter()
-          }
-        }
-      },
-    )
+  /** Lives until Settings closes, also while the pane is hidden, so each tab and each card stays current. */
+  private val paneScope = PyPackageCoroutine.getScope(project).childScope("PyPackagesTreePane of ${pyProject.name}").also {
+    it.coroutineContext.job.cancelOnDispose(parentDisposable)
   }
 
-  /** Shows the packages of [currentInterpreter] again, and keeps the shown rows until the new rows are ready. */
-  private fun refreshCurrentInterpreter() {
-    val interpreter = currentInterpreter ?: return
-    // A load without a manager has not read the packages yet, so it shows the new state itself.
-    val manager = currentManager ?: return
-    loadJob?.cancel()
-    loadJob = PyPackageCoroutine.launch(project, Dispatchers.IO) {
-      val uiState = safeLoadPackageTree(manager)
-      withContext(Dispatchers.EDT) {
-        if (currentInterpreter == interpreter) applyUiState(uiState)
-      }
-    }
+  init {
+    paneScope.launch { followSelectedInterpreter() }
   }
 
   /**
-   * Waits until the pane shows the packages of the last load. A refresh cancels the running load and starts a new one in
-   * the same EDT call, so a cancelled load is followed by the newer one until a load completes.
+   * Shows the packages of the selected interpreter, from the [com.jetbrains.python.packaging.toolwindow.PyPackagesData]
+   * that the Python Packages tool window shares. This pane takes the rows of its own module, and adds a row for each
+   * Python project that its module depends on.
+   */
+  private suspend fun followSelectedInterpreter() {
+    val snapshots = EvoPyProjectModel.getInstance(project).snapshotFlow()
+    selected.flatMapLatest { interpreter ->
+      if (interpreter == null) flowOf(null)
+      else combine(interpreter.packagesState(), snapshots) { state, snapshot -> Triple(interpreter, state, snapshot) }
+    }.collectLatest { input ->
+      if (input == null) {
+        showState(PackageTreeUiState.noSdk(), shownMark = null)
+        return@collectLatest
+      }
+      val (interpreter, state, snapshot) = input
+      val uiState = withContext(Dispatchers.Default) { uiStateOf(interpreter, state.content, snapshot) }
+      // A state before the first build is not the packages yet, so a test does not wait for it.
+      val mark = if (state.content == PyPackagesContent.NotLoaded) null else interpreter to state.built
+      showState(uiState, mark)
+    }
+  }
+
+  private fun uiStateOf(interpreter: PythonInterpreter, content: PyPackagesContent, snapshot: EvoPyProjectModel.Snapshot): PackageTreeUiState =
+    when (content) {
+      // Paint the snapshot of the manager first, so the tab is not blank while the first build runs.
+      PyPackagesContent.NotLoaded -> project.service<PythonPackageManagerService>().cachedFor(interpreter)?.let(::snapshotUiState)
+                                     ?: PackageTreeUiState.loading()
+      is PyPackagesContent.Unavailable -> PackageTreeUiState.loaded(emptyList())
+      is PyPackagesContent.Failed -> PackageTreeUiState.loadError()
+      is PyPackagesContent.Ready -> moduleUiState(content.packages, moduleDependencyNames(snapshot.forPyProject(pyProject)))
+    }
+
+  /**
+   * The rows of this module. In a single-module project the module equals the whole project, and a filter by its name
+   * would miss each workspace member (`cli`, `web`, `lib`). So the pane shows all rows then, as the tool window does.
+   */
+  private fun moduleUiState(packages: PyInterpreterPackages, dependencies: List<ModuleDepName>): PackageTreeUiState {
+    val filter = if (isMultiModuleProvider()) WorkspaceMemberName(pyProject.name) else null
+    val (nodes, memberNames, surfacedMember) = convertDisplayableToTreeNodes(packages.forMember(filter))
+    val allMemberNames = memberNames + packages.moduleAliasNames
+    val topLevelNames = nodes.mapTo(HashSet()) { it.name.name }
+    val depNames = dependencies.asSequence().filter { it.value !in topLevelNames }.toSet()
+    val finalNodes = if (memberNames.isEmpty() && depNames.isNotEmpty()) {
+      nodes + depNames.map { PackageTreeNode(name = PyPackageName.from(it.value), version = null) }
+    }
+    else nodes
+    return PackageTreeUiState.loaded(finalNodes, allMemberNames, depNames, surfacedMember)
+  }
+
+  /**
+   * Waits until the tree shows the packages of the selected interpreter, with every change made before the call. A
+   * test calls it after [setInterpreter].
    */
   @TestOnly
   internal suspend fun awaitPackagesShown() {
-    var joined: Job? = null
-    while (true) {
-      val job = withContext(Dispatchers.EDT) { loadJob }
-      // No load, or no newer load after a cancelled one, as when the pane is disposed.
-      if (job == null || job === joined) return
-      job.join()
-      if (!job.isCancelled) return
-      joined = job
-    }
-  }
-
-  /**
-   * Re-runs the async load for the interpreter currently displayed. Called from the packaging-event listener
-   * so the tree reflects install / uninstall / change-version outcomes that the user triggered from
-   * inline row actions. [loadInterpreter] invalidates the cache first so uv / poetry re-scan `uv tree` instead of
-   * returning the pre-op snapshot.
-   *
-   * `treeProvider?.invalidateCache()` uses a safe call because a manager without a tree provider
-   * still drives this pane (via the flat-list fallback path); there is nothing to
-   * invalidate on that side, so the safe call is intentional, not defensive.
-   */
-  private fun reloadCurrentInterpreter() {
-    val interpreter = currentInterpreter ?: return
-    currentInterpreter = null
-    currentManager = null
-    loadInterpreter(interpreter, invalidateCache = true)
+    val interpreter = withContext(Dispatchers.UI + ModalityState.any().asContextElement()) { currentInterpreter } ?: return
+    val state = interpreter.awaitPackagesData() ?: return
+    shown.first { it != null && it.first == interpreter && it.second >= state.built }
   }
 
   /**
@@ -404,49 +424,39 @@ class PyPackagesTreePane(
 
   fun setInterpreter(interpreter: PythonInterpreter?) {
     if (currentInterpreter == interpreter) return
-    if (interpreter == null) {
-      currentInterpreter = null
-      currentManager = null
-      applyUiState(PackageTreeUiState.noSdk())
-      return
-    }
-    loadInterpreter(interpreter, invalidateCache = false)
-  }
-
-  /** Shows "loading", then the packages of [interpreter]. Stops as soon as the user selects another interpreter. */
-  private fun loadInterpreter(interpreter: PythonInterpreter, invalidateCache: Boolean) {
     currentInterpreter = interpreter
-    currentManager = null
-    applyUiState(PackageTreeUiState.loading())
-
-    loadJob?.cancel()
-    loadJob = PyPackageCoroutine.launch(project, Dispatchers.IO) {
-      val manager = PythonPackageManager.forPythonInterpreter(interpreter)
-      if (invalidateCache) manager.treeProvider?.invalidateCache()
-      val stillCurrent = withContext(Dispatchers.EDT) {
-        if (currentInterpreter != interpreter) return@withContext false
-        currentManager = manager
-        // Paint the cached snapshot first, so the tab is not blank while the tree loader runs.
-        applyUiState(snapshotUiState(manager))
-        true
-      }
-      if (!stillCurrent) return@launch
-      val uiState = safeLoadPackageTree(manager)
-      withContext(Dispatchers.EDT) {
-        if (currentInterpreter != interpreter) return@withContext
-        applyUiState(uiState)
-      }
-    }
+    applyUiState(if (interpreter == null) PackageTreeUiState.noSdk() else PackageTreeUiState.loading())
+    selected.value = interpreter
   }
 
   private fun applyUiState(state: PackageTreeUiState) {
+    applyFields(state)
+    rebuildTreeModel()
+  }
+
+  private fun applyFields(state: PackageTreeUiState) {
     tree.emptyText.text = state.emptyText
     loadedNodes = state.loadedNodes
     workspaceMemberNames = state.workspaceMemberNames
     moduleDepNames = state.moduleDepNames
     surfacedMemberName = state.surfacedMemberName
-    rebuildTreeModel()
   }
+
+  /** Applies [state] when it differs from the shown one, then records [shownMark] for [awaitPackagesShown]. */
+  private suspend fun showState(state: PackageTreeUiState, shownMark: Pair<PythonInterpreter, Long>?) {
+    val (snapshot, query) = withContext(Dispatchers.UI + ModalityState.any().asContextElement()) {
+      if (state != lastState) {
+        lastState = state
+        applyFields(state)
+      }
+      loadedNodes to searchQuery.trim().lowercase()
+    }
+    applyTree(snapshot, query)
+    if (shownMark != null) shown.value = shownMark
+  }
+
+  /** The state of the last [showState], so an equal state does not rebuild the tree. */
+  private var lastState: PackageTreeUiState? = null
 
   private fun snapshotUiState(manager: PythonPackageManager): PackageTreeUiState {
     val snapshot = manager.listInstalledPackagesSnapshot()
@@ -458,58 +468,11 @@ class PyPackagesTreePane(
     }
   }
 
-
-
-  /**
-   * Runs PPTW's shared [buildDisplayablePackages] pipeline with the per-module member filter, then converts
-   * the flat [DisplayablePackage] output into the [PackageTreeNode] shape this pane's renderer / mouse
-   * handlers already read. `DisplayablePackage`s have no shared nodes and cannot cycle (the pipeline's own
-   * project-package + path guards enforce this), so the Swing tree never balloons — the previous per-graph
-   * OOM on large uv workspaces (PY-89840) is structurally impossible here.
-   */
-  private suspend fun safeLoadPackageTree(manager: PythonPackageManager): PackageTreeUiState = try {
-    // In a single-module project the current module always equals the whole project — filtering by
-    // its name would miss every pyproject workspace member (`cli`, `web`, `lib`, …) because none
-    // of them matches that one module name. Drop the filter so the pane shows the same roll-up
-    // PPTW shows and both panels stay in sync.
-    val filter = if (isMultiModuleProvider()) WorkspaceMemberName(pyProject.name) else null
-    val result = buildDisplayablePackages(
-      project = project,
-      pyProject = pyProject,
-      manager = manager,
-      memberFilter = filter,
-    )
-    if (result.unavailable != null) {
-      PackageTreeUiState.loaded(emptyList())
-    }
-    else {
-      val (nodes, memberNames, surfacedMember) = convertDisplayableToTreeNodes(result.packages)
-      val allMemberNames = memberNames + result.moduleAliasNames
-      val topLevelNames = nodes.mapTo(HashSet()) { it.name.name }
-      val depNames = result.jpsModuleDependencyNames
-        .asSequence()
-        .filter { it.value !in topLevelNames }
-        .distinct()
-        .toSet()
-      val finalNodes = if (memberNames.isEmpty() && depNames.isNotEmpty()) {
-        nodes + depNames.map { PackageTreeNode(name = PyPackageName.from(it.value), version = null) }
-      }
-      else nodes
-      PackageTreeUiState.loaded(finalNodes, allMemberNames, depNames, surfacedMember)
-    }
-  }
-  catch (_: ExecutionException) {
-    PackageTreeUiState.loadError()
-  }
-  catch (_: IOException) {
-    PackageTreeUiState.loadError()
-  }
-
   /**
    * Flattens the [DisplayablePackage] pipeline output to [PackageTreeNode]s the settings-side renderer
    * consumes. Member headers are dropped when a per-module filter is active — the module list on the left
    * already surfaces the member's identity, so nesting a redundant top-level row would only add an indent.
-   * Cross-member references cut off at a single row per [buildDisplayablePackages]' `projectPackageNames`
+   * Cross-member references cut off at a single row per [buildInterpreterPackages]' `projectPackageNames`
    * guard, so a member depending on another member shows just the target member, without its packages.
    *
    * Every convertible variant of [DisplayablePackage] resolves to a non-null builder here, so the top-level
@@ -617,7 +580,7 @@ class PyPackagesTreePane(
 
   /**
    * Single-shape snapshot the pane reads to paint itself. Folded from both the success and the
-   * failure branches of [safeLoadPackageTree] so the pane never applies a half-updated state — a
+   * failure branches of [uiStateOf] so the pane never applies a half-updated state — a
    * new field added here must be filled by every factory below or the compiler rejects the call.
    *
    * Factories hand the resolved translated [emptyText] rather than a bundle key so callers /
@@ -680,23 +643,26 @@ class PyPackagesTreePane(
    */
   private fun rebuildTreeModel() {
     val snapshot = loadedNodes
-    val query =  searchQuery.trim().lowercase()
-    PyPackageCoroutine.launch(project, Dispatchers.Default) {
-      val prepared = filterNodes(snapshot, query).sortedBy { it.name.name.lowercase() }
-      withContext(Dispatchers.EDT) {
-        if (loadedNodes !== snapshot || searchQuery.trim().lowercase() != query) return@withContext
-        val members = workspaceMemberNames
-        val deps = moduleDepNames
-        rootNode.removeAllChildren()
-        prepared.forEach { rootNode.add(it.toSwingNode(members, deps)) }
-        treeModel.reload()
-        val expandAll = query.isNotEmpty()
-        var row = 0
-        while (row < tree.rowCount) {
-          val path = tree.getPathForRow(row) ?: break
-          if (expandAll || path.pathCount == 2) tree.expandPath(path)
-          row++
-        }
+    val query = searchQuery.trim().lowercase()
+    paneScope.launch { applyTree(snapshot, query) }
+  }
+
+  private suspend fun applyTree(snapshot: List<PackageTreeNode>, query: String) {
+    val prepared = withContext(Dispatchers.Default) { filterNodes(snapshot, query).sortedBy { it.name.name.lowercase() } }
+    // Only Swing state changes here, so it is safe under any dialog, also under the modal Settings dialog.
+    withContext(Dispatchers.UI + ModalityState.any().asContextElement()) {
+      if (loadedNodes !== snapshot || searchQuery.trim().lowercase() != query) return@withContext
+      val members = workspaceMemberNames
+      val deps = moduleDepNames
+      rootNode.removeAllChildren()
+      prepared.forEach { rootNode.add(it.toSwingNode(members, deps)) }
+      treeModel.reload()
+      val expandAll = query.isNotEmpty()
+      var row = 0
+      while (row < tree.rowCount) {
+        val path = tree.getPathForRow(row) ?: break
+        if (expandAll || path.pathCount == 2) tree.expandPath(path)
+        row++
       }
     }
   }
@@ -801,9 +767,7 @@ class PyPackagesTreePane(
     PyPackageCoroutine.launch(project) {
       PythonPackageManagerUI.forPythonInterpreter(interpreter)
         .uninstallPackagesBackground(listOf(pkgName), workspaceMember = member, dependencyGroup = dependencyGroup)
-      withContext(Dispatchers.EDT) {
-        if (currentInterpreter == interpreter) reloadCurrentInterpreter()
-      }
+      withContext(Dispatchers.Default) { PyPackagesData.of(interpreter) }.refreshAndAwait()
     }
   }
 

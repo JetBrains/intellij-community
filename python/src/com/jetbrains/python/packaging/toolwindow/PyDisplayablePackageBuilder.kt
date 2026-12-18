@@ -4,8 +4,8 @@ package com.jetbrains.python.packaging.toolwindow
 import com.intellij.openapi.project.Project
 import com.intellij.python.pyproject.PyDependencyGroup
 import com.intellij.python.pyproject.model.usePyprojectToml
-import com.intellij.python.pyproject.model.evolution.evoPyProjects
 import com.intellij.python.requirements.PyPackageVersionNormalizer
+import com.intellij.python.sdk.backend.evolution.EvoPyProject
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.packaging.PyPackageName
 import com.jetbrains.python.packaging.common.PythonOutdatedPackage
@@ -31,9 +31,7 @@ import com.jetbrains.python.packaging.toolwindow.model.ModuleDependencyDisplayab
 import com.jetbrains.python.packaging.toolwindow.model.RequirementPackage
 import com.jetbrains.python.packaging.toolwindow.model.UndeclaredPackagesGroup
 import com.jetbrains.python.packaging.toolwindow.model.WorkspaceMember
-import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProject.Companion.getPyProjects
-import com.jetbrains.python.project.dependencies
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -50,59 +48,64 @@ value class WorkspaceMemberName(val value: String)
 value class ModuleDepName(val value: String)
 
 /**
- * Shared build pipeline for the Python Packages tool window and the redesigned Interpreter Settings
- * "Dependencies" tab (PY-89840). Sources the same [PackageStructureNode] both surfaces already read
- * via [PythonPackageManager.getPackageTree], applies the same cycle / project-package guards, and
- * returns a flat [List] of [DisplayablePackage] that neither has shared nodes nor can cycle — so a
- * downstream renderer walks it plainly, without a graph-safe visit set of its own.
+ * The packages of one interpreter for the whole workspace, the same for each view. The Python Packages tool window
+ * shows all of them. The Dependencies tab of a module in Settings takes the rows of its module with [forMember].
  *
- * The Settings view narrows the workspace to one member via [memberFilter]. The tool-window pane
- * leaves it `null` for the workspace-wide roll-up.
+ * The rows have no shared nodes and no cycle, so a renderer walks them plainly (PY-89840).
  */
 @ApiStatus.Internal
-data class PyDisplayablePackagesResult(
+data class PyInterpreterPackages(
   val packages: List<DisplayablePackage>,
   val moduleAliasNames: Set<WorkspaceMemberName>,
-  val jpsModuleDependencyNames: List<ModuleDepName>,
-  val unavailable: PackagesUnavailableNode?,
-)
-
-/**
- * @param memberFilter when set on a uv / poetry workspace, keeps only the matching workspace member;
- *   `null` returns every member (tool-window behaviour).
- * @param pyProject the Python project that the settings pane edits, so the dependency roll-up uses that project rather than
- *   the owner of the interpreter. The tool window passes `null`.
- */
-@ApiStatus.Internal
-suspend fun buildDisplayablePackages(
-  project: Project,
-  pyProject: PyProject?,
-  manager: PythonPackageManager,
-  memberFilter: WorkspaceMemberName? = null,
-): PyDisplayablePackagesResult {
-  val rawTree = manager.getPackageTree()
-  return when (rawTree) {
-    is PackagesUnavailableNode -> PyDisplayablePackagesResult(emptyList(), emptySet(), emptyList(), rawTree)
-    is FlatPackageStructureNode -> buildAvailable(project, pyProject, manager, rawTree, memberFilter)
-    is WorkspaceMemberPackageStructureNode,
-    is PackageCollectionPackageStructureNode, -> {
-      // Flatten workspace view when toml toggle off (uv/poetry still parse toml → hierarchy would drift).
-      val tomlOn = project.usePyprojectToml
-      val packageTree = if (tomlOn) rawTree else FlatPackageStructureNode
-      // Flat path has no member nodes; null filter preserves "Undeclared" split.
-      val effectiveFilter = if (tomlOn) memberFilter else null
-      buildAvailable(project, pyProject, manager, packageTree, effectiveFilter)
+  /** True when the tree is a workspace tree and the `pyproject.toml` model is on. Only then a member filter applies. */
+  val memberFilterApplies: Boolean,
+) {
+  /**
+   * The rows of the workspace member [member]: only its own row, and no group of the undeclared packages. Every row when
+   * [member] is `null` or when a member filter does not apply.
+   */
+  fun forMember(member: WorkspaceMemberName?): List<DisplayablePackage> {
+    if (member == null || !memberFilterApplies) return packages
+    return packages.filter { row ->
+      when (row) {
+        is WorkspaceMember -> row.name == member.value
+        is InstalledPackage,
+        is RequirementPackage,
+        is UndeclaredPackagesGroup,
+        is DependencyGroupNode,
+        is InstallablePackage,
+        is ModuleDependencyDisplayablePackage,
+        is LoadingNode -> false
+      }
     }
   }
 }
 
-private suspend fun buildAvailable(
-  project: Project,
-  editedPyProject: PyProject?,
-  manager: PythonPackageManager,
-  packageTree: PackageStructureNode,
-  memberFilter: WorkspaceMemberName?,
-): PyDisplayablePackagesResult {
+/** The result of [buildInterpreterPackages]. */
+@ApiStatus.Internal
+sealed interface PyBuildResult {
+  data class Available(val packages: PyInterpreterPackages) : PyBuildResult
+
+  /** The manager could not list the packages. [node] tells why, and how to fix it when the manager knows. */
+  data class Unavailable(val node: PackagesUnavailableNode) : PyBuildResult
+}
+
+/**
+ * Builds the rows of every package of [manager] once, for each view. Reads the tree of [PythonPackageManager.getPackageTree],
+ * and applies the cycle guard and the guard of the project packages.
+ */
+@ApiStatus.Internal
+suspend fun buildInterpreterPackages(project: Project, manager: PythonPackageManager): PyBuildResult {
+  val rawTree = manager.getPackageTree()
+  // Off, the model of `pyproject.toml` gives no members, so a workspace tree shows flat. The tools still read the file,
+  // so their tree would not match the modules.
+  val tomlOn = project.usePyprojectToml
+  val (packageTree, memberFilterApplies) = when (rawTree) {
+    is PackagesUnavailableNode -> return PyBuildResult.Unavailable(rawTree)
+    is FlatPackageStructureNode -> rawTree to false
+    is WorkspaceMemberPackageStructureNode -> (if (tomlOn) rawTree else FlatPackageStructureNode) to tomlOn
+    is PackageCollectionPackageStructureNode -> (if (tomlOn) rawTree else FlatPackageStructureNode) to false
+  }
   val packageIndex = PyBuilderPackageIndex(manager)
   val declaredPackageNames = collectDeclaredNames(packageTree, packageIndex)
   // Union in every JPS module's PyProject alias so any row whose name matches an in-project
@@ -111,10 +114,26 @@ private suspend fun buildAvailable(
   val aliasNames = computeModuleAliasNames(project)
   val projectPackageNames = collectProjectPackageNames(packageTree) + aliasNames.map { it.value }
   val ctx = PyPackageBuildContext(project, manager)
-  val packages = buildPackages(ctx, packageTree, packageIndex, declaredPackageNames, projectPackageNames, newNodeSet(), memberFilter)
-  val pyProject = editedPyProject ?: project.evoPyProjects().firstOrNull { it.interpreter == manager.interpreter }?.pyProject
-  val jpsDeps = collectJpsModuleDependencyNames(pyProject)
-  return PyDisplayablePackagesResult(packages, aliasNames, jpsDeps, unavailable = null)
+  val packages = buildPackages(ctx, packageTree, packageIndex, declaredPackageNames, projectPackageNames, newNodeSet())
+  return PyBuildResult.Available(PyInterpreterPackages(packages, aliasNames, memberFilterApplies))
+}
+
+/**
+ * The rows of the Python projects that [evoPyProject] depends on, as the snapshot of the project model states them. A
+ * view shows them next to the packages.
+ */
+@ApiStatus.Internal
+fun moduleDependencyNames(evoPyProject: EvoPyProject?): List<ModuleDepName> =
+  evoPyProject?.dependencies.orEmpty().map { ModuleDepName(it.name) }
+
+/**
+ * The top-level rows of the Python Packages tool window: [packages], then a row for each module dependency that no
+ * package row names, sorted for the tool window.
+ */
+internal fun toolWindowRows(packages: PyInterpreterPackages, dependencies: List<ModuleDepName>): List<DisplayablePackage> {
+  val topLevelNames = packages.packages.mapTo(HashSet()) { it.name }
+  val moduleDeps = dependencies.filter { it.value !in topLevelNames }.map { ModuleDependencyDisplayablePackage(it.value) }
+  return (packages.packages + moduleDeps).sortedWith(compareBy({ getBuilderSortPriority(it) }, { it.name.lowercase() }))
 }
 
 @ApiStatus.Internal
@@ -348,11 +367,9 @@ internal fun DisplayablePackage.isBuilderProjectPackage(): Boolean = when (this)
  * renderer can flip their icon to the Python module glyph even when the manager returns them as
  * ordinary `InstalledPackage` rows.
  *
- * Reads through the [PyProject] API instead of parsing `pyproject.toml` from disk — the API
+ * Reads through the [com.jetbrains.python.project.PyProject] API instead of parsing `pyproject.toml` from disk — the API
  * already caches the workspace bridge.
  */
 internal suspend fun computeModuleAliasNames(project: Project): Set<WorkspaceMemberName> =
   project.getPyProjects().mapTo(HashSet()) { WorkspaceMemberName(it.name) }
 
-internal fun collectJpsModuleDependencyNames(pyProject: PyProject?): List<ModuleDepName> =
-  pyProject?.dependencies.orEmpty().map { ModuleDepName(it.name) }
