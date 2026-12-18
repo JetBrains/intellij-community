@@ -191,8 +191,13 @@ object PluginUpdateSourceConfigMerger {
   }
 
   @TestOnly
-  fun readSourcesForTest(configDir: Path): Map<PluginId, PluginUpdateSource> =
-    PluginUpdateSourceServiceImpl.readSources(configDir)
+  fun readSourcesForTest(configDir: Path): Map<PluginId, PluginUpdateSource> {
+    val state = ForeignStateReader.readApplicationState(PluginUpdateSourceServiceImpl::class.java, configDir)
+                ?: return emptyMap()
+    return state.sources.entries.associate { entry ->
+      PluginId.getId(entry.key) to entry.value.toPluginSourceId()
+    }
+  }
 
   @TestOnly
   fun writeSourcesForTest(destinationFile: Path, sources: Map<PluginId, PluginUpdateSource>, fullFileElement: Element) {
