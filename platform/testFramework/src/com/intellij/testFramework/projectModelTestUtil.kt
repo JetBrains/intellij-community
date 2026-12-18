@@ -30,10 +30,12 @@ import com.intellij.openapi.roots.libraries.LibraryTable
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Ref
+import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.project.stateStore
+import com.intellij.util.io.jarFile
 import org.jetbrains.annotations.TestOnly
 import org.jetbrains.jps.model.module.JpsModuleSourceRootType
 import java.nio.file.Path
@@ -306,6 +308,20 @@ fun Path.newVirtualFile(relativePath: String, content: ByteArray? = null): Virtu
   val existing = root.findFileByRelativePath(relativePath)
   require(existing == null) { "Already exists: ${existing!!.path}" }
   return VfsTestUtil.createFile(root, relativePath, content)
+}
+
+/**
+ * Creates an empty JAR file at [relativePath] under [this] directory and returns the root of the JAR file system for it.
+ * Throws an exception if the file already exists.
+ */
+@TestOnly
+fun Path.newEmptyVirtualJarFile(relativePath: String): VirtualFile {
+  val existing = findVirtualRoot().findFileByRelativePath(relativePath)
+  require(existing == null) { "Already exists: ${existing!!.path}" }
+  val jarPath = resolve(relativePath)
+  jarFile { }.generate(jarPath)
+  val localFile = checkNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(jarPath)) { "Cannot find virtual file by $jarPath" }
+  return checkNotNull(JarFileSystem.getInstance().getJarRootForLocalFile(localFile)) { "Cannot find the JAR root of $jarPath" }
 }
 
 private fun Path.findVirtualRoot(): VirtualFile {
