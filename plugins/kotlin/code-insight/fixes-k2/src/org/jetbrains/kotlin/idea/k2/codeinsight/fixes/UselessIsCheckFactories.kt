@@ -4,7 +4,6 @@ package org.jetbrains.kotlin.idea.k2.codeinsight.fixes
 import com.intellij.codeInspection.util.IntentionFamilyName
 import com.intellij.modcommand.ActionContext
 import com.intellij.modcommand.ModPsiUpdater
-import com.intellij.psi.impl.source.PostprocessReformattingAspect
 import org.jetbrains.kotlin.analysis.api.diagnostics.KaSeverity
 import org.jetbrains.kotlin.analysis.api.diagnostics.diagnostics
 import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
@@ -16,12 +15,11 @@ import org.jetbrains.kotlin.analysis.api.types.isMarkedNullable
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.intentions.KotlinPsiUpdateModCommandAction
 import org.jetbrains.kotlin.idea.codeinsight.api.applicators.fixes.KotlinQuickFixFactory
-import org.jetbrains.kotlin.idea.codeinsight.intentions.branchedTransformations.generateExpressionWithoutSubject
 import org.jetbrains.kotlin.idea.codeinsight.intentions.branchedTransformations.generateNewConditionWithSubject
+import org.jetbrains.kotlin.idea.codeinsight.intentions.branchedTransformations.replaceWithExpressionWithoutSubject
 import org.jetbrains.kotlin.idea.quickfix.RemoveUselessIsCheckFix
 import org.jetbrains.kotlin.idea.quickfix.RemoveUselessIsCheckFixForWhen
 import org.jetbrains.kotlin.idea.quickfix.ReplaceIsCheckWithNullCheckFix
-import org.jetbrains.kotlin.idea.util.CommentSaver
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtElement
@@ -173,21 +171,9 @@ private class ReplaceWhenIsCheckWithNullCheckFix(
         val whenExpression = whenEntry.parent as? KtWhenExpression ?: return
         val subject = whenExpression.subjectExpression ?: return
 
-        val commentSaver = CommentSaver(whenExpression, saveLineBreaks = true)
-        val newExpression = whenExpression.generateExpressionWithoutSubject { condition ->
+        whenExpression.replaceWithExpressionWithoutSubject { condition ->
             condition.generateNullCheckCondition(subject, element)
         }
-        // Without this anchor, a comment above the first branch goes to the copy of the subject in the new condition
-        val openBrace = whenExpression.openBrace
-        val newOpenBrace = (newExpression as? KtWhenExpression)?.openBrace
-        if (openBrace != null && newOpenBrace != null) {
-            commentSaver.elementCreatedByText(newOpenBrace, whenExpression, openBrace.textRangeInParent)
-        }
-
-        val result = whenExpression.replace(newExpression)
-        // Format the new `when` before the restore, so that the postponed formatting does not move a restored comment
-        PostprocessReformattingAspect.getInstance(result.project).doPostponedFormatting(result.containingFile.viewProvider)
-        commentSaver.restore(result)
     }
 
     private fun KtWhenCondition.generateNullCheckCondition(

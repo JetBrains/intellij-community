@@ -14,9 +14,8 @@ import org.jetbrains.kotlin.analysis.api.expressions.isUsedAsExpression
 import org.jetbrains.kotlin.analysis.api.types.isMarkedNullable
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.intentions.KotlinApplicableModCommandAction
-import org.jetbrains.kotlin.idea.codeinsight.intentions.branchedTransformations.generateExpressionWithoutSubject
 import org.jetbrains.kotlin.idea.codeinsight.intentions.branchedTransformations.generateNewConditionWithSubject
-import org.jetbrains.kotlin.idea.util.CommentSaver
+import org.jetbrains.kotlin.idea.codeinsight.intentions.branchedTransformations.replaceWithExpressionWithoutSubject
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtWhenExpression
 
@@ -45,13 +44,8 @@ class EliminateWhenSubjectIntention : KotlinApplicableModCommandAction<KtWhenExp
     ) {
         val subject = element.subjectExpression ?: return
 
-        val commentSaver = CommentSaver(element, saveLineBreaks = true)
-
-        val whenExpression = element.generateExpressionWithoutSubject { condition ->
+        element.replaceWithExpressionWithoutSubject { condition ->
             condition.generateNewConditionWithSubject(subject, elementContext)
         }
-
-        val result = element.replace(whenExpression)
-        commentSaver.restore(result)
     }
 }

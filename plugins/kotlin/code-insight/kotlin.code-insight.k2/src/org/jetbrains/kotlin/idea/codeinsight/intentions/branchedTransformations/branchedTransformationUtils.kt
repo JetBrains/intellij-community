@@ -5,6 +5,7 @@ import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMethod
+import com.intellij.psi.impl.source.PostprocessReformattingAspect
 import com.intellij.psi.util.PropertyUtil
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.resolution.simple
@@ -23,6 +24,7 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.negate
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.K2SemanticMatcher.isSemanticMatch
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.introduceVariable.K2IntroduceVariableHandler
 import org.jetbrains.kotlin.idea.references.mainReference
+import org.jetbrains.kotlin.idea.util.CommentSaver
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.BuilderByPattern
 import org.jetbrains.kotlin.psi.KtBinaryExpression
@@ -133,6 +135,28 @@ fun KtWhenExpression.generateExpressionWithoutSubject(
         appendFixedText("\n")
     }
     appendFixedText("}")
+}
+
+/**
+ * Replaces this `when` with the `when` without a subject from [generateExpressionWithoutSubject], and keeps the comments.
+ * A comment above the first entry stays after the opening brace.
+ */
+fun KtWhenExpression.replaceWithExpressionWithoutSubject(
+    generateCondition: (KtWhenCondition) -> KtExpression,
+): KtExpression {
+    val commentSaver = CommentSaver(this, saveLineBreaks = true)
+    val newExpression = generateExpressionWithoutSubject(generateCondition)
+    // Without this anchor, a comment above the first entry goes to the copy of the subject in the new condition
+    val openBrace = openBrace
+    val newOpenBrace = (newExpression as? KtWhenExpression)?.openBrace
+    if (openBrace != null && newOpenBrace != null) {
+        commentSaver.elementCreatedByText(newOpenBrace, this, openBrace.textRangeInParent)
+    }
+    val result = replace(newExpression) as KtExpression
+    // Format the new `when` before the restore, so that the postponed formatting does not move a restored comment
+    PostprocessReformattingAspect.getInstance(result.project).doPostponedFormatting(result.containingFile.viewProvider)
+    commentSaver.restore(result)
+    return result
 }
 
 /**

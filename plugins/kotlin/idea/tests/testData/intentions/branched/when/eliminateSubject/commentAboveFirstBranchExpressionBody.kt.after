@@ -1,0 +1,6 @@
+// PRIORITY: LOW
+fun test(obj: Any) = when {
+    // why
+    obj is String -> "string"
+    else -> "unknown"
+}

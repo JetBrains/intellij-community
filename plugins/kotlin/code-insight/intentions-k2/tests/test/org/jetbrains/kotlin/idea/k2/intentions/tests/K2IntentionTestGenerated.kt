@@ -13540,6 +13540,18 @@ abstract class K2IntentionTestGenerated {
     @TestMetadata("../../../idea/tests/testData/intentions/branched/when/eliminateSubject")
     class EliminateSubject : AbstractK2IntentionTest() {
         @Test
+        @TestMetadata("commentAboveFirstBranch.kt")
+        fun testCommentAboveFirstBranch() {
+            runTest("../../../idea/tests/testData/intentions/branched/when/eliminateSubject/commentAboveFirstBranch.kt")
+        }
+
+        @Test
+        @TestMetadata("commentAboveFirstBranchExpressionBody.kt")
+        fun testCommentAboveFirstBranchExpressionBody() {
+            runTest("../../../idea/tests/testData/intentions/branched/when/eliminateSubject/commentAboveFirstBranchExpressionBody.kt")
+        }
+
+        @Test
         @TestMetadata("lineBreaksAndComments.kt")
         fun testLineBreaksAndComments() {
             runTest("../../../idea/tests/testData/intentions/branched/when/eliminateSubject/lineBreaksAndComments.kt")
