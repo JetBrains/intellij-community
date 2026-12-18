@@ -17,6 +17,7 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import java.util.Collections
 import java.util.IdentityHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Base type for all package tree nodes.
@@ -367,28 +368,41 @@ class CachedDependencyTreeProvider(
 ) : DependencyTreeProvider {
   private val mutex = Mutex()
 
+  /** Incremented by each [invalidateCache]. An entry holds only for the generation that its fetch started in. */
+  private val generation = AtomicLong()
+
   @Volatile
   private var cached: Entry? = null
 
+  /**
+   * A fetch that an [invalidateCache] overtakes still returns its trees to its own caller, but the cache does not keep
+   * them. The next caller fetches again.
+   */
   override suspend fun getDependencyTrees(): PyResult<List<PackageTreeNode>> {
     val state = dependenciesState()
-    cached?.takeIf { it.holdsFor(state) }?.let { return it.trees }
+    cached?.takeIf { it.holdsFor(state, generation.get()) }?.let { return it.trees }
     return mutex.withLock {
       // A caller that waited here while another fetched reads that result rather than fetching again.
-      cached?.takeIf { it.holdsFor(state) }?.let { return it.trees }
+      cached?.takeIf { it.holdsFor(state, generation.get()) }?.let { return it.trees }
+      val fetchGeneration = generation.get()
       val trees = fetchOutput().mapSuccess { parse(it) }
       // Without a state to tie it to, a failure has nothing to expire it, so it is not kept.
-      if (state != null || trees.getOrNull() != null) cached = Entry(state, trees)
+      if (state != null || trees.getOrNull() != null) cached = Entry(state, fetchGeneration, trees)
       trees
     }
   }
 
   override fun invalidateCache() {
+    generation.incrementAndGet()
     cached = null
   }
 
-  private class Entry(private val state: Any?, val trees: PyResult<List<PackageTreeNode>>) {
-    /** An entry with no state is a success, and a success with nothing to expire it holds until it is invalidated. */
-    fun holdsFor(current: Any?): Boolean = state == null || state == current
+  private class Entry(private val state: Any?, private val generation: Long, val trees: PyResult<List<PackageTreeNode>>) {
+    /**
+     * An entry of an older generation never holds. An entry with no state is a success, and a success with nothing to
+     * expire it holds until it is invalidated.
+     */
+    fun holdsFor(currentState: Any?, currentGeneration: Long): Boolean =
+      generation == currentGeneration && (state == null || state == currentState)
   }
 }

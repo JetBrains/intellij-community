@@ -103,6 +103,31 @@ class CachedDependencyTreeProviderTest {
     assertThat(runs.get()).isEqualTo(2)
   }
 
+  @Test
+  fun `a fetch that an invalidate overtakes is not kept`() = runTest {
+    val started = CompletableDeferred<Unit>()
+    val finish = CompletableDeferred<Unit>()
+    val provider = provider(state = { "state" }) {
+      if (runs.get() == 1) {
+        started.complete(Unit)
+        finish.await()
+      }
+      PyResult.success("flask v1.0")
+    }
+
+    coroutineScope {
+      val staleFetch = async { provider.getDependencyTrees() }
+      started.await()
+      // A reload of the manager invalidates the cache while the first fetch still reads the old packages.
+      provider.invalidateCache()
+      finish.complete(Unit)
+      staleFetch.await()
+    }
+    provider.getDependencyTrees()
+
+    assertThat(runs.get()).isEqualTo(2)
+  }
+
   private fun provider(state: suspend () -> Any?, fetch: suspend () -> PyResult<String>) =
     CachedDependencyTreeProvider(
       fetchOutput = { runs.incrementAndGet(); fetch() },
