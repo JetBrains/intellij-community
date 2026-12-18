@@ -22,7 +22,6 @@ import com.intellij.openapi.vfs.newvfs.RefreshQueue;
 import com.intellij.openapi.vfs.newvfs.events.ChildInfo;
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent;
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent;
-import com.intellij.openapi.vfs.newvfs.persistent.FSRecordsImpl;
 import com.intellij.openapi.vfs.newvfs.persistent.ListResult;
 import com.intellij.openapi.vfs.newvfs.persistent.PersistentFS;
 import com.intellij.openapi.vfs.newvfs.persistent.PersistentFS.Attributes;
@@ -909,7 +908,7 @@ public class VirtualDirectoryImpl extends VirtualFileSystemEntry {
     Comparator<ChildInfo> byName = (p1, p2) -> compareNames(p1.getName(), p2.getName(), isCaseSensitive);
     added.sort(byName);
 
-    FSRecordsImpl vfsPeer = owningPersistentFS().peer();
+    var vfsPeer = owningPersistentFS().peer();
     synchronized (directoryData) {
       if (directoryData.children.isInvalidated()) {
         return;
@@ -1064,7 +1063,7 @@ public class VirtualDirectoryImpl extends VirtualFileSystemEntry {
 
     boolean isCaseSensitive = isCaseSensitive();
     VfsData vfsData = getVfsData();
-    FSRecordsImpl peer = vfsData.owningPersistentFS().peer();
+    var peer = vfsData.owningPersistentFS().peer();
     Set<CharSequence> existingNames = CollectionFactory.createCharSequenceSet(isCaseSensitive, directoryData.children.size());
     synchronized (directoryData) {
       VfsData.ChildrenIds children = directoryData.children;
@@ -1122,7 +1121,7 @@ public class VirtualDirectoryImpl extends VirtualFileSystemEntry {
     if (!children.isSorted()) {
       throw new IllegalStateException("children is not sorted -- can't find index by name");
     }
-    FSRecordsImpl peer = owningPersistentFS().peer();
+    var peer = owningPersistentFS().peer();
     return children.findIndexByName(
       name,
       (name1, name2) -> compareNames(name1, name2, isCaseSensitive),
@@ -1302,7 +1301,7 @@ public class VirtualDirectoryImpl extends VirtualFileSystemEntry {
     }
 
     PersistentFSImpl pFS = vfsData.owningPersistentFS();
-    FSRecordsImpl vfsPeer = pFS.peer();
+    var vfsPeer = pFS.peer();
 
     @Attributes int childAttributes = pFS.getFileAttributes(childId);
     if (PersistentFSRecordAccessor.hasDeletedFlag(childAttributes)) {
@@ -1357,7 +1356,7 @@ public class VirtualDirectoryImpl extends VirtualFileSystemEntry {
                                      int childId,
                                      int childNameId,
                                      @NotNull String childName) {
-    FSRecordsImpl vfsPeer = pfs.peer();
+    var vfsPeer = pfs.peer();
     LOG.warn(
       "Child[#" + childId + ", nameId: " + childNameId + "][name='" + vfsPeer.getNameByNameId(childNameId) + "']" +
       " present in a children list [" + directoryData.children + "], " +

@@ -309,7 +309,7 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
           missedRootIds.clear();
         },
         () -> {
-          FSRecordsImpl vfsPeer = this.vfsPeer;
+          var vfsPeer = this.vfsPeer;
           if (vfsPeer != null && !vfsPeer.isClosed()) {
             vfsPeer.close();
             //Don't clear this.vfsPeer=null, but leave it as-is: on access-after-close we'll get understandable
@@ -900,7 +900,7 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
     }
 
     // fast path: lookup child by nameId, which is equivalent to case-sensitive name comparison:
-    FSRecordsImpl vfs = vfsPeer;
+    var vfs = vfsPeer;
     int nameId = vfs.getNameId(childName);
     for (ChildInfo info : children) {
       if (nameId == info.getNameId()) {
@@ -2156,7 +2156,7 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
       );
     }
 
-    FSRecordsImpl vfsPeer = this.vfsPeer;//local copy
+    var vfsPeer = this.vfsPeer;//local copy
     int rootId = vfsPeer.findOrCreateRootRecord(rootUrl);
     vfsPeer.loadRootData(rootId, path, fs);
 

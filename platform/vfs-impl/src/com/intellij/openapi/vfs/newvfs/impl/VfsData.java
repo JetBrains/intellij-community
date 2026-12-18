@@ -635,7 +635,7 @@ public final class VfsData implements Closeable {
         //          (it is a soft-ref), or sometimes just by concurrency. Maybe if an entry was already created -- so be
         //          it, log warn and go on?
 
-        FSRecordsImpl vfsPeer = owningVfsData.owningPersistentFS.peer();
+        var vfsPeer = owningVfsData.owningPersistentFS.peer();
         int parentId = vfsPeer.getParent(fileId);
         DirectoryData parentData;
         if (parentId == FSRecords.NULL_FILE_ID) {// => fileId is root
@@ -704,7 +704,7 @@ public final class VfsData implements Closeable {
 
     /** @return human-readable description of file fileId -- as much information as VFS now contains */
     private @NotNull String describeAlreadyCreatedFile(int fileId) {
-      FSRecordsImpl vfsPeer = owningVfsData.owningPersistentFS.peer();
+      var vfsPeer = owningVfsData.owningPersistentFS.peer();
       int parentId = vfsPeer.getParent(fileId);
       int nameId = vfsPeer.getNameIdByFileId(fileId);
       String fileName = vfsPeer.getNameByNameId(nameId);
