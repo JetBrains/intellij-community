@@ -32,7 +32,7 @@ import com.intellij.projectModel.ModuleDependenciesGraph;
 import com.intellij.projectModel.ModuleDependenciesGraphService;
 import com.intellij.psi.search.DelegatingGlobalSearchScope;
 import com.intellij.psi.search.GlobalSearchScope;
-import com.intellij.psi.search.NarrowingSearchScope;
+import com.intellij.psi.search.BoundedSearchScope;
 import com.intellij.util.ConcurrencyUtil;
 import com.intellij.util.containers.ConcurrentFactoryMap;
 import com.intellij.util.containers.ContainerUtil;
@@ -285,7 +285,7 @@ public final class LibraryScopeCache {
   }
 
   /** The files of the candidates, with the files of one library first. */
-  private static final class PreferredLibraryScope extends DelegatingGlobalSearchScope implements NarrowingSearchScope {
+  private static final class PreferredLibraryScope extends DelegatingGlobalSearchScope implements BoundedSearchScope {
     private final GlobalSearchScope myLibraryScope;
 
     private PreferredLibraryScope(@NotNull GlobalSearchScope allCandidates, @NotNull GlobalSearchScope libraryScope) {
@@ -294,7 +294,7 @@ public final class LibraryScopeCache {
     }
 
     @Override
-    public @NotNull GlobalSearchScope getNarrowedScope() {
+    public @NotNull GlobalSearchScope getBoundingScope() {
       return myBaseScope;
     }
 

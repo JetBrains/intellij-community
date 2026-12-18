@@ -8,12 +8,12 @@ import com.intellij.openapi.roots.FileIndexFacade;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.search.DelegatingGlobalSearchScope;
 import com.intellij.psi.search.GlobalSearchScope;
-import com.intellij.psi.search.NarrowingSearchScope;
+import com.intellij.psi.search.BoundedSearchScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.jps.model.java.JavaModuleSourceRootTypes;
 
-public class JavaSourceFilterScope extends DelegatingGlobalSearchScope implements NarrowingSearchScope {
+public class JavaSourceFilterScope extends DelegatingGlobalSearchScope implements BoundedSearchScope {
   private final @Nullable FileIndexFacade myIndex;
   private final boolean myIncludeLibrarySources;
 
@@ -34,7 +34,7 @@ public class JavaSourceFilterScope extends DelegatingGlobalSearchScope implement
   }
 
   @Override
-  public @NotNull GlobalSearchScope getNarrowedScope() {
+  public @NotNull GlobalSearchScope getBoundingScope() {
     return myBaseScope;
   }
 

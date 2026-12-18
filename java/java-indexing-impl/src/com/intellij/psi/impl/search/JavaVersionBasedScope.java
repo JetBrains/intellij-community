@@ -12,7 +12,7 @@ import com.intellij.psi.search.CodeInsightContextInfo;
 import com.intellij.psi.search.DelegatingGlobalSearchScope;
 import com.intellij.psi.search.DoesNotContainFileInfo;
 import com.intellij.psi.search.GlobalSearchScope;
-import com.intellij.psi.search.NarrowingSearchScope;
+import com.intellij.psi.search.BoundedSearchScope;
 import com.intellij.psi.search.NoContextInformation;
 import com.intellij.psi.util.JavaMultiReleaseUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -23,7 +23,7 @@ import java.util.Objects;
 /**
  * A scope decorator that allows to prefer a particular Java class version from multi-release Jar dependencies
  */
-public final class JavaVersionBasedScope extends DelegatingGlobalSearchScope implements NarrowingSearchScope {
+public final class JavaVersionBasedScope extends DelegatingGlobalSearchScope implements BoundedSearchScope {
   private final LanguageLevel myLevel;
 
   public JavaVersionBasedScope(@NotNull Project project,
@@ -37,7 +37,7 @@ public final class JavaVersionBasedScope extends DelegatingGlobalSearchScope imp
   }
 
   @Override
-  public @NotNull GlobalSearchScope getNarrowedScope() {
+  public @NotNull GlobalSearchScope getBoundingScope() {
     return myBaseScope;
   }
 
