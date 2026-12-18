@@ -59,6 +59,9 @@ PolyContext.get("stimulus-context", psiElement) == "true"
 
 The `name` attribute of the registration and the `isEnabled` methods are deprecated (IJPL-265358).
 A registration with a name gives only that name, and its `isForbidden` forbids only that name.
+Without a name, `getContextName(Project, VirtualFile)` and `isForbidden` also get a file outside the
+local file system, such as a file in memory or in a JAR file. Such a file gets the names of the
+project base directory. If a name of a directory must not apply to such a file, forbid it in `isForbidden`.
 
 Real examples in this repo: `StimulusContextProvider` (checks for a JS import, caches the result),
 `PyTemplatesWebContextBlocker` (forbids `framework` in the Python template folders).

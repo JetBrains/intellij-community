@@ -8,6 +8,7 @@ import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.polySymbols.context.impl.PolyContextProviderExtensionPoint
 import com.intellij.psi.util.CachedValueProvider
+import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.disposableFixture
@@ -53,6 +54,12 @@ class PolyContextProviderTest(testInfo: TestInfo) {
   }
 
   @Test
+  fun `the provider gives the name of a file in memory`() = timeoutRunBlocking {
+    registerProvider(fileProvider("file-name"))
+    assertEquals("file-name", getContext(LightVirtualFile("file.txt", "text")))
+  }
+
+  @Test
   fun `the name with the lowest proximity in the directory wins`() = timeoutRunBlocking {
     registerProvider(directoryProvider("far" to 2, "near" to 1))
     registerProvider(directoryProvider("far" to 0))
@@ -82,6 +89,22 @@ class PolyContextProviderTest(testInfo: TestInfo) {
     assertNull(getContext())
   }
 
+  @Test
+  fun `a file in memory gets the names of the project directory`() = timeoutRunBlocking {
+    registerProvider(directoryProvider("directory" to 0))
+    assertEquals("directory", getContext(LightVirtualFile("file.txt", "text")))
+  }
+
+  @Test
+  fun `a provider without a name can forbid the names of the directory for a file in memory`() = timeoutRunBlocking {
+    registerProvider(directoryProvider("directory" to 0))
+    registerProvider(object : PolyContextProvider {
+      override fun isForbidden(contextFile: VirtualFile, project: Project): Boolean = !contextFile.isInLocalFileSystem
+    })
+    assertNull(getContext(LightVirtualFile("file.txt", "text")))
+    assertEquals("directory", getContext())
+  }
+
   @Suppress("DEPRECATION")
   @Test
   fun `a provider with a name gives this name`() = timeoutRunBlocking {
@@ -93,12 +116,31 @@ class PolyContextProviderTest(testInfo: TestInfo) {
 
   @Suppress("DEPRECATION")
   @Test
+  fun `a provider with a name gets no file in memory`() = timeoutRunBlocking {
+    registerNamedProvider("named", object : PolyContextProvider {
+      override fun isEnabled(file: VirtualFile, project: Project): Boolean = true
+    })
+    assertNull(getContext(LightVirtualFile("file.txt", "text")))
+  }
+
+  @Suppress("DEPRECATION")
+  @Test
   fun `a provider with a name forbids only this name`() = timeoutRunBlocking {
     registerProvider(directoryProvider("a" to 0, "b" to 1))
     registerNamedProvider("a", object : PolyContextProvider {
       override fun isForbidden(contextFile: VirtualFile, project: Project): Boolean = true
     })
     assertEquals("b", getContext())
+  }
+
+  @Suppress("DEPRECATION")
+  @Test
+  fun `a provider with a name forbids nothing for a file in memory`() = timeoutRunBlocking {
+    registerProvider(directoryProvider("a" to 0))
+    registerNamedProvider("a", object : PolyContextProvider {
+      override fun isForbidden(contextFile: VirtualFile, project: Project): Boolean = true
+    })
+    assertEquals("a", getContext(LightVirtualFile("file.txt", "text")))
   }
 
   private fun fileProvider(name: String, fileName: String = "file.txt"): PolyContextProvider =
@@ -121,8 +163,8 @@ class PolyContextProviderTest(testInfo: TestInfo) {
     }
   }
 
-  private suspend fun getContext(): String? =
-    readAction { PolyContext.get(kind, virtualFile, project) }
+  private suspend fun getContext(file: VirtualFile = virtualFile): String? =
+    readAction { PolyContext.get(kind, file, project) }
 
   private fun registerProvider(provider: PolyContextProvider) {
     PolyContext.POLY_SYMBOLS_CONTEXT_EP.point!!

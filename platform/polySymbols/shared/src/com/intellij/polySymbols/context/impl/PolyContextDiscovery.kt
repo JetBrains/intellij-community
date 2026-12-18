@@ -140,8 +140,8 @@ private fun findPolyContext(kind: PolyContextKind, locationInfo: LocationInfo): 
   locationInfo.psiFile
     ?.let { findEnabledFromProviders(kind, it) }
     ?.let { return it }
-  locationInfo.file
-    ?.let { findEnabledFromProviders(kind, it, locationInfo.project) }
+  locationInfo.anyFile
+    ?.let { findEnabledFromProviders(kind, it, it == locationInfo.file, locationInfo.project) }
     ?.let { return it }
   locationInfo.syncedContext
     ?.let { return it[kind] }
@@ -238,6 +238,8 @@ private fun <T> forVfsLocation(
   val originalFile = findOriginalFile(location)
   val synced = originalFile?.let { project.contextInfo.getSyncedData(it) }
   val virtualFile = originalFile?.takeIf { it.isInLocalFileSystem || it.fileSystem.getNioPath(it) != null }
+  // A file in memory without an original file is still a file for the providers.
+  val anyFile = (originalFile ?: location).takeIf { !it.isDirectory }
 
   val dir =
     when {
@@ -245,16 +247,19 @@ private fun <T> forVfsLocation(
       virtualFile.isDirectory -> virtualFile
       else -> virtualFile.parent?.takeIf { it.isValid }
     }
-  if (dir == null && synced == null) return null
+  if (dir == null && synced == null && anyFile == null) return null
 
-  return action(LocationInfo(project, dir, psiFile, virtualFile?.takeIf { !it.isDirectory }, synced))
+  return action(LocationInfo(project, dir, psiFile, virtualFile?.takeIf { !it.isDirectory }, anyFile, synced))
 }
 
 private class LocationInfo(
   val project: Project,
   val dir: VirtualFile?,
   val psiFile: PsiFile?,
+  /** The file in the local file system, or `null`. */
   val file: VirtualFile?,
+  /** The file in any file system, or `null` for a directory. */
+  val anyFile: VirtualFile?,
   val synced: PolyContextSyncedData?,
 ) {
   val syncedContext: Map<PolyContextKind, PolyContextName>? get() = synced?.context
@@ -271,6 +276,7 @@ private fun findContextInDirOrFileCached(kind: PolyContextKind, locationInfo: Lo
   val contextInfo = locationInfo.contextInfo
   val dir = locationInfo.dir ?: return null
   val file = locationInfo.file
+  val anyFile = locationInfo.anyFile
   val rulesConfigInDir = locationInfo.rulesConfigInDir ?: return null
   val fileConfigInDir = locationInfo.fileConfigInDir ?: return null
 
@@ -302,7 +308,7 @@ private fun findContextInDirOrFileCached(kind: PolyContextKind, locationInfo: Lo
     }
     .minByOrNull { it.second!! }
     ?.first
-    ?.takeIf { file == null || !isAnyForbidden(kind, file, project) }
+    ?.takeIf { anyFile == null || !isAnyForbidden(kind, anyFile, project) }
 }
 
 private fun calcProximityPerContextFromRules(
@@ -484,8 +490,13 @@ private fun isAnyForbidden(kind: PolyContextKind, context: VirtualFile, project:
 private fun findEnabledFromProviders(kind: PolyContextKind, psiFile: PsiFile): PolyContextName? =
   POLY_SYMBOLS_CONTEXT_EP.entriesOf(kind).firstNotNullOfOrNull { it.getContextName(psiFile) }
 
-private fun findEnabledFromProviders(kind: PolyContextKind, file: VirtualFile, project: Project): PolyContextName? =
-  POLY_SYMBOLS_CONTEXT_EP.entriesOf(kind).firstNotNullOfOrNull { it.getContextName(project, file) }
+/**
+ * A provider with a deprecated name gets only a [file] in the local file system, as before.
+ */
+private fun findEnabledFromProviders(kind: PolyContextKind, file: VirtualFile, isLocalFile: Boolean, project: Project): PolyContextName? =
+  POLY_SYMBOLS_CONTEXT_EP.entriesOf(kind).firstNotNullOfOrNull {
+    if (isLocalFile || it.registeredName == null) it.getContextName(project, file) else null
+  }
 
 private fun webContextProximityFromProviders(
   kind: PolyContextKind,

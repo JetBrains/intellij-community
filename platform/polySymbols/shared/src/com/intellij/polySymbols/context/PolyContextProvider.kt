@@ -30,6 +30,9 @@ interface PolyContextProvider {
    * This method is used before creating a PsiFile, so it should not try to use PsiManager to find a PsiFile.
    * This API serves for a purpose of enabling the support in particular files, when the support should not be provided
    * on a directory level. It is a responsibility of the context provider to cache value if needed.
+   *
+   * The [file] can be outside the local file system, for example in memory, in a JAR file,
+   * or on the split-mode frontend.
    */
   fun getContextName(project: Project, file: VirtualFile): PolyContextName? = null
 
@@ -63,6 +66,10 @@ interface PolyContextProvider {
    * The method forbids each name of the registered kind that the directory of the file gives.
    * The names of the file providers and of a `.ws-context` file stay.
    * With the deprecated `name` attribute, the method forbids only that name, also when a context rule gives it for the file.
+   *
+   * Without the deprecated `name` attribute, the [contextFile] can be outside the local file system, for example in memory
+   * or in a JAR file. Such a file gets the names of the project base directory. With the `name` attribute, the method gets
+   * only a file in the local file system.
    */
   fun isForbidden(contextFile: VirtualFile, project: Project): Boolean = false
 
@@ -73,7 +80,7 @@ interface PolyContextProvider {
   fun isEnabled(file: PsiFile): Boolean = false
 
   /**
-   * Determines whether a particular file should have the registered context name enabled.
+   * Determines whether a particular file in the local file system should have the registered context name enabled.
    */
   @Deprecated("Register the provider without a name and override getContextName(Project, VirtualFile)")
   fun isEnabled(file: VirtualFile, project: Project): Boolean = false
