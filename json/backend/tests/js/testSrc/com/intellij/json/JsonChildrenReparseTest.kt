@@ -278,6 +278,17 @@ class JsonChildrenReparseTest {
     assertEquals(LARGE_ENTRIES, (file.topLevelValue as JsonObject).propertyList.size)
   }
 
+  /**
+   * The values after the colon are leftovers without a safe point, so the range runs from `1` up to `]` and holds most children.
+   * The paste adds more than 20 children. So the range reparse refuses, and the node reparse replaces the array in one change.
+   */
+  @Test
+  fun testPasteIntoARangeOfMostChildrenReparsesTheNode() = onEdt {
+    val file = configure("[1, <caret>: " + (2..12).joinToString(", ") + "]")
+    val pasted = (0 until 10).joinToString("") { "$it, " }
+    assertEquals(OTHER, support.checkStep(file) { it.insertString(myFixture.caretOffset, pasted) })
+  }
+
   @Test
   fun testChangeOfFewItemsOfALargeObjectReparsesARange() = onEdt {
     val file = configure(largeObjectText(LARGE_ENTRIES))
@@ -289,14 +300,14 @@ class JsonChildrenReparseTest {
   }
 
   /**
-   * The values after the colon are leftovers without a safe point, so the range runs from `1` up to `]` and holds most children.
-   * The paste adds more than 20 children. So the range reparse refuses, and the node reparse replaces the array in one change.
+   * The lazy parse keeps the content of an array with more than 500 parents flat, as raw tokens.
+   * The node reparse parses the new array in a dummy holder, but it must count the parents of the old array.
    */
   @Test
-  fun testPasteIntoARangeOfMostChildrenReparsesTheNode() = onEdt {
-    val file = configure("[1, <caret>: " + (2..12).joinToString(", ") + "]")
-    val pasted = (0 until 10).joinToString("") { "$it, " }
-    assertEquals(OTHER, support.checkStep(file) { it.insertString(myFixture.caretOffset, pasted) })
+  @RegistryKey("json.reparse.children", "false")
+  fun testNodeReparseOfATooDeepArrayKeepsItsContentFlat() = onEdt {
+    val file = configure(TOO_DEEP_ARRAY)
+    assertEquals(OTHER, support.checkStep(file) { it.insertString(myFixture.caretOffset, " 3,") })
   }
 
   @Test
@@ -387,6 +398,10 @@ private fun largeObjectText(entries: Int): String = buildString {
   }
   append("}\n")
 }
+
+/** The innermost array has 501 parents, so its content is flat, see `parseContainer` of `JsonSyntaxParserUtil`. Its few tokens keep a range reparse small. */
+private const val TOO_DEEP_DEPTH = 501
+private val TOO_DEEP_ARRAY = "[".repeat(TOO_DEEP_DEPTH) + "1,<caret> 2" + "]".repeat(TOO_DEEP_DEPTH)
 
 /** The properties of a large object: more than 4096 chars, the limit of a range reparse of more than half of a node. */
 private const val LARGE_ENTRIES = 300

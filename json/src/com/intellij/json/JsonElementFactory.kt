@@ -16,7 +16,6 @@ import com.intellij.json.syntax.parseObject
 import com.intellij.json.syntax.parseObjectItems
 import com.intellij.lang.ASTNode
 import com.intellij.lang.Language
-import com.intellij.lang.tree.util.parents
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
@@ -36,6 +35,7 @@ import com.intellij.platform.syntax.psi.registerParse
 import com.intellij.json.psi.JsonValue
 import com.intellij.psi.PsiElement
 import com.intellij.psi.TokenType
+import com.intellij.psi.impl.source.DummyHolder
 import com.intellij.psi.impl.source.tree.CompositeElement
 import com.intellij.psi.impl.source.tree.LazyParseableElement
 import com.intellij.psi.impl.source.tree.TreeUtil
@@ -211,12 +211,34 @@ object JsonElementFactory {
       val lexer = findLexer(language)
       val syntaxBuilder = PsiSyntaxBuilderFactory.getInstance().createBuilder(chameleon, lexer, language, chameleon.getChars())
       val builder = syntaxBuilder.getSyntaxTreeBuilder()
-      val deepLevel = chameleon.parents(false).count()
+      val deepLevel = depthOf(chameleon)
       return registerParse(builder, language) {
         parseContents.invoke(builder, deepLevel)
         syntaxBuilder.getTreeBuilt().getFirstChildNode()
       }
     }
+  }
+
+  /**
+   * Returns the count of the parents of [node], as in the tree of a full parse.
+   * A reparse puts a new node into a dummy holder whose context is the old node.
+   * There, the walk counts the parents of the old node instead of the file element of the holder.
+   * So the walk takes the context of a dummy holder as the node that the new node replaces, as in the holders of `BlockSupportImpl`.
+   * Another holder can have another context. For example, the context of a copy from `ChangeUtil.copyElement` is the parent of the original.
+   * In such a holder, the depth is approximate.
+   */
+  private fun depthOf(node: ASTNode): Int {
+    var depth = 0
+    var parent = node.treeParent
+    while (parent != null) {
+      if (parent.treeParent == null) {
+        val context = (parent.psi as? DummyHolder)?.context?.node
+        if (context != null) return depth + depthOf(context)
+      }
+      depth++
+      parent = parent.treeParent
+    }
+    return depth
   }
 
   /** The text of the siblings [first] to [last], without the text of their parent. */
