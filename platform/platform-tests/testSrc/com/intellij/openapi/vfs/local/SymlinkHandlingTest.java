@@ -274,11 +274,11 @@ public class SymlinkHandlingTest {
 
   @Test
   public void testDirLinkSwitch() throws Exception {
-    Path target1Child = Files.write(createFile(tempDir(), "target1/child1.txt"), "text".getBytes(StandardCharsets.UTF_8)).toFile().toPath();
-    Path target2Child = Files.write(createFile(tempDir(), "target2/child1.txt"), "longer text".getBytes(StandardCharsets.UTF_8)).toFile().toPath();
-    createFile(tempDir(), "target2/child2.txt").toFile();
+    Path target1Child = Files.writeString(createFile(tempDir(), "target1/child1.txt"), "text");
+    Path target2Child = Files.writeString(createFile(tempDir(), "target2/child1.txt"), "longer text");
+    createFile(tempDir(), "target2/child2.txt");
     Path target1 = target1Child.getParent(), target2 = target2Child.getParent();
-    Path link = tempDir().toFile().toPath().resolve("link");
+    Path link = tempDir().resolve("link");
     Files.createSymbolicLink(link, target1);
     VirtualFile vLink = refreshAndFind(link.toFile());
     assertTrue(vLink != null && vLink.isDirectory() && vLink.is(VFileProperty.SYMLINK), "link=" + link + ", vLink=" + vLink);
@@ -298,9 +298,9 @@ public class SymlinkHandlingTest {
 
   @Test
   public void testFileLinkSwitch() throws Exception {
-    Path target1 = Files.write(createFile(tempDir(), "target1.txt"), "text".getBytes(StandardCharsets.UTF_8)).toFile().toPath();
-    Path target2 = Files.write(createFile(tempDir(), "target2.txt"), "longer text".getBytes(StandardCharsets.UTF_8)).toFile().toPath();
-    Path link = tempDir().toFile().toPath().resolve("link");
+    Path target1 = Files.writeString(createFile(tempDir(), "target1.txt"), "text");
+    Path target2 = Files.writeString(createFile(tempDir(), "target2.txt"), "longer text");
+    Path link = tempDir().resolve("link");
     Files.createSymbolicLink(link, target1);
     VirtualFile vLink = refreshAndFind(link.toFile());
     assertTrue(vLink != null && !vLink.isDirectory() && vLink.is(VFileProperty.SYMLINK), "link=" + link + ", vLink=" + vLink);

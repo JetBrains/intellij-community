@@ -51,15 +51,15 @@ public class VirtualFileVisitorTest {
   public void setUp() throws IOException {
     IoTestUtil.assumeSymLinkCreationIsSupported();
 
-    createFile(tempDir(), "d1/f1.1").toFile();
-    createFile(tempDir(), "d1/d11/f11.1").toFile();
-    createFile(tempDir(), "d1/d11/f11.2").toFile();
-    createDirectory(tempDir(), "d1/d12").toFile();
-    createFile(tempDir(), "d1/d13/f13.1").toFile();
-    createFile(tempDir(), "d1/d13/f13.2").toFile();
-    createFile(tempDir(), "d2/f2.1").toFile();
-    createFile(tempDir(), "d2/f2.2").toFile();
-    createDirectory(tempDir(), "d3").toFile();
+    createFile(tempDir(), "d1/f1.1");
+    createFile(tempDir(), "d1/d11/f11.1");
+    createFile(tempDir(), "d1/d11/f11.2");
+    createDirectory(tempDir(), "d1/d12");
+    createFile(tempDir(), "d1/d13/f13.1");
+    createFile(tempDir(), "d1/d13/f13.2");
+    createFile(tempDir(), "d2/f2.1");
+    createFile(tempDir(), "d2/f2.2");
+    createDirectory(tempDir(), "d3");
 
     Files.createSymbolicLink(tempDir().resolve("d1/d11_link"), Path.of("d11"));
     Files.createSymbolicLink(tempDir().resolve("d3/d3_rec_link"), Path.of(".."));

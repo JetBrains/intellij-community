@@ -159,7 +159,7 @@ public class PersistentFsTest {
 
   @Test
   public void testFileContentHash() throws Exception {
-    File file = Files.write(createFile(tempDirectory(), "test.txt"), "one".getBytes(UTF_8)).toFile();
+    File file = Files.writeString(createFile(tempDirectory(), "test.txt"), "one").toFile();
     VirtualFile vFile = refreshAndFind(file);
     PersistentFSImpl pfs = (PersistentFSImpl)PersistentFS.getInstance();
 
@@ -640,8 +640,8 @@ public class PersistentFsTest {
 
   @Test
   public void testCreateNewDirectoryEntailsLoadingAllChildren(@TestDisposable Disposable testRootDisposable) throws Exception {
-    createFile(tempDirectory(), "d/d1/x.txt").toFile();
-    createDirectory(tempDirectory(), ".idea").toFile(); // for some reason when the test is run on TC .idea is not created (e.g. for temp project) or IDEA is notified later, so we create it here in advance
+    createFile(tempDirectory(), "d/d1/x.txt");
+    createDirectory(tempDirectory(), ".idea"); // for some reason when the test is run on TC .idea is not created (e.g. for temp project) or IDEA is notified later, so we create it here in advance
     Path source = tempDirectory().resolve("d");
     Path target = tempDirectory().resolve("moved");
     VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory().toFile());
@@ -649,7 +649,7 @@ public class PersistentFsTest {
     vTemp.refresh(false, true);
     assertEquals(2, vTemp.getChildren().length); // d and .idea
 
-    Project project = ProjectUtil.openOrImport(tempDirectory().toFile().toPath());
+    Project project = ProjectUtil.openOrImport(tempDirectory());
     Disposer.register(testRootDisposable, () -> runInEdtAndWait(() -> ProjectManager.getInstance().closeAndDispose(project)));
 
     Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
@@ -669,8 +669,8 @@ public class PersistentFsTest {
 
   @Test
   public void testCreateNewDirectoryEntailsLoadingAllChildrenExceptExcluded(@TestDisposable Disposable testRootDisposable) throws Exception {
-    createFile(tempDirectory(), "d/d1/x.txt").toFile();
-    createDirectory(tempDirectory(), ".idea").toFile(); // for some reason when the test is run on TC .idea is not created (e.g. for temp project) or IDEA is notified later, so we create it here in advance
+    createFile(tempDirectory(), "d/d1/x.txt");
+    createDirectory(tempDirectory(), ".idea"); // for some reason when the test is run on TC .idea is not created (e.g. for temp project) or IDEA is notified later, so we create it here in advance
     Path source = tempDirectory().resolve("d");
     Path target = tempDirectory().resolve("moved");
     VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory().toFile());
@@ -678,7 +678,7 @@ public class PersistentFsTest {
     vTemp.refresh(false, true);
     assertEquals(2, vTemp.getChildren().length); // d and .idea
 
-    Project project = ProjectUtil.openOrImport(tempDirectory().toFile().toPath());
+    Project project = ProjectUtil.openOrImport(tempDirectory());
     Disposer.register(testRootDisposable, () -> runInEdtAndWait(() -> ProjectManager.getInstance().closeAndDispose(project)));
 
     String imlPath = tempDirectory().resolve("temp.iml").toString();
@@ -778,7 +778,7 @@ public class PersistentFsTest {
     Files.writeString(sourcePath.resolve("file.txt"), "content");
     Files.createDirectory(tempDirectory().resolve("destination"));
 
-    Project project = ProjectUtil.openOrImport(tempDirectory().toFile().toPath());
+    Project project = ProjectUtil.openOrImport(tempDirectory());
     Disposer.register(testRootDisposable, () -> runInEdtAndWait(() -> ProjectManager.getInstance().closeAndDispose(project)));
 
     VirtualFile root = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory().toFile());
@@ -1100,7 +1100,7 @@ public class PersistentFsTest {
   public void testRenameInBackgroundDoesntLeadToDuplicateFilesError() throws IOException {
     assumeFalse(SystemInfo.isFileSystemCaseSensitive, "Case-insensitive OS expected, can't run on " + SystemInfo.OS_NAME);
 
-    File file = Files.write(createFile(tempDirectory(), "rename.txt"), "x".getBytes(UTF_8)).toFile();
+    File file = Files.writeString(createFile(tempDirectory(), "rename.txt"), "x").toFile();
     VirtualFile vfile = refreshAndFind(file);
     VirtualDirectoryImpl vTemp = (VirtualDirectoryImpl)vfile.getParent();
     assertFalse(vTemp.allChildrenLoaded());
@@ -1148,7 +1148,7 @@ public class PersistentFsTest {
     Application application = ApplicationManager.getApplication();
     int enoughAttempts = 1000;
     for (int attempt = 0; attempt < enoughAttempts; attempt++) {
-      File file1 = Files.write(createFile(tempDirectory(), "dir." + attempt + "/file1"), "text1".getBytes(UTF_8)).toFile();
+      File file1 = Files.writeString(createFile(tempDirectory(), "dir." + attempt + "/file1"), "text1").toFile();
       Path file2 = file1.toPath().resolveSibling("file2");
 
       VirtualDirectoryImpl vTemp = (VirtualDirectoryImpl)refreshAndFind(file1).getParent();
@@ -1182,7 +1182,7 @@ public class PersistentFsTest {
   public void testMustNotDuplicateIdsOnRenameWithCaseChanged() throws IOException {
     PersistentFSImpl fs = (PersistentFSImpl)PersistentFS.getInstance();
 
-    File file = Files.write(createFile(tempDirectory(), "file.txt"), "x".getBytes(UTF_8)).toFile();
+    File file = Files.writeString(createFile(tempDirectory(), "file.txt"), "x").toFile();
     VirtualFile vDir = refreshAndFind(file.getParentFile());
     VirtualFile vf = assertThat(vDir.getChildren()).singleElement().actual();
     assertEquals("file.txt", vf.getName());
