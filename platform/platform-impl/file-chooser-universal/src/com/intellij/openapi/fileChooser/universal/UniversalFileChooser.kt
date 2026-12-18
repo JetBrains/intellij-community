@@ -90,6 +90,7 @@ import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.Consumer
 import com.intellij.util.SystemProperties
 import com.intellij.util.ThrowableConsumer
+import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.containers.toArray
 import com.intellij.util.ui.JBUI
@@ -131,7 +132,6 @@ import java.awt.event.MouseEvent
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.function.Function
 import java.util.function.Predicate
 import java.util.function.Supplier
@@ -945,6 +945,7 @@ object UniversalFileChooser {
     }
 
     /** Starts a normal load, for the tests. */
+    @RequiresEdt
     internal fun reload() {
       getActiveFileView()?.loadRoots()
     }
@@ -1195,9 +1196,9 @@ object UniversalFileChooser {
 
       /**
        * Tells that a load with a loading card has not ended. A quiet load that replaces such a load runs as a normal load.
-       * The older callers of [loadRoots] run on any thread, so the flag is atomic.
+       * Only the EDT reads and writes it.
        */
-      private val normalLoadPending = AtomicBoolean(false)
+      private var normalLoadPending: Boolean = false
 
       /** The number of loads that ended in the EDT part, for the tests. */
       @Volatile
@@ -1407,6 +1408,7 @@ object UniversalFileChooser {
         tree.emptyText.text = contributor.getNoEntriesText() ?: defaultEmptyText
       }
 
+      @RequiresEdt
       internal fun refresh() {
         fileTree.updateTree()
         loadRoots(isQuiet = true)
@@ -1415,10 +1417,15 @@ object UniversalFileChooser {
       /**
        * Loads the roots. A quiet load shows no loading card. It keeps the tree when the roots stay the same
        * or when the load fails after an earlier success.
+       *
+       * Call it on the EDT. The switch of the cards takes the AWT tree lock. On another thread, this can deadlock
+       * with the EDT (see IJPL-265397). The roots load on [Dispatchers.IO].
        */
+      @RequiresEdt
       fun loadRoots(isQuiet: Boolean = false) {
-        val quiet = isQuiet && !normalLoadPending.get()
-        if (!quiet) normalLoadPending.set(true)
+        ThreadingAssertions.assertEventDispatchThread()
+        val quiet = isQuiet && !normalLoadPending
+        if (!quiet) normalLoadPending = true
         if (!quiet) cardLayout.show(contentPanel, LOADING_CARD)
         loadRootsJob?.cancel()
         val job = scope.launch(start = CoroutineStart.LAZY) {
@@ -1432,7 +1439,7 @@ object UniversalFileChooser {
               LOG.warn("Failed to load the roots of ${contributor.tabTitle}", e)
               withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
                 if (loadRootsJob !== loadJob) return@withContext
-                normalLoadPending.set(false)
+                normalLoadPending = false
                 finishedLoads++
                 if (quiet && loadedSignature != null) return@withContext
                 cacheUpdateJob?.cancel()
@@ -1455,7 +1462,7 @@ object UniversalFileChooser {
             }
             runOnEdt {
               if (loadRootsJob !== loadJob) return@runOnEdt
-              normalLoadPending.set(false)
+              normalLoadPending = false
               finishedLoads++
               updateEmptyText()
               val signature = allRoots.map { rootSignature(it, presentations, mountStatuses) }
@@ -1571,18 +1578,19 @@ object UniversalFileChooser {
         }
       }
 
-      private fun handleMountStatusChange(root: Path) {
+      /** Reacts to a new mount status of [root]. The mount poll calls it on a background thread, so the UI work runs on the EDT. */
+      private suspend fun handleMountStatusChange(root: Path) {
         when (mountStatusCache[root.invariantSeparatorsPathString]) {
           MountStatus.Unmounted -> {
-            runOnEdt {
+            withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
               collapseUnmountedRoot(root)
               topToolbar.updateActionsAsync()
+              loadRoots()
             }
-            loadRoots()
           }
           MountStatus.Mounted -> {
-            loadRoots()
-            runOnEdt {
+            withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
+              loadRoots()
               topToolbar.updateActionsAsync()
             }
           }
@@ -1947,9 +1955,11 @@ object UniversalFileChooser {
             }
           }
           finally {
-            topComponent.cursor = Cursor.getDefaultCursor()
-            isMountActionInProgress = false
-            loadRoots()
+            runOnEdt {
+              topComponent.cursor = Cursor.getDefaultCursor()
+              isMountActionInProgress = false
+              loadRoots()
+            }
           }
         }
       }
@@ -1967,11 +1977,11 @@ object UniversalFileChooser {
                 contributor.mount(root)
               }
             }
-            fileToSelect = root
-            isMountActionInProgress = false
-            startCacheUpdates()
-            loadRoots()
-            runOnEdt {
+            withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
+              fileToSelect = root
+              isMountActionInProgress = false
+              startCacheUpdates()
+              loadRoots()
               fileTree.updateTree()
             }
           }
@@ -1983,7 +1993,7 @@ object UniversalFileChooser {
             }
           }
           finally {
-            topComponent.cursor = Cursor.getDefaultCursor()
+            runOnEdt { topComponent.cursor = Cursor.getDefaultCursor() }
           }
         }
       }

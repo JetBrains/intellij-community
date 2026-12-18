@@ -78,6 +78,9 @@ class UniversalFileChooserReloadTest {
     @Volatile
     var gate: CompletableDeferred<Unit>? = null
 
+    @Volatile
+    var mountStatus: UniversalFileChooserContributor.MountStatus = UniversalFileChooserContributor.MountStatus.Permanent
+
     override val tabTitle: String = "Test"
 
     override suspend fun getRoots(): List<UniversalFileChooserContributor.Root> {
@@ -94,8 +97,7 @@ class UniversalFileChooserReloadTest {
 
     override fun getNoEntriesText(): String? = emptyText
 
-    override suspend fun getMountStatus(path: Path): UniversalFileChooserContributor.MountStatus =
-      UniversalFileChooserContributor.MountStatus.Permanent
+    override suspend fun getMountStatus(path: Path): UniversalFileChooserContributor.MountStatus = mountStatus
 
     override fun ownsPath(path: Path): Boolean = realRoots.firstOrNull()?.let { path.startsWith(it.parent) } ?: false
   }
@@ -349,6 +351,27 @@ class UniversalFileChooserReloadTest {
     withContext(Dispatchers.UI) {
       assertThat(isExpanded(state.tree, state.expanded)).isTrue()
     }
+  }
+
+  /**
+   * The mount poll runs on a background thread. A change of the mount status loads the roots again.
+   * The load must switch the cards on the EDT, otherwise it can deadlock with the EDT (see IJPL-265397).
+   */
+  @Test
+  fun `a change of the mount status loads the roots again on the EDT`(): Unit = timeoutRunBlocking(LIMIT) {
+    val contributor = TestContributor(mutableListOf(newRoot("one")))
+    contributor.mountStatus = UniversalFileChooserContributor.MountStatus.Mounted
+    val panel = createPanel(contributor)
+    val tree = findTree(panel)
+    awaitRowCount(tree, 1)
+    awaitCondition("the mount poll to start") { withContext(Dispatchers.UI) { panel.isMountPollActive } }
+    val loadsBefore = panel.finishedLoads
+
+    contributor.mountStatus = UniversalFileChooserContributor.MountStatus.Unmounted
+
+    awaitLoadEnd(panel, loadsBefore)
+    awaitRowCount(tree, 1)
+    withContext(Dispatchers.UI) { assertThat(isTreeVisible(tree)).isTrue() }
   }
 
   @Test
