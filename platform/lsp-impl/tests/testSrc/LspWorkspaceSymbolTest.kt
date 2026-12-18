@@ -18,6 +18,7 @@ import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsigh
 import com.intellij.psi.PsiElement
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntilAssertSucceeds
+import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -508,6 +509,49 @@ internal class LspWorkspaceSymbolTest {
   @Nested
   inner class GotoClass {
     private val fakeLspIntegration by workspaceSymbolIntegrationFixture()
+
+    @Test
+    fun `Go to Class finds inner classes with a dollar separator`() = checkInnerClassQuery()
+
+    @Test
+    @RegistryKey(key = "search.everywhere.streamed.contributors", value = "false")
+    fun `Go to Class finds inner classes with a dollar separator without streaming`() = checkInnerClassQuery()
+
+    private fun checkInnerClassQuery() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("inner_class.txt", "").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      val model = GotoClassModel2(project)
+      val popup = withContext(Dispatchers.EDT) {
+        ChooseByNamePopup.createPopup(project, model, null as PsiElement?, "")
+      }
+
+      try {
+        for (query in listOf("Foo.Bar", "Foo\$Bar", "sample.Foo\$Bar")) {
+          serverSession.expectRequest(serverSession.WORKSPACE_SYMBOL, { it.query == query }) {
+            Either.forRight(listOf(
+              WorkspaceSymbol().apply {
+                name = "Bar"
+                kind = SymbolKind.Class
+                containerName = "sample.Foo"
+                location = Either.forLeft(Location(fileUri, Range(Position(0, 0), Position(0, 3))))
+              }
+            ))
+          }
+
+          val results = withContext(Dispatchers.EDT) {
+            popup.calcPopupElements(query, false)
+          }
+          serverSession.awaitExpected()
+          assertEquals(listOf("sample.Foo.Bar"), results.map { model.getFullName(it) }, query)
+        }
+      }
+      finally {
+        withContext(Dispatchers.EDT) {
+          popup.close(false)
+        }
+      }
+    }
 
     @Test
     fun `Go to Class accepts all type kinds from SymbolInformation`() = checkSymbolKinds(workspaceSymbols = false)
