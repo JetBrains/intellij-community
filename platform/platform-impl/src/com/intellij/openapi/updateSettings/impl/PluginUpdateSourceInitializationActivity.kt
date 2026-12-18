@@ -7,6 +7,7 @@ import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.ide.plugins.PluginUtils
 import com.intellij.ide.plugins.RepositoryHelper
 import com.intellij.ide.plugins.newui.SearchWords
+import com.intellij.notification.Notification
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.actionSystem.AnAction
@@ -45,12 +46,18 @@ object PluginsMissingUpdateSourceNotifier {
 
   fun notify(project: Project?) {
     if (!PluginUpdateSourceService.isMissingUpdateSourceWarningEnabled()) return
-    val problemPlugins = getUpdateablePluginsWithoutUpdateSource(PluginManagerCore.loadedPlugins).sortedBy { it.name }
+    createNotification(project, PluginManagerCore.loadedPlugins)?.notify(project)
+  }
+
+  internal fun createNotification(project: Project?, plugins: Collection<PluginDescriptor>): Notification? {
+    val exclusions = PluginUpdateExclusionService.getInstance()
+    val problemPlugins = getUpdateablePluginsWithoutUpdateSource(plugins, exclusions::allowedUpdate)
+      .sortedBy { it.name }
 
     val title: @NlsContexts.NotificationTitle String
     val message: @NlsContexts.NotificationContent String
     when (problemPlugins.size) {
-      0 -> return
+      0 -> return null
       1 -> {
         title = IdeBundle.message("notification.missing.plugin.update.source.title")
         message = IdeBundle.message("notification.missing.plugin.update.source.message", problemPlugins[0].name)
@@ -85,7 +92,7 @@ object PluginsMissingUpdateSourceNotifier {
       .createNotification(title, message, NotificationType.WARNING)
     notification.addAction(listener)
     notification.setImportant(true)
-    notification.notify(project)
+    return notification
   }
 }
 
@@ -254,9 +261,14 @@ object PluginUpdateSourceInitializer {
   }
 }
 
-private fun getUpdateablePluginsWithoutUpdateSource(plugins: Collection<PluginDescriptor>): List<PluginDescriptor> {
+private inline fun getUpdateablePluginsWithoutUpdateSource(
+  plugins: Collection<PluginDescriptor>,
+  filter: (PluginId) -> Boolean = { true },
+): List<PluginDescriptor> {
   val service = PluginUpdateSourceService.getInstance()
   return plugins.filter { plugin ->
-    PluginUtils.isUpdateable(plugin) && service.getPluginUpdateSourceId(plugin.pluginId) == null
+    PluginUtils.isUpdateable(plugin) &&
+    filter(plugin.pluginId) &&
+    service.getPluginUpdateSourceId(plugin.pluginId) == null
   }
 }
