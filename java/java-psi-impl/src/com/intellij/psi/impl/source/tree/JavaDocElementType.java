@@ -186,16 +186,11 @@ public interface JavaDocElementType {
                                  @NotNull CharSequence newText,
                                  @NotNull Language fileLanguage,
                                  @NotNull Project project) {
-      SyntaxElementType targetType;
-      if (StringUtil.startsWith(newText, "/**") && StringUtil.endsWith(newText, "*/")) {
-        targetType = JavaDocSyntaxElementType.DOC_COMMENT;
-      }
-      else if (StringUtil.startsWith(newText, "///")) {
-        targetType = JavaDocSyntaxElementType.DOC_MARKDOWN_COMMENT;
-      }
-      else {
-        return false;
-      }
+      SyntaxElementType targetType = getJavadocTargetType(newText, newText);
+      if (targetType == null) return false;
+      SyntaxElementType oldTargetType =
+        getJavadocTargetType(currentNode.getFirstChildNode().getChars(), currentNode.getLastChildNode().getChars());
+      if (oldTargetType != targetType) return false; // Comment changing from one type to another (e.g. classic -> Markdown)
 
       LanguageLevel level = LanguageLevelProjectExtension.getInstance(project).getLanguageLevel();
       JavaLexer lexer = new JavaLexer(level);
@@ -205,6 +200,16 @@ public interface JavaDocElementType {
         return lexer.getTokenType() == null;
       }
       return false;
+    }
+
+    private static @Nullable SyntaxElementType getJavadocTargetType(CharSequence textStart, CharSequence textEnd) {
+      if (StringUtil.startsWith(textStart, "/**") && StringUtil.endsWith(textEnd, "*/")) {
+        return JavaDocSyntaxElementType.DOC_COMMENT;
+      }
+      else if (StringUtil.startsWith(textStart, "///")) {
+        return JavaDocSyntaxElementType.DOC_MARKDOWN_COMMENT;
+      }
+      return null;
     }
   }
 }

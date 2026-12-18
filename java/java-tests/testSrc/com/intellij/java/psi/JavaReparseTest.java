@@ -85,6 +85,15 @@ public class JavaReparseTest {
     reparse.insert("*/");
   }
 
+  /// See IDEA-397238
+  @Test
+  public void testJavaDocReparseToMarkdownComment() {
+    ReparseFixture reparse = reparseFixture.get();
+    reparse.setFileType(JavaFileType.INSTANCE);
+    reparse.prepareFile("/**//", "***A***/class AClass{\n}");
+    reparse.insert("//");
+  }
+
   @Test
   public void testSCR5665() {
     ReparseFixture reparse = reparseFixture.get();
