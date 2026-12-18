@@ -374,6 +374,7 @@ public final class TestWindowManager extends WindowManagerEx {
       frameRegistry.removeOwner(project);
     }
     var frame = frameHelper.getFrame();
+    //noinspection ConstantValue
     if (frame != null) {
       frame.dispose();
     }
