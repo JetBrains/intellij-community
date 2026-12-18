@@ -11,6 +11,7 @@ internal class MultiverseEditorFilterUpdater : EditorContextManager.ChangeEventL
   override fun editorContextsChanged(event: EditorContextManager.ChangeEvent) {
     val editor = event.editor as? EditorImpl ?: return
     application.invokeLater {
+      if (editor.isDisposed) return@invokeLater
       val predicate = MultiverseEditorSelectedContextsPredicate(event.newContexts)
       editor.addHighlightingPredicate(editorPredicateKey, predicate)
     }

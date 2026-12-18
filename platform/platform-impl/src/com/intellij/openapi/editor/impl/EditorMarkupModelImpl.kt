@@ -78,6 +78,7 @@ import com.intellij.openapi.editor.ex.FoldingModelEx
 import com.intellij.openapi.editor.ex.MarkupIterator
 import com.intellij.openapi.editor.ex.MarkupModelEx
 import com.intellij.openapi.editor.ex.RangeHighlighterEx
+import com.intellij.openapi.editor.ex.util.EditorUtil
 import com.intellij.openapi.editor.impl.event.MarkupModelListener
 import com.intellij.openapi.editor.impl.inspector.InspectionsGroup
 import com.intellij.openapi.editor.impl.inspector.RedesignedInspectionsManager
@@ -196,7 +197,7 @@ class EditorMarkupModelImpl internal constructor(private val editor: EditorImpl)
 
   // null renderer means we should not show a traffic light icon
   private var errorStripeRenderer: ErrorStripeRenderer? = null
-  private val resourcesDisposable: CheckedDisposable = Disposer.newCheckedDisposable()
+  private val resourcesDisposable: CheckedDisposable = Disposer.newCheckedDisposable().also { EditorUtil.disposeWithEditor(editor, it) }
   private val trafficLightVisibilityUpdateQueue: UpdateQueue<Unit>?
   private val toolbarForcingUpdateQueue: UpdateQueue<Unit>?
 
