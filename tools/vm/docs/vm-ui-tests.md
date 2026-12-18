@@ -324,8 +324,9 @@ The project archive goes into the remote container as one `tar` stream through t
 makes the context of the IDE. The context then has no project directory. The IDE starts on the path
 `/$ssh.ij-u$<account>@<address><directory>`, which the SSH Eel of the platform routes. So the IDE has its project in
 the remote container from its first start. The platform opens such a path only on a connection that exists. So the
-bridge connects the IDE to the remote container at the start of the IDE, before a project opens. The IDE gets
-`-Dijent.ssh.backend=openssh`, so that connection runs the launcher.
+bridge connects the IDE to the remote container at the start of the IDE, before a project opens. The start of the
+IDE installs the routes of its file systems in a job of its own, so the bridge first waits until the IDE routes a
+path of the remote container. The IDE gets `-Dijent.ssh.backend=openssh`, so that connection runs the launcher.
 
 The programs of the product are not fixtures, and the guest agent places none of them: `air-ide`, `air-session`,
 `air-worktree` and a real ACP agent. Air must bring each of them to the machine of the project itself.

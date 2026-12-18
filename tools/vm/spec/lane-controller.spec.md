@@ -2298,6 +2298,12 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   [@test] ../../../../plugins/air/tests/integration/bridge/tests/AirRemoteCodexModelTest.kt (`the Codex configuration gets the tunnel port in the loopback URL of its model only`)
   [@test] ../../../../plugins/air/tests/integration/bridge/tests/AirRemoteCodexModelTest.kt (`the port of the Codex mock model comes from the lane-services file of the IDE`)
 
+- The bridge connects the IDE to the remote container only through a path that the IDE routes to that container. The
+  start of the IDE installs the routes of its file systems in a job of its own. Until that job ends, a path of the
+  remote container is a path of the machine of the IDE. So the bridge waits for the route for at most 30 seconds, and
+  a wait that ends with no route is an error in `idea.log`.
+  [@test] ../../../../plugins/air/tests/integration/bridge/tests/AirRemoteDrivenProjectTest.kt (`the connection waits until a path of the remote container is no path of the machine of the IDE`)
+
 - Each command of the guest agent in the remote container runs through the launcher of the context, and it has 2
   minutes. A command that fails is refused `remote_container_command`. The refusal says whether the launcher did
   not log in, or the command failed in the remote container.
