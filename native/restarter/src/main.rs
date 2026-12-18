@@ -116,8 +116,131 @@ fn exec_command(command: &[String], log: &mut logger::Logger) -> Result<()> {
     Ok(())
 }
 
-#[cfg(target_family = "unix")]
+#[cfg(all(target_family = "unix", not(target_os = "macos")))]
 fn exec_command(command: &[String], log: &mut logger::Logger) -> Result<()> {
     log.info(&format!("exec-ing: {:?}", command));
-    Err(Box::new(process::Command::new(&command[0]).args(&command[1..]).exec()))
+    Err(Box::new(
+        process::Command::new(&command[0])
+            .args(&command[1..])
+            .exec(),
+    ))
+}
+
+/// Starts the command as its own responsible process, and does not wait for it.
+/// When the system has no `responsibility_spawnattrs_setdisclaim`, the restarter falls back to `exec`.
+#[cfg(target_os = "macos")]
+fn exec_command(command: &[String], log: &mut logger::Logger) -> Result<()> {
+    match spawn_disclaimed(command) {
+        Ok(pid) => {
+            log.info(&format!(
+                "spawned with disclaimed responsibility: {:?}, pid={}",
+                command, pid
+            ));
+            Ok(())
+        }
+        Err(e) => {
+            log.info(&format!(
+                "cannot spawn with disclaimed responsibility ({}), exec-ing: {:?}",
+                e, command
+            ));
+            Err(Box::new(
+                process::Command::new(&command[0])
+                    .args(&command[1..])
+                    .exec(),
+            ))
+        }
+    }
+}
+
+/// Starts the command as its own responsible process, so macOS checks its permissions, such as Local Network,
+/// against the IDE app and not against the IDE process that started the restarter and then exited.
+/// `std::process::Command` cannot set the disclaim attribute, so this function calls `posix_spawnp` directly.
+#[cfg(target_os = "macos")]
+fn spawn_disclaimed(command: &[String]) -> io::Result<libc::pid_t> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::{OsStrExt, OsStringExt};
+    use std::ptr;
+
+    type SetDisclaim =
+        unsafe extern "C" fn(*mut libc::posix_spawnattr_t, libc::c_int) -> libc::c_int;
+
+    fn check(code: libc::c_int) -> io::Result<()> {
+        if code == 0 {
+            Ok(())
+        } else {
+            Err(io::Error::from_raw_os_error(code))
+        }
+    }
+
+    // A private function of libSystem since macOS 10.14. A lookup at run time keeps the binary loadable without it.
+    let symbol = unsafe {
+        libc::dlsym(
+            libc::RTLD_DEFAULT,
+            b"responsibility_spawnattrs_setdisclaim\0".as_ptr().cast(),
+        )
+    };
+    if symbol.is_null() {
+        return Err(io::Error::new(
+            ErrorKind::Unsupported,
+            "responsibility_spawnattrs_setdisclaim is not available",
+        ));
+    }
+    let set_disclaim: SetDisclaim = unsafe { std::mem::transmute(symbol) };
+
+    fn null_terminated(strings: &[CString]) -> Vec<*mut libc::c_char> {
+        let mut pointers = strings
+            .iter()
+            .map(|s| s.as_ptr() as *mut libc::c_char)
+            .collect::<Vec<_>>();
+        pointers.push(ptr::null_mut());
+        pointers
+    }
+
+    let args = command
+        .iter()
+        .map(|arg| CString::new(arg.as_bytes()))
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let environment = env::vars_os()
+        .map(|(name, value)| {
+            let mut entry = name.into_vec();
+            entry.push(b'=');
+            entry.extend_from_slice(value.as_bytes());
+            CString::new(entry)
+        })
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let argv = null_terminated(&args);
+    let envp = null_terminated(&environment);
+
+    let mut attr: libc::posix_spawnattr_t = ptr::null_mut();
+    check(unsafe { libc::posix_spawnattr_init(&mut attr) })?;
+    let result = (|| -> io::Result<libc::pid_t> {
+        // Like `std::process::Command`, the child gets the default action of `SIGPIPE` and an empty signal mask.
+        let mut default_signals: libc::sigset_t = 0;
+        let mut signal_mask: libc::sigset_t = 0;
+        unsafe {
+            libc::sigemptyset(&mut default_signals);
+            libc::sigaddset(&mut default_signals, libc::SIGPIPE);
+            libc::sigemptyset(&mut signal_mask);
+        }
+        check(unsafe { libc::posix_spawnattr_setsigdefault(&mut attr, &default_signals) })?;
+        check(unsafe { libc::posix_spawnattr_setsigmask(&mut attr, &signal_mask) })?;
+        let flags = (libc::POSIX_SPAWN_SETSIGDEF | libc::POSIX_SPAWN_SETSIGMASK) as libc::c_short;
+        check(unsafe { libc::posix_spawnattr_setflags(&mut attr, flags) })?;
+        check(unsafe { set_disclaim(&mut attr, 1) })?;
+
+        let mut pid: libc::pid_t = 0;
+        check(unsafe {
+            libc::posix_spawnp(
+                &mut pid,
+                argv[0],
+                ptr::null(),
+                &attr,
+                argv.as_ptr(),
+                envp.as_ptr(),
+            )
+        })?;
+        Ok(pid)
+    })();
+    unsafe { libc::posix_spawnattr_destroy(&mut attr) };
+    result
 }
