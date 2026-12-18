@@ -141,10 +141,12 @@ public final class GenerateEqualsHashCodeModCommandActionTest {
         ContainerUtil.map(container.getOptionsPane().components(), c -> assertInstanceOf(OptMultiSelector.class, c));
       List<? extends OptMultiSelector.OptElement> fields = selectors.getFirst().elements();
       container.getOptionController().setOption("equalsFields", List.of(fields.getFirst()));
-      OptMultiSelector.SelectionValidator validator = Objects.requireNonNull(selectors.getLast().validator());
-      assertNull(validator.getErrorMessage(List.of(fields.getFirst())));
-      assertEquals(JavaBundle.message("generate.equals.hashcode.hashcode.fields.not.in.equals", fields.getLast().getText()),
-                   validator.getErrorMessage(fields));
+      container.getOptionController().setOption("hashCodeFields", List.of(fields.getFirst()));
+      assertNull(container.findFormError());
+      container.getOptionController().setOption("hashCodeFields", List.copyOf(fields));
+      assertEquals(new OptionContainer.FormError(
+                     "hashCodeFields", JavaBundle.message("generate.equals.hashcode.hashcode.fields.not.in.equals", fields.getLast().getText())),
+                   container.findFormError());
       return null;
     });
   }
@@ -168,7 +170,8 @@ public final class GenerateEqualsHashCodeModCommandActionTest {
     List<OptMultiSelector> selectors = ReadAction.computeBlocking(() -> findSelectors(fieldsForm));
     assertEquals(1, selectors.size());
     assertEquals(JavaBundle.message("generate.equals.hashcode.hashcode.fields.chooser.title"), selectors.getFirst().label().label());
-    assertNull(selectors.getFirst().validator());
+    // Only hashCode() is generated, so no equals() list limits the hashCode() list.
+    assertNull(ReadAction.computeBlocking(() -> fieldsForm.containerSupplier().get().findFormError()));
   }
 
   @Test

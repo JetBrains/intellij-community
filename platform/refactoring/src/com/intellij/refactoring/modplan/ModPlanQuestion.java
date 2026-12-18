@@ -178,6 +178,13 @@ public sealed interface ModPlanQuestion {
         }
         return fallback;
       }
+
+      /** @return the error of the {@linkplain Form#validator() validator} of the fallback form; null while the UI of the question shows */
+      @Override
+      public @Nullable FormError findFormError() {
+        if (fallback == null || CustomComponentExtension.find(Custom.COMPONENT_ID) != null) return null;
+        return fallback.findError(fallbackValues(fallback));
+      }
     };
   }
 
@@ -205,9 +212,11 @@ public sealed interface ModPlanQuestion {
    *                  {@link Storage#load} and calls {@link Storage#store} with the answers after OK; the headless callers ignore it
    * @param valueRows the rows of a form of {@link #ofValueRows}; empty for another form
    * @param keyCheckboxes the key checkboxes of the pane, see {@link #keyCheckbox}; empty if it has none
+   * @param validator     checks the answers together, see {@link #withValidator}; null if any answers are valid
    */
   record Form(@NotNull OptPane pane, @NotNull @Unmodifiable List<ModPlanOption<?>> options, @Nullable Storage storage,
-              @NotNull @Unmodifiable List<ValueRow> valueRows, @NotNull @Unmodifiable List<KeyCheckbox> keyCheckboxes)
+              @NotNull @Unmodifiable List<ValueRow> valueRows, @NotNull @Unmodifiable List<KeyCheckbox> keyCheckboxes,
+              @Nullable Validator validator)
     implements ModPlanQuestion {
     public Form {
       options = List.copyOf(options);
@@ -234,15 +243,45 @@ public sealed interface ModPlanQuestion {
         throw new IllegalArgumentException("The controls of the pane must bind the options one to one: " + bindIds + " for " +
                                            expectedBindIds);
       }
+      if (validator != null && pane.findControls(validator.bindId()).isEmpty()) {
+        throw new IllegalArgumentException("The validator must show its message at a control of the pane: " + validator.bindId());
+      }
     }
 
     public Form(@NotNull OptPane pane, @NotNull List<ModPlanOption<?>> options, @Nullable Storage storage) {
-      this(pane, options, storage, List.of(), List.of());
+      this(pane, options, storage, List.of(), List.of(), null);
     }
 
     public Form(@NotNull OptPane pane, @NotNull List<ModPlanOption<?>> options, @Nullable Storage storage,
                 @NotNull List<KeyCheckbox> keyCheckboxes) {
-      this(pane, options, storage, List.of(), keyCheckboxes);
+      this(pane, options, storage, List.of(), keyCheckboxes, null);
+    }
+
+    public Form(@NotNull OptPane pane, @NotNull List<ModPlanOption<?>> options, @Nullable Storage storage,
+                @NotNull List<ValueRow> valueRows, @NotNull List<KeyCheckbox> keyCheckboxes) {
+      this(pane, options, storage, valueRows, keyCheckboxes, null);
+    }
+
+    /**
+     * The form shows the message of {@code validator} at its control and does not accept the answers while there is a message. Batch
+     * execution takes the start values with no check. For example, a pull up form that lists the members of all its target classes:
+     * <pre>{@code
+     * form.withValidator(new Validator(TARGET_CLASS.getId(), answers ->
+     *   answers.get(TARGET_CLASS).equals("I") && answers.chosenKeys(MEMBERS).contains(xKey)
+     *   ? "Field 'x' is not static. Interface I can hold only static fields." : null));
+     * }</pre>
+     *
+     * @return this form with {@code validator}
+     */
+    public @NotNull Form withValidator(@NotNull Validator validator) {
+      return new Form(pane, options, storage, valueRows, keyCheckboxes, validator);
+    }
+
+    /** @return the error of {@link #validator} for {@code values}; null if the form has no validator or the values are valid */
+    private @Nullable OptionContainer.FormError findError(@NotNull ModPlanOptionValues values) {
+      if (validator == null) return null;
+      String message = validator.errorMessage().apply(values);
+      return message == null ? null : new OptionContainer.FormError(validator.bindId(), message);
     }
 
     /**
@@ -296,7 +335,7 @@ public sealed interface ModPlanQuestion {
         }
       });
       OptPane pane = OptPane.pane(OptPane.group(title, controls.toArray(OptRegularComponent[]::new)));
-      return new Form(pane, List.of(option), storage, rows, List.of());
+      return new Form(pane, List.of(option), storage, rows, List.of(), null);
     }
 
     /**
@@ -424,6 +463,11 @@ public sealed interface ModPlanQuestion {
       private void setAnswer(@NotNull String id, Object value) {
         myValues = withAnswer(myForm, id, value, myValues);
       }
+
+      @Override
+      public @Nullable FormError findFormError() {
+        return myForm.findError(myValues);
+      }
     }
 
     /**
@@ -544,6 +588,17 @@ public sealed interface ModPlanQuestion {
    * @param key    the key that the checkbox chooses
    */
   record KeyCheckbox(@NotNull @NonNls String bindId, @NotNull @NonNls String key) {
+  }
+
+  /**
+   * Checks the answers of a {@link Form} together, see {@link Form#withValidator}. Keep no live PSI element in {@code errorMessage}: compute
+   * what it needs when the form is built, as for a {@link Custom} question.
+   *
+   * @param bindId       the bindId of the control where the message shows, such as the dropdown of the target class
+   * @param errorMessage gives the message for the answers, or null if they are valid. The message says what is wrong in plain words
+   */
+  record Validator(@NotNull @NonNls String bindId,
+                   @NotNull Function<? super ModPlanOptionValues, @NlsContexts.DialogMessage @Nullable String> errorMessage) {
   }
 
   /**

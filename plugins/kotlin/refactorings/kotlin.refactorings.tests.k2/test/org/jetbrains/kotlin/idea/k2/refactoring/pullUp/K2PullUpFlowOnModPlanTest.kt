@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.refactoring.pullUp
 
+import com.intellij.codeInspection.options.OptCheckbox
+import com.intellij.codeInspection.options.OptGroup
 import com.intellij.modcommand.ModCommand
 import com.intellij.modcommand.ModEditOptions
 import com.intellij.model.SymbolPointer
@@ -87,6 +89,50 @@ class K2PullUpFlowOnModPlanTest {
         assertTrue(text.contains("abstract fun foo()"), text)
         assertTrue(text.contains("fun bar()") && !text.contains("abstract fun bar()"), text)
         assertTrue(text.contains("override fun foo()"), text)
+    }
+
+    /**
+     * With one target class, the form lists only the members that it takes. The interface `Base` cannot take the internal `bar`, and
+     * `implements Base` cannot go to `Base` itself.
+     */
+    @Test
+    fun testTheFallbackFormOfOneInterfaceTargetHidesTheMembersThatItCannotTake() {
+        val source = configureClasses("interface Base\nclass Source : Base { fun foo() {}\n internal fun bar() {} }")
+
+        val question = findQuestion(source, ModPlanOptionValues.EMPTY)
+        val form = runInBackground { question.fallback() } as ModPlanQuestion.Form
+
+        assertEquals("members_1 fun foo() > abstractMembers_0 Make Abstract", describeMembers(form))
+    }
+
+    /**
+     * With several target classes, the form lists each member that one of them takes. The validator explains why the chosen target class
+     * cannot take a chosen member, and gives no message for a target class that takes them all.
+     */
+    @Test
+    fun testTheFallbackFormOfSeveralTargetsExplainsWhyTheChosenTargetCannotTakeAMember() {
+        val source = configureClasses("open class Base\ninterface Shape\nclass Source : Base(), Shape { internal fun bar() {} }")
+        val barKey = createKey(findFunction(source, "bar"))
+
+        val question = findQuestion(source, ModPlanOptionValues.EMPTY)
+        val form = runInBackground { question.fallback() } as ModPlanQuestion.Form
+        val validator = form.validator()!!
+        val memberKeys = form.keyCheckboxes().filter { it.bindId().startsWith("members_") }.map { it.key() }
+        val chosenBar = ModPlanOptionValues.EMPTY.withChosenKeys(ModPlanPullUpOptions.MEMBERS, memberKeys, listOf(barKey))
+        val chosenAll = ModPlanOptionValues.EMPTY.withChosenKeys(ModPlanPullUpOptions.MEMBERS, memberKeys, memberKeys)
+
+        assertEquals("members_0 implements Shape\nmembers_2 internal fun bar() > abstractMembers_1 Make Abstract", describeMembers(form))
+        assertEquals(ModPlanPullUpOptions.TARGET_CLASS.id, validator.bindId())
+        assertEquals(
+            "'internal fun bar()' is internal. Interface Shape cannot hold internal members.",
+            validator.errorMessage().apply(chosenBar.with(ModPlanPullUpOptions.TARGET_CLASS, "Shape")),
+        )
+        assertEquals(
+            "'implements Shape' cannot move to Shape. Then Shape would extend itself. " +
+            "'internal fun bar()' is internal. Interface Shape cannot hold internal members.",
+            validator.errorMessage().apply(chosenAll.with(ModPlanPullUpOptions.TARGET_CLASS, "Shape")),
+        )
+        assertNull(validator.errorMessage().apply(chosenAll.with(ModPlanPullUpOptions.TARGET_CLASS, "Base")))
     }
 
     /** The flow asks the question with the members at the caret as the start selection, and writes the answers. */
@@ -265,6 +311,16 @@ class K2PullUpFlowOnModPlanTest {
         when (element) {
             is PsiNamedElement -> element.name
             else -> null
+        }
+    }
+
+    /** @return the checkboxes of the members, one per line: the bindId and the label, and the checkbox "Make abstract" under it after `>` */
+    private fun describeMembers(form: ModPlanQuestion.Form): String {
+        val members = form.pane().components()[1] as OptGroup
+        return members.children().joinToString("\n") { component ->
+            val checkbox = component as OptCheckbox
+            checkbox.bindId() + " " + checkbox.label().label() +
+            checkbox.children().joinToString("") { child -> " > " + (child as OptCheckbox).bindId() + " " + child.label().label() }
         }
     }
 

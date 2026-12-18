@@ -4,6 +4,7 @@ package com.intellij.refactoring.memberPullUp;
 import com.intellij.java.refactoring.JavaRefactoringBundle;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Comparing;
+import com.intellij.openapi.util.NlsSafe;
 import com.intellij.pom.java.JavaFeature;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiClassInitializer;
@@ -38,8 +39,10 @@ import com.intellij.refactoring.util.classMembers.MemberInfoStorage;
 import com.intellij.refactoring.util.classMembers.UsesAndInterfacesDependencyMemberInfoModel;
 import com.intellij.util.ui.UIUtil;
 import com.siyeh.ig.callMatcher.CallMatcher;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import javax.swing.JComboBox;
 import javax.swing.JPanel;
@@ -47,6 +50,7 @@ import java.awt.BorderLayout;
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
 import java.util.List;
+import java.util.Objects;
 
 public class PullUpDialog extends PullUpDialogBase<MemberInfoStorage, MemberInfo, PsiMember, PsiClass> {
   private final Callback myCallback;
@@ -209,52 +213,12 @@ public class PullUpDialog extends PullUpDialogBase<MemberInfoStorage, MemberInfo
     public boolean isMemberEnabled(MemberInfo member) {
       final PsiClass currentSuperClass = getSuperClass();
       if(currentSuperClass == null) return true;
-      if (getMemberInfoStorage().getDuplicatedMemberInfos(currentSuperClass).contains(member)) return false;
-      if (getMemberInfoStorage().getExtending(currentSuperClass).contains(member.getMember())) return false;
-      final boolean isInterface = currentSuperClass.isInterface();
-      if (!isInterface) return true;
-
-      PsiModifierListOwner element = member.getMember();
-      if (element instanceof PsiClass && ((PsiClass) element).isInterface()) return true;
-      if (element instanceof PsiEnumConstant) {
-        return false;
-      }
-      if (element instanceof PsiField) {
-        return element.hasModifierProperty(PsiModifier.STATIC);
-      }
-      if (element instanceof PsiMethod method) {
-        PsiClass aClass = method.getContainingClass();
-        if (aClass != null && aClass.isEnum() && isEnumSyntheticMethod(method)) {
-          return false;
-        }
-        final PsiMethod superClassMethod = findSuperMethod(currentSuperClass, method);
-        if (superClassMethod != null && !PsiUtil.isAvailable(JavaFeature.EXTENSION_METHODS, currentSuperClass)) return false;
-        return !element.hasModifierProperty(PsiModifier.STATIC) || PsiUtil.isAvailable(JavaFeature.STATIC_INTERFACE_CALLS, currentSuperClass);
-      }
-      if (element instanceof PsiClassInitializer) {
-        return false;
-      }
-      return true;
-    }
-
-    private PsiMethod findSuperMethod(PsiClass currentSuperClass, PsiMethod element) {
-      final PsiSubstitutor superSubstitutor =
-        TypeConversionUtil.getSuperClassSubstitutor(currentSuperClass, getPsiClass(), PsiSubstitutor.EMPTY);
-      final MethodSignature signature = element.getSignature(superSubstitutor);
-      return MethodSignatureUtil.findMethodBySignature(currentSuperClass, signature, false);
+      return findRejectReason(getMemberInfoStorage(), getPsiClass(), currentSuperClass, member) == null;
     }
 
     @Override
     public boolean isAbstractEnabled(MemberInfo member) {
-      if (member.getMember() instanceof PsiMethod method && JavaPsiRecordUtil.getRecordComponentForAccessor(method) != null) {
-        return false;
-      }
-      PsiClass currentSuperClass = getSuperClass();
-      if (currentSuperClass == null || !currentSuperClass.isInterface()) return true;
-      if (PsiUtil.isAvailable(JavaFeature.EXTENSION_METHODS, currentSuperClass)) {
-        return true;
-      }
-      return false;
+      return canBeAbstractIn(member, getSuperClass());
     }
 
     @Override
@@ -269,7 +233,7 @@ public class PullUpDialog extends PullUpDialogBase<MemberInfoStorage, MemberInfo
           if (JavaPsiRecordUtil.getRecordComponentForAccessor(method) != null) {
             return true;
           }
-          return !method.hasModifierProperty(PsiModifier.STATIC) && findSuperMethod(currentSuperClass, method) == null;
+          return !method.hasModifierProperty(PsiModifier.STATIC) && findSuperMethod(getPsiClass(), currentSuperClass, method) == null;
         }
       }
       return false;
@@ -300,6 +264,83 @@ public class PullUpDialog extends PullUpDialogBase<MemberInfoStorage, MemberInfo
 
   private PsiClass getPsiClass() {
     return myClass;
+  }
+
+  /**
+   * The rule of the dialog that disables a member for the chosen target class. For example, with {@code interface I {}} as the target:
+   * <pre>{@code
+   * class Source implements I {
+   *   int x;             // "'x: int' is not static. Interface I can hold only static fields."
+   *   static int Y = 1;  // null: the interface takes a constant
+   * }
+   * }</pre>
+   *
+   * @param storage the members of the source class and of the classes between it and the target class
+   * @return why {@code targetClass} cannot take {@code member}; null if it can
+   */
+  static @Nls @Nullable String findRejectReason(@NotNull MemberInfoStorage storage,
+                                                @NotNull PsiClass sourceClass,
+                                                @NotNull PsiClass targetClass,
+                                                @NotNull MemberInfo member) {
+    @NlsSafe String memberName = member.getDisplayName();
+    @NlsSafe String targetName = Objects.requireNonNullElse(targetClass.getQualifiedName(), String.valueOf(targetClass.getName()));
+    if (storage.getDuplicatedMemberInfos(targetClass).contains(member)) {
+      return RefactoringBundle.message("pull.up.rejected.duplicated", memberName, targetName);
+    }
+    if (storage.getExtending(targetClass).contains(member.getMember())) {
+      return RefactoringBundle.message("pull.up.rejected.extends.target", memberName, targetName);
+    }
+    if (!targetClass.isInterface()) return null;
+
+    PsiModifierListOwner element = member.getMember();
+    if (element instanceof PsiClass aClass && aClass.isInterface()) return null;
+    if (element instanceof PsiEnumConstant) {
+      return JavaRefactoringBundle.message("pull.up.rejected.enum.constant", memberName, targetName);
+    }
+    if (element instanceof PsiField) {
+      return element.hasModifierProperty(PsiModifier.STATIC)
+             ? null
+             : JavaRefactoringBundle.message("pull.up.rejected.instance.field", memberName, targetName);
+    }
+    if (element instanceof PsiMethod method) {
+      PsiClass aClass = method.getContainingClass();
+      if (aClass != null && aClass.isEnum() && isEnumSyntheticMethod(method)) {
+        return JavaRefactoringBundle.message("pull.up.rejected.enum.method", memberName, targetName);
+      }
+      final PsiMethod superClassMethod = findSuperMethod(sourceClass, targetClass, method);
+      if (superClassMethod != null && !PsiUtil.isAvailable(JavaFeature.EXTENSION_METHODS, targetClass)) {
+        return JavaRefactoringBundle.message("pull.up.rejected.overrides.without.default.methods", memberName, targetName);
+      }
+      return !element.hasModifierProperty(PsiModifier.STATIC) || PsiUtil.isAvailable(JavaFeature.STATIC_INTERFACE_CALLS, targetClass)
+             ? null
+             : JavaRefactoringBundle.message("pull.up.rejected.static.method", memberName, targetName);
+    }
+    if (element instanceof PsiClassInitializer) {
+      return JavaRefactoringBundle.message("pull.up.rejected.initializer", memberName, targetName);
+    }
+    return null;
+  }
+
+  /**
+   * The rule of the "Make abstract" column of the dialog: the implicit or explicit accessor of a record component cannot become abstract,
+   * and an interface target class takes an abstract method only if it can hold default methods too.
+   *
+   * @param targetClass the chosen target class; null if there is none
+   * @return whether {@code member} can become abstract in {@code targetClass}
+   */
+  static boolean canBeAbstractIn(@NotNull MemberInfo member, @Nullable PsiClass targetClass) {
+    if (member.getMember() instanceof PsiMethod method && JavaPsiRecordUtil.getRecordComponentForAccessor(method) != null) {
+      return false;
+    }
+    if (targetClass == null || !targetClass.isInterface()) return true;
+    return PsiUtil.isAvailable(JavaFeature.EXTENSION_METHODS, targetClass);
+  }
+
+  private static PsiMethod findSuperMethod(PsiClass sourceClass, PsiClass currentSuperClass, PsiMethod element) {
+    final PsiSubstitutor superSubstitutor =
+      TypeConversionUtil.getSuperClassSubstitutor(currentSuperClass, sourceClass, PsiSubstitutor.EMPTY);
+    final MethodSignature signature = element.getSignature(superSubstitutor);
+    return MethodSignatureUtil.findMethodBySignature(currentSuperClass, signature, false);
   }
 
   private MemberInfoStorage getMemberInfoStorage() {

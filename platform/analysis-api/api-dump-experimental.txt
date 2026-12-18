@@ -160,7 +160,7 @@ com.intellij.codeInsight.template.TemplateBuilder
 - java.lang.Record
 - com.intellij.codeInspection.options.OptControl
 - com.intellij.codeInspection.options.OptRegularComponent
-- <init>(java.lang.String,com.intellij.codeInspection.options.LocMessage,java.util.List,com.intellij.codeInspection.options.OptMultiSelector$SelectionMode,com.intellij.codeInspection.options.OptMultiSelector$SelectionValidator):V
+- <init>(java.lang.String,com.intellij.codeInspection.options.LocMessage,java.util.List,com.intellij.codeInspection.options.OptMultiSelector$SelectionMode):V
 - <init>(java.lang.String,java.util.List,com.intellij.codeInspection.options.OptMultiSelector$SelectionMode):V
 - bindId():java.lang.String
 - elements():java.util.List
@@ -169,8 +169,6 @@ com.intellij.codeInsight.template.TemplateBuilder
 - label():com.intellij.codeInspection.options.LocMessage
 - mode():com.intellij.codeInspection.options.OptMultiSelector$SelectionMode
 - prefix(java.lang.String):com.intellij.codeInspection.options.OptMultiSelector
-- validator():com.intellij.codeInspection.options.OptMultiSelector$SelectionValidator
-- validator(com.intellij.codeInspection.options.OptMultiSelector$SelectionValidator):com.intellij.codeInspection.options.OptMultiSelector
 *:com.intellij.codeInspection.options.OptMultiSelector$OptElement
 - getGroupName():java.lang.String
 - getSecondaryText():java.lang.String
@@ -183,11 +181,18 @@ com.intellij.codeInsight.template.TemplateBuilder
 - sf:SINGLE_OR_EMPTY:com.intellij.codeInspection.options.OptMultiSelector$SelectionMode
 - s:valueOf(java.lang.String):com.intellij.codeInspection.options.OptMultiSelector$SelectionMode
 - s:values():com.intellij.codeInspection.options.OptMultiSelector$SelectionMode[]
-*:com.intellij.codeInspection.options.OptMultiSelector$SelectionValidator
-- a:getErrorMessage(java.util.List):java.lang.String
 f:com.intellij.codeInspection.options.OptPane
 - java.lang.Record
 - *s:multiSelector(java.lang.String,java.lang.String,java.util.List,com.intellij.codeInspection.options.OptMultiSelector$SelectionMode):com.intellij.codeInspection.options.OptMultiSelector
+com.intellij.codeInspection.options.OptionContainer
+- *:findFormError():com.intellij.codeInspection.options.OptionContainer$FormError
+*f:com.intellij.codeInspection.options.OptionContainer$FormError
+- java.lang.Record
+- <init>(java.lang.String,java.lang.String):V
+- bindId():java.lang.String
+- f:equals(java.lang.Object):Z
+- f:hashCode():I
+- message():java.lang.String
 *:com.intellij.codeInspection.options.OptionControllerProvider
 - sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
 - a:forContext(com.intellij.psi.PsiElement):com.intellij.codeInspection.options.OptionController

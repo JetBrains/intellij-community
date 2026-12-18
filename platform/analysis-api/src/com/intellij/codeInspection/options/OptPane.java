@@ -452,7 +452,7 @@ public record OptPane(@NotNull List<@NotNull OptRegularComponent> components, @N
                                                         @NotNull @NlsContexts.Label String label,
                                                         @NotNull List<? extends OptMultiSelector.OptElement> elements,
                                                         @NotNull OptMultiSelector.SelectionMode mode) {
-    return new OptMultiSelector(bindId, LocMessage.of(label), elements, mode, null);
+    return new OptMultiSelector(bindId, LocMessage.of(label), elements, mode);
   }
 
   /**

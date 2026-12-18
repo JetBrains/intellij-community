@@ -7,10 +7,10 @@ import com.intellij.codeInspection.options.OptRegularComponent;
 import com.intellij.java.refactoring.JavaRefactoringBundle;
 import com.intellij.model.SymbolPointer;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.NlsSafe;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
-import com.intellij.psi.impl.light.LightRecordMethod;
 import com.intellij.refactoring.BaseRefactoringProcessor;
 import com.intellij.refactoring.JavaRefactoringSettings;
 import com.intellij.refactoring.RefactoringBundle;
@@ -24,13 +24,18 @@ import com.intellij.refactoring.util.classMembers.MemberInfo;
 import com.intellij.refactoring.util.classMembers.MemberInfoStorage;
 import com.intellij.usageView.UsageViewUtil;
 import com.intellij.util.concurrency.annotations.RequiresEdt;
+import com.intellij.util.containers.ContainerUtil;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -81,8 +86,12 @@ final class JavaPullUpQuestion implements ModPlanQuestion.Custom {
 
   /**
    * The base classes in a dropdown, a checkbox for each member, and the Javadoc choice in a dropdown. The checkbox of a method that can
-   * become abstract holds the checkbox "Make abstract". The form starts as the dialog does: the nearest base class, the members at the caret, and the stored Javadoc choice. It does not
-   * disable the members that the chosen target class cannot take, as the dialog does.
+   * become abstract holds the checkbox "Make abstract". The form starts as the dialog does: the nearest base class, the members at the caret, and the stored Javadoc choice.
+   * A nearest base class that is not in the dropdown gives the first target class instead.
+   * <p>
+   * The form lists only the members that a target class can take, see {@link PullUpDialog#findRejectReason}. With one target class, it
+   * lists only the members that this class takes. With several, its validator shows why the chosen target class cannot take a chosen
+   * member, as the dialog disables that member.
    * <p>
    * For example, the caret is on {@code bar}:
    * <pre>{@code
@@ -98,27 +107,51 @@ final class JavaPullUpQuestion implements ModPlanQuestion.Custom {
   }
 
   private static @Nullable Form createFallback(@NotNull PsiClass sourceClass) {
-    List<PsiClass> bases = RefactoringHierarchyUtil.createBasesList(sourceClass, false, true);
+    List<PsiClass> targetClasses = new ArrayList<>();
+    List<OptDropdown.Option> targets = new ArrayList<>();
+    for (PsiClass base : RefactoringHierarchyUtil.createBasesList(sourceClass, false, true)) {
+      String value = ModPlanJavaPullUpOptions.createTargetValue(base);
+      if (value == null) continue;
+      targetClasses.add(base);
+      targets.add(OptPane.option(value, Objects.requireNonNullElse(base.getQualifiedName(), String.valueOf(base.getName()))));
+    }
+    if (targets.isEmpty()) return null;
+
     @SuppressWarnings("DialogTitleCapitalization")
     String abstractLabel = RefactoringBundle.message("make.abstract");
     List<String> memberKeys = new ArrayList<>();
     List<OptRegularComponent> memberCheckboxes = new ArrayList<>();
     List<KeyCheckbox> keyCheckboxes = new ArrayList<>();
+    // The reason why a target class cannot take a member, by the target value and the member key.
+    Map<String, Map<String, String>> rejectReasonsByTarget = new HashMap<>();
     boolean hasAbstractCheckbox = false;
-    for (MemberInfo info : JavaPullUpHandler.createMemberInfoStorage(sourceClass).getClassMemberInfos(sourceClass)) {
+    MemberInfoStorage storage = JavaPullUpHandler.createMemberInfoStorage(sourceClass);
+    for (MemberInfo info : storage.getClassMemberInfos(sourceClass)) {
       String key = ModPlanJavaPullUpOptions.createMemberInfoKey(info);
       if (key == null) continue;
+      boolean isTakenByAnyTarget = false;
+      for (int i = 0; i < targetClasses.size(); i++) {
+        String reason = PullUpDialog.findRejectReason(storage, sourceClass, targetClasses.get(i), info);
+        if (reason == null) {
+          isTakenByAnyTarget = true;
+        }
+        else {
+          rejectReasonsByTarget.computeIfAbsent(targets.get(i).key(), ignored -> new LinkedHashMap<>()).put(key, reason);
+        }
+      }
+      if (!isTakenByAnyTarget) continue;
       memberKeys.add(key);
       // Only a method with a body that it can lose can become abstract, as the "Make abstract" column of the dialog allows:
       //   void foo() {}             // a checkbox
       //   abstract void bar();      // no checkbox: it is abstract already
       //   static void baz() {}      // no checkbox: a static method cannot be abstract
-      //   record R(int x) {}        // no checkbox for x(): the implicit accessor always goes up as abstract
+      //   record R(int x) {}        // no checkbox for x(): the accessor goes up as abstract
+      // An interface target class without default methods takes no abstract choice either, see PullUpDialog#canBeAbstractIn.
       boolean canBeAbstract = info.getMember() instanceof PsiMethod method &&
-                              !(method instanceof LightRecordMethod) &&
                               !method.isConstructor() &&
                               !method.hasModifierProperty(PsiModifier.ABSTRACT) &&
-                              !method.hasModifierProperty(PsiModifier.STATIC);
+                              !method.hasModifierProperty(PsiModifier.STATIC) &&
+                              ContainerUtil.exists(targetClasses, targetClass -> PullUpDialog.canBeAbstractIn(info, targetClass));
       List<OptRegularComponent> children = new ArrayList<>();
       if (canBeAbstract) {
         children.add(Form.keyCheckbox(keyCheckboxes, ModPlanPullUpOptions.ABSTRACT_MEMBERS, key, abstractLabel));
@@ -129,15 +162,7 @@ final class JavaPullUpQuestion implements ModPlanQuestion.Custom {
       memberCheckboxes.add(Form.keyCheckbox(keyCheckboxes, ModPlanPullUpOptions.MEMBERS, key, label,
                                              children.toArray(new OptRegularComponent[0])));
     }
-    if (bases.isEmpty() || memberKeys.isEmpty()) return null;
-
-    List<OptDropdown.Option> targets = new ArrayList<>();
-    for (PsiClass base : bases) {
-      String value = ModPlanJavaPullUpOptions.createTargetValue(base);
-      if (value == null) continue;
-      targets.add(OptPane.option(value, Objects.requireNonNullElse(base.getQualifiedName(), String.valueOf(base.getName()))));
-    }
-    if (targets.isEmpty()) return null;
+    if (memberKeys.isEmpty()) return null;
 
     List<ModPlanOption<?>> options = new ArrayList<>(List.of(ModPlanPullUpOptions.TARGET_CLASS, ModPlanPullUpOptions.MEMBERS));
     List<OptRegularComponent> controls = new ArrayList<>();
@@ -157,28 +182,54 @@ final class JavaPullUpQuestion implements ModPlanQuestion.Custom {
 
     PsiClass nearestBase = RefactoringHierarchyUtil.getNearestBaseClass(sourceClass, false);
     String nearestTarget = nearestBase == null ? null : ModPlanJavaPullUpOptions.createTargetValue(nearestBase);
-    return new Form(OptPane.pane(controls.toArray(new OptRegularComponent[0])), options,
-                    new StartValues(nearestTarget, memberKeys), keyCheckboxes);
+    List<String> targetKeys = ContainerUtil.map(targets, OptDropdown.Option::key);
+    String startTarget = nearestTarget != null && targetKeys.contains(nearestTarget) ? nearestTarget : targetKeys.getFirst();
+    Form form = new Form(OptPane.pane(controls.toArray(new OptRegularComponent[0])), options,
+                         new StartValues(startTarget, targetKeys, memberKeys), keyCheckboxes);
+    if (rejectReasonsByTarget.isEmpty()) return form;
+    return form.withValidator(new Validator(ModPlanPullUpOptions.TARGET_CLASS.getId(),
+                                            answers -> findRejectMessage(rejectReasonsByTarget, answers)));
   }
 
   /**
-   * The start values of the fallback form: the same as the start state of the dialog. A value that the request already has stays. For
-   * example, with the caret on {@code bar} of {@code class Source extends Middle { void foo() {} void bar() {} }}, the form lists
-   * {@code foo} and {@code bar}, and only {@code bar} is chosen.
+   * @param rejectReasonsByTarget the reason why a target class cannot take a member, by the target value and the member key
+   * @return the reasons why the chosen target class cannot take the chosen members, in the order of the members; null if it takes them all
+   */
+  private static @Nls @Nullable String findRejectMessage(@NotNull Map<String, Map<String, String>> rejectReasonsByTarget,
+                                                         @NotNull ModPlanOptionValues answers) {
+    Map<String, String> rejectReasons = rejectReasonsByTarget.getOrDefault(answers.get(ModPlanPullUpOptions.TARGET_CLASS), Map.of());
+    Set<String> chosenKeys = answers.chosenKeys(ModPlanPullUpOptions.MEMBERS);
+    List<String> messages = ContainerUtil.mapNotNull(rejectReasons.entrySet(),
+                                                     entry -> chosenKeys.contains(entry.getKey()) ? entry.getValue() : null);
+    @NlsSafe String message = String.join(" ", messages);
+    return messages.isEmpty() ? null : message;
+  }
+
+  /**
+   * The start values of the fallback form: the same as the start state of the dialog. A value that the request already has stays, except
+   * a target class that the dropdown does not have. For example, with the caret on {@code bar} of
+   * {@code class Source extends Middle { void foo() {} void bar() {} }}, the form lists {@code foo} and {@code bar}, and only {@code bar} is
+   * chosen.
    */
   private static final class StartValues implements Storage {
-    private final @Nullable String myTarget;
+    private final @NotNull String myTarget;
+    private final @NotNull List<String> myTargets;
     private final @NotNull List<String> myMemberKeys;
 
-    private StartValues(@Nullable String target, @NotNull List<String> memberKeys) {
+    /**
+     * @param target  the target class that the form starts with, one of {@code targets}
+     * @param targets the target classes of the dropdown
+     */
+    private StartValues(@NotNull String target, @NotNull List<String> targets, @NotNull List<String> memberKeys) {
       myTarget = target;
+      myTargets = targets;
       myMemberKeys = memberKeys;
     }
 
     @Override
     public @NotNull ModPlanOptionValues load(@NotNull ModPlanOptionValues optionValues) {
       ModPlanOptionValues values = optionValues;
-      if (myTarget != null && !values.has(ModPlanPullUpOptions.TARGET_CLASS)) {
+      if (!myTargets.contains(values.get(ModPlanPullUpOptions.TARGET_CLASS))) {
         values = values.with(ModPlanPullUpOptions.TARGET_CLASS, myTarget);
       }
       if (!values.has(ModPlanPullUpOptions.MEMBERS)) {

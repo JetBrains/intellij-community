@@ -393,6 +393,7 @@
 - <init>(com.intellij.codeInspection.options.OptPane,java.util.List,com.intellij.refactoring.modplan.ModPlanQuestion$Storage):V
 - <init>(com.intellij.codeInspection.options.OptPane,java.util.List,com.intellij.refactoring.modplan.ModPlanQuestion$Storage,java.util.List):V
 - <init>(com.intellij.codeInspection.options.OptPane,java.util.List,com.intellij.refactoring.modplan.ModPlanQuestion$Storage,java.util.List,java.util.List):V
+- <init>(com.intellij.codeInspection.options.OptPane,java.util.List,com.intellij.refactoring.modplan.ModPlanQuestion$Storage,java.util.List,java.util.List,com.intellij.refactoring.modplan.ModPlanQuestion$Validator):V
 - f:equals(java.lang.Object):Z
 - f:hashCode():I
 - isAnswered(com.intellij.refactoring.modplan.ModPlanOptionValues):Z
@@ -403,7 +404,9 @@
 - options():java.util.List
 - pane():com.intellij.codeInspection.options.OptPane
 - storage():com.intellij.refactoring.modplan.ModPlanQuestion$Storage
+- validator():com.intellij.refactoring.modplan.ModPlanQuestion$Validator
 - valueRows():java.util.List
+- withValidator(com.intellij.refactoring.modplan.ModPlanQuestion$Validator):com.intellij.refactoring.modplan.ModPlanQuestion$Form
 *f:com.intellij.refactoring.modplan.ModPlanQuestion$KeyCheckbox
 - java.lang.Record
 - <init>(java.lang.String,java.lang.String):V
@@ -415,6 +418,13 @@
 - s:chooseAll(com.intellij.refactoring.modplan.ModPlanOption,java.util.List):com.intellij.refactoring.modplan.ModPlanQuestion$Storage
 - a:load(com.intellij.refactoring.modplan.ModPlanOptionValues):com.intellij.refactoring.modplan.ModPlanOptionValues
 - a:store(com.intellij.refactoring.modplan.ModPlanOptionValues):V
+*f:com.intellij.refactoring.modplan.ModPlanQuestion$Validator
+- java.lang.Record
+- <init>(java.lang.String,java.util.function.Function):V
+- bindId():java.lang.String
+- f:equals(java.lang.Object):Z
+- errorMessage():java.util.function.Function
+- f:hashCode():I
 *f:com.intellij.refactoring.modplan.ModPlanQuestion$ValueRow
 - java.lang.Record
 - <init>(java.lang.String,java.lang.String,java.lang.String):V

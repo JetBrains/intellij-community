@@ -89,6 +89,7 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaP
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -150,16 +151,68 @@ public class ModPlanPullUpFlowTest {
     ModPlanQuestion.Custom question = findQuestion(source, ModPlanOptionValues.EMPTY);
     ModPlanQuestion.Form form = assertInstanceOf(ModPlanQuestion.Form.class, ReadAction.computeBlocking(question::fallback));
 
+    assertEquals("""
+                   members_1 foo(): void > abstractMembers_0 Make Abstract
+                   members_2 bar(): void
+                   members_3 x: int""", describeMembers(form));
+  }
+
+  /**
+   * With one target class, the form lists only the members that it takes. The interface {@code Base} cannot take the field {@code x}, and
+   * {@code implements Base} cannot go to {@code Base} itself.
+   */
+  @Test
+  public void testTheFallbackFormOfOneInterfaceTargetHidesTheMembersThatItCannotTake() {
+    addClass("interface Base {}");
+    PsiClass source = addClass("class Source implements Base { void foo() {} int x; static int Y = 1; }");
+
+    ModPlanQuestion.Custom question = findQuestion(source, ModPlanOptionValues.EMPTY);
+    ModPlanQuestion.Form form = assertInstanceOf(ModPlanQuestion.Form.class, ReadAction.computeBlocking(question::fallback));
+
+    assertEquals("""
+                   members_1 foo(): void > abstractMembers_0 Make Abstract
+                   members_2 Y: int""", describeMembers(form));
+  }
+
+  /**
+   * With several target classes, the form lists each member that one of them takes. The validator explains why the chosen target class
+   * cannot take a chosen member, and gives no message for a target class that takes them all.
+   */
+  @Test
+  public void testTheFallbackFormOfSeveralTargetsExplainsWhyTheChosenTargetCannotTakeAMember() {
+    addClass("class Base {}");
+    addClass("interface Shape {}");
+    PsiClass source = addClass("class Source extends Base implements Shape { int x; }");
+    String xKey = createKey(ReadAction.computeBlocking(() -> source.findFieldByName("x", false)));
+
+    ModPlanQuestion.Custom question = findQuestion(source, ModPlanOptionValues.EMPTY);
+    ModPlanQuestion.Form form = assertInstanceOf(ModPlanQuestion.Form.class, ReadAction.computeBlocking(question::fallback));
+    ModPlanQuestion.Validator validator = Objects.requireNonNull(form.validator());
+    List<String> memberKeys = ContainerUtil.map(ContainerUtil.filter(form.keyCheckboxes(), checkbox -> checkbox.bindId().startsWith("members_")),
+                                                ModPlanQuestion.KeyCheckbox::key);
+    ModPlanOptionValues chosenX = ModPlanOptionValues.EMPTY.withChosenKeys(ModPlanPullUpOptions.MEMBERS, memberKeys, List.of(xKey));
+    ModPlanOptionValues chosenAll = ModPlanOptionValues.EMPTY.withChosenKeys(ModPlanPullUpOptions.MEMBERS, memberKeys, memberKeys);
+
+    assertEquals("""
+                   members_0 implements Shape
+                   members_1 x: int""", describeMembers(form));
+    assertEquals(ModPlanPullUpOptions.TARGET_CLASS.getId(), validator.bindId());
+    assertEquals("'x: int' is not static. Interface Shape can hold only static fields.",
+                 validator.errorMessage().apply(chosenX.with(ModPlanPullUpOptions.TARGET_CLASS, "Shape")));
+    assertEquals("'implements Shape' cannot move to Shape. Then Shape would extend itself. " +
+                 "'x: int' is not static. Interface Shape can hold only static fields.",
+                 validator.errorMessage().apply(chosenAll.with(ModPlanPullUpOptions.TARGET_CLASS, "Shape")));
+    assertNull(validator.errorMessage().apply(chosenAll.with(ModPlanPullUpOptions.TARGET_CLASS, "Base")));
+  }
+
+  /** @return the checkboxes of the members, one per line: the bindId and the label, and the checkbox "Make abstract" under it after {@code >} */
+  private static @NotNull String describeMembers(@NotNull ModPlanQuestion.Form form) {
     OptGroup members = assertInstanceOf(OptGroup.class, form.pane().components().get(1));
-    String layout = StringUtil.join(members.children(), component -> {
+    return StringUtil.join(members.children(), component -> {
       OptCheckbox checkbox = assertInstanceOf(OptCheckbox.class, component);
       return checkbox.bindId() + " " + checkbox.label().label() +
              StringUtil.join(checkbox.children(), child -> " > " + ((OptCheckbox)child).bindId() + " " + ((OptCheckbox)child).label().label(), "");
     }, "\n");
-    assertEquals("""
-                   members_1 foo(): void > abstractMembers_0 Make Abstract
-                   members_2 bar(): void
-                   members_3 x: int""", layout);
   }
 
   /** Each control of the form sets its option: the target class, the members, the members to make abstract and the Javadoc choice. */
@@ -482,7 +535,7 @@ public class ModPlanPullUpFlowTest {
                                                                                                   @NotNull Set<String> memberKeys,
                                                                                                   @NotNull Set<String> abstractKeys) {
     ModPlanQuestion.Form form = assertInstanceOf(ModPlanQuestion.Form.class, ReadAction.computeBlocking(question::fallback));
-    T container = command.containerSupplier().get();
+    T container = ReadAction.computeBlocking(() -> command.containerSupplier().get());
     OptionController controller = container.getOptionController();
     controller.setOption(ModPlanPullUpOptions.TARGET_CLASS.getId(), "Base");
     for (ModPlanQuestion.KeyCheckbox checkbox : form.keyCheckboxes()) {

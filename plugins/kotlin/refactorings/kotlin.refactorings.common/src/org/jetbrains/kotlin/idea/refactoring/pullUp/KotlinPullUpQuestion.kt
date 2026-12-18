@@ -18,6 +18,7 @@ import com.intellij.refactoring.modplan.ModPlanRefactoring
 import com.intellij.usageView.UsageViewUtil
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.Nls
 import org.jetbrains.kotlin.idea.refactoring.isInterfaceClass
 import org.jetbrains.kotlin.idea.refactoring.memberInfo.KotlinMemberInfo
 import org.jetbrains.kotlin.idea.refactoring.memberInfo.KotlinMemberInfoStorage
@@ -82,8 +83,11 @@ class KotlinPullUpQuestion(sourceClass: KtClassOrObject) : ModPlanQuestion.Custo
 
     /**
      * The base classes in a dropdown, and a checkbox for each member. The checkbox of a member that can become abstract holds the checkbox
-     * "Make abstract". The form starts as the dialog does: the nearest base class that is no interface, and the members at the caret. It
-     * does not disable the members that the chosen target class cannot take, as the dialog does.
+     * "Make abstract". The form starts as the dialog does: the nearest base class that is no interface, and the members at the caret.
+     *
+     * The form lists only the members that a target class can take, see [findPullUpRejectReason]. With one target class, it lists only the
+     * members that this class takes. With several, its validator shows why the chosen target class cannot take a chosen member, as the
+     * dialog disables that member.
      *
      * For example, the caret on `bar` of `class A : Mid() { fun foo() {}; fun bar(a: Int) {} }` gives the dropdown with `Mid`, the
      * checkboxes of `foo` and `bar` with `bar` chosen, and a "Make abstract" checkbox under each of them.
@@ -148,18 +152,35 @@ class KotlinPullUpQuestion(sourceClass: KtClassOrObject) : ModPlanQuestion.Custo
 
         private fun createFallback(sourceClass: KtClassOrObject): ModPlanQuestion.Form? {
             val superClasses = findPullUpSuperClasses(sourceClass)
-            if (superClasses.isEmpty()) return null
+            val targets = superClasses.mapNotNull { superClass ->
+                createTargetValue(superClass)?.let { superClass to OptPane.option(it, superClass.qualifiedClassNameForRendering()) }
+            }
+            if (targets.isEmpty()) return null
             @Suppress("DialogTitleCapitalization")
             val abstractLabel = RefactoringBundle.message("make.abstract")
             val memberKeys = ArrayList<String>()
             val memberCheckboxes = ArrayList<OptRegularComponent>()
             val keyCheckboxes = ArrayList<ModPlanQuestion.KeyCheckbox>()
+            // The reason why a target class cannot take a member, by the target value and the member key.
+            val rejectReasonsByTarget = HashMap<String, LinkedHashMap<String, String>>()
             var hasAbstractCheckbox = false
-            for (info in KotlinMemberInfoStorage(sourceClass).getClassMemberInfos(sourceClass)) {
+            val storage = KotlinMemberInfoStorage(sourceClass)
+            for (info in storage.getClassMemberInfos(sourceClass)) {
                 val key = ModPlanPullUpOptions.createMemberKey(info.member) ?: continue
+                var isTakenByAnyTarget = false
+                for ((targetClass, target) in targets) {
+                    val reason = findPullUpRejectReason(info, sourceClass, targetClass, storage)
+                    if (reason == null) {
+                        isTakenByAnyTarget = true
+                    }
+                    else {
+                        rejectReasonsByTarget.getOrPut(target.key()) { LinkedHashMap() }[key] = reason
+                    }
+                }
+                if (!isTakenByAnyTarget) continue
                 memberKeys += key
                 val children = ArrayList<OptRegularComponent>()
-                if (canBeAbstractInFallback(info)) {
+                if (canBeAbstractInFallback(info) && targets.any { (targetClass, _) -> canBeAbstractIn(info, sourceClass, targetClass) }) {
                     children += ModPlanQuestion.Form.keyCheckbox(keyCheckboxes, ModPlanPullUpOptions.ABSTRACT_MEMBERS, key, abstractLabel)
                     hasAbstractCheckbox = true
                 }
@@ -169,18 +190,12 @@ class KotlinPullUpQuestion(sourceClass: KtClassOrObject) : ModPlanQuestion.Custo
             }
             if (memberKeys.isEmpty()) return null
 
-            val targets = superClasses.mapNotNull { superClass ->
-                val value = createTargetValue(superClass) ?: return@mapNotNull null
-                OptPane.option(value, superClass.qualifiedClassNameForRendering())
-            }
-            if (targets.isEmpty()) return null
-
             val options = arrayListOf<ModPlanOption<*>>(ModPlanPullUpOptions.TARGET_CLASS, ModPlanPullUpOptions.MEMBERS)
             val controls = ArrayList<OptRegularComponent>()
             controls += OptPane.dropdown(
                 ModPlanPullUpOptions.TARGET_CLASS.id,
                 RefactoringBundle.message("pull.up.members.to", UsageViewUtil.getLongName(sourceClass)),
-                *targets.toTypedArray(),
+                *targets.map { it.second }.toTypedArray(),
             )
             controls += OptPane.group(RefactoringBundle.message("members.to.be.pulled.up"), *memberCheckboxes.toTypedArray())
             if (hasAbstractCheckbox) {
@@ -189,7 +204,33 @@ class KotlinPullUpQuestion(sourceClass: KtClassOrObject) : ModPlanQuestion.Custo
 
             // The dialog starts with the nearest base class that is no interface: `class B : I, A()` starts with `A`, not `I`.
             val nearestTarget = (superClasses.firstOrNull { !it.isInterfaceClass() } ?: superClasses.first()).let(::createTargetValue)
-            return ModPlanQuestion.Form(OptPane.pane(*controls.toTypedArray()), options, StartValues(nearestTarget, memberKeys), keyCheckboxes)
+            val targetKeys = targets.map { it.second.key() }
+            val startTarget = nearestTarget?.takeIf { it in targetKeys } ?: targetKeys.first()
+            val form = ModPlanQuestion.Form(
+                OptPane.pane(*controls.toTypedArray()), options, StartValues(startTarget, targetKeys, memberKeys), keyCheckboxes,
+            )
+            if (rejectReasonsByTarget.isEmpty()) return form
+            return form.withValidator(ModPlanQuestion.Validator(ModPlanPullUpOptions.TARGET_CLASS.id) { answers ->
+                findRejectMessage(rejectReasonsByTarget, answers)
+            })
+        }
+
+        /**
+         * @param rejectReasonsByTarget the reason why a target class cannot take a member, by the target value and the member key
+         * @return the reasons why the chosen target class cannot take the chosen members, in the order of the members; null if it takes
+         * them all
+         */
+        private fun findRejectMessage(rejectReasonsByTarget: Map<String, Map<String, String>>, answers: ModPlanOptionValues): @Nls String? {
+            val rejectReasons = rejectReasonsByTarget[answers.get(ModPlanPullUpOptions.TARGET_CLASS)] ?: return null
+            val chosenKeys = answers.chosenKeys(ModPlanPullUpOptions.MEMBERS)
+            val messages = rejectReasons.filterKeys { it in chosenKeys }.values
+            @Suppress("HardCodedStringLiteral")
+            return if (messages.isEmpty()) {
+                null
+            }
+            else {
+                messages.joinToString(" ")
+            }
         }
 
         /**
@@ -209,13 +250,21 @@ class KotlinPullUpQuestion(sourceClass: KtClassOrObject) : ModPlanQuestion.Custo
     }
 
     /**
-     * The start values of the fallback form: the same as the start state of the dialog. A value that the request has already wins.
-     * For example, a request with `PRESELECTED_MEMBERS = bar /src/A.kt:7:9` starts with all members listed and only `bar` chosen.
+     * The start values of the fallback form: the same as the start state of the dialog. A value that the request has already wins, except
+     * a target class that the dropdown does not have. For example, a request with `PRESELECTED_MEMBERS = bar /src/A.kt:7:9` starts with
+     * all members listed and only `bar` chosen.
+     *
+     * @param target the target class that the form starts with, one of [targets]
+     * @param targets the target classes of the dropdown
      */
-    private class StartValues(private val target: String?, private val memberKeys: List<String>) : ModPlanQuestion.Storage {
+    private class StartValues(
+        private val target: String,
+        private val targets: List<String>,
+        private val memberKeys: List<String>,
+    ) : ModPlanQuestion.Storage {
         override fun load(optionValues: ModPlanOptionValues): ModPlanOptionValues {
             var values = optionValues
-            if (target != null && !values.has(ModPlanPullUpOptions.TARGET_CLASS)) {
+            if (values.get(ModPlanPullUpOptions.TARGET_CLASS) !in targets) {
                 values = values.with(ModPlanPullUpOptions.TARGET_CLASS, target)
             }
             if (!values.has(ModPlanPullUpOptions.MEMBERS)) {

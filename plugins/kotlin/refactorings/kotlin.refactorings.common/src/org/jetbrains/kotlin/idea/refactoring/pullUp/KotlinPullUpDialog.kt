@@ -12,8 +12,10 @@ import com.intellij.refactoring.memberPullUp.PullUpDialogBase
 import com.intellij.refactoring.memberPullUp.PullUpProcessor
 import com.intellij.refactoring.util.DocCommentPolicy
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.Nls
 import org.jetbrains.kotlin.asJava.toLightClass
 import org.jetbrains.kotlin.idea.base.psi.isConstructorDeclaredProperty
+import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.refactoring.KotlinCommonRefactoringSettings
 import org.jetbrains.kotlin.idea.refactoring.isCompanionMemberOf
 import org.jetbrains.kotlin.idea.refactoring.isInterfaceClass
@@ -22,6 +24,7 @@ import org.jetbrains.kotlin.idea.refactoring.memberInfo.KotlinMemberInfoStorage
 import org.jetbrains.kotlin.idea.refactoring.memberInfo.KotlinMemberSelectionTable
 import org.jetbrains.kotlin.idea.refactoring.memberInfo.KotlinOrJavaClassCellRenderer
 import org.jetbrains.kotlin.idea.refactoring.memberInfo.KotlinUsesAndInterfacesDependencyMemberInfoModel
+import org.jetbrains.kotlin.idea.refactoring.memberInfo.qualifiedClassNameForRendering
 import org.jetbrains.kotlin.idea.refactoring.memberInfo.resolveSuperTypeDeclaration
 import org.jetbrains.kotlin.idea.refactoring.memberInfo.toJavaMemberInfo
 import org.jetbrains.kotlin.lexer.KtTokens
@@ -60,10 +63,6 @@ open class KotlinPullUpDialog(
     ) {
         private var lastSuperClass: PsiNamedElement? = null
 
-        private fun KtNamedDeclaration.isConstructorParameterWithInterfaceTarget(targetClass: PsiNamedElement): Boolean {
-            return targetClass is KtClass && targetClass.isInterface() && isConstructorDeclaredProperty()
-        }
-
         // Abstract members remain abstract
         override fun isFixedAbstract(memberInfo: KotlinMemberInfo?) = true
 
@@ -77,24 +76,7 @@ open class KotlinPullUpDialog(
          */
         override fun isAbstractEnabled(memberInfo: KotlinMemberInfo): Boolean {
             val superClass = superClass ?: return false
-            if (superClass is PsiClass) return false
-            if (superClass !is KtClass) return false
-
-            return runReadAction {
-                val member = memberInfo.member
-                if (member !is KtNamedDeclaration) return@runReadAction false
-                if (member.hasModifier(KtTokens.INLINE_KEYWORD) ||
-                    member.hasModifier(KtTokens.EXTERNAL_KEYWORD) ||
-                    member.hasModifier(KtTokens.LATEINIT_KEYWORD)
-                ) return@runReadAction false
-                if (member.isAbstractInInterface(sourceClass)) return@runReadAction false
-                if (member.isConstructorParameterWithInterfaceTarget(superClass)) return@runReadAction false
-                if (member.isCompanionMemberOf(sourceClass)) return@runReadAction false
-
-                if (!superClass.isInterface()) return@runReadAction true
-
-                member is KtNamedFunction || (member is KtProperty && !member.mustBeAbstractInInterface()) || member is KtParameter
-            }
+            return runReadAction { canBeAbstractIn(memberInfo, sourceClass, superClass) }
         }
 
         override fun isAbstractWhenDisabled(memberInfo: KotlinMemberInfo): Boolean {
@@ -110,31 +92,7 @@ open class KotlinPullUpDialog(
 
         override fun isMemberEnabled(memberInfo: KotlinMemberInfo): Boolean {
             val superClass = superClass ?: return false
-            val declarationInfo = when (memberInfo) {
-                is KotlinMemberInfo.SuperType -> {
-                    return memberInfo.canPullUpTo(superClass, memberInfoStorage)
-                }
-                is KotlinMemberInfo.Declaration -> memberInfo
-            }
-            val member = declarationInfo.declaration
-            if (member.hasModifier(KtTokens.CONST_KEYWORD)) return false
-
-            if (superClass is KtClass && superClass.isInterface() &&
-                (member.hasModifier(KtTokens.INTERNAL_KEYWORD) || member.hasModifier(KtTokens.PROTECTED_KEYWORD))
-            ) return false
-
-            if (superClass is PsiClass) {
-                if (!member.canMoveMemberToJavaClass(
-                        superClass,
-                        declarationInfo.javaLiteralInitializerText,
-                        declarationInfo.hasJavaGetter,
-                    )
-                ) return false
-                if (member.isCompanionMemberOf(sourceClass)) return false
-            }
-            if (memberInfo in memberInfoStorage.getDuplicatedMemberInfos(superClass)) return false
-            if (member in memberInfoStorage.getExtending(superClass)) return false
-            return true
+            return findPullUpRejectReason(memberInfo, sourceClass, superClass, memberInfoStorage) == null
         }
 
         override fun memberInfoChanged(event: MemberInfoChange<KtElement, KotlinMemberInfo>) {
@@ -210,6 +168,86 @@ open class KotlinPullUpDialog(
 
 @ApiStatus.Internal
 fun KotlinMemberInfo.SuperType.canPullUpTo(): Boolean = overrides == false
+
+/**
+ * The rule of the dialog that disables a member for the chosen target class. For example, with `interface I` as the target,
+ * `internal fun foo()` of `class Source : I` gives the reason that ends with "is internal. Interface I cannot hold internal members.".
+ *
+ * @param storage the members of [sourceClass] and of the classes between it and [targetClass]
+ * @return why [targetClass] cannot take [memberInfo]; null if it can
+ */
+internal fun findPullUpRejectReason(
+    memberInfo: KotlinMemberInfo,
+    sourceClass: KtClassOrObject,
+    targetClass: PsiNamedElement,
+    storage: KotlinMemberInfoStorage,
+): @Nls String? {
+    val memberName = memberInfo.displayName
+    val targetName = targetClass.qualifiedClassNameForRendering()
+    val declarationInfo = when (memberInfo) {
+        is KotlinMemberInfo.SuperType -> return when {
+            !memberInfo.canPullUpTo() -> KotlinBundle.message("pull.up.rejected.superclass", memberName, targetName)
+            !memberInfo.canPullUpTo(targetClass, storage) -> {
+                RefactoringBundle.message("pull.up.rejected.extends.target", memberName, targetName)
+            }
+            else -> null
+        }
+        is KotlinMemberInfo.Declaration -> memberInfo
+    }
+    val member = declarationInfo.declaration
+    if (member.hasModifier(KtTokens.CONST_KEYWORD)) return KotlinBundle.message("pull.up.rejected.const", memberName, targetName)
+
+    if (targetClass is KtClass && targetClass.isInterface()) {
+        val modifier = listOf(KtTokens.INTERNAL_KEYWORD, KtTokens.PROTECTED_KEYWORD).firstOrNull { member.hasModifier(it) }
+        if (modifier != null) return KotlinBundle.message("pull.up.rejected.visibility", memberName, targetName, modifier.value)
+    }
+
+    if (targetClass is PsiClass) {
+        if (!member.canMoveMemberToJavaClass(
+                targetClass,
+                declarationInfo.javaLiteralInitializerText,
+                declarationInfo.hasJavaGetter,
+            )
+        ) return KotlinBundle.message("pull.up.rejected.java.target", memberName, targetName)
+        if (member.isCompanionMemberOf(sourceClass)) {
+            return KotlinBundle.message("pull.up.rejected.companion.to.java", memberName, targetName)
+        }
+    }
+    if (memberInfo in storage.getDuplicatedMemberInfos(targetClass)) {
+        return RefactoringBundle.message("pull.up.rejected.duplicated", memberName, targetName)
+    }
+    if (member in storage.getExtending(targetClass)) {
+        return RefactoringBundle.message("pull.up.rejected.extends.target", memberName, targetName)
+    }
+    return null
+}
+
+/**
+ * The rule of the "Make abstract" column of the dialog. A Java target class takes no abstract choice. An interface takes it for a
+ * function, and for a property that does not have to be abstract there.
+ *
+ * @return whether [memberInfo] can become abstract in [targetClass]
+ */
+internal fun canBeAbstractIn(memberInfo: KotlinMemberInfo, sourceClass: KtClassOrObject, targetClass: PsiNamedElement): Boolean {
+    if (targetClass !is KtClass) return false
+    val member = memberInfo.member
+    if (member !is KtNamedDeclaration) return false
+    if (member.hasModifier(KtTokens.INLINE_KEYWORD) ||
+        member.hasModifier(KtTokens.EXTERNAL_KEYWORD) ||
+        member.hasModifier(KtTokens.LATEINIT_KEYWORD)
+    ) return false
+    if (member.isAbstractInInterface(sourceClass)) return false
+    if (member.isConstructorParameterWithInterfaceTarget(targetClass)) return false
+    if (member.isCompanionMemberOf(sourceClass)) return false
+
+    if (!targetClass.isInterface()) return true
+
+    return member is KtNamedFunction || (member is KtProperty && !member.mustBeAbstractInInterface()) || member is KtParameter
+}
+
+private fun KtNamedDeclaration.isConstructorParameterWithInterfaceTarget(targetClass: PsiNamedElement): Boolean {
+    return targetClass is KtClass && targetClass.isInterface() && isConstructorDeclaredProperty()
+}
 
 @ApiStatus.Internal
 fun KotlinMemberInfo.SuperType.canPullUpTo(superClass: PsiNamedElement, storage: KotlinMemberInfoStorage): Boolean {

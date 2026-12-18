@@ -6,8 +6,10 @@ import com.intellij.codeInspection.options.OptCustom;
 import com.intellij.codeInspection.options.OptPane;
 import com.intellij.codeInspection.options.OptString;
 import com.intellij.codeInspection.options.OptionContainer;
+import com.intellij.codeInspection.options.OptionController;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogBuilder;
+import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.ui.ScreenUtil;
 import com.intellij.ui.components.JBScrollPane;
@@ -72,7 +74,8 @@ public final class OptPaneUtils {
     if (helpId != null) {
       builder.setHelpId(helpId);
     }
-    JComponent component = OptionPaneRenderer.getInstance().render(data.getOptionController(), paneSupplier, builder, project,
+    OptionController controller = data.getOptionController().onValueSet((bindId, value) -> showFormError(builder, data));
+    JComponent component = OptionPaneRenderer.getInstance().render(controller, paneSupplier, builder, project,
                                                                    OptionPaneRendererSettings.DEFAULT.withSelectAllButtons());
     builder.setCenterPanel(createScrollPane(component));
     JComponent toFocus = UIUtil.uiTraverser(component)
@@ -81,9 +84,26 @@ public final class OptPaneUtils {
     if (toFocus != null) {
       builder.setPreferredFocusComponent(toFocus);
     }
+    builder.setOkOperation(() -> {
+      showFormError(builder, data);
+      if (data.findFormError() == null) {
+        builder.getDialogWrapper().close(DialogWrapper.OK_EXIT_CODE);
+      }
+    });
     if (builder.showAndGet()) {
       onSuccess.run();
     }
+  }
+
+  /**
+   * Shows the {@linkplain OptionContainer#findFormError() error of the values} of {@code data} in the dialog, and disables OK while it is
+   * there. The dialog checks the values after each change and on OK, so the start values show no error before the user acts, as a
+   * validator of one control does.
+   */
+  private static void showFormError(@NotNull DialogBuilder builder, @NotNull OptionContainer data) {
+    OptionContainer.FormError error = data.findFormError();
+    builder.setErrorText(error == null ? null : error.message());
+    builder.setOkActionEnabled(error == null);
   }
 
   /**

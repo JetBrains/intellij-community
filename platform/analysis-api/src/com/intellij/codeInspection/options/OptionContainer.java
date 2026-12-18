@@ -1,7 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInspection.options;
 
+import com.intellij.openapi.util.NlsContexts;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A container that contains inspection options, which can be read or written, somewhat similar to a 'JavaBean'.
@@ -64,5 +67,29 @@ public interface OptionContainer {
    */
   default @NotNull OptPane getOptionsPane() {
     return OptPane.EMPTY;
+  }
+
+  /**
+   * Checks the values of several options together. The validator of one control, such as {@link OptString#validator()}, checks only the
+   * value of that control. For example, a pull up form gives an error when the chosen target class cannot take a chosen member.
+   * <p>
+   * A form renderer calls it after the user changes an option, shows the message at the control {@link FormError#bindId()}, and does not
+   * accept the form while there is an error.
+   *
+   * @return the error of the current values; null if they are valid
+   */
+  @ApiStatus.Experimental
+  default @Nullable FormError findFormError() {
+    return null;
+  }
+
+  /**
+   * An error of the values of several options together, see {@link #findFormError()}.
+   *
+   * @param bindId  the bindId of the control where a form shows the message, such as the dropdown of the target class
+   * @param message the message for the user
+   */
+  @ApiStatus.Experimental
+  record FormError(@NotNull String bindId, @NotNull @NlsContexts.DialogMessage String message) {
   }
 }

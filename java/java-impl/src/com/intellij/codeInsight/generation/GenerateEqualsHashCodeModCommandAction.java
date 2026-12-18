@@ -412,7 +412,8 @@ public final class GenerateEqualsHashCodeModCommandAction implements ModCommandA
    * each one only when the action generates its method. All the fields are selected at first.
    * <p>
    * The wizard offered for {@code hashCode()} only the fields of {@code equals()}. A form cannot narrow one list by the selection
-   * in the other one, so the validator of the {@code hashCode()} list refuses a field that the {@code equals()} list does not select.
+   * in the other one, so {@link #findFormError()} refuses a field of the {@code hashCode()} list that the {@code equals()} list does not
+   * select. The message shows at the {@code hashCode()} list.
    * For example, with the fields {@code x} and {@code s}, selecting only {@code x} for {@code equals()} and both for {@code hashCode()}
    * shows "hashCode() uses fields that equals() does not compare: s", and the form stays open.
    */
@@ -436,21 +437,23 @@ public final class GenerateEqualsHashCodeModCommandAction implements ModCommandA
                                              myWizard.fields(), OptMultiSelector.SelectionMode.MULTIPLE));
       }
       if (myWizard.needHashCode()) {
-        OptMultiSelector selector =
-          OptPane.multiSelector("hashCodeFields", JavaBundle.message("generate.equals.hashcode.hashcode.fields.chooser.title"),
-                                myWizard.fields(), OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY);
-        components.add(myWizard.needEquals() ? selector.validator(this::findHashCodeError) : selector);
+        components.add(OptPane.multiSelector("hashCodeFields", JavaBundle.message("generate.equals.hashcode.hashcode.fields.chooser.title"),
+                                             myWizard.fields(), OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY));
       }
       return new OptPane(components, HELP_ID);
     }
 
     /**
-     * @return the error when the {@code hashCode()} selection has a field that the {@code equals()} selection does not have, or null
+     * @return the error at the {@code hashCode()} list when it has a field that the {@code equals()} list does not have; null if there is
+     * none, or if the action generates only one of the methods
      */
-    private @Nullable @NlsContexts.DialogMessage String findHashCodeError(@NotNull List<? extends OptMultiSelector.OptElement> selection) {
-      List<String> extraFields = ContainerUtil.mapNotNull(selection, field -> equalsFields.contains(field) ? null : field.getText());
+    @Override
+    public @Nullable FormError findFormError() {
+      if (!myWizard.needEquals() || !myWizard.needHashCode()) return null;
+      List<String> extraFields = ContainerUtil.mapNotNull(hashCodeFields, field -> equalsFields.contains(field) ? null : field.getText());
       if (extraFields.isEmpty()) return null;
-      return JavaBundle.message("generate.equals.hashcode.hashcode.fields.not.in.equals", String.join(", ", extraFields));
+      return new FormError("hashCodeFields",
+                           JavaBundle.message("generate.equals.hashcode.hashcode.fields.not.in.equals", String.join(", ", extraFields)));
     }
   }
 

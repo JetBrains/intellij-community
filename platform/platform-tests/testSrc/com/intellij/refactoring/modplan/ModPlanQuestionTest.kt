@@ -349,6 +349,31 @@ class ModPlanQuestionTest {
   }
 
   @Test
+  fun `test the validator of a form gives the error of the answers at its control`() {
+    val validatedForm = form().withValidator(ModPlanQuestion.Validator("mode") { answers ->
+      if (answers.get(flag) && answers.get(mode) == Mode.SECOND) {
+        "The second mode takes no flag"
+      }
+      else {
+        null
+      }
+    })
+    val container = ask(validatedForm).containerSupplier().get() as OptionContainer
+
+    container.optionController.setOption("flag", true)
+    assertNull(container.findFormError())
+    container.optionController.setOption("mode", "SECOND")
+    assertEquals(OptionContainer.FormError("mode", "The second mode takes no flag"), container.findFormError())
+  }
+
+  @Test
+  fun `test a form refuses a validator whose control is not in the pane`() {
+    assertThrows(IllegalArgumentException::class.java) {
+      form().withValidator(ModPlanQuestion.Validator("unknown") { null })
+    }
+  }
+
+  @Test
   fun `test a form gives its storage and a custom question none`() {
     val storage = object : ModPlanQuestion.Storage {
       override fun load(optionValues: ModPlanOptionValues): ModPlanOptionValues = optionValues

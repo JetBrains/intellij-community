@@ -19,45 +19,23 @@ import java.util.List;
  * @param label the label above the control, as the label of {@link OptTable}; empty for no label
  * @param elements a complete list of elements that could be selected in the control.
  * @param mode selection mode
- * @param validator checks the selection, as {@link OptString#validator()} checks the string;
- *                  null when any selection that the mode allows is valid
  */
 @ApiStatus.Experimental
 public record OptMultiSelector(@Language("jvm-field-name") @NotNull String bindId,
                                @NotNull LocMessage label,
                                @NotNull List<? extends @NotNull OptElement> elements,
-                               @NotNull SelectionMode mode,
-                               @Nullable SelectionValidator validator) implements OptControl, OptRegularComponent {
+                               @NotNull SelectionMode mode) implements OptControl, OptRegularComponent {
 
   public OptMultiSelector(@Language("jvm-field-name") @NotNull String bindId,
                           @NotNull List<? extends @NotNull OptElement> elements,
                           @NotNull SelectionMode mode) {
-    this(bindId, LocMessage.empty(), elements, mode, null);
-  }
-
-  /**
-   * @return a copy of this selector that checks the selection with {@code validator}
-   */
-  public @NotNull OptMultiSelector validator(@NotNull SelectionValidator validator) {
-    return new OptMultiSelector(bindId, label, elements, mode, validator);
+    this(bindId, LocMessage.empty(), elements, mode);
   }
 
   @SuppressWarnings("InjectedReferences")
   @Override
   public @NotNull OptMultiSelector prefix(@NotNull String bindPrefix) {
-    return new OptMultiSelector(bindPrefix + "." + bindId, label, elements, mode, validator);
-  }
-
-  /**
-   * Checks the selection of a selector. It can read the other options of the container of the form,
-   * because a form renderer writes each option when it changes, before it runs the validators.
-   */
-  @FunctionalInterface
-  public interface SelectionValidator {
-    /**
-     * @return the message to show under the selector, or null when the selection is valid
-     */
-    @NlsContexts.DialogMessage @Nullable String getErrorMessage(@NotNull List<? extends @NotNull OptElement> selection);
+    return new OptMultiSelector(bindPrefix + "." + bindId, label, elements, mode);
   }
 
   /**
