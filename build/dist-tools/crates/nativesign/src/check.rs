@@ -99,6 +99,14 @@ fn files(output: &Path) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
             let data = jar.data(&entry).with_context(|| output.display().to_string())?;
             files.push((entry.name.to_owned(), data.into_owned()));
         }
+    } else if output.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("exe")) {
+        let name = output
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("installer.exe")
+            .to_owned();
+        let data = fs::read(output).with_context(|| output.display().to_string())?;
+        files.push((name, data));
     } else {
         let at_output = || output.display().to_string();
         let mut archive = tar::Archive::new(File::open(output).with_context(at_output)?);

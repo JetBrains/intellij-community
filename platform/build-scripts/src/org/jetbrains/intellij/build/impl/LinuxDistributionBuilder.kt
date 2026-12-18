@@ -250,38 +250,6 @@ class LinuxDistributionBuilder(
     }
   }
 
-  private fun copyExportWithoutDevMetadata(export: Path, targetDir: Path) {
-    val skippedRootFiles = setOf("core-classpath.txt", "fingerprint.txt")
-    Files.walk(export).use { stream ->
-      for (source in stream) {
-        if (source == export) continue
-        val relative = export.relativize(source)
-        if (relative.nameCount == 1 && relative.toString() in skippedRootFiles) {
-          continue
-        }
-        val destination = targetDir.resolve(relative)
-        when {
-          Files.isSymbolicLink(source) -> {
-            Files.createDirectories(destination.parent)
-            Files.createSymbolicLink(destination, Files.readSymbolicLink(source))
-          }
-          Files.isDirectory(source) -> {
-            Files.createDirectories(destination)
-          }
-          else -> {
-            Files.createDirectories(destination.parent)
-            try {
-              Files.createLink(destination, source)
-            }
-            catch (_: Exception) {
-              Files.copy(source, destination, StandardCopyOption.COPY_ATTRIBUTES)
-            }
-          }
-        }
-      }
-    }
-  }
-
   override fun writeProductInfoFile(targetDir: Path, arch: JvmArchitecture, withRuntime: Boolean): Path {
     return writeProductJsonFile(targetDir, arch, withRuntime)
   }

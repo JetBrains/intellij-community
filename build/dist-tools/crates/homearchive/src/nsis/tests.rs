@@ -1,0 +1,433 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use appinfo::ApplicationInfo;
+use component::layout::LocalLayout;
+
+use super::{
+    CheckNsisZipOutcome, ConfigNsiParams, WindowsArch, amend_version_number, check_build_number, check_nsis_zip,
+    compare_zip_with_extracted_dir, generate_nsis_file_lists, render_config_nsi,
+};
+use crate::test_support::runfile;
+use crate::zip_archive::{ZipArchiveOptions, write_zip_archive};
+
+const PINNED_MTIME: u64 = 1_700_000_000;
+
+fn write_win_export(export: &Path, layout_path: &Path, files: &[(&str, &[u8], bool)]) {
+    let mut layout_files = Vec::with_capacity(files.len());
+    for &(rel, bytes, executable) in files {
+        let dest = export.join(rel);
+        fs::create_dir_all(dest.parent().unwrap()).unwrap();
+        fs::write(&dest, bytes).unwrap();
+        layout_files.push(runfile(rel, executable, None));
+    }
+    let layout = LocalLayout {
+        version: 1,
+        files: layout_files,
+        metadata: Vec::new(),
+    };
+    fs::write(layout_path, serde_json::to_string(&layout).unwrap()).unwrap();
+}
+
+#[test]
+fn generates_installer_and_uninstaller_lists_matching_nsis_generator() {
+    let files = vec![
+        ("bin/goland64.exe".to_owned(), PathBuf::from("/abs/bin/goland64.exe")),
+        (
+            "plugins/python/helpers/run.py".to_owned(),
+            PathBuf::from("/abs/plugins/python/helpers/run.py"),
+        ),
+        ("product-info.json".to_owned(), PathBuf::from("/abs/product-info.json")),
+    ];
+    let (installer, uninstaller) = generate_nsis_file_lists(&files);
+
+    assert!(installer.contains("SetOutPath \"$INSTDIR\"\nFile \"/abs/product-info.json\"\n"));
+    assert!(installer.contains("SetOutPath \"$INSTDIR\\bin\"\nFile \"/abs/bin/goland64.exe\"\n"));
+    assert!(installer.contains("SetOutPath \"$INSTDIR\\plugins\\python\\helpers\"\nFile \"/abs/plugins/python/helpers/run.py\"\n"));
+
+    assert!(uninstaller.contains("Delete \"$INSTDIR\\bin\\goland64.exe\"\n"));
+    assert!(
+        uninstaller
+            .contains("Delete \"$INSTDIR\\plugins\\python\\helpers\\run.py\"\nDelete \"$INSTDIR\\plugins\\python\\helpers\\run.pyc\"\n")
+    );
+    assert!(
+        uninstaller
+            .contains("RMDir /R \"$INSTDIR\\plugins\\python\\helpers\\__pycache__\"\nRMDir \"$INSTDIR\\plugins\\python\\helpers\"\n")
+    );
+    assert!(uninstaller.contains("RMDir /R \"$INSTDIR\\plugins\\python\\__pycache__\"\nRMDir \"$INSTDIR\\plugins\\python\"\n"));
+    assert!(uninstaller.contains("RMDir /R \"$INSTDIR\\plugins\\__pycache__\"\nRMDir \"$INSTDIR\\plugins\"\n"));
+    assert!(uninstaller.ends_with("RMDir \"$INSTDIR\"\n"));
+}
+
+#[test]
+fn long_paths_wrap_with_extended_path_prefix_and_escape_dollar() {
+    let long_segment = "a".repeat(160);
+    let rel = format!("plugins/$weird/{long_segment}/file.txt");
+    let files = vec![(rel, PathBuf::from("/abs/file.txt"))];
+    let (installer, uninstaller) = generate_nsis_file_lists(&files);
+
+    assert!(installer.contains("Push $INSTDIR\nGetFullPathName $INSTDIR \"$INSTDIR\"\nStrCpy $INSTDIR \"\\\\?\\$INSTDIR\"\n"));
+    assert!(installer.contains("SetOutPath \"$INSTDIR\\plugins\\$$weird\\"));
+    assert!(installer.contains("Pop $INSTDIR\n"));
+    assert!(uninstaller.contains("Push $INSTDIR\n"));
+    assert!(uninstaller.contains("Delete \"$INSTDIR\\plugins\\$$weird\\"));
+}
+
+#[test]
+fn renders_config_nsi_for_eap_and_release() {
+    let temp = testkit::TempDir::new();
+    let app_info_path = temp.path().join("ApplicationInfo.xml");
+    fs::write(
+        &app_info_path,
+        r#"<component>
+            <version major="2027" minor="1" full="{0}.{1}" eap="false"/>
+            <company name="JetBrains s.r.o." shortName="JetBrains"/>
+            <build number="PY-271.5655" date="20261218"/>
+            <names product="PyCharm" fullname="PyCharm"/>
+        </component>"#,
+    )
+    .unwrap();
+    let app = ApplicationInfo::load(&app_info_path, &[], None, i64::try_from(PINNED_MTIME).unwrap()).unwrap();
+    let config = render_config_nsi(&ConfigNsiParams {
+        arch: WindowsArch::Aarch64,
+        images_dir: temp.path(),
+        app: &app,
+        build_number: "271.5655",
+        base_file_name: "pycharm",
+        product_code: "PY",
+        file_associations: &["py".to_owned(), ".ipynb".to_owned()],
+        full_name_override: None,
+        alternative_full_name: Some("PyCharm Community Edition"),
+        uninstall_feedback_url: Some("https://www.jetbrains.com/pycharm/uninstall/?version={productCode}-{majorVersion}.{minorVersion}"),
+        install_dir_name_override: None,
+        system_selector: "PyCharm2027.1",
+        uninstaller_sign_cmd: "echo uninstaller not published",
+    });
+
+    assert!(config.contains("!define INSTALLER_ARCH 43620\n"));
+    assert!(config.contains("!define MUI_PRODUCT \"PyCharm\"\n"));
+    assert!(config.contains("!define MUI_PRODUCT_ALT \"PyCharm Community Edition\"\n"));
+    assert!(config.contains("!define PRODUCT_EXE_FILE \"pycharm64.exe\"\n"));
+    assert!(config.contains("!define ASSOCIATION \".py,.ipynb\"\n"));
+    assert!(config.contains("!define UNINSTALL_WEB_PAGE \"https://www.jetbrains.com/pycharm/uninstall/?version=PY-2027.1\"\n"));
+    assert!(config.contains("!define FILE_VERSION_NUM 271.5655.0.0\n"));
+    assert!(config.contains("!define PRODUCT_VERSION_NUM 2027.1.0.0\n"));
+    assert!(config.contains("!define INSTALL_DIR_AND_SHORTCUT_NAME \"PyCharm 2027.1\"\n"));
+    assert!(config.contains("!define PRODUCT_WITH_VER \"${MUI_PRODUCT} 2027.1\"\n"));
+    assert!(config.contains("!define PRODUCT_PATHS_SELECTOR \"PyCharm2027.1\"\n"));
+}
+
+#[test]
+fn build_number_and_version_amendment() {
+    assert_eq!(amend_version_number("271.5655"), "271.5655.0.0");
+    assert_eq!(amend_version_number("271.5655.1"), "271.5655.1.0");
+    assert_eq!(amend_version_number("271.5655.1.2"), "271.5655.1.2");
+    check_build_number("271.5655.1").unwrap();
+    check_build_number("271.70000").unwrap_err();
+}
+
+#[test]
+fn compare_zip_with_extracted_dir_detects_matches_and_differences() {
+    let temp = testkit::TempDir::new();
+    let export = temp.path().join("export");
+    let layout = temp.path().join("local-layout.json");
+    write_win_export(
+        &export,
+        &layout,
+        &[
+            ("bin/goland64.exe", b"launcher-bytes", true),
+            ("lib/app.jar", b"jar-payload-0123456789", false),
+            (
+                "product-info.json",
+                br#"{"dataDirectoryName":"GoLand2027.1","launch":[{"launcherPath":"bin/goland64.exe"}]}"#,
+                false,
+            ),
+        ],
+    );
+    let zip = temp.path().join("goland.win.zip");
+    write_zip_archive(&ZipArchiveOptions {
+        export: &export,
+        layout: &layout,
+        root: "",
+        mtime: PINNED_MTIME,
+        without_runtime: None,
+        excluded_runtime_paths: &[],
+        compression_level: 6,
+        out: &zip,
+    })
+    .unwrap();
+
+    let extracted = temp.path().join("extracted");
+    fs::create_dir_all(extracted.join("bin")).unwrap();
+    fs::create_dir_all(extracted.join("lib")).unwrap();
+    fs::write(extracted.join("bin/goland64.exe"), b"launcher-bytes").unwrap();
+    fs::write(extracted.join("lib/app.jar"), b"jar-payload-0123456789").unwrap();
+    fs::write(
+        extracted.join("product-info.json"),
+        br#"{"dataDirectoryName":"GoLand2027.1","launch":[{"launcherPath":"bin/goland64.exe"}]}"#,
+    )
+    .unwrap();
+
+    assert_eq!(compare_zip_with_extracted_dir(&zip, &extracted).unwrap(), 3);
+
+    // Extra file in EXE fails.
+    fs::write(extracted.join("extra.txt"), b"unexpected").unwrap();
+    let err = compare_zip_with_extracted_dir(&zip, &extracted).unwrap_err();
+    assert!(err.to_string().contains("Files present only in EXE:\n  extra.txt"));
+    fs::remove_file(extracted.join("extra.txt")).unwrap();
+
+    // Modified file fails.
+    fs::write(extracted.join("lib/app.jar"), b"different-payload-1234").unwrap();
+    let err = compare_zip_with_extracted_dir(&zip, &extracted).unwrap_err();
+    assert!(err.to_string().contains("Files with different content:\n  lib/app.jar"));
+
+    // Missing file fails.
+    fs::remove_file(extracted.join("lib/app.jar")).unwrap();
+    let err = compare_zip_with_extracted_dir(&zip, &extracted).unwrap_err();
+    assert!(err.to_string().contains("Files present only in ZIP:\n  lib/app.jar"));
+}
+
+#[test]
+fn check_nsis_zip_respects_allow_missing_7z_flag() {
+    let temp = testkit::TempDir::new();
+    let exe = temp.path().join("fake.exe");
+    let zip = temp.path().join("fake.zip");
+    fs::write(&exe, b"mz").unwrap();
+    fs::write(&zip, b"pk").unwrap();
+
+    if super::find_seven_zip().is_none() {
+        assert_eq!(
+            check_nsis_zip(&exe, &zip, None, true).unwrap(),
+            CheckNsisZipOutcome::SkippedMissing7z
+        );
+        check_nsis_zip(&exe, &zip, None, false).unwrap_err();
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn build_nsis_installer_invokes_fake_makensis_and_signs_outputs() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    use super::{NsisOptions, NsisSigning, build_nsis_installer};
+
+    let temp = testkit::TempDir::new();
+    let export = temp.path().join("export");
+    let layout = temp.path().join("local-layout.json");
+    write_win_export(
+        &export,
+        &layout,
+        &[
+            ("bin/goland64.exe", b"launcher", true),
+            (
+                "product-info.json",
+                br#"{"dataDirectoryName":"GoLand2027.1","launch":[{"launcherPath":"bin/goland64.exe"}]}"#,
+                false,
+            ),
+        ],
+    );
+
+    let nsis_conf_dir = temp.path().join("nsis-conf");
+    fs::create_dir_all(&nsis_conf_dir).unwrap();
+    fs::write(
+        nsis_conf_dir.join("idea.nsi"),
+        "!define MUI_ICON \"${IMAGES_LOCATION}\\${PRODUCT_ICON_FILE}\"\n",
+    )
+    .unwrap();
+    fs::write(nsis_conf_dir.join("customInstallActions.nsi"), "; default\n").unwrap();
+
+    let custom_nsi = temp.path().join("customInstallActions.nsi");
+    fs::write(&custom_nsi, "; overridden\n").unwrap();
+
+    let images_dir = temp.path().join("images");
+    fs::create_dir_all(&images_dir).unwrap();
+    for img in ["install.ico", "uninstall.ico", "logo.bmp", "headerlogo.bmp"] {
+        fs::write(images_dir.join(img), img.as_bytes()).unwrap();
+    }
+
+    let app_info = temp.path().join("ApplicationInfo.xml");
+    fs::write(
+        &app_info,
+        r#"<component>
+            <version major="2027" minor="1" full="{0}.{1}" eap="true"/>
+            <company name="JetBrains s.r.o." shortName="JetBrains"/>
+            <build number="GO-271.5655" date="20261218"/>
+            <names product="GoLand" fullname="GoLand"/>
+        </component>"#,
+    )
+    .unwrap();
+
+    let build_number = temp.path().join("build-number.txt");
+    fs::write(&build_number, "271.5655\n").unwrap();
+
+    let sign_options = temp.path().join("sign-options.txt");
+    fs::write(
+        &sign_options,
+        "client-version=1\nwindows-content-type=application/x-exe\nwindows-extension=jsign_replace=true\n",
+    )
+    .unwrap();
+    let credentials = temp.path().join("creds.txt");
+    fs::write(&credentials, "SERVICE_ACCOUNT_NAME=test-user\nSERVICE_ACCOUNT_TOKEN=test-secret\n").unwrap();
+
+    let fake_signer = temp.path().join("fake-signer.sh");
+    fs::write(
+        &fake_signer,
+        r#"#!/bin/sh
+set -eu
+[ "$SERVICE_ACCOUNT_NAME" = "test-user" ]
+[ "$SERVICE_ACCOUNT_TOKEN" = "test-secret" ]
+signed_dir=""
+for arg in "$@"; do
+  case "$arg" in
+    -signed-files-dir=*) signed_dir="${arg#-signed-files-dir=}" ;;
+  esac
+  last="$arg"
+done
+name="$(basename "$last")"
+printf 'SIGNED:' > "$signed_dir/$name"
+cat "$last" >> "$signed_dir/$name"
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&fake_signer, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let nsis_dir = temp.path().join("nsis");
+    fs::create_dir_all(nsis_dir.join("Bin")).unwrap();
+    let os = match std::env::consts::OS {
+        "macos" => "mac",
+        "linux" => "linux",
+        other => panic!("unexpected OS {other}"),
+    };
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "amd64",
+        "aarch64" => "aarch64",
+        other => panic!("unexpected ARCH {other}"),
+    };
+    let fake_makensis = nsis_dir.join("Bin").join(format!("makensis-{os}-{arch}"));
+    fs::write(
+        &fake_makensis,
+        r#"#!/bin/sh
+set -eu
+out_dir=""
+out_file=""
+script=""
+for arg in "$@"; do
+  case "$arg" in
+    -DOUT_DIR=*) out_dir="${arg#-DOUT_DIR=}" ;;
+    -DOUT_FILE=*) out_file="${arg#-DOUT_FILE=}" ;;
+    *.nsi) script="$arg" ;;
+  esac
+done
+conf_dir="$(dirname "$script")"
+grep -q '${IMAGES_LOCATION}/' "$script"
+grep -q '; overridden' "$conf_dir/customInstallActions.nsi"
+grep -q '!define INSTALLER_ARCH 34404' "$conf_dir/config.nsi"
+uninst_cmd="$(sed -n 's/^!uninstfinalize "\(.*\)"$/\1/p' "$conf_dir/config.nsi")"
+tmp_uninst="$conf_dir/temp-uninst.exe"
+printf 'UNINST-RAW' > "$tmp_uninst"
+run_cmd="$(printf '%s' "$uninst_cmd" | sed "s|%1|$tmp_uninst|g")"
+sh -c "$run_cmd"
+printf 'EXE-RAW:' > "$out_dir/$out_file.exe"
+cat "$tmp_uninst" >> "$out_dir/$out_file.exe"
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&fake_makensis, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let out_exe = temp.path().join("result/goland.exe");
+    let out_uninst = temp.path().join("result/Uninstall-GO-amd64.exe");
+    let exe_signed_list = temp.path().join("result/exe.signed.txt");
+    let uninst_signed_list = temp.path().join("result/uninst.signed.txt");
+
+    build_nsis_installer(&NsisOptions {
+        export: &export,
+        layout: &layout,
+        nsis_dir: &nsis_dir,
+        nsis_conf_dir: &nsis_conf_dir,
+        images: &[images_dir],
+        custom_nsi_files: &[custom_nsi],
+        application_info: &app_info,
+        build_number_file: &build_number,
+        mtime: PINNED_MTIME,
+        arch: WindowsArch::X64,
+        base_file_name: "goland",
+        product_code: "GO",
+        associate_ipr: false,
+        file_associations: &["go".to_owned()],
+        full_name_override: None,
+        alternative_full_name: None,
+        uninstall_feedback_url: None,
+        install_dir_name_override: None,
+        system_selector_override: None,
+        excluded_runtime_paths: &[],
+        out: &out_exe,
+        uninstaller_out: Some(&out_uninst),
+        signing: Some(NsisSigning {
+            client: &fake_signer,
+            options: &sign_options,
+            credentials: &credentials,
+            signed_files_out: Some(&exe_signed_list),
+            uninstaller_signed_files_out: Some(&uninst_signed_list),
+        }),
+    })
+    .unwrap();
+
+    assert_eq!(fs::read(&out_uninst).unwrap(), b"SIGNED:UNINST-RAW");
+    assert_eq!(fs::read(&out_exe).unwrap(), b"SIGNED:EXE-RAW:SIGNED:UNINST-RAW");
+    assert_eq!(fs::read_to_string(&exe_signed_list).unwrap(), "goland.exe\n");
+    assert_eq!(fs::read_to_string(&uninst_signed_list).unwrap(), "Uninstall-GO-amd64.exe\n");
+}
+
+#[cfg(unix)]
+#[test]
+fn check_nsis_zip_strips_nsis_metadata_using_7z() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let temp = testkit::TempDir::new();
+    let export = temp.path().join("export");
+    let layout = temp.path().join("local-layout.json");
+    write_win_export(
+        &export,
+        &layout,
+        &[
+            ("bin/goland64.exe", b"launcher", true),
+            ("product-info.json", br#"{"launch":[]}"#, false),
+        ],
+    );
+    let zip = temp.path().join("goland.win.zip");
+    write_zip_archive(&ZipArchiveOptions {
+        export: &export,
+        layout: &layout,
+        root: "",
+        mtime: PINNED_MTIME,
+        without_runtime: None,
+        excluded_runtime_paths: &[],
+        compression_level: 6,
+        out: &zip,
+    })
+    .unwrap();
+
+    let fake_exe = temp.path().join("goland.exe");
+    fs::write(&fake_exe, b"exe").unwrap();
+
+    let fake_7z = temp.path().join("fake-7z.sh");
+    fs::write(
+        &fake_7z,
+        r#"#!/bin/sh
+set -eu
+mkdir -p '$PLUGINSDIR' bin
+printf 'plugin' > '$PLUGINSDIR/UAC.dll'
+printf 'uninst' > bin/Uninstall.exe
+printf 'uninst-nsis' > bin/Uninstall.exe.nsis
+printf 'launcher' > bin/goland64.exe
+printf '{"launch":[]}' > product-info.json
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&fake_7z, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let outcome = check_nsis_zip(&fake_exe, &zip, Some(&fake_7z), false).unwrap();
+    assert_eq!(outcome, CheckNsisZipOutcome::Checked(2));
+}

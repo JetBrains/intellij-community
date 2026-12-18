@@ -1,0 +1,8 @@
+filegroup(
+    name = "nsis_conf",
+    srcs = glob(
+        ["*"],
+        exclude = ["BUILD.bazel"],
+    ),
+    visibility = ["//visibility:public"],
+)

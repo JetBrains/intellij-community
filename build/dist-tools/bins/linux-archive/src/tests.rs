@@ -139,4 +139,8 @@ fn invalid_options_are_refused_in_write_and_check_modes() {
 fn help_succeeds_in_both_modes() {
     run_tool(run, &["--help"]).assert_success();
     run_tool(run, &["check", "--help"]).assert_success();
+    run_tool(run, &["zip", "--help"]).assert_success();
+    run_tool(run, &["check-zip", "--help"]).assert_success();
+    run_tool(run, &["nsis", "--help"]).assert_success();
+    run_tool(run, &["check-nsis-zip", "--help"]).assert_success();
 }

@@ -4,7 +4,7 @@
 a CI build provides the file, see `broken_plugins`.
 """
 
-load(":download_helpers.bzl", "INTELLIJ_DEPENDENCIES_URL", "INTELLIJ_JBR_URL", "JBR_OS_SUFFIX", "maven_url", "pinned", "read_properties")
+load(":download_helpers.bzl", "INTELLIJ_BUILD_DEPENDENCIES_URL", "INTELLIJ_DEPENDENCIES_URL", "INTELLIJ_JBR_URL", "JBR_OS_SUFFIX", "maven_url", "pinned", "read_properties")
 load(":download_rules.bzl", "download_repo", "extracted_download_repo")
 load(":host_platforms.bzl", "HOST_PLATFORMS", "platform_parts")
 
@@ -33,6 +33,16 @@ def jbr_runtime_archive_root(platform, runtime_build):
 def jbr_runtime_url(platform, runtime_build):
     """The vanilla runtime that a production distribution bundles as `jbr`, for one [HOST_PLATFORMS] entry."""
     return "%s/%s.tar.gz" % (INTELLIJ_JBR_URL, jbr_runtime_archive_root(platform, runtime_build))
+
+# WinExeInstallerBuilder.prepareNsis
+def nsis_url(artifact, version):
+    """The combined NSIS or NSISBI compiler archive URL for `version`."""
+    return "%s/org/jetbrains/intellij/deps/%s/%s-%s.zip" % (
+        INTELLIJ_BUILD_DEPENDENCIES_URL,
+        artifact.lower(),
+        artifact,
+        version,
+    )
 
 # The environment variable with the absolute path of the Marketplace list `brokenPlugins.json`. An installer build of
 # TeamCity downloads the list before the Bazel step and passes the path with `--repo_env`.
@@ -168,6 +178,20 @@ def _platform_downloads_impl(module_ctx):
 
     broken_plugins(name = "broken_plugins")
     help_plugin_resources(name = "help_plugin_resources")
+
+    # WinExeInstallerBuilder.prepareNsis - stock NSIS and NSISBI (for installers over ~2 GiB), unpacked from `NSIS/`.
+    extracted_download_repo(
+        name = "nsis_extracted",
+        url = nsis_url("NSIS", pinned(dependencies, _DEPENDENCIES, "nsisBuild")),
+        strip_prefix = "NSIS",
+        patronus_filegroups_only = True,
+    )
+    extracted_download_repo(
+        name = "nsisbi_extracted",
+        url = nsis_url("NSISBI", pinned(dependencies, _DEPENDENCIES, "nsisbiBuild")),
+        strip_prefix = "NSIS",
+        patronus_filegroups_only = True,
+    )
 
     # the same watched inputs always produce the same repositories, so this stays out of MODULE.bazel.lock
     return module_ctx.extension_metadata(reproducible = True)

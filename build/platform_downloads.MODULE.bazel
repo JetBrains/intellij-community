@@ -22,6 +22,9 @@ use_repo(
     # The native launcher: the `platform_assets` component of a split distribution places its files from the unpacked
     # archive.
     "launcher_extracted",
+    # NSIS and NSISBI compilers for building Windows `.exe` installers in Bazel (`ide_windows_installer`).
+    "nsis_extracted",
+    "nsisbi_extracted",
     # The restart helper: the platform layout declares `bin/restarter` out of the unpacked archive, and the plan names
     # both the archive and the unpacked repository.
     "restarter",

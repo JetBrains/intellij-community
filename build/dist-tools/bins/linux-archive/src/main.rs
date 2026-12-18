@@ -11,6 +11,7 @@ use std::process::ExitCode;
 use anyhow::{Context as _, Result, anyhow, bail};
 use homearchive::installer::{BUILD_NUMBER_PLACEHOLDER, read_build_number};
 use homearchive::linux_archive::{LinuxArchive, check_linux_archive, write_linux_archive};
+use homearchive::nsis::{CheckNsisZipOutcome, NsisOptions, NsisSigning, WindowsArch, build_nsis_installer, check_nsis_zip};
 use homearchive::zip_archive::{ZipArchiveOptions, check_zip_archive, mac_zip_root, write_zip_archive};
 
 const WRITE_USAGE: &str =
@@ -21,6 +22,11 @@ const CHECK_USAGE: &str = "usage: linux-archive check --archive=<file> --export=
 const ZIP_USAGE: &str = "usage: linux-archive zip --export=<dir> --layout=<file> [--root-directory=<name> | --mac-application-info=<file>] [--build-number=<file>] --mtime=<seconds> [--without-runtime=<product-info>] [--exclude-runtime=<path>]... [--compression-level=<0-9>] --out=<file>";
 
 const CHECK_ZIP_USAGE: &str = "usage: linux-archive check-zip --archive=<file> --export=<dir> --layout=<file> [--root-directory=<name> | --mac-application-info=<file>] [--build-number=<file>] --mtime=<seconds> [--without-runtime=<product-info>] [--exclude-runtime=<path>]... [--stamp=<file>]";
+
+const NSIS_USAGE: &str = "usage: linux-archive nsis --export=<dir> --layout=<file> --nsis-dir=<dir> --nsis-conf-dir=<dir> --image=<file-or-dir>... [--custom-nsi=<file>]... --application-info=<file> --build-number=<file> --mtime=<seconds> --arch=<x64|aarch64> --base-file-name=<name> --product-code=<code> [--associate-ipr] [--file-association=<ext>]... [--full-name=<name>] [--alternative-full-name=<name>] [--uninstall-feedback-url=<url>] [--install-dir-name=<name>] [--system-selector=<name>] [--exclude-runtime=<path>]... [--uninstaller-out=<file>] [--sign-client=<file> --sign-options=<file> --sign-credentials=<file> [--signed-files=<file>] [--uninstaller-signed-files=<file>]] --out=<file>";
+
+const CHECK_NSIS_ZIP_USAGE: &str =
+    "usage: linux-archive check-nsis-zip --exe=<file> --zip=<file> [--seven-zip=<file>] [--allow-missing-7z] [--stamp=<file>]";
 
 fn main() -> ExitCode {
     cli::main(run)
@@ -45,6 +51,14 @@ fn execute(args: impl IntoIterator<Item = OsString>) -> Result<()> {
             "check-zip" => {
                 arguments.remove(0);
                 return run_zip(arguments, true);
+            }
+            "nsis" => {
+                arguments.remove(0);
+                return run_nsis(arguments);
+            }
+            "check-nsis-zip" => {
+                arguments.remove(0);
+                return run_check_nsis_zip(arguments);
             }
             _ => {}
         }
@@ -181,6 +195,116 @@ fn run_zip(arguments: Vec<OsString>, check_mode: bool) -> Result<()> {
     } else {
         write_zip_archive(&request)
     }
+}
+
+fn run_nsis(arguments: Vec<OsString>) -> Result<()> {
+    let mut options = cli::parse(arguments)?;
+    if options.flag("--help")? {
+        println!("{NSIS_USAGE}");
+        return Ok(());
+    }
+    let export = required(&mut options, "--export", NSIS_USAGE)?;
+    let layout = required(&mut options, "--layout", NSIS_USAGE)?;
+    let nsis_dir = required(&mut options, "--nsis-dir", NSIS_USAGE)?;
+    let nsis_conf_dir = required(&mut options, "--nsis-conf-dir", NSIS_USAGE)?;
+    let images: Vec<PathBuf> = options.take_all("--image")?.into_iter().map(PathBuf::from).collect();
+    let custom_nsi_files: Vec<PathBuf> = options.take_all("--custom-nsi")?.into_iter().map(PathBuf::from).collect();
+    let application_info = required(&mut options, "--application-info", NSIS_USAGE)?;
+    let build_number_file = required(&mut options, "--build-number", NSIS_USAGE)?;
+    let mtime_raw = options.require("--mtime").map_err(|error| anyhow!("{error:#}\n{NSIS_USAGE}"))?;
+    let arch_raw = options.require("--arch").map_err(|error| anyhow!("{error:#}\n{NSIS_USAGE}"))?;
+    let base_file_name = options
+        .require("--base-file-name")
+        .map_err(|error| anyhow!("{error:#}\n{NSIS_USAGE}"))?;
+    let product_code = options
+        .require("--product-code")
+        .map_err(|error| anyhow!("{error:#}\n{NSIS_USAGE}"))?;
+    let associate_ipr = options.flag("--associate-ipr")?;
+    let file_associations = options.take_all("--file-association")?;
+    let full_name_override = options.take("--full-name")?.filter(|value| !value.is_empty());
+    let alternative_full_name = options.take("--alternative-full-name")?.filter(|value| !value.is_empty());
+    let uninstall_feedback_url = options.take("--uninstall-feedback-url")?.filter(|value| !value.is_empty());
+    let install_dir_name_override = options.take("--install-dir-name")?.filter(|value| !value.is_empty());
+    let system_selector_override = options.take("--system-selector")?.filter(|value| !value.is_empty());
+    let excluded_runtime_paths = options.take_all("--exclude-runtime")?;
+    let out = required(&mut options, "--out", NSIS_USAGE)?;
+    let uninstaller_out = options.take("--uninstaller-out")?.map(PathBuf::from);
+    let sign_client = options.take("--sign-client")?.map(PathBuf::from);
+    let sign_options = options.take("--sign-options")?.map(PathBuf::from);
+    let sign_credentials = options.take("--sign-credentials")?.map(PathBuf::from);
+    let signed_files_out = options.take("--signed-files")?.map(PathBuf::from);
+    let uninstaller_signed_files_out = options.take("--uninstaller-signed-files")?.map(PathBuf::from);
+    finish(options, NSIS_USAGE)?;
+
+    let mtime: u64 = mtime_raw
+        .parse()
+        .with_context(|| format!("--mtime={mtime_raw} is not a number of seconds\n{NSIS_USAGE}"))?;
+    let arch = WindowsArch::parse(&arch_raw)?;
+
+    let signing = match (&sign_client, &sign_options, &sign_credentials) {
+        (None, None, None) => None,
+        (Some(client), Some(opts), Some(creds)) => Some(NsisSigning {
+            client,
+            options: opts,
+            credentials: creds,
+            signed_files_out: signed_files_out.as_deref(),
+            uninstaller_signed_files_out: uninstaller_signed_files_out.as_deref(),
+        }),
+        _ => bail!("--sign-client, --sign-options, and --sign-credentials must be provided together\n{NSIS_USAGE}"),
+    };
+
+    build_nsis_installer(&NsisOptions {
+        export: &export,
+        layout: &layout,
+        nsis_dir: &nsis_dir,
+        nsis_conf_dir: &nsis_conf_dir,
+        images: &images,
+        custom_nsi_files: &custom_nsi_files,
+        application_info: &application_info,
+        build_number_file: &build_number_file,
+        mtime,
+        arch,
+        base_file_name: &base_file_name,
+        product_code: &product_code,
+        associate_ipr,
+        file_associations: &file_associations,
+        full_name_override: full_name_override.as_deref(),
+        alternative_full_name: alternative_full_name.as_deref(),
+        uninstall_feedback_url: uninstall_feedback_url.as_deref(),
+        install_dir_name_override: install_dir_name_override.as_deref(),
+        system_selector_override: system_selector_override.as_deref(),
+        excluded_runtime_paths: &excluded_runtime_paths,
+        out: &out,
+        uninstaller_out: uninstaller_out.as_deref(),
+        signing,
+    })
+}
+
+fn run_check_nsis_zip(arguments: Vec<OsString>) -> Result<()> {
+    let mut options = cli::parse(arguments)?;
+    if options.flag("--help")? {
+        println!("{CHECK_NSIS_ZIP_USAGE}");
+        return Ok(());
+    }
+    let exe = required(&mut options, "--exe", CHECK_NSIS_ZIP_USAGE)?;
+    let zip = required(&mut options, "--zip", CHECK_NSIS_ZIP_USAGE)?;
+    let seven_zip = options.take("--seven-zip")?.map(PathBuf::from);
+    let allow_missing_7z = options.flag("--allow-missing-7z")?;
+    let stamp = match options.take("--stamp")? {
+        Some(value) if value.is_empty() => bail!("--stamp must not be empty"),
+        value => value.map(PathBuf::from),
+    };
+    finish(options, CHECK_NSIS_ZIP_USAGE)?;
+
+    let outcome = check_nsis_zip(&exe, &zip, seven_zip.as_deref(), allow_missing_7z)?;
+    if let Some(stamp) = stamp {
+        let note = match outcome {
+            CheckNsisZipOutcome::Checked(count) => format!("checked {count} file(s)\n"),
+            CheckNsisZipOutcome::SkippedMissing7z => "skipped: 7z not found\n".to_owned(),
+        };
+        fs::write(&stamp, note).with_context(|| stamp.display().to_string())?;
+    }
+    Ok(())
 }
 
 fn required(options: &mut cli::Options, name: &str, usage: &str) -> Result<PathBuf> {

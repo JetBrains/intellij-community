@@ -16,6 +16,7 @@ use anyhow::{Context as _, Result, bail};
 use appinfo::ApplicationInfo;
 use component::layout::read_layout;
 use flate2::Compression;
+use flate2::read::DeflateDecoder;
 use flate2::write::DeflateEncoder;
 use rayon::prelude::*;
 
@@ -602,7 +603,24 @@ pub(crate) fn unix_to_dos_datetime(mtime: u64) -> (u16, u16) {
     (dos_time, dos_date)
 }
 
+#[derive(Debug, Clone)]
+pub(crate) struct ZipEntryLocation {
+    pub name: String,
+    pub unix_mode: u32,
+    pub method: u16,
+    pub compressed_size: u64,
+    pub uncompressed_size: u64,
+    pub local_header_offset: u64,
+}
+
 fn read_central_directory(archive: &Path) -> Result<Vec<(String, u32)>> {
+    Ok(list_zip_entries(archive)?
+        .into_iter()
+        .map(|entry| (entry.name, entry.unix_mode))
+        .collect())
+}
+
+pub(crate) fn list_zip_entries(archive: &Path) -> Result<Vec<ZipEntryLocation>> {
     let mut file = File::open(archive).with_context(|| format!("cannot open {}", archive.display()))?;
     let file_len = file.metadata().with_context(|| format!("cannot stat {}", archive.display()))?.len();
     if file_len < 22 {
@@ -649,22 +667,136 @@ fn read_central_directory(archive: &Path) -> Result<Vec<(String, u32)>> {
         if pos + 46 > cd.len() || read_u32(&cd, pos) != CENTRAL_DIR_HEADER_SIG {
             bail!("{} has a truncated or corrupt central directory", archive.display());
         }
+        let method = read_u16(&cd, pos + 10);
+        let mut compressed_size = u64::from(read_u32(&cd, pos + 20));
+        let mut uncompressed_size = u64::from(read_u32(&cd, pos + 24));
         let name_len = usize::from(read_u16(&cd, pos + 28));
         let extra_len = usize::from(read_u16(&cd, pos + 30));
         let comment_len = usize::from(read_u16(&cd, pos + 32));
         let external_attrs = read_u32(&cd, pos + 38);
+        let mut local_header_offset = u64::from(read_u32(&cd, pos + 42));
         let name_start = pos + 46;
         let name_end = name_start + name_len;
-        if name_end + extra_len + comment_len > cd.len() {
+        let extra_end = name_end + extra_len;
+        if extra_end + comment_len > cd.len() {
             bail!("{} has a central directory entry past EOF", archive.display());
+        }
+        if uncompressed_size == u64::from(u32::MAX) || compressed_size == u64::from(u32::MAX) || local_header_offset == u64::from(u32::MAX)
+        {
+            parse_zip64_extra(
+                &cd[name_end..extra_end],
+                &mut uncompressed_size,
+                &mut compressed_size,
+                &mut local_header_offset,
+            )?;
         }
         let name = std::str::from_utf8(&cd[name_start..name_end])
             .with_context(|| format!("non-UTF-8 entry name in {}", archive.display()))?
             .to_owned();
-        entries.push((name, external_attrs >> 16));
-        pos = name_end + extra_len + comment_len;
+        entries.push(ZipEntryLocation {
+            name,
+            unix_mode: external_attrs >> 16,
+            method,
+            compressed_size,
+            uncompressed_size,
+            local_header_offset,
+        });
+        pos = extra_end + comment_len;
     }
     Ok(entries)
+}
+
+fn parse_zip64_extra(extra: &[u8], uncompressed_size: &mut u64, compressed_size: &mut u64, local_header_offset: &mut u64) -> Result<()> {
+    let mut offset = 0usize;
+    while offset + 4 <= extra.len() {
+        let id = read_u16(extra, offset);
+        let size = usize::from(read_u16(extra, offset + 2));
+        let start = offset + 4;
+        let end = start + size;
+        if end > extra.len() {
+            bail!("truncated ZIP extra field");
+        }
+        if id == ZIP64_EXTRA_ID {
+            let mut cursor = start;
+            if *uncompressed_size == u64::from(u32::MAX) {
+                if cursor + 8 > end {
+                    bail!("truncated ZIP64 uncompressed size");
+                }
+                *uncompressed_size = read_u64(extra, cursor);
+                cursor += 8;
+            }
+            if *compressed_size == u64::from(u32::MAX) {
+                if cursor + 8 > end {
+                    bail!("truncated ZIP64 compressed size");
+                }
+                *compressed_size = read_u64(extra, cursor);
+                cursor += 8;
+            }
+            if *local_header_offset == u64::from(u32::MAX) {
+                if cursor + 8 > end {
+                    bail!("truncated ZIP64 local header offset");
+                }
+                *local_header_offset = read_u64(extra, cursor);
+            }
+            return Ok(());
+        }
+        offset = end;
+    }
+    bail!("ZIP64 sentinel value without ZIP64 extra field");
+}
+
+/// Returns `true` if `disk_file` has byte-identical contents to `entry` inside `archive`.
+pub(crate) fn zip_entry_matches_file(archive: &Path, entry: &ZipEntryLocation, disk_file: &Path) -> Result<bool> {
+    let disk_meta = fs::metadata(disk_file).with_context(|| format!("cannot stat {}", disk_file.display()))?;
+    if disk_meta.len() != entry.uncompressed_size {
+        return Ok(false);
+    }
+    let mut zip_file = File::open(archive).with_context(|| format!("cannot open {}", archive.display()))?;
+    zip_file.seek(SeekFrom::Start(entry.local_header_offset))?;
+    let mut lfh = [0u8; 30];
+    zip_file.read_exact(&mut lfh)?;
+    if read_u32(&lfh, 0) != LOCAL_FILE_HEADER_SIG {
+        bail!("invalid local file header for {} in {}", entry.name, archive.display());
+    }
+    let lfh_name_len = u64::from(read_u16(&lfh, 26));
+    let lfh_extra_len = u64::from(read_u16(&lfh, 28));
+    let data_offset = entry.local_header_offset + 30 + lfh_name_len + lfh_extra_len;
+    zip_file.seek(SeekFrom::Start(data_offset))?;
+
+    let mut disk = File::open(disk_file).with_context(|| format!("cannot open {}", disk_file.display()))?;
+    let bounded = zip_file.take(entry.compressed_size);
+    match entry.method {
+        METHOD_STORED => compare_readers(bounded, &mut disk),
+        METHOD_DEFLATED => compare_readers(DeflateDecoder::new(bounded), &mut disk),
+        other => bail!("unsupported ZIP compression method {other} for {}", entry.name),
+    }
+}
+
+fn compare_readers(mut first: impl std::io::Read, mut second: impl std::io::Read) -> Result<bool> {
+    let mut buf1 = vec![0u8; 64 * 1024];
+    let mut buf2 = vec![0u8; 64 * 1024];
+    loop {
+        let n1 = read_full(&mut first, &mut buf1)?;
+        let n2 = read_full(&mut second, &mut buf2)?;
+        if n1 != n2 || buf1[..n1] != buf2[..n2] {
+            return Ok(false);
+        }
+        if n1 == 0 {
+            return Ok(true);
+        }
+    }
+}
+
+fn read_full(reader: &mut impl std::io::Read, buf: &mut [u8]) -> Result<usize> {
+    let mut total = 0usize;
+    while total < buf.len() {
+        let read = reader.read(&mut buf[total..])?;
+        if read == 0 {
+            break;
+        }
+        total += read;
+    }
+    Ok(total)
 }
 
 const fn read_u16(bytes: &[u8], offset: usize) -> u16 {

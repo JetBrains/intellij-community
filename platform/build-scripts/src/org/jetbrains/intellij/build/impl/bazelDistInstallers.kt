@@ -33,6 +33,7 @@ import org.jetbrains.jps.model.library.JpsLibrary
 import tools.jackson.jr.ob.JSON
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 
 /**
  * The system property with the `$(rlocationpath)` of the manifest of the inputs, see [readBazelDistInstallerInputs] and
@@ -64,6 +65,8 @@ class BazelDistExport(
   @JvmField val linuxArchive: Path? = null,
   @JvmField val windowsZip: Path? = null,
   @JvmField val windowsZipWithoutRuntime: Path? = null,
+  @JvmField val windowsExe: Path? = null,
+  @JvmField val windowsUninstaller: Path? = null,
   @JvmField val macZip: Path? = null,
   @JvmField val macZipWithoutRuntime: Path? = null,
 )
@@ -141,6 +144,8 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
       linuxArchive = if (os == OsFamily.LINUX) resolve(required(export, "linuxArchive", owner)) else null,
       windowsZip = optional(export, "windowsZip")?.let(resolve),
       windowsZipWithoutRuntime = optional(export, "windowsZipWithoutRuntime")?.let(resolve),
+      windowsExe = optional(export, "windowsExe")?.let(resolve),
+      windowsUninstaller = optional(export, "windowsUninstaller")?.let(resolve),
       macZip = optional(export, "macZip")?.let(resolve),
       macZipWithoutRuntime = optional(export, "macZipWithoutRuntime")?.let(resolve),
     )
@@ -170,13 +175,50 @@ internal fun bazelExportHome(export: BazelDistExport): Path {
 
 /**
  * Whether [export] still requires a writable staged home on disk before OS artifact assembly.
- * Linux `.tar.gz` and macOS `.mac.zip` (when provided by Bazel) are built directly in Bazel without staging.
+ * Linux `.tar.gz`, macOS `.mac.zip`, and Windows `.win.zip` + `.exe` (when provided by Bazel) need no staging.
  */
-internal fun needsStagedHome(export: BazelDistExport): Boolean {
+internal fun needsStagedHome(export: BazelDistExport, skipWindowsExeInstaller: Boolean = false): Boolean {
   return when (export.os) {
     OsFamily.LINUX -> false
     OsFamily.MACOS -> export.macZip == null
+    OsFamily.WINDOWS -> export.windowsZip == null || (!skipWindowsExeInstaller && export.windowsExe == null)
     else -> true
+  }
+}
+
+/**
+ * Copies [export] into [targetDir] using hard links where possible, skipping Bazel dev-only root metadata files
+ * (`core-classpath.txt`, `fingerprint.txt`) so integrity manifests match the packaged installer contents.
+ */
+internal fun copyExportWithoutDevMetadata(export: Path, targetDir: Path) {
+  val skippedRootFiles = setOf("core-classpath.txt", "fingerprint.txt")
+  Files.walk(export).use { stream ->
+    for (source in stream) {
+      if (source == export) continue
+      val relative = export.relativize(source)
+      if (relative.nameCount == 1 && relative.toString() in skippedRootFiles) {
+        continue
+      }
+      val destination = targetDir.resolve(relative)
+      when {
+        Files.isSymbolicLink(source) -> {
+          Files.createDirectories(destination.parent)
+          Files.createSymbolicLink(destination, Files.readSymbolicLink(source))
+        }
+        Files.isDirectory(source) -> {
+          Files.createDirectories(destination)
+        }
+        else -> {
+          Files.createDirectories(destination.parent)
+          try {
+            Files.createLink(destination, source)
+          }
+          catch (_: Exception) {
+            Files.copy(source, destination, StandardCopyOption.COPY_ATTRIBUTES)
+          }
+        }
+      }
+    }
   }
 }
 
@@ -269,11 +311,12 @@ private fun prepareExports(inputs: BazelDistInstallerInputs, context: BuildConte
     "The build targets ${missing.joinToString { bazelDistPlatform(it.os, it.arch) }}, and no Bazel distribution export is given for it"
   }
 
+  val skipWindowsExeInstaller = context.isStepSkipped(BuildOptions.WINDOWS_EXE_INSTALLER_STEP)
   return spanBuilder("stage the homes of the Bazel distribution exports").use {
     taskScope {
       val tasks = exports.map { export ->
         fork("prepare ${bazelDistPlatform(export.os, export.arch)}") {
-          val stagedHome = if (needsStagedHome(export)) {
+          val stagedHome = if (needsStagedHome(export, skipWindowsExeInstaller = skipWindowsExeInstaller)) {
             val dir = getOsAndArchSpecificDistDirectory(osFamily = export.os, arch = export.arch, libc = export.libc, context = context)
             NioFiles.deleteRecursively(dir)
             runProcess(
@@ -450,6 +493,17 @@ private fun buildArtifactsFromExports(context: BuildContext, exports: List<Prepa
                 export = prepared.exportHome,
                 arch = prepared.arch,
                 productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime,
+              )
+            }
+            builder is WindowsDistributionBuilder && prepared.stagedHome == null -> {
+              builder.publishBazelArtifacts(
+                export = prepared.exportHome,
+                arch = prepared.arch,
+                productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime,
+                bazelZip = checkNotNull(prepared.export.windowsZip) { "The Windows export $prepared has no windowsZip" },
+                bazelZipWithoutRuntime = prepared.export.windowsZipWithoutRuntime,
+                bazelExe = prepared.export.windowsExe,
+                bazelUninstaller = prepared.export.windowsUninstaller,
               )
             }
             builder is WindowsDistributionBuilder -> {

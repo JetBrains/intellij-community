@@ -74,6 +74,30 @@ class BazelDistInstallersTest {
       macZip = tempDir.resolve("mac.zip"),
     ))).isFalse()
     assertThat(needsStagedHome(windowsExport)).isTrue()
+    val windowsWithZip = BazelDistExport(
+      os = OsFamily.WINDOWS,
+      arch = JvmArchitecture.x64,
+      libc = org.jetbrains.intellij.build.WindowsLibcImpl.DEFAULT,
+      export = tempDir.resolve("win.dist"),
+      layout = tempDir.resolve("win.json"),
+      content = tempDir.resolve("win-content.json"),
+      productInfoWithoutRuntime = tempDir.resolve("win-pi.json"),
+      windowsZip = tempDir.resolve("win.zip"),
+    )
+    assertThat(needsStagedHome(windowsWithZip)).isTrue()
+    assertThat(needsStagedHome(windowsWithZip, skipWindowsExeInstaller = true)).isFalse()
+    assertThat(needsStagedHome(BazelDistExport(
+      os = OsFamily.WINDOWS,
+      arch = JvmArchitecture.x64,
+      libc = org.jetbrains.intellij.build.WindowsLibcImpl.DEFAULT,
+      export = tempDir.resolve("win.dist"),
+      layout = tempDir.resolve("win.json"),
+      content = tempDir.resolve("win-content.json"),
+      productInfoWithoutRuntime = tempDir.resolve("win-pi.json"),
+      windowsZip = tempDir.resolve("win.zip"),
+      windowsExe = tempDir.resolve("win.exe"),
+      windowsUninstaller = tempDir.resolve("Uninstall.exe"),
+    ))).isFalse()
   }
 
   @Test
@@ -177,6 +201,7 @@ class BazelDistInstallersTest {
     runfiles.resolve("_main/build/light_installer_launch_darwin_aarch64.metadata/Contents").createDirectories()
     runfiles.resolve("_main/build/light_installer_launch_darwin_aarch64.metadata/Contents/local-layout.json").writeText("{}")
     runfiles.resolve("_main/build/light_installer_launch_linux_x64.metadata").createDirectories()
+    runfiles.resolve("_main/build/light_installer_launch_windows_x64.metadata").createDirectories()
     val manifest = tempDir.resolve("inputs.json")
     manifest.writeText("""
       {
@@ -184,7 +209,8 @@ class BazelDistInstallersTest {
         "artifacts": "_main/build/light_installer_artifacts",
         "exports": [
           {"platform": "darwin_aarch64", "export": "_main/build/darwin.dist", "launch": "_main/build/light_installer_launch_darwin_aarch64.metadata", "content": "_main/build/darwin.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macZip": "_main/build/darwin.mac.zip"},
-          {"platform": "linux_x64", "export": "_main/build/linux.dist", "launch": "_main/build/light_installer_launch_linux_x64.metadata", "content": "_main/build/linux.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz"}
+          {"platform": "linux_x64", "export": "_main/build/linux.dist", "launch": "_main/build/light_installer_launch_linux_x64.metadata", "content": "_main/build/linux.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz"},
+          {"platform": "windows_x64", "export": "_main/build/win.dist", "launch": "_main/build/light_installer_launch_windows_x64.metadata", "content": "_main/build/win.json", "productInfoWithoutRuntime": "_main/build/win-product-info.json", "windowsZip": "_main/build/win.zip", "windowsExe": "_main/build/win.exe", "windowsUninstaller": "_main/build/win.Uninstall.exe"}
         ],
         "publishedPlugins": "_main/build/light_installer_published_plugins"
       }
@@ -192,14 +218,17 @@ class BazelDistInstallersTest {
 
     val inputs = readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) }
 
-    assertThat(inputs.exports.map { bazelDistPlatform(it.os, it.arch) }).containsExactly("darwin_aarch64", "linux_x64")
-    val (mac, linux) = inputs.exports
+    assertThat(inputs.exports.map { bazelDistPlatform(it.os, it.arch) }).containsExactly("windows_x64", "darwin_aarch64", "linux_x64")
+    val (win, mac, linux) = inputs.exports
     assertThat(mac.layout).isEqualTo(runfiles.resolve("_main/build/light_installer_launch_darwin_aarch64.metadata/Contents/local-layout.json"))
     assertThat(mac.linuxArchive).isNull()
     assertThat(mac.macZip).isEqualTo(runfiles.resolve("_main/build/darwin.mac.zip"))
     assertThat(mac.productInfoWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/darwin-product-info.json"))
     assertThat(linux.layout).isEqualTo(runfiles.resolve("_main/build/light_installer_launch_linux_x64.metadata/local-layout.json"))
     assertThat(linux.linuxArchive).isEqualTo(runfiles.resolve("_main/build/linux.tar.gz"))
+    assertThat(win.windowsZip).isEqualTo(runfiles.resolve("_main/build/win.zip"))
+    assertThat(win.windowsExe).isEqualTo(runfiles.resolve("_main/build/win.exe"))
+    assertThat(win.windowsUninstaller).isEqualTo(runfiles.resolve("_main/build/win.Uninstall.exe"))
     assertThat(inputs.distTool).isEqualTo(runfiles.resolve("_main/build/dist-tools/bins/dist/dist_opt"))
     assertThat(inputs.artifacts).isEqualTo(runfiles.resolve("_main/build/light_installer_artifacts"))
     assertThat(inputs.publishedPlugins).isEqualTo(runfiles.resolve("_main/build/light_installer_published_plugins"))
