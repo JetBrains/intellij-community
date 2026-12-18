@@ -15,12 +15,9 @@ import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.impl.ToolbarComboButton
 import com.intellij.openapi.wm.impl.ToolbarSplitButton
 import com.intellij.openapi.wm.impl.customFrameDecorations.header.toolbar.ToolbarFrameHeader
+import com.intellij.openapi.wm.impl.installItemsFocusTraversal
 import com.intellij.util.ui.UIUtil
-import com.intellij.util.ui.table.ComponentsListFocusTraversalPolicy
-import java.awt.AWTKeyStroke
 import java.awt.Component
-import java.awt.Container
-import java.awt.FocusTraversalPolicy
 import java.awt.KeyboardFocusManager
 import java.awt.event.ContainerAdapter
 import java.awt.event.ContainerEvent
@@ -42,7 +39,7 @@ internal class MainToolbarFocusSupport(
   private var restoreFocusTargetRef: WeakReference<Component>? = null
 
   fun install() {
-    installHeaderToolbarFocusTraversalPolicy(toolbar, MainToolbarFocusTraversalPolicy())
+    installItemsFocusTraversal(toolbar, ::getFocusableAndEnabledItems) { getToolbarFrameHeader()?.getMenuButtonFocusTarget() }
     DumbAwareAction.create { restoreFocusToPreviousComponent() }
       .registerCustomShortcutSet(KeyEvent.VK_ESCAPE, 0, toolbar)
   }
@@ -217,36 +214,6 @@ internal class MainToolbarFocusSupport(
 
   private fun getToolbarFrameHeader(): ToolbarFrameHeader? =
     SwingUtilities.getAncestorOfClass(ToolbarFrameHeader::class.java, toolbar) as? ToolbarFrameHeader
-
-  private inner class MainToolbarFocusTraversalPolicy : ComponentsListFocusTraversalPolicy(true) {
-    override fun getOrderedComponents(): List<Component> = getFocusableAndEnabledItems()
-
-    override fun getComponentAfter(aContainer: Container, aComponent: Component): Component? =
-      super.getComponentAfter(aContainer, aComponent)
-      ?: getToolbarFrameHeader()?.getMenuButtonFocusTarget()
-      ?: getFirstComponent(aContainer)
-
-    override fun getComponentBefore(aContainer: Container, aComponent: Component): Component? =
-      super.getComponentBefore(aContainer, aComponent)
-      ?: getToolbarFrameHeader()?.getMenuButtonFocusTarget()
-      ?: getLastComponent(aContainer)
-
-    // Prevents from being focused automatically
-    override fun getDefaultComponent(aContainer: Container): Component? = null
-  }
-}
-
-internal fun installHeaderToolbarFocusTraversalPolicy(container: Container, policy: FocusTraversalPolicy) {
-  container.isFocusCycleRoot = true
-  container.isFocusTraversalPolicyProvider = true
-  container.focusTraversalPolicy = policy
-  val kfm = KeyboardFocusManager.getCurrentKeyboardFocusManager()
-  container.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS,
-                                  kfm.getDefaultFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS) +
-                                  AWTKeyStroke.getAWTKeyStroke(KeyEvent.VK_RIGHT, 0))
-  container.setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS,
-                                  kfm.getDefaultFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS) +
-                                  AWTKeyStroke.getAWTKeyStroke(KeyEvent.VK_LEFT, 0))
 }
 
 private fun mainToolbarComponents(component: Component): Iterable<Component> =

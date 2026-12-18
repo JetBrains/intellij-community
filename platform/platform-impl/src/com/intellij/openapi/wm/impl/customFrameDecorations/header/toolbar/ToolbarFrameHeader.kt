@@ -28,7 +28,7 @@ import com.intellij.openapi.wm.impl.headertoolbar.MainToolbarSlot
 import com.intellij.openapi.wm.impl.headertoolbar.ToolbarWidthCalculationEvent
 import com.intellij.openapi.wm.impl.headertoolbar.ToolbarWidthCalculationListener
 import com.intellij.openapi.wm.impl.headertoolbar.computeMainActionGroups
-import com.intellij.openapi.wm.impl.headertoolbar.installHeaderToolbarFocusTraversalPolicy
+import com.intellij.openapi.wm.impl.installArrowKeysFocusTraversal
 import com.intellij.platform.ide.menu.IdeJMenuBar
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.ScreenUtil
@@ -467,7 +467,7 @@ internal class ToolbarFrameHeader(
       add(mainMenuWithButton, gb.next().fillCellVertically().weighty(1.0))
       add(toolbarPlaceholder, gb.next().weightx(1.0).fillCell())
       isVisible = ShowMode.getCurrent() != ShowMode.MENU
-      installHeaderToolbarFocusTraversalPolicy(this, ToolbarFrameHeaderFocusTraversalPolicy())
+      installArrowKeysFocusTraversal(this, ToolbarFrameHeaderFocusTraversalPolicy())
     }
 
     val result = NonOpaquePanel(CardLayout()).apply {

@@ -69,6 +69,7 @@ import com.intellij.openapi.wm.WidgetPresentationDataContext
 import com.intellij.openapi.wm.WidgetPresentationFactory
 import com.intellij.openapi.wm.ex.ProgressIndicatorEx
 import com.intellij.openapi.wm.ex.StatusBarEx
+import com.intellij.openapi.wm.impl.installItemsFocusTraversal
 import com.intellij.openapi.wm.impl.status.TextPanel.WithIconAndArrows
 import com.intellij.openapi.wm.impl.status.widget.StatusBarWidgetSettings
 import com.intellij.openapi.wm.impl.status.widget.StatusBarWidgetsActionGroup
@@ -114,7 +115,6 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.StartupUiUtil
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.accessibility.AccessibleContextDelegate
-import com.intellij.util.ui.table.ComponentsListFocusTraversalPolicy
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -149,7 +149,6 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.Nls
 import java.awt.AWTEvent
-import java.awt.AWTKeyStroke
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Component
@@ -713,16 +712,7 @@ open class IdeStatusBarImpl @Internal constructor(
       }
     }, coroutineScope)
 
-    isFocusCycleRoot = true
-    isFocusTraversalPolicyProvider = true
-    focusTraversalPolicy = StatusBarFocusTraversalPolicy()
-    val kfm = KeyboardFocusManager.getCurrentKeyboardFocusManager()
-    setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS,
-                          kfm.getDefaultFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS) +
-                          AWTKeyStroke.getAWTKeyStroke(KeyEvent.VK_RIGHT, 0))
-    setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS,
-                          kfm.getDefaultFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS) +
-                          AWTKeyStroke.getAWTKeyStroke(KeyEvent.VK_LEFT, 0))
+    installItemsFocusTraversal(this, ::getFocusableAndEnabledWidgets)
     DumbAwareAction.create { restoreFocusToPreviousComponent() }
       .registerCustomShortcutSet(KeyEvent.VK_ESCAPE, 0, this)
   }
@@ -1621,18 +1611,6 @@ open class IdeStatusBarImpl @Internal constructor(
 
   private fun fireWidgetRemoved(id: String) {
     listeners.multicaster.widgetRemoved(id)
-  }
-
-  private inner class StatusBarFocusTraversalPolicy : ComponentsListFocusTraversalPolicy(true) {
-    override fun getOrderedComponents(): List<Component> = getFocusableAndEnabledWidgets()
-
-    override fun getComponentAfter(aContainer: Container, aComponent: Component): Component? =
-      super.getComponentAfter(aContainer, aComponent) ?: getFirstComponent(aContainer)
-
-    override fun getComponentBefore(aContainer: Container, aComponent: Component): Component? =
-      super.getComponentBefore(aContainer, aComponent) ?: getLastComponent(aContainer)
-
-    override fun getDefaultComponent(aContainer: Container): Component? = null
   }
 
   private fun registerCloneTasks() {
