@@ -9,6 +9,9 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail, ensure};
 use helpplugin::{HelpPluginForProduct, read_product_name, write_help_plugin_for_product};
+use homearchive::linux_archive::{DirectoryTarGz, write_directory_tar_gz};
+use homearchive::zip_archive::{DirectoryZipOptions, write_directory_zip};
+use javaglob::JavaGlob;
 use nativesign::overlay::{self, Input};
 use nativesign::signing::{KindFilter, SignPolicy, Signing};
 use pluginrepo::blockmap;
@@ -375,4 +378,45 @@ fn slash_relative_path(dir: &Path, path: &Path) -> Result<String> {
         dir.display()
     );
     Ok(parts.join("/"))
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ArchiveSummary {
+    pub(crate) out: String,
+    pub(crate) entries: usize,
+}
+
+pub(crate) fn write_tar_gz(dirs: &[PathBuf], root: &str, executable_globs: &[String], mtime: u64, out: &Path) -> Result<ArchiveSummary> {
+    let globs: Vec<JavaGlob> = executable_globs
+        .iter()
+        .map(|pattern| JavaGlob::compile(pattern))
+        .collect::<Result<_>>()?;
+    let is_executable = |rel_path: &str| globs.iter().any(|glob| glob.matches(rel_path));
+    let entries = write_directory_tar_gz(&DirectoryTarGz {
+        dirs,
+        root,
+        is_executable: &is_executable,
+        mtime,
+        out,
+    })?;
+    Ok(ArchiveSummary {
+        out: out.display().to_string(),
+        entries,
+    })
+}
+
+pub(crate) fn write_zip_dir(dirs: &[PathBuf], root: &str, store: bool, mtime: u64, out: &Path) -> Result<ArchiveSummary> {
+    let compression_level = if store { 0 } else { 6 };
+    let entries = write_directory_zip(&DirectoryZipOptions {
+        dirs,
+        root,
+        mtime,
+        compression_level,
+        out,
+    })?;
+    Ok(ArchiveSummary {
+        out: out.display().to_string(),
+        entries,
+    })
 }

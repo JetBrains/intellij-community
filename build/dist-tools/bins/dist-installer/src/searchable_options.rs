@@ -1,11 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! Injects searchable options into the jars of an IDE distribution, writing a replacement tree for `intellij_components_dist`.
+//! Injects searchable options into the jars of an IDE distribution or a JPS plugin distribution.
 //!
-//! Matches `SearchableOptionsInjectorMain.kt` and `SearchableOptionsInjector.kt`: reads `content.json` from `--options`,
-//! the runtime module repository layout from `--layout`, resolves jars from either `--home` (a composed export) or
-//! `--home-spec` (a local launch's `local-layout.json` and runfile maps), copies any `--base` trees (such as ZKM
-//! outputs) into `--out`, and rewrites each target jar in parallel with `jarpack::Writer` (generating a fresh `__index__`).
+//! Supports two modes:
+//! - Bazel export mode (`--options`, `--layout`, `--application-info-module`, `--home`|`--home-spec`, `--out`):
+//!   reads `content.json` from `--options` and the runtime module repository layout from `--layout`, copies any
+//!   `--base` trees into `--out`, and writes each updated jar into `--out`.
+//! - JPS spec mode (`--spec`): reads a JSON array of `{ "jar": "<path>", "entries": [{ "name": "...", "file": "..." }] }`
+//!   and rewrites each target jar in place with `jarpack::Writer` (generating a fresh `__index__`).
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
@@ -41,6 +43,26 @@ pub(crate) struct OutputReport {
     pub(crate) out: String,
     #[serde(rename = "injectedJars")]
     pub(crate) injected_jars: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct SpecOutputReport {
+    #[serde(rename = "injectedJars")]
+    pub(crate) injected_jars: usize,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SpecInjection {
+    jar: PathBuf,
+    entries: Vec<SpecEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SpecEntry {
+    name: String,
+    file: PathBuf,
 }
 
 #[derive(Debug, Deserialize)]
@@ -187,12 +209,45 @@ pub(crate) fn run(request: &Request) -> Result<OutputReport> {
         .collect::<Result<_>>()?;
 
     let injected_jars = jobs.len();
-    jobs.par_iter()
-        .try_for_each(|(_, source, target, entries)| inject_into_jar(source, target, &request.options, entries))?;
+    jobs.par_iter().try_for_each(|(_, source, target, entries)| {
+        let pairs: Vec<(&str, PathBuf)> = entries.iter().map(|name| (name.as_str(), request.options.join(name))).collect();
+        inject_entries_into_jar(source, target, &pairs)
+    })?;
 
     Ok(OutputReport {
         out: request.out.display().to_string(),
         injected_jars,
+    })
+}
+
+pub(crate) fn run_spec(spec_file: &Path) -> Result<SpecOutputReport> {
+    let text = fs::read_to_string(spec_file).with_context(|| format!("cannot read {}", spec_file.display()))?;
+    let injections: Vec<SpecInjection> =
+        serde_json::from_str(&text).with_context(|| format!("{} is not a searchable options spec", spec_file.display()))?;
+
+    let mut seen_jars: HashSet<&Path> = HashSet::new();
+    let mut active: Vec<&SpecInjection> = Vec::new();
+    for injection in &injections {
+        if injection.entries.is_empty() {
+            continue;
+        }
+        if !seen_jars.insert(injection.jar.as_path()) {
+            bail!("{} lists jar '{}' more than once", spec_file.display(), injection.jar.display());
+        }
+        active.push(injection);
+    }
+
+    active.par_iter().try_for_each(|injection| {
+        let pairs: Vec<(&str, PathBuf)> = injection
+            .entries
+            .iter()
+            .map(|entry| (entry.name.as_str(), entry.file.clone()))
+            .collect();
+        inject_entries_into_jar(&injection.jar, &injection.jar, &pairs)
+    })?;
+
+    Ok(SpecOutputReport {
+        injected_jars: active.len(),
     })
 }
 
@@ -311,14 +366,16 @@ fn copy_base_tree(base: &Path, out: &Path) -> Result<()> {
     Ok(())
 }
 
-fn inject_into_jar(source: &Path, target: &Path, options_dir: &Path, entries: &[String]) -> Result<()> {
+fn inject_entries_into_jar(source: &Path, target: &Path, entries: &[(&str, PathBuf)]) -> Result<()> {
     if entries.is_empty() {
         return Ok(());
     }
-    if let Some(parent) = target.parent() {
+    if let Some(parent) = target.parent()
+        && !parent.as_os_str().is_empty()
+    {
         fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
     }
-    let entry_names: HashSet<&str> = entries.iter().map(String::as_str).collect();
+    let entry_names: HashSet<&str> = entries.iter().map(|(name, _)| *name).collect();
     let jar = Jar::open(source).with_context(|| format!("cannot open {}", source.display()))?;
 
     let temp_target = if source == target {
@@ -345,12 +402,11 @@ fn inject_into_jar(source: &Path, target: &Path, options_dir: &Path, entries: &[
             .add(entry.name, &data, entry.crc, true)
             .with_context(|| format!("cannot copy '{}' into {}", entry.name, target.display()))?;
     }
-    for file_name in entries {
-        let option_path = options_dir.join(file_name);
-        let bytes = fs::read(&option_path).with_context(|| format!("cannot read {}", option_path.display()))?;
+    for (entry_name, option_path) in entries {
+        let bytes = fs::read(option_path).with_context(|| format!("cannot read {}", option_path.display()))?;
         writer
-            .add(file_name, &bytes, crc32fast::hash(&bytes), true)
-            .with_context(|| format!("cannot add '{file_name}' into {}", target.display()))?;
+            .add(entry_name, &bytes, crc32fast::hash(&bytes), true)
+            .with_context(|| format!("cannot add '{entry_name}' into {}", target.display()))?;
     }
     writer.close().with_context(|| format!("cannot finish {}", write_path.display()))?;
     drop(jar);

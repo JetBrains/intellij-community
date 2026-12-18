@@ -20,9 +20,10 @@ use anyhow::{Context as _, Result, bail};
 use component::layout::read_layout;
 use flate2::read::GzDecoder;
 use tar::{Archive, Builder, EntryType, Header};
+use walkdir::WalkDir;
 
 use crate::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home};
-use crate::join_slash;
+use crate::{join_slash, relative_slash};
 use gzip::ParallelGzWriter;
 
 mod gzip;
@@ -105,6 +106,133 @@ pub fn write_linux_archive(archive: &LinuxArchive<'_>) -> Result<()> {
     let encoder = builder.into_inner().context("cannot finish the archive")?;
     let mut writer = encoder.finish().context("cannot finish the gzip stream")?;
     writer.flush().with_context(|| format!("cannot write {}", archive.out.display()))
+}
+
+/// The inputs of a directory-based `.tar.gz` archive without `local-layout.json`.
+pub struct DirectoryTarGz<'a> {
+    /// Source directories to pack, in order.
+    pub dirs: &'a [PathBuf],
+    /// The name of the root directory of the archive (one path element).
+    pub root: &'a str,
+    /// Predicate returning `true` for slash-separated relative paths that must be executable (`0o755`).
+    pub is_executable: &'a dyn Fn(&str) -> bool,
+    /// The modification time of each entry, in seconds since the epoch.
+    pub mtime: u64,
+    /// The `.tar.gz` file to write.
+    pub out: &'a Path,
+}
+
+#[derive(Debug, Clone)]
+enum DirectoryEntry {
+    Directory,
+    File { source: PathBuf, mode: u32 },
+    Link(String),
+}
+
+/// Writes a deterministic `.tar.gz` archive from one or more source directories under `archive.root`.
+///
+/// Preserves POSIX owner-execute bits on Unix hosts and additionally marks every file accepted by `archive.is_executable`
+/// as `0o755`. Returns the number of entries written below the root directory.
+pub fn write_directory_tar_gz(archive: &DirectoryTarGz<'_>) -> Result<usize> {
+    let root = archive.root.trim_end_matches('/');
+    if root.is_empty() || root == "." || root == ".." || root.contains(['/', '\\']) {
+        bail!("the root directory '{}' of the archive is not one path element", archive.root);
+    }
+    if archive.dirs.is_empty() {
+        bail!("at least one --dir is required");
+    }
+
+    let mut entries: BTreeMap<String, DirectoryEntry> = BTreeMap::new();
+    for dir in archive.dirs {
+        if !dir.is_dir() {
+            bail!("{} is not a directory", dir.display());
+        }
+        for item in WalkDir::new(dir).min_depth(1).follow_links(false) {
+            let item = item.with_context(|| format!("cannot walk {}", dir.display()))?;
+            let path = item.path();
+            let relative = path
+                .strip_prefix(dir)
+                .with_context(|| format!("cannot relativize {}", path.display()))?;
+            let rel_slash = relative_slash(relative)?;
+            let file_type = item.file_type();
+            let entry = if file_type.is_symlink() {
+                let target = fs::read_link(path).with_context(|| format!("cannot read link {}", path.display()))?;
+                let target_str = target
+                    .to_str()
+                    .with_context(|| format!("link target of {} is not UTF-8", path.display()))?
+                    .replace('\\', "/");
+                DirectoryEntry::Link(target_str)
+            } else if file_type.is_dir() {
+                DirectoryEntry::Directory
+            } else if file_type.is_file() {
+                let meta = item.metadata().with_context(|| format!("cannot stat {}", path.display()))?;
+                let executable = is_owner_executable(&meta) || (archive.is_executable)(&rel_slash);
+                let mode = if executable { 0o755 } else { 0o644 };
+                DirectoryEntry::File {
+                    source: path.to_path_buf(),
+                    mode,
+                }
+            } else {
+                bail!("unsupported file type at {}", path.display());
+            };
+            entries.insert(rel_slash, entry);
+        }
+    }
+
+    if let Some(parent) = archive.out.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
+    }
+    let output = File::create(archive.out).with_context(|| format!("cannot create {}", archive.out.display()))?;
+    let encoder = ParallelGzWriter::new(BufWriter::new(output), COMPRESSION_THREADS).context("cannot start the compression")?;
+    let mut builder = Builder::new(encoder);
+    let mtime = archive.mtime;
+    append(
+        &mut builder,
+        &format!("{root}/"),
+        EntryType::Directory,
+        ROOT_MODE,
+        mtime,
+        None,
+        None,
+    )?;
+    let count = entries.len();
+    for (rel_path, entry) in entries {
+        let name = format!("{root}/{rel_path}");
+        match entry {
+            DirectoryEntry::Directory => append(
+                &mut builder,
+                &format!("{name}/"),
+                EntryType::Directory,
+                ROOT_MODE,
+                mtime,
+                None,
+                None,
+            )?,
+            DirectoryEntry::Link(target) => append(&mut builder, &name, EntryType::Symlink, LINK_MODE, mtime, Some(&target), None)?,
+            DirectoryEntry::File { source, mode } => {
+                let file = File::open(&source).with_context(|| format!("cannot read {}", source.display()))?;
+                append(&mut builder, &name, EntryType::Regular, mode, mtime, None, Some(file))
+                    .with_context(|| format!("cannot pack {}", source.display()))?;
+            }
+        }
+    }
+    let encoder = builder.into_inner().context("cannot finish the archive")?;
+    let mut writer = encoder.finish().context("cannot finish the gzip stream")?;
+    writer.flush().with_context(|| format!("cannot write {}", archive.out.display()))?;
+    Ok(count)
+}
+
+#[cfg(unix)]
+fn is_owner_executable(meta: &fs::Metadata) -> bool {
+    use std::os::unix::fs::PermissionsExt as _;
+    meta.permissions().mode() & 0o100 != 0
+}
+
+#[cfg(not(unix))]
+const fn is_owner_executable(_meta: &fs::Metadata) -> bool {
+    false
 }
 
 /// The home in the export root `export` and the entries of its archive below the root, in archive order. The function

@@ -12,7 +12,6 @@ use testkit::native::pe;
 #[cfg(unix)]
 use testkit::native::{MH_DYLIB, MachOSignature, mac_signature, mach_o, windows_signature};
 use testkit::{TempDir, write_file};
-#[cfg(unix)]
 use zip::CompressionMethod;
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
@@ -1140,4 +1139,104 @@ fn keymap_plugins_writes_six_archives_and_json_report() {
     assert_eq!(stderr, "");
     assert_eq!(report["ok"], Value::Bool(false));
     assert!(report["error"].as_str().unwrap().contains("has no dot"));
+}
+
+#[test]
+fn tar_gz_and_zip_dir_pack_directories_deterministically_and_report_json() {
+    let temporary = TempDir::new();
+    let dir_a = temporary.path().join("dir-a");
+    let dir_b = temporary.path().join("dir-b");
+    write_file(dir_a.join("bin/idea.sh"), "#!/bin/sh\necho hi\n");
+    write_file(dir_a.join("lib/app.txt"), "hello world ".repeat(100));
+    write_file(dir_b.join("product-info.json"), r#"{"name":"Demo"}"#);
+
+    let tar_first = temporary.path().join("out-1.tar.gz");
+    let tar_second = temporary.path().join("out-2.tar.gz");
+    for tar_out in [&tar_first, &tar_second] {
+        let (code, report, stderr) = run_json(&[
+            "tar-gz".to_owned(),
+            format!("--out={}", tar_out.display()),
+            "--root=demo-271".to_owned(),
+            format!("--dir={}", dir_a.display()),
+            format!("--dir={}", dir_b.display()),
+            "--exec-glob=bin/*.sh".to_owned(),
+            "--mtime=1700000000".to_owned(),
+            "--format=json".to_owned(),
+        ]);
+        assert_eq!(code, 0, "stderr={stderr}, report={report}");
+        assert_eq!(stderr, "");
+        assert_eq!(report["ok"], Value::Bool(true));
+        assert_eq!(report["command"], Value::String("tar-gz".to_owned()));
+        assert_eq!(report["entries"], serde_json::json!(5));
+    }
+    assert_eq!(fs::read(&tar_first).unwrap(), fs::read(&tar_second).unwrap());
+
+    let zip_deflate = temporary.path().join("out-deflate.zip");
+    let (code, report, stderr) = run_json(&[
+        "zip-dir".to_owned(),
+        format!("--out={}", zip_deflate.display()),
+        "--root=demo".to_owned(),
+        format!("--dir={}", dir_a.display()),
+        format!("--dir={}", dir_b.display()),
+        "--mtime=1700000000".to_owned(),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 0, "stderr={stderr}, report={report}");
+    assert_eq!(stderr, "");
+    assert_eq!(report["ok"], Value::Bool(true));
+    assert_eq!(report["command"], Value::String("zip-dir".to_owned()));
+    assert_eq!(report["entries"], serde_json::json!(3));
+    let mut deflate_zip = ZipArchive::new(File::open(&zip_deflate).unwrap()).unwrap();
+    assert_eq!(
+        deflate_zip.by_name("demo/lib/app.txt").unwrap().compression(),
+        CompressionMethod::Deflated
+    );
+
+    let zip_store = temporary.path().join("out-store.zip");
+    let (code, report, stderr) = run_json(&[
+        "zip-dir".to_owned(),
+        format!("--out={}", zip_store.display()),
+        format!("--dir={}", dir_a.display()),
+        "--store".to_owned(),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 0, "stderr={stderr}, report={report}");
+    assert_eq!(report["ok"], Value::Bool(true));
+    let mut store_zip = ZipArchive::new(File::open(&zip_store).unwrap()).unwrap();
+    assert_eq!(store_zip.by_name("lib/app.txt").unwrap().compression(), CompressionMethod::Stored);
+}
+
+#[test]
+fn searchable_options_spec_cli_injects_and_refuses_mixed_flags() {
+    let temporary = TempDir::new();
+    let jar = temporary.path().join("plugin.jar");
+    write_jar(&jar, &[("META-INF/plugin.xml", b"<idea-plugin/>")]);
+    let opt = temporary.path().join("p-test-searchableOptions.json");
+    write_file(&opt, "{}");
+    let spec = temporary.path().join("spec.json");
+    write_file(
+        &spec,
+        serde_json::json!([{"jar": jar, "entries": [{"name": "p-test-searchableOptions.json", "file": opt}]}]).to_string(),
+    );
+
+    let (code, report, stderr) = run_json(&[
+        "searchable-options".to_owned(),
+        format!("--spec={}", spec.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 0, "stderr={stderr}, report={report}");
+    assert_eq!(stderr, "");
+    assert_eq!(report["ok"], Value::Bool(true));
+    assert_eq!(report["injectedJars"], serde_json::json!(1));
+
+    let (code, report, stderr) = run_json(&[
+        "searchable-options".to_owned(),
+        format!("--spec={}", spec.display()),
+        format!("--options={}", temporary.path().display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 1);
+    assert_eq!(stderr, "");
+    assert_eq!(report["ok"], Value::Bool(false));
+    assert!(report["error"].as_str().unwrap().contains("--spec cannot be combined"));
 }

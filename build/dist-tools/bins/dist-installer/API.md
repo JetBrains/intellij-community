@@ -41,6 +41,11 @@ This tool runs installer validation checks and self-contained distribution primi
     safe. When `--out` is a symbolic link, the rename replaces the link with a regular file and leaves the link target
     unchanged.
   - `--overlay=<zip>` refuses a path that resolves to the same file as `--library` or `--candidates`.
+- `searchable-options` injects searchable options JSON files into jars and rebuilds `__index__` via `jarpack`:
+  - Bazel export mode (`--options`, `--layout`, `--application-info-module`, `--home`|`--home-spec`, optional `--base`, `--out`).
+  - JPS spec mode (`--spec=<file>`): reads a JSON array of `{ "jar": "<path>", "entries": [{ "name": "...", "file": "..." }] }` and rewrites each listed jar in place.
+- `tar-gz` packs one or more `--dir=<dir>` directories under `--root=<name>` into a deterministic POSIX `.tar.gz` archive (`--out=<file>`) with `--mtime=<seconds>` and parallel gzip compression. Preserves Unix owner-execute bits and marks files matching `--exec-glob=<glob>` as `0755`.
+- `zip-dir` packs one or more `--dir=<dir>` directories (optionally under `--root=<prefix>`) into a deterministic `.zip` archive (`--out=<file>`) in parallel batches, with optional `--store` (level 0) and `--mtime=<seconds>`.
 - `--out=<file>` is optional on the three check commands. When `--out` is given, the check writes an empty output file
   only after it passes.
 - `--format=text|json` is optional and defaults to `text`. With `--format=json`, the command writes one JSON object to
@@ -83,5 +88,7 @@ legacy Kotlin generator:
 | Empty `--build-number-file`, invalid `ApplicationInfo.xml`, or directory name mismatch with `--expected-directory` | `help-plugin` | The error names the file or mismatched name. |
 | Missing `<keymap>.xml` file or `--build-number` without a dot | `keymap-plugins` | The error names the missing file or invalid build number. |
 | `--overlay` resolving to the same file as `--library` or `--candidates`, signing client failure, or unsigned client output (without `--allow-unsigned`) | `sign-native-jar` | The error names the path or entry and leaves the input untouched. |
+| `--spec` combined with Bazel-mode flags, duplicate jar paths in `--spec`, or an entry already present in a target jar | `searchable-options` | The error names the conflicting option, jar, or entry. |
+| Invalid `--root`, missing or non-directory `--dir`, invalid `--exec-glob`, or non-numeric `--mtime` | `tar-gz`, `zip-dir` | The error names the offending option or path. |
 
 The command does not create its output file when a check fails. Bazel also removes action outputs before it runs the command.

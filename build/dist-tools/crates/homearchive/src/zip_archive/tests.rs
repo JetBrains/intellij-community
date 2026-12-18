@@ -6,7 +6,9 @@ use std::path::Path;
 use component::layout::{CORE_CLASSPATH_FILE, FINGERPRINT_FILE, LOCAL_LAYOUT_VERSION, LocalLayout, LocalLayoutFile};
 use testkit::{TempDir, write_file};
 
-use super::{ZipArchiveOptions, check_zip_archive, mac_zip_root, unix_to_dos_datetime, write_zip_archive};
+use super::{
+    DirectoryZipOptions, ZipArchiveOptions, check_zip_archive, mac_zip_root, unix_to_dos_datetime, write_directory_zip, write_zip_archive,
+};
 
 const PINNED_MTIME: u64 = 1_704_067_200; // 2024-01-01T00:00:00Z
 
@@ -223,4 +225,30 @@ fn zip64_local_header_sets_both_32bit_sizes_to_sentinel_when_only_uncompressed_o
     assert_eq!(u16::from_le_bytes(extra[2..4].try_into().unwrap()), 16);
     assert_eq!(u64::from_le_bytes(extra[4..12].try_into().unwrap()), uncompressed_size);
     assert_eq!(u64::from_le_bytes(extra[12..20].try_into().unwrap()), 4);
+}
+
+#[test]
+fn write_directory_zip_packs_multiple_dirs_and_respects_store_level() {
+    let temp = TempDir::new();
+    let dir_a = temp.path().join("a");
+    let dir_b = temp.path().join("b");
+    write_file(dir_a.join("bin/app.exe"), "payload ".repeat(64));
+    write_file(dir_a.join(".DS_Store"), "junk");
+    write_file(dir_b.join("product-info.json"), "{}");
+
+    let out = temp.path().join("win.zip");
+    let count = write_directory_zip(&DirectoryZipOptions {
+        dirs: &[dir_a, dir_b],
+        root: "",
+        mtime: PINNED_MTIME,
+        compression_level: 0,
+        out: &out,
+    })
+    .unwrap();
+    assert_eq!(count, 2);
+
+    let entries = super::list_zip_entries(&out).unwrap();
+    let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+    assert_eq!(names, vec!["bin/app.exe", "product-info.json"]);
+    assert!(entries.iter().all(|entry| entry.method == super::METHOD_STORED));
 }

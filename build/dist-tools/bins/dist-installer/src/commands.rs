@@ -39,9 +39,13 @@ const USAGE: &str = "usage: dist-installer <command> [options]
                   --sign-client=<exe> --sign-options=<file> --sign-credentials=<file>
                   [--kinds=all|mac|windows] [--allow-unsigned] [--signed-files=<list>] [--format=text|json]
                                                   sign unsigned native entries of a jar into an overlay or signed jar
-  searchable-options --options=<dir> --layout=<file> --application-info-module=<module>
-                     (--home=<dir> | --home-spec=<file>) [--base=<dir>]... --out=<dir> [--format=text|json]
-                                                  inject searchable options into distribution jars";
+  searchable-options (--spec=<file> | --options=<dir> --layout=<file> --application-info-module=<module>
+                     (--home=<dir> | --home-spec=<file>) [--base=<dir>]... --out=<dir>) [--format=text|json]
+                                                  inject searchable options into distribution jars
+  tar-gz --out=<file> --root=<name> --dir=<dir>... [--exec-glob=<glob>]... --mtime=<seconds> [--format=text|json]
+                                                  pack directories into a deterministic POSIX .tar.gz archive
+  zip-dir --out=<file> [--root=<prefix>] --dir=<dir>... [--store] [--mtime=<seconds>] [--format=text|json]
+                                                  pack directories into a deterministic .zip archive";
 
 const JUNK_FILES_USAGE: &str = "usage: dist-installer junk-files --dir=<dir> [--out=<file>] [--format=text|json]
 
@@ -140,12 +144,15 @@ Signs unsigned native entries of a jar or candidate zip and writes an overlay zi
   --signed-files=<list>       optional: output text file listing signed entry names
   --format=text|json          optional: output format, default text";
 
-const SEARCHABLE_OPTIONS_USAGE: &str = "usage: dist-installer searchable-options --options=<dir> --layout=<file>
-    --application-info-module=<module> (--home=<dir> | --home-spec=<file>) [--base=<dir>]... --out=<dir>
-    [--format=text|json]
+const SEARCHABLE_OPTIONS_USAGE: &str = "usage:
+  dist-installer searchable-options --spec=<file> [--format=text|json]
+  dist-installer searchable-options --options=<dir> --layout=<file> --application-info-module=<module>
+    (--home=<dir> | --home-spec=<file>) [--base=<dir>]... --out=<dir> [--format=text|json]
 
-Writes the jars of an IDE distribution that receive searchable options into --out, preserving any --base trees.
+Injects searchable options into jars. With --spec, rewrites each listed jar in place. Otherwise writes updated jars
+into --out, preserving any --base trees.
 
+  --spec=<file>                       JSON array of { jar, entries: [{ name, file }] } for in-place injection
   --options=<dir>                     output directory of traverseUI containing content.json
   --layout=<file>                     runtime module repository layout JSON
   --application-info-module=<module>  core plugin module whose jar receives com.intellij options
@@ -154,6 +161,30 @@ Writes the jars of an IDE distribution that receive searchable options into --ou
   --base=<dir>                        optional repeatable replacement tree copied into --out before injection
   --out=<dir>                         output replacement tree directory
   --format=text|json                  optional: output format, default text";
+
+const TAR_GZ_USAGE: &str = "usage: dist-installer tar-gz --out=<file> --root=<name> --dir=<dir>...
+    [--exec-glob=<glob>]... --mtime=<seconds> [--format=text|json]
+
+Packs one or more directories into a deterministic POSIX .tar.gz archive under --root using parallel gzip compression.
+
+  --out=<file>        output .tar.gz archive path
+  --root=<name>       single-segment root directory name inside the archive
+  --dir=<dir>         repeatable: source directory to pack
+  --exec-glob=<glob>  optional repeatable: Java glob pattern (without glob:) for files marked executable (0755)
+  --mtime=<seconds>   modification time of every entry, in seconds since the Unix epoch
+  --format=text|json  optional: output format, default text";
+
+const ZIP_DIR_USAGE: &str = "usage: dist-installer zip-dir --out=<file> [--root=<prefix>] --dir=<dir>...
+    [--store] [--mtime=<seconds>] [--format=text|json]
+
+Packs one or more directories into a deterministic .zip archive in parallel batches.
+
+  --out=<file>        output .zip archive path
+  --root=<prefix>     optional: relative slash-separated root prefix inside the archive
+  --dir=<dir>         repeatable: source directory to pack
+  --store             optional: store entries uncompressed (level 0) instead of deflate
+  --mtime=<seconds>   optional: modification time of every entry in seconds since the Unix epoch, default 0
+  --format=text|json  optional: output format, default text";
 
 /// The exit outcome of one command run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -475,9 +506,10 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
                 writeln!(output, "{SEARCHABLE_OPTIONS_USAGE}")?;
                 return Ok(Outcome::Passed);
             }
-            let options_dir = required(&mut options, "--options", SEARCHABLE_OPTIONS_USAGE)?;
-            let layout = required(&mut options, "--layout", SEARCHABLE_OPTIONS_USAGE)?;
-            let application_info_module = required_string(&mut options, "--application-info-module", SEARCHABLE_OPTIONS_USAGE)?;
+            let spec = optional_path(&mut options, "--spec", SEARCHABLE_OPTIONS_USAGE)?;
+            let options_dir = optional_path(&mut options, "--options", SEARCHABLE_OPTIONS_USAGE)?;
+            let layout = optional_path(&mut options, "--layout", SEARCHABLE_OPTIONS_USAGE)?;
+            let application_info_module = optional_string(&mut options, "--application-info-module", SEARCHABLE_OPTIONS_USAGE)?;
             let home_dir = optional_path(&mut options, "--home", SEARCHABLE_OPTIONS_USAGE)?;
             let home_spec = optional_path(&mut options, "--home-spec", SEARCHABLE_OPTIONS_USAGE)?;
             let bases: Vec<PathBuf> = options
@@ -486,10 +518,38 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
                 .into_iter()
                 .map(PathBuf::from)
                 .collect();
-            let out = required(&mut options, "--out", SEARCHABLE_OPTIONS_USAGE)?;
+            let out = optional_path(&mut options, "--out", SEARCHABLE_OPTIONS_USAGE)?;
             let format = output_format(&mut options, SEARCHABLE_OPTIONS_USAGE)?;
             finish(options, SEARCHABLE_OPTIONS_USAGE)?;
 
+            if let Some(spec_file) = spec {
+                if options_dir.is_some()
+                    || layout.is_some()
+                    || application_info_module.is_some()
+                    || home_dir.is_some()
+                    || home_spec.is_some()
+                    || !bases.is_empty()
+                    || out.is_some()
+                {
+                    bail!(
+                        "--spec cannot be combined with --options, --layout, --application-info-module, --home, --home-spec, --base, or --out\n{SEARCHABLE_OPTIONS_USAGE}"
+                    );
+                }
+                return finish_primitive("searchable-options", format, searchable_options::run_spec(&spec_file), output);
+            }
+
+            let Some(options_dir) = options_dir else {
+                bail!("--options (or --spec) is required\n{SEARCHABLE_OPTIONS_USAGE}");
+            };
+            let Some(layout) = layout else {
+                bail!("--layout is required\n{SEARCHABLE_OPTIONS_USAGE}");
+            };
+            let Some(application_info_module) = application_info_module else {
+                bail!("--application-info-module is required\n{SEARCHABLE_OPTIONS_USAGE}");
+            };
+            let Some(out) = out else {
+                bail!("--out is required\n{SEARCHABLE_OPTIONS_USAGE}");
+            };
             let home = match (home_dir, home_spec) {
                 (Some(dir), None) => searchable_options::HomeInput::Directory(dir),
                 (None, Some(spec)) => searchable_options::HomeInput::Spec(spec),
@@ -505,6 +565,48 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
                 out,
             };
             finish_primitive("searchable-options", format, searchable_options::run(&request), output)
+        }
+        "tar-gz" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{TAR_GZ_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let out = required(&mut options, "--out", TAR_GZ_USAGE)?;
+            let root = required_string(&mut options, "--root", TAR_GZ_USAGE)?;
+            let dirs = required_paths(&mut options, "--dir", TAR_GZ_USAGE)?;
+            let executable_globs = options
+                .take_all("--exec-glob")
+                .map_err(|error| anyhow!("{error:#}\n{TAR_GZ_USAGE}"))?;
+            let mtime = required_u64(&mut options, "--mtime", TAR_GZ_USAGE)?;
+            let format = output_format(&mut options, TAR_GZ_USAGE)?;
+            finish(options, TAR_GZ_USAGE)?;
+            finish_primitive(
+                "tar-gz",
+                format,
+                primitives::write_tar_gz(&dirs, &root, &executable_globs, mtime, &out),
+                output,
+            )
+        }
+        "zip-dir" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{ZIP_DIR_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let out = required(&mut options, "--out", ZIP_DIR_USAGE)?;
+            let root = optional_string(&mut options, "--root", ZIP_DIR_USAGE)?.unwrap_or_default();
+            let dirs = required_paths(&mut options, "--dir", ZIP_DIR_USAGE)?;
+            let store = options.flag("--store")?;
+            let mtime = optional_u64(&mut options, "--mtime", ZIP_DIR_USAGE)?.unwrap_or(0);
+            let format = output_format(&mut options, ZIP_DIR_USAGE)?;
+            finish(options, ZIP_DIR_USAGE)?;
+            finish_primitive(
+                "zip-dir",
+                format,
+                primitives::write_zip_dir(&dirs, &root, store, mtime, &out),
+                output,
+            )
         }
         _ => bail!("unknown command '{command}'\n{USAGE}"),
     }
@@ -627,6 +729,37 @@ fn optional_path(options: &mut cli::Options, name: &str, usage: &str) -> Result<
         Some(value) if value.is_empty() => bail!("{name} must not be empty\n{usage}"),
         Some(value) => Ok(Some(PathBuf::from(value))),
     }
+}
+
+fn required_paths(options: &mut cli::Options, name: &str, usage: &str) -> Result<Vec<PathBuf>> {
+    let values = options.take_all(name).map_err(|error| anyhow!("{error:#}\n{usage}"))?;
+    if values.is_empty() {
+        bail!("at least one {name} is required\n{usage}");
+    }
+    let mut paths = Vec::with_capacity(values.len());
+    for value in values {
+        if value.is_empty() {
+            bail!("{name} must not be empty\n{usage}");
+        }
+        paths.push(PathBuf::from(value));
+    }
+    Ok(paths)
+}
+
+fn required_u64(options: &mut cli::Options, name: &str, usage: &str) -> Result<u64> {
+    let raw = required_string(options, name, usage)?;
+    raw.parse::<u64>()
+        .with_context(|| format!("{name}={raw:?} is not a non-negative integer\n{usage}"))
+}
+
+fn optional_u64(options: &mut cli::Options, name: &str, usage: &str) -> Result<Option<u64>> {
+    let Some(raw) = optional_string(options, name, usage)? else {
+        return Ok(None);
+    };
+    let parsed = raw
+        .parse::<u64>()
+        .with_context(|| format!("{name}={raw:?} is not a non-negative integer\n{usage}"))?;
+    Ok(Some(parsed))
 }
 
 fn kind_filter(options: &mut cli::Options, usage: &str) -> Result<KindFilter> {

@@ -1,7 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
+use std::collections::BTreeMap;
+#[cfg(unix)]
 use std::fs;
-use std::io::Read;
+use std::fs::File;
+use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
 
 use component::layout::LocalLayout;
@@ -10,7 +13,7 @@ use tar::{Archive, EntryType};
 use testkit::{TempDir, read_bytes, require_error, write_file};
 
 use crate::installer::{BUILD_NUMBER_PLACEHOLDER, read_build_number};
-use crate::linux_archive::{LinuxArchive, check_linux_archive, pax_record, write_linux_archive};
+use crate::linux_archive::{DirectoryTarGz, LinuxArchive, check_linux_archive, pax_record, write_directory_tar_gz, write_linux_archive};
 use crate::test_support::{runfile, write_export};
 
 /// One entry of an archive as a reader sees it.
@@ -48,7 +51,7 @@ fn archive(export: &Path, layout: &Path, out: &Path) -> anyhow::Result<()> {
 
 /// Each entry of the `.tar.gz` file `file`, in archive order. Each entry must have the time of [`archive`] and the owner 0.
 fn read_entries(file: &Path) -> Vec<ArchiveEntry> {
-    let mut reader = Archive::new(GzDecoder::new(fs::File::open(file).unwrap()));
+    let mut reader = Archive::new(GzDecoder::new(File::open(file).unwrap()));
     let mut result = Vec::new();
     for entry in reader.entries().unwrap() {
         let mut entry = entry.unwrap();
@@ -349,4 +352,45 @@ fn the_check_refuses_a_path_of_product_info_that_is_not_in_the_archive() {
         archive(&dist, &layout_file, &out).unwrap();
         require_error(check_linux_archive(&out, &dist, &layout_file, ROOT), error);
     }
+}
+
+#[test]
+fn write_directory_tar_gz_packs_multiple_dirs_exec_globs_and_symlinks() {
+    let temporary = TempDir::new();
+    let dir_a = temporary.path().join("a");
+    let dir_b = temporary.path().join("b");
+    write_file(dir_a.join("bin/idea.sh"), "#!/bin/sh\n");
+    write_file(dir_a.join("lib/data.txt"), "data");
+    write_file(dir_b.join("product-info.json"), "{}");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("idea.sh", dir_a.join("bin/idea-link")).unwrap();
+
+    let out = temporary.path().join("nested/demo.tar.gz");
+    let count = write_directory_tar_gz(&DirectoryTarGz {
+        dirs: &[dir_a, dir_b],
+        root: "demo-271/",
+        is_executable: &|path| path.starts_with("bin/") && path.ends_with(".sh"),
+        mtime: 1_700_000_000,
+        out: &out,
+    })
+    .unwrap();
+    #[cfg(unix)]
+    assert_eq!(count, 6);
+    #[cfg(not(unix))]
+    assert_eq!(count, 5);
+
+    let file = File::open(&out).unwrap();
+    let mut reader = Archive::new(GzDecoder::new(BufReader::new(file)));
+    let mut found: BTreeMap<String, (EntryType, u32)> = BTreeMap::new();
+    for entry in reader.entries().unwrap() {
+        let entry = entry.unwrap();
+        let path = entry.path().unwrap().to_string_lossy().into_owned();
+        let header = entry.header();
+        found.insert(path, (header.entry_type(), header.mode().unwrap() & 0o777));
+    }
+    assert_eq!(found.get("demo-271/bin/idea.sh"), Some(&(EntryType::Regular, 0o755)));
+    assert_eq!(found.get("demo-271/lib/data.txt"), Some(&(EntryType::Regular, 0o644)));
+    assert_eq!(found.get("demo-271/product-info.json"), Some(&(EntryType::Regular, 0o644)));
+    #[cfg(unix)]
+    assert_eq!(found.get("demo-271/bin/idea-link"), Some(&(EntryType::Symlink, 0o777)));
 }

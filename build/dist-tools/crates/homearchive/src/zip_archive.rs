@@ -19,9 +19,10 @@ use flate2::Compression;
 use flate2::read::DeflateDecoder;
 use flate2::write::DeflateEncoder;
 use rayon::prelude::*;
+use walkdir::WalkDir;
 
 use crate::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home};
-use crate::join_slash;
+use crate::{join_slash, relative_slash};
 
 const LOCAL_FILE_HEADER_SIG: u32 = 0x0403_4b50;
 const CENTRAL_DIR_HEADER_SIG: u32 = 0x0201_4b50;
@@ -122,20 +123,117 @@ pub fn write_zip_archive(options: &ZipArchiveOptions<'_>) -> Result<()> {
         bail!("--compression-level={} must be between 0 and 9", options.compression_level);
     }
     let planned = plan_zip_entries(options)?;
-    let (dos_time, dos_date) = unix_to_dos_datetime(options.mtime);
-    let level = options.compression_level;
+    write_planned_zip(&planned, options.mtime, options.compression_level, options.out)
+}
 
-    if let Some(parent) = options.out.parent()
+/// Options for packing one or more directories into a deterministic `.zip` archive without `local-layout.json`.
+pub struct DirectoryZipOptions<'a> {
+    /// Source directories to pack, in order.
+    pub dirs: &'a [PathBuf],
+    /// Optional root prefix inside the archive (empty for no prefix).
+    pub root: &'a str,
+    /// Modification time of every entry, in seconds since the Unix epoch.
+    pub mtime: u64,
+    /// Deflate compression level (`0..=9`; `0` stores uncompressed entries, `6` is default).
+    pub compression_level: u32,
+    /// Output `.zip` archive path.
+    pub out: &'a Path,
+}
+
+/// Packs one or more directories into a deterministic `.zip` archive in parallel batches.
+///
+/// Returns the number of entries written.
+pub fn write_directory_zip(options: &DirectoryZipOptions<'_>) -> Result<usize> {
+    validate_root(options.root)?;
+    if options.compression_level > 9 {
+        bail!("--compression-level={} must be between 0 and 9", options.compression_level);
+    }
+    if options.dirs.is_empty() {
+        bail!("at least one --dir is required");
+    }
+
+    let mut by_name: BTreeMap<String, PlannedZipEntry> = BTreeMap::new();
+    for dir in options.dirs {
+        if !dir.is_dir() {
+            bail!("{} is not a directory", dir.display());
+        }
+        for item in WalkDir::new(dir).min_depth(1).follow_links(false) {
+            let item = item.with_context(|| format!("cannot walk {}", dir.display()))?;
+            let file_type = item.file_type();
+            if file_type.is_dir() {
+                continue;
+            }
+            let path = item.path();
+            let relative = path
+                .strip_prefix(dir)
+                .with_context(|| format!("cannot relativize {}", path.display()))?;
+            let rel_slash = relative_slash(relative)?;
+            if rel_slash.rsplit('/').next() == Some(".DS_Store") {
+                continue;
+            }
+            let archive_name = qualify_name(options.root, &rel_slash);
+            let entry = if file_type.is_symlink() {
+                let target = fs::read_link(path).with_context(|| format!("cannot read link {}", path.display()))?;
+                let target_str = target
+                    .to_str()
+                    .with_context(|| format!("link target of {} is not UTF-8", path.display()))?
+                    .replace('\\', "/");
+                let size_hint = target_str.len() as u64;
+                PlannedZipEntry {
+                    archive_name: archive_name.clone(),
+                    home_relative: rel_slash,
+                    source: EntrySource::Symlink(target_str),
+                    unix_mode: S_IFLNK | LINK_MODE,
+                    size_hint,
+                }
+            } else if file_type.is_file() {
+                let meta = item.metadata().with_context(|| format!("cannot stat {}", path.display()))?;
+                let mode = directory_file_mode(&meta);
+                PlannedZipEntry {
+                    archive_name: archive_name.clone(),
+                    home_relative: rel_slash,
+                    source: EntrySource::File(path.to_path_buf()),
+                    unix_mode: S_IFREG | mode,
+                    size_hint: meta.len(),
+                }
+            } else {
+                bail!("unsupported file type at {}", path.display());
+            };
+            by_name.insert(archive_name, entry);
+        }
+    }
+
+    let planned: Vec<PlannedZipEntry> = by_name.into_values().collect();
+    let count = planned.len();
+    write_planned_zip(&planned, options.mtime, options.compression_level, options.out)?;
+    Ok(count)
+}
+
+#[cfg(unix)]
+fn directory_file_mode(meta: &fs::Metadata) -> u32 {
+    use std::os::unix::fs::PermissionsExt as _;
+    if meta.permissions().mode() & 0o111 != 0 { 0o755 } else { 0o644 }
+}
+
+#[cfg(not(unix))]
+const fn directory_file_mode(_meta: &fs::Metadata) -> u32 {
+    0o644
+}
+
+fn write_planned_zip(planned: &[PlannedZipEntry], mtime: u64, level: u32, out: &Path) -> Result<()> {
+    let (dos_time, dos_date) = unix_to_dos_datetime(mtime);
+
+    if let Some(parent) = out.parent()
         && !parent.as_os_str().is_empty()
     {
         fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
     }
-    let output = File::create(options.out).with_context(|| format!("cannot create {}", options.out.display()))?;
+    let output = File::create(out).with_context(|| format!("cannot create {}", out.display()))?;
     let mut writer = BufWriter::with_capacity(1 << 20, output);
     let mut offset: u64 = 0;
     let mut records = Vec::with_capacity(planned.len());
 
-    for batch in partition_batches(&planned) {
+    for batch in partition_batches(planned) {
         let compressed: Vec<CompressedEntry> = batch.par_iter().map(|entry| compress_entry(entry, level)).collect::<Result<_>>()?;
 
         for entry in compressed {
@@ -144,7 +242,7 @@ pub fn write_zip_archive(options: &ZipArchiveOptions<'_>) -> Result<()> {
             offset += write_local_header(&mut writer, &entry, dos_time, dos_date)?;
             writer
                 .write_all(&entry.compressed_data)
-                .with_context(|| format!("cannot write {} to {}", entry.archive_name, options.out.display()))?;
+                .with_context(|| format!("cannot write {} to {}", entry.archive_name, out.display()))?;
             offset += compressed_size;
             records.push(CentralDirRecord {
                 archive_name: entry.archive_name,
@@ -159,7 +257,7 @@ pub fn write_zip_archive(options: &ZipArchiveOptions<'_>) -> Result<()> {
     }
 
     write_central_directory(&mut writer, &records, offset, dos_time, dos_date)?;
-    writer.flush().with_context(|| format!("cannot finish {}", options.out.display()))
+    writer.flush().with_context(|| format!("cannot finish {}", out.display()))
 }
 
 /// Validates that the archive at `options.out` matches the planned entries (names, symlink types, executable bits, and
