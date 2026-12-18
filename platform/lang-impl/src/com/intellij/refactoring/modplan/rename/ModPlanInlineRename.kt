@@ -49,7 +49,7 @@ sealed interface ModPlanInlineRename {
      * The inline rename of [subject] at [nameRange] of [file], with the checks of `InplaceRefactoring.performInplaceRefactoring` and
      * `MemberInplaceRenamer`. The owner of [subject] decides if the language allows it, see
      * [ModPlanRenameProvider.isInlineRenameAvailable]. The ranges come from [ModPlanRenameProvider.findInlineRenameRanges] of the owner of
-     * [subject] and of the element that the rename renames instead, see [ModPlanRenameRefactoring.findRenamedElement]. A range is kept if its text is the text
+     * [subject] and of the owner of [renamed]. A range is kept if its text is the text
      * at [nameRange], not the name of [subject]: in Kotlin, `bean.count` renames the Java getter `getCount`.
      *
      * For example, the caret is at the reference `count` of `count + 1`:
@@ -59,7 +59,9 @@ sealed interface ModPlanInlineRename {
      * return count + 1;   // the name at the caret
      * ```
      *
-     * @return [AskNewName] if the rename renames an element with another name than [subject];
+     * @param renamed the element that the rename renames instead of [subject], see [ModPlanRenameRefactoring.findRenamedElement]. The
+     * caller finds it, so that the substitution runs once.
+     * @return [AskNewName] if [renamed] has another name than [subject];
      * [Rejected] if the name is in the prefix or the suffix of an injection, the language allows no inline rename, the file is
      * binary or out of the project, no provider owns [subject], [nameRange] is not a range of [subject], or the file has more ranges than
      * the limit `inplace.rename.segments.limit`
@@ -67,7 +69,7 @@ sealed interface ModPlanInlineRename {
     @JvmStatic
     @RequiresReadLock
     @RequiresBackgroundThread
-    fun find(subject: PsiElement, file: PsiFile, nameRange: TextRange): ModPlanInlineRename {
+    fun find(subject: PsiElement, renamed: PsiElement, file: PsiFile, nameRange: TextRange): ModPlanInlineRename {
       // The file is not checked for write access: the language server analyzes a read-only copy of the project.
       if (InjectedLanguageUtil.isInInjectedLanguagePrefixSuffix(subject) || file.fileType.isBinary ||
           !file.manager.isInProject(file)) {
@@ -75,7 +77,6 @@ sealed interface ModPlanInlineRename {
       }
       val subjectPointer = SymbolPointer.of(subject)
       val owner = ModPlanRenameRefactoring.findOwner(subjectPointer) ?: return Rejected
-      val renamed = ModPlanRenameRefactoring.findRenamedElement(file.project, subject) ?: return Rejected
       // The user types over the name of the subject, so the renamed element must have the same name.
       //   Java getCount(), the rename renames the Kotlin property count  -> AskNewName
       if ((renamed as? PsiNamedElement)?.name != (subject as? PsiNamedElement)?.name) return AskNewName
