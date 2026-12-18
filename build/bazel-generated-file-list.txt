@@ -769,7 +769,6 @@ platform/bootstrap/dev-legacy intellij.platform.bootstrap.dev.legacy
 platform/build-scripts intellij.platform.buildScripts
 platform/build-scripts/api intellij.platform.buildScripts.api
 platform/build-scripts/bazel-execution-report intellij.platform.buildScripts.bazelExecutionReport intellij.platform.buildScripts.bazelExecutionReport.tests
-platform/build-scripts/bazel-rules/searchable-options-injector intellij.platform.buildScripts.searchableOptionsInjector
 platform/build-scripts/codeOptimizer intellij.platform.buildScripts.codeOptimizer
 platform/build-scripts/concurrency intellij.platform.buildScripts.concurrency
 platform/build-scripts/dev-launch intellij.platform.buildScripts.devLaunch

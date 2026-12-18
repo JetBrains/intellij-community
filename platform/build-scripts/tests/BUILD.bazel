@@ -50,7 +50,6 @@ jvm_library(
         "//platform/buildData",
         "//platform/build-scripts/plugin-model-tool",
         "//platform/build-scripts/dev-launch",
-        "//platform/build-scripts/bazel-rules/searchable-options-injector",
         "//platform/devIdeConfig",
         "//platform/distribution-content",
         "//platform/runtime/product",

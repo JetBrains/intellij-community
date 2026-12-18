@@ -7,7 +7,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
@@ -58,12 +57,12 @@ class HomeArtifactsTest {
   fun `a Linux tar of the home and of its stage keep the root directory, the modes and the runtime split`(@TempDir tempDir: Path) {
     val home = fakeLinuxHome(tempDir.resolve("home"))
     val stage = stageHomeWithoutRuntime(home, PRODUCT_INFO_FILE_NAME, productInfoWithoutRuntime(tempDir), tempDir.resolve("stage"), BUILD_DATE_IN_SECONDS)
-    val matchers = listOf("bin/*.sh", "jbr/bin/*").map { FileSystems.getDefault().getPathMatcher("glob:$it") }
+    val patterns = listOf("bin/*.sh", "jbr/bin/*")
     val withRuntime = tempDir.resolve("with-runtime.tar.gz")
     val withoutRuntime = tempDir.resolve("without-runtime.tar.gz")
 
-    tar(withRuntime, ROOT_DIR, listOf(home), matchers, BUILD_DATE_IN_SECONDS)
-    tar(withoutRuntime, ROOT_DIR, listOf(stage), matchers, BUILD_DATE_IN_SECONDS)
+    tar(withRuntime, ROOT_DIR, listOf(home), patterns, BUILD_DATE_IN_SECONDS)
+    tar(withoutRuntime, ROOT_DIR, listOf(stage), patterns, BUILD_DATE_IN_SECONDS)
 
     val entriesWithRuntime = readTar(withRuntime)
     val entriesWithoutRuntime = readTar(withoutRuntime)

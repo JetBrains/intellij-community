@@ -549,13 +549,14 @@ internal class WindowsDistributionBuilder(
 
         val zipPrefix = customizer.getRootDirectoryName(context.applicationInfo, context.buildNumber)
 
-        val dirMap = dirs.associateWithTo(LinkedHashMap(dirs.size)) { zipPrefix }
-        if (context.options.compressZipFiles) {
-          zipWithCompression(targetFile, dirMap)
-        }
-        else {
-          zip(targetFile = targetFile, dirs = dirMap, addDirEntriesMode = AddDirEntriesMode.NONE)
-        }
+        zipDirWithDistInstaller(
+          tool = NativeBinaryDownloader.getDistTool("dist-installer"),
+          archive = targetFile,
+          rootDir = zipPrefix,
+          directories = dirs,
+          compress = context.options.compressZipFiles,
+          buildDateInSeconds = context.options.buildDateInSeconds,
+        )
         validateProductJson(targetFile, zipPrefix, context)
         context.notifyArtifactBuilt(targetFile)
         context.notifyArtifactBuilt(targetFileProductInfoJson)

@@ -2,12 +2,10 @@
 package org.jetbrains.intellij.build.impl.plugins
 
 import com.intellij.platform.bazel.runfiles.BazelRunfiles
-import com.intellij.platform.buildScripts.searchableOptionsInjector.SearchableOptionsEntry
-import com.intellij.platform.buildScripts.searchableOptionsInjector.SearchableOptionsInjection
-import com.intellij.platform.buildScripts.searchableOptionsInjector.injectSearchableOptions
 import io.opentelemetry.api.common.AttributeKey
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.JvmArchitecture
+import org.jetbrains.intellij.build.NativeBinaryDownloader
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
 import org.jetbrains.intellij.build.SearchableOptionSetDescriptor
@@ -18,6 +16,9 @@ import org.jetbrains.intellij.build.impl.DescriptorCacheContainer
 import org.jetbrains.intellij.build.impl.IJ_PLUGIN_PACKED_MODULES_FILE_NAME
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.ScopedCachedDescriptorContainer
+import org.jetbrains.intellij.build.impl.SearchableOptionsEntry
+import org.jetbrains.intellij.build.impl.SearchableOptionsInjection
+import org.jetbrains.intellij.build.impl.injectSearchableOptionsWithDistInstaller
 import org.jetbrains.intellij.build.impl.loadPluginSetDistributionsJson
 import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
@@ -119,7 +120,10 @@ internal fun buildPluginsByBazel(
                 pluginId = pluginId,
                 searchableOptionSet = searchableOptionSet,
               )
-              injectSearchableOptions(injections)
+              injectSearchableOptionsWithDistInstaller(
+                tool = NativeBinaryDownloader.getDistTool("dist-installer"),
+                injections = injections,
+              )
             }
         }
         storeXmlDescriptorsInCache(descriptorCacheContainer.forPlugin(pluginTargetDir), plugin.mainModule, distributionFileEntries)

@@ -132,6 +132,116 @@ fun signNativeJarWithDistInstaller(
   }
 }
 
+/**
+ * Packs [directories] under [rootDir] into a deterministic POSIX `.tar.gz` archive at [archive]
+ * with `dist-installer tar-gz`.
+ */
+@ApiStatus.Internal
+fun tarGzWithDistInstaller(
+  tool: Path,
+  archive: Path,
+  rootDir: String,
+  directories: List<Path>,
+  executableGlobs: Collection<String>,
+  buildDateInSeconds: Long,
+) {
+  val normalizedRoot = rootDir.removeSuffix("/")
+  withDistInstallerTempDirectory { directory ->
+    val arguments = buildList {
+      add("--out=$archive")
+      add("--root=$normalizedRoot")
+      for (dir in directories) {
+        add("--dir=$dir")
+      }
+      for (glob in executableGlobs) {
+        add("--exec-glob=$glob")
+      }
+      add("--mtime=$buildDateInSeconds")
+    }
+    runDistInstallerPrimitive(tool = tool, command = "tar-gz", arguments = arguments, directory = directory)
+  }
+}
+
+/**
+ * Packs [directories] (optionally under [rootDir]) into a deterministic `.zip` archive at [archive]
+ * with `dist-installer zip-dir`.
+ */
+@ApiStatus.Internal
+fun zipDirWithDistInstaller(
+  tool: Path,
+  archive: Path,
+  rootDir: String,
+  directories: List<Path>,
+  compress: Boolean,
+  buildDateInSeconds: Long,
+) {
+  val normalizedRoot = rootDir.trim('/')
+  withDistInstallerTempDirectory { directory ->
+    val arguments = buildList {
+      add("--out=$archive")
+      if (normalizedRoot.isNotEmpty()) {
+        add("--root=$normalizedRoot")
+      }
+      for (dir in directories) {
+        add("--dir=$dir")
+      }
+      if (!compress) {
+        add("--store")
+      }
+      add("--mtime=$buildDateInSeconds")
+    }
+    runDistInstallerPrimitive(tool = tool, command = "zip-dir", arguments = arguments, directory = directory)
+  }
+}
+
+@ApiStatus.Internal
+data class SearchableOptionsEntry(val entryName: String, val file: Path)
+
+@ApiStatus.Internal
+data class SearchableOptionsInjection(val jar: Path, val entries: List<SearchableOptionsEntry>)
+
+@Serializable
+private class SearchableOptionsSpecEntry(
+  val name: String,
+  val file: String,
+)
+
+@Serializable
+private class SearchableOptionsSpecItem(
+  val jar: String,
+  val entries: List<SearchableOptionsSpecEntry>,
+)
+
+/**
+ * Rewrites each JAR of [injections] in place, adding its searchable options entries and a fresh `__index__`
+ * via `dist-installer searchable-options --spec`.
+ */
+@ApiStatus.Internal
+fun injectSearchableOptionsWithDistInstaller(tool: Path, injections: List<SearchableOptionsInjection>) {
+  val active = injections.filter { it.entries.isNotEmpty() }
+  if (active.isEmpty()) {
+    return
+  }
+  withDistInstallerTempDirectory { directory ->
+    val specFile = directory.resolve("searchable-options-spec.json")
+    val spec = active.map { injection ->
+      SearchableOptionsSpecItem(
+        jar = injection.jar.toString(),
+        entries = injection.entries.map { entry ->
+          SearchableOptionsSpecEntry(name = entry.entryName, file = entry.file.toString())
+        },
+      )
+    }
+    specFile.writeText(Json.encodeToString(spec))
+    runDistInstallerPrimitive(
+      tool = tool,
+      command = "searchable-options",
+      arguments = listOf("--spec=$specFile"),
+      directory = directory,
+    )
+  }
+}
+
 private val reportJson = Json {
   ignoreUnknownKeys = true
 }

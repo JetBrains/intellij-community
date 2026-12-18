@@ -1,10 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build
 
-import com.intellij.platform.buildScripts.searchableOptionsInjector.injectSearchableOptions
 import com.intellij.util.io.assertMatches
 import com.intellij.util.io.directoryContent
 import org.jetbrains.intellij.build.impl.ModuleItem
+import org.jetbrains.intellij.build.impl.injectSearchableOptionsWithDistInstaller
 import org.jetbrains.intellij.build.impl.plugins.computeSearchableOptionsInjections
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -44,16 +44,19 @@ class BazelPluginSearchableOptionsTest {
     }.generate(pluginDir)
 
     val searchableOptionSet = createSearchableOptionSet(tempDirectory.resolve("searchable-options"))
-    injectSearchableOptions(computeSearchableOptionsInjections(
-      distributionFileEntries = listOf(
-        moduleEntry(pluginDir.resolve("lib/descriptor.jar"), MAIN_MODULE, isContentModule = false),
-        moduleEntry(pluginDir.resolve("lib/modules/$CONTENT_MODULE.jar"), CONTENT_MODULE, isContentModule = true),
-        moduleEntry(pluginDir.resolve("lib/modules/intellij.my.plugin.without.options.jar"), "intellij.my.plugin.without.options", isContentModule = true),
+    injectSearchableOptionsWithDistInstaller(
+      tool = NativeBinaryDownloader.getDistTool("dist-installer"),
+      injections = computeSearchableOptionsInjections(
+        distributionFileEntries = listOf(
+          moduleEntry(pluginDir.resolve("lib/descriptor.jar"), MAIN_MODULE, isContentModule = false),
+          moduleEntry(pluginDir.resolve("lib/modules/$CONTENT_MODULE.jar"), CONTENT_MODULE, isContentModule = true),
+          moduleEntry(pluginDir.resolve("lib/modules/intellij.my.plugin.without.options.jar"), "intellij.my.plugin.without.options", isContentModule = true),
+        ),
+        mainModule = MAIN_MODULE,
+        pluginId = PLUGIN_ID,
+        searchableOptionSet = searchableOptionSet,
       ),
-      mainModule = MAIN_MODULE,
-      pluginId = PLUGIN_ID,
-      searchableOptionSet = searchableOptionSet,
-    ))
+    )
 
     pluginDir.assertMatches(directoryContent {
       dir("lib") {

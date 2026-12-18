@@ -180,7 +180,6 @@ jvm_library(
         "//platform/util/base/multiplatform",
         "//platform/util/base",
         "@community//build:zip",
-        "//platform/build-scripts/bazel-rules/searchable-options-injector",
         "//libraries/fus-ap-validation",
         "@lib//:jetbrains-fus-reporting-api-jvm",
         "@lib//:platform-build_scripts-netty",

@@ -265,6 +265,42 @@ class DistInstallerChecksTest {
     }
   }
 
+  @Test
+  fun `tarGz and zipDir wrappers pack directories with dist-installer`(@TempDir tempDir: Path) {
+    val dirA = Files.createDirectories(tempDir.resolve("dir-a"))
+    val dirB = Files.createDirectories(tempDir.resolve("dir-b"))
+    Files.createDirectories(dirA.resolve("bin"))
+    dirA.resolve("bin/idea.sh").writeText("#!/bin/sh\necho ok\n")
+    dirB.resolve("product-info.json").writeText("""{"name":"Demo"}""")
+
+    val tool = NativeBinaryDownloader.getDistTool("dist-installer")
+    val tarOut = tempDir.resolve("demo.tar.gz")
+    tarGzWithDistInstaller(
+      tool = tool,
+      archive = tarOut,
+      rootDir = "demo-271",
+      directories = listOf(dirA, dirB),
+      executableGlobs = listOf("bin/*.sh"),
+      buildDateInSeconds = 1_700_000_000L,
+    )
+    assertThat(tarOut).isRegularFile()
+
+    val zipOut = tempDir.resolve("demo.zip")
+    zipDirWithDistInstaller(
+      tool = tool,
+      archive = zipOut,
+      rootDir = "demo",
+      directories = listOf(dirA, dirB),
+      compress = true,
+      buildDateInSeconds = 1_700_000_000L,
+    )
+    assertThat(zipOut).isRegularFile()
+    java.util.zip.ZipFile(zipOut.toFile()).use { zip ->
+      assertThat(zip.getEntry("demo/bin/idea.sh")).isNotNull()
+      assertThat(zip.getEntry("demo/product-info.json")).isNotNull()
+    }
+  }
+
   private fun writeFakeDistInstaller(file: Path, argsLog: Path, stdout: String, exitCode: Int): Path {
     file.writeText(
       """

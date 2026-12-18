@@ -312,8 +312,8 @@ class LinuxDistributionBuilder(
       .setAttribute("runtimeDir", runtimeDir?.toString() ?: "")
       .setAttribute("targetLibcImpl", targetLibcImpl.name)
       .use {
-        val executableFileMatchers = generateExecutableFilesMatchers(includeRuntime = runtimeDir != null, arch, targetLibcImpl).keys
-        tar(tarPath, tarRoot, dirs, executableFileMatchers, context.options.buildDateInSeconds)
+        val executableFilePatterns = generateExecutableFilesMatchers(includeRuntime = runtimeDir != null, arch, targetLibcImpl).values
+        tar(tarPath, tarRoot, dirs, executableFilePatterns, context.options.buildDateInSeconds)
         validateProductJson(tarPath, tarRoot, context)
         copyFile(productJsonFile, tarProductInfoJsonPath)
         context.notifyArtifactBuilt(tarProductInfoJsonPath)

@@ -102,7 +102,7 @@ internal class OhosDistributionBuilder(
   private fun buildTarGz(appDir: Path, arch: JvmArchitecture): Path {
     val tarPath = getTarGzPath(arch)
     // the executable files are those with the bit set in the app directory
-    tar(tarPath, rootDir = "${appDir.fileName}", directories = listOf(appDir), executableFileMatchers = emptyList(), context.options.buildDateInSeconds)
+    tar(tarPath, rootDir = "${appDir.fileName}", directories = listOf(appDir), executableFilePatterns = emptyList(), context.options.buildDateInSeconds)
     context.notifyArtifactBuilt(tarPath)
     return tarPath
   }
