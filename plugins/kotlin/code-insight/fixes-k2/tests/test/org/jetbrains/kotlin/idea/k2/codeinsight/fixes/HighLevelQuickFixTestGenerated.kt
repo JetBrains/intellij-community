@@ -1969,6 +1969,12 @@ abstract class HighLevelQuickFixTestGenerated {
         }
 
         @Test
+        @TestMetadata("commentBeforeAnnotationAfterValue.kt")
+        fun testCommentBeforeAnnotationAfterValue() {
+            runTest("../../../idea/tests/testData/quickfix/addInlineToValueClass/commentBeforeAnnotationAfterValue.kt")
+        }
+
+        @Test
         @TestMetadata("explicitInline.kt")
         fun testExplicitInline() {
             runTest("../../../idea/tests/testData/quickfix/addInlineToValueClass/explicitInline.kt")
