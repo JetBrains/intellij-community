@@ -330,7 +330,7 @@ suspend fun collectJavaThreadDumpsWhileAlive(
     dumpFile.parent.createDirectories()
     logOutput("Dumping threads to $dumpFile")
     catchAll {
-      collectJavaThreadDumpSuspendable(javaHome, null, javaProcessId, dumpFile)
+      collectJavaThreadDumpSuspendable(javaHome, null, javaProcessId, dumpFile, includeLocks = false)
       onDumpCollected(dumpFile)
     }
   }
@@ -338,12 +338,16 @@ suspend fun collectJavaThreadDumpsWhileAlive(
 
 /**
  * DON'T ADD ANY LOGGING OTHERWISE IF STDOUT IS BLOCKED THERE WILL BE NO DUMPS
+ *
+ * @param includeLocks whether the dump lists the owned `java.util.concurrent` locks (`jstack -l`). To find them, the JVM walks the whole
+ *   heap inside a safepoint and stops every thread of the process for about 200 ms on a large heap.
  */
 suspend fun collectJavaThreadDumpSuspendable(
   javaHome: Path,
   workDir: Path?,
   javaProcessId: Long,
   dumpFile: Path,
+  includeLocks: Boolean = true,
 ) {
   val ext = if (OS.CURRENT == OS.Windows) ".exe" else ""
   val jstackPath = listOf(
@@ -351,7 +355,13 @@ suspend fun collectJavaThreadDumpSuspendable(
     javaHome.parent.resolve("bin/jstack$ext")
   ).map { it.toAbsolutePath() }.firstOrNull { it.isRegularFile() } ?: error("Failed to locate jstack under $javaHome")
 
-  val command = listOf(jstackPath.toAbsolutePath().toString(), "-l", javaProcessId.toString())
+  val command = buildList {
+    add(jstackPath.toAbsolutePath().toString())
+    if (includeLocks) {
+      add("-l")
+    }
+    add(javaProcessId.toString())
+  }
 
   try {
     ProcessExecutor(
