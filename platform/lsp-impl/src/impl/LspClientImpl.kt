@@ -17,6 +17,7 @@ import com.intellij.platform.lsp.api.LspClientManagerListener
 import com.intellij.platform.lsp.api.LspCommunicationChannel
 import com.intellij.platform.lsp.api.LspCommunicationChannel.StdIO
 import com.intellij.platform.lsp.api.LspIntegrationProvider
+import com.intellij.platform.lsp.api.LspIntelliJInterop
 import com.intellij.platform.lsp.api.LspServerState
 import com.intellij.platform.lsp.api.customization.LspInheritanceMarkersSupport
 import com.intellij.platform.lsp.impl.connector.Lsp4jServerConnector
@@ -60,7 +61,7 @@ class LspClientImpl internal constructor(
   override val providerClass: Class<out LspIntegrationProvider>,
   override val descriptor: LspClientDescriptor,
   private val eventBroadcaster: LspClientManagerListener,
-) : @Suppress("TYPEALIAS_EXPANSION_DEPRECATION") LspClientRenameCompat {
+) : @Suppress("TYPEALIAS_EXPANSION_DEPRECATION") LspClientRenameCompat, LspIntelliJInterop {
   override val project: Project = descriptor.project
 
   override var state: LspServerState = LspServerState.Initializing

@@ -55,7 +55,7 @@ internal class LspCodeLensCache(private val lspClient: LspClientImpl) : LspHighl
   }
 }
 
-/** The cached code lenses of [file] for [com.intellij.platform.lsp.api.LspClient.getCachedCodeLenses]. */
+/** The cached code lenses of [file] for [com.intellij.platform.lsp.api.LspIntelliJInterop.getCachedCodeLenses]. */
 @RequiresReadLock
 internal fun LspCodeLensCache.getCachedCodeLenses(file: VirtualFile): List<LspCachedCodeLens> =
   getHighlightings(file).map { LspCachedCodeLens(it.textRange, it.highlightingInfo) }

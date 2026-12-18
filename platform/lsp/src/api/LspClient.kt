@@ -6,7 +6,6 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
-import com.intellij.util.concurrency.annotations.RequiresReadLock
 import org.eclipse.lsp4j.InitializeResult
 import org.eclipse.lsp4j.ProgressParams
 import org.eclipse.lsp4j.TextDocumentIdentifier
@@ -202,19 +201,6 @@ interface LspClient {
    * safely instead of trying to predict [document]'s own modification-tracking state.
    */
   fun nextDocumentVersion(document: Document): Int
-
-  /**
-   * Returns the code lenses of [file] from the last `textDocument/codeLens` answer of the server.
-   *
-   * The function sends no request and does not wait. Use it where a request is too slow, for example in an action update.
-   * The IDE asks the server for the code lenses of a file that is open in an editor.
-   * The [descriptor] must use [com.intellij.platform.lsp.api.customization.LspCodeLensSupport] for that file.
-   * Otherwise, or before the first answer, the list is empty.
-   * When the document changed after the last answer, the function can schedule a new request.
-   */
-  @ApiStatus.Experimental
-  @RequiresReadLock
-  fun getCachedCodeLenses(file: VirtualFile): List<LspCachedCodeLens> = emptyList()
 
   companion object {
     const val DEFAULT_REQUEST_TIMEOUT_MS: Int = 10_000

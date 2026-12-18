@@ -10,7 +10,7 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.writeCommandAction
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.platform.lsp.api.LspClient
+import com.intellij.platform.lsp.api.LspIntelliJInterop.Companion.intelliJInterop
 import com.intellij.platform.lsp.api.customization.LspCodeLensCustomizer
 import com.intellij.platform.lsp.api.customization.LspCodeLensSupport
 import com.intellij.platform.lsp.api.customization.LspCustomization
@@ -455,7 +455,7 @@ class LspCodeLensTest {
     fun `the client API gives the cached code lenses with their ranges in the document`() = timeoutRunBlocking {
       val virtualFile = codeInsight.configureLspFile("cached-lens-api.txt")
       val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      val client: LspClient = fakeLspIntegration.client
+      val client = fakeLspIntegration.client.intelliJInterop()
       val document = codeInsight.editor.document
 
       serverSession.expectRequest(serverSession.CODE_LENS, {
