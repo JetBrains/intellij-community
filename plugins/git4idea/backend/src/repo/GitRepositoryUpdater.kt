@@ -25,7 +25,9 @@ import git4idea.commands.Git
 import git4idea.commands.GitCommand
 import git4idea.commands.GitLineHandler
 import git4idea.index.vfs.GitIndexFileSystemRefresher.Companion.refreshRoots
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import java.nio.file.InvalidPathException
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.coroutineContext
@@ -82,7 +84,7 @@ internal class GitRepositoryUpdater(
     var gitignoreChanged = false
     var worktreesChanged = false
 
-    val excludes = lazy(LazyThreadSafetyMode.NONE) { readExcludesFile() }
+    val excludesCandidates = mutableSetOf<String>()
     val toReloadVfs = HashSet<VirtualFile>()
     for (event in events) {
       coroutineContext.ensureActive()
@@ -149,7 +151,7 @@ internal class GitRepositoryUpdater(
           }
         }
       }
-      else if (!gitignoreChanged && event.fileSystem == repository.root.fileSystem && affectsIgnoreRules(event, excludes)) {
+      else if (!gitignoreChanged && event.fileSystem == repository.root.fileSystem && affectsIgnoreRules(event, excludesCandidates)) {
         gitignoreChanged = true
       }
     }
@@ -182,9 +184,14 @@ internal class GitRepositoryUpdater(
     }
     if (indexChanged || externallyCommitted || headMoved || headChanged || currentBranchChanged || headMovedInReftable ||
         gitignoreChanged) {
-      VcsDirtyScopeManager.getInstance(repository.project).rootDirty(repository.root)
-      repository.untrackedFilesHolder.invalidate()
-      repository.resolvedConflictsFilesHolder.invalidate()
+      invalidateIgnoreState()
+    }
+    else if (excludesCandidates.isNotEmpty()) {
+      repository.coroutineScope.launch(excludesDispatcher) {
+        val excludes = readExcludesFile() ?: return@launch
+        coroutineContext.ensureActive()
+        if (excludesCandidates.any { FileUtil.pathsEqual(it, excludes) }) invalidateIgnoreState()
+      }
     }
     if (indexChanged) {
       refreshRoots(repository.project, listOf(repository.root))
@@ -192,6 +199,12 @@ internal class GitRepositoryUpdater(
     if (worktreesChanged) {
       repository.workingTreeHolder.scheduleReload()
     }
+  }
+
+  private fun invalidateIgnoreState() {
+    VcsDirtyScopeManager.getInstance(repository.project).rootDirty(repository.root)
+    repository.untrackedFilesHolder.invalidate()
+    repository.resolvedConflictsFilesHolder.invalidate()
   }
 
   private fun readExcludesFile(): String? {
@@ -216,15 +229,15 @@ internal class GitRepositoryUpdater(
     }
   }
 
-  private fun affectsIgnoreRules(event: VFileEvent, excludes: Lazy<String?>): Boolean {
+  private fun affectsIgnoreRules(event: VFileEvent, excludesCandidates: MutableSet<String>): Boolean {
     fun isIgnoreFile(path: String): Boolean {
-      if (!path.endsWith("/${GitRepositoryFiles.GITIGNORE}")) return false
+      if (!path.endsWith(GitRepositoryFiles.GITIGNORE)) return false
       val root = repository.root
-      if (FileUtil.isAncestor(root.path, path, true)) {
-        val owner = GitRepositoryManager.getInstance(repository.project).getRepositoryForFileQuick(VcsUtil.getFilePath(path, false))
-        if (owner == null || owner.root == root) return true
-      }
-      return FileUtil.pathsEqual(path, excludes.value)
+      val owner = GitRepositoryManager.getInstance(repository.project).getRepositoryForFileQuick(VcsUtil.getFilePath(path, false))
+      if (owner != null && owner.root != root) return false
+      if (path.endsWith("/${GitRepositoryFiles.GITIGNORE}") && FileUtil.isAncestor(root.path, path, true)) return true
+      excludesCandidates.add(path)
+      return false
     }
 
     return when (event) {
@@ -255,5 +268,9 @@ internal class GitRepositoryUpdater(
    */
   private data class HeadInfo(val currentRevision: String?, val currentBranch: GitLocalBranch?) {
     constructor(info: GitRepoInfo) : this(info.currentRevision, info.currentBranch)
+  }
+
+  private companion object {
+    val excludesDispatcher = Dispatchers.IO.limitedParallelism(4)
   }
 }

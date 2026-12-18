@@ -82,10 +82,11 @@ class GitRepositoryUpdaterTest {
     }
   }
 
-  @Test
-  fun `a change to an external gitignore refreshes the repository that uses it`(): Unit = with(context) {
+  @ParameterizedTest
+  @ValueSource(strings = [".gitignore", "global.gitignore"])
+  fun `a change to an external gitignore refreshes the repository that uses it`(name: String): Unit = with(context) {
     val repo = initRepositoryWithRefFormat(usingReftable = false)
-    val excludes = projectNioRoot.resolveSibling(".gitignore")
+    val excludes = projectNioRoot.resolveSibling(name)
     excludes.writeText("")
     git("config core.excludesFile '${excludes.toString().replace('\\', '/')}'")
     val ignore = checkNotNull(VfsUtil.findFile(excludes, true))
@@ -101,7 +102,9 @@ class GitRepositoryUpdaterTest {
     VfsUtil.markDirtyAndRefresh(false, false, true, ignore)
     AsyncVfsEventsPostProcessorImpl.waitEventsProcessed()
 
-    assertThat(isUntracked()).isFalse()
+    timeoutRunBlocking {
+      waitUntil("The external excludes file hides the probe", timeout = 5.seconds) { !isUntracked() }
+    }
   }
 
   @ParameterizedTest(name = "reftable: {0}")
