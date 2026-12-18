@@ -35,7 +35,6 @@ import com.intellij.util.xmlb.annotations.Tag
 import com.intellij.util.xmlb.annotations.XCollection
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.Icon
 
 data class SettingsAndEffectiveTarget(val configuration: RunConfiguration, val target: ExecutionTarget)
@@ -55,7 +54,6 @@ class CompoundRunConfiguration @JvmOverloads constructor(@NlsSafe name: String? 
   // have to use RunConfiguration instead of RunnerAndConfigurationSettings because setConfigurations (called from CompoundRunConfigurationSettingsEditor.applyEditorTo) cannot use RunnerAndConfigurationSettings
   private var sortedConfigurationsWithTargets = LinkedHashMap<RunConfiguration, ExecutionTarget?>()
   private var isInitialized = false
-  private val isDirty = AtomicBoolean()
 
   fun getConfigurationsWithTargets(runManager: RunManagerImpl): Map<RunConfiguration, ExecutionTarget?> {
     initIfNeeded(runManager)
@@ -66,7 +64,7 @@ class CompoundRunConfiguration @JvmOverloads constructor(@NlsSafe name: String? 
   @ApiStatus.Internal
   fun hasOnlyUnresolvedConfigurations(runManager: RunManagerImpl): Boolean {
     initIfNeeded(runManager)
-    return sortedConfigurationsWithTargets.isEmpty() && !isDirty.get() && options.configurations.isNotEmpty()
+    return sortedConfigurationsWithTargets.isEmpty() && options.configurations.isNotEmpty()
   }
 
   fun setConfigurationsWithTargets(value: Map<RunConfiguration, ExecutionTarget?>) {
@@ -74,7 +72,11 @@ class CompoundRunConfiguration @JvmOverloads constructor(@NlsSafe name: String? 
 
     sortedConfigurationsWithTargets.clear()
     sortedConfigurationsWithTargets.putAll(value)
-    isDirty.set(true)
+    // keep the options in sync, so the options modification count reflects the edit at once
+    options.configurations.clear()
+    for (entry in sortedConfigurationsWithTargets) {
+      options.configurations.add(TypeNameTarget(entry.key.type.id, entry.key.name, entry.value?.id))
+    }
   }
 
   fun setConfigurationsWithoutTargets(value: Collection<RunConfiguration>) {
@@ -160,15 +162,7 @@ class CompoundRunConfiguration @JvmOverloads constructor(@NlsSafe name: String? 
   }
 
   @ApiStatus.Internal
-  override fun getState(): CompoundRunConfigurationOptions {
-    if (isDirty.compareAndSet(true, false)) {
-      options.configurations.clear()
-      for (entry in sortedConfigurationsWithTargets) {
-        options.configurations.add(TypeNameTarget(entry.key.type.id, entry.key.name, entry.value?.id))
-      }
-    }
-    return options
-  }
+  override fun getState(): CompoundRunConfigurationOptions = options
 
   @ApiStatus.Internal
   override fun loadState(state: CompoundRunConfigurationOptions) {
