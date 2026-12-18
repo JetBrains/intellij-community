@@ -1,5 +1,7 @@
 package com.intellij.terminal.frontend.view.typeahead.v3
 
+// @spec community/plugins/terminal/openspec/specs/typeahead/spec.md
+
 import com.intellij.codeInsight.lookup.LookupManager
 import com.intellij.idea.AppMode
 import com.intellij.openapi.application.EDT
@@ -183,7 +185,7 @@ internal class TerminalTypeAheadOutputModelControllerV3(
       else {
         it.cursorPosition == state.cursorPosition
       }
-      val matches = cursorMatches && isSameLineText(it.text.removeSuffix("\n"), state.text)
+      val matches = cursorMatches && isSameLineText(it.text.removeSuffix("\n"), state.text, it.cursorPosition)
       if (!matches) {
         logDebug {
           "Candidate did not match: prediction=${it.id}, epoch=${it.epochId}, cursor=${it.cursorPosition}, " +
@@ -209,7 +211,8 @@ internal class TerminalTypeAheadOutputModelControllerV3(
       return true
     }
     val unchanged = previousState != null && previousState.isLinePresent == state.isLinePresent &&
-                    previousState.cursorPosition == state.cursorPosition && isSameLineText(previousState.text, state.text)
+                    previousState.cursorPosition == state.cursorPosition &&
+                    isSameLineText(previousState.text, state.text, state.cursorPosition)
     logDebug {
       if (unchanged) "No candidate matched; the real region is unchanged"
       else "Mismatch: no candidate matched the changed real state, previousCursor=${previousState?.cursorPosition}, " +
@@ -218,9 +221,14 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     return unchanged
   }
 
-  private fun isSameLineText(first: String, second: String): Boolean {
+  private fun isSameLineText(first: String, second: String, cursorPosition: TerminalLogicalPosition): Boolean {
     val region = realState?.region ?: return first == second
-    val endColumn = region.endColumn ?: return first == second
+    val endColumn = region.endColumn
+    if (endColumn == null) {
+      if (cursorPosition.lineIndex != region.startPosition.lineIndex) return first == second
+      val cursorOffset = cursorPosition.columnIndex - region.startPosition.columnIndex
+      return first.trimTrailingSpacesAfterCursor(cursorOffset) == second.trimTrailingSpacesAfterCursor(cursorOffset)
+    }
     val width = endColumn - region.startPosition.columnIndex
     return first.padEnd(width) == second.padEnd(width)
   }
@@ -393,7 +401,10 @@ internal class TerminalTypeAheadOutputModelControllerV3(
       id = 0,
       epochId = activeEpochId,
       startPosition = region.startPosition,
-      text = state.text,
+      text = if (region.endColumn == null) {
+        state.text.trimTrailingSpacesAfterCursor(cursorPosition.columnIndex - region.startPosition.columnIndex)
+      }
+      else state.text,
       cursorPosition = cursorPosition,
     )
   }

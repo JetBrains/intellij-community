@@ -1,5 +1,7 @@
 package com.intellij.terminal.frontend.view.typeahead.v3
 
+// @spec community/plugins/terminal/openspec/specs/typeahead/spec.md
+
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.terminal.frontend.view.typeahead.TerminalLogicalPosition
@@ -44,17 +46,19 @@ internal class PrimaryBufferTypeAheadHandler : TerminalTypeAheadBufferHandler {
 
     val previousCursorOffset = previousState.cursorPosition.columnIndex - previousState.region.startPosition.columnIndex
     val previousEndOffset = realEditableTextEndOffset ?: previousCursorOffset
-    val textDelta = state.text.length - previousState.text.length
+    val text = state.text.trimTrailingSpacesAfterCursor(cursorOffset)
+    val previousText = previousState.text.trimTrailingSpacesAfterCursor(previousCursorOffset)
+    val textDelta = text.length - previousText.length
     val change = if (textDelta >= 0) {
       minOf(textDelta, (cursorOffset - previousCursorOffset).coerceAtLeast(0))
     }
     else {
       var changeStart = 0
-      while (changeStart < state.text.length && state.text[changeStart] == previousState.text[changeStart]) changeStart++
+      while (changeStart < text.length && text[changeStart] == previousText[changeStart]) changeStart++
       if (cursorOffset < previousCursorOffset) changeStart = minOf(changeStart, cursorOffset)
       -minOf(-textDelta, (previousEndOffset - changeStart).coerceAtLeast(0))
     }
-    realEditableTextEndOffset = maxOf(cursorOffset, minOf(state.text.length, previousEndOffset + change))
+    realEditableTextEndOffset = maxOf(cursorOffset, minOf(text.length, previousEndOffset + change))
     LOG.debug {
       "Updated the real editable end: offset=$previousEndOffset->$realEditableTextEndOffset, " +
       "textDelta=$textDelta, cursorOffset=$previousCursorOffset->$cursorOffset"

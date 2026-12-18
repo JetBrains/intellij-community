@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.frontend.view.typeahead.v3
 
+// @spec community/plugins/terminal/openspec/specs/typeahead/spec.md
+
 import com.intellij.terminal.frontend.view.typeahead.TerminalLogicalPosition
 import com.intellij.terminal.frontend.view.typeahead.findLineStartOffset
 import com.intellij.terminal.frontend.view.typeahead.logicalPositionToOffset
@@ -13,6 +15,13 @@ import org.jetbrains.plugins.terminal.session.impl.dto.toDto
 import org.jetbrains.plugins.terminal.view.TerminalLineIndex
 import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.TerminalOutputModel
+
+/** Removes trailing ASCII spaces after [cursorOffset], retaining spaces before the cursor. */
+internal fun String.trimTrailingSpacesAfterCursor(cursorOffset: Int): String {
+  var endOffset = length
+  while (endOffset > cursorOffset && this[endOffset - 1] == ' ') endOffset--
+  return substring(0, endOffset)
+}
 
 /** Prepares a local replacement. The caller applies it before the source model changes. */
 internal fun prepareTypeAheadModelUpdate(

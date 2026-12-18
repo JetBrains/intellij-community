@@ -175,6 +175,8 @@ The controller retains same-line observations after rollback until the region di
 For real growth, the estimate uses the smaller of text growth and forward cursor movement.
 The cursor provides a lower bound for the estimate.
 For real deletion, the estimate uses the changed text region and any backward cursor movement.
+These calculations ignore trailing ASCII spaces after each observation's cursor.
+The saved real text stays intact for rollback.
 Predicted insertions and deletions adjust the estimate by the actual edit size.
 
 **Reason.** Shell completion text can extend beyond the cursor without belonging to the accepted input.
@@ -400,10 +402,13 @@ Including styles would reject valid text predictions when the application change
 ### D15: Interpret confirmation according to the buffer and transition
 
 **Choice.** Primary text comparison uses the complete tracked logical-line text.
+It ignores trailing ASCII spaces after the relevant cursor and retains spaces before that cursor.
+Initial primary predictions use the same normalized text.
 Alternate comparison pads both values to the hard boundary before comparison.
 The padding normalizes omitted trailing spaces.
 
 For a primary candidate ending in a newline, confirmation compares the old line without that newline.
+The candidate cursor before the transition limits trailing-space normalization on that line.
 It also checks real newline evidence and a real cursor on a later line.
 It does not require the cursor at the first column of the immediately following line.
 
