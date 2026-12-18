@@ -271,7 +271,7 @@ class SseTransportHolder(project: Project, token: () -> String?) : TransportHold
       project.basePath?.let {
         header(IJ_MCP_SERVER_PROJECT_PATH, it)
       }
-      authToken()?.let { [name, value] -> header(name, value) }
+      authToken()?.let { (name, value) -> header(name, value) }
     }
   }
 
@@ -294,7 +294,7 @@ class HttpTransportHolder(project: Project, token: () -> String?) : TransportHol
     val transportUrl = addressProvider.serverStreamUrl
     StreamableHttpClientTransport(httpClient, transportUrl) {
       project.basePath?.let { header(IJ_MCP_SERVER_PROJECT_PATH, it) }
-      authToken()?.let { [name, value] -> header(name, value) }
+      authToken()?.let { (name, value) -> header(name, value) }
     }
   }
 
