@@ -40,7 +40,7 @@ object DevKitGutterTargetsChecker {
       throw IllegalArgumentException("${gutterMark.javaClass}: gutter not supported")
     }
 
-    assertThat(targetElements.map(targetTextMapper)).containsExactlyInAnyOrder(*expectedTargets)
+    assertThat(targetElements.map(targetTextMapper)).containsOnly(*expectedTargets)
   }
 
   @JvmStatic
