@@ -8,8 +8,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.groovy.lang.lexer.TokenSets;
 import org.jetbrains.plugins.groovy.lang.psi.api.toplevel.imports.GrImportAlias;
 import org.jetbrains.plugins.groovy.lang.psi.impl.GroovyPsiElementImpl;
-
-import java.util.List;
+import org.jetbrains.plugins.groovy.lang.psi.impl.PsiImplUtil;
 
 public class GrImportAliasImpl extends GroovyPsiElementImpl implements GrImportAlias {
 
@@ -19,12 +18,7 @@ public class GrImportAliasImpl extends GroovyPsiElementImpl implements GrImportA
 
   @Override
   public PsiElement getNameElement() {
-    PsiElement result = findChildByType(TokenSets.PROPERTY_NAMES);
-    if (result == null) {
-      List<PsiElement> children = findChildrenByType(TokenSets.GROOVY_KEYWORDS);
-      return children.size() > 1 ? children.get(1) : null;
-    }
-    return result;
+    return PsiImplUtil.findNextSiblingByType(getFirstChild(), TokenSets.PROPERTY_NAMES);
   }
 
   @Override

@@ -21,8 +21,7 @@ public abstract class GrFlowInterruptingStatementImpl extends GroovyPsiElementIm
 
   @Override
   public @Nullable PsiElement getLabelIdentifier() {
-    PsiElement result = findChildByType(TokenSets.PROPERTY_NAMES);
-    return result == null ? findChildByType(TokenSets.GROOVY_KEYWORDS) : result;
+    return findChildByType(TokenSets.PROPERTY_NAMES);
   }
 
   @Override

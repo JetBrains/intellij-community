@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.lang.psi.api.statements;
 
 import com.intellij.lang.ASTNode;
@@ -6,14 +6,12 @@ import com.intellij.openapi.diagnostic.Attachment;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiExpression;
-import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiIdentifier;
 import com.intellij.psi.PsiPatternVariable;
 import com.intellij.psi.PsiType;
 import com.intellij.psi.PsiTypeElement;
 import com.intellij.psi.ResolveState;
 import com.intellij.psi.codeStyle.JavaCodeStyleManager;
-import com.intellij.psi.impl.source.tree.java.PsiPatternVariableImpl;
 import com.intellij.psi.scope.PsiScopeProcessor;
 import com.intellij.psi.search.LocalSearchScope;
 import com.intellij.psi.search.SearchScope;
@@ -44,8 +42,6 @@ import org.jetbrains.plugins.groovy.lang.psi.util.PsiUtil;
 import org.jetbrains.plugins.groovy.lang.resolve.ResolveUtil;
 
 import javax.swing.Icon;
-import java.util.Objects;
-
 
 public class GrPatternVariableImpl extends GroovyPsiElementImpl implements GrPatternVariable {
   private @Nullable GrModifierList modifierList = null;
@@ -152,7 +148,7 @@ public class GrPatternVariableImpl extends GroovyPsiElementImpl implements GrPat
             operationTokenType.equals(GroovyElementTypes.T_IMPL)) continue;
       }
       if (nextParent instanceof GrForStatement ||
-          nextParent instanceof GrConditionalExpression && parent == ((GrConditionalExpression)nextParent).getCondition()) {
+          nextParent instanceof GrConditionalExpression expression && parent == expression.getCondition()) {
         return nextParent;
       }
       if (nextParent instanceof GrUnaryExpression unaryExpression &&
@@ -190,8 +186,7 @@ public class GrPatternVariableImpl extends GroovyPsiElementImpl implements GrPat
   }
 
   @Override
-  public void normalizeDeclaration() throws IncorrectOperationException {
-  }
+  public void normalizeDeclaration() throws IncorrectOperationException {}
 
   @Override
   public @Nullable Object computeConstantValue() {
@@ -200,8 +195,7 @@ public class GrPatternVariableImpl extends GroovyPsiElementImpl implements GrPat
 
   @Override
   public @NotNull String getName() {
-    PsiElement identifier = getNameIdentifierGroovy();
-    return identifier.getText();
+    return getNameIdentifierGroovy().getText();
   }
 
   @Override
@@ -234,11 +228,6 @@ public class GrPatternVariableImpl extends GroovyPsiElementImpl implements GrPat
 
   @Override
   public @NotNull PsiElement getNameIdentifierGroovy() {
-    PsiElement ident = findChildByType(TokenSets.PROPERTY_NAMES);
-    if (ident == null) {
-      PsiFile file = getContainingFile();
-      Logger.getInstance(PsiPatternVariableImpl.class).error("Pattern variable without identifier", new Attachment("File content", file.getText()));
-    }
-    return Objects.requireNonNull(ident);
+    return findNotNullChildByType(TokenSets.PROPERTY_NAMES);
   }
 }

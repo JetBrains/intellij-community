@@ -89,7 +89,7 @@ public abstract class GrVariableBaseImpl<T extends GrVariableStubBase> extends G
       parent.deleteChildRange(getNextSibling(), next);
     }
     super.delete();
-    if (parent instanceof GrVariableDeclaration && ((GrVariableDeclaration)parent).getVariables().length == 0) {
+    if (parent instanceof GrVariableDeclaration declaration && declaration.getVariables().length == 0) {
       parent.delete();
     }
   }
@@ -114,9 +114,8 @@ public abstract class GrVariableBaseImpl<T extends GrVariableStubBase> extends G
       return stub.getTypeElement();
     }
 
-    PsiElement parent = getParent();
-    if (parent instanceof GrVariableDeclaration) {
-      return ((GrVariableDeclaration)parent).getTypeElementGroovyForVariable(this);
+    if (getParent() instanceof GrVariableDeclaration declaration) {
+      return declaration.getTypeElementGroovyForVariable(this);
     }
 
     return findChildByClass(GrTypeElement.class);
@@ -180,8 +179,7 @@ public abstract class GrVariableBaseImpl<T extends GrVariableStubBase> extends G
 
   @Override
   public @NotNull PsiElement getNameIdentifierGroovy() {
-    PsiElement result = findChildByType(TokenSets.PROPERTY_NAMES);
-    return (result == null) ? findNotNullChildByType(TokenSets.GROOVY_KEYWORDS) : result;
+    return findNotNullChildByType(TokenSets.PROPERTY_NAMES);
   }
 
   @Override
@@ -235,11 +233,7 @@ public abstract class GrVariableBaseImpl<T extends GrVariableStubBase> extends G
   }
 
   private @Nullable GrVariableDeclaration getDeclaration() {
-    PsiElement parent = getParent();
-    if (parent instanceof GrVariableDeclaration) {
-      return (GrVariableDeclaration)parent;
-    }
-    return null;
+    return getParent() instanceof GrVariableDeclaration declaration ? declaration : null;
   }
 
   @Override

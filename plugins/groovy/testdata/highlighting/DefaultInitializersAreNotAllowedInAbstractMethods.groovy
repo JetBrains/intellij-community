@@ -19,7 +19,7 @@ enum E {
 
 @interface An {
   int foo()
-  String bar(x = 2)
+  String bar(x = <error descr="Default values not allowed for interface method parameters">2</error>)
 }
 
 def a = new Runnable() {

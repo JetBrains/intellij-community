@@ -1,4 +1,4 @@
-// Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.lang.psi.impl.statements.typedef;
 
 import com.intellij.lang.ASTNode;
@@ -14,7 +14,7 @@ import org.jetbrains.plugins.groovy.lang.psi.stubs.GrTypeDefinitionStub;
 /**
  * @author Dmitry.Krasilschikov
  */
-public class GrAnnotationTypeDefinitionImpl extends GrTypeDefinitionImpl implements GrAnnotationTypeDefinition {
+public class GrAnnotationTypeDefinitionImpl extends GrInterfaceDefinitionImpl implements GrAnnotationTypeDefinition {
   public GrAnnotationTypeDefinitionImpl(@NotNull ASTNode node) {
     super(node);
   }
@@ -34,17 +34,8 @@ public class GrAnnotationTypeDefinitionImpl extends GrTypeDefinitionImpl impleme
   }
 
   @Override
-  public boolean isInterface() {
-    return true;
-  }
-
-  @Override
   public PsiClassType @NotNull [] getExtendsListTypes(boolean includeSynthetic) {
-    return new PsiClassType[]{createAnnotationType()};
-  }
-
-  private PsiClassType createAnnotationType() {
-    return TypesUtil.createTypeByFQClassName(CommonClassNames.JAVA_LANG_ANNOTATION_ANNOTATION, this);
+    return new PsiClassType[]{TypesUtil.createTypeByFQClassName(CommonClassNames.JAVA_LANG_ANNOTATION_ANNOTATION, this)};
   }
 
   @Override

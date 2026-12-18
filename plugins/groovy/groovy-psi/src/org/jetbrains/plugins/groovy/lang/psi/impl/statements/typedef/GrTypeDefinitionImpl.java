@@ -31,6 +31,7 @@ import com.intellij.psi.impl.PsiSuperMethodImplUtil;
 import com.intellij.psi.impl.source.tree.LeafPsiElement;
 import com.intellij.psi.scope.PsiScopeProcessor;
 import com.intellij.psi.stubs.IStubElementType;
+import com.intellij.psi.tree.IElementType;
 import com.intellij.ui.IconManager;
 import com.intellij.ui.icons.RowIcon;
 import com.intellij.util.ArrayUtilRt;
@@ -77,6 +78,7 @@ import org.jetbrains.plugins.groovy.lang.psi.util.PsiUtil;
 import javax.swing.Icon;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 
 public abstract class GrTypeDefinitionImpl extends GrStubElementBase<GrTypeDefinitionStub>
   implements GrTypeDefinition, StubBasedPsiElement<GrTypeDefinitionStub> {
@@ -108,9 +110,8 @@ public abstract class GrTypeDefinitionImpl extends GrStubElementBase<GrTypeDefin
       return stub.getQualifiedName();
     }
 
-    PsiElement parent = getParent();
-    if (parent instanceof GroovyFile) {
-      String packageName = ((GroovyFile)parent).getPackageName();
+    if (getParent() instanceof GroovyFile file) {
+      String packageName = file.getPackageName();
       return !packageName.isEmpty() ? packageName + "." + getName() : getName();
     }
 
@@ -130,8 +131,7 @@ public abstract class GrTypeDefinitionImpl extends GrStubElementBase<GrTypeDefin
   @Override
   public GrMembersDeclaration @NotNull [] getMemberDeclarations() {
     GrTypeDefinitionBody body = getBody();
-    if (body == null) return GrMembersDeclaration.EMPTY_ARRAY;
-    return body.getMemberDeclarations();
+    return body == null ? GrMembersDeclaration.EMPTY_ARRAY : body.getMemberDeclarations();
   }
 
   @Override
@@ -167,13 +167,13 @@ public abstract class GrTypeDefinitionImpl extends GrStubElementBase<GrTypeDefin
 
   @Override
   public @NotNull PsiElement getNameIdentifierGroovy() {
-    PsiElement result = findChildByType(TokenSets.PROPERTY_NAMES);
-    if (result == null) {
-      List<PsiElement> children = findChildrenByType(TokenSets.GROOVY_KEYWORDS);
-      assert !children.isEmpty();
-      return children.size() > 1 ? children.get(1) : children.get(0);
-    }
-    return result;
+    return getNameIdentifierAfter(GroovyTokenTypes.kCLASS);
+  }
+
+  @NotNull PsiElement getNameIdentifierAfter(IElementType keywordType) {
+    PsiElement keyword = findNotNullChildByType(keywordType);
+    return Objects.requireNonNull(
+      org.jetbrains.plugins.groovy.lang.psi.impl.PsiImplUtil.findNextSiblingByType(keyword, TokenSets.PROPERTY_NAMES));
   }
 
   @Override
@@ -233,13 +233,11 @@ public abstract class GrTypeDefinitionImpl extends GrStubElementBase<GrTypeDefin
 
   @Override
   public @Nullable PsiReferenceList getExtendsList() {
-    //return PsiImplUtil.getOrCreatePsiReferenceList(getExtendsClause(), PsiReferenceList.Role.EXTENDS_LIST);
     return getExtendsClause();
   }
 
   @Override
   public @Nullable PsiReferenceList getImplementsList() {
-    //return PsiImplUtil.getOrCreatePsiReferenceList(getImplementsClause(), PsiReferenceList.Role.IMPLEMENTS_LIST);
     return getImplementsClause();
   }
 
@@ -445,12 +443,8 @@ public abstract class GrTypeDefinitionImpl extends GrStubElementBase<GrTypeDefin
 
   @Override
   public @Nullable PsiClass getContainingClass() {
-    PsiElement parent = getParent();
-    if (parent instanceof GrTypeDefinitionBody) {
-      final PsiElement pparent = parent.getParent();
-      if (pparent instanceof PsiClass) {
-        return (PsiClass)pparent;
-      }
+    if (getParent() instanceof GrTypeDefinitionBody body && body.getParent() instanceof PsiClass aClass) {
+      return aClass;
     }
 
     return null;
@@ -669,11 +663,11 @@ public abstract class GrTypeDefinitionImpl extends GrStubElementBase<GrTypeDefin
   }
 
   protected static @Nullable PsiMember getAnyMember(@Nullable PsiElement psiElement) {
-    if (psiElement instanceof PsiMember) {
-      return (PsiMember)psiElement;
+    if (psiElement instanceof PsiMember member) {
+      return member;
     }
-    if (psiElement instanceof GrVariableDeclaration) {
-      final GrMember[] members = ((GrVariableDeclaration)psiElement).getMembers();
+    if (psiElement instanceof GrVariableDeclaration declaration) {
+      final GrMember[] members = declaration.getMembers();
       if (members.length > 0) {
         return members[0];
       }
@@ -683,23 +677,23 @@ public abstract class GrTypeDefinitionImpl extends GrStubElementBase<GrTypeDefin
 
   // TODO remove as soon as an arrangement sub-system is provided for groovy.
   public static int getMemberOrderWeight(PsiElement member, GroovyCodeStyleSettingsFacade settings) {
-    if (member instanceof PsiField) {
+    if (member instanceof PsiField field) {
       if (member instanceof PsiEnumConstant) {
         return 1;
       }
-      return ((PsiField)member).hasModifierProperty(PsiModifier.STATIC) ? settings.staticFieldsOrderWeight() + 1
-                                                                        : settings.fieldsOrderWeight() + 1;
+      return field.hasModifierProperty(PsiModifier.STATIC) ? settings.staticFieldsOrderWeight() + 1
+                                                           : settings.fieldsOrderWeight() + 1;
     }
-    if (member instanceof PsiMethod) {
-      if (((PsiMethod)member).isConstructor()) {
+    if (member instanceof PsiMethod method) {
+      if (method.isConstructor()) {
         return settings.constructorsOrderWeight() + 1;
       }
-      return ((PsiMethod)member).hasModifierProperty(PsiModifier.STATIC) ? settings.staticMethodsOrderWeight() + 1
-                                                                         : settings.methodsOrderWeight() + 1;
+      return method.hasModifierProperty(PsiModifier.STATIC) ? settings.staticMethodsOrderWeight() + 1
+                                                            : settings.methodsOrderWeight() + 1;
     }
-    if (member instanceof PsiClass) {
-      return ((PsiClass)member).hasModifierProperty(PsiModifier.STATIC) ? settings.staticInnerClassesOrderWeight() + 1
-                                                                        : settings.innerClassesOrderWeight() + 1;
+    if (member instanceof PsiClass aClass) {
+      return aClass.hasModifierProperty(PsiModifier.STATIC) ? settings.staticInnerClassesOrderWeight() + 1
+                                                            : settings.innerClassesOrderWeight() + 1;
     }
     return -1;
   }

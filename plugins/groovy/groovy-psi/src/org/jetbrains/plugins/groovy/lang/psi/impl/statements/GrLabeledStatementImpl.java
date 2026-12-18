@@ -39,8 +39,7 @@ public class GrLabeledStatementImpl extends GroovyPsiElementImpl implements GrLa
 
   @Override
   public @NotNull PsiElement getLabel() {
-    final PsiElement label = findChildByType(TokenSets.PROPERTY_NAMES);
-    return label == null ? findNotNullChildByType(TokenSets.GROOVY_KEYWORDS) : label;
+    return findNotNullChildByType(TokenSets.PROPERTY_NAMES);
   }
 
   @Override

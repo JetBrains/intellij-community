@@ -228,19 +228,20 @@ public interface TokenSets {
   );
 
   TokenSet CONTEXTUAL_KEYWORDS = TokenSet.create(
+    kAS,
     kASYNC,
     kAWAIT,
     kDEFER,
+    kIN,
     kMODULE,
     kPERMITS,
     kRECORD,
     kSEALED,
+    kTRAIT,
     kVAL,
     kVAR,
     kYIELD
   );
-
-  TokenSet GROOVY_KEYWORDS = TokenSet.create(kAS, kIN, kTRAIT);
 
   TokenSet CODE_REFERENCE_ELEMENT_NAME_TOKENS = 
     TokenSet.create(mIDENT, kASYNC, kAWAIT, kDEF, kDEFER, kAS, kIN, kMODULE, kPERMITS, kRECORD, kSEALED, kTRAIT, kVAL, kVAR, kYIELD);

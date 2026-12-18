@@ -39,6 +39,7 @@ import com.intellij.psi.impl.source.tree.LeafElement;
 import com.intellij.psi.impl.source.tree.TreeElement;
 import com.intellij.psi.infos.CandidateInfo;
 import com.intellij.psi.tree.IElementType;
+import com.intellij.psi.tree.TokenSet;
 import com.intellij.psi.util.MethodSignature;
 import com.intellij.psi.util.MethodSignatureUtil;
 import com.intellij.psi.util.PsiTreeUtil;
@@ -772,6 +773,19 @@ public final class PsiImplUtil {
     if (pParent instanceof GrAnnotation) return (GrAnnotation)pParent;
     PsiElement ppParent = pParent.getParent();
     return ppParent instanceof GrAnnotation ? (GrAnnotation)ppParent : null;
+  }
+
+  public static @Nullable <T extends PsiElement> T findNextSiblingByType(@NotNull PsiElement sibling, @NotNull TokenSet types) {
+    sibling = sibling.getNextSibling();
+    while (sibling != null) {
+      final ASTNode node = sibling.getNode();
+      if (node != null && types.contains(node.getElementType())) {
+        //noinspection unchecked
+        return (T)sibling;
+      }
+      sibling = sibling.getNextSibling();
+    }
+    return null;
   }
 
   public static @Nullable <T extends PsiElement> T findElementInRange(final PsiFile file,

@@ -90,11 +90,11 @@ public abstract class GrMethodBaseImpl extends GrStubElementBase<GrMethodStub> i
 
   private static final Logger LOG = Logger.getInstance(GrMethodBaseImpl.class);
 
-  protected GrMethodBaseImpl(final GrMethodStub stub, IStubElementType nodeType) {
+  protected GrMethodBaseImpl(GrMethodStub stub, IStubElementType nodeType) {
     super(stub, nodeType);
   }
 
-  public GrMethodBaseImpl(final ASTNode node) {
+  public GrMethodBaseImpl(ASTNode node) {
     super(node);
   }
 
@@ -110,8 +110,7 @@ public abstract class GrMethodBaseImpl extends GrStubElementBase<GrMethodStub> i
 
   @Override
   public @NotNull PsiElement getNameIdentifierGroovy() {
-    PsiElement result = findChildByType(TokenSets.PROPERTY_NAMES);
-    return (result == null) ? findNotNullChildByType(TokenSets.GROOVY_KEYWORDS) : result;
+    return Objects.requireNonNull(findChildByType(TokenSets.PROPERTY_NAMES));
   }
 
   @Override
@@ -174,7 +173,7 @@ public abstract class GrMethodBaseImpl extends GrStubElementBase<GrMethodStub> i
     if (list != null && !list.processDeclarations(processor, state, lastParent, place)) return false;
 
     if (shouldProcessLocals(processor)) {
-      for (final GrParameter parameter : getParameters()) {
+      for (GrParameter parameter : getParameters()) {
         if (!ResolveUtil.processElement(processor, parameter, state)) return false;
       }
     }
@@ -200,7 +199,7 @@ public abstract class GrMethodBaseImpl extends GrStubElementBase<GrMethodStub> i
     for (PsiTypeParameter parameter : iterable) {
       PsiType type = resolveResult.getSubstitutor().substitute(parameter);
       if (type != null) {
-        if (!(type instanceof PsiWildcardType) || ((PsiWildcardType)type).getBound() != null) {
+        if (!(type instanceof PsiWildcardType wildcardType) || wildcardType.getBound() != null) {
           return false;
         }
       }
@@ -211,7 +210,7 @@ public abstract class GrMethodBaseImpl extends GrStubElementBase<GrMethodStub> i
   private static final Function<GrMethodBaseImpl, PsiType> ourTypesCalculator = method -> {
     PsiType nominal = method.getNominalType();
     if (nominal != null) {
-      if (!(nominal instanceof PsiClassType && hasTypeParametersToInfer((PsiClassType)nominal))) {
+      if (!(nominal instanceof PsiClassType type && hasTypeParametersToInfer(type))) {
         return nominal;
       }
     }
@@ -351,14 +350,6 @@ public abstract class GrMethodBaseImpl extends GrStubElementBase<GrMethodStub> i
   @Override
   public PsiMethod @NotNull [] findSuperMethods(boolean checkAccess) {
     return PsiSuperMethodImplUtil.findSuperMethods(this, checkAccess);
-
-    /*PsiClass containingClass = getContainingClass();
-
-    Set<PsiMethod> methods = new HashSet<PsiMethod>();
-    findSuperMethodRecursively(methods, containingClass, false, new HashSet<PsiClass>(), createMethodSignature(this),
-                                new HashSet<MethodSignature>());
-
-    return methods.toArray(new PsiMethod[methods.size()]);*/
   }
 
   @Override
@@ -454,15 +445,15 @@ public abstract class GrMethodBaseImpl extends GrStubElementBase<GrMethodStub> i
     PsiElement parent = getParent();
     if (parent instanceof GrTypeDefinitionBody) {
       final PsiElement grandParent = parent.getParent();
-      if (grandParent instanceof PsiClass) {
-        return (PsiClass)grandParent;
+      if (grandParent instanceof PsiClass aClass) {
+        return aClass;
       }
     }
 
 
     final PsiFile file = getContainingFile();
-    if (file instanceof GroovyFileBase) {
-      return ((GroovyFileBase)file).getScriptClass();
+    if (file instanceof GroovyFileBase fileBase) {
+      return fileBase.getScriptClass();
     }
 
     return null;
