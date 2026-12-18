@@ -10,6 +10,7 @@ import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.platform.eel.provider.EelNioBridgeServiceKt;
 import com.intellij.psi.FileViewProvider;
 import com.intellij.psi.MultiplePsiFilesPerDocumentFileViewProvider;
 import com.intellij.psi.PsiElement;
@@ -89,7 +90,9 @@ final class ShRunConfigurationProducer extends LazyRunConfigurationProducer<ShRu
    * The default shell can call the environment of the project.
    */
   static @NotNull Pair<String, String> getShellFileInterpreter(@Nullable String shebang, @NotNull Project project) {
-    if (shebang == null) return Pair.create(ShShellDetection.getDefaultShellExecutable(project).trim(), "");
+    if (shebang == null) {
+      return Pair.create(EelNioBridgeServiceKt.asNioPath(ShShellDetection.getDefaultShellPathBlocking(project)).toString(), "");
+    }
     Pair<String, String> interpreter = parseInterpreterAndOptions(shebang);
     return Pair.create(interpreter.first.trim(), interpreter.second.trim());
   }

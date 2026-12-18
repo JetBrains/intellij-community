@@ -7,6 +7,7 @@ import com.intellij.execution.configurations.SimpleConfigurationType;
 import com.intellij.icons.AllIcons;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NotNullLazyValue;
+import com.intellij.platform.eel.provider.EelNioBridgeServiceKt;
 import com.intellij.sh.ShBundle;
 import com.intellij.sh.ShLanguage;
 import org.jetbrains.annotations.NotNull;
@@ -28,7 +29,7 @@ public final class ShConfigurationType extends SimpleConfigurationType {
     if (ShRunConfigurationNewEditor.isEnabled()) {
       configuration.setExecuteScriptFile(false);
     }
-    String defaultShell = ShShellDetection.getDefaultShell(project);
+    String defaultShell = EelNioBridgeServiceKt.asNioPath(ShShellDetection.getDefaultShellPathBlocking(project)).toString();
     configuration.setInterpreterPath(defaultShell);
     String projectPath = project.getBasePath();
     if (projectPath != null) {
@@ -52,10 +53,10 @@ public final class ShConfigurationType extends SimpleConfigurationType {
   }
 
   /**
-   * @deprecated use {@link ShShellDetection#getDefaultShell} instead
+   * @deprecated use {@link ShShellDetection#getDefaultShellPathBlocking} instead
    */
   @Deprecated
   public static @NotNull String getDefaultShell(@NotNull Project project) {
-    return ShShellDetection.getDefaultShell(project);
+    return EelNioBridgeServiceKt.asNioPath(ShShellDetection.getDefaultShellPathBlocking(project)).toString();
   }
 }

@@ -36,7 +36,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
-import java.nio.file.InvalidPathException
 import java.nio.file.Path
 
 /**
@@ -92,13 +91,13 @@ class ShRunFileAction : DumbAwareAction(), ActionRemoteBehaviorSpecification.Bac
 
   private class Request(val command: String, val workingDirectory: String)
 
-  private fun buildRequest(project: Project, virtualFile: VirtualFile, isShellFile: Boolean, shebang: String?): Request? {
+  private suspend fun buildRequest(project: Project, virtualFile: VirtualFile, isShellFile: Boolean, shebang: String?): Request? {
     val projectDescriptor = project.getEelDescriptor()
     val nioPath = virtualFile.toNioPathOrNull()
     val scriptPath = toEelPath(virtualFile, nioPath, projectDescriptor) ?: return null
     val (interpreter, interpreterOptions) = when {
       shebang != null -> ShShebangParserUtil.parseInterpreterAndOptions(shebang).let { it.first to it.second }
-      isShellFile -> toTargetPath(getDefaultShellExecutable(project)) to ""
+      isShellFile -> getDefaultShellPath(project).toString() to ""
       // A file of another language with a `#!` first line runs by its own shebang.
       else -> "" to ""
     }
@@ -152,23 +151,6 @@ class ShRunFileAction : DumbAwareAction(), ActionRemoteBehaviorSpecification.Bac
       catch (e: NoSuchElementException) {
         LOG.warn("Cannot map ${virtualFile.path} to its environment", e)
         null
-      }
-    }
-
-    /** [getDefaultShell] answers with a nio path; a routed one is converted to the target spelling. */
-    private fun toTargetPath(path: String): String {
-      if (path.isEmpty()) return path
-      return try {
-        Path.of(path).asEelPath().toString()
-      }
-      catch (e: InvalidPathException) {
-        path
-      }
-      catch (e: EelPathException) {
-        path
-      }
-      catch (e: NoSuchElementException) {
-        path
       }
     }
   }

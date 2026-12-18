@@ -10,11 +10,14 @@ import com.intellij.openapi.application.readAction
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.psiFileFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
+import com.intellij.testFramework.registerOrReplaceServiceInstance
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 private const val NEW_EDITOR_REGISTRY_KEY = "sh.run.configuration.new.editor"
@@ -29,8 +32,23 @@ internal class ShRunConfigurationTemplateTest {
   }
 
   private val project get() = projectFixture.get()
+  private val disposable by disposableFixture()
+  private val defaultShell = FakeDefaultShellPathProvider()
 
   private val factory get() = ShConfigurationType.getInstance().configurationFactories.single()
+
+  @BeforeEach
+  fun setUp() {
+    project.registerOrReplaceServiceInstance(ShDefaultShellPathProvider::class.java, defaultShell, disposable)
+  }
+
+  @Test
+  fun `a configuration from the context menu of a shell file without a shebang gets the default shell`(): Unit = timeoutRunBlocking {
+    val configuration = readAction { createConfigurationFromContext() }
+
+    assertThat(configuration.interpreterPath).isEqualTo(FAKE_DEFAULT_SHELL)
+    assertThat(configuration.interpreterOptions).isEmpty()
+  }
 
   @Test
   @RegistryKey(key = NEW_EDITOR_REGISTRY_KEY, value = "true")
@@ -64,18 +82,20 @@ internal class ShRunConfigurationTemplateTest {
   fun `a configuration from a script file has the Script run kind for a template with the Command run kind`(): Unit = timeoutRunBlocking {
     val script = scriptFixture.get()
     val configuration = withTemplateRunKind(executeScriptFile = false) {
-      readAction {
-        val context = ConfigurationContext.createEmptyContextForLocation(PsiLocation(script))
-        // The project of the fixture stays in the dumb mode, and getProducers() skips the producer in the dumb mode.
-        RunConfigurationProducer.EP_NAME.extensionList
-          .single { it.configurationType == ShConfigurationType.getInstance() }
-          .createConfigurationFromContext(context)!!
-          .configuration as ShRunConfiguration
-      }
+      readAction { createConfigurationFromContext() }
     }
 
     assertThat(configuration.isExecuteScriptFile).isTrue()
     assertThat(configuration.scriptPath).isEqualTo(script.virtualFile.path)
+  }
+
+  private fun createConfigurationFromContext(): ShRunConfiguration {
+    val context = ConfigurationContext.createEmptyContextForLocation(PsiLocation(scriptFixture.get()))
+    // The project of the fixture stays in the dumb mode, and getProducers() skips the producer in the dumb mode.
+    return RunConfigurationProducer.EP_NAME.extensionList
+      .single { it.configurationType == ShConfigurationType.getInstance() }
+      .createConfigurationFromContext(context)!!
+      .configuration as ShRunConfiguration
   }
 
   private fun createTemplate(): ShRunConfiguration {

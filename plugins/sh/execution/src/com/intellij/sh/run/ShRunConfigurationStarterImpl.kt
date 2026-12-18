@@ -20,6 +20,7 @@ import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.eel.provider.asNioPath
 import com.intellij.psi.PsiFile
 import com.intellij.sh.parser.ShShebangParserUtil
 import com.intellij.sh.psi.ShFile
@@ -178,15 +179,18 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
   }
 
   /**
-   * A shell file gets the interpreter of [ShRunConfigurationProducer.getShellFileInterpreter], as the context menu does.
+   * A shell file gets the interpreter that [ShRunConfigurationProducer.getShellFileInterpreter] gives the context menu.
+   * Without a shebang, the default shell comes from the suspend [getDefaultShellPath], not from the blocking lookup of the context menu.
    * A file of another language takes the first word of its shebang as the interpreter and the other words as the options.
    * So `#!/usr/bin/env -S uv run --script` gives `/usr/bin/env` with `-S uv run --script`.
    */
-  @RequiresBackgroundThread
-  private fun readInterpreter(script: ScriptFileContext): ScriptInterpreter {
-    val interpreter =
-      if (script.isShellFile) ShRunConfigurationProducer.getShellFileInterpreter(script.shebang, project)
-      else ShShebangParserUtil.splitAtFirstWhitespace(script.shebang!!)
+  private suspend fun readInterpreter(script: ScriptFileContext): ScriptInterpreter {
+    val shebang = script.shebang
+    val interpreter = when {
+      shebang == null -> getDefaultShellPath(project).asNioPath().toString() to ""
+      script.isShellFile -> ShRunConfigurationProducer.getShellFileInterpreter(shebang, project).let { it.first to it.second }
+      else -> ShShebangParserUtil.splitAtFirstWhitespace(shebang).let { it.first to it.second }
+    }
     return ScriptInterpreter(interpreter.first.trim(), interpreter.second.trim())
   }
 

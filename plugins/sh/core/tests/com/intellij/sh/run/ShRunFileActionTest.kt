@@ -20,6 +20,7 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.productMode.ProductMode
 import com.intellij.psi.PsiElement
@@ -114,6 +115,18 @@ internal class ShRunFileActionTest {
     assertThat(command).isEqualTo(ShTerminalCommandBuilder.quotePath(path.toString(), path.descriptor.osFamily))
     assertThat(workingDirectory).isEqualTo(path.parent.toString())
     assertThat(runner.titles).containsExactly("tool.py")
+  }
+
+  @Test
+  fun `a shell file without a shebang and without a run configuration runs by the default shell`(): Unit = timeoutRunBlocking {
+    installStarter(fits = false)
+    projectFixture.get().registerOrReplaceServiceInstance(ShDefaultShellPathProvider::class.java, FakeDefaultShellPathProvider(), disposable)
+
+    perform()
+
+    val (command, _) = runner.ran.await()
+    val shell = ShTerminalCommandBuilder.quotePath(FAKE_DEFAULT_SHELL, LocalEelDescriptor.osFamily)
+    assertThat(command).startsWith("$shell ")
   }
 
   @Test

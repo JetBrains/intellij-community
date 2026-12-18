@@ -99,7 +99,7 @@ final class ShRunConfigurationProfileState implements RunProfileState {
     commandLine.withWorkingDirectory(Path.of(myRunConfiguration.getScriptWorkingDirectory()));
     String shell = scriptTextShell();
     commandLine.withExePath(shell != null ? scriptTextShellExecutable(shell, eelDescriptor)
-                                          : convertPathUsingEel(ShShellDetection.getDefaultShell(myProject), eelDescriptor));
+                                          : ShShellDetection.getDefaultShellPathBlocking(myProject).toString());
     commandLine.withParameters("-c");
     commandLine.withParameters(myRunConfiguration.getScriptText());
     return commandLine;

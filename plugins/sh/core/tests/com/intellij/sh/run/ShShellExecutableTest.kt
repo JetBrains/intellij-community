@@ -1,16 +1,20 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.sh.run
 
+import com.intellij.openapi.application.EDT
+import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.registerOrReplaceServiceInstance
 import com.intellij.util.system.OS
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assumptions.assumeTrue
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
@@ -26,13 +30,27 @@ internal class ShShellExecutableTest {
   private val disposable by disposableFixture()
   private val project get() = projectFixture.get()
 
-  @BeforeEach
-  fun posixOnly() {
-    assumeTrue(OS.CURRENT != OS.Windows, "The test makes POSIX executables")
+  @Test
+  fun `the terminal shell gives the default shell of the project environment`(): Unit = timeoutRunBlocking {
+    val provider = setTerminalShell(FAKE_DEFAULT_SHELL)
+
+    assertThat(getDefaultShellPath(project)).isEqualTo(EelPath.parse(FAKE_DEFAULT_SHELL, LocalEelDescriptor))
+    assertThat(provider.environments).containsExactly(LocalEelDescriptor)
+  }
+
+  @Test
+  fun `on the EDT, the blocking default shell does not ask the terminal on the EDT`(): Unit = timeoutRunBlocking {
+    val provider = setTerminalShell(FAKE_DEFAULT_SHELL)
+
+    val shell = withContext(Dispatchers.EDT) { getDefaultShellPathBlocking(project) }
+
+    assertThat(shell).isEqualTo(EelPath.parse(FAKE_DEFAULT_SHELL, LocalEelDescriptor))
+    assertThat(provider.callsOnEdt.get()).describedAs("calls of the terminal shell on the EDT").isZero()
   }
 
   @Test
   fun `the terminal shell of the requested name gives its executable`() {
+    assumePosix()
     val bash = executable("bash")
     setTerminalShell(bash.toString())
 
@@ -41,20 +59,15 @@ internal class ShShellExecutableTest {
 
   @Test
   fun `the PATH gives a shell that is not the terminal shell`() {
+    assumePosix()
     setTerminalShell(executable("zsh").toString())
 
     assertThat(resolve("sh")).endsWith("/sh").doesNotStartWith(tempDir.toString())
   }
 
   @Test
-  fun `a terminal shell without an executable falls back to the PATH`() {
-    setTerminalShell(null)
-
-    assertThat(resolve("bash")).endsWith("/bash").doesNotStartWith(tempDir.toString())
-  }
-
-  @Test
   fun `a missing terminal shell of the requested name falls back to the PATH`() {
+    assumePosix()
     setTerminalShell(tempDir.resolve("bash").toString())
 
     assertThat(resolve("bash")).endsWith("/bash").doesNotStartWith(tempDir.toString())
@@ -62,6 +75,7 @@ internal class ShShellExecutableTest {
 
   @Test
   fun `a terminal shell that is not executable falls back to the PATH`() {
+    assumePosix()
     val bash = Files.createFile(tempDir.resolve("bash"))
     Files.setPosixFilePermissions(bash, PosixFilePermissions.fromString("rw-r--r--"))
     setTerminalShell(bash.toString())
@@ -71,20 +85,21 @@ internal class ShShellExecutableTest {
 
   @Test
   fun `an unknown shell gives no executable`() {
+    assumePosix()
     assertThat(resolve("no-such-shell-for-the-test")).isNull()
+  }
+
+  private fun assumePosix() {
+    assumeTrue(OS.CURRENT != OS.Windows, "The test checks POSIX shells")
   }
 
   private fun resolve(shellName: String): String? = resolveShellExecutableBlocking(project, LocalEelDescriptor, shellName)
 
   /** The provider gives the executable of the terminal shell. Its own test covers how the terminal settings give it. */
-  private fun setTerminalShell(executable: String?) {
-    @Suppress("DEPRECATION")
-    val provider = object : ShDefaultShellPathProvider {
-      override fun getDefaultShell(): String = executable.orEmpty()
-
-      override fun getDefaultShellExecutable(): String? = executable
-    }
+  private fun setTerminalShell(executable: String): FakeDefaultShellPathProvider {
+    val provider = FakeDefaultShellPathProvider().apply { shell = executable }
     project.registerOrReplaceServiceInstance(ShDefaultShellPathProvider::class.java, provider, disposable)
+    return provider
   }
 
   private fun executable(name: String): Path {

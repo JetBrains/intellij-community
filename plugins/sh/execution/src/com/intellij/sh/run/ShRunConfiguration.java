@@ -177,7 +177,6 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
    * Tells if the terminal shell resolves {@code path} in its own environment. A shebang path such as {@code /bin/bash} is not absolute
    * on a Windows host, so the host has no file to check. The terminal of Git Bash resolves it.
    * A command name such as {@code zsh} or {@code powershell.exe} has no directory. The shell finds it on {@code PATH}.
-   * The default shell of the terminal settings can be such a name.
    * The check uses this method only when the path is not an absolute path of the target environment.
    */
   private boolean isTerminalShellPath(@NotNull String path) {

@@ -68,6 +68,7 @@ import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.psiFileFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -82,7 +83,6 @@ import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
 import java.awt.event.ActionEvent
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.Action
 
@@ -93,27 +93,6 @@ private val TEST_BEFORE_RUN_TASK = Key.create<TestBeforeRunTask>("ShRunConfigura
 private class TestBeforeRunTask : BeforeRunTask<TestBeforeRunTask>(TEST_BEFORE_RUN_TASK)
 
 private fun enabledBeforeRunTask(): BeforeRunTask<*> = TestBeforeRunTask().apply { isEnabled = true }
-
-private const val FAKE_DEFAULT_SHELL = "/bin/fake-default-shell"
-
-/** Gives the [shell] and counts the calls of the default shell under a read lock. */
-private class FakeDefaultShellPathProvider : ShDefaultShellPathProvider {
-  @Volatile
-  var shell: String = FAKE_DEFAULT_SHELL
-  @Volatile
-  var startupArguments: String = ""
-  val callsUnderReadLock = AtomicInteger()
-
-  @Deprecated("Deprecated in Java")
-  override fun getDefaultShell(): String = "${getDefaultShellExecutable()} $startupArguments".trimEnd()
-
-  override fun getDefaultShellExecutable(): String {
-    if (ApplicationManager.getApplication().isReadAccessAllowed) {
-      callsUnderReadLock.incrementAndGet()
-    }
-    return shell
-  }
-}
 
 @TestApplication
 internal class ShRunConfigurationStarterTest {
@@ -151,6 +130,8 @@ internal class ShRunConfigurationStarterTest {
   private val starter get() = project.service<ShRunConfigurationStarter>() as ShRunConfigurationStarterImpl
 
   private val defaultShell = FakeDefaultShellPathProvider()
+
+  private val shellDirectory by tempPathFixture()
 
   private val disposable: Disposable = Disposer.newDisposable()
 
@@ -310,33 +291,6 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
-  fun `a shell file without a shebang ignores terminal startup arguments`(): Unit = timeoutRunBlocking {
-    defaultShell.startupArguments = "--login"
-
-    val configuration = starter.prepare(scriptFixture.get())!!.configuration as ShRunConfiguration
-
-    assertThat(configuration.interpreterPath).isEqualTo(FAKE_DEFAULT_SHELL)
-    assertThat(configuration.interpreterOptions).isEmpty()
-  }
-
-  @Test
-  fun `a default shell that is a command name passes the check of the configuration`(): Unit = timeoutRunBlocking {
-    defaultShell.shell = "zsh"
-    val runManager = RunManager.getInstance(project)
-    val settings = starter.prepare(scriptFixture.get())!!
-    try {
-      val configuration = settings.configuration as ShRunConfiguration
-      assertThat(configuration.interpreterPath).isEqualTo("zsh")
-      configuration.checkConfiguration()
-    }
-    finally {
-      withContext(Dispatchers.EDT) {
-        runManager.removeConfiguration(settings)
-      }
-    }
-  }
-
-  @Test
   fun `a shell file without a shebang gets a new configuration after a change of the default shell`(): Unit = timeoutRunBlocking {
     val script = scriptFixture.get()
     val settings = starter.prepare(script)!!
@@ -345,11 +299,11 @@ internal class ShRunConfigurationStarterTest {
     }
     assertThat(starter.prepare(script)).isSameAs(settings)
 
-    defaultShell.shell = "/bin/other-default-shell"
+    defaultShell.shell = fakeShellPath("other-default-shell")
     val replacement = starter.prepare(script)!!
 
     assertThat(replacement).isNotSameAs(settings)
-    assertThat((replacement.configuration as ShRunConfiguration).interpreterPath).isEqualTo("/bin/other-default-shell")
+    assertThat((replacement.configuration as ShRunConfiguration).interpreterPath).isEqualTo(fakeShellPath("other-default-shell"))
     assertThat((settings.configuration as ShRunConfiguration).interpreterPath).isEqualTo(FAKE_DEFAULT_SHELL)
   }
 
@@ -448,7 +402,7 @@ internal class ShRunConfigurationStarterTest {
       val file = readAction { PsiManager.getInstance(project).findFile(script)!! }
       val dataContext = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project).add(CommonDataKeys.PSI_FILE, file).build()
       val runManager = RunManager.getInstance(project)
-      defaultShell.shell = "bash"
+      setExecutableDefaultShell()
       val saved = starter.prepare(file)!!
       withContext(Dispatchers.EDT) {
         saved.name = "Build from the project directory"
@@ -509,7 +463,7 @@ internal class ShRunConfigurationStarterTest {
 
   @Test
   fun `switching to command mode breaks the association with the shell file`(): Unit = timeoutRunBlocking {
-    defaultShell.shell = "bash"
+    setExecutableDefaultShell()
     val file = scriptFixture.get()
     val settings = starter.prepare(file)!!
     withContext(Dispatchers.EDT) {
@@ -524,7 +478,7 @@ internal class ShRunConfigurationStarterTest {
 
   @Test
   fun `changing the script path breaks the association with the original shell file`(): Unit = timeoutRunBlocking {
-    defaultShell.shell = "bash"
+    setExecutableDefaultShell()
     val file = scriptFixture.get()
     val otherFile = eligibleScriptFixture.get()
     val otherPath = readAction { otherFile.virtualFile.path }
@@ -539,7 +493,7 @@ internal class ShRunConfigurationStarterTest {
 
   @Test
   fun `the gutter creates a configuration after the matching configuration is removed`(): Unit = timeoutRunBlocking {
-    defaultShell.shell = "bash"
+    setExecutableDefaultShell()
     val file = scriptFixture.get()
     val runManager = RunManager.getInstance(project)
     val settings = starter.prepare(file)!!
@@ -558,7 +512,7 @@ internal class ShRunConfigurationStarterTest {
     val scriptPath = readAction { file.virtualFile.path }
     val diskPath = Path.of(scriptPath)
     val updatedBody = "echo after\n"
-    defaultShell.shell = "bash"
+    val shell = setExecutableDefaultShell()
     val settings = starter.prepare(file)!!
     val runManager = RunManager.getInstance(project)
     withContext(Dispatchers.EDT) {
@@ -576,9 +530,10 @@ internal class ShRunConfigurationStarterTest {
     performGutterAction(ShRunFileAction(), file)
 
     val (title, command, bodyAtLaunch) = terminalRun.await()
-    val quotedPath = ShTerminalCommandBuilder.quotePath(scriptPath, project.getEelDescriptor().osFamily)
+    val osFamily = project.getEelDescriptor().osFamily
+    val quotedPath = ShTerminalCommandBuilder.quotePath(scriptPath, osFamily)
     assertThat(title).isEqualTo(settings.name)
-    assertThat(command).isEqualTo("bash " + quotedPath)
+    assertThat(command).isEqualTo(ShTerminalCommandBuilder.quotePath(shell, osFamily) + " " + quotedPath)
     assertThat(bodyAtLaunch).isEqualTo(updatedBody)
     assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactly(settings)
   }
@@ -1827,6 +1782,17 @@ internal class ShRunConfigurationStarterTest {
     withContext(Dispatchers.EDT) {
       action.actionPerformed(TestActionEvent.createTestEvent(action, context))
     }
+  }
+
+  /**
+   * Gives the default shell an executable file, so the check of a configuration passes, and the configuration runs.
+   * The test intercepts each run, so the file never starts.
+   */
+  private fun setExecutableDefaultShell(): String {
+    val shell = Files.createFile(shellDirectory.resolve("bash"))
+    shell.toFile().setExecutable(true)
+    defaultShell.shell = shell.toString()
+    return shell.toString()
   }
 
   private fun interceptTerminalRuns(onRun: (command: String, workingDirectory: String, title: String) -> Unit) {
