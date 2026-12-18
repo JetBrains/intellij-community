@@ -1,6 +1,7 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.toolWindow
 
+import com.intellij.openapi.actionSystem.Toggleable
 import com.intellij.openapi.application.impl.InternalUICustomization
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.RegisterToolWindowTask
@@ -284,6 +285,7 @@ internal open class ToolWindowPaneNewButtonManager(paneId: String, isPrimary: Bo
         get() = toolWindow.windowInfo
 
       override fun updateState(toolWindow: ToolWindowImpl) {
+        Toggleable.setSelected(squareStripeButton.presentation, toolWindow.isVisible)
         squareStripeButton.updateIcon()
       }
 
