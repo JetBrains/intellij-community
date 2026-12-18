@@ -104,6 +104,22 @@ class DistHalfTest {
   }
 
   @Test
+  fun `SplitDistribution derives installer from installerTargetPrefix and rejects inconsistent updater fields`() {
+    assertThat(SplitDistribution().installer).isFalse()
+    assertThat(SplitDistribution(updatePlugins = DistUpdatePlugins.ALL, installerTargetPrefix = "light").installer).isTrue()
+
+    assertThatThrownBy { SplitDistribution(installerTargetPrefix = "light") }
+      .isInstanceOf(IllegalArgumentException::class.java)
+      .hasMessageContaining("updatePlugins")
+    assertThatThrownBy { SplitDistribution(updatePluginsRow = "all") }
+      .isInstanceOf(IllegalArgumentException::class.java)
+      .hasMessageContaining("updatePlugins")
+    assertThatThrownBy { SplitDistribution(updatePluginHoldOuts = mapOf("intellij.x" to "reason")) }
+      .isInstanceOf(IllegalArgumentException::class.java)
+      .hasMessageContaining("updatePlugins")
+  }
+
+  @Test
   fun `the community half has the community checkout as its root and owns every package below it`() {
     val half = CommunityDistHalf
     val root = half.root(dir)

@@ -1966,9 +1966,6 @@ private fun collectComponentPlan(
   val macCustomizer = properties.createMacCustomizer(index.projectRoot)
   val windowsCustomizer = properties.createWindowsCustomizer(index.projectRoot)
   val linuxCustomizer = properties.createLinuxCustomizer(index.projectRoot)
-  check(config.installer == config.installerTargetPrefix.isNotEmpty()) {
-    "${product.name}: an installer product needs the prefix of its installer targets, and only an installer product has one"
-  }
   val installerArtifactNames = if (config.installer) installerArtifactNames(properties, linuxCustomizer, jpsProject, config.installerTargetPrefix) else null
   // The installers publish the update plugins, as the build scripts publish the layouts of `toPublish`.
   val publishedPluginLayouts = if (config.installer) getPluginLayoutsByJpsModuleNames(updatePluginModules, properties.productLayout, toPublish = true) else emptySet()
