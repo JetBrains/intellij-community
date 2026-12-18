@@ -94,6 +94,8 @@ class GitRepositoryUpdaterTest {
     processChangesOutsideIde()
     fun isUntracked() = repo.untrackedFilesHolder.retrieveUntrackedFilePaths().any { it.name == probe.fileName.toString() }
     assertThat(isUntracked()).isTrue()
+    val cache = GitProjectConfigurationCache.getInstance(project)
+    cache.computeCachedValue(GitProjectConfigurationCache.RepositoryConfigKey(repo.root, "core.excludesFile")) { null }
 
     excludes.writeText("*.generated-temp-file\n")
     VfsUtil.markDirtyAndRefresh(false, false, true, ignore)
