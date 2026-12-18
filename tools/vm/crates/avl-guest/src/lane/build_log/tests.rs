@@ -62,6 +62,7 @@ pub(crate) fn plan(total: u32) -> RunEventKind {
         discovered_executions: total,
         class_names: vec![CLASS.to_owned()],
         executions: Vec::new(),
+        case_label: None,
     })
 }
 

@@ -3,7 +3,8 @@
 //! The controller writes them when it is the build step of a TeamCity build ([`is_build_step`]). A test class is a
 //! `testSuiteStarted` and `testSuiteFinished` pair, and a case is `testStarted`, then `testFailed` with the failure
 //! chain as its details or `testIgnored`, then `testFinished` with its duration. The name of a case is
-//! `<testClassName>.<scenario>`, as the JUnit XML names it. The flow of each record is its worker, so the cases of two
+//! `<testClassName>.<scenario>`, as the JUnit XML names it, with the case label of the plan after it when the plan has
+//! one. The flow of each record is its worker, so the cases of two
 //! workers of a shard do not nest. A note of a scenario is a text `testMetadata`, and a metric is a `number` one. A
 //! trace that arrives publishes its zip, and names the bundle as an `artifact` and its video as a `video`.
 //!
@@ -73,12 +74,21 @@ pub struct PublishedTrace<'a> {
 
 /// The test name of the scenario `scenario` of `test_class` among the cases `named`, as `(class, case)`: the last case
 /// of that name and of a class of the same simple name, else `<test_class>.<scenario>`. A recorder can name the class
-/// without its package, so the simple names are compared.
+/// without its package, so the simple names are compared. A recorder also names its scenario without the case label
+/// of its run. So when no case has the name of the scenario, the last case that is the scenario with a label names
+/// the test.
 fn test_name(named: &[(String, String)], test_class: &str, scenario: &str) -> String {
+    let of_class = |class: &str| simple_class_name(class) == simple_class_name(test_class);
     named
         .iter()
         .rev()
-        .find(|(class, name)| name == scenario && simple_class_name(class) == simple_class_name(test_class))
+        .find(|(class, name)| name == scenario && of_class(class))
+        .or_else(|| {
+            named
+                .iter()
+                .rev()
+                .find(|(class, name)| cases::names_case(name, scenario) && of_class(class))
+        })
         .map_or_else(|| format!("{test_class}.{scenario}"), |(class, name)| format!("{class}.{name}"))
 }
 
@@ -99,6 +109,8 @@ struct Flow {
     /// The class and the case name of each test the flow named, for the trace of a scenario.
     named: Vec<(String, String)>,
     plan: Vec<String>,
+    /// The case label of the plan of the iteration, which the name of each of its cases ends with.
+    label: Option<String>,
     /// The simple name of each class a record reached.
     reached: BTreeSet<String>,
 }
@@ -109,8 +121,11 @@ impl Messages {
         let mut out = Vec::new();
         let flow = self.flow(flow);
         match &event.kind {
-            RunEventKind::PlanStarted(PlanStarted { class_names, .. }) => {
+            RunEventKind::PlanStarted(PlanStarted {
+                class_names, case_label, ..
+            }) => {
                 flow.plan.clone_from(class_names);
+                flow.label.clone_from(case_label);
                 flow.reached.clear();
             }
             RunEventKind::TestStarted(started) => {
@@ -229,6 +244,7 @@ impl Messages {
                 open: Vec::new(),
                 named: Vec::new(),
                 plan: Vec::new(),
+                label: None,
                 reached: BTreeSet::new(),
             });
             self.flows.len() - 1
@@ -259,8 +275,9 @@ impl Flow {
     fn start(&mut self, out: &mut Vec<String>, execution: &ExecutionIdentity) -> String {
         let class = cases::class_of(execution);
         self.suite(out, class);
-        let name = format!("{class}.{}", execution.display_name);
-        self.named.push((class.to_owned(), execution.display_name.clone()));
+        let case = cases::labeled_name(&execution.display_name, self.label.as_deref());
+        let name = format!("{class}.{case}");
+        self.named.push((class.to_owned(), case));
         out.push(message(
             "testStarted",
             &[("name", &name), ("captureStandardOutput", "false"), ("flowId", &self.id)],
@@ -348,7 +365,7 @@ impl Flow {
             .collect();
         for class in unreported {
             self.suite(out, &class);
-            let name = format!("{class}.{class}");
+            let name = format!("{class}.{}", cases::labeled_name(&class, self.label.as_deref()));
             out.push(message(
                 "testStarted",
                 &[("name", &name), ("captureStandardOutput", "false"), ("flowId", &self.id)],

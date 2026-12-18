@@ -437,10 +437,27 @@ fn the_plan_record_carries_the_discovered_classes() {
     };
     assert_eq!(plan.discovered_executions, 2);
     assert_eq!(plan.class_names, ["air.AlphaTest", "air.BetaTest"]);
+    assert_eq!(plan.case_label, None);
     assert_eq!(
         protocol_code(r#"{"event":"planStarted","timestamp":"t","classNames":[]}"#),
         CODE_FIELD_MISSING
     );
+}
+
+// A run with a remote container runs the scenarios of a run without one. Its plan holds a case label, and a plan of
+// the usual kind holds none and writes none.
+#[test]
+fn the_plan_record_carries_its_case_label_only_when_it_has_one() {
+    let event = decode(
+        r#"{"event":"planStarted","timestamp":"t","discoveredExecutions":1,"classNames":["air.AlphaTest"],"caseLabel":"remote project"}"#,
+    );
+    let RunEventKind::PlanStarted(mut plan) = event.kind else {
+        panic!("read {:?}", event.kind)
+    };
+    assert_eq!(plan.case_label.as_deref(), Some(crate::remote_container::CASE_LABEL));
+    plan.case_label = None;
+    let written = serde_json::to_string(&plan).unwrap();
+    assert!(!written.contains("caseLabel"), "{written}");
 }
 
 // A literal, so a bump of the protocol is a deliberate change of the lane daemon and of the controller together.

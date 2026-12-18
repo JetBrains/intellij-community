@@ -927,6 +927,12 @@ The daemon's half and the IDE's half of supervision are in
   [@test] ../crates/avl-report/src/report/tests.rs (`a_plan_of_simple_names_is_covered_by_records_of_fqns`)
   [@test] ../crates/avl-report/src/teamcity/tests.rs (`a_plan_of_simple_names_is_reached_by_records_of_fqns`)
 
+- The plan record of an iteration can hold a case label. Then the XML and the TeamCity service messages name each
+  case of that iteration `<name> [<label>]`. A case is a scenario, a prologue failure, or a class that no record
+  reached. The run report and the result of `lane-run` name a case without the label.
+  [@test] ../crates/avl-junit/src/tests.rs (`the_case_label_of_a_plan_ends_the_name_of_each_case_of_its_iteration`)
+  [@test] ../crates/avl-report/src/teamcity/tests.rs (`the_case_label_of_a_plan_ends_the_name_of_each_case_of_its_iteration`)
+
 - The XML of each iteration is `<iterationId>.xml` beside the report of the iteration. The XML of the command goes
   to the file that `JB_XML_OUTPUT_FILE` names, else to the file that `XML_OUTPUT_FILE` names. The controller writes
   it again after each iteration and at the end of the run. A write that fails is a note, and the run goes on.
@@ -2308,6 +2314,12 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   minutes. A command that fails is refused `remote_container_command`. The refusal says whether the launcher did
   not log in, or the command failed in the remote container.
   [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`a_command_of_the_machine_runs_through_the_launcher_and_a_failure_names_its_cause`)
+
+- A run with an access runs the scenarios of a run without one, and a build server knows a test by its name. So the
+  plan record of a run with an access holds the case label `remote project`. The plan record of another run holds
+  no case label. A mute or the history of a test of one kind of run then never covers the other kind.
+  [@test] ../crates/avl-guest/src/lane/iteration/tests.rs (`only_the_plan_of_a_run_with_a_remote_container_holds_the_case_label`)
+  [@test] ../crates/avl-wire/src/daemon/tests.rs (`the_plan_record_carries_its_case_label_only_when_it_has_one`)
 
 - A live run with an access is refused `lane_context_input`, before a command reaches the remote container. A live
   run seeds the home and the project of its IDE on the machine of the IDE.

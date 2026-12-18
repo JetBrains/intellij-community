@@ -50,6 +50,7 @@ fn a_cut_off_run_fails_its_unfinished_scenario_and_the_suite_it_never_reached() 
             discovered_executions: 2,
             class_names: vec!["Reached".to_owned(), "Dropped".to_owned()],
             executions: Vec::new(),
+            case_label: None,
         })),
         RunEvent::synthesized(RunEventKind::TestStarted(TestStarted {
             timestamp: "t".to_owned(),
@@ -182,6 +183,47 @@ fn two_iterations_of_one_class_share_its_suite() {
     let parsed = bt_junit::parse_report(&render([events.as_slice(), events.as_slice()]));
     assert_eq!(parsed.suites.len(), 3);
     assert_eq!(parsed.suites[0].tests, 4);
+}
+
+// A build server knows a test by its name. A run with a remote container runs the scenarios of a run without one, so
+// the label of its plan ends the name of each of its cases, also of the class that the run never reached. An iteration
+// without the label keeps its names, and the result of `lane-run` names a case as the stream does.
+#[test]
+fn the_case_label_of_a_plan_ends_the_name_of_each_case_of_its_iteration() {
+    let plan = |case_label: Option<&str>| {
+        RunEvent::synthesized(RunEventKind::PlanStarted(PlanStarted {
+            timestamp: "t".to_owned(),
+            discovered_executions: 1,
+            class_names: vec!["AirCodeNotesGeneratedFlowUiTest".to_owned(), "Dropped".to_owned()],
+            executions: Vec::new(),
+            case_label: case_label.map(str::to_owned),
+        }))
+    };
+    let iteration = |case_label: Option<&str>| -> Vec<RunEvent> {
+        std::iter::once(plan(case_label))
+            .chain(attempt("add-note", cases::STATUS_SUCCESSFUL))
+            .collect()
+    };
+    let labeled = iteration(Some("remote project"));
+    let plain = iteration(None);
+    let parsed = bt_junit::parse_report(&render([labeled.as_slice(), plain.as_slice()]));
+    let named: Vec<(&str, &str)> = parsed
+        .suites
+        .iter()
+        .flat_map(|suite| &suite.cases)
+        .map(|case| (case.class_name.as_str(), case.name.as_str()))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            ("AirCodeNotesGeneratedFlowUiTest", "add-note [remote project]"),
+            ("AirCodeNotesGeneratedFlowUiTest", "add-note"),
+            ("Dropped", "Dropped [remote project]"),
+            ("Dropped", "Dropped"),
+        ]
+    );
+    let failed: Vec<String> = failed_cases(&labeled).into_iter().map(|case| case.name).collect();
+    assert_eq!(failed, ["Dropped"]);
 }
 
 #[test]

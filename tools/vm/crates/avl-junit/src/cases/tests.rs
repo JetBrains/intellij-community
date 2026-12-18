@@ -47,6 +47,7 @@ fn plan(classes: &[&str]) -> RunEvent {
         discovered_executions: 1,
         class_names: classes.iter().map(|class| (*class).to_owned()).collect(),
         executions: Vec::new(),
+        case_label: None,
     }))
 }
 

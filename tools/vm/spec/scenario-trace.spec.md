@@ -587,12 +587,15 @@ The lane's side is [Flow UI Scenario Traces](../../../../plugins/air/spec/docs/f
   becomes the zip `<lane>/<runId>/<TestClass>/<scenario>.zip` of the archive `air-traces.zip`. The lane is the Bazel
   target with its shard directory. The step prints the `testMetadata` of the test: the `link` named `trace viewer`,
   and the `artifact` named `trace`, `air-traces.zip!/<lane>/<runId>/<TestClass>/<scenario>.zip`. The test name is
-  `<classname>.<name>` of the XML beside the bundle, and the messages carry no flow. Two bundles whose names sanitize
+  `<classname>.<name>` of the XML beside the bundle, and the messages carry no flow. A bundle names its scenario
+  without the case label of its run. The XML can have no case of the name of the scenario. Then its case
+  `<scenario> [<label>]` names the test. Two bundles whose names sanitize
   to one file get `<scenario>.zip` and `<scenario>.2.zip`, and stderr says so. Testlogs without bundles print nothing
   and write nothing.
   [@test] ../crates/air-trace/src/publish/tests.rs (`the_bundles_of_the_testlogs_are_published_with_the_metadata_of_their_tests`)
   [@test] ../crates/air-trace/src/publish/tests.rs (`testlogs_without_bundles_print_nothing`)
   [@test] ../crates/avl-report/src/teamcity/tests.rs (`a_published_trace_names_the_case_of_its_own_xml`)
+  [@test] ../crates/avl-report/src/teamcity/tests.rs (`a_published_trace_names_the_labeled_case_of_its_xml`)
 
 - The step publishes one archive artifact, `air-traces.zip`, with no target, so TeamCity keeps it as it is. TeamCity
   redirects a loose artifact to a signed address, where a sibling file is refused. It serves an entry of an archive

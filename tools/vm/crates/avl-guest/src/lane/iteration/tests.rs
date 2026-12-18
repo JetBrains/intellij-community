@@ -94,6 +94,23 @@ fn the_selection_carries_the_digest_of_the_flow_vocabulary_file_and_a_root_witho
     );
 }
 
+// A build server knows a test by its name, and a run with a remote container runs the scenarios of a run without one.
+// So only the plan of a run with a remote container holds the case label, which ends the name of each of its cases.
+#[test]
+fn only_the_plan_of_a_run_with_a_remote_container_holds_the_case_label() {
+    let root = documents();
+    let selection = selected(root.path(), "ui", &[]).unwrap();
+    let remote = plan_of(&selection, true);
+    assert_eq!(remote.case_label.as_deref(), Some("remote project"));
+    assert_eq!(remote.discovered_executions, 5);
+    assert_eq!(remote.executions.len(), 5);
+    assert_eq!(remote.executions[0].display_name, "scenario 0");
+
+    let local = plan_of(&selection, false);
+    assert_eq!(local.case_label, None);
+    assert_eq!((local.class_names, local.executions), (remote.class_names, remote.executions));
+}
+
 // The plan names every suite of the lane that the controller names. A suite with no suite document is planned as an
 // undocumented suite, and the selectors and the class filters narrow it as they narrow a document.
 #[test]

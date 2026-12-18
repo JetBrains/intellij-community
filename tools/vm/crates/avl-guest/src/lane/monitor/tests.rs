@@ -117,6 +117,7 @@ fn cut_off_run() -> Vec<RunEventKind> {
                 execution(class, "restore-fresh-session"),
                 execution(class, "restore-failed"),
             ],
+            case_label: None,
         }),
         RunEventKind::IdeLaunched(IdeLaunched {
             timestamp: None,

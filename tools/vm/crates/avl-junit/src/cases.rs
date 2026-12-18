@@ -211,6 +211,32 @@ fn case(execution: &ExecutionIdentity, timestamp: &str, outcome: CaseOutcome) ->
     }
 }
 
+/// The case label of the stream: the `caseLabel` of its last `planStarted`, or none.
+pub fn case_label(events: &[RunEvent]) -> Option<&str> {
+    events
+        .iter()
+        .rev()
+        .find_map(|event| match &event.kind {
+            RunEventKind::PlanStarted(plan) => Some(plan.case_label.as_deref()),
+            _ => None,
+        })
+        .flatten()
+}
+
+/// The name of the case `name` for a build server: the name, then `label` in square brackets when there is one. So
+/// the cases of a run with a label and the cases of a run without one are different tests of the build server.
+pub fn labeled_name(name: &str, label: Option<&str>) -> String {
+    label.map_or_else(|| name.to_owned(), |label| format!("{name} [{label}]"))
+}
+
+/// Whether the build server name `named` is the name of the case `name`: the name itself, or the name with a label
+/// as [`labeled_name`] writes it. A trace bundle names its scenario without the label of its run.
+pub fn names_case(named: &str, name: &str) -> bool {
+    named
+        .strip_prefix(name)
+        .is_some_and(|rest| rest.is_empty() || (rest.starts_with(" [") && rest.ends_with(']')))
+}
+
 /// Every class that the last `planStarted` named and that no later record reached, in the order of the plan. A class
 /// is matched by its [`simple_class_name`], so a plan of simple names and records of FQNs agree.
 ///

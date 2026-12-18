@@ -97,6 +97,7 @@ fn a_plan_of_simple_names_is_reached_by_records_of_fqns() {
         discovered_executions: 1,
         class_names: vec!["AgentProjectWorkflowsUiTest".to_owned(), "Dropped".to_owned()],
         executions: Vec::new(),
+        case_label: None,
     }));
     let mut lines = messages.record(WORKER, &plan);
     lines.extend(messages.record(
@@ -107,6 +108,67 @@ fn a_plan_of_simple_names_is_reached_by_records_of_fqns() {
     let failed: Vec<&String> = lines.iter().filter(|line| line.starts_with("##teamcity[testFailed")).collect();
     assert_eq!(failed.len(), 2, "the unfinished scenario and the dropped class only: {failed:?}");
     assert!(failed[1].contains("name='Dropped.Dropped'"), "{}", failed[1]);
+}
+
+/// The case label of a plan ends the name of each case of its iteration: a scenario, the trace of that scenario, which
+/// names the scenario without the label, and a class that the run never reached. The next plan without a label ends
+/// it.
+#[test]
+fn the_case_label_of_a_plan_ends_the_name_of_each_case_of_its_iteration() {
+    let class = "AirComposerGeneratedFlowUiTest";
+    let plan = |case_label: Option<&str>| {
+        RunEvent::synthesized(RunEventKind::PlanStarted(PlanStarted {
+            timestamp: "t".to_owned(),
+            discovered_executions: 1,
+            class_names: vec![class.to_owned(), "Dropped".to_owned()],
+            executions: Vec::new(),
+            case_label: case_label.map(str::to_owned),
+        }))
+    };
+    let mut messages = Messages::default();
+    let mut lines = messages.record(WORKER, &plan(Some("remote project")));
+    lines.extend(messages.record(WORKER, &started("attach-file", class)));
+    lines.extend(messages.trace(WORKER, &trace("attach-file", "/runs/run-1/001.zip", false), "video.mp4"));
+    lines.extend(messages.finish());
+    let named = |lines: &[String], message: &str, name: &str| {
+        lines
+            .iter()
+            .any(|line| line.starts_with(&format!("##teamcity[{message} ")) && line.contains(name))
+    };
+    let labeled = format!("{class}.attach-file |[remote project|]");
+    assert!(named(&lines, "testStarted", &format!("name='{labeled}'")), "{lines:?}");
+    assert!(named(&lines, "testMetadata", &format!("testName='{labeled}'")), "{lines:?}");
+    assert!(
+        named(&lines, "testFailed", "name='Dropped.Dropped |[remote project|]'"),
+        "{lines:?}"
+    );
+
+    let mut lines = messages.record(WORKER, &plan(None));
+    lines.extend(messages.record(WORKER, &started("attach-file", class)));
+    assert!(named(&lines, "testStarted", &format!("name='{class}.attach-file'")), "{lines:?}");
+}
+
+/// A recorder names its scenario without the case label of its run, and the XML names the case with it. So a trace
+/// whose XML has no case of the name of its scenario takes the case that is the scenario with a label. A case of the
+/// name itself wins, and a case that only starts with the name is another scenario.
+#[test]
+fn a_published_trace_names_the_labeled_case_of_its_xml() {
+    let class = "com.example.ui.AirComposerUiTest";
+    let case = |name: &str| (class.to_owned(), name.to_owned());
+    let test_name = |cases: &[(String, String)], scenario: &str| {
+        let lines = Messages::default().published(&published_trace(scenario, "air-traces.zip!/a.zip", cases));
+        let line = lines.first().cloned().unwrap_or_default();
+        let name = line.split("testName='").nth(1).unwrap_or_default();
+        name.split("' name=").next().unwrap_or_default().to_owned()
+    };
+    let labeled = [case("sends a prompt [remote project]"), case("attaches a file")];
+    assert_eq!(
+        test_name(&labeled, "sends a prompt"),
+        format!("{class}.sends a prompt |[remote project|]")
+    );
+    assert_eq!(test_name(&labeled, "sends"), "AirComposerUiTest.sends");
+    let both = [case("sends a prompt [remote project]"), case("sends a prompt")];
+    assert_eq!(test_name(&both, "sends a prompt"), format!("{class}.sends a prompt"));
 }
 
 #[test]

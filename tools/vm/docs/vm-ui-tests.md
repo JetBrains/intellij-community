@@ -336,6 +336,14 @@ when the context does not hold the access of its remote container. A run without
 when the context names a remote container. So a change of the flag costs one fresh launch of the IDE, and no run moves
 a project between two machines.
 
+A run with the flag runs the scenarios of a run without it, and TeamCity knows a test by its name. So the name of
+each test of a run with the flag ends with `[remote project]` in the JUnit XML and in the TeamCity service messages,
+such as `AirRenameSessionGeneratedFlowUiTest.rename-from-tree [remote project]`
+([A test of a run with a remote container has the label `remote project` in its name](../openspec/changes/archive/2026-12-18-a-test-of-a-run-with-a-remote-container-has-the-label-remote-project-in-its-name/design.md)).
+A mute of such a test does not mute the test of a run without the flag, and each kind of run has its own history.
+The plan record of the run stream holds the label as `caseLabel`. The run report, the dashboard and a trace bundle
+name the scenario without it.
+
 The suite `remote-container-smoke` of the lane `ui` reads the file `remote-container.json`. It then reads
 `/etc/hostname` of the remote container through the path `/$ssh.ij-u$<address>/etc/hostname`. It checks that the
 project of the IDE is in the remote container, and it runs the fake agent there through Eel. Without the file the

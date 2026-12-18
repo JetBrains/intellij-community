@@ -35,6 +35,11 @@ pub const EEL_PATH_PREFIX: &str = "/$ssh.ij-u$";
 /// The directory below the home of the account of the remote container that holds the projects of the lane IDEs.
 pub const PROJECTS_DIR: &str = "air-lane-project";
 
+/// The case label of the plan of a run with a remote container ([`crate::daemon::PlanStarted::case_label`]). A build
+/// server knows a test by its name, and a run with a remote container runs the scenarios of a run without one. So the
+/// name of each of its cases ends with this label, and a mute or the history of one kind of run never covers the other.
+pub const CASE_LABEL: &str = "remote project";
+
 /// How the machine of the IDE reaches the remote container of a run through SSH.
 ///
 /// `client_key` is a secret of the run. [`fmt::Debug`] leaves it out, so no log line of a run request holds it.

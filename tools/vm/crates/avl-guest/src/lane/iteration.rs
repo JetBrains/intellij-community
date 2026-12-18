@@ -475,6 +475,31 @@ fn refusal_text(refusal: &crate::reply::AgentRefusal) -> String {
     format!("{}: {}", refusal.code, refusal.message)
 }
 
+/// The plan of `selection`: the count of its scenarios, its classes, and each scenario in run order.
+///
+/// A run with a remote container (`remote_project`) runs the scenarios of a run without one. So its plan holds the
+/// case label of such a run, and each of its cases has that label in the name that a build server knows it by.
+fn plan_of(selection: &Selection, remote_project: bool) -> PlanStarted {
+    let discovered: usize = selection.suites.iter().map(|suite| suite.program.profiles.len()).sum();
+    PlanStarted {
+        timestamp: now_stamp(),
+        discovered_executions: u32::try_from(discovered).unwrap_or(u32::MAX),
+        class_names: selection.class_names(),
+        executions: selection
+            .suites
+            .iter()
+            .flat_map(|suite| {
+                suite
+                    .program
+                    .profiles
+                    .iter()
+                    .map(|profile| case_identity(&suite.program, profile).execution())
+            })
+            .collect(),
+        case_label: remote_project.then(|| avl_wire::remote_container::CASE_LABEL.to_owned()),
+    }
+}
+
 /// The iteration after the documents and the live run: the IDE, the plan and the scenarios.
 #[expect(clippy::too_many_arguments, reason = "the parts of one iteration that the caller resolved once")]
 fn execute_selection(
@@ -558,24 +583,9 @@ fn execute_selection(
         ));
     }
 
-    let discovered: usize = selection.suites.iter().map(|suite| suite.program.profiles.len()).sum();
-    let discovered = u32::try_from(discovered).unwrap_or(u32::MAX);
-    stream.emit(&RunEventKind::PlanStarted(PlanStarted {
-        timestamp: now_stamp(),
-        discovered_executions: discovered,
-        class_names: selection.class_names(),
-        executions: selection
-            .suites
-            .iter()
-            .flat_map(|suite| {
-                suite
-                    .program
-                    .profiles
-                    .iter()
-                    .map(|profile| case_identity(&suite.program, profile).execution())
-            })
-            .collect(),
-    }));
+    let plan = plan_of(selection, request.remote_container.is_some());
+    let discovered = plan.discovered_executions;
+    stream.emit(&RunEventKind::PlanStarted(plan));
     for class in &selection.undocumented {
         stream.container_failed(
             &class.suite,

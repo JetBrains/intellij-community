@@ -140,6 +140,7 @@ fn plan(class_names: &[&str]) -> RunEvent {
         discovered_executions: u32::try_from(class_names.len()).unwrap(),
         class_names: class_names.iter().map(|name| (*name).to_owned()).collect(),
         executions: Vec::new(),
+        case_label: None,
     }))
 }
 

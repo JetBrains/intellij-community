@@ -8,6 +8,7 @@
 //! Each bundle becomes the zip `<lane>/<runId>/<TestClass>/<scenario>.zip` of the archive, with the media stored. The
 //! step prints the `testMetadata` of its test: the trace and the trace page of the site. For a failed scenario they
 //! also name the video and the failure picture. The test name is the one TeamCity took from the XML, `<classname>.<name>`.
+//! The name of a case of a run with a case label ends with the label, and its bundle names the scenario without it.
 //!
 //! TeamCity redirects a loose artifact to a signed address where a sibling file is refused. An entry of an archive
 //! artifact is served by TeamCity itself, with byte ranges and beside its siblings. So the archive holds the listing

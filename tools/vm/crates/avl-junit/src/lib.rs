@@ -10,6 +10,10 @@
 //! because the generator refuses a dot in a scenario name. A failure is `<failure message type>` with the message and
 //! the detail as CDATA, and a skip is `<skipped message>`. A prologue failure is one case named after the suite.
 //!
+//! The plan of a stream can hold a case label, such as the one of a run with a remote container. Then the name of each
+//! case of that stream is `<name> [<label>]` ([`cases::labeled_name`]), so a build server keeps the cases of such a run
+//! apart from the cases of the same scenarios in a run without the label.
+//!
 //! Two cases have no record of their own and still fail the document, so a cut-off run cannot count as green: a
 //! scenario that started and never finished, and a class of the plan that the run never reached.
 //!
@@ -94,7 +98,10 @@ pub fn render<'a>(iterations: impl IntoIterator<Item = &'a [RunEvent]>) -> Strin
     for events in iterations {
         let mut cases = cases::cases(events);
         cases.extend(cases::unreported_classes(events).into_iter().map(unreported));
-        for case in cases {
+        // The XML is what a build server reads, so each case has the name that the build server knows it by.
+        let label = cases::case_label(events);
+        for mut case in cases {
+            case.name = cases::labeled_name(&case.name, label);
             match suites.iter_mut().find(|suite| suite.name == case.class_name) {
                 Some(suite) => suite.cases.push(case),
                 None => suites.push(Suite {
