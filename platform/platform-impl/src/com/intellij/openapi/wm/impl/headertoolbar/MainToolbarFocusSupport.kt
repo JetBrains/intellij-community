@@ -11,18 +11,17 @@ import com.intellij.openapi.actionSystem.impl.ActionMenu
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.IdeFocusManager
-import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.impl.ToolbarComboButton
 import com.intellij.openapi.wm.impl.ToolbarSplitButton
 import com.intellij.openapi.wm.impl.customFrameDecorations.header.toolbar.ToolbarFrameHeader
 import com.intellij.openapi.wm.impl.installItemsFocusTraversal
+import com.intellij.openapi.wm.impl.restoreFocusFromPart
 import com.intellij.util.ui.UIUtil
 import java.awt.Component
 import java.awt.KeyboardFocusManager
 import java.awt.event.ContainerAdapter
 import java.awt.event.ContainerEvent
 import java.awt.event.KeyEvent
-import java.lang.ref.WeakReference
 import javax.swing.AbstractButton
 import javax.swing.JComponent
 import javax.swing.KeyStroke
@@ -36,7 +35,6 @@ internal class MainToolbarFocusSupport(
 ) {
   private var focusFallbackScheduled = false
   private var pendingFocusFallbackIndex: Int? = null
-  private var restoreFocusTargetRef: WeakReference<Component>? = null
 
   fun install() {
     installItemsFocusTraversal(toolbar, ::getFocusableAndEnabledItems) { getToolbarFrameHeader()?.getMenuButtonFocusTarget() }
@@ -44,13 +42,11 @@ internal class MainToolbarFocusSupport(
       .registerCustomShortcutSet(KeyEvent.VK_ESCAPE, 0, toolbar)
   }
 
-  fun focusFirstItem() {
+  fun focusFirstItem(): Boolean {
     cancelFocusFallback()
-    val component = getFocusableAndEnabledItems().firstOrNull() ?: return
-    val focusOwner = currentFocusOwner()
-    val isFocusOutsideToolbar = focusOwner != null && !SwingUtilities.isDescendingFrom(focusOwner, getToolbarFrameHeader() ?: toolbar)
-    restoreFocusTargetRef = if (isFocusOutsideToolbar) WeakReference(focusOwner) else null
+    val component = getFocusableAndEnabledItems().firstOrNull() ?: return false
     IdeFocusManager.getGlobalInstance().requestFocusInProject(component, ProjectUtil.getProjectForComponent(toolbar))
+    return true
   }
 
   fun registerComponent(component: Component) {
@@ -104,21 +100,7 @@ internal class MainToolbarFocusSupport(
 
   fun restoreFocusToPreviousComponent() {
     cancelFocusFallback()
-    val project = ProjectUtil.getProjectForComponent(toolbar) ?: return
-    val savedFocus = restoreFocusTargetRef?.get()
-    restoreFocusTargetRef = null
-    if (savedFocus != null && savedFocus.isShowing && savedFocus.isEnabled) {
-      IdeFocusManager.getGlobalInstance().requestFocusInProject(savedFocus, project)
-      return
-    }
-
-    val toolWindowManager = ToolWindowManager.getInstance(project)
-    toolWindowManager.activateEditorComponent()
-    SwingUtilities.invokeLater {
-      if (!toolWindowManager.isEditorComponentActive) {
-        KeyboardFocusManager.getCurrentKeyboardFocusManager().clearGlobalFocusOwner()
-      }
-    }
+    restoreFocusFromPart(toolbar)
   }
 
   private fun cancelFocusFallback() {
@@ -205,8 +187,8 @@ internal class MainToolbarFocusSupport(
     return null
   }
 
-  private fun isFocusInsideToolbar(): Boolean {
-    val owner = currentFocusOwner() ?: return false
+  fun isFocusInsideToolbar(focusOwner: Component? = currentFocusOwner()): Boolean {
+    val owner = focusOwner ?: return false
     val toolbarFrameHeader = getToolbarFrameHeader()
     return SwingUtilities.isDescendingFrom(owner, toolbar) ||
            (toolbarFrameHeader != null && SwingUtilities.isDescendingFrom(owner, toolbarFrameHeader))

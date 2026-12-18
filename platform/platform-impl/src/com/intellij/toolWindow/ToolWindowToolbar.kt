@@ -3,11 +3,14 @@
 package com.intellij.toolWindow
 
 import com.intellij.accessibility.AccessibilityUtils
+import com.intellij.ide.impl.ProjectUtil
 import com.intellij.openapi.application.impl.InternalUICustomization
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Splitter
 import com.intellij.openapi.ui.VerticalFlowLayout
 import com.intellij.openapi.util.NlsSafe
+import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowAnchor
 import com.intellij.openapi.wm.WindowManager
@@ -16,6 +19,7 @@ import com.intellij.openapi.wm.impl.AbstractSquareStripeButton
 import com.intellij.openapi.wm.impl.LayoutData
 import com.intellij.openapi.wm.impl.SquareStripeButton
 import com.intellij.openapi.wm.impl.installItemsFocusTraversal
+import com.intellij.openapi.wm.impl.restoreFocusFromPart
 import com.intellij.toolWindow.extendedToolWindowsUi.ToolWindowStripeExtension
 import com.intellij.ui.ComponentUtil
 import com.intellij.ui.UIBundle
@@ -32,6 +36,7 @@ import java.awt.Point
 import java.awt.Rectangle
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
+import java.awt.event.KeyEvent
 import javax.accessibility.AccessibleContext
 import javax.accessibility.AccessibleRole
 import javax.swing.JComponent
@@ -64,6 +69,8 @@ abstract class ToolWindowToolbar(private val isPrimary: Boolean, val anchor: Too
   init {
     // not in `init()`, which a subclass replaces: a focusable button outside a focus cycle root joins the Tab order of the frame
     installItemsFocusTraversal(this, ::getFocusableButtons)
+    DumbAwareAction.create { restoreFocusFromPart(this) }
+      .registerCustomShortcutSet(KeyEvent.VK_ESCAPE, 0, this)
   }
 
   protected open fun init() {
@@ -186,6 +193,12 @@ abstract class ToolWindowToolbar(private val isPrimary: Boolean, val anchor: Too
   }
 
   fun hasVisibleButtons(): Boolean = hasVisibleButtons
+
+  internal fun focusFirstItem(): Boolean {
+    val button = getFocusableButtons().firstOrNull() ?: return false
+    IdeFocusManager.getGlobalInstance().requestFocusInProject(button, ProjectUtil.getProjectForComponent(this))
+    return true
+  }
 
   private fun getFocusableButtons(): List<Component> {
     return ComponentUtil.findComponentsOfType(this, AbstractSquareStripeButton::class.java)

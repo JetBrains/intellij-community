@@ -299,6 +299,8 @@ class MainToolbar internal constructor(
 
   internal fun focusFirstItem() = focusSupport.focusFirstItem()
 
+  internal fun isFocusInside(focusOwner: Component): Boolean = focusSupport.isFocusInsideToolbar(focusOwner)
+
   internal fun getFocusableItems(): List<Component> = focusSupport.getFocusableAndEnabledItems()
 
   internal fun restoreFocusToPreviousComponent() = focusSupport.restoreFocusToPreviousComponent()

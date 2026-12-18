@@ -763,14 +763,14 @@
            class="com.intellij.openapi.wm.impl.welcomeScreen.projectActions.ChangeProjectColorActionGroup" searchable="false" popup="true"/>
     <action id="ColoredHeaderAction" class="com.intellij.ide.ui.customization.UseProjectColorsCheckboxAction"/>
     <action id="MergeMenuWithWindowTitleAction" class="com.intellij.ide.actions.MergeMenuWithWindowTitleAction"/>
-    <action id="FocusMainToolbar" class="com.intellij.openapi.wm.impl.headertoolbar.FocusMainToolbarAction">
+    <action id="FocusMainToolbar" class="com.intellij.openapi.wm.impl.FocusNextIdePartAction">
       <keyboard-shortcut keymap="$default" first-keystroke="alt PAGE_UP"/>
       <keyboard-shortcut keymap="Visual Studio" first-keystroke="alt PAGE_UP" remove="true"/>
       <keyboard-shortcut keymap="Visual Studio OSX" first-keystroke="alt PAGE_UP" remove="true"/>
       <keyboard-shortcut keymap="Visual Studio for Mac" first-keystroke="alt PAGE_UP" remove="true"/>
       <keyboard-shortcut keymap="Xcode" first-keystroke="alt PAGE_UP" remove="true"/>
     </action>
-    <action id="FocusStatusBar" class="com.intellij.openapi.wm.impl.status.FocusStatusBarAction">
+    <action id="FocusStatusBar" class="com.intellij.openapi.wm.impl.FocusPreviousIdePartAction">
       <keyboard-shortcut keymap="$default" first-keystroke="alt PAGE_DOWN"/>
       <keyboard-shortcut keymap="Visual Studio" first-keystroke="alt PAGE_DOWN" remove="true"/>
       <keyboard-shortcut keymap="Visual Studio OSX" first-keystroke="alt PAGE_DOWN" remove="true"/>

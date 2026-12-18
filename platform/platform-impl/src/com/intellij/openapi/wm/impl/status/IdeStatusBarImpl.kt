@@ -6,7 +6,6 @@ import com.intellij.codeWithMe.ClientId
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.HelpTooltipManager
 import com.intellij.ide.IdeEventQueue
-import com.intellij.ide.impl.ProjectUtil
 import com.intellij.ide.soundSignals.ProgressSoundSignalTracker
 import com.intellij.ide.welcomeScreen.WelcomeUtils
 import com.intellij.internal.statistic.eventLog.events.FusInputEvent
@@ -63,13 +62,13 @@ import com.intellij.openapi.wm.StatusBarWidget.MultipleTextValuesPresentation
 import com.intellij.openapi.wm.StatusBarWidget.TextPresentation
 import com.intellij.openapi.wm.StatusBarWidgetFactory
 import com.intellij.openapi.wm.TextWidgetPresentation
-import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.WidgetPresentation
 import com.intellij.openapi.wm.WidgetPresentationDataContext
 import com.intellij.openapi.wm.WidgetPresentationFactory
 import com.intellij.openapi.wm.ex.ProgressIndicatorEx
 import com.intellij.openapi.wm.ex.StatusBarEx
 import com.intellij.openapi.wm.impl.installItemsFocusTraversal
+import com.intellij.openapi.wm.impl.restoreFocusFromPart
 import com.intellij.openapi.wm.impl.status.TextPanel.WithIconAndArrows
 import com.intellij.openapi.wm.impl.status.widget.StatusBarWidgetSettings
 import com.intellij.openapi.wm.impl.status.widget.StatusBarWidgetsActionGroup
@@ -171,7 +170,6 @@ import java.awt.event.KeyEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.awt.image.BufferedImage
-import java.lang.ref.WeakReference
 import java.util.EnumSet
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.function.Supplier
@@ -253,7 +251,6 @@ open class IdeStatusBarImpl @Internal constructor(
   private val listeners = EventDispatcher.create(StatusBarListener::class.java)
 
   private val progressFlow = MutableSharedFlow<ProgressSetChangeEvent>(replay = 1, extraBufferCapacity = Int.MAX_VALUE)
-  private var restoreFocusTargetRef: WeakReference<Component>? = null
 
   @Internal
   companion object {
@@ -713,7 +710,7 @@ open class IdeStatusBarImpl @Internal constructor(
     }, coroutineScope)
 
     installItemsFocusTraversal(this, ::getFocusableAndEnabledWidgets)
-    DumbAwareAction.create { restoreFocusToPreviousComponent() }
+    DumbAwareAction.create { restoreFocusFromPart(this) }
       .registerCustomShortcutSet(KeyEvent.VK_ESCAPE, 0, this)
   }
 
@@ -1166,24 +1163,6 @@ open class IdeStatusBarImpl @Internal constructor(
     component.actionMap.put(STATUS_BAR_WIDGET_ACTIVATE, activate)
   }
 
-  private fun restoreFocusToPreviousComponent() {
-    val project = ProjectUtil.getProjectForComponent(this) ?: return
-    val savedFocus = restoreFocusTargetRef?.get()
-    restoreFocusTargetRef = null
-    if (savedFocus != null && savedFocus.isShowing && savedFocus.isEnabled) {
-      IdeFocusManager.getGlobalInstance().requestFocusInProject(savedFocus, project)
-      return
-    }
-
-    val toolWindowManager = ToolWindowManager.getInstance(project)
-    toolWindowManager.activateEditorComponent()
-    SwingUtilities.invokeLater {
-      if (!toolWindowManager.isEditorComponentActive) {
-        KeyboardFocusManager.getCurrentKeyboardFocusManager().clearGlobalFocusOwner()
-      }
-    }
-  }
-
   //=== PUBLIC API: Add widget + propagate to all children ===
   @RequiresEdt
   private fun addWidget(widget: StatusBarWidget, position: Position, anchor: LoadingOrder) {
@@ -1524,15 +1503,10 @@ open class IdeStatusBarImpl @Internal constructor(
   @Internal
   fun getWidgetComponent(id: String): JComponent? = widgetRegistry.getComponent(id)
 
-  internal fun focusFirstWidget() {
-    if (currentFocusOwner()?.isSameOrDescendingFrom(this) == true) {
-      return
-    }
-
-    val component = getFocusableAndEnabledWidgets().firstOrNull() ?: return
-    val focusOwner = currentFocusOwner()
-    restoreFocusTargetRef = if (focusOwner == null) null else WeakReference(focusOwner)
+  internal fun focusFirstWidget(): Boolean {
+    val component = getFocusableAndEnabledWidgets().firstOrNull() ?: return false
     IdeFocusManager.getGlobalInstance().requestFocusInProject(component, project)
+    return true
   }
 
   internal fun getFocusableWidgetComponents(): List<JComponent> {
