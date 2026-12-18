@@ -96,10 +96,9 @@ exec "$resolved" "$@"
 
 setlocal
 
-REM BT_BIN is honored first, as in the POSIX half. CMD has no `find` and no `cksum` for the key of the sources, so
-REM this half has no cache: it runs a `bazel build` on each invocation and takes the binary from the build event file
-REM (the `build` step of polyglot-wrapper.cmd). BT is a developer tool used on Windows, which is why nothing on this
-REM target's dependency path may be Windows-incompatible.
+REM BT_BIN is honored first, as in the POSIX half. Without it, the cached-build step of polyglot-wrapper.cmd keeps
+REM a copy of bt.exe in %LOCALAPPDATA%\JetBrains\monorepo-tools\bt, keyed by the same sources as bt_sources in
+REM the POSIX half. BT is a developer tool used on Windows, so every dependency of this target must support Windows.
 
 call "%~dp0polyglot-wrapper.cmd"
 set "TARGET=%LABEL_PREFIX%tools/bt:bt"
@@ -111,7 +110,7 @@ set "RUNFILES_MANIFEST_FILE="
 set "RUNFILES_MANIFEST_ONLY="
 set "TEST_SRCDIR="
 
-REM `shift` does not rewrite %*, so the forwarded arguments are collected one at a time.
+REM shift does not rewrite %*, so the forwarded arguments are collected one at a time.
 set "ARGS="
 :PARSEARGS
 if "%~1"=="" goto :PARSED
@@ -129,9 +128,12 @@ if defined BT_BIN (
   exit /B %ERRORLEVEL%
 )
 
-REM The build output goes to stderr as it comes, as in the POSIX half. A failure exits 6, for the reason the POSIX
-REM half gives.
-call "%POLYGLOT_WRAPPER%" build bt "%TARGET%" 6 bt.exe
+REM The sources of the key (note 1), relative to COMMUNITY_ROOT; matches bt_sources in the POSIX half.
+set "BT_SOURCES=tools/bt build/dist-tools/crates/distpath build/dist-tools/Cargo.toml build/dist-tools/Cargo.lock build/dist-tools/.cargo build/dist-tools/BUILD.bazel build/dist-tools/defs.bzl build/rust-tools MODULE.bazel .bazelrc common.bazelrc .bazelversion build/rules_rs-*.patch build/rules_rust-*.patch"
+if /I not "%ROOT%"=="%COMMUNITY_ROOT%" set "BT_SOURCES=%BT_SOURCES% ../MODULE.bazel ../.bazelrc ../.bazelversion"
+
+set "BT_SELF_BUILD_MS="
+call "%POLYGLOT_WRAPPER%" cached-build bt "%TARGET%" 6 bt.exe %BT_SOURCES%
 if not "%ERRORLEVEL%"=="0" exit /B %ERRORLEVEL%
 
 "%RESOLVED%"%ARGS%

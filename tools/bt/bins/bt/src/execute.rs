@@ -16,10 +16,13 @@ use crate::options::{Args, Invocation, parse_args};
 use crate::remote::brd_host::BrdHost;
 use crate::remote::{Host, HostLink, run_on_host};
 use crate::shards::execute_shards;
-use bt_core::affected_targets::{DEFAULT_BASE, Reach, Scope, Selection, read_change, select};
+use bt_core::affected_targets::{DEFAULT_BASE, Scope, Selection, TargetScope, read_change, select};
 use bt_core::bep::{BepSummary, parse_bep};
 use bt_core::evidence::{keep_bazel_output, keep_failed_evidence};
-use bt_core::lanes::{BEP_FLAG, LaneSpec, RunPlan, bazel_command, bep_override, build_bazel_args, wildcard_guards};
+use bt_core::lanes::{
+    BEP_FLAG, LaneSpec, RunPlan, TestOutput, bazel_command, bep_override, build_bazel_args, test_filter_override, test_output_override,
+    wildcard_guards,
+};
 use bt_core::modules::{bt_wrapper, resolve_module};
 use bt_core::os_runtime::command_line;
 use bt_core::result::{Failure, FlakyRun, RunResult, RunStatus, ShardTimeout, TargetResult, collect_results};
@@ -124,10 +127,10 @@ impl AffectedPayload {
             merge_base: selection.change.merge_base.clone(),
             changed_paths: selection.change.paths.len(),
             whole_lane: match &selection.scope {
-                Scope::WholeLane { reason, .. } => Some(reason.clone()),
-                Scope::Targets { .. } => None,
+                Scope::WholeScope { reason, .. } => Some(reason.clone()),
+                Scope::Targets(_) => None,
             },
-            selected: selection.labels().unwrap_or_default(),
+            selected: selection.labels().map(<[String]>::to_vec).unwrap_or_default(),
         }
     }
 }
@@ -234,7 +237,7 @@ where
         Invocation::Run(args) => match &args.shared.host {
             Some(alias) => {
                 let host = Host { alias };
-                if args.selector.is_none() && args.module.is_none() && args.lane.is_none() {
+                if args.selectors.is_empty() && args.module.is_none() && args.lane.is_none() {
                     return Err(fail_usage("Pass a selector, --module or --lane; see --help"));
                 }
                 let argv = with_affected_base(&args, argv, runtime)?;
@@ -275,15 +278,31 @@ fn with_affected_base(args: &Args, argv: Vec<OsString>, runtime: &dyn Runtime) -
 
 /// Runs one parsed invocation.
 pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) -> Result<Outcome, Refusal> {
-    let selector = match &args.module {
-        Some(module) => Some(Selector::new(SelectorKind::Module, module)),
-        None => args.selector.as_deref().map(Selector::classify).transpose()?,
+    let selectors: Vec<Selector> = match &args.module {
+        Some(module) => vec![Selector::new(SelectorKind::Module, module)],
+        None => args.selectors.iter().map(|raw| Selector::classify(raw)).collect::<Result<_, _>>()?,
     };
     let lane_name = args.lane.as_deref();
-    match (&selector, lane_name) {
-        (Some(_), Some(_)) => return Err(fail_usage("A selector and --lane are mutually exclusive")),
-        (None, None) => return Err(fail_usage("Pass a selector, --module or --lane; see --help")),
+    match (selectors.is_empty(), lane_name) {
+        (false, Some(_)) => return Err(fail_usage("A selector and --lane are mutually exclusive")),
+        (true, None) => return Err(fail_usage("Pass a selector, --module or --lane; see --help")),
         _ => {}
+    }
+    if args.affected {
+        if test_filter_override(&args.passthrough).is_some() {
+            return Err(fail_usage("--affected cannot be combined with --test_filter"));
+        }
+        let class_names: Vec<&str> = selectors
+            .iter()
+            .filter(|selector| matches!(selector.kind, SelectorKind::SimpleName | SelectorKind::Fqn))
+            .map(|selector| selector.name.as_str())
+            .collect();
+        if !class_names.is_empty() {
+            return Err(fail_usage(format!(
+                "--affected accepts --lane, labels, target patterns or directories, not class selector(s): {}",
+                class_names.join(", ")
+            )));
+        }
     }
     let named_lane = match lane_name {
         Some(name) => Some(
@@ -300,8 +319,8 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
 
     let mut lane: Option<(&Area, &LaneSpec)> = None;
     let mut extra: Vec<String> = Vec::new();
-    let mut resolution = match &selector {
-        None => {
+    let mut resolution = match selectors.as_slice() {
+        [] => {
             // Checked above: a run without a selector names a lane an area declares.
             let Some((area, spec)) = named_lane else {
                 return Err(fail_usage("Pass a selector or --lane; see --help"));
@@ -325,7 +344,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
                 ..Resolution::default()
             }
         }
-        Some(selector) => {
+        [selector] => {
             if explicit_filter.is_some() && !matches!(selector.kind, SelectorKind::Label | SelectorKind::Module) {
                 return Err(fail_usage(
                     "--filter is only valid with an explicit label (//pkg:target or @repo//pkg:target) or --module; a name selector already implies a filter",
@@ -354,33 +373,77 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             }
             resolution
         }
+        many => {
+            let class_names: Vec<&str> = many
+                .iter()
+                .filter(|selector| matches!(selector.kind, SelectorKind::SimpleName | SelectorKind::Fqn))
+                .map(|selector| selector.name.as_str())
+                .collect();
+            if !class_names.is_empty() {
+                return Err(fail_usage(format!(
+                    "Multiple selectors accept only labels, target patterns or directories, not class selector(s): {}\n\
+                     Run each class in its own call, or give the package of the classes: --module <module> --filter <package>",
+                    class_names.join(", ")
+                )));
+            }
+            if explicit_filter.is_some() || test_filter_override(&args.passthrough).is_some() {
+                return Err(fail_usage("--filter (or --test_filter) cannot be combined with multiple selectors"));
+            }
+            let mut labels = Vec::new();
+            for selector in many {
+                let resolved = resolve_selector(runtime, selector, &inputs)?;
+                for label in resolved.labels {
+                    if !labels.contains(&label) {
+                        labels.push(label);
+                    }
+                }
+            }
+            let has_wildcard = many
+                .iter()
+                .any(|selector| matches!(selector.kind, SelectorKind::Pattern | SelectorKind::Dir));
+            if has_wildcard {
+                extra = wildcard_guards(areas, &labels);
+            }
+            Resolution {
+                labels,
+                multi_target: true,
+                ..Resolution::default()
+            }
+        }
     };
     resolution.notes.extend(filter_form.as_ref().and_then(|form| form.note.clone()));
 
-    let affected = match lane {
-        Some((area, spec)) if args.affected => {
-            let change = read_change(runtime, args.base.as_deref())?;
-            let heartbeat = |elapsed: u64| {
-                runtime.write_error(&format!(
-                    "  … the query of --affected still runs, {} elapsed",
-                    format_duration(elapsed)
-                ));
-            };
-            let selection = select(runtime, area, spec, change, Some(&heartbeat))?;
-            if let Some(labels) = selection.labels() {
-                resolution.labels = labels;
-                // A label of the selection can be incompatible with the host, such as a clippy test of a community crate
-                // from the ultimate root. A pattern of the lane skips it, and a named label fails without the flag.
-                extra.push("--skip_incompatible_explicit_targets".to_owned());
-            }
-            Some(selection)
+    let affected = if args.affected {
+        let change = read_change(runtime, args.base.as_deref())?;
+        let heartbeat = |elapsed: u64| {
+            runtime.write_error(&format!(
+                "  … the query of --affected still runs, {} elapsed",
+                format_duration(elapsed)
+            ));
+        };
+        let query_flags: Vec<String> = extra.iter().chain(args.passthrough.iter()).cloned().collect();
+        let target_scope = TargetScope {
+            universe: &resolution.labels,
+            flags: &query_flags,
+            area: lane.map(|(area, _)| area),
+        };
+        let selection = select(runtime, &target_scope, change, Some(&heartbeat))?;
+        if let Some(labels) = selection.labels() {
+            resolution.labels = labels.to_vec();
+            // A label of the selection can be incompatible with the host, such as a clippy test of a community crate
+            // from the ultimate root. A pattern skips it, and a named label fails without the flag.
+            extra.push("--skip_incompatible_explicit_targets".to_owned());
         }
-        _ => None,
+        Some(selection)
+    } else {
+        None
     };
 
     let overridden_bep = bep_override(&args.passthrough);
     let lane_spec = lane.map(|(_, spec)| spec);
-    let unsharded = args.shards.is_some() || lane_spec.is_some_and(|spec| spec.unsharded);
+    let unsharded = args.unsharded || args.shards.is_some() || lane_spec.is_some_and(|spec| spec.unsharded);
+    let effective_output = effective_test_output(args.test_output, &args.passthrough);
+    let stream_output = args.shared.verbose || effective_output.is_some_and(TestOutput::is_streaming);
     let class_time_budget_config = if resolution.multi_target {
         lane_spec.and_then(|spec| spec.class_time_budget.as_ref())
     } else {
@@ -408,6 +471,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         bep_path,
         owns_bep_file,
         no_cache: args.no_cache,
+        test_output: args.test_output,
         test_env: args.test_env.clone(),
         passthrough: args.passthrough.clone(),
         target_pattern_file,
@@ -424,12 +488,12 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             .map_err(|error| bt_core::fail_infra(format!("cannot write the labels of --affected to {file}: {error}")))?;
     }
 
+    let is_lane = lane.is_some();
     if args.shared.dry_run {
-        let mut text = affected.as_ref().map_or_else(String::new, affected_text);
-        let nothing = affected
+        let mut text = affected
             .as_ref()
-            .and_then(Selection::labels)
-            .is_some_and(|labels| labels.is_empty());
+            .map_or_else(String::new, |selection| affected_text(selection, is_lane));
+        let nothing = affected.as_ref().and_then(Selection::labels).is_some_and(<[String]>::is_empty);
         if !nothing {
             text.push_str(&dry_run_text(&plan.resolution, &command));
         }
@@ -444,15 +508,15 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         runtime.write_error(&format!("note: {note}"));
     }
     if let Some(selection) = &affected {
-        runtime.write_error(&format!("note: {}", affected_summary(selection)));
-        if selection.labels().is_some_and(|labels| labels.is_empty()) {
-            return Ok(nothing_affected(args, selection));
+        runtime.write_error(&format!("note: {}", affected_summary(selection, is_lane)));
+        if selection.labels().is_some_and(<[String]>::is_empty) {
+            return Ok(nothing_affected(args, selection, is_lane));
         }
     }
 
     let class_time_budget_baseline = class_time_budget.map(|budget| budget.load_baseline(runtime)).transpose()?;
 
-    let BazelRun { spawned, bep, mut result } = run_bazel(runtime, &command, &bazel_args, &plan.bep_path);
+    let BazelRun { spawned, bep, mut result } = run_bazel(runtime, &command, &bazel_args, &plan.bep_path, stream_output);
 
     // Before anything else reads the run: the next run of a failed target overwrites its logs.
     let kept_run = keep_failed_evidence(runtime, &bep);
@@ -468,24 +532,28 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         } else {
             Vec::new()
         };
-    if !class_time_budget_violations.is_empty() && result.status == RunStatus::Pass {
+    if args.enforce_time_budget && !class_time_budget_violations.is_empty() && result.status == RunStatus::Pass {
         result.status = RunStatus::Fail;
         result.exit_code = exit::TEST_FAILED;
     }
 
     // A filtered run times only some classes of a target, so its times want too few shards. An unsharded run, also one
-    // with a strategy of the caller, does not give each target the shards of its `shard_count`.
-    let shard_advice = if all_classes && !plan.unsharded && !names_a_sharding_strategy(&plan.passthrough) {
+    // with a strategy of the caller or `--test_output=streamed`, does not give each target the shards of its
+    // `shard_count`.
+    let shard_advice = if all_classes
+        && !plan.unsharded
+        && effective_output != Some(TestOutput::Streamed)
+        && !names_a_sharding_strategy(&plan.passthrough)
+    {
         shard_advice(&result)
     } else {
         Vec::new()
     };
 
     // The words of bazel are the only evidence when bt reads nothing structural from the run: an INFRA run, and a
-    // failed build without a build error. `--verbose` shows all of them already.
-    if args.shared.verbose {
-        runtime.write_error(&spawned.output);
-    } else if result.status == RunStatus::Infra || (result.status == RunStatus::BuildFailed && result.build_errors.is_empty()) {
+    // failed build without a build error. Streaming mode already wrote every line live to stderr.
+    if !stream_output && (result.status == RunStatus::Infra || (result.status == RunStatus::BuildFailed && result.build_errors.is_empty()))
+    {
         runtime.write_error(&tail_lines(&spawned.output, DIGEST_TAIL_LINES));
     }
     let time = RunTime {
@@ -514,6 +582,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             no_tests_hint,
             kept_run,
             class_time_budget_violations,
+            class_time_budget_enforced: args.enforce_time_budget,
             shard_advice,
             time: Some(time),
             bazel_log,
@@ -538,10 +607,17 @@ pub(crate) struct BazelRun {
     pub(crate) result: RunResult,
 }
 
-/// Echoes the command line on the stderr, runs bazel with a heartbeat, and reads its BEP and its results.
-pub(crate) fn run_bazel(runtime: &dyn Runtime, command: &[OsString], bazel_args: &[String], bep_path: &str) -> BazelRun {
+/// Echoes the command line on the stderr, runs bazel (streaming live when requested, otherwise with a heartbeat),
+/// and reads its BEP and its results.
+pub(crate) fn run_bazel(
+    runtime: &dyn Runtime,
+    command: &[OsString],
+    bazel_args: &[String],
+    bep_path: &str,
+    stream_output: bool,
+) -> BazelRun {
     let started = runtime.now_ms();
-    let (spawned, bep) = spawn_bazel(runtime, command, bazel_args, bep_path);
+    let (spawned, bep) = spawn_bazel(runtime, command, bazel_args, bep_path, stream_output);
     let result = collect_results(
         runtime,
         &bep,
@@ -552,23 +628,42 @@ pub(crate) fn run_bazel(runtime: &dyn Runtime, command: &[OsString], bazel_args:
     BazelRun { spawned, bep, result }
 }
 
-/// Echoes the command line on the stderr, runs bazel with a heartbeat, and reads its BEP.
+/// Echoes the command line on the stderr, runs bazel, and reads its BEP.
 ///
 /// The BEP path is stripped from the echo: it is a temporary file nobody can act on, and it would make every echoed
 /// command line differ from the last.
-fn spawn_bazel(runtime: &dyn Runtime, command: &[OsString], bazel_args: &[String], bep_path: &str) -> (SpawnResult, BepSummary) {
+fn spawn_bazel(
+    runtime: &dyn Runtime,
+    command: &[OsString],
+    bazel_args: &[String],
+    bep_path: &str,
+    stream_output: bool,
+) -> (SpawnResult, BepSummary) {
     let echoed: Vec<&str> = bazel_args
         .iter()
         .map(String::as_str)
         .filter(|argument| !argument.strip_prefix(BEP_FLAG).is_some_and(|rest| rest.starts_with('=')))
         .collect();
     runtime.write_error(&format!("> bazel {}", echoed.join(" ")));
-    let heartbeat = |elapsed: u64| {
-        runtime.write_error(&format!("  … still running, {} elapsed", format_duration(elapsed)));
+    let spawned = if stream_output {
+        let on_line = |line: &str| runtime.write_error(line);
+        runtime.spawn_streaming(command, None, Some(&on_line))
+    } else {
+        let heartbeat = |elapsed: u64| {
+            runtime.write_error(&format!("  … still running, {} elapsed", format_duration(elapsed)));
+        };
+        runtime.spawn_streaming(command, Some(&heartbeat), None)
     };
-    let spawned = runtime.spawn(command, Some(&heartbeat));
     let bep = parse_bep(runtime.read_lines(Path::new(bep_path)), runtime.platform());
     (spawned, bep)
+}
+
+/// The effective `--test_output` mode requested by the caller: passthrough lands last and wins over direct flags.
+fn effective_test_output(direct: Option<TestOutput>, passthrough: &[String]) -> Option<TestOutput> {
+    match test_output_override(passthrough) {
+        Some(raw) => TestOutput::parse(raw).ok(),
+        None => direct,
+    }
 }
 
 /// Whether the bazel arguments of the caller name a sharding strategy, which wins over the one of bt.
@@ -581,11 +676,9 @@ fn runs_all_classes(plan: &RunPlan) -> bool {
     let resolution = &plan.resolution;
     resolution.filter.is_none()
         && resolution.include_package.is_none()
+        && test_filter_override(&plan.passthrough).is_none()
         && !plan.test_env.iter().any(|name| name.starts_with("JB_TEST_JUNIT5_FILTERS"))
-        && !plan
-            .passthrough
-            .iter()
-            .any(|argument| argument.starts_with("--test_filter") || argument.contains("JB_TEST_JUNIT5_FILTERS"))
+        && !plan.passthrough.iter().any(|argument| argument.contains("JB_TEST_JUNIT5_FILTERS"))
 }
 
 /// The command that reruns one failure: the target that ran it, and the filter of the case in that target.
@@ -635,7 +728,7 @@ fn dry_run_text(resolution: &Resolution, command: &[OsString]) -> String {
 }
 
 /// One line of the selection of an `--affected` run: what it runs, for how many changed paths since which commit.
-fn affected_summary(selection: &Selection) -> String {
+fn affected_summary(selection: &Selection, is_lane: bool) -> String {
     let change = &selection.change;
     let since = format!(
         "{} changed path(s) since {} (the merge base of HEAD and {})",
@@ -644,34 +737,26 @@ fn affected_summary(selection: &Selection) -> String {
         change.base
     );
     match &selection.scope {
-        Scope::WholeLane { reason, .. } => format!("--affected runs the whole lane for {since}: {reason}"),
-        Scope::Targets { targets, .. } => format!("--affected selects {} test target(s) for {since}", targets.len()),
+        Scope::WholeScope { reason, .. } => {
+            let scope = if is_lane { "the whole lane" } else { "all requested targets" };
+            format!("--affected runs {scope} for {since}: {reason}")
+        }
+        Scope::Targets(labels) => format!("--affected selects {} test target(s) for {since}", labels.len()),
     }
 }
 
-/// The lines of an `--affected` selection: the summary, each changed path with what it reaches, and each target with
-/// its first reason.
-fn affected_text(selection: &Selection) -> String {
-    let mut lines = vec![format!("affected  {}", affected_summary(selection))];
-    for reach in selection.paths.iter().take(AFFECTED_PATH_LINES) {
-        let what = match &reach.reach {
-            Reach::WholeLane(reason) => format!("the whole lane: {reason}"),
-            Reach::Targets(count) => format!("{count} target(s)"),
-            Reach::Nothing(reason) => format!("nothing: {reason}"),
-        };
-        lines.push(format!("path      {}: {what}", reach.path));
+/// The lines of an `--affected` selection: the summary, the changed paths, the selected labels, and the query command.
+fn affected_text(selection: &Selection, is_lane: bool) -> String {
+    let mut lines = vec![format!("affected  {}", affected_summary(selection, is_lane))];
+    for path in selection.change.paths.iter().take(AFFECTED_PATH_LINES) {
+        lines.push(format!("path      {path}"));
     }
-    if selection.paths.len() > AFFECTED_PATH_LINES {
-        lines.push(format!("path      … {} more", selection.paths.len() - AFFECTED_PATH_LINES));
+    if selection.change.paths.len() > AFFECTED_PATH_LINES {
+        lines.push(format!("path      … {} more", selection.change.paths.len() - AFFECTED_PATH_LINES));
     }
-    if let Scope::Targets { targets, .. } = &selection.scope {
-        for target in targets {
-            let first = target.reasons.first().map_or("", String::as_str);
-            let more = match target.reasons.len() {
-                0 | 1 => String::new(),
-                count => format!(" (+{} more)", count - 1),
-            };
-            lines.push(format!("target    {}  {first}{more}", target.label));
+    if let Scope::Targets(labels) = &selection.scope {
+        for label in labels {
+            lines.push(format!("target    {label}"));
         }
     }
     if let Some(query) = &selection.query {
@@ -683,13 +768,18 @@ fn affected_text(selection: &Selection) -> String {
 }
 
 /// The answer of an `--affected` run that selects no test target. Nothing ran a test, so the run records no tree.
-fn nothing_affected(args: &Args, selection: &Selection) -> Outcome {
+fn nothing_affected(args: &Args, selection: &Selection, is_lane: bool) -> Outcome {
+    let scope = if is_lane {
+        "no test target of the lane"
+    } else {
+        "no requested test target"
+    };
     let text = format!(
-        "NOTHING AFFECTED  no test target of the lane reads the {} changed path(s) since {} ({}), so no test ran.\n{}",
+        "NOTHING AFFECTED  {scope} reads the {} changed path(s) since {} ({}), so no test ran.\n{}",
         selection.change.paths.len(),
         selection.change.short_merge_base(),
         selection.change.base,
-        affected_text(selection).trim_end()
+        affected_text(selection, is_lane).trim_end()
     );
     let json = args.shared.json.then(|| {
         let mut payload = infra_payload("");

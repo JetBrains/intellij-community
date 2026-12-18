@@ -291,3 +291,69 @@ fn the_heartbeat_reaches_stderr_as_a_progress_line() {
     );
     assert!(!outcome.text.contains("still running"), "{}", outcome.text);
 }
+
+#[test]
+fn verbose_and_streaming_test_output_stream_live_once_without_heartbeat() {
+    for argv in [
+        &["AgentThreadIdentityTest", "--verbose"][..],
+        &["AgentThreadIdentityTest", "--test_output=all"][..],
+        &["AgentThreadIdentityTest", "--test_output=streamed"][..],
+        &["AgentThreadIdentityTest", "--", "--test_output=all"][..],
+        &["AgentThreadIdentityTest", "--", "--test_output", "streamed"][..],
+    ] {
+        let fake = green_run(vec![case("a")]);
+        spawn_answers(&fake, 0, "first bazel line\nsecond bazel line");
+        let outcome = run(argv, &fake);
+        assert_eq!(outcome.exit_code, exit::GREEN, "{argv:?}: {}", outcome.text);
+        let stderr = fake.state().stderr.join("\n");
+        assert_eq!(stderr.matches("first bazel line").count(), 1, "{argv:?}:\n{stderr}");
+        assert_eq!(stderr.matches("second bazel line").count(), 1, "{argv:?}:\n{stderr}");
+        assert!(!stderr.contains("still running"), "{argv:?}:\n{stderr}");
+    }
+
+    // INFRA in streaming mode does not double-print the output tail.
+    let fake = fake_sample_tree();
+    fake.put_absolute(BEP_PATH, "");
+    spawn_answers(&fake, 127, "bazel.cmd: not found");
+    let outcome = run(&["AgentThreadIdentityTest", "--test_output=streamed"], &fake);
+    assert_eq!(outcome.exit_code, exit::INFRA);
+    let stderr = fake.state().stderr.join("\n");
+    assert_eq!(stderr.matches("bazel.cmd: not found").count(), 1, "{stderr}");
+
+    // `--test_output=errors` forwards the mode without overriding to summary, and stays in quiet buffered mode.
+    let fake = green_run(vec![case("a")]);
+    spawn_answers(&fake, 0, "quiet bazel line");
+    let outcome = run(&["AgentThreadIdentityTest", "--test_output=errors"], &fake);
+    assert_eq!(outcome.exit_code, exit::GREEN);
+    let command = single_test_command(&fake);
+    assert_mentions(&command, &["--test_output=errors"]);
+    assert!(!command.contains("--test_output=summary"), "{command}");
+    let stderr = fake.state().stderr.join("\n");
+    assert!(!stderr.contains("quiet bazel line"), "{stderr}");
+    assert!(stderr.contains("still running"), "{stderr}");
+}
+
+#[test]
+fn native_bazel_flags_forward_to_bazel_test() {
+    let fake = green_run(vec![case("a")]);
+    let outcome = run(
+        &[
+            CORE_LABEL,
+            "--nocache_test_results",
+            "--test_env=FOO=1",
+            "--test_filter=local_ahp_tests::",
+            "--unsharded",
+        ],
+        &fake,
+    );
+    assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
+    assert_mentions(
+        &single_test_command(&fake),
+        &[
+            "--cache_test_results=no",
+            "--test_env=FOO=1",
+            "--test_filter=local_ahp_tests::",
+            "--test_sharding_strategy=disabled",
+        ],
+    );
+}

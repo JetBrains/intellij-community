@@ -41,11 +41,12 @@ pub(crate) fn execute_build(args: &BuildArgs, runtime: &dyn Runtime) -> Result<O
         });
     }
 
+    let stream_output = args.shared.verbose;
     let BazelRun {
         spawned,
         bep,
         result: collected,
-    } = run_bazel(runtime, &command, &bazel_args, &bep_path);
+    } = run_bazel(runtime, &command, &bazel_args, &bep_path, stream_output);
     let ignored = ignored_patterns(&spawned.output);
     let (status, exit_code) = classify_build(spawned.exit_code, &bep, !ignored.is_empty());
     let result = RunResult {
@@ -54,9 +55,7 @@ pub(crate) fn execute_build(args: &BuildArgs, runtime: &dyn Runtime) -> Result<O
         ..collected
     };
 
-    if args.shared.verbose {
-        runtime.write_error(&spawned.output);
-    } else if exit_code != exit::GREEN {
+    if !stream_output && exit_code != exit::GREEN {
         // A failed build has the words of bazel as its evidence, beside the compile errors the digest names.
         runtime.write_error(&tail_lines(&spawned.output, DIGEST_TAIL_LINES));
     }
@@ -67,10 +66,11 @@ pub(crate) fn execute_build(args: &BuildArgs, runtime: &dyn Runtime) -> Result<O
     })
 }
 
-/// The argv of `bazel build`. `-k`, so one broken target does not hide the others. The passthrough lands last and
-/// wins.
+/// The argv of `bazel build`. `--config=bt` silences Bazel's info/progress chatter and result listing (defined in
+/// `community/common.bazelrc`), and `-k` ensures one broken target does not hide the others. The passthrough lands last
+/// and wins.
 pub(crate) fn build_bazel_args(bep_path: &str, patterns: &[String], passthrough: &[String]) -> Vec<String> {
-    let mut args: Vec<String> = ["build", "--noshow_progress", "--curses=no", "--color=no", "--show_result=0", "-k"]
+    let mut args: Vec<String> = ["build", "--config=bt", "--curses=no", "--color=no", "-k"]
         .map(str::to_owned)
         .into();
     args.push(format!("{BEP_FLAG}={bep_path}"));

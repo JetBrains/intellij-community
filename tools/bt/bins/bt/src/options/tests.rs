@@ -3,6 +3,7 @@ use pretty_assertions::assert_eq;
 use super::{Args, BUILD_USAGE, Invocation, SHARDS_USAGE, USAGE, parse_args, usage};
 use bt_core::exit;
 use bt_core::fake::{areas, refusal};
+use bt_core::lanes::TestOutput;
 
 fn run(argv: &[&str]) -> Args {
     match parse_args(argv, areas()) {
@@ -14,7 +15,7 @@ fn run(argv: &[&str]) -> Args {
 #[test]
 fn parse_options_separates_positionals_flags_values_and_passthrough() {
     let args = run(&["FooTest", "--shards", "1", "--json", "--", "--test_arg=--x"]);
-    assert_eq!(args.selector.as_deref(), Some("FooTest"));
+    assert_eq!(args.selectors, ["FooTest"]);
     assert!(args.shared.json);
     assert_eq!(args.shards, Some(1));
     assert_eq!(args.max_failures, 3, "the default");
@@ -24,6 +25,57 @@ fn parse_options_separates_positionals_flags_values_and_passthrough() {
     let passthrough = run(&["--lane", "fast", "--", "--json", "-k"]);
     assert!(!passthrough.shared.json);
     assert_eq!(passthrough.passthrough, ["--json", "-k"]);
+
+    let multi = run(&["//a:a_test", "//b:b_test", "//c/..."]);
+    assert_eq!(multi.selectors, ["//a:a_test", "//b:b_test", "//c/..."]);
+
+    let affected_patterns = run(&["//a/...", "dir/b", "--affected", "--base", "HEAD~1"]);
+    assert_eq!(affected_patterns.selectors, ["//a/...", "dir/b"]);
+    assert!(affected_patterns.affected);
+    assert_eq!(affected_patterns.base.as_deref(), Some("HEAD~1"));
+}
+
+#[test]
+fn native_bazel_flag_aliases_and_new_options_parse() {
+    let args = run(&[
+        "//a:a_test",
+        "--nocache_test_results",
+        "--test_env",
+        "FOO=bar",
+        "--test_env=BAZ",
+        "--test_filter",
+        "local_ahp_tests::",
+        "--unsharded",
+        "--test_output=streamed",
+        "--enforce-time-budget",
+    ]);
+    assert!(args.no_cache);
+    assert_eq!(args.test_env, ["FOO=bar", "BAZ"]);
+    assert_eq!(args.filter.as_deref(), Some("local_ahp_tests::"));
+    assert!(args.unsharded);
+    assert_eq!(args.test_output, Some(TestOutput::Streamed));
+    assert!(args.enforce_time_budget);
+
+    // Repeated boolean flags (including aliases) are accepted.
+    let repeated = run(&[
+        "--lane",
+        "fast",
+        "--no-cache",
+        "--nocache_test_results",
+        "--unsharded",
+        "--unsharded",
+        "--enforce-time-budget",
+        "--enforce-time-budget",
+    ]);
+    assert!(repeated.no_cache && repeated.unsharded && repeated.enforce_time_budget);
+
+    // Invalid or missing `--test_output` value is refused before work starts.
+    for argv in [
+        &["//a:a_test", "--test_output=loud"][..],
+        &["//a:a_test", "--test_output", "--json"][..],
+    ] {
+        assert_eq!(refusal(parse_args(argv, areas())).exit, exit::USAGE, "{argv:?}");
+    }
 }
 
 #[test]
@@ -59,8 +111,8 @@ fn a_single_value_flag_is_refused_when_repeated() {
         assert_eq!(failure.exit, exit::USAGE, "{flag}");
         assert!(failure.message.contains(flag), "{flag}: {}", failure.message);
     }
-    let two_selectors = refusal(parse_args(["FooTest", "BarTest"], areas()));
-    assert_eq!(two_selectors.exit, exit::USAGE);
+    let mixed_filter = refusal(parse_args(["//a:a_test", "--filter", "a.A", "--test_filter", "a.B"], areas()));
+    assert_eq!(mixed_filter.exit, exit::USAGE);
 }
 
 /// A repeated boolean flag asks for the same thing twice; unlike a repeated `--lane`, nothing is lost by accepting it.
@@ -119,32 +171,14 @@ fn a_mistyped_flag_names_the_similar_flag() {
     assert!(!failure.message.contains("'-- --nocache'"), "{}", failure.message);
 }
 
-/// Agents gave several class names to run them in one call. The answer names the forms that work.
+/// A selector beside `--lane` is refused at parse time with a clear mutual-exclusion message.
 #[test]
-fn a_second_selector_names_one_call_for_each_class() {
-    let failure = refusal(parse_args(["FooTest", "BarTest", "BazTest"], areas()));
-    assert_eq!(failure.exit, exit::USAGE);
-    assert!(failure.message.contains("'BarTest'"), "{}", failure.message);
-    assert!(
-        failure
-            .message
-            .contains("Run each class in its own call: --module <module> --filter <FQN>"),
-        "{}",
-        failure.message
-    );
-    assert!(failure.message.contains("--filter <package>"), "{}", failure.message);
-    let flag = refusal(parse_args(["FooTest", "--bogus"], areas()));
-    assert!(!flag.message.contains("one selector"), "{}", flag.message);
-    // Two labels are two targets, not two classes of one target.
-    let labels = refusal(parse_args(["//a:a_test", "//b:b_test"], areas()));
-    assert!(!labels.message.contains("one selector"), "{}", labels.message);
-    // A class after a label gets the same answer. The `--module` form works for the class too.
-    let class_after_label = refusal(parse_args(["//a:a_test", "FooTest"], areas()));
-    assert!(
-        class_after_label.message.contains("bt takes one selector"),
-        "{}",
-        class_after_label.message
-    );
+fn a_selector_beside_lane_is_refused() {
+    for argv in [["FooTest", "--lane", "fast"], ["--lane", "fast", "//a:a_test"]] {
+        let failure = refusal(parse_args(argv, areas()));
+        assert_eq!(failure.exit, exit::USAGE, "{argv:?}");
+        assert!(failure.message.contains("mutually exclusive"), "{argv:?}: {}", failure.message);
+    }
 }
 
 /// An agent gave `--module` and a class name. The answer names `--filter`, in both orders of the arguments. clap names
@@ -299,7 +333,7 @@ fn module_conflicts_with_a_selector_and_a_lane() {
     let args = run(&["--module", "intellij.x.tests", "--filter", "a.b.FooTest"]);
     assert_eq!(args.module.as_deref(), Some("intellij.x.tests"));
     assert_eq!(args.filter.as_deref(), Some("a.b.FooTest"));
-    assert_eq!(args.selector, None);
+    assert_eq!(args.selectors, Vec::<String>::new());
 }
 
 #[test]

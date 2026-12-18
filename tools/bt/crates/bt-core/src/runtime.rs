@@ -54,6 +54,9 @@ pub struct SpawnResult {
 /// Called with the elapsed milliseconds every 30 s while a child runs, so a long bazel run does not look hung.
 pub type Heartbeat<'a> = &'a (dyn Fn(u64) + Sync);
 
+/// Called with each line of a child's merged stdout and stderr as it arrives, without a trailing newline.
+pub type OutputLine<'a> = &'a (dyn Fn(&str) + Sync);
+
 /// The injection point. `Sync`, because a directory walk and the suite reads call it from worker threads.
 pub trait Runtime: Sync {
     /// The checkout root. Every path this crate builds is relative to it, never to the process working directory:
@@ -103,6 +106,21 @@ pub trait Runtime: Sync {
     /// Runs a child to completion and never fails: a command that could not start is a [`SpawnResult`] with exit
     /// code 127, a run outcome the classifier can reason about rather than an error to re-classify.
     fn spawn(&self, command: &[OsString], heartbeat: Option<Heartbeat<'_>>) -> SpawnResult;
+
+    /// Runs a child to completion and forwards each line of its merged stdout and stderr to `on_line` as it arrives,
+    /// without truncating the streamed lines at the retained tail limit.
+    ///
+    /// Without `on_line`, behaves identically to [`Runtime::spawn`]. The default implementation runs [`Runtime::spawn`]
+    /// and replays its captured output line by line so test doubles that implement only `spawn` keep working.
+    fn spawn_streaming(&self, command: &[OsString], heartbeat: Option<Heartbeat<'_>>, on_line: Option<OutputLine<'_>>) -> SpawnResult {
+        let result = self.spawn(command, heartbeat);
+        if let Some(sink) = on_line {
+            for line in result.output.lines() {
+                sink(line);
+            }
+        }
+        result
+    }
 
     /// The stdout of one call of the pinned accio of the checkout, as `--format json` prints it. `args` are the
     /// command and its arguments, such as `["symbol", "FooTest", "--kind", "class"]`. The runtime adds the project

@@ -107,10 +107,15 @@ fn a_filter_in_the_form_of_the_runner_stays_and_asks_no_accio() {
         "FooTest",
         "a.IDEA_355419.FooTest",
         "a.b.FooTest#a test name",
-        // A libtest path, which the libtest wrapper passes to libtest.
+        // A libtest path, trailing module prefix, or single-segment snake_case substring.
         "agent_home::tests::reads_the_home",
         "agent_home::tests",
         "crate::reads_the_home",
+        "local_ahp_tests::",
+        "agent_home::",
+        "a::b::",
+        "contract",
+        "diagram_engine_",
     ] {
         assert_eq!(
             filter_of(&fake, raw).unwrap_or_else(|failure| panic!("{raw} refused: {failure}")),
@@ -133,8 +138,8 @@ fn a_filter_that_no_form_can_express_is_refused_before_the_build() {
         "a.*Test",
         "a.b.FooTest#",
         "*Test",
-        "agent_home::",
         "::reads_the_home",
+        "agent_home::::tests",
         "agent_home:tests",
         "agent_home::tests::*",
     ] {
@@ -187,4 +192,32 @@ fn a_method_after_a_dot_is_the_method_of_the_class() {
             method: Some("testBar".to_owned()),
         }
     );
+}
+
+#[test]
+fn libtest_prefixes_and_snake_case_filters_route_to_filter_and_give_libtest_hint() {
+    for raw in [
+        "local_ahp_tests::",
+        "a::b::",
+        "contract",
+        "diagram_engine_",
+        "agent_home::tests::reads",
+    ] {
+        assert!(is_libtest_path(raw), "{raw}");
+        assert_eq!(as_filter_or_package(Some(raw)), (Some(raw.to_owned()), None), "{raw}");
+        assert_eq!(filter_class(raw), None, "{raw}");
+        assert!(
+            no_tests_hint(Some(raw)).is_some_and(|hint| hint.starts_with("a libtest filter")),
+            "{raw}: {:?}",
+            no_tests_hint(Some(raw))
+        );
+    }
+    // A dotted lowercase value remains a Java package, not a libtest filter.
+    assert!(!is_libtest_path("com.intellij.sample.threads"));
+    assert_eq!(
+        as_filter_or_package(Some("com.intellij.sample.threads")),
+        (None, Some("com.intellij.sample.threads".to_owned()))
+    );
+    // A capitalized single segment stays a JVM class prefix, not a libtest filter.
+    assert!(!is_libtest_path("FooTest"));
 }

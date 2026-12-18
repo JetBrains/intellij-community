@@ -1,6 +1,6 @@
 @ECHO OFF
 REM The shared steps of the CMD half of a polyglot wrapper in this directory. polyglot-wrapper.sh lists the wrappers
-REM and holds the design. This file has three steps, and the first argument picks one:
+REM and holds the design. This file has four steps, and the first argument picks one:
 REM
 REM   call "%~dp0polyglot-wrapper.cmd"
 REM     sets four variables in the caller:
@@ -28,6 +28,13 @@ REM     `%LOCALAPPDATA%\JetBrains\monorepo-tools`. tool-wrapper.cmd keeps each d
 REM     checkout of the user reads it. Without LOCALAPPDATA, the step clears USER_CACHE and exits with 1. The step
 REM     is `polyglot_user_cache` of polyglot-wrapper.sh.
 REM
+REM   call "%POLYGLOT_WRAPPER%" cached-build <name> <target> <code> <basename> <source>...
+REM     puts a source-keyed cache in front of `build`: computes the SHA-256 of <source>... relative to COMMUNITY_ROOT
+REM     through polyglot-source-key.ps1 and stores `<basename>` at `%LOCALAPPDATA%\JetBrains\monorepo-tools\<name>\<key>\<basename>`.
+REM     A hit sets RESOLVED and skips Bazel. A miss builds with `log`, verifies the key did not change during the build,
+REM     places the copy atomically, and prunes entries older than 7 days. The step is `polyglot_cached_build` of
+REM     polyglot-wrapper.sh.
+REM
 REM No `setlocal` here, so the variables reach the caller. A caller runs the first step before its argument loop,
 REM because `shift` also moves %0. The `build` step needs ROOT and so runs after the first step.
 REM `%~dp0` ends with a backslash, so `%~dp0..` is the parent of this directory, and `%%~fd` resolves the `..`, which
@@ -36,6 +43,7 @@ REM stale value inside a block.
 
 if /I "%~1"=="build" goto :BUILD
 if /I "%~1"=="user-cache" goto :USERCACHE
+if /I "%~1"=="cached-build" goto :CACHEDBUILD
 
 set "POLYGLOT_WRAPPER=%~f0"
 for %%d in ("%~dp0..") do set "COMMUNITY_ROOT=%%~fd"
@@ -128,4 +136,93 @@ set "POLYGLOT_EVENTS="
 set "POLYGLOT_LOG="
 set "POLYGLOT_PATH="
 set "POLYGLOT_STATUS="
+exit /B 0
+
+:CACHEDBUILD
+REM Save %~dp0 before `shift` moves %0. Uses POLYGLOT_CACHE_* variables so calling the `build` step below cannot
+REM overwrite or clear them.
+set "POLYGLOT_CACHE_DIR=%~dp0"
+set "POLYGLOT_CACHE_NAME=%~2"
+set "POLYGLOT_CACHE_TARGET=%~3"
+set "POLYGLOT_CACHE_CODE=%~4"
+set "POLYGLOT_CACHE_BASENAME=%~5"
+set "RESOLVED="
+set "POLYGLOT_CACHE_SOURCES="
+shift
+shift
+shift
+shift
+shift
+:CACHEDSOURCES
+if "%~1"=="" goto :CACHEDSOURCESDONE
+set "POLYGLOT_CACHE_SOURCES=%POLYGLOT_CACHE_SOURCES% %1"
+shift
+goto :CACHEDSOURCES
+:CACHEDSOURCESDONE
+
+if not exist "%ROOT%\out\%POLYGLOT_CACHE_NAME%" mkdir "%ROOT%\out\%POLYGLOT_CACHE_NAME%"
+set "POLYGLOT_CACHE_KEY="
+set "POLYGLOT_CACHE_ENTRY_DIR="
+set "POLYGLOT_CACHE_ENTRY="
+if not defined LOCALAPPDATA goto :CACHEDMISS
+set "USER_CACHE=%LOCALAPPDATA%\JetBrains\monorepo-tools\%POLYGLOT_CACHE_NAME%"
+set "POLYGLOT_CACHE_KEY_FILE=%ROOT%\out\%POLYGLOT_CACHE_NAME%\key.%RANDOM%.txt"
+"%SystemRoot%\system32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%POLYGLOT_CACHE_DIR%polyglot-source-key.ps1" "%COMMUNITY_ROOT%"%POLYGLOT_CACHE_SOURCES% >"%POLYGLOT_CACHE_KEY_FILE%" 2>nul
+set "POLYGLOT_CACHE_STATUS=%ERRORLEVEL%"
+if "%POLYGLOT_CACHE_STATUS%"=="0" if exist "%POLYGLOT_CACHE_KEY_FILE%" set /p POLYGLOT_CACHE_KEY=<"%POLYGLOT_CACHE_KEY_FILE%"
+if exist "%POLYGLOT_CACHE_KEY_FILE%" del /q "%POLYGLOT_CACHE_KEY_FILE%"
+if not defined POLYGLOT_CACHE_KEY goto :CACHEDMISS
+
+set "POLYGLOT_CACHE_ENTRY_DIR=%USER_CACHE%\%POLYGLOT_CACHE_KEY%"
+set "POLYGLOT_CACHE_ENTRY=%POLYGLOT_CACHE_ENTRY_DIR%\%POLYGLOT_CACHE_BASENAME%"
+if not exist "%POLYGLOT_CACHE_ENTRY%" goto :CACHEDMISS
+REM Touch a sidecar file rather than the running executable so Windows file locking cannot reject it.
+type nul >"%POLYGLOT_CACHE_ENTRY_DIR%\.last-used" 2>nul
+set "RESOLVED=%POLYGLOT_CACHE_ENTRY%"
+goto :CACHEDCLEANUP
+
+:CACHEDMISS
+echo %POLYGLOT_CACHE_NAME%: no cached %POLYGLOT_CACHE_NAME% for these sources, building %POLYGLOT_CACHE_TARGET% 1>&2
+call "%POLYGLOT_CACHE_DIR%polyglot-wrapper.cmd" build "%POLYGLOT_CACHE_NAME%" "%POLYGLOT_CACHE_TARGET%" "%POLYGLOT_CACHE_CODE%" "%POLYGLOT_CACHE_BASENAME%" log
+set "POLYGLOT_CACHE_STATUS=%ERRORLEVEL%"
+if not "%POLYGLOT_CACHE_STATUS%"=="0" exit /B %POLYGLOT_CACHE_STATUS%
+if not defined POLYGLOT_CACHE_KEY goto :CACHEDCLEANUP
+
+set "POLYGLOT_CACHE_KEY2="
+set "POLYGLOT_CACHE_KEY_FILE=%ROOT%\out\%POLYGLOT_CACHE_NAME%\key2.%RANDOM%.txt"
+"%SystemRoot%\system32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%POLYGLOT_CACHE_DIR%polyglot-source-key.ps1" "%COMMUNITY_ROOT%"%POLYGLOT_CACHE_SOURCES% >"%POLYGLOT_CACHE_KEY_FILE%" 2>nul
+set "POLYGLOT_CACHE_STATUS=%ERRORLEVEL%"
+if "%POLYGLOT_CACHE_STATUS%"=="0" if exist "%POLYGLOT_CACHE_KEY_FILE%" set /p POLYGLOT_CACHE_KEY2=<"%POLYGLOT_CACHE_KEY_FILE%"
+if exist "%POLYGLOT_CACHE_KEY_FILE%" del /q "%POLYGLOT_CACHE_KEY_FILE%"
+if /I not "%POLYGLOT_CACHE_KEY2%"=="%POLYGLOT_CACHE_KEY%" goto :CACHEDCLEANUP
+
+if not exist "%POLYGLOT_CACHE_ENTRY_DIR%" mkdir "%POLYGLOT_CACHE_ENTRY_DIR%" 2>nul
+set "POLYGLOT_CACHE_TMP=%POLYGLOT_CACHE_ENTRY%.%RANDOM%.tmp"
+copy /y /b "%RESOLVED%" "%POLYGLOT_CACHE_TMP%" >nul 2>&1
+if not "%ERRORLEVEL%"=="0" goto :CACHEDSKIPSTORE
+if not exist "%POLYGLOT_CACHE_ENTRY%" move /y "%POLYGLOT_CACHE_TMP%" "%POLYGLOT_CACHE_ENTRY%" >nul 2>&1
+if exist "%POLYGLOT_CACHE_TMP%" del /q "%POLYGLOT_CACHE_TMP%" >nul 2>&1
+if not exist "%POLYGLOT_CACHE_ENTRY%" goto :CACHEDCLEANUP
+type nul >"%POLYGLOT_CACHE_ENTRY_DIR%\.last-used" 2>nul
+set "RESOLVED=%POLYGLOT_CACHE_ENTRY%"
+"%SystemRoot%\system32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$c=(Get-Date).AddDays(-7); Get-ChildItem -LiteralPath $env:USER_CACHE -Directory -ErrorAction SilentlyContinue | Where-Object { $_.FullName -ne $env:POLYGLOT_CACHE_ENTRY_DIR -and $_.LastWriteTime -lt $c -and (-not (Test-Path (Join-Path $_.FullName '.last-used')) -or (Get-Item (Join-Path $_.FullName '.last-used')).LastWriteTime -lt $c) } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue" >nul 2>&1
+goto :CACHEDCLEANUP
+
+:CACHEDSKIPSTORE
+if exist "%POLYGLOT_CACHE_TMP%" del /q "%POLYGLOT_CACHE_TMP%" >nul 2>&1
+
+:CACHEDCLEANUP
+set "POLYGLOT_CACHE_DIR="
+set "POLYGLOT_CACHE_NAME="
+set "POLYGLOT_CACHE_TARGET="
+set "POLYGLOT_CACHE_CODE="
+set "POLYGLOT_CACHE_BASENAME="
+set "POLYGLOT_CACHE_SOURCES="
+set "POLYGLOT_CACHE_KEY="
+set "POLYGLOT_CACHE_KEY2="
+set "POLYGLOT_CACHE_KEY_FILE="
+set "POLYGLOT_CACHE_ENTRY_DIR="
+set "POLYGLOT_CACHE_ENTRY="
+set "POLYGLOT_CACHE_TMP="
+set "POLYGLOT_CACHE_STATUS="
 exit /B 0

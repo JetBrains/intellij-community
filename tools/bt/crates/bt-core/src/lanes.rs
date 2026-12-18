@@ -400,6 +400,43 @@ pub fn checkout_script_command(repo_root: &Path, platform: Platform, script: &st
     head.iter().map(OsString::from).chain(std::iter::once(path)).collect()
 }
 
+/// The `--test_output` mode forwarded to Bazel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TestOutput {
+    Summary,
+    Errors,
+    All,
+    Streamed,
+}
+
+impl TestOutput {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Summary => "summary",
+            Self::Errors => "errors",
+            Self::All => "all",
+            Self::Streamed => "streamed",
+        }
+    }
+
+    pub fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "summary" => Ok(Self::Summary),
+            "errors" => Ok(Self::Errors),
+            "all" => Ok(Self::All),
+            "streamed" => Ok(Self::Streamed),
+            _ => Err(format!(
+                "invalid --test_output mode: {value} (expected summary, errors, all, or streamed)"
+            )),
+        }
+    }
+
+    /// Whether this mode asks Bazel to emit test output that `bt` should stream live to stderr.
+    pub const fn is_streaming(self) -> bool {
+        matches!(self, Self::All | Self::Streamed)
+    }
+}
+
 /// Everything the argv builder needs, decided before bazel is spawned.
 #[derive(Clone, Debug, Default)]
 pub struct RunPlan {
@@ -412,6 +449,9 @@ pub struct RunPlan {
     /// False when `bep_path` came from the caller's passthrough, and so is not ours to delete.
     pub owns_bep_file: bool,
     pub no_cache: bool,
+    /// Explicit `--test_output` mode from bt's own flags, or `None` to use the default (`summary`) unless passthrough
+    /// supplies one.
+    pub test_output: Option<TestOutput>,
     pub test_env: Vec<String>,
     pub passthrough: Vec<String>,
     /// The file that names the labels of the run, one a line, as `--target_pattern_file`. The labels of the resolution
@@ -420,6 +460,23 @@ pub struct RunPlan {
 }
 
 pub const BEP_FLAG: &str = "--build_event_json_file";
+pub const TEST_FILTER_FLAG: &str = "--test_filter";
+pub const TEST_OUTPUT_FLAG: &str = "--test_output";
+
+/// The last non-empty value of `flag` in `passthrough`, matching both `--flag=value` and `--flag value`.
+fn passthrough_flag_value<'a>(passthrough: &'a [String], flag: &str) -> Option<&'a str> {
+    let mut found = None;
+    for (index, argument) in passthrough.iter().enumerate() {
+        if let Some(value) = argument.strip_prefix(flag).and_then(|rest| rest.strip_prefix('=')) {
+            found = Some(value);
+        } else if argument == flag
+            && let Some(value) = passthrough.get(index + 1)
+        {
+            found = Some(value.as_str());
+        }
+    }
+    found.filter(|value| !value.is_empty())
+}
 
 /// The BEP path the caller asked bazel for, or `None`.
 ///
@@ -427,49 +484,56 @@ pub const BEP_FLAG: &str = "--build_event_json_file";
 /// a caller-supplied `--build_event_json_file` used to redirect the events away and leave us parsing an empty file,
 /// reported as INFRA on a run that had succeeded. Adopt their path instead: bazel writes one file, both read it.
 pub fn bep_override(passthrough: &[String]) -> Option<String> {
-    let mut found = None;
-    for (index, argument) in passthrough.iter().enumerate() {
-        if let Some(value) = argument.strip_prefix(BEP_FLAG).and_then(|rest| rest.strip_prefix('=')) {
-            found = Some(value.to_owned());
-        } else if argument == BEP_FLAG
-            && let Some(value) = passthrough.get(index + 1)
-        {
-            found = Some(value.clone());
-        }
-    }
     // `--build_event_json_file=` with no path is bazel's own "disable" spelling, and adopting "" would make us read
     // the working directory as a file.
-    found.filter(|path| !path.is_empty())
+    passthrough_flag_value(passthrough, BEP_FLAG).map(str::to_owned)
+}
+
+/// The `--test_filter` value in `passthrough`, or `None`.
+pub fn test_filter_override(passthrough: &[String]) -> Option<&str> {
+    passthrough_flag_value(passthrough, TEST_FILTER_FLAG)
+}
+
+/// The `--test_output` value in `passthrough`, or `None`.
+pub fn test_output_override(passthrough: &[String]) -> Option<&str> {
+    passthrough_flag_value(passthrough, TEST_OUTPUT_FLAG)
 }
 
 /// The whole bazel command line.
 ///
-/// `--test_output` must be overridden because the repository default is `streamed` (community/common.bazelrc),
-/// which silently disables local sharding; `summary` is chosen over `errors` because failures are read from
-/// test.xml, so streaming whole logs into our pipe would only cost memory. The UI flags exist purely to keep
-/// bazel's progress chatter out of an agent's context.
+/// `--test_output` is overridden to `summary` by default because the repository default is `streamed`
+/// (community/common.bazelrc), which silently disables local sharding; `summary` is chosen over `errors` because
+/// failures are read from test.xml, so streaming whole logs into our pipe would only cost memory. When the caller
+/// passes `--test_output` directly or in passthrough, bt respects that mode instead. The UI flags exist purely to
+/// keep bazel's progress chatter out of an agent's context.
 ///
 /// A run without a filter passes no `--test_sharding_strategy`, so Bazel takes `explicit`: each target runs in the
-/// shards of its `shard_count`, and a target without it runs in one shard. A filter and an unsharded run pass
-/// `disabled`, which runs each target in one shard whatever its `shard_count`.
+/// shards of its `shard_count`, and a target without it runs in one shard. A filter (including a passthrough
+/// `--test_filter`) and an unsharded run pass `disabled`, which runs each target in one shard whatever its
+/// `shard_count`.
 pub fn build_bazel_args(plan: &RunPlan) -> Vec<String> {
     let resolution = &plan.resolution;
-    let mut args: Vec<String> = [
-        "test",
-        "--test_output=summary",
-        "--test_summary=terse",
-        "--noshow_progress",
-        "--curses=no",
-        "--color=no",
-        "--show_result=0",
-    ]
-    .map(str::to_owned)
-    .into();
+    let mut args: Vec<String> = vec!["test".to_owned()];
+    if let Some(output) = plan.test_output {
+        args.push(format!("{TEST_OUTPUT_FLAG}={}", output.as_str()));
+    } else if test_output_override(&plan.passthrough).is_none() {
+        args.push(format!("{TEST_OUTPUT_FLAG}=summary"));
+    }
+    args.extend(
+        [
+            "--test_summary=terse",
+            "--noshow_progress",
+            "--curses=no",
+            "--color=no",
+            "--show_result=0",
+        ]
+        .map(str::to_owned),
+    );
     args.push(format!("{BEP_FLAG}={}", plan.bep_path));
 
     // A filter pins one class or one method, and the runner never splits a class across JVMs. `disabled` runs it in one
     // JVM, also for a target that declares its own `shard_count`.
-    if resolution.filter.is_some() || plan.unsharded {
+    if resolution.filter.is_some() || plan.unsharded || test_filter_override(&plan.passthrough).is_some() {
         args.push("--test_sharding_strategy=disabled".to_owned());
     }
     // A package goes through `--test_filter` too, and it keeps the shards of the target. The runner applies the value

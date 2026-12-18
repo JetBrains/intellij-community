@@ -13,17 +13,33 @@ fn a_green_single_target_run_is_one_line() {
 
 #[test]
 fn a_class_time_budget_violation_has_a_separate_summary_line() {
-    let text = render_digest(
+    let advisory = render_digest(
         &digest_result(|_| {}),
         &RenderOptions {
             class_time_budget_violations: vec!["com.sample.SlowTest in //sample:tests: 35.4s > 30s".to_owned()],
             ..RenderOptions::default()
         },
     );
-
     assert!(
-        text.lines()
-            .any(|line| line == "class-time budget  com.sample.SlowTest in //sample:tests: 35.4s > 30s")
+        advisory
+            .lines()
+            .any(|line| line == "class-time budget (advisory)  com.sample.SlowTest in //sample:tests: 35.4s > 30s"),
+        "{advisory}"
+    );
+
+    let enforced = render_digest(
+        &digest_result(|_| {}),
+        &RenderOptions {
+            class_time_budget_violations: vec!["com.sample.SlowTest in //sample:tests: 35.4s > 30s".to_owned()],
+            class_time_budget_enforced: true,
+            ..RenderOptions::default()
+        },
+    );
+    assert!(
+        enforced
+            .lines()
+            .any(|line| line == "class-time budget  com.sample.SlowTest in //sample:tests: 35.4s > 30s"),
+        "{enforced}"
     );
 }
 

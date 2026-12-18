@@ -50,6 +50,13 @@ fn child_process() {
             let _ = writeln!(stdout, "{FLOOD_TAIL}");
             0
         }
+        "stream-live" => {
+            let _ = writeln!(stdout, "first-live-line");
+            let _ = stdout.flush();
+            thread::sleep(Duration::from_millis(200));
+            let _ = writeln!(stdout, "second-live-line");
+            0
+        }
         "cwd" => {
             #[expect(
                 clippy::disallowed_methods,
@@ -135,7 +142,7 @@ fn child(dir: Option<&Path>, script: &str) -> Command {
 
 #[test]
 fn both_of_a_childs_streams_are_collected_and_its_exit_code_is_answered() {
-    let result = run_to_end(child(None, "streams"), HEARTBEAT_INTERVAL, None);
+    let result = run_to_end(child(None, "streams"), HEARTBEAT_INTERVAL, None, None);
     assert_eq!(result.exit_code, 3, "{}", result.output);
     // Merged, not one or the other: bazel puts its progress on stderr and its results on stdout, and a failed run
     // is diagnosed from both.
@@ -146,7 +153,7 @@ fn both_of_a_childs_streams_are_collected_and_its_exit_code_is_answered() {
 /// The tail, because a lane run's bazel output is megabytes and only its end says why it failed.
 #[test]
 fn output_is_truncated_to_its_tail() {
-    let result = run_to_end(child(None, "flood"), HEARTBEAT_INTERVAL, None);
+    let result = run_to_end(child(None, "flood"), HEARTBEAT_INTERVAL, None, None);
     assert_eq!(result.exit_code, 0, "{}", &result.output[..200.min(result.output.len())]);
     assert!(result.output.len() <= MAX_RETAINED_OUTPUT, "{}", result.output.len());
     // And close to the limit: the child wrote twice it, so a tail far short of the limit would mean the trimming
@@ -156,6 +163,41 @@ fn output_is_truncated_to_its_tail() {
     assert!(
         result.output.contains(FLOOD_TAIL),
         "the tail was dropped, which is the half that says what happened"
+    );
+}
+
+/// Live streaming forwards every line without truncating at [`MAX_RETAINED_OUTPUT`], while the returned tail stays
+/// bounded.
+#[test]
+fn streaming_forwards_every_line_without_truncating_and_delivers_in_real_time() {
+    let lines = Mutex::new(Vec::<String>::new());
+    let sink = |line: &str| lines.lock().unwrap().push(line.to_owned());
+    let result = run_to_end(child(None, "flood"), HEARTBEAT_INTERVAL, None, Some(&sink));
+    assert_eq!(result.exit_code, 0);
+    assert!(result.output.len() <= MAX_RETAINED_OUTPUT, "{}", result.output.len());
+    let streamed = lines.into_inner().unwrap();
+    assert!(streamed.iter().any(|line| line == FLOOD_HEAD), "head was truncated");
+    assert_eq!(streamed.last().map(String::as_str), Some(FLOOD_TAIL));
+    assert!(!result.output.contains(FLOOD_HEAD), "returned tail must stay bounded");
+    assert!(streamed.len() > 200, "got only {} streamed lines", streamed.len());
+
+    // Live delivery: the first line arrives while the child is still sleeping before the second line.
+    let first_seen = Mutex::new(None::<Instant>);
+    let second_seen = Mutex::new(None::<Instant>);
+    let live_sink = |line: &str| {
+        if line == "first-live-line" {
+            *first_seen.lock().unwrap() = Some(Instant::now());
+        } else if line == "second-live-line" {
+            *second_seen.lock().unwrap() = Some(Instant::now());
+        }
+    };
+    let live = run_to_end(child(None, "stream-live"), HEARTBEAT_INTERVAL, None, Some(&live_sink));
+    assert_eq!(live.exit_code, 0);
+    let first = first_seen.into_inner().unwrap().expect("first line streamed");
+    let second = second_seen.into_inner().unwrap().expect("second line streamed");
+    assert!(
+        second.saturating_duration_since(first) >= Duration::from_millis(80),
+        "first line did not arrive before the child slept"
     );
 }
 
@@ -208,7 +250,7 @@ fn the_heartbeat_beats_while_the_child_runs_and_stops_with_it() {
         beats.fetch_add(1, Ordering::SeqCst);
         last.store(elapsed, Ordering::SeqCst);
     };
-    let result = run_to_end(child(None, "sleep:200"), Duration::from_millis(5), Some(&beat));
+    let result = run_to_end(child(None, "sleep:200"), Duration::from_millis(5), Some(&beat), None);
     assert_eq!(result.exit_code, 0, "{}", result.output);
     let seen = beats.load(Ordering::SeqCst);
     assert!(seen > 0, "nothing reported that the child was still running");
@@ -226,7 +268,7 @@ fn the_heartbeat_beats_while_the_child_runs_and_stops_with_it() {
 #[test]
 fn a_child_runs_in_the_directory_it_was_given() {
     let dir = tempfile::tempdir().expect("a temporary directory");
-    let entered = run_to_end(child(Some(dir.path()), "cwd"), HEARTBEAT_INTERVAL, None);
+    let entered = run_to_end(child(Some(dir.path()), "cwd"), HEARTBEAT_INTERVAL, None, None);
     #[expect(
         clippy::disallowed_methods,
         reason = "the child reports its directory through the same call, so both sides agree on /private on macOS"

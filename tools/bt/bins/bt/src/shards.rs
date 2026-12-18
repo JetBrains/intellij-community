@@ -103,7 +103,7 @@ pub(crate) fn execute_shards(args: &ShardsArgs, runtime: &dyn Runtime, areas: &A
     };
     let bazel_args = build_bazel_args(&plan);
     let command = bazel_command(runtime.repo_root(), runtime.platform(), &bazel_args);
-    let BazelRun { spawned, bep, result } = run_bazel(runtime, &command, &bazel_args, &plan.bep_path);
+    let BazelRun { spawned, bep, result } = run_bazel(runtime, &command, &bazel_args, &plan.bep_path, false);
     let kept_run = keep_failed_evidence(runtime, &bep);
     if result.status == RunStatus::Infra || (result.status == RunStatus::BuildFailed && result.build_errors.is_empty()) {
         runtime.write_error(&tail_lines(&spawned.output, DIGEST_TAIL_LINES));

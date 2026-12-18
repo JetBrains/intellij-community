@@ -791,36 +791,12 @@ pub const AFFECTED_READER: &str = "//plugins/sample/tests/architecture-gate:samp
 /// table.
 pub const AFFECTED_UNDECLARED_READER: &str = "//plugins/sample/tests/scan:sample-scan_test";
 
-/// One rule of a `--output=streamed_jsonproto` answer of `bazel query`.
-pub fn query_rule(name: &str, rule_class: &str, tags: &[&str], inputs: &[&str]) -> String {
-    serde_json::json!({
-        "type": "RULE",
-        "rule": {
-            "name": name,
-            "ruleClass": rule_class,
-            "attribute": [{"name": "tags", "type": "STRING_LIST", "stringListValue": tags}],
-            "ruleInput": inputs,
-        },
-    })
-    .to_string()
-}
-
-/// One source file of a `--output=streamed_jsonproto` answer of `bazel query`.
-pub fn query_source(name: &str) -> String {
-    serde_json::json!({"type": "SOURCE_FILE", "sourceFile": {"name": name}}).to_string()
-}
-
-/// One generated file of a `--output=streamed_jsonproto` answer of `bazel query`.
-pub fn query_generated(name: &str, rule: &str) -> String {
-    serde_json::json!({"type": "GENERATED_FILE", "generatedFile": {"name": name, "generatingRule": rule}}).to_string()
-}
-
-/// Scripts the answer of the `bazel query` of `--affected`: its exit code, its stderr, and the targets of its output
-/// file.
-pub fn answer_affected_query(fake: &FakeRuntime, exit_code: i32, stderr: &str, targets: &[String]) {
-    fake.put_absolute(AFFECTED_QUERY_OUTPUT, &targets.join("\n"));
+/// Scripts the answer of the `bazel query --output=label` of `--affected`: its exit code, its stderr, and the labels
+/// of its output file.
+pub fn answer_affected_query(fake: &FakeRuntime, exit_code: i32, stderr: &str, labels: &[&str]) {
+    fake.put_absolute(AFFECTED_QUERY_OUTPUT, &labels.join("\n"));
     fake.state().spawn_rules.push((
-        "--output=streamed_jsonproto".to_owned(),
+        "--output=label".to_owned(),
         SpawnResult {
             exit_code,
             output: stderr.to_owned(),
@@ -828,65 +804,10 @@ pub fn answer_affected_query(fake: &FakeRuntime, exit_code: i32, stderr: &str, t
     ));
 }
 
-/// The query answer of the `--affected` fixture for [`AFFECTED_LEAF`]: the library of the leaf, its test target, a slow
-/// test, a manual test, a UI lane test with its library, a test outside the lane, [`AFFECTED_READER`], and
-/// [`AFFECTED_UNDECLARED_READER`].
-pub fn affected_graph() -> Vec<String> {
-    let ui = "//plugins/sample/frontend/prompt/ui";
-    vec![
-        query_source(AFFECTED_LEAF_LABEL),
-        query_rule(
-            &format!("{ui}:ui"),
-            "jvm_library",
-            &[],
-            &[AFFECTED_LEAF_LABEL, "@lib//:kotlin-stdlib"],
-        ),
-        query_rule(&format!("{ui}:ui-tests_test_lib"), "jvm_library", &[], &[&format!("{ui}:ui")]),
-        query_generated(&format!("{ui}:ui-tests_test_lib.jar"), &format!("{ui}:ui-tests_test_lib")),
-        query_rule(
-            AFFECTED_TEST,
-            "java_test",
-            &["sample-unit"],
-            &[&format!("{ui}:ui-tests_test_lib.jar")],
-        ),
-        query_rule(
-            &format!("{ui}:empty-state-budget_test"),
-            "java_test",
-            &["sample-slow"],
-            &[&format!("{ui}:ui-tests_test_lib")],
-        ),
-        query_rule(
-            &format!("{ui}:ui-tests_test_libtest"),
-            "java_test",
-            &["sample-unit", "manual"],
-            &[&format!("{ui}:ui-tests_test_lib")],
-        ),
-        query_rule(
-            "//plugins/sample/tests/integration/ui:ui_test_lib",
-            "jvm_library",
-            &[],
-            &[&format!("{ui}:ui")],
-        ),
-        query_rule(
-            "//plugins/sample/tests/integration/ui:ui_lane_test",
-            "_sample_lane_test",
-            &["sample-integration-ui", "sample-integration-ui-flow", "external", "no-sandbox"],
-            &["//plugins/sample/tests/integration/ui:ui_test_lib"],
-        ),
-        query_rule("//platform/x:x_test", "java_test", &[], &[&format!("{ui}:ui")]),
-        query_rule(
-            AFFECTED_READER,
-            "_rust_test_junit_test",
-            &["sample-unit", "external", "no-sandbox"],
-            &[],
-        ),
-        query_rule(
-            AFFECTED_UNDECLARED_READER,
-            "java_test",
-            &["sample-unit", "external", "no-sandbox"],
-            &[],
-        ),
-    ]
+/// The labels answered by the `--affected` fixture for [`AFFECTED_LEAF`]: the test target that depends on the leaf,
+/// [`AFFECTED_READER`], and [`AFFECTED_UNDECLARED_READER`].
+pub fn affected_labels() -> Vec<&'static str> {
+    vec![AFFECTED_TEST, AFFECTED_READER, AFFECTED_UNDECLARED_READER]
 }
 
 /// The files of the `--affected` fixture: the root `MODULE.bazel` with the community repository, the `.bazelignore`,

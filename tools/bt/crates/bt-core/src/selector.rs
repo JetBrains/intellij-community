@@ -151,7 +151,7 @@ impl FromStr for Selector {
 }
 
 fn is_package_name(value: &str) -> bool {
-    regex!(r"^[a-z][A-Za-z0-9_]*(?:\.[a-z][A-Za-z0-9_]*)*$").is_match(value)
+    regex!(r"^[a-z][A-Za-z0-9_]*(?:\.[a-z][A-Za-z0-9_]*)+$").is_match(value)
 }
 
 /// Whether a value is the method part of a selector or a filter, after `#`. Kotlin backticked test names carry spaces
@@ -160,10 +160,11 @@ pub fn is_method_name(value: &str) -> bool {
     regex!(r"^[A-Za-z_$][A-Za-z0-9_$ '`,.()\[\]-]*$").is_match(value)
 }
 
-/// Whether a value is the path of a libtest test or module, such as `agent_home::tests::reads_the_home`. The libtest
-/// wrapper writes the module path as the class name of a case, and libtest takes the path as a filter.
+/// Whether a value is a libtest filter: a path (`agent_home::tests::reads_the_home`), a module prefix ending in `::`
+/// (`local_ahp_tests::`), or a single-segment snake_case substring (`contract`, `diagram_engine_`). The libtest
+/// wrapper writes the module path as the class name of a case, and libtest takes the value as a substring filter.
 pub fn is_libtest_path(value: &str) -> bool {
-    regex!(r"^[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)+$").is_match(value)
+    regex!(r"^(?:[A-Za-z_][A-Za-z0-9_]*(?:(?:::[A-Za-z_][A-Za-z0-9_]*)+(?:::)?|::)|[a-z_][a-z0-9_]*)$").is_match(value)
 }
 
 /// The nearest known names to a wanted one, closest first, ties by name.

@@ -594,4 +594,44 @@ describe("the event file reader of the CMD half", () => {
     equal(result.status, 1)
     match(result.stderr, /no-such-events\.json/)
   })
+
+  /**
+   * @param {string} rootDir
+   * @param {string[]} paths
+   */
+  function sourceKey(rootDir, paths) {
+    const script = join(toolsDir, "polyglot-source-key.ps1")
+    const args = ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, rootDir, ...paths]
+    const result = spawnSync(/** @type {string} */ (shell), args, {encoding: "utf8"})
+    return {status: result.status, stdout: result.stdout.trim(), stderr: result.stderr}
+  }
+
+  it("polyglot-source-key.ps1 hashes sources deterministically, skips target/, expands globs, and rejects missing paths", {skip}, async () => {
+    const rootDir = join(scratch, "ps-source-key")
+    await mkdir(join(rootDir, "tools/bt/target/debug"), {recursive: true})
+    await mkdir(join(rootDir, "build"), {recursive: true})
+    await writeFile(join(rootDir, "tools/bt/a.rs"), "fn a() {}\n")
+    await writeFile(join(rootDir, "tools/bt/target/debug/bt.exe"), "ignored-1")
+    await writeFile(join(rootDir, "build/rules_rs-1.patch"), "patch-1\n")
+
+    const first = sourceKey(rootDir, ["tools/bt", "build/rules_rs-*.patch"])
+    equal(first.status, 0, first.stderr)
+    match(first.stdout, /^[0-9a-f]{64}$/)
+
+    // Changes under target/ do not change the key.
+    await writeFile(join(rootDir, "tools/bt/target/debug/bt.exe"), "ignored-2")
+    const afterTargetEdit = sourceKey(rootDir, ["tools/bt", "build/rules_rs-*.patch"])
+    equal(afterTargetEdit.status, 0, afterTargetEdit.stderr)
+    equal(afterTargetEdit.stdout, first.stdout)
+
+    // Editing a source changes the key.
+    await writeFile(join(rootDir, "tools/bt/a.rs"), "fn a() { 1 }\n")
+    const afterSourceEdit = sourceKey(rootDir, ["tools/bt", "build/rules_rs-*.patch"])
+    equal(afterSourceEdit.status, 0, afterSourceEdit.stderr)
+    equal(afterSourceEdit.stdout !== first.stdout, true)
+
+    // Missing literal or unmatched glob outputs empty string so the wrapper rebuilds.
+    equal(sourceKey(rootDir, ["tools/bt", "no-such-file"]).stdout, "")
+    equal(sourceKey(rootDir, ["tools/bt", "build/no-such-*.patch"]).stdout, "")
+  })
 })

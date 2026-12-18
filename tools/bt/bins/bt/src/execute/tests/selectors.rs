@@ -145,3 +145,99 @@ fn a_directory_that_does_not_exist_fails_before_bazel_is_spawned() {
     assert!(failure.message.contains("No such directory"), "{}", failure.message);
     assert_eq!(fake.spawned(), Vec::<Vec<String>>::new());
 }
+
+#[test]
+fn multiple_explicit_labels_run_with_keep_going_and_no_wildcard_guards() {
+    let fake = fake_sample_tree();
+    fake.put("community/MODULE.bazel", "");
+    let text = run(
+        &[
+            "//a:test",
+            "//a:clippy",
+            "//community/tools/bt:bt_test",
+            "//a:test",
+            "@community//tools/bt:bt_test",
+            "--dry-run",
+        ],
+        &fake,
+    )
+    .text;
+    assert_mentions(
+        &text,
+        &[
+            "label   //a:test (+2 more)",
+            " -k ",
+            "//a:test //a:clippy @community//tools/bt:bt_test",
+        ],
+    );
+    assert!(!text.contains("--test_tag_filters"), "{text}");
+    assert!(!text.contains("--build_tests_only"), "{text}");
+    // Duplicates were removed.
+    assert_eq!(text.matches("//a:test").count(), 2, "once in label line, once in argv:\n{text}");
+}
+
+#[test]
+fn multiple_patterns_or_dirs_get_keep_going_and_wildcard_guards() {
+    let patterns = dry_run(&["//plugins/sample/shared/core/...", "//plugins/sample/backend/..."]);
+    assert_mentions(
+        &patterns,
+        &[
+            "label   //plugins/sample/shared/core/... (+1 more)",
+            " -k ",
+            "--build_tests_only",
+            "--test_tag_filters=-sample-integration-ui,-sample-integration-headless",
+            "//plugins/sample/shared/core/... //plugins/sample/backend/...",
+        ],
+    );
+
+    let fake = fake_sample_tree();
+    fake.put("plugins/sample/backend/vcs/BUILD.bazel", "");
+    let mixed = run(&["//a:test", "plugins/sample/backend/vcs", "--dry-run"], &fake).text;
+    assert_mentions(
+        &mixed,
+        &[
+            " -k ",
+            "--build_tests_only",
+            "--test_tag_filters=",
+            "//a:test //plugins/sample/backend/vcs/...",
+        ],
+    );
+}
+
+#[test]
+fn multiple_selectors_refuse_class_names_and_filters() {
+    let cases: [(&[&str], &str); 6] = [
+        (&["FooTest", "BarTest"], "BarTest"),
+        (&["//a:a_test", "FooTest"], "FooTest"),
+        (&["a.b.FooTest", "//a:a_test"], "a.b.FooTest"),
+        (&["//a:a_test", "//b:b_test", "--filter", "a.b.C"], "multiple selectors"),
+        (&["//a:a_test", "//b:b_test", "--test_filter", "contract"], "multiple selectors"),
+        (&["//a:a_test", "//b:b_test", "--", "--test_filter=contract"], "multiple selectors"),
+    ];
+    for (argv, expected) in cases {
+        let fake = fake_sample_tree();
+        let failure = refusal(execute(argv, &fake));
+        assert_eq!(failure.exit, exit::USAGE, "{argv:?}");
+        assert!(
+            failure.message.contains(expected),
+            "{argv:?} refused with {:?}, want {expected:?}",
+            failure.message
+        );
+        assert!(fake.spawned().is_empty(), "{argv:?} spawned before refusing");
+    }
+}
+
+#[test]
+fn rust_libtest_filters_pass_through_and_disable_sharding() {
+    for filter in ["local_ahp_tests::", "a::b::", "contract", "diagram_engine_"] {
+        let text = dry_run(&["//plugins/sample/native:native_test", "--filter", filter]);
+        assert_mentions(
+            &text,
+            &[
+                &format!("filter  {filter}"),
+                "--test_sharding_strategy=disabled",
+                &format!("--test_filter={filter}"),
+            ],
+        );
+    }
+}

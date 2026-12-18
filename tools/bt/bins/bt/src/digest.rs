@@ -317,6 +317,8 @@ pub(crate) struct RenderOptions {
     pub(crate) kept_run: Option<String>,
     /// Full-lane classes over their time limit and outside the baseline.
     pub(crate) class_time_budget_violations: Vec<String>,
+    /// Whether class-time budget violations fail the run (`--enforce-time-budget`) rather than reporting as advisory.
+    pub(crate) class_time_budget_enforced: bool,
     /// The test targets whose class times of the run want more shards than the run gave them.
     pub(crate) shard_advice: Vec<ShardAdvice>,
     /// Where the time of the run went: the `time` line, and a `note` for a part that is slow for a known reason.
@@ -387,6 +389,7 @@ impl Default for RenderOptions {
             no_tests_hint: None,
             kept_run: None,
             class_time_budget_violations: Vec::new(),
+            class_time_budget_enforced: false,
             shard_advice: Vec::new(),
             time: None,
             bazel_log: None,
@@ -628,7 +631,12 @@ pub(crate) fn render_digest(result: &RunResult, options: &RenderOptions) -> Stri
     }
 
     if !options.class_time_budget_violations.is_empty() {
-        out.push(format!("class-time budget  {}", options.class_time_budget_violations.join("; ")));
+        let label = if options.class_time_budget_enforced {
+            "class-time budget"
+        } else {
+            "class-time budget (advisory)"
+        };
+        out.push(format!("{label}  {}", options.class_time_budget_violations.join("; ")));
     }
     out.extend(options.shard_advice.iter().map(render_shard_advice));
 

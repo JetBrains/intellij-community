@@ -62,10 +62,9 @@ fn a_green_build_says_so_in_one_line() {
         [
             "/repo/bazel.cmd",
             "build",
-            "--noshow_progress",
+            "--config=bt",
             "--curses=no",
             "--color=no",
-            "--show_result=0",
             "-k",
             &format!("--build_event_json_file={BEP_PATH}"),
             "//plugins/sample/...",
@@ -223,4 +222,14 @@ fn the_command_line_of_a_build_is_checked_before_any_work() {
     let bare = execute(["build"], &fake).expect("the help");
     assert_eq!(bare.exit_code, exit::USAGE);
     assert_eq!(fake.spawned(), Vec::<Vec<String>>::new());
+}
+
+#[test]
+fn verbose_build_streams_bazel_output_once_even_when_failed() {
+    let fake = checkout();
+    let outcome = build(&["//plugins/sample/...", "--verbose"], &fake, 1, "line one\nERROR: failed");
+    assert_eq!(outcome.exit_code, exit::BUILD_FAILED);
+    let stderr = fake.state().stderr.join("\n");
+    assert_eq!(stderr.matches("line one").count(), 1, "{stderr}");
+    assert_eq!(stderr.matches("ERROR: failed").count(), 1, "{stderr}");
 }

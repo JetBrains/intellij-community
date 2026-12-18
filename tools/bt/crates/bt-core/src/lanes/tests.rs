@@ -301,3 +301,55 @@ fn a_key_that_bt_does_not_read_is_refused() {
     let misspelled = Lanes::parse(r#"{ "laneWideModules": {}, "lanes": [] }"#).expect_err("an unknown key is refused");
     assert!(misspelled.contains("laneWideModules"), "{misspelled}");
 }
+
+#[test]
+fn test_output_flag_and_passthrough_overrides_are_respected() {
+    // Direct `--test_output` replaces the default `--test_output=summary`.
+    let direct = build_bazel_args(&RunPlan {
+        test_output: Some(TestOutput::All),
+        ..base_plan(labelled("//p:t"))
+    });
+    assert!(has(&direct, "--test_output=all"), "{direct:?}");
+    assert!(!has(&direct, "--test_output=summary"), "{direct:?}");
+
+    // Passthrough `--test_output` omits `--test_output=summary` so bt never contradicts the caller.
+    for passthrough in [
+        vec!["--test_output=streamed".to_owned()],
+        vec!["--test_output".to_owned(), "errors".to_owned()],
+    ] {
+        let args = build_bazel_args(&RunPlan {
+            passthrough,
+            ..base_plan(labelled("//p:t"))
+        });
+        assert!(!has(&args, "--test_output=summary"), "{args:?}");
+    }
+
+    assert_eq!(test_output_override(&["--test_output=all".to_owned()]), Some("all"));
+    assert_eq!(
+        test_output_override(&["--test_output".to_owned(), "streamed".to_owned()]),
+        Some("streamed")
+    );
+    assert_eq!(test_output_override(&["--test_output=".to_owned()]), None);
+    assert!(TestOutput::All.is_streaming());
+    assert!(TestOutput::Streamed.is_streaming());
+    assert!(!TestOutput::Summary.is_streaming());
+    assert!(!TestOutput::Errors.is_streaming());
+    assert!(TestOutput::parse("bogus").unwrap_err().contains("bogus"));
+}
+
+#[test]
+fn a_passthrough_test_filter_disables_sharding() {
+    for passthrough in [
+        vec!["--test_filter=com.example.FooTest".to_owned()],
+        vec!["--test_filter".to_owned(), "local_ahp_tests::".to_owned()],
+    ] {
+        let args = build_bazel_args(&RunPlan {
+            passthrough,
+            ..base_plan(labelled("//p:t"))
+        });
+        assert_eq!(strategies(&args), ["--test_sharding_strategy=disabled"], "{args:?}");
+    }
+    assert_eq!(test_filter_override(&["--test_filter=a".to_owned()]), Some("a"));
+    assert_eq!(test_filter_override(&["--test_filter".to_owned(), "b".to_owned()]), Some("b"));
+    assert_eq!(test_filter_override(&["--test_filter=".to_owned()]), None);
+}

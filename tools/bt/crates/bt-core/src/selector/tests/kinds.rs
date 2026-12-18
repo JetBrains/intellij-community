@@ -95,7 +95,6 @@ fn a_package_or_a_module_name_is_refused_with_the_module_hints() {
     for raw in [
         "com.intellij.sample.shared.core",
         "intellij.sample.plugin.tests",
-        "util",
         "com.intellij.sample.threads#foo",
     ] {
         let failure = refusal(Selector::classify(raw));
@@ -219,8 +218,9 @@ fn a_bare_hyphenated_name_is_refused() {
         ("rename-session#renames", "Cannot interpret selector"),
         ("Rename-Session", "Cannot interpret selector"),
         ("com.example.rename-session", "Cannot interpret selector"),
-        // A single lower-case word reads as a package, which is no selector.
-        ("rename", "bt takes no package selector"),
+        // A single lower-case word has no dot, so it is neither a package nor a class selector.
+        ("rename", "Cannot interpret selector"),
+        ("util", "Cannot interpret selector"),
     ] {
         let failure = refusal(Selector::classify(raw));
         assert_eq!(failure.exit, exit::USAGE, "{raw}");

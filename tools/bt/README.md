@@ -26,11 +26,32 @@ the UI-lane workspace, `community/tools/vm`. The spec of a Rust tool workspace i
 ## The binaries
 
 `BUILD.bazel` declares `:bt`, which `community/tools/bt.cmd` runs: `@community//tools/bt:bt` from an ultimate root and
-`//tools/bt:bt` from a community root. On macOS and Linux the wrapper keeps a copy of the binary in the cache of the user,
-keyed by the content of its sources and of the toolchain files. A call with a known key starts that copy with no Bazel.
-Note 1 of `bt.cmd` names the paths of the key. The Windows half builds on each call. `windows_clippy_tests` of the core declares the Windows targets.
-`:bt-windows-x86_64` and `:bt-windows-arm64` are compile checks you build by hand (`manual`), and
-`:clippy-windows-x86_64` and `:clippy-windows-arm64` lint the `cfg(windows)` code from a Unix host.
+`//tools/bt:bt` from a community root. On macOS, Linux, and Windows, the wrapper keeps a copy of the binary in the user
+cache, keyed by the content of its sources and toolchain files (`polyglot_cached_build` in `polyglot-wrapper.sh` on
+Unix, and `cached-build` in `polyglot-wrapper.cmd` with `polyglot-source-key.ps1` on Windows, storing `bt.exe` under
+`%LOCALAPPDATA%\JetBrains\monorepo-tools\bt\<key>\bt.exe`). A call with a known key starts that copy with no Bazel, and
+stores prune entries older than 7 days. Note 1 of `bt.cmd` names the paths of the key. `windows_clippy_tests` of the
+core declares the Windows targets. `:bt-windows-x86_64` and `:bt-windows-arm64` are compile checks you build by hand
+(`manual`), and `:clippy-windows-x86_64` and `:clippy-windows-arm64` lint the `cfg(windows)` code from a Unix host.
+
+## Selectors, flags and output
+
+`bt` accepts one selector (a bare class name, `ClassName#method`, FQN, directory, label, or pattern) or several labels,
+target patterns, or directories in one run (`bt //a:test //b:test`, `bt //a/... //b/...`, `bt dir1 dir2`). Multi-target
+runs pass `-k` and take no filter. `wildcard_guards` applies only when at least one selector is a pattern or directory,
+so explicit labels keep their tags.
+
+`bt` accepts native Bazel flag spellings directly: `--nocache_test_results` (alias of `--no-cache`), `--test_env` (alias
+of `--test-env`), `--test_filter` (alias of `--filter`), `--test_output <mode>` (`summary`, `errors`, `all`, or
+`streamed`), and `--unsharded` (preferred alias of `--shards 1`). Passthrough `-- --test_filter=...` also disables
+sharding and suppresses `shard_advice`. Explicit `--test_output` (direct or passthrough) is forwarded without override.
+
+With `--verbose` or `--test_output=all|streamed` (direct or passthrough), `bt` streams Bazel output line by line to
+stderr without the 256 KiB buffer cap. Quiet mode keeps buffered output and 30 s heartbeats.
+
+When a lane configures `classTimeBudget`, violations appear in the digest as advisory (`class-time budget (advisory)`)
+and in `--json` without failing exit 0. Pass `--enforce-time-budget` to fail with exit 3 when a class exceeds its
+budget.
 
 ## Areas
 
@@ -42,53 +63,52 @@ directory, a class and a module resolve. A product joins bt through `bt.json` al
 
 ## Affected runs
 
-`--lane <name> --affected [--base <rev>]` runs the test targets of the lane that a change can break.
-`crates/bt-core/src/affected_targets.rs` holds the rules. The change is each path that differs from the merge base of
-HEAD and `master`, or of HEAD and `<rev>`: the commits after the merge base, the index, the work tree and each untracked
-file that git does not ignore. A `git diff` of the two trees gives the commits, and one `git status` gives the local
-changes. The status runs in the mode of `status.showUntrackedFiles`, because git keeps the untracked cache of the index
-only for that mode. In the normal mode, `git ls-files --others` then lists the files of each untracked directory. The
-status writes no index. `brd lease get` hands out a lease whose index holds a current fsmonitor token and untracked
-cache, so the status takes about 1.4 s in the monorepo. `--affected` takes no selector and no `--filter`.
+`--lane <name> --affected [--base <rev>]` and `<pattern|dir>... --affected [--base <rev>]` run only the test targets
+that a change can break. `crates/bt-core/src/affected_targets.rs` holds the rules. The change is each path that differs
+from the merge base of HEAD and `master`, or of HEAD and `<rev>`: the commits after the merge base, the index, the work
+tree and each untracked file that git does not ignore. A `git diff` of the two trees gives the commits, and one
+`git status` gives the local changes. The status runs in the mode of `status.showUntrackedFiles`, because git keeps the
+untracked cache of the index only for that mode. In the normal mode, `git ls-files --others` then lists the files of
+each untracked directory. The status writes no index. `brd lease get` hands out a lease whose index holds a current
+fsmonitor token and untracked cache, so the status takes about 1.4 s in the monorepo. For non-lane runs, the resolved
+labels form the query universe and `wildcard_guards` supplies tag exclusions. `--affected` rejects class selectors,
+`--module`, and `--filter`.
 
 A path joins the selection by the first rule that answers:
 
-1. `bt.json`, the lane table, a file of the Bazel configuration, and a path at or under `affected.toolchainPaths` of the
-   lane table select the whole lane. The configuration is `MODULE.bazel`, a `*.MODULE.bazel`, `MODULE.bazel.lock`, a
-   `.bazelrc` or `*.bazelrc`, `.bazelversion`, `.bazelignore`, `.bazeliskrc`, `REPO.bazel`, a `WORKSPACE`, a `.bzl`,
-   and the manifests and lock files that a module extension reads: `Cargo.toml`, `Cargo.lock`, `package.json`,
-   `pnpm-lock.yaml`, `pnpm-workspace.yaml` and `bun.lock`. The bazel wrapper `bazel.cmd` is not configuration: it starts
-   bazelisk, and `.bazelversion` names the Bazel version. A toolchain path holds the files that Bazel reads through a
-   toolchain, which the query graph does not show.
+1. `bt.json` and the lane table (for a lane run), a file of the Bazel configuration, and a path at or under
+   `affected.toolchainPaths` of the lane table select the whole scope. The configuration is `MODULE.bazel`, a
+   `*.MODULE.bazel`, `MODULE.bazel.lock`, a `.bazelrc` or `*.bazelrc`, `.bazelversion`, `.bazelignore`, `.bazeliskrc`,
+   `REPO.bazel`, a `WORKSPACE`, a `.bzl`, and the manifests and lock files that a module extension reads: `Cargo.toml`,
+   `Cargo.lock`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` and `bun.lock`. The bazel wrapper `bazel.cmd`
+   is not configuration: it starts bazelisk, and `.bazelversion` names the Bazel version. A toolchain path holds the
+   files that Bazel reads through a toolchain, which the query graph does not show.
 2. A path under a directory of the `.bazelignore` of its repository reaches no sandboxed test. The repositories are the
    main one and each `local_path_override` of the root `MODULE.bazel`, by its module name: `community/` is `@community`.
-3. A `BUILD.bazel` that came or went selects the whole lane, because files move between packages. A changed one gives
+3. A `BUILD.bazel` that came or went selects the whole scope, because files move between packages. A changed one gives
    the rules of its package and the file itself.
-4. A path above which no `BUILD.bazel` is, up to the root of its repository, selects the whole lane.
+4. A path above which no `BUILD.bazel` is, up to the root of its repository, selects the whole scope.
 5. A deleted file gives the rules of its package, because a glob of one of them held it.
 6. Each other path is the source file label of its package.
 
-One `bazel query --keep_going` answers the rest:
-`rdeps(<lane patterns>, set(<labels>)) + set(<readers>) + attr(tags, 'no-sandbox|local', kind('.*_test', <lane patterns>))`.
-It writes `--output=streamed_jsonproto` with the tags and the inputs of each rule. The expression goes through
-`--query_file` and the answer through `--output_file`. Bazel skips the label of a file that no rule reads, and bt takes
-that error. Each other error of the query, such as a `BUILD.bazel` that does not load, selects the whole lane, so the
-test run shows it. A query that exits with another code than 0 or 3 is exit 6.
+One native `bazel query --keep_going --output=label` answers the rest. It intersects the admitted test targets of the
+universe (`kind(".*_test", <universe>)` filtered by `--test_tag_filters` and excluding `manual`) with the union of:
 
-A selected target is a test rule under a pattern of the lane, without `manual`, and admitted by the
-`--test_tag_filters` of the lane. The reverse edges of the answer give the changed paths of each target. A test that
-runs outside the sandbox and never caches (`no-sandbox` or `local`, with `external` or `no-cache`) reads files that the
-graph does not name. `affected.checkoutReaders` of the lane table names the globs of its inputs by its label: `*` inside
-one segment, `**` for any segments. A changed path that a glob matches selects the target. Such a test without a row
-runs on each change, so a missing row costs time and never misses a test.
+- `rdeps(<universe>, set(<inputs>))` for the changed files and packages,
+- `set(<matched checkoutReaders>)` for declared readers whose globs match a changed path, and
+- `attr(tags, ..., attr(tags, ..., kind(".*_test", <universe>)))` for unsandboxed and uncached (`no-sandbox|local` with
+  `external|no-cache`) tests outside `affected.checkoutReaders`.
 
-The test run names the labels through `--target_pattern_file=out/bt/affected-targets.txt`, so no list passes the command
-line, and it passes `--skip_incompatible_explicit_targets`, because a named label of a target that is incompatible with
-the host fails without it. Bazel takes a selected target whose inputs did not change from the cache. A `note` line names
-the selection. A selection without a test target is exit 0 with the line `NOTHING AFFECTED`, and it runs no test.
-`--dry-run` runs the query and no test: it prints each changed path with what it reaches, each target with its first
-reason, the query and the test command. The `--json` payload has `affected`: the base, the merge base, the count of
-the changed paths, the reason of a whole-lane run, and the selected labels.
+The expression goes through `--query_file` and the labels through `--output_file`. Bazel skips the label of a file that
+no rule reads, and bt accepts that partial result (exit 3). Any other query error, such as a broken `BUILD.bazel`,
+selects the whole scope so the test run shows it. Any exit code other than 0 or 3 is exit 6.
+
+The test run passes the selected labels through `--target_pattern_file=out/bt/affected-targets.txt` and adds
+`--skip_incompatible_explicit_targets`. Bazel takes a selected target whose inputs did not change from the cache. A
+`note` line names the selection. A selection without a test target is exit 0 with `NOTHING AFFECTED`, and it runs no
+test. `--dry-run` runs the query and no test: it prints the changed paths, the selected labels, the `bazel query`
+command, and the test command. The `--json` payload has `affected`: the base, the merge base, the count of the changed
+paths, the reason of a whole-scope run (`wholeLane`), and the selected labels.
 
 A revision such as `master` or `HEAD` names another commit in a host slot of `brd-host`, so `--affected` there needs
 `--base`. `bt --host` gives the host `--base <merge base>`, the merge base of HEAD and the base of the caller in this
@@ -218,24 +238,27 @@ label for an explicit run. A module without a target of its own gets the code `m
 `tests.cmd` command. When the `BUILD.bazel` declares exactly one main test target, this refusal also gives the
 label of that target for an explicit run.
 
-`--filter` takes an FQN, `FQN#method` or a package, as for a label. A package is a dotted name whose segments start
-with a lower-case letter. The JUnit tags of the class of an FQN pick the target, as in step 2. bt passes a package as
-`--test_filter` too, and the runner selects the classes of the package and of its sub-packages. A `--test_env` of
-`JB_TEST_JUNIT5_FILTERS` would lose to the `env` of a target that pins the variable. A package keeps the shards of
-the target. The JUnit runner reads `--test_filter` as one class name prefix or one `Class#method`, and it
-reads the value only when the test JVM starts, after the build. So bt reads the value first, in `canonical_filter` of
-`bt-core`. It changes a value with a clear meaning into the form of the runner, and a `note` line names the change:
-`pkg.Class.method`, a simple `Class#method` (accio gives the FQN), `pkg.Outer.Inner`, and `pkg.*`. It refuses a regex, a
-list and another wildcard with exit 2. For a NO TESTS run with `--filter`, the `hint` line of the digest names what the
-filter selects, see `no_tests_hint`. The hint does not change the status or the exit code.
+`--filter` (alias `--test_filter`) takes an FQN, `FQN#method`, a dotted package, or a Rust libtest filter (`mod::test`,
+a trailing `::` prefix such as `local_ahp_tests::`, or a single-segment `snake_case` name such as `contract`). A package
+requires at least one dot whose segments start with a lower-case letter. The JUnit tags of the class of an FQN pick the
+target, as in step 2. bt passes a package as `--test_filter` too, and the runner selects the classes of the package and
+of its sub-packages. A `--test_env` of `JB_TEST_JUNIT5_FILTERS` would lose to the `env` of a target that pins the
+variable. A package keeps the shards of the target; class and libtest filters run unsharded. The JUnit runner reads
+`--test_filter` as one class name prefix or one `Class#method`, and it reads the value only when the test JVM starts,
+after the build. So bt reads the value first, in `canonical_filter` of `bt-core`. It changes a value with a clear
+meaning into the form of the runner, and a `note` line names the change: `pkg.Class.method`, a simple `Class#method`
+(accio gives the FQN), `pkg.Outer.Inner`, and `pkg.*`. It refuses a regex, a list and another wildcard with exit 2. For
+a NO TESTS run with `--filter`, the `hint` line of the digest names what the filter selects, see `no_tests_hint`. The
+hint does not change the status or the exit code.
 
 When the runner stops before its first test, Bazel writes only `exited with error code N`. The digest then adds the last
 exception of the runner log and its frames.
 
 ## Builds
 
-`bt build <pattern>...` runs `bazel build -k` over target patterns that start with `//` or `@`, with the UI of bazel
-silenced. The digest is `BUILD OK`, or `BUILD FAILED` with the build errors and the targets that did not build. A
+`bt build <pattern>...` runs `bazel build --config=bt -k` over target patterns that start with `//` or `@`, reusing the
+UI flags from `community/common.bazelrc`. The digest is `BUILD OK`, or `BUILD FAILED` with the build errors and the
+targets that did not build. A
 build error is a compile error, or the description of a loading or analysis failure in the BEP, such as `no such
 package`. A `BUILD FAILED` test run names the same build errors, and it shows the tail of the bazel output on the
 stderr when it has none. `bins/bt/src/build.rs` holds `bt build`. The exit code is 0, 5 for a build failure, or 6 for
@@ -306,12 +329,13 @@ and takes no `regex::Regex` and no `serde_json::Value` from its caller.
 ## Verification
 
 ```sh
-cd community && ./bazel.cmd test //tools/bt/...
+cd community && ./bazel.cmd test //tools/bt/...   # runs clippy tests (community as root Bazel module)
+node --test community/tools/polyglot-wrapper.test.mjs
 ./community/tools/code-gates.cmd community/build/rust-tools   # no copy-paste clone in the Rust tools
 cd community/tools/bt && cargo test && cargo clippy --all-targets
-./bazel.cmd test @community//tools/bt/... @community//tools/vm/...    # from the ultimate root
+./community/tools/bt.cmd //community/tools/bt/... //community/tools/vm/crates/avl-affected/... //community/tools/vm/crates/avl-vm/... //community/tools/vm/crates/air-trace/...
 ```
 
-The clippy tests run only from `community/`. The clippy aspect of rules_rust skips a target of an external
-repository, and from the ultimate root this module is one. There the tests are incompatible, and `bazel test` reports
-them as skipped.
+The clippy tests run only from `community/` through `./bazel.cmd test`. In an ultimate checkout `bt.cmd` resolves the
+ultimate root, where this module is an external repository and the clippy aspect of rules_rust skips its targets. There
+the tests are incompatible, and `bazel test` reports them as skipped.

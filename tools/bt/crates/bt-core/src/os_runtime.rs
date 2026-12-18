@@ -19,12 +19,13 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use refusal::Refusal;
 
 use crate::accio::accio_failed;
-use crate::runtime::{DirEntry, Heartbeat, Platform, Runtime, SpawnResult};
+use crate::runtime::{DirEntry, Heartbeat, OutputLine, Platform, Runtime, SpawnResult};
 
 /// How much of a child's output is kept.
 ///
-/// Bazel writes stdout and stderr nobody ever shows unless something went wrong, so only the tail is worth holding:
-/// it is what a `--verbose` run echoes and what an INFRA digest quotes.
+/// Bazel writes stdout and stderr nobody ever shows unless something went wrong, so only the tail is worth holding
+/// for an INFRA or unrecognised build-failure digest. Streaming mode (`--verbose` or `--test_output=all|streamed`)
+/// forwards every line live without truncating at this limit.
 pub const MAX_RETAINED_OUTPUT: usize = 256 * 1024;
 
 /// A duration in whole milliseconds, saturating.
@@ -317,7 +318,26 @@ pub fn command_line(command: &[OsString]) -> String {
 /// than an error every caller would have to re-classify. A child killed by a signal has no code and answers -1,
 /// which classifies as infrastructure too.
 pub fn spawn_child(dir: Option<&Path>, command: &[OsString], heartbeat: Option<Heartbeat<'_>>) -> SpawnResult {
-    command_for(dir, command).map_or_else(nothing_to_spawn, |child| run_to_end(child, HEARTBEAT_INTERVAL, heartbeat))
+    spawn_child_streaming(dir, command, heartbeat, None)
+}
+
+/// [`spawn_child`] with optional live line-by-line output streaming.
+pub fn spawn_child_streaming(
+    dir: Option<&Path>,
+    command: &[OsString],
+    heartbeat: Option<Heartbeat<'_>>,
+    on_line: Option<OutputLine<'_>>,
+) -> SpawnResult {
+    command_for(dir, command).map_or_else(
+        || {
+            let result = nothing_to_spawn();
+            if let Some(sink) = on_line {
+                sink(&result.output);
+            }
+            result
+        },
+        |child| run_to_end(child, HEARTBEAT_INTERVAL, heartbeat, on_line),
+    )
 }
 
 fn command_for(dir: Option<&Path>, command: &[OsString]) -> Option<Command> {
@@ -389,11 +409,19 @@ fn could_not_start(child: &Command, error: &io::Error) -> SpawnResult {
 ///
 /// One pipe for both descriptors, so the tail keeps the order the child wrote in: bazel puts its progress on stderr
 /// and its results on stdout, and a tail that has lost which came first is the one a human reads when a run went
-/// wrong.
-fn run_to_end(child: Command, interval: Duration, heartbeat: Option<Heartbeat<'_>>) -> SpawnResult {
+/// wrong. When `on_line` is given, every line is forwarded live as it arrives without truncating at
+/// [`MAX_RETAINED_OUTPUT`], while the returned `output` stays bounded to the tail.
+fn run_to_end(child: Command, interval: Duration, heartbeat: Option<Heartbeat<'_>>, on_line: Option<OutputLine<'_>>) -> SpawnResult {
     let (mut process, mut reader, _) = match spawn_on_pipe(child) {
         Ok(spawned) => spawned,
-        Err(refusal) => return refusal,
+        Err(refusal) => {
+            if let Some(sink) = on_line {
+                for line in refusal.output.lines() {
+                    sink(line);
+                }
+            }
+            return refusal;
+        }
     };
 
     let started = Instant::now();
@@ -410,15 +438,36 @@ fn run_to_end(child: Command, interval: Duration, heartbeat: Option<Heartbeat<'_
             });
         }
         let mut tail = Tail::new(MAX_RETAINED_OUTPUT);
-        let mut chunk = vec![0u8; 64 * 1024];
-        loop {
-            match reader.read(&mut chunk) {
-                Ok(0) => break,
-                Ok(read) => tail.push(&chunk[..read]),
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-                // The child keeps running, and waiting for it is still the right answer; what it said is what
-                // arrived before the pipe broke.
-                Err(_) => break,
+        if let Some(sink) = on_line {
+            let mut buffered = BufReader::new(reader);
+            let mut line = Vec::new();
+            loop {
+                line.clear();
+                match buffered.read_until(b'\n', &mut line) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {
+                        tail.push(&line);
+                        if line.last() == Some(&b'\n') {
+                            line.pop();
+                            if line.last() == Some(&b'\r') {
+                                line.pop();
+                            }
+                        }
+                        sink(&String::from_utf8_lossy(&line));
+                    }
+                }
+            }
+        } else {
+            let mut chunk = vec![0u8; 64 * 1024];
+            loop {
+                match reader.read(&mut chunk) {
+                    Ok(0) => break,
+                    Ok(read) => tail.push(&chunk[..read]),
+                    Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                    // The child keeps running, and waiting for it is still the right answer; what it said is what
+                    // arrived before the pipe broke.
+                    Err(_) => break,
+                }
             }
         }
         let output = tail.text();
@@ -771,10 +820,14 @@ impl Runtime for OsRuntime {
     }
 
     fn spawn(&self, command: &[OsString], heartbeat: Option<Heartbeat<'_>>) -> SpawnResult {
+        self.spawn_streaming(command, heartbeat, None)
+    }
+
+    fn spawn_streaming(&self, command: &[OsString], heartbeat: Option<Heartbeat<'_>>, on_line: Option<OutputLine<'_>>) -> SpawnResult {
         match &self.spawner {
             Spawner::Refuse => refuse_spawn(command),
-            Spawner::Child => spawn_child(None, command, heartbeat),
-            Spawner::ChildIn(dir) => spawn_child(Some(dir), command, heartbeat),
+            Spawner::Child => spawn_child_streaming(None, command, heartbeat, on_line),
+            Spawner::ChildIn(dir) => spawn_child_streaming(Some(dir), command, heartbeat, on_line),
         }
     }
 

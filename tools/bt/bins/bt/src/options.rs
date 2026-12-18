@@ -2,7 +2,8 @@
 
 use std::ffi::OsString;
 
-use bt_core::selector::{Selector, SelectorKind, is_target_pattern};
+use bt_core::lanes::TestOutput;
+use bt_core::selector::is_target_pattern;
 use bt_core::{AREAS_FILE, Areas, Refusal, exit, fail_usage};
 use clap::Parser;
 use clap::error::{ContextKind, ContextValue, ErrorKind};
@@ -12,14 +13,14 @@ use clap::error::{ContextKind, ContextValue, ErrorKind};
 const USAGE: &str = r#"Agent-friendly wrapper over `bazel test`.
 
 Usage:
-  bt <selector> [options] [-- <raw bazel args>...]
+  bt <selector>... [--affected [--base <rev>]] [options] [-- <raw bazel args>...]
   bt --lane <name> [options] [-- <raw bazel args>...]
   bt --lane <name> --affected [--base <rev>] [options] [-- <raw bazel args>...]
   bt --module <jps module> [options] [-- <raw bazel args>...]
   bt build <pattern>... [options] [-- <raw bazel args>...]   (see bt build --help)
   bt shards --write <pattern>... [--fresh] [--dry-run]       (see bt shards --help)
 
-Selectors (at most one):
+Selectors (one, or several labels, patterns or directories):
   ClassName                  bare simple name, in the whole repository; the pinned accio
                              (community/tools/accio.cmd) gives the label and the FQN
   ClassName#method           bare simple name plus a single test method
@@ -30,6 +31,9 @@ Selectors (at most one):
                              ultimate root, //community/<rest> runs as @community//<rest>
   @repo//pkg:target          explicit label of another repository, such as @community, the same way
   //pkg/...                  wildcard pattern; a filter may not be combined with it
+  //a:test //b:test          several labels, patterns or directories in one run (with -k, no filter);
+                             explicit labels keep their tags, while patterns and directories add
+                             the wildcard guards below
   --module <jps module>      the module's jps_test target, from .idea/modules.xml and accio;
                              refused when the module is neither in
                              community/build/bazel-migrated-test-modules.txt nor inside an area;
@@ -41,13 +45,15 @@ directory: a subtree misses the modules that depend on the one you changed. --af
 target of the lane that depends on a changed path, and Bazel reports a selected target whose inputs
 did not change as cached. A full lane run is for an explicit request, another machine and CI.
 
---affected takes the changed paths since the merge base of HEAD and master (or --base <rev>): the
-commits, the index, the work tree and the untracked files. One `bazel query` gives the test targets
-of the lane that depend on them. A file of the Bazel configuration (MODULE.bazel, .bazelrc, a .bzl,
-Cargo.toml, a lock file), the lane table, a toolchain path of the lane table, a package that came or
-went, and a path in no package select the whole lane. A test target that reads the checkout outside
-the sandbox runs when its row in the lane table names a changed path. No reached target is exit 0
-and runs nothing. --dry-run runs the query and prints each target with its reason.
+--affected works with --lane <name> or with any labels, target patterns or directories. It takes the
+changed paths since the merge base of HEAD and master (or --base <rev>): the commits, the index, the
+work tree and the untracked files. One `bazel query --output=label` gives the test targets that
+depend on them. A file of the Bazel configuration (MODULE.bazel, .bazelrc, a .bzl, Cargo.toml, a
+lock file), the lane table and its toolchain paths (for a lane run), a package that came or went,
+and a path in no package select the whole scope. A test target that reads the checkout outside the
+sandbox runs when its row in the lane table names a changed path (or on every change without a row).
+No reached target is exit 0 and runs nothing. --dry-run runs the query and prints the changed paths,
+selected targets and commands.
 
 A run covering several targets (a directory or a //pkg/... pattern) gets
 --build_tests_only and the integration tag exclusions of the areas, so it cannot accidentally launch a real IDE;
@@ -59,21 +65,26 @@ and the shard_count to set.
 
 {lanes}
 Options:
-  --filter <FQN[#method]|pkg>
-                           filter for an explicit label or --module (not valid with a wildcard pattern);
-                           a dotted value whose segments start with a lower-case letter runs that
-                           whole package; no wildcard, no regex, no list
-  --shards 1               run each target in one shard, whatever its shard_count; no other count
-                           is taken (a filter that pins one class always runs unsharded)
+  --filter <value>         filter for one explicit label or --module (alias: --test_filter);
+                           takes a class, FQN#method, dotted package, or libtest filter
+                           (mod::test, mod::, or snake_case); no wildcard, no regex, no list
+  --unsharded              run each target in one shard, whatever its shard_count
+                           (alias: --shards 1; a class or libtest filter always runs unsharded)
   --max-failures <n>       failures rendered in full before collapsing to one-liners (default 3)
-  --test-env <NAME>        forward a host env var into the test sandbox (repeatable)
-  --no-cache               --cache_test_results=no
-  --affected               with --lane: run only the lane targets that the changed paths reach
+  --test-env <NAME>        forward a host env var into the test sandbox (repeatable;
+                           alias: --test_env)
+  --no-cache               --cache_test_results=no (alias: --nocache_test_results)
+  --test_output <mode>     Bazel --test_output mode: summary, errors, all, or streamed;
+                           all and streamed stream output live to stderr
+  --enforce-time-budget    exit 3 when a class exceeds a lane's class-time budget
+                           (advisory by default)
+  --affected               with --lane, patterns or directories: run only the test targets that the
+                           changed paths reach
   --base <rev>             with --affected: compare with the merge base of HEAD and <rev> (default
                            master); bt --host names the merge base of this checkout to the host
   --json                   emit one JSON object on stdout and nothing else
   --dry-run                print the resolved label, filter, and argv; run nothing
-  --verbose                also echo bazel's own captured output
+  --verbose                stream bazel's output live to stderr
   --host <ssh alias>       run the working tree, local changes included, on that machine through
                            brd-host of Branch Deck: send the missing git objects, check the tree out in
                            a host slot that the machine lends to this run only, run the same command,
@@ -86,6 +97,8 @@ Examples:
   bt FileUtilLightTest
   bt 'FileUtilLightTest#isAncestor'
   bt community/platform/util
+  bt community/platform/util --affected
+  bt //community/tools/bt:bt_test //community/tools/bt:bt-clippy
   bt --lane <name> --affected
   bt --lane <name> --affected --dry-run
   bt --lane <name>
@@ -116,7 +129,7 @@ target, or that dropped a pattern under an ignored directory, is BUILD EMPTY and
 Options:
   --json                   emit one JSON object on stdout and nothing else
   --dry-run                print the argv; run nothing
-  --verbose                also echo bazel's own captured output
+  --verbose                stream bazel's output live to stderr
   --host <ssh alias>       build the working tree on that machine, as bt --host does
   --help
 
@@ -233,28 +246,51 @@ fn lanes_text(areas: &Areas) -> String {
 /// Everything after `--` is bazel's, verbatim and unexamined.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Parser)]
 #[command(name = "bt", disable_version_flag = true, arg_required_else_help = true)]
+#[expect(clippy::struct_excessive_bools, reason = "clap derives one boolean field per independent CLI flag")]
 pub(crate) struct Args {
-    /// The one selector.
-    pub(crate) selector: Option<String>,
+    /// One selector, or several labels, target patterns or directories.
+    #[arg(value_name = "SELECTOR", conflicts_with_all = ["lane", "module"])]
+    pub(crate) selectors: Vec<String>,
     #[arg(long, allow_hyphen_values = true, value_parser = flag_value)]
     pub(crate) lane: Option<String>,
-    /// A JPS module name. It is a selector of its own, so it takes the place of the positional one and of `--lane`.
-    #[arg(long, allow_hyphen_values = true, value_parser = flag_value, conflicts_with_all = ["selector", "lane"])]
+    /// A JPS module name. It is a selector of its own, so it takes the place of positional selectors and of `--lane`.
+    #[arg(long, allow_hyphen_values = true, value_parser = flag_value, conflicts_with_all = ["selectors", "lane"])]
     pub(crate) module: Option<String>,
     /// `--filter ''` is a caller asking for an empty filter, a different invocation from no `--filter`.
-    #[arg(long, allow_hyphen_values = true, value_parser = flag_value)]
+    #[arg(long, alias = "test_filter", allow_hyphen_values = true, value_parser = flag_value)]
     pub(crate) filter: Option<String>,
-    /// Only 1, see [`one_shard`].
+    /// Run each target in one shard, whatever its `shard_count`.
+    #[arg(long, overrides_with = "unsharded")]
+    pub(crate) unsharded: bool,
+    /// Only 1, see [`one_shard`]. Prefer `--unsharded`.
     #[arg(long, allow_hyphen_values = true, value_parser = one_shard)]
     pub(crate) shards: Option<u32>,
     #[arg(long, default_value_t = 3, allow_hyphen_values = true, value_parser = count_parser(100))]
     pub(crate) max_failures: u32,
-    #[arg(long = "test-env", value_name = "NAME", allow_hyphen_values = true, value_parser = flag_value)]
+    #[arg(
+        long = "test-env",
+        alias = "test_env",
+        value_name = "NAME",
+        allow_hyphen_values = true,
+        value_parser = flag_value
+    )]
     pub(crate) test_env: Vec<String>,
-    #[arg(long, overrides_with = "no_cache")]
+    #[arg(long, alias = "nocache_test_results", overrides_with = "no_cache")]
     pub(crate) no_cache: bool,
-    /// Runs only the targets of the lane that the changed paths reach, see [`bt_core::affected_targets`].
-    #[arg(long, overrides_with = "affected", requires = "lane", conflicts_with_all = ["selector", "filter"])]
+    /// Bazel `--test_output` mode (`summary`, `errors`, `all`, or `streamed`).
+    #[arg(
+        long = "test_output",
+        alias = "test-output",
+        value_name = "MODE",
+        allow_hyphen_values = true,
+        value_parser = test_output_value
+    )]
+    pub(crate) test_output: Option<TestOutput>,
+    /// Fail with exit 3 when a class exceeds a lane's configured class-time budget.
+    #[arg(long, overrides_with = "enforce_time_budget")]
+    pub(crate) enforce_time_budget: bool,
+    /// Runs only the targets of the lane or patterns that the changed paths reach, see [`bt_core::affected_targets`].
+    #[arg(long, overrides_with = "affected", conflicts_with_all = ["module", "filter"])]
     pub(crate) affected: bool,
     /// The revision whose merge base with HEAD the changed paths of `--affected` are compared with.
     #[arg(long, value_name = "REV", allow_hyphen_values = true, value_parser = flag_value, requires = "affected")]
@@ -334,6 +370,12 @@ fn flag_value(value: &str) -> Result<String, String> {
         return Err(format!("a value is required, and {value} is not one"));
     }
     Ok(value.to_owned())
+}
+
+/// Parses `--test_output <mode>`, rejecting a missing value disguised as another long flag first.
+fn test_output_value(value: &str) -> Result<TestOutput, String> {
+    flag_value(value)?;
+    TestOutput::parse(value)
 }
 
 /// A positive count up to `max`, spelled in plain decimal: no sign and no leading zero, so `07` or `+7` is refused
@@ -453,20 +495,23 @@ fn usage_message(error: &clap::Error) -> String {
     };
     let invalid = names(ContextKind::InvalidArg);
     let conflicting: Vec<&str> = invalid.iter().copied().chain(names(ContextKind::PriorArg)).collect();
+    let has_selector = conflicting.iter().any(|name| name.starts_with("[SELECTOR]"));
     match error.kind() {
-        ErrorKind::UnknownArgument if invalid.iter().copied().any(is_class_name) => format!(
-            "{message}\nbt takes one selector. Run each class in its own call: --module <module> --filter <FQN>. To run \
-             all the classes of a package, give the package: --module <module> --filter <package>"
-        ),
-        ErrorKind::ArgumentConflict
-            if conflicting.iter().any(|name| name.starts_with("--module")) && conflicting.contains(&"[SELECTOR]") =>
-        {
+        ErrorKind::ArgumentConflict if conflicting.iter().any(|name| name.starts_with("--module")) && has_selector => {
             format!(
                 "{message}\n--module is the selector of the run. Give a class or a package with --filter: --module <module> \
                  --filter <FQN|package>"
             )
         }
-        ErrorKind::ArgumentConflict if conflicting.iter().all(|name| name.starts_with("--filter")) => {
+        ErrorKind::ArgumentConflict if conflicting.iter().any(|name| name.starts_with("--lane")) && has_selector => {
+            format!("{message}\nA selector and --lane are mutually exclusive")
+        }
+        ErrorKind::ArgumentConflict
+            if !conflicting.is_empty()
+                && conflicting
+                    .iter()
+                    .all(|name| name.starts_with("--filter") || name.starts_with("--test_filter")) =>
+        {
             format!(
                 "{message}\n--filter takes one class, one Class#method or one package. Run each class in its own call, or \
                  give the package of the classes: --filter <package>"
@@ -474,11 +519,6 @@ fn usage_message(error: &clap::Error) -> String {
         }
         _ => message,
     }
-}
-
-/// Whether a refused argument is a simple class name or an FQN, which bt reads as a selector.
-fn is_class_name(argument: &str) -> bool {
-    Selector::classify(argument).is_ok_and(|selector| matches!(selector.kind, SelectorKind::SimpleName | SelectorKind::Fqn))
 }
 
 #[cfg(test)]

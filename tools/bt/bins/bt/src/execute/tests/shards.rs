@@ -48,15 +48,17 @@ fn a_package_filter_keeps_the_shard_count_of_the_target() {
     assert!(!test.contains("--test_sharding_strategy"), "{test}");
 }
 
-/// `--shards 1` and a lane that names one shard turn the sharding off. A count above one is a usage refusal that names
-/// the `shard_count` of the BUILD file, and the run starts nothing.
+/// `--unsharded`, `--shards 1`, and a lane that names one shard turn sharding off. A count above one is a usage
+/// refusal that names the `shard_count` of the BUILD file, and the run starts nothing.
 #[test]
 fn only_one_shard_is_an_explicit_shard_count() {
     assert_mentions(
         &dry_run(&["--lane", "fast", "--shards", "1"]),
         &["--test_sharding_strategy=disabled"],
     );
+    assert_mentions(&dry_run(&["--lane", "fast", "--unsharded"]), &["--test_sharding_strategy=disabled"]);
     assert_mentions(&dry_run(&[CORE_LABEL, "--shards", "1"]), &["--test_sharding_strategy=disabled"]);
+    assert_mentions(&dry_run(&[CORE_LABEL, "--unsharded"]), &["--test_sharding_strategy=disabled"]);
     assert_mentions(&dry_run(&["--lane", "ui"]), &["--test_sharding_strategy=disabled"]);
     for argv in [&["--lane", "fast", "--shards", "3"][..], &[CORE_LABEL, "--shards", "2"][..]] {
         let fake = fake_sample_tree();
@@ -142,6 +144,10 @@ fn a_filtered_or_an_unsharded_run_gives_no_shard_advice() {
     for argv in [
         &[CORE_LABEL, "--filter", "com.intellij.sample.shared.core", "--json"][..],
         &[CORE_LABEL, "--shards", "1", "--json"][..],
+        &[CORE_LABEL, "--unsharded", "--json"][..],
+        &[CORE_LABEL, "--test_output=streamed", "--json"][..],
+        &[CORE_LABEL, "--json", "--", "--test_filter=com.A"][..],
+        &[CORE_LABEL, "--json", "--", "--test_filter", "com.A"][..],
         &[CORE_LABEL, "--json", "--", "--test_sharding_strategy=disabled"][..],
     ] {
         let fake = fake_sample_tree();
@@ -151,6 +157,15 @@ fn a_filtered_or_an_unsharded_run_gives_no_shard_advice() {
         assert_eq!(outcome.exit_code, exit::GREEN, "{argv:?}: {}", outcome.text);
         assert!(!outcome.text.contains("shard_count"), "{argv:?}: {}", outcome.text);
         assert_eq!(outcome.json.map(|payload| payload.shard_advice), Some(Vec::new()), "{argv:?}");
+    }
+    // A passthrough `--test_filter` also disables sharding on the Bazel command line.
+    for argv in [
+        &[CORE_LABEL, "--", "--test_filter=com.A"][..],
+        &[CORE_LABEL, "--", "--test_filter", "com.A"][..],
+    ] {
+        let fake = fake_sample_tree();
+        run(argv, &fake);
+        assert_mentions(&single_test_command(&fake), &["--test_sharding_strategy=disabled"]);
     }
 }
 
@@ -187,24 +202,42 @@ fn only_a_run_of_all_classes_records_the_class_times() {
 }
 
 #[test]
-fn a_full_lane_fails_and_reports_a_class_over_the_budget() {
+fn a_full_lane_reports_a_class_over_budget_as_advisory_by_default_and_fails_when_enforced() {
+    let violation = "com.sample.NewTest in //plugins/sample/shared/core:ai-agent-core-tests_test: 31.0s > 30s";
+
+    // Default (without `--enforce-time-budget`): green exit 0, advisory digest line, populated JSON list.
     let fake = class_time_budget_tree("");
     one_attempt(
         &fake,
         "PASSED",
         r#"<testsuites><testsuite name="com.sample.NewTest" tests="1" time="31.0"/></testsuites>"#,
     );
-
-    let outcome = run(&["--lane", "fast", "--json"], &fake);
-
-    let violation = "com.sample.NewTest in //plugins/sample/shared/core:ai-agent-core-tests_test: 31.0s > 30s";
-    assert_eq!(outcome.exit_code, exit::TEST_FAILED, "{}", outcome.text);
+    let advisory = run(&["--lane", "fast", "--json"], &fake);
+    assert_eq!(advisory.exit_code, exit::GREEN, "{}", advisory.text);
     assert!(
-        outcome.text.contains(&format!("class-time budget  {violation}")),
+        advisory.text.contains(&format!("class-time budget (advisory)  {violation}")),
         "{}",
-        outcome.text
+        advisory.text
     );
-    let payload = outcome.json.expect("--json builds a payload");
+    let payload = advisory.json.expect("--json builds a payload");
+    assert_eq!(payload.status, RunStatus::Pass);
+    assert_eq!(payload.class_time_budget_violations, [violation]);
+
+    // Enforced (`--enforce-time-budget`): fails with exit 3 and RunStatus::Fail.
+    let fake = class_time_budget_tree("");
+    one_attempt(
+        &fake,
+        "PASSED",
+        r#"<testsuites><testsuite name="com.sample.NewTest" tests="1" time="31.0"/></testsuites>"#,
+    );
+    let enforced = run(&["--lane", "fast", "--enforce-time-budget", "--json"], &fake);
+    assert_eq!(enforced.exit_code, exit::TEST_FAILED, "{}", enforced.text);
+    assert!(
+        enforced.text.contains(&format!("class-time budget  {violation}")),
+        "{}",
+        enforced.text
+    );
+    let payload = enforced.json.expect("--json builds a payload");
     assert_eq!(payload.status, RunStatus::Fail);
     assert_eq!(payload.class_time_budget_violations, [violation]);
 }
@@ -248,7 +281,7 @@ fn a_full_lane_with_one_shard_still_enforces_its_class_time_budget() {
         r#"<testsuites><testsuite name="com.sample.NewTest" tests="1" time="31.0"/></testsuites>"#,
     );
 
-    let outcome = run(&["--lane", "fast", "--shards", "1"], &fake);
+    let outcome = run(&["--lane", "fast", "--shards", "1", "--enforce-time-budget"], &fake);
 
     assert_eq!(outcome.exit_code, exit::TEST_FAILED, "{}", outcome.text);
     assert!(outcome.text.contains("class-time budget  com.sample.NewTest"), "{}", outcome.text);

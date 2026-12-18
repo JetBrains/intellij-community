@@ -1,21 +1,21 @@
-//! `--affected`: the targets of a lane that a change can break.
+//! `--affected`: the test targets in a lane or target pattern set that a change can break.
 //!
 //! The change is every path that differs from the merge base of `HEAD` and a base revision, `master` by default: the
 //! commits after the merge base, the index, the work tree and each untracked file that git does not ignore. One
-//! `bazel query` gives the test targets of the lane that depend on a changed file, with the reverse edges that name
-//! the reason of each. The Bazel result cache works on top of the selection, so a selected target whose inputs did not
-//! change comes back cached.
+//! `bazel query --output=label` gives the test targets that depend on a changed file, admitted by `--test_tag_filters`
+//! and without `manual`. The Bazel result cache works on top of the selection, so a selected target whose inputs did
+//! not change comes back cached.
 //!
 //! A path joins the selection by the first of these rules that answers:
 //!
-//! 1. `bt.json`, the lane table of the area, a Bazel configuration file ([`is_bazel_configuration`]), and a path at
-//!    or under `affected.toolchainPaths` of the lane table select the whole lane. The query graph does not show what
-//!    they change: the flags, the external repositories, the macros of a `.bzl` file, a toolchain.
+//! 1. `bt.json` and the lane table (for a lane run), a Bazel configuration file ([`is_bazel_configuration`]), and a
+//!    path at or under `affected.toolchainPaths` of the lane table select the whole scope. The query graph does not
+//!    show what they change: the flags, the external repositories, the macros of a `.bzl` file, a toolchain.
 //! 2. A path under a directory that the `.bazelignore` of its repository names is a file that Bazel cannot read. Only a
 //!    checkout reader can read it.
-//! 3. A `BUILD.bazel` that came or went selects the whole lane, because files move between packages. A changed one
+//! 3. A `BUILD.bazel` that came or went selects the whole scope, because files move between packages. A changed one
 //!    gives the rules of its package.
-//! 4. A path without a `BUILD.bazel` above it in its repository selects the whole lane.
+//! 4. A path without a `BUILD.bazel` above it in its repository selects the whole scope.
 //! 5. A deleted file gives the rules of its package, because a glob of one of them held it.
 //! 6. Each other path is the source file label of its package. Bazel skips a file that no rule reads.
 //!
@@ -23,21 +23,17 @@
 //! `affected.checkoutReaders` of the lane table names the globs of its inputs, and a changed path that a glob matches
 //! selects it. Such a target without a row is selected by every change, so a missing row costs time and never misses
 //! a test.
-//!
-//! The selection keeps only what the lane runs: a test rule under a target pattern of the lane, without the tag
-//! `manual`, and admitted by the `--test_tag_filters` of the lane.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeSet, HashMap};
 use std::ffi::OsString;
 use std::path::Path;
 
 use refusal::Refusal;
-use serde::Deserialize;
 
 use crate::areas::Area;
 use crate::exit::{fail_infra, fail_usage};
-use crate::lanes::{LaneSpec, bazel_command};
+use crate::lanes::bazel_command;
 use crate::runtime::{Heartbeat, Runtime, SpawnResult, read_text_or_none, repo_file};
 
 /// The revision whose merge base with `HEAD` is the base of a run without `--base`.
@@ -74,6 +70,12 @@ const BAZEL_CONFIGURATION_FILES: [&str; 16] = [
 
 /// The file name of a package.
 const BUILD_FILE: &str = "BUILD.bazel";
+
+/// The exit code of a `--keep_going` query that answered in part.
+const QUERY_PARTIAL: i32 = 3;
+
+/// How many lines of the output of a failed query a refusal shows.
+const QUERY_TAIL_LINES: usize = 20;
 
 /// Whether a repo-relative path is a file of the Bazel configuration, see [`BAZEL_CONFIGURATION_FILES`]. A `.bzl` file,
 /// a `*.bazelrc` file and a `*.MODULE.bazel` file that `include` names are configuration too.
@@ -127,58 +129,40 @@ pub fn read_change(runtime: &dyn Runtime, base: Option<&str>) -> Result<Change, 
     })
 }
 
-/// What a changed path selects.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Reach {
-    /// Every target of the lane, for the reason.
-    WholeLane(String),
-    /// This many targets of the selection.
-    Targets(usize),
-    /// No target of the lane, for the reason.
-    Nothing(String),
-}
-
-/// One changed path and what it selects.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PathReach {
-    pub path: String,
-    pub reach: Reach,
-}
-
-/// One selected test target, with the reasons that select it, each a changed path or the read of one.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SelectedTarget {
-    pub label: String,
-    pub reasons: Vec<String>,
+/// What `--affected` selects within: target patterns, the Bazel flags that carry `--test_tag_filters`, and the optional
+/// area whose lane table names `toolchainPaths` and `checkoutReaders`.
+#[derive(Debug)]
+pub struct TargetScope<'a> {
+    pub universe: &'a [String],
+    pub flags: &'a [String],
+    pub area: Option<&'a Area>,
 }
 
 /// What the run covers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Scope {
-    /// Every target of the lane: the path and the reason of the first path of rule 1, 3 or 4, or of a query that
-    /// reported an error of the graph.
-    WholeLane { path: String, reason: String },
-    /// The selected targets, sorted by label. Empty when no target of the lane reads a changed path.
-    Targets { targets: Vec<SelectedTarget> },
+    /// Every target of the requested lane or patterns: the path and the reason of the first path of rule 1, 3 or 4, or
+    /// of a query that reported an error of the graph.
+    WholeScope { path: String, reason: String },
+    /// The selected target labels, sorted and deduplicated. Empty when no test target reads a changed path.
+    Targets(Vec<String>),
 }
 
-/// The selection of one lane run.
+/// The selection of one `--affected` run.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Selection {
     pub change: Change,
-    /// Each changed path in order, with what it selects.
-    pub paths: Vec<PathReach>,
     pub scope: Scope,
     /// The `bazel query` command, or `None` when the selection needed none.
     pub query: Option<Vec<OsString>>,
 }
 
 impl Selection {
-    /// The labels of the selected targets, or `None` for the whole lane.
-    pub fn labels(&self) -> Option<Vec<String>> {
+    /// The labels of the selected targets, or `None` for the whole scope.
+    pub const fn labels(&self) -> Option<&[String]> {
         match &self.scope {
-            Scope::WholeLane { .. } => None,
-            Scope::Targets { targets, .. } => Some(targets.iter().map(|target| target.label.clone()).collect()),
+            Scope::WholeScope { .. } => None,
+            Scope::Targets(labels) => Some(labels.as_slice()),
         }
     }
 }
@@ -186,59 +170,55 @@ impl Selection {
 /// How a changed path joins the query.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum PathClass {
-    /// Rule 1, 3 or 4: every target of the lane.
-    WholeLane(String),
+    /// Rule 1, 3 or 4: every target of the scope.
+    WholeScope(String),
     /// Rule 2: no file that Bazel reads.
-    Unread(String),
+    Ignored,
     /// Rules 3, 5 and 6: the labels of the query.
     Inputs(Vec<String>),
 }
 
-/// Selects the targets of `lane` that the change can break.
+/// Selects the test targets of `target_scope` that `change` can break.
 ///
 /// `heartbeat` gets the elapsed time of the `bazel query` every 30 s. A query that fails is a refusal with exit 6. A
-/// query that reports an error of the graph, such as a `BUILD.bazel` that does not load, selects the whole lane, and
+/// query that reports an error of the graph, such as a `BUILD.bazel` that does not load, selects the whole scope, and
 /// the reason names the error: the test run then shows it as a build failure.
 pub fn select(
     runtime: &dyn Runtime,
-    area: &Area,
-    lane: &LaneSpec,
+    target_scope: &TargetScope<'_>,
     change: Change,
     heartbeat: Option<Heartbeat<'_>>,
 ) -> Result<Selection, Refusal> {
-    let classifier = Classifier::new(runtime, area);
+    let classifier = Classifier::new(runtime, target_scope.area);
     let classes: Vec<(String, PathClass)> = change
         .paths
         .iter()
         .map(|path| (path.clone(), classifier.classify(path, &change.merge_base)))
         .collect();
-    if let Some((path, PathClass::WholeLane(reason))) = classes.iter().find(|(_, class)| matches!(class, PathClass::WholeLane(_))) {
-        let scope = Scope::WholeLane {
-            path: path.clone(),
-            reason: reason.clone(),
-        };
-        let paths = whole_lane_reaches(&classes, None);
+    if let Some((path, PathClass::WholeScope(reason))) = classes.iter().find(|(_, class)| matches!(class, PathClass::WholeScope(_))) {
         return Ok(Selection {
             change,
-            paths,
-            scope,
+            scope: Scope::WholeScope {
+                path: path.clone(),
+                reason: reason.clone(),
+            },
             query: None,
         });
     }
     if classes.is_empty() {
         return Ok(Selection {
             change,
-            paths: Vec::new(),
-            scope: Scope::Targets { targets: Vec::new() },
+            scope: Scope::Targets(Vec::new()),
             query: None,
         });
     }
-    let readers = &area.lanes().affected().checkout_readers;
-    let mut reader_paths: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for (path, _) in &classes {
-        for (label, globs) in readers {
-            if globs.iter().any(|glob| glob_matches(glob, path)) {
-                reader_paths.entry(label.as_str()).or_default().push(path.as_str());
+    let mut all_readers: BTreeSet<&str> = BTreeSet::new();
+    let mut matched_readers: BTreeSet<&str> = BTreeSet::new();
+    if let Some(area) = target_scope.area {
+        for (label, globs) in &area.lanes().affected().checkout_readers {
+            all_readers.insert(label.as_str());
+            if change.paths.iter().any(|path| globs.iter().any(|glob| glob_matches(glob, path))) {
+                matched_readers.insert(label.as_str());
             }
         }
     }
@@ -250,94 +230,24 @@ pub fn select(
         })
         .flatten()
         .collect();
-    let expression = query_expression(&lane.targets, &inputs, &reader_paths.keys().copied().collect::<Vec<_>>());
+    let expression = query_expression(target_scope.universe, target_scope.flags, &inputs, &matched_readers, &all_readers);
     let query = run_query(runtime, &expression, heartbeat)?;
-    let known: BTreeSet<&str> = inputs.iter().copied().chain(reader_paths.keys().copied()).collect();
+    let known: BTreeSet<&str> = inputs.iter().copied().chain(all_readers.iter().copied()).collect();
     if let Some(error) = query.errors.iter().find(|error| !skips_a_known_label(error, &known)) {
-        let scope = Scope::WholeLane {
-            path: String::new(),
-            reason: format!("bazel query reported an error of the graph: {error}"),
-        };
-        let paths = whole_lane_reaches(&classes, Some("the query of the graph failed"));
         return Ok(Selection {
             change,
-            paths,
-            scope,
+            scope: Scope::WholeScope {
+                path: String::new(),
+                reason: format!("bazel query reported an error of the graph: {error}"),
+            },
             query: Some(query.command),
         });
     }
-    let filter = LaneFilter::new(lane);
-    let graph = &query.graph;
-    let mut reasons: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let mut paths = Vec::with_capacity(classes.len());
-    for (path, class) in &classes {
-        let mut reached: BTreeSet<&str> = match class {
-            PathClass::Inputs(labels) => graph
-                .tests_reached(labels)
-                .into_iter()
-                .filter(|label| filter.admits(graph, label))
-                .collect(),
-            _ => BTreeSet::new(),
-        };
-        for (reader, read) in &reader_paths {
-            if read.contains(&path.as_str()) && filter.admits(graph, reader) {
-                reached.insert(reader);
-            }
-        }
-        for label in &reached {
-            let reason = if reader_paths.get(label).is_some_and(|read| read.contains(&path.as_str())) {
-                format!("reads {path} from the checkout")
-            } else {
-                path.clone()
-            };
-            reasons.entry((*label).to_owned()).or_default().push(reason);
-        }
-        let reach = match (class, reached.len()) {
-            (_, count) if count > 0 => Reach::Targets(count),
-            (PathClass::Unread(reason), _) => Reach::Nothing(reason.clone()),
-            (PathClass::Inputs(labels), _) if labels.iter().any(|label| graph.nodes.contains_key(label)) => {
-                Reach::Nothing("no test target of the lane depends on it".to_owned())
-            }
-            _ => Reach::Nothing("no Bazel target reads it".to_owned()),
-        };
-        paths.push(PathReach { path: path.clone(), reach });
-    }
-    // A reader without a row reads what no table names, so each change selects it.
-    for label in graph.unsandboxed_uncached_tests() {
-        if !readers.contains_key(label) && filter.admits(graph, label) {
-            reasons.entry(label.to_owned()).or_default().push(format!(
-                "reads the checkout outside the sandbox, and affected.checkoutReaders of {} names no inputs of it",
-                area.lanes_file()
-            ));
-        }
-    }
-    let targets = reasons
-        .into_iter()
-        .map(|(label, reasons)| SelectedTarget { label, reasons })
-        .collect();
     Ok(Selection {
         change,
-        paths,
-        scope: Scope::Targets { targets },
+        scope: Scope::Targets(query.labels),
         query: Some(query.command),
     })
-}
-
-/// What each path selects when the whole lane runs: the trigger for a path of rule 1, 3 or 4, else `reason` or the
-/// class of the path.
-fn whole_lane_reaches(classes: &[(String, PathClass)], reason: Option<&str>) -> Vec<PathReach> {
-    classes
-        .iter()
-        .map(|(path, class)| PathReach {
-            path: path.clone(),
-            reach: match (class, reason) {
-                (PathClass::WholeLane(why), _) => Reach::WholeLane(why.clone()),
-                (_, Some(why)) => Reach::WholeLane(why.to_owned()),
-                (PathClass::Unread(why), None) => Reach::Nothing(why.clone()),
-                (PathClass::Inputs(_), None) => Reach::WholeLane("another path selects the whole lane".to_owned()),
-            },
-        })
-        .collect()
 }
 
 /// Whether an `ERROR:` line of a `--keep_going` query only skips a label of the query: a file that no rule reads, or a
@@ -349,48 +259,148 @@ fn skips_a_known_label(error: &str, known: &BTreeSet<&str>) -> bool {
         .is_some_and(|(label, _)| known.contains(label))
 }
 
-/// The query of the selection: the reverse dependencies of the inputs in the lane, the readers that a changed path
-/// matches, and every test target of the lane that may run outside the sandbox.
-fn query_expression(universe: &[String], inputs: &BTreeSet<&str>, readers: &[&str]) -> String {
-    let mut universe_text = String::new();
+/// Positive and excluded tags from the last `--test_tag_filters` flag, which Bazel takes.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct TagFilters<'a> {
+    required: Vec<&'a str>,
+    excluded: Vec<&'a str>,
+}
+
+impl<'a> TagFilters<'a> {
+    fn from_flags(flags: &'a [String]) -> Self {
+        let mut last: Option<&'a str> = None;
+        let mut index = 0;
+        while index < flags.len() {
+            let flag = flags[index].as_str();
+            if let Some(value) = flag.strip_prefix("--test_tag_filters=") {
+                last = Some(value);
+            } else if flag == "--test_tag_filters"
+                && let Some(value) = flags.get(index + 1)
+            {
+                last = Some(value.as_str());
+                index += 1;
+            }
+            index += 1;
+        }
+        let mut required = Vec::new();
+        let mut excluded = Vec::new();
+        for raw in last.unwrap_or_default().split(',') {
+            if let Some(tag) = raw.strip_prefix('-') {
+                if !tag.is_empty() {
+                    excluded.push(tag);
+                }
+            } else {
+                let tag = raw.strip_prefix('+').unwrap_or(raw);
+                if !tag.is_empty() {
+                    required.push(tag);
+                }
+            }
+        }
+        Self { required, excluded }
+    }
+}
+
+/// Formats `universe` patterns as one Bazel query set expression.
+fn universe_expression(universe: &[String]) -> String {
+    let mut text = String::new();
     for (index, pattern) in universe.iter().enumerate() {
         match (index, pattern.strip_prefix('-')) {
-            (0, _) => universe_text.push_str(pattern),
+            (0, _) => text.push_str(pattern),
             (_, Some(excluded)) => {
-                universe_text.push_str(" - ");
-                universe_text.push_str(excluded);
+                text.push_str(" - ");
+                text.push_str(excluded);
             }
             (_, None) => {
-                universe_text.push_str(" + ");
-                universe_text.push_str(pattern);
+                text.push_str(" + ");
+                text.push_str(pattern);
             }
         }
     }
-    let mut terms = Vec::new();
-    if !inputs.is_empty() {
-        let set: Vec<&str> = inputs.iter().copied().collect();
-        terms.push(format!("rdeps({universe_text}, set({}))", set.join(" ")));
-    }
-    if !readers.is_empty() {
-        terms.push(format!("set({})", readers.join(" ")));
-    }
-    terms.push(format!(
-        "attr(tags, '{}', kind('.*_test', {universe_text}))",
-        UNSANDBOXED_TAGS.join("|")
-    ));
-    terms.join(" + ")
+    if universe.len() > 1 { format!("({text})") } else { text }
 }
 
-/// The answer of one `bazel query`.
+/// Escapes regex metacharacters in a tag name for Bazel's `attr(tags, ...)` Java regex.
+fn escape_tag_regex(tag: &str) -> String {
+    let mut escaped = String::with_capacity(tag.len());
+    for ch in tag.chars() {
+        if matches!(
+            ch,
+            '\\' | '.' | '+' | '*' | '?' | '^' | '$' | '(' | ')' | '[' | ']' | '{' | '}' | '|'
+        ) {
+            escaped.push('\\');
+        }
+        escaped.push(ch);
+    }
+    escaped
+}
+
+/// Regex matching any exact tag element in Bazel's `[tag1, tag2]` stringification of `tags`.
+///
+/// Using list delimiters instead of `\b` avoids false prefix matches on hyphenated tags such as `air-integration`
+/// matching `air-integration-ui`.
+fn tag_regex(tags: &[&str]) -> String {
+    let alternatives: Vec<String> = tags.iter().map(|tag| escape_tag_regex(tag)).collect();
+    format!(r"(\[|, )({})(, |\])", alternatives.join("|"))
+}
+
+/// The test rules of `universe` admitted by `filters` and without `manual`.
+fn base_tests_expression(universe: &str, filters: &TagFilters<'_>) -> String {
+    let all_tests = format!("kind(\".*_test\", {universe})");
+    let positive = if filters.required.is_empty() {
+        all_tests
+    } else {
+        format!("attr(tags, \"{}\", {all_tests})", tag_regex(&filters.required))
+    };
+    let mut excluded = Vec::with_capacity(filters.excluded.len() + 1);
+    excluded.push("manual");
+    excluded.extend(filters.excluded.iter().copied());
+    format!("({positive} except attr(tags, \"{}\", {universe}))", tag_regex(&excluded))
+}
+
+/// The native `bazel query --output=label` expression: the admitted test targets of `universe` intersected with the
+/// union of reverse dependencies of `inputs`, matched `checkoutReaders`, and unmapped unsandboxed/uncached tests.
+fn query_expression(
+    universe: &[String],
+    flags: &[String],
+    inputs: &BTreeSet<&str>,
+    matched_readers: &BTreeSet<&str>,
+    all_readers: &BTreeSet<&str>,
+) -> String {
+    let universe_text = universe_expression(universe);
+    let filters = TagFilters::from_flags(flags);
+    let base_tests = base_tests_expression(&universe_text, &filters);
+
+    let mut candidates = Vec::new();
+    if !inputs.is_empty() {
+        let set: Vec<&str> = inputs.iter().copied().collect();
+        candidates.push(format!("rdeps({universe_text}, set({}))", set.join(" ")));
+    }
+    if !matched_readers.is_empty() {
+        let set: Vec<&str> = matched_readers.iter().copied().collect();
+        candidates.push(format!("set({})", set.join(" ")));
+    }
+    let unsandboxed = format!(
+        "attr(tags, \"{}\", attr(tags, \"{}\", kind(\".*_test\", {universe_text})))",
+        tag_regex(&UNSANDBOXED_TAGS),
+        tag_regex(&UNCACHED_TAGS),
+    );
+    if all_readers.is_empty() {
+        candidates.push(unsandboxed);
+    } else {
+        let set: Vec<&str> = all_readers.iter().copied().collect();
+        candidates.push(format!("({unsandboxed} except set({}))", set.join(" ")));
+    }
+
+    format!("{base_tests} intersect ({})", candidates.join(" + "))
+}
+
+/// The answer of one `bazel query --output=label`.
 struct QueryAnswer {
     command: Vec<OsString>,
-    graph: Graph,
+    labels: Vec<String>,
     /// The `ERROR:` lines of a `--keep_going` query that answered in part.
     errors: Vec<String>,
 }
-
-/// The exit code of a `--keep_going` query that answered in part.
-const QUERY_PARTIAL: i32 = 3;
 
 /// Runs the query through the files of `--query_file` and `--output_file`, so neither a long expression nor the answer
 /// passes the command line or the captured output.
@@ -419,8 +429,14 @@ fn run_query(runtime: &dyn Runtime, expression: &str, heartbeat: Option<Heartbea
             .filter(|line| line.starts_with("ERROR: "))
             .map(str::to_owned)
             .collect();
-        let graph = Graph::parse(runtime.read_lines(&output_file))?;
-        Ok(QueryAnswer { command, graph, errors })
+        let labels: Vec<String> = runtime
+            .read_lines(&output_file)
+            .map(|line| line.trim().to_owned())
+            .filter(|line| !line.is_empty())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        Ok(QueryAnswer { command, labels, errors })
     })();
     // The files are ours, whatever the answer.
     let _ = runtime.remove(&expression_file);
@@ -428,16 +444,13 @@ fn run_query(runtime: &dyn Runtime, expression: &str, heartbeat: Option<Heartbea
     answer
 }
 
-/// How many lines of the output of a failed query a refusal shows.
-const QUERY_TAIL_LINES: usize = 20;
-
 /// The last `count` lines of a text.
 fn last_lines(text: &str, count: usize) -> String {
     let lines: Vec<&str> = text.lines().collect();
     lines[lines.len().saturating_sub(count)..].join("\n")
 }
 
-/// The arguments of the query: the result as one JSON object per target, with the tags and the inputs of each rule.
+/// The arguments of the query: one target label per line.
 fn query_args(expression_file: &Path, output_file: &Path) -> Vec<String> {
     [
         "query",
@@ -445,11 +458,7 @@ fn query_args(expression_file: &Path, output_file: &Path) -> Vec<String> {
         "--noshow_progress",
         "--curses=no",
         "--color=no",
-        "--output=streamed_jsonproto",
-        "--proto:output_rule_attrs=tags",
-        "--noproto:locations",
-        "--noproto:default_values",
-        "--noproto:include_synthetic_attribute_hash",
+        "--output=label",
     ]
     .into_iter()
     .map(str::to_owned)
@@ -458,227 +467,6 @@ fn query_args(expression_file: &Path, output_file: &Path) -> Vec<String> {
         format!("--query_file={}", expression_file.display()),
     ])
     .collect()
-}
-
-/// One line of `--output=streamed_jsonproto`.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct QueryTarget {
-    #[serde(default)]
-    rule: Option<QueryRule>,
-    #[serde(default)]
-    source_file: Option<QueryFile>,
-    #[serde(default)]
-    generated_file: Option<QueryGeneratedFile>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct QueryRule {
-    name: String,
-    rule_class: String,
-    #[serde(default)]
-    attribute: Vec<QueryAttribute>,
-    #[serde(default)]
-    rule_input: Vec<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct QueryAttribute {
-    name: String,
-    #[serde(default)]
-    string_list_value: Vec<String>,
-}
-
-#[derive(Deserialize)]
-struct QueryFile {
-    name: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct QueryGeneratedFile {
-    name: String,
-    generating_rule: String,
-}
-
-/// One target of the query result.
-#[derive(Debug, Default)]
-struct Node {
-    /// The rule class, or `None` for a file.
-    rule_class: Option<String>,
-    tags: Vec<String>,
-}
-
-/// The query result: its targets, and for each target the targets of the result that read it.
-#[derive(Debug, Default)]
-struct Graph {
-    nodes: HashMap<String, Node>,
-    readers: HashMap<String, Vec<String>>,
-}
-
-impl Graph {
-    fn parse(lines: impl Iterator<Item = String>) -> Result<Self, Refusal> {
-        let mut graph = Self::default();
-        for line in lines.filter(|line| !line.trim().is_empty()) {
-            let target: QueryTarget = serde_json::from_str(&line)
-                .map_err(|error| fail_infra(format!("the bazel query of --affected wrote a line that is no target: {error}")))?;
-            if let Some(rule) = target.rule {
-                for input in rule.rule_input {
-                    graph.readers.entry(input).or_default().push(rule.name.clone());
-                }
-                let tags = rule
-                    .attribute
-                    .into_iter()
-                    .find(|attribute| attribute.name == "tags")
-                    .map_or_else(Vec::new, |attribute| attribute.string_list_value);
-                graph.nodes.insert(
-                    rule.name,
-                    Node {
-                        rule_class: Some(rule.rule_class),
-                        tags,
-                    },
-                );
-            } else if let Some(file) = target.generated_file {
-                graph.readers.entry(file.generating_rule).or_default().push(file.name.clone());
-                graph.nodes.insert(file.name, Node::default());
-            } else if let Some(file) = target.source_file {
-                graph.nodes.insert(file.name, Node::default());
-            }
-        }
-        Ok(graph)
-    }
-
-    fn is_test(&self, label: &str) -> bool {
-        self.nodes
-            .get(label)
-            .and_then(|node| node.rule_class.as_deref())
-            .is_some_and(|class| class.ends_with("_test"))
-    }
-
-    /// Every rule label of the result.
-    fn rules(&self) -> impl Iterator<Item = &str> {
-        self.nodes
-            .iter()
-            .filter(|(_, node)| node.rule_class.is_some())
-            .map(|(label, _)| label.as_str())
-    }
-
-    /// The test rules that depend on one of `inputs`: a target, or `<package>:all` for every rule of a package.
-    fn tests_reached(&self, inputs: &[String]) -> BTreeSet<&str> {
-        let mut queue: VecDeque<&str> = VecDeque::new();
-        for input in inputs {
-            if let Some(package) = input.strip_suffix(":all") {
-                let prefix = format!("{package}:");
-                queue.extend(
-                    self.rules()
-                        .filter(|label| label.strip_prefix(&prefix).is_some_and(|name| !name.contains(':'))),
-                );
-            } else if let Some((label, _)) = self.nodes.get_key_value(input.as_str()) {
-                queue.push_back(label);
-            }
-        }
-        let mut seen: BTreeSet<&str> = queue.iter().copied().collect();
-        let mut tests = BTreeSet::new();
-        while let Some(label) = queue.pop_front() {
-            if self.is_test(label) {
-                tests.insert(label);
-            }
-            for reader in self.readers.get(label).into_iter().flatten() {
-                if let Some((reader, _)) = self.nodes.get_key_value(reader.as_str())
-                    && seen.insert(reader)
-                {
-                    queue.push_back(reader);
-                }
-            }
-        }
-        tests
-    }
-
-    /// The test rules of the result that run outside the sandbox and never cache.
-    fn unsandboxed_uncached_tests(&self) -> impl Iterator<Item = &str> {
-        self.nodes
-            .iter()
-            .filter(|(label, node)| {
-                self.is_test(label)
-                    && node.tags.iter().any(|tag| UNSANDBOXED_TAGS.contains(&tag.as_str()))
-                    && node.tags.iter().any(|tag| UNCACHED_TAGS.contains(&tag.as_str()))
-            })
-            .map(|(label, _)| label.as_str())
-    }
-}
-
-/// What the lane runs of the test targets of the graph.
-struct LaneFilter<'a> {
-    patterns: &'a [String],
-    required: Vec<&'a str>,
-    excluded: Vec<&'a str>,
-}
-
-impl<'a> LaneFilter<'a> {
-    /// The target patterns of the lane, and its last `--test_tag_filters`, which Bazel takes.
-    fn new(lane: &'a LaneSpec) -> Self {
-        let filters = lane
-            .extra
-            .iter()
-            .rev()
-            .find_map(|flag| flag.strip_prefix("--test_tag_filters="))
-            .unwrap_or_default();
-        let (excluded, required): (Vec<&str>, Vec<&str>) = filters
-            .split(',')
-            .filter(|tag| !tag.is_empty())
-            .partition(|tag| tag.starts_with('-'));
-        Self {
-            patterns: &lane.targets,
-            required,
-            excluded: excluded.iter().map(|tag| &tag[1..]).collect(),
-        }
-    }
-
-    /// Whether the lane runs the test `label`: a test rule under a pattern of the lane, without `manual`, with no
-    /// excluded tag, and with a required tag when the filter names one.
-    fn admits(&self, graph: &Graph, label: &str) -> bool {
-        let Some(node) = graph.nodes.get(label) else {
-            return false;
-        };
-        let tagged = |tag: &str| node.tags.iter().any(|held| held == tag);
-        graph.is_test(label)
-            && !tagged("manual")
-            && !self.excluded.iter().any(|tag| tagged(tag))
-            && (self.required.is_empty() || self.required.iter().any(|tag| tagged(tag)))
-            && self.under_patterns(label)
-    }
-
-    /// Whether the patterns of the lane hold `label`. A pattern with a leading `-` takes its targets out.
-    fn under_patterns(&self, label: &str) -> bool {
-        let mut held = false;
-        for pattern in self.patterns {
-            match pattern.strip_prefix('-') {
-                Some(excluded) if pattern_holds(excluded, label) => held = false,
-                None if pattern_holds(pattern, label) => held = true,
-                _ => {}
-            }
-        }
-        held
-    }
-}
-
-/// Whether a target pattern holds a label: `//pkg/...` every package under `pkg`, `//pkg:all`, `//pkg:*` and
-/// `//pkg:all-targets` every target of `pkg`, and a label itself.
-fn pattern_holds(pattern: &str, label: &str) -> bool {
-    let Some((label_package, _)) = label.split_once(':') else {
-        return false;
-    };
-    if let Some(root) = pattern.strip_suffix("/...") {
-        return label_package == root || label_package.strip_prefix(root).is_some_and(|rest| rest.starts_with('/'));
-    }
-    if let Some((package, name)) = pattern.split_once(':')
-        && matches!(name, "all" | "*" | "all-targets")
-    {
-        return label_package == package;
-    }
-    pattern == label
 }
 
 /// Whether a glob matches a repo-relative path: `**` matches any number of segments, `*` any characters inside one
@@ -721,14 +509,14 @@ struct Repository {
 /// found, so each directory is probed once.
 struct Classifier<'a> {
     runtime: &'a dyn Runtime,
-    area: &'a Area,
+    area: Option<&'a Area>,
     repositories: Vec<Repository>,
     ignored: RefCell<HashMap<String, Vec<String>>>,
     packages: RefCell<HashMap<String, Option<String>>>,
 }
 
 impl<'a> Classifier<'a> {
-    fn new(runtime: &'a dyn Runtime, area: &'a Area) -> Self {
+    fn new(runtime: &'a dyn Runtime, area: Option<&'a Area>) -> Self {
         let text = read_text_or_none(runtime, "MODULE.bazel").unwrap_or_default();
         Self {
             runtime,
@@ -740,22 +528,25 @@ impl<'a> Classifier<'a> {
     }
 
     fn classify(&self, path: &str, merge_base: &str) -> PathClass {
-        if path == crate::areas::AREAS_FILE || path == self.area.lanes_file() {
-            return PathClass::WholeLane(format!("{path} defines the lanes"));
+        if let Some(area) = self.area
+            && (path == crate::areas::AREAS_FILE || path == area.lanes_file())
+        {
+            return PathClass::WholeScope(format!("{path} defines the lanes"));
         }
         if is_bazel_configuration(path) {
-            return PathClass::WholeLane(format!("{path} is a file of the Bazel configuration"));
+            return PathClass::WholeScope(format!("{path} is a file of the Bazel configuration"));
         }
-        let lanes_file = self.area.lanes_file();
-        if let Some(toolchain) = self
-            .area
-            .lanes()
-            .affected()
-            .toolchain_paths
-            .iter()
-            .find(|toolchain| holds(toolchain, path))
-        {
-            return PathClass::WholeLane(format!("affected.toolchainPaths of {lanes_file} names {toolchain}"));
+        if let Some(area) = self.area {
+            let lanes_file = area.lanes_file();
+            if let Some(toolchain) = area
+                .lanes()
+                .affected()
+                .toolchain_paths
+                .iter()
+                .find(|toolchain| holds(toolchain, path))
+            {
+                return PathClass::WholeScope(format!("affected.toolchainPaths of {lanes_file} names {toolchain}"));
+            }
         }
         let repository = self
             .repositories
@@ -769,21 +560,21 @@ impl<'a> Classifier<'a> {
         } else {
             &path[repository_dir.len() + 1..]
         };
-        if let Some(ignored) = self.ignored_dir(repository_dir, relative) {
-            return PathClass::Unread(format!("Bazel ignores {ignored}"));
+        if self.ignored_dir(repository_dir, relative).is_some() {
+            return PathClass::Ignored;
         }
         let (dir, name) = relative.rsplit_once('/').unwrap_or(("", relative));
         let exists = self.runtime.exists(&repo_file(self.runtime, path));
         if name == BUILD_FILE {
             let existed = self.runtime.revision_text(merge_base, path).ok().flatten().is_some();
             if !exists || !existed {
-                return PathClass::WholeLane(format!("{path} adds or removes a package, so files move between packages"));
+                return PathClass::WholeScope(format!("{path} adds or removes a package, so files move between packages"));
             }
             let package = format!("{repository_label}//{dir}");
             return PathClass::Inputs(vec![format!("{package}:all"), format!("{package}:{BUILD_FILE}")]);
         }
         let Some(package) = self.package_of(repository_dir, dir) else {
-            return PathClass::WholeLane(format!("{path} is in no package: no {BUILD_FILE} is above it"));
+            return PathClass::WholeScope(format!("{path} is in no package: no {BUILD_FILE} is above it"));
         };
         let package_label = format!("{repository_label}//{package}");
         if !exists {
