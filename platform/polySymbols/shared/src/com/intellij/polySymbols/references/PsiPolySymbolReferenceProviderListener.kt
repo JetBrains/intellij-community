@@ -14,8 +14,13 @@ interface PsiPolySymbolReferenceProviderListener {
   }
 
   companion object {
+    /**
+     * The topic delivers each call at once, in the frame of the publisher.
+     * An after action can then undo the change of its listener in the reverse order.
+     */
     @JvmField
-    val TOPIC: Topic<PsiPolySymbolReferenceProviderListener> = Topic(PsiPolySymbolReferenceProviderListener::class.java)
+    val TOPIC: Topic<PsiPolySymbolReferenceProviderListener> =
+      Topic(PsiPolySymbolReferenceProviderListener::class.java, Topic.BroadcastDirection.TO_CHILDREN, true)
   }
 
 }
