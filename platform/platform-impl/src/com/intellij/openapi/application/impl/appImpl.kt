@@ -10,9 +10,11 @@ import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ThreadingSupport.RunnableWithTransferredWriteAction
 import com.intellij.openapi.application.TransactionGuard
 import com.intellij.openapi.application.TransactionGuardImpl
+import com.intellij.openapi.application.TransferredWriteActionListener
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.readLockCompensationTimeout
 import com.intellij.openapi.application.useBackgroundWriteAction
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.util.SuvorovProgress
 import com.intellij.openapi.util.Ref
@@ -27,6 +29,7 @@ import com.intellij.util.ui.EDT
 import com.intellij.util.ui.UIUtil
 import io.opentelemetry.api.metrics.BatchCallback
 import io.opentelemetry.api.metrics.Meter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +40,7 @@ import kotlinx.coroutines.future.asCompletableFuture
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import java.awt.event.InvocationEvent
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration
@@ -174,11 +178,111 @@ object TestOnlyThreading {
 
 @ApiStatus.Internal
 object InternalThreading {
+  private val LOG = logger<InternalThreading>()
   private val backgroundWriteActionCounter = AtomicInteger(0)
+  private val transferredWriteActionListeners: CopyOnWriteArrayList<TransferredWriteActionListener<*>> = CopyOnWriteArrayList()
+
+  private object TransferListenerFailed
 
   private var _isInTransferredWriteAction: Boolean = false
   val isInTransferredWriteAction: Boolean
     get() = EDT.isCurrentThreadEdt() && _isInTransferredWriteAction
+
+  @JvmStatic
+  fun addTransferredWriteActionListener(listener: TransferredWriteActionListener<*>) {
+    transferredWriteActionListeners.add(listener)
+  }
+
+  @JvmStatic
+  fun removeTransferredWriteActionListener(listener: TransferredWriteActionListener<*>) {
+    check(transferredWriteActionListeners.remove(listener)) {
+      "TransferredWriteActionListener $listener is not registered"
+    }
+  }
+
+  private fun wrapWithTransferredWriteActionListeners(action: () -> Unit): Runnable {
+    val listeners = transferredWriteActionListeners.toTypedArray()
+    if (listeners.isEmpty()) {
+      return Runnable(action)
+    }
+    val capturedStates = captureTransferredWriteActionStates(listeners)
+    return Runnable {
+      var startedCount = 0
+      try {
+        while (startedCount < listeners.size) {
+          val state = capturedStates[startedCount]
+          if (state !== TransferListenerFailed) {
+            try {
+              @Suppress("UNCHECKED_CAST")
+              (listeners[startedCount] as TransferredWriteActionListener<Any?>).transferredWriteActionStarted(state)
+            }
+            catch (_: CancellationException) {
+              capturedStates[startedCount] = TransferListenerFailed
+            }
+            catch (e: Throwable) {
+              capturedStates[startedCount] = TransferListenerFailed
+              reportTransferListenerError(e)
+            }
+          }
+          startedCount++
+        }
+        action()
+      }
+      finally {
+        fireTransferredWriteActionFinished(listeners, capturedStates, startedCount)
+      }
+    }
+  }
+
+  private fun captureTransferredWriteActionStates(
+    listeners: Array<TransferredWriteActionListener<*>>,
+  ): Array<Any?> {
+    return Array(listeners.size) { index ->
+      try {
+        listeners[index].beforeWriteActionTransferred()
+      }
+      catch (_: CancellationException) {
+        TransferListenerFailed
+      }
+      catch (e: Throwable) {
+        reportTransferListenerError(e)
+        TransferListenerFailed
+      }
+    }
+  }
+
+  private fun fireTransferredWriteActionFinished(
+    listeners: Array<TransferredWriteActionListener<*>>,
+    capturedStates: Array<Any?>,
+    startedCount: Int,
+  ) {
+    var index = startedCount - 1
+    while (index >= 0) {
+      val state = capturedStates[index]
+      if (state !== TransferListenerFailed) {
+        try {
+          @Suppress("UNCHECKED_CAST")
+          (listeners[index] as TransferredWriteActionListener<Any?>).transferredWriteActionFinished(state)
+        }
+        catch (_: CancellationException) {
+          // ignored
+        }
+        catch (e: Throwable) {
+          reportTransferListenerError(e)
+        }
+      }
+      index--
+    }
+  }
+
+  private fun reportTransferListenerError(e: Throwable) {
+    try {
+      LOG.error(e)
+    }
+    catch (_: Throwable) {
+      // ignore assertion rethrow from logger so remaining listeners still run
+    }
+  }
 
   @JvmStatic
   fun incrementBackgroundWriteActionCount() {
@@ -209,22 +313,20 @@ object InternalThreading {
     assert(!EDT.isCurrentThreadEdt()) { "Transferring of write action to EDT is permitted only on background thread" }
     val exceptionRef = Ref.create<Throwable?>()
     val currentContext = currentThreadContext()
-    val currentVersion = InternalPsiVersioning.getCurrentPsiVersion()
-    val capturedRunnable = Runnable {
+    val capturedRunnable = wrapWithTransferredWriteActionListeners {
       installThreadContext(currentContext, true) {
         try {
           // we can appear here if someone tries to acquire a read action in a forced slow-op section
           // the users have no control over computations that run inside transferred write action, hence we reset the slow-op section
           SlowOperations.startSection(SlowOperations.RESET).use {
             lock.withLockingProhibitionCleared {
-              InternalPsiVersioning.unsafeInstallThreadLocalVersion(currentVersion).use {
-                val prevValue = _isInTransferredWriteAction
-                _isInTransferredWriteAction = true
-                try {
-                  (TransactionGuard.getInstance() as TransactionGuardImpl).performUserActivity(runnable)
-                } finally {
-                  _isInTransferredWriteAction = prevValue
-                }
+              val prevValue = _isInTransferredWriteAction
+              _isInTransferredWriteAction = true
+              try {
+                (TransactionGuard.getInstance() as TransactionGuardImpl).performUserActivity(runnable)
+              }
+              finally {
+                _isInTransferredWriteAction = prevValue
               }
             }
           }

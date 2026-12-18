@@ -258,6 +258,7 @@ private fun installVersioningListeners(disposable: Disposable) {
   application.addReadActionListener(listener, disposable)
   application.addWriteIntentReadActionListener(listener, disposable)
   application.addSuspendingWriteActionListener(listener, disposable)
+  application.addTransferredWriteActionListener(listener, disposable)
 }
 
 private suspend fun removeRootFromModule(module: Module, root: VirtualFile) {

@@ -8,6 +8,7 @@ import com.intellij.concurrency.installThreadContext
 import com.intellij.openapi.application.AccessToken
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadActionListener
+import com.intellij.openapi.application.TransferredWriteActionListener
 import com.intellij.openapi.application.WriteActionListener
 import com.intellij.openapi.application.WriteIntentReadActionListener
 import com.intellij.openapi.application.WriteLockReacquisitionListener
@@ -476,6 +477,7 @@ object InternalPsiVersioning {
         ApplicationManagerEx.getApplicationEx().addWriteIntentReadActionListener(writeActionListener, ApplicationManager.getApplication())
         ApplicationManagerEx.getApplicationEx().addReadActionListener(writeActionListener, ApplicationManager.getApplication())
         ApplicationManagerEx.getApplicationEx().addSuspendingWriteActionListener(writeActionListener, ApplicationManager.getApplication())
+        ApplicationManagerEx.getApplicationEx().addTransferredWriteActionListener(writeActionListener, ApplicationManager.getApplication())
       }
     }
 
@@ -551,7 +553,12 @@ object InternalPsiVersioning {
 
   @VisibleForTesting
   @Internal
-  class PsiVersioningLockingListener : WriteActionListener, WriteLockReacquisitionListener<Unit>, ReadActionListener, WriteIntentReadActionListener {
+  class PsiVersioningLockingListener :
+    WriteActionListener,
+    WriteLockReacquisitionListener<Unit>,
+    ReadActionListener,
+    WriteIntentReadActionListener,
+    TransferredWriteActionListener<Long> {
     override fun writeActionStarted(action: Class<*>) {
       val token = initWriteActionSection()
       cleanupTokenList.get().add(token)
@@ -591,6 +598,19 @@ object InternalPsiVersioning {
       if (currentData != null) {
         threadLocalVersioningTracker.set(actualVersion)
       }
+    }
+
+    override fun beforeWriteActionTransferred(): Long {
+      return getCurrentPsiVersion()
+    }
+
+    override fun transferredWriteActionStarted(state: Long) {
+      val token = unsafeInstallThreadLocalVersion(state)
+      cleanupTokenList.get().add(token)
+    }
+
+    override fun transferredWriteActionFinished(state: Long) {
+      cleanupVersioningSection()
     }
   }
 

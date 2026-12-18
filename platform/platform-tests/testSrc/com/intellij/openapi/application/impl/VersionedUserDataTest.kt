@@ -698,6 +698,7 @@ internal class VersionedUserDataTest {
     ApplicationManagerEx.getApplicationEx().addReadActionListener(listener, disposable)
     ApplicationManagerEx.getApplicationEx().addWriteIntentReadActionListener(listener, disposable)
     ApplicationManagerEx.getApplicationEx().addSuspendingWriteActionListener(listener, disposable)
+    ApplicationManagerEx.getApplicationEx().addTransferredWriteActionListener(listener, disposable)
   }
 
   private fun createVersionedLeaf(): ClearableLeafPsiElement {

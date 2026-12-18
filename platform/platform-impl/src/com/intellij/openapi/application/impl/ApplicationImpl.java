@@ -35,6 +35,7 @@ import com.intellij.openapi.application.ReadActionListener;
 import com.intellij.openapi.application.ThreadingSupport;
 import com.intellij.openapi.application.TransactionGuard;
 import com.intellij.openapi.application.TransactionGuardImpl;
+import com.intellij.openapi.application.TransferredWriteActionListener;
 import com.intellij.openapi.application.WriteActionListener;
 import com.intellij.openapi.application.WriteLockReacquisitionListener;
 import com.intellij.openapi.application.ex.ApplicationEx;
@@ -1522,6 +1523,12 @@ public final class ApplicationImpl extends ClientAwareComponentManager implement
   @Override
   public boolean isTopmostReadAccessAllowed() {
     return getThreadingSupport().isInTopmostReadAction();
+  }
+
+  @Override
+  public void addTransferredWriteActionListener(@NotNull TransferredWriteActionListener<?> listener, @NotNull Disposable parentDisposable) {
+    InternalThreading.addTransferredWriteActionListener(listener);
+    Disposer.register(parentDisposable, () -> InternalThreading.removeTransferredWriteActionListener(listener));
   }
 
   @Override

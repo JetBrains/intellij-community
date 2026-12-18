@@ -6,6 +6,7 @@ import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.ReadActionListener;
 import com.intellij.openapi.application.ThreadingSupport;
+import com.intellij.openapi.application.TransferredWriteActionListener;
 import com.intellij.openapi.application.WriteActionListener;
 import com.intellij.openapi.application.WriteIntentReadActionListener;
 import com.intellij.openapi.application.WriteLockReacquisitionListener;
@@ -246,6 +247,9 @@ public interface ApplicationEx extends Application {
     threadingSupport.addWriteIntentReadActionListener(listener);
     Disposer.register(parentDisposable, () -> threadingSupport.removeWriteIntentReadActionListener(listener));
   }
+
+  @ApiStatus.Internal
+  default void addTransferredWriteActionListener(@NotNull TransferredWriteActionListener<?> listener, @NotNull Disposable parentDisposable) { }
 
   @ApiStatus.Internal
   @ApiStatus.Obsolete
