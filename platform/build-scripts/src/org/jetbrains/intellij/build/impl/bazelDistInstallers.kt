@@ -62,6 +62,10 @@ class BazelDistExport(
   @JvmField val content: Path,
   @JvmField val productInfoWithoutRuntime: Path,
   @JvmField val linuxArchive: Path? = null,
+  @JvmField val windowsZip: Path? = null,
+  @JvmField val windowsZipWithoutRuntime: Path? = null,
+  @JvmField val macZip: Path? = null,
+  @JvmField val macZipWithoutRuntime: Path? = null,
 )
 
 /**
@@ -135,6 +139,10 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
       content = resolve(required(export, "content", owner)),
       productInfoWithoutRuntime = resolve(required(export, "productInfoWithoutRuntime", owner)),
       linuxArchive = if (os == OsFamily.LINUX) resolve(required(export, "linuxArchive", owner)) else null,
+      windowsZip = optional(export, "windowsZip")?.let(resolve),
+      windowsZipWithoutRuntime = optional(export, "windowsZipWithoutRuntime")?.let(resolve),
+      macZip = optional(export, "macZip")?.let(resolve),
+      macZipWithoutRuntime = optional(export, "macZipWithoutRuntime")?.let(resolve),
     )
   }
   check(exportsByPlatform.isEmpty()) { "The platforms ${exportsByPlatform.keys} of $manifest are not supported" }
@@ -162,9 +170,15 @@ internal fun bazelExportHome(export: BazelDistExport): Path {
 
 /**
  * Whether [export] still requires a writable staged home on disk before OS artifact assembly.
- * Linux archives are built directly in Bazel, so Linux exports are never staged.
+ * Linux `.tar.gz` and macOS `.mac.zip` (when provided by Bazel) are built directly in Bazel without staging.
  */
-internal fun needsStagedHome(export: BazelDistExport): Boolean = export.os != OsFamily.LINUX
+internal fun needsStagedHome(export: BazelDistExport): Boolean {
+  return when (export.os) {
+    OsFamily.LINUX -> false
+    OsFamily.MACOS -> export.macZip == null
+    else -> true
+  }
+}
 
 /**
  * One prepared export: [exportHome] is the IDE home directly inside the Bazel export (used for Linux publishing and SBOM
@@ -424,13 +438,34 @@ private fun buildArtifactsFromExports(context: BuildContext, exports: List<Prepa
 
       fork("$stepId build step") {
         spanBuilder(stepId).use {
-          if (builder is LinuxDistributionBuilder) {
-            val archive = checkNotNull(prepared.export.linuxArchive) { "The Linux export $prepared has no archive" }
-            builder.publishBazelArchive(archive = archive, export = prepared.exportHome, arch = prepared.arch)
-          }
-          else {
-            val stagedHome = checkNotNull(prepared.stagedHome) { "The export $prepared has no staged home" }
-            builder.buildArtifactsFromHome(home = stagedHome, arch = prepared.arch, productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime)
+          when {
+            builder is LinuxDistributionBuilder -> {
+              val archive = checkNotNull(prepared.export.linuxArchive) { "The Linux export $prepared has no archive" }
+              builder.publishBazelArchive(archive = archive, export = prepared.exportHome, arch = prepared.arch)
+            }
+            builder is MacDistributionBuilder && prepared.export.macZip != null -> {
+              builder.publishBazelZip(
+                bazelMacZip = prepared.export.macZip,
+                bazelMacZipWithoutRuntime = prepared.export.macZipWithoutRuntime,
+                export = prepared.exportHome,
+                arch = prepared.arch,
+                productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime,
+              )
+            }
+            builder is WindowsDistributionBuilder -> {
+              val stagedHome = checkNotNull(prepared.stagedHome) { "The export $prepared has no staged home" }
+              builder.buildArtifactsFromHome(
+                home = stagedHome,
+                arch = prepared.arch,
+                productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime,
+                bazelZip = prepared.export.windowsZip,
+                bazelZipWithoutRuntime = prepared.export.windowsZipWithoutRuntime,
+              )
+            }
+            else -> {
+              val stagedHome = checkNotNull(prepared.stagedHome) { "The export $prepared has no staged home" }
+              builder.buildArtifactsFromHome(home = stagedHome, arch = prepared.arch, productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime)
+            }
           }
           // the Bazel export home directly, decoupled from staged homes: SBOM reads jar checksums relative to it
           DistributionForOsTaskResult(builder = builder, arch = prepared.arch, libc = prepared.export.libc, outDir = prepared.exportHome)

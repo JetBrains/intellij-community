@@ -5,6 +5,7 @@
 pub mod home;
 pub mod installer;
 pub mod linux_archive;
+pub mod zip_archive;
 
 #[cfg(test)]
 mod test_support;

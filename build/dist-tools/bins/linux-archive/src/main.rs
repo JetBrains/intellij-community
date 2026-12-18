@@ -11,11 +11,16 @@ use std::process::ExitCode;
 use anyhow::{Context as _, Result, anyhow, bail};
 use homearchive::installer::{BUILD_NUMBER_PLACEHOLDER, read_build_number};
 use homearchive::linux_archive::{LinuxArchive, check_linux_archive, write_linux_archive};
+use homearchive::zip_archive::{ZipArchiveOptions, check_zip_archive, mac_zip_root, write_zip_archive};
 
 const WRITE_USAGE: &str =
     "usage: linux-archive --export=<dir> --layout=<file> --root-directory=<name> --build-number=<file> --mtime=<seconds> --out=<file>";
 
 const CHECK_USAGE: &str = "usage: linux-archive check --archive=<file> --export=<dir> --layout=<file> --root-directory=<name> --build-number=<file> [--stamp=<file>]";
+
+const ZIP_USAGE: &str = "usage: linux-archive zip --export=<dir> --layout=<file> [--root-directory=<name> | --mac-application-info=<file>] [--build-number=<file>] --mtime=<seconds> [--without-runtime=<product-info>] [--exclude-runtime=<path>]... [--compression-level=<0-9>] --out=<file>";
+
+const CHECK_ZIP_USAGE: &str = "usage: linux-archive check-zip --archive=<file> --export=<dir> --layout=<file> [--root-directory=<name> | --mac-application-info=<file>] [--build-number=<file>] --mtime=<seconds> [--without-runtime=<product-info>] [--exclude-runtime=<path>]... [--stamp=<file>]";
 
 fn main() -> ExitCode {
     cli::main(run)
@@ -27,9 +32,22 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
 
 fn execute(args: impl IntoIterator<Item = OsString>) -> Result<()> {
     let mut arguments: Vec<OsString> = args.into_iter().collect();
-    if arguments.first().is_some_and(|first| first == "check") {
-        arguments.remove(0);
-        return run_check(arguments);
+    if let Some(first) = arguments.first().and_then(|arg| arg.to_str()) {
+        match first {
+            "check" => {
+                arguments.remove(0);
+                return run_check(arguments);
+            }
+            "zip" => {
+                arguments.remove(0);
+                return run_zip(arguments, false);
+            }
+            "check-zip" => {
+                arguments.remove(0);
+                return run_zip(arguments, true);
+            }
+            _ => {}
+        }
     }
     run_write(arguments)
 }
@@ -86,6 +104,83 @@ fn run_check(arguments: Vec<OsString>) -> Result<()> {
         fs::write(&stamp, b"").with_context(|| stamp.display().to_string())?;
     }
     Ok(())
+}
+
+fn run_zip(arguments: Vec<OsString>, check_mode: bool) -> Result<()> {
+    let usage = if check_mode { CHECK_ZIP_USAGE } else { ZIP_USAGE };
+    let mut options = cli::parse(arguments)?;
+    if options.flag("--help")? {
+        println!("{usage}");
+        return Ok(());
+    }
+    let archive_path = if check_mode {
+        required(&mut options, "--archive", usage)?
+    } else {
+        required(&mut options, "--out", usage)?
+    };
+    let export = required(&mut options, "--export", usage)?;
+    let layout = required(&mut options, "--layout", usage)?;
+    let root_directory = options.take("--root-directory")?;
+    let mac_app_info = options.take("--mac-application-info")?.map(PathBuf::from);
+    let build_number_file = options.take("--build-number")?.map(PathBuf::from);
+    let mtime_raw = options.require("--mtime").map_err(|error| anyhow!("{error:#}\n{usage}"))?;
+    let without_runtime = options.take("--without-runtime")?.map(PathBuf::from);
+    let excluded_runtime_paths = options.take_all("--exclude-runtime")?;
+    let compression_level_raw = if check_mode { None } else { options.take("--compression-level")? };
+    let stamp = if check_mode {
+        match options.take("--stamp")? {
+            Some(value) if value.is_empty() => bail!("--stamp must not be empty"),
+            value => value.map(PathBuf::from),
+        }
+    } else {
+        None
+    };
+    finish(options, usage)?;
+
+    let mtime: u64 = mtime_raw
+        .parse()
+        .with_context(|| format!("--mtime={mtime_raw} is not a number of seconds\n{usage}"))?;
+    let compression_level: u32 = match compression_level_raw {
+        Some(raw) => raw
+            .parse()
+            .with_context(|| format!("--compression-level={raw} is not an integer\n{usage}"))?,
+        None => 6,
+    };
+    let root = match (root_directory, mac_app_info) {
+        (Some(_), Some(_)) => bail!("--root-directory and --mac-application-info are mutually exclusive\n{usage}"),
+        (None, Some(app_info)) => mac_zip_root(&app_info, i64::try_from(mtime).unwrap_or(0))?,
+        (Some(root_dir), None) => {
+            if root_dir.contains(BUILD_NUMBER_PLACEHOLDER) {
+                let Some(build_number_file) = build_number_file else {
+                    bail!("--root-directory uses {BUILD_NUMBER_PLACEHOLDER}, so --build-number is required\n{usage}");
+                };
+                archive_root(&root_dir, &build_number_file)?
+            } else {
+                root_dir
+            }
+        }
+        (None, None) => String::new(),
+    };
+
+    let request = ZipArchiveOptions {
+        export: &export,
+        layout: &layout,
+        root: &root,
+        mtime,
+        without_runtime: without_runtime.as_deref(),
+        excluded_runtime_paths: &excluded_runtime_paths,
+        compression_level,
+        out: &archive_path,
+    };
+    if check_mode {
+        check_zip_archive(&request)?;
+        if let Some(stamp) = stamp {
+            fs::write(&stamp, b"").with_context(|| stamp.display().to_string())?;
+        }
+        Ok(())
+    } else {
+        write_zip_archive(&request)
+    }
 }
 
 fn required(options: &mut cli::Options, name: &str, usage: &str) -> Result<PathBuf> {

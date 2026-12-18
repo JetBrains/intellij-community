@@ -167,6 +167,22 @@ internal class WindowsDistributionBuilder(
   }
 
   override fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture, productInfoWithoutRuntime: Path) {
+    buildArtifactsFromHome(
+      home = home,
+      arch = arch,
+      productInfoWithoutRuntime = productInfoWithoutRuntime,
+      bazelZip = null,
+      bazelZipWithoutRuntime = null,
+    )
+  }
+
+  internal fun buildArtifactsFromHome(
+    home: Path,
+    arch: JvmArchitecture,
+    productInfoWithoutRuntime: Path,
+    bazelZip: Path?,
+    bazelZipWithoutRuntime: Path?,
+  ) {
     checkBuildNumber()
     val homeContent = WinContent(directories = listOf(home), productJsonFile = home.resolve(PRODUCT_INFO_FILE_NAME))
     buildWindowsArtifacts(
@@ -183,6 +199,7 @@ internal class WindowsDistributionBuilder(
         }
       },
       exeContent = { homeContent },
+      preBuiltZip = { includeRuntime -> if (includeRuntime) bazelZip else bazelZipWithoutRuntime },
     )
   }
 
@@ -211,6 +228,7 @@ internal class WindowsDistributionBuilder(
     distDir: Path,
     zipContent: (includeRuntime: Boolean, zipNameSuffix: String) -> WinContent,
     exeContent: () -> WinContent,
+    preBuiltZip: (includeRuntime: Boolean) -> Path? = { null },
   ) {
     val (zipWithJbrPath, exePath) = context.executeStep(spanBuilder("build Windows artifacts"), stepId = BuildOptions.WINDOWS_ARTIFACTS_STEP) {
       setLastModifiedTime(distDir, context)
@@ -218,7 +236,13 @@ internal class WindowsDistributionBuilder(
       val zipWithJbrJob = if (customizer.buildZipArchiveWithBundledJre && !context.isStepSkipped(BuildOptions.WINDOWS_ZIP_STEP)) {
         val zipNameSuffix = suffix(arch) + customizer.zipArchiveWithBundledJreSuffix
         fork("build Windows ${zipNameSuffix}.zip distribution") {
-          val zipWithJbrPath = createBuildWinZipTask(zipContent(true, zipNameSuffix), zipNameSuffix, arch)
+          val preBuilt = preBuiltZip(true)
+          val zipWithJbrPath = if (preBuilt != null) {
+            publishPreBuiltWinZip(preBuilt, zipContent(true, zipNameSuffix).productJsonFile, zipNameSuffix, arch)
+          }
+          else {
+            createBuildWinZipTask(zipContent(true, zipNameSuffix), zipNameSuffix, arch)
+          }
           createChecksumAndGpgSignFiles(context) {
             zipWithJbrPath
           }
@@ -233,7 +257,13 @@ internal class WindowsDistributionBuilder(
         val zipNameSuffix = suffix(arch) + customizer.zipArchiveWithoutBundledJreSuffix
         fork("build Windows ${zipNameSuffix}.zip distribution") {
           createChecksumAndGpgSignFiles(context) {
-            createBuildWinZipTask(zipContent(false, zipNameSuffix), zipNameSuffix, arch)
+            val preBuilt = preBuiltZip(false)
+            if (preBuilt != null) {
+              publishPreBuiltWinZip(preBuilt, zipContent(false, zipNameSuffix).productJsonFile, zipNameSuffix, arch)
+            }
+            else {
+              createBuildWinZipTask(zipContent(false, zipNameSuffix), zipNameSuffix, arch)
+            }
           }
         }
       }
@@ -358,6 +388,26 @@ internal class WindowsDistributionBuilder(
         transformFile(file) { target ->
           Files.writeString(target, toDosLineEndings(Files.readString(file)))
         }
+      }
+  }
+
+  private fun publishPreBuiltWinZip(sourceZip: Path, productJsonFile: Path, zipNameSuffix: String, arch: JvmArchitecture): Path {
+    val baseName = context.productProperties.getBaseArtifactName(context)
+    val targetFile = context.paths.artifactDir.resolve("${baseName}${zipNameSuffix}.zip")
+    val targetFileProductInfoJson = targetFile.resolveProductInfoJsonSibling()
+    return spanBuilder("publish Windows ${zipNameSuffix}.zip from Bazel")
+      .setAttribute("sourceZip", sourceZip.toString())
+      .setAttribute("targetFile", targetFile.toString())
+      .setAttribute("arch", arch.dirName)
+      .use {
+        Files.createDirectories(targetFile.parent)
+        Files.copy(sourceZip, targetFile, StandardCopyOption.REPLACE_EXISTING)
+        copyFile(productJsonFile, targetFileProductInfoJson)
+        val zipPrefix = customizer.getRootDirectoryName(context.applicationInfo, context.buildNumber)
+        validateProductJson(targetFile, zipPrefix, context)
+        context.notifyArtifactBuilt(targetFile)
+        context.notifyArtifactBuilt(targetFileProductInfoJson)
+        targetFile
       }
   }
 
