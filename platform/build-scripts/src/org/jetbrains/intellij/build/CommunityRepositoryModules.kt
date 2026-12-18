@@ -17,10 +17,10 @@ import org.jetbrains.intellij.build.impl.BundledMavenDownloader
 import org.jetbrains.intellij.build.impl.JcefNativeBundle
 import org.jetbrains.intellij.build.impl.LibraryPackMode
 import org.jetbrains.intellij.build.impl.ModuleItem
+import org.jetbrains.intellij.build.impl.PlatformLayout
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.PluginLayout.Companion.plugin
 import org.jetbrains.intellij.build.impl.PluginLayout.Companion.pluginAuto
-import org.jetbrains.intellij.build.impl.PlatformLayout
 import org.jetbrains.intellij.build.impl.PluginLayout.Companion.pluginAutoWithCustomDirName
 import org.jetbrains.intellij.build.impl.ProjectLibraryData
 import org.jetbrains.intellij.build.impl.SUPPORTED_DISTRIBUTIONS
@@ -868,9 +868,9 @@ private fun jSerialCommLayoutAssetSpec(): LayoutAssetSpec {
 }
 
 /**
- * Declares the restart helper at `bin/restarter` for every target platform. The Bazel engine packs it out of
- * the `restarter` archive; production and a complete dev build copy it beside the other `bin` files, where the
- * cross-platform zip leaves it out and the mac signing pass covers it.
+ * Declares the restart helper at `bin/restarter` for every target platform. The Bazel engine packs it out of the `restarter` archive;
+ * production and a complete dev build copy it beside the other `bin` files,
+ * where the cross-platform zip leaves it out and the macOS signing pass covers it.
  */
 fun PlatformLayout.withRestarter() {
   for (os in OsFamily.ALL) {
@@ -882,19 +882,17 @@ fun PlatformLayout.withRestarter() {
   }
 }
 
-private fun restarterLayoutAssetSpec(os: OsFamily, arch: JvmArchitecture): LayoutAssetSpec {
-  return LayoutAssetSpec(
-    sources = listOf(downloadArchive("@restarter//:files", "restarter.tar.gz")),
-    assets = listOf(LayoutAsset(
-      destination = "bin",
-      sources = listOf(0),
-      transform = LayoutAssetTransform.archiveTree(
-        mappings = listOf(LayoutAssetMapping(pattern = NativeBinaryDownloader.restarterArchivePath(os, arch), stripComponents = 1)),
-      ),
-      mode = 493, // 0755: an executable
-    )),
-  )
-}
+private fun restarterLayoutAssetSpec(os: OsFamily, arch: JvmArchitecture): LayoutAssetSpec = LayoutAssetSpec(
+  sources = listOf(downloadArchive("@restarter//:files", "restarter.tar.gz")),
+  assets = listOf(LayoutAsset(
+    destination = "bin",
+    sources = listOf(0),
+    transform = LayoutAssetTransform.archiveTree(
+      mappings = listOf(LayoutAssetMapping(pattern = NativeBinaryDownloader.restarterArchivePath(os, arch), stripComponents = 1)),
+    ),
+    mode = 0b111_101_101, // octal 755, an executable
+  )),
+)
 
 private fun devLaunchPlatform(os: OsFamily, arch: JvmArchitecture): String {
   val osName = if (os == OsFamily.MACOS) "darwin" else os.osId

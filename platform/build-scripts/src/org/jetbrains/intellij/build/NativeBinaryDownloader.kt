@@ -1,8 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build
 
-import org.jetbrains.intellij.build.dependencies.BuildDependenciesConstants.INTELLIJ_DEPENDENCIES_URL
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesCommunityRoot
+import org.jetbrains.intellij.build.dependencies.BuildDependenciesConstants.INTELLIJ_DEPENDENCIES_URL
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesDownloader
 import org.jetbrains.intellij.build.dependencies.DependenciesProperties
 import org.jetbrains.intellij.build.dependencies.TerminalLibGhosttyVtDownloader
@@ -17,10 +17,6 @@ import kotlin.io.path.writeText
 
 object NativeBinaryDownloader {
   private const val GROUP_ID = "org.jetbrains.intellij.deps"
-  private const val LAUNCHER_ID = "launcher"
-  private const val RESTARTER_ID = "restarter"
-  private const val LIBWEBP_ID = "libwebp"
-  private const val DIST_TOOLS_ID = "dist-tools"
   private const val PACKAGING = "tar.gz"
   private const val LICENSE_FILE_NAME = "xplat-launcher-third-party-licenses.html"
 
@@ -39,7 +35,7 @@ object NativeBinaryDownloader {
       if (localLauncher != null) return localLauncher
     }
 
-    val (archiveFile, unpackedDir) = downloadAndUnpack(context, "launcherBuild", LAUNCHER_ID)
+    val (archiveFile, unpackedDir) = downloadAndUnpack(context, "launcherBuild", "launcher")
     val executableFile = findFile(archiveFile, unpackedDir, binName(os, arch, "xplat-launcher"))
     val licenseFile = findFile(archiveFile, unpackedDir, "license/${LICENSE_FILE_NAME}")
     val extraFile = when (os) {
@@ -66,43 +62,32 @@ object NativeBinaryDownloader {
     return null
   }
 
-  /**
-   * Downloads and unpacks the restart helper tarball and returns a path to an executable for the given platform.
-   */
+  /** Downloads and unpacks the restart helper tarball and returns a path to an executable for the given platform. */
   fun getRestarter(context: BuildContext, os: OsFamily, arch: JvmArchitecture): Path {
-    val (archiveFile, unpackedDir) = downloadAndUnpack(context, "restarterBuild", RESTARTER_ID)
+    val (archiveFile, unpackedDir) = downloadAndUnpack(context, "restarterBuild", "restarter")
     return findFile(archiveFile, unpackedDir, restarterArchivePath(os, arch))
   }
 
   /** The path of the restart helper inside its archive, `<os>-<arch>/restarter[.exe]`, at the archive root. */
   fun restarterArchivePath(os: OsFamily, arch: JvmArchitecture): String = binName(os, arch, "restarter")
 
-  /**
-   * Downloads and unpacks the WebP tarball and returns a path to a library for the given platform.
-   */
+  /** Downloads and unpacks the WebP tarball and returns a path to a library for the given platform. */
   fun getLibWebp(context: BuildContext, os: OsFamily, arch: JvmArchitecture): Path {
-    val (archiveFile, unpackedDir) = downloadAndUnpack(context, "libwebpVersion", LIBWEBP_ID)
+    val (archiveFile, unpackedDir) = downloadAndUnpack(context, "libwebpVersion", "libwebp")
     return findFile(archiveFile, unpackedDir, libName(os, arch, "webp_jni"))
   }
 
-  /**
-   * Downloads and unpacks the libghostty-vt archive and returns a path to a library for the given platform.
-   */
+  /** Downloads and unpacks the libghostty-vt archive and returns a path to a library for the given platform. */
   fun getLibGhosttyVt(context: BuildContext, os: OsFamily, arch: JvmArchitecture): Path {
     val unpackedDir = TerminalLibGhosttyVtDownloader.getOrDownloadLibRoot(context.paths.communityHomeDirRoot, context.httpSession)
     // match `LibGhosttyVtLocator.libraryPath` with lowercase directory names
     val relativePath = "${os.osName.lowercase()}-${arch.archName.lowercase()}/${os.libraryName("ghostty-vt")}"
     val file = unpackedDir.resolve(relativePath)
-    check(file.isRegularFile()) {
-      "Library '${relativePath}' not found in '${unpackedDir}'"
-    }
+    check(file.isRegularFile()) { "Library '${relativePath}' not found in '${unpackedDir}'" }
     return file
   }
 
-  /**
-   * Downloads and unpacks the dist-tools archive of `distToolsBuild` and returns the [baseName] binary for the host, such as
-   * `dist-installer`.
-   */
+  /** Downloads and unpacks the dist-tools archive of `distToolsBuild` and returns the [baseName] binary for the host, such as `dist-installer`. */
   fun getDistTool(context: BuildContext, baseName: String): Path {
     return getDistTool(context.paths.communityHomeDirRoot, baseName, context.dependenciesProperties, context.httpSession)
   }
@@ -119,7 +104,7 @@ object NativeBinaryDownloader {
     dependenciesProperties: DependenciesProperties,
     httpSession: BuildHttpSession?,
   ): Path {
-    val (archiveFile, unpackedDir) = downloadAndUnpack(communityRoot, dependenciesProperties.property("distToolsBuild"), DIST_TOOLS_ID, httpSession)
+    val (archiveFile, unpackedDir) = downloadAndUnpack(communityRoot, dependenciesProperties.property("distToolsBuild"), "dist-tools", httpSession)
     return findFile(archiveFile, unpackedDir, binName(OsFamily.currentOs, JvmArchitecture.currentJvmArch, baseName))
   }
 
@@ -134,14 +119,9 @@ object NativeBinaryDownloader {
     httpSession: BuildHttpSession?,
   ): Pair<Path, Path> {
     val uri = BuildDependenciesDownloader.getUriForMavenArtifact(INTELLIJ_DEPENDENCIES_URL, GROUP_ID, artifactId, version, PACKAGING)
-    val resolved = resolveFileForReading(uri.toString(), communityRoot, httpSession)
-    val unpackedDir = extractToCacheLocation(
-      archiveFile = resolved.file,
-      communityRoot = communityRoot,
-      cacheKey = archiveCacheKey(archiveFile = resolved.file, sha256 = resolved.sha256),
-      options = emptyArray(),
-    )
-    return resolved.file to unpackedDir
+    (val file, val sha256) = resolveFileForReading(uri.toString(), communityRoot, httpSession)
+    val unpackedDir = extractToCacheLocation(file, communityRoot, archiveCacheKey(file, sha256), options = emptyArray())
+    return file to unpackedDir
   }
 
   private fun binName(os: OsFamily, arch: JvmArchitecture, baseName: String): String = "${os.osName}-${arch.archName}/${os.binaryName(baseName)}"
