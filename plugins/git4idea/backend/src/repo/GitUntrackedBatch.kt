@@ -60,21 +60,9 @@ internal fun readUntrackedBatch(repository: GitRepository, files: List<FilePath>
   val untracked = HashSet<FilePath>()
   val ignored = HashSet<FilePath>()
   try {
-    val git = Git.getInstance()
-    fun collect(paths: List<String>, ignoredOnly: Boolean) {
-      val handler = createUntrackedCommand(repository, ignoredOnly)
-      handler.addParameters(paths)
-      if (ignoredOnly && shareTopLevelDirectory(paths)) handler.addParameters(ROOT_ANCHOR)
-      val output = git.runCommand(handler).getOutputOrThrow()
-      val target = if (ignoredOnly) ignored else untracked
-      for (path in output.splitToSequence(NUL)) {
-        ProgressManager.checkCanceled()
-        if (path.isNotEmpty()) target.add(GitContentRevision.createPath(root, path, path.endsWith("/")))
-      }
-    }
     for (paths in batches) {
-      collect(paths, ignoredOnly = false)
-      if (withIgnored) collect(paths, ignoredOnly = true)
+      untracked.addAll(listFiles(repository, paths, ignoredOnly = false))
+      if (withIgnored) ignored.addAll(listFiles(repository, paths, ignoredOnly = true))
     }
   }
   catch (e: VcsException) {
@@ -84,12 +72,14 @@ internal fun readUntrackedBatch(repository: GitRepository, files: List<FilePath>
   return GitUntrackedRefreshResult(untracked, ignored).takeIf { it.isConsistentWith(files, root.isCaseSensitive) }
 }
 
-// For build/deep/file, Git can report the ignored ancestor build/ above the common prefix build/deep/.
-// Add a path outside that prefix or ls-files can fail with "directory entry not superset of prefix".
-// Use .git/HEAD because Git 2.27 can also match .gitignore for .git.
-private fun shareTopLevelDirectory(paths: List<String>): Boolean {
-  val firstDirectory = paths.first().substringBefore('/') + "/"
-  return paths.all { it.startsWith(firstDirectory) }
+private fun listFiles(repository: GitRepository, paths: List<String>, ignoredOnly: Boolean): Sequence<FilePath> {
+  val handler = createUntrackedCommand(repository, ignoredOnly)
+  handler.addParameters(paths)
+  val output = Git.getInstance().runCommand(handler).getOutputOrThrow()
+  return output.splitToSequence(NUL).filter { it.isNotEmpty() }.map { path ->
+    ProgressManager.checkCanceled()
+    GitContentRevision.createPath(repository.root, path, path.endsWith("/"))
+  }
 }
 
 private fun createUntrackedCommand(repository: GitRepository, ignoredOnly: Boolean): GitLineHandler {
@@ -100,15 +90,16 @@ private fun createUntrackedCommand(repository: GitRepository, ignoredOnly: Boole
   handler.addParameters("--others", "--exclude-standard", "-z")
   if (ignoredOnly) handler.addParameters("--ignored", "--directory")
   handler.endOptions()
+  // Keep the common prefix at the root. Otherwise Git can fail when it reports build/ for build/deep/file.
+  // Use .git/HEAD because Git 2.27 can also match .gitignore for .git.
+  if (ignoredOnly) handler.addParameters(ROOT_ANCHOR)
   return handler
 }
 
 private fun untrackedBatches(repository: GitRepository, files: List<FilePath>, withIgnored: Boolean): List<List<String>>? {
   val root = repository.root
-  // Size the longer pass including its optional anchor. Unix argv uses NUL-terminated UTF-8 strings.
-  val command = createUntrackedCommand(repository, ignoredOnly = withIgnored)
-  if (withIgnored) command.addParameters(ROOT_ANCHOR)
-  val budget = command.remainingCommandLineSpace()
+  // Size the longer command when both passes are necessary.
+  val budget = createUntrackedCommand(repository, ignoredOnly = withIgnored).remainingCommandLineSpace()
   val relativeStart = root.path.length + if (root.path.endsWith('/')) 0 else 1
   val result = mutableListOf<List<String>>()
   var batch = mutableListOf<String>()

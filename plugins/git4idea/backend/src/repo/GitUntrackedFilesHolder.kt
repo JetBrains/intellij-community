@@ -369,7 +369,7 @@ class GitUntrackedFilesHolder internal constructor(
           is DirtyScope.Files -> dirtyScope.files
         }
         coroutineToIndicator {
-          readStatus(dirtyFiles, withIgnored)
+          queryUntrackedFiles(dirtyFiles, withIgnored)
         }
       }
     }
@@ -379,7 +379,7 @@ class GitUntrackedFilesHolder internal constructor(
     }
   }
 
-  private fun readStatus(files: List<FilePath>, withIgnored: Boolean): GitUntrackedRefreshResult {
+  private fun queryUntrackedFiles(files: List<FilePath>, withIgnored: Boolean): GitUntrackedRefreshResult {
     val handler = untrackedStatusHandler(repository, files, withIgnored)
     if (!handler.isLargeCommandLine()) return readStatus(handler)
 
