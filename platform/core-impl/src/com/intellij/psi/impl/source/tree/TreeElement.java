@@ -326,6 +326,14 @@ public abstract class TreeElement extends ElementBase implements ASTNode, Repars
     return getLastChildNode();
   }
 
+  /**
+   * An optimized version of {@link #getPsi()} that allows skipping querying the thread-local version.
+   */
+  @ApiStatus.Internal
+  public @Nullable PsiElement getPsiVersioned(long version) {
+    return getPsi();
+  }
+
   @Override
   public TextRange getTextRange() {
     long version = getVersionForReading();

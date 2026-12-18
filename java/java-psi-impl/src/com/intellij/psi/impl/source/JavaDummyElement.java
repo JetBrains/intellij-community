@@ -20,6 +20,7 @@ import com.intellij.lang.java.parser.JavaParserUtil;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.impl.source.tree.FileElement;
 import com.intellij.psi.impl.source.tree.TreeElement;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -63,10 +64,11 @@ public class JavaDummyElement extends FileElement {
     return myLanguageLevel;
   }
 
+  @ApiStatus.Internal
   @Override
-  public TreeElement getFirstChildNode() {
+  public TreeElement getFirstChildNodeVersioned(long version) {
     try {
-      return super.getFirstChildNode();
+      return super.getFirstChildNodeVersioned(version);
     }
     catch (IncompleteFragmentParsingException e) {
       myParserError = e;
@@ -74,10 +76,11 @@ public class JavaDummyElement extends FileElement {
     }
   }
 
+  @ApiStatus.Internal
   @Override
-  public TreeElement getLastChildNode() {
+  public TreeElement getLastChildNodeVersioned(long version) {
     try {
-      return super.getLastChildNode();
+      return super.getLastChildNodeVersioned(version);
     }
     catch (IncompleteFragmentParsingException e) {
       myParserError = e;

@@ -87,16 +87,18 @@ public class LazyParseablePsiElement extends LazyParseableElement implements Psi
 
   @Override
   public PsiElement getFirstChild() {
-    TreeElement child = getFirstChildNode();
+    long version = getVersionForReading();
+    TreeElement child = getFirstChildNodeVersioned(version);
     if (child == null) return null;
-    return child.getPsi();
+    return child.getPsiVersioned(version);
   }
 
   @Override
   public PsiElement getLastChild() {
-    TreeElement child = getLastChildNode();
+    long version = getVersionForReading();
+    TreeElement child = getLastChildNodeVersioned(version);
     if (child == null) return null;
-    return child.getPsi();
+    return child.getPsiVersioned(version);
   }
 
   @Override
@@ -110,10 +112,11 @@ public class LazyParseablePsiElement extends LazyParseableElement implements Psi
 
   @Override
   public PsiElement getParent() {
-    CompositeElement treeParent = getTreeParent();
+    long version = getVersionForReading();
+    CompositeElement treeParent = getTreeParentVersioned(version);
     if (treeParent == null) return null;
     if (treeParent instanceof PsiElement) return (PsiElement)treeParent;
-    return treeParent.getPsi();
+    return treeParent.getPsiVersioned(version);
   }
 
   @Override

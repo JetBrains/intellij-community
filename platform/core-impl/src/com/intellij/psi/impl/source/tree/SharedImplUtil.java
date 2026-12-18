@@ -19,6 +19,7 @@ import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.util.CharTable;
 import com.intellij.util.IncorrectOperationException;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,25 +34,69 @@ public final class SharedImplUtil {
   }
 
   public static PsiElement getParent(@NotNull ASTNode thisElement) {
-    if (CHECK_FOR_READ_ACTION && thisElement instanceof TreeElement) {
-      ((TreeElement)thisElement).assertReadAccessAllowed();
+    if (thisElement instanceof TreeElement) {
+      TreeElement treeElement = (TreeElement)thisElement;
+      if (CHECK_FOR_READ_ACTION) {
+        treeElement.assertReadAccessAllowed();
+      }
+      long version = treeElement.getVersionForReading();
+      CompositeElement parent = treeElement.getTreeParentVersioned(version);
+      return parent != null ? parent.getPsiVersioned(version) : null;
+    }
+    return SourceTreeToPsiMap.treeElementToPsi(thisElement.getTreeParent());
+  }
+
+  @ApiStatus.Internal
+  public static @Nullable PsiElement getParent(@NotNull ASTNode thisElement, long psiVersion) {
+    if (thisElement instanceof TreeElement) {
+      TreeElement treeElement = (TreeElement)thisElement;
+      if (CHECK_FOR_READ_ACTION) {
+        treeElement.assertReadAccessAllowed();
+      }
+      long treeVersion = treeElement.isVersioned() ? psiVersion : -1;
+      CompositeElement parent = treeElement.getTreeParentVersioned(treeVersion);
+      return parent != null ? parent.getPsiVersioned(psiVersion) : null;
     }
     return SourceTreeToPsiMap.treeElementToPsi(thisElement.getTreeParent());
   }
 
   public static PsiElement getFirstChild(@NotNull ASTNode element) {
+    if (element instanceof TreeElement) {
+      TreeElement treeElement = (TreeElement)element;
+      long version = treeElement.getVersionForReading();
+      TreeElement child = treeElement.getFirstChildNodeVersioned(version);
+      return child != null ? child.getPsiVersioned(version) : null;
+    }
     return SourceTreeToPsiMap.treeElementToPsi(element.getFirstChildNode());
   }
 
   public static @Nullable PsiElement getLastChild(@NotNull ASTNode element) {
+    if (element instanceof TreeElement) {
+      TreeElement treeElement = (TreeElement)element;
+      long version = treeElement.getVersionForReading();
+      TreeElement child = treeElement.getLastChildNodeVersioned(version);
+      return child != null ? child.getPsiVersioned(version) : null;
+    }
     return SourceTreeToPsiMap.treeElementToPsi(element.getLastChildNode());
   }
 
   public static PsiElement getNextSibling(@NotNull ASTNode thisElement) {
+    if (thisElement instanceof TreeElement) {
+      TreeElement treeElement = (TreeElement)thisElement;
+      long version = treeElement.getVersionForReading();
+      TreeElement next = treeElement.getTreeNextVersioned(version);
+      return next != null ? next.getPsiVersioned(version) : null;
+    }
     return SourceTreeToPsiMap.treeElementToPsi(thisElement.getTreeNext());
   }
 
   public static PsiElement getPrevSibling(@NotNull ASTNode thisElement) {
+    if (thisElement instanceof TreeElement) {
+      TreeElement treeElement = (TreeElement)thisElement;
+      long version = treeElement.getVersionForReading();
+      TreeElement prev = treeElement.getTreePrevVersioned(version);
+      return prev != null ? prev.getPsiVersioned(version) : null;
+    }
     return SourceTreeToPsiMap.treeElementToPsi(thisElement.getTreePrev());
   }
 

@@ -938,10 +938,22 @@ public class CompositeElement extends TreeElement {
 
   @Override
   public final PsiElement getPsi() {
+    return getPsiVersioned(getVersionForReading());
+  }
+
+  @Override
+  @ApiStatus.Internal
+  public final @Nullable PsiElement getPsiVersioned(long version) {
     ProgressIndicatorProvider.checkCanceled(); // We hope this method is being called often enough to cancel daemon processes smoothly
 
-    long version = getVersionForReading();
-    PsiElement wrapper = doGetMyWrapper(version);
+    long effectiveVersion;
+    if (isVersioned()) {
+      effectiveVersion = version == -1 ? InternalPsiVersioning.getCurrentPsiVersion() : version;
+    }
+    else {
+      effectiveVersion = -1;
+    }
+    PsiElement wrapper = doGetMyWrapper(effectiveVersion);
     if (wrapper != null) {
       return wrapper;
     }
@@ -950,7 +962,7 @@ public class CompositeElement extends TreeElement {
     if (wrapper == null) {
       return null;
     }
-    return doPutMyWrapperIfAbsent(version, wrapper);
+    return doPutMyWrapperIfAbsent(effectiveVersion, wrapper);
   }
 
   @Override

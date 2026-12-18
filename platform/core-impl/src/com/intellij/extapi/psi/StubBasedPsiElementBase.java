@@ -350,12 +350,20 @@ public class StubBasedPsiElementBase<T extends StubElement> extends ASTDelegateP
    * @return a PSI element taken from parent stub (if present) or parent AST node.
    */
   protected final PsiElement getParentByStub() {
-    final StubElement<?> stub = getStub();
+    long version = InternalPsiVersioning.getCurrentPsiVersion();
+    SubstrateRef ref = getSubstrateRef(version);
+    final StubElement<?> stub = (StubElement<?>)ref.getStub();
     if (stub != null) {
+      ProgressIndicatorProvider.checkCanceled(); // Hope, this is called often
       return stub.getParentStub().getPsi();
     }
 
-    return SharedImplUtil.getParent(getNode());
+    ASTNode node = getNode(ref, version);
+    PsiElement parent = SharedImplUtil.getParent(node, version);
+    if (parent == null || !(node instanceof TreeElement)) {
+      ProgressIndicatorProvider.checkCanceled();
+    }
+    return parent;
   }
 
   /**
@@ -364,12 +372,28 @@ public class StubBasedPsiElementBase<T extends StubElement> extends ASTDelegateP
    */
   @Override
   public PsiElement getParent() {
-    T stub = getGreenStub();
+    long version = InternalPsiVersioning.getCurrentPsiVersion();
+    SubstrateRef ref = getSubstrateRef(version);
+    //noinspection unchecked
+    T stub = (T)ref.getGreenStub();
     if (stub != null && !((ObjectStubBase<?>)stub).isDangling()) {
+      ProgressIndicatorProvider.checkCanceled(); // Hope, this is called often
       return stub.getParentStub().getPsi();
     }
 
-    return SourceTreeToPsiMap.treeElementToPsi(getNode().getTreeParent());
+    ASTNode node = getNode(ref, version);
+    if (node instanceof TreeElement) {
+      TreeElement treeElement = (TreeElement)node;
+      long treeVersion = treeElement.isVersioned() ? version : -1;
+      CompositeElement parent = treeElement.getTreeParentVersioned(treeVersion);
+      if (parent != null) {
+        return parent.getPsiVersioned(version);
+      }
+      ProgressIndicatorProvider.checkCanceled();
+      return null;
+    }
+    ProgressIndicatorProvider.checkCanceled();
+    return SourceTreeToPsiMap.treeElementToPsi(node.getTreeParent());
   }
 
   /**

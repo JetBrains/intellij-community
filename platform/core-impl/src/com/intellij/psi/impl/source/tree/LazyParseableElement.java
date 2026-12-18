@@ -280,10 +280,13 @@ public class LazyParseableElement extends CompositeElement {
   }
 
   private void ensureParsed() {
+    ensureParsed(getVersionForReading());
+  }
+
+  private void ensureParsed(long version) {
     if (!ourParsingAllowed) {
       LOG.error("Parsing not allowed!!!");
     }
-    long version = getVersionForReading();
     if (doGetMyParsed(version)) return;
 
     CharSequence text;
@@ -375,27 +378,27 @@ public class LazyParseableElement extends CompositeElement {
 
   @Override
   public TreeElement getFirstChildNode() {
-    ensureParsed();
-    return super.getFirstChildNode();
+    long version = getVersionForReading();
+    return getFirstChildNodeVersioned(version);
   }
 
   @Override
   @ApiStatus.Internal
   public TreeElement getFirstChildNodeVersioned(long version) {
-    ensureParsed();
+    ensureParsed(version);
     return super.getFirstChildNodeVersioned(version);
   }
 
   @Override
   public TreeElement getLastChildNode() {
-    ensureParsed();
-    return super.getLastChildNode();
+    long version = getVersionForReading();
+    return getLastChildNodeVersioned(version);
   }
 
   @ApiStatus.Internal
   @Override
   public TreeElement getLastChildNodeVersioned(long version) {
-    ensureParsed();
+    ensureParsed(version);
     return super.getLastChildNodeVersioned(version);
   }
 

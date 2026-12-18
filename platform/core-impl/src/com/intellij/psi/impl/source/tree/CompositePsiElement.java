@@ -54,14 +54,16 @@ public abstract class CompositePsiElement extends CompositeElement implements Na
 
   @Override
   public final PsiElement getFirstChild() {
-    ASTNode node = getFirstChildNode();
-    return node != null ? node.getPsi() : null;
+    long version = getVersionForReading();
+    TreeElement node = getFirstChildNodeVersioned(version);
+    return node != null ? node.getPsiVersioned(version) : null;
   }
 
   @Override
   public PsiElement getLastChild() {
-    ASTNode node = getLastChildNode();
-    return node != null ? node.getPsi() : null;
+    long version = getVersionForReading();
+    TreeElement node = getLastChildNodeVersioned(version);
+    return node != null ? node.getPsiVersioned(version) : null;
   }
 
   @Override
@@ -75,20 +77,23 @@ public abstract class CompositePsiElement extends CompositeElement implements Na
 
   @Override
   public PsiElement getParent() {
-    CompositeElement parentNode = getTreeParent();
-    return parentNode != null ? parentNode.getPsi() : null;
+    long version = getVersionForReading();
+    CompositeElement parentNode = getTreeParentVersioned(version);
+    return parentNode != null ? parentNode.getPsiVersioned(version) : null;
   }
 
   @Override
   public PsiElement getNextSibling() {
-    ASTNode node = getTreeNext();
-    return node != null ? node.getPsi() : null;
+    long version = getVersionForReading();
+    TreeElement node = getTreeNextVersioned(version);
+    return node != null ? node.getPsiVersioned(version) : null;
   }
 
   @Override
   public PsiElement getPrevSibling() {
-    ASTNode node = getTreePrev();
-    return node != null ? node.getPsi() : null;
+    long version = getVersionForReading();
+    TreeElement node = getTreePrevVersioned(version);
+    return node != null ? node.getPsiVersioned(version) : null;
   }
 
   @Override
