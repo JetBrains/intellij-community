@@ -49,9 +49,8 @@ public final class ImportIntoShelfAction extends DumbAwareAction {
   public static List<ShelvedChangeList> importPatchesToShelf(@NotNull Project project) {
     final FileChooserDescriptor descriptor = new FileChooserDescriptor(true, true, false, false, false, true);
     List<ShelvedChangeList> addedLists = new ArrayList<>();
-    VirtualFile[] _files = FileChooser.chooseFiles(descriptor, project, null);
-    if (_files.length != 0) {
-      List<VirtualFile> files = List.of(_files);
+    List<VirtualFile> files = List.of(FileChooser.chooseFiles(descriptor, project, null));
+    if (!files.isEmpty()) {
       //gatherPatchFiles
       final ProgressManager pm = ProgressManager.getInstance();
       final ShelveChangesManager shelveChangesManager = ShelveChangesManager.getInstance(project);
@@ -73,7 +72,7 @@ public final class ImportIntoShelfAction extends DumbAwareAction {
           shelveChangesManager.importChangeLists(patchTypeFiles, e1 -> exceptions.add(e1));
         addedLists.addAll(lists);
         if (!lists.isEmpty()) {
-          ShelvedChangesViewManager.getInstance(project).activateView(lists.get(lists.size() - 1));
+          ShelvedChangesViewManager.getInstance(project).activateView(lists.getLast());
         }
         if (!exceptions.isEmpty()) {
           AbstractVcsHelper.getInstance(project).showErrors(exceptions, VcsBundle.message("patch.import.to.shelf.tab"));
