@@ -3,7 +3,10 @@ package org.jetbrains.intellij.build.impl
 
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.jetbrains.intellij.build.BuildPaths
+import org.jetbrains.intellij.build.NativeBinaryDownloader
 import org.jetbrains.intellij.build.ideaCommunityClassFileRules
+import org.jetbrains.intellij.build.impl.plugins.buildKeymapPlugins
 import org.jetbrains.intellij.build.impl.plugins.chunkBlockMapArguments
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
@@ -199,6 +202,67 @@ class DistInstallerChecksTest {
       "--kinds=mac",
       "--format=json",
     )
+  }
+
+  @Test
+  fun `keymap plugins wrapper passes expected arguments and decodes report`(@TempDir tempDir: Path) {
+    assumeTrue(File.separatorChar == '/')
+    val argsLog = tempDir.resolve("args.txt")
+    val keymapsDir = tempDir.resolve("keymaps")
+    val outDir = tempDir.resolve("out")
+    val macosZip = outDir.resolve("macOSKeymap.zip")
+    val emacsZip = outDir.resolve("EmacsKeymap.zip")
+    val tool = writeFakeDistInstaller(
+      file = tempDir.resolve("fake-keymap-plugins.sh"),
+      argsLog = argsLog,
+      stdout = """{"ok":true,"command":"keymap-plugins","plugins":[{"zip":"$macosZip","pluginXml":"<idea-plugin><id>macos</id></idea-plugin>"},{"zip":"$emacsZip","pluginXml":"<idea-plugin><id>emacs</id></idea-plugin>"}]}""",
+      exitCode = 0,
+    )
+
+    val plugins = buildKeymapPlugins(
+      tool = tool,
+      keymapDir = keymapsDir,
+      buildNumber = "271.5650.1",
+      targetDir = outDir,
+    )
+    assertThat(outDir).isDirectory()
+    assertThat(argsLog.readLines()).containsExactly(
+      "keymap-plugins",
+      "--keymaps=$keymapsDir",
+      "--build-number=271.5650.1",
+      "--out=$outDir",
+      "--format=json",
+    )
+    assertThat(plugins.map { (zip, xml) -> zip to xml.decodeToString() }).containsExactly(
+      macosZip to "<idea-plugin><id>macos</id></idea-plugin>",
+      emacsZip to "<idea-plugin><id>emacs</id></idea-plugin>",
+    )
+  }
+
+  @Test
+  fun `keymap plugins builds six archives with dist-installer`(@TempDir tempDir: Path) {
+    val keymapsDir = BuildPaths.COMMUNITY_ROOT.communityRoot.resolve("platform/platform-resources/src/keymaps")
+    val outDir = tempDir.resolve("keymaps-out")
+    val plugins = buildKeymapPlugins(
+      tool = NativeBinaryDownloader.getDistTool("dist-installer"),
+      keymapDir = keymapsDir,
+      buildNumber = "271.5655.1",
+      targetDir = outDir,
+    )
+    assertThat(plugins.map { it.first.fileName.toString() }).containsExactlyInAnyOrder(
+      "macOSKeymap.zip",
+      "DefaultforGNOMEKeymap.zip",
+      "DefaultforKDEKeymap.zip",
+      "DefaultforXWinKeymap.zip",
+      "EmacsKeymap.zip",
+      "SublimeTextKeymap.zip",
+    )
+    for ((zip, xmlBytes) in plugins) {
+      assertThat(zip).isRegularFile()
+      val xml = xmlBytes.decodeToString()
+      assertThat(xml).contains("<version>271.5655.1</version>")
+      assertThat(xml).contains("since-build=\"271.5655\"")
+    }
   }
 
   private fun writeFakeDistInstaller(file: Path, argsLog: Path, stdout: String, exitCode: Int): Path {

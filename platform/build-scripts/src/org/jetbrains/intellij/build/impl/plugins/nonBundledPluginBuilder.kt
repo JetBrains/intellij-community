@@ -12,6 +12,7 @@ import com.jetbrains.plugin.structure.intellij.plugin.IdePluginManager
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.trace.Span
+import kotlinx.serialization.Serializable
 import org.apache.commons.compress.archivers.zip.Zip64Mode
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
@@ -33,7 +34,6 @@ import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.PluginRepositorySpec
 import org.jetbrains.intellij.build.impl.SUPPORTED_DISTRIBUTIONS
 import org.jetbrains.intellij.build.impl.buildHelpPlugin
-import org.jetbrains.intellij.build.impl.buildKeymapPlugin
 import org.jetbrains.intellij.build.impl.buildPublishedPlatformVariantResources
 import org.jetbrains.intellij.build.impl.dir
 import org.jetbrains.intellij.build.impl.executableFileUnixMode
@@ -42,6 +42,7 @@ import org.jetbrains.intellij.build.impl.handleCustomPlatformSpecificAssets
 import org.jetbrains.intellij.build.impl.nonBundledPluginsStageDir
 import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
 import org.jetbrains.intellij.build.impl.regularFileUnixMode
+import org.jetbrains.intellij.build.impl.runDistInstallerJson
 import org.jetbrains.intellij.build.impl.runDistInstallerPrimitive
 import org.jetbrains.intellij.build.impl.validateCoScramblePluginsAreNotPublished
 import org.jetbrains.intellij.build.impl.withDistInstallerTempDirectory
@@ -49,7 +50,6 @@ import org.jetbrains.intellij.build.io.ZipArchiver
 import org.jetbrains.intellij.build.io.archiveDir
 import org.jetbrains.intellij.build.io.writeNewFile
 import org.jetbrains.intellij.build.io.writeNewZipWithoutIndex
-import org.jetbrains.intellij.build.mapConcurrent
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
 import java.nio.file.FileSystems
@@ -410,21 +410,50 @@ private fun archivePlugin(
   }
 }
 
+@Serializable
+private class KeymapPluginReportEntry(
+  @JvmField val zip: String,
+  @JvmField val pluginXml: String,
+)
+
+@Serializable
+private class KeymapPluginsReport(
+  @JvmField val plugins: List<KeymapPluginReportEntry>,
+)
+
 internal fun buildKeymapPlugins(targetDir: Path, context: BuildContext): List<Pair<Path, ByteArray>> {
   val keymapDir = context.paths.communityHomeDir.resolve("platform/platform-resources/src/keymaps")
-  Files.createDirectories(targetDir)
   return spanBuilder("build keymap plugins").use {
-    listOf(
-      arrayOf("Mac OS X", "Mac OS X 10.5+"),
-      arrayOf("Default for GNOME"),
-      arrayOf("Default for KDE"),
-      arrayOf("Default for XWin"),
-      arrayOf("Emacs"),
-      arrayOf("Sublime Text", "Sublime Text (Mac OS X)"),
-    ).mapConcurrent { keymaps ->
-      buildKeymapPlugin(keymaps = keymaps, buildNumber = context.buildNumber, targetDir = targetDir, keymapDir = keymapDir)
-    }
+    buildKeymapPlugins(
+      tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
+      keymapDir = keymapDir,
+      buildNumber = context.buildNumber,
+      targetDir = targetDir,
+    )
   }
+}
+
+internal fun buildKeymapPlugins(
+  tool: Path,
+  keymapDir: Path,
+  buildNumber: String,
+  targetDir: Path,
+): List<Pair<Path, ByteArray>> {
+  Files.createDirectories(targetDir)
+  val report = withDistInstallerTempDirectory { directory ->
+    runDistInstallerJson(
+      tool = tool,
+      command = "keymap-plugins",
+      arguments = listOf(
+        "--keymaps=$keymapDir",
+        "--build-number=$buildNumber",
+        "--out=$targetDir",
+      ),
+      directory = directory,
+      serializer = KeymapPluginsReport.serializer(),
+    )
+  }
+  return report.plugins.map { Path.of(it.zip) to it.pluginXml.encodeToByteArray() }
 }
 
 /**
