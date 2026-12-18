@@ -23,7 +23,7 @@ def _jbr_archive_root(prefix, platform, runtime_build):
 
 # JBRResolver.jbrArchiveFileName
 def jbr_url(platform, runtime_build):
-    return "%s/%s.tar.gz" % (INTELLIJ_JBR_URL, _jbr_archive_root("jbrsdk_jcef-", platform, runtime_build))
+    return "%s/%s.tar.gz" % (INTELLIJ_JBR_URL, _jbr_archive_root("jbrsdk-", platform, runtime_build))
 
 def jbr_runtime_archive_root(platform, runtime_build):
     """The one root directory of the [jbr_runtime_url] archive, such as `jbr-25.0.4.1-osx-aarch64-b635.70`."""

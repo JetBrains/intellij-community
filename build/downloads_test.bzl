@@ -20,12 +20,12 @@ _DEPS = "https://cache-redirector.jetbrains.com/maven/ultimate-public"
 
 # JBRResolver.jbrArchiveFileName, for `runtimeBuild=25.0.4b557.28`
 _JBR_URLS = {
-    "darwin_aarch64": _JBR + "/jbrsdk_jcef-25.0.4-osx-aarch64-b557.28.tar.gz",
-    "darwin_x64": _JBR + "/jbrsdk_jcef-25.0.4-osx-x64-b557.28.tar.gz",
-    "linux_aarch64": _JBR + "/jbrsdk_jcef-25.0.4-linux-aarch64-b557.28.tar.gz",
-    "linux_x64": _JBR + "/jbrsdk_jcef-25.0.4-linux-x64-b557.28.tar.gz",
-    "windows_aarch64": _JBR + "/jbrsdk_jcef-25.0.4-windows-aarch64-b557.28.tar.gz",
-    "windows_x64": _JBR + "/jbrsdk_jcef-25.0.4-windows-x64-b557.28.tar.gz",
+    "darwin_aarch64": _JBR + "/jbrsdk-25.0.4-osx-aarch64-b557.28.tar.gz",
+    "darwin_x64": _JBR + "/jbrsdk-25.0.4-osx-x64-b557.28.tar.gz",
+    "linux_aarch64": _JBR + "/jbrsdk-25.0.4-linux-aarch64-b557.28.tar.gz",
+    "linux_x64": _JBR + "/jbrsdk-25.0.4-linux-x64-b557.28.tar.gz",
+    "windows_aarch64": _JBR + "/jbrsdk-25.0.4-windows-aarch64-b557.28.tar.gz",
+    "windows_x64": _JBR + "/jbrsdk-25.0.4-windows-x64-b557.28.tar.gz",
 }
 
 # BundledRuntimeImpl.archiveName, for `runtimeBuild=25.0.4.1b635.70`
@@ -53,6 +53,12 @@ def _jbr_url_test_impl(ctx):
     env = unittest.begin(ctx)
     for platform, expected in _JBR_URLS.items():
         asserts.equals(env, expected, jbr_url(platform, "25.0.4b557.28"), platform)
+    asserts.equals(
+        env,
+        _JBR + "/jbrsdk-25.0.5.1-linux-x64-b757.37.tar.gz",
+        jbr_url("linux_x64", "25.0.5.1b757.37"),
+        "25.0.5.1b757.37",
+    )
     return unittest.end(env)
 
 jbr_url_test = unittest.make(_jbr_url_test_impl)

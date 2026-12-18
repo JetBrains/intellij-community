@@ -124,7 +124,7 @@ object JBRResolver {
    * that pre-provision the build-dependencies download cache can pin the same name.
    */
   fun jbrArchiveFileName(majorVersion: String, buildNumber: String, os: String, arch: String): String =
-    "jbrsdk_jcef-$majorVersion-$os-$arch-b$buildNumber.tar.gz"
+    "jbrsdk-$majorVersion-$os-$arch-b$buildNumber.tar.gz"
 
   @OptIn(LowLevelLocalMachineAccess::class)
   fun downloadAndUnpackJbrIfNeeded(jbrVersion: JBRVersion): Path = computeWithSpan("download and unpack JBR") {
