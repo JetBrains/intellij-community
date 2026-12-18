@@ -148,7 +148,23 @@ internal class GitUntrackedBatchTest {
   }
 
   @Test
-  fun `leave full refreshes directories patterns and oversized lists to status`(): Unit = with(context.get()) {
+  fun `treat file names as literal paths in both passes`(): Unit = with(context.get()) {
+    val repo = initRepositoryWithRefFormat(usingReftable = false)
+    projectNioRoot.resolve(".gitignore").writeText("*.tmp\n")
+    fun create(name: String) = VcsUtil.getFilePath(projectNioRoot.resolve(name).also { it.writeText("new") }, false)
+    val file = create("[ab]")
+    val ignored = create("[ab].tmp")
+    create("a")
+    create("b.tmp")
+    val paths = (1..100).map { VcsUtil.getFilePath(projectNioRoot.resolve("file-$it-" + "x".repeat(80)), false) } + file + ignored
+    val withIgnored = GitVersionSpecialty.LS_FILES_REPORTS_NESTED_IGNORED_FILES.existsIn(repo)
+    val result = checkNotNull(readUntrackedBatch(repo, paths, withIgnored))
+    assertThat(result.untracked).containsExactly(file)
+    if (withIgnored) assertThat(result.ignored).containsExactly(ignored)
+  }
+
+  @Test
+  fun `leave full refreshes directories and oversized lists to status`(): Unit = with(context.get()) {
     val repo = initRepositoryWithRefFormat(usingReftable = false)
     fun path(name: String) = VcsUtil.getFilePath(projectNioRoot.resolve(name).toFile(), false)
     val paths = (1..100).map { path("file-$it-" + "a".repeat(80)) }
@@ -156,7 +172,8 @@ internal class GitUntrackedBatchTest {
     assertThat(readUntrackedBatch(repo, emptyList(), withIgnored = true)).isNull()
     assertThat(readUntrackedBatch(repo, paths.take(2), withIgnored = true)).isNull()
     assertThat(readUntrackedBatch(repo, paths + folder, withIgnored = true)).isNull()
-    assertThat(readUntrackedBatch(repo, paths + path("[abc]"), withIgnored = true)).isNull()
+    val sibling = VcsUtil.getFilePath(projectNioRoot.resolveSibling(projectNioRoot.fileName.toString() + "-other").resolve("a"), false)
+    assertThat(readUntrackedBatch(repo, paths + sibling, withIgnored = false)).isNull()
     assertThat(readUntrackedBatch(repo, List(900) { path("file-$it-" + "a".repeat(160)) }, withIgnored = true)).isNull()
     assertThat(readUntrackedBatch(repo, List(10_000) { path("file-$it") }, withIgnored = true)).isNull()
   }

@@ -7,6 +7,7 @@ import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.options.advanced.AdvancedSettings
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.checkCanceled
 import com.intellij.openapi.progress.coroutineToIndicator
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
@@ -14,6 +15,7 @@ import com.intellij.openapi.progress.util.BackgroundTaskUtil
 import com.intellij.openapi.project.InitialVfsRefreshService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.SystemInfo
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vcs.VcsException
@@ -477,8 +479,8 @@ internal data class GitUntrackedRefreshResult(
     if (untracked.any { it.isDirectory || !requested.containsExplicitly(it) || excluded.hasAncestor(it) }) return false
     return ignored.all { path ->
       if (path.isDirectory) {
-        val prefix = path.path.trimEnd('/') + "/"
-        files.any { it.path.startsWith(prefix, ignoreCase = !caseSensitive) }
+        // An ignored directory can stand in for a requested child even after deletion.
+        files.any { FileUtil.startsWith(it.path, path.path, caseSensitive, true) }
       }
       else requested.containsExplicitly(path)
     }
@@ -518,24 +520,29 @@ internal fun readUntrackedBatch(repository: GitRepository, files: List<FilePath>
   val ignored = HashSet<FilePath>()
   try {
     val git = Git.getInstance()
-    for (paths in batches) {
-      untracked.addAll(git.untrackedFilePathsNoChunk(project, root, paths))
-      if (!withIgnored) continue
-
-      // Keep ignored ancestors even when the requested child no longer exists.
+    fun collect(paths: List<String>, ignoredOnly: Boolean) {
       val handler = GitLineHandler(project, root, GitCommand.LS_FILES)
       handler.setSilent(true)
-      handler.addParameters("--others", "--ignored", "--exclude-standard", "--directory", "-z")
+      handler.addCustomEnvironmentVariable("GIT_LITERAL_PATHSPECS", "1")
+      handler.addParameters("--others", "--exclude-standard", "-z")
+      if (ignoredOnly) handler.addParameters("--ignored", "--directory")
       handler.endOptions()
       handler.addParameters(paths)
-      // Git can abort if an ignored ancestor is above the common pathspec prefix (build/ vs
-      // build/deep/). The reserved .git/HEAD path keeps the prefix at the root without matching files.
-      val firstDirectory = paths.first().substringBefore('/') + "/"
-      if (paths.all { it.startsWith(firstDirectory) }) handler.addParameters(ROOT_ANCHOR)
-      val output = git.runCommand(handler).getOutputOrThrow()
-      for (path in output.splitToSequence(NUL)) {
-        if (path.isNotEmpty()) ignored.add(GitContentRevision.createPath(root, path, path.endsWith("/")))
+      if (ignoredOnly) {
+        // Keep the common prefix at the root so Git can report ignored ancestors above it.
+        val firstDirectory = paths.first().substringBefore('/') + "/"
+        if (paths.all { it.startsWith(firstDirectory) }) handler.addParameters(ROOT_ANCHOR)
       }
+      val output = git.runCommand(handler).getOutputOrThrow()
+      val target = if (ignoredOnly) ignored else untracked
+      for (path in output.splitToSequence(NUL)) {
+        ProgressManager.checkCanceled()
+        if (path.isNotEmpty()) target.add(GitContentRevision.createPath(root, path, path.endsWith("/")))
+      }
+    }
+    for (paths in batches) {
+      collect(paths, ignoredOnly = false)
+      if (withIgnored) collect(paths, ignoredOnly = true)
     }
   }
   catch (e: VcsException) {
@@ -574,6 +581,7 @@ internal fun untrackedStatusFolder(repository: GitRepository, files: List<FilePa
   return VcsUtil.getFilePath(folder, true)
 }
 
+// The directory fallback uses ordinary status without literal pathspecs.
 // A colon can introduce pathspec magic. Glob characters and escapes can change the match.
 // A replacement character can indicate that decoding lost part of a file name.
 private fun isLiteralGitPath(path: String): Boolean = path.isNotEmpty() && path.none {
@@ -587,15 +595,14 @@ private fun untrackedBatches(root: VirtualFile, files: List<FilePath>): List<Lis
   // Reserve room for options and quotes. Bound the number of index reads per refresh.
   val useBytes = SystemInfo.isMac || SystemInfo.isLinux
   val budget = (if (useBytes) UNIX_PATH_BYTES else PORTABLE_PATH_CHARS) - ROOT_ANCHOR.length - 1
-  // Include the separator so /repo never matches /repo-other. A filesystem root already ends in a slash.
-  val prefix = root.path.trimEnd('/') + "/"
+  val relativeStart = root.path.length + if (root.path.endsWith('/')) 0 else 1
   val result = mutableListOf<List<String>>()
   var batch = mutableListOf<String>()
   var size = 0
   for (file in files) {
-    if (file.isDirectory || !file.path.startsWith(prefix, ignoreCase = !root.isCaseSensitive)) return null
-    val path = file.path.substring(prefix.length)
-    if (!isLiteralGitPath(path)) return null
+    if (file.isDirectory || !FileUtil.startsWith(file.path, root.path, root.isCaseSensitive, true)) return null
+    val path = file.path.substring(relativeStart)
+    if (path.isEmpty() || '\uFFFD' in path) return null
     val cost = (if (useBytes) path.toByteArray().size else path.length) + 3
     if (cost > budget) return null
     if (size + cost > budget) {
