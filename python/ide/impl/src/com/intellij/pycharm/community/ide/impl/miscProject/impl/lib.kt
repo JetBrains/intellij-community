@@ -2,8 +2,8 @@
 package com.intellij.pycharm.community.ide.impl.miscProject.impl
 
 import com.intellij.ide.impl.OpenProjectTask
-import com.intellij.ide.impl.ProjectUtil
 import com.intellij.ide.trustedProjects.TrustedProjects
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -46,7 +46,7 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
 
 internal val miscProjectDefaultPath: Path
-  get() = Path.of(ProjectUtil.getBaseDir()).resolve("PyCharmHome")
+  get() = PathManager.getOriginalConfigDir().resolve("PyCharmHome")
 
 /**
  * Creates a project in [projectPath] in a modal window.
