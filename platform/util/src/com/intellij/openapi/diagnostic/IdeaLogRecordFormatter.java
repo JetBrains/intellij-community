@@ -7,10 +7,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.PrintWriter;
-import java.io.StringWriter;
+import java.io.Writer;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayDeque;
 import java.util.logging.Formatter;
 import java.util.logging.LogRecord;
 
@@ -116,24 +117,102 @@ public class IdeaLogRecordFormatter extends Formatter {
   private static void appendThrowable(Throwable thrown, StringBuilder sb) {
     // An `UnhandledException` is a wrapper. Report the real cause. See IJPL-254578.
     Throwable realCause = UnhandledException.unwrapIfUnhandled(thrown).getRealCause();
-    StringWriter stringWriter = new StringWriter();
-    realCause.printStackTrace(new PrintWriter(stringWriter));
-    String[] lines = StringUtil.splitByLines(stringWriter.toString());
-    int maxStackSize = 1024, maxExtraSize = 256;
-    if (lines.length > maxStackSize + maxExtraSize) {
-      String[] res = new String[maxStackSize + maxExtraSize + 1];
-      System.arraycopy(lines, 0, res, 0, maxStackSize);
-      res[maxStackSize] = "\t...";
-      System.arraycopy(lines, lines.length - maxExtraSize, res, maxStackSize + 1, maxExtraSize);
-      for (int i = 0; i < res.length; i++) {
-        if (i > 0) {
-          sb.append(LINE_SEPARATOR);
+    HeadAndTailWriter writer = new HeadAndTailWriter();
+    realCause.printStackTrace(new PrintWriter(writer));
+    writer.appendTo(sb);
+  }
+
+  /**
+   * Keeps only the first {@link #MAX_HEAD_LINES} and the last {@link #MAX_TAIL_LINES} non-empty lines of the text written to it,
+   * so a huge stack trace is never held in memory whole.
+   */
+  private static final class HeadAndTailWriter extends Writer {
+    private static final int MAX_HEAD_LINES = 1024;
+    private static final int MAX_TAIL_LINES = 256;
+
+    private final StringBuilder myHead = new StringBuilder();
+    private int myHeadLines;
+    private final ArrayDeque<String> myTail = new ArrayDeque<>();
+    private final StringBuilder myTailBreaks = new StringBuilder();
+    private boolean myTailCut;
+    private final StringBuilder myLine = new StringBuilder();
+
+    @Override
+    public void write(@NotNull String str, int off, int len) {
+      int end = off + len;
+      while (off < end) {
+        int lf = str.indexOf('\n', off);
+        if (lf < 0 || lf >= end) {
+          myLine.append(str, off, end);
+          return;
         }
-        sb.append(res[i]);
+        myLine.append(str, off, lf + 1);
+        endLine();
+        off = lf + 1;
       }
     }
-    else {
-      sb.append(stringWriter.getBuffer());
+
+    @Override
+    public void write(char @NotNull [] buf, int off, int len) {
+      write(new String(buf, off, len), 0, len);
     }
+
+    /**
+     * An empty line does not count toward the cap, as in the old count over {@link StringUtil#splitByLines(String)}.
+     * In the tail, empty lines wait in {@link #myTailBreaks} and join the next line; once the tail is cut,
+     * they are dropped, since the split of the cut text drops them too.
+     */
+    private void endLine() {
+      boolean empty = "\n".contentEquals(myLine) || "\r\n".contentEquals(myLine);
+      if (myTail.isEmpty() && (empty || myHeadLines < MAX_HEAD_LINES)) {
+        myHead.append(myLine);
+        if (!empty) {
+          myHeadLines++;
+        }
+      }
+      else if (empty) {
+        if (!myTailCut) {
+          myTailBreaks.append(myLine);
+        }
+      }
+      else {
+        if (myTailBreaks.length() == 0) {
+          myTail.addLast(myLine.toString());
+        }
+        else {
+          myTail.addLast(myTailBreaks.append(myLine).toString());
+          myTailBreaks.setLength(0);
+        }
+        if (myTail.size() > MAX_TAIL_LINES) {
+          myTail.removeFirst();
+          myTailCut = true;
+        }
+      }
+      myLine.setLength(0);
+    }
+
+    void appendTo(@NotNull StringBuilder sb) {
+      if (myLine.length() > 0) {
+        endLine();
+      }
+      if (myTailCut) {
+        myHead.append("\t...\n");
+      }
+      for (String line : myTail) {
+        myHead.append(line);
+      }
+      if (myTailCut) {
+        sb.append(String.join(LINE_SEPARATOR, StringUtil.splitByLines(myHead.toString())));
+      }
+      else {
+        sb.append(myHead).append(myTailBreaks);
+      }
+    }
+
+    @Override
+    public void flush() { }
+
+    @Override
+    public void close() { }
   }
 }
