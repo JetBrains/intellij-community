@@ -35,6 +35,7 @@ public final class UpdateRequestsQueue {
   private final ChangeListScheduler myScheduler;
   private final BooleanSupplier myRefreshDelegate;
   private final BooleanSupplier myFastTrackDelegate;
+  private final long myDelayMillis;
   private final Object myLock = new Object();
   private volatile boolean myStarted;
   private volatile boolean myStopped;
@@ -50,6 +51,15 @@ public final class UpdateRequestsQueue {
                              @NotNull ChangeListScheduler scheduler,
                              @NotNull BooleanSupplier refreshDelegate,
                              @NotNull BooleanSupplier fastTrackDelegate) {
+    this(project, scheduler, refreshDelegate, fastTrackDelegate, 300);
+  }
+
+  UpdateRequestsQueue(@NotNull Project project,
+                      @NotNull ChangeListScheduler scheduler,
+                      @NotNull BooleanSupplier refreshDelegate,
+                      @NotNull BooleanSupplier fastTrackDelegate,
+                      long delayMillis) {
+    myDelayMillis = delayMillis;
     myProject = project;
     myScheduler = scheduler;
     myRefreshDelegate = refreshDelegate;
@@ -90,7 +100,7 @@ public final class UpdateRequestsQueue {
       }
 
       RefreshRunnable runnable = new RefreshRunnable();
-      myEndDelay = myScheduler.schedule(runnable, 300, TimeUnit.MILLISECONDS);
+      myEndDelay = myScheduler.schedule(runnable, myDelayMillis, TimeUnit.MILLISECONDS);
       debug("Scheduled", runnable);
     }
   }
