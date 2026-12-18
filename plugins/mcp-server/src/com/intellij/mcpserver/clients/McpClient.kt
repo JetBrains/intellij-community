@@ -213,7 +213,7 @@ abstract class McpClient(
    */
   private fun reachesThisIde(serverConfig: ExistingConfig, targetPort: Int): Boolean {
     serverConfig.url?.let { url ->
-      (val host, val port, val path) = parseServerUrl(url) ?: return false
+      val (host, port, path) = parseServerUrl(url) ?: return false
       return path in STREAM_PATHS && hostMatchesCurrent(host) && port == targetPort && carriesExpectedToken(serverConfig)
     }
 
