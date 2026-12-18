@@ -4,9 +4,6 @@ package com.intellij.testFramework.rules
 import com.intellij.facet.Facet
 import com.intellij.facet.FacetConfiguration
 import com.intellij.facet.FacetType
-import com.intellij.openapi.application.runReadAction
-import com.intellij.openapi.application.runWriteActionAndWait
-import com.intellij.openapi.module.EmptyModuleType
 import com.intellij.openapi.module.ModifiableModuleModel
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
@@ -24,7 +21,6 @@ import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.impl.VirtualFilePointerTracker
 import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.RuleChain
 import com.intellij.testFramework.addApplicationLevelLibrary
@@ -38,9 +34,12 @@ import com.intellij.testFramework.common.runAll
 import com.intellij.testFramework.common.testWorkspaceModelLeak
 import com.intellij.testFramework.createModule
 import com.intellij.testFramework.createSdk
+import com.intellij.testFramework.modifyLibrary
 import com.intellij.testFramework.modifySdk
 import com.intellij.testFramework.removeLibraryOnDispose
 import com.intellij.testFramework.removeModule
+import com.intellij.testFramework.renameLibrary
+import com.intellij.testFramework.renameModule
 import com.intellij.testFramework.setUnloadedModules
 import org.jetbrains.jps.model.module.JpsModuleSourceRootType
 import org.junit.jupiter.api.extension.AfterAllCallback
@@ -97,19 +96,13 @@ open class ProjectModelRule : TestRule {
   }
 
   fun createModule(name: String, moduleModel: ModifiableModuleModel): Module {
-    return moduleModel.newModule(generateImlPath(name), EmptyModuleType.EMPTY_MODULE).also {
-      IndexingTestUtil.waitUntilIndexesAreReady(project)
-    }
+    return project.createModule(name, moduleModel)
   }
 
   fun addSourceRoot(module: Module, relativePath: String, rootType: JpsModuleSourceRootType<*>): VirtualFile {
     val srcRoot = baseProjectDir.newVirtualDirectory("${module.name}/$relativePath")
     module.addSourceFolder(srcRoot, projectRootDir, rootType)
     return srcRoot
-  }
-
-  private fun generateImlPath(name: String, rootDir: Path = projectRootDir): Path {
-    return rootDir.resolve("$name/$name.iml")
   }
 
   fun createSdk(name: String = "sdk", setup: (SdkModificator) -> Unit = {}): Sdk {
@@ -159,23 +152,15 @@ open class ProjectModelRule : TestRule {
   }
 
   fun renameLibrary(library: Library, newName: String) {
-    modifyLibrary(library) {
-      it.name = newName
-    }
+    project.renameLibrary(library, newName)
   }
 
   fun modifyLibrary(library: Library, action: (LibraryEx.ModifiableModelEx) -> Unit) {
-    val model = library.modifiableModel as LibraryEx.ModifiableModelEx
-    action(model)
-    runWriteActionAndWait { model.commit() }
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    project.modifyLibrary(library, action)
   }
 
   fun renameModule(module: Module, newName: String) {
-    val model = runReadAction { moduleManager.getModifiableModel() }
-    model.renameModule(module, newName)
-    runWriteActionAndWait { model.commit() }
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    project.renameModule(module, newName)
   }
 
   fun removeModule(module: Module) {

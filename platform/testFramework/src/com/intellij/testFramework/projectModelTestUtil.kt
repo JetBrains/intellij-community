@@ -12,8 +12,10 @@ import com.intellij.ide.impl.runUnderModalProgressIfIsEdt
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.module.EmptyModuleType
+import com.intellij.openapi.module.ModifiableModuleModel
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
@@ -23,6 +25,7 @@ import com.intellij.openapi.projectRoots.SdkModificator
 import com.intellij.openapi.projectRoots.SimpleJavaSdkType
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.impl.libraries.LibraryEx
+import com.intellij.openapi.roots.libraries.Library
 import com.intellij.openapi.roots.libraries.LibraryTable
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.openapi.util.Disposer
@@ -49,6 +52,28 @@ fun Project.createModule(name: String = "module", moduleBaseDir: Path = stateSto
   }.also {
     IndexingTestUtil.waitUntilIndexesAreReady(this)
   }
+}
+
+/**
+ * Creates a module of the [EmptyModuleType] type with the `<project base dir>/<name>/<name>.iml` file in [moduleModel].
+ * The module is in the project only after the commit of [moduleModel].
+ */
+@TestOnly
+fun Project.createModule(name: String, moduleModel: ModifiableModuleModel): Module {
+  return moduleModel.newModule(stateStore.projectBasePath.resolve("$name/$name.iml"), EmptyModuleType.EMPTY_MODULE).also {
+    IndexingTestUtil.waitUntilIndexesAreReady(this)
+  }
+}
+
+/**
+ * Renames [module] to [newName] and commits the module model in a write action.
+ */
+@TestOnly
+fun Project.renameModule(module: Module, newName: String) {
+  val model = runReadAction { ModuleManager.getInstance(this).getModifiableModel() }
+  model.renameModule(module, newName)
+  runWriteActionAndWait { model.commit() }
+  IndexingTestUtil.waitUntilIndexesAreReady(this)
 }
 
 /**
@@ -132,7 +157,7 @@ fun Project.addApplicationLevelLibrary(name: String, disposable: Disposable, set
  * Removes [library] from its table when [disposable] is disposed, if the table still holds it.
  */
 @TestOnly
-internal fun removeLibraryOnDispose(library: LibraryEx, disposable: Disposable) {
+fun removeLibraryOnDispose(library: LibraryEx, disposable: Disposable) {
   Disposer.register(disposable) {
     runWriteActionAndWait {
       if (!library.isDisposed && library.table.getLibraryByName(library.name!!) == library) {
@@ -142,8 +167,11 @@ internal fun removeLibraryOnDispose(library: LibraryEx, disposable: Disposable) 
   }
 }
 
+/**
+ * Adds a library to [libraryTable]. The caller removes the library, unless the table is a project or module table.
+ */
 @TestOnly
-internal fun Project.addLibraryToTable(name: String, libraryTable: LibraryTable, setup: (LibraryEx.ModifiableModelEx) -> Unit): LibraryEx {
+fun Project.addLibraryToTable(name: String, libraryTable: LibraryTable, setup: (LibraryEx.ModifiableModelEx) -> Unit = {}): LibraryEx {
   val model = libraryTable.modifiableModel
   val library = model.createLibrary(name) as LibraryEx
   val libraryModel = library.modifiableModel
@@ -154,6 +182,27 @@ internal fun Project.addLibraryToTable(name: String, libraryTable: LibraryTable,
   }
   IndexingTestUtil.waitUntilIndexesAreReady(this)
   return library
+}
+
+/**
+ * Applies [action] to the modifiable model of [library] and commits the model in a write action.
+ */
+@TestOnly
+fun Project.modifyLibrary(library: Library, action: (LibraryEx.ModifiableModelEx) -> Unit) {
+  val model = library.modifiableModel as LibraryEx.ModifiableModelEx
+  action(model)
+  runWriteActionAndWait { model.commit() }
+  IndexingTestUtil.waitUntilIndexesAreReady(this)
+}
+
+/**
+ * Renames [library] to [newName].
+ */
+@TestOnly
+fun Project.renameLibrary(library: Library, newName: String) {
+  modifyLibrary(library) {
+    it.name = newName
+  }
 }
 
 /**
@@ -182,7 +231,7 @@ fun Project.addSdk(sdk: Sdk, disposable: Disposable) {
  * Creates an SDK of the [SimpleJavaSdkType] type and applies [setup] to it. The SDK is not in the JDK table.
  */
 @TestOnly
-internal fun Project.createSdk(name: String, setup: (SdkModificator) -> Unit): Sdk {
+fun Project.createSdk(name: String = "sdk", setup: (SdkModificator) -> Unit = {}): Sdk {
   val sdk = ProjectJdkTable.getInstance(this).createSdk(name, SimpleJavaSdkType.getInstance())
   modifySdk(sdk, setup)
   IndexingTestUtil.waitUntilIndexesAreReady(this)
@@ -193,7 +242,7 @@ internal fun Project.createSdk(name: String, setup: (SdkModificator) -> Unit): S
  * Applies [setup] to the modificator of [sdk], and commits the changes in a write action on the EDT.
  */
 @TestOnly
-internal fun Project.modifySdk(sdk: Sdk, setup: (SdkModificator) -> Unit) {
+fun Project.modifySdk(sdk: Sdk, setup: (SdkModificator) -> Unit) {
   val sdkModificator = sdk.sdkModificator
   try {
     setup(sdkModificator)
