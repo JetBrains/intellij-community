@@ -7,6 +7,7 @@ mod commands;
 mod junk_files;
 mod native_signatures;
 mod primitives;
+mod searchable_options;
 
 use std::ffi::OsString;
 use std::io::Write;

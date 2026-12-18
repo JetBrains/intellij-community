@@ -31,6 +31,7 @@
 //! A run that succeeds writes nothing to stdout or stderr.
 
 mod archive;
+mod home_spec;
 mod skipped;
 mod tree;
 
@@ -91,10 +92,25 @@ struct PoolRequest {
     index: PathBuf,
 }
 
+/// Input source for selecting loose signing candidates of an installer home.
+#[derive(Debug)]
+enum HomeSource {
+    Directory(PathBuf),
+    Spec(PathBuf),
+}
+
+impl HomeSource {
+    fn path(&self) -> &std::path::Path {
+        match self {
+            Self::Directory(path) | Self::Spec(path) => path.as_path(),
+        }
+    }
+}
+
 /// The selection of the loose signing candidates of an installer home, split into stable and `bin/`/`MacOS/` buckets.
 #[derive(Debug)]
 struct HomeRequest {
-    home: PathBuf,
+    source: HomeSource,
     stable_candidates: PathBuf,
     stable_index: PathBuf,
     bin_candidates: PathBuf,
@@ -125,13 +141,25 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
         Mode::Write(request) => execute(&request),
         Mode::Overlay(request) => overlay::write(&request.input, &request.overlay, &request.signing),
         Mode::Pool(request) => pool::select(&request.manifest, &request.candidates, &request.index),
-        Mode::Home(request) => home::select(
-            &request.home,
-            &request.stable_candidates,
-            &request.stable_index,
-            &request.bin_candidates,
-            &request.bin_index,
-        ),
+        Mode::Home(request) => match &request.source {
+            HomeSource::Directory(home_dir) => home::select(
+                home_dir,
+                &request.stable_candidates,
+                &request.stable_index,
+                &request.bin_candidates,
+                &request.bin_index,
+            ),
+            HomeSource::Spec(spec_file) => {
+                let files = home_spec::read_files(spec_file)?;
+                home::select_files(
+                    &files,
+                    &request.stable_candidates,
+                    &request.stable_index,
+                    &request.bin_candidates,
+                    &request.bin_index,
+                )
+            }
+        },
         Mode::MaterializeOverlay(request) => home::materialize_overlay(&request.overlays, &request.out_dir),
         Mode::Check(request) => check::check(&request.options, &request.signed, &request.stamp),
     });
@@ -182,9 +210,16 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Mod
         }
         return Ok(Mode::Pool(request));
     }
-    if let Some(home_dir) = options.take("--home")? {
+    let home_dir = options.take("--home")?;
+    let home_spec_file = options.take("--home-spec")?;
+    if home_dir.is_some() || home_spec_file.is_some() {
+        let source = match (home_dir, home_spec_file) {
+            (Some(dir), None) => HomeSource::Directory(PathBuf::from(dir)),
+            (None, Some(spec)) => HomeSource::Spec(PathBuf::from(spec)),
+            _ => bail!("--home and --home-spec are mutually exclusive"),
+        };
         let request = HomeRequest {
-            home: PathBuf::from(home_dir),
+            source,
             stable_candidates: PathBuf::from(options.require("--candidates")?),
             stable_index: PathBuf::from(options.require("--candidate-index")?),
             bin_candidates: PathBuf::from(options.require("--bin-candidates")?),
@@ -198,7 +233,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Mod
             request.bin_index.as_path(),
         ];
         for (index, output) in outputs.iter().enumerate() {
-            if *output == request.home.as_path() {
+            if *output == request.source.path() {
                 bail!("the output {} is an input", output.display());
             }
             if outputs[..index].contains(output) {

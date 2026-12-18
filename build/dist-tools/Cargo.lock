@@ -328,9 +328,12 @@ name = "dist-installer"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "appinfo",
  "cli",
+ "crc32fast",
  "flate2",
  "helpplugin",
+ "jarpack",
  "nativesig",
  "nativesign",
  "pluginrepo",
@@ -796,6 +799,8 @@ dependencies = [
  "jarpack",
  "nativesign",
  "platform",
+ "serde",
+ "serde_json",
  "sha2",
  "tar",
  "tempfile",

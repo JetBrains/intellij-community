@@ -18,6 +18,8 @@ fscopy.workspace = true
 jarpack.workspace = true
 nativesign.workspace = true
 platform.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 # The archive of the `ij_plugin` rule: an uncompressed ustar.
 tar.workspace = true
 

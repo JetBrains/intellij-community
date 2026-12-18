@@ -34,32 +34,46 @@ pub fn select(home: &Path, stable_candidates: &Path, stable_index: &Path, bin_ca
     let mut files = Vec::new();
     collect_regular_files(home, "", &mut files)?;
     files.sort_by(|first, second| first.0.cmp(&second.0));
+    select_files(&files, stable_candidates, stable_index, bin_candidates, bin_index)
+}
+
+/// Selects the unsigned loose native files from an explicit list of `(home-relative path, source file)` pairs, split
+/// into the `stable` and `bin` buckets in path order.
+pub fn select_files(
+    files: &[(String, PathBuf)],
+    stable_candidates: &Path,
+    stable_index: &Path,
+    bin_candidates: &Path,
+    bin_index: &Path,
+) -> anyhow::Result<()> {
+    let mut sorted: Vec<(&str, &Path)> = files.iter().map(|(relative, path)| (relative.as_str(), path.as_path())).collect();
+    sorted.sort_by(|first, second| first.0.cmp(second.0));
 
     let mut stable = Bucket::default();
     let mut bin = Bucket::default();
-    for (relative, file) in files {
+    for (relative, file) in sorted {
         if relative.ends_with(".class") || relative.ends_with(".jar") {
             continue;
         }
         let at_file = || file.display().to_string();
         let mut head = Vec::with_capacity(nativesig::HEAD_LENGTH);
-        File::open(&file)
+        File::open(file)
             .with_context(at_file)?
             .take(nativesig::HEAD_LENGTH as u64)
             .read_to_end(&mut head)
             .with_context(at_file)?;
-        if !nativesig::may_have_home_kind(&relative, &head) {
+        if !nativesig::may_have_home_kind(relative, &head) {
             continue;
         }
-        let data = fs::read(&file).with_context(at_file)?;
-        let Some(kind) = nativesig::home_kind(&relative, &data).with_context(|| relative.clone())? else {
+        let data = fs::read(file).with_context(at_file)?;
+        let Some(kind) = nativesig::home_kind(relative, &data).with_context(|| relative.to_owned())? else {
             continue;
         };
-        if nativesig::state(kind, &data).with_context(|| relative.clone())? != State::Unsigned {
+        if nativesig::state(kind, &data).with_context(|| relative.to_owned())? != State::Unsigned {
             continue;
         }
-        let bucket = if is_bin_path(&relative) { &mut bin } else { &mut stable };
-        bucket.add(&relative, data);
+        let bucket = if is_bin_path(relative) { &mut bin } else { &mut stable };
+        bucket.add(relative, data);
     }
 
     stable.write(stable_candidates, stable_index)?;

@@ -254,3 +254,66 @@ fn materialize_overlay_with_no_pairs_creates_empty_directory_and_checks_errors()
     )
     .assert_error("needs one --overlay for each --candidate-index");
 }
+
+#[test]
+fn home_spec_selects_loose_native_files_from_local_layout_without_export() {
+    let dir = TempDir::new();
+    let exe = pe(None);
+    let dlv = {
+        let mut bytes = pe(None);
+        bytes.extend(b"dlv");
+        bytes
+    };
+    let exe_file = dir.path().join("artifacts/goland64.exe");
+    write(&exe_file, &exe);
+    let plugin_tree = dir.path().join("artifacts/go-tree");
+    write(&plugin_tree.join("dlv/windows/dlv.exe"), &dlv);
+
+    let local_layout = dir.path().join("local-layout.json");
+    write(
+        &local_layout,
+        serde_json::json!({
+            "version": 1,
+            "files": [
+                {"path": "bin/goland64.exe", "runfile": "_main/goland64.exe", "symlinkTarget": null, "executable": true, "mode": null},
+                {"path": "plugins/go/dlv/windows/dlv.exe", "runfile": "_main/go-tree/dlv/windows/dlv.exe", "symlinkTarget": null, "executable": true, "mode": null},
+                {"path": "bin/link", "runfile": null, "symlinkTarget": "goland64.exe", "executable": false, "mode": null}
+            ],
+            "metadata": []
+        })
+        .to_string()
+        .as_bytes(),
+    );
+    let home_spec = dir.path().join("home.json");
+    write(
+        &home_spec,
+        serde_json::json!({
+            "layout": local_layout,
+            "runfiles": {"_main/goland64.exe": exe_file},
+            "directoryRunfiles": {"_main/go-tree": plugin_tree}
+        })
+        .to_string()
+        .as_bytes(),
+    );
+
+    testkit::run_tool(
+        run,
+        &[
+            format!("--home-spec={}", home_spec.display()),
+            format!("--candidates={}", dir.join("stable.zip")),
+            format!("--candidate-index={}", dir.join("stable.tsv")),
+            format!("--bin-candidates={}", dir.join("bin.zip")),
+            format!("--bin-candidate-index={}", dir.join("bin.tsv")),
+        ],
+    )
+    .assert_success();
+
+    assert_eq!(
+        fs::read_to_string(dir.path().join("bin.tsv")).unwrap(),
+        format!("bin/goland64.exe\t{}\n", content_name(&exe, "goland64.exe"))
+    );
+    assert_eq!(
+        fs::read_to_string(dir.path().join("stable.tsv")).unwrap(),
+        format!("plugins/go/dlv/windows/dlv.exe\t{}\n", content_name(&dlv, "dlv.exe"))
+    );
+}

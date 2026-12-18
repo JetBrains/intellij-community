@@ -380,7 +380,11 @@ _LOCAL_HOME_SIGNING_EXECUTION_REQUIREMENTS = {
     "no-remote-exec": "1",
 }
 
-def sign_home(ctx, signing, home, home_path, prefix):
+def _runfile_path(ctx, file):
+    path = file.short_path
+    return path[3:] if path.startswith("../") else ctx.workspace_name + "/" + path
+
+def sign_home(ctx, signing, home, home_path, prefix, runtime_files = None):
     """Declares the signing of the loose native files of an installer home and materializes a replacement tree.
 
     One local action selects the unsigned loose native files below `home_path` (Mach-O binaries, `.exe`, `.dll`, and
@@ -388,6 +392,9 @@ def sign_home(ctx, signing, home, home_path, prefix):
     - `bin` (`bin/` and `MacOS/`): holds launchers whose bytes change on each build number;
     - `stable` (all other paths, such as `plugins/`, `lib/`, and `jbr/`): stable across build numbers so the remote
       cache keeps its signed overlay.
+
+    When `runtime_files` is provided, `home` is a local launch metadata directory (`local-layout.json`) and candidates
+    are resolved directly from `runtime_files` without composing a full export.
 
     Each bucket gets its own `SignNativeFiles` and `CheckNativeFilesSignatures` actions, and one local action
     materializes both signed overlays into a replacement tree directory for `intellij_components_dist`.
@@ -398,6 +405,7 @@ def sign_home(ctx, signing, home, home_path, prefix):
         home: the declared output directory `IntellijDistInfo.home`.
         home_path: the exec path of the IDE home (`dist_home_path(info)`).
         prefix: the path prefix of the outputs, unique in the package.
+        runtime_files: optional depset of `IntellijDistInfo.runtime_files` for a local launch input.
 
     Returns:
         `struct(tree, checks)`: the replacement tree directory and the list of `CheckNativeFilesSignatures` stamps.
@@ -409,14 +417,26 @@ def sign_home(ctx, signing, home, home_path, prefix):
     bin_candidates = ctx.actions.declare_file(prefix + ".bin.candidates.zip")
     bin_index = ctx.actions.declare_file(prefix + ".bin.candidates.tsv")
     select_args = ctx.actions.args()
-    select_args.add(home_path, format = "--home=%s")
+    if runtime_files != None:
+        files = runtime_files.to_list()
+        spec = ctx.actions.declare_file(prefix + ".home.json")
+        ctx.actions.write(spec, json.encode({
+            "layout": home_path + "/local-layout.json",
+            "runfiles": {_runfile_path(ctx, file): file.path for file in files if not file.is_directory},
+            "directoryRunfiles": {_runfile_path(ctx, file): file.path for file in files if file.is_directory},
+        }))
+        select_args.add(spec, format = "--home-spec=%s")
+        select_inputs = depset([spec, home], transitive = [runtime_files])
+    else:
+        select_args.add(home_path, format = "--home=%s")
+        select_inputs = depset([home])
     select_args.add(stable_candidates, format = "--candidates=%s")
     select_args.add(stable_index, format = "--candidate-index=%s")
     select_args.add(bin_candidates, format = "--bin-candidates=%s")
     select_args.add(bin_index, format = "--bin-candidate-index=%s")
     ctx.actions.run(
         mnemonic = "SelectNativeFileCandidates",
-        inputs = [home],
+        inputs = select_inputs,
         outputs = [stable_candidates, stable_index, bin_candidates, bin_index],
         executable = tool,
         tools = tools,
