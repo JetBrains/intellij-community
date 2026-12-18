@@ -13,6 +13,8 @@ import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.toEelApi
 import com.intellij.sh.run.ShDefaultShellPathProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.terminal.runner.LocalTerminalStartCommandBuilder
 import org.jetbrains.plugins.terminal.settings.TerminalWorkspaceOptionsProvider
 import org.jetbrains.plugins.terminal.settings.impl.findDefaultShellCommandLine
@@ -26,7 +28,10 @@ internal class ShTerminalShellPathProvider(private val project: Project) : ShDef
   override suspend fun getDefaultShellPath(eelDescriptor: EelDescriptor): EelPath? {
     val eelApi = eelDescriptor.toEelApi()
     val shellCommandLine = TerminalWorkspaceOptionsProvider.getInstance(project).getShellCommandLine(eelDescriptor)
-    val executable = shellCommandLine?.let { LocalTerminalStartCommandBuilder.convertShellPathToCommand(it, eelDescriptor).firstOrNull() }
+    val executable = shellCommandLine?.let {
+      // The split checks if a path with spaces is a file.
+      withContext(Dispatchers.IO) { LocalTerminalStartCommandBuilder.convertShellPathToCommand(it, eelDescriptor).firstOrNull() }
+    }
     val terminalShell = executable?.let { findExecutable(it, eelApi) }
     if (terminalShell != null) return terminalShell
     val defaultShell = findDefaultShellCommandLine(eelDescriptor)
