@@ -68,6 +68,7 @@ public abstract class DiffViewerBase implements DiffViewerEx, UiCompatibleDataPr
     FrameDiffTool.ToolbarComponents components = new FrameDiffTool.ToolbarComponents();
     components.toolbarActions = createToolbarActions();
     components.rightToolbarActions = createRightToolbarActions();
+    components.rightToolbarActionsBeforeDiffToolChooser = createRightToolbarActionsBeforeDiffToolChooser();
     components.popupActions = createPopupActions();
     components.statusPanel = getStatusPanel();
 
@@ -215,6 +216,10 @@ public abstract class DiffViewerBase implements DiffViewerEx, UiCompatibleDataPr
   }
 
   protected List<AnAction> createRightToolbarActions() {
+    return List.of();
+  }
+
+  protected List<AnAction> createRightToolbarActionsBeforeDiffToolChooser() {
     return List.of();
   }
 

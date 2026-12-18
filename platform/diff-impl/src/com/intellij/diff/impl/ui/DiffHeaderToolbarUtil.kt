@@ -7,9 +7,9 @@ import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.AlignY
 import com.intellij.ui.dsl.builder.EmptySpacingConfiguration
 import com.intellij.ui.dsl.builder.RowLayout
-import com.intellij.ui.dsl.builder.SpacingConfiguration
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.dsl.builder.plus
+import com.intellij.ui.dsl.gridLayout.UnscaledGaps
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.JBUI.Borders
 import org.jetbrains.annotations.ApiStatus
@@ -22,24 +22,38 @@ import javax.swing.JPanel
  */
 @ApiStatus.Internal
 object DiffHeaderToolbarUtil {
+  private val DEFAULT_GAP = UnscaledGaps(left = 10)
+
   @JvmStatic
   fun createLayoutPanel(
     leftComponent: JComponent,
     vararg rightComponents: JComponent,
   ): JPanel {
-    return panel {
-      val spacing = object : SpacingConfiguration by EmptySpacingConfiguration() {
-        override val horizontalDefaultGap: Int get() = 10
-      }
-      customizeSpacingConfiguration(spacing) {
-        row {
-          cell(leftComponent).align(AlignX.LEFT + AlignY.CENTER).resizableColumn()
-          rightComponents.forEach {
-            cell(it).align(AlignX.RIGHT + AlignY.CENTER)
-          }
-        }.layout(RowLayout.INDEPENDENT).resizableRow()
-      }
-    }.andTransparent().withBorder(Borders.empty(0, 1))
+    return createLayoutPanel(leftComponent, rightComponents.map { it to DEFAULT_GAP })
+  }
+
+  /**
+   * Lays out the header of the diff.
+   * The toolbars, the [separator] and the [diffToolChooser] have smaller gaps before them than the other components.
+   */
+  @JvmStatic
+  fun createDiffLayoutPanel(
+    leftComponent: JComponent,
+    statusComponent: JComponent,
+    progressBar: JComponent,
+    separator: JComponent,
+    rightToolbarBeforeDiffToolChooser: JComponent,
+    diffToolChooser: JComponent,
+    rightToolbar: JComponent,
+  ): JPanel {
+    return createLayoutPanel(leftComponent, listOf(
+      statusComponent to DEFAULT_GAP,
+      progressBar to DEFAULT_GAP,
+      separator to UnscaledGaps(left = 4),
+      rightToolbarBeforeDiffToolChooser to UnscaledGaps(left = 4),
+      diffToolChooser to UnscaledGaps(left = 8),
+      rightToolbar to UnscaledGaps(left = 4),
+    ))
   }
 
   /**
@@ -50,5 +64,18 @@ object DiffHeaderToolbarUtil {
     return object : SeparatorComponent(JBUI.CurrentTheme.Toolbar.SEPARATOR_COLOR, SeparatorOrientation.VERTICAL) {
       override fun getPreferredSize(): Dimension = JBUI.size(1, 20)
     }
+  }
+
+  private fun createLayoutPanel(leftComponent: JComponent, rightComponents: List<Pair<JComponent, UnscaledGaps>>): JPanel {
+    return panel {
+      customizeSpacingConfiguration(EmptySpacingConfiguration()) {
+        row {
+          cell(leftComponent).align(AlignX.LEFT + AlignY.CENTER).resizableColumn()
+          rightComponents.forEach { (component, gaps) ->
+            cell(component).align(AlignX.RIGHT + AlignY.CENTER).customize(gaps)
+          }
+        }.layout(RowLayout.INDEPENDENT).resizableRow()
+      }
+    }.andTransparent().withBorder(Borders.empty(0, 1))
   }
 }

@@ -63,6 +63,10 @@ public interface FrameDiffTool extends DiffTool {
   class ToolbarComponents {
     public @Nullable List<AnAction> toolbarActions;
     public @Nullable List<AnAction> rightToolbarActions;
+    /**
+     * Actions that the right toolbar shows before the diff tool chooser.
+     */
+    public @Nullable List<AnAction> rightToolbarActionsBeforeDiffToolChooser;
     public @Nullable List<AnAction> popupActions;
     public @Nullable JComponent statusPanel;
     /**

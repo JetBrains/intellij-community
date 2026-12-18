@@ -135,7 +135,7 @@ class CombinedDiffMainUI(
     clear()
     contentPanel.setContent(viewer.component)
     val toolbarComponents = viewer.init()
-    mainToolbar.updateToolbar(toolbarComponents.toolbarActions)
+    mainToolbar.updateToolbar(toolbarComponents.toolbarActions, toolbarComponents.rightToolbarActionsBeforeDiffToolChooser)
     buildActionPopup(toolbarComponents.popupActions)
   }
 

@@ -151,8 +151,8 @@ internal class CombinedDiffMainToolbar(
     component.repaint()
   }
 
-  fun updateToolbar(toolbarActions: List<AnAction>?) {
-    collectToolbarActions(toolbarActions)
+  fun updateToolbar(toolbarActions: List<AnAction>?, toolbarActionsBeforeDiffToolChooser: List<AnAction>?) {
+    collectToolbarActions(toolbarActions, toolbarActionsBeforeDiffToolChooser)
     (leftToolbar as ActionToolbarImpl).reset()
     leftToolbar.updateActionsImmediately()
     DiffUtil.recursiveRegisterShortcutSet(leftToolbarGroup, targetComponent, null)
@@ -162,10 +162,11 @@ internal class CombinedDiffMainToolbar(
     DiffUtil.recursiveRegisterShortcutSet(rightToolbarGroup, targetComponent, null)
   }
 
-  private fun collectToolbarActions(viewerActions: List<AnAction?>?) {
+  private fun collectToolbarActions(viewerActions: List<AnAction?>?, viewerActionsBeforeDiffToolChooser: List<AnAction>?) {
     leftToolbarGroup.removeAll()
 
     DiffUtil.addActionBlock(rightToolbarGroup, ActionManager.getInstance().getAction(IdeActions.DIFF_VIEWER_RIGHT_TOOLBAR))
+    DiffUtil.addActionBlock(rightToolbarGroup, viewerActionsBeforeDiffToolChooser, false)
     rightToolbarGroup.add(diffToolChooser)
 
     DiffUtil.addActionBlock(leftToolbarGroup, collectNavigationActions())
