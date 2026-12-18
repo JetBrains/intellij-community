@@ -1,11 +1,11 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.completion.api.serialization.lookup.model
 
-import com.intellij.openapi.fileTypes.BinaryFileTypeDecompilers
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.findPsiFile
 import com.intellij.psi.PsiAnchor
+import com.intellij.psi.PsiCompiledFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
@@ -74,9 +74,13 @@ sealed interface PsiElementModel {
 
     companion object {
         fun create(psi: PsiElement): PsiElementModel {
+            if (psi is StubBasedPsiElement<*> && psi.containingFile is PsiCompiledFile) {
+                // If the element is from a compiled file, calling `textRange` can trigger decompilation.
+                // This can be very slow and not allowed on EDT, so we return a ByStub instead.
+                return createByStub(psi)
+            }
             val rangeResult = runCatching {
-                //todo fix KTIJ-37984
-                BinaryFileTypeDecompilers.getInstance().allowDecompilerSlowOperation{ psi.textRange } // some elements cannot provide their range, e.g., they cannot be properly decompiled due to obfuscation
+                psi.textRange // some elements cannot provide their range, e.g., they cannot be properly decompiled due to obfuscation
             }
             val range = rangeResult.getOrNull()
             if (range != null) {
@@ -93,13 +97,16 @@ sealed interface PsiElementModel {
                         rangeResult.exceptionOrNull()
                     )
                 }
-                val stubIndex = PsiAnchor.calcStubIndex(psi)
-                return ByStub(
-                    virtualFileUrl = psi.containingFile.originalFile.virtualFile.url,
-                    elementClass = psi::class.java.name,
-                    stubIndex = stubIndex,
-                )
+                return createByStub(psi)
             }
+        }
+
+        private fun createByStub(psi: StubBasedPsiElement<*>): ByStub {
+            return ByStub(
+                virtualFileUrl = psi.containingFile.originalFile.virtualFile.url,
+                elementClass = psi::class.java.name,
+                stubIndex = PsiAnchor.calcStubIndex(psi),
+            )
         }
     }
 }
