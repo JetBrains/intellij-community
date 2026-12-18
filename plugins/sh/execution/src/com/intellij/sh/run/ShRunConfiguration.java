@@ -18,8 +18,6 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.options.SettingsEditor;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.InvalidDataException;
-import com.intellij.openapi.util.JDOMExternalizerUtil;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.LocalFileSystem;
@@ -35,48 +33,31 @@ import com.intellij.psi.util.PsiUtilCore;
 import com.intellij.refactoring.listeners.RefactoringElementAdapter;
 import com.intellij.refactoring.listeners.RefactoringElementListener;
 import com.intellij.util.PathUtil;
-import org.jdom.Element;
 import org.jetbrains.annotations.ApiStatus;
-import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 import static com.intellij.openapi.util.io.FileUtil.toSystemDependentName;
 import static com.intellij.openapi.util.text.StringUtilRt.notNullize;
 import static com.intellij.platform.eel.provider.EelProviderUtil.getEelDescriptor;
 import static com.intellij.sh.ShBundle.message;
 
-public final class ShRunConfiguration extends LocatableConfigurationBase
+public final class ShRunConfiguration extends LocatableConfigurationBase<ShRunConfigurationOptions>
   implements RefactoringListenerProvider, RunConfigurationWithTargetFile {
-  private static final @NonNls String TAG_PREFIX = "INDEPENDENT_";
-  private static final @NonNls String SCRIPT_TEXT_TAG = "SCRIPT_TEXT";
-  private static final @NonNls String SCRIPT_PATH_TAG = "SCRIPT_PATH";
-  private static final @NonNls String SCRIPT_OPTIONS_TAG = "SCRIPT_OPTIONS";
-  private static final @NonNls String SCRIPT_WORKING_DIRECTORY_TAG = "SCRIPT_WORKING_DIRECTORY";
-  private static final @NonNls String INTERPRETER_PATH_TAG = "INTERPRETER_PATH";
-  private static final @NonNls String INTERPRETER_OPTIONS_TAG = "INTERPRETER_OPTIONS";
-  private static final @NonNls String EXECUTE_IN_TERMINAL_TAG = "EXECUTE_IN_TERMINAL";
-  private static final @NonNls String EXECUTE_SCRIPT_FILE_TAG = "EXECUTE_SCRIPT_FILE";
-  private static final @NonNls String SCRIPT_TEXT_SHELL_TAG = "SCRIPT_TEXT_SHELL";
-  private static final @NonNls String MARKDOWN_CODE_BLOCK_TAG = "MARKDOWN_CODE_BLOCK";
-
-  private String myScriptText = "";
-  private String myScriptTextShell = "";
-  private String myScriptPath = "";
-  private String myScriptOptions = "";
-  private String myInterpreterPath = "";
-  private String myInterpreterOptions = "";
-  private String myScriptWorkingDirectory = "";
-  private boolean myExecuteInTerminal = true;
-  private boolean myExecuteScriptFile = true;
-  private boolean myMarkdownCodeBlock = false;
-  private EnvironmentVariablesData myEnvData = EnvironmentVariablesData.DEFAULT;
-
   ShRunConfiguration(@NotNull Project project, @NotNull ConfigurationFactory factory, @NotNull String name) {
     super(project, factory, name);
+  }
+
+  @Override
+  protected @NotNull ShRunConfigurationOptions getOptions() {
+    return (ShRunConfigurationOptions)super.getOptions();
   }
 
   @Override
@@ -94,7 +75,7 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
   @Override
   public void onNewConfigurationCreated() {
     super.onNewConfigurationCreated();
-    if (!myInterpreterPath.isEmpty()) return;
+    if (!getInterpreterPath().isEmpty()) return;
     try {
       setInterpreterPath(EelNioBridgeServiceKt.asNioPath(ShShellDetection.getDefaultShellPathBlocking(getProject())).toString());
     }
@@ -112,8 +93,8 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
   @Override
   public void checkConfiguration() throws RuntimeConfigurationException {
     AsyncPathVerdictCache cache = AsyncPathVerdictCache.getInstance();
-    if (myExecuteScriptFile) {
-      Path scriptPath = toPathOrNull(myScriptPath);
+    if (isExecuteScriptFile()) {
+      Path scriptPath = toPathOrNull(getScriptPath());
       if (scriptPath == null) {
         throw new RuntimeConfigurationError(message("sh.run.script.not.found"));
       }
@@ -121,14 +102,14 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
       if (Boolean.FALSE.equals(script.getExists())) {
         throw new RuntimeConfigurationError(message("sh.run.script.not.found"));
       }
-      if (StringUtil.isNotEmpty(myInterpreterPath) || isInterpreterRequired()) {
+      if (StringUtil.isNotEmpty(getInterpreterPath()) || isInterpreterRequired()) {
         checkInterpreterConfiguration(computeEelDescriptor());
       }
     }
-    else if (StringUtil.isEmptyOrSpaces(myScriptText)) {
+    else if (StringUtil.isEmptyOrSpaces(getScriptText())) {
       throw new RuntimeConfigurationError(message("sh.run.command.not.specified"));
     }
-    Path workingDirectory = toPathOrNull(myScriptWorkingDirectory);
+    Path workingDirectory = toPathOrNull(getScriptWorkingDirectory());
     if (workingDirectory == null || Boolean.FALSE.equals(cache.getVerdict(workingDirectory).getExists())) {
       throw new RuntimeConfigurationError(message("sh.run.working.dir.not.found"));
     }
@@ -143,9 +124,9 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
       if (path == null) return;
     }
     else {
-      path = toPathOrNull(myInterpreterPath);
+      path = toPathOrNull(getInterpreterPath());
       if (path == null || !path.isAbsolute() || getEelDescriptor(path) != LocalEelDescriptor.INSTANCE) {
-        if (isTerminalShellPath(myInterpreterPath)) return;
+        if (isTerminalShellPath(getInterpreterPath())) return;
         throw new RuntimeConfigurationError(message("sh.run.interpreter.not.found"));
       }
     }
@@ -164,7 +145,7 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
    * It returns {@code false} for a script file that does not exist.
    */
   boolean isInterpreterRequired() {
-    Path scriptPath = myExecuteScriptFile ? toPathOrNull(myScriptPath) : null;
+    Path scriptPath = isExecuteScriptFile() ? toPathOrNull(getScriptPath()) : null;
     if (scriptPath == null) return false;
     PathVerdict script = AsyncPathVerdictCache.getInstance().getVerdict(scriptPath);
     return !Boolean.FALSE.equals(script.getExists()) && Boolean.FALSE.equals(script.getExecutable());
@@ -176,10 +157,11 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
    */
   @Override
   public @Nullable String suggestedName() {
-    if (myExecuteScriptFile) {
-      return myScriptPath.isBlank() ? null : PathUtil.getFileName(myScriptPath);
+    if (isExecuteScriptFile()) {
+      String scriptPath = getScriptPath();
+      return scriptPath.isBlank() ? null : PathUtil.getFileName(scriptPath);
     }
-    String command = notNullize(myScriptText).trim();
+    String command = getScriptText().trim();
     return command.isEmpty() ? null : command;
   }
 
@@ -190,7 +172,7 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
    */
   @Override
   public boolean isGeneratedName() {
-    return getOptions().isNameGenerated() && (suggestedName() != null || myScriptPath.isBlank());
+    return getOptions().isNameGenerated() && (suggestedName() != null || getScriptPath().isBlank());
   }
 
   /**
@@ -200,7 +182,7 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
    * The check uses this method only when the path is not an absolute path of the target environment.
    */
   private boolean isTerminalShellPath(@NotNull String path) {
-    if (!myExecuteInTerminal) return false;
+    if (!isExecuteInTerminal()) return false;
     if (isCommandName(path)) return true;
     if (!path.startsWith("/")) return false;
     Path hostPath = toPathOrNull(path);
@@ -217,9 +199,9 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
    * then of the project.
    */
   @NotNull EelDescriptor computeEelDescriptor() {
-    EelDescriptor eelDescriptor = nullizeIfLocal(toPathOrNull(myScriptWorkingDirectory));
+    EelDescriptor eelDescriptor = nullizeIfLocal(toPathOrNull(getScriptWorkingDirectory()));
     if (eelDescriptor == null) {
-      eelDescriptor = nullizeIfLocal(toPathOrNull(myInterpreterPath));
+      eelDescriptor = nullizeIfLocal(toPathOrNull(getInterpreterPath()));
     }
     return eelDescriptor != null ? eelDescriptor : getEelDescriptor(getProject());
   }
@@ -237,12 +219,13 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
    */
   @ApiStatus.Internal
   public @Nullable EelPath getInterpreterEelPath(@NotNull EelDescriptor target) {
-    Path hostPath = toPathOrNull(myInterpreterPath);
+    String interpreterPath = getInterpreterPath();
+    Path hostPath = toPathOrNull(interpreterPath);
     try {
       if (hostPath != null && hostPath.isAbsolute() && getEelDescriptor(hostPath).equals(target)) {
         return EelNioBridgeServiceKt.asEelPath(hostPath);
       }
-      return EelPath.parse(myInterpreterPath, target);
+      return EelPath.parse(interpreterPath, target);
     }
     catch (EelPathException e) {
       return null;
@@ -274,51 +257,16 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
     return new ShRunConfigurationProfileState(environment.getProject(), this);
   }
 
-  @Override
-  public void writeExternal(@NotNull Element element) {
-    super.writeExternal(element);
-    JDOMExternalizerUtil.writeField(element, SCRIPT_TEXT_TAG, myScriptText);
-    writePathWithMetadata(element, myScriptPath, SCRIPT_PATH_TAG);
-    JDOMExternalizerUtil.writeField(element, SCRIPT_OPTIONS_TAG, myScriptOptions);
-    writePathWithMetadata(element, myScriptWorkingDirectory, SCRIPT_WORKING_DIRECTORY_TAG);
-    writePathWithMetadata(element, myInterpreterPath, INTERPRETER_PATH_TAG);
-    JDOMExternalizerUtil.writeField(element, INTERPRETER_OPTIONS_TAG, myInterpreterOptions);
-    JDOMExternalizerUtil.writeField(element, EXECUTE_IN_TERMINAL_TAG, String.valueOf(myExecuteInTerminal));
-    JDOMExternalizerUtil.writeField(element, EXECUTE_SCRIPT_FILE_TAG, String.valueOf(myExecuteScriptFile));
-    if (!myScriptTextShell.isEmpty()) {
-      JDOMExternalizerUtil.writeField(element, SCRIPT_TEXT_SHELL_TAG, myScriptTextShell);
-    }
-    if (myMarkdownCodeBlock) {
-      JDOMExternalizerUtil.writeField(element, MARKDOWN_CODE_BLOCK_TAG, Boolean.TRUE.toString());
-    }
-    myEnvData.writeExternal(element);
-  }
-
-  @Override
-  public void readExternal(@NotNull Element element) throws InvalidDataException {
-    super.readExternal(element);
-    myScriptText = readStringTagValue(element, SCRIPT_TEXT_TAG);
-    myScriptTextShell = readStringTagValue(element, SCRIPT_TEXT_SHELL_TAG);
-    myScriptPath = readPathWithMetadata(element, SCRIPT_PATH_TAG);
-    myScriptOptions = readStringTagValue(element, SCRIPT_OPTIONS_TAG);
-    myScriptWorkingDirectory = readPathWithMetadata(element, SCRIPT_WORKING_DIRECTORY_TAG);
-    myInterpreterPath = readPathWithMetadata(element, INTERPRETER_PATH_TAG);
-    myInterpreterOptions = readStringTagValue(element, INTERPRETER_OPTIONS_TAG);
-    myExecuteInTerminal = Boolean.parseBoolean(JDOMExternalizerUtil.readField(element, EXECUTE_IN_TERMINAL_TAG, Boolean.TRUE.toString()));
-    myExecuteScriptFile = Boolean.parseBoolean(JDOMExternalizerUtil.readField(element, EXECUTE_SCRIPT_FILE_TAG, Boolean.TRUE.toString()));
-    myMarkdownCodeBlock = Boolean.parseBoolean(JDOMExternalizerUtil.readField(element, MARKDOWN_CODE_BLOCK_TAG));
-    myEnvData = EnvironmentVariablesData.readExternal(element);
-  }
-
   /**
    * Follows a rename or a move of the script file. The script file can be any file, such as a Python file with a shebang.
    * A working directory that is the directory of the script file follows the move too. Another working directory stays.
    */
   @Override
   public @Nullable RefactoringElementListener getRefactoringElementListener(PsiElement element) {
-    if (!myExecuteScriptFile) return null;
-    if (StringUtil.isEmpty(myScriptPath) || !(element instanceof PsiFile) ||
-        !FileUtil.pathsEqual(myScriptPath, getPathByElement(element))) return null;
+    if (!isExecuteScriptFile()) return null;
+    String scriptPath = getScriptPath();
+    if (StringUtil.isEmpty(scriptPath) || !(element instanceof PsiFile) ||
+        !FileUtil.pathsEqual(scriptPath, getPathByElement(element))) return null;
 
     return new RefactoringElementAdapter() {
       private @Nullable String myPreviousWorkingDirectory;
@@ -331,12 +279,13 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
         VirtualFile newFile = newElement instanceof PsiFile ? PsiUtilCore.getVirtualFile(newElement) : null;
         if (newFile == null) return;
         VirtualFile newDirectory = newFile.getParent();
-        String oldDirectory = PathUtil.getParentPath(FileUtil.toSystemIndependentName(myScriptPath));
-        if (newDirectory != null && FileUtil.pathsEqual(myScriptWorkingDirectory, oldDirectory) &&
-            !myScriptWorkingDirectory.equals(newDirectory.getPath())) {
-          myPreviousWorkingDirectory = myScriptWorkingDirectory;
+        String oldDirectory = PathUtil.getParentPath(FileUtil.toSystemIndependentName(getScriptPath()));
+        String workingDirectory = getScriptWorkingDirectory();
+        if (newDirectory != null && FileUtil.pathsEqual(workingDirectory, oldDirectory) &&
+            !workingDirectory.equals(newDirectory.getPath())) {
+          myPreviousWorkingDirectory = workingDirectory;
           setScriptWorkingDirectory(newDirectory.getPath());
-          myMovedWorkingDirectory = myScriptWorkingDirectory;
+          myMovedWorkingDirectory = getScriptWorkingDirectory();
         }
         setScriptPath(newFile.getPath());
       }
@@ -345,7 +294,7 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
       public void undoElementMovedOrRenamed(@NotNull PsiElement newElement, @NotNull String oldQualifiedName) {
         String restoredPath = newElement instanceof PsiFile ? getPathByElement(newElement) : null;
         if (restoredPath == null) return;
-        if (myPreviousWorkingDirectory != null && myScriptWorkingDirectory.equals(myMovedWorkingDirectory)) {
+        if (myPreviousWorkingDirectory != null && getScriptWorkingDirectory().equals(myMovedWorkingDirectory)) {
           setScriptWorkingDirectory(myPreviousWorkingDirectory);
         }
         setScriptPath(restoredPath);
@@ -359,28 +308,22 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
     return vfile.getPath();
   }
 
-  private static void writePathWithMetadata(@NotNull Element element, @NotNull String path, @NotNull String pathTag) {
-    String systemIndependentPath = FileUtil.toSystemIndependentName(path);
-    JDOMExternalizerUtil.writeField(element, TAG_PREFIX + pathTag, Boolean.toString(systemIndependentPath.equals(path)));
-    JDOMExternalizerUtil.writeField(element, pathTag, systemIndependentPath);
+  /** Restores the spelling of the user from the stored system-independent path and the independence mark. */
+  private static @NotNull String restorePath(@Nullable String path, boolean independent) {
+    String value = notNullize(path);
+    return independent ? value : toSystemDependentName(value);
   }
 
-  private static String readPathWithMetadata(@NotNull Element element, @NotNull String pathTag) {
-    return Boolean.parseBoolean(JDOMExternalizerUtil.readField(element, TAG_PREFIX + pathTag))
-           ? readStringTagValue(element, pathTag)
-           : toSystemDependentName(readStringTagValue(element, pathTag));
-  }
-
-  private static @NotNull String readStringTagValue(@NotNull Element element, @NotNull String tagName) {
-    return notNullize(JDOMExternalizerUtil.readField(element, tagName), "");
+  private static boolean isSystemIndependent(@NotNull String path) {
+    return FileUtil.toSystemIndependentName(path).equals(path);
   }
 
   public String getScriptText() {
-    return myScriptText;
+    return notNullize(getOptions().getScriptText());
   }
 
   public void setScriptText(String scriptText) {
-    myScriptText = scriptText;
+    getOptions().setScriptText(scriptText);
   }
 
   /**
@@ -388,11 +331,11 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
    * The run configuration editors do not show it. A Markdown code block sets it from its language.
    */
   public @NotNull String getScriptTextShell() {
-    return myScriptTextShell;
+    return notNullize(getOptions().getScriptTextShell());
   }
 
   public void setScriptTextShell(@NotNull String scriptTextShell) {
-    myScriptTextShell = scriptTextShell.trim();
+    getOptions().setScriptTextShell(scriptTextShell.trim());
   }
 
   /**
@@ -400,83 +343,107 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
    * The run of a code block reuses only such a configuration. The run configuration editors do not show it.
    */
   public boolean isMarkdownCodeBlock() {
-    return myMarkdownCodeBlock;
+    return getOptions().getMarkdownCodeBlock();
   }
 
   public void setMarkdownCodeBlock(boolean markdownCodeBlock) {
-    myMarkdownCodeBlock = markdownCodeBlock;
+    getOptions().setMarkdownCodeBlock(markdownCodeBlock);
   }
 
   public String getScriptPath() {
-    return myScriptPath;
+    return restorePath(getOptions().getScriptPath(), getOptions().getIndependentScriptPath());
   }
 
   public void setScriptPath(@NotNull String scriptPath) {
-    myScriptPath = scriptPath.trim();
+    String value = scriptPath.trim();
+    getOptions().setIndependentScriptPath(isSystemIndependent(value));
+    getOptions().setScriptPath(FileUtil.toSystemIndependentName(value));
   }
 
   public String getScriptOptions() {
-    return myScriptOptions;
+    return notNullize(getOptions().getScriptOptions());
   }
 
   public void setScriptOptions(@NotNull String scriptOptions) {
-    myScriptOptions = scriptOptions.trim();
+    getOptions().setScriptOptions(scriptOptions.trim());
   }
 
   public String getScriptWorkingDirectory() {
-    return myScriptWorkingDirectory;
+    return restorePath(getOptions().getScriptWorkingDirectory(), getOptions().getIndependentScriptWorkingDirectory());
   }
 
   public void setScriptWorkingDirectory(String scriptWorkingDirectory) {
-    myScriptWorkingDirectory = scriptWorkingDirectory.trim();
+    String value = scriptWorkingDirectory.trim();
+    getOptions().setIndependentScriptWorkingDirectory(isSystemIndependent(value));
+    getOptions().setScriptWorkingDirectory(FileUtil.toSystemIndependentName(value));
   }
 
   public boolean isExecuteInTerminal() {
-    return myExecuteInTerminal;
+    return getOptions().getExecuteInTerminal();
   }
 
   public void setExecuteInTerminal(boolean executeInTerminal) {
-    myExecuteInTerminal = executeInTerminal;
+    getOptions().setExecuteInTerminal(executeInTerminal);
   }
 
   /** A configuration that runs the inline script text instead of a file has no file of its own. */
   @Override
   public @Nullable VirtualFile getTargetFile() {
-    if (!myExecuteScriptFile || myScriptPath.isBlank()) {
+    String scriptPath = getScriptPath();
+    if (!isExecuteScriptFile() || scriptPath.isBlank()) {
       return null;
     }
-    return LocalFileSystem.getInstance().findFileByPath(FileUtil.toSystemIndependentName(myScriptPath));
+    return LocalFileSystem.getInstance().findFileByPath(FileUtil.toSystemIndependentName(scriptPath));
   }
 
   public boolean isExecuteScriptFile() {
-    return myExecuteScriptFile;
+    return getOptions().getExecuteScriptFile();
   }
 
   public void setExecuteScriptFile(boolean executeScriptFile) {
-    myExecuteScriptFile = executeScriptFile;
+    getOptions().setExecuteScriptFile(executeScriptFile);
   }
 
   public EnvironmentVariablesData getEnvData() {
-    return myEnvData;
+    ShEnvironmentVariablesOptions envs = getOptions().getEnvs();
+    Map<String, String> map = new LinkedHashMap<>();
+    for (ShEnvironmentVariable variable : envs.getEnvs()) {
+      String name = variable.getName();
+      String value = variable.getValue();
+      if (name != null && value != null) {
+        map.put(name, value);
+      }
+    }
+    return EnvironmentVariablesData.create(map, envs.getPassParentEnvs());
   }
 
   public void setEnvData(EnvironmentVariablesData envData) {
-    myEnvData = envData;
+    // a clone shares the nested state with its template, so replace the object instead of a mutation in place
+    ShEnvironmentVariablesOptions envs = new ShEnvironmentVariablesOptions();
+    envs.setPassParentEnvs(envData.isPassParentEnvs());
+    List<ShEnvironmentVariable> variables = new ArrayList<>();
+    for (Map.Entry<String, String> entry : envData.getEnvs().entrySet()) {
+      variables.add(new ShEnvironmentVariable(entry.getKey(), entry.getValue()));
+    }
+    envs.setEnvs(variables);
+    getOptions().setEnvs(envs);
   }
 
   public String getInterpreterPath() {
-    return myInterpreterPath;
+    return restorePath(getOptions().getInterpreterPath(), getOptions().getIndependentInterpreterPath());
   }
 
   public void setInterpreterPath(@NotNull String interpreterPath) {
-    myInterpreterPath = interpreterPath.trim();
+    String value = interpreterPath.trim();
+    getOptions().setIndependentInterpreterPath(isSystemIndependent(value));
+    getOptions().setInterpreterPath(FileUtil.toSystemIndependentName(value));
   }
 
   public String getInterpreterOptions() {
-    return myInterpreterOptions;
+    return notNullize(getOptions().getInterpreterOptions());
   }
 
   public void setInterpreterOptions(@NotNull String interpreterOptions) {
-    myInterpreterOptions = interpreterOptions.trim();
+    getOptions().setInterpreterOptions(interpreterOptions.trim());
   }
 }

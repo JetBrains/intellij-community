@@ -5,6 +5,7 @@ import com.intellij.execution.configurations.ConfigurationTypeUtil;
 import com.intellij.execution.configurations.RunConfiguration;
 import com.intellij.execution.configurations.SimpleConfigurationType;
 import com.intellij.icons.AllIcons;
+import com.intellij.openapi.components.BaseState;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NotNullLazyValue;
 import com.intellij.platform.eel.provider.EelNioBridgeServiceKt;
@@ -40,6 +41,11 @@ public final class ShConfigurationType extends SimpleConfigurationType {
 
   public static ShConfigurationType getInstance() {
     return ConfigurationTypeUtil.findConfigurationType(ShConfigurationType.class);
+  }
+
+  @Override
+  public @NotNull Class<? extends BaseState> getOptionsClass() {
+    return ShRunConfigurationOptions.class;
   }
 
   @Override
