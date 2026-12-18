@@ -864,6 +864,33 @@ internal class DistBuildSections private constructor(
         result
       }
     }
+
+    internal fun create(
+      pendingSections: Map<String, PendingDevSection>,
+      verdicts: DistToolVerdicts,
+      descriptorPlans: List<PluginDescriptorPlan>,
+      residueClasses: Map<String, DescriptorResidueClasses>,
+      crossHalfDescriptorPackages: CrossHalfDescriptorPackages,
+      index: DistBazelIndex,
+      half: DistHalf,
+    ): DistBuildSections {
+      return DistBuildSections(
+        contentModuleJarCalls = emptyMap(),
+        pendingSections = pendingSections,
+        sectionLoadStatements = TreeMap(),
+        verdicts = verdicts,
+        descriptorPlans = descriptorPlans,
+        residueClasses = residueClasses,
+        crossHalfDescriptorPackages = crossHalfDescriptorPackages,
+        platformJars = DistPlatformJars(emptyList(), emptyList(), emptyList(), emptyList(), emptyList()),
+        pluginRequests = emptyList(),
+        index = index,
+        half = half,
+        halfStatements = DistHalfSectionStatements(),
+        frontendRootDescriptorJars = emptyList(),
+        verifyPlanUnits = false,
+      )
+    }
   }
 }
 
