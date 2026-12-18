@@ -56,7 +56,11 @@ class TerminalWorkspaceOptionsProviderImpl(private val workspace: Workspace) : T
     get() = storage.state.startingDirectory.nullize(nullizeSpaces = true)?.let { NioFiles.toPath(it) }
 
   override suspend fun getShellCommandLine(): String? {
-    val shellCommandLine = if (isLocal(startingDirectory ?: getDefaultStartingDirectory())) {
+    return getShellCommandLine((startingDirectory ?: getDefaultStartingDirectory()).getEelDescriptor())
+  }
+
+  override fun getShellCommandLine(eelDescriptor: EelDescriptor): String? {
+    val shellCommandLine = if (eelDescriptor == LocalEelDescriptor) {
       TerminalLocalOptions.getInstance().shellPath
     }
     else {

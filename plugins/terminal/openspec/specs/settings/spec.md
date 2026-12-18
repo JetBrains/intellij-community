@@ -44,7 +44,8 @@ command line can start a process. The issue is https://youtrack.jetbrains.com/is
 - **The environment of the start options** is the Eel of the Start directory, else of its default value.
 - **The shell command line** is `TerminalWorkspaceOptionsProvider.getShellCommandLine`. For a local environment,
   `TerminalLocalOptions` of the application stores it, so each workspace on a computer has the same value. For another
-  environment, the workspace stores it.
+  environment, the workspace stores it. The internal `getShellCommandLine(eelDescriptor)` gives the value of an
+  environment without the Start directory.
 - **The store of a workspace** is the store of its host project. A usual project keeps it in its `.idea/workspace.xml`.
   A JetBrains Light workspace keeps it in a folder of the IDE configuration.
 - **The default project** is the project of File | New Projects Setup | Settings for New Projects.

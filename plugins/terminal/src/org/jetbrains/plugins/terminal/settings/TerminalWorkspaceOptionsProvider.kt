@@ -8,6 +8,7 @@ import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.workspace.Workspace
 import com.intellij.openapi.workspace.workspace
+import com.intellij.platform.eel.EelDescriptor
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresReadLockAbsence
 import org.jetbrains.annotations.ApiStatus
@@ -27,6 +28,14 @@ interface TerminalWorkspaceOptionsProvider {
 
   /** The shell command line that the user set, or `null` when it is default ([getDefaultShellCommandLine]) */
   suspend fun getShellCommandLine(): String?
+
+  /**
+   * Returns the shell command line that the user set for a Start directory in [eelDescriptor], or `null` when it is default.
+   * Note, that returned command line require additional validation, because it may be incorrect
+   * in the environment of the  requested [eelDescriptor].
+   */
+  @ApiStatus.Internal
+  fun getShellCommandLine(eelDescriptor: EelDescriptor): String?
 
   /**
    * Sets the Start directory and the shell command line. `null` sets the default value.

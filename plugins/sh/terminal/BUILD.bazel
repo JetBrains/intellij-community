@@ -40,6 +40,8 @@ jvm_library(
         "//platform/core-ui",
         "//plugins/sh/core",
         "//platform/core-api:core",
+        "//platform/eel",
+        "//platform/eel-provider",
     ],
 )
 ### auto-generated section `build intellij.sh.terminal` end

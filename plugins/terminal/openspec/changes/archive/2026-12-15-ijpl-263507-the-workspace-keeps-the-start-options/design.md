@@ -146,6 +146,6 @@ detected its default value this way. See
 - A slow customizer of the default value now delays each new tab. The KDoc of `TerminalWorkingDirectoryCustomizer` asks
   for a fast answer.
 - A Java caller of a suspend function of the interface needs `runBlockingMaybeCancellable` on a background thread.
-- The Shell Script plugin reads the shell command line with `runBlockingMaybeCancellable`, also on the EDT. There the
-  call logs an error and blocks the UI while the plugins and the Eel answer. Before, it waited on the cached default
-  Start directory, with no error.
+- The Shell Script plugin asks for the shell command line in a read action, where no customizer can run. So it reads the
+  value of the environment of its project with the internal `getShellCommandLine(eelDescriptor)`. A local project takes
+  the local value, also when the Start directory is in another environment.

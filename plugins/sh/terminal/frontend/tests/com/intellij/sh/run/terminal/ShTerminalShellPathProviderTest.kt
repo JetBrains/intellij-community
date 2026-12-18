@@ -1,8 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.sh.run.terminal
 
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.sh.run.ShDefaultShellPathProvider
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
@@ -65,11 +67,24 @@ internal class ShTerminalShellPathProviderTest {
     assertExecutable("C:\\Program Files\\Git\\bin\\bash.exe", "C:\\Program")
   }
 
+  /** The producer of the run configurations asks for the default shell in a read action. */
+  @Test
+  fun `in a read action, the provider gives the shell without the default Start directory`(): Unit = timeoutRunBlocking {
+    terminalOptions.updateStartOptions(null, "/bin/bash")
+
+    val shell = readAction { provider().defaultShell }
+
+    assertEquals("/bin/bash", shell)
+  }
+
   private fun assertExecutable(shellPath: String, expected: String) {
     runBlockingMaybeCancellable { terminalOptions.updateStartOptions(terminalOptions.startingDirectory, shellPath) }
+    assertEquals(expected, provider().defaultShellExecutable)
+  }
+
+  private fun provider(): ShDefaultShellPathProvider {
     val provider = project.getService(ShDefaultShellPathProvider::class.java)
     assertNotNull(provider, "The Shell Script plugin registers the provider of the terminal shell")
-
-    assertEquals(expected, provider.defaultShellExecutable)
+    return provider
   }
 }

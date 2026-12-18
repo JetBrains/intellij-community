@@ -3,6 +3,7 @@ package com.intellij.sh.run.terminal;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.util.io.NioFiles;
+import com.intellij.platform.eel.provider.EelProviderUtil;
 import com.intellij.sh.run.ShDefaultShellPathProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -13,8 +14,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import static com.intellij.openapi.progress.CoroutinesKt.runBlockingMaybeCancellable;
-
 final class ShTerminalShellPathProvider implements ShDefaultShellPathProvider {
   private final Project myProject;
 
@@ -22,10 +21,14 @@ final class ShTerminalShellPathProvider implements ShDefaultShellPathProvider {
     myProject = project;
   }
 
+  /**
+   * The shell command line of the terminal for the environment of the project. It needs no Start directory, so a caller can
+   * ask in a read action, as a run configuration producer does.
+   */
   @Override
   public @NotNull String getDefaultShell() {
     TerminalWorkspaceOptionsProvider options = TerminalWorkspaceOptionsProvider.getInstance(myProject);
-    String shellPath = runBlockingMaybeCancellable((scope, continuation) -> options.getShellCommandLine(continuation));
+    String shellPath = options.getShellCommandLine(EelProviderUtil.getEelDescriptor(myProject));
     if (shellPath != null) {
       return shellPath;
     }
