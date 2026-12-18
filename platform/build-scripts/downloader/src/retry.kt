@@ -13,7 +13,7 @@ import kotlin.random.asJavaRandom
 /**
  * Runs [action] up to [attempts] times, and sleeps on the calling thread between two attempts.
  *
- * The delay grows by [backOffFactor] after every failure, up to [backOffLimitMs], with a jitter of [backOffJitter].
+ * The delay grows by [backOffFactor] after every failure, up to [backOffLimitMs]. The [backOffJitter] randomizes each delay.
  * The last failure is thrown with the other failures suppressed. An [IExceptionWithRetryPolicy] that forbids a retry,
  * or a `false` from [isRetryAllowed], stops the retries at once.
  */
@@ -21,12 +21,16 @@ fun <T> retryWithExponentialBackOff(
   attempts: Int = 5,
   initialDelayMs: Long = TimeUnit.SECONDS.toMillis(5),
   backOffLimitMs: Long = TimeUnit.MINUTES.toMillis(3),
-  backOffFactor: Int = 2, backOffJitter: Double = 0.1,
+  backOffFactor: Int = 2, backOffJitter: BackOffJitter = BackOffJitter.Gaussian(0.1),
   onException: (attempt: Int, e: Exception) -> Unit = { attempt, e -> defaultExceptionConsumer(attempt, e) },
   isRetryAllowed: (e: Exception) -> Boolean = { true },
   action: (attempt: Int) -> T
 ): T {
-  var effectiveDelay = initialDelayMs
+  var baseDelay = initialDelayMs
+  var effectiveDelay = when (backOffJitter) {
+    is BackOffJitter.Gaussian -> initialDelayMs
+    BackOffJitter.Full -> fullJitterDelay(baseDelay)
+  }
   val exceptions = mutableListOf<Exception>()
   for (attempt in 1..attempts) try {
     if (Thread.currentThread().isInterrupted) throw InterruptedException("The retry was interrupted")
@@ -60,13 +64,20 @@ fun <T> retryWithExponentialBackOff(
     if (effectiveDelay > 0) {
       Thread.sleep(effectiveDelay)
     }
-    effectiveDelay = nextDelay(
-      previousDelay = effectiveDelay,
-      backOffLimitMs = backOffLimitMs,
-      backOffFactor = backOffFactor,
-      backOffJitter = backOffJitter,
-      exceptions = exceptions
-    )
+    effectiveDelay = when (backOffJitter) {
+      is BackOffJitter.Gaussian -> nextDelay(
+        previousDelay = effectiveDelay,
+        backOffLimitMs = backOffLimitMs,
+        backOffFactor = backOffFactor,
+        backOffJitter = backOffJitter.ratio,
+        exceptions = exceptions
+      )
+      BackOffJitter.Full -> {
+        baseDelay = if (backOffFactor > 0 && baseDelay > backOffLimitMs / backOffFactor) backOffLimitMs
+        else min(baseDelay * backOffFactor, backOffLimitMs)
+        fullJitterDelay(baseDelay)
+      }
+    }
   }
   error("Should never be reached")
 }
@@ -95,6 +106,24 @@ private fun nextDelay(
     }
   }
   return nextDelay
+}
+
+private fun fullJitterDelay(baseDelay: Long): Long = if (baseDelay > 0) Random.nextLong(baseDelay) else 0
+
+/** Selects how [retryWithExponentialBackOff] randomizes the delay between two attempts. */
+sealed interface BackOffJitter {
+  /**
+   * Adds a Gaussian noise to each delay after the first one. The standard deviation is [ratio] times the previous delay.
+   * A delay above `backOffLimitMs` stops the retries.
+   */
+  class Gaussian(@JvmField val ratio: Double) : BackOffJitter
+
+  /**
+   * Picks each delay uniformly from zero to the base delay, also the first one.
+   * The base delay starts at `initialDelayMs`, grows by `backOffFactor`, and stays at `backOffLimitMs` after it reaches it.
+   * Use it when many callers can fail at the same time, so that their retries spread out.
+   */
+  data object Full : BackOffJitter
 }
 
 interface IExceptionWithRetryPolicy{
