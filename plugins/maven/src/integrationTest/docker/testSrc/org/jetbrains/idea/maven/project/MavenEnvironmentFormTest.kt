@@ -60,6 +60,7 @@ class MavenEnvironmentFormTest {
     configurable: MavenGeneralPanel,
     checker: (TextFieldWithHistory?) -> Unit,
   ) {
+    configurable.createComponent()
     val form = getValue(MavenEnvironmentForm::class.java, configurable, "mavenPathsForm")
     val ui = getValue(Any::class.java, form, "ui")
     val mavenHomeField = getValue(TextFieldWithHistory::class.java, ui, "mavenHomeField")
