@@ -502,7 +502,7 @@ public abstract class LogConsoleBase extends AdditionalTabComponent implements L
           }
         }
       };
-      process.addProcessListener(stopListener);
+      process.addProcessListener(stopListener, this);
     }
   }
 
