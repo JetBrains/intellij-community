@@ -30,6 +30,7 @@ import com.intellij.openapi.vfs.newvfs.persistent.namecache.MRUFileNameCache;
 import com.intellij.openapi.vfs.newvfs.persistent.namecache.SLRUFileNameCache;
 import com.intellij.openapi.vfs.newvfs.persistent.recovery.VFSInitializationResult;
 import com.intellij.platform.util.io.storages.appendonlylog.InvalidRecordIdException;
+import com.intellij.platform.util.io.storages.mmapped.MMappedFileStorageFactory;
 import com.intellij.serviceContainer.AlreadyDisposedException;
 import com.intellij.util.BitUtil;
 import com.intellij.util.ExceptionUtil;
@@ -209,6 +210,13 @@ public final class FSRecordsImpl implements Closeable {
 
   public static FSRecordsImpl connect(@NotNull Path storagesDirectoryPath,
                                       @NotNull ErrorHandler errorHandler) throws UncheckedIOException {
+    return connect(storagesDirectoryPath, errorHandler, MMappedFileStorageFactory.withDefaults());
+  }
+
+  /// @param mmappedStorageDefaults the base [MMappedFileStorageFactory] for all the VFS storages, e.g., to configure their page region allocator
+  public static FSRecordsImpl connect(@NotNull Path storagesDirectoryPath,
+                                      @NotNull ErrorHandler errorHandler,
+                                      @NotNull MMappedFileStorageFactory mmappedStorageDefaults) throws UncheckedIOException {
     if (IOUtil.isSharedCachesEnabled()) {
       //TODO RC: this has very little sense now: mmapped storages always use native byte order, regardless of this property
       IOUtil.OVERRIDE_BYTE_BUFFERS_USE_NATIVE_BYTE_ORDER_PROP.set(false);
@@ -217,7 +225,8 @@ public final class FSRecordsImpl implements Closeable {
       int currentVersion = currentImplementationVersion();
       VFSInitializationResult initializationResult = PersistentFSConnector.connect(
         storagesDirectoryPath,
-        currentVersion
+        currentVersion,
+        mmappedStorageDefaults
       );
 
       PersistentFSConnection connection = initializationResult.connection;

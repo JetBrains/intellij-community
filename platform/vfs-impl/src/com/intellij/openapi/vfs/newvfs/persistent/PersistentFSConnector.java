@@ -8,6 +8,7 @@ import com.intellij.openapi.vfs.newvfs.persistent.recovery.NotClosedProperlyReco
 import com.intellij.openapi.vfs.newvfs.persistent.recovery.VFSInitializationResult;
 import com.intellij.openapi.vfs.newvfs.persistent.recovery.VFSRecoverer;
 import com.intellij.platform.productMode.ProductMode;
+import com.intellij.platform.util.io.storages.mmapped.MMappedFileStorageFactory;
 import com.intellij.util.ExceptionUtil;
 import com.intellij.util.SystemProperties;
 import com.intellij.util.io.CorruptedException;
@@ -55,13 +56,21 @@ public final class PersistentFSConnector {
 
   public static @NotNull VFSInitializationResult connect(@NotNull Path cachesDir,
                                                          int version) {
-    return init(cachesDir, version);
+    return connect(cachesDir, version, MMappedFileStorageFactory.withDefaults());
+  }
+
+  /// @param mmappedStorageDefaults the base [MMappedFileStorageFactory] for all the VFS storages, e.g., to configure their page region allocator
+  public static @NotNull VFSInitializationResult connect(@NotNull Path cachesDir,
+                                                         int version,
+                                                         @NotNull MMappedFileStorageFactory mmappedStorageDefaults) {
+    return init(cachesDir, version, mmappedStorageDefaults);
   }
 
   //=== internals:
 
   private static @NotNull VFSInitializationResult init(@NotNull Path cachesDir,
-                                                       int expectedVersion) {
+                                                       int expectedVersion,
+                                                       @NotNull MMappedFileStorageFactory mmappedStorageDefaults) {
     List<Throwable> attemptsFailures = new ArrayList<>();
     long initializationStartedNs = System.nanoTime();
     for (int attempt = 0; attempt < MAX_INITIALIZATION_ATTEMPTS; attempt++) {
@@ -69,7 +78,8 @@ public final class PersistentFSConnector {
         PersistentFSConnection connection = tryInit(
           cachesDir,
           expectedVersion,
-          recoverers()
+          recoverers(),
+          mmappedStorageDefaults
         );
         //heuristics: just created VFS contains only 1 record (=super-root):
         boolean justCreated = connection.records().recordsCount() == 1
@@ -121,6 +131,14 @@ public final class PersistentFSConnector {
   public static @NotNull PersistentFSConnection tryInit(@NotNull Path cachesDir,
                                                         int currentImplVersion,
                                                         @NotNull List<VFSRecoverer> recoverers) throws IOException {
+    return tryInit(cachesDir, currentImplVersion, recoverers, MMappedFileStorageFactory.withDefaults());
+  }
+
+  @VisibleForTesting
+  public static @NotNull PersistentFSConnection tryInit(@NotNull Path cachesDir,
+                                                        int currentImplVersion,
+                                                        @NotNull List<VFSRecoverer> recoverers,
+                                                        @NotNull MMappedFileStorageFactory mmappedStorageDefaults) throws IOException {
     //RC: Mental model behind VFS initialization:
     //   VFS consists of few different storages: records, attributes, content... Each storage has its own on-disk
     //   data format. Each storage also has a writeable header field .version, which is (must be) 0 by default.
@@ -168,7 +186,7 @@ public final class PersistentFSConnector {
     VFSAsyncTaskExecutor asyncExecutor = PersistentFsConnectorHelper.INSTANCE.executor();
 
     PersistentFSPaths persistentFSPaths = new PersistentFSPaths(cachesDir);
-    PersistentFSLoader vfsLoader = new PersistentFSLoader(persistentFSPaths, asyncExecutor);
+    PersistentFSLoader vfsLoader = new PersistentFSLoader(persistentFSPaths, asyncExecutor, mmappedStorageDefaults);
     try {
       vfsLoader.failIfCorruptionMarkerPresent();
 

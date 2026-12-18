@@ -3,10 +3,10 @@ package com.intellij.platform.util.io.storages.enumerator;
 
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.IntRef;
-import com.intellij.platform.util.io.storages.StorageFactory;
 import com.intellij.platform.util.io.storages.appendonlylog.AppendOnlyLog;
 import com.intellij.platform.util.io.storages.appendonlylog.AppendOnlyLogFactory;
 import com.intellij.platform.util.io.storages.intmultimaps.Int2IntMultimap;
+import com.intellij.platform.util.io.storages.mmapped.MMappedFileStorageFactory;
 import com.intellij.util.io.CleanableStorage;
 import com.intellij.util.io.DurableDataEnumerator;
 import com.intellij.util.io.ScannableDataEnumeratorEx;
@@ -82,7 +82,7 @@ public final class DurableStringEnumerator implements DurableDataEnumerator<Stri
     this.valueHashToIdFuture = valueHashToIdFuture;
   }
 
-  private static final StorageFactory<? extends AppendOnlyLog> VALUES_LOG_FACTORY = AppendOnlyLogFactory
+  private static final AppendOnlyLogFactory VALUES_LOG_FACTORY = AppendOnlyLogFactory
     .withDefaults()
     .pageSize(PAGE_SIZE)
     .failIfDataFormatVersionNotMatch(DATA_FORMAT_VERSION)
@@ -90,7 +90,13 @@ public final class DurableStringEnumerator implements DurableDataEnumerator<Stri
     .cleanIfFileIncompatible();
 
   public static @NotNull DurableStringEnumerator open(@NotNull Path storagePath) throws IOException {
-    return VALUES_LOG_FACTORY.wrapStorageSafely(
+    return open(storagePath, MMappedFileStorageFactory.withDefaults());
+  }
+
+  /// @param mmappedStorageDefaults the base [MMappedFileStorageFactory] for the underlying values log, see [AppendOnlyLogFactory#mmappedStorageDefaults]
+  public static @NotNull DurableStringEnumerator open(@NotNull Path storagePath,
+                                                      @NotNull MMappedFileStorageFactory mmappedStorageDefaults) throws IOException {
+    return VALUES_LOG_FACTORY.mmappedStorageDefaults(mmappedStorageDefaults).wrapStorageSafely(
       storagePath,
       valuesLog -> new DurableStringEnumerator(
         valuesLog,
@@ -107,7 +113,16 @@ public final class DurableStringEnumerator implements DurableDataEnumerator<Stri
     @NotNull Path storagePath,
     @NotNull AsyncExecutor executor
   ) throws IOException {
-    return VALUES_LOG_FACTORY.wrapStorageSafely(
+    return openAsync(storagePath, executor, MMappedFileStorageFactory.withDefaults());
+  }
+
+  /// @param mmappedStorageDefaults the base [MMappedFileStorageFactory] for the underlying values log, see [AppendOnlyLogFactory#mmappedStorageDefaults]
+  public static @NotNull DurableStringEnumerator openAsync(
+    @NotNull Path storagePath,
+    @NotNull AsyncExecutor executor,
+    @NotNull MMappedFileStorageFactory mmappedStorageDefaults
+  ) throws IOException {
+    return VALUES_LOG_FACTORY.mmappedStorageDefaults(mmappedStorageDefaults).wrapStorageSafely(
       storagePath,
       valuesLog -> {
         return new DurableStringEnumerator(

@@ -118,6 +118,12 @@ public final class PersistentFSLoader {
 
   private final VFSAsyncTaskExecutor executorService;
 
+  /**
+   * Base {@link MMappedFileStorageFactory} for all the VFS storages: each storage starts with that defaults, and overrides the
+   * params it needs
+   */
+  private final @NotNull MMappedFileStorageFactory mmappedStorageDefaults;
+
   public final @NotNull Path namesFile;
   public final @NotNull Path attributesFile;
   public final @NotNull Path contentsFile;
@@ -153,7 +159,8 @@ public final class PersistentFSLoader {
   private boolean invalidateContentIds;
 
   PersistentFSLoader(@NotNull PersistentFSPaths persistentFSPaths,
-                     @NotNull VFSAsyncTaskExecutor pool) {
+                     @NotNull VFSAsyncTaskExecutor pool,
+                     @NotNull MMappedFileStorageFactory mmappedStorageDefaults) {
     recordsFile = persistentFSPaths.storagePath("records");
     namesFile = persistentFSPaths.storagePath("names");
     attributesFile = persistentFSPaths.storagePath("attributes");
@@ -164,6 +171,7 @@ public final class PersistentFSLoader {
 
     vfsPaths = persistentFSPaths;
     this.executorService = pool;
+    this.mmappedStorageDefaults = mmappedStorageDefaults;
   }
 
   public void failIfCorruptionMarkerPresent() throws IOException {
@@ -513,7 +521,7 @@ public final class PersistentFSLoader {
 
     LOG.info("VFS uses streamlined attributes storage (over mmapped file)");
     int pageSize = 1 << 24;//16Mb
-    StreamlinedBlobStorage blobStorage = MMappedFileStorageFactory.withDefaults()
+    StreamlinedBlobStorage blobStorage = mmappedStorageDefaults
       .pageSize(pageSize)
       //mmapped and !mmapped storages have the same binary layout, so mmapped storage could inherit all the
       // data from non-mmapped -- the only 'migration' needed is to page-align the file:
@@ -527,7 +535,7 @@ public final class PersistentFSLoader {
 
   private @NotNull ScannableDataEnumeratorEx<String> createFileNamesEnumerator(@NotNull Path namesFile) throws IOException {
     LOG.info("VFS uses names enumerator over mmapped file");
-    return DurableStringEnumerator.openAsync(namesFile, executorService::async);
+    return DurableStringEnumerator.openAsync(namesFile, executorService::async, mmappedStorageDefaults);
   }
 
   public @NotNull VFSContentStorage createContentStorage(@NotNull Path contentsFile) throws IOException {
@@ -547,11 +555,15 @@ public final class PersistentFSLoader {
       default -> new CompressingAlgo.NoCompressionAlgo();
     };
     LOG.info("VFS uses content storage over memory-mapped file, with compression algo: " + compressionAlgo);
-    return new VFSContentStorageOverMMappedFile(contentsFile, pageSize, compressionAlgo);
+    return new VFSContentStorageOverMMappedFile(contentsFile, pageSize, compressionAlgo, mmappedStorageDefaults);
   }
 
   public @NotNull PersistentFSRecordsStorage createRecordsStorage(@NotNull Path recordsFile) throws IOException {
-    StorageFactory<PersistentFSRecordsStorage> recordsStorageFactory = PersistentFSRecordsStorageFactory.storageImplementation();
+    PersistentFSRecordsStorageFactory recordsStorageFactory = PersistentFSRecordsStorageFactory.storageImplementation();
+    if (recordsStorageFactory instanceof PersistentFSRecordsStorageFactory.OverMMappedFile overMMappedFile) {
+      //other implementations don't use mmapped files
+      recordsStorageFactory = overMMappedFile.mmappedStorageDefaults(mmappedStorageDefaults);
+    }
     LOG.info("VFS uses " + recordsStorageFactory + " storage for main file records table");
     return recordsStorageFactory.open(recordsFile);
   }
