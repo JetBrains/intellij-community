@@ -23,15 +23,20 @@ internal fun installArrowKeysFocusTraversal(container: Container, policy: FocusT
 }
 
 internal fun installItemsFocusTraversal(container: Container, items: () -> List<Component>, wrapTarget: () -> Component? = { null }) {
-  installArrowKeysFocusTraversal(container, object : ComponentsListFocusTraversalPolicy(true) {
-    override fun getOrderedComponents(): List<Component> = items()
+  installArrowKeysFocusTraversal(container, ItemsFocusTraversalPolicy(items, wrapTarget))
+}
 
-    override fun getComponentAfter(aContainer: Container, aComponent: Component): Component? =
-      super.getComponentAfter(aContainer, aComponent) ?: wrapTarget() ?: getFirstComponent(aContainer)
+private class ItemsFocusTraversalPolicy(
+  private val items: () -> List<Component>,
+  private val wrapTarget: () -> Component?,
+) : ComponentsListFocusTraversalPolicy(true) {
+  override fun getOrderedComponents(): List<Component> = items()
 
-    override fun getComponentBefore(aContainer: Container, aComponent: Component): Component? =
-      super.getComponentBefore(aContainer, aComponent) ?: wrapTarget() ?: getLastComponent(aContainer)
+  override fun getComponentAfter(aContainer: Container, aComponent: Component): Component? =
+    super.getComponentAfter(aContainer, aComponent) ?: wrapTarget() ?: getFirstComponent(aContainer)
 
-    override fun getDefaultComponent(aContainer: Container): Component? = null
-  })
+  override fun getComponentBefore(aContainer: Container, aComponent: Component): Component? =
+    super.getComponentBefore(aContainer, aComponent) ?: wrapTarget() ?: getLastComponent(aContainer)
+
+  override fun getDefaultComponent(aContainer: Container): Component? = null
 }

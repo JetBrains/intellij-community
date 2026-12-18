@@ -301,7 +301,7 @@ internal val COMMON_FRAME_CLASS_NAMES: List<String> = listOf(
     "IdeFrameDecorator", "IdeFrameDecorator\$Companion", "IdeGlassPaneImplKt", "IdeRootPaneBorderHelper",
     "ProjectFrameCustomHeaderHelper", "ToolbarCreator", "ProjectFrameCustomHeaderHelperKt", "ToolbarHolder", "FrameHeaderHelper",
     "FrameHeaderHelper\$Decorated", "ProjectFrameHelperKt", "DialogBackgroundImageProviderBase",
-    "DialogBackgroundImageProviderBase\$Companion", "IdeFrameDecoratorKt",
+    "DialogBackgroundImageProviderBase\$Companion", "IdeFrameDecoratorKt", "IdePartsFocusTraversalKt", "ItemsFocusTraversalPolicy",
   ),
   classNames(
     "com.intellij.ide.ui.newItemPopup.",
@@ -487,8 +487,7 @@ internal val COMMON_FRAME_CLASS_NAMES: List<String> = listOf(
   classNames(
     "com.intellij.openapi.wm.impl.headertoolbar.",
     "MainToolbar", "MainToolbarFlavor", "ToolbarWidthCalculationEvent", "MainToolbarFocusSupport", "ToolbarWidthCalculationListener",
-    "DefaultMainToolbarFlavor", "MainToolbarFocusSupport\$MainToolbarFocusTraversalPolicy", "MainToolbarFocusSupportKt", "MainToolbarKt",
-    "GroupInfo",
+    "DefaultMainToolbarFlavor", "MainToolbarFocusSupportKt", "MainToolbarKt", "GroupInfo",
   ),
   classNames(
     "com.intellij.ide.ui.customization.",
@@ -508,7 +507,7 @@ internal val COMMON_FRAME_CLASS_NAMES: List<String> = listOf(
     "IdeStatusBarImpl", "IdeStatusBarImpl\$Companion", "Position", "IdeStatusBarImpl\$WidgetEffect", "InfoAndProgressPanel",
     "WidgetRegistry", "ChildStatusBarManager", "WidgetEffectRenderer", "WidgetBean", "WidgetEffectRenderer\$Companion",
     "IdeStatusBarImpl\$WidgetSorter", "StatusBarPanel", "IdeStatusBarImpl\$WidgetDragHelper", "IdeStatusBarImpl\$WidgetDropPlaceholder",
-    "StatusBarUI", "TextPanel", "TextPanel\$Companion", "IdeStatusBarImpl\$StatusBarFocusTraversalPolicy",
+    "StatusBarUI", "TextPanel", "TextPanel\$Companion",
   ),
   classNames(
     "com.intellij.openapi.wm.impl.status.widget.",

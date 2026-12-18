@@ -796,7 +796,6 @@ com.intellij.openapi.wm.impl.status.IdeStatusBarImpl$WidgetDropPlaceholder
 com.intellij.openapi.wm.impl.status.StatusBarUI
 com.intellij.openapi.wm.impl.status.TextPanel
 com.intellij.openapi.wm.impl.status.TextPanel$Companion
-com.intellij.openapi.wm.impl.status.IdeStatusBarImpl$StatusBarFocusTraversalPolicy
 com.intellij.openapi.wm.impl.status.widget.StatusBarWidgetSettings
 com.intellij.openapi.components.SerializablePersistentStateComponent
 com.intellij.openapi.wm.impl.status.widget.StatusBarWidgetSettings$Companion
