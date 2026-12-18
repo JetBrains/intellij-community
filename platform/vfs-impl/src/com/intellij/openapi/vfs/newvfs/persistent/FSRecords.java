@@ -62,7 +62,7 @@ public final class FSRecords {
    *
    * @see FileRegionAllocatorFactory
    */
-  private static final boolean SKIP_FILE_REGION_ZEROING = getBooleanProperty("vfs.storages.skip-file-region-zeroing", false);
+  private static final boolean SKIP_FILE_REGION_ZEROING = getBooleanProperty("vfs.storages.skip-file-region-zeroing", true);
 
 
   /**
