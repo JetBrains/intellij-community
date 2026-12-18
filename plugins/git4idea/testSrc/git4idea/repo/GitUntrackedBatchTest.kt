@@ -48,11 +48,11 @@ internal class GitUntrackedBatchTest {
     val sibling = VcsUtil.getFilePath(projectNioRoot.resolve("Build/other.txt"), false)
     val directory = VcsUtil.getFilePath(projectNioRoot.resolve("Build"), true)
     val requested = listOf(child, sibling)
-    val conflict = GitUntrackedRefresh(untracked = setOf(child), ignored = setOf(directory))
+    val conflict = GitUntrackedRefreshResult(untracked = setOf(child), ignored = setOf(directory))
     assertThat(conflict.isConsistentWith(requested, caseSensitive = false)).isFalse()
     assertThat(conflict.isConsistentWith(requested, caseSensitive = true)).isTrue()
 
-    val ignoredOnly = GitUntrackedRefresh(ignored = setOf(directory))
+    val ignoredOnly = GitUntrackedRefreshResult(ignored = setOf(directory))
     assertThat(ignoredOnly.isConsistentWith(listOf(child), caseSensitive = false)).isTrue()
     assertThat(ignoredOnly.isConsistentWith(listOf(child), caseSensitive = true)).isFalse()
   }
