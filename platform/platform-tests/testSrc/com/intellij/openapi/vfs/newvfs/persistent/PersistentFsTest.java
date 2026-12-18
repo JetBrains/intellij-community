@@ -772,6 +772,56 @@ public class PersistentFsTest {
   }
 
   @Test
+  public void testCreateEmptyDirectoryDoesNotHideUnloadedChildrenOfParent() throws Exception {
+    VirtualFile vParent = partiallyLoadedDirectory();
+
+    VirtualFile vEmpty = WriteAction.computeAndWait(() -> vParent.createChildDirectory(this, "empty"));
+
+    // IJPL-265414: one child added does not make the list of the parent complete
+    // (check the flag before .getChildren(), because .getChildren() loads the complete list and sets the flag)
+    assertFalse(PersistentFS.getInstance().areChildrenLoaded(vParent), "A new empty child must not mark its parent as completely loaded");
+    assertThat(vParent.getChildren())
+      .describedAs("The children unknown to VFS before the creation must be loaded from disk")
+      .extracting(VirtualFile::getName)
+      .containsExactlyInAnyOrder("loaded.txt", "unloaded.txt", "empty");
+    // The new directory is empty for sure, so VFS can skip the listing of it
+    assertChildrenAreLoaded(vEmpty);
+  }
+
+  @Test
+  public void testCopyFileDoesNotHideUnloadedChildrenOfNewParent() throws Exception {
+    VirtualFile vParent = partiallyLoadedDirectory();
+    VirtualFile vSource = refreshAndFind(Files.writeString(tempDirectory().resolve("source.txt"), "source").toFile());
+
+    PersistentFSImpl pfs = (PersistentFSImpl)PersistentFS.getInstance();
+    VirtualFile vCopied = WriteAction.computeAndWait(() -> pfs.copyFile(this, vSource, vParent, "copied.txt"));
+
+    assertFalse(vCopied.isDirectory(), "A copy of a regular file must be a regular file");
+    assertFalse(pfs.areChildrenLoaded(vCopied), "CHILDREN_CACHED makes sense only for a directory: a regular file must not get it");
+    // IJPL-265414: a copied regular file was treated as an 'empty directory', and marked the parent as completely loaded
+    // (check the flag before .getChildren(), because .getChildren() loads the complete list and sets the flag)
+    assertFalse(pfs.areChildrenLoaded(vParent), "A copied file must not mark its new parent as completely loaded");
+    assertThat(vParent.getChildren())
+      .describedAs("The children unknown to VFS before the copy must be loaded from disk")
+      .extracting(VirtualFile::getName)
+      .containsExactlyInAnyOrder("loaded.txt", "unloaded.txt", "copied.txt");
+  }
+
+  /** @return a directory with 2 files on disk, of which VFS knows only 'loaded.txt' */
+  private @NotNull VirtualFile partiallyLoadedDirectory() throws IOException {
+    Path parent = Files.createDirectory(tempDirectory().resolve("parent"));
+    Files.writeString(parent.resolve("loaded.txt"), "loaded");
+    Files.writeString(parent.resolve("unloaded.txt"), "unloaded");
+
+    VirtualFile vParent = refreshAndFind(parent.toFile());
+    assertNotNull(vParent.findChild("loaded.txt"));
+    // Both the in-memory state and the persistent flag must say 'partially loaded':
+    assertFalse(((VirtualDirectoryImpl)vParent).allChildrenLoaded(), "Precondition: VFS must know only a part of the children");
+    assertFalse(PersistentFS.getInstance().areChildrenLoaded(vParent), "Precondition: VFS must know only a part of the children");
+    return vParent;
+  }
+
+  @Test
   public void testCopyFileUsesRefreshSessionAndLoadsCopiedChildren(@TestDisposable Disposable testRootDisposable) throws Exception {
     Files.createDirectories(tempDirectory().resolve(".idea"));
     Path sourcePath = Files.createDirectories(tempDirectory().resolve("source/nested"));

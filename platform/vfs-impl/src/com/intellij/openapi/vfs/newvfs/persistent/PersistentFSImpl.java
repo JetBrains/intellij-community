@@ -2797,6 +2797,8 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
       return;
     }
 
+    boolean isNewEmptyDirectory = isEmptyDirectory && childData.first.isDirectory();
+
     class ChildInserter implements Function<ListResult, ListResult> {
       ChildInfo insertedChildInfo = null;
 
@@ -2807,15 +2809,22 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
         if (duplicate != null) return children;
 
         insertedChildInfo = makeChildRecord(parent, parentId, name, childData, fs, null, false);
+        if (isNewEmptyDirectory) {
+          // When creating an empty directory, we need to make sure every file created inside will fire a "file-created"
+          // event, for `VirtualFilePointerManager` to get those events to update its pointers properly (because currently
+          // it ignores empty directory creation events for performance reasons).
+          // The flag is set before the child is published in the parent's list, so nobody sees the directory without it:
+          vfsPeer.updateRecordFields(
+            insertedChildInfo.getId(),
+            record -> record.addFlags(Flags.CHILDREN_CACHED)
+          );
+        }
         return children.insert(insertedChildInfo);
       }
     }
     ChildInserter inserter = new ChildInserter();
 
-    // When creating an empty directory, we need to make sure every file created inside will fire a "file-created"
-    // event, for `VirtualFilePointerManager` to get those events to update its pointers properly (because currently
-    // it ignores empty directory creation events for performance reasons):
-    vfsPeer.update(parent, parentId, inserter, /*setAllChildrenCached: */ isEmptyDirectory);
+    vfsPeer.update(parent, parentId, inserter, /*setAllChildrenCached: */ false);
     if (inserter.insertedChildInfo == null) {
       return; //nothing has been inserted: child{name} is already exist
     }
@@ -2823,7 +2832,7 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
     int childId = inserter.insertedChildInfo.getId();
     int nameId = inserter.insertedChildInfo.getNameId();//vfsPeer.getNameId(name);
     VirtualFileSystemEntry child = parentDir.initializeChildDataIfNotYet(
-      childId, nameId, fileAttributesToFlags(childData.first), isEmptyDirectory
+      childId, nameId, fileAttributesToFlags(childData.first), isNewEmptyDirectory
     );
     parentDir.addChild(child);
     incStructuralModificationCount();
