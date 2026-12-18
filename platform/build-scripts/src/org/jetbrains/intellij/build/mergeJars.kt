@@ -39,12 +39,25 @@ internal interface NativeFileHandler {
   fun isNative(name: String): Boolean
 
   /**
-   * Signs all unsigned macOS native entries of [sourceFile] in one batch and returns a map of entry name to signed bytes,
-   * or `null` when this handler falls back to per-entry [sign].
+   * Signs all unsigned macOS native entries of [sourceFile] in one batch and returns a map of entry name to signed bytes.
    */
-  fun signLibraryEntries(sourceFile: Path): Map<String, ByteArray>? = null
+  fun signLibraryEntries(sourceFile: Path): Map<String, ByteArray> = emptyMap()
+}
 
-  fun sign(name: String, dataSupplier: () -> ByteBuffer): Path?
+internal class NativeLibraryOverlay(
+  private val sourceFile: Path,
+  private val nativeFileHandler: NativeFileHandler,
+) {
+  private var loaded = false
+  private var signedEntries: Map<String, ByteArray> = emptyMap()
+
+  fun signedContent(name: String): ByteArray? {
+    if (!loaded && isMacNativeCandidate(name)) {
+      loaded = true
+      signedEntries = nativeFileHandler.signLibraryEntries(sourceFile)
+    }
+    return signedEntries[name]
+  }
 }
 
 fun buildJar(targetFile: Path, sources: List<Source>, compress: Boolean = false, jarName: String = targetFile.fileName.toString()) {
@@ -237,8 +250,7 @@ private fun handleZipSource(
     }
   }
 
-  var overlayLoaded = false
-  var signedOverlay: Map<String, ByteArray>? = null
+  val nativeOverlay = if (nativeFileHandler == null) null else NativeLibraryOverlay(sourceFile, nativeFileHandler)
 
   readZipFile(sourceFile) { name, dataSupplier ->
     if (name == listOfEntitiesFileName) {
@@ -272,28 +284,8 @@ private fun handleZipSource(
       }
       else {
         packageIndexBuilder?.addFile(name)
-
-        if (!overlayLoaded && isMacNativeCandidate(name)) {
-          overlayLoaded = true
-          signedOverlay = nativeFileHandler.signLibraryEntries(sourceFile)
-        }
-        val overlay = signedOverlay
-        if (overlay != null) {
-          val signedBytes = overlay[name]
-          writeZipData(if (signedBytes != null) ByteBuffer.wrap(signedBytes) else dataSupplier())
-        }
-        else {
-          // sign it
-          val file = nativeFileHandler.sign(name, dataSupplier)
-          if (file == null) {
-            val data = dataSupplier()
-            writeZipData(data)
-          }
-          else {
-            zipCreator.file(name, file)
-            Files.delete(file)
-          }
-        }
+        val signedBytes = nativeOverlay!!.signedContent(name)
+        writeZipData(if (signedBytes != null) ByteBuffer.wrap(signedBytes) else dataSupplier())
       }
     }
     else {
@@ -304,7 +296,7 @@ private fun handleZipSource(
   }
 }
 
-internal fun isMacNativeCandidate(name: String): Boolean {
+private fun isMacNativeCandidate(name: String): Boolean {
   return !name.endsWith(".dll") &&
          !name.endsWith(".exe") &&
          !name.contains("/linux/") &&

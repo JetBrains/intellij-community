@@ -102,56 +102,15 @@ fun checkJunkFiles(tool: Path, root: Path) {
 }
 
 /**
- * Checks each `.jar` file below [root] for unsigned macOS and Windows binaries with `dist-installer native-signatures`.
- * [tool] is the binary of [org.jetbrains.intellij.build.NativeBinaryDownloader.getDistTool]. The error lists each problem entry.
+ * Signs unsigned macOS binaries inside [library] with `dist-installer sign-native-jar --kinds=mac`.
+ * When [overlay] is `true`, [out] receives only the signed entries. Otherwise, [out] receives the repacked archive.
  */
 @ApiStatus.Internal
-fun checkNativeSignatures(tool: Path, root: Path) {
-  withDistInstallerTempDirectory { directory ->
-    val failure = runDistInstaller(tool = tool, command = "native-signatures", arguments = listOf("--dir=$root"), directory = directory)
-    if (failure != null) {
-      throw IllegalStateException(failure.message)
-    }
-  }
-}
-
-/**
- * Signs unsigned macOS binaries inside [archive] in place with `dist-installer sign-native-jar --kinds=mac`.
- */
-@ApiStatus.Internal
-fun signNativeArchiveWithDistInstaller(
-  tool: Path,
-  archive: Path,
-  signClient: Path,
-  signOptions: Path,
-  signCredentials: Path,
-  allowUnsigned: Boolean,
-) {
-  withDistInstallerTempDirectory { directory ->
-    val arguments = buildList {
-      add("--library=$archive")
-      add("--out=$archive")
-      add("--sign-client=$signClient")
-      add("--sign-options=$signOptions")
-      add("--sign-credentials=$signCredentials")
-      add("--kinds=mac")
-      if (allowUnsigned) {
-        add("--allow-unsigned")
-      }
-    }
-    runDistInstallerPrimitive(tool = tool, command = "sign-native-jar", arguments = arguments, directory = directory)
-  }
-}
-
-/**
- * Signs unsigned macOS binaries inside [library] and writes the signed entries to [overlay]
- * with `dist-installer sign-native-jar --kinds=mac`.
- */
-@ApiStatus.Internal
-fun signNativeLibraryOverlayWithDistInstaller(
+fun signNativeJarWithDistInstaller(
   tool: Path,
   library: Path,
-  overlay: Path,
+  out: Path,
+  overlay: Boolean,
   signClient: Path,
   signOptions: Path,
   signCredentials: Path,
@@ -160,7 +119,7 @@ fun signNativeLibraryOverlayWithDistInstaller(
   withDistInstallerTempDirectory { directory ->
     val arguments = buildList {
       add("--library=$library")
-      add("--overlay=$overlay")
+      add(if (overlay) "--overlay=$out" else "--out=$out")
       add("--sign-client=$signClient")
       add("--sign-options=$signOptions")
       add("--sign-credentials=$signCredentials")

@@ -121,33 +121,6 @@ class DistInstallerChecksTest {
   }
 
   @Test
-  fun `native signatures check passes and fails through dist-installer`(@TempDir tempDir: Path) {
-    assumeTrue(File.separatorChar == '/')
-    val argsLog = tempDir.resolve("args.txt")
-    val passingTool = writeFakeDistInstaller(
-      file = tempDir.resolve("fake-pass.sh"),
-      argsLog = argsLog,
-      stdout = """{"ok":true,"command":"native-signatures","problems":[]}""",
-      exitCode = 0,
-    )
-    val root = tempDir.resolve("dist")
-    Files.createDirectories(root)
-
-    checkNativeSignatures(tool = passingTool, root = root)
-    assertThat(argsLog.readLines()).containsExactly("native-signatures", "--dir=$root", "--format=json")
-
-    val failingTool = writeFakeDistInstaller(
-      file = tempDir.resolve("fake-fail.sh"),
-      argsLog = argsLog,
-      stdout = """{"ok":false,"command":"native-signatures","error":"1 unsigned native entries","problems":["lib/a.jar!/libfoo.dylib"]}""",
-      exitCode = 1,
-    )
-    assertThatThrownBy { checkNativeSignatures(tool = failingTool, root = root) }
-      .isInstanceOf(IllegalStateException::class.java)
-      .hasMessage("1 unsigned native entries")
-  }
-
-  @Test
   fun `blockmap arguments are batched within command line length limit`() {
     assertThat(chunkBlockMapArguments(emptyList())).isEmpty()
 
@@ -184,9 +157,11 @@ class DistInstallerChecksTest {
     val options = tempDir.resolve("sign-options")
     val credentials = tempDir.resolve("credentials")
 
-    signNativeArchiveWithDistInstaller(
+    signNativeJarWithDistInstaller(
       tool = tool,
-      archive = archive,
+      library = archive,
+      out = archive,
+      overlay = false,
       signClient = client,
       signOptions = options,
       signCredentials = credentials,
@@ -204,10 +179,11 @@ class DistInstallerChecksTest {
       "--format=json",
     )
 
-    signNativeLibraryOverlayWithDistInstaller(
+    signNativeJarWithDistInstaller(
       tool = tool,
       library = archive,
-      overlay = overlay,
+      out = overlay,
+      overlay = true,
       signClient = client,
       signOptions = options,
       signCredentials = credentials,

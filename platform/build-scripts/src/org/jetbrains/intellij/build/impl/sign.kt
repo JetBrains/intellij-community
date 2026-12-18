@@ -22,17 +22,11 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
-import org.jetbrains.intellij.build.io.AddDirEntriesMode
-import org.jetbrains.intellij.build.io.PackageIndexBuilder
-import org.jetbrains.intellij.build.io.WRITE_OPEN_OPTION
 import org.jetbrains.intellij.build.io.ZipEntryProcessorResult
 import org.jetbrains.intellij.build.io.readZipFile
-import org.jetbrains.intellij.build.io.writeToFileChannelFully
-import org.jetbrains.intellij.build.io.writeZipUsingTempFile
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
 import java.nio.ByteBuffer
-import java.nio.channels.FileChannel
 import java.nio.channels.SeekableByteChannel
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
@@ -107,31 +101,8 @@ private fun signAndRepackZipIfMacSignaturesAreMissing(zip: Path, context: BuildC
     return
   }
 
-  if (context.proprietaryBuildTools.signTool.signNativeArchive(zip, context)) {
-    Files.setLastModifiedTime(zip, FileTime.from(context.options.buildDateInSeconds, TimeUnit.SECONDS))
-    return
-  }
-
-  val filesToBeSigned = LinkedHashMap<String, Path>()
-  forEachUnsignedMacEntry(zip) { name, data ->
-    val fileToBeSigned = Files.createTempFile(context.paths.tempDir, name.replace('/', '-').takeLast(128), "")
-    FileChannel.open(fileToBeSigned, WRITE_OPEN_OPTION).use { fileChannel ->
-      writeToFileChannelFully(fileChannel, data)
-    }
-    filesToBeSigned[name] = fileToBeSigned
-  }
-
-  if (filesToBeSigned.isEmpty()) {
-    return
-  }
-
-  signMacBinaries(filesToBeSigned.values.toList(), context, checkPermissions = false)
-
-  copyZipReplacing(origin = zip, entries = filesToBeSigned, lastModifiedTimeInSeconds = context.options.buildDateInSeconds)
-
-  for (file in filesToBeSigned.values) {
-    Files.deleteIfExists(file)
-  }
+  context.proprietaryBuildTools.signTool.signNativeJar(library = zip, out = zip, overlay = false, context = context)
+  Files.setLastModifiedTime(zip, FileTime.from(context.options.buildDateInSeconds, TimeUnit.SECONDS))
 }
 
 /**
@@ -220,34 +191,6 @@ private val MACH_O_MAGICS: Set<Int> = java.util.Set.of(
 )
 
 private fun isWindowsBinaryName(name: String): Boolean = name.endsWith(".exe") || name.endsWith(".dll")
-
-/**
- * Rewrites the zip [origin] with the file of [entries] in place of each entry of the same name. The package index of the zip
- * is written again. [lastModifiedTimeInSeconds], when given, becomes the modification time of the zip.
- */
-internal fun copyZipReplacing(origin: Path, entries: Map<String, Path>, lastModifiedTimeInSeconds: Long?) {
-  spanBuilder("replacing unsigned entries in zip")
-    .setAttribute("zip", origin.toString())
-    .setAttribute(AttributeKey.stringArrayKey("unsigned"), entries.keys.toList())
-    .use {
-      val packageIndexBuilder = PackageIndexBuilder(AddDirEntriesMode.NONE)
-      writeZipUsingTempFile(file = origin, packageIndexBuilder) { zipWriter ->
-        readZipFile(origin) { name, dataSupplier ->
-          packageIndexBuilder.addFile(name)
-          if (entries.containsKey(name)) {
-            zipWriter.file(name, entries.getValue(name))
-          }
-          else {
-            zipWriter.uncompressedData(name, dataSupplier())
-          }
-          ZipEntryProcessorResult.CONTINUE
-        }
-      }
-      if (lastModifiedTimeInSeconds != null) {
-        Files.setLastModifiedTime(origin, FileTime.from(lastModifiedTimeInSeconds, TimeUnit.SECONDS))
-      }
-    }
-}
 
 internal fun macSigningOptions(contentType: String, context: BuildContext): PersistentMap<String, String> {
   val certificateID = context.proprietaryBuildTools.signTool.macOsCodesignIdentity?.certificateID

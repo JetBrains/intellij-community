@@ -7,8 +7,6 @@ import com.dynatrace.hash4j.hashing.HashFunnel
 import com.dynatrace.hash4j.hashing.HashStream64
 import com.dynatrace.hash4j.hashing.Hashing
 import com.intellij.platform.buildScripts.concurrency.taskScope
-import com.jetbrains.util.filetype.FileType
-import com.jetbrains.util.filetype.FileTypeDetector.DetectFileType
 import io.opentelemetry.api.common.AttributeKey
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet
 import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap
@@ -40,11 +38,9 @@ import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleLibraryFi
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ProjectLibraryEntry
 import org.jetbrains.intellij.build.inferModuleSources
-import org.jetbrains.intellij.build.io.WRITE_OPEN_OPTION
 import org.jetbrains.intellij.build.io.ZipEntryProcessorResult
 import org.jetbrains.intellij.build.io.defaultLibrarySourcesNamesFilter
 import org.jetbrains.intellij.build.io.readZipFile
-import org.jetbrains.intellij.build.io.writeToFileChannelFully
 import org.jetbrains.intellij.build.jarCache.JarCacheManager
 import org.jetbrains.intellij.build.jarCache.NonCachingJarCacheManager
 import org.jetbrains.intellij.build.jarCache.SourceBuilder
@@ -55,8 +51,6 @@ import org.jetbrains.jps.model.library.JpsLibrary
 import org.jetbrains.jps.model.library.JpsOrderRootType
 import org.jetbrains.jps.model.module.JpsModule
 import org.jetbrains.jps.model.module.JpsModuleReference
-import java.nio.ByteBuffer
-import java.nio.channels.FileChannel
 import java.nio.file.FileSystemException
 import java.nio.file.FileSystems
 import java.nio.file.Files
@@ -986,7 +980,7 @@ internal class NativeFileHandlerImpl(private val context: BuildContext) : Native
     return isNativeDistributionEntry(name)
   }
 
-  override fun signLibraryEntries(sourceFile: Path): Map<String, ByteArray>? {
+  override fun signLibraryEntries(sourceFile: Path): Map<String, ByteArray> {
     if (!context.isMacCodeSignEnabled || context.proprietaryBuildTools.signTool.signNativeFileMode != SignNativeFileMode.ENABLED) {
       return emptyMap()
     }
@@ -994,9 +988,7 @@ internal class NativeFileHandlerImpl(private val context: BuildContext) : Native
     val overlay = Files.createTempFile(context.paths.tempDir, "native-overlay-", ".zip")
     try {
       Files.deleteIfExists(overlay)
-      if (!context.proprietaryBuildTools.signTool.signNativeLibraryOverlay(library = sourceFile, overlay = overlay, context = context)) {
-        return null
-      }
+      context.proprietaryBuildTools.signTool.signNativeJar(library = sourceFile, out = overlay, overlay = true, context = context)
       if (!Files.exists(overlay)) {
         return emptyMap()
       }
@@ -1005,7 +997,7 @@ internal class NativeFileHandlerImpl(private val context: BuildContext) : Native
         val buffer = dataSupplier()
         val bytes = ByteArray(buffer.remaining())
         buffer.get(bytes)
-        signedEntries[name] = bytes
+        signedEntries.put(name, bytes)
         ZipEntryProcessorResult.CONTINUE
       }
       return signedEntries
@@ -1013,43 +1005,6 @@ internal class NativeFileHandlerImpl(private val context: BuildContext) : Native
     finally {
       Files.deleteIfExists(overlay)
     }
-  }
-
-  override fun sign(name: String, dataSupplier: () -> ByteBuffer): Path? {
-    if (!context.isMacCodeSignEnabled || context.proprietaryBuildTools.signTool.signNativeFileMode != SignNativeFileMode.ENABLED) {
-      return null
-    }
-
-    // we allow using .so for macOS binraries (binaries/macOS/libasyncProfiler.so), but removing obvious Linux binaries
-    // (binaries/linux-aarch64/libasyncProfiler.so) to avoid detecting by binary content
-    if (name.endsWith(".dll") || name.endsWith(".exe") || name.contains("/linux/") || name.contains("/linux-") || name.contains("icudtl.dat")) {
-      return null
-    }
-
-    val data = dataSupplier()
-    data.mark()
-    val byteBufferChannel = ByteBufferChannel(data)
-    if (byteBufferChannel.DetectFileType().first != FileType.MachO) {
-      return null
-    }
-
-    data.reset()
-    if (isSigned(byteBufferChannel, name)) {
-      return null
-    }
-
-    data.reset()
-
-    val options = macSigningOptions("application/x-mac-app-bin", context)
-    val file = Files.createTempFile(context.paths.tempDir, "", "")
-    FileChannel.open(file, WRITE_OPEN_OPTION).use { fileChannel ->
-      writeToFileChannelFully(fileChannel, data)
-    }
-    context.proprietaryBuildTools.signTool.signFiles(listOf(file), context, options)
-    if (!context.options.isInDevelopmentMode) {
-      check(isSigned(file)) { "Missing signature for $file ($name)" }
-    }
-    return file
   }
 }
 

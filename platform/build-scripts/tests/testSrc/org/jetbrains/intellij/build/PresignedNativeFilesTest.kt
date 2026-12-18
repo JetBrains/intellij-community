@@ -7,7 +7,6 @@ import org.jetbrains.intellij.build.impl.isNativeDistributionEntry
 import org.jetbrains.intellij.build.io.MANIFEST_ENTRY_NAME
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipEntry
@@ -131,7 +130,7 @@ class PresignedNativeFilesTest {
   }
 
   @Test
-  fun `batch overlay signs library native entries once without per-entry sign calls`(@TempDir tempDir: Path) {
+  fun `batch overlay signs library native entries once`(@TempDir tempDir: Path) {
     val library = writeZip(
       tempDir.resolve("native-lib-1.0.jar"),
       "native/mac/liba.dylib",
@@ -139,7 +138,6 @@ class PresignedNativeFilesTest {
       "native/win/a.dll",
     )
     var overlayCalls = 0
-    var perEntrySignCalls = 0
     val handler = object : NativeFileHandler {
       override val sourceToNativeFiles = HashMap<ZipSource, List<String>>()
 
@@ -149,21 +147,24 @@ class PresignedNativeFilesTest {
         overlayCalls++
         return mapOf("native/mac/liba.dylib" to "signed-a".toByteArray())
       }
-
-      override fun sign(name: String, dataSupplier: () -> ByteBuffer): Path? {
-        perEntrySignCalls++
-        return null
-      }
     }
     val outJar = tempDir.resolve("out.jar")
     buildJar(targetFile = outJar, sources = listOf(zip(library)), nativeFileHandler = handler)
 
     assertThat(overlayCalls).isEqualTo(1)
-    assertThat(perEntrySignCalls).isEqualTo(0)
     java.util.zip.ZipFile(outJar.toFile()).use { zf ->
       assertThat(zf.getInputStream(zf.getEntry("native/mac/liba.dylib")).readAllBytes()).isEqualTo("signed-a".toByteArray())
       assertThat(zf.getInputStream(zf.getEntry("native/mac/libb.dylib")).readAllBytes()).isEqualTo("data".toByteArray())
+      assertThat(zf.getInputStream(zf.getEntry("native/win/a.dll")).readAllBytes()).isEqualTo("data".toByteArray())
     }
+
+    val nonMacLibrary = writeZip(
+      tempDir.resolve("non-mac-lib-1.0.jar"),
+      "native/win/a.dll",
+      "native/linux/libx.so",
+    )
+    buildJar(targetFile = tempDir.resolve("non-mac-out.jar"), sources = listOf(zip(nonMacLibrary)), nativeFileHandler = handler)
+    assertThat(overlayCalls).isEqualTo(1)
   }
 }
 
@@ -179,8 +180,6 @@ private fun writeJar(tempDir: Path, sources: List<Source>): Map<ZipSource, List<
     override val sourceToNativeFiles = HashMap<ZipSource, List<String>>()
 
     override fun isNative(name: String): Boolean = isNativeDistributionEntry(name)
-
-    override fun sign(name: String, dataSupplier: () -> ByteBuffer): Path? = null
   }
   buildJar(targetFile = Files.createTempDirectory(tempDir, "written").resolve("out.jar"), sources = sources, nativeFileHandler = handler)
   return handler.sourceToNativeFiles

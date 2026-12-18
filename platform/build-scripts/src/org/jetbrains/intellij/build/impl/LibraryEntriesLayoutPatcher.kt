@@ -2,9 +2,7 @@ package org.jetbrains.intellij.build.impl
 
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.BuildContext
-import org.jetbrains.intellij.build.isMacNativeCandidate
-import java.nio.ByteBuffer
-import java.nio.file.Files
+import org.jetbrains.intellij.build.NativeLibraryOverlay
 
 /**
  * Copies the entries under [prefix] of the module library [libraryName] into the output of [targetModuleName].
@@ -26,35 +24,13 @@ class LibraryEntriesLayoutPatcher(
     }
 
     val nativeFileHandler = NativeFileHandlerImpl(context)
-    var overlayLoaded = false
-    var signedOverlay: Map<String, ByteArray>? = null
+    val nativeOverlay = NativeLibraryOverlay(jars[0], nativeFileHandler)
     consumeDataByPrefix(jars[0], prefix) { name, data ->
-      val content = if (!nativeFileHandler.isNative(name)) {
-        data
+      val content = if (nativeFileHandler.isNative(name)) {
+        nativeOverlay.signedContent(name) ?: data
       }
       else {
-        if (!overlayLoaded && isMacNativeCandidate(name)) {
-          overlayLoaded = true
-          signedOverlay = nativeFileHandler.signLibraryEntries(jars[0])
-        }
-        val overlay = signedOverlay
-        if (overlay != null) {
-          overlay[name] ?: data
-        }
-        else {
-          val signed = nativeFileHandler.sign(name) { ByteBuffer.wrap(data) }
-          if (signed == null) {
-            data
-          }
-          else {
-            try {
-              Files.readAllBytes(signed)
-            }
-            finally {
-              Files.delete(signed)
-            }
-          }
-        }
+        data
       }
       patcher.patchModuleOutput(moduleName = targetModuleName, path = name, content = content)
     }
