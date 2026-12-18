@@ -551,10 +551,23 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
     }
   }
 
-  /** Follows the interpreter every Python surface shows, so this view and the interpreter widget never name different ones. */
+  /**
+   * Follows the interpreter every Python surface shows, so this view and the interpreter widget never name different ones.
+   *
+   * The value at the start binds at once, in the constructor. A collector would deliver it later, and it could then undo
+   * the bind of a caller that came after the start, such as the install dialog. After the start, only a change of the
+   * shared interpreter binds.
+   */
   private fun followSharedInterpreter() {
+    val shared = EvoPyProjectModel.getInstance(project).interpreter
+    var applied = shared.value
+    bind(applied)
     serviceScope.launch {
-      EvoPyProjectModel.getInstance(project).interpreter.collect { bind(it) }
+      shared.collect { interpreter ->
+        if (interpreter == applied) return@collect
+        applied = interpreter
+        bind(interpreter)
+      }
     }
   }
 
