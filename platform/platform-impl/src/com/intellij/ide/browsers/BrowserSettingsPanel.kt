@@ -13,12 +13,10 @@ import com.intellij.openapi.options.UnnamedConfigurable
 import com.intellij.openapi.options.ex.ConfigurableWrapper
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.DialogPanel
-import com.intellij.openapi.ui.popup.ListSeparator
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.ui.CollectionComboBoxModel
 import com.intellij.ui.ColoredTableCellRenderer
-import com.intellij.ui.DescriptionComboBoxRenderer
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.dsl.builder.Align
@@ -88,8 +86,6 @@ internal data class BrowserChoice(val id: UUID, @NlsSafe val name: String, val i
  * It keeps the result while it is open.
  * The "Default Browser" dropdown offers each installed browser that no browser of the list opens, see [InstalledBrowser.isSameAs].
  * The "JavaScript Debugger" dropdown does the same for the Chromium-based browsers, see [WebBrowserManager.getChromiumBasedBrowser].
- * The "Search Engine" dropdown picks the [SearchEngine] of [WebBrowserManager.getSearchEngine].
- * It shows only while an [EditorTabWebBrowser] is available, see [EditorTabWebBrowserProvider.getAvailableBrowsers].
  *
  * The "Edit Browser…" icon button of a dropdown opens [BrowserDialog] for the selected browser of the list or installed browser.
  * The "Custom Path or Command…" item of a dropdown opens [BrowserDialog] for a new browser.
@@ -104,7 +100,6 @@ internal class BrowserSettingsConfigurable : UnnamedConfigurable {
 
   private val defaultBrowserModel = BrowserChoiceModel(isChromiumBased = false)
   private val chromiumBasedBrowserModel = BrowserChoiceModel(isChromiumBased = true)
-  private val searchEngineModel = CollectionComboBoxModel(SearchEngine.entries)
   private lateinit var showBrowserHover: JBCheckBox
   private lateinit var showBrowserHoverXml: JBCheckBox
   private lateinit var installedBrowsersGroup: CollapsibleRow
@@ -398,23 +393,6 @@ internal class BrowserSettingsConfigurable : UnnamedConfigurable {
 
       browserChoiceRow(IdeBundle.message("settings.browsers.default.browser"), defaultBrowserModel)
       browserChoiceRow(IdeBundle.message("settings.browsers.chromium.based.browser"), chromiumBasedBrowserModel)
-      row(IdeBundle.message("settings.browsers.search.engine")) {
-        comboBox(searchEngineModel, object : DescriptionComboBoxRenderer<SearchEngine?>() {
-          override fun getText(item: SearchEngine?): String =
-            item?.displayName ?: ""
-
-          override fun getDescription(item: SearchEngine?): String? =
-            item?.hint
-
-          override fun getToolTipText(item: SearchEngine?): String? =
-            item?.tooltip
-
-          override fun separatorFor(value: SearchEngine?): ListSeparator? =
-            null
-        })
-          .widthGroup(CHOICE_WIDTH_GROUP)
-          .applyToComponent { isSwingPopup = false }
-      }.visible(EditorTabWebBrowserProvider.getAvailableBrowsers().isNotEmpty())
 
       sections = ConfigurableWrapper.createConfigurables(WebBrowserSettingsSectionEP.EP_NAME)
       for (section in sections) {
@@ -473,7 +451,6 @@ internal class BrowserSettingsConfigurable : UnnamedConfigurable {
         chromiumBasedBrowserChoice != storedChromiumBasedChoice(browserManager) ||
         browserManager.isShowBrowserHover != showBrowserHover.isSelected ||
         browserManager.isShowBrowserHoverXml != showBrowserHoverXml.isSelected ||
-        browserManager.searchEngine != searchEngineModel.selected ||
         sections.any { it.isModified }) {
       return true
     }
@@ -493,7 +470,6 @@ internal class BrowserSettingsConfigurable : UnnamedConfigurable {
     val chromiumBasedBrowserId = idOf(chromiumBasedChoice)
     browserManager.isShowBrowserHover = showBrowserHover.isSelected
     browserManager.isShowBrowserHoverXml = showBrowserHoverXml.isSelected
-    searchEngineModel.selected?.let { browserManager.searchEngine = it }
     browserManager.list = browsersEditor.apply()
     // the manager resolves the default browser in the new list
     browserManager.setDefaultBrowserId(defaultBrowserId)
@@ -509,7 +485,6 @@ internal class BrowserSettingsConfigurable : UnnamedConfigurable {
     val browserManager = WebBrowserManager.getInstance()
     showBrowserHover.isSelected = browserManager.isShowBrowserHover
     showBrowserHoverXml.isSelected = browserManager.isShowBrowserHoverXml
-    searchEngineModel.selectedItem = browserManager.searchEngine
     browsersEditor.reset(browserManager.list)
     updateBrowserChoices()
     defaultBrowserModel.selectedItem = storedChoice(browserManager)
