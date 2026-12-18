@@ -181,6 +181,13 @@ class JsonBlockChecker(private val open: SyntaxElementType, private val cancella
 
 private const val JSON_PARSING_MAX_RECURSION_DEPTH: Int = 1000
 
+/**
+ * Returns true if the lazy parse of a container at [depthLevel] keeps its content flat: raw tokens without items.
+ * [depthLevel] is the count of the parents of the container node.
+ */
+fun isContainerTooDeep(depthLevel: Int): Boolean =
+  depthLevel * 2 > JSON_PARSING_MAX_RECURSION_DEPTH // multiplying by 2 because parser recursion depth increases faster than the tree depth
+
 fun parseObject(syntaxTreeBuilder: SyntaxTreeBuilder, depthLevel: Int): ProductionResult =
   parseContainer(syntaxTreeBuilder, depthLevel, JsonSyntaxElementTypes.OBJECT)
 
@@ -274,7 +281,7 @@ private fun createRuntime(syntaxTreeBuilder: SyntaxTreeBuilder): SyntaxGenerated
 }
 
 private fun parseContainer(syntaxTreeBuilder: SyntaxTreeBuilder, depthLevel: Int, elementType: SyntaxElementType): ProductionResult {
-  if (depthLevel * 2 > JSON_PARSING_MAX_RECURSION_DEPTH) { // multiplying by 2 because parser recursion depth increases faster than the tree depth
+  if (isContainerTooDeep(depthLevel)) {
     val marker = syntaxTreeBuilder.mark()
     syntaxTreeBuilder.advanceToEOF()
     marker.done(elementType)

@@ -299,6 +299,13 @@ class JsonChildrenReparseTest {
     assertEquals(RANGE, kind)
   }
 
+  /** The content rule gives items, so the range reparse refuses a too deep array, and the node reparse keeps its content flat. */
+  @Test
+  fun testChangeInATooDeepArrayReparsesTheNode() = onEdt {
+    val file = configure(TOO_DEEP_ARRAY)
+    assertEquals(OTHER, support.checkStep(file) { it.insertString(myFixture.caretOffset, " 3,") })
+  }
+
   /**
    * The lazy parse keeps the content of an array with more than 500 parents flat, as raw tokens.
    * The node reparse parses the new array in a dummy holder, but it must count the parents of the old array.
@@ -399,7 +406,7 @@ private fun largeObjectText(entries: Int): String = buildString {
   append("}\n")
 }
 
-/** The innermost array has 501 parents, so its content is flat, see `parseContainer` of `JsonSyntaxParserUtil`. Its few tokens keep a range reparse small. */
+/** The innermost array has 501 parents, so its content is flat, see `isContainerTooDeep`. Its few tokens keep a range reparse small. */
 private const val TOO_DEEP_DEPTH = 501
 private val TOO_DEEP_ARRAY = "[".repeat(TOO_DEEP_DEPTH) + "1,<caret> 2" + "]".repeat(TOO_DEEP_DEPTH)
 

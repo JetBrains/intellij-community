@@ -9,6 +9,7 @@ import com.intellij.json.syntax.JsonSyntaxElementTypes
 import com.intellij.json.syntax.JsonSyntaxLexer
 import com.intellij.json.syntax.areBracketsBalanced
 import com.intellij.json.syntax.isArrayReparseable
+import com.intellij.json.syntax.isContainerTooDeep
 import com.intellij.json.syntax.isObjectReparseable
 import com.intellij.json.syntax.parseArray
 import com.intellij.json.syntax.parseArrayItems
@@ -154,6 +155,8 @@ object JsonElementFactory {
       reparse: IReparseableChildrenElementType.ChildrenReparse,
     ): ASTNode? {
       if (!Registry.`is`("json.reparse.children")) return null
+      // The content of a too deep container is flat, see doParseContents, while the content rule gives items.
+      if (isContainerTooDeep(depthOf(container))) return null
       val language = getLanguageForParser(container.psi)
       val lexer = findLexer(language)
       // The range starts at the opening token of the container when no safe point is before the change.
