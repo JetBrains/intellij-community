@@ -195,37 +195,30 @@ internal class GitUntrackedBatchTest {
   }
 
   @Test
-  fun `refresh the common directory when the file list exceeds the batch budget`(): Unit = timeoutRunBlocking {
+  fun `remove a staged file without refreshing its siblings`(): Unit = timeoutRunBlocking {
     with(context.get()) {
       val repo = initRepositoryWithRefFormat(usingReftable = false)
       val holder = repo.untrackedFilesHolder
+      holder.invalidate()
       holder.awaitNotBusy()
-      projectNioRoot.resolve(".gitignore").writeText("*.tmp\n")
       val folder = Files.createDirectories(projectNioRoot.resolve("src/generated"))
-      val paths = (1..1025).map { VcsUtil.getFilePath(folder.resolve("file-$it.txt"), false) }
-      assertThat(untrackedStatusFolder(repo, paths)).isEqualTo(VcsUtil.getFilePath(folder, true))
-      assertThat(untrackedStatusHandler(repo, paths.take(100), withIgnored = true).isLargeCommandLine).isFalse()
-      assertThat(untrackedStatusFolder(repo, paths + VcsUtil.getFilePath(projectNioRoot.resolve("src/other"), false))).isNull()
+      val file = folder.resolve("new.txt")
+      val sibling = folder.resolve("sibling.txt")
+      file.writeText("new")
+      sibling.writeText("outside the request")
+      val requested = VcsUtil.getFilePath(file, false)
+      val other = VcsUtil.getFilePath(sibling, false)
+      val paths = (1..100).map { VcsUtil.getFilePath(folder.resolve("missing-$it-" + "x".repeat(80)), false) } + requested
+      assertThat(untrackedStatusHandler(repo, paths, withIgnored = false).isLargeCommandLine).isTrue()
 
-      val extra = folder.resolve("extra.txt")
-      val extraPath = VcsUtil.getFilePath(extra, false)
-      val ignored = folder.resolve("extra.tmp")
-      val ignoredPath = VcsUtil.getFilePath(ignored, false)
-      ignored.writeText("ignored")
-      extra.writeText("new")
       holder.markPossiblyUntracked(paths)
       holder.awaitNotBusy()
-      assertThat(holder.untrackedFilePaths).contains(extraPath)
-      assertThat(holder.ignoredFilesHolder.ignoredFilePaths).contains(ignoredPath)
-      Files.delete(ignored)
-      Files.delete(extra)
+      assertThat(holder.untrackedFilePaths).contains(requested).doesNotContain(other)
+
+      git("add src/generated/new.txt")
       holder.markPossiblyUntracked(paths)
       holder.awaitNotBusy()
-      assertThat(holder.untrackedFilePaths).doesNotContain(extraPath)
-      assertThat(holder.ignoredFilesHolder.ignoredFilePaths).doesNotContain(ignoredPath)
-
-      Files.createDirectory(folder.resolve(".git"))
-      assertThat(untrackedStatusFolder(repo, paths)).isNull()
+      assertThat(holder.untrackedFilePaths).doesNotContain(requested, other)
     }
   }
 }
