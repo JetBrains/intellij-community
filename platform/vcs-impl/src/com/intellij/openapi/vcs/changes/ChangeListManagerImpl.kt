@@ -15,6 +15,8 @@ import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.extensions.ExtensionPointListener
+import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
@@ -198,9 +200,14 @@ class ChangeListManagerImpl(
     VcsManagedFilesHolder.VCS_IGNORED_FILES_HOLDER_EP.addChangeListener(project, Runnable {
       VcsDirtyScopeManager.getInstance(project).markEverythingDirty()
     }, constructorDisposable)
-    VcsEP.EP_NAME.addChangeListener(coroutineScope, Runnable {
-      resetChangedFiles()
-      VcsDirtyScopeManager.getInstance(project).markEverythingDirty()
+    VcsEP.EP_NAME.addExtensionPointListener(coroutineScope, object : ExtensionPointListener<VcsEP> {
+      override fun extensionAdded(extension: VcsEP, pluginDescriptor: PluginDescriptor) {
+        vcsExtensionChanged(extension)
+      }
+
+      override fun extensionRemoved(extension: VcsEP, pluginDescriptor: PluginDescriptor) {
+        vcsExtensionChanged(extension)
+      }
     })
 
     CommitModeManager.subscribeOnCommitModeChange(busConnection, CommitModeManager.CommitModeListener { updateChangeListAvailability() })
@@ -505,6 +512,18 @@ class ChangeListManagerImpl(
 
   fun scheduleUpdateImpl() {
     updateRequestsQueue.schedule()
+  }
+
+  /**
+   * Resets the local changes only when a directory mapping of the project names the VCS of [extension].
+   * The reset also removes the change list of each change, so all changes go to the default change list after the refresh.
+   */
+  private fun vcsExtensionChanged(extension: VcsEP) {
+    val isVcsMapped = ProjectLevelVcsManager.getInstance(project).getDirectoryMappings().any { it.vcs == extension.name }
+    if (isVcsMapped) {
+      resetChangedFiles()
+    }
+    VcsDirtyScopeManager.getInstance(project).markEverythingDirty()
   }
 
   private fun resetChangedFiles() {

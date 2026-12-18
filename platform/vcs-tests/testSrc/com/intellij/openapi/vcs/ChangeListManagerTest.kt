@@ -2,9 +2,12 @@
 package com.intellij.openapi.vcs
 
 import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vcs.ChangeListsTestFixture.Companion.DEFAULT
 import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.changes.InvokeAfterUpdateMode
+import com.intellij.openapi.vcs.changes.committed.MockAbstractVcs
+import com.intellij.openapi.vcs.impl.VcsEP
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ThreeState
@@ -150,6 +153,34 @@ class ChangeListManagerTest {
     removeLocalFile(FILE_1)
     refreshCLM()
     FILE_2.toFilePath.assertAffectedChangeLists(DEFAULT)
+  }
+
+  @Test
+  fun `test change lists stay when a VCS that the project does not use is loaded and unloaded`(): Unit = fixture.runTest {
+    createChangelist("Test")
+
+    val file1 = addLocalFile(name = FILE_1, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
+    val file2 = addLocalFile(name = FILE_2, content = "a_b_c_d_e", baseContent = "a_b1_c_d1_e")
+    refreshCLM()
+    file2.moveAllChangesTo("Test")
+    file1.assertAffectedChangeLists(DEFAULT)
+    file2.assertAffectedChangeLists("Test")
+
+    val unusedVcsDisposable = Disposer.newDisposable(testRootDisposable)
+    val unusedVcs = VcsEP().apply {
+      name = "UnusedVcs"
+      vcsClass = MockAbstractVcs::class.java.name
+      displayName = "Unused VCS"
+    }
+    VcsEP.EP_NAME.point.registerExtension(unusedVcs, unusedVcsDisposable)
+    refreshCLM()
+    file1.assertAffectedChangeLists(DEFAULT)
+    file2.assertAffectedChangeLists("Test")
+
+    Disposer.dispose(unusedVcsDisposable)
+    refreshCLM()
+    file1.assertAffectedChangeLists(DEFAULT)
+    file2.assertAffectedChangeLists("Test")
   }
 
   @Test
