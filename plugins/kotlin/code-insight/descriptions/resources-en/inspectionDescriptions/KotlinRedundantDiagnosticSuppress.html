@@ -1,9 +1,11 @@
 <html>
 <body>
-Reports usages of <code>@Suppress</code> annotations that can be safely removed because the compiler diagnostic they affect is no longer applicable in this context.
+Reports compiler diagnostic suppressions that can be safely removed because no matching diagnostic exists in the annotation's scope.
+Aggregate suppressions, such as <code>warnings</code>, and suppressions handled by IDE inspections are not reported.
 <p><b>Example:</b></p>
 <pre><code>
-  fun doSmth(@Suppress("UNUSED_PARAMETER") used: Int) {
+  @Suppress("UNUSED_VARIABLE")
+  fun doSmth(used: Int) {
     println(used)
   }
 </code></pre>

@@ -1,4 +1,4 @@
-@Suppress("<caret>UNUSED_PARAMETER")
+@Suppress("<caret>UNUSED_VARIABLE")
 class A {
     fun check() {
         4

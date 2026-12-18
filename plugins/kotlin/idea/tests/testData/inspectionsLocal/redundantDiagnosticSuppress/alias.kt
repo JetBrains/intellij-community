@@ -1,6 +1,6 @@
 import kotlin.Suppress as MySuppress
 
-@MySuppress("<caret>UNUSED_PARAMETER")
+@MySuppress("<caret>UNUSED_VARIABLE")
 class A {
     fun check() {
         4

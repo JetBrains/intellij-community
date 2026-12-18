@@ -166,6 +166,7 @@ internal fun MutableTWorkspace.generateK2InspectionTests() {
             model("${idea}/inspectionsLocal/convertExplicitContextArgumentToImplicit")
             model("${idea}/inspectionsLocal/convertImplicitContextArgumentToExplicit")
             model("${idea}/inspectionsLocal/redundantCompanionReference")
+            model("${idea}/inspectionsLocal/redundantDiagnosticSuppress")
             model("${idea}/inspectionsLocal/replacePutWithAssignment")
             model("${idea}/inspectionsLocal/replaceRangeStartEndInclusiveWithFirstLast")
             model("${idea}/inspectionsLocal/replaceStringFormatWithLiteral")

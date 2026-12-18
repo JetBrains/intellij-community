@@ -9,31 +9,9 @@ class KotlinCompilationErrorIdValidationRule : CustomValidationRule() {
     override fun getRuleId(): String = "kotlin.compilation.error.id"
 
     override fun doValidate(data: String, context: EventContext): ValidationResultType {
-        return if (allowedCompilationErrorsIds.contains(data))
+        return if (isKotlinFirDiagnosticId(data))
             ValidationResultType.ACCEPTED
         else
             ValidationResultType.REJECTED
-    }
-}
-
-private val allowedCompilationErrorsIds: Set<String> = buildSet {
-    val classesWithDiagnostics = listOf(
-        "org.jetbrains.kotlin.fir.analysis.diagnostics.FirErrors",
-        "org.jetbrains.kotlin.fir.analysis.diagnostics.js.FirJsErrors",
-        "org.jetbrains.kotlin.fir.analysis.diagnostics.jvm.FirJvmErrors",
-        "org.jetbrains.kotlin.fir.analysis.diagnostics.native.FirNativeErrors",
-        "org.jetbrains.kotlin.fir.builder.FirSyntaxErrors",
-        "org.jetbrains.kotlin.fir.analysis.diagnostics.wasm.FirWasmErrors",
-        "org.jetbrains.kotlin.fir.analysis.diagnostics.web.common.FirWebCommonErrors",
-    )
-
-    for (className in classesWithDiagnostics) {
-        // K2 classes don't have public fields, so we should check private ones
-        val fields = Class.forName(className).declaredFields
-        for (field in fields) {
-            // K2 diagnostics are declared as delegated properties, so we have to drop this suffix
-            val diagnosticName = field.name.removeSuffix("\$delegate")
-            add(diagnosticName)
-        }
     }
 }

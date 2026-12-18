@@ -35191,6 +35191,131 @@ abstract class K2LocalInspectionTestGenerated {
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
+    @TestMetadata("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress")
+    class RedundantDiagnosticSuppress : AbstractK2LocalInspectionTest() {
+        @Test
+        @TestMetadata("alias.kt")
+        fun testAlias() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/alias.kt")
+        }
+
+        @Test
+        @TestMetadata("alias2.kt")
+        fun testAlias2() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/alias2.kt")
+        }
+
+        @Test
+        @TestMetadata("destructuringDeclaration.kt")
+        fun testDestructuringDeclaration() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/destructuringDeclaration.kt")
+        }
+
+        @Test
+        @TestMetadata("lowerCase.kt")
+        fun testLowerCase() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/lowerCase.kt")
+        }
+
+        @Test
+        @TestMetadata("multipleSuppression.kt")
+        fun testMultipleSuppression() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/multipleSuppression.kt")
+        }
+
+        @Test
+        @TestMetadata("onClass.kt")
+        fun testOnClass() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/onClass.kt")
+        }
+
+        @Test
+        @TestMetadata("onFile.kt")
+        fun testOnFile() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/onFile.kt")
+        }
+
+        @Test
+        @TestMetadata("onFunction.kt")
+        fun testOnFunction() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/onFunction.kt")
+        }
+
+        @Test
+        @TestMetadata("onInvalidExpression.kt")
+        fun testOnInvalidExpression() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/onInvalidExpression.kt")
+        }
+
+        @Test
+        @TestMetadata("onParameter.kt")
+        fun testOnParameter() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/onParameter.kt")
+        }
+
+        @Test
+        @TestMetadata("onStatement.kt")
+        fun testOnStatement() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/onStatement.kt")
+        }
+
+        @Test
+        @TestMetadata("suppressedAlias.kt")
+        fun testSuppressedAlias() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/suppressedAlias.kt")
+        }
+
+        @Test
+        @TestMetadata("suppressedDestructuringDeclaration.kt")
+        fun testSuppressedDestructuringDeclaration() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/suppressedDestructuringDeclaration.kt")
+        }
+
+        @Test
+        @TestMetadata("suppressedLowerCase.kt")
+        fun testSuppressedLowerCase() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/suppressedLowerCase.kt")
+        }
+
+        @Test
+        @TestMetadata("suppressedOnAnotherFunction.kt")
+        fun testSuppressedOnAnotherFunction() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/suppressedOnAnotherFunction.kt")
+        }
+
+        @Test
+        @TestMetadata("suppressedOnClass.kt")
+        fun testSuppressedOnClass() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/suppressedOnClass.kt")
+        }
+
+        @Test
+        @TestMetadata("suppressedOnFile.kt")
+        fun testSuppressedOnFile() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/suppressedOnFile.kt")
+        }
+
+        @Test
+        @TestMetadata("suppressedOnFunction.kt")
+        fun testSuppressedOnFunction() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/suppressedOnFunction.kt")
+        }
+
+        @Test
+        @TestMetadata("suppressedOnStatement.kt")
+        fun testSuppressedOnStatement() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/suppressedOnStatement.kt")
+        }
+
+        @Test
+        @TestMetadata("warnings.kt")
+        fun testWarnings() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/redundantDiagnosticSuppress/warnings.kt")
+        }
+    }
+
+    @TestApplication
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
     @TestMetadata("../../../idea/tests/testData/inspectionsLocal/replacePutWithAssignment")
     class ReplacePutWithAssignment : AbstractK2LocalInspectionTest() {
         @Test
