@@ -10,8 +10,9 @@ import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.indexing.testEntities.IndexableKindFileSetTestContributor
 import com.intellij.util.indexing.testEntities.IndexingTestEntity
@@ -23,7 +24,6 @@ import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import kotlin.io.path.createDirectory
 import kotlin.io.path.pathString
@@ -31,18 +31,16 @@ import kotlin.io.path.writeText
 
 @TestApplication
 class NonIndexableFilesNotLoadedIntoVfsFileIndexTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
-  @JvmField
-  @RegisterExtension
-  val tempDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val tempDirFixture = vfsDeletedTempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
 
   @TestDisposable
   private lateinit var disposable: Disposable
 
-  private val project get() = projectModel.project
+  private val project get() = projectFixture.get()
   private val workspaceModel get() = project.workspaceModel
   private val urlManager get() = workspaceModel.getVirtualFileUrlManager()
   private val projectFileIndex get() = ProjectFileIndex.getInstance(project)
@@ -92,7 +90,7 @@ class NonIndexableFilesNotLoadedIntoVfsFileIndexTest {
   @Test
   fun `non-indexable files not loaded into VFS after iterateContentUnderDirectory`(): Unit = runBlocking {
     // Directory structure: non-indexable/{file1.txt, file2.txt, subdir/file3.txt}
-    val rootDir = tempDir.newDirectoryPath("non-indexable")
+    val rootDir = tempDir.createDirectory("non-indexable")
     rootDir.resolve("file1.txt").writeText("content1")
     rootDir.resolve("file2.txt").writeText("content2")
     rootDir.resolve("subdir").createDirectory()
@@ -116,7 +114,7 @@ class NonIndexableFilesNotLoadedIntoVfsFileIndexTest {
   @Test
   fun `indexable files ARE loaded into VFS after iterateContentUnderDirectory`(): Unit = runBlocking {
     // Directory structure: indexable/{file1.txt, file2.txt}
-    val rootDir = tempDir.newDirectoryPath("indexable")
+    val rootDir = tempDir.createDirectory("indexable")
     rootDir.resolve("file1.txt").writeText("content1")
     rootDir.resolve("file2.txt").writeText("content2")
 
@@ -138,7 +136,7 @@ class NonIndexableFilesNotLoadedIntoVfsFileIndexTest {
   @Test
   fun `nested non-indexable under indexable - all files loaded into VFS`(): Unit = runBlocking {
     // Directory structure: indexable-root/{indexable-file.txt, non-indexable-subdir/file-under-non-indexable.txt}
-    val rootDir = tempDir.newDirectoryPath("indexable-root")
+    val rootDir = tempDir.createDirectory("indexable-root")
     rootDir.resolve("indexable-file.txt").writeText("content")
     val nonIndexableDir = rootDir.resolve("non-indexable-subdir").createDirectory()
     nonIndexableDir.resolve("file-under-non-indexable.txt").writeText("content")
@@ -165,7 +163,7 @@ class NonIndexableFilesNotLoadedIntoVfsFileIndexTest {
   @Test
   fun `non-indexable under exclude iterated and not loaded into vfs`(): Unit = runBlocking {
     // Directory structure: u1/{file-in-u1.txt, exclude/u2/file-in-u2.txt}
-    val u1Dir = tempDir.newDirectoryPath("u1")
+    val u1Dir = tempDir.createDirectory("u1")
     val excludeDir = u1Dir.resolve("exclude").createDirectory()
     val u2Dir = excludeDir.resolve("u2").createDirectory()
     u2Dir.resolve("file-in-u2.txt").writeText("content")

@@ -15,29 +15,29 @@ import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.assertInModule
 import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.assertScope
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.util.ui.UIUtil
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import java.nio.file.Path
 
 @TestApplication
 @RunInEdt(writeIntent = true)
 class SyntheticLibraryInProjectFileIndexTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
-  @JvmField
-  @RegisterExtension
-  val baseLibraryDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val baseLibraryDirFixture = vfsDeletedTempPathFixture()
+  private val baseLibraryDir: Path get() = baseLibraryDirFixture.get()
 
   private val fileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(projectFixture.get())
 
   @Test
   fun `add remove library`() {
@@ -68,12 +68,12 @@ class SyntheticLibraryInProjectFileIndexTest {
 
   @Test
   fun `library roots under content roots`() {
-    val moduleRoot = projectModel.baseProjectDir.newVirtualDirectory("module")
-    val module = projectModel.createModule()
+    val moduleRoot = projectDirFixture.get().newVirtualDirectory("module")
+    val module = projectFixture.get().createModule()
     PsiTestUtil.addContentRoot(module, moduleRoot)
-    val srcRoot = projectModel.baseProjectDir.newVirtualDirectory("module/src")
-    val binaryRoot = projectModel.baseProjectDir.newVirtualDirectory("module/binary")
-    val excludedRoot = projectModel.baseProjectDir.newVirtualDirectory("module/excluded")
+    val srcRoot = projectDirFixture.get().newVirtualDirectory("module/src")
+    val binaryRoot = projectDirFixture.get().newVirtualDirectory("module/binary")
+    val excludedRoot = projectDirFixture.get().newVirtualDirectory("module/excluded")
     registerSyntheticLibrary(
       SyntheticLibrary.newImmutableLibrary(listOf(srcRoot), listOf(binaryRoot), setOf(excludedRoot), null)
     )
@@ -90,7 +90,7 @@ class SyntheticLibraryInProjectFileIndexTest {
   //todo move to testFramework to allow reusing it in other tests
   private fun registerSyntheticLibrary(library: SyntheticLibrary): LibraryRegistration {
     val disposable = Disposer.newDisposable()
-    Disposer.register(projectModel.project, disposable)
+    Disposer.register(projectFixture.get(), disposable)
     val provider = object : AdditionalLibraryRootsProvider() {
       override fun getAdditionalProjectLibraries(project: Project): Collection<SyntheticLibrary> {
         return listOf(library)

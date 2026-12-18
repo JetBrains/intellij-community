@@ -2,9 +2,9 @@
 package com.intellij.configurationStore
 
 import com.intellij.ide.trustedProjects.TrustedProjects
-import com.intellij.openapi.Disposable
 import com.intellij.notification.Notification
 import com.intellij.notification.NotificationsManager
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ex.PathManagerEx
 import com.intellij.openapi.module.ConfigurationErrorDescription
 import com.intellij.openapi.module.ModuleManager
@@ -18,11 +18,11 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.project.stateStore
-import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.TrustedProjectsTestUtil
 import com.intellij.testFramework.createOrLoadProject
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.loadProjectAndCheckResults
 import com.intellij.util.io.assertMatches
 import com.intellij.util.io.directoryContentOf
@@ -30,7 +30,6 @@ import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import java.nio.file.Paths
 
@@ -60,9 +59,8 @@ class LoadInvalidProjectTest {
     }
   }
 
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TemporaryDirectoryExtension()
+  private val tempDirectoryFixture = tempPathFixture()
+  private val tempDirectory: Path get() = tempDirectoryFixture.get()
 
   @TestDisposable
   lateinit var disposable: Disposable
@@ -203,7 +201,7 @@ class LoadInvalidProjectTest {
 
   private suspend fun loadProjectAndCheckResults(testDataDirName: String, checkProject: suspend (Project) -> Unit) {
     return loadProjectAndCheckResults(projectPaths = listOf(testDataRoot.resolve("common"), testDataRoot.resolve(testDataDirName)),
-                                      tempDirectory = tempDirectory,
+                                      tempDir = tempDirectory,
                                       checkProject = checkProject)
   }
 }

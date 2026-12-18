@@ -13,18 +13,19 @@ import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
-import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.util.concurrency.Semaphore
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.io.File
@@ -32,20 +33,19 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 @TestApplication
 class UpdateProjectFileIndexOnVfsChangesTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   private val fileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(projectFixture.get())
 
   private lateinit var module: Module
   private lateinit var root: VirtualFile
 
   @BeforeEach
   fun setUp() {
-    module = projectModel.createModule()
-    root = projectModel.baseProjectDir.newVirtualDirectory("module")
+    module = projectFixture.get().createModule()
+    root = projectDirFixture.get().newVirtualDirectory("module")
     ModuleRootModificationUtil.addContentRoot(module, root)
   }
 
@@ -60,8 +60,8 @@ class UpdateProjectFileIndexOnVfsChangesTest {
       fileIndex.assertInModule(file, module, root, EXCLUDED)
       created.add(file)
     }
-    projectModel.project.messageBus.connect(disposable).subscribe(VirtualFileManager.VFS_CHANGES, listener)
-    val excluded = HeavyPlatformTestCase.createChildDirectory(root, excludedName)
+    projectFixture.get().messageBus.connect(disposable).subscribe(VirtualFileManager.VFS_CHANGES, listener)
+    val excluded = VfsTestUtil.createDir(root, excludedName)
     runReadAction {
       fileIndex.assertInModule(excluded, module, root, EXCLUDED)
     }
@@ -83,7 +83,7 @@ class UpdateProjectFileIndexOnVfsChangesTest {
       fileIndex.assertInModule(file.findFileByRelativePath("excluded")!!, module, root, EXCLUDED)
       fileIndex.assertInModule(file.findFileByRelativePath("excluded/foo")!!, module, root, EXCLUDED)
     }
-    projectModel.project.messageBus.connect(disposable).subscribe(VirtualFileManager.VFS_CHANGES, listener)
+    projectFixture.get().messageBus.connect(disposable).subscribe(VirtualFileManager.VFS_CHANGES, listener)
     if (async) {
       val waitFor = Semaphore(1)
       VirtualFileManager.getInstance().asyncRefresh { waitFor.up() }

@@ -6,8 +6,8 @@ import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.ex.ProjectManagerEx
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +47,8 @@ import kotlin.io.path.createDirectories
  */
 @TestApplication
 class ProjectCancellationLeakTest {
+  private val tempDirFixture = tempPathFixture()
+
   @Service(Service.Level.PROJECT)
   private class HangingSaver : SettingsSavingComponent {
     override suspend fun save() {
@@ -61,7 +63,7 @@ class ProjectCancellationLeakTest {
 
   @Test
   fun `project is disposed when open is cancelled at templateAsync await`() {
-    val projectFile = TemporaryDirectory.generateTemporaryPath("template-hang-leak-test")
+    val projectFile = tempDirFixture.get().resolve("template-hang-leak-test")
     projectFile.createDirectories()
 
     // Force-instantiate the SettingsSavingComponent on the default project. Going through `service()` calls
@@ -131,7 +133,7 @@ class ProjectCancellationLeakTest {
    */
   @Test
   fun `project is disposed when beforeInit throws inside instantiateProject`() {
-    val projectFile = TemporaryDirectory.generateTemporaryPath("beforeInit-throw-leak-test")
+    val projectFile = tempDirFixture.get().resolve("beforeInit-throw-leak-test")
     projectFile.createDirectories()
 
     var captured: Project? = null

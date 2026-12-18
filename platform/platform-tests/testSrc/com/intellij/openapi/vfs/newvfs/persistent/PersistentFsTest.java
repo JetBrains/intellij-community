@@ -54,13 +54,12 @@ import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent;
 import com.intellij.openapi.vfs.newvfs.impl.VirtualDirectoryImpl;
 import com.intellij.openapi.vfs.newvfs.impl.VirtualFileSystemEntry;
 import com.intellij.platform.testFramework.DynamicPluginTestUtilsKt;
-import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.LoggedErrorProcessor;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.VfsTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.TestDisposable;
-import com.intellij.testFramework.rules.TempDirectoryExtension;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.testFramework.utils.vfs.CheckVFSHealthExtension;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.FileContentUtilCore;
@@ -110,7 +109,11 @@ import java.util.jar.Manifest;
 
 import static com.intellij.testFramework.EdtTestUtil.runInEdtAndGet;
 import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
-import static com.intellij.testFramework.UsefulTestCase.TEMP_DIR_MARKER;
+import static com.intellij.testFramework.ProjectModelTestUtil.newVirtualDirectory;
+import static com.intellij.testFramework.ProjectModelTestUtil.newVirtualFile;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.vfsDeletedTempPathFixture;
+import static com.intellij.testFramework.utils.io.NioPathUtilKt.createDirectory;
+import static com.intellij.testFramework.utils.io.NioPathUtilKt.createFile;
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -130,12 +133,16 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 @TestApplication
 public class PersistentFsTest {
-  @RegisterExtension public final TempDirectoryExtension tempDirectory = new TempDirectoryExtension();
+  private final TestFixture<Path> tempDirectoryFixture = vfsDeletedTempPathFixture();
   @RegisterExtension public final CheckVFSHealthExtension checkVFSHealth = CheckVFSHealthExtension.beforeAndAfterEach();
+
+  private Path tempDirectory() {
+    return tempDirectoryFixture.get();
+  }
 
   @Test
   public void testAccessingFileByID() {
-    File file = tempDirectory.newFile("test.txt");
+    File file = createFile(tempDirectory(), "test.txt").toFile();
     VirtualFile vFile = refreshAndFind(file);
     int id = ((VirtualFileWithId)vFile).getId();
 
@@ -152,7 +159,7 @@ public class PersistentFsTest {
 
   @Test
   public void testFileContentHash() throws Exception {
-    File file = tempDirectory.newFile("test.txt", "one".getBytes(UTF_8));
+    File file = Files.write(createFile(tempDirectory(), "test.txt"), "one".getBytes(UTF_8)).toFile();
     VirtualFile vFile = refreshAndFind(file);
     PersistentFSImpl pfs = (PersistentFSImpl)PersistentFS.getInstance();
 
@@ -179,7 +186,7 @@ public class PersistentFsTest {
 
   @Test
   public void testFindRootShouldNotBeFooledByRelativePath() {
-    File x = tempDirectory.newFile("x.jar");
+    File x = createFile(tempDirectory(), "x.jar").toFile();
     VirtualFile vx = refreshAndFind(x);
     JarFileSystem jfs = JarFileSystem.getInstance();
     VirtualFile root = jfs.getJarRootForLocalFile(vx);
@@ -208,7 +215,7 @@ public class PersistentFsTest {
     Ref<VirtualFile> subst = new Ref<>();
     Ref<String> substPath = new Ref<>();
 
-    IoTestUtil.performTestOnWindowsSubst(tempDirectory.getRoot().getPath(), substRoot -> {
+    IoTestUtil.performTestOnWindowsSubst(tempDirectory().toFile().getPath(), substRoot -> {
       substPath.set(substRoot.getPath());
       subst.set(refreshAndFind(substRoot));
       assertNotNull(substRoot.listFiles());
@@ -287,14 +294,14 @@ public class PersistentFsTest {
 
   @Test
   public void testInvalidJarRootsIgnored() {
-    File file = tempDirectory.newFile("file.txt");
+    File file = createFile(tempDirectory(), "file.txt").toFile();
     String url = "jar://" + FileUtil.toSystemIndependentName(file.getPath()) + "!/";
     assertNull(VirtualFileManager.getInstance().findFileByUrl(url));
   }
 
   @Test
   public void testBrokenJarRoots() throws IOException {
-    File jarFile = tempDirectory.newFile("empty.jar");
+    File jarFile = createFile(tempDirectory(), "empty.jar").toFile();
     VirtualFile local = refreshAndFind(jarFile);
     String rootUrl = "jar://" + local.getPath() + "!/";
     String entryUrl = rootUrl + JarFile.MANIFEST_NAME;
@@ -333,8 +340,8 @@ public class PersistentFsTest {
     // It starts the real testing "after a restart" - i.e. when launched for the second time using the same system directory.
     // In terms of the persistence, "subDir/" is partially loaded and "subSubDir/" is fully loaded.
 
-    String testDirName = TEMP_DIR_MARKER + PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false);
-    Path nestedTestDir = tempDirectory.getRootPath().getParent().resolve(testDirName + "/subDir/subSubDir");
+    String testDirName = "unitTest_" + PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false);
+    Path nestedTestDir = tempDirectory().getParent().resolve(testDirName + "/subDir/subSubDir");
     boolean secondRun = Files.exists(nestedTestDir.getParent().getParent());
 
     StringBuilder eventLog = new StringBuilder();
@@ -382,8 +389,8 @@ public class PersistentFsTest {
 
   @Test
   public void testGlobalFSModCountIncreasesOnMostFileAttributesModifications() throws IOException {
-    VirtualFile vFile = tempDirectory.newVirtualFile("file.txt");
-    HeavyPlatformTestCase.setBinaryContent(vFile, "x".getBytes(UTF_8)); // make various listeners update their VFS views
+    VirtualFile vFile = newVirtualFile(tempDirectory(), "file.txt");
+    WriteAction.runAndWait(() -> vFile.setBinaryContent("x".getBytes(UTF_8))); // make various listeners update their VFS views
     ManagingFS managingFS = ManagingFS.getInstance();
     int globalFsModCount = managingFS.getFilesystemModificationCount();
 
@@ -424,7 +431,7 @@ public class PersistentFsTest {
   @Disabled("Now all that changes DO lead to modCount increments")
   @Test
   public void testGlobalFsModCountIncreasesOnAddingFileAttributeOrLengthOrTimestampChanges() throws IOException {
-    final VirtualFile vFile = tempDirectory.newVirtualFile("file.txt");
+    final VirtualFile vFile = newVirtualFile(tempDirectory(), "file.txt");
     ManagingFS managingFS = ManagingFS.getInstance();
     final int globalFsModCountBefore = managingFS.getFilesystemModificationCount();
 
@@ -455,7 +462,7 @@ public class PersistentFsTest {
 
   @Test
   public void testProcessEventsMustIgnoreDeleteDuplicates() {
-    VirtualFile file = tempDirectory.newVirtualFile("file.txt");
+    VirtualFile file = newVirtualFile(tempDirectory(), "file.txt");
 
     checkEvents("""
                   Before: VFileDeleteEvent->file.txt
@@ -468,7 +475,7 @@ public class PersistentFsTest {
 
   @Test
   public void testProcessEventsMustGroupDependentEventsCorrectly() {
-    VirtualFile file = tempDirectory.newVirtualFile("file.txt");
+    VirtualFile file = newVirtualFile(tempDirectory(), "file.txt");
 
     checkEvents("""
                   Before: VFileCreateEvent->xx.created VFileDeleteEvent->file.txt
@@ -482,7 +489,7 @@ public class PersistentFsTest {
 
   @Test
   public void testProcessEventsMustBeAwareOfDeleteEventsDomination() {
-    VirtualFile file = tempDirectory.newVirtualFile("d/x.txt");
+    VirtualFile file = newVirtualFile(tempDirectory(), "d/x.txt");
 
     checkEvents("""
                   Before: VFileDeleteEvent->d
@@ -496,7 +503,7 @@ public class PersistentFsTest {
 
   @Test
   public void testProcessCreateEventsMustFilterOutDuplicates() {
-    VirtualFile file = tempDirectory.newVirtualFile("d/x.txt");
+    VirtualFile file = newVirtualFile(tempDirectory(), "d/x.txt");
 
     checkEvents("""
                   Before: VFileCreateEvent->xx.created
@@ -509,7 +516,7 @@ public class PersistentFsTest {
 
   @Test
   public void testProcessEventsMustGroupDependentEventsCorrectly2() {
-    VirtualFile file = tempDirectory.newVirtualFile("a/b/c/test.txt");
+    VirtualFile file = newVirtualFile(tempDirectory(), "a/b/c/test.txt");
 
     checkEvents("""
                   Before: VFileCreateEvent->xx.created VFileCreateEvent->xx.created2 VFileDeleteEvent->test.txt
@@ -526,7 +533,7 @@ public class PersistentFsTest {
 
   @Test
   public void testProcessEventsMustGroupDependentEventsCorrectly3() {
-    VirtualFile vFile = tempDirectory.newVirtualFile("a/b/c/test.txt");
+    VirtualFile vFile = newVirtualFile(tempDirectory(), "a/b/c/test.txt");
 
     checkEvents("""
                   Before: VFileContentChangeEvent->c
@@ -541,8 +548,8 @@ public class PersistentFsTest {
 
   @Test
   public void testProcessNestedDeletions() {
-    VirtualFile file = tempDirectory.newVirtualFile("a/b/c/test.txt");
-    VirtualFile file2 = tempDirectory.newVirtualFile("a/b/c/test2.txt");
+    VirtualFile file = newVirtualFile(tempDirectory(), "a/b/c/test.txt");
+    VirtualFile file2 = newVirtualFile(tempDirectory(), "a/b/c/test2.txt");
 
     checkEvents("""
                   Before: VFileDeleteEvent->test.txt
@@ -558,7 +565,7 @@ public class PersistentFsTest {
 
   @Test
   public void testProcessContentChangedLikeReconcilableEventsMustResultInSingleBatch() {
-    VirtualFile file = tempDirectory.newVirtualFile("a/b/c/test.txt");
+    VirtualFile file = newVirtualFile(tempDirectory(), "a/b/c/test.txt");
 
     checkEvents("""
                   Before: VFileContentChangeEvent->test.txt VFilePropertyChangeEvent->test.txt VFilePropertyChangeEvent->test.txt
@@ -572,8 +579,8 @@ public class PersistentFsTest {
 
   @Test
   public void testProcessCompositeMoveEvents() {
-    VirtualFile testTxt = tempDirectory.newVirtualFile("a/b/c/test.txt");
-    VirtualFile newParent = tempDirectory.newVirtualDirectory("a/b/d");
+    VirtualFile testTxt = newVirtualFile(tempDirectory(), "a/b/c/test.txt");
+    VirtualFile newParent = newVirtualDirectory(tempDirectory(), "a/b/d");
 
     checkEvents("""
                   Before: VFileMoveEvent->test.txt
@@ -588,8 +595,8 @@ public class PersistentFsTest {
 
   @Test
   public void testProcessCompositeCopyEvents() {
-    VirtualFile file = tempDirectory.newVirtualFile("a/b/c/test.txt");
-    VirtualFile newParent = tempDirectory.newVirtualDirectory("a/b/d");
+    VirtualFile file = newVirtualFile(tempDirectory(), "a/b/c/test.txt");
+    VirtualFile newParent = newVirtualDirectory(tempDirectory(), "a/b/d");
 
     checkEvents("""
                   Before: VFileCopyEvent->new.txt
@@ -604,8 +611,8 @@ public class PersistentFsTest {
 
   @Test
   public void testProcessCompositeRenameEvents() {
-    VirtualFile file = tempDirectory.newVirtualFile("a/b/c/test.txt");
-    VirtualFile file2 = tempDirectory.newVirtualFile("a/b/c/test2.txt");
+    VirtualFile file = newVirtualFile(tempDirectory(), "a/b/c/test.txt");
+    VirtualFile file2 = newVirtualFile(tempDirectory(), "a/b/c/test2.txt");
 
     checkEvents("""
                   Before: VFileDeleteEvent->test2.txt
@@ -620,8 +627,8 @@ public class PersistentFsTest {
 
   @Test
   public void testReparseEventsDoNotChangeStructure() {
-    VirtualFile file = tempDirectory.newVirtualFile("a/test.txt");
-    VirtualFile cacheAvoidingFile = ((NewVirtualFile)tempDirectory.newVirtualFile("a/test2.txt")).asCacheAvoiding();
+    VirtualFile file = newVirtualFile(tempDirectory(), "a/test.txt");
+    VirtualFile cacheAvoidingFile = ((NewVirtualFile)newVirtualFile(tempDirectory(), "a/test2.txt")).asCacheAvoiding();
 
     WriteCommandAction.runWriteCommandAction(null, () -> {
       int structureCountBefore = PersistentFS.getInstance().getStructureModificationCount();
@@ -633,16 +640,16 @@ public class PersistentFsTest {
 
   @Test
   public void testCreateNewDirectoryEntailsLoadingAllChildren(@TestDisposable Disposable testRootDisposable) throws Exception {
-    tempDirectory.newFile("d/d1/x.txt");
-    tempDirectory.newDirectory(".idea"); // for some reason when the test is run on TC .idea is not created (e.g. for temp project) or IDEA is notified later, so we create it here in advance
-    Path source = tempDirectory.getRootPath().resolve("d");
-    Path target = tempDirectory.getRootPath().resolve("moved");
-    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory.getRoot());
+    createFile(tempDirectory(), "d/d1/x.txt").toFile();
+    createDirectory(tempDirectory(), ".idea").toFile(); // for some reason when the test is run on TC .idea is not created (e.g. for temp project) or IDEA is notified later, so we create it here in advance
+    Path source = tempDirectory().resolve("d");
+    Path target = tempDirectory().resolve("moved");
+    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory().toFile());
     assertNotNull(vTemp);
     vTemp.refresh(false, true);
     assertEquals(2, vTemp.getChildren().length); // d and .idea
 
-    Project project = ProjectUtil.openOrImport(tempDirectory.getRoot().toPath());
+    Project project = ProjectUtil.openOrImport(tempDirectory().toFile().toPath());
     Disposer.register(testRootDisposable, () -> runInEdtAndWait(() -> ProjectManager.getInstance().closeAndDispose(project)));
 
     Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
@@ -662,19 +669,19 @@ public class PersistentFsTest {
 
   @Test
   public void testCreateNewDirectoryEntailsLoadingAllChildrenExceptExcluded(@TestDisposable Disposable testRootDisposable) throws Exception {
-    tempDirectory.newFile("d/d1/x.txt");
-    tempDirectory.newDirectory(".idea"); // for some reason when the test is run on TC .idea is not created (e.g. for temp project) or IDEA is notified later, so we create it here in advance
-    Path source = tempDirectory.getRootPath().resolve("d");
-    Path target = tempDirectory.getRootPath().resolve("moved");
-    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory.getRoot());
+    createFile(tempDirectory(), "d/d1/x.txt").toFile();
+    createDirectory(tempDirectory(), ".idea").toFile(); // for some reason when the test is run on TC .idea is not created (e.g. for temp project) or IDEA is notified later, so we create it here in advance
+    Path source = tempDirectory().resolve("d");
+    Path target = tempDirectory().resolve("moved");
+    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory().toFile());
     assertNotNull(vTemp);
     vTemp.refresh(false, true);
     assertEquals(2, vTemp.getChildren().length); // d and .idea
 
-    Project project = ProjectUtil.openOrImport(tempDirectory.getRoot().toPath());
+    Project project = ProjectUtil.openOrImport(tempDirectory().toFile().toPath());
     Disposer.register(testRootDisposable, () -> runInEdtAndWait(() -> ProjectManager.getInstance().closeAndDispose(project)));
 
-    String imlPath = tempDirectory.getRootPath().resolve("temp.iml").toString();
+    String imlPath = tempDirectory().resolve("temp.iml").toString();
     String url = VfsUtilCore.pathToUrl(target.resolve("d1").toString());
     WriteAction.runAndWait(() -> {
       Module module = ModuleManager.getInstance(project).newModule(imlPath, ModuleTypeManager.getInstance().getDefaultModuleType().getId());
@@ -701,7 +708,7 @@ public class PersistentFsTest {
 
   @Test
   public void testCreateEventWithFileParentDoesNotStoreName() throws Exception {
-    VirtualFile parent = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory.newFile("parent.txt"));
+    VirtualFile parent = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(createFile(tempDirectory(), "parent.txt").toFile());
     assertNotNull(parent);
     var names = FSRecords.getInstance().connection().names();
     String childName = "rejected-" + UUID.randomUUID() + ".txt";
@@ -712,11 +719,11 @@ public class PersistentFsTest {
 
   @Test
   public void testCreateNewDirectoryCanLoadOnlySomeChildren() throws Exception {
-    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory.getRoot());
+    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory().toFile());
     assertNotNull(vTemp);
     assertThat(vTemp.getChildren()).isEmpty();
 
-    Path target = Files.createDirectory(tempDirectory.getRootPath().resolve("target"));
+    Path target = Files.createDirectory(tempDirectory().resolve("target"));
     Path loaded = Files.writeString(target.resolve("loaded.txt"), "loaded");
     Files.writeString(target.resolve("skipped.txt"), "skipped");
 
@@ -734,11 +741,11 @@ public class PersistentFsTest {
 
   @Test
   public void testPartialEmptyChildrenDoNotMarkDirectoryLoaded() throws Exception {
-    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory.getRoot());
+    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory().toFile());
     assertNotNull(vTemp);
     assertThat(vTemp.getChildren()).isEmpty();
 
-    Path target = Files.createDirectory(tempDirectory.getRootPath().resolve("target"));
+    Path target = Files.createDirectory(tempDirectory().resolve("target"));
     PersistentFSImpl pfs = (PersistentFSImpl)PersistentFS.getInstance();
     processEvent(new VFileCreateEvent(this, vTemp, "target", true, fileAttributes(target), null, ChildInfo.EMPTY_ARRAY, false));
 
@@ -751,11 +758,11 @@ public class PersistentFsTest {
 
   @Test
   public void testCompleteEmptyChildrenMarkDirectoryLoaded() throws Exception {
-    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory.getRoot());
+    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory().toFile());
     assertNotNull(vTemp);
     assertThat(vTemp.getChildren()).isEmpty();
 
-    Path target = Files.createDirectory(tempDirectory.getRootPath().resolve("target"));
+    Path target = Files.createDirectory(tempDirectory().resolve("target"));
     processEvent(new VFileCreateEvent(this, vTemp, "target", true, fileAttributes(target), null, ChildInfo.EMPTY_ARRAY));
 
     VirtualFile vTarget = vTemp.findChild("target");
@@ -766,15 +773,15 @@ public class PersistentFsTest {
 
   @Test
   public void testCopyFileUsesRefreshSessionAndLoadsCopiedChildren(@TestDisposable Disposable testRootDisposable) throws Exception {
-    Files.createDirectories(tempDirectory.getRootPath().resolve(".idea"));
-    Path sourcePath = Files.createDirectories(tempDirectory.getRootPath().resolve("source/nested"));
+    Files.createDirectories(tempDirectory().resolve(".idea"));
+    Path sourcePath = Files.createDirectories(tempDirectory().resolve("source/nested"));
     Files.writeString(sourcePath.resolve("file.txt"), "content");
-    Files.createDirectory(tempDirectory.getRootPath().resolve("destination"));
+    Files.createDirectory(tempDirectory().resolve("destination"));
 
-    Project project = ProjectUtil.openOrImport(tempDirectory.getRoot().toPath());
+    Project project = ProjectUtil.openOrImport(tempDirectory().toFile().toPath());
     Disposer.register(testRootDisposable, () -> runInEdtAndWait(() -> ProjectManager.getInstance().closeAndDispose(project)));
 
-    VirtualFile root = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory.getRoot());
+    VirtualFile root = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory().toFile());
     assertNotNull(root);
     VirtualFile source = root.findChild("source");
     assertNotNull(source);
@@ -818,10 +825,10 @@ public class PersistentFsTest {
   @Test
   public void testCopyFilePreservesSymlinkTarget() throws Exception {
     IoTestUtil.assumeSymLinkCreationIsSupported();
-    Path targetPath = Files.writeString(tempDirectory.getRootPath().resolve("target.txt"), "target");
-    Path sourcePath = tempDirectory.getRootPath().resolve("source");
+    Path targetPath = Files.writeString(tempDirectory().resolve("target.txt"), "target");
+    Path sourcePath = tempDirectory().resolve("source");
     IoTestUtil.createSymLink(targetPath.toString(), sourcePath.toString());
-    Path destinationPath = Files.createDirectory(tempDirectory.getRootPath().resolve("destination"));
+    Path destinationPath = Files.createDirectory(tempDirectory().resolve("destination"));
 
     VirtualFile source = refreshAndFind(sourcePath.toFile());
     assertNotNull(source);
@@ -838,14 +845,14 @@ public class PersistentFsTest {
 
   @Test
   public void testCopyEventRecursivelyLoadsCompleteScannedChildren() throws Exception {
-    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory.getRoot());
+    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory().toFile());
     assertNotNull(vTemp);
     assertThat(vTemp.getChildren()).isEmpty();
 
-    Path sourcePath = Files.createDirectory(tempDirectory.getRootPath().resolve("source"));
+    Path sourcePath = Files.createDirectory(tempDirectory().resolve("source"));
     VirtualFile source = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(sourcePath.toFile());
     assertNotNull(source);
-    Path target = Files.createDirectory(tempDirectory.getRootPath().resolve("target"));
+    Path target = Files.createDirectory(tempDirectory().resolve("target"));
     Path child = Files.createDirectory(target.resolve("child"));
     Path nested = Files.writeString(child.resolve("nested.txt"), "nested");
 
@@ -871,14 +878,14 @@ public class PersistentFsTest {
 
   @Test
   public void testCopyEventWithPartialChildrenDoesNotMarkDirectoryLoaded() throws Exception {
-    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory.getRoot());
+    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory().toFile());
     assertNotNull(vTemp);
     assertThat(vTemp.getChildren()).isEmpty();
 
-    Path sourcePath = Files.createDirectory(tempDirectory.getRootPath().resolve("source"));
+    Path sourcePath = Files.createDirectory(tempDirectory().resolve("source"));
     VirtualFile source = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(sourcePath.toFile());
     assertNotNull(source);
-    Path target = Files.createDirectory(tempDirectory.getRootPath().resolve("target"));
+    Path target = Files.createDirectory(tempDirectory().resolve("target"));
     Path loaded = Files.writeString(target.resolve("loaded.txt"), "loaded");
     Files.writeString(target.resolve("skipped.txt"), "skipped");
 
@@ -896,14 +903,14 @@ public class PersistentFsTest {
 
   @Test
   public void testCompleteEmptyCopyEventMarksDirectoryLoaded() throws Exception {
-    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory.getRoot());
+    VirtualFile vTemp = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempDirectory().toFile());
     assertNotNull(vTemp);
     assertThat(vTemp.getChildren()).isEmpty();
 
-    Path sourcePath = Files.createDirectory(tempDirectory.getRootPath().resolve("source"));
+    Path sourcePath = Files.createDirectory(tempDirectory().resolve("source"));
     VirtualFile source = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(sourcePath.toFile());
     assertNotNull(source);
-    Path target = Files.createDirectory(tempDirectory.getRootPath().resolve("target"));
+    Path target = Files.createDirectory(tempDirectory().resolve("target"));
 
     processEvent(new VFileCopyEvent(this, source, vTemp, "target", fileAttributes(target), null, ChildInfo.EMPTY_ARRAY, true));
 
@@ -940,10 +947,10 @@ public class PersistentFsTest {
 
   @Test
   public void testScannedChildrenUseEachDirectoryCaseSensitivity(@TestDisposable Disposable testRootDisposable) throws IOException {
-    var root = (VirtualDirectoryImpl)refreshAndFind(tempDirectory.newDirectory("root"));
+    var root = (VirtualDirectoryImpl)refreshAndFind(createDirectory(tempDirectory(), "root").toFile());
     root.setCaseSensitivityFlag(false);
     assertNull(root.findChild("target"));
-    var targetPath = tempDirectory.getRootPath().resolve("root/target");
+    var targetPath = tempDirectory().resolve("root/target");
     var childPath = Files.createDirectories(targetPath.resolve("child"));
     var pfs = (PersistentFSImpl)PersistentFS.getInstance();
     // Supply scan data to test directory flags independently of the host file system
@@ -979,9 +986,9 @@ public class PersistentFsTest {
   @Test
   @SuppressWarnings("UseOptimizedEelFunctions")
   public void testScannedChildrenWithDuplicateDirectoryNamesKeepAllDescendants() throws IOException {
-    var root = (VirtualDirectoryImpl)refreshAndFind(tempDirectory.newDirectory("root"));
+    var root = (VirtualDirectoryImpl)refreshAndFind(createDirectory(tempDirectory(), "root").toFile());
     assertNull(root.findChild("target"));
-    var targetPath = tempDirectory.getRootPath().resolve("root/target");
+    var targetPath = tempDirectory().resolve("root/target");
     var childPath = Files.createDirectories(targetPath.resolve("child"));
     var firstPath = Files.writeString(childPath.resolve("first.txt"), "first");
     var secondPath = Files.writeString(childPath.resolve("second.txt"), "second");
@@ -1008,11 +1015,11 @@ public class PersistentFsTest {
   // Load directories before application, but leave their descendants for the scanned event to initialize
   @SuppressWarnings("UseOptimizedEelFunctions")
   private void checkScannedDescendantsOfExistingDirectories(boolean copy, boolean allChildren, boolean persistentLeafOnly, Disposable testRootDisposable) throws IOException {
-    var root = (VirtualDirectoryImpl)refreshAndFind(tempDirectory.newDirectory("root"));
-    var source = refreshAndFind(tempDirectory.newDirectory("source"));
+    var root = (VirtualDirectoryImpl)refreshAndFind(createDirectory(tempDirectory(), "root").toFile());
+    var source = refreshAndFind(createDirectory(tempDirectory(), "source").toFile());
     assertNull(root.findChild("target"));
 
-    var targetPath = tempDirectory.getRootPath().resolve("root/target");
+    var targetPath = tempDirectory().resolve("root/target");
     var childPath = Files.createDirectories(targetPath.resolve("child"));
     var grandchildPath = Files.createDirectory(childPath.resolve("grandchild"));
     var leafPath = Files.writeString(grandchildPath.resolve("leaf.txt"), "text");
@@ -1093,7 +1100,7 @@ public class PersistentFsTest {
   public void testRenameInBackgroundDoesntLeadToDuplicateFilesError() throws IOException {
     assumeFalse(SystemInfo.isFileSystemCaseSensitive, "Case-insensitive OS expected, can't run on " + SystemInfo.OS_NAME);
 
-    File file = tempDirectory.newFile("rename.txt", "x".getBytes(UTF_8));
+    File file = Files.write(createFile(tempDirectory(), "rename.txt"), "x".getBytes(UTF_8)).toFile();
     VirtualFile vfile = refreshAndFind(file);
     VirtualDirectoryImpl vTemp = (VirtualDirectoryImpl)vfile.getParent();
     assertFalse(vTemp.allChildrenLoaded());
@@ -1105,7 +1112,7 @@ public class PersistentFsTest {
 
   @Test
   public void testPersistentFsCacheDoesntContainInvalidFiles() {
-    File file = tempDirectory.newFile("subDir1/subDir2/subDir3/file.txt");
+    File file = createFile(tempDirectory(), "subDir1/subDir2/subDir3/file.txt").toFile();
     VirtualFileSystemEntry vFile = (VirtualFileSystemEntry)refreshAndFind(file);
     VirtualFileSystemEntry vSubDir3 = vFile.getParent();
     VirtualFileSystemEntry vSubDir2 = vSubDir3.getParent();
@@ -1141,7 +1148,7 @@ public class PersistentFsTest {
     Application application = ApplicationManager.getApplication();
     int enoughAttempts = 1000;
     for (int attempt = 0; attempt < enoughAttempts; attempt++) {
-      File file1 = tempDirectory.newFile("dir." + attempt + "/file1", "text1".getBytes(UTF_8));
+      File file1 = Files.write(createFile(tempDirectory(), "dir." + attempt + "/file1"), "text1".getBytes(UTF_8)).toFile();
       Path file2 = file1.toPath().resolveSibling("file2");
 
       VirtualDirectoryImpl vTemp = (VirtualDirectoryImpl)refreshAndFind(file1).getParent();
@@ -1172,10 +1179,10 @@ public class PersistentFsTest {
   }
 
   @Test
-  public void testMustNotDuplicateIdsOnRenameWithCaseChanged() {
+  public void testMustNotDuplicateIdsOnRenameWithCaseChanged() throws IOException {
     PersistentFSImpl fs = (PersistentFSImpl)PersistentFS.getInstance();
 
-    File file = tempDirectory.newFile("file.txt", "x".getBytes(UTF_8));
+    File file = Files.write(createFile(tempDirectory(), "file.txt"), "x".getBytes(UTF_8)).toFile();
     VirtualFile vDir = refreshAndFind(file.getParentFile());
     VirtualFile vf = assertThat(vDir.getChildren()).singleElement().actual();
     assertEquals("file.txt", vf.getName());
@@ -1221,8 +1228,8 @@ public class PersistentFsTest {
     Disposable disposable = runInEdtAndGet(() -> DynamicPluginTestUtilsKt.loadExtensionWithText(text, "com.intellij"));
 
     try {
-      File generationDir = tempDirectory.newDirectory("gen");
-      File testDir = tempDirectory.newDirectory("test");
+      File generationDir = createDirectory(tempDirectory(), "gen").toFile();
+      File testDir = createDirectory(tempDirectory(), "test").toFile();
       String jarName = "test.jar";
       String entryName = "Some.java";
       String[] contents = {"class Some {}", "class Some { void m() {} }", "class Some { void mmm() {} }"};
@@ -1268,8 +1275,8 @@ public class PersistentFsTest {
     Disposable disposable = runInEdtAndGet(() -> DynamicPluginTestUtilsKt.loadExtensionWithText(text, "com.intellij"));
 
     try {
-      File generationDir = tempDirectory.newDirectory("gen");
-      File testDir = tempDirectory.newDirectory("test");
+      File generationDir = createDirectory(tempDirectory(), "gen").toFile();
+      File testDir = createDirectory(tempDirectory(), "test").toFile();
       String jarName = "test.jar";
       String entryName = "Some.java";
       String content = "class Some {}";
@@ -1308,8 +1315,8 @@ public class PersistentFsTest {
     Disposable disposable = runInEdtAndGet(() -> DynamicPluginTestUtilsKt.loadExtensionWithText(text, "com.intellij"));
 
     try {
-      File generationDir = tempDirectory.newDirectory("gen");
-      File testDir = tempDirectory.newDirectory("test");
+      File generationDir = createDirectory(tempDirectory(), "gen").toFile();
+      File testDir = createDirectory(tempDirectory(), "test").toFile();
       String entryName = "Some.java";
       File zipFile = zipWithEntry("test.jar", generationDir, testDir, entryName, "class Some {}");
       String url = "cancellation-on-read-wrapper://" + FileUtil.toSystemIndependentName(zipFile.getPath()) + "!/" + entryName;
@@ -1341,8 +1348,8 @@ public class PersistentFsTest {
 
   @Test
   public void testDeleteJarRootInsideJarMustCauseDeleteLocalJarFile(@TestDisposable Disposable testRootDisposable) throws IOException {
-    File generationDir = tempDirectory.newDirectory("gen");
-    File testDir = tempDirectory.newDirectory("test");
+    File generationDir = createDirectory(tempDirectory(), "gen").toFile();
+    File testDir = createDirectory(tempDirectory(), "test").toFile();
 
     File jarFile = zipWithEntry("test.jar", generationDir, testDir, "Some.java", "class Some {}");
     VirtualFile vFile = VirtualFileManager.getInstance().refreshAndFindFileByUrl(VfsUtilCore.pathToUrl(jarFile.getPath()));
@@ -1364,8 +1371,8 @@ public class PersistentFsTest {
 
   @Test
   public void testDeleteFileDeepInsideJarFileMustCauseContentChangeForLocalJar(@TestDisposable Disposable testRootDisposable) throws IOException {
-    File generationDir = tempDirectory.newDirectory("gen");
-    File testDir = tempDirectory.newDirectory("test");
+    File generationDir = createDirectory(tempDirectory(), "gen").toFile();
+    File testDir = createDirectory(tempDirectory(), "test").toFile();
 
     File jarFile = zipWithEntry("test.jar", generationDir, testDir, "web.xml", "<web/>");
     VirtualFile vFile = VirtualFileManager.getInstance().refreshAndFindFileByUrl(VfsUtilCore.pathToUrl(jarFile.getPath()));
@@ -1393,7 +1400,7 @@ public class PersistentFsTest {
     IoTestUtil.assumeWindows();
     assumeTrue(SuperUserStatus.isSuperUser(), "'fsutil.exe' needs elevated privileges to work");
 
-    File dir = tempDirectory.newDirectory();
+    File dir = Files.createTempDirectory(tempDirectory(), "dir").toFile();
     VirtualFile vDir = refreshAndFind(dir);
     IoTestUtil.setCaseSensitivity(dir, true);
     File file = new File(dir, "file.txt");
@@ -1461,8 +1468,8 @@ public class PersistentFsTest {
 
   @Test
   public void testSetBinaryContentMustGenerateVFileContentChangedEventWithCorrectOldLength(@TestDisposable Disposable testRootDisposable) throws IOException {
-    VirtualFile vDir = refreshAndFind(tempDirectory.newDirectory());
-    VirtualFile vFile = HeavyPlatformTestCase.createChildData(vDir, "file.txt");
+    VirtualFile vDir = refreshAndFind(Files.createTempDirectory(tempDirectory(), "dir").toFile());
+    VirtualFile vFile = VfsTestUtil.createFile(vDir, "file.txt");
     UIUtil.pump();
     List<VFileEvent> events = new ArrayList<>();
     ApplicationManager.getApplication().getMessageBus().connect(testRootDisposable)
@@ -1490,8 +1497,8 @@ public class PersistentFsTest {
 
   @Test
   public void testChildMove() throws IOException {
-    final File firstDirIoFile = tempDirectory.newDirectory("dir1");
-    final File secondDirIoFile = tempDirectory.newDirectory("dir2");
+    final File firstDirIoFile = createDirectory(tempDirectory(), "dir1").toFile();
+    final File secondDirIoFile = createDirectory(tempDirectory(), "dir2").toFile();
 
     final VirtualFile firstDir = refreshAndFind(firstDirIoFile);
     final VirtualFile secondDir = refreshAndFind(secondDirIoFile);
@@ -1536,7 +1543,7 @@ public class PersistentFsTest {
       "one_two",
       PersistentFSConstants.MAX_FILE_LENGTH_TO_CACHE / "one_two".length() - 1
     ).getBytes(UTF_8);
-    File file = tempDirectory.newFile("test.txt", initialContent);
+    File file = Files.write(createFile(tempDirectory(), "test.txt"), initialContent).toFile();
     VirtualFile vFile = refreshAndFind(file);
     int id = ((VirtualFileWithId)vFile).getId();
     vFile.contentsToByteArray();
@@ -1563,7 +1570,7 @@ public class PersistentFsTest {
     assertTrue(hugeContent.length > PersistentFSConstants.MAX_FILE_LENGTH_TO_CACHE,
                "Content must be larger than limit");
 
-    File file = tempDirectory.newFile("test.txt", hugeContent);
+    File file = Files.write(createFile(tempDirectory(), "test.txt"), hugeContent).toFile();
     VirtualFile vFile = refreshAndFind(file);
     int id = ((VirtualFileWithId)vFile).getId();
 
@@ -1600,10 +1607,10 @@ public class PersistentFsTest {
     fs.disconnect();
     fs.connect();
 
-    File root = tempDirectory.newDirectory("out");
+    File root = createDirectory(tempDirectory(), "out").toFile();
     FileUtil.writeToFile(new File(root, "fileInJar.txt"), "some text");
 
-    File jar = IoTestUtil.createTestJar(tempDirectory.newFile("test.jar"), root);
+    File jar = IoTestUtil.createTestJar(createFile(tempDirectory(), "test.jar").toFile(), root);
     VirtualFile vFile = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(jar);
     VirtualFile jarRoot = JarFileSystem.getInstance().getJarRootForLocalFile(vFile);
 
@@ -1635,7 +1642,7 @@ public class PersistentFsTest {
   private void checkChildLoadedBeforeCreateEvent(boolean persistentRecordOnly, Disposable testRootDisposable) throws IOException {
     // PY-92800: a lookup loads the new child between the validation of the VFileCreateEvent and its application.
     // The applied event must not add a second child with the same name.
-    File dir = tempDirectory.newDirectory("dir");
+    File dir = createDirectory(tempDirectory(), "dir").toFile();
     VirtualDirectoryImpl vDir = (VirtualDirectoryImpl)refreshAndFind(dir);
     // The lookup fails, so the name becomes 'adopted'. A partial refresh reports an adopted name as created.
     assertNull(vDir.findChild("child.txt"));
@@ -1822,7 +1829,7 @@ public class PersistentFsTest {
   }
 
   private void checkMustCreateRootWithCanonicalPath(String jarName) {
-    File x = tempDirectory.newFile(jarName);
+    File x = createFile(tempDirectory(), jarName).toFile();
     refreshAndFind(x);
     JarFileSystem jfs = JarFileSystem.getInstance();
     String path = x.getPath() + "/../" + x.getName() + JarFileSystem.JAR_SEPARATOR;

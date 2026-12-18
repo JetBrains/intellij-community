@@ -11,9 +11,13 @@ import com.intellij.platform.backend.workspace.toVirtualFileUrl
 import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.indexing.testEntities.IndexingTestEntity
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexImpl
@@ -23,13 +27,11 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 class CustomExternalFileSetTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   @TestDisposable
   private lateinit var disposable: Disposable
@@ -38,45 +40,45 @@ class CustomExternalFileSetTest {
 
   @BeforeEach
   fun setUp() {
-    contentRoot = projectModel.baseProjectDir.newVirtualDirectory("root")
-    module = projectModel.createModule()
+    contentRoot = projectDirFixture.get().newVirtualDirectory("root")
+    module = projectFixture.get().createModule()
     PsiTestUtil.addSourceContentToRoots(module, contentRoot)
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(CustomExternalFileSetContributor(), disposable)
   }
 
   @Test
   fun `add and remove entity with custom external file set`() = runBlocking {
-    val file = projectModel.baseProjectDir.newVirtualFile("root/excluded/external/a.txt")
+    val file = projectDirFixture.get().newVirtualFile("root/excluded/external/a.txt")
     val externalRoot = file.parent
     val excludedRoot = externalRoot.parent
     readAction { 
-      assertEquals(module, ModuleUtilCore.findModuleForFile(file, projectModel.project))
+      assertEquals(module, ModuleUtilCore.findModuleForFile(file, projectFixture.get()))
     }
     
-    WorkspaceModel.getInstance(projectModel.project).update {
-      val virtualFileManager = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager()
+    WorkspaceModel.getInstance(projectFixture.get()).update {
+      val virtualFileManager = WorkspaceModel.getInstance(projectFixture.get()).getVirtualFileUrlManager()
       val url = externalRoot.toVirtualFileUrl(virtualFileManager)
       val excludedUrl = excludedRoot.toVirtualFileUrl(virtualFileManager)
       it.addEntity(IndexingTestEntity(listOf(url), listOf(excludedUrl), NonPersistentEntitySource))
     }
 
     readAction {
-      assertNull(ModuleUtilCore.findModuleForFile(file, projectModel.project))
+      assertNull(ModuleUtilCore.findModuleForFile(file, projectFixture.get()))
       val psiFile = psiManager.findFile(file)!!
       assertNull(ModuleUtilCore.findModuleForPsiElement(psiFile))
       assertNull(ModuleUtilCore.findModuleForPsiElement(psiFile.parent!!))
     }
 
-    WorkspaceModel.getInstance(projectModel.project).update {
+    WorkspaceModel.getInstance(projectFixture.get()).update {
       it.removeEntity(it.entities(IndexingTestEntity::class.java).single())
     }
 
     readAction {
-      assertEquals(module, ModuleUtilCore.findModuleForFile(file, projectModel.project))
+      assertEquals(module, ModuleUtilCore.findModuleForFile(file, projectFixture.get()))
     }
   }
 
-  private val psiManager get() = PsiManager.getInstance(projectModel.project)
+  private val psiManager get() = PsiManager.getInstance(projectFixture.get())
 
   private class CustomExternalFileSetContributor : WorkspaceFileIndexContributor<IndexingTestEntity> {
     override val entityClass: Class<IndexingTestEntity>

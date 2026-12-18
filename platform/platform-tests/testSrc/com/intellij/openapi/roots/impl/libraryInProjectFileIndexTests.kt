@@ -8,15 +8,20 @@ import com.intellij.openapi.roots.libraries.CustomLibraryTableDescription
 import com.intellij.openapi.roots.libraries.LibraryTable
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.platform.testFramework.projectModel.library.MockCustomLibraryTableDescription
+import com.intellij.testFramework.addApplicationLevelLibrary
+import com.intellij.testFramework.addLibraryToTable
+import com.intellij.testFramework.addModuleLevelLibrary
+import com.intellij.testFramework.addProjectLevelLibrary
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.removeLibraryOnDispose
 import org.junit.jupiter.api.BeforeEach
 
 class ProjectLibraryInProjectFileIndexTest : LibraryInProjectFileIndexTestCase() {
   override val libraryTable: LibraryTable
-    get() = projectModel.projectLibraryTable
+    get() = LibraryTablesRegistrar.getInstance().getLibraryTable(projectFixture.get())
 
   override fun createLibrary(name: String, setup: (LibraryEx.ModifiableModelEx) -> Unit): LibraryEx {
-    return projectModel.addProjectLevelLibrary(name, setup)
+    return projectFixture.get().addProjectLevelLibrary(name, setup)
   }
 }
 
@@ -25,7 +30,7 @@ class ApplicationLibraryInProjectFileIndexTest : LibraryInProjectFileIndexTestCa
     get() = LibraryTablesRegistrar.getInstance().libraryTable
 
   override fun createLibrary(name: String, setup: (LibraryEx.ModifiableModelEx) -> Unit): LibraryEx {
-    return projectModel.addApplicationLevelLibrary(name, setup)
+    return projectFixture.get().addApplicationLevelLibrary(name, disposableFixture.get(), setup)
   }
 }
 
@@ -43,7 +48,7 @@ class CustomLibraryInProjectFileIndexTest : LibraryInProjectFileIndexTestCase() 
   }
 
   override fun createLibrary(name: String, setup: (LibraryEx.ModifiableModelEx) -> Unit): LibraryEx {
-    return projectModel.addLibrary(name, libraryTable, setup)
+    return projectFixture.get().addLibraryToTable(name, libraryTable, setup).also { removeLibraryOnDispose(it, disposableFixture.get()) }
   }
 }
 
@@ -53,7 +58,7 @@ class ModuleLibraryInProjectFileIndexTest : LibraryInProjectFileIndexTestCase() 
     get() = null
 
   override fun createLibrary(name: String, setup: (LibraryEx.ModifiableModelEx) -> Unit): LibraryEx {
-    return projectModel.addModuleLevelLibrary(module, name, setup)
+    return module.addModuleLevelLibrary(name, setup)
   }
 
   override fun addDependency(library: LibraryEx) {

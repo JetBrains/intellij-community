@@ -5,11 +5,12 @@ import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.io.IoTestUtil;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileVisitor;
 import com.intellij.testFramework.junit5.TestApplication;
-import com.intellij.testFramework.rules.TempDirectoryExtension;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.Function;
 import com.intellij.util.containers.MultiMap;
@@ -18,7 +19,6 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -32,11 +32,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.vfsDeletedTempPathFixture;
+import static com.intellij.testFramework.utils.io.NioPathUtilKt.createDirectory;
+import static com.intellij.testFramework.utils.io.NioPathUtilKt.createFile;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @TestApplication
 public class VirtualFileVisitorTest {
-  @RegisterExtension public final TempDirectoryExtension tempDir = new TempDirectoryExtension();
+  private final TestFixture<Path> tempDirFixture = vfsDeletedTempPathFixture();
+
+  private Path tempDir() {
+    return tempDirFixture.get();
+  }
 
   private VirtualFile myRoot;
 
@@ -44,20 +51,20 @@ public class VirtualFileVisitorTest {
   public void setUp() throws IOException {
     IoTestUtil.assumeSymLinkCreationIsSupported();
 
-    tempDir.newFile("d1/f1.1");
-    tempDir.newFile("d1/d11/f11.1");
-    tempDir.newFile("d1/d11/f11.2");
-    tempDir.newDirectory("d1/d12");
-    tempDir.newFile("d1/d13/f13.1");
-    tempDir.newFile("d1/d13/f13.2");
-    tempDir.newFile("d2/f2.1");
-    tempDir.newFile("d2/f2.2");
-    tempDir.newDirectory("d3");
+    createFile(tempDir(), "d1/f1.1").toFile();
+    createFile(tempDir(), "d1/d11/f11.1").toFile();
+    createFile(tempDir(), "d1/d11/f11.2").toFile();
+    createDirectory(tempDir(), "d1/d12").toFile();
+    createFile(tempDir(), "d1/d13/f13.1").toFile();
+    createFile(tempDir(), "d1/d13/f13.2").toFile();
+    createFile(tempDir(), "d2/f2.1").toFile();
+    createFile(tempDir(), "d2/f2.2").toFile();
+    createDirectory(tempDir(), "d3").toFile();
 
-    Files.createSymbolicLink(tempDir.getRootPath().resolve("d1/d11_link"), Path.of("d11"));
-    Files.createSymbolicLink(tempDir.getRootPath().resolve("d3/d3_rec_link"), Path.of(".."));
+    Files.createSymbolicLink(tempDir().resolve("d1/d11_link"), Path.of("d11"));
+    Files.createSymbolicLink(tempDir().resolve("d3/d3_rec_link"), Path.of(".."));
 
-    myRoot = tempDir.getVirtualFileRoot();
+    myRoot = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir());
   }
 
   @AfterEach

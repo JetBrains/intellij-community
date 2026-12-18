@@ -11,37 +11,39 @@ import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.assertInModule
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.utils.vfs.getFile
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 @RunInEdt(writeIntent = true)
 class UpdatingProjectFileIndexOnModuleRootFileModificationsTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   private lateinit var module: Module
   private lateinit var moduleDir: VirtualFile
 
   private val fileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(projectFixture.get())
 
   @BeforeEach
   internal fun setUp() {
-    module = projectModel.createModule()
-    moduleDir = projectModel.baseProjectDir.newVirtualDirectory("module")
+    module = projectFixture.get().createModule()
+    moduleDir = projectDirFixture.get().newVirtualDirectory("module")
   }
 
   @Test
   fun `rename content root`() {
-    val moduleFile = projectModel.baseProjectDir.newVirtualFile("module/file.txt")
+    val moduleFile = projectDirFixture.get().newVirtualFile("module/file.txt")
     PsiTestUtil.addContentRoot(module, moduleDir)
     fileIndex.assertInModule(moduleFile, module, moduleDir)
     
@@ -56,11 +58,11 @@ class UpdatingProjectFileIndexOnModuleRootFileModificationsTest {
   
   @Test
   fun `move content root`() {
-    val moduleFile = projectModel.baseProjectDir.newVirtualFile("module/file.txt")
+    val moduleFile = projectDirFixture.get().newVirtualFile("module/file.txt")
     PsiTestUtil.addContentRoot(module, moduleDir)
     fileIndex.assertInModule(moduleFile, module, moduleDir)
     
-    val newParent = projectModel.baseProjectDir.newVirtualDirectory("dir")
+    val newParent = projectDirFixture.get().newVirtualDirectory("dir")
     moduleDir.move(newParent)
     val movedDir = newParent.findChild("module")!!
     assertEquals(movedDir, ModuleRootManager.getInstance(module).contentRoots.single())
@@ -71,7 +73,7 @@ class UpdatingProjectFileIndexOnModuleRootFileModificationsTest {
   
   @Test
   fun `rename file content root`() {
-    val fileRoot = projectModel.baseProjectDir.newVirtualFile("module/file.txt")
+    val fileRoot = projectDirFixture.get().newVirtualFile("module/file.txt")
     PsiTestUtil.addContentRoot(module, fileRoot)
     fileIndex.assertInModule(fileRoot, module, fileRoot)
     
@@ -84,11 +86,11 @@ class UpdatingProjectFileIndexOnModuleRootFileModificationsTest {
   
   @Test
   fun `move file content root`() {
-    val fileRoot = projectModel.baseProjectDir.newVirtualFile("module/file.txt")
+    val fileRoot = projectDirFixture.get().newVirtualFile("module/file.txt")
     PsiTestUtil.addContentRoot(module, fileRoot)
     fileIndex.assertInModule(fileRoot, module, fileRoot)
     
-    val newParent = projectModel.baseProjectDir.newVirtualDirectory("dir")
+    val newParent = projectDirFixture.get().newVirtualDirectory("dir")
     fileRoot.move(newParent)
     val movedFile = newParent.findChild("file.txt")!!
     assertEquals(movedFile, ModuleRootManager.getInstance(module).contentRoots.single())
@@ -97,7 +99,7 @@ class UpdatingProjectFileIndexOnModuleRootFileModificationsTest {
   
   @Test
   fun `rename parent directory of content root`() {
-    val moduleFile = projectModel.baseProjectDir.newVirtualFile("module/root/file.txt")
+    val moduleFile = projectDirFixture.get().newVirtualFile("module/root/file.txt")
     PsiTestUtil.addContentRoot(module, moduleFile.parent)
     fileIndex.assertInModule(moduleFile, module, moduleFile.parent)
     
@@ -112,11 +114,11 @@ class UpdatingProjectFileIndexOnModuleRootFileModificationsTest {
   
   @Test
   fun `move parent directory of content root`() {
-    val moduleFile = projectModel.baseProjectDir.newVirtualFile("module/root/file.txt")
+    val moduleFile = projectDirFixture.get().newVirtualFile("module/root/file.txt")
     PsiTestUtil.addContentRoot(module, moduleFile.parent)
     fileIndex.assertInModule(moduleFile, module, moduleFile.parent)
     
-    val newParent = projectModel.baseProjectDir.newVirtualDirectory("dir")
+    val newParent = projectDirFixture.get().newVirtualDirectory("dir")
     moduleDir.move(newParent)
     val movedDir = newParent.findChild("module")!!
     val newContentRoot = ModuleRootManager.getInstance(module).contentRoots.single()
@@ -129,7 +131,7 @@ class UpdatingProjectFileIndexOnModuleRootFileModificationsTest {
   @Test
   fun `rename directory and file under content root`() {
     PsiTestUtil.addContentRoot(module, moduleDir)
-    val moduleFile = projectModel.baseProjectDir.newVirtualFile("module/dir/file.txt")
+    val moduleFile = projectDirFixture.get().newVirtualFile("module/dir/file.txt")
     val subDir = moduleFile.parent
     fileIndex.assertInModule(subDir, module, moduleDir)
     fileIndex.assertInModule(moduleFile, module, moduleDir)
@@ -147,10 +149,10 @@ class UpdatingProjectFileIndexOnModuleRootFileModificationsTest {
   @Test
   fun `move directory and file under content root`() {
     PsiTestUtil.addContentRoot(module, moduleDir)
-    val moduleFile = projectModel.baseProjectDir.newVirtualFile("module/dir/file.txt")
+    val moduleFile = projectDirFixture.get().newVirtualFile("module/dir/file.txt")
     val subDir = moduleFile.parent
     fileIndex.assertInModule(moduleFile, module, moduleDir)
-    val newParent = projectModel.baseProjectDir.newVirtualDirectory("module/dir2")
+    val newParent = projectDirFixture.get().newVirtualDirectory("module/dir2")
     subDir.move(newParent)
     val movedDir = newParent.findChild("dir")!!
     val newModuleFile = movedDir.findChild("file.txt")!!
@@ -165,10 +167,10 @@ class UpdatingProjectFileIndexOnModuleRootFileModificationsTest {
   @Test
   fun `delete and recreate source root`() {
     PsiTestUtil.addContentRoot(module, moduleDir)
-    val fileInAnotherDir = projectModel.baseProjectDir.newVirtualFile("dir/source.txt")
-    val fileInAnotherDir2 = projectModel.baseProjectDir.newVirtualFile("dir2/source.txt")
-    val fileWithDifferentName = projectModel.baseProjectDir.newVirtualFile("module/temp.txt")
-    PsiTestUtil.addSourceRoot(module, projectModel.baseProjectDir.newVirtualFile("module/source.txt"))
+    val fileInAnotherDir = projectDirFixture.get().newVirtualFile("dir/source.txt")
+    val fileInAnotherDir2 = projectDirFixture.get().newVirtualFile("dir2/source.txt")
+    val fileWithDifferentName = projectDirFixture.get().newVirtualFile("module/temp.txt")
+    PsiTestUtil.addSourceRoot(module, projectDirFixture.get().newVirtualFile("module/source.txt"))
 
     fun findSourceRoot() = moduleDir.getFile("source.txt")
     fun assertInModule() {
@@ -177,7 +179,7 @@ class UpdatingProjectFileIndexOnModuleRootFileModificationsTest {
     assertInModule()
     
     VfsTestUtil.deleteFile(findSourceRoot())
-    projectModel.baseProjectDir.newVirtualFile("module/source.txt")
+    projectDirFixture.get().newVirtualFile("module/source.txt")
     assertInModule()
 
     VfsTestUtil.deleteFile(findSourceRoot())

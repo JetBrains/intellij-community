@@ -16,8 +16,11 @@ import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.indexing.roots.IndexableEntityProviderMethods
 import com.intellij.util.indexing.roots.IndexableFilesIterator
@@ -29,20 +32,21 @@ import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import java.nio.file.Path
 
 @TestApplication
 internal class ModuleFilesIteratorImplTest {
-  @RegisterExtension
-  private val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
-  @RegisterExtension
-  private val tempDir = TempDirectoryExtension()
+  private val tempDirFixture = vfsDeletedTempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
 
 
-  private val disposable: Disposable get() = projectModel.disposableRule.disposable
+  private val disposable: Disposable get() = disposableFixture.get()
 
-  private val project get() = projectModel.project
+  private val project get() = projectFixture.get()
   private val workspaceModel get() = project.workspaceModel
   private val virtualFileUrlManager get() = workspaceModel.getVirtualFileUrlManager()
 

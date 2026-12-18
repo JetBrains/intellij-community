@@ -15,8 +15,13 @@ import com.intellij.platform.workspace.jps.entities.ContentRootEntity
 import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.workspaceModel.core.fileIndex.impl.TraverseState
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceExcludeFileSet
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexEx
@@ -32,7 +37,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
@@ -40,13 +44,13 @@ import kotlin.io.path.invariantSeparatorsPathString
 
 @TestApplication
 internal class TraverseStateTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
-  private val fileIndex get() = WorkspaceFileIndexEx.getInstance(projectModel.project)
+  private val fileIndex get() = WorkspaceFileIndexEx.getInstance(projectFixture.get())
 
-  private val disposable get() = projectModel.disposableRule.disposable
+  private val disposable get() = disposableFixture.get()
 
   private lateinit var module: Module
   private lateinit var contentRoot: VirtualFile
@@ -55,11 +59,11 @@ internal class TraverseStateTest {
   @BeforeEach
   fun setUp() = runBlocking {
     edtWriteAction {
-      module = projectModel.createModule()
-      contentRoot = projectModel.baseProjectDir.newVirtualDirectory("root")
-      excludedRoot = projectModel.baseProjectDir.newVirtualDirectory("root/exc")
-      projectModel.baseProjectDir.newVirtualFile("root/src/a.txt")
-      projectModel.baseProjectDir.newVirtualFile("root/exc/b.txt")
+      module = projectFixture.get().createModule()
+      contentRoot = projectDirFixture.get().newVirtualDirectory("root")
+      excludedRoot = projectDirFixture.get().newVirtualDirectory("root/exc")
+      projectDirFixture.get().newVirtualFile("root/src/a.txt")
+      projectDirFixture.get().newVirtualFile("root/exc/b.txt")
       ModuleRootModificationUtil.addContentRoot(module, contentRoot)
       PsiTestUtil.addExcludedRoot(module, excludedRoot)
     }
@@ -68,18 +72,18 @@ internal class TraverseStateTest {
   @Test
   fun `state of cached files matches isIndexable`() = runBlocking {
     edtWriteAction {
-      projectModel.baseProjectDir.newVirtualFile("root/src/b.tmp")
-      projectModel.baseProjectDir.newVirtualFile("root/out.tmp/c.txt")
-      projectModel.baseProjectDir.newVirtualFile("root/src/nested/d.tmp")
-      projectModel.baseProjectDir.newVirtualFile("root/exc/inner/e.txt")
-      projectModel.baseProjectDir.newVirtualFile("root/exc/inner/f.tmp")
+      projectDirFixture.get().newVirtualFile("root/src/b.tmp")
+      projectDirFixture.get().newVirtualFile("root/out.tmp/c.txt")
+      projectDirFixture.get().newVirtualFile("root/src/nested/d.tmp")
+      projectDirFixture.get().newVirtualFile("root/exc/inner/e.txt")
+      projectDirFixture.get().newVirtualFile("root/exc/inner/f.tmp")
       ModuleRootModificationUtil.updateModel(module) { it.contentEntries.single().addExcludePattern("*.tmp") }
-      val nestedModule = projectModel.createModule("nested")
+      val nestedModule = projectFixture.get().createModule("nested")
       ModuleRootModificationUtil.addContentRoot(nestedModule, contentRoot.findFileByRelativePath("src/nested")!!)
       ModuleRootModificationUtil.addContentRoot(nestedModule, contentRoot.findFileByRelativePath("exc/inner")!!)
     }
     readAction {
-      val rootState = TraverseState.getTraverseState(contentRoot, projectModel.project)!!
+      val rootState = TraverseState.getTraverseState(contentRoot, projectFixture.get())!!
       assertTrue(rootState.isIndexable)
       assertTrue(rootState.isIndexableRecursive)
       assertStatesMatchIndex(contentRoot, rootState)
@@ -88,7 +92,7 @@ internal class TraverseStateTest {
 
   private fun assertStatesMatchIndex(file: VirtualFile, state: TraverseState) {
     assertEquals(fileIndex.isIndexable(file), state.isIndexable, "state of $file")
-    val computedState = TraverseState.getTraverseState(file, projectModel.project)
+    val computedState = TraverseState.getTraverseState(file, projectFixture.get())
     if (fileIndex.isIndexable(file)) {
       assertNotNull(computedState, "computed state of $file")
       assertEquals(fileIndex.isIndexable(file), computedState!!.isIndexable, "computed state of $file")
@@ -126,7 +130,7 @@ internal class TraverseStateTest {
   @Test
   fun `goDown preserves state when nothing changes`() = runBlocking {
     readAction {
-      val srcState = TraverseState.getTraverseState(contentRoot.findChild("src")!!, projectModel.project)!!
+      val srcState = TraverseState.getTraverseState(contentRoot.findChild("src")!!, projectFixture.get())!!
       assertStateEquals(srcState, srcState.goDownByUrl(contentRoot.findFileByRelativePath("src/a.txt")!!))
     }
   }
@@ -164,11 +168,11 @@ internal class TraverseStateTest {
     readAction {
       assertTransient("root/newDir")
       val file = VirtualFileManager.getInstance().findFileByUrlWithoutCaching(urlOf("root/newDir"))!!
-      assertThrows<IllegalArgumentException> { TraverseState.getTraverseState(file, projectModel.project) }
+      assertThrows<IllegalArgumentException> { TraverseState.getTraverseState(file, projectFixture.get()) }
       assertTransient("root/newDir")
       val cachedFile = VirtualFileManager.getInstance().findFileByUrlWithoutCaching(contentRoot.url)!!
       assertTrue(cachedFile is CacheAvoidingVirtualFile && cachedFile.isCached)
-      assertThrows<IllegalArgumentException> { TraverseState.getTraverseState(cachedFile, projectModel.project) }
+      assertThrows<IllegalArgumentException> { TraverseState.getTraverseState(cachedFile, projectFixture.get()) }
     }
   }
 
@@ -176,7 +180,7 @@ internal class TraverseStateTest {
   fun `transient content root below excluded root`() = runBlocking {
     val nestedUrl = urlOf("root/exc/nested")
     edtWriteAction {
-      ModuleRootModificationUtil.updateModel(projectModel.createModule("nested")) { it.addContentEntry(nestedUrl) }
+      ModuleRootModificationUtil.updateModel(projectFixture.get().createModule("nested")) { it.addContentEntry(nestedUrl) }
     }
     createOnDisk("root/exc/nested/deep/e.txt")
     readAction {
@@ -228,7 +232,7 @@ internal class TraverseStateTest {
     val nestedUrl = urlOf("root/out.tmp/nested")
     edtWriteAction {
       ModuleRootModificationUtil.updateModel(module) { it.contentEntries.single().addExcludePattern("*.tmp") }
-      ModuleRootModificationUtil.updateModel(projectModel.createModule("nested")) { it.addContentEntry(nestedUrl) }
+      ModuleRootModificationUtil.updateModel(projectFixture.get().createModule("nested")) { it.addContentEntry(nestedUrl) }
     }
     createOnDisk("root/out.tmp/nested/j.tmp/k.txt")
     readAction {
@@ -243,11 +247,11 @@ internal class TraverseStateTest {
   @Test
   fun `directory-only excluded root allows nested content roots`() = runBlocking {
     edtWriteAction {
-      projectModel.baseProjectDir.newVirtualFile("root/$EXCLUDED_DIR_NAME/nested/a.txt")
-      val singleFile = projectModel.baseProjectDir.newVirtualFile("root/$EXCLUDED_DIR_NAME/single.txt")
+      projectDirFixture.get().newVirtualFile("root/$EXCLUDED_DIR_NAME/nested/a.txt")
+      val singleFile = projectDirFixture.get().newVirtualFile("root/$EXCLUDED_DIR_NAME/single.txt")
       // A directory-only exclusion doesn't apply to a regular file with the same name.
-      projectModel.baseProjectDir.newVirtualFile("root/src/$EXCLUDED_DIR_NAME")
-      val nestedModule = projectModel.createModule("nested")
+      projectDirFixture.get().newVirtualFile("root/src/$EXCLUDED_DIR_NAME")
+      val nestedModule = projectFixture.get().createModule("nested")
       ModuleRootModificationUtil.addContentRoot(nestedModule, contentRoot.findFileByRelativePath("$EXCLUDED_DIR_NAME/nested")!!)
       ModuleRootModificationUtil.addContentRoot(nestedModule, singleFile)
       WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(DirectoryOnlyExcludedRootContributor(), disposable)
@@ -256,7 +260,7 @@ internal class TraverseStateTest {
       assertTrue(stateOf(urlOf("root/$EXCLUDED_DIR_NAME/nested/a.txt"))!!.isIndexable)
       assertTrue(stateOf(urlOf("root/$EXCLUDED_DIR_NAME/single.txt"))!!.isIndexable)
       assertTrue(stateOf(urlOf("root/src/$EXCLUDED_DIR_NAME"))!!.isIndexable)
-      val rootState = TraverseState.getTraverseState(contentRoot, projectModel.project)!!
+      val rootState = TraverseState.getTraverseState(contentRoot, projectFixture.get())!!
       assertStatesMatchIndex(contentRoot, rootState)
     }
   }
@@ -264,8 +268,8 @@ internal class TraverseStateTest {
   @Test
   fun `nested root resets only its kinds`() = runBlocking {
     edtWriteAction {
-      projectModel.baseProjectDir.newVirtualFile("root/src/nested/a.tmp")
-      projectModel.baseProjectDir.newVirtualFile("root/src/nested/sub/b.txt")
+      projectDirFixture.get().newVirtualFile("root/src/nested/a.tmp")
+      projectDirFixture.get().newVirtualFile("root/src/nested/sub/b.txt")
       WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(TestContributor(contentRoot.url) { entity, registrar ->
         registrar.registerFileSet(entity.url, WorkspaceFileKind.EXTERNAL, entity, null)
         registrar.registerExclusionPatterns(entity.url, listOf("*.tmp"), entity)
@@ -290,7 +294,7 @@ internal class TraverseStateTest {
         ).fileSets.map { it.kind }.toSet()
       }
 
-      val rootState = TraverseState.getTraverseState(contentRoot, projectModel.project)!!
+      val rootState = TraverseState.getTraverseState(contentRoot, projectFixture.get())!!
       val nested = contentRoot.findFileByRelativePath("src/nested")!!
       val nestedState = rootState.goDownByUrl(nested.parent)!!.goDownByUrl(nested)!!
       val contentKinds = fileIndex.getFileSetsAt(virtualFileUrl(nested.url)).mask
@@ -322,8 +326,8 @@ internal class TraverseStateTest {
   @Test
   fun `non-recursive root resets only the current file`() = runBlocking {
     edtWriteAction {
-      projectModel.baseProjectDir.newVirtualFile("root/src/nonRecursive.tmp/a.txt")
-      projectModel.baseProjectDir.newVirtualFile("root/src/nonRecursive/b.tmp")
+      projectDirFixture.get().newVirtualFile("root/src/nonRecursive.tmp/a.txt")
+      projectDirFixture.get().newVirtualFile("root/src/nonRecursive/b.tmp")
       WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(TestContributor(contentRoot.url) { entity, registrar ->
         registrar.registerExclusionPatterns(entity.url, listOf("*.tmp"), entity)
         registrar.registerNonRecursiveFileSet(entity.url.append("src/nonRecursive.tmp"), WorkspaceFileKind.CONTENT, entity, null)
@@ -343,15 +347,15 @@ internal class TraverseStateTest {
       assertEquals(srcState.mask, otherState.maskRecursive)
       assertSame(srcState.excludes.single(), otherState.excludes.single())
       assertFalse(otherState.goDownByUrl(otherRoot.findChild("b.tmp")!!)!!.isIndexable)
-      assertStatesMatchIndex(contentRoot, TraverseState.getTraverseState(contentRoot, projectModel.project)!!)
+      assertStatesMatchIndex(contentRoot, TraverseState.getTraverseState(contentRoot, projectFixture.get())!!)
     }
   }
 
   @Test
   fun `ignored file keeps its registered file sets`() = runBlocking {
     edtWriteAction {
-      projectModel.baseProjectDir.newVirtualFile("root/src/.git/a.txt")
-      projectModel.baseProjectDir.newVirtualFile("root/other/.git/b.txt")
+      projectDirFixture.get().newVirtualFile("root/src/.git/a.txt")
+      projectDirFixture.get().newVirtualFile("root/other/.git/b.txt")
       WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(TestContributor(contentRoot.url) { entity, registrar ->
         registrar.registerFileSet(entity.url, WorkspaceFileKind.EXTERNAL, entity, null)
         registrar.registerFileSet(entity.url.append("src/.git"), WorkspaceFileKind.CONTENT, entity, null)
@@ -371,7 +375,7 @@ internal class TraverseStateTest {
       if (otherGitState != null) assertFalse(otherGitState.isIndexable)
       val otherGitBState = stateOf(urlOf("root/other/.git/b.txt"))
       if (otherGitBState != null) assertFalse(otherGitBState.isIndexable)
-      assertStatesMatchIndex(contentRoot, TraverseState.getTraverseState(contentRoot, projectModel.project)!!)
+      assertStatesMatchIndex(contentRoot, TraverseState.getTraverseState(contentRoot, projectFixture.get())!!)
     }
   }
 
@@ -453,7 +457,7 @@ internal class TraverseStateTest {
       file = file.parent ?: error("No cached ancestor for $url")
     }
     val cachedFile = if (file is CacheAvoidingVirtualFile) file.asCacheable() ?: error("No cached file for $url") else file
-    var state: TraverseState? = TraverseState.getTraverseState(cachedFile, projectModel.project)
+    var state: TraverseState? = TraverseState.getTraverseState(cachedFile, projectFixture.get())
     for (transientFile in transientFiles.asReversed()) {
       if (state == null) return null
       state = state.goDownByUrl(transientFile)
@@ -462,20 +466,20 @@ internal class TraverseStateTest {
   }
 
   private fun virtualFileUrl(url: String): VirtualFileUrl {
-    return projectModel.project.workspaceModel.getVirtualFileUrlManager().get(url) ?: error("No VirtualFileUrl for $url")
+    return projectFixture.get().workspaceModel.getVirtualFileUrlManager().get(url) ?: error("No VirtualFileUrl for $url")
   }
 
   private fun TraverseState.goDownByUrl(file: VirtualFile): TraverseState? {
-    val urlManager = projectModel.project.workspaceModel.getVirtualFileUrlManager() as com.intellij.platform.workspace.storage.impl.url.VirtualFileUrlManagerImpl
+    val urlManager = projectFixture.get().workspaceModel.getVirtualFileUrlManager() as com.intellij.platform.workspace.storage.impl.url.VirtualFileUrlManagerImpl
     return goDown(file, urlManager.findNode(file.url), fileIndex)
   }
 
   private fun urlOf(relativePath: String): String {
-    return VfsUtilCore.pathToUrl(projectModel.baseProjectDir.rootPath.resolve(relativePath).invariantSeparatorsPathString)
+    return VfsUtilCore.pathToUrl(projectDirFixture.get().resolve(relativePath).invariantSeparatorsPathString)
   }
 
   private fun createOnDisk(relativePath: String): Path {
-    val path = projectModel.baseProjectDir.rootPath.resolve(relativePath)
+    val path = projectDirFixture.get().resolve(relativePath)
     path.parent.createDirectories()
     return Files.writeString(path, "")
   }

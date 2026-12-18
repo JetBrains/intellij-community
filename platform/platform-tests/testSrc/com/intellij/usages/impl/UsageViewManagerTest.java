@@ -10,30 +10,31 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.GlobalSearchScopesCore;
 import com.intellij.psi.search.SearchScope;
-import com.intellij.testFramework.TemporaryDirectoryExtension;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.FixturesKt;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.usages.UsageTarget;
 import com.intellij.usages.UsageViewManager;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 
+import java.nio.file.Path;
+
+import static com.intellij.testFramework.ProjectModelTestUtil.newVirtualDirectory;
 import static com.intellij.testFramework.assertions.Assertions.assertThat;
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.vfsDeletedTempPathFixture;
 
 @TestApplication
 public class UsageViewManagerTest {
   private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(null, "IJ"), OpenProjectTask.build(), false);
   private static final TestFixture<com.intellij.openapi.module.Module> moduleFixture = FixturesKt.moduleFixture(projectFixture, "shared", null);
 
-  @RegisterExtension
-  public final TemporaryDirectoryExtension temporaryDirectory = new TemporaryDirectoryExtension();
+  private final TestFixture<Path> tempDirFixture = vfsDeletedTempPathFixture();
 
   @Test
   public void scopeCreatedForFindInDirectory() {
-    VirtualFile dir = temporaryDirectory.createVirtualDir();
+    VirtualFile dir = newVirtualDirectory(tempDirFixture.get(), "dir");
     FindModel findModel = new FindModel();
     findModel.setDirectoryName(dir.getPath());
     findModel.setWithSubdirectories(true);

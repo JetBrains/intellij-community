@@ -4,34 +4,38 @@ package com.intellij.openapi.roots.impl
 import com.intellij.openapi.fileTypes.FileTypeRegistry
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.io.IoTestUtil
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.findFileOrDirectory
 import com.intellij.openapi.vfs.newvfs.impl.VirtualFileSystemEntry
+import com.intellij.openapi.vfs.refreshAndFindVirtualDirectory
 import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.File
 import kotlin.io.path.pathString
 
 @TestApplication
 @RunInEdt(writeIntent = true)
 class IteratingContentUnderExcludedTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   private val fileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(projectFixture.get())
 
   @Test
   fun testDirectoryInfoMustKnowAboutContentDirectoriesBeneathExcluded() {
@@ -49,25 +53,25 @@ class IteratingContentUnderExcludedTest {
                      /my2.txt
                /subExcluded
      */
-    val root = projectModel.baseProjectDir.virtualFileRoot
-    projectModel.baseProjectDir.newVirtualDirectory("rootSub")
-    val module = projectModel.baseProjectDir.newVirtualDirectory("myModule")
-    val src = projectModel.baseProjectDir.newVirtualDirectory("myModule/src")
-    val src1 = projectModel.baseProjectDir.newVirtualDirectory("myModule/src1")
-    val excluded1 = projectModel.baseProjectDir.newVirtualDirectory("myModule/src1/excluded1")
-    val eTxt = projectModel.baseProjectDir.newVirtualFile("myModule/src1/excluded1/e.txt")
-    val excluded = projectModel.baseProjectDir.newVirtualDirectory("myModule/excluded")
-    val subExcluded = projectModel.baseProjectDir.newVirtualDirectory("myModule/excluded/subExcluded")
-    val module2 = projectModel.baseProjectDir.newVirtualDirectory("myModule/excluded/myModule2")
-    val src2 = projectModel.baseProjectDir.newVirtualDirectory("myModule/excluded/myModule2/src2")
-    val my2Txt = projectModel.baseProjectDir.newVirtualFile("myModule/excluded/myModule2/src2/my2.txt")
-    val myModule = projectModel.createModule("myModule")
+    val root = checkNotNull(projectDirFixture.get().refreshAndFindVirtualDirectory())
+    projectDirFixture.get().newVirtualDirectory("rootSub")
+    val module = projectDirFixture.get().newVirtualDirectory("myModule")
+    val src = projectDirFixture.get().newVirtualDirectory("myModule/src")
+    val src1 = projectDirFixture.get().newVirtualDirectory("myModule/src1")
+    val excluded1 = projectDirFixture.get().newVirtualDirectory("myModule/src1/excluded1")
+    val eTxt = projectDirFixture.get().newVirtualFile("myModule/src1/excluded1/e.txt")
+    val excluded = projectDirFixture.get().newVirtualDirectory("myModule/excluded")
+    val subExcluded = projectDirFixture.get().newVirtualDirectory("myModule/excluded/subExcluded")
+    val module2 = projectDirFixture.get().newVirtualDirectory("myModule/excluded/myModule2")
+    val src2 = projectDirFixture.get().newVirtualDirectory("myModule/excluded/myModule2/src2")
+    val my2Txt = projectDirFixture.get().newVirtualFile("myModule/excluded/myModule2/src2/my2.txt")
+    val myModule = projectFixture.get().createModule("myModule")
     PsiTestUtil.addContentRoot(myModule, module)
     PsiTestUtil.addSourceRoot(myModule, src)
     PsiTestUtil.addExcludedRoot(myModule, excluded)
     PsiTestUtil.addSourceRoot(myModule, src1)
     PsiTestUtil.addExcludedRoot(myModule, excluded1)
-    val myModule2 = projectModel.createModule("myModule2")
+    val myModule2 = projectFixture.get().createModule("myModule2")
     PsiTestUtil.addContentRoot(myModule2, module2)
     PsiTestUtil.addSourceRoot(myModule2, src2)
     checkIterate(root, module, src, src1, module2, src2, my2Txt)
@@ -88,12 +92,12 @@ class IteratingContentUnderExcludedTest {
   private fun checkIterate(file: VirtualFile, vararg expectToIterate: VirtualFile) {
     val collected: MutableList<VirtualFile> = ArrayList()
     fileIndex.iterateContentUnderDirectory(file) { fileOrDir: VirtualFile -> collected.add(fileOrDir) }
-    UsefulTestCase.assertSameElements(collected, *expectToIterate)
+    assertThat(collected).containsExactlyInAnyOrder(*expectToIterate)
   }
 
   @Test
   fun testDirectoryIndexMustNotGoInsideIgnoredDotGit() {
-    val root = projectModel.baseProjectDir.virtualFileRoot
+    val root = checkNotNull(projectDirFixture.get().refreshAndFindVirtualDirectory())
     /*
       /root
          /.git
@@ -108,9 +112,9 @@ class IteratingContentUnderExcludedTest {
     assertTrue(g1File.createNewFile())
     val g2File = File(dGit, "g2.txt")
     assertTrue(g2File.createNewFile())
-    val module = projectModel.baseProjectDir.newVirtualDirectory("myModule")
-    val src = projectModel.baseProjectDir.newVirtualDirectory("myModule/src")
-    val myModule = projectModel.createModule("myModule")
+    val module = projectDirFixture.get().newVirtualDirectory("myModule")
+    val src = projectDirFixture.get().newVirtualDirectory("myModule/src")
+    val myModule = projectFixture.get().createModule("myModule")
     PsiTestUtil.addContentRoot(myModule, module)
     PsiTestUtil.addSourceRoot(myModule, src)
     root.refresh(false, true)
@@ -123,11 +127,11 @@ class IteratingContentUnderExcludedTest {
     if (dgt != null) {
       // but no way .git should be entered
       val dcached = (dgt as VirtualFileSystemEntry).cachedChildren
-      UsefulTestCase.assertEmpty(dcached.toString(), dcached)
+      assertThat(dcached).describedAs(dcached.toString()).isEmpty()
     }
-    val dotGit = UsefulTestCase.refreshAndFindFile(dGit)
-    val g1Txt = UsefulTestCase.refreshAndFindFile(g1File)
-    val g2Txt = UsefulTestCase.refreshAndFindFile(g2File)
+    val dotGit = checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(dGit))
+    val g1Txt = checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(g1File))
+    val g2Txt = checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(g2File))
     assertTrue(fileIndex.isUnderIgnored(dotGit))
     assertTrue(FileTypeRegistry.getInstance().isFileIgnored(dotGit))
     assertFalse(FileTypeRegistry.getInstance().isFileIgnored(g1Txt))
@@ -144,10 +148,10 @@ class IteratingContentUnderExcludedTest {
   @Test
   fun `iterate over recursive symlink under excluded directories`() {
     IoTestUtil.assumeSymLinkCreationIsSupported()
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("root")
-    val excludedDir = projectModel.baseProjectDir.newVirtualDirectory("root/excluded")
-    val contentFile = projectModel.baseProjectDir.newVirtualFile("root/file.txt")
-    val module = projectModel.createModule()
+    val contentRoot = projectDirFixture.get().newVirtualDirectory("root")
+    val excludedDir = projectDirFixture.get().newVirtualDirectory("root/excluded")
+    val contentFile = projectDirFixture.get().newVirtualFile("root/file.txt")
+    val module = projectFixture.get().createModule()
     PsiTestUtil.addContentRoot(module, contentRoot)
     PsiTestUtil.addExcludedRoot(module, excludedDir)
     val linkPath = excludedDir.toNioPath().resolve("link")
@@ -159,9 +163,9 @@ class IteratingContentUnderExcludedTest {
   @Test
   fun `iterate over recursive symlink from excluded directory`() {
     IoTestUtil.assumeSymLinkCreationIsSupported()
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("root")
-    val contentFile = projectModel.baseProjectDir.newVirtualFile("root/file.txt")
-    val module = projectModel.createModule()
+    val contentRoot = projectDirFixture.get().newVirtualDirectory("root")
+    val contentFile = projectDirFixture.get().newVirtualFile("root/file.txt")
+    val module = projectFixture.get().createModule()
     PsiTestUtil.addContentRoot(module, contentRoot)
     val excludedPath = contentRoot.toNioPath().resolve("excluded")
     IoTestUtil.createSymLink(contentRoot.toNioPath().pathString, excludedPath.pathString)
@@ -175,7 +179,7 @@ class IteratingContentUnderExcludedTest {
   @Test
   fun testTraversingNonProjectFilesShouldBeFast() {
     IoTestUtil.assumeSymLinkCreationIsSupported()
-    val root = projectModel.baseProjectDir.virtualFileRoot
+    val root = checkNotNull(projectDirFixture.get().refreshAndFindVirtualDirectory())
     generateSymlinkExplosion(VfsUtilCore.virtualToIoFile(root), 17)
 
     Benchmark.newBenchmark("traversing non-project roots") { checkIterate(root) }

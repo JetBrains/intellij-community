@@ -5,14 +5,14 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.ProjectFileIndex
-import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.AsyncFileListener
 import com.intellij.openapi.vfs.AsyncFileListener.ChangeApplier
+import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
@@ -29,16 +29,18 @@ import com.intellij.platform.workspace.jps.entities.ExcludeUrlEntity
 import com.intellij.platform.workspace.jps.entities.ModuleId
 import com.intellij.platform.workspace.jps.entities.modifyModuleEntity
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.UsefulTestCase
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
@@ -47,15 +49,15 @@ import kotlin.io.path.pathString
 @TestApplication
 @RunInEdt(writeIntent = true)
 class NoIteratingUnderExcludedRootsTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
   private val fileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(projectFixture.get())
 
   private val testDisposable
-    get() = projectModel.disposableRule.disposable
+    get() = disposableFixture.get()
 
   private lateinit var moduleRoot: VirtualFile
   private lateinit var excludedDir: VirtualFile
@@ -63,10 +65,10 @@ class NoIteratingUnderExcludedRootsTest {
 
   @BeforeEach
   fun setUp() {
-    moduleRoot = projectModel.baseProjectDir.newVirtualDirectory("myModuleRoot")
+    moduleRoot = projectDirFixture.get().newVirtualDirectory("myModuleRoot")
     excludedDir = VfsTestUtil.createDir(moduleRoot, "excluded")
     txtFile = VfsTestUtil.createFile(excludedDir, "my.txt")
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     PsiTestUtil.addContentRoot(module, moduleRoot)
   }
 
@@ -118,7 +120,7 @@ class NoIteratingUnderExcludedRootsTest {
     val contentRootPath = excludedPath.resolve("registeredContent")
     val contentFilePath = contentRootPath.resolve("content.txt")
     val nonContentFilePath = excludedPath.resolve("nonContent/ignored.txt")
-    val contentModule = projectModel.createModule("registeredContentModule")
+    val contentModule = projectFixture.get().createModule("registeredContentModule")
     registerContentRootUnderExcluded(contentModule, contentRootPath, excludedPath)
 
     Files.createDirectories(contentRootPath)
@@ -142,7 +144,7 @@ class NoIteratingUnderExcludedRootsTest {
     val srcRootPath = excludedPath.resolve("a/src")
     val resourcesRootPath = excludedPath.resolve("a/resources")
     val skippedSiblingPath = excludedPath.resolve("a/tmp/ignored.txt")
-    val contentModule = projectModel.createModule("sharedAncestorContentModule")
+    val contentModule = projectFixture.get().createModule("sharedAncestorContentModule")
     registerContentRootsUnderExcluded(contentModule, excludedPath, srcRootPath, resourcesRootPath)
 
     Files.createDirectories(srcRootPath)
@@ -273,7 +275,7 @@ class NoIteratingUnderExcludedRootsTest {
 
   private fun excludeFolder(folderToExclude: VirtualFile) {
     WriteAction.run<Throwable> {
-      val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+      val workspaceModel = WorkspaceModel.getInstance(projectFixture.get())
       workspaceModel.updateProjectModel("exclude") {
         val virtualFileUrlManager = workspaceModel.getVirtualFileUrlManager()
         it.addEntity(ExcludeUrlEntity(folderToExclude.toVirtualFileUrl(virtualFileUrlManager), NonPersistentEntitySource))
@@ -285,7 +287,7 @@ class NoIteratingUnderExcludedRootsTest {
     registerContentRootsUnderExcluded(module, excludedRoot, contentRoot)
 
   private fun registerContentRootsUnderExcluded(module: Module, excludedRoot: Path, vararg contentRoots: Path): Unit = WriteAction.run<Throwable> {
-    val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+    val workspaceModel = WorkspaceModel.getInstance(projectFixture.get())
     val virtualFileUrlManager = workspaceModel.getVirtualFileUrlManager()
     workspaceModel.updateProjectModel("register content under excluded") { builder ->
       builder.addEntity(ExcludeUrlEntity(virtualFileUrlManager.storeAndGet(VfsUtilCore.pathToUrl(excludedRoot.pathString)),
@@ -304,7 +306,7 @@ class NoIteratingUnderExcludedRootsTest {
   private fun checkIterate(file: VirtualFile, vararg expectToIterate: VirtualFile) {
     val collected: MutableList<VirtualFile> = ArrayList()
     fileIndex.iterateContentUnderDirectory(file) { collected.add(it) }
-    UsefulTestCase.assertSameElements(collected, *expectToIterate)
+    assertThat(collected).containsExactlyInAnyOrder(*expectToIterate)
   }
 
   private fun listenEarlyAfterVfsChanges(fileListener: BulkFileListener) {

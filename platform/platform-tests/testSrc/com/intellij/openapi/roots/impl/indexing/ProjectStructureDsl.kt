@@ -14,7 +14,6 @@ import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.rules.ProjectModelRule
 import com.intellij.workspaceModel.ide.legacyBridge.impl.java.JAVA_MODULE_ENTITY_TYPE_ID_NAME
 import org.jetbrains.jps.model.java.JavaResourceRootType
 import org.jetbrains.jps.model.java.JavaSourceRootType
@@ -272,10 +271,6 @@ fun buildDirectoryContent(
   val directorySpec = DirectorySpec(directoryPath)
   DirectoryContentBuilderImpl(directorySpec).content()
   directorySpec.generateTo(directory)
-}
-
-fun ProjectModelRule.createJavaModule(moduleName: String, content: ModuleContentBuilder.() -> Unit): Module {
-  return createJavaModule(project, baseProjectDir.newVirtualDirectory(moduleName), moduleName, content)
 }
 
 /**

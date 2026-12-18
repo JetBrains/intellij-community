@@ -4,7 +4,6 @@ package com.intellij.openapi.progress.impl
 import com.intellij.openapi.progress.asContextElement
 import com.intellij.openapi.progress.checkCanceled
 import com.intellij.openapi.progress.coroutineSuspender
-import com.intellij.testFramework.UsefulTestCase.assertSize
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.util.ConcurrencyUtil
 import kotlinx.coroutines.Dispatchers
@@ -14,6 +13,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -74,7 +74,7 @@ class CoroutineSuspenderTest {
     }
     letBackgroundThreadsSuspend()
     val children = result.children.toList()
-    assertSize(count, children)
+    assertThat(children).hasSize(count)
     assertFalse(children.any { it.isCompleted })
     suspender.resume()
     assertEquals(55, result.await())

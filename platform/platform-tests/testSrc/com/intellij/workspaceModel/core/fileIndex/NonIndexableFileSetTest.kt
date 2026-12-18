@@ -17,10 +17,13 @@ import com.intellij.openapi.vfs.VirtualFileFilter
 import com.intellij.openapi.vfs.newvfs.CacheAvoidingVirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.toVirtualFileUrl
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.ThreeState
 import com.intellij.util.containers.TreeNodeProcessingResult
@@ -40,25 +43,23 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 
 @TestApplication
 class NonIndexableFileSetTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
-  @JvmField
-  @RegisterExtension
-  val baseNonProjectDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val baseNonProjectDirFixture = vfsDeletedTempPathFixture()
+  private val baseNonProjectDir: Path get() = baseNonProjectDirFixture.get()
 
   private val fileIndex
-    get() = WorkspaceFileIndex.getInstance(projectModel.project)
+    get() = WorkspaceFileIndex.getInstance(projectFixture.get())
 
   private val projectFileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(projectFixture.get())
 
   @TestDisposable
   private lateinit var disposable: Disposable
@@ -68,7 +69,7 @@ class NonIndexableFileSetTest {
   @BeforeEach
   fun setUp() {
     customContentFileSetRoot = baseNonProjectDir.newVirtualDirectory("root")
-    module = projectModel.createModule()
+    module = projectFixture.get().createModule()
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(NonIndexableKindFileSetTestContributor(), disposable)
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(IndexableKindFileSetTestContributor(), disposable)
   }
@@ -81,10 +82,10 @@ class NonIndexableFileSetTest {
       assertFalse(fileIndex.isInWorkspace(root))
       assertFalse(fileIndex.isInContent(root))
       assertFalse(fileIndex.isIndexable(root))
-      assertIteratedContent(projectModel.project, mustNotContain = listOf(root, file))
+      assertIteratedContent(projectFixture.get(), mustNotContain = listOf(root, file))
     }
 
-    val workspaceModel = projectModel.project.serviceAsync<WorkspaceModel>()
+    val workspaceModel = projectFixture.get().serviceAsync<WorkspaceModel>()
     workspaceModel.update {
       val url = root.toVirtualFileUrl(workspaceModel.getVirtualFileUrlManager())
       it.addEntity(NonIndexableTestEntity(url, NonPersistentEntitySource))
@@ -95,7 +96,7 @@ class NonIndexableFileSetTest {
       assertTrue(fileIndex.isInContent(file))
       assertFalse(fileIndex.isIndexable(root))
       assertTrue(projectFileIndex.isInProjectOrExcluded(file))
-      assertIteratedContent(projectModel.project, mustContain = listOf(root, file))
+      assertIteratedContent(projectFixture.get(), mustContain = listOf(root, file))
       val fileSet = fileIndex.findFileSet(file, true, true, true, true, true, true, true)
       assertNotNull(fileSet)
       assertEquals(WorkspaceFileKind.CONTENT_NON_INDEXABLE, fileSet!!.kind)
@@ -104,8 +105,8 @@ class NonIndexableFileSetTest {
 
   @Test
   fun `non-existing non-indexable content root is in content by url`() = runBlocking {
-    val workspaceModel = projectModel.project.serviceAsync<WorkspaceModel>()
-    val rootUrl = VfsUtilCore.pathToUrl(baseNonProjectDir.rootPath.resolve("nonIndexableRoot").invariantSeparatorsPathString)
+    val workspaceModel = projectFixture.get().serviceAsync<WorkspaceModel>()
+    val rootUrl = VfsUtilCore.pathToUrl(baseNonProjectDir.resolve("nonIndexableRoot").invariantSeparatorsPathString)
     workspaceModel.update {
       val url = workspaceModel.getVirtualFileUrlManager().storeAndGet(rootUrl)
       it.addEntity(NonIndexableTestEntity(url, NonPersistentEntitySource))
@@ -121,7 +122,7 @@ class NonIndexableFileSetTest {
     val file = baseNonProjectDir.newVirtualFile("root/a.txt")
     val root = file.parent
 
-    val workspaceModel = projectModel.project.serviceAsync<WorkspaceModel>()
+    val workspaceModel = projectFixture.get().serviceAsync<WorkspaceModel>()
     workspaceModel.update {
       val url = root.toVirtualFileUrl(workspaceModel.getVirtualFileUrlManager())
       it.addEntity(NonIndexableTestEntity(url, NonPersistentEntitySource))
@@ -143,7 +144,7 @@ class NonIndexableFileSetTest {
     val indexableRoot = indexableFile.parent
     val nonIndexableFile = baseNonProjectDir.newVirtualFile("root/non-indexable.txt")
 
-    val workspaceModel = projectModel.project.serviceAsync<WorkspaceModel>()
+    val workspaceModel = projectFixture.get().serviceAsync<WorkspaceModel>()
     workspaceModel.update {
       val urlManager = workspaceModel.getVirtualFileUrlManager()
       it.addEntity(NonIndexableTestEntity(customContentFileSetRoot.toVirtualFileUrl(urlManager), NonPersistentEntitySource))
@@ -163,7 +164,7 @@ class NonIndexableFileSetTest {
     val indexableRoot = indexableFile.parent
     val nonIndexableRoot = nonIndexableFile.parent
 
-    val workspaceModel = projectModel.project.serviceAsync<WorkspaceModel>()
+    val workspaceModel = projectFixture.get().serviceAsync<WorkspaceModel>()
     workspaceModel.update {
       val urlManager = workspaceModel.getVirtualFileUrlManager()
       it.addEntity(NonIndexableTestEntity(nonIndexableRoot.toVirtualFileUrl(urlManager), NonPersistentEntitySource))
@@ -186,7 +187,7 @@ class NonIndexableFileSetTest {
     Files.createSymbolicLink(linkPath, outsideDir.toNioPath())
     assertNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(linkPath))
 
-    val workspaceModel = projectModel.project.serviceAsync<WorkspaceModel>()
+    val workspaceModel = projectFixture.get().serviceAsync<WorkspaceModel>()
     workspaceModel.update {
       val url = customContentFileSetRoot.toVirtualFileUrl(workspaceModel.getVirtualFileUrlManager())
       it.addEntity(NonIndexableTestEntity(url, NonPersistentEntitySource))
@@ -194,7 +195,7 @@ class NonIndexableFileSetTest {
 
     val rootPath = customContentFileSetRoot.path
     val visited = mutableListOf<VirtualFile>()
-    assertTrue(iterateNonIndexableFilesImpl(projectModel.project, null, ContentIterator { file -> visited.add(file) }))
+    assertTrue(iterateNonIndexableFilesImpl(projectFixture.get(), null, ContentIterator { file -> visited.add(file) }))
 
     val underRoot = visited.filter { it.path == rootPath || it.path.startsWith("$rootPath/") }
     assertEquals(setOf("", "a.txt", "sub", "sub/b.txt", "link"),
@@ -208,7 +209,7 @@ class NonIndexableFileSetTest {
       files.add(file)
       TreeNodeProcessingResult.CONTINUE
     }
-    val processed = WorkspaceFileIndexEx.getInstance(projectModel.project)
+    val processed = WorkspaceFileIndexEx.getInstance(projectFixture.get())
       .processIndexableContentUnderDirectory(root, processor, VirtualFileFilter.ALL) { true }
     assertTrue(processed)
     return files
@@ -220,7 +221,7 @@ class NonIndexableFileSetTest {
     val nonIndexable = file.parent
     val indexable = file.parent.parent
 
-    val workspaceModel = projectModel.project.serviceAsync<WorkspaceModel>()
+    val workspaceModel = projectFixture.get().serviceAsync<WorkspaceModel>()
     val virtualFileManager = workspaceModel.getVirtualFileUrlManager()
     workspaceModel.update {
       it.addEntity(NonIndexableTestEntity(nonIndexable.toVirtualFileUrl(virtualFileManager), NonPersistentEntitySource))

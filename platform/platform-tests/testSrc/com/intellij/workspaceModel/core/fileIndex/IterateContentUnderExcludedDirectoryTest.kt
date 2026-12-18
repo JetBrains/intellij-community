@@ -18,24 +18,25 @@ import com.intellij.platform.workspace.storage.impl.url.toVirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.util.containers.TreeNodeProcessingResult
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexEx
 import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import java.nio.file.Path
 
 @TestApplication
 internal class IterateContentUnderExcludedDirectoryTest {
-  @RegisterExtension
-  private val projectExtension = ProjectModelExtension()
-  @RegisterExtension
-  private val rootDir = TempDirectoryExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val rootDirFixture = vfsDeletedTempPathFixture()
+  private val rootDir: Path get() = rootDirFixture.get()
 
-  private val project: Project get() = projectExtension.project
+  private val project: Project get() = projectFixture.get()
 
   @Test
   fun `file set filter is called without read lock when custom filter is null`(): Unit = runBlocking {
@@ -113,8 +114,8 @@ internal class IterateContentUnderExcludedDirectoryTest {
 
   @Test
   fun `does not resolve uncached virtual files under excluded directory`(): Unit = runBlocking {
-    val contentRootPath = rootDir.newDirectoryPath("content")
-    val uncachedPath = rootDir.newDirectoryPath("content/excluded/uncached")
+    val contentRootPath = rootDir.createDirectory("content")
+    val uncachedPath = rootDir.createDirectory("content/excluded/uncached")
     val contentRoot = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(contentRootPath)!!
 
     val urlManager = project.workspaceModel.getVirtualFileUrlManager()
@@ -175,7 +176,7 @@ internal class IterateContentUnderExcludedDirectoryTest {
     this.toVirtualFileUrl(project.workspaceModel.getVirtualFileUrlManager())
 
   private suspend fun createContentRoot(relativePath: String): VirtualFile {
-    val contentRootPath = rootDir.newDirectoryPath(relativePath)
+    val contentRootPath = rootDir.createDirectory(relativePath)
     val contentRoot = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(contentRootPath)!!
     val urlManager = project.workspaceModel.getVirtualFileUrlManager()
     val contentRootUrl = contentRootPath.toVirtualFileUrl(urlManager)

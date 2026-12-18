@@ -13,8 +13,12 @@ import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.indexing.testEntities.IndexingTestEntity
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceExcludeFileSet
@@ -28,18 +32,18 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 internal class WorkspaceFileSetsAtUrlTest {
-  @RegisterExtension
-  private val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
-  private val disposable get() = projectModel.disposableRule.disposable
+  private val disposable get() = disposableFixture.get()
 
   @Test
   fun `virtual file registration stores the root URL`(): Unit = timeoutRunBlocking {
-    val project = projectModel.project
+    val project = projectFixture.get()
     val workspaceModel = project.workspaceModel
     val urlManager = workspaceModel.getVirtualFileUrlManager()
     val root = LightVirtualFile("root")
@@ -84,9 +88,9 @@ internal class WorkspaceFileSetsAtUrlTest {
     lateinit var secondUrl: VirtualFileUrl
     lateinit var excludedUrls: Array<String>
     edtWriteAction {
-      val project = projectModel.project
+      val project = projectFixture.get()
       val urlManager = project.workspaceModel.getVirtualFileUrlManager()
-      val root = projectModel.baseProjectDir.newVirtualDirectory("root")
+      val root = projectDirFixture.get().newVirtualDirectory("root")
       firstUrl = urlManager.storeAndGet(root.url + "/first-missing")
       secondUrl = urlManager.storeAndGet(root.url + "/second-missing")
       excludedUrls = arrayOf(firstUrl.url)
@@ -125,9 +129,9 @@ internal class WorkspaceFileSetsAtUrlTest {
     lateinit var missingUrl: VirtualFileUrl
     lateinit var root: VirtualFile
     edtWriteAction {
-      val project = projectModel.project
-      root = projectModel.baseProjectDir.newVirtualDirectory("root")
-      ModuleRootModificationUtil.addContentRoot(projectModel.createModule(), root)
+      val project = projectFixture.get()
+      root = projectDirFixture.get().newVirtualDirectory("root")
+      ModuleRootModificationUtil.addContentRoot(projectFixture.get().createModule(), root)
       val urlManager = project.workspaceModel.getVirtualFileUrlManager()
       rootUrl = urlManager.storeAndGet(root.url)
       missingUrl = urlManager.storeAndGet(root.url + "/" + MISSING_DIR_NAME)

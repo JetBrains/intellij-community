@@ -107,7 +107,6 @@ import com.intellij.platform.testFramework.unloadAndUninstallPlugin
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LoggedErrorProcessor
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.createTestOpenProjectOptions
@@ -115,6 +114,7 @@ import com.intellij.testFramework.junit5.SystemProperty
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.ui.switcher.ShowQuickActionPopupAction
 import com.intellij.util.KeyedLazyInstanceEP
@@ -1834,8 +1834,9 @@ private suspend fun loadExtensionWithTextOnEdt(extensionTag: String): Disposable
  * The project runs no startup activities.
  */
 private fun lazyProjectFixture(): TestFixture<Lazy<Project>> = testFixture {
+  val tempDir = tempPathFixture().init()
   val project = lazy {
-    val projectFile = TemporaryDirectory.generateTemporaryPath("project_DynamicPluginsTest${ProjectFileType.DOT_DEFAULT_EXTENSION}")
+    val projectFile = tempDir.resolve("project_DynamicPluginsTest${ProjectFileType.DOT_DEFAULT_EXTENSION}")
     ProjectManagerEx.getInstanceEx().openProject(projectFile, createTestOpenProjectOptions(runPostStartUpActivities = false))!!
   }
   initialized(project) {

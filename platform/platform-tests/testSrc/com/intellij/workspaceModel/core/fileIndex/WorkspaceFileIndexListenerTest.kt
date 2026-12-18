@@ -3,8 +3,8 @@ package com.intellij.workspaceModel.core.fileIndex
 
 import com.intellij.concurrency.ConcurrentCollectionFactory
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.edtWriteAction
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
@@ -22,9 +22,12 @@ import com.intellij.platform.workspace.jps.entities.modifyLibraryEntity
 import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.util.indexing.testEntities.IndexableKind2FileSetTestContributor
 import com.intellij.util.indexing.testEntities.IndexableKindFileSetTestContributor
 import com.intellij.util.indexing.testEntities.IndexingTestEntity
@@ -36,16 +39,14 @@ import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 
 @TestApplication
 class WorkspaceFileIndexListenerTest {
 
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   @TestDisposable
   private lateinit var disposable: Disposable
@@ -57,20 +58,20 @@ class WorkspaceFileIndexListenerTest {
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(ParentWorkspaceFileIndexContributor(), disposable)
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(IndexableKindFileSetTestContributor(), disposable)
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(IndexableKind2FileSetTestContributor(), disposable)
-    customContentFileSetRoot = projectModel.baseProjectDir.newVirtualDirectory("root")
-    module = projectModel.createModule()
+    customContentFileSetRoot = projectDirFixture.get().newVirtualDirectory("root")
+    module = projectFixture.get().createModule()
 
 
-    runBlocking { readAction { WorkspaceFileIndex.getInstance(projectModel.project).isInWorkspace(customContentFileSetRoot) } }
+    runBlocking { readAction { WorkspaceFileIndex.getInstance(projectFixture.get()).isInWorkspace(customContentFileSetRoot) } }
   }
 
 
   @Test
   fun `listener event for registered file set`() = runBlocking {
     val listener = MyWorkspaceFileIndexListener()
-    projectModel.project.messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
+    projectFixture.get().messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
 
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(projectFixture.get())
 
     val parentEntityRoot = customContentFileSetRoot.toVirtualFileUrl(model.getVirtualFileUrlManager())
     val parent = ParentTestEntity("parent property",
@@ -91,9 +92,9 @@ class WorkspaceFileIndexListenerTest {
   @Test
   fun `listener event for removed file set`() = runBlocking {
     val listener = MyWorkspaceFileIndexListener()
-    projectModel.project.messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
+    projectFixture.get().messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
 
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(projectFixture.get())
 
     val parentEntityRoot = customContentFileSetRoot.toVirtualFileUrl(model.getVirtualFileUrlManager())
     val parent = ParentTestEntity("parent property",
@@ -118,13 +119,13 @@ class WorkspaceFileIndexListenerTest {
   @Test
   fun `events are deduplicated`() = runBlocking {
     val listener = MyWorkspaceFileIndexListener()
-    projectModel.project.messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
+    projectFixture.get().messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
 
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(projectFixture.get())
 
-    val indexable1 = projectModel.baseProjectDir.newVirtualDirectory("indexable1").toVirtualFileUrl(model.getVirtualFileUrlManager())
-    val indexable2 = projectModel.baseProjectDir.newVirtualDirectory("indexable2").toVirtualFileUrl(model.getVirtualFileUrlManager())
-    val indexable3 = projectModel.baseProjectDir.newVirtualDirectory("indexable3").toVirtualFileUrl(model.getVirtualFileUrlManager())
+    val indexable1 = projectDirFixture.get().newVirtualDirectory("indexable1").toVirtualFileUrl(model.getVirtualFileUrlManager())
+    val indexable2 = projectDirFixture.get().newVirtualDirectory("indexable2").toVirtualFileUrl(model.getVirtualFileUrlManager())
+    val indexable3 = projectDirFixture.get().newVirtualDirectory("indexable3").toVirtualFileUrl(model.getVirtualFileUrlManager())
 
     model.update("Add IndexingTestEntity with two roots") {
       it.addEntity(IndexingTestEntity(listOf(indexable1, indexable2), emptyList(), NonPersistentEntitySource))
@@ -146,13 +147,13 @@ class WorkspaceFileIndexListenerTest {
   @Test
   fun `events from different entity types are not deduplicated`() = runBlocking {
     val listener = MyWorkspaceFileIndexListener()
-    projectModel.project.messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
+    projectFixture.get().messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
 
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(projectFixture.get())
 
-    val indexable1 = projectModel.baseProjectDir.newVirtualDirectory("indexable1").toVirtualFileUrl(model.getVirtualFileUrlManager())
-    val indexable2 = projectModel.baseProjectDir.newVirtualDirectory("indexable2").toVirtualFileUrl(model.getVirtualFileUrlManager())
-    val indexable3 = projectModel.baseProjectDir.newVirtualDirectory("indexable3").toVirtualFileUrl(model.getVirtualFileUrlManager())
+    val indexable1 = projectDirFixture.get().newVirtualDirectory("indexable1").toVirtualFileUrl(model.getVirtualFileUrlManager())
+    val indexable2 = projectDirFixture.get().newVirtualDirectory("indexable2").toVirtualFileUrl(model.getVirtualFileUrlManager())
+    val indexable3 = projectDirFixture.get().newVirtualDirectory("indexable3").toVirtualFileUrl(model.getVirtualFileUrlManager())
 
     model.update("Add IndexingTestEntity with two roots") {
       it.addEntity(IndexingTestEntity(listOf(indexable1, indexable2), emptyList(), NonPersistentEntitySource))
@@ -173,14 +174,14 @@ class WorkspaceFileIndexListenerTest {
   @Test
   fun `excluded file sets are deduplicated`() = runBlocking {
     val listener = MyWorkspaceFileIndexListener()
-    projectModel.project.messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
+    projectFixture.get().messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
 
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(projectFixture.get())
 
-    val root = projectModel.baseProjectDir.newVirtualDirectory("exclDedupRoot").toVirtualFileUrl(model.getVirtualFileUrlManager())
-    val excl1 = projectModel.baseProjectDir.newVirtualDirectory("excl1").toVirtualFileUrl(model.getVirtualFileUrlManager())
-    val excl2 = projectModel.baseProjectDir.newVirtualDirectory("excl2").toVirtualFileUrl(model.getVirtualFileUrlManager())
-    val excl3 = projectModel.baseProjectDir.newVirtualDirectory("excl3").toVirtualFileUrl(model.getVirtualFileUrlManager())
+    val root = projectDirFixture.get().newVirtualDirectory("exclDedupRoot").toVirtualFileUrl(model.getVirtualFileUrlManager())
+    val excl1 = projectDirFixture.get().newVirtualDirectory("excl1").toVirtualFileUrl(model.getVirtualFileUrlManager())
+    val excl2 = projectDirFixture.get().newVirtualDirectory("excl2").toVirtualFileUrl(model.getVirtualFileUrlManager())
+    val excl3 = projectDirFixture.get().newVirtualDirectory("excl3").toVirtualFileUrl(model.getVirtualFileUrlManager())
 
     model.update("Add IndexingTestEntity with excluded roots") {
       it.addEntity(IndexingTestEntity(listOf(root), listOf(excl1, excl2), NonPersistentEntitySource))
@@ -201,12 +202,12 @@ class WorkspaceFileIndexListenerTest {
   @Test
   fun `excluded file sets from different entity types are not deduplicated`() = runBlocking {
     val listener = MyWorkspaceFileIndexListener()
-    projectModel.project.messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
+    projectFixture.get().messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
 
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(projectFixture.get())
 
-    val root = projectModel.baseProjectDir.newVirtualDirectory("exclDiffTypeRoot").toVirtualFileUrl(model.getVirtualFileUrlManager())
-    val excl1 = projectModel.baseProjectDir.newVirtualDirectory("exclDiffType1").toVirtualFileUrl(model.getVirtualFileUrlManager())
+    val root = projectDirFixture.get().newVirtualDirectory("exclDiffTypeRoot").toVirtualFileUrl(model.getVirtualFileUrlManager())
+    val excl1 = projectDirFixture.get().newVirtualDirectory("exclDiffType1").toVirtualFileUrl(model.getVirtualFileUrlManager())
 
     model.update("Add IndexingTestEntity with excluded root") {
       it.addEntity(IndexingTestEntity(listOf(root), listOf(excl1), NonPersistentEntitySource))
@@ -226,12 +227,12 @@ class WorkspaceFileIndexListenerTest {
   @Test
   fun `no event is fired when entity is replaced with identical configuration`() = runBlocking {
     val listener = MyWorkspaceFileIndexListener()
-    projectModel.project.messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
+    projectFixture.get().messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
 
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(projectFixture.get())
 
-    val root = projectModel.baseProjectDir.newVirtualDirectory("noEventRoot").toVirtualFileUrl(model.getVirtualFileUrlManager())
-    val excl1 = projectModel.baseProjectDir.newVirtualDirectory("noEventExcl1").toVirtualFileUrl(model.getVirtualFileUrlManager())
+    val root = projectDirFixture.get().newVirtualDirectory("noEventRoot").toVirtualFileUrl(model.getVirtualFileUrlManager())
+    val excl1 = projectDirFixture.get().newVirtualDirectory("noEventExcl1").toVirtualFileUrl(model.getVirtualFileUrlManager())
 
     model.update("Add IndexingTestEntity") {
       it.addEntity(IndexingTestEntity(listOf(root), listOf(excl1), NonPersistentEntitySource))
@@ -251,13 +252,13 @@ class WorkspaceFileIndexListenerTest {
   @Test
   fun `library changes only publish new roots for scanning`() = timeoutRunBlocking {
     val listener = MyWorkspaceFileIndexListener()
-    projectModel.project.messageBus.connect(disposable).subscribe(WorkspaceFileIndexListener.TOPIC, listener)
+    projectFixture.get().messageBus.connect(disposable).subscribe(WorkspaceFileIndexListener.TOPIC, listener)
 
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(projectFixture.get())
     val urlManager = model.getVirtualFileUrlManager()
-    val classes = projectModel.baseProjectDir.newVirtualDirectory("libraryClasses")
-    val sources = projectModel.baseProjectDir.newVirtualDirectory("librarySources")
-    val added = projectModel.baseProjectDir.newVirtualDirectory("addedLibraryClasses")
+    val classes = projectDirFixture.get().newVirtualDirectory("libraryClasses")
+    val sources = projectDirFixture.get().newVirtualDirectory("librarySources")
+    val added = projectDirFixture.get().newVirtualDirectory("addedLibraryClasses")
     val libraryId = LibraryId("testLibrary", LibraryTableId.ProjectLibraryTableId)
     val libraryRoots = listOf(
       LibraryRoot(classes.toVirtualFileUrl(urlManager), LibraryRootTypeId.COMPILED),
@@ -291,11 +292,11 @@ class WorkspaceFileIndexListenerTest {
   @Test
   fun `no duplicated filesets after dirty files update`() = runBlocking {
     val listener = MyWorkspaceFileIndexListener()
-    projectModel.project.messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
+    projectFixture.get().messageBus.connect().subscribe(WorkspaceFileIndexListener.TOPIC, listener)
 
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(projectFixture.get())
 
-    val root = projectModel.baseProjectDir.newVirtualDirectory("dirtyRoot")
+    val root = projectDirFixture.get().newVirtualDirectory("dirtyRoot")
     model.update("Add IndexingTestEntity") {
       it.addEntity(IndexingTestEntity(listOf(root.toVirtualFileUrl(model.getVirtualFileUrlManager())), emptyList(), NonPersistentEntitySource))
     }

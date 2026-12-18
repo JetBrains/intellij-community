@@ -11,8 +11,8 @@ import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.diagnostic.DefaultLogger;
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.util.ThrowableComputable;
-import com.intellij.openapi.util.io.FileAttributes;
 import com.intellij.openapi.util.io.FileAttributes.CaseSensitivity;
+import com.intellij.openapi.util.io.FileAttributes;
 import com.intellij.openapi.util.io.FileSystemUtil;
 import com.intellij.openapi.util.io.IoTestUtil;
 import com.intellij.openapi.util.io.NioFiles;
@@ -50,7 +50,6 @@ import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestLoggerKt;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
-import com.intellij.testFramework.rules.TempDirectoryExtension;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.CurrentJavaVersion;
@@ -61,7 +60,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
-import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
@@ -82,14 +80,17 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static com.intellij.testFramework.ProjectModelTestUtil.newVirtualFile;
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.vfsDeletedTempPathFixture;
+import static com.intellij.testFramework.utils.io.NioPathUtilKt.createDirectory;
+import static com.intellij.testFramework.utils.io.NioPathUtilKt.createFile;
 import static com.intellij.util.io.DirectoryContentSpecKt.jarFile;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -98,11 +99,16 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 @TestApplication
 public class LocalFileSystemTest {
-  @RegisterExtension public final TempDirectoryExtension tempDir = new TempDirectoryExtension();
+  private final TestFixture<Path> tempDirFixture = vfsDeletedTempPathFixture();
   private final TestFixture<Disposable> testRootDisposable = disposableFixture();
+
+  private Path tempDir() {
+    return tempDirFixture.get();
+  }
 
   private LocalFileSystem myFS;
 
@@ -148,7 +154,7 @@ public class LocalFileSystemTest {
 
   @Test
   public void fileSystem_behavesAsIfUpdatesAppliedSynchronously_regardlessOfSynchronousOrAsynchronousImplementationUnderneath() throws IOException {
-    var file = tempDir.newVirtualFile("testFile.tst", "initial content".getBytes(US_ASCII));
+    var file = newVirtualFile(tempDir(), "testFile.tst", "initial content".getBytes(US_ASCII));
     var asyncAllowingRequestor = new AsyncFileContentWriteRequestor() {};
     var enoughAttempts = 100_000;
     ApplicationManager.getApplication().runWriteAction((ThrowableComputable<Void, IOException>)() -> {
@@ -182,7 +188,7 @@ public class LocalFileSystemTest {
 
   @Test
   public void testBasics() throws IOException {
-    var dir = requireNonNull(myFS.refreshAndFindFileByNioFile(tempDir.newDirectoryPath("xxx")));
+    var dir = requireNonNull(myFS.refreshAndFindFileByNioFile(createDirectory(tempDir(), "xxx")));
     assertTrue(dir.isValid());
     assertEquals(0, dir.getChildren().length);
 
@@ -200,7 +206,7 @@ public class LocalFileSystemTest {
 
   @Test
   public void findChildWithSpecialName() {
-    var dir = requireNonNull(myFS.refreshAndFindFileByNioFile(tempDir.newDirectoryPath("xxx")));
+    var dir = requireNonNull(myFS.refreshAndFindFileByNioFile(createDirectory(tempDir(), "xxx")));
     assertFalse(((VirtualDirectoryImpl)dir).allChildrenLoaded());
     assertNull(dir.findChild("."));
     assertNull(dir.findChild(".."));
@@ -208,7 +214,7 @@ public class LocalFileSystemTest {
 
   @Test
   public void testChildrenAccessedButNotCached() throws IOException {
-    var dir = tempDir.newDirectoryPath("xxx");
+    var dir = createDirectory(tempDir(), "xxx");
     var managingFS = ManagingFS.getInstance();
 
     var vFile = myFS.refreshAndFindFileByNioFile(dir);
@@ -248,32 +254,32 @@ public class LocalFileSystemTest {
 
   @Test
   public void testRefreshAndFindFile() throws IOException {
-    doTestRefreshAndFindFile(tempDir.newDirectoryPath("top"));
+    doTestRefreshAndFindFile(createDirectory(tempDir(), "top"));
   }
 
   @Test
   public void testRefreshEquality() throws IOException {
-    doTestRefreshEquality(tempDir.newDirectoryPath("top"));
+    doTestRefreshEquality(createDirectory(tempDir(), "top"));
   }
 
   @Test
   public void testFindFileSeparatorNormalization() {
-    tempDir.newFileNio("a/b/c/f");
-    var file = myFS.refreshAndFindFileByPath(tempDir.getRootPath() + "/a\\b//c\\f");
+    createFile(tempDir(), "a/b/c/f");
+    var file = myFS.refreshAndFindFileByPath(tempDir() + "/a\\b//c\\f");
     assertNotNull(file);
     assertEquals("f", file.getName());
     assertEquals("c", file.getParent().getName());
     assertEquals("b", file.getParent().getParent().getName());
     assertEquals("a", file.getParent().getParent().getParent().getName());
-    var nioFile = tempDir.getRootPath().resolve("a\\b//c\\f");
+    var nioFile = tempDir().resolve("a\\b//c\\f");
     assertEquals(file, myFS.refreshAndFindFileByNioFile(nioFile));
   }
 
   @Test
   public void testCopyFile() throws IOException {
     runInEdtAndWait(() -> {
-      var fromDir = tempDir.newDirectoryPath("from");
-      var toDir = tempDir.newDirectoryPath("to");
+      var fromDir = createDirectory(tempDir(), "from");
+      var toDir = createDirectory(tempDir(), "to");
 
       var fromVDir = myFS.refreshAndFindFileByNioFile(fromDir);
       var toVDir = myFS.refreshAndFindFileByNioFile(toDir);
@@ -292,8 +298,8 @@ public class LocalFileSystemTest {
   @Test
   public void testCopyDir() throws IOException {
     runInEdtAndWait(() -> {
-      var fromDir = tempDir.newDirectoryPath("from");
-      var toDir = tempDir.newDirectoryPath("to");
+      var fromDir = createDirectory(tempDir(), "from");
+      var toDir = createDirectory(tempDir(), "to");
 
       var fromVDir = myFS.refreshAndFindFileByNioFile(fromDir);
       var toVDir = myFS.refreshAndFindFileByNioFile(toDir);
@@ -313,13 +319,13 @@ public class LocalFileSystemTest {
   public void testUnicodeName() {
     var name = IoTestUtil.getUnicodeName();
     assumeTrue(name != null);
-    var childFile = tempDir.newFileNio(name + ".txt");
+    var childFile = createFile(tempDir(), name + ".txt");
 
-    var dir = myFS.refreshAndFindFileByNioFile(tempDir.getRootPath());
+    var dir = myFS.refreshAndFindFileByNioFile(tempDir());
     assertNotNull(dir);
 
     var child = myFS.refreshAndFindFileByNioFile(childFile);
-    assertNotNull(child, Arrays.toString(dir.getChildren()) + " : " + NioFiles.list(tempDir.getRootPath()));
+    assertNotNull(child, Arrays.toString(dir.getChildren()) + " : " + NioFiles.list(tempDir()));
   }
 
   @Test
@@ -361,7 +367,7 @@ public class LocalFileSystemTest {
     var root = myFS.findFileByPath("");
     assertNotNull(root);
 
-    var jarFile = tempDir.newFileNio("test.jar");
+    var jarFile = createFile(tempDir(), "test.jar");
     jarFile(_ -> Unit.INSTANCE).generate(jarFile);
     assertNotNull(myFS.refreshAndFindFileByNioFile(jarFile));
     root = VirtualFileManager.getInstance().findFileByUrl("jar://" + jarFile + "!/");
@@ -379,7 +385,7 @@ public class LocalFileSystemTest {
   @Test
   public void testUncOperations() throws IOException {
     IoTestUtil.assumeWindows();
-    var uncRootPath = Path.of(IoTestUtil.toLocalUncPath(tempDir.getRootPath().toString()));
+    var uncRootPath = Path.of(IoTestUtil.toLocalUncPath(tempDir().toString()));
     assumeTrue(Files.isDirectory(uncRootPath), "Cannot access " + uncRootPath);
 
     var uncRootFile = myFS.refreshAndFindFileByPath(uncRootPath.toString());
@@ -390,7 +396,7 @@ public class LocalFileSystemTest {
       assertThat(uncRootFile.getChildren()).isEmpty();
 
       var data = "original data".getBytes(UTF_8);
-      var testLocalPath1 = Files.write(tempDir.newFileNio("test1.txt"), data);
+      var testLocalPath1 = Files.write(createFile(tempDir(), "test1.txt"), data);
       uncRootFile.refresh(false, false);
       var testFile1 = uncRootFile.findChild(testLocalPath1.getFileName().toString());
       assertNotNull(testFile1, "not found: " + testLocalPath1);
@@ -404,7 +410,7 @@ public class LocalFileSystemTest {
       assertThat(testFile1.contentsToByteArray(false)).isEqualTo(data);
 
       var testFile2 = WriteAction.computeAndWait(() -> uncRootFile.createChildData(this, "test2.txt"));
-      var testLocalPath2 = tempDir.getRootPath().resolve(testFile2.getName());
+      var testLocalPath2 = tempDir().resolve(testFile2.getName());
       assertThat(testLocalPath2).isRegularFile();
       uncRootFile.refresh(false, false);
       assertTrue(testFile1.isValid(), "invalid: " + testFile1);
@@ -427,7 +433,7 @@ public class LocalFileSystemTest {
 
   @Test
   public void testFileLength() throws IOException {
-    var file = tempDir.newFileNio("test.txt");
+    var file = createFile(tempDir(), "test.txt");
     Files.writeString(file, "hello");
     var virtualFile = myFS.refreshAndFindFileByNioFile(file);
     assertNotNull(virtualFile);
@@ -453,8 +459,8 @@ public class LocalFileSystemTest {
     try {
       settings.setUseSafeWrite(false);
 
-      var targetFile = tempDir.newFileNio("targetFile");
-      var hardLinkFile = tempDir.getRootPath().resolve("hardLinkFile");
+      var targetFile = createFile(tempDir(), "targetFile");
+      var hardLinkFile = tempDir().resolve("hardLinkFile");
       Files.createLink(hardLinkFile, targetFile);
 
       var file = myFS.refreshAndFindFileByNioFile(targetFile);
@@ -499,22 +505,22 @@ public class LocalFileSystemTest {
   @Test
   public void testRefreshSeesLatestDirectoryContents() throws IOException {
     var content = "";
-    Files.writeString(tempDir.getRootPath().resolve("Foo.java"), content);
+    Files.writeString(tempDir().resolve("Foo.java"), content);
 
-    var virtualDir = myFS.refreshAndFindFileByNioFile(tempDir.getRootPath());
+    var virtualDir = myFS.refreshAndFindFileByNioFile(tempDir());
     assertNotNull(virtualDir);
     virtualDir.getChildren();
     virtualDir.refresh(false, true);
     assertThat(virtualDir.getChildren()).hasSize(1);
 
-    Files.writeString(tempDir.getRootPath().resolve("Bar.java"), content);
+    Files.writeString(tempDir().resolve("Bar.java"), content);
     virtualDir.refresh(false, true);
     assertEquals(2, virtualDir.getChildren().length);
   }
 
   @Test
   public void testSingleFileRootRefresh() throws IOException {
-    var file = Files.createTempFile(tempDir.getRootPath(), "test.", ".txt");
+    var file = Files.createTempFile(tempDir(), "test.", ".txt");
     var virtualFile = myFS.refreshAndFindFileByNioFile(file);
     assertNotNull(virtualFile);
     assertTrue(virtualFile.exists());
@@ -534,8 +540,8 @@ public class LocalFileSystemTest {
   public void testBadFileNameUnderUnix() {
     IoTestUtil.assumeUnix();
 
-    var file = tempDir.newFileNio("test\\file.txt");
-    var vDir = myFS.refreshAndFindFileByNioFile(tempDir.getRootPath());
+    var file = createFile(tempDir(), "test\\file.txt");
+    var vDir = myFS.refreshAndFindFileByNioFile(tempDir());
     assertNotNull(vDir);
     assertThat(vDir.getChildren()).isEmpty();
 
@@ -563,7 +569,7 @@ public class LocalFileSystemTest {
   @Test
   public void testFindRootWithDeepNestedFileMustThrow() {
     try {
-      var d = tempDir.newDirectoryPath();
+      var d = Files.createTempDirectory(tempDir(), "dir");
       var vDir = requireNonNull(myFS.refreshAndFindFileByNioFile(d));
       ManagingFS.getInstance().findRoot(vDir.getPath(), myFS);
       fail("should fail by assertion in PersistentFsImpl.findRoot()");
@@ -576,10 +582,10 @@ public class LocalFileSystemTest {
 
   @Test
   public void testCopyToPointDir() {
-    var sub = tempDir.newDirectoryPath("sub");
-    var file = tempDir.newFileNio("file.txt");
+    var sub = createDirectory(tempDir(), "sub");
+    var file = createFile(tempDir(), "file.txt");
 
-    var topDir = myFS.refreshAndFindFileByNioFile(tempDir.getRootPath());
+    var topDir = myFS.refreshAndFindFileByNioFile(tempDir());
     assertNotNull(topDir);
     var sourceFile = myFS.refreshAndFindFileByNioFile(file);
     assertNotNull(sourceFile);
@@ -601,7 +607,7 @@ public class LocalFileSystemTest {
 
   @Test
   public void testCaseInsensitiveRename() throws IOException {
-    var home = tempDir.newDirectoryPath();
+    var home = Files.createTempDirectory(tempDir(), "dir");
     var file = Files.createFile(home.resolve("file.txt"));
     assertThat(NioFiles.list(home).stream().map(p -> p.getFileName().toString())).containsExactly("file.txt");
 
@@ -617,9 +623,9 @@ public class LocalFileSystemTest {
   public void testFileCaseChange() throws IOException {
     IoTestUtil.assumeCaseInsensitiveFS();
 
-    var file = tempDir.newFileNio("file.txt");
+    var file = createFile(tempDir(), "file.txt");
 
-    var topDir = myFS.refreshAndFindFileByNioFile(tempDir.getRootPath());
+    var topDir = myFS.refreshAndFindFileByNioFile(tempDir());
     assertNotNull(topDir);
     var sourceFile = myFS.refreshAndFindFileByNioFile(file);
     assertNotNull(sourceFile);
@@ -642,17 +648,17 @@ public class LocalFileSystemTest {
 
   @Test
   public void testPartialRefresh() throws IOException {
-    doTestPartialRefresh(tempDir.newDirectoryPath("top"));
+    doTestPartialRefresh(createDirectory(tempDir(), "top"));
   }
 
   @Test
   public void testSymlinkTargetBlink() throws IOException {
     IoTestUtil.assumeSymLinkCreationIsSupported();
 
-    var target = tempDir.newDirectoryPath("target");
-    var link = Files.createSymbolicLink(tempDir.getRootPath().resolve("link"), target);
+    var target = createDirectory(tempDir(), "target");
+    var link = Files.createSymbolicLink(tempDir().resolve("link"), target);
 
-    var vTop = myFS.refreshAndFindFileByNioFile(tempDir.getRootPath());
+    var vTop = myFS.refreshAndFindFileByNioFile(tempDir());
     assertNotNull(vTop);
     assertTrue(vTop.isValid());
     var vTarget = myFS.refreshAndFindFileByNioFile(target);
@@ -683,13 +689,13 @@ public class LocalFileSystemTest {
 
   @Test
   public void testInterruptedRefresh() throws IOException {
-    doTestInterruptedRefresh(tempDir.newDirectoryPath("top"));
+    doTestInterruptedRefresh(createDirectory(tempDir(), "top"));
   }
 
   @Test
   public void testInvalidFileName() {
     runInEdtAndWait(() -> {
-      var dir = myFS.refreshAndFindFileByNioFile(tempDir.getRootPath());
+      var dir = myFS.refreshAndFindFileByNioFile(tempDir());
       assertNotNull(dir);
       try {
         WriteAction.run(() -> dir.createChildData(this, "a/b"));
@@ -704,7 +710,7 @@ public class LocalFileSystemTest {
   @Test
   public void testDuplicateViaRename() throws IOException {
     runInEdtAndWait(() -> {
-      var dir = myFS.refreshAndFindFileByNioFile(tempDir.getRootPath());
+      var dir = myFS.refreshAndFindFileByNioFile(tempDir());
       assertNotNull(dir);
 
       var file1 = WriteAction.compute(() -> dir.createChildData(this, "a.txt"));
@@ -726,9 +732,9 @@ public class LocalFileSystemTest {
     IoTestUtil.assumeSymLinkCreationIsSupported();
 
     runInEdtAndWait(() -> {
-      var srcDir = tempDir.newDirectoryPath("src");
-      var link = Files.createSymbolicLink(tempDir.getRootPath().resolve("link"), tempDir.getRootPath().resolve("missing"));
-      var dstDir = tempDir.newDirectoryPath("dst");
+      var srcDir = createDirectory(tempDir(), "src");
+      var link = Files.createSymbolicLink(tempDir().resolve("link"), tempDir().resolve("missing"));
+      var dstDir = createDirectory(tempDir(), "dst");
 
       var file = myFS.refreshAndFindFileByNioFile(link);
       assertNotNull(file);
@@ -745,7 +751,7 @@ public class LocalFileSystemTest {
 
   @Test
   public void testFileContentChangeEvents() throws IOException {
-    var file = tempDir.newFileNio("file.txt");
+    var file = createFile(tempDir(), "file.txt");
     var stamp = Files.getLastModifiedTime(file);
     var vFile = myFS.refreshAndFindFileByNioFile(file);
     assertNotNull(vFile);
@@ -778,7 +784,7 @@ public class LocalFileSystemTest {
   @Test
   public void testReadOnly() throws IOException {
     runInEdtAndWait(() -> {
-      var file = tempDir.newFileNio("file.txt");
+      var file = createFile(tempDir(), "file.txt");
       var vFile = myFS.refreshAndFindFileByNioFile(file);
       assertNotNull(vFile);
       assertWritable(file, vFile, true);
@@ -797,7 +803,7 @@ public class LocalFileSystemTest {
 
   @Test
   public void testNioPathIsImplementedForDir() {
-    var newDir = tempDir.newDirectoryPath("someDir-32");
+    var newDir = createDirectory(tempDir(), "someDir-32");
     var newDirFile = myFS.refreshAndFindFileByPath(newDir.toString());
     assertNotNull(newDirFile);
     assertThat(newDirFile.toNioPath()).isNotNull().isEqualTo(newDir);
@@ -805,7 +811,7 @@ public class LocalFileSystemTest {
 
   @Test
   public void testNioPathIsImplementedForFile() {
-    var newDir = tempDir.newFileNio("someFile-32");
+    var newDir = createFile(tempDir(), "someFile-32");
     var newDirFile = myFS.refreshAndFindFileByPath(newDir.toString());
     assertNotNull(newDirFile);
     assertThat(newDirFile.toNioPath()).isNotNull().isEqualTo(newDir);
@@ -824,7 +830,7 @@ public class LocalFileSystemTest {
 
   @Test
   public void testFindFileByNioPath() {
-    var file = tempDir.newFileNio("some-new-file");
+    var file = createFile(tempDir(), "some-new-file");
 
     var nioFile = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(file);
     var nioFile2 = VirtualFileManager.getInstance().findFileByNioPath(file);
@@ -836,7 +842,7 @@ public class LocalFileSystemTest {
 
   @Test
   public void testFindNioPathConsistency() {
-    var file = tempDir.newFileNio("some-new-file");
+    var file = createFile(tempDir(), "some-new-file");
 
     var ioFile = myFS.refreshAndFindFileByNioFile(file);
     var nioFile = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(file);
@@ -851,7 +857,7 @@ public class LocalFileSystemTest {
 
   @Test
   public void caseSensitivityNativeAPIMustWorkInSimpleCasesAndIsCachedInVirtualFileFlags() {
-    var file = tempDir.newFileNio("dir/0");
+    var file = createFile(tempDir(), "dir/0");
     assertFalse(FileSystemUtil.isCaseToggleable(file.getFileName().toString()));
 
     var dir = (VirtualDirectoryImpl)myFS.refreshAndFindFileByNioFile(file.getParent());
@@ -869,7 +875,7 @@ public class LocalFileSystemTest {
   public void specialFileDoesNotCauseHangs() {
     IoTestUtil.assumeUnix();
 
-    var fifo = tempDir.getRootPath().resolve("test.fifo");
+    var fifo = tempDir().resolve("test.fifo");
     IoTestUtil.createFifo(fifo.toString());
     var file = requireNonNull(myFS.refreshAndFindFileByNioFile(fifo));
     assertThat(file.is(VFileProperty.SPECIAL)).isTrue();
@@ -888,8 +894,8 @@ public class LocalFileSystemTest {
   public void specialFileDoesNotCauseHangs_evenHiddenBehindSymlink() {
     IoTestUtil.assumeUnix();
 
-    var fifo = tempDir.getRootPath().resolve("test.fifo");
-    var symlinkToFifo = tempDir.getRootPath().resolve("symlink_to_test.fifo");
+    var fifo = tempDir().resolve("test.fifo");
+    var symlinkToFifo = tempDir().resolve("symlink_to_test.fifo");
     IoTestUtil.createFifo(fifo.toString());
     IoTestUtil.createSymLink(fifo.toString(), symlinkToFifo.toString());
     var file = requireNonNull(myFS.refreshAndFindFileByNioFile(symlinkToFifo));
@@ -907,13 +913,13 @@ public class LocalFileSystemTest {
 
   @Test
   public void directoryListing() throws IOException {
-    var dir = tempDir.newVirtualFile("dir/1").getParent();
+    var dir = newVirtualFile(tempDir(), "dir/1").getParent();
     assertDirectoryListing(dir, "1");
 
-    var file = tempDir.newVirtualFile("file");
+    var file = newVirtualFile(tempDir(), "file");
     assertDirectoryListing(file);
 
-    var missing = new FakeVirtualFile(tempDir.getVirtualFileRoot(), "missing");
+    var missing = new FakeVirtualFile(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir()), "missing");
     assertDirectoryListing(missing);
   }
 
@@ -921,15 +927,15 @@ public class LocalFileSystemTest {
   public void directoryListingViaSymlink() throws IOException {
     IoTestUtil.assumeSymLinkCreationIsSupported();
 
-    var dir = tempDir.newFileNio("dir/1").getParent();
-    var dirLink = Files.createSymbolicLink(tempDir.getRootPath().resolve("dirLink"), dir);
+    var dir = createFile(tempDir(), "dir/1").getParent();
+    var dirLink = Files.createSymbolicLink(tempDir().resolve("dirLink"), dir);
     assertDirectoryListing(myFS.refreshAndFindFileByNioFile(dirLink), "1");
 
-    var file = tempDir.newFileNio("file");
-    var fileLink = Files.createSymbolicLink(tempDir.getRootPath().resolve("fileLink"), file);
+    var file = createFile(tempDir(), "file");
+    var fileLink = Files.createSymbolicLink(tempDir().resolve("fileLink"), file);
     assertDirectoryListing(myFS.refreshAndFindFileByNioFile(fileLink));
 
-    var missingLink = Files.createSymbolicLink(tempDir.getRootPath().resolve("missingLink"), Path.of("missing"));
+    var missingLink = Files.createSymbolicLink(tempDir().resolve("missingLink"), Path.of("missing"));
     assertDirectoryListing(myFS.refreshAndFindFileByNioFile(missingLink));
   }
 
@@ -937,7 +943,7 @@ public class LocalFileSystemTest {
   public void testFileContentWithAlmostTooLargeLength() throws IOException {
     var expectedContent = new byte[FileSizeLimit.getDefaultContentLoadLimit()];
     Arrays.fill(expectedContent, (byte)'a');
-    var file = tempDir.newFileNio("test.txt");
+    var file = createFile(tempDir(), "test.txt");
     Files.write(file, expectedContent);
 
     var actualContent = myFS.refreshAndFindFileByNioFile(file).contentsToByteArray();
@@ -947,7 +953,7 @@ public class LocalFileSystemTest {
   @Test
   public void canonicallyCasedHardLink() throws IOException {
     assumeTrue(CurrentJavaVersion.currentJavaVersion().isAtLeast(21), "Requires JRE 21+");
-    var original = tempDir.newFileNio("original");
+    var original = createFile(tempDir(), "original");
     var hardLink = Files.createLink(original.resolveSibling("hardLink"), original);
     assertThat(myFS.refreshAndFindFileByNioFile(hardLink).getName()).isEqualTo(hardLink.getFileName().toString());
     assertThat(myFS.refreshAndFindFileByNioFile(original).getName()).isEqualTo(original.getFileName().toString());
@@ -959,7 +965,7 @@ public class LocalFileSystemTest {
     @SuppressWarnings({"SpellCheckingInspection", "NonAsciiCharacters"}) var name = "schön";
     var nfdName = Normalizer.normalize(name, Normalizer.Form.NFD);
     var nfcName = Normalizer.normalize(name, Normalizer.Form.NFC);
-    var nfdFile = tempDir.newFileNio(nfdName);
+    var nfdFile = createFile(tempDir(), nfdName);
     var nfcFile = nfdFile.resolveSibling(nfcName);
     assumeTrue(Files.exists(nfcFile), "Filesystem does not support normalization");
     assertThat(myFS.refreshAndFindFileByNioFile(nfcFile).getName()).isEqualTo(nfdName);
@@ -967,19 +973,19 @@ public class LocalFileSystemTest {
 
   @Test
   public void listWithAttributes_ReturnsSameDataAs_GetAttributes() throws IOException {
-    tempDir.newVirtualFile("a/a", "test".getBytes(UTF_8));
-    tempDir.newVirtualFile("a/b", "test_1".getBytes(UTF_8));
-    tempDir.newVirtualFile("a/c", "test_12".getBytes(UTF_8));
+    newVirtualFile(tempDir(), "a/a", "test".getBytes(UTF_8));
+    newVirtualFile(tempDir(), "a/b", "test_1".getBytes(UTF_8));
+    newVirtualFile(tempDir(), "a/c", "test_12".getBytes(UTF_8));
 
-    tempDir.newVirtualFile("b/a/a", "123".getBytes(UTF_8));
-    tempDir.newVirtualFile("b/b/b", "12".getBytes(UTF_8));
-    tempDir.newVirtualFile("b/c/c", "1".getBytes(UTF_8));
+    newVirtualFile(tempDir(), "b/a/a", "123".getBytes(UTF_8));
+    newVirtualFile(tempDir(), "b/b/b", "12".getBytes(UTF_8));
+    newVirtualFile(tempDir(), "b/c/c", "1".getBytes(UTF_8));
 
-    tempDir.newVirtualFile("c/a/a");
-    tempDir.newVirtualFile("c/b/b");
-    tempDir.newVirtualFile("c/c/c", "0".getBytes(UTF_8));
+    newVirtualFile(tempDir(), "c/a/a");
+    newVirtualFile(tempDir(), "c/b/b");
+    newVirtualFile(tempDir(), "c/c/c", "0".getBytes(UTF_8));
 
-    var root = tempDir.getVirtualFileRoot();
+    var root = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir());
     root.refresh(false, true);
     checkAttributesAreEqual(root, (LocalFileSystemImpl)myFS);
   }
@@ -988,8 +994,8 @@ public class LocalFileSystemTest {
   @SuppressWarnings("IO_FILE_USAGE")
   public void testRefreshIoFiles() {
     testRefreshFiles(
-      relativePath -> tempDir.newDirectoryPath(relativePath).toFile(),
-      relativePath -> tempDir.newFileNio(relativePath).toFile(),
+      relativePath -> createDirectory(tempDir(), relativePath).toFile(),
+      relativePath -> createFile(tempDir(), relativePath).toFile(),
       (file, child) -> file.toPath().resolve(child).toFile(),
       path -> myFS.findFileByIoFile(path),
       files -> myFS.refreshIoFiles(files)
@@ -999,8 +1005,8 @@ public class LocalFileSystemTest {
   @Test
   public void testRefreshNioFiles() {
     testRefreshFiles(
-      relativePath -> tempDir.newDirectoryPath(relativePath),
-      relativePath -> tempDir.newFileNio(relativePath),
+      relativePath -> createDirectory(tempDir(), relativePath),
+      relativePath -> createFile(tempDir(), relativePath),
       (path, child) -> path.resolve(child),
       path -> myFS.findFileByNioFile(path),
       files -> myFS.refreshNioFiles(files)
@@ -1011,8 +1017,8 @@ public class LocalFileSystemTest {
   public void testRefreshPaths() {
     var fileManager = VirtualFileManager.getInstance();
     testRefreshFiles(
-      relativePath -> tempDir.newDirectoryPath(relativePath),
-      relativePath -> tempDir.newFileNio(relativePath),
+      relativePath -> createDirectory(tempDir(), relativePath),
+      relativePath -> createFile(tempDir(), relativePath),
       (path, child) -> path.resolve(child),
       path -> fileManager.findFileByNioPath(path),
       files -> RefreshQueue.getInstance().refreshPaths(false, false, null, files)
@@ -1075,7 +1081,7 @@ public class LocalFileSystemTest {
   }
 
   private VirtualDirectoryImpl createLoadedDirectory() {
-    var directory = (VirtualDirectoryImpl)myFS.refreshAndFindFileByNioFile(tempDir.newDirectoryPath("directory"));
+    var directory = (VirtualDirectoryImpl)myFS.refreshAndFindFileByNioFile(createDirectory(tempDir(), "directory"));
     assertNotNull(directory);
     directory.getChildren();
     return directory;

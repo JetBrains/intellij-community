@@ -14,19 +14,21 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.util.io.TrashBin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @TestApplication
 class VirtualFileDeleteProviderTest {
-  @JvmField @RegisterExtension val tempDir = TempDirectoryExtension()
+  private val tempDirFixture = vfsDeletedTempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
 
   @TestDisposable
   lateinit var disposable: Disposable
@@ -61,7 +63,7 @@ class VirtualFileDeleteProviderTest {
   }
 
   private fun createFiles(dirName: String, count: Int): List<VirtualFile> {
-    val dir = tempDir.newDirectoryPath(dirName)
+    val dir = tempDir.createDirectory(dirName)
     repeat(count) { Files.writeString(dir.resolve("file$it.txt"), "$it") }
     val vDir = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(dir)!!
     vDir.refresh(false, true)

@@ -9,24 +9,23 @@ import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.projectImport.ProjectOpenProcessor
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.closeProjectAsync
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
 import kotlin.test.assertTrue
 
 @TestApplication
 internal class ProjectOpenProcessorOptionsTest {
-  @JvmField
-  @RegisterExtension
-  val tempDir = TemporaryDirectoryExtension()
+  private val tempDirFixture = tempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
 
   @TestDisposable
   lateinit var disposable: Disposable
@@ -41,7 +40,7 @@ internal class ProjectOpenProcessorOptionsTest {
         fireEvents = false,
       )
 
-      val projectDir = tempDir.newPath("imported-project")
+      val projectDir = tempDir.resolve("imported-project")
       projectDir.createDirectories()
       projectDir.resolve(TEST_PROJECT_MARKER).writeText("")
 

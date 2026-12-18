@@ -17,11 +17,11 @@ import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PerformanceUnitTest
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.StressTestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.tools.ide.metrics.benchmark.Benchmark.newBenchmark
 import com.intellij.tools.ide.metrics.benchmark.Benchmark.newBenchmarkWithVariableInputSize
@@ -45,9 +45,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestMethodOrder
 import org.junit.jupiter.api.condition.DisabledOnOs
 import org.junit.jupiter.api.condition.OS
-import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.io.path.Path
 import kotlin.io.path.createSymbolicLinkPointingTo
+import kotlin.io.path.createTempDirectory
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
@@ -61,19 +61,17 @@ import kotlin.time.toJavaDuration
 @PerformanceUnitTest
 @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
 internal class NonIndexableFileSearchPerformanceTest {
-  @RegisterExtension
-  private val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
-  private val project get() = projectModel.project
+  private val project get() = projectFixture.get()
   private val workspaceFileIndex get() = WorkspaceFileIndex.getInstance(project)
 
 
   companion object {
     private val LOG = logger<NonIndexableFileSearchPerformanceTest>()
 
-    private val communityPath = TemporaryDirectory.generateTemporaryPath("community").also { path ->
-      NioFiles.createDirectories(path)
-    }
+    private val communityPath = createTempDirectory("community")
     private val communityVirtualFile = VfsUtil.findFile(communityPath, true)!!.also {
       NioFiles.copyRecursively(Path(PathManager.getCommunityHomePath()), communityPath)
     }
@@ -163,8 +161,8 @@ internal class NonIndexableFileSearchPerformanceTest {
 
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(NonIndexableExternalKindFileSetTestContributor(), disposable)
     val virtualFileManager = project.workspaceModel.getVirtualFileUrlManager()
-    val externalRoot = TemporaryDirectory
-      .generateTemporaryPath("library")
+    val externalRoot = createTempDirectory("library")
+      .resolve("library")
       .createSymbolicLinkPointingTo(communityPath)
       .toVirtualFileUrl(virtualFileManager)
 

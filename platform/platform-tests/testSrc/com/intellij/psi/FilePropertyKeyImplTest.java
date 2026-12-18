@@ -6,19 +6,22 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileWithId;
 import com.intellij.openapi.vfs.newvfs.FileAttribute;
 import com.intellij.testFramework.LightVirtualFile;
-import com.intellij.testFramework.TemporaryDirectoryExtension;
 import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.Parameter;
 import org.junit.jupiter.params.ParameterizedClass;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
+import static com.intellij.testFramework.ProjectModelTestUtil.newVirtualFile;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.vfsDeletedTempPathFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -30,8 +33,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 @ParameterizedClass(name = "{0}")
 @MethodSource("samples")
 public class FilePropertyKeyImplTest<T> {
-  @RegisterExtension
-  public final TemporaryDirectoryExtension tempDir = new TemporaryDirectoryExtension();
+  private final TestFixture<Path> tempDirFixture = vfsDeletedTempPathFixture();
 
   private enum TestEnum {
     ONE, TWO
@@ -60,7 +62,7 @@ public class FilePropertyKeyImplTest<T> {
   }
 
   private VirtualFile createVirtualFile(String name, String content) {
-    VirtualFile file = tempDir.createVirtualFile(name, content);
+    VirtualFile file = newVirtualFile(tempDirFixture.get(), name, content.getBytes(StandardCharsets.UTF_8));
 
     // this should be new physical file with no any data associated with it
     assertInstanceOf(VirtualFileWithId.class, file, "VirtualFile should be VirtualFileWithId, actual type is " + file.getClass());

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.indexing.dependenciesCache;
 
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.extensions.impl.ExtensionPointImpl;
@@ -23,8 +24,8 @@ import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.TestModeFlags;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.TestDisposable;
-import com.intellij.testFramework.rules.ProjectModelExtension;
-import com.intellij.testFramework.rules.TempDirectoryExtension;
+import com.intellij.testFramework.ProjectModelTestUtil;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.ThreeState;
 import com.intellij.util.indexing.IndexableSetContributor;
@@ -40,8 +41,8 @@ import org.jetbrains.jps.model.java.JavaSourceRootType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -49,6 +50,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
+import static com.intellij.testFramework.ProjectModelTestUtil.newVirtualDirectory;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.vfsDeletedTempPathFixture;
 import static com.intellij.util.ThreeState.UNSURE;
 import static com.intellij.util.ThreeState.YES;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,8 +61,10 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 @TestApplication
 public abstract class DependenciesIndexedStatusServiceBaseTest {
-  @RegisterExtension public final ProjectModelExtension projectModelRule = new ProjectModelExtension();
-  @RegisterExtension public final TempDirectoryExtension tempDirectory = new TempDirectoryExtension();
+  protected final TestFixture<Path> projectDirFixture = vfsDeletedTempPathFixture();
+  protected final TestFixture<Project> projectFixture = projectFixture(projectDirFixture, OpenProjectTask.build(), true);
+  protected final TestFixture<Disposable> disposableFixture = disposableFixture();
+  protected final TestFixture<Path> tempDirectoryFixture = vfsDeletedTempPathFixture();
 
   @BeforeEach
   public void enableDependenciesIndexedStatusService(@TestDisposable Disposable disposable) {
@@ -123,8 +130,8 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
 
     @Test
     public void checkAddingSyntheticLibraryRootInSingleLibraryWithoutId() {
-      var first = tempDirectory.newVirtualDirectory("first/");
-      var second = tempDirectory.newVirtualDirectory("second/");
+      var first = newVirtualDirectory(tempDirectoryFixture.get(), "first/");
+      var second = newVirtualDirectory(tempDirectoryFixture.get(), "second/");
 
       assertNothingToRescan();
       libraryRootsNoId.add(first);
@@ -143,10 +150,10 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
 
     @Test
     public void checkAddingSyntheticLibraryRootInLibraryWithId() {
-      var first = tempDirectory.newVirtualDirectory("first/");
-      var second = tempDirectory.newVirtualDirectory("second/");
+      var first = newVirtualDirectory(tempDirectoryFixture.get(), "first/");
+      var second = newVirtualDirectory(tempDirectoryFixture.get(), "second/");
       {
-        var constantAdditionalLib = tempDirectory.newVirtualDirectory("constantAdditionalLib/");
+        var constantAdditionalLib = newVirtualDirectory(tempDirectoryFixture.get(), "constantAdditionalLib/");
         libraryRootsId1.add(constantAdditionalLib);
         assertRescanningLibraries(YES, constantAdditionalLib);
       }
@@ -163,10 +170,10 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
 
     @Test
     public void checkAddingSyntheticLibraryRootInNonSingleLibraryWithoutId() {
-      var first = tempDirectory.newVirtualDirectory("first/");
-      var second = tempDirectory.newVirtualDirectory("second/");
+      var first = newVirtualDirectory(tempDirectoryFixture.get(), "first/");
+      var second = newVirtualDirectory(tempDirectoryFixture.get(), "second/");
       {
-        var constantAdditionalLib = tempDirectory.newVirtualDirectory("constantAdditionalLib/");
+        var constantAdditionalLib = newVirtualDirectory(tempDirectoryFixture.get(), "constantAdditionalLib/");
         libraryRootsId1.add(constantAdditionalLib);
         assertRescanningLibraries(YES, constantAdditionalLib);
       }
@@ -189,8 +196,8 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
 
     @Test
     public void checkAddingSyntheticLibraryRootWithCancelledIndexingInSingleLibraryWithoutId() {
-      var first = tempDirectory.newVirtualDirectory("first/");
-      var second = tempDirectory.newVirtualDirectory("second/");
+      var first = newVirtualDirectory(tempDirectoryFixture.get(), "first/");
+      var second = newVirtualDirectory(tempDirectoryFixture.get(), "second/");
 
       assertNothingToRescan();
       libraryRootsNoId.add(first);
@@ -209,8 +216,8 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
 
     @Test
     public void checkSwitchingRootBetweenLibrariesWithIds() {
-      var first = tempDirectory.newVirtualDirectory("first/");
-      var second = tempDirectory.newVirtualDirectory("second/");
+      var first = newVirtualDirectory(tempDirectoryFixture.get(), "first/");
+      var second = newVirtualDirectory(tempDirectoryFixture.get(), "second/");
 
       assertNothingToRescan();
       libraryRootsId1.add(first);
@@ -241,8 +248,8 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
 
     @Test
     public void checkReorderingOfRoots() {
-      var first = tempDirectory.newVirtualDirectory("first/");
-      var second = tempDirectory.newVirtualDirectory("second/");
+      var first = newVirtualDirectory(tempDirectoryFixture.get(), "first/");
+      var second = newVirtualDirectory(tempDirectoryFixture.get(), "second/");
 
       assertNothingToRescan();
       libraryRootsId1.add(first);
@@ -309,8 +316,8 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
     }
 
     private void doCheckAddingRoots(List<VirtualFile> roots) {
-      var first = tempDirectory.newVirtualDirectory("first/");
-      var second = tempDirectory.newVirtualDirectory("second/");
+      var first = newVirtualDirectory(tempDirectoryFixture.get(), "first/");
+      var second = newVirtualDirectory(tempDirectoryFixture.get(), "second/");
 
       assertNothingToRescan();
       roots.add(first);
@@ -328,8 +335,8 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
 
     @Test
     public void checkSwitchingRootBetweenProjectAndApplicationRoots() {
-      var first = tempDirectory.newVirtualDirectory("first/");
-      var second = tempDirectory.newVirtualDirectory("second/");
+      var first = newVirtualDirectory(tempDirectoryFixture.get(), "first/");
+      var second = newVirtualDirectory(tempDirectoryFixture.get(), "second/");
 
       assertNothingToRescan();
       indexableProjectRoots.add(first);
@@ -369,8 +376,8 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
     }
 
     private void doCheckAddingRootsWithCancelledIndexing(List<VirtualFile> roots) {
-      var first = tempDirectory.newVirtualDirectory("first/");
-      var second = tempDirectory.newVirtualDirectory("second/");
+      var first = newVirtualDirectory(tempDirectoryFixture.get(), "first/");
+      var second = newVirtualDirectory(tempDirectoryFixture.get(), "second/");
 
       assertNothingToRescan();
       roots.add(first);
@@ -389,8 +396,8 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
 
     @Test
     public void checkReorderingOfRoots() {
-      var first = tempDirectory.newVirtualDirectory("first/");
-      var second = tempDirectory.newVirtualDirectory("second/");
+      var first = newVirtualDirectory(tempDirectoryFixture.get(), "first/");
+      var second = newVirtualDirectory(tempDirectoryFixture.get(), "second/");
 
       assertNothingToRescan();
       indexableRoots.add(first);
@@ -453,7 +460,7 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
     public void checkExcludingProjectPart() {
       var firstDirSpec = new Ref<DirectorySpec>();
       var secondDirSpec = new Ref<DirectorySpec>();
-      EdtTestUtil.runInEdtAndWait(() -> ProjectStructureDslKt.createJavaModule(projectModelRule, "module", moduleContentBuilder -> {
+      EdtTestUtil.runInEdtAndWait(() -> ProjectStructureDslKt.createJavaModule(getProject(), newVirtualDirectory(projectDirFixture.get(), "module"), "module", moduleContentBuilder -> {
         moduleContentBuilder.source("sourceRoot", JavaSourceRootType.SOURCE, contentBuilder -> {
           firstDirSpec.set(contentBuilder.dir("first", _ -> Unit.INSTANCE));
           secondDirSpec.set(contentBuilder.dir("second", _ -> Unit.INSTANCE));
@@ -487,7 +494,7 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
     public void checkReorderingExcludingProjectPart() {
       var firstDirSpec = new Ref<DirectorySpec>();
       var secondDirSpec = new Ref<DirectorySpec>();
-      EdtTestUtil.runInEdtAndWait(() -> ProjectStructureDslKt.createJavaModule(projectModelRule, "module", moduleContentBuilder -> {
+      EdtTestUtil.runInEdtAndWait(() -> ProjectStructureDslKt.createJavaModule(getProject(), newVirtualDirectory(projectDirFixture.get(), "module"), "module", moduleContentBuilder -> {
         moduleContentBuilder.source("sourceRoot", JavaSourceRootType.SOURCE, contentBuilder -> {
           firstDirSpec.set(contentBuilder.dir("first", _ -> Unit.INSTANCE));
           secondDirSpec.set(contentBuilder.dir("second", _ -> Unit.INSTANCE));
@@ -518,7 +525,7 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
       var classesDirSpec = new Ref<DirectorySpec>();
       var sourcesDirSpec = new Ref<DirectorySpec>();
 
-      var sdkRoot = tempDirectory.newVirtualDirectory("sdkRoot");
+      var sdkRoot = newVirtualDirectory(tempDirectoryFixture.get(), "sdkRoot");
       EdtTestUtil.runInEdtAndWait(() -> ProjectStructureDslKt.buildDirectoryContent(sdkRoot, contentBuilder -> {
         contentBuilder.dir("sdk", sdkBuilder -> {
           classesDirSpec.set(sdkBuilder.dir("classes", _ -> Unit.INSTANCE));
@@ -531,13 +538,13 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
       var classesDir = ProjectStructureDslKt.resolveVirtualFile(classesDirSpec.get());
       var sourcesDir = ProjectStructureDslKt.resolveVirtualFile(sourcesDirSpec.get());
 
-      var sdk = projectModelRule.addSdk("sdkName", sdkModificator -> {
+      var sdk = ProjectModelTestUtil.addSdk(getProject(), "sdkName", disposableFixture.get(), sdkModificator -> {
         sdkModificator.addRoot(classesDir, OrderRootType.CLASSES);
         sdkModificator.addRoot(sourcesDir, OrderRootType.SOURCES);
         return Unit.INSTANCE;
       });
 
-      var module = projectModelRule.createModule("module");
+      var module = ProjectModelTestUtil.createModule(getProject(), "module", projectDirFixture.get());
       ModuleRootModificationUtil.setModuleSdk(module, sdk);
 
       assertNothingToRescan();
@@ -552,7 +559,7 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
       var classesDirSpec = new Ref<DirectorySpec>();
       var sourcesDirSpec = new Ref<DirectorySpec>();
 
-      var sdkRoot = tempDirectory.newVirtualDirectory("sdkRoot");
+      var sdkRoot = newVirtualDirectory(tempDirectoryFixture.get(), "sdkRoot");
       EdtTestUtil.runInEdtAndWait(() -> ProjectStructureDslKt.buildDirectoryContent(sdkRoot, contentBuilder -> {
         contentBuilder.dir("library", sdkBuilder -> {
           classesDirSpec.set(sdkBuilder.dir("classes", _ -> Unit.INSTANCE));
@@ -603,7 +610,7 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
   }
 
   protected @NotNull Project getProject() {
-    return projectModelRule.getProject();
+    return projectFixture.get();
   }
 
   protected StatusMark assertNothingToRescan() {

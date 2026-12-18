@@ -12,8 +12,8 @@ import com.intellij.openapi.vfs.ProjectBulkFileListener
 import com.intellij.openapi.vfs.ProjectBulkFileListenerRegistry
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileCopyEvent
+import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
@@ -22,16 +22,18 @@ import com.intellij.openapi.vfs.newvfs.persistent.PersistentFS
 import com.intellij.openapi.vfs.newvfs.persistent.PersistentFSImpl
 import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.StressTestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.testFramework.useProject
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
@@ -43,21 +45,20 @@ import kotlin.io.path.createFile
 @StressTestApplication
 @PerformanceUnitTest
 internal class ProjectBulkFileListenerPerformanceTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   @Test
   fun `one project expands a large create plan and shares the after list`(@TestDisposable disposable: Disposable) {
-    val root = addContentRoot(projectModel.project, projectModel.createModule())
+    val root = addContentRoot(projectFixture.get(), projectFixture.get().createModule())
     root.children
     val createdPath = createTreeOnDisk(root)
 
     val firstAfter = AtomicReference<List<VFileEvent>>()
     val secondAfter = AtomicReference<List<VFileEvent>>()
     val afterCallbacks = CountDownLatch(2)
-    registerCapturingListener(projectModel.project, disposable, firstAfter, afterCallbacks)
-    registerCapturingListener(projectModel.project, disposable, secondAfter, afterCallbacks)
+    registerCapturingListener(projectFixture.get(), disposable, firstAfter, afterCallbacks)
+    registerCapturingListener(projectFixture.get(), disposable, secondAfter, afterCallbacks)
 
     val recordsBefore = FSRecords.getInstance().connection().records().maxAllocatedID()
     Benchmark.newBenchmark("ProjectBulkFileListener one-project refresh of $NODE_COUNT files") {
@@ -74,9 +75,9 @@ internal class ProjectBulkFileListenerPerformanceTest {
 
   @Test
   fun `one project expands a large delete plan and shares the after list`(@TestDisposable disposable: Disposable) {
-    val root = addContentRoot(projectModel.project, projectModel.createModule())
+    val root = addContentRoot(projectFixture.get(), projectFixture.get().createModule())
     val deletedDirectory = createCachedTree(root, "deleted")
-    val listeners = captureListeners(projectModel.project, disposable)
+    val listeners = captureListeners(projectFixture.get(), disposable)
 
     Benchmark.newBenchmark("ProjectBulkFileListener one-project delete of $NODE_COUNT files") {
       runWriteActionAndWait {
@@ -93,13 +94,13 @@ internal class ProjectBulkFileListenerPerformanceTest {
 
   @Test
   fun `one project expands a large move plan and shares the after list`(@TestDisposable disposable: Disposable) {
-    val root = addContentRoot(projectModel.project, projectModel.createModule())
+    val root = addContentRoot(projectFixture.get(), projectFixture.get().createModule())
     val movedDirectory = createCachedTree(root, "moved")
     lateinit var destination: VirtualFile
     runWriteActionAndWait {
       destination = root.createChildDirectory(this, "destination")
     }
-    val listeners = captureListeners(projectModel.project, disposable)
+    val listeners = captureListeners(projectFixture.get(), disposable)
 
     Benchmark.newBenchmark("ProjectBulkFileListener one-project move of $NODE_COUNT files") {
       runWriteActionAndWait {
@@ -117,10 +118,10 @@ internal class ProjectBulkFileListenerPerformanceTest {
 
   @Test
   fun `one project expands a large copy plan and shares the after list`(@TestDisposable disposable: Disposable) {
-    val root = addContentRoot(projectModel.project, projectModel.createModule())
-    val sourceRoot = projectModel.baseProjectDir.newVirtualDirectory("source")
+    val root = addContentRoot(projectFixture.get(), projectFixture.get().createModule())
+    val sourceRoot = projectDirFixture.get().newVirtualDirectory("source")
     val sourceDirectory = createCachedTree(sourceRoot, "source-tree")
-    val listeners = captureListeners(projectModel.project, disposable)
+    val listeners = captureListeners(projectFixture.get(), disposable)
 
     Benchmark.newBenchmark("ProjectBulkFileListener one-project copy of $NODE_COUNT files") {
       runWriteActionAndWait {
@@ -137,14 +138,14 @@ internal class ProjectBulkFileListenerPerformanceTest {
 
   @Test
   fun `several projects receive one expanded list each`(@TestDisposable disposable: Disposable) {
-    val sharedRootPath = projectModel.baseProjectDir.rootPath.resolve("shared-content")
+    val sharedRootPath = projectDirFixture.get().resolve("shared-content")
     sharedRootPath.createDirectories()
     val sharedRoot = checkNotNull(VfsUtil.findFile(sharedRootPath, true))
 
-    val firstProject = projectModel.project
-    addContentRoot(firstProject, projectModel.createModule("first"), sharedRoot)
+    val firstProject = projectFixture.get()
+    addContentRoot(firstProject, projectFixture.get().createModule("first"), sharedRoot)
 
-    val secondProjectDir = projectModel.baseProjectDir.rootPath.resolve("second-project")
+    val secondProjectDir = projectDirFixture.get().resolve("second-project")
     secondProjectDir.createDirectories()
     val secondProject = PlatformTestUtil.loadAndOpenProject(secondProjectDir, disposable)
     secondProject.useProject {
@@ -156,7 +157,7 @@ internal class ProjectBulkFileListenerPerformanceTest {
       }
       addContentRoot(secondProject, secondModule, sharedRoot)
 
-      val thirdProjectDir = projectModel.baseProjectDir.rootPath.resolve("third-project")
+      val thirdProjectDir = projectDirFixture.get().resolve("third-project")
       thirdProjectDir.createDirectories()
       val thirdProject = PlatformTestUtil.loadAndOpenProject(thirdProjectDir, disposable)
       thirdProject.useProject {
@@ -240,7 +241,7 @@ internal class ProjectBulkFileListenerPerformanceTest {
   private fun addContentRoot(
     project: Project,
     module: Module,
-    root: VirtualFile = projectModel.baseProjectDir.newVirtualDirectory("content-${project.locationHash}"),
+    root: VirtualFile = projectDirFixture.get().newVirtualDirectory("content-${project.locationHash}"),
   ): VirtualFile {
     ModuleRootModificationUtil.addContentRoot(module, root)
     return root

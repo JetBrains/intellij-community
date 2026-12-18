@@ -3,6 +3,7 @@ package com.intellij.openapi.roots.impl
 
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.application.runWriteActionAndWait
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -29,7 +30,8 @@ import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.junit5.StressTestApplication
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ClassLevelProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import com.intellij.workspaceModel.ide.legacyBridge.impl.java.JAVA_SOURCE_ROOT_ENTITY_TYPE_ID
@@ -39,16 +41,14 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @StressTestApplication
 @TestApplication
 @PerformanceUnitTest
 class ProjectFileIndexPerformanceTest {
   companion object {
-    @RegisterExtension
-    @JvmField
-    val ourProjectModel = ClassLevelProjectModelExtension()
+    private val projectDirFixture = tempPathFixture()
+    private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
     
     val ourSourceFilesToTest: MutableList<VirtualFile> = ArrayList()
     val ourLibraryFilesToTest: MutableList<VirtualFile> = ArrayList()
@@ -61,7 +61,7 @@ class ProjectFileIndexPerformanceTest {
     fun initProject() {
       runWriteActionAndWait {
         val builder = MutableEntityStorage.create()
-        val fileUrlManager = WorkspaceModel.getInstance(ourProjectModel.project).getVirtualFileUrlManager()
+        val fileUrlManager = WorkspaceModel.getInstance(projectFixture.get()).getVirtualFileUrlManager()
         val fsRoot = VirtualFileManager.getInstance().findFileByUrl("temp:///")!!
         ourProjectRoot = fsRoot.subdir(ProjectFileIndexPerformanceTest::class.java.simpleName)
         val bigModuleRoot = ourProjectRoot.subdir("big")
@@ -109,16 +109,16 @@ class ProjectFileIndexPerformanceTest {
 
           }
         }
-        WorkspaceModel.getInstance(ourProjectModel.project).updateProjectModel("set up test") {
+        WorkspaceModel.getInstance(projectFixture.get()).updateProjectModel("set up test") {
           it.applyChangesFrom(builder)
         }
       }
     }
 
-    private fun VirtualFile.subdir(name: String): VirtualFile = createChildDirectory(ourProjectModel, name)
+    private fun VirtualFile.subdir(name: String): VirtualFile = createChildDirectory(null, name)
     private fun VirtualFile.deepSubdir(name: String, depth: Int = 50): VirtualFile =
       (1..depth).fold(this) { dir, _ -> dir.subdir(name) }
-    private fun VirtualFile.file(name: String): VirtualFile = createChildData(ourProjectModel, name)
+    private fun VirtualFile.file(name: String): VirtualFile = createChildData(null, name)
     
     private fun VirtualFile.createManyFiles(number: Int, namePrefix: String, nameSuffix: String, result: MutableList<VirtualFile>) {
       for (i in 0 until number) {
@@ -137,7 +137,7 @@ class ProjectFileIndexPerformanceTest {
     }
     
     private val fileIndex: ProjectFileIndex
-      get() = ProjectFileIndex.getInstance(ourProjectModel.project)
+      get() = ProjectFileIndex.getInstance(projectFixture.get())
   }
 
   @Test
@@ -231,7 +231,7 @@ class ProjectFileIndexPerformanceTest {
   @Test
   fun `access to index after change`() {
     val newRoot = runWriteActionAndWait { ourProjectRoot.subdir("newContentRoot") }
-    val module = ourProjectModel.moduleManager.findModuleByName("big")!!
+    val module = ModuleManager.getInstance(projectFixture.get()).findModuleByName("big")!!
     Benchmark.newBenchmark("Checking status of file after adding and removing content root") {
       runReadAction {
         repeat(50) {

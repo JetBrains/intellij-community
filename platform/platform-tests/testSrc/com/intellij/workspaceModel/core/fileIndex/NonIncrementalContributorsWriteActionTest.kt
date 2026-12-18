@@ -11,8 +11,12 @@ import com.intellij.openapi.util.ThrowableComputable
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.FileBasedIndexImpl
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexEx
@@ -21,7 +25,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -30,17 +33,18 @@ import kotlin.time.Duration.Companion.minutes
 
 @TestApplication
 internal class NonIncrementalContributorsWriteActionTest {
-  @RegisterExtension
-  private val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
-  private val disposable get() = projectModel.disposableRule.disposable
+  private val disposable get() = disposableFixture.get()
 
   @Test
   fun `write action interrupts a slow exclude policy`() {
     timeoutRunBlocking(1.minutes) {
       val policy = BlockingExcludePolicy()
       val excludedDir = registerExcludedDir(policy)
-      val index = WorkspaceFileIndexEx.getInstance(projectModel.project)
+      val index = WorkspaceFileIndexEx.getInstance(projectFixture.get())
 
       val reader = FileInfoReader(index, excludedDir, insideReadAction = false)
       policy.readerThread = reader
@@ -71,7 +75,7 @@ internal class NonIncrementalContributorsWriteActionTest {
     timeoutRunBlocking(1.minutes) {
       val policy = BlockingExcludePolicy()
       val excludedDir = registerExcludedDir(policy)
-      val index = WorkspaceFileIndexEx.getInstance(projectModel.project)
+      val index = WorkspaceFileIndexEx.getInstance(projectFixture.get())
 
       val reader = FileInfoReader(index, excludedDir, insideReadAction = false)
       val waiter = FileInfoReader(index, excludedDir, waiterInsideReadAction)
@@ -110,11 +114,11 @@ internal class NonIncrementalContributorsWriteActionTest {
    * may compute the roots before the reader of the test.
    */
   private suspend fun registerExcludedDir(policy: BlockingExcludePolicy): VirtualFile {
-    val project = projectModel.project
+    val project = projectFixture.get()
     val excludedDir = edtWriteAction {
-      val root = projectModel.baseProjectDir.newVirtualDirectory("root")
-      val excludedDir = projectModel.baseProjectDir.newVirtualDirectory("root/excluded")
-      ModuleRootModificationUtil.addContentRoot(projectModel.createModule(), root)
+      val root = projectDirFixture.get().newVirtualDirectory("root")
+      val excludedDir = projectDirFixture.get().newVirtualDirectory("root/excluded")
+      ModuleRootModificationUtil.addContentRoot(projectFixture.get().createModule(), root)
       policy.excludedUrl = excludedDir.url
       DirectoryIndexExcludePolicy.EP_NAME.getPoint(project).registerExtension(policy, disposable)
       excludedDir

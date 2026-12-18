@@ -43,13 +43,12 @@ import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.VfsTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
-import com.intellij.testFramework.rules.TempDirectoryExtension;
 import com.intellij.util.ConcurrencyUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.io.zip.JBZipFile;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -71,6 +70,9 @@ import java.util.stream.Stream;
 
 import static com.intellij.testFramework.PlatformTestUtil.assertPathsEqual;
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.vfsDeletedTempPathFixture;
+import static com.intellij.testFramework.utils.io.NioPathUtilKt.createDirectory;
+import static com.intellij.testFramework.utils.io.NioPathUtilKt.createFile;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -84,14 +86,23 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 @TestApplication
 public class JarFileSystemTest {
-  @RegisterExtension public final TempDirectoryExtension tempDir = new TempDirectoryExtension();
+  private final TestFixture<Path> tempDirFixture = vfsDeletedTempPathFixture();
   private final TestFixture<Disposable> testRootDisposable = disposableFixture();
+
+  private Path tempDir() {
+    return tempDirFixture.get();
+  }
+
+  @AfterEach
+  public void cleanUpJarHandles() {
+    JarFileSystemImpl.cleanupForNextTest();
+  }
 
   @Test
   public void testFindFile() throws IOException {
     assertNull(JarFileSystem.getInstance().findFileByPath("/invalid/path"));
 
-    var jarPath = PathManager.getJarPathForClass(org.junit.Test.class);
+    var jarPath = PathManager.getJarPathForClass(Test.class);
 
     var jarRoot = findByPath(jarPath + JarFileSystem.JAR_SEPARATOR);
     assertTrue(jarRoot.isDirectory());
@@ -102,7 +113,7 @@ public class JarFileSystemTest {
     var file3 = jarRoot.findChild("org");
     assertEquals(file2, file3);
 
-    var file4 = findByPath(jarPath + JarFileSystem.JAR_SEPARATOR + "org/junit/Test.class");
+    var file4 = findByPath(jarPath + JarFileSystem.JAR_SEPARATOR + "org/junit/jupiter/api/Test.class");
     assertFalse(file4.isDirectory());
 
     var bytes = file4.contentsToByteArray();
@@ -117,7 +128,7 @@ public class JarFileSystemTest {
 
   @Test
   public void testMetaInf() {
-    var jarRoot = findByPath(PathManager.getJarPathForClass(org.junit.Test.class) + JarFileSystem.JAR_SEPARATOR);
+    var jarRoot = findByPath(PathManager.getJarPathForClass(Test.class) + JarFileSystem.JAR_SEPARATOR);
     assertTrue(jarRoot.isDirectory());
 
     var metaInf = jarRoot.findChild("META-INF");
@@ -128,7 +139,7 @@ public class JarFileSystemTest {
 
   @Test
   public void testJarRefresh() throws IOException {
-    var jar = IoTestUtil.createTestJar(tempDir.newFile("test.jar"));
+    var jar = IoTestUtil.createTestJar(createFile(tempDir(), "test.jar").toFile());
     assertTrue(jar.setLastModified(jar.lastModified() - 1000));
     var vFile = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(jar);
     assertNotNull(vFile);
@@ -169,7 +180,7 @@ public class JarFileSystemTest {
 
   @Test
   public void testDuplicateInducedJarDeleteEventsAreDeduplicated() throws IOException {
-    var jdkHome = tempDir.newDirectory("jdk").toPath();
+    var jdkHome = createDirectory(tempDir(), "jdk").toFile().toPath();
     var libDir = Files.createDirectory(jdkHome.resolve("lib"));
     //noinspection IO_FILE_USAGE
     var jar = IoTestUtil.createTestJar(libDir.resolve("src.zip").toFile(), "marker.txt", "content");
@@ -223,7 +234,7 @@ public class JarFileSystemTest {
       var number = 40;
       var handlers = new ArrayList<TimedZipHandler>();
       for (var i = 0; i < number; ++i) {
-        var jar = IoTestUtil.createTestJar(tempDir.newFile("test" + i + ".jar"));
+        var jar = IoTestUtil.createTestJar(createFile(tempDir(), "test" + i + ".jar").toFile());
         handlers.add(new TimedZipHandler(jar.getPath()));
       }
 
@@ -297,14 +308,14 @@ public class JarFileSystemTest {
 
   @Test
   public void testJarRootForLocalFile() {
-    var jarPath = PathManager.getJarPathForClass(org.junit.Test.class);
+    var jarPath = PathManager.getJarPathForClass(Test.class);
 
     var jarFile = LocalFileSystem.getInstance().findFileByPath(jarPath);
     assertNotNull(jarFile);
     var jarRoot = JarFileSystem.getInstance().getJarRootForLocalFile(jarFile);
     assertNotNull(jarRoot);
 
-    var entryFile = findByPath(jarPath + JarFileSystem.JAR_SEPARATOR + "org/junit/Test.class");
+    var entryFile = findByPath(jarPath + JarFileSystem.JAR_SEPARATOR + "org/junit/jupiter/api/Test.class");
     var entryRoot = JarFileSystem.getInstance().getJarRootForLocalFile(entryFile);
     assertNull(entryRoot);
 
@@ -316,7 +327,7 @@ public class JarFileSystemTest {
 
   @Test
   public void testEnormousFileInputStream() throws IOException {
-    var root = tempDir.newDirectoryPath("out");
+    var root = createDirectory(tempDir(), "out");
     Files.writeString(root.resolve("small1"), "some text");
     Files.writeString(root.resolve("small2"), "another text");
     try (var os = Files.newOutputStream(root.resolve("large"))) {
@@ -326,7 +337,7 @@ public class JarFileSystemTest {
         os.write(data);
       }
     }
-    var jar = IoTestUtil.createTestJar(tempDir.newFile("test.jar"), root.toFile());
+    var jar = IoTestUtil.createTestJar(createFile(tempDir(), "test.jar").toFile(), root.toFile());
 
     var vFile = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(jar);
     assertNotNull(vFile);
@@ -350,7 +361,7 @@ public class JarFileSystemTest {
 
   @Test
   public void testJarNameCouldBePrependedWithDotDot() {
-    var jar = IoTestUtil.createTestJar(tempDir.newFile("..p.jar"));
+    var jar = IoTestUtil.createTestJar(createFile(tempDir(), "..p.jar").toFile());
     var vf = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(jar);
     var jarRoot = JarFileSystem.getInstance().getRootByLocal(vf);
     assertNotNull(jarRoot);
@@ -390,7 +401,7 @@ public class JarFileSystemTest {
   public void testUsingCrcAsTimestamp() throws IOException {
     PlatformTestUtil.withSystemProperty("zip.handler.uses.crc.instead.of.timestamp", "true", () -> {
       var jar = IoTestUtil.createTestJar(
-        tempDir.newFile("p.jar"),
+        createFile(tempDir(), "p.jar").toFile(),
         "file1.txt", "my_content", "file2.dat", "my_content"
       ).toPath();
       var jarRoot = JarFileSystem.getInstance().getJarRootForLocalFile(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(jar));
@@ -417,10 +428,10 @@ public class JarFileSystemTest {
 
   @Test
   public void testArchiveHandlerCacheInvalidation() throws IOException {
-    var originalJar = Path.of(PathManager.getJarPathForClass(org.junit.Test.class));
-    var copiedJar = Files.copy(originalJar, tempDir.getRootPath().resolve("temp.jar"));
+    var originalJar = Path.of(PathManager.getJarPathForClass(Test.class));
+    var copiedJar = Files.copy(originalJar, tempDir().resolve("temp.jar"));
     var rootUrl = "corrupted-jar://" + FileUtil.toSystemIndependentName(copiedJar.toString()) + "!/";
-    var fileUrl = rootUrl + "org/junit/Test.class";
+    var fileUrl = rootUrl + "org/junit/jupiter/api/Test.class";
 
     var fsExtText = "<virtualFileSystem implementationClass='" + CorruptedJarFileSystemTestWrapper.class.getName() + "' key='corrupted-jar' physical='true'/>";
     EdtTestUtil.runInEdtAndWait(() -> {
@@ -509,7 +520,7 @@ public class JarFileSystemTest {
 
   private VirtualFile createJar(String... entryNames) {
     var namesAndTexts = Stream.of(entryNames).flatMap(n -> Stream.of(n, null)).toArray(String[]::new);
-    var jar = IoTestUtil.createTestJar(tempDir.newFile("p.jar"), namesAndTexts);
+    var jar = IoTestUtil.createTestJar(createFile(tempDir(), "p.jar").toFile(), namesAndTexts);
     return LocalFileSystem.getInstance().refreshAndFindFileByIoFile(jar);
   }
 

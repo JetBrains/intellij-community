@@ -7,16 +7,18 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.newvfs.VfsRefreshIndexableFilesUnderExcludePreloadingPerformanceTest.Companion.FILES_PER_CONTENT_ROOT
+import com.intellij.openapi.vfs.refreshAndFindVirtualDirectory
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PerformanceUnitTest
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.StressTestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
@@ -25,16 +27,16 @@ import kotlin.io.path.createFile
 @PerformanceUnitTest
 @RegistryKey("vfs.refresh.iterate.included.files.under.exclude", "true")
 internal class VfsRefreshIndexableFilesUnderExcludePreloadingPerformanceTest {
-  @RegisterExtension
-  private val projectExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
-  private val project: Project get() = projectExtension.project
+  private val project: Project get() = projectFixture.get()
 
   @Test
   fun `test refresh preload indexable files under exclude`() {
-    val module = projectExtension.createModule("vfs-refresh")
+    val module = projectFixture.get().createModule("vfs-refresh")
     IndexingTestUtil.waitUntilIndexesAreReady(project)
-    val directoryToRefresh = projectExtension.baseProjectDir.virtualFileRoot
+    val directoryToRefresh = checkNotNull(projectDirFixture.get().refreshAndFindVirtualDirectory())
     directoryToRefresh.children // Make the refresh below a full refresh of the already known directory.
     var layoutNumber = 0
     var layout: Layout? = null
@@ -93,7 +95,7 @@ internal class VfsRefreshIndexableFilesUnderExcludePreloadingPerformanceTest {
    * The paths are materialized on disk later by [createDirectories].
    */
   private fun createLayout(number: Int): Layout {
-    val directory = projectExtension.baseProjectDir.rootPath.resolve("refresh-root-$number")
+    val directory = projectDirFixture.get().resolve("refresh-root-$number")
     val excluded = directory.resolve("excluded")
 
     val contentRoots = buildList {

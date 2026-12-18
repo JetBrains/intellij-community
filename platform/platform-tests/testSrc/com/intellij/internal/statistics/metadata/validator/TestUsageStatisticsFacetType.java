@@ -10,16 +10,16 @@ import com.intellij.openapi.extensions.ExtensionPoint;
 import com.intellij.openapi.extensions.Extensions;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleType;
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Assertions;
 
 @SuppressWarnings("unchecked")
 public class TestUsageStatisticsFacetType extends FacetType {
 
   public static void registerTestFacetType(Disposable disposable) {
     final ExtensionPoint<FacetType> ep = Extensions.getRootArea().getExtensionPoint(FacetType.EP_NAME);
-    TestCase.assertNotNull(ep);
+    Assertions.assertNotNull(ep);
 
     final FacetTypeId id = new FacetTypeId("DebugUsageStatisticsFacet");
     final TestUsageStatisticsFacetType facetType =
@@ -29,7 +29,7 @@ public class TestUsageStatisticsFacetType extends FacetType {
 
   public static void registerTestFacetTypeWithSpace(Disposable disposable) {
     final ExtensionPoint<FacetType> ep = Extensions.getRootArea().getExtensionPoint(FacetType.EP_NAME);
-    TestCase.assertNotNull(ep);
+    Assertions.assertNotNull(ep);
 
     final FacetTypeId id = new FacetTypeId("DebugUsageStatisticsFacet");
     final TestUsageStatisticsFacetType facetType =

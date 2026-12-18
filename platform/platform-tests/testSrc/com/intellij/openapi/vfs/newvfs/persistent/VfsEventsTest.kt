@@ -19,12 +19,14 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
+import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.util.FileContentUtilCore
 import com.intellij.util.io.zip.JBZipFile
 import com.intellij.util.messages.MessageBusConnection
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -39,7 +41,8 @@ import kotlin.test.assertTrue
 
 @TestApplication
 class VfsEventsTest {
-  @JvmField @RegisterExtension val tempDir = TempDirectoryExtension()
+  private val tempDirFixture = vfsDeletedTempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
   private val useCrcForTimestamp by useCrcFixture()
 
   @TestDisposable
@@ -227,7 +230,7 @@ class VfsEventsTest {
   }
 
   private fun createDir(): VirtualFile {
-    val dir = tempDir.newDirectory("vDir")
+    val dir = tempDir.createDirectory("vDir").toFile()
     val vDir = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(dir)!!
     vDir.children
     return vDir

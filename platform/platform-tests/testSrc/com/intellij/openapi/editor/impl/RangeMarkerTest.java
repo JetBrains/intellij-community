@@ -53,7 +53,6 @@ import com.intellij.psi.PsiFileFactory;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.impl.PsiDocumentManagerEx;
 import com.intellij.psi.impl.PsiToDocumentSynchronizer;
-import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.LeakHunter;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.PlatformTestUtil;
@@ -100,11 +99,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
-import static com.intellij.testFramework.UsefulTestCase.assertEmpty;
-import static com.intellij.testFramework.UsefulTestCase.assertNotEmpty;
-import static com.intellij.testFramework.UsefulTestCase.assertOneElement;
-import static com.intellij.testFramework.UsefulTestCase.assertSameElements;
-import static com.intellij.testFramework.UsefulTestCase.assertSize;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -519,7 +514,8 @@ public class RangeMarkerTest {
       }, getTestRootDisposable());
       synchronizer.commitTransaction(document);
       assertEquals(newText, document.getText());
-      DocumentEvent event = assertOneElement(events);
+      assertThat(events).hasSize(1);
+      DocumentEvent event = events.get(0);
       assertEquals("DocumentEventImpl[myOffset=22, myOldLength=28, myNewLength=0]", event.toString());
     });
 
@@ -587,7 +583,7 @@ public class RangeMarkerTest {
     synchronizer.replaceString(document, 3, 5, "bb");
     buffer.replace(3, 5, "bb");
     PsiToDocumentSynchronizer.DocumentChangeTransaction transaction = Objects.requireNonNull(synchronizer.getTransaction(document));
-    assertSize(2, transaction.getAffectedFragments().keySet());
+    assertThat(transaction.getAffectedFragments().keySet()).hasSize(2);
 
     synchronizer.commitTransaction(document);
 
@@ -612,7 +608,7 @@ public class RangeMarkerTest {
       buffer.insert(i, i);
     }
     PsiToDocumentSynchronizer.DocumentChangeTransaction transaction = Objects.requireNonNull(synchronizer.getTransaction(document));
-    assertSize(1, transaction.getAffectedFragments().keySet());
+    assertThat(transaction.getAffectedFragments().keySet()).hasSize(1);
 
     synchronizer.commitTransaction(document);
 
@@ -637,11 +633,11 @@ public class RangeMarkerTest {
       buffer.insert(i, i);
     }
 
-    assertSize(1, transaction.getAffectedFragments().keySet());
+    assertThat(transaction.getAffectedFragments().keySet()).hasSize(1);
     synchronizer.replaceString(document, 0, 20, "0123456789");
     buffer.replace(0, 20, "0123456789");
 
-    assertSize(1, transaction.getAffectedFragments().keySet());
+    assertThat(transaction.getAffectedFragments().keySet()).hasSize(1);
 
     synchronizer.commitTransaction(document);
 
@@ -668,7 +664,7 @@ public class RangeMarkerTest {
     buffer.insert(7, "d");
 
     PsiToDocumentSynchronizer.DocumentChangeTransaction transaction = Objects.requireNonNull(synchronizer.getTransaction(document));
-    assertSize(3, transaction.getAffectedFragments().keySet());
+    assertThat(transaction.getAffectedFragments().keySet()).hasSize(3);
 
     synchronizer.commitTransaction(document);
 
@@ -1333,7 +1329,7 @@ public class RangeMarkerTest {
 
     List<RangeMarker> expectedMarkers = new ArrayList<>(markers);
     expectedMarkers.remove(selectedMarker.get());
-    assertSameElements(processedMarkers, expectedMarkers);
+    assertThat(processedMarkers).containsExactlyInAnyOrderElementsOf(expectedMarkers);
   }
 
   // Guards disposal idempotence for invalid markers and ensures repeated calls do not lose their retained offsets.
@@ -1492,7 +1488,7 @@ public class RangeMarkerTest {
     assertTrue(m.isValid());
     markupModel.removeAllHighlighters();
     assertFalse(m.isValid());
-    assertEmpty(markupModel.getAllHighlighters());
+    assertThat(markupModel.getAllHighlighters()).isEmpty();
     m.dispose();
     assertFalse(m.isValid());
   }
@@ -1599,7 +1595,7 @@ public class RangeMarkerTest {
   }
 
   @Test
-  public void testLazyRangeMarkersWithInvalidOffsetWhenNoDocumentCreatedMustInvalidateThemSelvesOnGcedDocumentReload() {
+  public void testLazyRangeMarkersWithInvalidOffsetWhenNoDocumentCreatedMustInvalidateThemSelvesOnGcedDocumentReload() throws IOException {
     LazyRangeMarkerFactoryImpl factory = (LazyRangeMarkerFactoryImpl)LazyRangeMarkerFactory.getInstance(getProject());
     // need to be physical file, because LightVirtualFile retains Document hard
     VirtualFile virtualFile = VfsTestUtil.createFile(getSourceRoot(), "x.txt", "   ");
@@ -1614,7 +1610,7 @@ public class RangeMarkerTest {
     assertEquals(TextRange.create(2,2), marker.getTextRange());
     
     gcDocument();
-    HeavyPlatformTestCase.setBinaryContent(virtualFile, "".getBytes(StandardCharsets.UTF_8)); // shrink contents to invalidate markers
+    WriteAction.runAndWait(() -> virtualFile.setBinaryContent("".getBytes(StandardCharsets.UTF_8))); // shrink contents to invalidate markers
     Document d2 = FileDocumentManager.getInstance().getDocument(virtualFile);
     assertEquals("", d2.getText());
     assertFalse(marker.isValid());
@@ -1883,7 +1879,7 @@ public class RangeMarkerTest {
         }
       }
     }).runAsStressTest().start();
-    assertNotEmpty(markers);
+    assertThat(markers).isNotEmpty();
   }
 
   /// we run the tests here twice: as [RangeMarkerTest] and [com.intellij.openapi.editor.impl.marker.PRangeMarkerTest]
@@ -2095,7 +2091,7 @@ public class RangeMarkerTest {
     assertNotSame(docHash0, docHash2);
     Set<RangeMarker> collectedMarkers = new HashSet<>();
     ((DocumentEx)document).processRangeMarkers(new CommonProcessors.CollectProcessor<>(collectedMarkers));
-    assertSameElements("", collectedMarkers, Arrays.asList(marker[0], persistentMarker[0], oldmarker[0]));
+    assertThat(collectedMarkers).containsExactlyInAnyOrder(marker[0], persistentMarker[0], oldmarker[0]);
     collectedMarkers.clear();
     assertTrue(oldmarker[0].isValid());
 

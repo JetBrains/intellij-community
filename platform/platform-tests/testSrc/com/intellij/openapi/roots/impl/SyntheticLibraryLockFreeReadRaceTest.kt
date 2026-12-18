@@ -12,8 +12,10 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexEx
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileInternalInfo
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +23,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -35,13 +37,11 @@ import java.util.concurrent.atomic.AtomicReference
  */
 @TestApplication
 class SyntheticLibraryLockFreeReadRaceTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
-  @JvmField
-  @RegisterExtension
-  val baseLibraryDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val baseLibraryDirFixture = vfsDeletedTempPathFixture()
+  private val baseLibraryDir: Path get() = baseLibraryDirFixture.get()
 
   @Test
   fun `lock-free getFileInfo survives a rebuild of non-incremental file sets`(): Unit = timeoutRunBlocking {
@@ -75,7 +75,7 @@ class SyntheticLibraryLockFreeReadRaceTest {
         yield()
       }
 
-      val fileIndex = WorkspaceFileIndexEx.getInstance(this.projectModel.project)
+      val fileIndex = WorkspaceFileIndexEx.getInstance(this.projectFixture.get())
       assertTrue(fileIndex.getFileInfo(srcFile, true, true, true, true, true, true, true) !is WorkspaceFileInternalInfo.NonWorkspace)
 
       val readerFailure = AtomicReference<Throwable>()

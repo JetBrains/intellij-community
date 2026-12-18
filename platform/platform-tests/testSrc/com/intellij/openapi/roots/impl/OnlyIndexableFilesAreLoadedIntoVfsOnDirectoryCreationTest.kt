@@ -37,8 +37,10 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.useProjectAsync
+import com.intellij.testFramework.utils.io.createDirectory
+import com.intellij.testFramework.utils.io.createFile
 import com.intellij.util.indexing.testEntities.ExcludedKindFileSetTestContributor
 import com.intellij.util.indexing.testEntities.ExcludedTestEntity
 import com.intellij.util.indexing.testEntities.IndexableKindFileSetTestContributor
@@ -61,7 +63,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -76,9 +77,8 @@ import kotlin.time.Duration.Companion.minutes
 
 @TestApplication
 class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
-  @JvmField
-  @RegisterExtension
-  val rootDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val rootDirFixture = vfsDeletedTempPathFixture()
+  private val rootDir: Path get() = rootDirFixture.get()
 
   @TestDisposable
   private lateinit var disposable: Disposable
@@ -177,15 +177,15 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
 
   @Test
   fun `test non-indexable files are not loaded into VFS on creation`(): Unit = runBlocking {
-    rootDir.newDirectoryPath(".idea") // forces project.basePath to match project root which may affect how VFS files are refreshed
+    rootDir.createDirectory(".idea") // forces project.basePath to match project root which may affect how VFS files are refreshed
     val options = OpenProjectTask { createModule = false }
-    ProjectUtil.openOrImportAsync(rootDir.rootPath, options)!!.useProjectAsync { project ->
+    ProjectUtil.openOrImportAsync(rootDir, options)!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project)
-      val rootVirtualFile = findVirtualFile(rootDir.rootPath)
+      val rootVirtualFile = findVirtualFile(rootDir)
       rootVirtualFile.children // load all children to trigger full sync later
       Assertions.assertFalse(readAction { WorkspaceFileIndex.getInstance(project).isIndexable(rootVirtualFile) })
 
-      rootDir.newDirectoryPath("d1/d2/d3")
+      rootDir.createDirectory("d1/d2/d3")
       VfsUtil.markDirtyAndRefresh(false, true, false, rootVirtualFile)
       val filesInVfs = visitChildrenInVfsRecursively(rootVirtualFile).toList()
       assertThat(filesInVfs.map { it.name }).containsExactlyInAnyOrder(rootVirtualFile.name, ".idea", "d1")
@@ -194,11 +194,11 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
 
   @Test
   fun `test indexable by non-recursive files are not loaded into VFS on creation`(): Unit = runBlocking {
-    rootDir.newDirectoryPath(".idea") // forces project.basePath to match project root which may affect how VFS files are refreshed
+    rootDir.createDirectory(".idea") // forces project.basePath to match project root which may affect how VFS files are refreshed
     val options = OpenProjectTask { createModule = false }
-    ProjectUtil.openOrImportAsync(rootDir.rootPath, options)!!.useProjectAsync { project ->
+    ProjectUtil.openOrImportAsync(rootDir, options)!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project)
-      val rootVirtualFile = findVirtualFile(rootDir.rootPath)
+      val rootVirtualFile = findVirtualFile(rootDir)
       rootVirtualFile.children // load all children to trigger full sync later
       Assertions.assertFalse(readAction { WorkspaceFileIndex.getInstance(project).isIndexable(rootVirtualFile) })
 
@@ -209,7 +209,7 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
 
       Assertions.assertTrue(readAction { WorkspaceFileIndex.getInstance(project).isIndexable(rootVirtualFile) })
 
-      rootDir.newDirectoryPath("d1/d2/d3")
+      rootDir.createDirectory("d1/d2/d3")
       VfsUtil.markDirtyAndRefresh(false, true, false, rootVirtualFile)
       val filesInVfs = visitChildrenInVfsRecursively(rootVirtualFile).toList()
       assertThat(filesInVfs.map { it.name }).containsExactlyInAnyOrder(rootVirtualFile.name, ".idea", "d1")
@@ -218,12 +218,12 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
 
   @Test
   fun `test content root under content root is loaded into VFS on creation`(): Unit = runBlocking {
-    rootDir.newDirectoryPath(".idea") // forces project.basePath to match project root which may affect how VFS files are refreshed
-    val innerContentRoot = rootDir.rootPath.resolve("innerContentRoot")
+    rootDir.createDirectory(".idea") // forces project.basePath to match project root which may affect how VFS files are refreshed
+    val innerContentRoot = rootDir.resolve("innerContentRoot")
     val options = OpenProjectTask { createModule = false }
-    ProjectUtil.openOrImportAsync(rootDir.rootPath, options)!!.useProjectAsync { project ->
+    ProjectUtil.openOrImportAsync(rootDir, options)!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project)
-      val rootVirtualFile = findVirtualFile(rootDir.rootPath)
+      val rootVirtualFile = findVirtualFile(rootDir)
       rootVirtualFile.children // load all children to trigger full sync later
 
       val urlManager = project.workspaceModel.getVirtualFileUrlManager()
@@ -237,9 +237,9 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
       }
       IndexingTestUtil.waitUntilIndexesAreReady(project)
 
-      val outerFile = rootDir.newFileNio("outerFile.txt")
+      val outerFile = rootDir.createFile("outerFile.txt")
       outerFile.writeText("outer")
-      val innerFile = rootDir.newFileNio("innerContentRoot/innerFile.txt")
+      val innerFile = rootDir.createFile("innerContentRoot/innerFile.txt")
       innerFile.writeText("inner")
 
       val filesInVfs = collectFilesLoadedIntoVfsBeforeListenersRuns(rootVirtualFile, disposable)
@@ -249,15 +249,15 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
 
   @Test
   fun `test that VFS loading stops at excluded dir registered via an entity`(): Unit = runBlocking {
-    rootDir.newFileNio("pom.xml").writeText(pom)
+    rootDir.createFile("pom.xml").writeText(pom)
 
-    ProjectUtil.openOrImportAsync(rootDir.rootPath)!!.useProjectAsync { project ->
+    ProjectUtil.openOrImportAsync(rootDir)!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project, 1.minutes)
-      val rootVirtualFile = findVirtualFile(rootDir.rootPath)
+      val rootVirtualFile = findVirtualFile(rootDir)
       rootVirtualFile.children // load all children to trigger full sync later
       Assertions.assertTrue(readAction { WorkspaceFileIndex.getInstance(project).isIndexable(rootVirtualFile) })
 
-      val excludedUrl = rootDir.rootPath.resolve("d1/excluded").toVirtualFileUrl(project.workspaceModel.getVirtualFileUrlManager())
+      val excludedUrl = rootDir.resolve("d1/excluded").toVirtualFileUrl(project.workspaceModel.getVirtualFileUrlManager())
       project.workspaceModel.update("Add excluded dir $excludedUrl") {
         it.addEntity(ExcludedTestEntity(excludedUrl, NonPersistentEntitySource))
       }
@@ -272,7 +272,7 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
         }
       }, disposable)
 
-      rootDir.newDirectoryPath("d1/excluded/d3")
+      rootDir.createDirectory("d1/excluded/d3")
       VfsUtil.markDirtyAndRefresh(false, true, false, rootVirtualFile)
       val filesInVfs = visitChildrenInVfsRecursively(rootVirtualFile).toList()
       assertThat(filesInVfs).noneMatch { it.name == "d3" }
@@ -281,14 +281,14 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
 
   @Test
   fun `test partial excluded subtree does not hide skipped siblings`(): Unit = runBlocking {
-    rootDir.newDirectoryPath(".idea")
+    rootDir.createDirectory(".idea")
     val options = OpenProjectTask { createModule = false }
-    ProjectUtil.openOrImportAsync(rootDir.rootPath, options)!!.useProjectAsync { project ->
+    ProjectUtil.openOrImportAsync(rootDir, options)!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project)
-      val rootVirtualFile = findVirtualFile(rootDir.rootPath)
+      val rootVirtualFile = findVirtualFile(rootDir)
       rootVirtualFile.children // load all children to trigger full sync later
 
-      val contentRoot = rootDir.rootPath.resolve("content")
+      val contentRoot = rootDir.resolve("content")
       val excludedRoot = contentRoot.resolve("build")
       val nestedContentRoot = excludedRoot.resolve("generated/source/kapt/main")
       val urlManager = project.workspaceModel.getVirtualFileUrlManager()
@@ -304,9 +304,9 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
       }
       IndexingTestUtil.waitUntilIndexesAreReady(project)
 
-      val nestedFile = rootDir.newFileNio("content/build/generated/source/kapt/main/Generated.kt")
+      val nestedFile = rootDir.createFile("content/build/generated/source/kapt/main/Generated.kt")
       nestedFile.writeText("class Generated")
-      val skippedFile = rootDir.newFileNio("content/build/tmp/marker.txt")
+      val skippedFile = rootDir.createFile("content/build/tmp/marker.txt")
       skippedFile.writeText("marker")
 
       val filesLoadedIntoVfs = collectFilesLoadedIntoVfsBeforeListenersRuns(rootVirtualFile, disposable)
@@ -330,19 +330,19 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
 
   @Test
   fun `test partial excluded subtree stays unloaded when directory is copied`(): Unit = runBlocking {
-    rootDir.newDirectoryPath(".idea")
-    rootDir.newDirectoryPath("source/excluded")
-    rootDir.newFileNio("source/excluded/skipped.txt").writeText("skipped")
-    rootDir.newFileNio("source/loaded.txt").writeText("loaded")
+    rootDir.createDirectory(".idea")
+    rootDir.createDirectory("source/excluded")
+    rootDir.createFile("source/excluded/skipped.txt").writeText("skipped")
+    rootDir.createFile("source/loaded.txt").writeText("loaded")
 
-    val copiedRoot = rootDir.rootPath.resolve("copied")
+    val copiedRoot = rootDir.resolve("copied")
     val excludedRoot = copiedRoot.resolve("excluded")
     val options = OpenProjectTask { createModule = false }
-    ProjectUtil.openOrImportAsync(rootDir.rootPath, options)!!.useProjectAsync { project ->
+    ProjectUtil.openOrImportAsync(rootDir, options)!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project)
-      val rootVirtualFile = findVirtualFile(rootDir.rootPath)
+      val rootVirtualFile = findVirtualFile(rootDir)
       rootVirtualFile.children // load all children to trigger full sync later
-      val sourceVirtualFile = findVirtualFile(rootDir.rootPath.resolve("source"))
+      val sourceVirtualFile = findVirtualFile(rootDir.resolve("source"))
       sourceVirtualFile.children
 
       val urlManager = project.workspaceModel.getVirtualFileUrlManager()
@@ -404,12 +404,12 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
     testScanChildrenKeepsContentRootUnderNestedExcludedDirectory()
 
   private fun testScanChildrenKeepsContentRootUnderNestedExcludedDirectory(): Unit = runBlocking {
-    rootDir.newDirectoryPath(".idea")
-    val scanRoot = rootDir.rootPath.resolve("content")
+    rootDir.createDirectory(".idea")
+    val scanRoot = rootDir.resolve("content")
     val options = OpenProjectTask { createModule = false }
-    ProjectUtil.openOrImportAsync(rootDir.rootPath, options)!!.useProjectAsync { project ->
+    ProjectUtil.openOrImportAsync(rootDir, options)!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project)
-      val rootVirtualFile = findVirtualFile(rootDir.rootPath)
+      val rootVirtualFile = findVirtualFile(rootDir)
       rootVirtualFile.children // load all children to trigger full sync later
 
       val excludedRoot = scanRoot.resolve("build")
@@ -425,8 +425,8 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
       }
       IndexingTestUtil.waitUntilIndexesAreReady(project)
 
-      rootDir.newFileNio("content/build/generated/source/kapt/main/Generated.kt").writeText("class Generated")
-      rootDir.newFileNio("content/build/tmp/marker.txt").writeText("marker")
+      rootDir.createFile("content/build/generated/source/kapt/main/Generated.kt").writeText("class Generated")
+      rootDir.createFile("content/build/tmp/marker.txt").writeText("marker")
 
       val scannedChildren = collectCreatedDirectoryChildrenBeforeListenersRuns(rootVirtualFile, scanRoot, disposable)
       val excludedInfo = childInfo(scannedChildren, "build")
@@ -444,12 +444,12 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
   @Test
   @RegistryKey(CHILDREN_PRELOADING_REGISTRY_KEY, "true")
   fun `new directory children are preloaded for a custom NewVirtualFileSystem`(): Unit = runBlocking {
-    rootDir.newDirectoryPath(".idea")
+    rootDir.createDirectory(".idea")
     val options = OpenProjectTask { createModule = false }
     val fileSystem = TestNewVirtualFileSystem()
     var root: NewVirtualFile? = null
     try {
-      ProjectUtil.openOrImportAsync(rootDir.rootPath, options)!!.useProjectAsync { project ->
+      ProjectUtil.openOrImportAsync(rootDir, options)!!.useProjectAsync { project ->
         TestObservation.awaitConfiguration(project)
         root = fileSystem.root()
         val customRoot = root!!
@@ -506,15 +506,15 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
     testScanChildrenSkipsDirectoriesExcludedByPattern(contentRootExists = false)
 
   private fun testScanChildrenSkipsDirectoriesExcludedByPattern(contentRootExists: Boolean): Unit = runBlocking {
-    rootDir.newDirectoryPath(".idea")
-    val contentRoot = rootDir.rootPath.resolve("content")
+    rootDir.createDirectory(".idea")
+    val contentRoot = rootDir.resolve("content")
     if (contentRootExists) {
-      rootDir.newDirectoryPath("content")
+      rootDir.createDirectory("content")
     }
     val options = OpenProjectTask { createModule = false }
-    ProjectUtil.openOrImportAsync(rootDir.rootPath, options)!!.useProjectAsync { project ->
+    ProjectUtil.openOrImportAsync(rootDir, options)!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project)
-      val rootVirtualFile = findVirtualFile(rootDir.rootPath)
+      val rootVirtualFile = findVirtualFile(rootDir)
       rootVirtualFile.children // load all children to trigger full sync later
       val refreshedDirectory = if (contentRootExists) findVirtualFile(contentRoot).also { it.children } else rootVirtualFile
 
@@ -527,10 +527,10 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
       IndexingTestUtil.waitUntilIndexesAreReady(project)
 
       val createdDirectory = if (contentRootExists) "content/new" else "content"
-      rootDir.newFileNio("$createdDirectory/a.tmp/excluded.txt").writeText("excluded")
-      rootDir.newFileNio("$createdDirectory/b/included.txt").writeText("included")
+      rootDir.createFile("$createdDirectory/a.tmp/excluded.txt").writeText("excluded")
+      rootDir.createFile("$createdDirectory/b/included.txt").writeText("included")
 
-      val scannedChildren = collectCreatedDirectoryChildrenBeforeListenersRuns(refreshedDirectory, rootDir.rootPath.resolve(createdDirectory),
+      val scannedChildren = collectCreatedDirectoryChildrenBeforeListenersRuns(refreshedDirectory, rootDir.resolve(createdDirectory),
                                                                                disposable)
       assertThat(childNames(scannedChildren)).containsExactlyInAnyOrder("a.tmp", "b")
       assertThat(childInfo(scannedChildren, "a.tmp").children).isNull()
@@ -543,12 +543,12 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
   @RegistryKey(ACCURATE_WFI_DATA_FOR_CHILDREN_PRELOADING_REGISTRY_KEY, "true")
   fun `transient scanner skips directories excluded by condition`(): Unit = runBlocking {
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(ExcludedByNameContributor(), disposable)
-    rootDir.newDirectoryPath(".idea")
-    val contentRoot = rootDir.newDirectoryPath("content")
+    rootDir.createDirectory(".idea")
+    val contentRoot = rootDir.createDirectory("content")
     val options = OpenProjectTask { createModule = false }
-    ProjectUtil.openOrImportAsync(rootDir.rootPath, options)!!.useProjectAsync { project ->
+    ProjectUtil.openOrImportAsync(rootDir, options)!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project)
-      findVirtualFile(rootDir.rootPath).children // load all children to trigger full sync later
+      findVirtualFile(rootDir).children // load all children to trigger full sync later
       val contentVirtualFile = findVirtualFile(contentRoot)
       contentVirtualFile.children
 
@@ -558,8 +558,8 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
       }
       IndexingTestUtil.waitUntilIndexesAreReady(project)
 
-      rootDir.newFileNio("content/new/${ExcludedByNameContributor.EXCLUDED_NAME}/excluded.txt").writeText("excluded")
-      rootDir.newFileNio("content/new/kept/included.txt").writeText("included")
+      rootDir.createFile("content/new/${ExcludedByNameContributor.EXCLUDED_NAME}/excluded.txt").writeText("excluded")
+      rootDir.createFile("content/new/kept/included.txt").writeText("included")
 
       val scannedChildren = collectCreatedDirectoryChildrenBeforeListenersRuns(contentVirtualFile, contentRoot.resolve("new"), disposable)
       assertThat(childNames(scannedChildren)).containsExactlyInAnyOrder(ExcludedByNameContributor.EXCLUDED_NAME, "kept")
@@ -572,12 +572,12 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
   @RegistryKey(CHILDREN_PRELOADING_REGISTRY_KEY, "true")
   @RegistryKey(ACCURATE_WFI_DATA_FOR_CHILDREN_PRELOADING_REGISTRY_KEY, "true")
   fun `transient scanner skips non-existent excluded root under new directory`(): Unit = runBlocking {
-    rootDir.newDirectoryPath(".idea")
-    val contentRoot = rootDir.newDirectoryPath("content")
+    rootDir.createDirectory(".idea")
+    val contentRoot = rootDir.createDirectory("content")
     val options = OpenProjectTask { createModule = false }
-    ProjectUtil.openOrImportAsync(rootDir.rootPath, options)!!.useProjectAsync { project ->
+    ProjectUtil.openOrImportAsync(rootDir, options)!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project)
-      findVirtualFile(rootDir.rootPath).children // load all children to trigger full sync later
+      findVirtualFile(rootDir).children // load all children to trigger full sync later
       val contentVirtualFile = findVirtualFile(contentRoot)
       contentVirtualFile.children
 
@@ -591,8 +591,8 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
       }
       IndexingTestUtil.waitUntilIndexesAreReady(project)
 
-      rootDir.newFileNio("content/new/build/excluded.txt").writeText("excluded")
-      rootDir.newFileNio("content/new/src/included.txt").writeText("included")
+      rootDir.createFile("content/new/build/excluded.txt").writeText("excluded")
+      rootDir.createFile("content/new/src/included.txt").writeText("included")
 
       val scannedChildren = collectCreatedDirectoryChildrenBeforeListenersRuns(contentVirtualFile, contentRoot.resolve("new"), disposable)
       assertThat(childNames(scannedChildren)).containsExactlyInAnyOrder("build", "src")
@@ -605,15 +605,15 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
   @RegistryKey(CHILDREN_PRELOADING_REGISTRY_KEY, "true")
   @RegistryKey(ACCURATE_WFI_DATA_FOR_CHILDREN_PRELOADING_REGISTRY_KEY, "true")
   fun `transient scanner loads only path to content root in new excluded directory`(): Unit = runBlocking {
-    rootDir.newDirectoryPath(".idea")
-    val contentRoot = rootDir.newDirectoryPath("content")
-    val excludedRoot = rootDir.newDirectoryPath("content/excluded")
+    rootDir.createDirectory(".idea")
+    val contentRoot = rootDir.createDirectory("content")
+    val excludedRoot = rootDir.createDirectory("content/excluded")
     val newDirectory = excludedRoot.resolve("new")
     val nestedContentRoot = newDirectory.resolve("a/root")
     val options = OpenProjectTask { createModule = false }
-    ProjectUtil.openOrImportAsync(rootDir.rootPath, options)!!.useProjectAsync { project ->
+    ProjectUtil.openOrImportAsync(rootDir, options)!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project)
-      findVirtualFile(rootDir.rootPath).children // load all children to trigger full sync later
+      findVirtualFile(rootDir).children // load all children to trigger full sync later
       findVirtualFile(contentRoot).children
       val excludedVirtualFile = findVirtualFile(excludedRoot)
       excludedVirtualFile.children
@@ -628,9 +628,9 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
       }
       IndexingTestUtil.waitUntilIndexesAreReady(project)
 
-      rootDir.newFileNio("content/excluded/new/a/root/Root.kt").writeText("class Root")
-      rootDir.newFileNio("content/excluded/new/a/sibling/sibling.txt").writeText("sibling")
-      rootDir.newFileNio("content/excluded/new/other.txt").writeText("other")
+      rootDir.createFile("content/excluded/new/a/root/Root.kt").writeText("class Root")
+      rootDir.createFile("content/excluded/new/a/sibling/sibling.txt").writeText("sibling")
+      rootDir.createFile("content/excluded/new/other.txt").writeText("other")
 
       val scannedChildren = collectCreatedDirectoryChildrenBeforeListenersRuns(excludedVirtualFile, newDirectory, disposable)
       assertThat(childNames(scannedChildren)).containsExactly("a")
@@ -647,14 +647,14 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
   @RegistryKey(CHILDREN_PRELOADING_REGISTRY_KEY, "true")
   @RegistryKey(ACCURATE_WFI_DATA_FOR_CHILDREN_PRELOADING_REGISTRY_KEY, "true")
   fun `transient scanner loads non-recursive roots under excluded directory`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
-    rootDir.newDirectoryPath(".idea")
-    val contentRoot = rootDir.newDirectoryPath("content")
-    val excludedRoot = rootDir.newDirectoryPath("content/excluded")
+    rootDir.createDirectory(".idea")
+    val contentRoot = rootDir.createDirectory("content")
+    val excludedRoot = rootDir.createDirectory("content/excluded")
     val newDirectory = excludedRoot.resolve("new")
     val options = OpenProjectTask { createModule = false }
-    ProjectUtil.openOrImportAsync(rootDir.rootPath, options)!!.useProjectAsync { project ->
+    ProjectUtil.openOrImportAsync(rootDir, options)!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project)
-      findVirtualFile(rootDir.rootPath).children
+      findVirtualFile(rootDir).children
       findVirtualFile(contentRoot).children
       val excludedVirtualFile = findVirtualFile(excludedRoot)
       excludedVirtualFile.children
@@ -672,12 +672,12 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
       }
       IndexingTestUtil.waitUntilIndexesAreReady(project)
 
-      rootDir.newFileNio("content/excluded/new/a/included.txt").writeText("included")
-      rootDir.newFileNio("content/excluded/new/a/skipped.txt").writeText("skipped")
-      rootDir.newFileNio("content/excluded/new/directory/nested/root/Root.kt").writeText("class Root")
-      rootDir.newFileNio("content/excluded/new/directory/skipped.txt").writeText("skipped")
-      rootDir.newFileNio("content/excluded/new/empty/skipped.txt").writeText("skipped")
-      rootDir.newFileNio("content/excluded/new/skipped.txt").writeText("skipped")
+      rootDir.createFile("content/excluded/new/a/included.txt").writeText("included")
+      rootDir.createFile("content/excluded/new/a/skipped.txt").writeText("skipped")
+      rootDir.createFile("content/excluded/new/directory/nested/root/Root.kt").writeText("class Root")
+      rootDir.createFile("content/excluded/new/directory/skipped.txt").writeText("skipped")
+      rootDir.createFile("content/excluded/new/empty/skipped.txt").writeText("skipped")
+      rootDir.createFile("content/excluded/new/skipped.txt").writeText("skipped")
 
       val scannedChildren = collectCreatedDirectoryChildrenBeforeListenersRuns(excludedVirtualFile, newDirectory, disposable)
       assertThat(childNames(scannedChildren)).containsExactlyInAnyOrder("a", "directory", "empty")
@@ -702,15 +702,15 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
   @RegistryKey(CHILDREN_PRELOADING_REGISTRY_KEY, "true")
   @RegistryKey(ACCURATE_WFI_DATA_FOR_CHILDREN_PRELOADING_REGISTRY_KEY, "true")
   fun `transient scanner loads content root under excluded content root`(): Unit = runBlocking {
-    rootDir.newDirectoryPath(".idea")
-    val newDirectory = rootDir.rootPath.resolve("new")
+    rootDir.createDirectory(".idea")
+    val newDirectory = rootDir.resolve("new")
     // like an unloaded module root registered as both content and excluded, with a loaded module root inside
     val excludedContentRoot = newDirectory.resolve("outer")
     val nestedContentRoot = excludedContentRoot.resolve("inner")
     val options = OpenProjectTask { createModule = false }
-    ProjectUtil.openOrImportAsync(rootDir.rootPath, options)!!.useProjectAsync { project ->
+    ProjectUtil.openOrImportAsync(rootDir, options)!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project)
-      val rootVirtualFile = findVirtualFile(rootDir.rootPath)
+      val rootVirtualFile = findVirtualFile(rootDir)
       rootVirtualFile.children // load all children to trigger full sync later
 
       val urlManager = project.workspaceModel.getVirtualFileUrlManager()
@@ -723,8 +723,8 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
       }
       IndexingTestUtil.waitUntilIndexesAreReady(project)
 
-      rootDir.newFileNio("new/outer/inner/Inner.kt").writeText("class Inner")
-      rootDir.newFileNio("new/outer/excluded.txt").writeText("excluded")
+      rootDir.createFile("new/outer/inner/Inner.kt").writeText("class Inner")
+      rootDir.createFile("new/outer/excluded.txt").writeText("excluded")
 
       val scannedChildren = collectCreatedDirectoryChildrenBeforeListenersRuns(rootVirtualFile, newDirectory, disposable)
       assertThat(childNames(scannedChildren)).containsExactly("outer")
@@ -742,12 +742,12 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
   @RegistryKey(ACCURATE_WFI_DATA_FOR_CHILDREN_PRELOADING_REGISTRY_KEY, "true")
   fun `transient scanner doesn't load new non-indexable root`(): Unit = runBlocking {
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(ExternalNonIndexableContributor(), disposable)
-    rootDir.newDirectoryPath(".idea")
-    val libraryRoot = rootDir.rootPath.resolve("library")
+    rootDir.createDirectory(".idea")
+    val libraryRoot = rootDir.resolve("library")
     val options = OpenProjectTask { createModule = false }
-    ProjectUtil.openOrImportAsync(rootDir.rootPath, options)!!.useProjectAsync { project ->
+    ProjectUtil.openOrImportAsync(rootDir, options)!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project)
-      val rootVirtualFile = findVirtualFile(rootDir.rootPath)
+      val rootVirtualFile = findVirtualFile(rootDir)
       rootVirtualFile.children // load all children to trigger full sync later
 
       val urlManager = project.workspaceModel.getVirtualFileUrlManager()
@@ -756,7 +756,7 @@ class OnlyIndexableFilesAreLoadedIntoVfsOnDirectoryCreationTest {
       }
       IndexingTestUtil.waitUntilIndexesAreReady(project)
 
-      rootDir.newFileNio("library/lib/Library.txt").writeText("library")
+      rootDir.createFile("library/lib/Library.txt").writeText("library")
 
       val scannedChildren = collectCreatedDirectoryScannedChildren(rootVirtualFile, libraryRoot, disposable)
       assertThat(scannedChildren).isNull()

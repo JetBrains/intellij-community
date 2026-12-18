@@ -18,7 +18,7 @@ class ArchiveFileSystemPerformanceTest {
 
   @BeforeEach fun setUp() {
     fs = StandardFileSystems.jar() as ArchiveFileSystem
-    entry = fs.findFileByPath("${PathManager.getJarPathForClass(org.junit.Test::class.java)}!/org/junit/Test.class")!!
+    entry = fs.findFileByPath("${PathManager.getJarPathForClass(Test::class.java)}!/org/junit/jupiter/api/Test.class")!!
   }
 
   @Test fun getRootByEntry() {

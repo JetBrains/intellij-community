@@ -14,11 +14,16 @@ import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.psi.search.scope.packageSet.FilePatternPackageSet
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.addModuleLevelLibrary
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectory
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newEmptyVirtualJarFile
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.indexing.testEntities.IndexingTestEntity
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileIndexContributor
@@ -34,19 +39,20 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import java.nio.file.Path
 
 @TestApplication
 internal class FilePatternPackageSetGetRelativePathTest() {
-  @RegisterExtension
-  private val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
-  private val baseProjectDir: TempDirectory get() = projectModel.baseProjectDir
+  private val baseProjectDir: Path get() = projectDirFixture.get()
 
-  @RegisterExtension
-  private val tempDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val tempDirFixture = vfsDeletedTempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
 
-  private val project: Project get() = projectModel.project
+  private val project: Project get() = projectFixture.get()
 
   private val projectFileIndex: ProjectFileIndex
     get() = ProjectFileIndex.getInstance(project)
@@ -62,7 +68,7 @@ internal class FilePatternPackageSetGetRelativePathTest() {
 
   @Test
   fun `returns null when a custom content root is not an ancestor of the file`(): Unit = runBlocking {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     val fileSetRoot = baseProjectDir.newVirtualDirectory("file-set")
     val file = baseProjectDir.newVirtualFile("file-set/src/file.txt")
     val contentRoot = baseProjectDir.newVirtualDirectory("content-root")
@@ -74,7 +80,7 @@ internal class FilePatternPackageSetGetRelativePathTest() {
 
   @Test
   fun `returns null when the content root is on a different file system and the file has a parent`(): Unit = runBlocking {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     val fileSetRoot = baseProjectDir.newVirtualDirectory("file-set")
     val file = baseProjectDir.newVirtualFile("file-set/src/file.txt")
     val contentRoot = tempDir.newEmptyVirtualJarFile("content.jar")
@@ -86,7 +92,7 @@ internal class FilePatternPackageSetGetRelativePathTest() {
 
   @Test
   fun `uses the parent when a file on a different file system has a parent`(): Unit = runBlocking {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     val contentRoot = baseProjectDir.newVirtualDirectory("content-root")
     val parent = baseProjectDir.newVirtualDirectory("content-root/src")
     val file = ParentedLightVirtualFile("file.txt", parent)
@@ -98,7 +104,7 @@ internal class FilePatternPackageSetGetRelativePathTest() {
 
   @Test
   fun `returns null when a file on a different file system has no parent`(): Unit = runBlocking {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     val file = tempDir.newEmptyVirtualJarFile("file.jar")
     val contentRoot = baseProjectDir.newVirtualDirectory("content-root")
     registerFileSet(file, ModuleContentFileSetData(module, contentRoot))
@@ -109,7 +115,7 @@ internal class FilePatternPackageSetGetRelativePathTest() {
 
   @Test
   fun `returns the file path for a module file when no project base directory is provided`(): Unit = runBlocking {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     val fileSetRoot = baseProjectDir.newVirtualDirectory("module-root")
     val file = baseProjectDir.newVirtualFile("module-root/src/file.txt")
     registerFileSet(fileSetRoot, ModuleFileSetData(module))
@@ -122,7 +128,7 @@ internal class FilePatternPackageSetGetRelativePathTest() {
 
   @Test
   fun `returns the project-relative path for a module file under the project base directory`(): Unit = runBlocking {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     val fileSetRoot = baseProjectDir.newVirtualDirectory("module-root")
     val file = baseProjectDir.newVirtualFile("module-root/src/file.kt")
     registerFileSet(fileSetRoot, ModuleFileSetData(module))
@@ -132,7 +138,7 @@ internal class FilePatternPackageSetGetRelativePathTest() {
 
   @Test
   fun `returns the path without the first component for a module file when the full name is not requested`(): Unit = runBlocking {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     val fileSetRoot = baseProjectDir.newVirtualDirectory("module-root")
     val file = baseProjectDir.newVirtualFile("module-root/src/file.kt")
     registerFileSet(fileSetRoot, ModuleFileSetData(module))
@@ -142,7 +148,7 @@ internal class FilePatternPackageSetGetRelativePathTest() {
 
   @Test
   fun `returns the file path for a module file outside the project base directory`(): Unit = runBlocking {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     val fileSetRoot = tempDir.newVirtualDirectory("module-root")
     val file = tempDir.newVirtualFile("module-root/src/file.kt")
     registerFileSet(fileSetRoot, ModuleFileSetData(module))
@@ -188,10 +194,10 @@ internal class FilePatternPackageSetGetRelativePathTest() {
 
   @Test
   fun `returns path relative to a library root`(): Unit = runBlocking {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     val libraryRoot = tempDir.newVirtualDirectory("library")
     val file = tempDir.newVirtualFile("library/org/example/Thing.class")
-    val library = projectModel.addModuleLevelLibrary(module, "library") {
+    val library = module.addModuleLevelLibrary("library") {
       it.addRoot(libraryRoot, OrderRootType.CLASSES)
     }
     ModuleRootModificationUtil.addDependency(module, library)
@@ -206,7 +212,7 @@ internal class FilePatternPackageSetGetRelativePathTest() {
   }
 
   private fun createModuleContentRoot(name: String): VirtualFile {
-    val module = projectModel.createModule(name)
+    val module = projectFixture.get().createModule(name)
     val contentRoot = baseProjectDir.newVirtualDirectory(name)
     PsiTestUtil.addContentRoot(module, contentRoot)
     return contentRoot
@@ -223,7 +229,7 @@ internal class FilePatternPackageSetGetRelativePathTest() {
   ): String? = readAction { FilePatternPackageSet.getRelativePath(file, projectFileIndex, useFQName, projectBaseDir) }
 
   private suspend fun registerFileSet(root: VirtualFile, data: WorkspaceFileSetData) {
-    WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(TestFileSetContributor(data), projectModel.disposableRule.disposable)
+    WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(TestFileSetContributor(data), disposableFixture.get())
     val workspaceModel = WorkspaceModel.getInstance(project)
     val rootUrl = root.toVirtualFileUrl(workspaceModel.getVirtualFileUrlManager())
     workspaceModel.update { storage ->

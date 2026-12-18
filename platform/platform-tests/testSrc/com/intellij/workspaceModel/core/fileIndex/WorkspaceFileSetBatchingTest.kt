@@ -8,7 +8,10 @@ import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.indexing.testEntities.IndexingTestEntity
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexImpl
@@ -16,29 +19,28 @@ import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
  * The index registers the file sets of one root in batches, so the result must not depend on where a batch ends.
  */
 @TestApplication
 class WorkspaceFileSetBatchingTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
-  private val fileIndex get() = WorkspaceFileIndex.getInstance(projectModel.project)
-  private val workspaceModel get() = WorkspaceModel.getInstance(projectModel.project)
+  private val fileIndex get() = WorkspaceFileIndex.getInstance(projectFixture.get())
+  private val workspaceModel get() = WorkspaceModel.getInstance(projectFixture.get())
 
   private lateinit var sharedRoot: VirtualFile
   private lateinit var sharedRootUrl: VirtualFileUrl
 
   @BeforeEach
   fun setUp() {
-    sharedRoot = projectModel.baseProjectDir.newVirtualDirectory("shared")
+    sharedRoot = projectDirFixture.get().newVirtualDirectory("shared")
     sharedRootUrl = workspaceModel.getVirtualFileUrlManager().storeAndGet(sharedRoot.url)
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(NamedFileSetContributor(sharedRootUrl),
-                                                           projectModel.disposableRule.disposable)
+                                                           disposableFixture.get())
   }
 
   @Test

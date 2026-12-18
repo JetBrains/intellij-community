@@ -23,10 +23,13 @@ import com.intellij.platform.workspace.jps.entities.ExcludeUrlEntity
 import com.intellij.platform.workspace.jps.entities.ModuleId
 import com.intellij.platform.workspace.jps.entities.modifyModuleEntity
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.workspaceModel.updateProjectModel
 import com.intellij.util.ThreeState
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileIndex
@@ -39,29 +42,27 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import java.nio.file.Path
 import kotlin.test.assertFalse
 
 @TestApplication
 @RunInEdt(writeIntent = true)
 class ModuleRootsInProjectFileIndexTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
-  @JvmField
-  @RegisterExtension
-  val baseModuleDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val baseModuleDirFixture = vfsDeletedTempPathFixture()
+  private val baseModuleDir: Path get() = baseModuleDirFixture.get()
 
   private lateinit var module: Module
   private lateinit var moduleDir: VirtualFile
 
   private val fileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(projectFixture.get())
 
   @BeforeEach
   internal fun setUp() {
-    module = projectModel.createModule(moduleBaseDir = baseModuleDir.root.toPath())
+    module = projectFixture.get().createModule(moduleBaseDir = baseModuleDir.toFile().toPath())
     moduleDir = baseModuleDir.newVirtualDirectory("module")
   }
 
@@ -393,7 +394,7 @@ class ModuleRootsInProjectFileIndexTest {
   fun `is in content by url for existing file`() {
     val file = baseModuleDir.newVirtualFile("module/file.txt")
     PsiTestUtil.addContentRoot(module, moduleDir)
-    assertEquals(ThreeState.YES, WorkspaceFileIndex.getInstance(projectModel.project).isUrlInContent(file.url))
+    assertEquals(ThreeState.YES, WorkspaceFileIndex.getInstance(projectFixture.get()).isUrlInContent(file.url))
   }
 
   @Test
@@ -401,7 +402,7 @@ class ModuleRootsInProjectFileIndexTest {
     val moduleUrl = moduleDir.url
     val rootUrl = "$moduleUrl/root"
     val excludedUrl = "$moduleUrl/root/excluded"
-    val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+    val workspaceModel = WorkspaceModel.getInstance(projectFixture.get())
     val urlManager = workspaceModel.getVirtualFileUrlManager()
     runWriteActionAndWait {
       workspaceModel.updateProjectModel {
@@ -417,7 +418,7 @@ class ModuleRootsInProjectFileIndexTest {
         }
       }
     }
-    val workspaceFileIndex = WorkspaceFileIndex.getInstance(projectModel.project)
+    val workspaceFileIndex = WorkspaceFileIndex.getInstance(projectFixture.get())
     assertEquals(ThreeState.YES, workspaceFileIndex.isUrlInContent("$rootUrl/file.txt"))
     assertEquals(ThreeState.NO, workspaceFileIndex.isUrlInContent("$excludedUrl/file.txt"))
     assertEquals(ThreeState.NO, workspaceFileIndex.isUrlInContent("$moduleUrl/file.txt"))

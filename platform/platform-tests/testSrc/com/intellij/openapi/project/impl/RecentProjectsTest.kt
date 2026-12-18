@@ -31,12 +31,12 @@ import com.intellij.openapi.util.ScalableIcon
 import com.intellij.project.stateStore
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.ui.DeferredIconImpl
 import com.intellij.ui.IconDeferrer
 import com.intellij.ui.JBColor
@@ -51,7 +51,6 @@ import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.awt.Color
 import java.nio.file.Files
 import java.nio.file.Path
@@ -64,9 +63,8 @@ class RecentProjectsTest {
   private var connection: SimpleMessageBusConnection? = null
   private var wasDarkTheme = false
 
-  @JvmField
-  @RegisterExtension
-  val tempDir = TemporaryDirectoryExtension()
+  private val tempDirFixture = tempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
 
   @BeforeEach
   fun setUp() {
@@ -127,7 +125,7 @@ class RecentProjectsTest {
 
   @Test
   fun timestampForOpenProjectUpdatesWhenGetStateCalled(): Unit = timeoutRunBlocking {
-    val z1 = tempDir.newPath("z1")
+    val z1 = tempDir.resolve("z1")
     val projectManager = ProjectManagerEx.getInstanceEx()
     var project = projectManager.openProjectAsync(z1, createTestOpenProjectOptions(runPostStartUpActivities = false))!!
     try {
@@ -250,7 +248,7 @@ class RecentProjectsTest {
   }
 
   private fun createProjectWithIcons(): Path {
-    val dotIdea = Files.createDirectories(tempDir.newPath("project").resolve(".idea"))
+    val dotIdea = Files.createDirectories(tempDir.resolve("project").resolve(".idea"))
     for ((name, color) in mapOf("icon.svg" to "0000ff", "icon_dark.svg" to "ff0000")) {
       Files.writeString(dotIdea.resolve(name), svgIcon(color))
     }
@@ -395,7 +393,7 @@ class RecentProjectsTest {
   }
 
   private suspend fun createAndOpenProject(name: String): Path {
-    val path = tempDir.newPath(name)
+    val path = tempDir.resolve(name)
     val projectManager = ProjectManagerEx.getInstanceEx()
     var project = projectManager.openProjectAsync(path, createTestOpenProjectOptions(runPostStartUpActivities = false))!!
     try {

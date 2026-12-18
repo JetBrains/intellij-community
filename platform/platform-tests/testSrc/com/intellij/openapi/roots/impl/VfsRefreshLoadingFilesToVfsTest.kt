@@ -25,20 +25,20 @@ import com.intellij.platform.workspace.jps.entities.ModuleSourceDependency
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.TestObservation
-import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.useProjectAsync
+import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -51,9 +51,8 @@ import kotlin.io.path.writeText
 @RegistryKey("vfs.refresh.iterate.included.files.under.exclude", "true")
 @TestApplication
 class VfsRefreshLoadingFilesToVfsTest {
-  @JvmField
-  @RegisterExtension
-  val rootDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val rootDirFixture = vfsDeletedTempPathFixture()
+  private val rootDir: Path get() = rootDirFixture.get()
 
   @TestDisposable
   private lateinit var disposable: Disposable
@@ -63,7 +62,7 @@ class VfsRefreshLoadingFilesToVfsTest {
     stageNestedExcludedLayout()
 
     withOpenedProject { project, rootVirtualFile ->
-      val outerRoot = rootDir.rootPath.resolve("outer")
+      val outerRoot = rootDir.resolve("outer")
       val excludedRoot = outerRoot.resolve("build")
       val generatedRoot = excludedRoot.resolve("generated")
 
@@ -82,8 +81,8 @@ class VfsRefreshLoadingFilesToVfsTest {
     stageNestedExcludedLayout()
 
     withOpenedProject { project, rootVirtualFile ->
-      val root = rootDir.rootPath
-      val excludedDir = rootDir.rootPath.resolve("other/build")
+      val root = rootDir
+      val excludedDir = rootDir.resolve("other/build")
       val generatedRoot = excludedDir.resolve("inner/generated")
 
       addModuleWithContentRootUnderExplicitExclude(project, root, excludedDir, generatedRoot)
@@ -114,9 +113,9 @@ class VfsRefreshLoadingFilesToVfsTest {
     stageFlatContentLayout()
 
     withOpenedProject { project, rootVirtualFile ->
-      addModuleWithContentRoot(project, rootDir.rootPath.resolve("single"))
+      addModuleWithContentRoot(project, rootDir.resolve("single"))
 
-      val newPackageRoot = rootDir.rootPath.resolve("single/newpkg")
+      val newPackageRoot = rootDir.resolve("single/newpkg")
       newPackageRoot.createDirectories()
       generateFiles(newPackageRoot, packagePrefix = "")
 
@@ -133,7 +132,7 @@ class VfsRefreshLoadingFilesToVfsTest {
     stageFlatContentLayout()
 
     withOpenedProject { project, _ ->
-      val contentRoot = rootDir.rootPath.resolve("single")
+      val contentRoot = rootDir.resolve("single")
       addModuleWithContentRoot(project, contentRoot)
 
       val parent = findVirtualFile(contentRoot)
@@ -172,10 +171,10 @@ class VfsRefreshLoadingFilesToVfsTest {
     stageFlatContentLayout()
 
     withOpenedProject { openProject, _ ->
-      val contentRoot = rootDir.rootPath.resolve("single")
+      val contentRoot = rootDir.resolve("single")
       addModuleWithContentRoot(openProject, contentRoot)
 
-      val closingProjectPath = rootDir.newDirectoryPath("closingProject")
+      val closingProjectPath = rootDir.createDirectory("closingProject")
       closingProjectPath.resolve(".idea").createDirectories()
       val options = OpenProjectTask {
         createModule = false
@@ -228,11 +227,11 @@ class VfsRefreshLoadingFilesToVfsTest {
   }
 
   private suspend fun withOpenedProject(action: suspend (Project, VirtualFile) -> Unit) {
-    rootDir.newDirectoryPath(".idea") // forces project.basePath to match project root which may affect how VFS files are refreshed
+    rootDir.createDirectory(".idea") // forces project.basePath to match project root which may affect how VFS files are refreshed
     val options = OpenProjectTask { createModule = false }
-    ProjectUtil.openOrImportAsync(rootDir.rootPath, options)!!.useProjectAsync { project ->
+    ProjectUtil.openOrImportAsync(rootDir, options)!!.useProjectAsync { project ->
       TestObservation.awaitConfiguration(project)
-      val rootVirtualFile = findVirtualFile(rootDir.rootPath)
+      val rootVirtualFile = findVirtualFile(rootDir)
       rootVirtualFile.children // load all children to trigger full sync later
       action(project, rootVirtualFile)
     }
@@ -336,13 +335,13 @@ class VfsRefreshLoadingFilesToVfsTest {
   }
 
   private fun stageNestedExcludedLayout() {
-    val buildDir = rootDir.rootPath.resolve("outer/build")
+    val buildDir = rootDir.resolve("outer/build")
     buildDir.createDirectories()
     buildDir.resolve("placeholder.txt").writeText("seed\n")
   }
 
   private fun stageFlatContentLayout() {
-    val contentDir = rootDir.rootPath.resolve("single")
+    val contentDir = rootDir.resolve("single")
     contentDir.createDirectories()
     contentDir.resolve("placeholder.txt").writeText("seed\n")
   }

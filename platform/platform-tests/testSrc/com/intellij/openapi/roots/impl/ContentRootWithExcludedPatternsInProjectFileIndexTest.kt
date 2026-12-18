@@ -11,34 +11,34 @@ import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.IN_SOURCE
 import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.IN_TEST_SOURCE
 import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.assertInModule
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.HeavyPlatformTestCase.createChildData
-import com.intellij.testFramework.HeavyPlatformTestCase.createChildDirectory
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 @RunInEdt(writeIntent = true)
 class ContentRootWithExcludedPatternsInProjectFileIndexTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   private lateinit var module: Module
   private lateinit var moduleDir: VirtualFile
 
   private val fileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(projectFixture.get())
 
   @BeforeEach
   internal fun setUp() {
-    module = projectModel.createModule()
-    moduleDir = projectModel.baseProjectDir.newVirtualDirectory("module")
+    module = projectFixture.get().createModule()
+    moduleDir = projectDirFixture.get().newVirtualDirectory("module")
     PsiTestUtil.addContentRoot(module, moduleDir)
   }
 
@@ -61,19 +61,19 @@ class ContentRootWithExcludedPatternsInProjectFileIndexTest {
       All *.txt files are excluded by pattern.
      */
     addExcludePattern("*.txt")
-    val dir = createChildDirectory(moduleDir, "dir")
-    val src = createChildDirectory(moduleDir, "src")
+    val dir = VfsTestUtil.createDir(moduleDir, "dir")
+    val src = VfsTestUtil.createDir(moduleDir, "src")
     PsiTestUtil.addSourceRoot(module, src)
-    val testSrc = createChildDirectory(moduleDir, "testSrc")
+    val testSrc = VfsTestUtil.createDir(moduleDir, "testSrc")
     PsiTestUtil.addSourceRoot(module, testSrc, true)
-    val txt1 = createChildData(moduleDir, "a.txt")
-    val txt2 = createChildData(dir, "a.txt")
-    val txt3 = createChildData(src, "a.txt")
-    val txt4 = createChildData(testSrc, "a.txt")
-    val java1 = createChildData(moduleDir, "A.java")
-    val java2 = createChildData(dir, "A.java")
-    val java3 = createChildData(src, "A.java")
-    val java4 = createChildData(testSrc, "A.java")
+    val txt1 = VfsTestUtil.createFile(moduleDir, "a.txt")
+    val txt2 = VfsTestUtil.createFile(dir, "a.txt")
+    val txt3 = VfsTestUtil.createFile(src, "a.txt")
+    val txt4 = VfsTestUtil.createFile(testSrc, "a.txt")
+    val java1 = VfsTestUtil.createFile(moduleDir, "A.java")
+    val java2 = VfsTestUtil.createFile(dir, "A.java")
+    val java3 = VfsTestUtil.createFile(src, "A.java")
+    val java4 = VfsTestUtil.createFile(testSrc, "A.java")
     assertExcluded(txt1)
     assertExcluded(txt2)
     assertExcluded(txt3)
@@ -99,14 +99,14 @@ class ContentRootWithExcludedPatternsInProjectFileIndexTest {
             a.txt   <- excluded
      */
     addExcludePattern("exc")
-    val dir = createChildDirectory(moduleDir, "dir")
-    val exc = createChildDirectory(moduleDir, "exc")
-    val dirUnderExc = createChildDirectory(exc, "dir2")
-    val excUnderDir = createChildDirectory(dir, "exc")
-    val underExc = createChildData(exc, "a.txt")
-    val underDir = createChildData(dir, "a.txt")
-    val underExcUnderDir = createChildData(excUnderDir, "a.txt")
-    val underDirUnderExc = createChildData(dirUnderExc, "a.txt")
+    val dir = VfsTestUtil.createDir(moduleDir, "dir")
+    val exc = VfsTestUtil.createDir(moduleDir, "exc")
+    val dirUnderExc = VfsTestUtil.createDir(exc, "dir2")
+    val excUnderDir = VfsTestUtil.createDir(dir, "exc")
+    val underExc = VfsTestUtil.createFile(exc, "a.txt")
+    val underDir = VfsTestUtil.createFile(dir, "a.txt")
+    val underExcUnderDir = VfsTestUtil.createFile(excUnderDir, "a.txt")
+    val underDirUnderExc = VfsTestUtil.createFile(dirUnderExc, "a.txt")
     assertExcluded(exc)
     assertExcluded(underExc)
     assertExcluded(dirUnderExc)
@@ -120,8 +120,8 @@ class ContentRootWithExcludedPatternsInProjectFileIndexTest {
   @Test
   @RegistryKey(key = "workspace.model.exclude.by.pattern.apply.to.root.enable", value = "true")
   fun `exclude matching content root and its descendants`() {
-    val dir = createChildDirectory(moduleDir, "dir")
-    val file = createChildData(dir, "a.txt")
+    val dir = VfsTestUtil.createDir(moduleDir, "dir")
+    val file = VfsTestUtil.createFile(dir, "a.txt")
     addExcludePattern("mod*")
 
     assertExcluded(moduleDir)
@@ -133,10 +133,10 @@ class ContentRootWithExcludedPatternsInProjectFileIndexTest {
   @Test
   @RegistryKey(key = "workspace.model.exclude.by.pattern.apply.to.root.enable", value = "false")
   fun `keep matching content root when root exclusion is disabled`() {
-    val dir = createChildDirectory(moduleDir, "dir")
-    val file = createChildData(dir, "a.txt")
-    val excludedDir = createChildDirectory(moduleDir, "module-child")
-    val excludedFile = createChildData(excludedDir, "a.txt")
+    val dir = VfsTestUtil.createDir(moduleDir, "dir")
+    val file = VfsTestUtil.createFile(dir, "a.txt")
+    val excludedDir = VfsTestUtil.createDir(moduleDir, "module-child")
+    val excludedFile = VfsTestUtil.createFile(excludedDir, "a.txt")
     addExcludePattern("mod*")
 
     assertNotExcluded(moduleDir)
@@ -150,8 +150,8 @@ class ContentRootWithExcludedPatternsInProjectFileIndexTest {
   @Test
   @RegistryKey(key = "workspace.model.exclude.by.pattern.apply.to.root.enable", value = "true")
   fun `include nested content root under matching content root`() {
-    val nestedRoot = createChildDirectory(moduleDir, "nested")
-    val file = createChildData(nestedRoot, "a.txt")
+    val nestedRoot = VfsTestUtil.createDir(moduleDir, "nested")
+    val file = VfsTestUtil.createFile(nestedRoot, "a.txt")
     addExcludePattern("mod*")
     PsiTestUtil.addContentRoot(module, nestedRoot)
 
@@ -163,9 +163,9 @@ class ContentRootWithExcludedPatternsInProjectFileIndexTest {
 
   @Test
   fun `add remove pattern for file under source root`() {
-    val srcRoot = createChildDirectory(moduleDir, "src")
-    val txt = createChildData(srcRoot, "a.txt")
-    val java = createChildData(srcRoot, "A.java")
+    val srcRoot = VfsTestUtil.createDir(moduleDir, "src")
+    val txt = VfsTestUtil.createFile(srcRoot, "a.txt")
+    val java = VfsTestUtil.createFile(srcRoot, "A.java")
     addExcludePattern("*.txt")
     PsiTestUtil.addSourceRoot(module, srcRoot)
     assertExcluded(txt)

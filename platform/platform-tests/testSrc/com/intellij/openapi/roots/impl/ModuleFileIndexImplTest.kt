@@ -12,9 +12,13 @@ import com.intellij.platform.backend.workspace.toVirtualFileUrl
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.ExcludeUrlEntity
 import com.intellij.platform.workspace.storage.EntityStorage
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.indexing.testEntities.IndexingTestEntity
 import com.intellij.util.indexing.testEntities.NonIndexableTestEntity
@@ -29,18 +33,19 @@ import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import java.nio.file.Path
 
 @TestApplication
 internal class ModuleFileIndexImplTest {
-  @RegisterExtension
-  private val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
-  @RegisterExtension
-  private val tempDir = TempDirectoryExtension()
+  private val tempDirFixture = vfsDeletedTempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
 
-  private val disposable: Disposable get() = projectModel.disposableRule.disposable
-  private val workspaceModel get() = projectModel.project.workspaceModel
+  private val disposable: Disposable get() = disposableFixture.get()
+  private val workspaceModel get() = projectFixture.get().workspaceModel
   private val virtualFileUrlManager get() = workspaceModel.getVirtualFileUrlManager()
 
   private val module get() = moduleHolder!!
@@ -48,7 +53,7 @@ internal class ModuleFileIndexImplTest {
 
   @BeforeEach
   fun setUp() {
-    moduleHolder = projectModel.createModule()
+    moduleHolder = projectFixture.get().createModule()
     disposable.whenDisposed {
       moduleHolder = null
     }

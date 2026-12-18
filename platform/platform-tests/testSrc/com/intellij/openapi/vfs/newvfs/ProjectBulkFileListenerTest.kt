@@ -6,8 +6,8 @@ import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootModificationUtil
-import com.intellij.openapi.vfs.ProjectBulkFileListenerRegistry
 import com.intellij.openapi.vfs.ProjectBulkFileListener
+import com.intellij.openapi.vfs.ProjectBulkFileListenerRegistry
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.newvfs.events.VFileCopyEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
@@ -17,16 +17,18 @@ import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
 import com.intellij.openapi.vfs.newvfs.persistent.PersistentFS
 import com.intellij.openapi.vfs.newvfs.persistent.PersistentFSImpl
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileIndex
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.IOException
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
@@ -35,9 +37,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 @TestApplication
 class ProjectBulkFileListenerTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   @Test
   fun `runtime listener receives project-scoped events`(@TestDisposable disposable: Disposable) {
@@ -46,7 +47,7 @@ class ProjectBulkFileListenerTest {
     val callbackProject = AtomicReference<Project>()
     val afterCallback = CountDownLatch(1)
 
-    ProjectBulkFileListenerRegistry.getInstance(projectModel.project).addListener(object : ProjectBulkFileListener {
+    ProjectBulkFileListenerRegistry.getInstance(projectFixture.get()).addListener(object : ProjectBulkFileListener {
       override fun afterVfsChange(events: List<VFileEvent>, project: Project) {
         callbackProject.set(project)
         afterEvents.set(events)
@@ -59,7 +60,7 @@ class ProjectBulkFileListenerTest {
     }
 
     assertTrue(afterCallback.await(10, TimeUnit.SECONDS))
-    assertSame(projectModel.project, callbackProject.get())
+    assertSame(projectFixture.get(), callbackProject.get())
     val afterCreate = afterEvents.get().filterIsInstance<VFileCreateEvent>().single()
     assertSame(root, afterCreate.parent)
     assertEquals(created, afterCreate.file)
@@ -70,9 +71,9 @@ class ProjectBulkFileListenerTest {
     addContentRoot()
     val afterEvents = AtomicReference<List<VFileEvent>>()
     val afterCallback = CountDownLatch(1)
-    val outside = projectModel.baseProjectDir.newVirtualDirectory("outside")
+    val outside = projectDirFixture.get().newVirtualDirectory("outside")
 
-    ProjectBulkFileListenerRegistry.getInstance(projectModel.project).addListener(object : ProjectBulkFileListener {
+    ProjectBulkFileListenerRegistry.getInstance(projectFixture.get()).addListener(object : ProjectBulkFileListener {
       override fun afterVfsChange(events: List<VFileEvent>, project: Project) {
         afterEvents.set(events)
         afterCallback.countDown()
@@ -90,7 +91,7 @@ class ProjectBulkFileListenerTest {
   @Test
   fun `move out reports a delete`(@TestDisposable disposable: Disposable) {
     val root = addContentRoot()
-    val outside = projectModel.baseProjectDir.newVirtualDirectory("move-outside")
+    val outside = projectDirFixture.get().newVirtualDirectory("move-outside")
     val file = WriteAction.computeAndWait<VirtualFile, IOException> {
       root.createChildData(this, "moved-out.txt")
     }
@@ -144,7 +145,7 @@ class ProjectBulkFileListenerTest {
   @Test
   fun `move in reports creates for the cached tree`(@TestDisposable disposable: Disposable) {
     val root = addContentRoot()
-    val outside = projectModel.baseProjectDir.newVirtualDirectory("move-in-outside")
+    val outside = projectDirFixture.get().newVirtualDirectory("move-in-outside")
     lateinit var movedDirectory: VirtualFile
     lateinit var child: VirtualFile
     lateinit var nestedDirectory: VirtualFile
@@ -176,7 +177,7 @@ class ProjectBulkFileListenerTest {
   @Test
   fun `copy in reports copy events for the cached tree`(@TestDisposable disposable: Disposable) {
     val root = addContentRoot()
-    val outside = projectModel.baseProjectDir.newVirtualDirectory("copy-in-outside")
+    val outside = projectDirFixture.get().newVirtualDirectory("copy-in-outside")
     lateinit var sourceDirectory: VirtualFile
     lateinit var sourceChild: VirtualFile
     lateinit var sourceNestedDirectory: VirtualFile
@@ -344,7 +345,7 @@ class ProjectBulkFileListenerTest {
     }
 
     observedChange.awaitAfterCallback()
-    assertTrue(WorkspaceFileIndex.getInstance(projectModel.project).isIndexable(file))
+    assertTrue(WorkspaceFileIndex.getInstance(projectFixture.get()).isIndexable(file))
     val afterCreate = observedChange.afterEvents.get().filterIsInstance<VFileCreateEvent>().single()
     assertEquals(file, afterCreate.file)
     assertTrue(observedChange.afterEvents.get().none { it is VFilePropertyChangeEvent && it.isRename })
@@ -363,7 +364,7 @@ class ProjectBulkFileListenerTest {
     }
 
     observedChange.awaitAfterCallback()
-    assertFalse(WorkspaceFileIndex.getInstance(projectModel.project).isIndexable(file))
+    assertFalse(WorkspaceFileIndex.getInstance(projectFixture.get()).isIndexable(file))
     val afterDelete = observedChange.afterEvents.get().filterIsInstance<VFileDeleteEvent>().single()
     assertSame(file, afterDelete.file)
     assertTrue(observedChange.afterEvents.get().none { it is VFilePropertyChangeEvent && it.isRename })
@@ -375,7 +376,7 @@ class ProjectBulkFileListenerTest {
     val afterEvents = AtomicReference<List<VFileEvent>>()
     val afterCallback = CountDownLatch(1)
 
-    ProjectBulkFileListenerRegistry.getInstance(projectModel.project).addListener(object : ProjectBulkFileListener {
+    ProjectBulkFileListenerRegistry.getInstance(projectFixture.get()).addListener(object : ProjectBulkFileListener {
       override fun afterVfsChange(events: List<VFileEvent>, project: Project) {
         afterEvents.set(events)
         afterCallback.countDown()
@@ -398,7 +399,7 @@ class ProjectBulkFileListenerTest {
 
   private fun observeNextChange(disposable: Disposable): ObservedChange {
     val observedChange = ObservedChange()
-    ProjectBulkFileListenerRegistry.getInstance(projectModel.project).addListener(object : ProjectBulkFileListener {
+    ProjectBulkFileListenerRegistry.getInstance(projectFixture.get()).addListener(object : ProjectBulkFileListener {
       override fun afterVfsChange(events: List<VFileEvent>, project: Project) {
         observedChange.afterEvents.set(events)
         observedChange.afterCallback.countDown()
@@ -417,8 +418,8 @@ class ProjectBulkFileListenerTest {
   }
 
   private fun addContentRoot(excludePattern: String? = null): VirtualFile {
-    val module: Module = projectModel.createModule()
-    val root = projectModel.baseProjectDir.newVirtualDirectory("content")
+    val module: Module = projectFixture.get().createModule()
+    val root = projectDirFixture.get().newVirtualDirectory("content")
     ModuleRootModificationUtil.addContentRoot(module, root)
     if (excludePattern != null) {
       ModuleRootModificationUtil.updateModel(module) { model ->

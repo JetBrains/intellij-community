@@ -6,38 +6,44 @@ import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.addProjectLevelLibrary
+import com.intellij.testFramework.addSdk
+import com.intellij.testFramework.addSourceRoot
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import org.jetbrains.jps.model.java.JavaSourceRootType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import java.nio.file.Path
 
 @TestApplication
 @RunInEdt(writeIntent = true)
 class ProjectAndLibrariesScopeCompareTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
-  @JvmField
-  @RegisterExtension
-  val sdkDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val sdkDirFixture = vfsDeletedTempPathFixture()
+  private val sdkDir: Path get() = sdkDirFixture.get()
 
   private val scope: ProjectAndLibrariesScope
-    get() = ProjectAndLibrariesScope(projectModel.project)
+    get() = ProjectAndLibrariesScope(projectFixture.get())
 
   @Test
   fun twoModuleLibrariesOrdered() {
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
-    val file1 = projectModel.baseProjectDir.newVirtualFile("root1/A.class")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("root2/B.class")
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
+    val file1 = projectDirFixture.get().newVirtualFile("root1/A.class")
+    val file2 = projectDirFixture.get().newVirtualFile("root2/B.class")
 
-    val module = projectModel.createModule("module")
+    val module = projectFixture.get().createModule("module")
     addModuleLibrariesInOrder(module, root1, root2)
 
     assertTrue(scope.compare(file1, file2) > 0, "lib1 file should be preferred over lib2 file")
@@ -45,12 +51,12 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun antiSymmetry() {
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
-    val file1 = projectModel.baseProjectDir.newVirtualFile("root1/A.class")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("root2/B.class")
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
+    val file1 = projectDirFixture.get().newVirtualFile("root1/A.class")
+    val file2 = projectDirFixture.get().newVirtualFile("root2/B.class")
 
-    val module = projectModel.createModule("module")
+    val module = projectFixture.get().createModule("module")
     addModuleLibrariesInOrder(module, root1, root2)
 
     val forward = scope.compare(file1, file2)
@@ -61,20 +67,20 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun sameFileReturnsZero() {
-    val module = projectModel.createModule("module")
-    projectModel.addSourceRoot(module, "src", JavaSourceRootType.SOURCE)
-    val file = projectModel.baseProjectDir.newVirtualFile("module/src/A.java")
+    val module = projectFixture.get().createModule("module")
+    module.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val file = projectDirFixture.get().newVirtualFile("module/src/A.java")
 
     assertEquals(0, scope.compare(file, file))
   }
 
   @Test
   fun twoFilesInSameLibraryRootReturnsZero() {
-    val root = projectModel.baseProjectDir.newVirtualDirectory("root")
-    val file1 = projectModel.baseProjectDir.newVirtualFile("root/A.class")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("root/B.class")
+    val root = projectDirFixture.get().newVirtualDirectory("root")
+    val file1 = projectDirFixture.get().newVirtualFile("root/A.class")
+    val file2 = projectDirFixture.get().newVirtualFile("root/B.class")
 
-    val module = projectModel.createModule("module")
+    val module = projectFixture.get().createModule("module")
     ModuleRootModificationUtil.addModuleLibrary(module, "lib", listOf(root.url), emptyList())
 
     assertEquals(0, scope.compare(file1, file2))
@@ -82,12 +88,12 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun differentEntryCountReturnsZero() {
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    projectModel.addSourceRoot(moduleA, "src", JavaSourceRootType.SOURCE)
-    projectModel.addSourceRoot(moduleB, "src", JavaSourceRootType.SOURCE)
-    val file1 = projectModel.baseProjectDir.newVirtualFile("moduleA/src/A.java")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("moduleB/src/B.java")
+    val moduleA = projectFixture.get().createModule("moduleA")
+    val moduleB = projectFixture.get().createModule("moduleB")
+    moduleA.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    moduleB.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val file1 = projectDirFixture.get().newVirtualFile("moduleA/src/A.java")
+    val file2 = projectDirFixture.get().newVirtualFile("moduleB/src/B.java")
 
     ModuleRootModificationUtil.addDependency(moduleB, moduleA)
 
@@ -97,12 +103,12 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun fileNotFoundInOwnerModuleReturnsZero() {
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
-    val file1 = projectModel.baseProjectDir.newVirtualFile("root1/A.class")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("root2/B.class")
+    val moduleA = projectFixture.get().createModule("moduleA")
+    val moduleB = projectFixture.get().createModule("moduleB")
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
+    val file1 = projectDirFixture.get().newVirtualFile("root1/A.class")
+    val file2 = projectDirFixture.get().newVirtualFile("root2/B.class")
 
     ModuleRootModificationUtil.addModuleLibrary(moduleA, "lib1", listOf(root1.url), emptyList())
     ModuleRootModificationUtil.addModuleLibrary(moduleB, "lib2", listOf(root2.url), emptyList())
@@ -112,27 +118,27 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun unrelatedModulesSourceRootsReturnsZero() {
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    projectModel.addSourceRoot(moduleA, "src", JavaSourceRootType.SOURCE)
-    projectModel.addSourceRoot(moduleB, "src", JavaSourceRootType.SOURCE)
-    val file1 = projectModel.baseProjectDir.newVirtualFile("moduleA/src/A.java")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("moduleB/src/B.java")
+    val moduleA = projectFixture.get().createModule("moduleA")
+    val moduleB = projectFixture.get().createModule("moduleB")
+    moduleA.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    moduleB.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val file1 = projectDirFixture.get().newVirtualFile("moduleA/src/A.java")
+    val file2 = projectDirFixture.get().newVirtualFile("moduleB/src/B.java")
 
     assertEquals(0, scope.compare(file1, file2))
   }
 
   @Test
   fun consistentOrderAcrossModules() {
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
-    val file1 = projectModel.baseProjectDir.newVirtualFile("root1/A.class")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("root2/B.class")
+    val moduleA = projectFixture.get().createModule("moduleA")
+    val moduleB = projectFixture.get().createModule("moduleB")
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
+    val file1 = projectDirFixture.get().newVirtualFile("root1/A.class")
+    val file2 = projectDirFixture.get().newVirtualFile("root2/B.class")
 
-    val lib1 = projectModel.addProjectLevelLibrary("lib1") { it.addRoot(root1, OrderRootType.CLASSES) }
-    val lib2 = projectModel.addProjectLevelLibrary("lib2") { it.addRoot(root2, OrderRootType.CLASSES) }
+    val lib1 = projectFixture.get().addProjectLevelLibrary("lib1") { it.addRoot(root1, OrderRootType.CLASSES) }
+    val lib2 = projectFixture.get().addProjectLevelLibrary("lib2") { it.addRoot(root2, OrderRootType.CLASSES) }
 
     // Both modules have same order: lib1 first, lib2 second
     ModuleRootModificationUtil.updateModel(moduleA) { model ->
@@ -149,22 +155,22 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun filesOutsideAnyRootReturnsZero() {
-    val file1 = projectModel.baseProjectDir.newVirtualFile("dir1/A.txt")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("dir2/B.txt")
+    val file1 = projectDirFixture.get().newVirtualFile("dir1/A.txt")
+    val file2 = projectDirFixture.get().newVirtualFile("dir2/B.txt")
 
     assertEquals(0, scope.compare(file1, file2))
   }
 
   @Test
   fun threeLibrariesTransitivity() {
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
-    val root3 = projectModel.baseProjectDir.newVirtualDirectory("root3")
-    val file1 = projectModel.baseProjectDir.newVirtualFile("root1/A.class")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("root2/B.class")
-    val file3 = projectModel.baseProjectDir.newVirtualFile("root3/C.class")
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
+    val root3 = projectDirFixture.get().newVirtualDirectory("root3")
+    val file1 = projectDirFixture.get().newVirtualFile("root1/A.class")
+    val file2 = projectDirFixture.get().newVirtualFile("root2/B.class")
+    val file3 = projectDirFixture.get().newVirtualFile("root3/C.class")
 
-    val module = projectModel.createModule("module")
+    val module = projectFixture.get().createModule("module")
     ModuleRootModificationUtil.updateModel(module) { model ->
       addLibraryToModel(model, "lib1", root1)
       addLibraryToModel(model, "lib2", root2)
@@ -179,16 +185,16 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun fileInRootSharedByTwoProjectLibsSameModule() {
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
-    val file1 = projectModel.baseProjectDir.newVirtualFile("root1/A.class")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("root2/B.class")
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
+    val file1 = projectDirFixture.get().newVirtualFile("root1/A.class")
+    val file2 = projectDirFixture.get().newVirtualFile("root2/B.class")
 
-    val projLib1 = projectModel.addProjectLevelLibrary("projLib1") { it.addRoot(root1, OrderRootType.CLASSES) }
-    val projLib2 = projectModel.addProjectLevelLibrary("projLib2") { it.addRoot(root1, OrderRootType.CLASSES) }
-    val projLib3 = projectModel.addProjectLevelLibrary("projLib3") { it.addRoot(root2, OrderRootType.CLASSES) }
+    val projLib1 = projectFixture.get().addProjectLevelLibrary("projLib1") { it.addRoot(root1, OrderRootType.CLASSES) }
+    val projLib2 = projectFixture.get().addProjectLevelLibrary("projLib2") { it.addRoot(root1, OrderRootType.CLASSES) }
+    val projLib3 = projectFixture.get().addProjectLevelLibrary("projLib3") { it.addRoot(root2, OrderRootType.CLASSES) }
 
-    val module = projectModel.createModule("module")
+    val module = projectFixture.get().createModule("module")
     ModuleRootModificationUtil.updateModel(module) { model ->
       model.addLibraryEntry(projLib1)
       model.addLibraryEntry(projLib2)
@@ -202,13 +208,13 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun fileInRootSharedByTwoModuleLibsDifferentModules() {
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
-    val file1 = projectModel.baseProjectDir.newVirtualFile("root1/A.class")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("root2/B.class")
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
+    val file1 = projectDirFixture.get().newVirtualFile("root1/A.class")
+    val file2 = projectDirFixture.get().newVirtualFile("root2/B.class")
 
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
+    val moduleA = projectFixture.get().createModule("moduleA")
+    val moduleB = projectFixture.get().createModule("moduleB")
 
     ModuleRootModificationUtil.addModuleLibrary(moduleA, "mlib1", listOf(root1.url), emptyList())
     ModuleRootModificationUtil.addModuleLibrary(moduleB, "mlib2", listOf(root1.url), emptyList())
@@ -220,21 +226,21 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun bothFilesInRootSharedBySameTwoProjectLibs() {
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
-    val file1 = projectModel.baseProjectDir.newVirtualFile("root1/A.class")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("root2/B.class")
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
+    val file1 = projectDirFixture.get().newVirtualFile("root1/A.class")
+    val file2 = projectDirFixture.get().newVirtualFile("root2/B.class")
 
-    val projLib1 = projectModel.addProjectLevelLibrary("projLib1") {
+    val projLib1 = projectFixture.get().addProjectLevelLibrary("projLib1") {
       it.addRoot(root1, OrderRootType.CLASSES)
       it.addRoot(root2, OrderRootType.CLASSES)
     }
-    val projLib2 = projectModel.addProjectLevelLibrary("projLib2") {
+    val projLib2 = projectFixture.get().addProjectLevelLibrary("projLib2") {
       it.addRoot(root1, OrderRootType.CLASSES)
       it.addRoot(root2, OrderRootType.CLASSES)
     }
 
-    val module = projectModel.createModule("module")
+    val module = projectFixture.get().createModule("module")
     ModuleRootModificationUtil.updateModel(module) { model ->
       model.addLibraryEntry(projLib1)
       model.addLibraryEntry(projLib2)
@@ -246,17 +252,17 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun partialRootOverlap() {
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
-    val file1 = projectModel.baseProjectDir.newVirtualFile("root1/A.class")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("root2/B.class")
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
+    val file1 = projectDirFixture.get().newVirtualFile("root1/A.class")
+    val file2 = projectDirFixture.get().newVirtualFile("root2/B.class")
 
-    val projLib1 = projectModel.addProjectLevelLibrary("projLib1") { it.addRoot(root1, OrderRootType.CLASSES) }
-    val projLib2 = projectModel.addProjectLevelLibrary("projLib2") {
+    val projLib1 = projectFixture.get().addProjectLevelLibrary("projLib1") { it.addRoot(root1, OrderRootType.CLASSES) }
+    val projLib2 = projectFixture.get().addProjectLevelLibrary("projLib2") {
       it.addRoot(root2, OrderRootType.CLASSES)
     }
 
-    val module = projectModel.createModule("module")
+    val module = projectFixture.get().createModule("module")
     ModuleRootModificationUtil.updateModel(module) { model ->
       model.addLibraryEntry(projLib1)
       model.addLibraryEntry(projLib2)
@@ -269,14 +275,14 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun projectAndModuleLibraryShareRoot() {
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
-    val file1 = projectModel.baseProjectDir.newVirtualFile("root1/A.class")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("root2/B.class")
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
+    val file1 = projectDirFixture.get().newVirtualFile("root1/A.class")
+    val file2 = projectDirFixture.get().newVirtualFile("root2/B.class")
 
-    val projLib = projectModel.addProjectLevelLibrary("projLib") { it.addRoot(root1, OrderRootType.CLASSES) }
+    val projLib = projectFixture.get().addProjectLevelLibrary("projLib") { it.addRoot(root1, OrderRootType.CLASSES) }
 
-    val module = projectModel.createModule("module")
+    val module = projectFixture.get().createModule("module")
     // Add module-level library with same root1
     ModuleRootModificationUtil.addModuleLibrary(module, "modLib", listOf(root1.url), emptyList())
     // Add project-level library dependency
@@ -293,15 +299,15 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun multipleLibrariesSameRootConsistentOrderAcrossModules() {
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
-    val file1 = projectModel.baseProjectDir.newVirtualFile("root1/A.class")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("root2/B.class")
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
+    val file1 = projectDirFixture.get().newVirtualFile("root1/A.class")
+    val file2 = projectDirFixture.get().newVirtualFile("root2/B.class")
 
-    val projLib1 = projectModel.addProjectLevelLibrary("projLib1") { it.addRoot(root1, OrderRootType.CLASSES) }
-    val projLib2 = projectModel.addProjectLevelLibrary("projLib2") { it.addRoot(root2, OrderRootType.CLASSES) }
+    val projLib1 = projectFixture.get().addProjectLevelLibrary("projLib1") { it.addRoot(root1, OrderRootType.CLASSES) }
+    val projLib2 = projectFixture.get().addProjectLevelLibrary("projLib2") { it.addRoot(root2, OrderRootType.CLASSES) }
 
-    val moduleA = projectModel.createModule("moduleA")
+    val moduleA = projectFixture.get().createModule("moduleA")
 
     ModuleRootModificationUtil.updateModel(moduleA) { model ->
       model.addLibraryEntry(projLib2)
@@ -315,11 +321,11 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun twoFilesInSameJdkRootReturnsZero() {
-    val module = projectModel.createModule("module")
+    val module = projectFixture.get().createModule("module")
     val jdkRoot = sdkDir.newVirtualDirectory("jdk")
     val file1 = sdkDir.newVirtualFile("jdk/A.class")
     val file2 = sdkDir.newVirtualFile("jdk/B.class")
-    val sdk = projectModel.addSdk("jdk") { it.addRoot(jdkRoot, OrderRootType.CLASSES) }
+    val sdk = projectFixture.get().addSdk("jdk", disposableFixture.get()) { it.addRoot(jdkRoot, OrderRootType.CLASSES) }
     ModuleRootModificationUtil.setModuleSdk(module, sdk)
 
     assertEquals(0, scope.compare(file1, file2))
@@ -327,14 +333,14 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun jdkInDifferentModulesReturnsZero() {
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
+    val moduleA = projectFixture.get().createModule("moduleA")
+    val moduleB = projectFixture.get().createModule("moduleB")
     val jdkRoot1 = sdkDir.newVirtualDirectory("jdk1")
     val jdkRoot2 = sdkDir.newVirtualDirectory("jdk2")
     val file1 = sdkDir.newVirtualFile("jdk1/A.class")
     val file2 = sdkDir.newVirtualFile("jdk2/B.class")
-    val sdk1 = projectModel.addSdk("jdk1") { it.addRoot(jdkRoot1, OrderRootType.CLASSES) }
-    val sdk2 = projectModel.addSdk("jdk2") { it.addRoot(jdkRoot2, OrderRootType.CLASSES) }
+    val sdk1 = projectFixture.get().addSdk("jdk1", disposableFixture.get()) { it.addRoot(jdkRoot1, OrderRootType.CLASSES) }
+    val sdk2 = projectFixture.get().addSdk("jdk2", disposableFixture.get()) { it.addRoot(jdkRoot2, OrderRootType.CLASSES) }
     ModuleRootModificationUtil.setModuleSdk(moduleA, sdk1)
     ModuleRootModificationUtil.setModuleSdk(moduleB, sdk2)
 
@@ -343,15 +349,15 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun jdkAndLibraryInDifferentModulesReturnsZero() {
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
+    val moduleA = projectFixture.get().createModule("moduleA")
+    val moduleB = projectFixture.get().createModule("moduleB")
     val jdkRoot = sdkDir.newVirtualDirectory("jdk")
     val jdkFile = sdkDir.newVirtualFile("jdk/A.class")
-    val sdk = projectModel.addSdk("jdk") { it.addRoot(jdkRoot, OrderRootType.CLASSES) }
+    val sdk = projectFixture.get().addSdk("jdk", disposableFixture.get()) { it.addRoot(jdkRoot, OrderRootType.CLASSES) }
     ModuleRootModificationUtil.setModuleSdk(moduleA, sdk)
 
-    val libRoot = projectModel.baseProjectDir.newVirtualDirectory("libRoot")
-    val libFile = projectModel.baseProjectDir.newVirtualFile("libRoot/B.class")
+    val libRoot = projectDirFixture.get().newVirtualDirectory("libRoot")
+    val libFile = projectDirFixture.get().newVirtualFile("libRoot/B.class")
     ModuleRootModificationUtil.addModuleLibrary(moduleB, "lib", listOf(libRoot.url), emptyList())
 
     assertEquals(0, scope.compare(jdkFile, libFile))
@@ -360,16 +366,16 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun commonModuleDecidesOrderWhenDependantListSizesDiffer() {
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
-    val file1 = projectModel.baseProjectDir.newVirtualFile("root1/A.class")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("root2/B.class")
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
+    val file1 = projectDirFixture.get().newVirtualFile("root1/A.class")
+    val file2 = projectDirFixture.get().newVirtualFile("root2/B.class")
 
-    val libX = projectModel.addProjectLevelLibrary("libX") { it.addRoot(root1, OrderRootType.CLASSES) }
-    val libY = projectModel.addProjectLevelLibrary("libY") { it.addRoot(root2, OrderRootType.CLASSES) }
+    val libX = projectFixture.get().addProjectLevelLibrary("libX") { it.addRoot(root1, OrderRootType.CLASSES) }
+    val libY = projectFixture.get().addProjectLevelLibrary("libY") { it.addRoot(root2, OrderRootType.CLASSES) }
 
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
+    val moduleA = projectFixture.get().createModule("moduleA")
+    val moduleB = projectFixture.get().createModule("moduleB")
 
     ModuleRootModificationUtil.updateModel(moduleA) { model ->
       model.addLibraryEntry(libX)
@@ -385,16 +391,16 @@ class ProjectAndLibrariesScopeCompareTest {
 
   @Test
   fun modulesThatDisagreeOnOrderReturnZero() {
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
-    val file1 = projectModel.baseProjectDir.newVirtualFile("root1/A.class")
-    val file2 = projectModel.baseProjectDir.newVirtualFile("root2/B.class")
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
+    val file1 = projectDirFixture.get().newVirtualFile("root1/A.class")
+    val file2 = projectDirFixture.get().newVirtualFile("root2/B.class")
 
-    val libX = projectModel.addProjectLevelLibrary("libX") { it.addRoot(root1, OrderRootType.CLASSES) }
-    val libY = projectModel.addProjectLevelLibrary("libY") { it.addRoot(root2, OrderRootType.CLASSES) }
+    val libX = projectFixture.get().addProjectLevelLibrary("libX") { it.addRoot(root1, OrderRootType.CLASSES) }
+    val libY = projectFixture.get().addProjectLevelLibrary("libY") { it.addRoot(root2, OrderRootType.CLASSES) }
 
-    val moduleA = projectModel.createModule("moduleA")
-    val moduleB = projectModel.createModule("moduleB")
+    val moduleA = projectFixture.get().createModule("moduleA")
+    val moduleB = projectFixture.get().createModule("moduleB")
 
     ModuleRootModificationUtil.updateModel(moduleA) { model ->
       model.addLibraryEntry(libX)

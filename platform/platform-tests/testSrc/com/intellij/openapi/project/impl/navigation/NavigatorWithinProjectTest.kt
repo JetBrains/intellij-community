@@ -9,7 +9,6 @@ import com.intellij.openapi.editor.LogicalPosition
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -18,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.createTempDirectory
 import kotlin.test.assertNull
 
 @TestApplication
@@ -104,8 +104,7 @@ class NavigatorWithinProjectTest {
     navigation.runNavigationTest(
       navigationAction = {
         // a jetbrains:// link can name any local file, see IJPL-255702
-        outsideFile = TemporaryDirectory.generateTemporaryPath("outside", navigation.tempDir).resolve("data.txt")
-        Files.createDirectories(outsideFile.parent)
+        outsideFile = createTempDirectory(navigation.tempDir, "outside").resolve("data.txt")
         Files.writeString(outsideFile, "text")
         navigateByPath(outsideFile.toString(), locationToOffsetAsCharacterOneBased)
       }

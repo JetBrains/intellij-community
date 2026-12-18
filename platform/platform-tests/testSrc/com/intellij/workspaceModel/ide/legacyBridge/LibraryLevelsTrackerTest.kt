@@ -11,37 +11,36 @@ import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.jps.entities.ModuleId
 import com.intellij.platform.workspace.storage.testEntities.entities.MySource
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.workspaceModel.ide.impl.legacyBridge.module.LibraryLevelsTracker
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @TestApplication
 class LibraryLevelsTrackerTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   @Test
   fun `check the tracker`() = runBlocking {
 
-    val tracker = LibraryLevelsTracker.getInstance(projectModel.project)
+    val tracker = LibraryLevelsTracker.getInstance(projectFixture.get())
 
     assertTrue(tracker.getLibraryLevels().isEmpty())
 
-    projectModel.project.workspaceModel.update {
+    projectFixture.get().workspaceModel.update {
       it addEntity LibraryEntity("MyLib", LibraryTableId.ProjectLibraryTableId, emptyList(), MySource)
     }
 
     assertTrue(tracker.getLibraryLevels().isEmpty())
     assertTrue(tracker.isNotUsed(LibraryTableId.ProjectLibraryTableId.level))
 
-    projectModel.project.workspaceModel.update {
+    projectFixture.get().workspaceModel.update {
       val deps = listOf(LibraryDependency(LibraryId("MyLib", LibraryTableId.ProjectLibraryTableId), false, DependencyScope.TEST))
       it addEntity ModuleEntity("MyModule", deps, MySource)
     }
@@ -49,7 +48,7 @@ class LibraryLevelsTrackerTest {
     assertEquals(LibraryTableId.ProjectLibraryTableId.level, tracker.getLibraryLevels().single())
     assertFalse(tracker.isNotUsed(LibraryTableId.ProjectLibraryTableId.level))
 
-    projectModel.project.workspaceModel.update {
+    projectFixture.get().workspaceModel.update {
       val deps = listOf(LibraryDependency(LibraryId("MyLib", LibraryTableId.ProjectLibraryTableId), false, DependencyScope.TEST))
       it addEntity ModuleEntity("MyModule2", deps, MySource)
     }
@@ -57,14 +56,14 @@ class LibraryLevelsTrackerTest {
     assertEquals(LibraryTableId.ProjectLibraryTableId.level, tracker.getLibraryLevels().single())
     assertFalse(tracker.isNotUsed(LibraryTableId.ProjectLibraryTableId.level))
 
-    projectModel.project.workspaceModel.update {
+    projectFixture.get().workspaceModel.update {
       it.removeEntity(it.resolve(ModuleId("MyModule2"))!!)
     }
 
     assertEquals(LibraryTableId.ProjectLibraryTableId.level, tracker.getLibraryLevels().single())
     assertFalse(tracker.isNotUsed(LibraryTableId.ProjectLibraryTableId.level))
 
-    projectModel.project.workspaceModel.update {
+    projectFixture.get().workspaceModel.update {
       it.removeEntity(it.resolve(ModuleId("MyModule"))!!)
     }
 
@@ -74,11 +73,11 @@ class LibraryLevelsTrackerTest {
 
   @Test
   fun `add new modules in batch but remove one by one`() = runBlocking {
-    val tracker = LibraryLevelsTracker.getInstance(projectModel.project)
+    val tracker = LibraryLevelsTracker.getInstance(projectFixture.get())
 
     assertTrue(tracker.getLibraryLevels().isEmpty())
 
-    projectModel.project.workspaceModel.update {
+    projectFixture.get().workspaceModel.update {
       it addEntity LibraryEntity("MyLib", LibraryTableId.ProjectLibraryTableId, emptyList(), MySource)
 
       val deps = listOf(LibraryDependency(LibraryId("MyLib", LibraryTableId.ProjectLibraryTableId), false, DependencyScope.TEST))
@@ -89,14 +88,14 @@ class LibraryLevelsTrackerTest {
     assertEquals(LibraryTableId.ProjectLibraryTableId.level, tracker.getLibraryLevels().single())
     assertFalse(tracker.isNotUsed(LibraryTableId.ProjectLibraryTableId.level))
 
-    projectModel.project.workspaceModel.update {
+    projectFixture.get().workspaceModel.update {
       it.removeEntity(it.resolve(ModuleId("MyModule1"))!!)
     }
 
     assertEquals(LibraryTableId.ProjectLibraryTableId.level, tracker.getLibraryLevels().single())
     assertFalse(tracker.isNotUsed(LibraryTableId.ProjectLibraryTableId.level))
 
-    projectModel.project.workspaceModel.update {
+    projectFixture.get().workspaceModel.update {
       it.removeEntity(it.resolve(ModuleId("MyModule2"))!!)
     }
 

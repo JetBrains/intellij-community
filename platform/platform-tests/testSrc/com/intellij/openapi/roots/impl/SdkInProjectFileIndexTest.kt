@@ -20,14 +20,21 @@ import com.intellij.platform.testFramework.assertion.collectionAssertion.Collect
 import com.intellij.platform.testFramework.assertion.collectionAssertion.CollectionAssertions.assertEqualsUnordered
 import com.intellij.platform.workspace.jps.entities.ImportedProjectSdkEntity
 import com.intellij.platform.workspace.jps.entities.SdkId
+import com.intellij.testFramework.addSdk
+import com.intellij.testFramework.createModule
+import com.intellij.testFramework.createSdk
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.modifySdk
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.removeModule
 import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import java.nio.file.Path
 import kotlin.test.assertEquals
 
 @TestApplication
@@ -36,23 +43,22 @@ class SdkInProjectFileIndexTest {
 
   private val unreferencedProjectSdkScope = IN_LIBRARY
 
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
-  @JvmField
-  @RegisterExtension
-  val baseSdkDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val baseSdkDirFixture = vfsDeletedTempPathFixture()
+  private val baseSdkDir: Path get() = baseSdkDirFixture.get()
 
   private val fileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(projectFixture.get())
 
   private lateinit var module: Module
   private lateinit var sdkRoot: VirtualFile
   
   @BeforeEach
   fun setUp() {
-    module = projectModel.createModule()
+    module = projectFixture.get().createModule()
     sdkRoot = baseSdkDir.newVirtualDirectory("sdk")
   }
 
@@ -60,7 +66,7 @@ class SdkInProjectFileIndexTest {
   fun `sdk roots`() {
     val sdkSourcesRoot = baseSdkDir.newVirtualDirectory("sdk-sources")
     val sdkDocRoot = baseSdkDir.newVirtualDirectory("sdk-docs")
-    val sdk = projectModel.addSdk {
+    val sdk = projectFixture.get().addSdk(disposable = disposableFixture.get()) {
       it.addRoot(sdkRoot, OrderRootType.CLASSES)
       it.addRoot(sdkSourcesRoot, OrderRootType.SOURCES)
       it.addRoot(sdkDocRoot, OrderRootType.DOCUMENTATION)
@@ -78,13 +84,13 @@ class SdkInProjectFileIndexTest {
 
   @Test
   fun `two sdk with same root`() {
-    val sdk1 = projectModel.addSdk("sdk1") {
+    val sdk1 = projectFixture.get().addSdk("sdk1", disposableFixture.get()) {
       it.addRoot(sdkRoot, OrderRootType.CLASSES)
     }
-    val sdk2 = projectModel.addSdk("sdk2") {
+    val sdk2 = projectFixture.get().addSdk("sdk2", disposableFixture.get()) {
       it.addRoot(sdkRoot, OrderRootType.CLASSES)
     }
-    val module2 = projectModel.createModule("module2")
+    val module2 = projectFixture.get().createModule("module2")
     ModuleRootModificationUtil.setModuleSdk(module, sdk1)
     assertEquals("sdk1", fileIndex.findContainingSdks(sdkRoot).single().name)
     ModuleRootModificationUtil.setModuleSdk(module2, sdk2)
@@ -93,7 +99,7 @@ class SdkInProjectFileIndexTest {
 
   @Test
   fun `add and remove dependency on module SDK`() {
-    val sdk = projectModel.addSdk {
+    val sdk = projectFixture.get().addSdk(disposable = disposableFixture.get()) {
       it.addRoot(sdkRoot, OrderRootType.CLASSES)
     }
     fileIndex.assertScope(sdkRoot, NOT_IN_PROJECT)
@@ -107,11 +113,11 @@ class SdkInProjectFileIndexTest {
   
   @Test
   fun `add and remove dependency on project SDK`() {
-    val sdk = projectModel.addSdk {
+    val sdk = projectFixture.get().addSdk(disposable = disposableFixture.get()) {
       it.addRoot(sdkRoot, OrderRootType.CLASSES)
     }
-    val sdk2 = projectModel.addSdk("sdk2") {
-      it.addRoot(projectModel.baseProjectDir.newVirtualDirectory("sdk2"), OrderRootType.CLASSES)
+    val sdk2 = projectFixture.get().addSdk("sdk2", disposableFixture.get()) {
+      it.addRoot(projectDirFixture.get().newVirtualDirectory("sdk2"), OrderRootType.CLASSES)
     }
     setProjectSdk(sdk)
     ModuleRootModificationUtil.setModuleSdk(module, sdk2)
@@ -120,13 +126,13 @@ class SdkInProjectFileIndexTest {
     ModuleRootModificationUtil.setSdkInherited(module)
     fileIndex.assertScope(sdkRoot, IN_LIBRARY)
 
-    ModuleRootModificationUtil.setModuleSdk(module, projectModel.addSdk("different"))
+    ModuleRootModificationUtil.setModuleSdk(module, projectFixture.get().addSdk("different", disposableFixture.get()))
     fileIndex.assertScope(sdkRoot, unreferencedProjectSdkScope)
   }
 
   @Test
   fun `add and remove SDK referenced from module`() {
-    val sdk = projectModel.createSdk("unresolved") {
+    val sdk = projectFixture.get().createSdk("unresolved") {
       it.addRoot(sdkRoot, OrderRootType.CLASSES)
     }
     ModuleRootModificationUtil.modifyModel(module) {
@@ -138,9 +144,9 @@ class SdkInProjectFileIndexTest {
 
   @Test
   fun `an overridden imported SDK contributes roots only when a module uses it`() {
-    val imported = projectModel.addSdk("imported") { it.addRoot(sdkRoot, OrderRootType.CLASSES) }
-    val explicit = projectModel.addSdk("explicit")
-    val project = projectModel.project
+    val imported = projectFixture.get().addSdk("imported", disposableFixture.get()) { it.addRoot(sdkRoot, OrderRootType.CLASSES) }
+    val explicit = projectFixture.get().addSdk("explicit", disposableFixture.get())
+    val project = projectFixture.get()
     runWriteActionAndWait {
       project.workspaceModel.updateProjectModel("Import project SDK") {
         it.addEntity(ImportedProjectSdkEntity(SdkId(imported.name, imported.sdkType.name), NonPersistentEntitySource))
@@ -154,7 +160,7 @@ class SdkInProjectFileIndexTest {
     fileIndex.assertScope(sdkRoot, IN_LIBRARY)
     ModuleRootModificationUtil.setSdkInherited(module)
     fileIndex.assertScope(sdkRoot, NOT_IN_PROJECT)
-    projectModel.modifySdk(imported) { it.name = "renamed" }
+    projectFixture.get().modifySdk(imported) { it.name = "renamed" }
     assertEquals(explicit, ProjectRootManager.getInstance(project).projectSdk)
     clearProjectSdk()
     assertEquals(imported, ProjectRootManager.getInstance(project).projectSdk)
@@ -163,9 +169,9 @@ class SdkInProjectFileIndexTest {
 
   @Test
   fun `a rename updates a project SDK reference that stores another SDK type`() {
-    val explicit = projectModel.addSdk("explicit")
-    val imported = projectModel.addSdk("imported")
-    val project = projectModel.project
+    val explicit = projectFixture.get().addSdk("explicit", disposableFixture.get())
+    val imported = projectFixture.get().addSdk("imported", disposableFixture.get())
+    val project = projectFixture.get()
     val manager = ProjectRootManager.getInstance(project)
     runWriteActionAndWait {
       manager.setProjectSdkName(explicit.name, "JavaSDK")
@@ -175,8 +181,8 @@ class SdkInProjectFileIndexTest {
     }
     assertEquals(explicit, manager.projectSdk)
 
-    projectModel.modifySdk(explicit) { it.name = "renamed explicit" }
-    projectModel.modifySdk(imported) { it.name = "renamed imported" }
+    projectFixture.get().modifySdk(explicit) { it.name = "renamed explicit" }
+    projectFixture.get().modifySdk(imported) { it.name = "renamed imported" }
 
     assertEquals(explicit, manager.projectSdk)
     clearProjectSdk()
@@ -185,11 +191,11 @@ class SdkInProjectFileIndexTest {
 
   @Test
   fun `change project SDK`() {
-    val sdk1 = projectModel.addSdk("sdk1") {
+    val sdk1 = projectFixture.get().addSdk("sdk1", disposableFixture.get()) {
       it.addRoot(sdkRoot, OrderRootType.CLASSES)
     }
     val sdk2Root = baseSdkDir.newVirtualDirectory("sdk2")
-    val sdk2 = projectModel.addSdk("sdk2") {
+    val sdk2 = projectFixture.get().addSdk("sdk2", disposableFixture.get()) {
       it.addRoot(sdk2Root, OrderRootType.CLASSES)
     }
 
@@ -205,16 +211,16 @@ class SdkInProjectFileIndexTest {
 
   @Test
   fun `add and remove project SDK inherited in module`() {
-    val module2 = projectModel.createModule("module2")
-    val sdk2 = projectModel.createSdk("sdk2")
-    WriteAction.runAndWait<RuntimeException> { ProjectJdkTable.getInstance().addJdk(sdk2, projectModel.disposableRule.disposable) }
+    val module2 = projectFixture.get().createModule("module2")
+    val sdk2 = projectFixture.get().createSdk("sdk2")
+    WriteAction.runAndWait<RuntimeException> { ProjectJdkTable.getInstance().addJdk(sdk2, disposableFixture.get()) }
     ModuleRootModificationUtil.setModuleSdk(module2, sdk2)
     
-    val sdk = projectModel.createSdk("unresolved") {
+    val sdk = projectFixture.get().createSdk("unresolved") {
       it.addRoot(sdkRoot, OrderRootType.CLASSES)
     }
     runWriteActionAndWait { 
-      ProjectRootManager.getInstance(projectModel.project).setProjectSdkName(sdk.name, sdk.sdkType.name)
+      ProjectRootManager.getInstance(projectFixture.get()).setProjectSdkName(sdk.name, sdk.sdkType.name)
     }
     ModuleRootModificationUtil.setSdkInherited(module)
     doTestSdkAddingAndRemoving(sdk)
@@ -223,7 +229,7 @@ class SdkInProjectFileIndexTest {
   private fun doTestSdkAddingAndRemoving(sdk: Sdk) {
     fileIndex.assertScope(sdkRoot, NOT_IN_PROJECT)
 
-    projectModel.addSdk(sdk)
+    projectFixture.get().addSdk(sdk, disposableFixture.get())
     fileIndex.assertScope(sdkRoot, IN_LIBRARY)
 
     removeSdk(sdk)
@@ -232,14 +238,14 @@ class SdkInProjectFileIndexTest {
 
   @Test
   fun `add and remove root from module SDK`() {
-    val sdk = projectModel.addSdk()
+    val sdk = projectFixture.get().addSdk(disposable = disposableFixture.get())
     ModuleRootModificationUtil.setModuleSdk(module, sdk)
     doTestSdkModifications(sdk)
   }
 
   @Test
   fun `add and remove root from project SDK`() {
-    val sdk = projectModel.addSdk()
+    val sdk = projectFixture.get().addSdk(disposable = disposableFixture.get())
     setProjectSdk(sdk)
     ModuleRootModificationUtil.setSdkInherited(module)
     doTestSdkModifications(sdk)
@@ -253,25 +259,25 @@ class SdkInProjectFileIndexTest {
 
   private fun setProjectSdk(sdk: Sdk) {
     runWriteActionAndWait {
-      ProjectRootManager.getInstance(projectModel.project).projectSdk = sdk
+      ProjectRootManager.getInstance(projectFixture.get()).projectSdk = sdk
     }
   }
 
   private fun clearProjectSdk() {
     runWriteActionAndWait {
-      ProjectRootManager.getInstance(projectModel.project).projectSdk = null
+      ProjectRootManager.getInstance(projectFixture.get()).projectSdk = null
     }
   }
 
   private fun doTestSdkModifications(sdk: Sdk) {
     fileIndex.assertScope(sdkRoot, NOT_IN_PROJECT)
 
-    projectModel.modifySdk(sdk) {
+    projectFixture.get().modifySdk(sdk) {
       it.addRoot(sdkRoot, OrderRootType.CLASSES)
     }
     fileIndex.assertScope(sdkRoot, IN_LIBRARY)
 
-    projectModel.modifySdk(sdk) {
+    projectFixture.get().modifySdk(sdk) {
       it.removeRoot(sdkRoot, OrderRootType.CLASSES)
     }
     fileIndex.assertScope(sdkRoot, NOT_IN_PROJECT)
@@ -279,11 +285,11 @@ class SdkInProjectFileIndexTest {
 
   @Test
   fun `project SDK in project without modules`() {
-    val sdk = projectModel.addSdk {
+    val sdk = projectFixture.get().addSdk(disposable = disposableFixture.get()) {
       it.addRoot(sdkRoot, OrderRootType.CLASSES)
     }
     val sdk2Root = baseSdkDir.newVirtualDirectory("sdk2")
-    val sdk2 = projectModel.addSdk("sdk2") {
+    val sdk2 = projectFixture.get().addSdk("sdk2", disposableFixture.get()) {
       it.addRoot(sdk2Root, OrderRootType.CLASSES)
     }
 
@@ -298,7 +304,7 @@ class SdkInProjectFileIndexTest {
     fileIndex.assertScope(sdkRoot, unreferencedProjectSdkScope)
     fileIndex.assertScope(sdk2Root, IN_LIBRARY)
 
-    projectModel.removeModule(module)
+    projectFixture.get().removeModule(module)
 
     fileIndex.assertScope(sdkRoot, IN_LIBRARY)
     fileIndex.assertScope(sdk2Root, NOT_IN_PROJECT)

@@ -16,8 +16,10 @@ import com.intellij.platform.workspace.jps.entities.ContentRootEntity
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.indexing.roots.IndexableEntityProviderMethods
 import com.intellij.util.indexing.roots.IndexableFilesIterator
@@ -32,7 +34,6 @@ import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import kotlin.io.path.createDirectory
 import kotlin.io.path.pathString
@@ -41,16 +42,16 @@ import kotlin.io.path.writeText
 @TestApplication
 internal class IndexableFilesNoCacheAvoidingTest {
 
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
-  @JvmField
-  @RegisterExtension
-  val tempDir = TempDirectoryExtension()
+  private val tempDirFixture = vfsDeletedTempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
 
-  private val disposable: Disposable get() = projectModel.disposableRule.disposable
+  private val disposable: Disposable get() = disposableFixture.get()
 
-  private val project get() = projectModel.project
+  private val project get() = projectFixture.get()
   private val workspaceFileIndex get() = WorkspaceFileIndex.getInstance(project)
   private val workspaceModel get() = project.workspaceModel
   private val vfuManager get() = workspaceModel.getVirtualFileUrlManager()
@@ -86,7 +87,7 @@ internal class IndexableFilesNoCacheAvoidingTest {
   fun setUp(): Unit = runBlocking {
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(NonIndexableKindFileSetTestContributor(), disposable)
 
-    val nonIndexableRootPath = tempDir.newDirectoryPath("non-indexable-root")
+    val nonIndexableRootPath = tempDir.createDirectory("non-indexable-root")
     nonIndexableRootPath.resolve("non-indexable.txt").writeText("non-indexable")
 
     val indexableRootOnePath = nonIndexableRootPath.resolve("indexable-one").createDirectory()

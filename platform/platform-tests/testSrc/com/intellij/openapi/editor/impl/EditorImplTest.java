@@ -50,7 +50,6 @@ import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.TestLoggerFactory;
 import com.intellij.testFramework.TestLoggerKt;
-import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.testFramework.fixtures.EditorMouseFixture;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -108,6 +107,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestApplication
@@ -1728,7 +1728,11 @@ public class EditorImplTest {
 
   @SuppressWarnings("SameParameterValue")
   private static <T extends Throwable> void assertErrorLoggedAndRethrown(Class<T> clazz, ThrowableRunnable<?> runnable) {
-    UsefulTestCase.assertThrows(clazz, () -> assertErrorLogged(clazz, runnable));
+    Throwable thrown = assertThrows(Throwable.class, () -> assertErrorLogged(clazz, runnable));
+    while (thrown instanceof TestLoggerFactory.TestLoggerAssertionError && thrown.getCause() != null) {
+      thrown = thrown.getCause();
+    }
+    assertInstanceOf(clazz, thrown);
   }
 
   @SuppressWarnings("SameParameterValue")

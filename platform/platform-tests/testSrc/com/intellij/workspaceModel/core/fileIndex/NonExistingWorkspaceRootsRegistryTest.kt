@@ -14,16 +14,20 @@ import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.storage.impl.url.VirtualFileUrlManagerImpl
+import com.intellij.testFramework.addProjectLevelLibrary
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.util.io.directoryContent
 import com.intellij.util.io.generate
 import com.intellij.workspaceModel.core.fileIndex.impl.ModuleContentOrSourceRootData
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexEx
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexImpl
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -31,25 +35,24 @@ import kotlin.test.assertTrue
 
 @TestApplication
 class NonExistingWorkspaceRootsRegistryTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
-  private val fileIndex get() = WorkspaceFileIndex.getInstance(projectModel.project)
+  private val fileIndex get() = WorkspaceFileIndex.getInstance(projectFixture.get())
   private val urlManager
-    get() = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager() as VirtualFileUrlManagerImpl
+    get() = WorkspaceModel.getInstance(projectFixture.get()).getVirtualFileUrlManager() as VirtualFileUrlManagerImpl
 
   @Test
   fun `the iterator returns only missing file set roots with their data`(): Unit = timeoutRunBlocking {
-    val module = projectModel.createModule()
-    val parent = projectModel.baseProjectDir.newVirtualDirectory("parent")
+    val module = projectFixture.get().createModule()
+    val parent = projectDirFixture.get().newVirtualDirectory("parent")
     val missingRootUrl = "${parent.url}/missing"
     ModuleRootModificationUtil.updateModel(module) {
       it.addContentEntry(parent).addExcludeFolder("${parent.url}/excluded")
       it.addContentEntry(missingRootUrl)
     }
 
-    val index = WorkspaceFileIndexEx.getInstance(projectModel.project)
+    val index = WorkspaceFileIndexEx.getInstance(projectFixture.get())
     readAction {
       val fileSets = buildList {
         index.iterateNonExistingFilesets { url, fileSet ->
@@ -68,9 +71,9 @@ class NonExistingWorkspaceRootsRegistryTest {
 
   @Test
   fun `unrelated VFS events do not create URL nodes`(): Unit = timeoutRunBlocking {
-    val parent = projectModel.baseProjectDir.newVirtualDirectory("parent")
-    val destination = projectModel.baseProjectDir.newVirtualDirectory("destination")
-    val file = projectModel.baseProjectDir.newVirtualFile("parent/file.txt")
+    val parent = projectDirFixture.get().newVirtualDirectory("parent")
+    val destination = projectDirFixture.get().newVirtualDirectory("destination")
+    val file = projectDirFixture.get().newVirtualFile("parent/file.txt")
 
     readAction {
       fileIndex.isInWorkspace(parent)
@@ -105,8 +108,8 @@ class NonExistingWorkspaceRootsRegistryTest {
 
   @Test
   fun `creating an ancestor activates a missing content root`(): Unit = timeoutRunBlocking {
-    val module = projectModel.createModule()
-    val parent = projectModel.baseProjectDir.newVirtualDirectory("parent")
+    val module = projectFixture.get().createModule()
+    val parent = projectDirFixture.get().newVirtualDirectory("parent")
     val ancestorUrl = "${parent.url}/missing"
     val rootUrl = "$ancestorUrl/content"
     ModuleRootModificationUtil.updateModel(module) { it.addContentEntry(rootUrl) }
@@ -134,9 +137,9 @@ class NonExistingWorkspaceRootsRegistryTest {
 
   @Test
   fun `new JARs under an unknown descendant update a recursive library`(): Unit = timeoutRunBlocking {
-    val module = projectModel.createModule()
-    val parent = projectModel.baseProjectDir.newVirtualDirectory("library")
-    val library = projectModel.addProjectLevelLibrary("library") {
+    val module = projectFixture.get().createModule()
+    val parent = projectDirFixture.get().newVirtualDirectory("library")
+    val library = projectFixture.get().addProjectLevelLibrary("library") {
       it.addJarDirectory(parent, true, OrderRootType.CLASSES)
     }
     ModuleRootModificationUtil.addDependency(module, library)
@@ -158,7 +161,7 @@ class NonExistingWorkspaceRootsRegistryTest {
     readAction {
       val jar = assertNotNull(parent.findFileByRelativePath("nested/deeper/library.jar"))
       val jarRoot = assertNotNull(JarFileSystem.getInstance().getJarRootForLocalFile(jar))
-      assertTrue(ProjectFileIndex.getInstance(projectModel.project).isInLibraryClasses(jarRoot))
+      assertTrue(ProjectFileIndex.getInstance(projectFixture.get()).isInLibraryClasses(jarRoot))
       assertTrue(fileIndex.isInWorkspace(assertNotNull(jarRoot.findChild("file.txt"))))
     }
   }

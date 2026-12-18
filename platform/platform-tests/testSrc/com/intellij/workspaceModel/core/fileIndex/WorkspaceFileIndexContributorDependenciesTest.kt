@@ -8,9 +8,12 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.toVirtualFileUrl
 import com.intellij.platform.workspace.storage.EntityStorage
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.util.containers.sequenceOfNotNull
 import com.intellij.util.indexing.testEntities.ChildTestEntity
 import com.intellij.util.indexing.testEntities.ChildTestEntityBuilder
@@ -25,7 +28,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNull
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 
@@ -36,9 +38,8 @@ import kotlin.test.assertEquals
 @TestApplication
 class WorkspaceFileIndexContributorDependenciesTest {
 
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   private val childWorkspaceFileIndexContributor = ChildWorkspaceFileIndexContributor()
   private val parentWorkspaceFileIndexContributor = ParentWorkspaceFileIndexContributor()
@@ -53,12 +54,12 @@ class WorkspaceFileIndexContributorDependenciesTest {
   fun setUp() {
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(childWorkspaceFileIndexContributor, disposable)
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(parentWorkspaceFileIndexContributor, disposable)
-    customContentFileSetRoot = projectModel.baseProjectDir.newVirtualDirectory("root")
-    module = projectModel.createModule()
+    customContentFileSetRoot = projectDirFixture.get().newVirtualDirectory("root")
+    module = projectFixture.get().createModule()
     // initialize index before the test
-    runBlocking { readAction { WorkspaceFileIndex.getInstance(projectModel.project).isInWorkspace(customContentFileSetRoot) } }
+    runBlocking { readAction { WorkspaceFileIndex.getInstance(projectFixture.get()).isInWorkspace(customContentFileSetRoot) } }
     // initialize model
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(projectFixture.get())
     val parent = ParentTestEntity("parent property",
                                   customContentFileSetRoot.toVirtualFileUrl(model.getVirtualFileUrlManager()),
                                   NonPersistentEntitySource)
@@ -74,7 +75,7 @@ class WorkspaceFileIndexContributorDependenciesTest {
 
   @Test
   fun `child contributor should be called after parent update`() = runBlocking {
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(projectFixture.get())
     val parentEntity = model.currentSnapshot.entities(ParentTestEntity::class.java).single()
 
     model.update("Update parent") {
@@ -91,7 +92,7 @@ class WorkspaceFileIndexContributorDependenciesTest {
 
   @Test
   fun `parent contributor should be called after child update`() = runBlocking {
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(projectFixture.get())
     val childEntity = model.currentSnapshot.entities(ChildTestEntity::class.java).single()
 
     model.update("Update child") {
@@ -107,7 +108,7 @@ class WorkspaceFileIndexContributorDependenciesTest {
 
   @Test
   fun `child contributor should be called after its relative update`() = runBlocking {
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(projectFixture.get())
     val siblingEntity = model.currentSnapshot.entities(SiblingEntity::class.java).single()
 
     model.update("Update sibling") {
@@ -123,7 +124,7 @@ class WorkspaceFileIndexContributorDependenciesTest {
 
   @Test
   fun `child contributor should be called after its relative removed`() = runBlocking {
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(projectFixture.get())
     val siblingEntity = model.currentSnapshot.entities(SiblingEntity::class.java).single()
 
     childWorkspaceFileIndexContributor.numberOfCalls.set(0)
@@ -139,7 +140,7 @@ class WorkspaceFileIndexContributorDependenciesTest {
 
   @Test
   fun `child contributor should be called after its relative added`() = runBlocking {
-    val model = WorkspaceModel.getInstance(projectModel.project)
+    val model = WorkspaceModel.getInstance(projectFixture.get())
 
     val newParentEntity = ParentTestEntity("new parent property",
                                            customContentFileSetRoot.toVirtualFileUrl(model.getVirtualFileUrlManager()),

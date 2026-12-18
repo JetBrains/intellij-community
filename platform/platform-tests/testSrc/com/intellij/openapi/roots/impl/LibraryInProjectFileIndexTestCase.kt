@@ -16,32 +16,35 @@ import com.intellij.openapi.roots.impl.libraries.LibraryEx
 import com.intellij.openapi.roots.libraries.LibraryTable
 import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.modifyLibrary
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.util.io.directoryContent
 import com.intellij.util.io.generate
 import com.intellij.util.io.generateInVirtualTempDir
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import java.nio.file.Path
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 @TestApplication
 @RunInEdt(writeIntent = true)
 abstract class LibraryInProjectFileIndexTestCase {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  protected val projectDirFixture = vfsDeletedTempPathFixture()
+  protected val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  protected val disposableFixture = disposableFixture()
 
-  @RegisterExtension
-  @JvmField
-  val baseLibraryDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val baseLibraryDirFixture = vfsDeletedTempPathFixture()
+  private val baseLibraryDir: Path get() = baseLibraryDirFixture.get()
 
   protected abstract val libraryTable: LibraryTable?
   protected abstract fun createLibrary(name: String = "lib", setup: (LibraryEx.ModifiableModelEx) -> Unit = {}): LibraryEx
@@ -54,11 +57,11 @@ abstract class LibraryInProjectFileIndexTestCase {
   lateinit var module: Module
 
   private val fileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(projectFixture.get())
 
   @BeforeEach
   internal fun setUp() {
-    module = projectModel.createModule()
+    module = projectFixture.get().createModule()
     root = baseLibraryDir.newVirtualDirectory("lib")
   }
 
@@ -137,12 +140,12 @@ abstract class LibraryInProjectFileIndexTestCase {
     addDependency(library)
     fileIndex.assertScope(root, NOT_IN_PROJECT)
 
-    projectModel.modifyLibrary(library) {
+    projectFixture.get().modifyLibrary(library) {
       it.addRoot(root, OrderRootType.CLASSES)
     }
     fileIndex.assertScope(root, IN_LIBRARY)
 
-    projectModel.modifyLibrary(library) {
+    projectFixture.get().modifyLibrary(library) {
       it.removeRoot(root.url, OrderRootType.CLASSES)
     }
     fileIndex.assertScope(root, NOT_IN_PROJECT)
@@ -157,12 +160,12 @@ abstract class LibraryInProjectFileIndexTestCase {
     addDependency(library)
     fileIndex.assertScope(excludedRoot, IN_LIBRARY)
 
-    projectModel.modifyLibrary(library) {
+    projectFixture.get().modifyLibrary(library) {
       it.addExcludedRoot(excludedRoot.url)
     }
     fileIndex.assertScope(excludedRoot, EXCLUDED)
 
-    projectModel.modifyLibrary(library) {
+    projectFixture.get().modifyLibrary(library) {
       it.removeExcludedRoot(excludedRoot.url)
     }
     fileIndex.assertScope(excludedRoot, IN_LIBRARY)
@@ -183,20 +186,20 @@ abstract class LibraryInProjectFileIndexTestCase {
     fileIndex.assertScope(jarFile, NOT_IN_PROJECT)
     fileIndex.assertScope(jarInSubDir, NOT_IN_PROJECT)
 
-    projectModel.modifyLibrary(library) {
+    projectFixture.get().modifyLibrary(library) {
       it.addJarDirectory(rootDir, false, OrderRootType.CLASSES)
     }
     fileIndex.assertScope(jarFile, IN_LIBRARY)
     fileIndex.assertScope(jarInSubDir, NOT_IN_PROJECT)
 
-    projectModel.modifyLibrary(library) {
+    projectFixture.get().modifyLibrary(library) {
       it.removeRoot(rootDir.url, OrderRootType.CLASSES)
       it.addJarDirectory(rootDir, true, OrderRootType.CLASSES)
     }
     fileIndex.assertScope(jarFile, IN_LIBRARY)
     fileIndex.assertScope(jarInSubDir, IN_LIBRARY)
 
-    projectModel.modifyLibrary(library) {
+    projectFixture.get().modifyLibrary(library) {
       it.removeRoot(rootDir.url, OrderRootType.CLASSES)
     }
     fileIndex.assertScope(jarFile, NOT_IN_PROJECT)
@@ -205,7 +208,7 @@ abstract class LibraryInProjectFileIndexTestCase {
 
   @Test
   fun `add and remove file under JAR directory root`() {
-    val recLibDir = projectModel.baseProjectDir.newVirtualDirectory("recursiveLib")
+    val recLibDir = projectDirFixture.get().newVirtualDirectory("recursiveLib")
 
     val library = createLibrary {
       it.addJarDirectory(root, false, OrderRootType.CLASSES)

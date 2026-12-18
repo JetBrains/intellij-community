@@ -10,9 +10,13 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.toVirtualFileUrl
 import com.intellij.platform.workspace.storage.EntityStorage
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.indexing.testEntities.IndexingTestEntity
 import com.intellij.workspaceModel.core.fileIndex.impl.ModuleRelatedRootData
@@ -25,34 +29,33 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import java.nio.file.Path
 
 @TestApplication
 class CustomContentFileSetTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
-  @JvmField
-  @RegisterExtension
-  val baseNonProjectDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val baseNonProjectDirFixture = vfsDeletedTempPathFixture()
+  private val baseNonProjectDir: Path get() = baseNonProjectDirFixture.get()
 
   private val fileIndex
-    get() = WorkspaceFileIndex.getInstance(projectModel.project)
+    get() = WorkspaceFileIndex.getInstance(projectFixture.get())
 
   private val projectFileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(projectFixture.get())
 
   private val disposable: Disposable
-    get() = projectModel.disposableRule.disposable
+    get() = disposableFixture.get()
 
   private lateinit var customContentFileSetRoot: VirtualFile
   private lateinit var module: Module
 
   @BeforeEach
   fun setUp() {
-    customContentFileSetRoot = projectModel.baseProjectDir.newVirtualDirectory("root")
-    module = projectModel.createModule()
+    customContentFileSetRoot = projectDirFixture.get().newVirtualDirectory("root")
+    module = projectFixture.get().createModule()
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(CustomContentFileSetContributor(module), disposable)
   }
 
@@ -62,11 +65,11 @@ class CustomContentFileSetTest {
     val root = file.parent
     readAction {
       assertFalse(fileIndex.isInContent(root))
-      assertIteratedContent(projectModel.project, mustNotContain = listOf(root, file))
+      assertIteratedContent(projectFixture.get(), mustNotContain = listOf(root, file))
     }
 
-    WorkspaceModel.getInstance(projectModel.project).update {
-      val url = root.toVirtualFileUrl(WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager())
+    WorkspaceModel.getInstance(projectFixture.get()).update {
+      val url = root.toVirtualFileUrl(WorkspaceModel.getInstance(projectFixture.get()).getVirtualFileUrlManager())
       it.addEntity(IndexingTestEntity(listOf(url), emptyList(), NonPersistentEntitySource))
     }
 
@@ -75,10 +78,10 @@ class CustomContentFileSetTest {
       assertEquals(module, projectFileIndex.getModuleForFile(file))
       assertTrue(module.moduleContentScope.contains(file))
       assertFalse(module.moduleScope.contains(file))
-      assertIteratedContent(projectModel.project, mustContain = listOf(root, file))
+      assertIteratedContent(projectFixture.get(), mustContain = listOf(root, file))
     }
 
-    WorkspaceModel.getInstance(projectModel.project).update {
+    WorkspaceModel.getInstance(projectFixture.get()).update {
       it.removeEntity(it.entities(IndexingTestEntity::class.java).single())
     }
 
@@ -86,7 +89,7 @@ class CustomContentFileSetTest {
       assertFalse(fileIndex.isInContent(root))
       assertNull(projectFileIndex.getModuleForFile(file))
       assertFalse(module.moduleContentScope.contains(file))
-      assertIteratedContent(projectModel.project, mustNotContain = listOf(root, file))
+      assertIteratedContent(projectFixture.get(), mustNotContain = listOf(root, file))
     }
   }
   

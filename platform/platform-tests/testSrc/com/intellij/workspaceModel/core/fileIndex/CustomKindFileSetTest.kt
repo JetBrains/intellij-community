@@ -10,10 +10,13 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.toVirtualFileUrl
 import com.intellij.platform.workspace.storage.EntityStorage
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.indexing.testEntities.IndexingTestEntity
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexImpl
@@ -26,23 +29,21 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import java.nio.file.Path
 
 @TestApplication
 class CustomKindFileSetTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
-  @JvmField
-  @RegisterExtension
-  val baseNonProjectDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val baseNonProjectDirFixture = vfsDeletedTempPathFixture()
+  private val baseNonProjectDir: Path get() = baseNonProjectDirFixture.get()
 
   private val fileIndex
-    get() = WorkspaceFileIndex.getInstance(projectModel.project)
+    get() = WorkspaceFileIndex.getInstance(projectFixture.get())
 
   private val projectFileIndex
-    get() = ProjectFileIndex.getInstance(projectModel.project)
+    get() = ProjectFileIndex.getInstance(projectFixture.get())
 
   @TestDisposable
   private lateinit var disposable: Disposable
@@ -52,7 +53,7 @@ class CustomKindFileSetTest {
   @BeforeEach
   fun setUp() {
     customContentFileSetRoot = baseNonProjectDir.newVirtualDirectory("root")
-    module = projectModel.createModule()
+    module = projectFixture.get().createModule()
     WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(CustomKindFileSetContributor(), disposable)
   }
 
@@ -63,10 +64,10 @@ class CustomKindFileSetTest {
     readAction {
       assertFalse(fileIndex.isInWorkspace(root))
       assertFalse(fileIndex.isInContent(root))
-      assertIteratedContent(projectModel.project, mustNotContain = listOf(root, file))
+      assertIteratedContent(projectFixture.get(), mustNotContain = listOf(root, file))
     }
 
-    val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+    val workspaceModel = WorkspaceModel.getInstance(projectFixture.get())
     workspaceModel.update {
       val url = root.toVirtualFileUrl(workspaceModel.getVirtualFileUrlManager())
       it.addEntity(IndexingTestEntity(listOf(url), emptyList(), NonPersistentEntitySource))
@@ -79,7 +80,7 @@ class CustomKindFileSetTest {
       assertFalse(projectFileIndex.isInProjectOrExcluded(file))
       assertFalse(module.moduleContentScope.contains(file))
       assertFalse(module.moduleScope.contains(file))
-      assertIteratedContent(projectModel.project, mustNotContain = listOf(root, file))
+      assertIteratedContent(projectFixture.get(), mustNotContain = listOf(root, file))
       val fileSet = fileIndex.findFileSet(file, true, true, true, true, true, true, true)
       assertNotNull(fileSet)
       assertEquals(WorkspaceFileKind.CUSTOM, fileSet!!.kind)
@@ -94,7 +95,7 @@ class CustomKindFileSetTest {
       assertFalse(fileIndex.isInContent(root))
       assertNull(projectFileIndex.getModuleForFile(file))
       assertFalse(module.moduleContentScope.contains(file))
-      assertIteratedContent(projectModel.project, mustNotContain = listOf(root, file))
+      assertIteratedContent(projectFixture.get(), mustNotContain = listOf(root, file))
     }
   }
 

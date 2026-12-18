@@ -28,7 +28,6 @@ import com.intellij.testFramework.MockFontLayoutService;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.RunAll;
 import com.intellij.testFramework.TestDataFile;
-import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.ExperimentalUI;
 import com.intellij.ui.Graphics2DDelegate;
@@ -299,7 +298,7 @@ public abstract class EditorPaintingTestCase {
     BufferedImage image = paintEditor(withGutter, null, null);
 
     File fileWithExpectedResult = getTestDataFile(getTestDataPath(), expectedResultFileName);
-    if (UsefulTestCase.OVERWRITE_TESTDATA) {
+    if (Boolean.getBoolean("idea.tests.overwrite.data")) {
       ImageIO.write(image, "png", fileWithExpectedResult);
       System.err.println("File " + fileWithExpectedResult.getPath() + " created.");
     }

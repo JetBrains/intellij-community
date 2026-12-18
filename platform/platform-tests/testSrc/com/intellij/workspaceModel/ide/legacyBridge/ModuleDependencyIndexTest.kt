@@ -15,25 +15,24 @@ import com.intellij.platform.workspace.jps.entities.ModuleId
 import com.intellij.platform.workspace.jps.entities.modifyLibraryEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.MySource
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.workspaceModel.ide.impl.GlobalWorkspaceModel
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @TestApplication
 class ModuleDependencyIndexTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   val index: ModuleDependencyIndex
-    get() = ModuleDependencyIndex.getInstance(projectModel.project)
+    get() = ModuleDependencyIndex.getInstance(projectFixture.get())
 
   @Test
   fun `test dependency is not presented`() = runBlocking {
@@ -44,7 +43,7 @@ class ModuleDependencyIndexTest {
 
   @Test
   fun `test dependency exists but library does not`() = runBlocking {
-    projectModel.project.workspaceModel.update {
+    projectFixture.get().workspaceModel.update {
       val deps = listOf(LibraryDependency(LibraryId("HeyLib", LibraryTableId.ProjectLibraryTableId), false, DependencyScope.TEST))
       it addEntity ModuleEntity("MyModule", deps, MySource)
     }
@@ -56,7 +55,7 @@ class ModuleDependencyIndexTest {
 
   @Test
   fun `test library exists but dependency does not`() = runBlocking {
-    projectModel.project.workspaceModel.update {
+    projectFixture.get().workspaceModel.update {
       it addEntity LibraryEntity("HeyLib", LibraryTableId.ProjectLibraryTableId, emptyList(), MySource)
     }
 
@@ -67,7 +66,7 @@ class ModuleDependencyIndexTest {
 
   @Test
   fun `test dependency on project library`() = runBlocking {
-    projectModel.project.workspaceModel.update {
+    projectFixture.get().workspaceModel.update {
       it addEntity LibraryEntity("HeyLib", LibraryTableId.ProjectLibraryTableId, emptyList(), MySource)
       val deps = listOf(LibraryDependency(LibraryId("HeyLib", LibraryTableId.ProjectLibraryTableId), false, DependencyScope.TEST))
       it addEntity ModuleEntity("MyModule", deps, MySource)
@@ -88,7 +87,7 @@ class ModuleDependencyIndexTest {
           it addEntity LibraryEntity("GlobalLib", LibraryTableId.GlobalLibraryTableId("application"), emptyList(), globalEntitySource)
         }
       }
-      projectModel.project.workspaceModel.update {
+      projectFixture.get().workspaceModel.update {
         val deps = listOf(LibraryDependency(LibraryId("GlobalLib", LibraryTableId.GlobalLibraryTableId("application")), false, DependencyScope.TEST))
         it addEntity ModuleEntity("MyModule", deps, MySource)
       }
@@ -99,7 +98,7 @@ class ModuleDependencyIndexTest {
     }
     finally {
       // Explicit clean up to avoid leaked global library
-      projectModel.project.workspaceModel.update {
+      projectFixture.get().workspaceModel.update {
         val globalLib = it.resolve(LibraryId("GlobalLib", LibraryTableId.GlobalLibraryTableId("application")))!!
         it.removeEntity(globalLib)
       }
@@ -108,7 +107,7 @@ class ModuleDependencyIndexTest {
 
   @Test
   fun `test dependency on module library`() = runBlocking {
-    projectModel.project.workspaceModel.update {
+    projectFixture.get().workspaceModel.update {
       it addEntity LibraryEntity("ModuleLib", LibraryTableId.ModuleLibraryTableId(ModuleId("MyModule")), emptyList(), MySource)
       val deps = listOf(LibraryDependency(LibraryId("ModuleLib", LibraryTableId.ModuleLibraryTableId(ModuleId("MyModule"))), false, DependencyScope.TEST))
       it addEntity ModuleEntity("MyModule", deps, MySource)
@@ -121,13 +120,13 @@ class ModuleDependencyIndexTest {
 
   @Test
   fun `test dependency on project library after rename`() = runBlocking {
-    projectModel.project.workspaceModel.update {
+    projectFixture.get().workspaceModel.update {
       it addEntity LibraryEntity("HeyLib", LibraryTableId.ProjectLibraryTableId, emptyList(), MySource)
       val deps = listOf(LibraryDependency(LibraryId("HeyLib", LibraryTableId.ProjectLibraryTableId), false, DependencyScope.TEST))
       it addEntity ModuleEntity("MyModule", deps, MySource)
     }
 
-    projectModel.project.workspaceModel.update {
+    projectFixture.get().workspaceModel.update {
       val resolved = it.resolve(LibraryId("HeyLib", LibraryTableId.ProjectLibraryTableId))!!
       it.modifyLibraryEntity(resolved) {
         this.name = "NewName"
@@ -136,7 +135,7 @@ class ModuleDependencyIndexTest {
 
     val presented = index.hasDependencyOn(LibraryId("NewName", LibraryTableId.ProjectLibraryTableId))
     assertTrue(presented)
-    val libDependency = projectModel.project.workspaceModel.currentSnapshot.resolve(ModuleId("MyModule"))!!.dependencies.single() as LibraryDependency
+    val libDependency = projectFixture.get().workspaceModel.currentSnapshot.resolve(ModuleId("MyModule"))!!.dependencies.single() as LibraryDependency
     assertEquals("NewName", libDependency.library.name)
   }
 
@@ -151,7 +150,7 @@ class ModuleDependencyIndexTest {
           it addEntity LibraryEntity("GlobalLib", LibraryTableId.GlobalLibraryTableId("application"), emptyList(), globalEntitySource)
         }
       }
-      projectModel.project.workspaceModel.update {
+      projectFixture.get().workspaceModel.update {
         val deps = listOf(LibraryDependency(LibraryId("GlobalLib", LibraryTableId.GlobalLibraryTableId("application")), false, DependencyScope.TEST))
         it addEntity ModuleEntity("MyModule", deps, MySource)
       }
@@ -167,7 +166,7 @@ class ModuleDependencyIndexTest {
 
       val presented = index.hasDependencyOn(LibraryId("NewGlobalName", LibraryTableId.GlobalLibraryTableId("application")))
       assertTrue(presented)
-      val libDependency = projectModel.project.workspaceModel.currentSnapshot.resolve(ModuleId("MyModule"))!!.dependencies.single() as LibraryDependency
+      val libDependency = projectFixture.get().workspaceModel.currentSnapshot.resolve(ModuleId("MyModule"))!!.dependencies.single() as LibraryDependency
       assertEquals("NewGlobalName", libDependency.library.name)
     }
     catch (e: RuntimeException) {
@@ -175,7 +174,7 @@ class ModuleDependencyIndexTest {
     }
     finally {
       // Explicit clean up to avoid leaked global library
-      projectModel.project.workspaceModel.update {
+      projectFixture.get().workspaceModel.update {
         val globalLib = it.resolve(LibraryId("NewGlobalName", LibraryTableId.GlobalLibraryTableId("application")))!!
         it.removeEntity(globalLib)
         val globalLib2 = it.resolve(LibraryId("GlobalLib", LibraryTableId.GlobalLibraryTableId("application")))!!
@@ -186,12 +185,12 @@ class ModuleDependencyIndexTest {
 
   @Test
   fun `events on adding and removing dependencies on modules`() = runBlocking {
-    projectModel.project.workspaceModel.update {
+    projectFixture.get().workspaceModel.update {
       it addEntity LibraryEntity("HeyLib", LibraryTableId.ProjectLibraryTableId, emptyList(), MySource)
     }
 
     val events1 = withDependencyListener {
-      projectModel.project.workspaceModel.update {
+      projectFixture.get().workspaceModel.update {
         val deps = listOf(LibraryDependency(LibraryId("HeyLib", LibraryTableId.ProjectLibraryTableId), false, DependencyScope.TEST))
         it addEntity ModuleEntity("MyModule2", deps, MySource)
       }

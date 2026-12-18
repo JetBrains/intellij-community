@@ -13,12 +13,12 @@ import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.storage.impl.url.toVirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.project.stateStore
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.useProjectAsync
 import com.intellij.workspaceModel.ide.ProjectRootEntity
 import com.intellij.workspaceModel.ide.registerProjectRoot
@@ -35,10 +35,12 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @TestApplication
 class ProjectRootEntityTest {
+  private val tempDirFixture = tempPathFixture()
+
   @Test
   fun `test project root entity is updated when file is renamed`(): Unit = runBlocking {
     val name = "new project"
-    val projectFile = TemporaryDirectory.generateTemporaryPath(name).createDirectories()
+    val projectFile = tempDirFixture.get().resolve(name).createDirectories()
     val renamedProjectFile = projectFile.resolveSibling("${projectFile.fileName}-renamed")
     val options = createTestOpenProjectOptions().copy(projectName = name)
 
@@ -57,7 +59,7 @@ class ProjectRootEntityTest {
   @Test
   fun `test project root entity exists when the project is open`(): Unit = runBlocking {
     val name = "project root entity on init"
-    val projectFile = TemporaryDirectory.generateTemporaryPath(name).createDirectories()
+    val projectFile = tempDirFixture.get().resolve(name).createDirectories()
     val options = createTestOpenProjectOptions().copy(projectName = name)
     ProjectUtil.openOrImportAsync(projectFile, options)!!.useProjectAsync { project ->
       // the project init registers the root, so the project view has it from its first update
@@ -70,7 +72,7 @@ class ProjectRootEntityTest {
   @Test
   fun `test project root entity exists when the project is reopened without a root directory`(): Unit = runBlocking {
     val name = "project root entity on reopen"
-    val projectFile = TemporaryDirectory.generateTemporaryPath(name).createDirectories()
+    val projectFile = tempDirFixture.get().resolve(name).createDirectories()
     val options = createTestOpenProjectOptions().copy(projectName = name)
     ProjectUtil.openOrImportAsync(projectFile, options)!!.useProjectAsync { project ->
       project.stateStore.save(forceSavingAllSettings = true)
@@ -86,7 +88,7 @@ class ProjectRootEntityTest {
   @Test
   fun `test correct root is added if it contains space symbol`(): Unit = runBlocking {
     val name = "new project"
-    val projectFile = TemporaryDirectory.generateTemporaryPath(name).createDirectories()
+    val projectFile = tempDirFixture.get().resolve(name).createDirectories()
     val options = createTestOpenProjectOptions().copy(projectName = name)
     ProjectUtil.openOrImportAsync(projectFile, options)!!.useProjectAsync { project ->
       ProjectRootsSynchronizer.doRegister(project) // background startup activities are not executed in unit tests on project open
@@ -98,7 +100,7 @@ class ProjectRootEntityTest {
   @Test
   fun `test new ProjectRootEntity is added to ProjectRootPersistentStateComponent by ProjectRootsSynchronizer`(): Unit = runBlocking {
     val name = "project root entity sync"
-    val projectFile = TemporaryDirectory.generateTemporaryPath(name).createDirectories()
+    val projectFile = tempDirFixture.get().resolve(name).createDirectories()
     val options = createTestOpenProjectOptions().copy(projectName = name)
 
     ProjectUtil.openOrImportAsync(projectFile, options)!!.useProjectAsync { project ->
@@ -120,7 +122,7 @@ class ProjectRootEntityTest {
   fun `test ProjectRootEntity is restored by ProjectRootsSynchronizer on reopen from ProjectRootPersistentStateComponent`(): Unit =
     runBlocking {
       val name = "project root entity restore"
-      val projectFile = TemporaryDirectory.generateTemporaryPath(name).createDirectories()
+      val projectFile = tempDirFixture.get().resolve(name).createDirectories()
       val additionalRoot = projectFile.resolve("additional root").createDirectories()
       val options = createTestOpenProjectOptions().copy(projectName = name)
 

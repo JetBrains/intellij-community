@@ -2,10 +2,10 @@
 package com.intellij.openapi.project
 
 import com.intellij.ide.impl.ProjectUtil
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.closeProjectAsync
 import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
@@ -14,11 +14,13 @@ import kotlin.io.path.createDirectories
 
 @TestApplication
 class ProjectCannotBeOpenedTwiceTest {
+  private val tempDirFixture = tempPathFixture()
+
   @Test
   fun `test the same project cannot be opened twice`() {
     runBlocking {
       val name = "project that is opened twice"
-      val projectFile = TemporaryDirectory.generateTemporaryPath(name)
+      val projectFile = tempDirFixture.get().resolve(name)
       projectFile.createDirectories()
       val options = createTestOpenProjectOptions().copy(projectName = name, projectRootDir = projectFile)
       val project1 = async {

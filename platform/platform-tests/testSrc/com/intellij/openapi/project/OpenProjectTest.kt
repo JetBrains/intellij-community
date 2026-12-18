@@ -23,11 +23,11 @@ import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.projectImport.ProjectAttachProcessor
 import com.intellij.projectImport.ProjectOpenProcessor
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.rules.checkDefaultProjectAsTemplate
 import com.intellij.testFramework.useProject
 import com.intellij.util.io.createDirectories
@@ -39,7 +39,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junitpioneer.jupiter.cartesian.ArgumentSets
 import org.junitpioneer.jupiter.cartesian.CartesianTest
 import java.nio.file.Path
@@ -241,9 +240,8 @@ internal class OpenProjectTest {
         .argumentsForNextParameter(AttachProcessors.entries)
   }
 
-  @JvmField
-  @RegisterExtension
-  val tempDir = TemporaryDirectoryExtension()
+  private val tempDirFixture = tempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
 
   @TestDisposable
   lateinit var disposable: Disposable
@@ -303,7 +301,7 @@ internal class OpenProjectTest {
     // Maybe not fully clear why it is performed as part of project opening and silently, but it is existing behaviour.
     attachProcessors.configureAttachProcessors(disposable)
 
-    val projectDir = tempDir.newPath("project")
+    val projectDir = tempDir.resolve("project")
     val projectFileToOpen = maker.makeProject(projectDir)
     checkOpenerIsApplicableToTargetPath(opener, projectFileToOpen)
 
@@ -322,7 +320,7 @@ internal class OpenProjectTest {
     // Maybe not fully clear why it is performed as part of project opening and silently, but it is existing behaviour.
     attachProcessors.configureAttachProcessors(disposable)
 
-    val projectDir = tempDir.newPath("project")
+    val projectDir = tempDir.resolve("project")
     maker.makeProject(projectDir)
     checkOpenerIsApplicableToTargetPath(opener, projectDir)
 
@@ -338,7 +336,7 @@ internal class OpenProjectTest {
     attachProcessors: AttachProcessors,
   ) = runBlocking(Dispatchers.Default) {
     attachProcessors.configureAttachProcessors(disposable)
-    val projectDir = tempDir.newPath("project")
+    val projectDir = tempDir.resolve("project")
     projectDir.createDirectories()
     openWithOpenerAndAssertProjectState(opener, projectDir, opener.defaultProjectTemplateShouldBeAppliedOverride ?: true) { project ->
       if (opener.mode == ModeFolderAsProject) {
@@ -351,7 +349,7 @@ internal class OpenProjectTest {
   @Test
   @Timeout(30)
   fun `openOrImport without options keeps open-or-create behavior for clean directory`(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
-    val projectDir = tempDir.newPath("project")
+    val projectDir = tempDir.resolve("project")
     projectDir.createDirectories()
 
     checkDefaultProjectAsTemplate { checkDefaultProjectAsTemplateTask ->
@@ -374,7 +372,7 @@ internal class OpenProjectTest {
   // Should the default project be used in this scenario or not is a question. Probably, not using the default project does not break
   // too many things. As the default project by itself is a difficult concept for comprehension, I prefer that we use it as few as possible.
   fun `openOrImport with explicit empty task keeps open-or-create behavior for clean directory`(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
-    val projectDir = tempDir.newPath("project")
+    val projectDir = tempDir.resolve("project")
     projectDir.createDirectories()
 
     checkDefaultProjectAsTemplate { checkDefaultProjectAsTemplateTask ->
@@ -396,7 +394,7 @@ internal class OpenProjectTest {
     attachProcessors: AttachProcessors,
   ) = runBlocking(Dispatchers.Default) {
     attachProcessors.configureAttachProcessors(disposable)
-    val projectDir = tempDir.newPath("project")
+    val projectDir = tempDir.resolve("project")
     val subProjectDir = projectDir.resolve("subproject")
     subProjectDir.resolve(".idea").createDirectories()
     projectDir.resolve(".idea").createDirectories()
@@ -439,7 +437,7 @@ internal class OpenProjectTest {
       "Ignore ModeFolderAsProject/ModeFolderAsFolder, because we are checking open of regular files here, not folders",
     )
 
-    val projectDir = tempDir.newPath("project/project")
+    val projectDir = tempDir.resolve("project/project")
     projectDir.resolve(".idea").createDirectories()
     val javaFileNextToDotIdea = projectDir.resolve("MyClassInProjectDir.java")
     javaFileNextToDotIdea.writeText("public class MyClassInProjectDir {}")
@@ -471,7 +469,7 @@ internal class OpenProjectTest {
     opener: Opener,
     attachProcessors: AttachProcessors,
   ) = runBlocking(Dispatchers.Default) {
-    val projectDir = tempDir.newPath("project")
+    val projectDir = tempDir.resolve("project")
     projectDir.resolve(".idea").createDirectories()
 
     attachProcessors.configureAttachProcessors(disposable)
@@ -486,7 +484,7 @@ internal class OpenProjectTest {
   @Test
   @Timeout(30)
   fun `a project open interceptor that answers null lets the platform open the project`(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
-    val projectDir = tempDir.newPath("project")
+    val projectDir = tempDir.resolve("project")
     projectDir.createDirectories()
     val seen = ArrayList<Path>()
     val silent = object : ProjectOpenInterceptor {
@@ -508,7 +506,7 @@ internal class OpenProjectTest {
   @Test
   @Timeout(30)
   fun `a project open interceptor that answers ends the open and the platform closes the project of the options`(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
-    val projectDir = tempDir.newPath("project")
+    val projectDir = tempDir.resolve("project")
     projectDir.createDirectories()
     val projectManager = ProjectManagerEx.getInstanceEx()
     val created = projectManager.newProjectAsync(projectDir, OpenProjectTask { isNewProject = true })
@@ -527,7 +525,7 @@ internal class OpenProjectTest {
   }
 
   private fun setupMultibuildProject(): Path {
-    val projectDir = tempDir.newPath("project")
+    val projectDir = tempDir.resolve("project")
     projectDir.createDirectories()
     projectDir.resolve(BUILD_SYSTEM_ONE_MARKER).writeText("")
     projectDir.resolve(BUILD_SYSTEM_TWO_MARKER).writeText("")

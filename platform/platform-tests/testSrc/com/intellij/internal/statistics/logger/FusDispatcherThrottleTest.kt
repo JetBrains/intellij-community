@@ -4,7 +4,6 @@ package com.intellij.internal.statistics.logger
 import com.intellij.internal.statistic.eventLog.EventLogSystemEvents
 import com.intellij.internal.statistic.eventLog.dispatcher.IntellijReportValidator
 import com.intellij.internal.statistic.eventLog.validator.storage.FusComponentProvider
-import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.fus.reporting.FusClientConfig
 import com.jetbrains.fus.reporting.FusHttpClient

@@ -17,29 +17,30 @@ import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.IOException
 
 @TestApplication
 class BaseProjectDirectoriesTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
   @Test
   fun `add remove content root`() {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     val listener = Listener(module)
 
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
     checkBaseDirectories()
 
     ModuleRootModificationUtil.addContentRoot(module, root1)
@@ -62,16 +63,16 @@ class BaseProjectDirectoriesTest {
 
   @Test
   fun `add inner content root`() {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     val listener = Listener(module)
 
-    val root = projectModel.baseProjectDir.newVirtualDirectory("root")
+    val root = projectDirFixture.get().newVirtualDirectory("root")
     ModuleRootModificationUtil.addContentRoot(module, root)
 
     checkBaseDirectories(root)
     listener.checkDiff(setOf(), setOf(root))
 
-    val inner = projectModel.baseProjectDir.newVirtualDirectory("root/inner")
+    val inner = projectDirFixture.get().newVirtualDirectory("root/inner")
     ModuleRootModificationUtil.addContentRoot(module, inner)
     checkBaseDirectories(root)
     listener.assertNoEventsAfterLastChecking()
@@ -79,11 +80,11 @@ class BaseProjectDirectoriesTest {
 
   @Test
   fun `add remove outer content root`() {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     val listener = Listener(module)
 
-    val outer = projectModel.baseProjectDir.newVirtualDirectory("root")
-    val inner = projectModel.baseProjectDir.newVirtualDirectory("root/inner")
+    val outer = projectDirFixture.get().newVirtualDirectory("root")
+    val inner = projectDirFixture.get().newVirtualDirectory("root/inner")
     ModuleRootModificationUtil.addContentRoot(module, inner)
     checkBaseDirectories(inner)
     listener.checkDiff(setOf(), setOf(inner))
@@ -99,9 +100,9 @@ class BaseProjectDirectoriesTest {
 
   @Test
   fun `moving a content root into a subdirectory re-roots even if another entity references the old url`() {
-    val module = projectModel.createModule()
-    val outer = projectModel.baseProjectDir.newVirtualDirectory("root")
-    val inner = projectModel.baseProjectDir.newVirtualDirectory("root/inner")
+    val module = projectFixture.get().createModule()
+    val outer = projectDirFixture.get().newVirtualDirectory("root")
+    val inner = projectDirFixture.get().newVirtualDirectory("root/inner")
 
     ModuleRootModificationUtil.addContentRoot(module, outer)
     checkBaseDirectories(outer)
@@ -125,20 +126,20 @@ class BaseProjectDirectoriesTest {
 
   @Test
   fun `find content root for a file`() {
-    val module = projectModel.createModule()
-    val root = projectModel.baseProjectDir.newVirtualDirectory("root")
+    val module = projectFixture.get().createModule()
+    val root = projectDirFixture.get().newVirtualDirectory("root")
     ModuleRootModificationUtil.addContentRoot(module, root)
     checkBaseDirectories(root)
 
     val dir = VfsTestUtil.createDir(root, "dir")
     val fileInDir = VfsTestUtil.createFile(dir, "file.txt")
 
-    val service = BaseProjectDirectories.getInstance(projectModel.project)
+    val service = BaseProjectDirectories.getInstance(projectFixture.get())
     assertSame(root, service.getBaseDirectoryFor(root))
     assertSame(root, service.getBaseDirectoryFor(dir))
     assertSame(root, service.getBaseDirectoryFor(fileInDir))
 
-    val externalDir = projectModel.baseProjectDir.newVirtualDirectory("extDir")
+    val externalDir = projectDirFixture.get().newVirtualDirectory("extDir")
     val externalFile = VfsTestUtil.createFile(externalDir, "file.txt")
     assertNull(service.getBaseDirectoryFor(externalDir))
     assertNull(service.getBaseDirectoryFor(externalFile))
@@ -146,24 +147,24 @@ class BaseProjectDirectoriesTest {
 
   @Test
   fun `guess project directory doesn't return an invalid base directory`() {
-    val module = projectModel.createModule()
-    val root = projectModel.baseProjectDir.newVirtualDirectory("root")
+    val module = projectFixture.get().createModule()
+    val root = projectDirFixture.get().newVirtualDirectory("root")
     ModuleRootModificationUtil.addContentRoot(module, root)
     checkBaseDirectories(root)
 
     VfsTestUtil.deleteFile(root)
 
-    val guessedDirectory = projectModel.project.guessProjectDir()
+    val guessedDirectory = projectFixture.get().guessProjectDir()
     assertTrue(guessedDirectory == null || guessedDirectory.isValid,
                "A guessed project directory must be safe to use after a content root is invalidated")
   }
 
   @Test
   fun `add duplicate content roots and remove one`() {
-    val module1 = projectModel.createModule(name = "module1")
-    val module2 = projectModel.createModule(name = "module2")
+    val module1 = projectFixture.get().createModule(name = "module1")
+    val module2 = projectFixture.get().createModule(name = "module2")
 
-    val root = projectModel.baseProjectDir.newVirtualDirectory("root")
+    val root = projectDirFixture.get().newVirtualDirectory("root")
     checkBaseDirectories()
 
     ModuleRootModificationUtil.addContentRoot(module1, root)
@@ -181,9 +182,9 @@ class BaseProjectDirectoriesTest {
 
   @Test
   fun `rename content root`() {
-    val module = projectModel.createModule()
+    val module = projectFixture.get().createModule()
     val listener = Listener(module)
-    val root = projectModel.baseProjectDir.newVirtualDirectory("root")
+    val root = projectDirFixture.get().newVirtualDirectory("root")
     ModuleRootModificationUtil.addContentRoot(module, root)
     checkBaseDirectories(root)
     listener.checkDiff(setOf(), setOf(root))
@@ -199,9 +200,9 @@ class BaseProjectDirectoriesTest {
 
   @Test
   fun `rename parent directory of content root`() {
-    val module = projectModel.createModule()
-    val parent = projectModel.baseProjectDir.newVirtualDirectory("parent")
-    val root = projectModel.baseProjectDir.newVirtualDirectory("parent/root")
+    val module = projectFixture.get().createModule()
+    val parent = projectDirFixture.get().newVirtualDirectory("parent")
+    val root = projectDirFixture.get().newVirtualDirectory("parent/root")
     ModuleRootModificationUtil.addContentRoot(module, root)
     checkBaseDirectories(root)
 
@@ -214,9 +215,9 @@ class BaseProjectDirectoriesTest {
 
   @Test
   fun `move content root`() {
-    val module = projectModel.createModule()
-    val root = projectModel.baseProjectDir.newVirtualDirectory("source/root")
-    val target = projectModel.baseProjectDir.newVirtualDirectory("target")
+    val module = projectFixture.get().createModule()
+    val root = projectDirFixture.get().newVirtualDirectory("source/root")
+    val target = projectDirFixture.get().newVirtualDirectory("target")
     ModuleRootModificationUtil.addContentRoot(module, root)
     checkBaseDirectories(root)
 
@@ -229,10 +230,10 @@ class BaseProjectDirectoriesTest {
 
   @Test
   fun `move content root into another content root`() {
-    val module1 = projectModel.createModule(name = "module1")
-    val module2 = projectModel.createModule(name = "module2")
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
+    val module1 = projectFixture.get().createModule(name = "module1")
+    val module2 = projectFixture.get().createModule(name = "module2")
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
     ModuleRootModificationUtil.addContentRoot(module1, root1)
     ModuleRootModificationUtil.addContentRoot(module2, root2)
     checkBaseDirectories(root1, root2)
@@ -243,24 +244,24 @@ class BaseProjectDirectoriesTest {
 
   @Test
   fun `rename content root after another content root is deleted`() {
-    val module = projectModel.createModule()
-    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
-    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
+    val module = projectFixture.get().createModule()
+    val root1 = projectDirFixture.get().newVirtualDirectory("root1")
+    val root2 = projectDirFixture.get().newVirtualDirectory("root2")
     ModuleRootModificationUtil.addContentRoot(module, root1)
     ModuleRootModificationUtil.addContentRoot(module, root2)
     checkBaseDirectories(root1, root2)
 
     VfsTestUtil.deleteFile(root1)
     renameDirectory(root2, "root2_56")
-    waitUntilChangesAreApplied(projectModel.project)
+    waitUntilChangesAreApplied(projectFixture.get())
 
-    assertTrue(root2 in projectModel.project.getBaseDirectories())
+    assertTrue(root2 in projectFixture.get().getBaseDirectories())
   }
 
   @Test
   fun `remove content root and delete its directory in one write action`() {
-    val module = projectModel.createModule()
-    val root = projectModel.baseProjectDir.newVirtualDirectory("root")
+    val module = projectFixture.get().createModule()
+    val root = projectDirFixture.get().newVirtualDirectory("root")
     ModuleRootModificationUtil.addContentRoot(module, root)
     checkBaseDirectories(root)
 
@@ -282,14 +283,14 @@ class BaseProjectDirectoriesTest {
   }
 
   private fun checkBaseDirectories(vararg files: VirtualFile) {
-    waitUntilChangesAreApplied(projectModel.project)
+    waitUntilChangesAreApplied(projectFixture.get())
 
-    assertEquals(files.toSet(), projectModel.project.getBaseDirectories())
+    assertEquals(files.toSet(), projectFixture.get().getBaseDirectories())
   }
 
   private fun addStandaloneExcludeUrl(dir: VirtualFile) {
     timeoutRunBlocking {
-      val workspaceModel = WorkspaceModel.getInstance(projectModel.project)
+      val workspaceModel = WorkspaceModel.getInstance(projectFixture.get())
       val url = dir.toVirtualFileUrl(workspaceModel.getVirtualFileUrlManager())
       workspaceModel.update("test: add standalone ExcludeUrlEntity") { storage ->
         storage.addEntity(ExcludeUrlEntity(url, TestEntitySource))

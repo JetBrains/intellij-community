@@ -2,7 +2,7 @@
 package com.intellij.util.io;
 
 import com.intellij.openapi.util.SystemInfo;
-import com.intellij.testFramework.UsefulTestCase;
+import com.intellij.testFramework.TeamCityLogger;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.util.ArrayUtilRt;
 import org.junit.jupiter.api.Test;
@@ -31,7 +31,7 @@ public class PowerStatusTest {
     }
 
     var status = PowerStatus.getPowerStatus();
-    if (UsefulTestCase.IS_UNDER_TEAMCITY) {
+    if (TeamCityLogger.isUnderTC) {
       // A UPS could be treated as a battery (see MacPowerService comments: for macOS API, a UPS is a battery).
       // But it is irrelevant for CI agents, and running from a UPS is not a normal thing anyway.
       assertEquals(PowerStatus.AC, status, "TeamCity agents are definitely powered from AC line, not battery");

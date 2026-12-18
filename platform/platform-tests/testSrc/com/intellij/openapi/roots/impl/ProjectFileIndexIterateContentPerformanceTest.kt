@@ -4,6 +4,7 @@ package com.intellij.openapi.roots.impl
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.roots.ContentIterator
 import com.intellij.openapi.roots.ProjectFileIndex
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileFilter
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -13,13 +14,13 @@ import com.intellij.platform.workspace.jps.entities.ContentRootEntity
 import com.intellij.platform.workspace.jps.entities.InheritedSdkDependency
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.jps.entities.ModuleSourceDependency
-import com.intellij.openapi.util.Disposer
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.junit5.StressTestApplication
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ClassLevelProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import com.intellij.util.indexing.testEntities.IndexableKindFileSetTestContributor
 import com.intellij.util.indexing.testEntities.IndexingTestEntity
@@ -29,7 +30,6 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
@@ -46,9 +46,8 @@ import kotlin.io.path.writeText
 @PerformanceUnitTest
 class ProjectFileIndexIterateContentPerformanceTest {
   companion object {
-    @RegisterExtension
-    @JvmField
-    val ourProjectModel = ClassLevelProjectModelExtension()
+    private val projectDirFixture = tempPathFixture()
+    private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
 
     /** The local directory of the one-file roots. The roots are on a disk, not in the `temp://` file system. */
     @TempDir
@@ -71,7 +70,7 @@ class ProjectFileIndexIterateContentPerformanceTest {
 
       runWriteActionAndWait {
         val builder = MutableEntityStorage.create()
-        val fileUrlManager = WorkspaceModel.getInstance(ourProjectModel.project).getVirtualFileUrlManager()
+        val fileUrlManager = WorkspaceModel.getInstance(projectFixture.get()).getVirtualFileUrlManager()
         val fsRoot = VirtualFileManager.getInstance().findFileByUrl("temp:///")!!
         ourProjectRoot = fsRoot.subdir(ProjectFileIndexIterateContentPerformanceTest::class.java.simpleName)
 
@@ -87,14 +86,14 @@ class ProjectFileIndexIterateContentPerformanceTest {
         val roots = List(ONE_FILE_ROOTS) { i -> fileUrlManager.storeAndGet(requireNotNull(vRootsBase.findChild("r$i"))) }
         builder addEntity IndexingTestEntity(roots, emptyList(), NonPersistentEntitySource)
 
-        WorkspaceModel.getInstance(ourProjectModel.project).updateProjectModel("set up test") {
+        WorkspaceModel.getInstance(projectFixture.get()).updateProjectModel("set up test") {
           it.applyChangesFrom(builder)
         }
       }
     }
 
-    private fun VirtualFile.subdir(name: String): VirtualFile = createChildDirectory(ourProjectModel, name)
-    private fun VirtualFile.file(name: String): VirtualFile = createChildData(ourProjectModel, name)
+    private fun VirtualFile.subdir(name: String): VirtualFile = createChildDirectory(null, name)
+    private fun VirtualFile.file(name: String): VirtualFile = createChildData(null, name)
 
     @AfterAll
     @JvmStatic
@@ -104,7 +103,7 @@ class ProjectFileIndexIterateContentPerformanceTest {
     }
 
     private val fileIndex: ProjectFileIndex
-      get() = ProjectFileIndex.getInstance(ourProjectModel.project)
+      get() = ProjectFileIndex.getInstance(projectFixture.get())
   }
 
   /** The processor stops at the first file, so the time is the roots step of the walk. */

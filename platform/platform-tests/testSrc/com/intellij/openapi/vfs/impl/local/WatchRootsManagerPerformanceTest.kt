@@ -13,15 +13,16 @@ import com.intellij.openapi.vfs.local.FileWatcherTestUtil.wait
 import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.SkipSlowTestLocally
 import com.intellij.testFramework.junit5.StressTestApplication
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.runInEdtAndWait
+import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Files
+import java.nio.file.Path
 import java.util.TreeSet
 
 @SkipSlowTestLocally
@@ -31,7 +32,8 @@ class WatchRootsManagerPerformanceTest {
   //<editor-fold desc="Set up / tear down">
   private val LOG = logger<WatchRootsManagerPerformanceTest>()
 
-  @JvmField @RegisterExtension val tempDir = TempDirectoryExtension()
+  private val tempDirFixture = vfsDeletedTempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
 
   private lateinit var fs: LocalFileSystem
   private lateinit var vfsTempDir: VirtualFile
@@ -42,7 +44,7 @@ class WatchRootsManagerPerformanceTest {
     LOG.debug("================== setting up ${testName} ==================")
 
     fs = LocalFileSystem.getInstance()
-    vfsTempDir = refresh(tempDir.rootPath)
+    vfsTempDir = refresh(tempDir)
 
     runInEdtAndWait { fs.refresh(false) }
     runInEdtAndWait { fs.refresh(false) }
@@ -66,7 +68,7 @@ class WatchRootsManagerPerformanceTest {
   //</editor-fold>
 
   @Test fun testWatchRootsAddOnlyTiming() {
-    val root = tempDir.newDirectoryPath("root")
+    val root = tempDir.createDirectory("root")
     val fileCount = 50_000
     refresh(root)
 
@@ -86,7 +88,7 @@ class WatchRootsManagerPerformanceTest {
   }
 
   @Test fun testWatchRootsBulkAddOnlyTiming() {
-    val root = tempDir.newDirectoryPath("root")
+    val root = tempDir.createDirectory("root")
     val fileCount = 100_000
     refresh(root)
 
@@ -103,9 +105,9 @@ class WatchRootsManagerPerformanceTest {
 
   @Test fun testAddWatchRootWithManySymbolicLinks() {
     assumeSymLinkCreationIsSupported()
-    val root = tempDir.newDirectoryPath("root")
+    val root = tempDir.createDirectory("root")
     val linkCount = 20_000
-    (1..linkCount).forEach { Files.createSymbolicLink(root.resolve("l${it}"), tempDir.newDirectoryPath("targets/d${it}")) }
+    (1..linkCount).forEach { Files.createSymbolicLink(root.resolve("l${it}"), tempDir.createDirectory("targets/d${it}")) }
     refresh(root)
 
     try {
@@ -120,7 +122,7 @@ class WatchRootsManagerPerformanceTest {
   }
 
   @Test fun testCreateCanonicalPathMap() {
-    val root = tempDir.newDirectoryPath("root").toString().replace('\\', '/')
+    val root = tempDir.createDirectory("root").toString().replace('\\', '/')
     val flatWatchRoots = TreeSet<String>()
     val optimizedRecursiveWatchRoots = TreeSet<String>()
     val pathMappings = WatchRootsUtil.createMappingsNavigableSet()

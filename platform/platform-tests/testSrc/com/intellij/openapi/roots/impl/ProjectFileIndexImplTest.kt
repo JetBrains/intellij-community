@@ -11,8 +11,11 @@ import com.intellij.platform.backend.workspace.storeAndGet
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.indexing.testEntities.IndexableKindFileSetTestContributor
 import com.intellij.util.indexing.testEntities.IndexingTestEntity
@@ -25,18 +28,19 @@ import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import java.nio.file.Path
 
 @TestApplication
 internal class ProjectFileIndexImplTest {
-  @RegisterExtension
-  private val projectModel = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
-  @RegisterExtension
-  private val tempDir = TempDirectoryExtension()
+  private val tempDirFixture = vfsDeletedTempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
 
-  private val disposable: Disposable get() = projectModel.disposableRule.disposable
-  private val workspaceModel get() = projectModel.project.workspaceModel
+  private val disposable: Disposable get() = disposableFixture.get()
+  private val workspaceModel get() = projectFixture.get().workspaceModel
   private val virtualFileUrlManager get() = workspaceModel.getVirtualFileUrlManager()
 
   @BeforeEach
@@ -92,7 +96,7 @@ internal class ProjectFileIndexImplTest {
     registerRecursiveContentRoot(root)
 
     val (_, readActions) = countReadActions {
-      ProjectFileIndex.getInstance(projectModel.project).iterateContent(ContentIterator { true }, filter)
+      ProjectFileIndex.getInstance(projectFixture.get()).iterateContent(ContentIterator { true }, filter)
     }
     return readActions
   }
@@ -151,7 +155,7 @@ internal class ProjectFileIndexImplTest {
   /** Paths, not files: cache-avoiding root wrappers do not compare by identity. */
   private fun iterateContent(filter: VirtualFileFilter? = null): List<String> {
     val paths = mutableListOf<String>()
-    ProjectFileIndex.getInstance(projectModel.project).iterateContent(ContentIterator { file ->
+    ProjectFileIndex.getInstance(projectFixture.get()).iterateContent(ContentIterator { file ->
       paths.add(file.path)
       true
     }, filter)

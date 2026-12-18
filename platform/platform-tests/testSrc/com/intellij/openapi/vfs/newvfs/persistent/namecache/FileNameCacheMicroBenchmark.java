@@ -12,7 +12,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 
 import javax.swing.SwingUtilities;
 import java.util.ArrayList;
@@ -198,7 +198,7 @@ public final class FileNameCacheMicroBenchmark {
 
   private static void checkNames(Int2ObjectMap<CharSequence> map, int[] ids) {
     for (int id : ids) {
-      Assert.assertEquals(map.get(id), FSRecords.getInstance().getNameByNameId(id));
+      Assertions.assertEquals(map.get(id), FSRecords.getInstance().getNameByNameId(id));
     }
   }
 

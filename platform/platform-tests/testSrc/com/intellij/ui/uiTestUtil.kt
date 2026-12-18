@@ -11,7 +11,6 @@ import com.intellij.ui.scale.TestScaleHelper
 import org.junit.jupiter.api.extension.AfterAllCallback
 import org.junit.jupiter.api.extension.BeforeAllCallback
 import org.junit.jupiter.api.extension.ExtensionContext
-import org.junit.rules.ExternalResource
 
 class RestoreScaleExtension : BeforeAllCallback, AfterAllCallback {
   override fun beforeAll(context: ExtensionContext) {
@@ -48,18 +47,6 @@ class DisableSvgCache : BeforeAllCallback, AfterAllCallback {
     else {
       System.setProperty("idea.ui.icons.svg.disk.cache", oldValue)
     }
-  }
-}
-
-open class RestoreScaleRule : ExternalResource() {
-  override fun before() {
-    IconLoader.activate()
-    TestScaleHelper.setState()
-  }
-
-  override fun after() {
-    IconLoader.deactivate()
-    TestScaleHelper.restoreState()
   }
 }
 

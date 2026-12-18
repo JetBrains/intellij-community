@@ -23,8 +23,13 @@ import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.ContentRootEntity
 import com.intellij.platform.workspace.storage.EntityStorage
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileIndexContributor
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileKind
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSetExclusionCondition
@@ -37,7 +42,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
@@ -46,9 +50,9 @@ import java.nio.file.Files
 
 @TestApplication
 internal class ProjectVfsEventBatchTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
   @ParameterizedTest
   @CsvSource("create, true", "create, false", "copy, true", "copy, false",
@@ -81,8 +85,8 @@ internal class ProjectVfsEventBatchTest {
         override fun registerFileSets(entity: ContentRootEntity, registrar: WorkspaceFileSetRegistrar, storage: EntityStorage) {
           registrar.registerExclusionCondition(entity.url, condition, entity)
         }
-      }, projectModel.disposableRule.disposable)
-      WorkspaceFileIndexEx.getInstance(projectModel.project).reset()
+      }, disposableFixture.get())
+      WorkspaceFileIndexEx.getInstance(projectFixture.get()).reset()
     }
     val event = when (operation) {
       "create" -> VFileCreateEvent(this, destination, "target", isDirectory, null, null, null)
@@ -116,8 +120,8 @@ internal class ProjectVfsEventBatchTest {
     val root = contentRoot()
     val attributes = FileAttributes(isDirectory, false, false, false, 0, 0, true)
     val event = if (copy) {
-      val source = if (isDirectory) projectModel.baseProjectDir.newVirtualDirectory("source")
-      else projectModel.baseProjectDir.newVirtualFile("source")
+      val source = if (isDirectory) projectDirFixture.get().newVirtualDirectory("source")
+      else projectDirFixture.get().newVirtualFile("source")
       VFileCopyEvent(this, source, root, "created", attributes, null, null, false)
     }
     else {
@@ -157,8 +161,8 @@ internal class ProjectVfsEventBatchTest {
   @Test
   fun `copy preserves metadata and skips unresolved descendants`() {
     val root = contentRoot()
-    val source = projectModel.baseProjectDir.newVirtualDirectory("source")
-    val sourceChild = projectModel.baseProjectDir.newVirtualFile("source/kept.txt")
+    val source = projectDirFixture.get().newVirtualDirectory("source")
+    val sourceChild = projectDirFixture.get().newVirtualFile("source/kept.txt")
     val children = arrayOf(info("kept.txt"), info("missing-source", arrayOf(info("child.txt"))), info("omitted.excluded"))
     val event = VFileCopyEvent(this, source, root, "copied", null, null, children, true)
     val batch = prepare(event)
@@ -184,9 +188,9 @@ internal class ProjectVfsEventBatchTest {
   @Test
   fun `move in filters cached descendants at the destination`() {
     val root = contentRoot()
-    val directory = projectModel.baseProjectDir.newVirtualDirectory("outside/tree")
-    val kept = projectModel.baseProjectDir.newVirtualFile("outside/tree/kept.txt")
-    projectModel.baseProjectDir.newVirtualFile("outside/tree/omitted.excluded")
+    val directory = projectDirFixture.get().newVirtualDirectory("outside/tree")
+    val kept = projectDirFixture.get().newVirtualFile("outside/tree/kept.txt")
+    projectDirFixture.get().newVirtualFile("outside/tree/omitted.excluded")
     val event = VFileMoveEvent(this, directory, root)
     val batch = prepare(event)
     runWriteActionAndWait { directory.move(this, root) }
@@ -199,11 +203,11 @@ internal class ProjectVfsEventBatchTest {
   @Test
   fun `move within the project includes create events for cached descendants`() {
     val root = contentRoot()
-    val directory = projectModel.baseProjectDir.newVirtualDirectory("content/tree")
-    val nested = projectModel.baseProjectDir.newVirtualDirectory("content/tree/nested")
-    val child = projectModel.baseProjectDir.newVirtualFile("content/tree/nested/child.txt")
-    projectModel.baseProjectDir.newVirtualFile("content/tree/omitted.excluded")
-    val destination = projectModel.baseProjectDir.newVirtualDirectory("content/destination")
+    val directory = projectDirFixture.get().newVirtualDirectory("content/tree")
+    val nested = projectDirFixture.get().newVirtualDirectory("content/tree/nested")
+    val child = projectDirFixture.get().newVirtualFile("content/tree/nested/child.txt")
+    projectDirFixture.get().newVirtualFile("content/tree/omitted.excluded")
+    val destination = projectDirFixture.get().newVirtualDirectory("content/destination")
     val event = VFileMoveEvent(this, directory, destination)
     val batch = prepare(event)
     runWriteActionAndWait { directory.move(this, destination) }
@@ -226,13 +230,13 @@ internal class ProjectVfsEventBatchTest {
   @Test
   fun `move between content roots creates events for newly included descendants`() {
     contentRoot()
-    val directory = projectModel.baseProjectDir.newVirtualDirectory("content/tree")
-    val nested = projectModel.baseProjectDir.newVirtualDirectory("content/tree/nested.excluded")
-    val child = projectModel.baseProjectDir.newVirtualFile("content/tree/nested.excluded/child.txt")
-    val destination = projectModel.baseProjectDir.newVirtualDirectory("destination")
-    ModuleRootModificationUtil.addContentRoot(projectModel.createModule("destination"), destination)
+    val directory = projectDirFixture.get().newVirtualDirectory("content/tree")
+    val nested = projectDirFixture.get().newVirtualDirectory("content/tree/nested.excluded")
+    val child = projectDirFixture.get().newVirtualFile("content/tree/nested.excluded/child.txt")
+    val destination = projectDirFixture.get().newVirtualDirectory("destination")
+    ModuleRootModificationUtil.addContentRoot(projectFixture.get().createModule("destination"), destination)
     runReadActionBlocking {
-      val index = WorkspaceFileIndexEx.getInstance(projectModel.project)
+      val index = WorkspaceFileIndexEx.getInstance(projectFixture.get())
       assertTrue(index.isInWorkspace(directory))
       assertFalse(index.isInWorkspace(nested))
       assertFalse(index.isInWorkspace(child))
@@ -251,9 +255,9 @@ internal class ProjectVfsEventBatchTest {
   @Test
   fun `rename in filters the cached tree with the new name`() {
     contentRoot()
-    val directory = projectModel.baseProjectDir.newVirtualDirectory("content/tree.excluded")
-    val kept = projectModel.baseProjectDir.newVirtualFile("content/tree.excluded/kept.txt")
-    projectModel.baseProjectDir.newVirtualFile("content/tree.excluded/omitted.excluded")
+    val directory = projectDirFixture.get().newVirtualDirectory("content/tree.excluded")
+    val kept = projectDirFixture.get().newVirtualFile("content/tree.excluded/kept.txt")
+    projectDirFixture.get().newVirtualFile("content/tree.excluded/omitted.excluded")
     val event = VFilePropertyChangeEvent(this, directory, VirtualFile.PROP_NAME, directory.name, "tree")
     val batch = prepare(event)
     runWriteActionAndWait { directory.rename(this, "tree") }
@@ -266,11 +270,11 @@ internal class ProjectVfsEventBatchTest {
   @Test
   fun `move out filters cached descendants in deletes`() {
     contentRoot()
-    val directory = projectModel.baseProjectDir.newVirtualDirectory("content/tree")
-    val child = projectModel.baseProjectDir.newVirtualFile("content/tree/child.txt")
-    projectModel.baseProjectDir.newVirtualFile("content/tree/omitted.excluded")
-    projectModel.baseProjectDir.newVirtualFile("content/tree/directory.excluded/omitted.txt")
-    val outside = projectModel.baseProjectDir.newVirtualDirectory("outside")
+    val directory = projectDirFixture.get().newVirtualDirectory("content/tree")
+    val child = projectDirFixture.get().newVirtualFile("content/tree/child.txt")
+    projectDirFixture.get().newVirtualFile("content/tree/omitted.excluded")
+    projectDirFixture.get().newVirtualFile("content/tree/directory.excluded/omitted.txt")
+    val outside = projectDirFixture.get().newVirtualDirectory("outside")
     val batch = prepare(VFileMoveEvent(this, directory, outside))
     runWriteActionAndWait { directory.move(this, outside) }
 
@@ -281,10 +285,10 @@ internal class ProjectVfsEventBatchTest {
   @Test
   fun `rename out filters cached descendants in deletes`() {
     contentRoot()
-    val directory = projectModel.baseProjectDir.newVirtualDirectory("content/tree")
-    val child = projectModel.baseProjectDir.newVirtualFile("content/tree/child.txt")
-    projectModel.baseProjectDir.newVirtualFile("content/tree/omitted.excluded")
-    projectModel.baseProjectDir.newVirtualFile("content/tree/directory.excluded/omitted.txt")
+    val directory = projectDirFixture.get().newVirtualDirectory("content/tree")
+    val child = projectDirFixture.get().newVirtualFile("content/tree/child.txt")
+    projectDirFixture.get().newVirtualFile("content/tree/omitted.excluded")
+    projectDirFixture.get().newVirtualFile("content/tree/directory.excluded/omitted.txt")
     val batch = prepare(VFilePropertyChangeEvent(this, directory, VirtualFile.PROP_NAME, directory.name, "tree.excluded"))
     runWriteActionAndWait { directory.rename(this, "tree.excluded") }
 
@@ -297,15 +301,15 @@ internal class ProjectVfsEventBatchTest {
   fun `move or rename reports nested content below an outside parent`(rename: Boolean, excludedParent: Boolean) {
     contentRoot()
     val directoryPath = if (excludedParent) "content/tree.excluded" else "outside/tree"
-    val directory = projectModel.baseProjectDir.newVirtualDirectory(directoryPath)
-    projectModel.baseProjectDir.newVirtualFile("$directoryPath/omitted.txt")
+    val directory = projectDirFixture.get().newVirtualDirectory(directoryPath)
+    projectDirFixture.get().newVirtualFile("$directoryPath/omitted.txt")
     val skippedFiles = (0 until 100).map {
-      projectModel.baseProjectDir.newVirtualFile("$directoryPath/unrelated/child-$it.txt")
+      projectDirFixture.get().newVirtualFile("$directoryPath/unrelated/child-$it.txt")
     }.toSet()
-    val nested = projectModel.baseProjectDir.newVirtualDirectory("$directoryPath/nested")
-    val child = projectModel.baseProjectDir.newVirtualFile("$directoryPath/nested/child.txt")
-    ModuleRootModificationUtil.addContentRoot(projectModel.createModule("nested"), nested)
-    val destination = projectModel.baseProjectDir.newVirtualDirectory("destination")
+    val nested = projectDirFixture.get().newVirtualDirectory("$directoryPath/nested")
+    val child = projectDirFixture.get().newVirtualFile("$directoryPath/nested/child.txt")
+    ModuleRootModificationUtil.addContentRoot(projectFixture.get().createModule("nested"), nested)
+    val destination = projectDirFixture.get().newVirtualDirectory("destination")
     val newName = if (excludedParent) "renamed.excluded" else "renamed"
     val event = if (rename) {
       VFilePropertyChangeEvent(this, directory, VirtualFile.PROP_NAME, directory.name, newName)
@@ -314,7 +318,7 @@ internal class ProjectVfsEventBatchTest {
       VFileMoveEvent(this, directory, destination)
     }
     runReadActionBlocking {
-      val index = WorkspaceFileIndexEx.getInstance(projectModel.project)
+      val index = WorkspaceFileIndexEx.getInstance(projectFixture.get())
       assertFalse(index.isInWorkspace(directory))
       assertTrue(index.isInWorkspace(nested))
     }
@@ -333,16 +337,16 @@ internal class ProjectVfsEventBatchTest {
   @ValueSource(booleans = [false, true])
   fun `move or rename includes nested content at an outside destination`(rename: Boolean) {
     contentRoot()
-    val directory = projectModel.baseProjectDir.newVirtualDirectory("outside/tree")
-    projectModel.baseProjectDir.newVirtualFile("outside/tree/omitted.txt")
+    val directory = projectDirFixture.get().newVirtualDirectory("outside/tree")
+    projectDirFixture.get().newVirtualFile("outside/tree/omitted.txt")
     val skippedFiles = (0 until 100).map {
-      projectModel.baseProjectDir.newVirtualFile("outside/tree/unrelated/child-$it.txt")
+      projectDirFixture.get().newVirtualFile("outside/tree/unrelated/child-$it.txt")
     }.toSet()
-    val nested = projectModel.baseProjectDir.newVirtualDirectory("outside/tree/nested")
-    val child = projectModel.baseProjectDir.newVirtualFile("outside/tree/nested/child.txt")
-    val destination = projectModel.baseProjectDir.newVirtualDirectory("destination")
+    val nested = projectDirFixture.get().newVirtualDirectory("outside/tree/nested")
+    val child = projectDirFixture.get().newVirtualFile("outside/tree/nested/child.txt")
+    val destination = projectDirFixture.get().newVirtualDirectory("destination")
     val futureUrl = if (rename) directory.parent.url + "/renamed" else destination.url + "/tree"
-    ModuleRootModificationUtil.updateModel(projectModel.createModule("nested")) { model ->
+    ModuleRootModificationUtil.updateModel(projectFixture.get().createModule("nested")) { model ->
       model.addContentEntry("$futureUrl/nested")
     }
     val event = if (rename) {
@@ -352,7 +356,7 @@ internal class ProjectVfsEventBatchTest {
       VFileMoveEvent(this, directory, destination)
     }
     runReadActionBlocking {
-      val index = WorkspaceFileIndexEx.getInstance(projectModel.project)
+      val index = WorkspaceFileIndexEx.getInstance(projectFixture.get())
       assertFalse(index.isInWorkspace(directory))
       assertFalse(index.isInWorkspace(nested))
     }
@@ -370,13 +374,13 @@ internal class ProjectVfsEventBatchTest {
   @Test
   fun `delete keeps the original event and filters cached descendants`() {
     contentRoot()
-    val directory = projectModel.baseProjectDir.newVirtualDirectory("content/tree")
-    val child = projectModel.baseProjectDir.newVirtualFile("content/tree/child.txt")
-    projectModel.baseProjectDir.newVirtualFile("content/tree/omitted.excluded")
-    projectModel.baseProjectDir.newVirtualFile("content/tree/directory.excluded/omitted.txt")
-    val nested = projectModel.baseProjectDir.newVirtualDirectory("content/tree/directory.excluded/nested")
-    val nestedChild = projectModel.baseProjectDir.newVirtualFile("content/tree/directory.excluded/nested/child.txt")
-    val nestedModule = projectModel.createModule("nested")
+    val directory = projectDirFixture.get().newVirtualDirectory("content/tree")
+    val child = projectDirFixture.get().newVirtualFile("content/tree/child.txt")
+    projectDirFixture.get().newVirtualFile("content/tree/omitted.excluded")
+    projectDirFixture.get().newVirtualFile("content/tree/directory.excluded/omitted.txt")
+    val nested = projectDirFixture.get().newVirtualDirectory("content/tree/directory.excluded/nested")
+    val nestedChild = projectDirFixture.get().newVirtualFile("content/tree/directory.excluded/nested/child.txt")
+    val nestedModule = projectFixture.get().createModule("nested")
     ModuleRootModificationUtil.addContentRoot(nestedModule, nested)
     val event = VFileDeleteEvent(this, directory)
     val batch = prepare(event)
@@ -392,17 +396,17 @@ internal class ProjectVfsEventBatchTest {
   fun `delete reports nested content below a parent outside the workspace`(excludedParent: Boolean) {
     contentRoot()
     val directoryPath = if (excludedParent) "content/tree.excluded" else "outside/tree"
-    val directory = projectModel.baseProjectDir.newVirtualDirectory(directoryPath)
-    projectModel.baseProjectDir.newVirtualFile("$directoryPath/omitted.txt")
+    val directory = projectDirFixture.get().newVirtualDirectory(directoryPath)
+    projectDirFixture.get().newVirtualFile("$directoryPath/omitted.txt")
     val skippedFiles = (0 until 100).map {
-      projectModel.baseProjectDir.newVirtualFile("$directoryPath/unrelated/child-$it.txt")
+      projectDirFixture.get().newVirtualFile("$directoryPath/unrelated/child-$it.txt")
     }.toSet()
-    val nested = projectModel.baseProjectDir.newVirtualDirectory("$directoryPath/nested")
-    val child = projectModel.baseProjectDir.newVirtualFile("$directoryPath/nested/child.txt")
-    val nestedModule = projectModel.createModule("nested")
+    val nested = projectDirFixture.get().newVirtualDirectory("$directoryPath/nested")
+    val child = projectDirFixture.get().newVirtualFile("$directoryPath/nested/child.txt")
+    val nestedModule = projectFixture.get().createModule("nested")
     ModuleRootModificationUtil.addContentRoot(nestedModule, nested)
     runReadActionBlocking {
-      val index = WorkspaceFileIndexEx.getInstance(projectModel.project)
+      val index = WorkspaceFileIndexEx.getInstance(projectFixture.get())
       assertFalse(index.isInWorkspace(directory))
       assertTrue(index.isInWorkspace(nested))
     }
@@ -417,11 +421,11 @@ internal class ProjectVfsEventBatchTest {
   fun `delete skips cached children when no workspace roots exist below`(excludedParent: Boolean) {
     contentRoot()
     val directoryPath = if (excludedParent) "content/tree.excluded" else "outside/tree"
-    val directory = projectModel.baseProjectDir.newVirtualDirectory(directoryPath)
+    val directory = projectDirFixture.get().newVirtualDirectory(directoryPath)
     val skippedFiles = (0 until 100).map {
-      projectModel.baseProjectDir.newVirtualFile("$directoryPath/child-$it.txt")
+      projectDirFixture.get().newVirtualFile("$directoryPath/child-$it.txt")
     }.toSet()
-    projectModel.project.workspaceModel.getVirtualFileUrlManager().storeAndGet(directory.url)
+    projectFixture.get().workspaceModel.getVirtualFileUrlManager().storeAndGet(directory.url)
 
     val batch = prepareWithoutVisiting(skippedFiles, VFileDeleteEvent(this, directory))
 
@@ -431,7 +435,7 @@ internal class ProjectVfsEventBatchTest {
   @Test
   fun `nested content below an excluded new directory stays included`() {
     val root = contentRoot()
-    val nestedModule = projectModel.createModule("nested")
+    val nestedModule = projectFixture.get().createModule("nested")
     ModuleRootModificationUtil.updateModel(nestedModule) { model ->
       model.addContentEntry(root.url + "/tree.excluded/nested")
     }
@@ -451,7 +455,7 @@ internal class ProjectVfsEventBatchTest {
   @Test
   fun `content changes within the project keep the original event`() {
     contentRoot()
-    val child = projectModel.baseProjectDir.newVirtualFile("content/tree/child.txt")
+    val child = projectDirFixture.get().newVirtualFile("content/tree/child.txt")
     val contentEvent = VFileContentChangeEvent(this, child, child.modificationStamp, child.modificationStamp + 1)
     val batch = prepare(contentEvent)
 
@@ -461,10 +465,10 @@ internal class ProjectVfsEventBatchTest {
   @Test
   fun `rename within the project includes create events for cached descendants`() {
     contentRoot()
-    val directory = projectModel.baseProjectDir.newVirtualDirectory("content/tree")
-    val nested = projectModel.baseProjectDir.newVirtualDirectory("content/tree/nested")
-    val child = projectModel.baseProjectDir.newVirtualFile("content/tree/nested/child.txt")
-    projectModel.baseProjectDir.newVirtualFile("content/tree/omitted.excluded")
+    val directory = projectDirFixture.get().newVirtualDirectory("content/tree")
+    val nested = projectDirFixture.get().newVirtualDirectory("content/tree/nested")
+    val child = projectDirFixture.get().newVirtualFile("content/tree/nested/child.txt")
+    projectDirFixture.get().newVirtualFile("content/tree/omitted.excluded")
     val event = VFilePropertyChangeEvent(this, directory, VirtualFile.PROP_NAME, directory.name, "renamed")
     val batch = prepare(event)
     runWriteActionAndWait { directory.rename(this, "renamed") }
@@ -506,8 +510,8 @@ internal class ProjectVfsEventBatchTest {
         override fun registerFileSets(entity: ContentRootEntity, registrar: WorkspaceFileSetRegistrar, storage: EntityStorage) {
           registrar.registerExclusionCondition(entity.url, condition, entity)
         }
-      }, projectModel.disposableRule.disposable)
-      WorkspaceFileIndexEx.getInstance(projectModel.project).reset()
+      }, disposableFixture.get())
+      WorkspaceFileIndexEx.getInstance(projectFixture.get()).reset()
     }
     val event = VFileCreateEvent(this, root, "created.txt", false, null, null, null)
     checkLocks = true
@@ -554,8 +558,8 @@ internal class ProjectVfsEventBatchTest {
   @EnumSource(WorkspaceFileKind::class, names = ["CONTENT_NON_INDEXABLE", "EXTERNAL_NON_INDEXABLE"])
   fun `non-indexable copies include only cached files`(kind: WorkspaceFileKind) {
     val root = nonIndexableRoot(kind)
-    val source = projectModel.baseProjectDir.newVirtualDirectory("source")
-    val sourceChild = projectModel.baseProjectDir.newVirtualFile("source/cached.txt")
+    val source = projectDirFixture.get().newVirtualDirectory("source")
+    val sourceChild = projectDirFixture.get().newVirtualFile("source/cached.txt")
     val children = arrayOf(info("cached.txt"), info("uncached.txt"))
     val event = VFileCopyEvent(this, source, root, "copied", null, null, children, true)
     val batch = prepare(event)
@@ -581,8 +585,8 @@ internal class ProjectVfsEventBatchTest {
   @EnumSource(WorkspaceFileKind::class, names = ["CONTENT_NON_INDEXABLE", "EXTERNAL_NON_INDEXABLE"])
   fun `move into a non-indexable root includes cached descendants`(kind: WorkspaceFileKind) {
     val root = nonIndexableRoot(kind)
-    val directory = projectModel.baseProjectDir.newVirtualDirectory("outside/tree")
-    val child = projectModel.baseProjectDir.newVirtualFile("outside/tree/child.txt")
+    val directory = projectDirFixture.get().newVirtualDirectory("outside/tree")
+    val child = projectDirFixture.get().newVirtualFile("outside/tree/child.txt")
     val batch = prepare(VFileMoveEvent(this, directory, root))
     runWriteActionAndWait { directory.move(this, root) }
 
@@ -593,8 +597,8 @@ internal class ProjectVfsEventBatchTest {
   @EnumSource(WorkspaceFileKind::class, names = ["CONTENT_NON_INDEXABLE", "EXTERNAL_NON_INDEXABLE"])
   fun `move from content to a non-indexable root includes cached descendants`(kind: WorkspaceFileKind) {
     val root = nonIndexableRoot(kind)
-    val directory = projectModel.baseProjectDir.newVirtualDirectory("content/tree")
-    val child = projectModel.baseProjectDir.newVirtualFile("content/tree/child.txt")
+    val directory = projectDirFixture.get().newVirtualDirectory("content/tree")
+    val child = projectDirFixture.get().newVirtualFile("content/tree/child.txt")
     val event = VFileMoveEvent(this, directory, root)
     val batch = prepare(event)
     runWriteActionAndWait { directory.move(this, root) }
@@ -645,7 +649,7 @@ internal class ProjectVfsEventBatchTest {
   fun `move from a non-indexable root to content keeps the original event`(kind: WorkspaceFileKind) {
     val root = nonIndexableRoot(kind)
     val file = runWriteActionAndWait { root.createChildData(this, "child.txt") }
-    val destination = projectModel.baseProjectDir.newVirtualDirectory("content/destination")
+    val destination = projectDirFixture.get().newVirtualDirectory("content/destination")
     val event = VFileMoveEvent(this, file, destination)
     val batch = prepare(event)
     runWriteActionAndWait { file.move(this, destination) }
@@ -655,7 +659,7 @@ internal class ProjectVfsEventBatchTest {
 
   private fun nonIndexableRoot(kind: WorkspaceFileKind): VirtualFile {
     contentRoot()
-    val root = projectModel.baseProjectDir.newVirtualDirectory("non-indexable")
+    val root = projectDirFixture.get().newVirtualDirectory("non-indexable")
     runWriteActionAndWait {
       WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(object : WorkspaceFileIndexContributor<ContentRootEntity> {
         override val entityClass: Class<ContentRootEntity> get() = ContentRootEntity::class.java
@@ -663,11 +667,11 @@ internal class ProjectVfsEventBatchTest {
         override fun registerFileSets(entity: ContentRootEntity, registrar: WorkspaceFileSetRegistrar, storage: EntityStorage) {
           registrar.registerFileSet(entity.url.parent!!.append("non-indexable"), kind, entity, null)
         }
-      }, projectModel.disposableRule.disposable)
-      WorkspaceFileIndexEx.getInstance(projectModel.project).reset()
+      }, disposableFixture.get())
+      WorkspaceFileIndexEx.getInstance(projectFixture.get()).reset()
     }
     runReadActionBlocking {
-      val index = WorkspaceFileIndexEx.getInstance(projectModel.project)
+      val index = WorkspaceFileIndexEx.getInstance(projectFixture.get())
       assertTrue(index.isInWorkspace(root))
       assertFalse(index.isIndexable(root))
     }
@@ -675,8 +679,8 @@ internal class ProjectVfsEventBatchTest {
   }
 
   private fun contentRoot(): VirtualFile {
-    val root = projectModel.baseProjectDir.newVirtualDirectory("content")
-    val module = projectModel.createModule()
+    val root = projectDirFixture.get().newVirtualDirectory("content")
+    val module = projectFixture.get().createModule()
     ModuleRootModificationUtil.addContentRoot(module, root)
     ModuleRootModificationUtil.updateModel(module) { it.contentEntries.single().addExcludePattern("*.excluded") }
     return root
@@ -686,11 +690,11 @@ internal class ProjectVfsEventBatchTest {
     ChildInfoImpl(VirtualFileManager.getInstance().storeName(name), null, children, null, true)
 
   private fun prepare(vararg events: VFileEvent): ProjectVfsEventBatch =
-    runReadActionBlocking { ProjectVfsEventBatch(projectModel.project, events.toList()) }
+    runReadActionBlocking { ProjectVfsEventBatch(projectFixture.get(), events.toList()) }
 
   private fun prepareWithoutVisiting(skippedFiles: Set<VirtualFile>, vararg events: VFileEvent): ProjectVfsEventBatch {
     val fileTypeRegistry = FileTypeRegistry.getInstance()
-    val disposable = Disposer.newDisposable(projectModel.disposableRule.disposable)
+    val disposable = Disposer.newDisposable(disposableFixture.get())
     try {
       FileTypeRegistry.setInstanceSupplier({
         object : MockFileTypeManager(PlainTextFileType.INSTANCE) {

@@ -34,8 +34,6 @@ import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.platform.productMode.ProductMode
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.TestLoggerFactory.TestLoggerAssertionError
-import com.intellij.testFramework.UsefulTestCase.assertEmpty
-import com.intellij.testFramework.UsefulTestCase.assertOrderedEquals
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.RunMethodInEdt
@@ -54,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
@@ -92,7 +91,7 @@ class ActionUpdaterTest {
     val popupGroup = newPopupGroup(canBePerformedGroup)
     val actionGroup: ActionGroup = DefaultActionGroup(popupGroup)
     val actions = expandActionGroup(actionGroup)
-    assertOrderedEquals(actions, popupGroup)
+    assertThat(actions).containsExactly(popupGroup)
   }
 
   @Test
@@ -101,7 +100,7 @@ class ActionUpdaterTest {
     val canBePerformedGroup: ActionGroup = newCanBePerformedGroup(false, false)
     val actionGroup: ActionGroup = DefaultActionGroup(newPopupGroup(canBePerformedGroup))
     val actions = expandActionGroup(actionGroup)
-    assertEmpty(actions)
+    assertThat(actions).isEmpty()
   }
 
   @Test
@@ -110,7 +109,7 @@ class ActionUpdaterTest {
     val canBePerformedGroup: ActionGroup = newCanBePerformedGroup(true, false)
     val actionGroup: ActionGroup = DefaultCompactActionGroup(newPopupGroup(canBePerformedGroup))
     val actions = expandActionGroup(actionGroup)
-    assertEmpty(actions)
+    assertThat(actions).isEmpty()
   }
 
   @ParameterizedTest(name = "lightMode={0}")
@@ -125,7 +124,7 @@ class ActionUpdaterTest {
       newAction(ActionUpdateThread.BGT) { it.presentation.isEnabledAndVisible = false })))
     val presentations = PresentationFactory()
     val actions = expandActionGroup(group, presentations)
-    assertEmpty(actions)
+    assertThat(actions).isEmpty()
     assertFalse(presentations.getPresentation(group).isEnabled)
   }
 
@@ -143,7 +142,7 @@ class ActionUpdaterTest {
       }
       val rootGroup = object : DefaultActionGroup(child), DumbAware {}
 
-      assertEmpty(expandActionGroup(rootGroup))
+      assertThat(expandActionGroup(rootGroup)).isEmpty()
       assertFalse(childUpdated.get())
     }
   }
@@ -161,7 +160,7 @@ class ActionUpdaterTest {
     val presentations = PresentationFactory()
     val actions = Utils.expandActionGroup(group, presentations, DataContext.EMPTY_CONTEXT, ActionPlaces.EDITOR_POPUP, ActionUiKind.POPUP)
 
-    assertOrderedEquals(actions, child)
+    assertThat(actions).containsExactly(child)
     assertTrue(presentations.getPresentation(group).isVisible)
     assertFalse(presentations.getPresentation(group).isEnabled)
     assertFalse(presentations.getPresentation(group).isPopupGroup)
@@ -179,7 +178,7 @@ class ActionUpdaterTest {
     val presentations = PresentationFactory()
     val actions = Utils.expandActionGroup(group, presentations, DataContext.EMPTY_CONTEXT, ActionPlaces.UNKNOWN, ActionUiKind.NONE)
 
-    assertEmpty(actions)
+    assertThat(actions).isEmpty()
     assertFalse(presentations.getPresentation(group).isVisible)
     assertFalse(presentations.getPresentation(group).isPopupGroup)
   }
@@ -196,7 +195,7 @@ class ActionUpdaterTest {
     val presentations = PresentationFactory()
     val actions = Utils.expandActionGroup(group, presentations, DataContext.EMPTY_CONTEXT, ActionPlaces.MAIN_MENU, ActionUiKind.NONE)
 
-    assertEmpty(actions)
+    assertThat(actions).isEmpty()
     assertFalse(presentations.getPresentation(group).isVisible)
     assertTrue(presentations.getPresentation(group).isPopupGroup)
   }

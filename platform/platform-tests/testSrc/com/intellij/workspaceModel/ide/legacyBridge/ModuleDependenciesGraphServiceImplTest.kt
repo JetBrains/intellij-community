@@ -9,6 +9,7 @@ import com.intellij.openapi.roots.LibraryOrderEntry
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.OrderRootType
+import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
@@ -21,26 +22,34 @@ import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.jps.entities.ModuleSourceDependency
 import com.intellij.platform.workspace.jps.entities.SdkDependency
 import com.intellij.projectModel.ModuleDependenciesGraphService
+import com.intellij.testFramework.addProjectLevelLibrary
+import com.intellij.testFramework.addSdk
+import com.intellij.testFramework.addSourceRoot
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
+import com.intellij.testFramework.setUnloadedModules
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.entry
 import org.jetbrains.jps.model.java.JavaSourceRootType
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @TestApplication
 class ModuleDependenciesGraphServiceImplTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDirFixture = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDirFixture, openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
   private val graph: ModuleDependenciesGraphService
-    get() = ModuleDependenciesGraphService.getInstance(projectModel.project)
+    get() = ModuleDependenciesGraphService.getInstance(projectFixture.get())
 
   @Test
   fun `single module with no dependencies`() {
-    val moduleA = projectModel.createModule("module-a").findModuleEntity()!!
+    val moduleA = projectFixture.get().createModule("module-a").findModuleEntity()!!
 
     val exportedGraph = graph.getModuleDependenciesGraph()
 
@@ -52,9 +61,9 @@ class ModuleDependenciesGraphServiceImplTest {
   @Test
   fun `linear chain with all exported dependencies`() {
     // A ← B (exported) ← C (exported)
-    val moduleA = projectModel.createModule("module-a")
-    val moduleB = projectModel.createModule("module-b")
-    val moduleC = projectModel.createModule("module-c")
+    val moduleA = projectFixture.get().createModule("module-a")
+    val moduleB = projectFixture.get().createModule("module-b")
+    val moduleC = projectFixture.get().createModule("module-c")
 
     ModuleRootModificationUtil.addDependency(moduleB, moduleA, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(moduleC, moduleB, DependencyScope.COMPILE, true)
@@ -75,9 +84,9 @@ class ModuleDependenciesGraphServiceImplTest {
   @Test
   fun `non-exported dependency breaks transitive chain`() {
     // A ← B (NOT exported) ← C (exported)
-    val moduleA = projectModel.createModule("module-a")
-    val moduleB = projectModel.createModule("module-b")
-    val moduleC = projectModel.createModule("module-c")
+    val moduleA = projectFixture.get().createModule("module-a")
+    val moduleB = projectFixture.get().createModule("module-b")
+    val moduleC = projectFixture.get().createModule("module-c")
 
     ModuleRootModificationUtil.addDependency(moduleB, moduleA, DependencyScope.COMPILE, false)
     ModuleRootModificationUtil.addDependency(moduleC, moduleB, DependencyScope.COMPILE, true)
@@ -99,10 +108,10 @@ class ModuleDependenciesGraphServiceImplTest {
   fun `diamond dependency with all exported`() {
     // A ← B (exported) ← D (exported)
     // A ← C (exported) ← D (exported)
-    val moduleA = projectModel.createModule("module-a")
-    val moduleB = projectModel.createModule("module-b")
-    val moduleC = projectModel.createModule("module-c")
-    val moduleD = projectModel.createModule("module-d")
+    val moduleA = projectFixture.get().createModule("module-a")
+    val moduleB = projectFixture.get().createModule("module-b")
+    val moduleC = projectFixture.get().createModule("module-c")
+    val moduleD = projectFixture.get().createModule("module-d")
 
     ModuleRootModificationUtil.addDependency(moduleB, moduleA, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(moduleC, moduleA, DependencyScope.COMPILE, true)
@@ -121,10 +130,10 @@ class ModuleDependenciesGraphServiceImplTest {
   fun `diamond dependency with mixed export flags`() {
     // A ← B (exported) ← D (exported)
     // A ← C (NOT exported) ← D (exported)
-    val moduleA = projectModel.createModule("module-a")
-    val moduleB = projectModel.createModule("module-b")
-    val moduleC = projectModel.createModule("module-c")
-    val moduleD = projectModel.createModule("module-d")
+    val moduleA = projectFixture.get().createModule("module-a")
+    val moduleB = projectFixture.get().createModule("module-b")
+    val moduleC = projectFixture.get().createModule("module-c")
+    val moduleD = projectFixture.get().createModule("module-d")
 
     ModuleRootModificationUtil.addDependency(moduleB, moduleA, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(moduleC, moduleA, DependencyScope.COMPILE, false)
@@ -148,10 +157,10 @@ class ModuleDependenciesGraphServiceImplTest {
   fun `multiple independent dependency chains`() {
     // Chain 1: A ← B (exported)
     // Chain 2: C ← D (exported)
-    val moduleA = projectModel.createModule("module-a")
-    val moduleB = projectModel.createModule("module-b")
-    val moduleC = projectModel.createModule("module-c")
-    val moduleD = projectModel.createModule("module-d")
+    val moduleA = projectFixture.get().createModule("module-a")
+    val moduleB = projectFixture.get().createModule("module-b")
+    val moduleC = projectFixture.get().createModule("module-c")
+    val moduleD = projectFixture.get().createModule("module-d")
 
     ModuleRootModificationUtil.addDependency(moduleB, moduleA, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(moduleD, moduleC, DependencyScope.COMPILE, true)
@@ -175,11 +184,11 @@ class ModuleDependenciesGraphServiceImplTest {
     // A ← C (exported) ← D (exported)
     // B ← E (exported)
     // C ← E (exported)
-    val moduleA = projectModel.createModule("module-a")
-    val moduleB = projectModel.createModule("module-b")
-    val moduleC = projectModel.createModule("module-c")
-    val moduleD = projectModel.createModule("module-d")
-    val moduleE = projectModel.createModule("module-e")
+    val moduleA = projectFixture.get().createModule("module-a")
+    val moduleB = projectFixture.get().createModule("module-b")
+    val moduleC = projectFixture.get().createModule("module-c")
+    val moduleD = projectFixture.get().createModule("module-d")
+    val moduleE = projectFixture.get().createModule("module-e")
 
     ModuleRootModificationUtil.addDependency(moduleB, moduleA, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(moduleC, moduleA, DependencyScope.COMPILE, true)
@@ -199,9 +208,9 @@ class ModuleDependenciesGraphServiceImplTest {
   @Test
   fun `different dependency scopes with exported flag`() {
     // A ← B (exported, TEST scope) ← C (exported, RUNTIME scope)
-    val moduleA = projectModel.createModule("module-a")
-    val moduleB = projectModel.createModule("module-b")
-    val moduleC = projectModel.createModule("module-c")
+    val moduleA = projectFixture.get().createModule("module-a")
+    val moduleB = projectFixture.get().createModule("module-b")
+    val moduleC = projectFixture.get().createModule("module-c")
 
     ModuleRootModificationUtil.addDependency(moduleB, moduleA, DependencyScope.TEST, true)
     ModuleRootModificationUtil.addDependency(moduleC, moduleB, DependencyScope.RUNTIME, true)
@@ -217,9 +226,9 @@ class ModuleDependenciesGraphServiceImplTest {
   @Test
   fun `circular dependency with all exported`() {
     // A ← B (exported) ← C (exported) ← A (exported)
-    val moduleA = projectModel.createModule("module-a")
-    val moduleB = projectModel.createModule("module-b")
-    val moduleC = projectModel.createModule("module-c")
+    val moduleA = projectFixture.get().createModule("module-a")
+    val moduleB = projectFixture.get().createModule("module-b")
+    val moduleC = projectFixture.get().createModule("module-c")
 
     ModuleRootModificationUtil.addDependency(moduleB, moduleA, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(moduleC, moduleB, DependencyScope.COMPILE, true)
@@ -247,9 +256,9 @@ class ModuleDependenciesGraphServiceImplTest {
   @Test
   fun `circular dependency with non-exported break`() {
     // A ← B (exported) ← C (NOT exported) ← A (exported)
-    val moduleA = projectModel.createModule("module-a")
-    val moduleB = projectModel.createModule("module-b")
-    val moduleC = projectModel.createModule("module-c")
+    val moduleA = projectFixture.get().createModule("module-a")
+    val moduleB = projectFixture.get().createModule("module-b")
+    val moduleC = projectFixture.get().createModule("module-c")
 
     ModuleRootModificationUtil.addDependency(moduleB, moduleA, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(moduleC, moduleB, DependencyScope.COMPILE, false)
@@ -268,10 +277,10 @@ class ModuleDependenciesGraphServiceImplTest {
     // A ← B (exported) ← C (exported) ← D (NOT exported)
     // D is added to A's dependents because it directly depends on C
     // But D is not added to the BFS queue because D doesn't export C
-    val moduleA = projectModel.createModule("module-a")
-    val moduleB = projectModel.createModule("module-b")
-    val moduleC = projectModel.createModule("module-c")
-    val moduleD = projectModel.createModule("module-d")
+    val moduleA = projectFixture.get().createModule("module-a")
+    val moduleB = projectFixture.get().createModule("module-b")
+    val moduleC = projectFixture.get().createModule("module-c")
+    val moduleD = projectFixture.get().createModule("module-d")
 
     ModuleRootModificationUtil.addDependency(moduleB, moduleA, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(moduleC, moduleB, DependencyScope.COMPILE, true)
@@ -302,9 +311,9 @@ class ModuleDependenciesGraphServiceImplTest {
   fun `getIn returns direct dependents`() {
     // A ← B (NOT exported)
     // A ← C (NOT exported)
-    val moduleA = projectModel.createModule("module-a")
-    val moduleB = projectModel.createModule("module-b")
-    val moduleC = projectModel.createModule("module-c")
+    val moduleA = projectFixture.get().createModule("module-a")
+    val moduleB = projectFixture.get().createModule("module-b")
+    val moduleC = projectFixture.get().createModule("module-c")
 
     ModuleRootModificationUtil.addDependency(moduleB, moduleA, DependencyScope.COMPILE, false)
     ModuleRootModificationUtil.addDependency(moduleC, moduleA, DependencyScope.COMPILE, false)
@@ -324,13 +333,13 @@ class ModuleDependenciesGraphServiceImplTest {
     // The second group has the export flags the other way, so the result does not depend on the order of the search.
     // base ← left (exported) ← second (exported) ← second-top
     // base ← right (exported) ← second (NOT exported)
-    val base = projectModel.createModule("base")
-    val left = projectModel.createModule("left")
-    val right = projectModel.createModule("right")
-    val first = projectModel.createModule("first")
-    val firstTop = projectModel.createModule("first-top")
-    val second = projectModel.createModule("second")
-    val secondTop = projectModel.createModule("second-top")
+    val base = projectFixture.get().createModule("base")
+    val left = projectFixture.get().createModule("left")
+    val right = projectFixture.get().createModule("right")
+    val first = projectFixture.get().createModule("first")
+    val firstTop = projectFixture.get().createModule("first-top")
+    val second = projectFixture.get().createModule("second")
+    val secondTop = projectFixture.get().createModule("second-top")
 
     ModuleRootModificationUtil.addDependency(left, base, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(right, base, DependencyScope.COMPILE, true)
@@ -350,10 +359,10 @@ class ModuleDependenciesGraphServiceImplTest {
 
   @Test
   fun `library dependants have the order number of the library dependency`() {
-    val library = projectModel.addProjectLevelLibrary("lib")
-    val user = projectModel.createModule("user")
-    val other = projectModel.createModule("other")
-    projectModel.createModule("unrelated")
+    val library = projectFixture.get().addProjectLevelLibrary("lib")
+    val user = projectFixture.get().createModule("user")
+    val other = projectFixture.get().createModule("other")
+    projectFixture.get().createModule("unrelated")
     ModuleRootModificationUtil.addDependency(user, other)
     ModuleRootModificationUtil.addDependency(user, library)
 
@@ -368,8 +377,8 @@ class ModuleDependenciesGraphServiceImplTest {
 
   @Test
   fun `module with two dependencies on one library has the order number of the first dependency`() {
-    val library = projectModel.addProjectLevelLibrary("lib")
-    val user = projectModel.createModule("user")
+    val library = projectFixture.get().addProjectLevelLibrary("lib")
+    val user = projectFixture.get().createModule("user")
     ModuleRootModificationUtil.updateModel(user) { model ->
       model.addLibraryEntry(library)
       model.addLibraryEntry(library)
@@ -385,8 +394,8 @@ class ModuleDependenciesGraphServiceImplTest {
 
   @Test
   fun `library without a dependency of a module has no dependants`() {
-    val library = projectModel.addProjectLevelLibrary("lib")
-    val user = projectModel.createModule("user")
+    val library = projectFixture.get().addProjectLevelLibrary("lib")
+    val user = projectFixture.get().createModule("user")
     ModuleRootModificationUtil.addDependency(user, library)
     val libraryId = user.findModuleEntity()!!.dependencies.filterIsInstance<LibraryDependency>().single().library
 
@@ -399,10 +408,10 @@ class ModuleDependenciesGraphServiceImplTest {
 
   @Test
   fun `SDK dependants are the modules with their own SDK dependency`() {
-    val sdk = projectModel.addSdk("sdk")
-    runWriteActionAndWait { projectModel.projectRootManager.projectSdk = sdk }
-    val own = projectModel.createModule("own")
-    val inheriting = projectModel.createModule("inheriting")
+    val sdk = projectFixture.get().addSdk("sdk", disposableFixture.get())
+    runWriteActionAndWait { ProjectRootManager.getInstance(projectFixture.get()).projectSdk = sdk }
+    val own = projectFixture.get().createModule("own")
+    val inheriting = projectFixture.get().createModule("inheriting")
     ModuleRootModificationUtil.setModuleSdk(own, sdk)
     ModuleRootModificationUtil.setSdkInherited(inheriting)
 
@@ -418,12 +427,12 @@ class ModuleDependenciesGraphServiceImplTest {
   @Test
   fun `all library dependants have the dependants of a module that exports the library`() {
     // lib ← exporter (exported) ← user ; lib ← keeper (NOT exported) ← keeper-user
-    val library = projectModel.addProjectLevelLibrary("lib")
-    val exporter = projectModel.createModule("exporter")
-    val user = projectModel.createModule("user")
-    val keeper = projectModel.createModule("keeper")
-    val keeperUser = projectModel.createModule("keeper-user")
-    projectModel.createModule("unrelated")
+    val library = projectFixture.get().addProjectLevelLibrary("lib")
+    val exporter = projectFixture.get().createModule("exporter")
+    val user = projectFixture.get().createModule("user")
+    val keeper = projectFixture.get().createModule("keeper")
+    val keeperUser = projectFixture.get().createModule("keeper-user")
+    projectFixture.get().createModule("unrelated")
     ModuleRootModificationUtil.addDependency(exporter, library, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(user, exporter)
     ModuleRootModificationUtil.addDependency(keeper, library, DependencyScope.COMPILE, false)
@@ -438,11 +447,11 @@ class ModuleDependenciesGraphServiceImplTest {
 
   @Test
   fun `library exporters share a dependant that also uses the library directly`() {
-    val library = projectModel.addProjectLevelLibrary("lib")
-    val left = projectModel.createModule("left")
-    val right = projectModel.createModule("right")
-    val shared = projectModel.createModule("shared")
-    val user = projectModel.createModule("user")
+    val library = projectFixture.get().addProjectLevelLibrary("lib")
+    val left = projectFixture.get().createModule("left")
+    val right = projectFixture.get().createModule("right")
+    val shared = projectFixture.get().createModule("shared")
+    val user = projectFixture.get().createModule("user")
     ModuleRootModificationUtil.addDependency(left, library, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(right, library, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(shared, library, DependencyScope.COMPILE, false)
@@ -457,12 +466,12 @@ class ModuleDependenciesGraphServiceImplTest {
 
   @Test
   fun `all SDK dependants have the modules that inherit the project SDK`() {
-    val projectSdk = projectModel.addSdk("project-sdk")
-    val otherSdk = projectModel.addSdk("other-sdk")
-    runWriteActionAndWait { projectModel.projectRootManager.projectSdk = projectSdk }
-    val own = projectModel.createModule("own")
-    val inheriting = projectModel.createModule("inheriting")
-    val other = projectModel.createModule("other")
+    val projectSdk = projectFixture.get().addSdk("project-sdk", disposableFixture.get())
+    val otherSdk = projectFixture.get().addSdk("other-sdk", disposableFixture.get())
+    runWriteActionAndWait { ProjectRootManager.getInstance(projectFixture.get()).projectSdk = projectSdk }
+    val own = projectFixture.get().createModule("own")
+    val inheriting = projectFixture.get().createModule("inheriting")
+    val other = projectFixture.get().createModule("other")
     ModuleRootModificationUtil.setModuleSdk(own, projectSdk)
     ModuleRootModificationUtil.setSdkInherited(inheriting)
     ModuleRootModificationUtil.setModuleSdk(other, otherSdk)
@@ -477,11 +486,11 @@ class ModuleDependenciesGraphServiceImplTest {
 
   @Test
   fun `dependant modules of a library file are the modules that get the library`() {
-    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("lib-classes")
-    val library = projectModel.addProjectLevelLibrary("lib") { it.addRoot(classesRoot, OrderRootType.CLASSES) }
-    val exporter = projectModel.createModule("b-exporter")
-    val user = projectModel.createModule("a-user")
-    projectModel.createModule("unrelated")
+    val classesRoot = projectDirFixture.get().newVirtualDirectory("lib-classes")
+    val library = projectFixture.get().addProjectLevelLibrary("lib") { it.addRoot(classesRoot, OrderRootType.CLASSES) }
+    val exporter = projectFixture.get().createModule("b-exporter")
+    val user = projectFixture.get().createModule("a-user")
+    projectFixture.get().createModule("unrelated")
     ModuleRootModificationUtil.addDependency(exporter, library, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(user, exporter)
 
@@ -492,12 +501,12 @@ class ModuleDependenciesGraphServiceImplTest {
 
   @Test
   fun `dependant modules of a source file are its module and the dependants of the module`() {
-    val owner = projectModel.createModule("owner")
-    val user = projectModel.createModule("user")
-    projectModel.createModule("unrelated")
+    val owner = projectFixture.get().createModule("owner")
+    val user = projectFixture.get().createModule("user")
+    projectFixture.get().createModule("unrelated")
     ModuleRootModificationUtil.addDependency(user, owner)
-    val sourceRoot = projectModel.addSourceRoot(owner, "src", JavaSourceRootType.SOURCE)
-    val contentFile = projectModel.baseProjectDir.newVirtualFile("outside/file.txt")
+    val sourceRoot = owner.addSourceRoot("src", JavaSourceRootType.SOURCE)
+    val contentFile = projectDirFixture.get().newVirtualFile("outside/file.txt")
 
     val dependants = runReadActionBlocking { graph.getDependantModules(sourceRoot) }
     val dependantsOfOtherFile = runReadActionBlocking { graph.getDependantModules(contentFile) }
@@ -508,12 +517,12 @@ class ModuleDependenciesGraphServiceImplTest {
 
   @Test
   fun `dependencies with a library file are the library dependency and the dependency on a module that exports the library`() {
-    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("lib-classes")
-    val library = projectModel.addProjectLevelLibrary("lib") { it.addRoot(classesRoot, OrderRootType.CLASSES) }
-    val exporter = projectModel.createModule("exporter")
-    val user = projectModel.createModule("user")
-    val keeper = projectModel.createModule("keeper")
-    val keeperUser = projectModel.createModule("keeper-user")
+    val classesRoot = projectDirFixture.get().newVirtualDirectory("lib-classes")
+    val library = projectFixture.get().addProjectLevelLibrary("lib") { it.addRoot(classesRoot, OrderRootType.CLASSES) }
+    val exporter = projectFixture.get().createModule("exporter")
+    val user = projectFixture.get().createModule("user")
+    val keeper = projectFixture.get().createModule("keeper")
+    val keeperUser = projectFixture.get().createModule("keeper-user")
     ModuleRootModificationUtil.addDependency(exporter, library, DependencyScope.TEST, true)
     ModuleRootModificationUtil.addDependency(user, exporter, DependencyScope.RUNTIME, false)
     ModuleRootModificationUtil.addDependency(keeper, library, DependencyScope.COMPILE, false)
@@ -530,11 +539,11 @@ class ModuleDependenciesGraphServiceImplTest {
 
   @Test
   fun `both dependencies in an export cycle give the library to the user`() {
-    val root = projectModel.baseProjectDir.newVirtualDirectory("lib-classes")
-    val library = projectModel.addProjectLevelLibrary("lib") { it.addRoot(root, OrderRootType.CLASSES) }
-    val a = projectModel.createModule("a")
-    val b = projectModel.createModule("b")
-    val user = projectModel.createModule("user")
+    val root = projectDirFixture.get().newVirtualDirectory("lib-classes")
+    val library = projectFixture.get().addProjectLevelLibrary("lib") { it.addRoot(root, OrderRootType.CLASSES) }
+    val a = projectFixture.get().createModule("a")
+    val b = projectFixture.get().createModule("b")
+    val user = projectFixture.get().createModule("user")
     ModuleRootModificationUtil.addDependency(a, b, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(b, a, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(a, library, DependencyScope.COMPILE, true)
@@ -549,12 +558,12 @@ class ModuleDependenciesGraphServiceImplTest {
 
   @Test
   fun `dependencies with a source file are the module source and the dependency on a module that gives the file`() {
-    val owner = projectModel.createModule("owner")
-    val exporter = projectModel.createModule("exporter")
-    val user = projectModel.createModule("user")
-    val keeper = projectModel.createModule("keeper")
-    val keeperUser = projectModel.createModule("keeper-user")
-    val sourceRoot = projectModel.addSourceRoot(owner, "src", JavaSourceRootType.SOURCE)
+    val owner = projectFixture.get().createModule("owner")
+    val exporter = projectFixture.get().createModule("exporter")
+    val user = projectFixture.get().createModule("user")
+    val keeper = projectFixture.get().createModule("keeper")
+    val keeperUser = projectFixture.get().createModule("keeper-user")
+    val sourceRoot = owner.addSourceRoot("src", JavaSourceRootType.SOURCE)
     ModuleRootModificationUtil.addDependency(exporter, owner, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(user, exporter)
     ModuleRootModificationUtil.addDependency(keeper, owner, DependencyScope.COMPILE, false)
@@ -569,13 +578,13 @@ class ModuleDependenciesGraphServiceImplTest {
 
   @Test
   fun `dependencies with an SDK file are the SDK dependency and the inherited SDK dependency`() {
-    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("sdk-classes")
-    val projectSdk = projectModel.addSdk("project-sdk") { it.addRoot(classesRoot, OrderRootType.CLASSES) }
-    val otherSdk = projectModel.addSdk("other-sdk")
-    runWriteActionAndWait { projectModel.projectRootManager.projectSdk = projectSdk }
-    val own = projectModel.createModule("own")
-    val inheriting = projectModel.createModule("inheriting")
-    val other = projectModel.createModule("other")
+    val classesRoot = projectDirFixture.get().newVirtualDirectory("sdk-classes")
+    val projectSdk = projectFixture.get().addSdk("project-sdk", disposableFixture.get()) { it.addRoot(classesRoot, OrderRootType.CLASSES) }
+    val otherSdk = projectFixture.get().addSdk("other-sdk", disposableFixture.get())
+    runWriteActionAndWait { ProjectRootManager.getInstance(projectFixture.get()).projectSdk = projectSdk }
+    val own = projectFixture.get().createModule("own")
+    val inheriting = projectFixture.get().createModule("inheriting")
+    val other = projectFixture.get().createModule("other")
     ModuleRootModificationUtil.setModuleSdk(own, projectSdk)
     ModuleRootModificationUtil.setSdkInherited(inheriting)
     ModuleRootModificationUtil.setModuleSdk(other, otherSdk)
@@ -589,16 +598,16 @@ class ModuleDependenciesGraphServiceImplTest {
   fun `dependencies with a file are the order entries that the file index gives`() {
     // a → b (exported), lib1 (TEST); b → c (exported, TEST), lib2 (exported); c → lib1 (exported), a (exported)
     // d → a (NOT exported), lib2; e → d (exported)
-    val lib1Root = projectModel.baseProjectDir.newVirtualDirectory("lib1-classes")
-    val lib2Root = projectModel.baseProjectDir.newVirtualDirectory("lib2-classes")
-    val sdkRoot = projectModel.baseProjectDir.newVirtualDirectory("sdk-classes")
-    val lib1 = projectModel.addProjectLevelLibrary("lib1") { it.addRoot(lib1Root, OrderRootType.CLASSES) }
-    val lib2 = projectModel.addProjectLevelLibrary("lib2") { it.addRoot(lib2Root, OrderRootType.CLASSES) }
-    val sdk = projectModel.addSdk("sdk") { it.addRoot(sdkRoot, OrderRootType.CLASSES) }
-    runWriteActionAndWait { projectModel.projectRootManager.projectSdk = sdk }
-    val modules = listOf("a", "b", "c", "d", "e").associateWith { projectModel.createModule(it) }
+    val lib1Root = projectDirFixture.get().newVirtualDirectory("lib1-classes")
+    val lib2Root = projectDirFixture.get().newVirtualDirectory("lib2-classes")
+    val sdkRoot = projectDirFixture.get().newVirtualDirectory("sdk-classes")
+    val lib1 = projectFixture.get().addProjectLevelLibrary("lib1") { it.addRoot(lib1Root, OrderRootType.CLASSES) }
+    val lib2 = projectFixture.get().addProjectLevelLibrary("lib2") { it.addRoot(lib2Root, OrderRootType.CLASSES) }
+    val sdk = projectFixture.get().addSdk("sdk", disposableFixture.get()) { it.addRoot(sdkRoot, OrderRootType.CLASSES) }
+    runWriteActionAndWait { ProjectRootManager.getInstance(projectFixture.get()).projectSdk = sdk }
+    val modules = listOf("a", "b", "c", "d", "e").associateWith { projectFixture.get().createModule(it) }
     val (a, b, c, d, e) = modules.values.toList()
-    val files = modules.values.map { projectModel.addSourceRoot(it, "src", JavaSourceRootType.SOURCE) } + listOf(lib1Root, lib2Root, sdkRoot)
+    val files = modules.values.map { it.addSourceRoot("src", JavaSourceRootType.SOURCE) } + listOf(lib1Root, lib2Root, sdkRoot)
     ModuleRootModificationUtil.setModuleSdk(a, sdk)
     listOf(b, c, d, e).forEach { ModuleRootModificationUtil.setSdkInherited(it) }
     ModuleRootModificationUtil.addDependency(a, b, DependencyScope.COMPILE, true)
@@ -645,7 +654,7 @@ class ModuleDependenciesGraphServiceImplTest {
 
   @Test
   fun `no unloaded modules returns empty`() {
-    val main = projectModel.createModule("main")
+    val main = projectFixture.get().createModule("main")
     val mainEntity = main.findModuleEntity()!!
 
     assertThat(graph.getModuleDependenciesGraph().getModuleUnloadedDependents(mainEntity))
@@ -656,11 +665,11 @@ class ModuleDependenciesGraphServiceImplTest {
   @Test
   fun `unloaded module directly depending on loaded module`() {
     // unloaded → main
-    val unloaded = projectModel.createModule("unloaded")
-    val main = projectModel.createModule("main")
+    val unloaded = projectFixture.get().createModule("unloaded")
+    val main = projectFixture.get().createModule("main")
     ModuleRootModificationUtil.addDependency(unloaded, main)
 
-    projectModel.setUnloadedModules("unloaded")
+    projectFixture.get().setUnloadedModules("unloaded")
 
     val mainEntity = main.findModuleEntity()!!
     assertThat(graph.getModuleDependenciesGraph().getModuleUnloadedDependents(mainEntity).map { it.name })
@@ -671,13 +680,13 @@ class ModuleDependenciesGraphServiceImplTest {
   @Test
   fun `unloaded module reached via exported transitive edge`() {
     // unloaded → main, main → common (exported)
-    val unloaded = projectModel.createModule("unloaded")
-    val main = projectModel.createModule("main")
-    val common = projectModel.createModule("common")
+    val unloaded = projectFixture.get().createModule("unloaded")
+    val main = projectFixture.get().createModule("main")
+    val common = projectFixture.get().createModule("common")
     ModuleRootModificationUtil.addDependency(unloaded, main)
     ModuleRootModificationUtil.addDependency(main, common, DependencyScope.COMPILE, true)
 
-    projectModel.setUnloadedModules("unloaded")
+    projectFixture.get().setUnloadedModules("unloaded")
 
     val commonEntity = common.findModuleEntity()!!
     assertThat(graph.getModuleDependenciesGraph().getModuleUnloadedDependents(commonEntity).map { it.name })
@@ -688,13 +697,13 @@ class ModuleDependenciesGraphServiceImplTest {
   @Test
   fun `non-exported edge blocks unloaded propagation`() {
     // unloaded → main, main → util (NOT exported)
-    val unloaded = projectModel.createModule("unloaded")
-    val main = projectModel.createModule("main")
-    val util = projectModel.createModule("util")
+    val unloaded = projectFixture.get().createModule("unloaded")
+    val main = projectFixture.get().createModule("main")
+    val util = projectFixture.get().createModule("util")
     ModuleRootModificationUtil.addDependency(unloaded, main)
     ModuleRootModificationUtil.addDependency(main, util, DependencyScope.COMPILE, false)
 
-    projectModel.setUnloadedModules("unloaded")
+    projectFixture.get().setUnloadedModules("unloaded")
 
     val utilEntity = util.findModuleEntity()!!
     assertThat(graph.getModuleDependenciesGraph().getModuleUnloadedDependents(utilEntity))
@@ -705,13 +714,13 @@ class ModuleDependenciesGraphServiceImplTest {
   @Test
   fun `multiple unloaded modules depending on same loaded module`() {
     // unloadedA → main, unloadedB → main
-    val unloadedA = projectModel.createModule("unloaded-a")
-    val unloadedB = projectModel.createModule("unloaded-b")
-    val main = projectModel.createModule("main")
+    val unloadedA = projectFixture.get().createModule("unloaded-a")
+    val unloadedB = projectFixture.get().createModule("unloaded-b")
+    val main = projectFixture.get().createModule("main")
     ModuleRootModificationUtil.addDependency(unloadedA, main)
     ModuleRootModificationUtil.addDependency(unloadedB, main)
 
-    projectModel.setUnloadedModules("unloaded-a", "unloaded-b")
+    projectFixture.get().setUnloadedModules("unloaded-a", "unloaded-b")
 
     val mainEntity = main.findModuleEntity()!!
     assertThat(graph.getModuleDependenciesGraph().getModuleUnloadedDependents(mainEntity).map { it.name })
@@ -722,16 +731,16 @@ class ModuleDependenciesGraphServiceImplTest {
   @Test
   fun `reloading clears unloaded dependents`() {
     // unloaded → main
-    val unloaded = projectModel.createModule("unloaded")
-    val main = projectModel.createModule("main")
+    val unloaded = projectFixture.get().createModule("unloaded")
+    val main = projectFixture.get().createModule("main")
     ModuleRootModificationUtil.addDependency(unloaded, main)
 
-    projectModel.setUnloadedModules("unloaded")
+    projectFixture.get().setUnloadedModules("unloaded")
     val mainEntityAfterUnload = main.findModuleEntity()!!
     assertThat(graph.getModuleDependenciesGraph().getModuleUnloadedDependents(mainEntityAfterUnload).map { it.name })
       .containsExactlyInAnyOrder("unloaded")
 
-    projectModel.setUnloadedModules()
+    projectFixture.get().setUnloadedModules()
     val mainEntityAfterReload = main.findModuleEntity()!!
     assertThat(graph.getModuleDependenciesGraph().getModuleUnloadedDependents(mainEntityAfterReload))
       .describedAs("After reload, no unloaded dependents should remain")
@@ -741,13 +750,13 @@ class ModuleDependenciesGraphServiceImplTest {
   @Test
   fun `unloaded argument returns empty`() {
     // unloaded → main
-    val unloaded = projectModel.createModule("unloaded")
-    val main = projectModel.createModule("main")
+    val unloaded = projectFixture.get().createModule("unloaded")
+    val main = projectFixture.get().createModule("main")
     ModuleRootModificationUtil.addDependency(unloaded, main)
 
-    projectModel.setUnloadedModules("unloaded")
+    projectFixture.get().setUnloadedModules("unloaded")
 
-    val unloadedEntity = (WorkspaceModel.getInstance(projectModel.project) as WorkspaceModelInternal)
+    val unloadedEntity = (WorkspaceModel.getInstance(projectFixture.get()) as WorkspaceModelInternal)
       .currentSnapshotOfUnloadedEntities
       .entities(ModuleEntity::class.java)
       .first { it.name == "unloaded" }
@@ -759,13 +768,13 @@ class ModuleDependenciesGraphServiceImplTest {
   @Test
   fun `getModuleDependants is not polluted by unloaded modules`() {
     // unloaded → main, sibling → main (loaded, exported)
-    val unloaded = projectModel.createModule("unloaded")
-    val main = projectModel.createModule("main")
-    val sibling = projectModel.createModule("sibling")
+    val unloaded = projectFixture.get().createModule("unloaded")
+    val main = projectFixture.get().createModule("main")
+    val sibling = projectFixture.get().createModule("sibling")
     ModuleRootModificationUtil.addDependency(unloaded, main)
     ModuleRootModificationUtil.addDependency(sibling, main, DependencyScope.COMPILE, true)
 
-    projectModel.setUnloadedModules("unloaded")
+    projectFixture.get().setUnloadedModules("unloaded")
 
     val mainEntity = main.findModuleEntity()!!
     val depsGraph = graph.getModuleDependenciesGraph()
@@ -779,14 +788,14 @@ class ModuleDependenciesGraphServiceImplTest {
   @Test
   fun `cyclic exported loaded graph with unloaded entry does not loop`() {
     // unloaded → a; a → b (exported); b → a (exported)
-    val unloaded = projectModel.createModule("unloaded")
-    val a = projectModel.createModule("module-a")
-    val b = projectModel.createModule("module-b")
+    val unloaded = projectFixture.get().createModule("unloaded")
+    val a = projectFixture.get().createModule("module-a")
+    val b = projectFixture.get().createModule("module-b")
     ModuleRootModificationUtil.addDependency(unloaded, a)
     ModuleRootModificationUtil.addDependency(a, b, DependencyScope.COMPILE, true)
     ModuleRootModificationUtil.addDependency(b, a, DependencyScope.COMPILE, true)
 
-    projectModel.setUnloadedModules("unloaded")
+    projectFixture.get().setUnloadedModules("unloaded")
 
     val aEntity = a.findModuleEntity()!!
     val bEntity = b.findModuleEntity()!!
