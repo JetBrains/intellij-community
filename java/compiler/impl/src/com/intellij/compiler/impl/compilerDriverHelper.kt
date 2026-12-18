@@ -16,7 +16,8 @@ internal fun saveSettings(project: Project,
                           modalityState: ModalityState,
                           isUnitTestMode: Boolean) {
   runBlocking(Dispatchers.Default + modalityState.asContextElement()) {
-    saveSettings(project)
+    // the forced save bypasses the save threshold: JPS reads components such as RunManager from workspace.xml
+    saveSettings(project, forceSavingAllSettings = true)
     if (!isUnitTestMode) {
       saveSettings(ApplicationManager.getApplication())
     }
