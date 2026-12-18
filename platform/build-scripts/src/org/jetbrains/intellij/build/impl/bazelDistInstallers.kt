@@ -208,12 +208,10 @@ fun buildDistributionsFromBazelDist(
 
   publishBazelArtifacts(context = context, artifacts = inputs.artifacts)
 
-  val platformLayout = context.distributionState().platformLayout
-
   buildPublishedPlugins(context = context, inputs = inputs)
 
   taskScope {
-    createMavenArtifactJob(platformLayout, context)
+    createMavenArtifactJob(platformLayout = { context.distributionState().platformLayout }, context = context)
     if (context.productProperties.buildSourcesArchive) {
       fork("build sources archive") {
         context.executeStep(spanBuilder("build sources archive"), BuildOptions.SOURCES_ARCHIVE_STEP) {

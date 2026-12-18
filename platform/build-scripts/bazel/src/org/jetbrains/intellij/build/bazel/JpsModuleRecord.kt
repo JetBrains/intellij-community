@@ -166,7 +166,8 @@ private fun jpsModulesDictionary(call: String, attribute: String): Map<String, S
 }
 
 /** The suffixes of the targets that the `jps_module` macro declares for a module, see [JPS_MODULE_BZL]. */
-internal val JPS_MODULE_RECORD_TARGET_SUFFIXES: List<String> = listOf("_model_files", "_jars", "_test_jars", "_resource_jars", "_plugin_distribution")
+internal val JPS_MODULE_RECORD_TARGET_SUFFIXES: List<String> =
+  listOf("_model_files", "_jars", "_local_libraries", "_test_jars", "_resource_jars", "_plugin_distribution")
 
 private val TARGET_NAME = Regex("""\bname = "([^"]+)"""")
 

@@ -205,6 +205,13 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
+# The jars of the local module libraries, source files only. They do not reach a module target.
+filegroup(
+    name = "local_libraries",
+    srcs = [record + "_local_libraries" for record in _RECORDS] + _FAILURE,
+    visibility = ["//visibility:public"],
+)
+
 # The resource jar of each module with resources. A resource jar of a test module is testonly.
 filegroup(
     name = "resource_jars",
@@ -238,8 +245,8 @@ JPS_TO_BAZEL_TREAT_KOTLIN_DEV_VERSION_AS_SNAPSHOT = {kotlin_dev_version_as_snaps
 jps_modules = repository_rule(
     doc = """The groups of the JPS modules of one repository half.
 
-The repository has the targets `model_files`, `jars`, `production_jars`, `resource_jars`, `build_module_jars` and
-`plugin_distributions`, and `defs.bzl` with `JPS_TO_BAZEL_TREAT_KOTLIN_DEV_VERSION_AS_SNAPSHOT`. A module of
+The repository has the targets `model_files`, `jars`, `production_jars`, `local_libraries`, `resource_jars`,
+`build_module_jars` and `plugin_distributions`, and `defs.bzl` with `JPS_TO_BAZEL_TREAT_KOTLIN_DEV_VERSION_AS_SNAPSHOT`. A module of
 `modules.xml` without a record, or a stale build module, fails the analysis of each group with a message that names
 the module and `./build/jpsModelToBazel.cmd`. The fetch does not fail, so `defs.bzl` always loads.
 """,

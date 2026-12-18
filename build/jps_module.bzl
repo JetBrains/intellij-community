@@ -43,6 +43,7 @@ def jps_module(name, target = None, iml = None, descriptors = [], exports = [], 
     - `<module>_model_files`: the `.iml` file and the descriptors. It holds source files only.
     - `<module>_jars`: the jar of a production module and the jars of its local module libraries.
       It names the target of the module, so a walk of the module graph can start there.
+    - `<module>_local_libraries`: the jars of the local module libraries, source files only.
     - `<module>_test_jars`: the jar of a test module. It names the jar as a file, so the record is not testonly, and
       a group of production jars does not analyze the test targets.
     - `<module>_resource_jars`: the resource jar of the module target. The plugin model tool reads it.
@@ -78,6 +79,11 @@ def jps_module(name, target = None, iml = None, descriptors = [], exports = [], 
         name = name + "_jars",
         target = ":" + target if target and not test else None,
         libraries = libraries,
+        visibility = ["//visibility:public"],
+    )
+    native.filegroup(
+        name = name + "_local_libraries",
+        srcs = libraries,
         visibility = ["//visibility:public"],
     )
     native.filegroup(

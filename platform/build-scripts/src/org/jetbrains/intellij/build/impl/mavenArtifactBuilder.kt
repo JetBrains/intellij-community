@@ -22,6 +22,10 @@ import java.nio.file.Path
 private fun getToolModules(): List<String> = listOf("intellij.java.rt", "intellij.platform.starter")
 
 internal fun TaskScope.createMavenArtifactJob(platformLayout: PlatformLayout, context: BuildContext): Subtask<Unit?>? {
+  return createMavenArtifactJob(platformLayout = { platformLayout }, context = context)
+}
+
+internal fun TaskScope.createMavenArtifactJob(platformLayout: () -> PlatformLayout, context: BuildContext): Subtask<Unit?>? {
   val mavenArtifacts = context.productProperties.mavenArtifacts
   if (!mavenArtifacts.forIdeModules &&
       mavenArtifacts.additionalModules.isEmpty() &&
@@ -33,7 +37,7 @@ internal fun TaskScope.createMavenArtifactJob(platformLayout: PlatformLayout, co
   return createSkippableJob(spanBuilder("generate maven artifacts"), BuildOptions.MAVEN_ARTIFACTS_STEP, context) {
     val platformModules = HashSet<String>()
     if (mavenArtifacts.forIdeModules) {
-      platformLayout.includedModules.mapTo(platformModules) { it.moduleName }
+      platformLayout().includedModules.mapTo(platformModules) { it.moduleName }
       platformModules.addAll(getToolModules())
       val enabledPluginModules = context.getBundledPluginModules()
       platformModules.addAll(enabledPluginModules)
