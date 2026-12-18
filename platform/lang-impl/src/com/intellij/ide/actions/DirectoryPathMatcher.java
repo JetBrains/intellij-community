@@ -14,9 +14,9 @@ import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.roots.OrderRootType;
 import com.intellij.openapi.roots.SyntheticLibrary;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.openapi.vfs.VFileProperty;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.openapi.vfs.VirtualFileVisitor;
 import com.intellij.openapi.vfs.VirtualFileWithId;
 import com.intellij.openapi.vfs.newvfs.NewVirtualFile;
 import com.intellij.psi.codeStyle.MinusculeMatcher;
@@ -26,8 +26,10 @@ import com.intellij.util.Processor;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.indexing.FileBasedIndex;
 import com.intellij.util.indexing.IdFilter;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -49,7 +51,12 @@ import java.util.stream.Collectors;
  * subset of the walk, because it drops a directory that only the fuzzy matcher keeps. It is therefore no replacement
  * for the walk. {@link GotoFileItemProvider} runs it as a first chain and the walk after it, so no result is lost.
  */
-final class DirectoryPathMatcher {
+@ApiStatus.Internal
+@VisibleForTesting
+public final class DirectoryPathMatcher {
+  /** The walk under a root checks for cancellation once per this number of files. */
+  private static final int FILES_PER_CANCELLATION_CHECK = 64;
+
   private final @NotNull GotoFileModel myModel;
   private final @Nullable List<NamedDirectory> myFiles;
   private final @NotNull Predicate<VirtualFile> myProjectFileFilter;
@@ -88,7 +95,8 @@ final class DirectoryPathMatcher {
     return new DirectoryPathMatcher(model, null, "", createProjectFileFilter(model.getProject()));
   }
 
-  static @Nullable DirectoryPathMatcher root(@NotNull GotoFileModel model, @NotNull String pattern) {
+  @VisibleForTesting
+  public static @Nullable DirectoryPathMatcher root(@NotNull GotoFileModel model, @NotNull String pattern) {
     DirectoryPathMatcher matcher = createRoot(model);
     for (int i = 0; i < pattern.length(); i++) {
       matcher = matcher.appendChar(pattern.charAt(i));
@@ -162,8 +170,8 @@ final class DirectoryPathMatcher {
     return myFiles != null ? myFiles : getProjectRoots(myModel);
   }
 
-  @NotNull
-  GlobalSearchScope narrowDown(@NotNull GlobalSearchScope fileSearchScope) {
+  @VisibleForTesting
+  public @NotNull GlobalSearchScope narrowDown(@NotNull GlobalSearchScope fileSearchScope) {
     if (myFiles == null) return fileSearchScope;
 
     VirtualFile[] array = ContainerUtil.map2Array(myFiles, VirtualFile.class, NamedDirectory::file);
@@ -183,19 +191,49 @@ final class DirectoryPathMatcher {
     return roots.isEmpty() ? null : matcher.derive(roots, pattern);
   }
 
-  private void processProjectFilesUnder(VirtualFile root, Processor<? super VirtualFile> consumer) {
-    VfsUtilCore.visitChildrenRecursively(root, new VirtualFileVisitor<Void>() {
+  private void processProjectFilesUnder(@NotNull VirtualFile root, @NotNull Processor<? super VirtualFile> consumer) {
+    new ProjectFileWalk(consumer).visit(root);
+  }
 
-      @Override
-      public boolean visitFile(@NotNull VirtualFile file) {
-        return myProjectFileFilter.test(file) && consumer.process(file);
-      }
+  /**
+   * Visits the project files under a root, depth first, as {@link VfsUtilCore#visitChildrenRecursively} does.
+   * The walk skips the children of a file that the filter or the consumer rejects.
+   * For a {@link NewVirtualFile}, it reads only the cached children.
+   * It follows a symbolic link, unless the link is recursive or circular.
+   * It checks for cancellation once per {@link #FILES_PER_CANCELLATION_CHECK} files.
+   */
+  private final class ProjectFileWalk {
+    private final @NotNull Processor<? super VirtualFile> myConsumer;
+    private int myVisitedFiles;
 
-      @Override
-      public @Nullable Iterable<VirtualFile> getChildrenIterable(@NotNull VirtualFile file) {
-        return file instanceof NewVirtualFile ? ((NewVirtualFile)file).getCachedChildren() : null;
+    ProjectFileWalk(@NotNull Processor<? super VirtualFile> consumer) {
+      myConsumer = consumer;
+    }
+
+    @SuppressWarnings("UnsafeVfsRecursion")
+    void visit(@NotNull VirtualFile file) {
+      if (myVisitedFiles++ % FILES_PER_CANCELLATION_CHECK == 0) {
+        ProgressManager.checkCanceled();
       }
-    });
+      if (!myProjectFileFilter.test(file) || !myConsumer.process(file) || !canVisitChildren(file)) return;
+
+      if (file instanceof NewVirtualFile newVirtualFile) {
+        for (VirtualFile child : newVirtualFile.getCachedChildren()) {
+          visit(child);
+        }
+      }
+      else {
+        VirtualFile[] children = file.getChildren();
+        if (children == null) return;
+        for (VirtualFile child : children) {
+          visit(child);
+        }
+      }
+    }
+  }
+
+  private static boolean canVisitChildren(@NotNull VirtualFile file) {
+    return file.isValid() && !(file.is(VFileProperty.SYMLINK) && file.isRecursiveOrCircularSymlink());
   }
 
   private static boolean containsChar(CharSequence name, char c) {
