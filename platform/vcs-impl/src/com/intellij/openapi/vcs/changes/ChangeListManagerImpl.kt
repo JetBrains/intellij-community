@@ -367,8 +367,8 @@ class ChangeListManagerImpl(
   }
 
   @ApiStatus.Internal
-  fun invokeAfterRollback(afterUpdate: Runnable, mode: InvokeAfterUpdateMode, title: String?) {
-    updateRequestsQueue.invokeAfterUpdate(afterUpdate, mode, title, true)
+  fun invokeAfterUpdate(afterUpdate: Runnable, mode: InvokeAfterUpdateMode, title: String?, expedite: Boolean) {
+    updateRequestsQueue.invokeAfterUpdate(afterUpdate, mode, title, expedite)
   }
 
   override fun freeze(reason: String) {

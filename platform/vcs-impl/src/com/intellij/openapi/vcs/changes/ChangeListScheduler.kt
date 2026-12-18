@@ -5,15 +5,16 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.impl.TestOnlyThreading
 import com.intellij.util.lang.CompoundRuntimeException
 import com.intellij.util.ui.EDT
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.future.asCompletableFuture
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.annotations.TestOnly
 import java.util.ArrayDeque
 import java.util.concurrent.CancellationException
@@ -29,15 +30,18 @@ internal class ChangeListScheduler(private val coroutineScope: CoroutineScope) {
   @OptIn(ExperimentalCoroutinesApi::class)
   private val limitedDispatcher = Dispatchers.IO.limitedParallelism(1)
 
-  /** The returned signal ends the wait without submitting a second copy of the runnable. */
-  fun schedule(command: Runnable, delay: Long, unit: TimeUnit): Runnable {
-    val ready = CompletableDeferred<Unit>()
+  fun createDelay(delayMillis: Long): Deferred<Unit> = coroutineScope.async(limitedDispatcher) {
+    delay(delayMillis)
+  }
+
+  fun schedule(command: Runnable, delay: Deferred<Unit>) {
     val future = coroutineScope.launch(limitedDispatcher) {
-      withTimeoutOrNull(unit.toMillis(delay)) { ready.await() }
+      // Cancelling the delay wakes the command. Cancelling this coroutine stops it.
+      delay.join()
       command.run()
     }
+    future.invokeOnCompletion { delay.cancel() }
     addFuture(future)
-    return Runnable { ready.complete(Unit) }
   }
 
   fun submit(command: Runnable) {

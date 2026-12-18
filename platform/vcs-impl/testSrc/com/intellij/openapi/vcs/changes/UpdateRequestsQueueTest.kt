@@ -7,6 +7,7 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -16,6 +17,17 @@ import kotlin.time.Duration.Companion.seconds
 class UpdateRequestsQueueTest {
   companion object {
     private val project = projectFixture(openAfterCreation = true)
+  }
+
+  @Test
+  fun `cancelling the scheduled command also stops its delay`(): Unit = timeoutRunBlocking {
+    val scheduler = ChangeListScheduler(this)
+    val delay = scheduler.createDelay(TimeUnit.MINUTES.toMillis(1))
+    scheduler.schedule({ error("Cancelled refresh ran") }, delay)
+    scheduler.cancelAll()
+
+    withTimeout(10.seconds) { delay.join() }
+    assertTrue(delay.isCancelled)
   }
 
   @Test

@@ -30,7 +30,7 @@ class ChangeListManagerTest {
     setBaseVersion(FILE_1, "oldText")
     dirtyScopeManager.markEverythingDirty()
     val counts = mutableListOf<Int>()
-    clm.invokeAfterRollback({ counts.add(clm.allChanges.size) }, InvokeAfterUpdateMode.SILENT, null)
+    clm.invokeAfterUpdate({ counts.add(clm.allChanges.size) }, InvokeAfterUpdateMode.SILENT, null, expedite = true)
     refreshCLM()
     refreshCLM()
     assertEquals(listOf(1), counts)

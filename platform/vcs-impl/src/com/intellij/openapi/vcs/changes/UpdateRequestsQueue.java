@@ -19,7 +19,6 @@ import org.jetbrains.annotations.TestOnly;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -100,7 +99,9 @@ public final class UpdateRequestsQueue {
       }
 
       RefreshRunnable runnable = new RefreshRunnable();
-      myEndDelay = myScheduler.schedule(runnable, myDelayMillis, TimeUnit.MILLISECONDS);
+      var delay = myScheduler.createDelay(myDelayMillis);
+      myEndDelay = () -> delay.cancel(null);
+      myScheduler.schedule(runnable, delay);
       debug("Scheduled", runnable);
     }
   }

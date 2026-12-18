@@ -5,7 +5,6 @@ import com.intellij.history.ActivityId;
 import com.intellij.history.LocalHistory;
 import com.intellij.history.LocalHistoryAction;
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressIndicator;
@@ -118,12 +117,7 @@ public class RollbackWorker {
           }
         };
         @Nls String title = VcsBundle.message("changes.refresh.changelists.after.update");
-        if (otherChanges.isEmpty()) {
-          changeListManager.invokeAfterUpdate(callback, updateMode, title, ModalityState.current());
-        }
-        else {
-          changeListManager.invokeAfterRollback(callback, updateMode, title);
-        }
+        changeListManager.invokeAfterUpdate(callback, updateMode, title, /* expedite */ !otherChanges.isEmpty());
       };
 
       if (otherChanges.isEmpty()) {
