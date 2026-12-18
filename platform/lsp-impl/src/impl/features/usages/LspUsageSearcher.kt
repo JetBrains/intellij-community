@@ -9,6 +9,7 @@ import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.api.customization.LspFindReferencesSupport
 import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.documentMapping
 import com.intellij.platform.lsp.util.getOffsetInDocument
@@ -48,7 +49,8 @@ private class LspReferencesQuery(private val searchTarget: LspSearchTarget) : Ab
         val offset = getOffsetInDocument(document, searchTarget.position) ?: return@runReadActionBlocking null
         lspClient.documentMapping.getDocumentPosition(searchTarget.file, document, offset)
       } ?: continue
-      val referenceContext = ReferenceContext(/* includeDeclaration = */ true)
+      val customizer = lspClient.descriptor.lspCustomization.findReferencesCustomizer as? LspFindReferencesSupport ?: continue
+      val referenceContext = ReferenceContext(/* includeDeclaration = */ customizer.shouldIncludeDeclaration(searchTarget.file))
       val params = ReferenceParams(docPosition.document.id, docPosition.position, referenceContext)
 
       val keepGoing = requestExecutor.processReferences(params) { locations ->

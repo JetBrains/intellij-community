@@ -529,6 +529,45 @@ internal class LspFindReferencesTest {
   }
 
   @Nested
+  inner class ShouldIncludeDeclarationFalse {
+    private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
+      lspCustomization = object : LspCustomization() {
+        override val findReferencesCustomizer: LspFindReferencesCustomizer = object : LspFindReferencesSupport() {
+          override fun shouldIncludeDeclaration(file: VirtualFile): Boolean = false
+        }
+      },
+      configureServerCapabilities = {
+        referencesProvider = Either.forLeft(true)
+      },
+    )
+
+    @Test
+    fun `the request asks for the references without the declaration`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("noDeclaration.txt", "hello wor<caret>ld\nworld").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+
+      serverSession.expectRequest(serverSession.REFERENCES, { it.textDocument.uri == fileUri && !it.context.isIncludeDeclaration }) {
+        listOf(Location(fileUri, Range(Position(1, 0), Position(1, 5))))
+      }
+
+      val usages = findUsages()
+
+      serverSession.awaitExpected()
+      assertEquals("""
+        <root> (1)
+         Targets
+          noDeclaration.txt:1:10
+         Usages (1)
+          <project> (1)
+            (1)
+            noDeclaration.txt (1)
+             2world
+      """.trimIndent(), usages)
+    }
+  }
+
+  @Nested
   inner class ShouldAskServerForReferencesFalse {
     private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
       lspCustomization = object : LspCustomization() {

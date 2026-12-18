@@ -352,6 +352,7 @@ c:com.intellij.platform.lsp.api.customization.LspFindReferencesSupport
 - com.intellij.platform.lsp.api.customization.LspFindReferencesCustomizer
 - <init>():V
 - shouldAskServerForReferences(com.intellij.openapi.vfs.VirtualFile):Z
+- shouldIncludeDeclaration(com.intellij.openapi.vfs.VirtualFile):Z
 a:com.intellij.platform.lsp.api.customization.LspFoldingRangeCustomizer
 f:com.intellij.platform.lsp.api.customization.LspFoldingRangeDisabled
 - com.intellij.platform.lsp.api.customization.LspFoldingRangeCustomizer
