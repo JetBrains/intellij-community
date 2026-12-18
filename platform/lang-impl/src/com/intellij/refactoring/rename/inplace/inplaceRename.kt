@@ -20,6 +20,7 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.command.impl.FinishMarkAction
 import com.intellij.openapi.command.impl.StartMarkAction
@@ -194,7 +195,7 @@ private fun startRenameTemplate(
 
   WriteCommandAction.writeCommandAction(project).withName(commandName).run<Throwable> {
     try {
-      val templateState = runLiveTemplate(project, hostEditor, data, performRename, freezeEditorOnFinish)
+      val templateState = runLiveTemplate(project, hostEditor, data, commandName, performRename, freezeEditorOnFinish)
       val templateHighlighting = highlightTemplateVariables(project, hostEditor, data.template, templateState, textOptions)
       templateHighlighting.updateHighlighters(textOptions)
       createRenameSettingsInlay(templateState, templateState.getOriginSegmentEndOffset(), textOptions) { newOptions ->
@@ -246,7 +247,8 @@ interface InplaceRenameOfRangesListener {
   fun moreOptionsRequested()
 
   /**
-   * Gets the new name on Enter, after the old text is put back.
+   * Gets the new name on Enter, after the old text is put back and the template is closed. It runs later, in its own command, so an
+   * undo of the rename does not reverse the restore of the template.
    * The editor shows the picture of the template until it returns, so the user does not see the old text.
    */
   fun finished(newName: String)
@@ -417,6 +419,7 @@ private fun runLiveTemplate(
   project: Project,
   hostEditor: Editor,
   data: TemplateData,
+  commandName: @NlsContexts.Command String,
   newNameConsumer: (String) -> Unit,
   freezeEditorOnFinish: Boolean,
 ): TemplateState {
@@ -439,13 +442,24 @@ private fun runLiveTemplate(
       }
       TemplateResult.Finished -> {
         val newName: String = state.getNewName()
-        val frozenEditor = if (freezeEditorOnFinish) { (hostEditor as? EditorImpl)?.also { it.startDumb() } } else { null }
-        try {
+        if (freezeEditorOnFinish) {
+          val frozenEditor = (hostEditor as? EditorImpl)?.also { it.startDumb() }
+          restoreDocument.run()
+          // The template command and its mark action end first. Else an undo of the rename from another file also reverses the restore.
+          ApplicationManager.getApplication().invokeLater({
+            try {
+              if (!hostEditor.isDisposed) {
+                CommandProcessor.getInstance().executeCommand(project, { newNameConsumer(newName) }, commandName, null)
+              }
+            }
+            finally {
+              frozenEditor?.stopDumbLater()
+            }
+          }, project.disposed)
+        }
+        else {
           restoreDocument.run()
           newNameConsumer(newName)
-        }
-        finally {
-          frozenEditor?.stopDumbLater()
         }
       }
     }
