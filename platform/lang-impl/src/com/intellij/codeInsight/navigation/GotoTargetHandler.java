@@ -9,6 +9,7 @@ import com.intellij.find.FindUtil;
 import com.intellij.ide.IdeBundle;
 import com.intellij.ide.util.EditSourceUtil;
 import com.intellij.ide.util.PsiElementListCellRenderer;
+import com.intellij.ide.util.PsiElementRenderingInfo;
 import com.intellij.model.Pointer;
 import com.intellij.navigation.ItemPresentation;
 import com.intellij.navigation.NavigationItem;
@@ -75,7 +76,39 @@ import static com.intellij.platform.ide.navigation.NavigateUtil.requestNavigate;
 
 public abstract class GotoTargetHandler implements CodeInsightActionHandler {
   private static final Logger LOG = Logger.getInstance(GotoTargetHandler.class);
-  private static final PsiElementListCellRenderer<?> ourDefaultTargetElementRenderer = new DefaultPsiElementListCellRenderer();
+  private static final PsiElementRenderingInfo<PsiElement> DEFAULT_RENDERING_INFO = new PsiElementRenderingInfo<>() {
+    @Override
+    public @Nullable Icon getIcon(@NotNull PsiElement element) {
+      // The default method asserts a background thread. Some callers compute the presentation on the EDT.
+      return element.getIcon(0);
+    }
+
+    @Override
+    public @NotNull String getPresentableText(@NotNull PsiElement element) {
+      if (element instanceof PsiNamedElement) {
+        String name = ((PsiNamedElement)element).getName();
+        if (name != null) {
+          return name;
+        }
+      }
+      PsiFile file = element.getContainingFile();
+      if (file == null) {
+        PsiUtilCore.ensureValid(element);
+        LOG.error("No file for " + element.getClass());
+        return element.toString();
+      }
+      return file.getName();
+    }
+
+    @Override
+    public @Nullable String getContainerText(@NotNull PsiElement element) {
+      if (element instanceof NavigationItem) {
+        ItemPresentation presentation = ((NavigationItem)element).getPresentation();
+        return presentation != null ? presentation.getLocationString() : null;
+      }
+      return null;
+    }
+  };
 
   @Override
   public boolean startInWriteAction() {
@@ -275,7 +308,7 @@ public abstract class GotoTargetHandler implements CodeInsightActionHandler {
   }
 
   /**
-   * Runs {@code computable} under a modal progress in a read action that is cancelled and restarted when a write action comes,
+   * Runs {@code computable} under modal progress in a read action that is canceled and restarted when a write action comes,
    * so it must be idempotent. Keeps alternative resolve if the caller enabled it, as {@code GotoSuperAction} does.
    */
   private static <T> T computeInNonBlockingReadActionUnderProgress(@NotNull Project project,
@@ -295,7 +328,7 @@ public abstract class GotoTargetHandler implements CodeInsightActionHandler {
     if (presentation != null) return presentation;
     TargetPresentation renderer = getTargetPresentationFromRenderers(element, hasDifferentNames);
     if (renderer != null) return renderer;
-    return ourDefaultTargetElementRenderer.computePresentation(element);
+    return PsiElementRenderingInfo.targetPresentation(element, DEFAULT_RENDERING_INFO);
   }
 
   private static @Nullable TargetPresentation getTargetPresentationFromRenderers(@NotNull PsiElement element, boolean hasDifferentNames) {
@@ -456,35 +489,6 @@ public abstract class GotoTargetHandler implements CodeInsightActionHandler {
 
     public List<ItemWithPresentation> getItems() {
       return myItems;
-    }
-  }
-
-  private static final class DefaultPsiElementListCellRenderer extends PsiElementListCellRenderer {
-    @Override
-    public String getElementText(final PsiElement element) {
-      if (element instanceof PsiNamedElement) {
-        String name = ((PsiNamedElement)element).getName();
-        if (name != null) {
-          return name;
-        }
-      }
-      PsiFile file = element.getContainingFile();
-      if (file == null) {
-        PsiUtilCore.ensureValid(element);
-        LOG.error("No file for " + element.getClass());
-        return element.toString();
-      }
-      return file.getName();
-    }
-
-    @Override
-    protected String getContainerText(final PsiElement element, final String name) {
-      if (element instanceof NavigationItem) {
-        final ItemPresentation presentation = ((NavigationItem)element).getPresentation();
-        return presentation != null ? presentation.getLocationString():null;
-      }
-
-      return null;
     }
   }
 }
