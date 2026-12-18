@@ -24,17 +24,20 @@ import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.ui.popup.JBPopupListener
 import com.intellij.openapi.ui.popup.LightweightWindowEvent
 import com.intellij.openapi.util.Key
+import com.intellij.util.ui.UIUtil
 import org.jetbrains.annotations.Nls
 import java.awt.FontMetrics
 import java.awt.Graphics
 import java.awt.Graphics2D
 import java.awt.Rectangle
+import java.awt.Window
 import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.plaf.basic.BasicGraphicsUtils
 
 /**
  * Shows [IgnorePolicyToolbarSelector] in the diff toolbar.
+ * It updates the right toolbars of the open diffs at once, so the selector shows or hides without the delay of the scheduled update.
  */
 internal class ShowIgnorePolicyInToolbarAction(private val settings: TextDiffSettings) :
   DumbAwareToggleAction(DiffBundle.message("option.ignore.policy.show.in.toolbar")) {
@@ -45,6 +48,11 @@ internal class ShowIgnorePolicyInToolbarAction(private val settings: TextDiffSet
 
   override fun setSelected(e: AnActionEvent, state: Boolean) {
     settings.isShowIgnorePolicyInToolbar = state
+    Window.getWindows().asSequence()
+      .filter { it.isShowing }
+      .flatMap { UIUtil.uiTraverser(it).filter(ActionToolbar::class.java) }
+      .filter { it.place.endsWith(ActionPlaces.DIFF_RIGHT_TOOLBAR) }
+      .forEach { it.updateActionsAsync() }
   }
 }
 
