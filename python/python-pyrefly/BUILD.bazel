@@ -33,7 +33,6 @@ jvm_library(
         "//libraries/guava",
         "//libraries/fastutil",
         "//platform/observable",
-        "//platform/util:util-ui",
     ],
     deps = [
         # do not sort,
@@ -55,6 +54,7 @@ jvm_library(
         "//python/python-pyrefly/common",
         "//platform/core-impl",
         "//platform/statistics",
+        "//platform/util:util-ui",
         "//python/python-pytools/backend",
         "//platform/eel-provider",
         "//platform/util-ex",
