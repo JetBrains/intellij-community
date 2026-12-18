@@ -2,25 +2,42 @@
 package com.intellij.platform.compose.swing
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.compose.swing.components.Comment
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.compose.swing.components.Label
 import org.jetbrains.compose.swing.components.button.Button
 import org.jetbrains.compose.swing.foundation.layout.Alignment
+import org.jetbrains.compose.swing.foundation.layout.Box
 import org.jetbrains.compose.swing.foundation.layout.Column
 import org.jetbrains.compose.swing.foundation.layout.ConstrainedScope
+import org.jetbrains.compose.swing.foundation.layout.Row
+import org.jetbrains.compose.swing.foundation.layout.height
+import org.jetbrains.compose.swing.foundation.layout.width
 import org.jetbrains.compose.swing.foundation.layout.wrapContentHeight
 import org.jetbrains.compose.swing.modifier.SwingModifier
+import org.jetbrains.compose.swing.node.SwingNode
 import org.jetbrains.compose.swing.style.accessibleName
+import org.jetbrains.compose.swing.style.enabled
+import org.jetbrains.compose.swing.test.runComposeSwingTest
 import org.junit.jupiter.api.Test
+import java.awt.BorderLayout
 import java.awt.Component
 import java.awt.Container
+import java.awt.Dimension
+import java.awt.FlowLayout
+import java.util.concurrent.atomic.AtomicInteger
 import javax.accessibility.Accessible
 import javax.accessibility.AccessibleRole
+import javax.swing.BoxLayout
 import javax.swing.JButton
 import javax.swing.JLabel
 import javax.swing.JPanel
@@ -200,6 +217,206 @@ class ComposeSwingPanelTest {
 
     configurable.disposeUIResources()
     assertTrue(second.labels.isEmpty())
+  }
+
+  @Test
+  fun anIntrinsicHostReportsAndKeepsTheIntrinsicSizeOfItsContent(
+    @TestDisposable testDisposable: Disposable,
+  ) {
+    runComposeSwingTest(rootSize = Dimension(400, 120)) {
+      val disposable = Disposer.newDisposable(testDisposable, "intrinsic-host")
+      try {
+        val panel = composeIntrinsicSwingPanel(disposable) {
+          Label("bar", SwingModifier.width(96).height(28))
+        }
+        assertFalse(panel.isOpaque)
+        assertEquals(Dimension(0, 0), panel.preferredSize)
+
+        val parent = JPanel(FlowLayout(FlowLayout.LEFT, 0, 0))
+        parent.add(panel)
+        setContent {
+          SwingNode(factory = { parent })
+        }
+        awaitIdle()
+
+        assertEquals(Dimension(96, 28), panel.preferredSize)
+        assertEquals(Dimension(96, 28), panel.size)
+        assertEquals(28, (panel as ComposeSwingPanel).getPreferredHeight(40))
+
+        panel.setSize(300, 90)
+        panel.doLayout()
+        val label = panel.descendants.filterIsInstance<JLabel>().single()
+        assertEquals(Dimension(96, 28), panel.preferredSize)
+        assertEquals(Dimension(96, 28), label.size)
+        assertEquals((90 - 28) / 2, label.y)
+      }
+      finally {
+        Disposer.dispose(disposable)
+      }
+    }
+  }
+
+  @Test
+  fun anIntrinsicHostRevalidatesItsParentWhenContentSizeChangesAndSkipsUnchangedPasses(
+    @TestDisposable testDisposable: Disposable,
+  ) {
+    runComposeSwingTest(rootSize = Dimension(500, 120)) {
+      val disposable = Disposer.newDisposable(testDisposable, "intrinsic-resize")
+      try {
+        var text by mutableStateOf("Ok")
+        var buttonEnabled by mutableStateOf(true)
+        val revalidations = AtomicInteger()
+        val parent = object : JPanel(FlowLayout(FlowLayout.LEFT, 0, 0)) {
+          override fun revalidate() {
+            revalidations.incrementAndGet()
+            super.revalidate()
+          }
+        }
+        val panel = composeIntrinsicSwingPanel(disposable) {
+          Row {
+            Label(text)
+            Button("Run", onClick = {}, style = { enabled(buttonEnabled) })
+          }
+        }
+        parent.add(panel)
+        setContent {
+          SwingNode(factory = { parent })
+        }
+        awaitIdle()
+
+        val initialSize = panel.preferredSize
+        assertTrue(initialSize.width in 1..<300, "expected compact initial width: $initialSize")
+        assertEquals(initialSize, panel.size)
+        val afterInit = revalidations.get()
+
+        text = "A much longer status text in the bar"
+        awaitIdle()
+
+        val grownSize = panel.preferredSize
+        assertTrue(grownSize.width > initialSize.width, "expected width growth: $initialSize -> $grownSize")
+        assertTrue(grownSize.width < 500, "expected intrinsic width below host width: $grownSize")
+        assertEquals(grownSize, panel.size)
+        val afterGrow = revalidations.get()
+        assertTrue(afterGrow > afterInit, "expected automatic parent revalidation on growth")
+
+        text = "Ok"
+        awaitIdle()
+        assertEquals(initialSize, panel.preferredSize)
+        assertEquals(initialSize, panel.size)
+
+        val settled = revalidations.get()
+        awaitIdle()
+        assertEquals(settled, revalidations.get(), "idle pass must not revalidate again")
+
+        buttonEnabled = false
+        awaitIdle()
+        assertEquals(initialSize, panel.preferredSize)
+        assertEquals(settled, revalidations.get(), "state change with unchanged size must not revalidate")
+      }
+      finally {
+        Disposer.dispose(disposable)
+      }
+    }
+  }
+
+  @Test
+  fun anIntrinsicHostStretchedByItsParentDoesNotLoopRevalidation(
+    @TestDisposable testDisposable: Disposable,
+  ) {
+    runComposeSwingTest(rootSize = Dimension(300, 48)) {
+      val disposable = Disposer.newDisposable(testDisposable, "intrinsic-box-layout")
+      try {
+        val revalidations = AtomicInteger()
+        val parent = object : JPanel() {
+          override fun revalidate() {
+            revalidations.incrementAndGet()
+            super.revalidate()
+          }
+        }.apply {
+          layout = BoxLayout(this, BoxLayout.X_AXIS)
+        }
+        val panel = composeIntrinsicSwingPanel(disposable) {
+          Label("status", SwingModifier.width(80).height(20))
+        }
+        parent.add(panel)
+        setContent {
+          Box {
+            SwingNode(factory = { parent }, modifier = SwingModifier.width(300).height(48))
+          }
+        }
+        awaitIdle()
+
+        assertEquals(Dimension(80, 20), panel.preferredSize)
+        assertEquals(Dimension(80, 48), panel.size)
+        val label = panel.descendants.filterIsInstance<JLabel>().single()
+        assertEquals(14, label.y)
+
+        val settled = revalidations.get()
+        awaitIdle()
+        assertEquals(settled, revalidations.get())
+      }
+      finally {
+        Disposer.dispose(disposable)
+      }
+    }
+  }
+
+  @Test
+  fun anIntrinsicHostRevalidatesWhenValidationDiscoversANewPreferredSize(
+    @TestDisposable testDisposable: Disposable,
+  ) {
+    runComposeSwingTest(rootSize = Dimension(300, 80)) {
+      val disposable = Disposer.newDisposable(testDisposable, "intrinsic-border-layout")
+      try {
+        var width by mutableStateOf(60)
+        val revalidations = AtomicInteger()
+        // BorderLayout.CENTER sizes its child without reading preferredSize during parent.doLayout().
+        val parent = object : JPanel(BorderLayout()) {
+          override fun revalidate() {
+            revalidations.incrementAndGet()
+            super.revalidate()
+          }
+        }
+        val panel = composeIntrinsicSwingPanel(disposable) {
+          Label("slot", SwingModifier.width(width).height(22))
+        }
+        parent.add(panel, BorderLayout.CENTER)
+        setContent {
+          Box {
+            SwingNode(factory = { parent }, modifier = SwingModifier.width(300).height(80))
+          }
+        }
+        awaitIdle()
+
+        assertEquals(Dimension(60, 22), panel.preferredSize)
+        val beforeChange = revalidations.get()
+
+        width = 140
+        awaitIdle()
+
+        assertEquals(Dimension(140, 22), panel.preferredSize)
+        val afterChange = revalidations.get()
+        assertTrue(afterChange > beforeChange)
+
+        awaitIdle()
+        assertEquals(afterChange, revalidations.get())
+      }
+      finally {
+        Disposer.dispose(disposable)
+      }
+    }
+  }
+
+  @Test
+  fun anIntrinsicHostIsTornDownWithTheDisposableItWasGiven() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val parent = Disposer.newDisposable("intrinsic-host")
+    val panel = composeIntrinsicSwingPanel(parent) { }
+
+    assertTrue(panel.awaitsAWindow)
+
+    Disposer.dispose(parent)
+
+    assertFalse(panel.awaitsAWindow)
   }
 
   private fun withComposedPanel(content: @Composable ConstrainedScope.() -> Unit, assertions: (ComposeSwingPanel) -> Unit) {

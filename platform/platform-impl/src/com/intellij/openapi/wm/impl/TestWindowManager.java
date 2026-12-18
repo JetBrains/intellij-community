@@ -43,6 +43,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static kotlinx.coroutines.CompletableDeferredKt.CompletableDeferred;
 
@@ -134,12 +135,22 @@ public final class TestWindowManager extends WindowManagerEx {
 
   @Override
   public @Nullable ProjectFrameHelper findFrameHelper(@Nullable Project project) {
-    return null;
+    return getFrameHelper(project);
   }
 
   @Override
   public @Nullable ProjectFrameHelper getFrameHelper(@Nullable Project project) {
-    return null;
+    return project == null ? null : frameRegistry.frameHelperOf(project);
+  }
+
+  @Override
+  public @NotNull StateFlow<@Nullable ProjectFrameHelper> projectFrameFlow(@NotNull Project project) {
+    return frameRegistry.frameHelperFlow(project);
+  }
+
+  @ApiStatus.Internal
+  public void assignFrame(@NotNull ProjectFrameHelper frameHelper, @NotNull Project project) {
+    frameRegistry.registerFrame(project, frameHelper);
   }
 
   @Override
@@ -155,7 +166,7 @@ public final class TestWindowManager extends WindowManagerEx {
 
   @Override
   public ProjectFrameHelper @NotNull [] getAllProjectFrames() {
-    return new ProjectFrameHelper[0];
+    return getProjectFrameHelpers().toArray(new ProjectFrameHelper[0]);
   }
 
   @Override
@@ -358,7 +369,14 @@ public final class TestWindowManager extends WindowManagerEx {
 
   @Override
   public void releaseFrame(@NotNull ProjectFrameHelper frameHelper) {
-    frameHelper.getFrame().dispose();
+    var project = frameHelper.getProject();
+    if (project != null && frameRegistry.frameHelperOf(project) == frameHelper) {
+      frameRegistry.removeOwner(project);
+    }
+    var frame = frameHelper.getFrame();
+    if (frame != null) {
+      frame.dispose();
+    }
   }
 
   @Override
@@ -368,7 +386,10 @@ public final class TestWindowManager extends WindowManagerEx {
 
   @Override
   public @NotNull List<ProjectFrameHelper> getProjectFrameHelpers() {
-    return Collections.emptyList();
+    return frameRegistry.frames().stream()
+      .map(frame -> frame.frameHelper)
+      .filter(Objects::nonNull)
+      .toList();
   }
 
   @Override

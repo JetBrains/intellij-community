@@ -14,12 +14,22 @@ import kotlinx.coroutines.DisposableHandle
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.compose.swing.annotations.InternalSwingUiApi
 import org.jetbrains.compose.swing.core.SwingRecomposer
+import org.jetbrains.compose.swing.foundation.layout.Alignment
 import org.jetbrains.compose.swing.foundation.layout.ConstrainedPanel
 import org.jetbrains.compose.swing.foundation.layout.ConstrainedScope
 import org.jetbrains.compose.swing.foundation.layout.Constraints
+import org.jetbrains.compose.swing.foundation.layout.IntrinsicMeasurable
+import org.jetbrains.compose.swing.foundation.layout.IntrinsicMeasureScope
+import org.jetbrains.compose.swing.foundation.layout.Measurable
 import org.jetbrains.compose.swing.foundation.layout.MeasurePolicy
+import org.jetbrains.compose.swing.foundation.layout.MeasureResult
+import org.jetbrains.compose.swing.foundation.layout.MeasureScope
+import org.jetbrains.compose.swing.foundation.layout.Placeable
 import org.jetbrains.compose.swing.foundation.layout.setContent
+import java.awt.ComponentOrientation
+import java.awt.Dimension
 import javax.swing.JComponent
+import javax.swing.SwingUtilities
 
 /**
  * Creates a Swing [JComponent] hosting the given Compose [content].
@@ -58,6 +68,26 @@ public fun composeSwingPanel(
   content: @Composable ConstrainedScope.() -> Unit,
 ): JComponent {
   val panel = ComposeSwingPanel()
+  val handle = panel.setContent(content = content)
+  Disposer.register(parentDisposable, Disposable { handle.dispose() })
+  return panel
+}
+
+/**
+ * Creates a Swing [JComponent] that hosts the given Compose [content] at its intrinsic size.
+ *
+ * Each top-level composable takes its own size instead of stretching to the host bounds. The host reports that size as
+ * its preferred size at every width. When validation observes a new preferred size, the host calls [JComponent.revalidate]
+ * and [JComponent.repaint]. Compact containers such as toolbars and status bars then resize the host automatically.
+ *
+ * The host is transparent by default. Lifetime, EDT, and model access rules match [composeSwingPanel].
+ */
+@ApiStatus.Experimental
+public fun composeIntrinsicSwingPanel(
+  parentDisposable: Disposable,
+  content: @Composable ConstrainedScope.() -> Unit,
+): JComponent {
+  val panel = ComposeIntrinsicSwingPanel()
   val handle = panel.setContent(content = content)
   Disposer.register(parentDisposable, Disposable { handle.dispose() })
   return panel
@@ -113,5 +143,84 @@ public open class ComposeSwingPanel : ConstrainedPanel, WidthBasedLayout {
   public companion object {
     @JvmStatic
     public val CREATION_STACKTRACE: Key<Throwable> = Key.create("compose.swing.panel.creation.stacktrace")
+  }
+}
+
+internal class ComposeIntrinsicSwingPanel : ComposeSwingPanel(IntrinsicContentMeasurePolicy(Alignment.CenterStart)) {
+  private var lastPreferredSize: Dimension? = null
+  private var revalidatingAfterValidate = false
+
+  init {
+    isOpaque = false
+  }
+
+  override fun getPreferredHeight(width: Int): Int = preferredSize.height
+
+  override fun getMaximumSize(): Dimension {
+    if (isMaximumSizeSet) return super.getMaximumSize()
+    return Dimension(preferredSize.width, Int.MAX_VALUE)
+  }
+
+  override fun getPreferredSize(): Dimension {
+    val size = super.getPreferredSize()
+    lastPreferredSize = Dimension(size)
+    return size
+  }
+
+  override fun validateTree() {
+    super.validateTree()
+    val current = super.getPreferredSize()
+    if (current != lastPreferredSize) {
+      lastPreferredSize = Dimension(current)
+      scheduleParentRevalidation()
+    }
+  }
+
+  private fun scheduleParentRevalidation() {
+    if (revalidatingAfterValidate || parent == null) return
+    revalidatingAfterValidate = true
+    SwingUtilities.invokeLater {
+      revalidatingAfterValidate = false
+      if (parent != null) {
+        revalidate()
+        repaint()
+      }
+    }
+  }
+}
+
+/**
+ * Measures top-level composables at their own size instead of the host size, and places them by [alignment].
+ * Reports the intrinsic size of the content at every width.
+ */
+internal class IntrinsicContentMeasurePolicy(
+  private val alignment: Alignment = Alignment.TopStart,
+) : MeasurePolicy {
+  override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+    val placeables = measurables.map { it.measure(constraints) }
+    val width = (placeables.maxOfOrNull { it.width } ?: 0).coerceIn(constraints.minWidth, constraints.maxWidth)
+    val height = (placeables.maxOfOrNull { it.height } ?: 0).coerceIn(constraints.minHeight, constraints.maxHeight)
+    return placeAll(placeables, width, height)
+  }
+
+  override fun MeasureScope.measureAtAssignedSize(measurables: List<Measurable>, width: Int, height: Int): MeasureResult {
+    val placeables = measurables.map { it.measure(Constraints()) }
+    return placeAll(placeables, width, height)
+  }
+
+  override fun IntrinsicMeasureScope.preferredSize(measurables: List<IntrinsicMeasurable>, assignedWidth: Int?): Dimension {
+    val width = measurables.maxOfOrNull { it.maxIntrinsicWidth(Constraints.Infinity) } ?: 0
+    return Dimension(width, measurables.maxOfOrNull { it.maxIntrinsicHeight(width) } ?: 0)
+  }
+
+  private fun MeasureScope.placeAll(placeables: List<Placeable>, width: Int, height: Int): MeasureResult {
+    val hostSize = Dimension(width, height)
+    return layout(width, height) {
+      val orientation = if (isLeftToRight) ComponentOrientation.LEFT_TO_RIGHT else ComponentOrientation.RIGHT_TO_LEFT
+      for (placeable in placeables) {
+        val position = alignment.align(Dimension(placeable.width, placeable.height), hostSize, orientation)
+        placeable.place(position.x, position.y)
+      }
+    }
   }
 }

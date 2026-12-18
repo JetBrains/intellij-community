@@ -5,6 +5,7 @@ package com.intellij.openapi.wm.impl.headertoolbar
 
 import com.intellij.accessibility.AccessibilityUtils
 import com.intellij.diagnostic.StartUpMeasurer
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.ProjectWindowCustomizerService
 import com.intellij.ide.ui.LafManagerListener
 import com.intellij.ide.ui.MainMenuDisplayMode
@@ -38,13 +39,17 @@ import com.intellij.openapi.actionSystem.impl.PresentationFactory
 import com.intellij.openapi.actionSystem.toolbarLayout.CompressingLayoutStrategy
 import com.intellij.openapi.actionSystem.toolbarLayout.ToolbarLayoutStrategy
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.impl.InternalUICustomization
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.keymap.impl.ui.ActionsTreeUtil
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.IconLoader
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.wm.ex.ProjectFrameTypeService
@@ -78,9 +83,20 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.JBUI.CurrentTheme.Toolbar.mainToolbarButtonInsets
 import com.intellij.util.ui.showingScope
 import com.jetbrains.WindowDecorations
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus.Internal
 import java.awt.Color
@@ -91,8 +107,10 @@ import java.awt.Graphics
 import java.awt.Graphics2D
 import java.awt.event.MouseEvent
 import java.lang.ref.WeakReference
+import java.util.EnumMap
 import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.accessibility.AccessibleContext
 import javax.accessibility.AccessibleRole
 import javax.swing.Icon
@@ -103,6 +121,21 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.math.min
 
 private const val MAIN_TOOLBAR_ID = IdeActions.GROUP_MAIN_TOOLBAR_NEW_UI
+private const val DYNAMIC_SLOTS_WIDTH_KEY = "MainToolbar.dynamicSlotsWidth"
+
+/**
+ * Describes a dynamic component slot mounted in a [HorizontalLayout.Group] of [MainToolbar].
+ *
+ * [MainToolbar] keeps an existing slot component and lifetime while [key] stays in the slot list.
+ * [content] runs on `Dispatchers.UI` with a child [CoroutineScope] and a [Disposable] for the slot.
+ * [MainToolbar] cancels the scope and disposes the [Disposable] on `Dispatchers.UI` when the slot leaves or the toolbar closes.
+ */
+@Internal
+class MainToolbarSlot(
+  val key: Any,
+  val group: HorizontalLayout.Group,
+  val content: (CoroutineScope, Disposable) -> JComponent?,
+)
 
 private sealed interface MainToolbarFlavor {
   fun addWidget() {
@@ -139,22 +172,59 @@ private data object DefaultMainToolbarFlavor : MainToolbarFlavor
 private const val layoutGap = 10
 
 @Internal
-class MainToolbar(
+class MainToolbar internal constructor(
   private val coroutineScope: CoroutineScope,
-  private val frame: JFrame,
+  private val frame: JFrame?,
   isOpaque: Boolean = false,
   background: Color? = null,
   private val isFullScreen: () -> Boolean,
+  private val slots: StateFlow<List<MainToolbarSlot>> = MutableStateFlow(emptyList()),
 ) : JPanel(HorizontalLayout(layoutGap)) {
+  constructor(
+    coroutineScope: CoroutineScope,
+    frame: JFrame,
+    isOpaque: Boolean = false,
+    background: Color? = null,
+    isFullScreen: () -> Boolean,
+  ) : this(
+    coroutineScope = coroutineScope,
+    frame = frame,
+    isOpaque = isOpaque,
+    background = background,
+    isFullScreen = isFullScreen,
+    slots = MutableStateFlow(emptyList()),
+  )
+
   private val flavor: MainToolbarFlavor
   private val widthCalculationListeners = mutableSetOf<ToolbarWidthCalculationListener>()
   private val cachedWidths by lazy { ConcurrentHashMap<String, Int>() }
   private val focusSupport = MainToolbarFocusSupport(toolbar = this, parentDisposable = coroutineScope.asDisposable())
+  private val builtInComponents = EnumMap<HorizontalLayout.Group, MutableList<JComponent>>(HorizontalLayout.Group::class.java)
+  private var mountedSlots = LinkedHashMap<Any, MountedSlot>()
+  private var slotsJob: Job? = null
+
+  private class MountedSlot(
+    val key: Any,
+    var group: HorizontalLayout.Group,
+    val scope: CoroutineScope,
+    val disposable: Disposable,
+    val component: JComponent?,
+    alreadyClosed: Boolean = false,
+  ) {
+    private val closed = AtomicBoolean(alreadyClosed)
+
+    @RequiresEdt
+    fun closeOnUi() {
+      if (!closed.compareAndSet(false, true)) return
+      scope.cancel()
+      Disposer.dispose(disposable)
+    }
+  }
 
   init {
     this.background = background
     this.isOpaque = isOpaque
-    flavor = if (isMenuButtonInToolbar(UISettings.shadowInstance)) {
+    flavor = if (frame != null && isMenuButtonInToolbar(UISettings.shadowInstance)) {
       MenuButtonInToolbarMainToolbarFlavor(headerContent = this, coroutineScope = coroutineScope, frame = frame, toolbar = this)
     }
     else {
@@ -171,23 +241,28 @@ class MainToolbar(
         when (component) {
           is ActionToolbar -> {
             val mainToolbarWidth = this@MainToolbar.width
-            val availableSize = Dimension(mainToolbarWidth - 4 * JBUI.scale(layoutGap), this@MainToolbar.height)
+            val dynamicSlotsWidth = calculateDynamicSlotsWidth()
+            val availableWidth = (mainToolbarWidth - 4 * JBUI.scale(layoutGap) - dynamicSlotsWidth).coerceAtLeast(0)
+            val availableSize = Dimension(availableWidth, this@MainToolbar.height)
             val sizeMap = CompressingLayoutStrategy.distributeSize(availableSize, components.filterIsInstance<ActionToolbar>())
             val dimension = sizeMap.getValue(component)
 
             if (widthCalculationListeners.isNotEmpty()) {
               val componentText = (component as ActionToolbar).actionGroup.templatePresentation.text
               val cachedWidth = cachedWidths[componentText]
-              if (dimension.width != cachedWidth || cachedWidths[MAIN_TOOLBAR_ID] != mainToolbarWidth) {
+              if (dimension.width != cachedWidth ||
+                  cachedWidths[MAIN_TOOLBAR_ID] != mainToolbarWidth ||
+                  cachedWidths[DYNAMIC_SLOTS_WIDTH_KEY] != dynamicSlotsWidth) {
                 notifyToolbarWidthCalculation(ToolbarWidthCalculationEvent(this@MainToolbar))
                 cachedWidths.put(componentText, dimension.width)
                 cachedWidths.put(MAIN_TOOLBAR_ID, mainToolbarWidth)
+                cachedWidths.put(DYNAMIC_SLOTS_WIDTH_KEY, dynamicSlotsWidth)
               }
             }
             dimension
           }
           else -> {
-            component.preferredSize
+            Dimension(component.preferredSize)
           }
         }
       }
@@ -195,7 +270,31 @@ class MainToolbar(
   }
 
   fun calculatePreferredWidth(): Int {
-    return components.filterIsInstance<ActionToolbar>().sumOf { it.component.preferredSize.width} + 4 * JBUI.scale(layoutGap)
+    return components.filterIsInstance<ActionToolbar>().sumOf { it.component.preferredSize.width } +
+           calculateDynamicSlotsWidth() +
+           4 * JBUI.scale(layoutGap)
+  }
+
+  private fun calculateDynamicSlotsWidth(): Int {
+    if (mountedSlots.isEmpty()) return 0
+    val gap = JBUI.scale(layoutGap)
+    var total = 0
+    for (group in HorizontalLayout.Group.entries) {
+      var visibleSlotCount = 0
+      var visibleSlotWidth = 0
+      for (mounted in mountedSlots.values) {
+        if (mounted.group != group) continue
+        val component = mounted.component ?: continue
+        if (!component.isVisible) continue
+        visibleSlotCount++
+        visibleSlotWidth += component.preferredSize.width
+      }
+      if (visibleSlotCount == 0) continue
+      val hasVisibleBuiltIn = builtInComponents[group]?.any { it.isVisible } == true
+      val gapCount = if (hasVisibleBuiltIn) visibleSlotCount else visibleSlotCount - 1
+      total += visibleSlotWidth + gapCount * gap
+    }
+    return total
   }
 
   internal fun focusFirstItem() = focusSupport.focusFirstItem()
@@ -226,7 +325,7 @@ class MainToolbar(
    * that otherwise sits between the first editor and its paint.
    */
   internal suspend fun initInHeader(customTitleBar: WindowDecorations.CustomTitleBar?) {
-    val permit = ProjectFrameHelper.getFrameHelper(frame)?.mainMenuFillPermit
+    val permit = frame?.let(ProjectFrameHelper::getFrameHelper)?.mainMenuFillPermit
     if (permit == null || permit.isCompleted) {
       init(customTitleBar)
       return
@@ -254,16 +353,30 @@ class MainToolbar(
 
   private suspend fun doInit(customTitleBar: WindowDecorations.CustomTitleBar?, suppressesFirstUpdateFastTrack: Boolean) {
     val schema = CustomActionsSchema.getInstanceAsync()
-    val actionGroups = computeMainActionGroups(schema, projectFrameTypeId = frame.rootPane.getProjectFrameTypeId())
+    val actionGroups = computeMainActionGroups(schema, projectFrameTypeId = frame?.rootPane?.getProjectFrameTypeId())
     val customizationGroup = schema.getCorrectedActionAsync(MAIN_TOOLBAR_ID)
     val customizationGroupPopupHandler = customizationGroup?.let {
       CustomizationUtil.createToolbarCustomizationHandler(it, MAIN_TOOLBAR_ID, this, ActionPlaces.MAIN_TOOLBAR)
     }
 
+    val uiContext = Dispatchers.UI + ModalityState.any().asContextElement()
+    withContext(uiContext) {
+      val previous = slotsJob
+      slotsJob = null
+      previous?.cancelAndJoin()
+    }
+
     val widgets = span("main toolbar widgets creating", Dispatchers.UiWithModelAccess) {
+      clearMountedSlotsNow(mountedSlots)
+      builtInComponents.clear()
       removeAll()
 
       flavor.addWidget()
+      for (component in components) {
+        if (component is JComponent) {
+          builtInComponents.getOrPut(HorizontalLayout.Group.LEFT, ::ArrayList).add(component)
+        }
+      }
 
       val widgets = actionGroups.map { (actionGroup, position) ->
         createActionBar(group = actionGroup, customizationGroup = customizationGroup) to position
@@ -274,6 +387,7 @@ class MainToolbar(
           ClientProperty.put(widget, ActionToolbarImpl.SUPPRESS_FAST_TRACK, true)
         }
         addWidget(widget = widget.component, parent = this@MainToolbar, position = position)
+        builtInComponents.getOrPut(position, ::ArrayList).add(widget.component)
       }
       focusSupport.registerComponent(this@MainToolbar)
 
@@ -296,6 +410,180 @@ class MainToolbar(
     migrateVcsActions(schema)
 
     InternalUICustomization.getInstance()?.configureMainToolbar(this)
+
+    withContext(uiContext) {
+      val previous = slotsJob
+      slotsJob = null
+      previous?.cancelAndJoin()
+      if (!coroutineScope.isActive) return@withContext
+      val runSlots = LinkedHashMap<Any, MountedSlot>()
+      mountedSlots = runSlots
+      slotsJob = coroutineScope.launch(uiContext + CoroutineName("MainToolbar slots"), start = CoroutineStart.UNDISPATCHED) {
+        try {
+          slots.collect { desiredSlots ->
+            if (mountedSlots === runSlots) {
+              reconcileSlots(runSlots, desiredSlots)
+            }
+          }
+        }
+        finally {
+          withContext(NonCancellable) {
+            withContext(uiContext) {
+              clearMountedSlotsAndJoin(runSlots)
+            }
+          }
+        }
+      }
+    }
+  }
+
+  @RequiresEdt
+  private fun reconcileSlots(runSlots: LinkedHashMap<Any, MountedSlot>, desiredSlots: List<MainToolbarSlot>) {
+    val desired = desiredSlots.distinctBy { it.key }
+    val desiredKeys = desired.mapTo(HashSet(desired.size)) { it.key }
+    var layoutChanged = false
+
+    val iterator = runSlots.entries.iterator()
+    while (iterator.hasNext()) {
+      val (_, mounted) = iterator.next()
+      if (mounted.key !in desiredKeys) {
+        iterator.remove()
+        mounted.component?.let { component ->
+          if (component.parent === this) {
+            remove(component)
+            layoutChanged = true
+          }
+        }
+        mounted.closeOnUi()
+      }
+    }
+
+    for (slot in desired) {
+      val existing = runSlots[slot.key]
+      if (existing != null) {
+        if (existing.group != slot.group) {
+          existing.group = slot.group
+          layoutChanged = true
+        }
+        continue
+      }
+
+      val slotScope = CoroutineScope(
+        SupervisorJob() +
+        Dispatchers.UI +
+        ModalityState.any().asContextElement() +
+        CoroutineName("MainToolbarSlot(${slot.key})")
+      )
+      val slotDisposable = Disposer.newDisposable("MainToolbarSlot(${slot.key})")
+      var closed = false
+      fun closeResourcesOnUi() {
+        if (closed) return
+        closed = true
+        slotScope.cancel()
+        Disposer.dispose(slotDisposable)
+      }
+      val component = try {
+        slot.content(slotScope, slotDisposable)
+      }
+      catch (e: Throwable) {
+        closeResourcesOnUi()
+        rethrowControlFlowException(e)
+        logger<MainToolbar>().error("Failed to create main toolbar slot ${slot.key}", e)
+        null
+      }
+      if (component == null) {
+        closeResourcesOnUi()
+      }
+      else {
+        ClientProperty.put(component, IdeBackgroundUtil.NO_BACKGROUND, true)
+        addWidget(widget = component, parent = this, position = slot.group)
+        layoutChanged = true
+      }
+      runSlots[slot.key] = MountedSlot(slot.key, slot.group, slotScope, slotDisposable, component, alreadyClosed = closed)
+    }
+
+    if (syncSlotLayout(runSlots, desired, forceLayoutSync = layoutChanged) || layoutChanged) {
+      revalidate()
+      repaint()
+      if (widthCalculationListeners.isNotEmpty()) {
+        notifyToolbarWidthCalculation(ToolbarWidthCalculationEvent(this))
+      }
+    }
+  }
+
+  @RequiresEdt
+  private fun syncSlotLayout(
+    runSlots: LinkedHashMap<Any, MountedSlot>,
+    desired: List<MainToolbarSlot>,
+    forceLayoutSync: Boolean,
+  ): Boolean {
+    val horizontalLayout = layout as HorizontalLayout
+    val orderedByGroup = EnumMap<HorizontalLayout.Group, List<JComponent>>(HorizontalLayout.Group::class.java)
+    val orderedAll = ArrayList<JComponent>(componentCount)
+
+    for (group in HorizontalLayout.Group.entries) {
+      val builtIn = builtInComponents[group].orEmpty()
+      val slotComponents = desired.mapNotNull { slot ->
+        if (slot.group == group) runSlots[slot.key]?.component else null
+      }
+      val groupComponents = when (group) {
+        HorizontalLayout.Group.LEFT, HorizontalLayout.Group.CENTER -> builtIn + slotComponents
+        HorizontalLayout.Group.RIGHT -> slotComponents + builtIn
+      }
+      orderedByGroup[group] = groupComponents
+      orderedAll.addAll(groupComponents)
+    }
+
+    var changed = false
+    for ((index, component) in orderedAll.withIndex()) {
+      if (index >= componentCount || getComponent(index) !== component) {
+        setComponentZOrder(component, index)
+        changed = true
+      }
+    }
+
+    if (forceLayoutSync || horizontalLayout.components().toList() != orderedAll) {
+      for (component in orderedAll) {
+        horizontalLayout.removeLayoutComponent(component)
+      }
+      for (group in HorizontalLayout.Group.entries) {
+        for (component in orderedByGroup[group].orEmpty()) {
+          horizontalLayout.addLayoutComponent(component, group)
+        }
+      }
+      changed = true
+    }
+    return changed
+  }
+
+  @RequiresEdt
+  private fun clearMountedSlotsNow(targetSlots: LinkedHashMap<Any, MountedSlot>): List<MountedSlot> {
+    if (targetSlots.isEmpty()) return emptyList()
+    val entries = targetSlots.values.toList()
+    targetSlots.clear()
+    var removedAny = false
+    for (mounted in entries) {
+      mounted.component?.let { component ->
+        if (component.parent === this) {
+          remove(component)
+          removedAny = true
+        }
+      }
+      mounted.closeOnUi()
+    }
+    if (removedAny) {
+      revalidate()
+      repaint()
+    }
+    return entries
+  }
+
+  @RequiresEdt
+  private suspend fun clearMountedSlotsAndJoin(targetSlots: LinkedHashMap<Any, MountedSlot>) {
+    val entries = clearMountedSlotsNow(targetSlots)
+    for (mounted in entries) {
+      mounted.scope.coroutineContext.job.join()
+    }
   }
 
   private fun migrateVcsActions(schema: CustomActionsSchema) {
@@ -373,7 +661,7 @@ class MainToolbar(
 
   override fun paintComponent(g: Graphics?) {
     super.paintComponent(g)
-    if (!CustomWindowHeaderUtil.isToolbarInHeader(UISettings.getInstance(), isFullScreen())) {
+    if (frame != null && !CustomWindowHeaderUtil.isToolbarInHeader(UISettings.getInstance(), isFullScreen())) {
       ProjectWindowCustomizerService.getInstance().paint(frame, this, g as Graphics2D)
     }
   }

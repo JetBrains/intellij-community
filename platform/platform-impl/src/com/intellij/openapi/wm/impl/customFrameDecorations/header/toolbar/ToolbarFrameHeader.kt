@@ -24,6 +24,7 @@ import com.intellij.openapi.wm.impl.customFrameDecorations.header.MainFrameCusto
 import com.intellij.openapi.wm.impl.customFrameDecorations.header.titleLabel.SimpleCustomDecorationPath.SimpleCustomDecorationPathComponent
 import com.intellij.openapi.wm.impl.headertoolbar.MainMenuWithButton
 import com.intellij.openapi.wm.impl.headertoolbar.MainToolbar
+import com.intellij.openapi.wm.impl.headertoolbar.MainToolbarSlot
 import com.intellij.openapi.wm.impl.headertoolbar.ToolbarWidthCalculationEvent
 import com.intellij.openapi.wm.impl.headertoolbar.ToolbarWidthCalculationListener
 import com.intellij.openapi.wm.impl.headertoolbar.computeMainActionGroups
@@ -45,6 +46,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.awt.BorderLayout
@@ -75,6 +78,7 @@ internal class ToolbarFrameHeader(
   private val isAlwaysCompact: Boolean,
   private val isFullScreen: () -> Boolean,
   private val projectFrameTypeIdProvider: () -> String?,
+  private val mainToolbarSlots: StateFlow<List<MainToolbarSlot>> = MutableStateFlow(emptyList()),
 ) : FrameHeader(frame), UISettingsListener, ToolbarHolder, MainFrameCustomHeader {
   private val ideMenuHelper = IdeMenuHelper(menu = ideMenuBar, coroutineScope = coroutineScope)
   private val menuBarHeaderTitle = SimpleCustomDecorationPathComponent(frame = frame, isGrey = {true}).apply {
@@ -84,6 +88,7 @@ internal class ToolbarFrameHeader(
   private val menuBarContainer = createMenuBarContainer()
   private val mainMenuButtonComponent = mainMenuWithButton.mainMenuButton.button
   private var toolbar: MainToolbar? = null
+  private var toolbarScope: CoroutineScope? = null
   private val toolbarPlaceholder = createToolbarPlaceholder()
   private val headerContent = createHeaderContent()
   private val expandableMenu = ExpandableMenu(headerContent = headerContent, coroutineScope = coroutineScope.childScope("ExpandableMenu"), frame) { !isCompactHeader }
@@ -185,6 +190,8 @@ internal class ToolbarFrameHeader(
                 toolbar?.removeComponentListener(contentResizeListener)
                 toolbarPlaceholder.removeAll()
                 toolbarPlaceholder.revalidate()
+                toolbarScope?.cancel()
+                toolbarScope = null
                 toolbar = null
               }
             }
@@ -328,8 +335,16 @@ internal class ToolbarFrameHeader(
       toolbar?.removeComponentListener(contentResizeListener)
       toolbar?.removeComponentListener(resizeListener)
       toolbar?.removeWidthCalculationListener(widthCalculationListener)
+      toolbarScope?.cancel()
       toolbarPlaceholder.removeAll()
-      MainToolbar(coroutineScope = coroutineScope.childScope("MainToolbar"), frame = frame, isFullScreen = isFullScreen)
+      val newToolbarScope = coroutineScope.childScope("MainToolbar")
+      toolbarScope = newToolbarScope
+      MainToolbar(
+        coroutineScope = newToolbarScope,
+        frame = frame,
+        isFullScreen = isFullScreen,
+        slots = mainToolbarSlots,
+      )
     }
     // a compact header shows its title instead of the toolbar and adds the title after the fill, so it fills at once
     if (compactHeader) {

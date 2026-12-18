@@ -84,7 +84,16 @@ internal class LightEditFrameWrapper(
   private var frameTitleUpdateEnabled = true
 
   override fun CoroutineScope.createFrameHeaderHelper(frame: JFrame, frameDecorator: IdeFrameDecorator?, rootPane: IdeRootPane): ProjectFrameCustomHeaderHelper =
-    ProjectFrameCustomHeaderHelper(ApplicationManager.getApplication(), this, frame, frameDecorator, rootPane, true, getLightEditMainMenuActionGroup())
+    ProjectFrameCustomHeaderHelper(
+      app = ApplicationManager.getApplication(),
+      coroutineScope = this,
+      frame = frame,
+      frameDecorator = frameDecorator,
+      rootPane = rootPane,
+      isLightEdit = true,
+      mainMenuActionGroup = getLightEditMainMenuActionGroup(),
+      mainToolbarSlots = mainToolbarSlots,
+    )
 
   override fun getProject(): Project = project
 

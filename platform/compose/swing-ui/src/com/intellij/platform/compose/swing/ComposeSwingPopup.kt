@@ -12,13 +12,6 @@ import com.intellij.ui.ScreenUtil
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.compose.swing.foundation.layout.Alignment
 import org.jetbrains.compose.swing.foundation.layout.ConstrainedScope
-import org.jetbrains.compose.swing.foundation.layout.Constraints
-import org.jetbrains.compose.swing.foundation.layout.IntrinsicMeasurable
-import org.jetbrains.compose.swing.foundation.layout.IntrinsicMeasureScope
-import org.jetbrains.compose.swing.foundation.layout.Measurable
-import org.jetbrains.compose.swing.foundation.layout.MeasurePolicy
-import org.jetbrains.compose.swing.foundation.layout.MeasureResult
-import org.jetbrains.compose.swing.foundation.layout.MeasureScope
 import java.awt.ComponentOrientation
 import java.awt.Dimension
 import java.awt.Insets
@@ -150,7 +143,7 @@ public class AnchorAlignmentPositionProvider(
  * While its popup shows, the host is the validate root of the content. A change of the size of the content then reaches
  * its [validate], which gives the popup that size before the content is laid out.
  */
-internal class ComposeSwingPopupHost(private val positionProvider: PopupPositionProvider?) : ComposeSwingPanel(PopupContentMeasurePolicy) {
+internal class ComposeSwingPopupHost(private val positionProvider: PopupPositionProvider?) : ComposeSwingPanel(IntrinsicContentMeasurePolicy()) {
   var popup: JBPopup? = null
   private var validating = false
 
@@ -183,29 +176,6 @@ internal class ComposeSwingPopupHost(private val positionProvider: PopupPosition
     // An ancestor that validates first lays the host out at its old size and leaves it valid. A new validation of the
     // host gives the popup the size of the content then.
     if (!validating && showingPopup != null && preferredSize != size) revalidate()
-  }
-}
-
-/**
- * The measure policy of a popup host. It measures the top-level composables at the size they take for themselves, not
- * at the size of the host, and places them at the top-start corner. The host prefers that size at any width.
- */
-internal object PopupContentMeasurePolicy : MeasurePolicy {
-  override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
-    val placeables = measurables.map { it.measure(constraints) }
-    val width = (placeables.maxOfOrNull { it.width } ?: 0).coerceIn(constraints.minWidth, constraints.maxWidth)
-    val height = (placeables.maxOfOrNull { it.height } ?: 0).coerceIn(constraints.minHeight, constraints.maxHeight)
-    return layout(width, height) { placeables.forEach { it.placeRelative(0, 0) } }
-  }
-
-  override fun MeasureScope.measureAtAssignedSize(measurables: List<Measurable>, width: Int, height: Int): MeasureResult {
-    val placeables = measurables.map { it.measure(Constraints()) }
-    return layout(width, height) { placeables.forEach { it.placeRelative(0, 0) } }
-  }
-
-  override fun IntrinsicMeasureScope.preferredSize(measurables: List<IntrinsicMeasurable>, assignedWidth: Int?): Dimension {
-    val width = measurables.maxOfOrNull { it.maxIntrinsicWidth(Constraints.Infinity) } ?: 0
-    return Dimension(width, measurables.maxOfOrNull { it.maxIntrinsicHeight(width) } ?: 0)
   }
 }
 

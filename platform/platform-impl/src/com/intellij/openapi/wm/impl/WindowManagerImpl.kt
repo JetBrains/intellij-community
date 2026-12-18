@@ -46,6 +46,7 @@ import com.intellij.ide.GeneralSettings
 import com.intellij.ide.ui.UISettings
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus.Internal
@@ -279,6 +280,11 @@ class WindowManagerImpl : WindowManagerEx(), PersistentStateComponentWithModific
   override fun getFrameHelper(project: Project?): ProjectFrameHelper? {
     // a frame guest resolves to the frame that shows it
     return project?.let { frameRegistry.frameHelperOf(it) }
+  }
+
+  @Internal
+  override fun projectFrameFlow(project: Project): StateFlow<ProjectFrameHelper?> {
+    return frameRegistry.frameHelperFlow(project)
   }
 
   @Internal

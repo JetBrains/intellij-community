@@ -45,6 +45,7 @@ import com.intellij.openapi.wm.ex.IdeFrameEx
 import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.openapi.wm.impl.IdeFrameImpl.FrameHelper
 import com.intellij.openapi.wm.impl.customFrameDecorations.header.CustomWindowHeaderUtil
+import com.intellij.openapi.wm.impl.headertoolbar.MainToolbarSlot
 import com.intellij.openapi.wm.impl.status.IdeStatusBarImpl
 import com.intellij.openapi.workspace.workspace
 import com.intellij.platform.ide.CoreUiCoroutineScopeHolder
@@ -74,6 +75,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -139,6 +142,31 @@ abstract class ProjectFrameHelper internal constructor(
   // frame can be activated before a project is assigned to it,
   // so we remember the activation time and report it against the assigned project later
   private var activationTimestamp: Long? = null
+
+  @Volatile
+  private var mainToolbarSlotsFlow: MutableStateFlow<List<MainToolbarSlot>>? = MutableStateFlow(emptyList())
+
+  private fun getOrCreateMainToolbarSlotsFlow(): MutableStateFlow<List<MainToolbarSlot>> {
+    mainToolbarSlotsFlow?.let { return it }
+    synchronized(this) {
+      mainToolbarSlotsFlow?.let { return it }
+      return MutableStateFlow<List<MainToolbarSlot>>(emptyList()).also { mainToolbarSlotsFlow = it }
+    }
+  }
+
+  /**
+   * Reactive dynamic slots mounted across every [com.intellij.openapi.wm.impl.headertoolbar.MainToolbar] of this frame.
+   */
+  @get:Internal
+  val mainToolbarSlots: StateFlow<List<MainToolbarSlot>>
+    get() = getOrCreateMainToolbarSlotsFlow()
+
+  @Internal
+  fun setMainToolbarSlots(slots: List<MainToolbarSlot>) {
+    @Suppress("UNNECESSARY_SAFE_CALL")
+    if (coroutineScope?.isActive == false) return
+    getOrCreateMainToolbarSlotsFlow().value = slots.toList()
+  }
 
   /**
    * Completes when the first fill of the main menu may run, see [FrameLoadingState.mainMenuFillPermit].
@@ -249,6 +277,7 @@ abstract class ProjectFrameHelper internal constructor(
       rootPane = rootPane,
       isLightEdit = false,
       mainMenuActionGroup = null,
+      mainToolbarSlots = mainToolbarSlots,
     )
   }
 
@@ -584,6 +613,7 @@ abstract class ProjectFrameHelper internal constructor(
   }
 
   open fun dispose() {
+    mainToolbarSlotsFlow?.value = emptyList()
     // the cancel also disconnects the status text relay of each frame guest, see [addGuest]
     coroutineScope.cancel()
     MouseGestureManager.getInstance().remove(this)

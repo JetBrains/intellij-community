@@ -6,9 +6,11 @@ package com.intellij.openapi.wm.impl.status
 import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.extensions.LoadingOrder.Orderable
 import com.intellij.openapi.wm.StatusBarWidget
+import org.jetbrains.annotations.ApiStatus
 import javax.swing.JComponent
 
-internal enum class Position {
+@ApiStatus.Internal
+enum class Position {
   LEFT,
   RIGHT,
   CENTER
@@ -18,7 +20,8 @@ internal class WidgetBean(
   @JvmField val widget: StatusBarWidget,
   @JvmField val position: Position,
   @JvmField val component: JComponent,
-  override val order: LoadingOrder,
+  override var order: LoadingOrder,
+  @JvmField val isCoroutineMounted: Boolean = false,
 ) : Orderable {
   val anchor: String
     get() = order.toString()

@@ -31,6 +31,7 @@ import com.intellij.openapi.wm.impl.customFrameDecorations.header.titleLabel.Cus
 import com.intellij.openapi.wm.impl.customFrameDecorations.header.titleLabel.SelectedEditorFilePath
 import com.intellij.openapi.wm.impl.customFrameDecorations.header.toolbar.ToolbarFrameHeader
 import com.intellij.openapi.wm.impl.headertoolbar.MainToolbar
+import com.intellij.openapi.wm.impl.headertoolbar.MainToolbarSlot
 import com.intellij.openapi.wm.impl.headertoolbar.blockingComputeMainActionGroups
 import com.intellij.openapi.wm.impl.headertoolbar.computeMainActionGroups
 import com.intellij.platform.diagnostic.telemetry.impl.rootTask
@@ -61,6 +62,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -88,18 +91,27 @@ internal class ProjectFrameCustomHeaderHelper(
   private val rootPane: IdeRootPane,
   private val isLightEdit: Boolean,
   mainMenuActionGroup: ActionGroup?,
+  mainToolbarSlots: StateFlow<List<MainToolbarSlot>> = MutableStateFlow(emptyList()),
 ) {
   private val frameHeaderHelper: FrameHeaderHelper
 
   private val isInFullScreen: Boolean
     get() = frameDecorator?.isInFullScreen == true
 
-  private val toolbarCreator = ToolbarCreator(coroutineScope, frame, rootPane, ::isInFullScreen)
+  private val toolbarCreator = ToolbarCreator(coroutineScope, frame, rootPane, ::isInFullScreen, mainToolbarSlots)
 
   private val toolbarVisibilityUpdateRequests = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
   init {
-    frameHeaderHelper = installCustomHeader(coroutineScope, frame, rootPane, mainMenuActionGroup, isLightEdit, ::isInFullScreen)
+    frameHeaderHelper = installCustomHeader(
+      parentCs = coroutineScope,
+      frame = frame,
+      rootPane = rootPane,
+      mainMenuActionGroup = mainMenuActionGroup,
+      isAlwaysCompact = isLightEdit,
+      isFullScreen = ::isInFullScreen,
+      mainToolbarSlots = mainToolbarSlots,
+    )
     frameHeaderHelper.init(frame, rootPane, coroutineScope)
 
     scheduleUpdateMainMenuVisibility()
@@ -314,7 +326,8 @@ private class ToolbarCreator(
   private val cs: CoroutineScope,
   private val frame: JFrame,
   private val rootPane: IdeRootPane,
-  private val isFullScreen: () -> Boolean
+  private val isFullScreen: () -> Boolean,
+  private val mainToolbarSlots: StateFlow<List<MainToolbarSlot>>,
 ) {
   private val lock = Mutex()
   private var toolbarCreationJob: Deferred<JComponent>? = null
@@ -344,7 +357,7 @@ private class ToolbarCreator(
       ModalityState.any().asContextElement() +
       CoroutineName("Lazy MainToolbar computation")
     ) {
-      val newToolbar = createToolbar(cs.childScope("MainToolbar"), frame, isFullScreen)
+      val newToolbar = createToolbar(cs.childScope("MainToolbar"), frame, isFullScreen, mainToolbarSlots)
       toolbar.set(newToolbar)
       rootPane.installToolbar(newToolbar)
       newToolbar
@@ -354,7 +367,12 @@ private class ToolbarCreator(
   }
 }
 
-private suspend fun createToolbar(coroutineScope: CoroutineScope, frame: JFrame, isFullScreen: () -> Boolean): JComponent {
+private suspend fun createToolbar(
+  coroutineScope: CoroutineScope,
+  frame: JFrame,
+  isFullScreen: () -> Boolean,
+  mainToolbarSlots: StateFlow<List<MainToolbarSlot>>,
+): JComponent {
   if (ExperimentalUI.isNewUI()) {
     val toolbar = withContext(Dispatchers.EDT) {
       val toolbar = MainToolbar(
@@ -362,7 +380,8 @@ private suspend fun createToolbar(coroutineScope: CoroutineScope, frame: JFrame,
         frame = frame,
         isOpaque = true,
         background = InternalUICustomization.getInstance()?.getMainToolbarBackground(true) ?: JBUI.CurrentTheme.CustomFrameDecorations.mainToolbarBackground(true),
-        isFullScreen
+        isFullScreen = isFullScreen,
+        slots = mainToolbarSlots,
       )
       toolbar.border = JBUI.Borders.emptyLeft(5)
       toolbar
@@ -389,6 +408,7 @@ private fun installCustomHeader(
   mainMenuActionGroup: ActionGroup?,
   isAlwaysCompact: Boolean,
   isFullScreen: () -> Boolean,
+  mainToolbarSlots: StateFlow<List<MainToolbarSlot>>,
 ): FrameHeaderHelper {
   val uiSettings = UISettings.getInstance()
   val isDecoratedMenu = isDecoratedMenu(uiSettings)
@@ -415,10 +435,10 @@ private fun installCustomHeader(
         selectedEditorFilePath = null
         ideMenu = createMacAwareMenuBar(parentCs.childScope(), frame, rootPane, mainMenuActionGroup)
         if (OS.CURRENT == OS.macOS) {
-          MacToolbarFrameHeader(parentCs.childScope(), frame, rootPane, isAlwaysCompact)
+          MacToolbarFrameHeader(parentCs.childScope(), frame, rootPane, isAlwaysCompact, mainToolbarSlots)
         }
         else {
-          ToolbarFrameHeader(parentCs.childScope(), frame, ideMenu as IdeJMenuBar, isAlwaysCompact, isFullScreen, rootPane::getProjectFrameTypeId)
+          ToolbarFrameHeader(parentCs.childScope(), frame, ideMenu as IdeJMenuBar, isAlwaysCompact, isFullScreen, rootPane::getProjectFrameTypeId, mainToolbarSlots)
         }
       }
       else {
@@ -440,7 +460,7 @@ private fun installCustomHeader(
     }
     else if (hideNativeLinuxTitle) {
       val ideMenu = RootPaneUtil.createMenuBar(parentCs.childScope(), frame, mainMenuActionGroup)
-      val customFrameTitlePane = ToolbarFrameHeader(parentCs.childScope(), frame, ideMenu, isAlwaysCompact, isFullScreen, rootPane::getProjectFrameTypeId)
+      val customFrameTitlePane = ToolbarFrameHeader(parentCs.childScope(), frame, ideMenu, isAlwaysCompact, isFullScreen, rootPane::getProjectFrameTypeId, mainToolbarSlots)
       val headerHelper = FrameHeaderHelper.Decorated(
         customFrameTitlePane,
         selectedEditorFilePath = null,

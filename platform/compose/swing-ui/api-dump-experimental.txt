@@ -5,6 +5,7 @@
 - b:<init>(org.jetbrains.compose.swing.foundation.layout.Alignment,org.jetbrains.compose.swing.foundation.layout.Alignment,java.awt.Point,I,kotlin.jvm.internal.DefaultConstructorMarker):V
 - calculatePosition(java.awt.Rectangle,java.awt.Rectangle,java.awt.ComponentOrientation,java.awt.Dimension):java.awt.Point
 *f:com.intellij.platform.compose.swing.ComposeSwingPanelKt
+- *sf:composeIntrinsicSwingPanel(com.intellij.openapi.Disposable,kotlin.jvm.functions.Function3):javax.swing.JComponent
 - *sf:composeSwingPanel(com.intellij.openapi.Disposable,kotlin.jvm.functions.Function3):javax.swing.JComponent
 *f:com.intellij.platform.compose.swing.ComposeSwingPopupKt
 - *sf:composeSwingPopupContent(com.intellij.openapi.Disposable,com.intellij.openapi.actionSystem.UiDataProvider,kotlin.jvm.functions.Function3):javax.swing.JComponent

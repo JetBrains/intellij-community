@@ -21,6 +21,7 @@ internal class ChildStatusBarManager(
 ) {
   @Volatile
   private var children = persistentHashSetOf<IdeStatusBarImpl>()
+  private val coroutineEntries = LinkedHashSet<CoroutineWidgetEntry>()
 
   val size: Int
     get() = children.size
@@ -49,10 +50,41 @@ internal class ChildStatusBarManager(
 
     // Propagate ALL existing widgets to the new child
     for (bean in widgetRegistry.getAllBeans()) {
-      propagateWidgetToChild(widget = bean.widget, position = bean.position, anchor = bean.order, child = bar)
+      if (!bean.isCoroutineMounted) {
+        propagateWidgetToChild(widget = bean.widget, position = bean.position, anchor = bean.order, child = bar, sort = false)
+      }
     }
+    for (entry in coroutineEntries.toList()) {
+      entry.mountOnChild(child = bar, sort = false)
+    }
+    bar.sortWidgets(Position.LEFT)
+    bar.sortWidgets(Position.RIGHT)
 
     return bar
+  }
+
+  @RequiresEdt
+  fun registerCoroutineWidget(entry: CoroutineWidgetEntry) {
+    coroutineEntries.add(entry)
+  }
+
+  @RequiresEdt
+  fun unregisterCoroutineWidget(entry: CoroutineWidgetEntry) {
+    coroutineEntries.remove(entry)
+  }
+
+  @RequiresEdt
+  fun mountCoroutineWidgetOnChildren(entry: CoroutineWidgetEntry) {
+    for (child in children) {
+      entry.mountOnChild(child = child, sort = true)
+    }
+  }
+
+  @RequiresEdt
+  fun updateCoroutineWidgetOrders(orders: Map<String, LoadingOrder>) {
+    for (entry in coroutineEntries) {
+      orders[entry.id]?.let { entry.order = it }
+    }
   }
 
   fun propagateWidgetToChild(
@@ -60,6 +92,7 @@ internal class ChildStatusBarManager(
     position: Position,
     anchor: LoadingOrder,
     child: IdeStatusBarImpl,
+    sort: Boolean = true,
   ) {
     val childWidget: StatusBarWidget = when (widget) {
       is ChildStatusBarWidget -> widget.createForChild(child)
@@ -72,6 +105,9 @@ internal class ChildStatusBarManager(
       component.beforeUpdate()
     }
     child.addWidgetToSelf(WidgetBean(childWidget, position, component, anchor))
+    if (sort) {
+      child.sortWidgets(position)
+    }
   }
 
   fun propagateToAll(widget: StatusBarWidget, position: Position, anchor: LoadingOrder) {

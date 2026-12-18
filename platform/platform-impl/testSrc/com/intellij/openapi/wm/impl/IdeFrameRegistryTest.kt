@@ -6,9 +6,20 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.ex.WindowManagerListener
 import com.intellij.testFramework.LoggedErrorProcessor
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.util.ui.EDT
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import sun.misc.Unsafe
+import java.util.concurrent.CopyOnWriteArrayList
+import javax.swing.JComponent
+import javax.swing.JPanel
 
 /** The record of the frame owners, the frame guests and the active projects, without a frame. */
 internal class IdeFrameRegistryTest {
@@ -182,4 +193,101 @@ internal class IdeFrameRegistryTest {
     assertThat(registry.setActive(guest)).isNull()
     assertThat(registry.activeProjectOf(guest)).isSameAs(owner)
   }
+
+  @Test
+  fun `frameHelperFlow tracks frame assignment, replacement, and owner removal off the EDT`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.Default) {
+      assertThat(EDT.isCurrentThreadEdt()).isFalse()
+      val firstFrame = stubFrameHelper(owner)
+      val secondFrame = stubFrameHelper(owner)
+      val otherFrame = stubFrameHelper(second)
+
+      val flow = registry.frameHelperFlow(owner)
+      assertThat(flow.value).isNull()
+
+      val seen = CopyOnWriteArrayList<ProjectFrameHelper?>()
+      val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+        flow.collect { seen.add(it) }
+      }
+      try {
+        assertThat(seen).containsExactly(null)
+
+        registry.registerFrame(owner, firstFrame)
+        awaitSeen(seen, listOf(null, firstFrame))
+        assertThat(flow.value).isSameAs(firstFrame)
+        assertThat(registry.frameHelperFlow(owner).value).isSameAs(firstFrame)
+
+        // Unrelated updates must not emit duplicate values for owner.
+        registry.addGuest(owner, first)
+        registry.setActive(first)
+        registry.registerFrame(second, otherFrame)
+        registry.frameHelperFlow(second).let { assertThat(it.value).isSameAs(otherFrame) }
+        yield()
+        assertThat(seen).containsExactly(null, firstFrame)
+
+        LoggedErrorProcessor.executeAndReturnLoggedError {
+          registry.registerFrame(owner, secondFrame)
+        }
+        awaitSeen(seen, listOf(null, firstFrame, secondFrame))
+        assertThat(flow.value).isSameAs(secondFrame)
+
+        registry.removeOwner(owner)
+        awaitSeen(seen, listOf(null, firstFrame, secondFrame, null))
+        assertThat(flow.value).isNull()
+      }
+      finally {
+        collector.cancelAndJoin()
+      }
+    }
+
+  @Test
+  fun `frameHelperFlow resolves a frame guest to its owner frame and clears when the guest leaves`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.Default) {
+      val ownerFrame = stubFrameHelper(owner)
+      val guestFlow = registry.frameHelperFlow(first)
+      val seen = CopyOnWriteArrayList<ProjectFrameHelper?>()
+      val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+        guestFlow.collect { seen.add(it) }
+      }
+      try {
+        registry.addGuest(owner, first)
+        assertThat(guestFlow.value).isNull()
+
+        registry.registerFrame(owner, ownerFrame)
+        awaitSeen(seen, listOf(null, ownerFrame))
+        assertThat(guestFlow.value).isSameAs(ownerFrame)
+
+        registry.removeGuest(first)
+        awaitSeen(seen, listOf(null, ownerFrame, null))
+        assertThat(guestFlow.value).isNull()
+        assertThat(registry.frameHelperFlow(owner).value).isSameAs(ownerFrame)
+      }
+      finally {
+        collector.cancelAndJoin()
+      }
+    }
+}
+
+internal suspend fun awaitSeen(seen: List<ProjectFrameHelper?>, expected: List<ProjectFrameHelper?>) {
+  while (seen != expected) {
+    yield()
+  }
+}
+
+internal fun stubFrameHelper(project: Project): ProjectFrameHelper {
+  val unsafe = Unsafe::class.java.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null) as Unsafe
+  val helper = unsafe.allocateInstance(StubProjectFrameHelper::class.java) as StubProjectFrameHelper
+  helper.stubProject = project
+  return helper
+}
+
+private class StubProjectFrameHelper : ProjectFrameHelper(throw UnsupportedOperationException()) {
+  @Volatile
+  var stubProject: Project? = null
+
+  override fun createCenterComponent(): JComponent = JPanel()
+
+  override fun getNorthExtension(key: String): JComponent? = null
+
+  override fun getProject(): Project? = stubProject
 }

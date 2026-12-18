@@ -15,6 +15,7 @@ import com.intellij.openapi.wm.impl.ToolbarHolder
 import com.intellij.openapi.wm.impl.customFrameDecorations.header.titleLabel.SimpleCustomDecorationPath
 import com.intellij.openapi.wm.impl.getProjectFrameTypeId
 import com.intellij.openapi.wm.impl.headertoolbar.MainToolbar
+import com.intellij.openapi.wm.impl.headertoolbar.MainToolbarSlot
 import com.intellij.openapi.wm.impl.headertoolbar.computeMainActionGroups
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.mac.MacFullScreenControlsManager
@@ -27,8 +28,11 @@ import com.jetbrains.JBR
 import com.jetbrains.WindowDecorations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,6 +57,7 @@ internal class MacToolbarFrameHeader(
   private val frame: JFrame,
   private val rootPane: JRootPane,
   private val isAlwaysCompact: Boolean = false,
+  private val mainToolbarSlots: StateFlow<List<MainToolbarSlot>> = MutableStateFlow(emptyList()),
 ) : JPanel(), MainFrameCustomHeader, ToolbarHolder, UISettingsListener {
   private var view: HeaderView
 
@@ -149,7 +154,7 @@ internal class MacToolbarFrameHeader(
       CompactHeaderView(this, frame, isFullScreen(rootPane))
     }
     else {
-      ToolbarHeaderView(this, coroutineScope, frame, isFullScreen(rootPane))
+      ToolbarHeaderView(this, coroutineScope, frame, isFullScreen(rootPane), mainToolbarSlots)
     }
   }
 
@@ -280,8 +285,20 @@ private sealed interface HeaderView {
   }
 }
 
-private class ToolbarHeaderView(private val container: JPanel, parentCoroutineScope: CoroutineScope, frame: JFrame, isFullScreen: Boolean) : HeaderView {
-  private val toolbar = MainToolbar(parentCoroutineScope.childScope("MainToolbar"), frame) { isFullScreen }
+private class ToolbarHeaderView(
+  private val container: JPanel,
+  parentCoroutineScope: CoroutineScope,
+  frame: JFrame,
+  isFullScreen: Boolean,
+  mainToolbarSlots: StateFlow<List<MainToolbarSlot>>,
+) : HeaderView {
+  private val toolbarScope = parentCoroutineScope.childScope("MainToolbar")
+  private val toolbar = MainToolbar(
+    coroutineScope = toolbarScope,
+    frame = frame,
+    isFullScreen = { isFullScreen },
+    slots = mainToolbarSlots,
+  )
 
   init {
     toolbar.border = JBUI.Borders.empty()
@@ -300,6 +317,10 @@ private class ToolbarHeaderView(private val container: JPanel, parentCoroutineSc
 
   override fun updateBorders(left: Int, right: Int) {
     container.border = JBEmptyBorder(0, left, 0, right)
+  }
+
+  override fun onRemove() {
+    toolbarScope.cancel()
   }
 }
 

@@ -4,6 +4,9 @@ package com.intellij.openapi.wm.impl
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ex.WindowManagerListener
+import com.intellij.platform.util.coroutines.flow.mapState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.annotations.ApiStatus.Internal
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -76,8 +79,10 @@ class IdeFrameRegistry(private val publisher: () -> WindowManagerListener) {
 
   private val lock = ReentrantLock()
 
-  @Volatile
-  private var state = State(byOwner = emptyMap(), ownerOfGuest = emptyMap())
+  private val stateFlow = MutableStateFlow(State(byOwner = emptyMap(), ownerOfGuest = emptyMap()))
+
+  private val state: State
+    get() = stateFlow.value
 
   /** The [IdeFrameProjects] of every frame owner. */
   fun frames(): Collection<IdeFrameProjects> = state.byOwner.values
@@ -94,6 +99,14 @@ class IdeFrameRegistry(private val publisher: () -> WindowManagerListener) {
 
   /** The frame helper of the frame that shows [project], for an owner and for a guest. */
   fun frameHelperOf(project: Project): ProjectFrameHelper? = state.frameShowing(project)?.frameHelper
+
+  /**
+   * A reactive state of the frame helper of the frame that shows [project], for an owner and for a guest.
+   * Reads and collects on any thread without the lock and without the EDT.
+   */
+  fun frameHelperFlow(project: Project): StateFlow<ProjectFrameHelper?> {
+    return stateFlow.mapState { it.frameShowing(project)?.frameHelper }
+  }
 
   /** The active project of the frame that shows [project]: the owner of that frame when the frame has no active guest. */
   fun activeProjectOf(project: Project): Project {
@@ -120,7 +133,7 @@ class IdeFrameRegistry(private val publisher: () -> WindowManagerListener) {
         LOG.error("$owner owns a frame already")
       }
       val projects = current?.copy(frameHelper = frameHelper) ?: IdeFrameProjects(owner, frameHelper, emptyList(), emptyList(), owner)
-      this.state = State(byOwner = state.byOwner + (owner to projects), ownerOfGuest = state.ownerOfGuest)
+      stateFlow.value = State(byOwner = state.byOwner + (owner to projects), ownerOfGuest = state.ownerOfGuest)
     }
   }
 
@@ -133,7 +146,7 @@ class IdeFrameRegistry(private val publisher: () -> WindowManagerListener) {
     lock.withLock {
       val state = state
       val released = state.byOwner[owner] ?: return null
-      this.state = State(byOwner = state.byOwner - owner, ownerOfGuest = state.ownerOfGuest - released.guests.toSet())
+      stateFlow.value = State(byOwner = state.byOwner - owner, ownerOfGuest = state.ownerOfGuest - released.guests.toSet())
       return released
     }
   }
@@ -163,7 +176,7 @@ class IdeFrameRegistry(private val publisher: () -> WindowManagerListener) {
       }
       val current = state.byOwner[frameOwner] ?: IdeFrameProjects(frameOwner, null, emptyList(), emptyList(), frameOwner)
       val joined = current.copy(guests = current.guests + guest, activation = current.activation + guest)
-      this.state = State(byOwner = state.byOwner + (frameOwner to joined), ownerOfGuest = state.ownerOfGuest + (guest to frameOwner))
+      stateFlow.value = State(byOwner = state.byOwner + (frameOwner to joined), ownerOfGuest = state.ownerOfGuest + (guest to frameOwner))
     }
   }
 
@@ -189,7 +202,7 @@ class IdeFrameRegistry(private val publisher: () -> WindowManagerListener) {
       else {
         state.byOwner + (frameOwner to current.copy(guests = guests, activation = activation, active = active))
       }
-      this.state = State(byOwner = byOwner, ownerOfGuest = state.ownerOfGuest - guest)
+      stateFlow.value = State(byOwner = byOwner, ownerOfGuest = state.ownerOfGuest - guest)
       val activeChange = if (active === current.active) null else ActiveProjectChange(frameOwner, current.active, active)
       left = IdeFrameGuestLeft(frameOwner, activeChange)
     }
@@ -211,7 +224,7 @@ class IdeFrameRegistry(private val publisher: () -> WindowManagerListener) {
       val current = state.byOwner[frameOwner] ?: return null
       if (current.active === project) return null
       val activation = if (project === frameOwner) current.activation else current.activation - project + project
-      this.state = State(byOwner = state.byOwner + (frameOwner to current.copy(activation = activation, active = project)), ownerOfGuest = state.ownerOfGuest)
+      stateFlow.value = State(byOwner = state.byOwner + (frameOwner to current.copy(activation = activation, active = project)), ownerOfGuest = state.ownerOfGuest)
       change = ActiveProjectChange(frameOwner, current.active, project)
     }
     publisher().onActiveProjectChanged(change.frameOwner, change.active)

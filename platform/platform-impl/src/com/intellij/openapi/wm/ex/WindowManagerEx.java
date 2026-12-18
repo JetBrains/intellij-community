@@ -7,6 +7,8 @@ import com.intellij.openapi.wm.WindowManager;
 import com.intellij.openapi.wm.impl.IdeFrameImpl;
 import com.intellij.openapi.wm.impl.ProjectFrameHelper;
 import com.intellij.ui.AppIcon;
+import kotlinx.coroutines.flow.StateFlow;
+import kotlinx.coroutines.flow.StateFlowKt;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -68,6 +70,15 @@ public abstract class WindowManagerEx extends WindowManager {
 
   @ApiStatus.Internal
   public abstract @Nullable ProjectFrameHelper getFrameHelper(@Nullable Project project);
+
+  /**
+   * A reactive state of the frame helper of the frame that shows {@code project}, for a frame owner and for a frame guest.
+   * Holds {@code null} before a frame is assigned and after the frame is released. Safe to read and collect on any thread.
+   */
+  @ApiStatus.Internal
+  public @NotNull StateFlow<@Nullable ProjectFrameHelper> projectFrameFlow(@NotNull Project project) {
+    return StateFlowKt.MutableStateFlow(getFrameHelper(project));
+  }
 
   /**
    * Find frame for a project or if a project is null, for a last focused window.
