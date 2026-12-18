@@ -89,7 +89,6 @@ jvm_library(
         "//platform/code-style-api:codeStyle",
         "//platform/testRunner",
         "//platform/statistics",
-        "//libraries/junit4",
         "//platform/bazel-runfiles",
         "//plugins/junit/testFramework",
         "//libraries/junit6-params",

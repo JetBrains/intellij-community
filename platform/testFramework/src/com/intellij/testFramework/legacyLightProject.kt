@@ -2,6 +2,7 @@
 package com.intellij.testFramework
 
 import com.intellij.openapi.application.EDT
+import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.TestOnly
@@ -14,9 +15,18 @@ import org.jetbrains.annotations.TestOnly
  * The caller does not need JUnit 4 on its classpath.
  */
 @TestOnly
-@Suppress("DEPRECATION")
 suspend fun closeLegacyLightProject() {
   withContext(Dispatchers.EDT) {
-    LightPlatformTestCase.closeAndDeleteProject()
+    closeLegacyLightProjectInEdt()
   }
+}
+
+/**
+ * Does what [closeLegacyLightProject] does, for a caller that is already on the EDT, for example an `@AfterAll` method of a `@RunInEdt` class.
+ */
+@TestOnly
+@RequiresEdt
+@Suppress("DEPRECATION")
+fun closeLegacyLightProjectInEdt() {
+  LightPlatformTestCase.closeAndDeleteProject()
 }

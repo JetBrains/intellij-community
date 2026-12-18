@@ -2,7 +2,7 @@
 package com.intellij.junit5;
 
 import com.intellij.testFramework.IdeaTestUtil;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.LegacyLightProjectKt;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor;
 import com.intellij.testFramework.fixtures.IdeaProjectTestFixture;
@@ -59,7 +59,7 @@ public abstract class JUnitCodeInsightTestBase {
   static void afterAll() {
     // CodeInsightFixture uses a light project.
     // We have to clean it up after the suite because it could conflict with tests which use TestApplication with a full project.
-    LightPlatformTestCase.closeAndDeleteProject();
+    LegacyLightProjectKt.closeLegacyLightProjectInEdt();
     PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
   }
 }
