@@ -80,6 +80,8 @@ More issues: KTIJ-41365, KTIJ-40167.
 
 Vary these:
 - a comment inside the changed range: between a receiver and a call, in a parenthesized receiver, and before an operand;
+- a block comment and an end-of-line comment in the same place. An end-of-line comment needs a line break after it in the result;
+- a comment on its own line above the first entry of a block, for example above the first branch of `when`;
 - a multiline declaration;
 - a trailing comma;
 - the modifier order.
@@ -95,6 +97,28 @@ fun outside(e: Fmt) {
 // Expected: Fmt /* keep me */ .build {}
 // Actual:   Fmt.build {}
 ```
+
+KTIJ-41675, quick fix "Replace 'is' check with null check". The fix builds a new `when` from text, and `CommentSaver` restores the comments.
+A comment above the first branch has no anchor in the new `when`, so it goes to the copy of the subject.
+
+```kotlin
+fun b6(a: A?) = when (a) {
+    // why
+    <caret>is B? -> "only null"
+    else -> "other"
+}
+// Expected: when {
+//               // why
+//               a == null -> "only null"
+// Actual:   when {
+//               a
+//                       // why
+//                       == null -> "only null"
+```
+
+When an action builds its result with a shared builder, search for the other callers of the builder.
+Give each caller the same comment cases.
+The intention "Eliminate argument of 'when'" calls the same `generateExpressionWithoutSubject`, and it had the same defect.
 
 More issues: KTIJ-41462, KTIJ-41487, KTIJ-41107, KTIJ-37930, KTIJ-40853.
 
@@ -464,6 +488,28 @@ The case needs `-Xname-based-destructuring=only-syntax`.
 
 More issues: KTIJ-40748.
 
+### Batch mode
+
+The inspection results view applies a fix on the EDT, for example in Run Code Migrations and Run Inspection by Name.
+`LocalQuickFixWrapper.applyFix` calls `ModCommandQuickFix.perform` there, and analysis on the EDT throws `ProhibitedAnalysisException`.
+The editor applies the same fix in the background, so a generated quick fix test passes.
+Code Cleanup also applies the fix in the background.
+
+Find the analysis that the fix does when it runs, for example a search for the `expect` and `actual` declarations.
+Move it to the creation of the fix, and keep the result in smart pointers.
+A generated test cannot catch this defect. Write one hand-written test that builds the problem in a read action
+and calls `perform` on the EDT, as `ImplicitInlineValueClassMigrationBatchFixTest` does.
+
+KTIJ-41630, Run Code Migrations on a value class without an explicit `inline`.
+The fix found the linked `expect` and `actual` classes with analysis on the EDT. The fix threw, and changed only the JVM class.
+
+```kotlin
+// common: expect value class Color(val rgb: Int)
+// jvm:    actual value class Color(val rgb: Int)
+// Expected: Run Code Migrations adds `inline` to both classes
+// Actual:   ProhibitedAnalysisException "Called in the EDT thread", and the classes stay unchanged
+```
+
 ### Side effects
 
 Vary these:
@@ -594,7 +640,8 @@ Vary these:
 - an annotation between two keywords, for example `value @A class`;
 - an annotation before all keywords, and after all keywords;
 - a qualified name, and a use-site target, for example `@param:A`;
-- a comment between the entries.
+- a comment between the entries;
+- a comment between a keyword and an annotation, for example `value /* c */ @A class`.
 
 When the action deletes an annotation entry, use `deleteAnnotationEntry` from `KotlinPsiModificationUtils.kt`.
 `KtAnnotationEntry.delete()` leaves `@[]` from a group with one entry, and `@[]` is a syntax error.
@@ -617,6 +664,14 @@ That is correct only when no keyword follows the annotation.
 <caret>value @Suppress("unused") class Score(val points: Int)
 // Expected: inline value @Suppress("unused") class Score(val points: Int)
 // Actual:   value @Suppress("unused") inline class Score(val points: Int)
+```
+
+KTIJ-41707, the same quick fix. A comment between the keyword and the annotation had the same defect.
+
+```kotlin
+<caret>value /* c */ @Suppress("c") class Cm(val points: Int)
+// Expected: inline value /* c */ @Suppress("c") class Cm(val points: Int)
+// Actual:   value /* c */ inline @Suppress("c") class Cm(val points: Int)
 ```
 
 ### Imports and typing
