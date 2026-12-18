@@ -93,10 +93,13 @@ internal interface DistPluginBuildPlan {
   /** The reused modules, the keys the chain and the asset rows use. */
   val reusedModules: List<String>
     get() = reusableArtifacts.map { it.module }
-}
 
-/** The plan with its reuse decision. Every reader of the selected assets and required inputs goes through here. */
-internal fun DistPluginBuildPlan.selectedPlan(): PluginPackingPlan = projection.plan(reusableArtifacts)
+  /**
+   * The plan with its reuse decision. Every reader of the selected assets and required inputs goes through here.
+   * An immutable implementation computes it once.
+   */
+  fun selectedPlan(): PluginPackingPlan = projection.plan(reusableArtifacts)
+}
 
 /**
  * Computes a plan from one original layout without activating or writing generator declarations.
@@ -270,7 +273,11 @@ private class PluginBuildPlan(
   override val requiredRawInputs: List<DistPluginRawInput>,
   override val requiredLibraries: List<String>,
   override val reusableArtifacts: List<ReusableJarArtifact>,
-) : DistPluginBuildPlan
+) : DistPluginBuildPlan {
+  private val selected by lazy { projection.plan(reusableArtifacts) }
+
+  override fun selectedPlan(): PluginPackingPlan = selected
+}
 
 /**
  * The raw model ids of the whole project, computed once per run.

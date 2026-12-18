@@ -16,6 +16,7 @@ import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
+import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.dev.DEV_PLUGIN_PREPARATION_FORMAT
 import org.jetbrains.intellij.build.dev.DevPluginPreparationOperation
 import org.jetbrains.intellij.build.dev.DevPluginPreparationRecipe
@@ -287,6 +288,23 @@ private class PluginPlanFacts(
     return platformModulesByProduct.putIfAbsent(product, computed) ?: computed
   }
 
+  private val layoutsByModuleByProduct = ConcurrentHashMap<String, Map<String, List<PluginLayout>>>()
+
+  /**
+   * The plugin layouts of [product] that pack each module, keyed by module name. [properties] are the product
+   * properties of [product].
+   */
+  fun layoutsByPackedModule(product: String, properties: ProductProperties): Map<String, List<PluginLayout>> {
+    layoutsByModuleByProduct.get(product)?.let { return it }
+    val computed = HashMap<String, MutableList<PluginLayout>>()
+    for (layout in properties.productLayout.pluginLayouts.value) {
+      for (item in layout.includedModules) {
+        computed.computeIfAbsent(item.moduleName) { ArrayList() }.add(layout)
+      }
+    }
+    return layoutsByModuleByProduct.putIfAbsent(product, computed) ?: computed
+  }
+
   fun moduleDescriptor(file: Path): PluginSymbolicModuleDescriptor = PluginSymbolicModuleDescriptor(hasPackage = hasPackageAttribute(file))
 }
 
@@ -457,8 +475,8 @@ private fun pluginRequestInputs(
   val descriptorPlan = requireNotNull(plans.get(request.product)) {
     "No descriptor plan exists for '${request.product}'"
   }
-  val entry = descriptorPlan.plugins.singleOrNull {
-    it.mainModule == request.layout.mainModule && it.published == request.published && it.servesDevPlatform(variant.id)
+  val entry = descriptorPlan.pluginsOf(request.layout.mainModule).singleOrNull {
+    it.published == request.published && it.servesDevPlatform(variant.id)
   } ?: error("No unique descriptor entry serves '${request.layout.mainModule}' on '${variant.id}'")
   require(entry.layout === request.layout) {
     "The descriptor plan and packing request selected different layouts"
@@ -1010,88 +1028,27 @@ internal fun renderGeneratedDistPluginExecutions(
       complexEntries.computeIfAbsent(entry.mainModule) { ArrayList() }.add(entry)
     }
   }
+  // Each plugin renders on its own, so the plugins render concurrently. The merge below keeps the order of the main modules.
+  val renderedPlugins = complexEntries.entries.toList().mapConcurrent { (mainModule, entries) ->
+    renderPluginCalls(owner = owner, files = files, plans = plans, rank = rank, mainModule = mainModule, entries = entries)
+  }
   val complexComponents = HashMap<Pair<String, String>, GeneratedPluginComponent>()
   val publishedComponents = TreeMap<String, TreeMap<String, String>>()
   val calls = TreeMap<String, DistPluginCallRendering>()
   // The chain stems of one package fold to distinct paths on a case-insensitive file system: every chain target
   // writes `<package>/<stem>...` into `bazel-out`, and two stems that differ in case only share one file there.
   val targetIdentities = HashSet<String>()
-  for ((mainModule, entries) in complexEntries) {
-    // A published variant comes after every other entry, so it never forms the baseline group.
-    entries.sortWith(compareBy({ it.published }, { rank.get(it.product) ?: Int.MAX_VALUE }, { it.product }))
-    val home = files.home(mainModule)
-    val callPackageLabel = distPluginCallPackageLabel(mainModule, home)
-    val crossHalfPackageLabel = "//${crossHalfPackageDirectory(mainModule, product = null)}"
-    // One call serves every product whose rendered call is the same. The call names no product, so the text without a
-    // chain class is the key. The first group is the baseline and takes no class. Every other group takes the class of
-    // its first product, which keeps the chain stems of two calls of one plugin apart. A published variant takes the
-    // class of its plan product, see [DistPluginPlanKey.planProduct], so its call never sits in the plugin's own section.
-    val groups = LinkedHashMap<String, MutableList<DistPluginPlanEntry>>()
-    for (entry in entries) {
-      val groupPackageLabel = if (entry.published) files.planHome(entry.key("")).packageLabel else callPackageLabel
-      val text = renderPluginCall(owner, files, plans.getValue(entry.product), entry, groupPackageLabel, chainClass = "").text
-      groups.computeIfAbsent(text) { ArrayList() }.add(entry)
-    }
-    val sectionTexts = ArrayList<String>()
-    val crossHalfTexts = ArrayList<String>()
-    val publishedTexts = ArrayList<String>()
-    var exportsPlanFiles = false
-    for ((index, members) in groups.values.withIndex()) {
-      val first = members.first()
-      val baseline = index == 0 && !first.published
-      val chainClass = if (baseline) "" else owner.half.caseSafeProductName(first.planProduct)
-      // The baseline call of a community plugin whose plan files sit in its own package moves into its section when a
-      // community package can name every label of it. The chain class of every other call names a product.
-      // The call of a published variant sits beside its plan file: in the plugin's own package of this half, or in the
-      // product package.
-      val publishedHome = if (first.published) files.planHome(first.key("")) else null
-      val inSection = if (publishedHome != null) {
-        !publishedHome.callIsCrossHalf
-      }
-      else {
-        !home.callIsCrossHalf ||
-        baseline && home.exportsPlanFiles && namesCommunityLabelsOnly(groups.keys.first(), owner.index.planPackageIsCommunity)
-      }
-      val packageLabel = when {
-        publishedHome != null -> publishedHome.packageLabel
-        !home.callIsCrossHalf -> callPackageLabel
-        inSection -> home.packageLabel
-        else -> crossHalfPackageLabel
-      }
-      val rendered = renderPluginCall(owner, files, plans.getValue(first.product), first, packageLabel, chainClass)
-      for (label in rendered.labels.values) {
-        check(targetIdentities.add(devBuildPathIdentity(label))) {
-          "Duplicate dev-plugin target '$label', or one that folds to it on a case-insensitive file system"
-        }
-      }
-      when {
-        inSection -> sectionTexts.add(rendered.text)
-        first.published -> publishedTexts.add(rendered.text)
-        else -> crossHalfTexts.add(rendered.text)
-      }
-      if (!inSection && home.packageLabel in rendered.planPackages) exportsPlanFiles = true
-      if (first.published) {
-        // The installers publish the published variant as one zip for every platform, so its plan serves every platform.
-        check(first.isNeutral) { "The published variant of '$mainModule' of '${first.product}' has a plan per platform" }
-        for (entry in members) {
-          publishedComponents.computeIfAbsent(entry.product) { TreeMap() }.put(mainModule, rendered.labels.getValue(""))
-        }
-        continue
-      }
-      val component = if (first.isNeutral) GeneratedPluginComponent(mainModule, label = rendered.labels.getValue(""))
-      else GeneratedPluginComponent(mainModule, labels = rendered.labels)
-      for (entry in members) {
-        complexComponents.put(entry.product to mainModule, component)
+  for (rendered in renderedPlugins) {
+    for (label in rendered.targetLabels) {
+      check(targetIdentities.add(devBuildPathIdentity(label))) {
+        "Duplicate dev-plugin target '$label', or one that folds to it on a case-insensitive file system"
       }
     }
-    // Every call ends with one newline, so the join leaves one blank line between two calls.
-    calls.put(mainModule, DistPluginCallRendering(
-      sectionText = sectionTexts.takeIf { it.isNotEmpty() }?.joinToString(separator = "\n"),
-      crossHalfPath = crossHalfPackagePath(mainModule, product = null),
-      crossHalfText = crossHalfTexts.takeIf { it.isNotEmpty() }?.joinToString(separator = "\n"),
-      exportsPlanFiles = exportsPlanFiles,
-      publishedText = publishedTexts.takeIf { it.isNotEmpty() }?.joinToString(separator = "\n"),
-    ))
+    complexComponents.putAll(rendered.complexComponents)
+    for ((product, label) in rendered.publishedComponents) {
+      publishedComponents.computeIfAbsent(product) { TreeMap() }.put(rendered.mainModule, label)
+    }
+    calls.put(rendered.mainModule, rendered.call)
   }
   val components = groupPluginComponents(owner.pluginPlanEntries, product = { it.product }, tier = { it.tier }) { entry ->
     val packaging = owner.simplePackaging(entry.mainModule, entry.product)
@@ -1117,6 +1074,131 @@ internal fun renderGeneratedDistPluginExecutions(
     },
     publishedComponents = Collections.unmodifiableMap(publishedComponents.mapValues { Collections.unmodifiableMap(it.value) }),
     additionalModules = components.mapValues { (_, tiers) -> tiers.getValue(DistPluginTier.ADDITIONAL).mapTo(TreeSet()) { it.mainModule } },
+  )
+}
+
+/**
+ * The calls of one complex plugin, see [renderPluginCalls].
+ *
+ * [targetLabels] are the component labels of every call, in call order. [complexComponents] holds the component of each
+ * product, keyed by product and main module. [publishedComponents] holds the label of the published variant of each
+ * product.
+ */
+private class RenderedPluginCalls(
+  @JvmField val mainModule: String,
+  @JvmField val call: DistPluginCallRendering,
+  @JvmField val targetLabels: List<String>,
+  @JvmField val complexComponents: Map<Pair<String, String>, GeneratedPluginComponent>,
+  @JvmField val publishedComponents: List<Pair<String, String>>,
+)
+
+/** One group of [renderPluginCalls]: the entries whose calls render alike, and the grouping render of the first entry. */
+private class PluginCallGroup(
+  @JvmField val members: MutableList<DistPluginPlanEntry>,
+  @JvmField val firstRendered: RenderedPluginCall,
+  @JvmField val firstPackageLabel: String,
+)
+
+/**
+ * Renders the calls of the complex plugin [mainModule] from its [entries], see [renderGeneratedDistPluginExecutions].
+ *
+ * It reads [owner] and [files] only, so the calls of two plugins render concurrently.
+ */
+private fun renderPluginCalls(
+  owner: DistBuildSections,
+  files: DistPluginPlanFiles,
+  plans: Map<String, PluginDescriptorPlan>,
+  rank: Map<String, Int>,
+  mainModule: String,
+  entries: MutableList<DistPluginPlanEntry>,
+): RenderedPluginCalls {
+  // A published variant comes after every other entry, so it never forms the baseline group.
+  entries.sortWith(compareBy({ it.published }, { rank.get(it.product) ?: Int.MAX_VALUE }, { it.product }))
+  val home = files.home(mainModule)
+  val callPackageLabel = distPluginCallPackageLabel(mainModule, home)
+  val crossHalfPackageLabel = "//${crossHalfPackageDirectory(mainModule, product = null)}"
+  // One call serves every product whose rendered call is the same. The call names no product, so the text without a
+  // chain class is the key. The first group is the baseline and takes no class. Every other group takes the class of
+  // its first product, which keeps the chain stems of two calls of one plugin apart. A published variant takes the
+  // class of its plan product, see [DistPluginPlanKey.planProduct], so its call never sits in the plugin's own section.
+  val groups = LinkedHashMap<String, PluginCallGroup>()
+  for (entry in entries) {
+    val groupPackageLabel = if (entry.published) files.planHome(entry.key("")).packageLabel else callPackageLabel
+    val rendered = renderPluginCall(owner, files, plans.getValue(entry.product), entry, groupPackageLabel, chainClass = "")
+    groups.computeIfAbsent(rendered.text) { PluginCallGroup(ArrayList(), rendered, groupPackageLabel) }.members.add(entry)
+  }
+  val sectionTexts = ArrayList<String>()
+  val crossHalfTexts = ArrayList<String>()
+  val publishedTexts = ArrayList<String>()
+  val targetLabels = ArrayList<String>()
+  val complexComponents = HashMap<Pair<String, String>, GeneratedPluginComponent>()
+  val publishedComponents = ArrayList<Pair<String, String>>()
+  var exportsPlanFiles = false
+  for ((index, group) in groups.values.withIndex()) {
+    val members = group.members
+    val first = members.first()
+    val baseline = index == 0 && !first.published
+    val chainClass = if (baseline) "" else owner.half.caseSafeProductName(first.planProduct)
+    // The baseline call of a community plugin whose plan files sit in its own package moves into its section when a
+    // community package can name every label of it. The chain class of every other call names a product.
+    // The call of a published variant sits beside its plan file: in the plugin's own package of this half, or in the
+    // product package.
+    val publishedHome = if (first.published) files.planHome(first.key("")) else null
+    val inSection = if (publishedHome != null) {
+      !publishedHome.callIsCrossHalf
+    }
+    else {
+      !home.callIsCrossHalf ||
+      baseline && home.exportsPlanFiles && namesCommunityLabelsOnly(groups.keys.first(), owner.index.planPackageIsCommunity)
+    }
+    val packageLabel = when {
+      publishedHome != null -> publishedHome.packageLabel
+      !home.callIsCrossHalf -> callPackageLabel
+      inSection -> home.packageLabel
+      else -> crossHalfPackageLabel
+    }
+    // The grouping render of the first entry is this call when the chain class and the package are the same.
+    val rendered = if (chainClass.isEmpty() && packageLabel == group.firstPackageLabel) {
+      group.firstRendered
+    }
+    else {
+      renderPluginCall(owner, files, plans.getValue(first.product), first, packageLabel, chainClass)
+    }
+    targetLabels.addAll(rendered.labels.values)
+    when {
+      inSection -> sectionTexts.add(rendered.text)
+      first.published -> publishedTexts.add(rendered.text)
+      else -> crossHalfTexts.add(rendered.text)
+    }
+    if (!inSection && home.packageLabel in rendered.planPackages) exportsPlanFiles = true
+    if (first.published) {
+      // The installers publish the published variant as one zip for every platform, so its plan serves every platform.
+      check(first.isNeutral) { "The published variant of '$mainModule' of '${first.product}' has a plan per platform" }
+      for (entry in members) {
+        publishedComponents.add(entry.product to rendered.labels.getValue(""))
+      }
+      continue
+    }
+    val component = if (first.isNeutral) GeneratedPluginComponent(mainModule, label = rendered.labels.getValue(""))
+    else GeneratedPluginComponent(mainModule, labels = rendered.labels)
+    for (entry in members) {
+      complexComponents.put(entry.product to mainModule, component)
+    }
+  }
+  // Every call ends with one newline, so the join leaves one blank line between two calls.
+  val call = DistPluginCallRendering(
+    sectionText = sectionTexts.takeIf { it.isNotEmpty() }?.joinToString(separator = "\n"),
+    crossHalfPath = crossHalfPackagePath(mainModule, product = null),
+    crossHalfText = crossHalfTexts.takeIf { it.isNotEmpty() }?.joinToString(separator = "\n"),
+    exportsPlanFiles = exportsPlanFiles,
+    publishedText = publishedTexts.takeIf { it.isNotEmpty() }?.joinToString(separator = "\n"),
+  )
+  return RenderedPluginCalls(
+    mainModule = mainModule,
+    call = call,
+    targetLabels = targetLabels,
+    complexComponents = complexComponents,
+    publishedComponents = publishedComponents,
   )
 }
 
@@ -1153,8 +1235,8 @@ private fun renderPluginCall(
   val planPackages = LinkedHashSet<String>()
   val variants = ArrayList<DistPluginExecutionVariant>()
   for ((variant, record) in entry.records) {
-    val descriptorEntry = descriptorPlan.plugins.single {
-      it.mainModule == entry.mainModule && it.published == entry.published && it.servesDevPlatform(variant)
+    val descriptorEntry = descriptorPlan.pluginsOf(entry.mainModule).single {
+      it.published == entry.published && it.servesDevPlatform(variant)
     }
     val declaration = owner.descriptorDeclaration(descriptorPlan, descriptorEntry)
     val key = entry.key(variant)
@@ -1599,10 +1681,9 @@ private fun descriptorFacts(
       .filterTo(LinkedHashSet()) { it.startsWith("${layout.mainModule.removeSuffix(".plugin")}.") }
   }
   else emptySet()
+  val layoutsByPackedModule = if (autoMembers.isEmpty()) emptyMap() else facts.layoutsByPackedModule(request.product, properties)
   val packedElsewhere = autoMembers.filterTo(LinkedHashSet()) { name ->
-    name in platformModules || properties.productLayout.pluginLayouts.value.any { other ->
-      other !== layout && other.includedModules.any { it.moduleName == name }
-    }
+    name in platformModules || layoutsByPackedModule.get(name).orEmpty().any { other -> other !== layout }
   }
   val testModules = testOutputModules(request = request, entry = entry, outputProvider = outputProvider)
   val moduleDescriptors = LinkedHashMap<String, PluginSymbolicModuleDescriptor?>()

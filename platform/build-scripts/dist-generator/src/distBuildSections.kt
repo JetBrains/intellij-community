@@ -238,6 +238,9 @@ internal class DistBuildSections private constructor(
   val pluginPlanRecords: Map<DistPluginPlanKey, DistPluginPlanRecord>
     get() = Collections.unmodifiableMap(LinkedHashMap(completedPluginPlans))
 
+  /** The registered record of [key], or `null`. Unlike [pluginPlanRecords], it copies no map. */
+  fun pluginPlanRecord(key: DistPluginPlanKey): DistPluginPlanRecord? = completedPluginPlans.get(key)
+
   /** The folded plans, one entry per product and plugin. Bound once, after every plan is registered. */
   val pluginPlanEntries: List<DistPluginPlanEntry>
     get() = checkNotNull(boundPluginPlanEntries) { "The plugin plan entries are not bound yet" }

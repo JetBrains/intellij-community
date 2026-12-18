@@ -58,6 +58,11 @@ internal class DistPluginPlanRecord(
   val preparationRecipe: DevPluginPreparationRecipe?
     get() = retainedRecipe?.let(::snapshotDevPluginPreparationRecipe)
 
+  /** The direct plain-copy files of [plan] for the operations of the recipe, see [extractDirectPlainCopyFiles]. */
+  val directPlainCopyExtraction: DirectPlainCopyExtraction by lazy {
+    extractDirectPlainCopyFiles(plan, retainedRecipe?.operations.orEmpty())
+  }
+
   /**
    * The projection as the plan file holds it: [DistPluginBuildPlan.projection] without the direct plain-copy file
    * assets and pure plain-copy `layout-assets` tree operations (which go straight to `dist_complex_plugin(files = ...)`),
@@ -66,7 +71,7 @@ internal class DistPluginPlanRecord(
   val fileProjection: PluginPackingProjection
     get() {
       val ops = preparationRecipe?.operations.orEmpty()
-      val extraction = extractDirectPlainCopyFiles(plan, ops)
+      val extraction = directPlainCopyExtraction
       if (extraction.liftedAssetIndexes.isEmpty()) {
         return plan.projection.copy(operations = ops)
       }
@@ -87,6 +92,9 @@ internal class DistPluginPlanRecord(
       override val requiredRawInputs = source.requiredRawInputs
       override val requiredLibraries = source.requiredLibraries
       override val reusableArtifacts = source.reusableArtifacts
+      private val selected by lazy { projection.plan(reusableArtifacts) }
+
+      override fun selectedPlan() = selected
     }
     return DistPluginPlanRecord(variant, relabeled, retainedRecipe, originalLayout)
   }
@@ -248,6 +256,9 @@ internal fun snapshotDistPluginPlan(plan: DistPluginBuildPlan): DistPluginBuildP
     override val requiredRawInputs = java.util.List.copyOf(plan.requiredRawInputs)
     override val requiredLibraries = java.util.List.copyOf(plan.requiredLibraries)
     override val reusableArtifacts = java.util.List.copyOf(plan.reusableArtifacts.map { it.copy(recipe = snapshotDistJarRecipe(it.recipe)) })
+    private val selected by lazy { projection.plan(reusableArtifacts) }
+
+    override fun selectedPlan() = selected
   }
 }
 

@@ -56,7 +56,12 @@ internal class PluginDescriptorPlan(
    * the set name. The module-set table of the half states them, see [ModuleSetData].
    */
   @JvmField val moduleSets: Map<String, ModuleSetData> = emptyMap(),
-)
+) {
+  private val pluginsByMainModule: Map<String, List<PluginDescriptorEntry>> by lazy { plugins.groupBy { it.mainModule } }
+
+  /** The entries of [plugins] with [mainModule], in the order of [plugins]. */
+  fun pluginsOf(mainModule: String): List<PluginDescriptorEntry> = pluginsByMainModule.get(mainModule).orEmpty()
+}
 
 /**
  * The platforms the distribution is ever assembled for, as `host_platforms.bzl`'s `HOST_PLATFORMS` spells

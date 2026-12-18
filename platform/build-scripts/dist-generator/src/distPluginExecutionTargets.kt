@@ -80,7 +80,7 @@ internal fun renderDistPluginExecutionTargets(
   require(key.product == entry.product && key.plugin == entry.mainModule && entry.records.get(key.variant) === record) {
     "The execution configuration has a stale entry or record"
   }
-  require(owner.pluginPlanRecords.get(key) === record) { "The execution record does not belong to this owner and entry" }
+  require(owner.pluginPlanRecord(key) === record) { "The execution record does not belong to this owner and entry" }
   val originalDirectoryName = record.requireOriginalLayout(entry.layout(key.variant))
   require(
     record.variant.id == key.variant && record.plan.projection.plugin == entry.mainModule && record.plan.projection.variant == key.variant
@@ -112,7 +112,7 @@ internal fun renderDistPluginExecutionTargets(
   val plan = record.plan
   requireNotNull(record.preparationRecipe) { "The execution record is incomplete: no preparation recipe" }
   val selected = plan.selectedPlan()
-  val directFiles = extractDirectPlainCopyFiles(plan, record.preparationRecipe?.operations.orEmpty()).files
+  val directFiles = record.directPlainCopyExtraction.files
   val remainderSelected = record.fileProjection.plan(plan.reusableArtifacts)
   val remainderRequiredInputs = remainderSelected.requiredInputs.toHashSet()
   val executablePatterns = TreeSet<String>(pluginExecutables(entry.layout(key.variant), distribution, selected.assets.map { it.asset }))
