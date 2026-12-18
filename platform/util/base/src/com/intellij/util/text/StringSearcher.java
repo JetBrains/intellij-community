@@ -156,8 +156,10 @@ public final class StringSearcher {
       }
     }
     else {
+      // `start` counts back from `_end`, so the candidate occupies [_end - start - myPatternLength + 1, _end - start].
+      // The loop stops once that candidate would begin before `_start`.
       int start = 1;
-      while (start <= _end - myPatternLength + 1) {
+      while (start <= _end - _start - myPatternLength + 1) {
         int i = myPatternLength - 1;
         char lastChar = normalizedCharAt(text, textArray, _end - (start + i));
 

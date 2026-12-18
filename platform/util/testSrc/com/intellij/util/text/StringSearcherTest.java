@@ -84,4 +84,31 @@ public class StringSearcherTest {
     assertEquals(0, new StringSearcher("SIL", false, false).scan("SIL"));
     assertEquals(-1, new StringSearcher("0SIL", false, false).scan("SIL"));
   }
+
+  @Test
+  public void testBackwardSearchHonorsStart() {
+    final String text = "ab-ab-ab";
+    final StringSearcher searcher = new StringSearcher("ab", true, false);
+
+    assertEquals(6, searcher.scan(text, 0, text.length()));
+    assertEquals(6, searcher.scan(text, 6, text.length()));
+    assertEquals(3, searcher.scan(text, 1, text.length() - 1));
+    assertEquals(3, searcher.scan(text, 3, 5));
+    assertEquals(0, searcher.scan(text, 0, 2));
+    // no occurrence fits entirely into the range
+    assertEquals(-1, searcher.scan(text, 7, text.length()));
+    assertEquals(-1, searcher.scan(text, 4, 6));
+  }
+
+  @Test
+  public void testBackwardSearchHonorsStartForSingleCharPattern() {
+    final String text = "a-a-a";
+    final StringSearcher searcher = new StringSearcher("a", true, false);
+
+    assertEquals(4, searcher.scan(text, 0, text.length()));
+    assertEquals(4, searcher.scan(text, 4, text.length()));
+    assertEquals(2, searcher.scan(text, 1, 4));
+    assertEquals(0, searcher.scan(text, 0, 1));
+    assertEquals(-1, searcher.scan(text, 3, 4));
+  }
 }
