@@ -41,6 +41,7 @@ import com.intellij.psi.codeStyle.CodeStyleSettings
 import com.intellij.psi.codeStyle.CodeStyleSettingsManager
 import com.intellij.psi.impl.source.PostprocessReformattingAspect
 import com.intellij.psi.search.SearchScope
+import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.ExpectedHighlightingData
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
@@ -49,6 +50,7 @@ import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import com.intellij.testFramework.fixtures.CompletionAutoPopupTester
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.testFramework.utils.io.createFile
 import com.intellij.util.ui.UIUtil
@@ -617,7 +619,15 @@ open class PolySymbolsFixture(
     }
   }
 
-  fun doHighlightingTest(
+  /**
+   * Checks the highlighting of [configureFileName] against the markers in the file.
+   * With [removeHighlightingMarkersBeforeConfigurators], the markers leave the file before the configurators run.
+   * The removal saves the file, so a language server that reads the file from the disk sees no markers.
+   * The removal applies only in the dir mode, and not with [checkSymbolNames] or [checkInjections].
+   * A file with caret or selection markup keeps the markers until the check, because the editor removes that markup first.
+   * The [setup] then must not change the text of the file.
+   */
+  open fun doHighlightingTest(
     dir: Boolean = dirModeByDefault,
     dirName: String = defaultDirName,
     extension: String = defaultExtension,
@@ -630,19 +640,34 @@ open class PolySymbolsFixture(
     checkWeakWarnings: Boolean = true,
     checkInformation: Boolean = checkSymbolNames,
     checkInjections: Boolean = false,
+    removeHighlightingMarkersBeforeConfigurators: Boolean = false,
     setup: CodeInsightTestFixture.() -> Unit = {},
   ) {
+    var expectedHighlighting: ExpectedHighlightingData? = null
+    val markerRemoval =
+      if (dir && !checkSymbolNames && !checkInjections && removeHighlightingMarkersBeforeConfigurators)
+        listOf(object : PolySymbolsTestConfigurator {
+          override fun configure(fixture: CodeInsightTestFixture) {
+            expectedHighlighting = fixture.removeHighlightingMarkers(configureFileName, checkWarnings, checkWeakWarnings, checkInformation)
+          }
+        })
+      else
+        emptyList()
     doConfiguredTest(
       dir = dir,
       dirName = dirName,
       extension = extension,
       configureFileName = configureFileName,
-      configurators = configurators,
+      configurators = markerRemoval + configurators,
       additionalFiles = additionalFiles,
     ) {
       enableInspections(inspections)
       setup()
-      if (checkSymbolNames || checkInjections) {
+      val expected = expectedHighlighting
+      if (expected != null) {
+        collectAndCheckExpectedHighlighting(expected)
+      }
+      else if (checkSymbolNames || checkInjections) {
         checkHighlightingEx(checkWarnings, checkInformation, checkWeakWarnings, checkSymbolNames, checkInjections)
       }
       else {
@@ -650,6 +675,30 @@ open class PolySymbolsFixture(
       }
     }
   }
+
+  /**
+   * Returns `null` and keeps the markers when the file has caret or selection markup.
+   */
+  private fun CodeInsightTestFixture.removeHighlightingMarkers(
+    fileName: String,
+    checkWarnings: Boolean,
+    checkWeakWarnings: Boolean,
+    checkInfos: Boolean,
+  ): ExpectedHighlightingData? =
+    runInEdtAndGet {
+      val file = tempDirFixture.getFile(fileName) ?: throw FileNotFoundException(fileName)
+      val documentManager = FileDocumentManager.getInstance()
+      val document = documentManager.getDocument(file)!!
+      val text = document.immutableCharSequence
+      if (listOf(EditorTestUtil.CARET_TAG, EditorTestUtil.SELECTION_START_TAG, EditorTestUtil.BLOCK_SELECTION_START_TAG)
+          .any { text.contains(it) }) {
+        return@runInEdtAndGet null
+      }
+      val data = ExpectedHighlightingData(document, checkWarnings, checkWeakWarnings, checkInfos)
+      data.init()
+      documentManager.saveDocument(document)
+      data
+    }
 
   /**
    * Runs the highlighting check of [doHighlightingTest].
