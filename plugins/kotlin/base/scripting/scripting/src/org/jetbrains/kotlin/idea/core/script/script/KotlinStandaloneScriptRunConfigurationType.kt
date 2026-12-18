@@ -2,7 +2,6 @@
 
 package org.jetbrains.kotlin.idea.core.script.script
 
-import com.intellij.execution.application.JvmMainMethodRunConfigurationOptions
 import com.intellij.execution.configurations.ConfigurationTypeUtil
 import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.execution.configurations.SimpleConfigurationType
@@ -24,7 +23,7 @@ class KotlinStandaloneScriptRunConfigurationType : SimpleConfigurationType(
     override fun createTemplateConfiguration(project: Project): RunConfiguration =
         KotlinStandaloneScriptRunConfiguration(project, this, "")
 
-    override fun getOptionsClass() = JvmMainMethodRunConfigurationOptions::class.java
+    override fun getOptionsClass() = KotlinStandaloneScriptRunConfigurationOptions::class.java
 
     override fun isEditableInDumbMode(): Boolean = true
 

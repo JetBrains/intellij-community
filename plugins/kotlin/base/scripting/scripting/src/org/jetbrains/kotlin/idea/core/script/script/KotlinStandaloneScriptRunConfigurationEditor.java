@@ -121,7 +121,7 @@ public class KotlinStandaloneScriptRunConfigurationEditor extends SettingsEditor
   @Override
   protected void resetEditorFrom(@NotNull KotlinStandaloneScriptRunConfiguration configuration) {
     commonProgramParameters.reset(configuration);
-    String path = configuration.filePath;
+    String path = configuration.getFilePath();
     chooseScriptFileTextField.setText(path != null ? path : "");
     jrePathEditor.setPathOrName(configuration.getAlternativeJrePath(), configuration.isAlternativeJrePathEnabled());
     shortenClasspathModeCombo.getComponent().setSelectedItem(configuration.getShortenCommandLine());
@@ -132,7 +132,7 @@ public class KotlinStandaloneScriptRunConfigurationEditor extends SettingsEditor
     commonProgramParameters.applyTo(configuration);
     configuration.setAlternativeJrePath(jrePathEditor.getJrePathOrName());
     configuration.setAlternativeJrePathEnabled(jrePathEditor.isAlternativeJreSelected());
-    configuration.filePath = chooseScriptFileTextField.getText();
+    configuration.setFilePath(chooseScriptFileTextField.getText());
     configuration.setShortenCommandLine(shortenClasspathModeCombo.getComponent().getSelectedItem());
   }
 

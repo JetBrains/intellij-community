@@ -247,6 +247,7 @@ jvm_library(
         "//platform/execution-impl",
         "//platform/platform-util-io:ide-util-io",
         "//platform/scratch/plugin",
+        "//platform/util/jdom",
     ],
 )
 ### auto-generated section `build intellij.kotlin.base.scripting.tests` end

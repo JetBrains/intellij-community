@@ -28,7 +28,6 @@ import com.intellij.openapi.options.SettingsEditor
 import com.intellij.openapi.options.SettingsEditorGroup
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.OrderEnumerator
-import com.intellij.openapi.util.DefaultJDOMExternalizer
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
@@ -37,7 +36,6 @@ import com.intellij.refactoring.listeners.RefactoringElementAdapter
 import com.intellij.refactoring.listeners.RefactoringElementListener
 import com.intellij.util.PathUtil
 import com.intellij.util.lang.JavaVersion
-import org.jdom.Element
 import org.jetbrains.annotations.Nls
 import org.jetbrains.kotlin.ide.kotlinc.AnalyzerKotlincProvider
 import org.jetbrains.kotlin.idea.KotlinRunConfigurationsBundle
@@ -66,9 +64,14 @@ class KotlinStandaloneScriptRunConfiguration(
      * There is no guarantee about path format and separators. Using the value of this variable without preprocessing may lead to problems
      * on specific platform.
      */
-    @JvmField
-    @NlsSafe
-    var filePath: String? = null
+    var filePath: @NlsSafe String?
+        get() = options.filePath
+        set(value) {
+            options.filePath = value
+        }
+
+    override fun getOptions(): KotlinStandaloneScriptRunConfigurationOptions =
+        super.getOptions() as KotlinStandaloneScriptRunConfigurationOptions
 
     override fun getState(executor: Executor, executionEnvironment: ExecutionEnvironment): RunProfileState =
         ScriptCommandLineState(executionEnvironment, this)
@@ -84,18 +87,6 @@ class KotlinStandaloneScriptRunConfiguration(
             KotlinStandaloneScriptRunConfigurationEditor(project)
         )
         return group
-    }
-
-    override fun writeExternal(element: Element) {
-        super.writeExternal(element)
-        JavaRunConfigurationExtensionManager.instance.writeExternal(this, element)
-        DefaultJDOMExternalizer.writeExternal(this, element)
-    }
-
-    override fun readExternal(element: Element) {
-        super.readExternal(element)
-        JavaRunConfigurationExtensionManager.instance.readExternal(this, element)
-        DefaultJDOMExternalizer.readExternal(this, element)
     }
 
     override fun getModules(): Array<Module> {
