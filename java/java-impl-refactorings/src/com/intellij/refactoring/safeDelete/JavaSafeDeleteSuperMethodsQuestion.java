@@ -6,7 +6,6 @@ import com.intellij.java.JavaBundle;
 import com.intellij.model.SymbolPointer;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiMethod;
 import com.intellij.refactoring.RefactoringBundle;
 import com.intellij.refactoring.modplan.ModPlanOption;
@@ -19,7 +18,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
@@ -35,24 +33,18 @@ final class JavaSafeDeleteSuperMethodsQuestion implements ModPlanQuestion.Custom
   private final @Nullable String myMethodName;
   private final @NotNull Chooser<Boolean> myFallback;
 
-  JavaSafeDeleteSuperMethodsQuestion(@NotNull PsiMethod method) {
+  /**
+   * @param superMethods the base methods of {@code method} that are not deleted anyway
+   */
+  JavaSafeDeleteSuperMethodsQuestion(@NotNull PsiMethod method, PsiMethod @NotNull [] superMethods) {
     myMethod = SymbolPointer.of(method);
     myMethodName = JavaSafeDeleteProcessor.externalNameOf(method);
-    PsiMethod[] superMethods = SuperMethodWarningUtil.getTargetMethodCandidates(method, List.of(method));
     myFallback = Chooser.yesNo(
       ModPlanJavaSafeDeleteOptions.DELETE_SUPER_METHODS,
       SuperMethodWarningUtil.getQuestion(method, superMethods, RefactoringBundle.message("to.refactor")),
       JavaBundle.message("delete.the.base.methods.in.0", StringUtil.join(superMethods, RenameJavaMethodProcessor::classNameOf, ", "),
                          superMethods.length),
       JavaBundle.message("delete.only.the.method.in.0", RenameJavaMethodProcessor.classNameOf(method)));
-  }
-
-  /**
-   * @param targets all the elements that are deleted: a base method that is deleted anyway is not asked about
-   */
-  static boolean hasSuperMethods(@NotNull PsiMethod method, @NotNull Collection<? extends PsiElement> targets) {
-    PsiMethod @NotNull [] methods = SuperMethodWarningUtil.getTargetMethodCandidates(method, targets);
-    return !(methods.length == 1 && methods[0] == method);
   }
 
   @Override

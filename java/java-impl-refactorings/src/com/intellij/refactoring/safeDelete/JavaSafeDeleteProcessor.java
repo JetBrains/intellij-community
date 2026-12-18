@@ -275,10 +275,11 @@ public class JavaSafeDeleteProcessor extends SafeDeleteProcessorDelegateBase {
       return chainBuilder.passValue(List.of(javaFile.getClasses()));
     }
     if (element instanceof PsiMethod method) {
-      if (!JavaSafeDeleteSuperMethodsQuestion.hasSuperMethods(method, allElementsToDelete)) return chainBuilder.passValue(List.of(method));
+      PsiMethod[] superMethods = SuperMethodWarningUtil.getTargetMethodCandidates(method, allElementsToDelete);
+      if (superMethods.length == 1 && superMethods[0] == method) return chainBuilder.passValue(List.of(method));
       SymbolPointer methodSubject = SymbolPointer.of(method);
       List<SymbolPointer> subjectsToDelete = ContainerUtil.map(allElementsToDelete, SymbolPointer::of);
-      JavaSafeDeleteSuperMethodsQuestion superMethodsQuestion = new JavaSafeDeleteSuperMethodsQuestion(method);
+      JavaSafeDeleteSuperMethodsQuestion superMethodsQuestion = new JavaSafeDeleteSuperMethodsQuestion(method, superMethods);
       return chainBuilder.ask(superMethodsQuestion, answered -> {
         if (!(methodSubject.element() instanceof PsiMethod currentMethod)) return answered.passValue(List.of());
         if (!superMethodsQuestion.shouldDeleteSuperMethods(answered.getRequest().optionValues())) {
