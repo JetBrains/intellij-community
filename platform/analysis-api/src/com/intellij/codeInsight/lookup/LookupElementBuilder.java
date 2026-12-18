@@ -50,7 +50,7 @@ public final class LookupElementBuilder extends LookupElement implements LookupE
                                @Nullable SmartPsiElementPointer<?> psiElement,
                                @NotNull Set<String> allLookupStrings,
                                boolean caseSensitive) {
-    myLookupString = validate(lookupString);
+    myLookupString = lookupString;
     myObject = object;
     myInsertHandler = insertHandler;
     myRenderer = renderer;
@@ -67,7 +67,7 @@ public final class LookupElementBuilder extends LookupElement implements LookupE
   }
 
   private LookupElementBuilder(@NotNull String lookupString, @NotNull Object object) {
-    this(lookupString, object, null, null, null, null, null, Collections.singleton(lookupString), true);
+    this(validate(lookupString), object, null, null, null, null, null, Collections.singleton(lookupString), true);
   }
 
   public static @NotNull LookupElementBuilder create(@NotNull String lookupString) {
@@ -172,7 +172,7 @@ public final class LookupElementBuilder extends LookupElement implements LookupE
 
   @Contract(pure = true)
   public @NotNull LookupElementBuilder withBaseLookupString(@NotNull String lookupString) {
-    return cloneWithUserData(lookupString, myObject, myInsertHandler, myRenderer, myExpensiveRenderer, myHardcodedPresentation,
+    return cloneWithUserData(validate(lookupString), myObject, myInsertHandler, myRenderer, myExpensiveRenderer, myHardcodedPresentation,
                              myPsiElement, myAllLookupStrings, myCaseSensitive);
   }
 
