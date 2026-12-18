@@ -17,14 +17,14 @@ public interface DiffIgnoredRangeProvider {
     ExtensionPointName.create("com.intellij.diff.lang.DiffIgnoredRangeProvider");
 
   @NotNull
-  @Nls(capitalization = Nls.Capitalization.Sentence)
+  @Nls(capitalization = Nls.Capitalization.Title)
   String getDescription();
 
   /**
    * Returns the text of the option after the "Ignore:" label of the diff toolbar.
    */
   @NotNull
-  @Nls(capitalization = Nls.Capitalization.Sentence)
+  @Nls(capitalization = Nls.Capitalization.Title)
   default String getShortDescription() {
     return DiffBundle.message("option.ignore.policy.short.formatting");
   }

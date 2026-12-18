@@ -47,10 +47,10 @@ import org.jetbrains.annotations.Nls
 class PropertiesDiffLangSpecificProvider : DiffLangSpecificProvider {
   override val shouldPrecalculateLineFragments: Boolean = false
 
-  override val description: @Nls(capitalization = Nls.Capitalization.Sentence) String
+  override val description: @Nls(capitalization = Nls.Capitalization.Title) String
     get() = PropertiesBundle.message("ignore.unchanged.properties.text")
 
-  override val shortDescription: @Nls(capitalization = Nls.Capitalization.Sentence) String
+  override val shortDescription: @Nls(capitalization = Nls.Capitalization.Title) String
     get() = PropertiesBundle.message("ignore.unchanged.properties.short.text")
 
   override fun isApplicable(language: Language): Boolean = language == PropertiesLanguage.INSTANCE
