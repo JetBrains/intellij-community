@@ -196,6 +196,8 @@ jvm_library(
         "//plugins/gradle",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
         "//platform/execution",
+        "//platform/execution-impl",
+        "//platform/consoleView",
         "//platform/testRunner",
         "//platform/testRunner/plugin",
         "//platform/smRunner",
