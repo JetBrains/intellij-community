@@ -28,6 +28,7 @@ import com.intellij.usages.impl.UsageViewManagerImpl
 import com.intellij.util.Processor
 import com.intellij.util.TimeoutUtil
 import com.intellij.util.concurrency.annotations.RequiresReadLock
+import com.intellij.util.text.ChunkedStringSearch
 import com.intellij.util.text.StringSearcher
 import java.util.Collections
 import java.util.concurrent.TimeUnit
@@ -206,7 +207,7 @@ internal class FileScanner(
       DiskQueryRelay.compute<CharSequence, RuntimeException> { LoadTextUtil.loadText(file, -1) }
         .also { searchers.fileScanned(file, it) }
     }
-    return text.isNotEmpty() && searcher.scan(text) >= 0
+    return text.isNotEmpty() && ChunkedStringSearch.scan(searcher, text, 0, text.length) >= 0
   }
 
   companion object {
