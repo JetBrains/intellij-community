@@ -164,10 +164,6 @@ class MacDistributionBuilder(
     context.executeStep(spanBuilder("build macOS artifacts").setAttribute("arch", arch.name), BuildOptions.MAC_ARTIFACTS_STEP) {
       setLastModifiedTime(home, context)
 
-      if (context.isMacCodeSignEnabled) {
-        signMacBinaries(home, listOf(home), arch)
-      }
-
       val productInfoPath = "${productInfoPathPrefix}${PRODUCT_INFO_FILE_NAME}"
       val productJson = Files.readString(home.resolve(productInfoPath))
       buildMacArchives(

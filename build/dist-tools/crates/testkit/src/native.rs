@@ -29,19 +29,22 @@ pub fn windows_other_signature() -> Vec<u8> {
     include_bytes!("../signatures/windows-other-signature.p7").to_vec()
 }
 
-/// The signature of a thin Mach-O binary: none, an ad hoc one without a CMS blob, or a CMS blob.
+/// The signature of a thin Mach-O binary: none, an ad hoc one without a CMS blob, a CMS blob with hardened runtime, or
+/// a CMS blob without hardened runtime.
 pub enum MachOSignature<'a> {
     None,
     AdHoc,
     Cms(&'a [u8]),
+    CmsWithoutHardenedRuntime(&'a [u8]),
 }
 
 /// A little-endian 64-bit Mach-O binary of `file_type` with one load command at most, `LC_CODE_SIGNATURE`.
 pub fn mach_o(file_type: u32, signature: &MachOSignature<'_>) -> Vec<u8> {
     let superblob = match signature {
         MachOSignature::None => None,
-        MachOSignature::AdHoc => Some(superblob(&[])),
-        MachOSignature::Cms(cms) => Some(superblob(cms)),
+        MachOSignature::AdHoc => Some(superblob(&[], false)),
+        MachOSignature::Cms(cms) => Some(superblob(cms, true)),
+        MachOSignature::CmsWithoutHardenedRuntime(cms) => Some(superblob(cms, false)),
     };
     let mut data = Vec::new();
     for word in [0xfeed_facf_u32, 0x0100_000c, 0, file_type, u32::from(superblob.is_some()), 16, 0, 0] {
@@ -57,11 +60,29 @@ pub fn mach_o(file_type: u32, signature: &MachOSignature<'_>) -> Vec<u8> {
     data
 }
 
-/// A code signature superblob with the signature slot. An empty `cms` gives the empty blob wrapper of an ad hoc signature.
-fn superblob(cms: &[u8]) -> Vec<u8> {
+/// A code signature superblob with a code directory slot and a signature slot. An empty `cms` gives the empty blob
+/// wrapper of an ad hoc signature.
+fn superblob(cms: &[u8], hardened_runtime: bool) -> Vec<u8> {
+    let code_directory_length = 16_u32;
     let wrapper_length = u32::try_from(8 + cms.len()).unwrap();
+    let header_length = 12 + 2 * 8;
+    let flags = if hardened_runtime { 0x10000_u32 } else { 0_u32 };
     let mut data = Vec::new();
-    for word in [0xfade_0cc0_u32, 20 + wrapper_length, 1, 0x10000, 20, 0xfade_0b01, wrapper_length] {
+    for word in [
+        0xfade_0cc0_u32,
+        header_length + code_directory_length + wrapper_length,
+        2,
+        0,
+        header_length,
+        0x10000,
+        header_length + code_directory_length,
+        0xfade_0c02,
+        code_directory_length,
+        0x20400,
+        flags,
+        0xfade_0b01,
+        wrapper_length,
+    ] {
         data.extend(word.to_be_bytes());
     }
     data.extend(cms);
@@ -117,4 +138,42 @@ pub fn pe(signature: Option<&[u8]>) -> Vec<u8> {
         data[entry + 4..entry + 8].copy_from_slice(&size.to_le_bytes());
     }
     data
+}
+
+/// A UTF-8 PowerShell script with an optional Authenticode signature block carrying the PKCS #7 `signature`.
+pub fn powershell_script(body: &str, signature: Option<&[u8]>) -> Vec<u8> {
+    let mut text = body.to_owned();
+    if let Some(signature) = signature {
+        if !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push_str("\n# SIG # Begin signature block\n");
+        let encoded = base64(signature);
+        for chunk in encoded.as_bytes().chunks(64) {
+            text.push_str("# ");
+            text.push_str(std::str::from_utf8(chunk).expect("base64 is ASCII"));
+            text.push('\n');
+        }
+        text.push_str("# SIG # End signature block\n");
+    }
+    text.into_bytes()
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut text = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let group = chunk
+            .iter()
+            .enumerate()
+            .fold(0_u32, |group, (index, byte)| group | u32::from(*byte) << (16 - 8 * index));
+        for position in 0..4 {
+            if position <= chunk.len() {
+                text.push(char::from(ALPHABET[(group >> (18 - 6 * position) & 0x3f) as usize]));
+            } else {
+                text.push('=');
+            }
+        }
+    }
+    text
 }

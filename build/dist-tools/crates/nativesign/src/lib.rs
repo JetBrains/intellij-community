@@ -3,6 +3,7 @@
 //! Signing, candidate selection, overlay writing, and certificate pin checks for native binaries.
 
 pub mod check;
+pub mod home;
 pub mod options;
 pub mod overlay;
 pub mod pool;

@@ -914,8 +914,8 @@ every product of one stamp class.""",
             allow_files = True,
             doc = "Maps the destination of a component file below the home to a label of exactly one file. The composer " +
                   "copies that file in place of the bytes of the component file, with the mode of the component file. The " +
-                  "fingerprint hashes the bytes of the replacement. The destination must be a component file that is not a " +
-                  "Mach-O file. A local launch refuses the attribute.",
+                  "fingerprint hashes the bytes of the replacement. The destination must be a component file, and the " +
+                  "replacement must preserve its Mach-O kind. A local launch refuses the attribute.",
         ),
         "class_file_rules": attr.label_list(
             allow_files = [".json"],

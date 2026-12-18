@@ -34,7 +34,7 @@ pub fn check(options: &Path, signed: &[(PathBuf, PathBuf)], stamp: &Path) -> any
         for (relative_path, data) in files(output)? {
             let shown = format!("{}/{relative_path}", output.display());
             let name = relative_path.rsplit('/').next().unwrap_or(&relative_path);
-            let Some(kind) = nativesig::kind(name, &data).with_context(|| shown.clone())? else {
+            let Some(kind) = nativesig::candidate_kind(name, &data).with_context(|| shown.clone())? else {
                 continue;
             };
             let pin = &options.profile(kind).certificate;
@@ -47,7 +47,7 @@ pub fn check(options: &Path, signed: &[(PathBuf, PathBuf)], stamp: &Path) -> any
                 continue;
             }
             for cms in signatures {
-                let fingerprint = nativesig::signer_fingerprint(cms).with_context(|| shown.clone())?;
+                let fingerprint = nativesig::signer_fingerprint(&cms).with_context(|| shown.clone())?;
                 if fingerprint == pin.fingerprint {
                     checked.push_str(&format!("{shown} {fingerprint}\n"));
                 } else {

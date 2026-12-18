@@ -14,7 +14,6 @@ import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.OsFamily
-import org.jetbrains.intellij.build.SignNativeFileMode
 import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.getLibraryFileName
 import org.jetbrains.intellij.build.getLibraryRoots
@@ -184,13 +183,12 @@ private class StagedHome(
  *    bytes, also `bin/brokenPlugins.db` and the IJent executables that a CI build gives to Bazel;
  * 3. the files of the artifact directory of Bazel, such as the built-in modules and the ZKM logs, see [publishBazelArtifacts];
  * 4. the published plugins of Bazel, signed, see [buildPublishedPlugins];
- * 5. the signing of the natives inside the jars, once per jar content, and of the Windows natives outside `bin`;
- * 6. the installers of each macOS and Windows home, the Linux archive of Bazel with its signed checksums, the software bill
+ * 5. the installers of each macOS and Windows home, the Linux archive of Bazel with its signed checksums, the software bill
  *    of materials, the sources archive and the Maven artifacts.
  *
- * The step 5 changes the jars of the macOS and Windows homes, so their installers come last. The Linux archive holds the jars
- * of the export, see [LinuxDistributionBuilder.publishBazelArchive]. Bazel checks each export for junk files. The
- * build of each other product keeps [buildDistributions].
+ * Bazel signs every native file (inside jars and loose files) and validates signatures and junk files on each export. The
+ * Linux archive holds the jars of the export, see [LinuxDistributionBuilder.publishBazelArchive]. The build of each other
+ * product keeps [buildDistributions].
  *
  * An export keeps every file of the runtime, so the product must exclude no runtime path.
  */
@@ -383,10 +381,9 @@ internal fun resolvePublishedPluginZips(repositoryDir: Path, zips: List<Publishe
 }
 
 /**
- * Builds the artifacts of each home, see [OsSpecificDistributionBuilder.buildArtifactsFromHome]. A Windows and a macOS home
- * first get the signatures of their Windows natives outside `bin`, see [signWindowsBinariesOutsideBin]. A Linux home
- * publishes the archive of Bazel, see [LinuxDistributionBuilder.publishBazelArchive], so only the signing of Bazel reaches
- * its files.
+ * Builds the artifacts of each home, see [OsSpecificDistributionBuilder.buildArtifactsFromHome]. Bazel already signed all
+ * native binaries (inside jars and loose files) before staging the homes. A Linux home publishes the archive of Bazel,
+ * see [LinuxDistributionBuilder.publishBazelArchive].
  */
 private fun buildArtifactsFromHomes(context: BuildContext, homes: List<StagedHome>): List<DistributionForOsTaskResult> {
   return context.executeStep(spanBuilder("build OS-specific distributions from the staged homes"), BuildOptions.OS_SPECIFIC_DISTRIBUTIONS_STEP) {
@@ -400,11 +397,6 @@ private fun buildArtifactsFromHomes(context: BuildContext, homes: List<StagedHom
 
       fork("$stepId build step") {
         spanBuilder(stepId).use {
-          if (home.os != OsFamily.LINUX && context.proprietaryBuildTools.signTool.signNativeFileMode != SignNativeFileMode.DISABLED) {
-            context.executeStep(spanBuilder("sign windows natives outside bin"), BuildOptions.WIN_SIGN_STEP) {
-              signWindowsBinariesOutsideBin(home.home, context)
-            }
-          }
           if (builder is LinuxDistributionBuilder) {
             val archive = checkNotNull(home.export.linuxArchive) { "The Linux export $home has no archive" }
             builder.publishBazelArchive(archive = archive, home = home.home, arch = home.arch)

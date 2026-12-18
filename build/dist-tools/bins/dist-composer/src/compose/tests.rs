@@ -501,7 +501,7 @@ fn composer_checks_each_replacement_before_the_merge_step() {
         ),
         (
             full(vec![replacement(&directory, "bin/fsnotifier", "n")]),
-            "Replacement 'bin/fsnotifier' names a Mach-O file",
+            "Replacement 'bin/fsnotifier' changes Mach-O kind from Some(Executable) to None",
         ),
         (
             full(vec![
@@ -512,7 +512,7 @@ fn composer_checks_each_replacement_before_the_merge_step() {
         ),
         (
             full(vec![replacement(&directory, "lib/a.jar", MACH_O_EXECUTABLE)]),
-            "Replacement 'lib/a.jar' is a Mach-O file",
+            "Replacement 'lib/a.jar' changes Mach-O kind from None to Some(Executable)",
         ),
         (
             ComposeOptions {
@@ -527,6 +527,13 @@ fn composer_checks_each_replacement_before_the_merge_step() {
         require_error(compose_with_merge(&components, &target, &options, no_merge), message);
         require_absent(&target);
     }
+
+    // Replacing a Mach-O executable with another Mach-O executable (e.g. a signed copy) preserves the signing list.
+    let mut signed_exec = MACH_O_EXECUTABLE.to_vec();
+    signed_exec.extend_from_slice(b"signed");
+    let mac_options = full(vec![replacement(&directory, "bin/fsnotifier", signed_exec)]);
+    let mac_target = directory.path().join("mac-target");
+    compose_with_merge(&components, &mac_target, &mac_options, skip_merge).unwrap();
 }
 
 #[test]

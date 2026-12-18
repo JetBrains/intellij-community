@@ -189,8 +189,9 @@ pub(crate) fn validate_destinations(manifests: &[&ComponentManifest]) -> Result<
 /// for its content hash and writes no file.
 ///
 /// A destination must be the path of exactly one component file. A directory, a link, a path of no entry and a
-/// destination named two times fail. A Mach-O file fails too, as the replaced entry or as the replacement bytes, so the
-/// list of the Mach-O files stays true.
+/// destination named two times fail. The replacement must preserve the [`filemeta::macho::MacBinary`] kind of the
+/// replaced entry (for example, replacing an unsigned Mach-O executable with its signed copy), so the list of Mach-O
+/// files stays true.
 pub(crate) fn validate_replacements<'a>(manifests: &[&ComponentManifest], replacements: &'a [Replacement]) -> Result<ReplacedFiles<'a>> {
     let mut replaced = ReplacedFiles::with_capacity(replacements.len());
     if replacements.is_empty() {
@@ -206,20 +207,17 @@ pub(crate) fn validate_replacements<'a>(manifests: &[&ComponentManifest], replac
         if replaced.contains_key(destination) {
             bail!("Two replacements name '{destination}'");
         }
-        match entries.get(destination) {
+        let expected_mac_binary = match entries.get(destination) {
             None => bail!("Replacement '{destination}' names no component file"),
             Some(ComponentEntry::Directory { .. }) => bail!("Replacement '{destination}' names a directory, not a component file"),
             Some(ComponentEntry::Symlink { .. }) => bail!("Replacement '{destination}' names a symbolic link, not a component file"),
-            Some(ComponentEntry::ComponentFile { mac_binary: Some(_), .. }) => {
-                bail!("Replacement '{destination}' names a Mach-O file, and the macOS signing list must stay true")
-            }
-            Some(ComponentEntry::ComponentFile { .. }) => {}
-        }
+            Some(ComponentEntry::ComponentFile { mac_binary, .. }) => *mac_binary,
+        };
         let source = replacement.source.as_path();
-        let (hash, mac_binary) = filemeta::macho::hash_file(source).with_context(|| format!("cannot read {}", source.display()))?;
-        if mac_binary.is_some() {
+        let (hash, actual_mac_binary) = filemeta::macho::hash_file(source).with_context(|| format!("cannot read {}", source.display()))?;
+        if actual_mac_binary != expected_mac_binary {
             bail!(
-                "Replacement '{destination}' is a Mach-O file, and the macOS signing list must stay true: {}",
+                "Replacement '{destination}' changes Mach-O kind from {expected_mac_binary:?} to {actual_mac_binary:?}, and the macOS signing list must stay true: {}",
                 source.display()
             );
         }

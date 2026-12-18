@@ -37,6 +37,12 @@ native_files_signing(
     name = "native_files_signing_off",
 )
 
+config_setting(
+    name = "native_files_signing_disabled",
+    flag_values = {":native_files_signing": ":native_files_signing_off"},
+    visibility = ["//visibility:public"],
+)
+
 # The probe of the signing: the JNA files of macOS and Windows, which the installer targets take as a validation output.
 native_files_signing_probe(
     name = "native_files_signing_probe",

@@ -112,10 +112,21 @@ impl SignOptions {
     pub const fn profile(&self, kind: Kind) -> &Profile {
         match kind {
             Kind::Mac => &self.mac,
-            Kind::Windows => &self.windows,
+            Kind::Windows | Kind::PowerShell => &self.windows,
+        }
+    }
+
+    pub fn content_type(&self, kind: Kind) -> &str {
+        match kind {
+            Kind::Mac => &self.mac.content_type,
+            Kind::Windows => &self.windows.content_type,
+            Kind::PowerShell => POWERSHELL_CONTENT_TYPE,
         }
     }
 }
+
+/// The content type for signing PowerShell scripts (`.ps1`) via JetSign, matching `SignPowershellResources.kt`.
+pub const POWERSHELL_CONTENT_TYPE: &str = "application/x-powershell";
 
 /// The extension that carries the entitlements file, as `SignParametersExpandFiles` of JetSign encodes it.
 pub const ENTITLEMENTS_EXTENSION: &str = "mac_codesign_entitlements";

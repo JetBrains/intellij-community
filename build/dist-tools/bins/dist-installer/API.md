@@ -8,10 +8,12 @@ This tool runs installer validation checks and self-contained distribution primi
 - Use `--key=value` for values and `--flag` for flags.
 - `junk-files` checks the root path and its entries for `__MACOSX` and `.DS_Store`, in any ASCII case. It does not
   follow symbolic links.
-- `native-signatures` reads each `.jar` file below the root. It does not follow symbolic links and does not open a jar
-  inside a jar. An entry is a problem when `nativesig` gives it a kind and the state `Unsigned`, or when `nativesig`
-  refuses it. The check reads only the head of each entry, and the whole entry only when `nativesig::may_have_kind`
-  accepts the head. It skips `.class` entries.
+- `native-signatures` reads each loose file and each `.jar` file below the root. It does not follow symbolic links and
+  does not open a jar inside a jar. A loose file is a problem when `nativesig::home_kind` gives it a kind (Mach-O,
+  `*.exe`, `*.dll`, or `bin/**/*.ps1`) and `nativesig::state` gives `Unsigned` or refuses it. A jar entry is a problem
+  when `nativesig::kind` gives it a kind and `nativesig::state` gives `Unsigned` or refuses it. The check reads only the
+  head first, and the whole file or entry only when `nativesig::may_have_home_kind` / `nativesig::may_have_kind` accepts
+  the head. It skips `.class` files and entries.
 - `check-class-files` checks `.class`, `.jar`, and `.zip` files below a directory. It follows symbolic links and reads
   nested archives.
 - Each `--rules` value names one JSON file. The files are read in order.
@@ -74,7 +76,7 @@ legacy Kotlin generator:
 | An invalid Java version, a class version above its rule, or a version rule that matches no class | `check-class-files` | The error names the rule or class path. |
 | An invalid class file, a damaged archive, or a class path with a forbidden sub-path | `check-class-files` | The error names the file or class path. |
 | A root that is not a directory, a jar that is not a ZIP archive, or an entry that cannot be read | `native-signatures` | The error names the path. |
-| A jar entry that is a macOS or a Windows binary without a signature, or a signable entry that `nativesig` refuses | `native-signatures` | The error lists each entry as `<jar>!/<entry>`, sorted, with the jar relative to the root. A refused entry has the reason. |
+| A loose file or jar entry that is a macOS, Windows or `bin/**/*.ps1` file without a signature, or a signable file that `nativesig` refuses | `native-signatures` | The error lists each loose file as `<path>` and each jar entry as `<jar>!/<entry>`, sorted, relative to the root. A refused entry has the reason. |
 | A root or entry named `__MACOSX` or `.DS_Store`, in any ASCII case | `junk-files` | The error lists every matching path. |
 | Invalid JSON spec, empty `buildNumber`, missing `pluginXml`/`pluginXmlFile`, missing zip, or invalid bundle definition | `plugin-repository-xml` | The error names the offending path or field. |
 | Missing or unreadable archive file | `blockmap` | The error names the archive path. |

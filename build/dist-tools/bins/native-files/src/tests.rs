@@ -16,6 +16,7 @@ use zip::{CompressionMethod, ZipWriter};
 use crate::run;
 
 mod check;
+mod home;
 mod pool;
 #[cfg(unix)]
 mod signing;

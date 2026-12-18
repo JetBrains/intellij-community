@@ -49,7 +49,7 @@ impl KindFilter {
         match self {
             Self::All => true,
             Self::Mac => kind == Kind::Mac,
-            Self::Windows => kind == Kind::Windows,
+            Self::Windows => matches!(kind, Kind::Windows | Kind::PowerShell),
         }
     }
 }
@@ -145,7 +145,7 @@ pub fn sign_with_policy(files: &mut [PlannedFile<'_>], signing: &Signing, policy
     for (index, planned) in files.iter().enumerate() {
         let path = &planned.file.relative_path;
         let name = path.rsplit('/').next().unwrap_or(path);
-        let Some(kind) = nativesig::kind(name, &planned.data).with_context(|| path.clone())? else {
+        let Some(kind) = nativesig::candidate_kind(name, &planned.data).with_context(|| path.clone())? else {
             continue;
         };
         if !policy.kinds.matches(kind) {
@@ -158,8 +158,9 @@ pub fn sign_with_policy(files: &mut [PlannedFile<'_>], signing: &Signing, policy
     if selected.is_empty() {
         return Ok(Vec::new());
     }
-    let mac_arguments = client_arguments(&options.mac)?;
-    let windows_arguments = client_arguments(&options.windows)?;
+    let mac_arguments = client_arguments(&options.mac, options.content_type(Kind::Mac))?;
+    let windows_arguments = client_arguments(&options.windows, options.content_type(Kind::Windows))?;
+    let powershell_arguments = client_arguments(&options.windows, options.content_type(Kind::PowerShell))?;
     // Each client runs in its staging directory, so a relative path of the exec root must become absolute.
     let client = std::path::absolute(&signing.client).with_context(|| signing.client.display().to_string())?;
     let staging = Staging::create()?;
@@ -172,6 +173,7 @@ pub fn sign_with_policy(files: &mut [PlannedFile<'_>], signing: &Signing, policy
                 let arguments = match kind {
                     Kind::Mac => &mac_arguments,
                     Kind::Windows => &windows_arguments,
+                    Kind::PowerShell => &powershell_arguments,
                 };
                 let directory = staging.path.join(index.to_string());
                 let client = &client;
@@ -215,12 +217,12 @@ pub fn sign_with_policy(files: &mut [PlannedFile<'_>], signing: &Signing, policy
 }
 
 /// The client arguments of one kind: the content type and the extensions, with the entitlements file encoded.
-fn client_arguments(profile: &Profile) -> anyhow::Result<Vec<String>> {
+fn client_arguments(profile: &Profile, content_type: &str) -> anyhow::Result<Vec<String>> {
     let mut extensions: Vec<String> = profile.extensions.iter().map(|(name, value)| format!("{name}={value}")).collect();
     if let Some(entitlements) = &profile.entitlements {
         extensions.push(format!("{ENTITLEMENTS_EXTENSION}={}", encode_file_extension(entitlements)?));
     }
-    let mut arguments = vec![format!("-denoted-content-type={}", profile.content_type)];
+    let mut arguments = vec![format!("-denoted-content-type={content_type}")];
     if !extensions.is_empty() {
         arguments.push(format!("-extensions={}", extensions.join(",")));
     }

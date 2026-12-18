@@ -1,9 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! The check of unsigned native files inside the jars of an installer home.
+//! The check of unsigned native files in an installer home: both loose files and entries inside jars.
 
 use std::fmt;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{BufReader, Read as _};
 use std::path::{Path, PathBuf};
 
@@ -30,7 +30,7 @@ impl fmt::Display for Problems {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
-            "{} has {} unsigned native file(s) in jars:\n{}",
+            "{} has {} unsigned native file(s):\n{}",
             self.home.display(),
             self.entries.len(),
             self.entries.join("\n")
@@ -40,25 +40,42 @@ impl fmt::Display for Problems {
 
 impl std::error::Error for Problems {}
 
-/// Refuses `home` when an entry of a `.jar` file below it is a macOS or a Windows file without a signature, as
-/// [`nativesig::kind`] and [`nativesig::state`] decide it. The error names each such entry as `<jar>!/<entry>`, with the
-/// jar relative to `home`, sorted. An entry that the signature reader refuses is named with the reason.
+/// Refuses `home` when a loose file or an entry of a `.jar` file below it is a macOS, Windows or `bin/**/*.ps1` file
+/// without a signature, as [`nativesig::home_kind`], [`nativesig::kind`] and [`nativesig::state`] decide it.
 ///
-/// The walk does not follow links and does not open a jar inside a jar. It skips `.class` entries: a class file starts
-/// with the magic of a universal binary, and no signing client signs one.
+/// The error names each unsigned loose file relative to `home`, and each unsigned jar entry as `<jar>!/<entry>`, sorted.
+/// A file or entry that the signature reader refuses is named with the reason.
+///
+/// The walk does not follow links and does not open a jar inside a jar. It skips `.class` files and entries: a class
+/// file starts with the magic of a universal binary, and no signing client signs one.
 pub(crate) fn check(home: &Path) -> Result<()> {
     if !home.is_dir() {
         bail!("{} is not a directory", home.display());
     }
     let mut jars = Vec::new();
+    let mut loose = Vec::new();
     for entry in WalkDir::new(home).sort_by_file_name() {
         let entry = entry.with_context(|| format!("cannot walk {}", home.display()))?;
-        if entry.file_type().is_file() && entry.file_name().to_string_lossy().ends_with(".jar") {
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy();
+        if name.ends_with(".jar") {
             jars.push(entry.into_path());
+        } else if !name.ends_with(".class") {
+            loose.push(entry.into_path());
         }
     }
-    let problems = jars.par_iter().map(|jar| unsigned_entries(home, jar)).collect::<Result<Vec<_>>>()?;
-    let mut problems: Vec<String> = problems.into_iter().flatten().collect();
+    let jar_problems = jars.par_iter().map(|jar| unsigned_entries(home, jar)).collect::<Result<Vec<_>>>()?;
+    let loose_problems = loose
+        .par_iter()
+        .map(|file| unsigned_loose_file(home, file))
+        .collect::<Result<Vec<_>>>()?;
+    let mut problems: Vec<String> = jar_problems
+        .into_iter()
+        .flatten()
+        .chain(loose_problems.into_iter().flatten())
+        .collect();
     if !problems.is_empty() {
         problems.sort();
         return Err(Problems {
@@ -68,6 +85,28 @@ pub(crate) fn check(home: &Path) -> Result<()> {
         .into());
     }
     Ok(())
+}
+
+/// The problem line of the loose file `file`, if unsigned or unreadable by `nativesig`.
+fn unsigned_loose_file(home: &Path, file: &Path) -> Result<Option<String>> {
+    let relative = file.strip_prefix(home).expect("the walk stays below the home");
+    let relative = relative.to_string_lossy().replace('\\', "/");
+    let mut head = Vec::with_capacity(nativesig::HEAD_LENGTH);
+    File::open(file)
+        .with_context(|| format!("cannot open {}", file.display()))?
+        .take(nativesig::HEAD_LENGTH as u64)
+        .read_to_end(&mut head)
+        .with_context(|| format!("cannot read {relative}"))?;
+    if !nativesig::may_have_home_kind(&relative, &head) {
+        return Ok(None);
+    }
+    let data = fs::read(file).with_context(|| format!("cannot read {relative}"))?;
+    let state = nativesig::home_kind(&relative, &data).and_then(|kind| kind.map(|kind| nativesig::state(kind, &data)).transpose());
+    Ok(match state {
+        Ok(Some(State::Unsigned)) => Some(relative),
+        Ok(Some(State::Signed(_)) | None) => None,
+        Err(error) => Some(format!("{relative}: {error:#}")),
+    })
 }
 
 /// The problem lines of the jar `jar`.

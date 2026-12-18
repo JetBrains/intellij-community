@@ -5,7 +5,9 @@ use std::fs::{self, File};
 use std::io::Write as _;
 use std::path::Path;
 
-use testkit::native::{MH_DYLIB, MH_OBJECT, MachOSignature, mac_signature, mach_o, pe, universal, windows_signature};
+use testkit::native::{
+    MH_DYLIB, MH_EXECUTE, MH_OBJECT, MachOSignature, mac_signature, mach_o, pe, powershell_script, universal, windows_signature,
+};
 use testkit::{TempDir, read_text, require_absent, write_file};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
@@ -23,17 +25,18 @@ fn write_jar(path: &Path, entries: &[(&str, &[u8])]) {
     writer.finish().unwrap();
 }
 
-/// A home with one jar of signed native files and one jar that holds no native file.
+/// A home with signed native files in jars and loose files, plus non-signable files.
 fn signed_home(temporary: &TempDir) -> std::path::PathBuf {
     let home = temporary.path().join("home");
-    let signed = mach_o(MH_DYLIB, &MachOSignature::Cms(&mac_signature()));
+    let signed_dylib = mach_o(MH_DYLIB, &MachOSignature::Cms(&mac_signature()));
+    let signed_exec = mach_o(MH_EXECUTE, &MachOSignature::Cms(&mac_signature()));
     write_jar(
         &home.join("lib/sqlite.jar"),
         &[
-            ("org/sqlite/native/Mac/aarch64/libsqlitejdbc.dylib", &signed),
+            ("org/sqlite/native/Mac/aarch64/libsqlitejdbc.dylib", &signed_dylib),
             (
                 "org/sqlite/native/Mac/universal/libsqlitejdbc.dylib",
-                &universal(&[signed.clone(), signed.clone()]),
+                &universal(&[signed_dylib.clone(), signed_dylib.clone()]),
             ),
             ("org/sqlite/native/Windows/x86_64/sqlitejdbc.dll", &pe(Some(&windows_signature()))),
             ("org/sqlite/native/Linux/x86_64/libsqlitejdbc.so", b"\x7fELF unsigned"),
@@ -42,18 +45,27 @@ fn signed_home(temporary: &TempDir) -> std::path::PathBuf {
         ],
     );
     write_jar(&home.join("plugins/x/lib/x.jar"), &[("x/X.txt", b"text")]);
-    write_file(home.join("lib/libjnidispatch.dylib"), mach_o(MH_DYLIB, &MachOSignature::None));
+    write_file(home.join("lib/libjnidispatch.dylib"), &signed_dylib);
+    write_file(home.join("MacOS/goland"), &signed_exec);
+    write_file(home.join("bin/goland64.exe"), pe(Some(&windows_signature())));
+    write_file(
+        home.join("bin/defender-exclusions.ps1"),
+        powershell_script("Write-Host ok\n", Some(&windows_signature())),
+    );
+    // `.ps1` outside `bin/` is not checked.
+    write_file(home.join("plugins/python/Activate.ps1"), b"Write-Host venv\n");
+    write_file(home.join("plugins/go/lib/obj.o"), mach_o(MH_OBJECT, &MachOSignature::None));
     home
 }
 
 #[test]
-fn a_home_whose_jars_hold_only_signed_native_files_passes() {
+fn a_home_whose_jars_and_loose_files_hold_only_signed_native_files_passes() {
     let temporary = TempDir::new();
     check(&signed_home(&temporary)).unwrap();
 }
 
 #[test]
-fn every_unsigned_native_entry_is_named_with_its_jar() {
+fn every_unsigned_native_entry_and_loose_file_is_named() {
     let temporary = TempDir::new();
     let home = signed_home(&temporary);
     write_jar(
@@ -64,11 +76,20 @@ fn every_unsigned_native_entry_is_named_with_its_jar() {
             ("win/broken.dll", b"not a PE file"),
         ],
     );
+    write_file(home.join("plugins/go/lib/dlv/windows/dlv.exe"), pe(None));
+    write_file(
+        home.join("MacOS/unsigned-helper"),
+        mach_o(MH_EXECUTE, &MachOSignature::CmsWithoutHardenedRuntime(&mac_signature())),
+    );
+    write_file(home.join("bin/unsigned.ps1"), powershell_script("Write-Host no\n", None));
     let error = format!("{:#}", check(&home).unwrap_err());
-    let expected = "has 3 unsigned native file(s) in jars:\n\
+    let expected = "has 6 unsigned native file(s):\n\
+                    MacOS/unsigned-helper\n\
+                    bin/unsigned.ps1\n\
                     plugins/air/lib/kmermaid.jar!/mac/libkmermaid.dylib\n\
                     plugins/air/lib/kmermaid.jar!/win/broken.dll: the file is not a PE file\n\
-                    plugins/air/lib/kmermaid.jar!/win/x64/kmermaid.dll";
+                    plugins/air/lib/kmermaid.jar!/win/x64/kmermaid.dll\n\
+                    plugins/go/lib/dlv/windows/dlv.exe";
     assert!(error.ends_with(expected), "{error}");
 }
 
