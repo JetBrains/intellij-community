@@ -35,12 +35,15 @@ def write_downloads_repo(repository_ctx, files):
     checksum could have spared us. The manifest records the hash Bazel observed either way, so the
     runtime keeps its content-addressed lookup.
 
-    Returns whether every file was checksum-pinned before the download - which is what makes the
-    result reproducible, and the repository shareable through the repo contents cache.
+    Returns True only if the repository contains all files and each file has a pinned checksum.
     """
     conflict = find_download_conflict(files)
     if conflict:
         fail(conflict)
+
+    _write_downloads_build(repository_ctx, files)
+    if repository_ctx.getenv("INTELLIJ_PATRONUS_QUERY") == "1":
+        return False
 
     downloads = []
     for f in files:
@@ -65,6 +68,9 @@ def write_downloads_repo(repository_ctx, files):
         rows.append("%s\t%s\t%s" % (f.name, download.wait().sha256, f.url))
 
     repository_ctx.file(MANIFEST_NAME, manifest_content(rows))
+    return pinned
+
+def _write_downloads_build(repository_ctx, files):
     names = [f.name for f in files]
     repository_ctx.file(
         "BUILD",
@@ -84,7 +90,6 @@ filegroup(
             artifacts = "\n".join(["        \"%s\"," % name for name in names]),
         ),
     )
-    return pinned
 
 def manifest_content(rows):
     """The preloaded-downloads manifest holding [rows], each already `name<tab>sha256<tab>url`.
