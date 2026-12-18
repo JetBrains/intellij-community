@@ -565,7 +565,7 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
     val parentKeysToRemove = ArrayList<EntityLink>()
     for ([key, entityOrEntities] in HashMap(entityLinks)) {
       if (key.isThisFieldChild) {
-        processLinkedChildEntity(entityOrEntities, builder, key.connectionId)
+        processLinkedChildrenEntities(entityOrEntities, builder, key.connectionId)
       }
       else {
         processLinkedParentEntity(entityOrEntities, builder, key, parentKeysToRemove)
@@ -611,36 +611,38 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
     }
   }
 
-  private fun processLinkedChildEntity(entity: Any?,
-                                       builder: MutableEntityStorage,
-                                       connectionId: ConnectionId) {
-    if (entity is List<*>) {
+  private fun processLinkedChildrenEntities(entityOrEntities: Any?,
+                                            builder: MutableEntityStorage,
+                                            connectionId: ConnectionId) {
+    if (entityOrEntities is List<*>) {
       val entityLink = EntityLink(true, connectionId)
-      if (entityLinks[entityLink] === entity) {
-        entityLinks[entityLink] = if (entity.all { it is ModifiableWorkspaceEntityBase<*, *> }) {
-          emptyList<Any>()
+      if (entityLinks[entityLink] === entityOrEntities) {
+        var detached: ArrayList<Any>? = null
+        for (entity in entityOrEntities) {
+          if (entity is ModifiableWorkspaceEntityBase<*, *>) {
+            val result = detached ?: ArrayList<Any>().also { detached = it }
+            result.add(entity)
+          }
         }
-        else {
-          entity.filterNot { it is ModifiableWorkspaceEntityBase<*, *> }
-        }
+        entityLinks[entityLink] = detached ?: emptyList<Any>()
       }
-      for (item in entity) {
+      for (item in entityOrEntities) {
         if (item is ModifiableWorkspaceEntityBase<*, *>) {
           builder.addEntity(item as ModifiableWorkspaceEntityBase<T, *>)
         }
       }
       if (connectionId.isOneToOne) error("Only one-to-many connection is supported")
       @Suppress("UNCHECKED_CAST")
-      entity as List<WorkspaceEntity.Builder<out WorkspaceEntity>>
-      val withBuilder_entity = entity.filter { it is ModifiableWorkspaceEntityBase<*, *> && it.diff != null }
+      entityOrEntities as List<WorkspaceEntity.Builder<out WorkspaceEntity>>
+      val withBuilder_entity = entityOrEntities.filter { it is ModifiableWorkspaceEntityBase<*, *> && it.diff != null }
       builder.instrumentation.replaceChildren(connectionId, this, withBuilder_entity)
     }
-    else if (entity is WorkspaceEntity.Builder<out WorkspaceEntity>) {
-      if (entity is ModifiableWorkspaceEntityBase<*, *> && entity.diff == null) {
-        builder.addEntity(entity as ModifiableWorkspaceEntityBase<T, *>)
+    else if (entityOrEntities is WorkspaceEntity.Builder<out WorkspaceEntity>) {
+      if (entityOrEntities is ModifiableWorkspaceEntityBase<*, *> && entityOrEntities.diff == null) {
+        builder.addEntity(entityOrEntities as ModifiableWorkspaceEntityBase<T, *>)
       }
       if (!connectionId.isOneToOne) error("Only one-to-one connection is supported")
-      builder.instrumentation.replaceChildren(connectionId, this, listOfNotNull(entity))
+      builder.instrumentation.replaceChildren(connectionId, this, listOfNotNull(entityOrEntities))
     }
   }
 
