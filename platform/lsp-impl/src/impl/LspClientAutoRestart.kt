@@ -20,7 +20,11 @@ private const val EXIT_CODE_WAIT_MS = 5000L
  * planned restart: it always restarts and spends no budget. The restart starts a new client with the same descriptor
  * and runs after [LspCrashPolicy.restartDelayMs], so a server that dies at each start does not spin in a tight loop.
  */
-internal class LspClientAutoRestart(private val manager: LspClientManagerImpl, private val cs: CoroutineScope) {
+internal class LspClientAutoRestart(
+  private val manager: LspClientManagerImpl,
+  private val cs: CoroutineScope,
+  private val onRestartLimitReached: (LspClientImpl) -> Unit,
+) {
   /** The clients whose stop this service already acted on: the stop paths can report one stop more than one time. */
   private val handledClients: MutableSet<LspClientImpl> = Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
 
@@ -46,6 +50,7 @@ internal class LspClientAutoRestart(private val manager: LspClientManagerImpl, p
       else {
         lspClient.logInfo("The server stopped unexpectedly (exit code: $exitCode) more than ${policy.maxRestarts} time(s) " +
                           "within ${policy.windowMs} ms, no auto-restart")
+        onRestartLimitReached(lspClient)
         return@launch
       }
       delay(policy.restartDelayMs)

@@ -119,7 +119,9 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
 
   private val eventDispatcher = EventDispatcher.create(LspClientManagerListener::class.java)
 
-  private val autoRestart = LspClientAutoRestart(this, cs)
+  private val autoRestart = LspClientAutoRestart(this, cs) { client ->
+    if (client in lspClients) eventDispatcher.multicaster.serverRestartLimitReached(client)
+  }
 
   init {
     assert(!project.isDefault) { "LspClientManager doesn't make sense for the default project" }
@@ -444,8 +446,10 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
    */
   internal fun handleMaybeUnexpectedServerStop(lspClient: LspClientImpl, serverOutput: String) =
     lspClient.ensureServerStopped(explicitStop = false) {
-      if (lspClient.state != LspServerState.ShutdownNormally) lspClient.appendServerErrorOutput(serverOutput)
-      handleServerStop(lspClient, explicitStop = false)
+      if (lspClient.state != LspServerState.ShutdownNormally) {
+        lspClient.appendServerErrorOutput(serverOutput)
+        handleServerStop(lspClient, explicitStop = false)
+      }
     }
 
   /**

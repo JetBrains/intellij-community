@@ -1,14 +1,17 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.pyrefly.lsp
 
+import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.BaseProcessHandler
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.ControlFlowException
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.lsp.api.Lsp4jClient
 import com.intellij.platform.lsp.api.Lsp4jServer
 import com.intellij.platform.lsp.api.LspClient
+import com.intellij.platform.lsp.api.LspCrashPolicy
 import com.intellij.platform.lsp.api.LspServerNotificationsHandler
 import com.intellij.platform.lsp.api.LspServerState
 import com.intellij.python.lsp.core.PyLspServer
@@ -22,6 +25,7 @@ import com.jetbrains.python.project.name
 import org.eclipse.lsp4j.ConfigurationItem
 import org.eclipse.lsp4j.DidChangeConfigurationParams
 import org.eclipse.lsp4j.InitializeResult
+import java.util.concurrent.atomic.AtomicInteger
 
 abstract class AbstractPyreflyLspClientDescriptor(
   pyProject: PyProject,
@@ -38,6 +42,7 @@ abstract class AbstractPyreflyLspClientDescriptor(
 
     override fun serverInitialized(params: InitializeResult) {
       super.serverInitialized(params)
+      startsSinceInitialization.set(0)
       initialized = true
       PyreflyUsageCollector.logServerStartup(success = true, interpreter = startedInterpreterOf(pyProject))
     }
@@ -63,7 +68,32 @@ abstract class AbstractPyreflyLspClientDescriptor(
    * A server that runs the `pyrefly` of the environment needs it. A server with a binary of its own starts without
    * it. That server gets no `pythonPath`, and Pyrefly then finds an interpreter by its own rules.
    */
-  protected open val requiresInterpreter: Boolean get() = true
+  open val requiresInterpreter: Boolean get() = true
+
+  // The bundled server must reach command resolution so that the LSP client can report a missing binary.
+  override fun hasExecutable(): Boolean = !requiresInterpreter || super.hasExecutable()
+
+  private val startsSinceInitialization = AtomicInteger()
+
+  @Volatile
+  private var commandLineReady = false
+
+  override val crashPolicy: LspCrashPolicy
+    get() {
+      if (requiresInterpreter || !commandLineReady) return LspCrashPolicy.NEVER
+      // Slow initialization attempts can outlast the time window of the crash policy.
+      val policy = LspCrashPolicy.DEFAULT
+      return if (startsSinceInitialization.get() <= policy.maxRestarts) policy else LspCrashPolicy.NEVER
+    }
+
+  override fun createCommandLine(): GeneralCommandLine {
+    if (requiresInterpreter) return super.createCommandLine()
+    commandLineReady = false
+    val commandLine = super.createCommandLine()
+    startsSinceInitialization.incrementAndGet()
+    commandLineReady = true
+    return commandLine
+  }
 
   override fun createInitializationOptions(): Map<String, Any>? {
     val pythonPath = startedPythonPathOf(pyProject)
@@ -152,6 +182,9 @@ abstract class AbstractPyreflyLspClientDescriptor(
       if (!isServedInterpreter(interpreter)) {
         error("Pyrefly is available only for native, non read-only interpreters. Current: $interpreter")
       }
+    }
+    else {
+      project.service<PyreflyFailureNotifications>()
     }
 
     val handler = super.startServerProcess()

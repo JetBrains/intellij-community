@@ -1,6 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.lsp
 
+import com.intellij.openapi.Disposable
+import com.intellij.platform.lsp.api.LspClient
+import com.intellij.platform.lsp.api.LspClientManagerListener
 import com.intellij.platform.lsp.api.LspCrashPolicy
 import com.intellij.platform.lsp.api.LspServerState
 import com.intellij.platform.lsp.common.FakeLspIntegration
@@ -11,12 +14,16 @@ import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsigh
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntilAssertSucceeds
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -95,13 +102,43 @@ class LspCrashPolicyTest {
   }
 
   @Nested
+  inner class ExplicitStop {
+    private val starts = Channel<Unit>(Channel.UNLIMITED)
+    private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
+      beforeServerStart = { starts.trySend(Unit) },
+      crashPolicy = LspCrashPolicy(restartDelayMs = 10),
+    )
+
+    @Test
+    fun `an explicit stop does not restart the server when the process exits`(): Unit = timeoutRunBlocking {
+      val file = codeInsightFixture.configureByText("stop.txt", "text").virtualFile
+      fakeLspIntegration.serverSession(file)
+      starts.receive()
+
+      LspClientManagerImpl.getInstanceImpl(project).stopClients(fakeLspIntegration.providerClass)
+
+      // A restart after the process exits would start another server after 10 ms.
+      assertNull(withTimeoutOrNull(1_000) { starts.receive() })
+      assertEquals(emptyList<LspClientImpl>(), fakeClients(fakeLspIntegration))
+    }
+  }
+
+  @Nested
   inner class CrashBudget {
     private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
       crashPolicy = LspCrashPolicy(maxRestarts = 1, windowMs = 60_000, restartDelayMs = 10),
     )
 
     @Test
-    fun `a crash restarts the server until the budget of the window is spent`(): Unit = timeoutRunBlocking {
+    fun `a crash restarts the server until the budget of the window is spent`(
+      @TestDisposable disposable: Disposable,
+    ): Unit = timeoutRunBlocking {
+      val exhausted = Channel<LspClient>(Channel.UNLIMITED)
+      LspClientManagerImpl.getInstanceImpl(project).addListener(object : LspClientManagerListener {
+        override fun serverRestartLimitReached(lspClient: LspClient) {
+          exhausted.trySend(lspClient)
+        }
+      }, disposable)
       val virtualFile = codeInsightFixture.configureByText("crash.txt", "text").virtualFile
       val session1 = fakeLspIntegration.serverSession(virtualFile)
       val client1 = fakeLspIntegration.client
@@ -112,6 +149,7 @@ class LspCrashPolicyTest {
       val session2 = fakeLspIntegration.serverSession(virtualFile)
       session2.terminateProcess(CRASH_EXIT_CODE)
 
+      assertSame(client2, exhausted.receive())
       waitUntilAssertSucceeds(message = "The second crash within the window should leave the client terminated") {
         assertEquals(LspServerState.ShutdownUnexpectedly, client2.state)
       }
