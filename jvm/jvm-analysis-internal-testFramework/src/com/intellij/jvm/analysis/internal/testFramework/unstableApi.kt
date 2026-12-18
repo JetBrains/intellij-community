@@ -1,31 +1,9 @@
 package com.intellij.jvm.analysis.internal.testFramework
 
-import com.intellij.codeInspection.UnstableApiUsageInspection
-import com.intellij.jvm.analysis.testFramework.JvmInspectionTestBase
-import com.intellij.pom.java.LanguageLevel
-import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
 
 /**
- * @deprecated Use [jvmAnnotationsProjectFixture] and [unstableApiUsageInspectionFixture] in a JUnit 5 test.
- */
-@Suppress("DEPRECATION")
-@Deprecated("Use jvmAnnotationsProjectFixture and unstableApiUsageInspectionFixture in a JUnit 5 test")
-abstract class UnstableApiUsageInspectionTestBase : JvmInspectionTestBase() {
-  override val inspection: UnstableApiUsageInspection by lazy { UnstableApiUsageInspection() } // lazy because inspection needs service in initialization
-
-  override fun getProjectDescriptor(): LightProjectDescriptor = object : ProjectDescriptor(LanguageLevel.HIGHEST, true) {}
-
-  override fun setUp() {
-    super.setUp()
-    // otherwise assertion in PsiFileImpl ("Access to tree elements not allowed") will not pass
-    myFixture.allowTreeAccessForAllFiles()
-    addUnstableApi(myFixture)
-  }
-}
-
-/**
- * Adds the experimental, the scheduled for removal and the internal API that the tests of [UnstableApiUsageInspectionTestBase] use.
+ * Adds the experimental, the scheduled for removal and the internal API that the tests of [com.intellij.codeInspection.UnstableApiUsageInspection] use.
  */
 internal fun addUnstableApi(fixture: JavaCodeInsightTestFixture) {
   setupExperimentalApi(fixture)

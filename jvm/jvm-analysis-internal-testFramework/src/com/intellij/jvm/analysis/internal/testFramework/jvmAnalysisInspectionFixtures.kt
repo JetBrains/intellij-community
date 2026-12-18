@@ -56,7 +56,7 @@ import kotlin.io.path.name
 import kotlin.io.path.pathString
 
 /**
- * The fixture of a JVM inspection test with a mock JDK of a chosen language level. It is the JUnit 5 form of [JvmSdkInspectionTestBase].
+ * The fixture of a JVM inspection test with a mock JDK of a chosen language level.
  * Give it the project of [jvmSdkProjectFixture].
  */
 @TestOnly
@@ -75,7 +75,7 @@ open class JvmSdkInspectionFixture<T : InspectionProfileEntry>(
 }
 
 /**
- * Creates the project of a [JvmSdkInspectionFixture] test class, as [JvmSdkInspectionTestBase] does.
+ * Creates the project of a [JvmSdkInspectionFixture] test class.
  * [sdkLevel] is the language level of the mock JDK. When the mock JDK of this level is not available,
  * [IdeaTestUtil.getMockJdk] picks one.
  */
@@ -85,7 +85,7 @@ fun jvmSdkProjectFixture(sdkLevel: LanguageLevel = LanguageLevel.HIGHEST): TestF
   lightJavaProjectFixture(JavaLightProjectDescriptor(sdkLevel))
 
 /**
- * Creates the fixture of a [JavaApiUsageInspection] test. It replaces [JavaApiUsageInspectionTestBase].
+ * Creates the fixture of a [JavaApiUsageInspection] test.
  * Give it the project of [jvmSdkProjectFixture].
  */
 @TestOnly
@@ -97,7 +97,7 @@ fun javaApiUsageInspectionFixture(
   jvmSdkInspectionFixture(projectFixture, testDataPath) { JavaApiUsageInspection() }
 
 /**
- * Creates the fixture of a [ThreadRunInspection] test. It replaces [ThreadRunInspectionTestBase].
+ * Creates the fixture of a [ThreadRunInspection] test.
  * Give it the project of [jvmSdkProjectFixture].
  */
 @TestOnly
@@ -109,7 +109,7 @@ fun threadRunInspectionFixture(
   jvmSdkInspectionFixture(projectFixture, testDataPath) { ThreadRunInspection() }
 
 /**
- * Creates the fixture of a [SerializableHasSerialVersionUidFieldInspection] test. It replaces [SerializableHasSerialVersionUidFieldInspectionTestBase].
+ * Creates the fixture of a [SerializableHasSerialVersionUidFieldInspection] test.
  * Give it the project of [jvmSdkProjectFixture].
  */
 @TestOnly
@@ -129,7 +129,7 @@ private fun <T : InspectionProfileEntry> jvmSdkInspectionFixture(
 }
 
 /**
- * The fixture of a [DependencyInspection] test. It is the JUnit 5 form of [DependencyInspectionTestBase].
+ * The fixture of a [DependencyInspection] test.
  * Create it with [dependencyInspectionFixture].
  */
 @TestOnly
@@ -166,7 +166,7 @@ class DependencyInspectionFixture internal constructor(
 }
 
 /**
- * Creates a [DependencyInspectionFixture] for one test. It adds `pkg/api/JavaFoo.java` and `pkg/api/KotlinFoo.kt`, as [DependencyInspectionTestBase] does.
+ * Creates a [DependencyInspectionFixture] for one test. It adds `pkg/api/JavaFoo.java` and `pkg/api/KotlinFoo.kt`.
  * After the test, it removes the dependency rules and restores the import option of the project.
  * Give it the project of [com.intellij.jvm.analysis.testFramework.jvmProjectFixture].
  */
@@ -219,7 +219,6 @@ fun missingDeprecatedAnnotationOnScheduledForRemovalApiProjectFixture(): TestFix
 
 /**
  * Creates the fixture of a [MissingDeprecatedAnnotationOnScheduledForRemovalApiInspection] test.
- * It replaces [MissingDeprecatedAnnotationOnScheduledForRemovalApiInspectionTestBase].
  * Give it the project of [missingDeprecatedAnnotationOnScheduledForRemovalApiProjectFixture].
  */
 @TestOnly
@@ -239,7 +238,7 @@ fun jvmAnnotationsProjectFixture(): TestFixture<LightJavaProject> =
   lightJavaProjectFixture(JavaLightProjectDescriptor(LanguageLevel.HIGHEST, true))
 
 /**
- * Creates the fixture of a [MustAlreadyBeRemovedApiInspection] test. It replaces [MustAlreadyBeRemovedApiInspectionTestBase].
+ * Creates the fixture of a [MustAlreadyBeRemovedApiInspection] test.
  * Give it the project of [jvmAnnotationsProjectFixture].
  */
 @TestOnly
@@ -265,14 +264,14 @@ private class ApiLibraryDescriptor(private val annotationClass: Class<*>, privat
 
 /**
  * Creates the project of a [NonExtendableApiInspection] test class.
- * The project has the JetBrains annotations and the library `library` with the root [testDataPath], as [NonExtendableApiInspectionTestBase] has.
+ * The project has the JetBrains annotations and the library `library` with the root [testDataPath].
  */
 @TestOnly
 fun nonExtendableApiProjectFixture(testDataPath: String): TestFixture<LightJavaProject> =
   lightJavaProjectFixture(ApiLibraryDescriptor(ApiStatus.NonExtendable::class.java, testDataPath))
 
 /**
- * Creates the fixture of a [NonExtendableApiInspection] test. It replaces [NonExtendableApiInspectionTestBase].
+ * Creates the fixture of a [NonExtendableApiInspection] test.
  * Give it the project of [nonExtendableApiProjectFixture] with the same [testDataPath].
  */
 @TestOnly
@@ -284,14 +283,14 @@ fun nonExtendableApiInspectionFixture(
 
 /**
  * Creates the project of an [OverrideOnlyApiInspection] test class.
- * The project has the JetBrains annotations and the library `library` with the root [testDataPath], as [OverrideOnlyApiInspectionTestBase] has.
+ * The project has the JetBrains annotations and the library `library` with the root [testDataPath].
  */
 @TestOnly
 fun overrideOnlyApiProjectFixture(testDataPath: String): TestFixture<LightJavaProject> =
   lightJavaProjectFixture(ApiLibraryDescriptor(ApiStatus.OverrideOnly::class.java, testDataPath))
 
 /**
- * Creates the fixture of an [OverrideOnlyApiInspection] test. It replaces [OverrideOnlyApiInspectionTestBase].
+ * Creates the fixture of an [OverrideOnlyApiInspection] test.
  * Give it the project of [overrideOnlyApiProjectFixture] with the same [testDataPath].
  */
 @TestOnly
@@ -302,7 +301,7 @@ fun overrideOnlyApiInspectionFixture(
   jvmInspectionFixture(projectFixture, testDataPath) { OverrideOnlyApiInspection() }
 
 /**
- * Creates the fixture of an [ObsoleteApiUsageInspection] test. It replaces [ObsoleteApiUsageInspectionTestBase].
+ * Creates the fixture of an [ObsoleteApiUsageInspection] test.
  * It adds the class `A` with an obsolete method, and it sets the level of the inspection to a warning.
  * Give it the project of [jvmAnnotationsProjectFixture].
  */
@@ -333,7 +332,7 @@ fun stringToUpperWithoutLocaleProjectFixture(): TestFixture<LightJavaProject> =
   lightJavaProjectFixture(AnnotationsLibraryDescriptor(NonNls::class.java))
 
 /**
- * Creates the fixture of a [StringToUpperWithoutLocale2Inspection] test. It replaces [StringToUpperWithoutLocaleInspectionTestBase].
+ * Creates the fixture of a [StringToUpperWithoutLocale2Inspection] test.
  * Give it the project of [stringToUpperWithoutLocaleProjectFixture].
  */
 @TestOnly
@@ -345,7 +344,7 @@ fun stringToUpperWithoutLocaleInspectionFixture(
   jvmInspectionFixture(projectFixture, testDataPath) { StringToUpperWithoutLocale2Inspection() }
 
 /**
- * The fixture of a [SuppressionAnnotationInspection] test. It is the JUnit 5 form of [SuppressionAnnotationInspectionTestBase].
+ * The fixture of a [SuppressionAnnotationInspection] test.
  * Create it with [suppressionAnnotationInspectionFixture], and give it the project of [jvmAnnotationsProjectFixture].
  */
 @TestOnly
@@ -394,7 +393,7 @@ fun suppressionAnnotationInspectionFixture(
 }
 
 /**
- * Creates the fixture of a [SystemGetPropertyInspection] test. It replaces [SystemGetPropertyInspectionTestBase].
+ * Creates the fixture of a [SystemGetPropertyInspection] test.
  * Give it the project of [com.intellij.jvm.analysis.testFramework.jvmProjectFixture].
  */
 @TestOnly
@@ -406,7 +405,7 @@ fun systemGetPropertyInspectionFixture(
   jvmInspectionFixture(projectFixture, testDataPath) { SystemGetPropertyInspection() }
 
 /**
- * Creates the fixture of an [UnstableApiUsageInspection] test. It replaces [UnstableApiUsageInspectionTestBase].
+ * Creates the fixture of an [UnstableApiUsageInspection] test.
  * It adds the experimental, the scheduled for removal and the internal API of the old base.
  * Give it the project of [jvmAnnotationsProjectFixture].
  */
@@ -424,7 +423,7 @@ fun unstableApiUsageInspectionFixture(
 }
 
 /**
- * The fixture of a test of the automatic test method renamer. It is the JUnit 5 form of [JvmAutomaticTestMethodRenamerTestBase].
+ * The fixture of a test of the automatic test method renamer.
  * Create it with [jvmAutomaticTestMethodRenamerFixture].
  */
 @TestOnly
@@ -449,7 +448,7 @@ class JvmAutomaticTestMethodRenamerFixture internal constructor(
 /**
  * Creates a [JvmAutomaticTestMethodRenamerFixture] for one test. Give it the project of [com.intellij.jvm.analysis.testFramework.jvmProjectFixture].
  *
- * Each test gets a new module, as in [JvmAutomaticTestMethodRenamerTestBase].
+ * Each test gets a new module.
  * The module has the JUnit 5 API and the test source root `<test name>/test_src`.
  */
 @TestOnly

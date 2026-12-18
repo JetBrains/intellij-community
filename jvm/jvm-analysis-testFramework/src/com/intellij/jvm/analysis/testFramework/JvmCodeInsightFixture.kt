@@ -33,11 +33,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import java.util.function.Function
 
 /**
- * The code insight fixture of a JVM test. It is the JUnit 5 form of [LightJvmCodeInsightFixtureTestCase].
+ * The code insight fixture of a JVM test.
  * Create it with [jvmCodeInsightFixture].
  *
  * It is a [LightJavaCodeInsightTestFixture], so a test calls the methods of [fixture] on it directly.
- * The helpers of [JvmGoToRelatedTestBase] and [JvmReferenceContributorTestBase] are members of it.
+ * It has the helpers of the go to related tests and the reference contributor tests.
  * Call the helpers from any thread. They read the PSI in a read action.
  *
  * Kotlin delegation does not delegate the default methods of a Java interface, so the class overrides them to call [fixture].
@@ -145,8 +145,7 @@ fun PsiReference.lookupStringVariants(): List<String> {
 }
 
 /**
- * Creates the project of a JVM test class with the descriptor of [LightJvmCodeInsightFixtureTestCase]:
- * the mock JDK and the language level [LanguageLevel.HIGHEST]. Declare it in a companion object or in a static field.
+ * Creates the project of a JVM test class with the mock JDK and the language level [LanguageLevel.HIGHEST]. Declare it in a companion object or in a static field.
  */
 @TestOnly
 fun jvmProjectFixture(): TestFixture<LightJavaProject> =
@@ -155,8 +154,7 @@ fun jvmProjectFixture(): TestFixture<LightJavaProject> =
 /**
  * Creates a [JvmCodeInsightFixture] for one test in the project of [projectFixture]. Declare it as an instance field.
  *
- * [testDataPath] is the absolute test data path. When it is null, the test data path is the community directory,
- * as in [LightJvmCodeInsightFixtureTestCase].
+ * [testDataPath] is the absolute test data path. When it is null, the test data path is the community directory.
  * A class that picks the descriptor for each test gives [descriptor], as [lightJavaCodeInsightFixture] describes.
  */
 @TestOnly
@@ -171,5 +169,4 @@ fun jvmCodeInsightFixture(
   initialized(JvmCodeInsightFixture(fixture)) {}
 }
 
-// The test data path of LightJvmCodeInsightFixtureTestCase with an empty base path.
 internal fun communityTestDataPath(): String = FileUtil.toSystemIndependentName(PathManager.getCommunityHomePath())

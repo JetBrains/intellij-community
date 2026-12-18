@@ -45,7 +45,7 @@ fun junitProjectFixture(vararg libraries: MavenTestLib): TestFixture<LightJavaPr
   lightJavaProjectFixture(JUnitProjectDescriptor(HIGHEST, *libraries))
 
 /**
- * Creates the fixture of a [HamcrestAssertionsConverterInspection] test. It replaces [HamcrestAssertionsConverterInspectionTestBase].
+ * Creates the fixture of a [HamcrestAssertionsConverterInspection] test.
  * Give it the project of [junitProjectFixture] with [JUNIT4] and [HAMCREST].
  */
 @TestOnly
@@ -55,7 +55,7 @@ fun hamcrestAssertionsConverterInspectionFixture(
   jvmInspectionFixture(projectFixture) { HamcrestAssertionsConverterInspection() }
 
 /**
- * Creates the fixture of a [JUnit3SuperTearDownInspection] test. It replaces [JUnit3SuperTearDownInspectionTestBase].
+ * Creates the fixture of a [JUnit3SuperTearDownInspection] test.
  * Give it the project of [junitProjectFixture] with [JUNIT3].
  */
 @TestOnly
@@ -65,7 +65,7 @@ fun junit3SuperTearDownInspectionFixture(
   jvmInspectionFixture(projectFixture) { JUnit3SuperTearDownInspection() }
 
 /**
- * Creates the fixture of a [JUnit4ConverterInspection] test. It replaces [JUnit4ConverterInspectionTestBase].
+ * Creates the fixture of a [JUnit4ConverterInspection] test.
  * The fixture sets the level of the inspection to a warning.
  * Give it the project of [junitProjectFixture] with [JUNIT3] and [JUNIT4].
  */
@@ -79,7 +79,7 @@ fun junit4ConverterInspectionFixture(
 }
 
 /**
- * Creates the fixture of a [JUnit5AssertionsConverterInspection] test. It replaces [JUnit5AssertionsConverterInspectionTestBase].
+ * Creates the fixture of a [JUnit5AssertionsConverterInspection] test.
  * Give it the project of [junitProjectFixture] with [JUNIT4], [JUNIT5] and [HAMCREST].
  */
 @TestOnly
@@ -89,7 +89,7 @@ fun junit5AssertionsConverterInspectionFixture(
   jvmInspectionFixture(projectFixture) { JUnit5AssertionsConverterInspection() }
 
 /**
- * Creates the fixture of a [JUnit5ConverterInspection] test. It replaces [JUnit5ConverterInspectionTestBase].
+ * Creates the fixture of a [JUnit5ConverterInspection] test.
  * Give it the project of [junitProjectFixture] with [JUNIT4] and [JUNIT5].
  */
 @TestOnly
@@ -99,7 +99,7 @@ fun junit5ConverterInspectionFixture(
   jvmInspectionFixture(projectFixture) { JUnit5ConverterInspection() }
 
 /**
- * Creates the fixture of a [JUnitAssertEqualsMayBeAssertSameInspection] test. It replaces [JUnitAssertEqualsMayBeAssertSameInspectionTestBase].
+ * Creates the fixture of a [JUnitAssertEqualsMayBeAssertSameInspection] test.
  * The fixture adds the final class `A` with two constants.
  * Give it the project of [junitProjectFixture] with [JUNIT4].
  */
@@ -120,7 +120,7 @@ fun junitAssertEqualsMayBeAssertSameInspectionFixture(
   }
 
 /**
- * Creates the fixture of a [JUnitAssertEqualsOnArrayInspection] test. It replaces [JUnitAssertEqualsOnArrayInspectionTestBase].
+ * Creates the fixture of a [JUnitAssertEqualsOnArrayInspection] test.
  * Give it the project of [junitProjectFixture] with [JUNIT5].
  */
 @TestOnly
@@ -130,7 +130,7 @@ fun junitAssertEqualsOnArrayInspectionFixture(
   jvmInspectionFixture(projectFixture) { JUnitAssertEqualsOnArrayInspection() }
 
 /**
- * Creates the fixture of a [JUnitIgnoredTestInspection] test. It replaces [JUnitIgnoredTestInspectionTestBase].
+ * Creates the fixture of a [JUnitIgnoredTestInspection] test.
  * Give it the project of [junitProjectFixture] with [JUNIT4] and [JUNIT5].
  */
 @TestOnly
@@ -140,7 +140,7 @@ fun junitIgnoredTestInspectionFixture(
   jvmInspectionFixture(projectFixture) { JUnitIgnoredTestInspection() }
 
 /**
- * Creates the fixture of a [JUnitMixedFrameworkInspection] test. It replaces [JUnitMixedFrameworkInspectionTestBase].
+ * Creates the fixture of a [JUnitMixedFrameworkInspection] test.
  * Give it the project of [junitProjectFixture] with [JUNIT3], [JUNIT4] and [JUNIT5].
  */
 @TestOnly
@@ -150,7 +150,7 @@ fun junitMixedFrameworkInspectionFixture(
   jvmInspectionFixture(projectFixture) { JUnitMixedFrameworkInspection() }
 
 /**
- * Creates the fixture of a [TestCaseWithMultipleRunnersInspection] test. It replaces [TestCaseWithMultipleRunnersInspectionTestBase].
+ * Creates the fixture of a [TestCaseWithMultipleRunnersInspection] test.
  * Give it the project of [junitProjectFixture] with [JUNIT4].
  */
 @TestOnly
@@ -160,7 +160,7 @@ fun testCaseWithMultipleRunnersInspectionFixture(
   jvmInspectionFixture(projectFixture) { TestCaseWithMultipleRunnersInspection() }
 
 /**
- * The fixture of a [JUnitMalformedDeclarationInspection] test. It is the JUnit 5 form of [JUnitMalformedDeclarationInspectionTestBase].
+ * The fixture of a [JUnitMalformedDeclarationInspection] test.
  * Create it with [junitMalformedDeclarationInspectionFixture], and give it the project of [junitProjectFixture] with the libraries of the class.
  */
 @TestOnly

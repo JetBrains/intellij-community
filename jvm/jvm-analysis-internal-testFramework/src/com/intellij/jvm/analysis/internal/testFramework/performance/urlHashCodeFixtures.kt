@@ -11,7 +11,7 @@ import com.intellij.testFramework.junit5.fixture.TestFixture
 import org.jetbrains.annotations.TestOnly
 
 /**
- * Creates the fixture of an [UrlHashCodeInspection] test. It replaces [UrlHashCodeInspectionTestBase].
+ * Creates the fixture of an [UrlHashCodeInspection] test.
  * Give it the project of [com.intellij.jvm.analysis.testFramework.jvmProjectFixture].
  */
 @TestOnly

@@ -3,8 +3,8 @@ load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
 
 ### auto-generated section `build intellij.jvm.analysis.internal.testFramework` start
 jvm_provided_library(
-    name = "libraries_junit4_provided",
-    lib = "//libraries/junit4",
+    name = "libraries_hamcrest_provided",
+    lib = "//libraries/hamcrest",
 )
 
 jvm_provided_library(
@@ -52,7 +52,7 @@ jvm_library(
         "//java/codeserver/core",
         "//java/java-frontback-psi-api:frontback-psi",
         "//platform/testFramework/junit5",
-        ":libraries_junit4_provided",
+        ":libraries_hamcrest_provided",
         ":libraries_junit6_provided",
     ],
 )

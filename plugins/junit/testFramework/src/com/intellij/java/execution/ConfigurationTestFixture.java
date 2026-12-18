@@ -40,7 +40,6 @@ import com.intellij.testFramework.MapDataContext;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.RunAll;
-import com.intellij.testFramework.TemporaryDirectory;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ThrowableConsumer;
 import org.jetbrains.annotations.NotNull;
@@ -55,6 +54,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -330,7 +330,7 @@ public class ConfigurationTestFixture extends HeavyJavaCodeInsightFixture {
    * Creates a new Java module with a new module file in {@code tempDir}, and saves the project.
    */
   public static @NotNull Module createTempModule(@NotNull Path tempDir, @NotNull Project project) {
-    Path tempPath = TemporaryDirectory.generateTemporaryPath(".iml", tempDir);
+    Path tempPath = tempDir.resolve("module_" + UUID.randomUUID().toString().replace("-", "") + ".iml");
     ModuleManager moduleManager = ModuleManager.getInstance(project);
     Module result = WriteAction.computeAndWait(() -> moduleManager.newModule(tempPath, JavaModuleType.getModuleType().getId()));
     PlatformTestUtil.saveProject(project);

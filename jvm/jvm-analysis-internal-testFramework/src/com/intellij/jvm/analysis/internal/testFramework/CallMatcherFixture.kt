@@ -48,7 +48,7 @@ class CallMatcherFixture internal constructor(
 }
 
 /**
- * Creates a [CallMatcherFixture] for one test. It replaces [CallMatcherTestBase]. Declare it as an instance field.
+ * Creates a [CallMatcherFixture] for one test. Declare it as an instance field.
  */
 @TestOnly
 fun callMatcherFixture(projectFixture: TestFixture<LightJavaProject>): TestFixture<CallMatcherFixture> = testFixture("callMatcherFixture") {

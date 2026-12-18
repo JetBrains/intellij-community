@@ -5,7 +5,6 @@ import com.intellij.project.IntelliJProjectConfiguration
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.MavenDependencyUtil
 import com.intellij.util.PathUtil
-import junit.framework.TestCase
 import java.io.File
 import java.nio.file.Path
 
@@ -14,8 +13,9 @@ internal fun ModifiableRootModel.addTestNGLibrary(version: String = "7.10.2") {
 }
 
 internal fun ModifiableRootModel.addJUnit3Library() {
-  val jar = File(PathUtil.getJarPathForClass(TestCase::class.java))
-  PsiTestUtil.addLibrary(this, "junit3", jar.parent, jar.name)
+  // The JUnit 4 jar holds the JUnit 3 API.
+  val libraryJar = Path.of(IntelliJProjectConfiguration.getModuleLibrary("intellij.libraries.junit4", "JUnit4").classesPaths.single())
+  PsiTestUtil.addLibrary(this, "junit3", libraryJar.parent.toString(), libraryJar.fileName.toString())
 }
 
 internal fun ModifiableRootModel.addJUnit4Library() {

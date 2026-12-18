@@ -18,7 +18,6 @@ import com.intellij.psi.PsiPackage;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
-import com.intellij.testFramework.TemporaryDirectory;
 import com.intellij.testFramework.VfsTestUtil;
 import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.NotNull;
@@ -85,9 +84,9 @@ public final class TestSources {
   }
 
   private @NotNull VirtualFile createSourceDir() {
-    Path dir = TemporaryDirectory.generateTemporaryPath("src", tempDir);
+    Path dir;
     try {
-      Files.createDirectories(dir);
+      dir = Files.createTempDirectory(Files.createDirectories(tempDir), "src");
     }
     catch (IOException e) {
       throw new UncheckedIOException(e);

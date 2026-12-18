@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Assertions.fail
 import java.util.function.Function
 
 /**
- * The code insight fixture of a JVM inspection test. It is the JUnit 5 form of [JvmInspectionTestBase].
+ * The code insight fixture of a JVM inspection test.
  * Create it with [jvmInspectionFixture].
  *
  * The fixture enables [inspection] before the test and disables it after the test.
@@ -186,7 +186,7 @@ open class JvmInspectionFixture<T : InspectionProfileEntry>(
  * Give it the project of [jvmProjectFixture], or of [com.intellij.testFramework.fixtures.lightJavaProjectFixture] with the descriptor of the class.
  *
  * [inspection] creates the inspection of the test. [testDataPath] is the absolute test data path.
- * When it is null, the test data path is the community directory, as in [JvmInspectionTestBase].
+ * When it is null, the test data path is the community directory.
  * A class that picks the descriptor for each test gives [descriptor], as [lightJavaCodeInsightFixture] describes.
  */
 @TestOnly
@@ -207,7 +207,7 @@ fun <T : InspectionProfileEntry> jvmInspectionFixture(
 }
 
 /**
- * Creates the fixture of an implicit usage provider test. It replaces [JvmImplicitUsageProviderTestBase].
+ * Creates the fixture of an implicit usage provider test.
  * The fixture enables [UnusedDeclarationInspection] with the local check.
  */
 @TestOnly

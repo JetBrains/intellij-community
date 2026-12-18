@@ -41,7 +41,7 @@ class MigrationFixture internal constructor(
 }
 
 /**
- * Creates a [MigrationFixture] for one test. It replaces [MigrationTestBase]. Declare it as an instance field.
+ * Creates a [MigrationFixture] for one test. Declare it as an instance field.
  */
 @TestOnly
 fun migrationFixture(projectFixture: TestFixture<LightJavaProject>): TestFixture<MigrationFixture> = testFixture("migrationFixture") {

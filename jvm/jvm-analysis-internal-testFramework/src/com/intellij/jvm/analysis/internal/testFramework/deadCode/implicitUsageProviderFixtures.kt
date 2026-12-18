@@ -12,14 +12,14 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.ContentEntry
 import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.pom.java.LanguageLevel
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.ProjectDescriptor
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaProject
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import org.jetbrains.annotations.TestOnly
 
 /**
- * Creates the project of an AssertJ implicit usage test class. It has the JUnit 5 API and AssertJ, as [AssertJImplicitUsageProviderTestBase] has.
+ * Creates the project of an AssertJ implicit usage test class. It has the JUnit 5 API and AssertJ.
  * Use [com.intellij.jvm.analysis.testFramework.jvmImplicitUsageProviderFixture] for the tests.
  */
 @TestOnly
@@ -29,7 +29,7 @@ fun assertJImplicitUsageProjectFixture(): TestFixture<LightJavaProject> = lightJ
 })
 
 /**
- * Creates the project of an EasyMock implicit usage test class. It has JUnit 4 and EasyMock, as [EasyMockImplicitUsageProviderTestBase] has.
+ * Creates the project of an EasyMock implicit usage test class. It has JUnit 4 and EasyMock.
  * Use [com.intellij.jvm.analysis.testFramework.jvmImplicitUsageProviderFixture] for the tests.
  */
 @TestOnly
@@ -39,7 +39,7 @@ fun easyMockImplicitUsageProjectFixture(): TestFixture<LightJavaProject> = light
 })
 
 /**
- * Creates the project of a Mockito implicit usage test class. It has JUnit 4 and Mockito, as [MockitoImplicitUsageProviderTestBase] has.
+ * Creates the project of a Mockito implicit usage test class. It has JUnit 4 and Mockito.
  * Use [com.intellij.jvm.analysis.testFramework.jvmImplicitUsageProviderFixture] for the tests.
  */
 @TestOnly
@@ -49,7 +49,7 @@ fun mockitoImplicitUsageProjectFixture(): TestFixture<LightJavaProject> = lightJ
 })
 
 @Suppress("LightProjectDescriptorEqualsHashCode")
-private class LibrariesDescriptor(private val addLibraries: ModifiableRootModel.() -> Unit) : ProjectDescriptor(LanguageLevel.HIGHEST) {
+private class LibrariesDescriptor(private val addLibraries: ModifiableRootModel.() -> Unit) : JavaLightProjectDescriptor(LanguageLevel.HIGHEST) {
   override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
     super.configureModule(module, model, contentEntry)
     model.addLibraries()

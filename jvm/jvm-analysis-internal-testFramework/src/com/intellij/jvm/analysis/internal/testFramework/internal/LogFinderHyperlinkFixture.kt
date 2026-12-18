@@ -6,6 +6,7 @@ import com.intellij.analysis.customization.console.OnFlyMultipleFilesHyperlinkIn
 import com.intellij.analysis.customization.console.SLF4J_MAVEN
 import com.intellij.jvm.analysis.testFramework.JvmCodeInsightFixture
 import com.intellij.jvm.analysis.testFramework.jvmCodeInsightFixture
+import com.intellij.openapi.editor.LogicalPosition
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.options.advanced.AdvancedSettingsImpl
@@ -27,7 +28,12 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 
 /**
- * The fixture of a test of the class name links in the console. It is the JUnit 5 form of [LogFinderHyperlinkTestBase].
+ * One console line of a [LogFinderHyperlinkFixture] check. [position] is the expected caret position after the navigation, or `null` when the line has no link.
+ */
+class LogItem(val text: String, val position: LogicalPosition?)
+
+/**
+ * The fixture of a test of the class name links in the console.
  * Create it with [logFinderHyperlinkFixture], and give it the project of [logFinderHyperlinkProjectFixture].
  */
 @TestOnly
@@ -88,7 +94,7 @@ class LogFinderHyperlinkFixture internal constructor(base: JvmCodeInsightFixture
 }
 
 /**
- * Creates the project of a [LogFinderHyperlinkFixture] test class. It has the SLF4J API, as [LogFinderHyperlinkTestBase] has.
+ * Creates the project of a [LogFinderHyperlinkFixture] test class. It has the SLF4J API.
  */
 @TestOnly
 fun logFinderHyperlinkProjectFixture(): TestFixture<LightJavaProject> = lightJavaProjectFixture(object : JavaLightProjectDescriptor(LanguageLevel.HIGHEST) {

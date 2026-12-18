@@ -7,7 +7,7 @@ import com.intellij.codeInspection.InspectionProfileEntry
 import com.intellij.codeInspection.sourceToSink.SourceToSinkFlowInspection
 import com.intellij.jvm.analysis.testFramework.JvmInspectionFixture
 import com.intellij.jvm.analysis.testFramework.jvmInspectionFixture
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.LightJavaProject
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.fixture.TestFixture
@@ -15,7 +15,7 @@ import com.intellij.testFramework.junit5.fixture.testFixture
 import org.jetbrains.annotations.TestOnly
 
 /**
- * The fixture of a taint inspection test. It is the JUnit 5 form of [TaintedTestBase]. Create it with [taintedFixture].
+ * The fixture of a taint inspection test. Create it with [taintedFixture].
  */
 @TestOnly
 class TaintedFixture<T : InspectionProfileEntry> internal constructor(
@@ -74,14 +74,13 @@ fun <T : InspectionProfileEntry> taintedFixture(
 }
 
 /**
- * Creates the project of a [SourceToSinkFlowInspection] test class with [LightJavaCodeInsightFixtureTestCase.JAVA_19],
- * as [SourceToSinkFlowInspectionTestBase] does.
+ * Creates the project of a [SourceToSinkFlowInspection] test class with [JavaLightProjectDescriptors.JAVA_19].
  */
 @TestOnly
-fun sourceToSinkFlowProjectFixture(): TestFixture<LightJavaProject> = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_19)
+fun sourceToSinkFlowProjectFixture(): TestFixture<LightJavaProject> = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_19)
 
 /**
- * Creates the fixture of a [SourceToSinkFlowInspection] test. It replaces [SourceToSinkFlowInspectionTestBase].
+ * Creates the fixture of a [SourceToSinkFlowInspection] test.
  * The inspection warns about complex cases, and it knows the `javax.annotation.Tainted` and `javax.annotation.Untainted` annotations.
  * [configure] changes the inspection before the fixture enables it.
  * Give it the project of [sourceToSinkFlowProjectFixture].

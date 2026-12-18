@@ -42,8 +42,8 @@ private class TestLibrariesDescriptor(private val addLibraries: ModifiableRootMo
 }
 
 /**
- * Creates the project of an [AssertBetweenInconvertibleTypesInspection] test class. It has JUnit 3, the JUnit 5 API and AssertJ,
- * as [AssertEqualsBetweenInconvertibleTypesInspectionTestBase] has. [moreLibraries] adds more libraries to the module.
+ * Creates the project of an [AssertBetweenInconvertibleTypesInspection] test class. It has JUnit 3, the JUnit 5 API and AssertJ.
+ * [moreLibraries] adds more libraries to the module.
  */
 @TestOnly
 @JvmOverloads
@@ -56,7 +56,7 @@ fun assertEqualsBetweenInconvertibleTypesProjectFixture(moreLibraries: Modifiabl
   })
 
 /**
- * Creates the fixture of an [AssertBetweenInconvertibleTypesInspection] test. It replaces [AssertEqualsBetweenInconvertibleTypesInspectionTestBase].
+ * Creates the fixture of an [AssertBetweenInconvertibleTypesInspection] test.
  * Give it the project of [assertEqualsBetweenInconvertibleTypesProjectFixture].
  */
 @TestOnly
@@ -66,8 +66,8 @@ fun assertEqualsBetweenInconvertibleTypesInspectionFixture(
   jvmInspectionFixture(projectFixture) { AssertBetweenInconvertibleTypesInspection() }
 
 /**
- * Creates the project of a [TestCaseWithConstructorInspection] test class. It has JUnit 3 and JUnit 4,
- * as [TestCaseWithConstructorInspectionTestBase] has. [moreLibraries] adds more libraries to the module.
+ * Creates the project of a [TestCaseWithConstructorInspection] test class. It has JUnit 3 and JUnit 4.
+ * [moreLibraries] adds more libraries to the module.
  */
 @TestOnly
 @JvmOverloads
@@ -79,7 +79,7 @@ fun testCaseWithConstructorProjectFixture(moreLibraries: ModifiableRootModel.() 
   })
 
 /**
- * Creates the fixture of a [TestCaseWithConstructorInspection] test. It replaces [TestCaseWithConstructorInspectionTestBase].
+ * Creates the fixture of a [TestCaseWithConstructorInspection] test.
  * Give it the project of [testCaseWithConstructorProjectFixture].
  */
 @TestOnly
@@ -89,8 +89,7 @@ fun testCaseWithConstructorInspectionFixture(
   jvmInspectionFixture(projectFixture) { TestCaseWithConstructorInspection() }
 
 /**
- * Creates the project of a [TestCaseWithoutTestsInspection] test class. It has JUnit 3, JUnit 4, the JUnit 5 API and TestNG,
- * as [TestCaseWithoutTestsInspectionTestBase] has.
+ * Creates the project of a [TestCaseWithoutTestsInspection] test class. It has JUnit 3, JUnit 4, the JUnit 5 API and TestNG.
  */
 @TestOnly
 fun testCaseWithoutTestsProjectFixture(): TestFixture<LightJavaProject> = lightJavaProjectFixture(TestLibrariesDescriptor {
@@ -101,7 +100,7 @@ fun testCaseWithoutTestsProjectFixture(): TestFixture<LightJavaProject> = lightJ
 })
 
 /**
- * Creates the fixture of a [TestCaseWithoutTestsInspection] test. It replaces [TestCaseWithoutTestsInspectionTestBase].
+ * Creates the fixture of a [TestCaseWithoutTestsInspection] test.
  * Give it the project of [testCaseWithoutTestsProjectFixture].
  */
 @TestOnly
@@ -111,7 +110,7 @@ fun testCaseWithoutTestsInspectionFixture(
   jvmInspectionFixture(projectFixture) { TestCaseWithoutTestsInspection() }
 
 /**
- * The fixture of a [TestFailedLineInspection] test. It is the JUnit 5 form of [TestFailedLineInspectionTestBase].
+ * The fixture of a [TestFailedLineInspection] test.
  * Create it with [testFailedLineInspectionFixture].
  */
 @TestOnly
@@ -146,8 +145,7 @@ class TestFailedLineInspectionFixture internal constructor(
 }
 
 /**
- * Creates the project of a [TestFailedLineInspection] test class. It has JUnit 3, Hamcrest and the JUnit 5 API,
- * as [TestFailedLineInspectionTestBase] has.
+ * Creates the project of a [TestFailedLineInspection] test class. It has JUnit 3, Hamcrest and the JUnit 5 API.
  */
 @TestOnly
 fun testFailedLineProjectFixture(): TestFixture<LightJavaProject> = lightJavaProjectFixture(TestLibrariesDescriptor {
@@ -168,7 +166,7 @@ fun testFailedLineInspectionFixture(
 
 /**
  * Creates the project of a [TestMethodWithoutAssertionInspection] test class.
- * It has JUnit 3, JUnit 4, the JUnit 5 API, the JUnit suite API, MockK and AssertJ, as [TestMethodWithoutAssertionInspectionTestBase] has.
+ * It has JUnit 3, JUnit 4, the JUnit 5 API, the JUnit suite API, MockK and AssertJ.
  * [moreLibraries] adds more libraries to the module.
  */
 @TestOnly
@@ -185,7 +183,7 @@ fun testMethodWithoutAssertionProjectFixture(moreLibraries: ModifiableRootModel.
   })
 
 /**
- * Creates the fixture of a [TestMethodWithoutAssertionInspection] test. It replaces [TestMethodWithoutAssertionInspectionTestBase].
+ * Creates the fixture of a [TestMethodWithoutAssertionInspection] test.
  * The inspection takes `assert` as an assertion and ignores a test that throws. The fixture adds the JMockit stubs of the old base.
  * Give it the project of [testMethodWithoutAssertionProjectFixture].
  */
@@ -217,7 +215,7 @@ fun testMethodWithoutAssertionInspectionFixture(
 }
 
 /**
- * Creates the fixture of a [TestOnlyInspection] test. It replaces [TestOnlyInspectionTestBase].
+ * Creates the fixture of a [TestOnlyInspection] test.
  * The fixture adds the annotations `VisibleForTesting` and `TestOnly` of `org.jetbrains.annotations`.
  * Give it the project of [com.intellij.jvm.analysis.testFramework.jvmProjectFixture].
  */

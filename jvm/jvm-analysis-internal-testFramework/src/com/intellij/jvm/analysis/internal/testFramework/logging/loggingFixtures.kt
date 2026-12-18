@@ -44,7 +44,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 
 /**
- * Creates the fixture of a logging inspection test. It replaces [LoggingInspectionTestBase].
+ * Creates the fixture of a logging inspection test.
  * The fixture adds the SLF4J, Log4j, JUL, Kotlin adapter and Akka stubs of [LoggingTestUtils].
  * Give it the project of [com.intellij.jvm.analysis.testFramework.jvmProjectFixture].
  */
@@ -66,7 +66,6 @@ fun <T : InspectionProfileEntry> loggingInspectionFixture(
 
 /**
  * Creates the fixture of a [LoggingConditionDisagreesWithLogLevelStatementInspection] test.
- * It replaces [LoggingConditionDisagreesWithLogLevelStatementInspectionTestBase].
  */
 @TestOnly
 fun loggingConditionDisagreesWithLogLevelStatementInspectionFixture(
@@ -75,7 +74,7 @@ fun loggingConditionDisagreesWithLogLevelStatementInspectionFixture(
   loggingInspectionFixture(projectFixture) { LoggingConditionDisagreesWithLogLevelStatementInspection() }
 
 /**
- * Creates the fixture of a [LoggingGuardedByConditionInspection] test. It replaces [LoggingGuardedByConditionInspectionTestBase].
+ * Creates the fixture of a [LoggingGuardedByConditionInspection] test.
  * The fixture sets the level of the inspection to a warning.
  * It sets [LoggingGuardedByConditionInspection.showOnlyIfFixPossible] when the name of the test ends with `showOnlyIfFixPossible`.
  */
@@ -91,7 +90,6 @@ fun loggingGuardedByConditionInspectionFixture(
 
 /**
  * Creates the fixture of a [LoggingPlaceholderCountMatchesArgumentCountInspection] test.
- * It replaces [LoggingPlaceholderCountMatchesArgumentCountInspectionTestBase].
  * The inspection has [LoggingPlaceholderCountMatchesArgumentCountInspection.Slf4jToLog4J2Type.YES].
  */
 @TestOnly
@@ -105,7 +103,7 @@ fun loggingPlaceholderCountMatchesArgumentCountInspectionFixture(
   }
 
 /**
- * Creates the fixture of a [LoggingSimilarMessageInspection] test. It replaces [LoggingSimilarMessageInspectionTestBase].
+ * Creates the fixture of a [LoggingSimilarMessageInspection] test.
  */
 @TestOnly
 fun loggingSimilarMessageInspectionFixture(
@@ -115,7 +113,6 @@ fun loggingSimilarMessageInspectionFixture(
 
 /**
  * Creates the fixture of a [LoggingStatementNotGuardedByLogConditionInspection] test.
- * It replaces [LoggingStatementNotGuardedByLogConditionInspectionTestBase].
  * The inspection has [LoggingUtil.LimitLevelType.INFO_AND_LOWER], and its level is a warning.
  * The fixture sets [LoggingStatementNotGuardedByLogConditionInspection.flagUnguardedConstant] when the name of the test ends with `flagUnguardedConstant`.
  */
@@ -138,7 +135,7 @@ private fun setWarningLevel(fixture: JvmInspectionFixture<*>) {
 }
 
 /**
- * The fixture of a test of the logging placeholder highlighting. It is the JUnit 5 form of [LoggingPlaceholderAnnotatorTestBase].
+ * The fixture of a test of the logging placeholder highlighting.
  * Create it with [loggingPlaceholderAnnotatorFixture].
  */
 @TestOnly
@@ -184,7 +181,7 @@ fun loggingPlaceholderAnnotatorFixture(
 }
 
 /**
- * The fixture of a test of the logging argument references. It is the JUnit 5 form of [LoggingArgumentSymbolReferenceProviderTestBase].
+ * The fixture of a test of the logging argument references.
  * Create it with [loggingArgumentSymbolReferenceProviderFixture].
  */
 @TestOnly
