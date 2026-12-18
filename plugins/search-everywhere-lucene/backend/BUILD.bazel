@@ -113,7 +113,6 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
         "//platform/searchEverywhere/backend",
-        "//libraries/junit4",
         "//libraries/junit6",
     ],
 )

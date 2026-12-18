@@ -104,7 +104,6 @@ jvm_library(
         "//spellchecker",
         "//libraries/lucene.common",
         "//plugins/remote-control",
-        "//libraries/junit4",
         "//libraries/junit6",
     ],
 )

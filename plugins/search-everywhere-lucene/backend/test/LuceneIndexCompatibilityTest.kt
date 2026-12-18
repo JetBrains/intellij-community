@@ -26,7 +26,7 @@ class LuceneIndexCompatibilityTest : LuceneIndexTestBase() {
     legacyIndexPath.resolve("segments_1").writeText("invalid legacy index")
 
     val index = LuceneIndex(project, indexName, log)
-    Disposer.register(projectModel.disposableRule.disposable, index)
+    Disposer.register(testDisposable, index)
 
     runBlocking {
       index.processChanges { writer ->

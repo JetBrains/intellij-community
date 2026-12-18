@@ -17,24 +17,26 @@ import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.junit5.RunInEdt;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.TestDisposable;
-import com.intellij.testFramework.rules.ProjectModelExtension;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import static com.intellij.testFramework.ProjectModelTestUtil.newVirtualDirectory;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.vfsDeletedTempPathFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
@@ -42,13 +44,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 @RunInEdt(writeIntent = true)
 public class ProjectSetTest  {
 
-  @RegisterExtension
-  private final ProjectModelExtension projectModel = new ProjectModelExtension();
+  private final TestFixture<Path> tempDirFixture = vfsDeletedTempPathFixture();
 
   private VirtualFile sourceRootDir;
   @BeforeEach
   void setUp() {
-    sourceRootDir = projectModel.getBaseProjectDir().newVirtualDirectory("src");
+    sourceRootDir = newVirtualDirectory(tempDirFixture.get(), "src");
   }
 
   @Test

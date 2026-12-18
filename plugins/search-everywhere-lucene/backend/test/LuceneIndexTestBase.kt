@@ -1,12 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.searchEverywhereLucene.backend
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.TestLoggerFactory
 import com.intellij.testFramework.junit5.SystemProperty
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.apache.lucene.analysis.TokenStream
@@ -20,28 +22,28 @@ import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DynamicNode
 import org.junit.jupiter.api.DynamicTest.dynamicTest
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.UUID
 
 @SystemProperty("idea.test.logs.echo.debug.to.stdout", "true")
 abstract class LuceneIndexTestBase {
-  @RegisterExtension
-  protected val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val disposableFixture = disposableFixture()
 
-  protected val project: Project get() = projectModel.project
+  protected val project: Project get() = projectFixture.get()
+  protected val testDisposable: Disposable get() = disposableFixture.get()
 
   abstract val log: Logger
 
   @BeforeEach
   fun setupLogging() {
-    TestLoggerFactory.enableDebugLogging(projectModel.disposableRule.disposable,
+    TestLoggerFactory.enableDebugLogging(testDisposable,
                                          "#com.intellij.searchEverywhereLucene.backend",
                                          "#${this::class.java.name}")
     val rootLogger = java.util.logging.Logger.getLogger("")
     if (rootLogger.handlers.none { it is TestLoggerFactory.LogToStdoutJulHandler }) {
       val handler = TestLoggerFactory.LogToStdoutJulHandler()
       rootLogger.addHandler(handler)
-      Disposer.register(projectModel.disposableRule.disposable) {
+      Disposer.register(testDisposable) {
         rootLogger.removeHandler(handler)
       }
     }
@@ -257,7 +259,7 @@ ${explainResults(results)}
     val indexName = "test-index-${UUID.randomUUID()}"
 
     val luceneIndex = LuceneIndex(project, indexName, log)
-    Disposer.register(projectModel.disposableRule.disposable, luceneIndex)
+    Disposer.register(testDisposable, luceneIndex)
 
     log.info("Indexing ${docs.size} documents: \n ${
       docs.joinToString(limit = 2,
