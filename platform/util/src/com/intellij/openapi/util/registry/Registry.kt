@@ -1,14 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:Suppress("ReplaceGetOrSet", "ReplacePutWithAssignment")
-
 package com.intellij.openapi.util.registry
 
 import com.intellij.diagnostic.LoadingState
 import com.intellij.openapi.util.NlsSafe
 import org.jdom.Element
-import org.jetbrains.annotations.ApiStatus.Experimental
-import org.jetbrains.annotations.ApiStatus.Internal
-import org.jetbrains.annotations.NonNls
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import java.awt.Color
 import java.io.IOException
@@ -19,7 +15,7 @@ import java.util.Properties
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Function
 
-@Internal
+@ApiStatus.Internal
 data class ValueWithSource(
   val value: String,
   val source: RegistryValueSource,
@@ -57,26 +53,26 @@ class Registry {
   companion object {
     private var bundledRegistry: Reference<Map<String, String>>? = null
 
-    @Internal
+    @ApiStatus.Internal
     const val REGISTRY_BUNDLE: String = "misc.registry"
 
     private val EMPTY_VALUE_LISTENER: RegistryValueListener = object : RegistryValueListener { }
 
     private val staticRegistry by lazy { Registry() }
 
-    @set:Internal
-    @get:Internal
+    @set:ApiStatus.Internal
+    @get:ApiStatus.Internal
     var registrySupplier: (() -> Registry)? = null
 
     private val registry
       get() = registrySupplier?.invoke() ?: staticRegistry
 
     @JvmStatic
-    fun get(@NonNls key: String): RegistryValue = getInstance().resolveValue(key)
+    fun get(key: String): RegistryValue = getInstance().resolveValue(key)
 
-    @Experimental
-    @Internal
-    fun booleanValueHotSupplier(@NonNls key: String, defaultValue: Boolean = false): () -> Boolean {
+    @ApiStatus.Experimental
+    @ApiStatus.Internal
+    fun booleanValueHotSupplier(key: String, defaultValue: Boolean = false): () -> Boolean {
       val valueHandle by lazy(mode = LazyThreadSafetyMode.NONE) {
         // no check for LoadingState - do not use `getInstance()` here
         registry.resolveValue(key)
@@ -92,16 +88,16 @@ class Registry {
     }
 
     @Suppress("FunctionName")
-    @Internal
+    @ApiStatus.Internal
     @JvmStatic
-    fun _getWithoutStateCheck(@NonNls key: String): RegistryValue = registry.resolveValue(key)
+    fun _getWithoutStateCheck(key: String): RegistryValue = registry.resolveValue(key)
 
     @Throws(MissingResourceException::class)
     @JvmStatic
-    fun `is`(@NonNls key: String): Boolean = getInstance().resolveValue(key).asBoolean()
+    fun `is`(key: String): Boolean = getInstance().resolveValue(key).asBoolean()
 
     @JvmStatic
-    fun `is`(@NonNls key: String, defaultValue: Boolean): Boolean {
+    fun `is`(key: String, defaultValue: Boolean): Boolean {
       if (!LoadingState.COMPONENTS_LOADED.isOccurred) {
         return defaultValue
       }
@@ -116,10 +112,10 @@ class Registry {
 
     @Throws(MissingResourceException::class)
     @JvmStatic
-    fun intValue(@NonNls key: String): Int = getInstance().resolveValue(key).asInteger()
+    fun intValue(key: String): Int = getInstance().resolveValue(key).asInteger()
 
     @JvmStatic
-    fun intValue(@NonNls key: String, defaultValue: Int): Int {
+    fun intValue(key: String, defaultValue: Int): Int {
       if (!LoadingState.COMPONENTS_LOADED.isOccurred) {
         LoadingState.COMPONENTS_REGISTERED.checkOccurred()
         return defaultValue
@@ -134,7 +130,7 @@ class Registry {
     }
 
     @JvmStatic
-    fun doubleValue(@NonNls key: String, defaultValue: Double): Double {
+    fun doubleValue(key: String, defaultValue: Double): Double {
       if (!LoadingState.COMPONENTS_LOADED.isOccurred) {
         LoadingState.COMPONENTS_REGISTERED.checkOccurred()
         return defaultValue
@@ -150,14 +146,14 @@ class Registry {
 
     @Throws(MissingResourceException::class)
     @JvmStatic
-    fun doubleValue(@NonNls key: String): Double = getInstance().resolveValue(key).asDouble()
+    fun doubleValue(key: String): Double = getInstance().resolveValue(key).asDouble()
 
     @Throws(MissingResourceException::class)
     @JvmStatic
-    fun stringValue(@NonNls key: String): String = getInstance().resolveValue(key).asString()
+    fun stringValue(key: String): String = getInstance().resolveValue(key).asString()
 
     @JvmStatic
-    fun stringValue(@NonNls key: String, defaultValue: String): String {
+    fun stringValue(key: String, defaultValue: String): String {
       if (!LoadingState.COMPONENTS_LOADED.isOccurred) {
         LoadingState.COMPONENTS_REGISTERED.checkOccurred()
         return defaultValue
@@ -173,7 +169,7 @@ class Registry {
 
     @Throws(MissingResourceException::class)
     @JvmStatic
-    fun getColor(@NonNls key: String, defaultValue: Color?): Color? = getInstance().resolveValue(key).asColor(defaultValue)
+    fun getColor(key: String, defaultValue: Color?): Color? = getInstance().resolveValue(key).asColor(defaultValue)
 
     @Throws(IOException::class)
     private fun loadFromBundledConfig(): Map<String, String>? {
@@ -209,7 +205,7 @@ class Registry {
     }
 
     @JvmStatic
-    fun intValue(@NonNls key: String, defaultValue: Int, minValue: Int, maxValue: Int): Int {
+    fun intValue(key: String, defaultValue: Int, minValue: Int, maxValue: Int): Int {
       require(defaultValue in minValue..maxValue) {
         "Wrong values for default:min:max ($defaultValue:$minValue:$maxValue)"
       }
@@ -226,7 +222,7 @@ class Registry {
           RegistryValueSource.MANAGER.name -> RegistryValueSource.MANAGER
           else -> RegistryValueSource.SYSTEM
         }
-        map.put(key, ValueWithSource(value, source))
+        map[key] = ValueWithSource(value, source)
       }
       return map
     }
@@ -258,7 +254,7 @@ class Registry {
       return userProperties
     }
 
-    @Internal
+    @ApiStatus.Internal
     fun loadState(state: Element?, earlyAccess: Map<String, String>?): Map<String, ValueWithSource> {
       val registry = registry
       if (registry.isLoaded) {
@@ -269,13 +265,13 @@ class Registry {
       }
     }
 
-    @Internal
+    @ApiStatus.Internal
     @JvmStatic
     fun markAsLoaded() {
       registry.isLoaded = true
     }
 
-    @Internal
+    @ApiStatus.Internal
     @JvmStatic
     fun getAll(): List<RegistryValue> {
       val bundle = try {
@@ -312,21 +308,21 @@ class Registry {
       return false
     }
 
-    @Internal
+    @ApiStatus.Internal
     @Synchronized
     fun setContributedKeys(descriptors: Map<String, RegistryKeyDescriptor>) {
       // getInstance must be not used here - phase COMPONENT_REGISTERED is not yet completed
       registry.contributedKeys = descriptors
     }
 
-    @Internal
+    @ApiStatus.Internal
     @Synchronized
     fun mutateContributedKeys(mutator: (Map<String, RegistryKeyDescriptor>) -> Map<String, RegistryKeyDescriptor>) {
       // getInstance must be not used here - phase COMPONENT_REGISTERED is not yet completed
       registry.contributedKeys = mutator(registry.contributedKeys)
     }
 
-    @Internal
+    @ApiStatus.Internal
     fun setValueChangeListener(listener: RegistryValueListener?) {
       registry.valueChangeListener = listener ?: EMPTY_VALUE_LISTENER
     }
@@ -343,7 +339,7 @@ class Registry {
         for ((key, value) in map) {
           val registryValue = registry.resolveValue(key)
           if (value.value != registry.getBundleValueOrNull(registryValue.key)) {
-            userProperties.put(key, value)
+            userProperties[key] = value
             registryValue.resetCache()
           }
         }
@@ -361,33 +357,33 @@ class Registry {
 
   // https://youtrack.jetbrains.com/issue/IJPL-158097/Investigate-allocation-performance-of-Registry.is
   private val valueProducer: Function<String, RegistryValue> = Function {
-    RegistryValue(registry = this, key = it, keyDescriptor = contributedKeys.get(it))
+    RegistryValue(registry = this, key = it, keyDescriptor = contributedKeys[it])
   }
 
-  private fun resolveValue(@NonNls key: String): RegistryValue = values.computeIfAbsent(key, valueProducer)
+  private fun resolveValue(key: String): RegistryValue = values.computeIfAbsent(key, valueProducer)
 
   @TestOnly
-  @Internal
+  @ApiStatus.Internal
   fun reset() {
     userProperties.clear()
     values.clear()
     isLoaded = false
   }
 
-  @Internal
-  fun getBundleValueOrNull(@NonNls key: String): @NlsSafe String? {
-    return contributedKeys.get(key)?.defaultValue ?: loadFromBundledConfig()?.get(key)
+  @ApiStatus.Internal
+  fun getBundleValueOrNull(key: String): @NlsSafe String? {
+    return contributedKeys[key]?.defaultValue ?: loadFromBundledConfig()?.get(key)
   }
 
   @Throws(MissingResourceException::class)
-  internal fun getBundleValue(@NonNls key: String, keyDescriptor: RegistryKeyDescriptor?): @NlsSafe String {
+  internal fun getBundleValue(key: String, keyDescriptor: RegistryKeyDescriptor?): @NlsSafe String {
     return keyDescriptor?.defaultValue
            ?: contributedKeys[key]?.defaultValue
            ?: loadFromBundledConfig()?.get(key)
            ?: throw MissingResourceException("Registry key $key is not defined", REGISTRY_BUNDLE, key)
   }
 
-  @Internal
+  @ApiStatus.Internal
   fun getState(): Element {
     val state = Element("registry")
     for ((key, value) in userProperties) {
@@ -406,18 +402,18 @@ class Registry {
   /**
    * Shares modifiable map of stored properties, no defensive copying applied.
    */
-  @Internal
+  @ApiStatus.Internal
   fun getStoredProperties(): MutableMap<String, ValueWithSource> = userProperties
 
   @Deprecated("Use `getStoredProperties`; changes to this map no longer have any effect", ReplaceWith("getStoredProperties()"), level = DeprecationLevel.ERROR)
-  @Internal
+  @ApiStatus.Internal
   fun getUserProperties(): MutableMap<String, String> {
     val copy = mutableMapOf<String, String>()
     copy.putAll(userProperties.mapValues { it.value.value })
     return copy
   }
 
-  @Internal
+  @ApiStatus.Internal
   fun restoreDefaults() {
     val old = LinkedHashMap(userProperties)
     val registry = getInstance()
@@ -428,16 +424,16 @@ class Registry {
         values.remove(key)
       }
       else {
-        registry.values.get(key)?.setValue(v)
+        registry.values[key]?.setValue(v)
       }
     }
   }
 
-  @get:Internal
+  @get:ApiStatus.Internal
   val isInDefaultState: Boolean
     get() = userProperties.isEmpty()
 
-  @get:Internal
+  @get:ApiStatus.Internal
   val isRestartNeeded: Boolean
     get() = isRestartNeeded(userProperties)
 }

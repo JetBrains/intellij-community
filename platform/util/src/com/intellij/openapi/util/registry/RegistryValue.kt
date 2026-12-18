@@ -1,6 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-@file:Suppress("ReplaceGetOrSet", "ReplacePutWithAssignment")
-
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.util.registry
 
 import com.intellij.openapi.Disposable
@@ -18,21 +16,19 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.annotations.ApiStatus.Internal
-import org.jetbrains.annotations.NonNls
 import org.jetbrains.annotations.TestOnly
 import java.awt.Color
 import java.util.MissingResourceException
 
 private val LOG = logger<RegistryValue>()
 
-open class RegistryValue @Internal constructor(
+open class RegistryValue @ApiStatus.Internal constructor(
   private val registry: Registry,
-  val key: @NonNls String,
+  val key: String,
   private val keyDescriptor: RegistryKeyDescriptor?
 ) {
   companion object {
-    private const val NO_COROUTINES_DIAGNOSTIC = "There is no kotlinx.coroutines library in this environment"
+    private const val NO_COROUTINES_DIAGNOSTIC = "There is no 'kotlinx.coroutines' library in this environment"
   }
 
   private val listeners: MutableList<RegistryValueListener> = ContainerUtil.createLockFreeCopyOnWriteList()
@@ -57,9 +53,7 @@ open class RegistryValue @Internal constructor(
   private var cache = Cache()
 
   @ApiStatus.Experimental
-  fun getSource(): RegistryValueSource? {
-    return registry.getStoredProperties().get(key)?.source
-  }
+  fun getSource(): RegistryValueSource? = registry.getStoredProperties()[key]?.source
 
   open fun asString(): @NlsSafe String {
     val cache = cache
@@ -123,9 +117,9 @@ open class RegistryValue @Internal constructor(
     val options = asOptions().toMutableList()
     for ((i, option) in options.withIndex()) {
       val v = option.trimEnd('*')
-      options.set(i, v)
+      options[i] = v
       if (v == selected) {
-        options.set(i, v.plus("*"))
+        options[i] = v.plus("*")
       }
     }
     setValue("[" + options.joinToString(separator = "|") + "]", source)
@@ -167,12 +161,7 @@ open class RegistryValue @Internal constructor(
     get() = keyDescriptor?.description ?: resolveNotRequiredValue(key = "$key.description") ?: ""
 
   open fun isRestartRequired(): Boolean {
-    if (keyDescriptor == null) {
-      return resolveNotRequiredValue(key = "$key.restartRequired").toBoolean()
-    }
-    else {
-      return keyDescriptor.isRestartRequired
-    }
+    return keyDescriptor?.isRestartRequired ?: resolveNotRequiredValue(key = "$key.restartRequired").toBoolean()
   }
 
   open fun isChangedFromDefault(): Boolean {
@@ -182,15 +171,15 @@ open class RegistryValue @Internal constructor(
   val pluginId: String?
     get() = keyDescriptor?.pluginId
 
-  private fun getAsValue(key: @NonNls String): String? {
+  private fun getAsValue(key: String): String? {
     val cache = cache
     val result = cache.string ?: resolveNotRequiredValue(key)?.also { cache.string = it }
     return result?.takeIf { it.isNotEmpty() }
   }
 
-  @Internal
-  fun resolveNotRequiredValue(key: @NonNls String): String? {
-    registry.getStoredProperties().get(key)?.let {
+  @ApiStatus.Internal
+  fun resolveNotRequiredValue(key: String): String? {
+    registry.getStoredProperties()[key]?.let {
       return it.value
     }
 
@@ -203,8 +192,8 @@ open class RegistryValue @Internal constructor(
   }
 
   @Throws(MissingResourceException::class)
-  private fun resolveRequiredValue(key: @NonNls String): String {
-    registry.getStoredProperties().get(key)?.let {
+  private fun resolveRequiredValue(key: String): String {
+    registry.getStoredProperties()[key]?.let {
       return it.value
     }
 
@@ -216,7 +205,7 @@ open class RegistryValue @Internal constructor(
     return registry.getBundleValue(key, keyDescriptor)
   }
 
-  private fun checkIsLoaded(key: @NonNls String) {
+  private fun checkIsLoaded(key: String) {
     if (registry.isLoaded) {
       return
     }
@@ -224,7 +213,7 @@ open class RegistryValue @Internal constructor(
     val message = "Attempt to load key '$key' for not yet loaded registry"
     // use Disposer.isDebugMode as "we are in internal mode or inside test" flag
     if (Disposer.isDebugMode()) {
-      LOG.error("$message. Use system properties instead of registry values to configure behaviour at early startup stages.")
+      LOG.error("$message. Use system properties instead of registry values to configure behavior at early startup stages.")
     }
     else {
       LOG.warn(message)
@@ -250,7 +239,7 @@ open class RegistryValue @Internal constructor(
     for (each in listeners) {
       each.beforeValueChanged(this)
     }
-    registry.getStoredProperties().put(key, ValueWithSource(value, source))
+    registry.getStoredProperties()[key] = ValueWithSource(value, source)
     resetCache()
     LOG.info("Registry value '$key' has changed to '$value' by ${source.name}")
     if (LOG.isDebugEnabled) {
@@ -307,7 +296,7 @@ open class RegistryValue @Internal constructor(
 
   fun addListener(listener: RegistryValueListener, coroutineScope: CoroutineScope) {
     listeners.add(listener)
-    coroutineScope.coroutineContext.get(Job)!!.invokeOnCompletion {
+    coroutineScope.coroutineContext[Job]!!.invokeOnCompletion {
       listeners.remove(listener)
     }
   }
@@ -359,9 +348,11 @@ open class RegistryValue @Internal constructor(
   }
 
   open val isBoolean: Boolean
-    get() = isBoolean(asString())
+    get() = isBooleanValue(asString())
 
   override fun toString(): String = "$key=${asString()}"
+
+  private fun isBooleanValue(s: String): Boolean = "true".equals(s, ignoreCase = true) || "false".equals(s, ignoreCase = true)
 }
 
 /** The cached values of one [RegistryValue]. A missed write only makes the next reader resolve the value again. */
@@ -370,8 +361,4 @@ private class Cache {
   @JvmField var int: Int? = null
   @JvmField var double: Double? = null
   @JvmField var boolean: Boolean? = null
-}
-
-private fun isBoolean(s: String): Boolean {
-  return "true".equals(s, ignoreCase = true) || "false".equals(s, ignoreCase = true)
 }
