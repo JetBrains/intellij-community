@@ -50,6 +50,7 @@ import kotlinx.coroutines.withTimeout
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.annotations.TestOnly
+import java.nio.file.Files
 import java.util.concurrent.CancellationException
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
@@ -220,14 +221,15 @@ class GitUntrackedFilesHolder internal constructor(
     BackgroundTaskUtil.syncPublisher(project, GitRefreshListener.TOPIC).progressStarted()
     try {
       val activity = logUntrackedRefresh(project, dirtyScope == DirtyScope.Everything)
-      val (untracked, ignored) = refreshFiles(dirtyScope)
+      val (untracked, ignored, folder) = refreshFiles(dirtyScope)
       activity.finished()
 
       val filteredUntracked = removePathsUnderOtherRoots(untracked, "unversioned")
       val filteredIgnored = removePathsUnderOtherRoots(ignored, "ignored")
       val newUntracked = filteredUntracked.filterNot(untrackedFiles::containsExplicitly)
 
-      val (oldIgnored, newIgnored) = applyRefreshResult(filteredUntracked, filteredIgnored, dirtyScope)
+      val refreshedScope = if (folder == null) dirtyScope else DirtyScope.Files(listOf(folder))
+      val (oldIgnored, newIgnored) = applyRefreshResult(filteredUntracked, filteredIgnored, refreshedScope)
 
       BackgroundTaskUtil.syncPublisher(project, GitRefreshListener.TOPIC).repositoryUpdated(repository)
       BackgroundTaskUtil.syncPublisher(project, VcsManagedFilesHolder.TOPIC).updatingModeChanged()
@@ -373,7 +375,11 @@ class GitUntrackedFilesHolder internal constructor(
           is DirtyScope.Files -> dirtyScope.files
         }
         coroutineToIndicator {
-          readUntrackedBatch(repository, dirtyFiles, withIgnored) ?: readStatus(dirtyFiles, withIgnored)
+          readUntrackedBatch(repository, dirtyFiles, withIgnored) ?: run {
+            val folder = untrackedStatusFolder(repository, dirtyFiles)
+            if (folder == null) readStatus(dirtyFiles, withIgnored)
+            else readStatus(listOf(folder), withIgnored).copy(folder = folder)
+          }
         }
       }
     }
@@ -462,6 +468,7 @@ private sealed interface DirtyScope {
 internal data class GitUntrackedRefresh(
   val untracked: Set<FilePath> = emptySet(),
   val ignored: Set<FilePath> = emptySet(),
+  val folder: FilePath? = null,
 ) {
   // A file can turn into a directory or change its ignore state between the two commands.
   internal fun isConsistentWith(files: List<FilePath>, caseSensitive: Boolean): Boolean {
@@ -532,6 +539,35 @@ internal fun readUntrackedBatch(repository: GitRepository, files: List<FilePath>
     return null
   }
   return GitUntrackedRefresh(untracked, ignored).takeIf { it.isConsistentWith(files, root.isCaseSensitive) }
+}
+
+// When the exact paths exceed the batch budget, replace the same subtree that Git reads.
+internal fun untrackedStatusFolder(repository: GitRepository, files: List<FilePath>): FilePath? {
+  if (files.size < 2) return null
+  val root = repository.root
+  if (files.sumOf { it.path.length - root.path.length } <= VcsFileUtil.FILE_PATH_LIMIT) return null
+  if (!root.isInLocalFileSystem) return null
+  val base = root.toNioPath()
+  if (!GitExecutableManager.getInstance().getExecutable(repository.project, base).isLocal) return null
+  if (files.size <= MAX_BATCH_FILES && untrackedBatches(root, files) != null) return null
+
+  var folder = files.first().ioFile.toPath().parent ?: return null
+  for (file in files) {
+    val path = file.ioFile.toPath()
+    if (file.isDirectory || !path.startsWith(base) || path != path.normalize()) return null
+    while (!path.startsWith(folder)) folder = folder.parent ?: return null
+    if (folder.nameCount < base.nameCount + 2) return null
+  }
+  val relative = base.relativize(folder).joinToString("/")
+  if (relative.length >= VcsFileUtil.FILE_PATH_LIMIT / 2 || relative.any { it in ":*?[\\\uFFFD" }) return null
+  var current = folder
+  while (current != base) {
+    if (Files.isSymbolicLink(current) || Files.exists(current.resolve(".git"))) return null
+    current = current.parent
+  }
+  val roots = ProjectLevelVcsManager.getInstance(repository.project).allVcsRoots
+  if (roots.any { it.path.isInLocalFileSystem && it.path.toNioPath().startsWith(folder) }) return null
+  return VcsUtil.getFilePath(folder, true)
 }
 
 private fun untrackedBatches(root: VirtualFile, files: List<FilePath>): List<List<String>>? {

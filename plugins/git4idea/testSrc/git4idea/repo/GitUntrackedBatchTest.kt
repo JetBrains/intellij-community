@@ -160,4 +160,39 @@ internal class GitUntrackedBatchTest {
     assertThat(readUntrackedBatch(repo, List(900) { path("file-$it-" + "a".repeat(160)) }, withIgnored = true)).isNull()
     assertThat(readUntrackedBatch(repo, List(10_000) { path("file-$it") }, withIgnored = true)).isNull()
   }
+
+  @Test
+  fun `refresh the common directory when the file list exceeds the batch budget`(): Unit = timeoutRunBlocking {
+    with(context.get()) {
+      val repo = initRepositoryWithRefFormat(usingReftable = false)
+      val holder = repo.untrackedFilesHolder
+      holder.awaitNotBusy()
+      projectNioRoot.resolve(".gitignore").writeText("*.tmp\n")
+      val folder = Files.createDirectories(projectNioRoot.resolve("src/generated"))
+      val paths = (1..1025).map { VcsUtil.getFilePath(folder.resolve("file-$it.txt"), false) }
+      assertThat(untrackedStatusFolder(repo, paths)).isEqualTo(VcsUtil.getFilePath(folder, true))
+      assertThat(untrackedStatusFolder(repo, paths.take(100))).isNull()
+      assertThat(untrackedStatusFolder(repo, paths + VcsUtil.getFilePath(projectNioRoot.resolve("src/other"), false))).isNull()
+
+      val extra = folder.resolve("extra.txt")
+      val extraPath = VcsUtil.getFilePath(extra, false)
+      val ignored = folder.resolve("extra.tmp")
+      val ignoredPath = VcsUtil.getFilePath(ignored, false)
+      ignored.writeText("ignored")
+      extra.writeText("new")
+      holder.markPossiblyUntracked(paths)
+      holder.awaitNotBusy()
+      assertThat(holder.untrackedFilePaths).contains(extraPath)
+      assertThat(holder.ignoredFilesHolder.ignoredFilePaths).contains(ignoredPath)
+      Files.delete(ignored)
+      Files.delete(extra)
+      holder.markPossiblyUntracked(paths)
+      holder.awaitNotBusy()
+      assertThat(holder.untrackedFilePaths).doesNotContain(extraPath)
+      assertThat(holder.ignoredFilesHolder.ignoredFilePaths).doesNotContain(ignoredPath)
+
+      Files.createDirectory(folder.resolve(".git"))
+      assertThat(untrackedStatusFolder(repo, paths)).isNull()
+    }
+  }
 }
