@@ -112,6 +112,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExcludeFromTestDiscovery
@@ -215,6 +216,60 @@ public class FindManagerTest {
         op_result[0] = findManager.findString(text, 0, model);
       }
     );
+  }
+
+  @Test
+  public void testFindStringChecksCancellationDuringScan() {
+    for (boolean forward : new boolean[]{true, false}) {
+      FindModel findModel = FindManagerTestUtils.configureFindModel("b");
+      findModel.setForward(forward);
+      ProgressIndicatorBase indicator = new ProgressIndicatorBase();
+      int length = 4 * 64 * 1024;
+      CharSequence text = new CancelingCharSequence(length, 1000, indicator);
+
+      assertThrows(ProcessCanceledException.class, () -> ProgressManager.getInstance().runProcess(
+        () -> myFindManager.findString(text, forward ? 0 : length, findModel), indicator), "forward=" + forward);
+    }
+  }
+
+  /**
+   * A text of {@code 'a'} characters with no backing array, so that the search reads it with {@link CharSequence#charAt}.
+   * The text cancels {@code indicator} at the {@code cancelAt}-th {@code charAt} call.
+   */
+  private static final class CancelingCharSequence implements CharSequence {
+    private final int length;
+    private final int cancelAt;
+    private final ProgressIndicatorBase indicator;
+    private int charAtCount;
+
+    private CancelingCharSequence(int length, int cancelAt, ProgressIndicatorBase indicator) {
+      this.length = length;
+      this.cancelAt = cancelAt;
+      this.indicator = indicator;
+    }
+
+    @Override
+    public int length() {
+      return length;
+    }
+
+    @Override
+    public char charAt(int index) {
+      if (++charAtCount == cancelAt) {
+        indicator.cancel();
+      }
+      return 'a';
+    }
+
+    @Override
+    public @NotNull CharSequence subSequence(int start, int end) {
+      return "a".repeat(end - start);
+    }
+
+    @Override
+    public @NotNull String toString() {
+      return "a".repeat(length);
+    }
   }
 
   @Test

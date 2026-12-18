@@ -32,6 +32,7 @@ import com.intellij.usages.ChunkExtractor;
 import com.intellij.usages.impl.SyntaxHighlighterOverEditorHighlighter;
 import com.intellij.util.containers.SmartHashSet;
 import com.intellij.util.text.CharArrayUtil;
+import com.intellij.util.text.ChunkedStringSearch;
 import com.intellij.util.text.StringSearcher;
 import it.unimi.dsi.fastutil.ints.Int2IntSortedMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -465,7 +466,7 @@ final class CommentsAndLiteralsSearcher {
                                     int tokenContentStart,
                                     int start,
                                     int end) {
-      int found = searcher.scan(text, textArray, start, end);
+      int found = ChunkedStringSearch.scan(searcher, text, textArray, start, end);
       if (found == -1 || found < start) return null;
       return new Match(found, found + patternLength);
     }

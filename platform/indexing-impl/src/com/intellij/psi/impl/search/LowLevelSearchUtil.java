@@ -25,6 +25,7 @@ import com.intellij.psi.search.TextOccurenceProcessor;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.ArrayUtilRt;
 import com.intellij.util.ConcurrencyUtil;
+import com.intellij.util.text.ChunkedStringSearch;
 import com.intellij.util.text.StringSearcher;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
@@ -324,7 +325,7 @@ public final class LowLevelSearchUtil {
     for (int index = startOffset; index < endOffset; index++) {
       ProgressManager.checkCanceled();
       //noinspection AssignmentToForLoopParameter
-      index = searcher.scan(text, index, endOffset);
+      index = ChunkedStringSearch.scan(searcher, text, index, endOffset);
       if (index < 0) break;
       if (checkJavaIdentifier(text, searcher, index)) {
         occurrences.add(index);

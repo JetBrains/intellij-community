@@ -22,6 +22,7 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.patterns.StringPattern;
 import com.intellij.util.containers.IntObjectMap;
 import com.intellij.util.text.CharArrayUtil;
+import com.intellij.util.text.ChunkedStringSearch;
 import com.intellij.util.text.StringSearcher;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -159,11 +160,11 @@ public abstract class FindManagerBase extends FindManager {
 
     int index;
     if (model.isForward()) {
-      final int res = searcher.scan(text, textArray, offset, text.length());
+      final int res = ChunkedStringSearch.scan(searcher, text, textArray, offset, text.length());
       index = res < 0 ? -1 : res;
     }
     else {
-      index = offset == 0 ? -1 : searcher.scan(text, textArray, 0, offset - 1);
+      index = offset == 0 ? -1 : ChunkedStringSearch.scan(searcher, text, textArray, 0, offset - 1);
     }
     if (index < 0) {
       return NOT_FOUND_RESULT;
