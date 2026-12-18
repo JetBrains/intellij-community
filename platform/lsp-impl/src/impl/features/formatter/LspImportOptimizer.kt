@@ -5,6 +5,7 @@ import com.intellij.formatting.service.FormattingService
 import com.intellij.injected.editor.VirtualFileWindow
 import com.intellij.lang.ImportOptimizer
 import com.intellij.lang.LanguageImportStatements
+import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.customization.LspIntentionAction
@@ -37,7 +38,7 @@ import org.eclipse.lsp4j.WorkspaceEdit
  *
  * Implementations of [LspFormattingService] and [LspImportOptimizer] make sure that both paths are 100% equivalent.
  */
-internal class LspImportOptimizer : ImportOptimizer {
+internal class LspImportOptimizer : ImportOptimizer, DumbAware {
 
   private val noResult = Runnable { }
 

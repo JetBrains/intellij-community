@@ -13,10 +13,13 @@ import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.LangDataKeys;
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys;
 import com.intellij.openapi.actionSystem.Presentation;
+import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.ex.EditorSettingsExternalizable;
 import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.DumbAware;
+import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.util.NlsContexts;
@@ -41,7 +44,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 
 @ApiStatus.Internal
-public final class OptimizeImportsAction extends AnAction {
+public final class OptimizeImportsAction extends AnAction implements DumbAware {
   private static final @NonNls String HELP_ID = "editing.manageImports";
   private static boolean myProcessVcsChangedFilesInTests;
 
@@ -51,7 +54,31 @@ public final class OptimizeImportsAction extends AnAction {
 
   @Override
   public void actionPerformed(@NotNull AnActionEvent event) {
+    if (isStoppedByDumbMode(event.getDataContext())) {
+      ActionUtil.showDumbModeWarning(event.getProject(), this, event);
+      return;
+    }
     actionPerformedImpl(event.getDataContext());
+  }
+
+  /**
+   * Returns {@code true} in the dumb mode when no import optimizer of the file in the editor is dumb-aware.
+   */
+  private static boolean isStoppedByDumbMode(@NotNull DataContext dataContext) {
+    Project project = CommonDataKeys.PROJECT.getData(dataContext);
+    if (project == null || !DumbService.isDumb(project)) {
+      return false;
+    }
+    Editor editor = findInjectedEditor(project, dataContext);
+    if (editor == null) {
+      return false;
+    }
+    PsiFile file = EditorContextManager.getPsiFileForEditor(editor, project);
+    return file != null && !OptimizeImportsProcessor.hasOptimizers(file);
+  }
+
+  private static @Nullable Editor findInjectedEditor(@NotNull Project project, @NotNull DataContext dataContext) {
+    return BaseCodeInsightAction.getInjectedEditor(project, CommonDataKeys.EDITOR.getData(dataContext));
   }
 
   public static void actionPerformedImpl(@NotNull DataContext dataContext) {
@@ -60,7 +87,7 @@ public final class OptimizeImportsAction extends AnAction {
       return;
     }
     PsiDocumentManager.getInstance(project).commitAllDocuments();
-    final Editor editor = BaseCodeInsightAction.getInjectedEditor(project, CommonDataKeys.EDITOR.getData(dataContext));
+    final Editor editor = findInjectedEditor(project, dataContext);
 
     final VirtualFile[] files = CommonDataKeys.VIRTUAL_FILE_ARRAY.getData(dataContext);
 

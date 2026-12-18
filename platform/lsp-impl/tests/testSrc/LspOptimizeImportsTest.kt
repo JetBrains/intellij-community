@@ -4,11 +4,13 @@ import com.intellij.formatting.service.FormattingService
 import com.intellij.formatting.service.FormattingService.Feature
 import com.intellij.lang.ImportOptimizer
 import com.intellij.lang.LanguageImportStatements
+import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.lsp.testFramework.awaitFileOpenedByLspServer
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.psi.PsiFile
+import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
@@ -113,6 +115,44 @@ class LspOptimizeImportsTest {
 
       codeInsightFixture.performEditorAction("OptimizeImports")
       codeInsightFixture.checkResult("Alpha \nBeta \nGamma")
+    }
+
+    /**
+     * JetBrains Light holds every project in the dumb mode, see `IjLightDumbModeService`.
+     * The action and [com.intellij.platform.lsp.impl.features.formatter.LspImportOptimizer] are [com.intellij.openapi.project.DumbAware],
+     * so the action stays enabled there and applies the edit of the server.
+     */
+    @Test
+    fun `the action works in the dumb mode`() = timeoutRunBlocking {
+      assertTrue(ActionManager.getInstance().getAction("OptimizeImports").isDumbAware,
+                 "The action system disables an action that is not dumb aware for the whole dumb mode")
+
+      val virtualFile = codeInsightFixture.configureByText("dumb.txt", "Alpha Beta").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+
+      serverSession.expectRequest(
+        serverSession.CODE_ACTION,
+        { it.textDocument.uri == fileUri && it.context.only?.contains(CodeActionKind.SourceOrganizeImports) == true },
+      ) {
+        listOf<Either<Command, CodeAction>>(
+          Either.forRight(CodeAction().apply {
+            title = "Organize Imports"
+            kind = CodeActionKind.SourceOrganizeImports
+            edit = WorkspaceEdit(mapOf(fileUri to listOf(TextEdit(Range(Position(0, 5), Position(0, 6)), "\n"))))
+          })
+        )
+      }
+
+      val token = DumbModeTestUtils.startEternalDumbModeTask(project)
+      try {
+        codeInsightFixture.performEditorAction("OptimizeImports")
+        codeInsightFixture.checkResult("Alpha\nBeta")
+      }
+      finally {
+        DumbModeTestUtils.endEternalDumbModeTaskAndWaitForSmartMode(project, token)
+      }
+      serverSession.awaitExpected()
     }
 
     @Test

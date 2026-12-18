@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.actions
 
-import com.intellij.formatting.service.FormattingServiceUtil
 import com.intellij.lang.SuspendableImportOptimizer
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.progress.runBlockingCancellable
@@ -18,9 +17,8 @@ internal object OptimizeImportsSuspendHelper {
   @JvmStatic
   fun collectSuspendOptimizers(file: PsiFile): List<Runnable> {
     val optimizers = runReadActionBlocking {
-      val service = FormattingServiceUtil.findImportsOptimizingService(file)
       val allFiles = file.viewProvider.allFiles
-      service.getImportOptimizers(file)
+      OptimizeImportsProcessor.findUsableOptimizers(file)
         .filterIsInstance<SuspendableImportOptimizer>()
         .filter { opt -> allFiles.any { opt.supports(it) } }
     }

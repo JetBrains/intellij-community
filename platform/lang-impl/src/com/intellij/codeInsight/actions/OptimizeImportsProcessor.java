@@ -146,8 +146,7 @@ public class OptimizeImportsProcessor extends AbstractLayoutCodeProcessor {
     return ReadAction.nonBlocking(() -> {
       PsiFile file = PsiManager.getInstance(project).findFile(virtualFile);
       if (file == null) return true;
-      FormattingService service = FormattingServiceUtil.findImportsOptimizingService(file);
-      for (ImportOptimizer optimizer : service.getImportOptimizers(file)) {
+      for (ImportOptimizer optimizer : findUsableOptimizers(file)) {
         for (PsiFile psi : file.getViewProvider().getAllFiles()) {
           if (optimizer.supports(psi) && optimizer.getActionMode() == ImportOptimizer.ActionMode.WRITE_COMMAND_ACTION) {
             return true;
@@ -166,20 +165,12 @@ public class OptimizeImportsProcessor extends AbstractLayoutCodeProcessor {
 
   @Override
   protected @NotNull Callable<Boolean> prepareWriteTask(@NotNull PsiFile psiFile, boolean processChangedTextOnly) {
-    if (ReadAction.computeBlocking(() -> DumbService.isDumb(psiFile.getProject()))) {
-      return emptyCallable();
-    }
-
     awaitFileCodeStyleSettingsBlocking(psiFile);
-
-    if (DumbService.isDumb(psiFile.getProject())) {
-      return emptyCallable();
-    }
 
     final List<Runnable> runnablesSuspendOptimizers = OptimizeImportsSuspendHelper.collectSuspendOptimizers(psiFile);
 
     return ReadAction.nonBlocking(() -> {
-      if (DumbService.isDumb(psiFile.getProject()) || !psiFile.isValid()) {
+      if (!psiFile.isValid()) {
         return emptyCallable();
       }
 
@@ -190,7 +181,9 @@ public class OptimizeImportsProcessor extends AbstractLayoutCodeProcessor {
         return emptyCallable();
       }
 
-      List<BooleanSupplier> hints = !myAddUnambiguousImports || ApplicationManager.getApplication().isDispatchThread()
+      List<BooleanSupplier> hints = !myAddUnambiguousImports ||
+                                    ApplicationManager.getApplication().isDispatchThread() ||
+                                    DumbService.isDumb(psiFile.getProject())
                                     ? Collections.emptyList()
                                     : collectAutoImports(psiFile);
 
@@ -262,11 +255,20 @@ public class OptimizeImportsProcessor extends AbstractLayoutCodeProcessor {
     }
   }
 
-  static @NotNull List<Runnable> collectOptimizers(@NotNull PsiFile file) {
+  /**
+   * The import optimizers of the file that the dumb mode allows, as {@link DumbService#isUsableInCurrentContext} decides.
+   * In the dumb mode, only the dumb-aware optimizers stay.
+   */
+  static @NotNull List<ImportOptimizer> findUsableOptimizers(@NotNull PsiFile file) {
     FormattingService service = FormattingServiceUtil.findImportsOptimizingService(file);
+    DumbService dumbService = DumbService.getInstance(file.getProject());
+    return ContainerUtil.filter(service.getImportOptimizers(file), dumbService::isUsableInCurrentContext);
+  }
+
+  static @NotNull List<Runnable> collectOptimizers(@NotNull PsiFile file) {
     List<Runnable> runnables = new SmartList<>();
     List<PsiFile> files = file.getViewProvider().getAllFiles();
-    for (ImportOptimizer optimizer : service.getImportOptimizers(file)) {
+    for (ImportOptimizer optimizer : findUsableOptimizers(file)) {
       for (PsiFile psiFile : files) {
         if (optimizer.supports(psiFile)) {
           runnables.add(optimizer.processFile(psiFile));
@@ -281,9 +283,8 @@ public class OptimizeImportsProcessor extends AbstractLayoutCodeProcessor {
    * It does not call {@link ImportOptimizer#processFile}.
    */
   static boolean hasOptimizers(@NotNull PsiFile file) {
-    var service = FormattingServiceUtil.findImportsOptimizingService(file);
     var files = file.getViewProvider().getAllFiles();
-    for (ImportOptimizer optimizer : service.getImportOptimizers(file)) {
+    for (ImportOptimizer optimizer : findUsableOptimizers(file)) {
       for (PsiFile psiFile : files) {
         if (optimizer.supports(psiFile)) {
           return true;
