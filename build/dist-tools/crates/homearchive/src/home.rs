@@ -49,8 +49,10 @@ impl Metadata {
 pub enum ExportLinks {
     /// The export as the composer writes it: each link is a link of the layout.
     Written,
-    /// The export as a sandbox stages it: each file is a link to the file. A link at a file path or at a metadata path of
-    /// the layout is that file, and each other link is a link of the layout.
+    /// The export as a sandbox stages it: each file is a link to the file, and a link to a directory can appear as a
+    /// directory of staged entries. A link at a file path or at a metadata path of the layout is that file, a directory
+    /// at a link path of the layout is that link without its staged subtree, and each other link is a link of the
+    /// layout.
     Staged,
 }
 
@@ -128,7 +130,8 @@ pub fn plan_home(export_home: &Path, layout: &LocalLayout, metadata: Metadata, l
         );
     }
     let mut plan = HomePlan::default();
-    for entry in WalkDir::new(export_home).min_depth(1).sort_by_file_name() {
+    let mut entries = WalkDir::new(export_home).min_depth(1).sort_by_file_name().into_iter();
+    while let Some(entry) = entries.next() {
         let entry = entry.with_context(|| format!("cannot walk {}", export_home.display()))?;
         let Some(path) = entry.path().strip_prefix(export_home).ok().and_then(distpath::slash_path) else {
             bail!("{} is not a UTF-8 path below {}", entry.path().display(), export_home.display());
@@ -138,6 +141,13 @@ pub fn plan_home(export_home: &Path, layout: &LocalLayout, metadata: Metadata, l
         let staged_file = links == ExportLinks::Staged
             && (layout_file.is_some_and(|file| file.symlink_target.is_none() && !file.is_directory()) || layout.metadata.contains(&path));
         if file_type.is_dir() {
+            if links == ExportLinks::Staged
+                && let Some(target) = layout_file.and_then(|file| file.symlink_target.as_ref())
+            {
+                plan.links.push((path, target.clone()));
+                entries.skip_current_dir();
+                continue;
+            }
             if layout_file.is_some_and(|file| !file.is_directory()) {
                 bail!("the layout states {path} as no directory, and the export has a directory");
             }
