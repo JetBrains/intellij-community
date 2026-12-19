@@ -1,8 +1,8 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.psi.resolve
 
-import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.edtWriteAction
+import com.intellij.openapi.application.smartReadAction
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.roots.ModuleRootManager
@@ -53,16 +53,18 @@ internal class MultiverseSdkResolveTest {
   }
 
   @Test
-  fun `test resolve`(): Unit = timeoutRunBlocking {
+  fun `test resolve`() {
     val project = projectFixture.get()
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
     val file = requireNotNull(VfsUtil.findFile(Path(project.basePath!!, "foo/root/root/A.java"), true))
-    readAction {
-      val psiFile = requireNotNull(PsiManager.getInstance(project).findFile(file))
-      val offset = psiFile.text.indexOf("String")
-      val ref = requireNotNull(psiFile.findReferenceAt(offset))
-      val resolved = ref.resolve()
-      assertNotNull(resolved)
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    timeoutRunBlocking {
+      smartReadAction(project) {
+        val psiFile = requireNotNull(PsiManager.getInstance(project).findFile(file))
+        val offset = psiFile.text.indexOf("String")
+        val ref = requireNotNull(psiFile.findReferenceAt(offset))
+        val resolved = ref.resolve()
+        assertNotNull(resolved)
+      }
     }
   }
 }
