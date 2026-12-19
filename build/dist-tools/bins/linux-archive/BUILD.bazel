@@ -1,6 +1,14 @@
 load("//build/dist-tools:defs.bzl", "dist_rust_crate")
+load("//build/rust-tools:defs.bzl", "optimized_binary")
 
 dist_rust_crate(
     name = "linux-archive",
     closure = True,
+)
+
+optimized_binary(
+    name = "linux-archive_opt",
+    binary = ":linux-archive",
+    binary_name = "linux-archive",
+    visibility = ["//visibility:public"],
 )

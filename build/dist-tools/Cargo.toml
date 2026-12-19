@@ -131,7 +131,7 @@ flate2 = "1.1.11"
 getrandom = "0.4.4"
 httpdate = "1.0.4"
 libc = "0.2.191"
-lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz"] }
+lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz", "encoder", "optimization"] }
 memmap2 = "0.9.12"
 quick-xml = "0.42.0"
 rayon = "1.12.0"

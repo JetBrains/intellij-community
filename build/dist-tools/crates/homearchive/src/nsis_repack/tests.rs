@@ -1,0 +1,543 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+
+use std::fs::{self, File};
+use std::io::{Read as _, Seek as _, SeekFrom};
+use std::path::Path;
+
+use component::layout::LocalLayout;
+use crc32fast::Hasher as Crc32Hasher;
+use lzma_rust2::LzmaReader;
+
+use super::{
+    CRC_START_OFFSET, EW_WRITEREG, EW_WRITEUNINSTALLER, FH_FLAGS_NO_CRC, REG_BINARY, compress_lzma_chunk, encode_placeholder,
+    repack_nsis_lzma, repack_nsis_lzma_with_replacements,
+};
+use crate::nsis::check_nsis_zip;
+use crate::nsis_reader::tests::write_synthetic_nsis_exe;
+use crate::nsis_reader::{
+    CHUNK_LEN_MASK, COMPRESSED_CHUNK_FLAG, ENTRY_SIZE_NSIS, EW_EXTRACTFILE, FIRST_HEADER_MAGIC, FIRST_HEADER_SIZE_NSIS, NsisArchive,
+    NsisCompression, decompress_common_header, find_first_header, read_block_header, read_i32, read_u32,
+};
+use crate::test_support::runfile;
+use crate::zip_archive::{ZipArchiveOptions, write_zip_archive};
+
+const PINNED_MTIME: u64 = 1_700_000_000;
+
+const fn encode_short(value: u16) -> u16 {
+    0x8000 | ((value & 0x3f80) << 1) | (value & 0x007f)
+}
+
+struct StringTable {
+    bytes: Vec<u8>,
+}
+
+impl StringTable {
+    fn new() -> Self {
+        Self { bytes: vec![0, 0] }
+    }
+
+    fn push_utf16(&mut self, units: &[u16]) -> i32 {
+        let index = i32::try_from(self.bytes.len() / 2).unwrap();
+        for &unit in units {
+            self.bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        self.bytes.extend_from_slice(&0u16.to_le_bytes());
+        index
+    }
+
+    fn push_text(&mut self, text: &str) -> i32 {
+        let units: Vec<u16> = text.encode_utf16().collect();
+        self.push_utf16(&units)
+    }
+
+    fn push_var_path(&mut self, var: u16, suffix: &str) -> i32 {
+        let mut units = vec![3u16, encode_short(var)];
+        units.extend(suffix.encode_utf16());
+        self.push_utf16(&units)
+    }
+}
+
+fn encode_entry(which: i32, parms: [i32; 6]) -> [u8; 28] {
+    let mut buf = [0u8; 28];
+    buf[0..4].copy_from_slice(&which.to_le_bytes());
+    for (index, parm) in parms.iter().enumerate() {
+        let start = 4 + index * 4;
+        buf[start..start + 4].copy_from_slice(&parm.to_le_bytes());
+    }
+    buf
+}
+
+fn append_uncompressed_chunk(datablock: &mut Vec<u8>, payload: &[u8]) -> i32 {
+    let offset = i32::try_from(datablock.len()).unwrap();
+    datablock.extend_from_slice(&u32::try_from(payload.len()).unwrap().to_le_bytes());
+    datablock.extend_from_slice(payload);
+    offset
+}
+
+fn append_lzma_chunk(datablock: &mut Vec<u8>, payload: &[u8]) -> i32 {
+    let offset = i32::try_from(datablock.len()).unwrap();
+    if let Some(compressed) = compress_lzma_chunk(payload).unwrap() {
+        let raw_len = COMPRESSED_CHUNK_FLAG | u32::try_from(compressed.len()).unwrap();
+        datablock.extend_from_slice(&raw_len.to_le_bytes());
+        datablock.extend_from_slice(&compressed);
+    } else {
+        datablock.extend_from_slice(&u32::try_from(payload.len()).unwrap().to_le_bytes());
+        datablock.extend_from_slice(payload);
+    }
+    offset
+}
+
+fn assemble_nsis3_exe(entries: &[[u8; 28]], strings: &StringTable, datablock: &[u8], flags: u32, compress_header: bool) -> Vec<u8> {
+    let ent_off = 68usize;
+    let str_off = ent_off + entries.len() * ENTRY_SIZE_NSIS;
+    let header_len = str_off + strings.bytes.len();
+
+    let mut common_header = vec![0u8; header_len];
+    common_header[4 + 2 * 8..8 + 2 * 8].copy_from_slice(&u32::try_from(ent_off).unwrap().to_le_bytes());
+    common_header[8 + 2 * 8..12 + 2 * 8].copy_from_slice(&u32::try_from(entries.len()).unwrap().to_le_bytes());
+    common_header[4 + 3 * 8..8 + 3 * 8].copy_from_slice(&u32::try_from(str_off).unwrap().to_le_bytes());
+    for (index, entry) in entries.iter().enumerate() {
+        let start = ent_off + index * ENTRY_SIZE_NSIS;
+        common_header[start..start + ENTRY_SIZE_NSIS].copy_from_slice(entry);
+    }
+    common_header[str_off..].copy_from_slice(&strings.bytes);
+
+    let mut header_chunk = Vec::new();
+    if compress_header && let Some(compressed) = compress_lzma_chunk(&common_header).unwrap() {
+        let raw_len = COMPRESSED_CHUNK_FLAG | u32::try_from(compressed.len()).unwrap();
+        header_chunk.extend_from_slice(&raw_len.to_le_bytes());
+        header_chunk.extend_from_slice(&compressed);
+    } else {
+        header_chunk.extend_from_slice(&u32::try_from(common_header.len()).unwrap().to_le_bytes());
+        header_chunk.extend_from_slice(&common_header);
+    }
+
+    let has_crc = (flags & FH_FLAGS_NO_CRC) == 0;
+    let crc_len = if has_crc { 4 } else { 0 };
+    let archive_len = usize::try_from(FIRST_HEADER_SIZE_NSIS).unwrap() + header_chunk.len() + datablock.len() + crc_len;
+
+    // 1024-byte stub with non-zero bytes after offset 512 to exercise CRC coverage over stub tail.
+    let mut exe = vec![0u8; 1024];
+    exe[0..2].copy_from_slice(b"MZ");
+    for (index, byte) in exe[512..].iter_mut().enumerate() {
+        *byte = u8::try_from(index & 0xff).unwrap();
+    }
+
+    exe.extend_from_slice(&flags.to_le_bytes());
+    exe.extend_from_slice(FIRST_HEADER_MAGIC);
+    exe.extend_from_slice(&u32::try_from(header_len).unwrap().to_le_bytes());
+    exe.extend_from_slice(&u32::try_from(archive_len).unwrap().to_le_bytes());
+    exe.extend_from_slice(&header_chunk);
+    exe.extend_from_slice(datablock);
+
+    if has_crc {
+        let mut hasher = Crc32Hasher::new();
+        hasher.update(&exe[usize::try_from(CRC_START_OFFSET).unwrap()..]);
+        exe.extend_from_slice(&hasher.finalize().to_le_bytes());
+    }
+    exe
+}
+
+fn verify_nsis_crc(exe_path: &Path) {
+    let bytes = fs::read(exe_path).unwrap();
+    let mut file = File::open(exe_path).unwrap();
+    let first = find_first_header(&mut file, bytes.len() as u64).unwrap();
+    let archive_end = usize::try_from(first.offset + u64::from(first.archive_len)).unwrap();
+    let stored_crc = u32::from_le_bytes(bytes[archive_end - 4..archive_end].try_into().unwrap());
+    let mut hasher = Crc32Hasher::new();
+    hasher.update(&bytes[usize::try_from(CRC_START_OFFSET).unwrap()..archive_end - 4]);
+    assert_eq!(hasher.finalize(), stored_crc, "NSIS CRC32 mismatch in {}", exe_path.display());
+}
+
+fn read_datablock_chunk(exe_path: &Path, datablock_offset: u64, rel_offset: u64) -> (bool, Vec<u8>) {
+    let mut file = File::open(exe_path).unwrap();
+    file.seek(SeekFrom::Start(datablock_offset + rel_offset)).unwrap();
+    let mut len_buf = [0u8; 4];
+    file.read_exact(&mut len_buf).unwrap();
+    let raw_len = u32::from_le_bytes(len_buf);
+    let is_compressed = (raw_len & COMPRESSED_CHUNK_FLAG) != 0;
+    let chunk_len = u64::from(raw_len & CHUNK_LEN_MASK);
+    if !is_compressed {
+        let mut data = vec![0u8; usize::try_from(chunk_len).unwrap()];
+        file.read_exact(&mut data).unwrap();
+        return (false, data);
+    }
+    let mut props_buf = [0u8; 5];
+    file.read_exact(&mut props_buf).unwrap();
+    let props = props_buf[0];
+    let dict_size = u32::from_le_bytes([props_buf[1], props_buf[2], props_buf[3], props_buf[4]]);
+    let mut reader = LzmaReader::new_with_props(file.take(chunk_len - 5), u64::MAX, props, dict_size, None).unwrap();
+    let mut data = Vec::new();
+    reader.read_to_end(&mut data).unwrap();
+    (true, data)
+}
+
+fn pseudo_random_bytes(len: usize) -> Vec<u8> {
+    let mut state = 0x1234_5678_9abc_def0u64;
+    let mut out = Vec::with_capacity(len);
+    for _ in 0..len {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        out.push((state >> 56) as u8);
+    }
+    out
+}
+
+#[test]
+fn repacks_uncompressed_nsis_exe_preserving_all_chunks_opcodes_and_crc() {
+    let temp = testkit::TempDir::new();
+    let mut strings = StringTable::new();
+    let mut entries: Vec<[u8; 28]> = Vec::new();
+    let mut datablock = Vec::new();
+
+    // 1. Orphan ReserveFile chunk (unreferenced by any entry, already compressed as stock makensis writes it).
+    let reserve_payload = b"[Settings]\r\nNumFields=12\r\n".repeat(10);
+    let _reserve_off = append_lzma_chunk(&mut datablock, &reserve_payload);
+
+    // 2. `$PLUGINSDIR` DLL (already compressed).
+    let plugin_payload = b"MZ-plugin-dll-content".repeat(80);
+    let plugin_off = append_lzma_chunk(&mut datablock, &plugin_payload);
+    let plugin_name = strings.push_var_path(26, "\\UAC.dll");
+    entries.push(encode_entry(EW_EXTRACTFILE, [0, plugin_name, plugin_off, 0, 0, 0]));
+
+    // 3. Product files wrapped in SetCompress off: compressible, duplicate, empty, large (>64 KiB), incompressible.
+    let dir_root = strings.push_var_path(21, "");
+    entries.push(encode_entry(11, [dir_root, 1, 0, 0, 0, 0]));
+
+    let text_payload = b"IntelliJ platform distribution content line.\n".repeat(500);
+    let text_off = append_uncompressed_chunk(&mut datablock, &text_payload);
+    let hello_name = strings.push_text("hello.txt");
+    let dup_name = strings.push_text("dup.txt");
+    entries.push(encode_entry(EW_EXTRACTFILE, [0, hello_name, text_off, 0, 0, 0]));
+    // Deduplicated second file referencing the exact same datablock offset.
+    entries.push(encode_entry(EW_EXTRACTFILE, [0, dup_name, text_off, 0, 0, 0]));
+
+    let empty_off = append_uncompressed_chunk(&mut datablock, b"");
+    let empty_name = strings.push_text("empty.bin");
+    entries.push(encode_entry(EW_EXTRACTFILE, [0, empty_name, empty_off, 0, 0, 0]));
+
+    let large_payload: Vec<u8> = (0..180_000usize)
+        .map(|i| u8::try_from((i / 7 + (i % 13)) & 0xff).unwrap())
+        .collect();
+    let large_off = append_uncompressed_chunk(&mut datablock, &large_payload);
+    let large_name = strings.push_text("large.dat");
+    entries.push(encode_entry(EW_EXTRACTFILE, [0, large_name, large_off, 0, 0, 0]));
+
+    let random_payload = pseudo_random_bytes(4096);
+    let random_off = append_uncompressed_chunk(&mut datablock, &random_payload);
+    let random_name = strings.push_text("random.bin");
+    entries.push(encode_entry(EW_EXTRACTFILE, [0, random_name, random_off, 0, 0, 0]));
+
+    // 4. EW_WRITEREG: REG_SZ (not a datablock ref) + REG_BINARY (datablock ref!).
+    let reg_str_val = strings.push_text("not-an-offset");
+    entries.push(encode_entry(EW_WRITEREG, [0, 0, 0, reg_str_val, 1, 1]));
+
+    let reg_bin_payload = b"\xde\xad\xbe\xef\xca\xfe\xba\xbe".repeat(40);
+    let reg_bin_off = append_uncompressed_chunk(&mut datablock, &reg_bin_payload);
+    entries.push(encode_entry(EW_WRITEREG, [0, 0, 0, reg_bin_off, REG_BINARY, REG_BINARY]));
+
+    // 5. EW_WRITEUNINSTALLER with `!uninstfinalize` (`icon_size == 0`, single signed chunk).
+    let signed_uninst = b"MZ-SIGNED-UNINSTALLER-AUTHENTICODE-BLOB".repeat(120);
+    let uninst_off = append_lzma_chunk(&mut datablock, &signed_uninst);
+    let uninst_name = strings.push_text("Uninstall.exe");
+    entries.push(encode_entry(EW_WRITEUNINSTALLER, [uninst_name, uninst_off, 0, 0, 0, 0]));
+
+    // 6. EW_WRITEUNINSTALLER without `!uninstfinalize` (`icon_size != 0`, followed by adjacent raw uninstaller data chunk).
+    let icon_diff = b"ICON-DIFF-DATA".repeat(50);
+    let icon_off = append_uncompressed_chunk(&mut datablock, &icon_diff);
+    let uninst_tail = b"\x01\x00\x00\x00\xef\xbe\xad\xdeNullsoftInst-tail-payload".repeat(20);
+    let _tail_off = append_uncompressed_chunk(&mut datablock, &uninst_tail);
+    entries.push(encode_entry(EW_WRITEUNINSTALLER, [uninst_name, icon_off, 512, 0, 0, 0]));
+
+    let input_exe = temp.path().join("input.exe");
+    let output_exe = temp.path().join("output.exe");
+    fs::write(&input_exe, assemble_nsis3_exe(&entries, &strings, &datablock, 0, true)).unwrap();
+
+    let stats = repack_nsis_lzma(&input_exe, &output_exe).unwrap();
+    assert_eq!(stats.total_chunks, 10);
+    // Compressed newly: text, large, reg_bin, icon_diff (4 chunks; reserve/plugin/signed_uninst were already compressed;
+    // empty is 0 bytes; random is incompressible; uninst_tail is kept verbatim).
+    assert_eq!(stats.compressed_chunks, 4);
+    assert!(
+        stats.output_bytes < stats.input_bytes / 2,
+        "expected strong compression: {} -> {}",
+        stats.input_bytes,
+        stats.output_bytes
+    );
+
+    verify_nsis_crc(&output_exe);
+
+    // Build matching `.win.zip` and verify full equivalence through `check_nsis_zip`.
+    let export_dir = temp.path().join("export");
+    let layout_path = temp.path().join("local-layout.json");
+    let zip_files: &[(&str, &[u8])] = &[
+        ("hello.txt", &text_payload),
+        ("dup.txt", &text_payload),
+        ("empty.bin", b""),
+        ("large.dat", &large_payload),
+        ("random.bin", &random_payload),
+    ];
+    let mut layout_files = Vec::new();
+    for &(rel, content) in zip_files {
+        let dest = export_dir.join(rel);
+        fs::create_dir_all(dest.parent().unwrap()).unwrap();
+        fs::write(&dest, content).unwrap();
+        layout_files.push(runfile(rel, false, None));
+    }
+    fs::write(
+        &layout_path,
+        serde_json::to_string(&LocalLayout {
+            version: 1,
+            files: layout_files,
+            metadata: Vec::new(),
+        })
+        .unwrap(),
+    )
+    .unwrap();
+    let zip_path = temp.path().join("app.win.zip");
+    write_zip_archive(&ZipArchiveOptions {
+        export: &export_dir,
+        layout: &layout_path,
+        root: "",
+        mtime: PINNED_MTIME,
+        without_runtime: None,
+        excluded_runtime_paths: &[],
+        compression_level: 6,
+        out: &zip_path,
+    })
+    .unwrap();
+    assert_eq!(check_nsis_zip(&output_exe, &zip_path).unwrap(), 5);
+
+    // Verify EW_WRITEREG(REG_BINARY), EW_WRITEUNINSTALLER(icon_size=0), and EW_WRITEUNINSTALLER(icon_size!=0) + adjacent tail.
+    let mut out_file = File::open(&output_exe).unwrap();
+    let out_len = out_file.metadata().unwrap().len();
+    let first = find_first_header(&mut out_file, out_len).unwrap();
+    let parsed = decompress_common_header(&mut out_file, &first, out_len).unwrap();
+    assert_eq!(parsed.compression, NsisCompression::Lzma);
+    let (ent_off, ent_num) = read_block_header(&parsed.header_raw, 2);
+    assert_eq!(ent_num, entries.len());
+
+    let mut checked_reg = false;
+    let mut checked_signed_uninst = false;
+    let mut checked_legacy_uninst = false;
+    for index in 0..ent_num {
+        let base = ent_off + index * ENTRY_SIZE_NSIS;
+        let which = read_i32(&parsed.header_raw, base);
+        if which == EW_WRITEREG && read_i32(&parsed.header_raw, base + 20) == REG_BINARY {
+            let new_off = u64::from(read_u32(&parsed.header_raw, base + 16));
+            let (comp, data) = read_datablock_chunk(&output_exe, parsed.datablock_offset, new_off);
+            assert!(comp);
+            assert_eq!(data, reg_bin_payload);
+            checked_reg = true;
+        } else if which == EW_WRITEUNINSTALLER {
+            let new_off = u64::from(read_u32(&parsed.header_raw, base + 8));
+            let icon_size = read_i32(&parsed.header_raw, base + 12);
+            let (comp, data) = read_datablock_chunk(&output_exe, parsed.datablock_offset, new_off);
+            assert!(comp);
+            if icon_size == 0 {
+                assert_eq!(data, signed_uninst);
+                checked_signed_uninst = true;
+            } else {
+                assert_eq!(data, icon_diff);
+                // Read raw chunk header length to advance to the immediately following adjacent chunk.
+                out_file.seek(SeekFrom::Start(parsed.datablock_offset + new_off)).unwrap();
+                let mut len_buf = [0u8; 4];
+                out_file.read_exact(&mut len_buf).unwrap();
+                let first_chunk_len = u64::from(u32::from_le_bytes(len_buf) & CHUNK_LEN_MASK);
+                let tail_off = new_off + 4 + first_chunk_len;
+                let (tail_comp, tail_data) = read_datablock_chunk(&output_exe, parsed.datablock_offset, tail_off);
+                assert!(!tail_comp, "adjacent uninstaller data chunk must remain verbatim");
+                assert_eq!(tail_data, uninst_tail);
+                checked_legacy_uninst = true;
+            }
+        }
+    }
+    assert!(checked_reg && checked_signed_uninst && checked_legacy_uninst);
+
+    // Verify simulated Authenticode tail appended AFTER repacking still parses cleanly.
+    let signed_copy = temp.path().join("signed.exe");
+    let mut signed_bytes = fs::read(&output_exe).unwrap();
+    signed_bytes.resize(signed_bytes.len() + 8192, 0xaa);
+    fs::write(&signed_copy, signed_bytes).unwrap();
+    assert_eq!(check_nsis_zip(&signed_copy, &zip_path).unwrap(), 5);
+}
+
+#[test]
+fn repacks_no_crc_installer_without_crc_trailer() {
+    let temp = testkit::TempDir::new();
+    let mut strings = StringTable::new();
+    let mut datablock = Vec::new();
+    let dir_root = strings.push_var_path(21, "");
+    let payload = b"No-CRC installer payload\n".repeat(100);
+    let offset = append_uncompressed_chunk(&mut datablock, &payload);
+    let name = strings.push_text("data.txt");
+    let entries = vec![
+        encode_entry(11, [dir_root, 1, 0, 0, 0, 0]),
+        encode_entry(EW_EXTRACTFILE, [0, name, offset, 0, 0, 0]),
+    ];
+
+    let input_exe = temp.path().join("nocrc.exe");
+    let output_exe = temp.path().join("nocrc.repacked.exe");
+    fs::write(
+        &input_exe,
+        assemble_nsis3_exe(&entries, &strings, &datablock, FH_FLAGS_NO_CRC, false),
+    )
+    .unwrap();
+
+    let stats = repack_nsis_lzma(&input_exe, &output_exe).unwrap();
+    assert_eq!(stats.compressed_chunks, 1);
+
+    let archive = NsisArchive::open(&output_exe).unwrap();
+    assert_eq!(archive.files().len(), 1);
+    let mut handle = File::open(&output_exe).unwrap();
+    let mut reader = archive
+        .open_entry_reader(&mut handle, &archive.files()[0], payload.len() as u64)
+        .unwrap();
+    let mut actual = Vec::new();
+    reader.read_to_end(&mut actual).unwrap();
+    assert_eq!(actual, payload);
+}
+
+#[test]
+fn repacks_real_makensis_lzma_fixture_and_preserves_valid_crc() {
+    let temp = testkit::TempDir::new();
+    let fixture = testkit::testdata_dir().join("sample_nsis_lzma.exe");
+    let repacked = temp.path().join("sample_repacked.exe");
+
+    let stats = repack_nsis_lzma(&fixture, &repacked).unwrap();
+    assert_eq!(stats.compressed_chunks, 0, "fixture chunks are already compressed or empty");
+    verify_nsis_crc(&repacked);
+
+    let original = NsisArchive::open(&fixture).unwrap();
+    let after = NsisArchive::open(&repacked).unwrap();
+    assert_eq!(original.files().len(), after.files().len());
+
+    let mut orig_file = File::open(&fixture).unwrap();
+    let mut after_file = File::open(&repacked).unwrap();
+    for (orig_entry, after_entry) in original.files().iter().zip(after.files()) {
+        assert_eq!(orig_entry.path, after_entry.path);
+        let mut orig_bytes = Vec::new();
+        original
+            .open_entry_reader(&mut orig_file, orig_entry, 4096)
+            .unwrap()
+            .read_to_end(&mut orig_bytes)
+            .unwrap();
+        let mut after_bytes = Vec::new();
+        after
+            .open_entry_reader(&mut after_file, after_entry, 4096)
+            .unwrap()
+            .read_to_end(&mut after_bytes)
+            .unwrap();
+        assert_eq!(orig_bytes, after_bytes, "mismatch for {}", orig_entry.path);
+    }
+}
+
+#[test]
+fn rejects_nsisbi_zlib_trailing_data_unknown_opcode_and_invalid_offset() {
+    let temp = testkit::TempDir::new();
+    let output = temp.path().join("out.exe");
+
+    // 1. NSISBI rejected.
+    let nsisbi_exe = temp.path().join("nsisbi.exe");
+    write_synthetic_nsis_exe(&nsisbi_exe, &[("a.txt", b"hello")], NsisCompression::Uncompressed, true, 0);
+    let err = repack_nsis_lzma(&nsisbi_exe, &output).unwrap_err();
+    assert!(err.to_string().contains("NSISBI"), "unexpected error: {err:#}");
+
+    // 2. Zlib rejected.
+    let zlib_exe = temp.path().join("zlib.exe");
+    write_synthetic_nsis_exe(&zlib_exe, &[("a.txt", b"hello")], NsisCompression::Zlib, false, 0);
+    let err = repack_nsis_lzma(&zlib_exe, &output).unwrap_err();
+    assert!(err.to_string().contains("zlib"), "unexpected error: {err:#}");
+
+    // 3. Trailing Authenticode signature rejected.
+    let signed_exe = temp.path().join("signed.exe");
+    write_synthetic_nsis_exe(&signed_exe, &[("a.txt", b"hello")], NsisCompression::Uncompressed, false, 1024);
+    let err = repack_nsis_lzma(&signed_exe, &output).unwrap_err();
+    assert!(err.to_string().contains("trailing"), "unexpected error: {err:#}");
+
+    // 4. Unknown opcode rejected.
+    let strings = StringTable::new();
+    let bad_op_exe = temp.path().join("bad-op.exe");
+    fs::write(
+        &bad_op_exe,
+        assemble_nsis3_exe(&[encode_entry(999, [0; 6])], &strings, &[], 0, false),
+    )
+    .unwrap();
+    let err = repack_nsis_lzma(&bad_op_exe, &output).unwrap_err();
+    assert!(
+        format!("{err:#}").contains("unsupported NSIS bytecode opcode 999"),
+        "unexpected error: {err:#}"
+    );
+
+    // 5. Invalid datablock offset rejected.
+    let mut strings_bad_off = StringTable::new();
+    let fname = strings_bad_off.push_text("broken.txt");
+    let bad_off_exe = temp.path().join("bad-off.exe");
+    fs::write(
+        &bad_off_exe,
+        assemble_nsis3_exe(
+            &[encode_entry(EW_EXTRACTFILE, [0, fname, 12345, 0, 0, 0])],
+            &strings_bad_off,
+            &[],
+            0,
+            false,
+        ),
+    )
+    .unwrap();
+    let err = repack_nsis_lzma(&bad_off_exe, &output).unwrap_err();
+    assert!(
+        format!("{err:#}").contains("unknown datablock offset 12345"),
+        "unexpected error: {err:#}"
+    );
+}
+
+#[test]
+fn repacks_placeholders_with_compressible_and_incompressible_external_files() {
+    let temp = testkit::TempDir::new();
+    let compressible = b"Repeated IDE plugin bytecode.\n".repeat(400);
+    let incompressible = pseudo_random_bytes(4096);
+
+    let comp_path = temp.path().join("comp.jar");
+    let rand_path = temp.path().join("rand.bin");
+    fs::write(&comp_path, &compressible).unwrap();
+    fs::write(&rand_path, &incompressible).unwrap();
+
+    let ph0 = encode_placeholder(0);
+    let ph1 = encode_placeholder(1);
+    let input_exe = temp.path().join("placeholders.exe");
+    write_synthetic_nsis_exe(
+        &input_exe,
+        &[("lib/comp.jar", &ph0), ("lib/rand.bin", &ph1), ("empty.txt", b"")],
+        NsisCompression::Uncompressed,
+        false,
+        0,
+    );
+
+    let output_exe = temp.path().join("repacked.exe");
+    let stats = repack_nsis_lzma_with_replacements(&input_exe, &output_exe, &[comp_path.clone(), rand_path.clone()]).unwrap();
+    assert!(stats.compressed_chunks >= 1);
+    verify_nsis_crc(&output_exe);
+
+    let archive = NsisArchive::open(&output_exe).unwrap();
+    let mut handle = File::open(&output_exe).unwrap();
+    for (rel, expected) in [
+        ("empty.txt", [].as_slice()),
+        ("lib/comp.jar", compressible.as_slice()),
+        ("lib/rand.bin", incompressible.as_slice()),
+    ] {
+        let entry = archive.files().iter().find(|item| item.path == rel).unwrap();
+        let mut actual = Vec::new();
+        archive
+            .open_entry_reader(&mut handle, entry, expected.len() as u64)
+            .unwrap()
+            .read_to_end(&mut actual)
+            .unwrap();
+        assert_eq!(actual, expected, "mismatch for {rel}");
+    }
+
+    let extra_path = temp.path().join("extra.bin");
+    fs::write(&extra_path, b"unused").unwrap();
+    let err = repack_nsis_lzma_with_replacements(&input_exe, &output_exe, &[comp_path, rand_path, extra_path]).unwrap_err();
+    assert!(format!("{err:#}").contains("NSIS placeholder 2"), "unexpected error: {err:#}");
+}

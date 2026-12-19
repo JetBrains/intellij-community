@@ -575,6 +575,7 @@ dependencies = [
  "appinfo",
  "codesign",
  "component",
+ "crc32fast",
  "distpath",
  "flate2",
  "fscopy",

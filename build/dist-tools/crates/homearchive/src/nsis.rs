@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::env;
 use std::fmt::Write as _;
 use std::fs::{self, File};
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -25,6 +26,7 @@ use crate::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_h
 use crate::installer::read_build_number;
 use crate::join_slash;
 use crate::nsis_reader::{NsisArchive, NsisFileEntry};
+use crate::nsis_repack::{encode_placeholder, repack_nsis_lzma_with_replacements};
 use crate::zip_archive::{ZipEntryLocation, list_zip_entries, zip_entry_matches_reader};
 
 const MAX_PATH: usize = 260;
@@ -160,7 +162,21 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
         fs::write(&idea_nsi_path, patched).with_context(|| format!("cannot write {}", idea_nsi_path.display()))?;
     }
 
-    let (installer_nsh, uninstaller_nsh) = generate_nsis_file_lists(&files);
+    let abs_nsis_dir = std::path::absolute(options.nsis_dir).with_context(|| options.nsis_dir.display().to_string())?;
+    // NSISBI stores per-chunk compressed CRC32 in bytecode entries; keep stock makensis compression for NSISBI,
+    // and use placeholder staging + parallel Rust LZMA repacking for standard NSIS 3 installers.
+    let parallel_repack = !is_nsisbi_dir(&abs_nsis_dir);
+
+    let (installer_nsh, uninstaller_nsh, replacements) = if parallel_repack {
+        let placeholders_dir = work.path.join("placeholders");
+        fs::create_dir_all(&placeholders_dir)?;
+        let (installer_nsh, replacements) = stage_placeholder_installer_list(&files, &placeholders_dir)?;
+        let (_, uninstaller_nsh) = generate_nsis_file_lists(&files);
+        (installer_nsh, uninstaller_nsh, replacements)
+    } else {
+        let (installer_nsh, uninstaller_nsh) = generate_nsis_file_lists(&files);
+        (installer_nsh, uninstaller_nsh, Vec::new())
+    };
     fs::write(nsi_conf_dir.join("idea_win.nsh"), installer_nsh)?;
     fs::write(nsi_conf_dir.join("un_idea_win.nsh"), uninstaller_nsh)?;
 
@@ -206,7 +222,7 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
         (Some(uninstaller_copy), None) => format_uninstaller_copy_cmd(uninstaller_copy, cfg!(windows)),
     };
 
-    let config_nsi = render_config_nsi(&ConfigNsiParams {
+    let mut config_nsi = render_config_nsi(&ConfigNsiParams {
         arch: options.arch,
         images_dir: &images_dir,
         app: &app,
@@ -221,6 +237,11 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
         system_selector: &system_selector,
         uninstaller_sign_cmd: &uninstaller_sign_cmd,
     });
+    if parallel_repack {
+        // Every staged placeholder is 24 bytes; `SetDatablockOptimize on` (the default) linearly compares every
+        // equal-sized chunk in `makensis`, turning thousands of placeholders into O(N^2) work.
+        config_nsi.push_str("SetDatablockOptimize off\n");
+    }
     fs::write(nsi_conf_dir.join("config.nsi"), config_nsi)?;
 
     let custom_mtime = UNIX_EPOCH + Duration::from_secs(options.mtime);
@@ -235,7 +256,6 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
             .with_context(|| format!("cannot set mtime on {}", destination.display()))?;
     }
 
-    let abs_nsis_dir = std::path::absolute(options.nsis_dir).with_context(|| options.nsis_dir.display().to_string())?;
     let makensis = resolve_makensis_binary(&abs_nsis_dir, &work.path)?;
     let out_stem = "installer";
     let mut command = Command::new(&makensis);
@@ -278,6 +298,15 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
         bail!("Windows uninstaller is missing: {}", uninstaller_copy.display());
     }
 
+    let final_unsigned_exe = if parallel_repack {
+        let repacked_exe = out_dir.join(format!("{out_stem}.repacked.exe"));
+        repack_nsis_lzma_with_replacements(&built_exe, &repacked_exe, &replacements)
+            .with_context(|| format!("cannot parallel-compress NSIS installer {}", built_exe.display()))?;
+        repacked_exe
+    } else {
+        built_exe
+    };
+
     if let Some(parent) = options.out.parent()
         && !parent.as_os_str().is_empty()
     {
@@ -291,7 +320,7 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
             options: client_options,
             credentials: Some(credentials),
             work_dir: &sign_dir,
-            file: &built_exe,
+            file: &final_unsigned_exe,
         })?;
         copy_replace(&signed_exe, options.out)?;
         if let Some(list_path) = signing.signed_files_out {
@@ -301,7 +330,7 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
             write_single_signed_name(list_path, uninstaller_path)?;
         }
     } else {
-        copy_replace(&built_exe, options.out)?;
+        copy_replace(&final_unsigned_exe, options.out)?;
     }
     Ok(())
 }
@@ -395,13 +424,84 @@ pub fn check_nsis_zip(exe: &Path, zip: &Path) -> Result<usize> {
     Ok(zip_entries.len())
 }
 
-/// Generates `(idea_win.nsh, un_idea_win.nsh)` matching `NsisFileListGenerator.kt`.
-pub(crate) fn generate_nsis_file_lists(files: &[(String, PathBuf)]) -> (String, String) {
-    let mut directory_to_files: BTreeMap<String, Vec<(String, PathBuf)>> = BTreeMap::new();
-    let mut relative_paths: Vec<String> = Vec::with_capacity(files.len());
+/// Generates `idea_win.nsh` referencing 24-byte placeholder files so 32-bit `makensis` stays far below its
+/// 2 GiB datablock limit and finishes in under a second while preserving exact file names, timestamps, and section size.
+fn stage_placeholder_installer_list(files: &[(String, PathBuf)], placeholders_dir: &Path) -> Result<(String, Vec<PathBuf>)> {
+    let directory_to_files = group_files_by_directory(files);
 
+    let mut replacements: Vec<PathBuf> = Vec::with_capacity(files.len());
+    let mut staged_entries: Vec<(usize, PathBuf, Option<SystemTime>)> = Vec::with_capacity(files.len());
+    let mut extra_size_kb = 0u64;
+
+    let mut body = String::new();
+    for (dir, dir_files) in &directory_to_files {
+        if dir_files.is_empty() {
+            continue;
+        }
+        body.push('\n');
+        let file_names: Vec<&str> = dir_files.iter().map(|(name, _)| name.as_str()).collect();
+        let mut dir_specs: Vec<(String, PathBuf, Option<PathBuf>)> = Vec::with_capacity(dir_files.len());
+        for (file_name, abs_path) in dir_files {
+            let meta = fs::metadata(abs_path).with_context(|| format!("cannot stat {}", abs_path.display()))?;
+            let real_size = meta.len();
+            if real_size == 0 {
+                dir_specs.push((file_name.clone(), abs_path.clone(), None));
+            } else {
+                let replacement_index = replacements.len();
+                replacements.push(abs_path.clone());
+                extra_size_kb = extra_size_kb.saturating_add(real_size.div_ceil(1024).saturating_sub(1));
+                // On Unix, `makensis` enumerates and stats every entry in the parent directory for each `File` command
+                // (emulating case-insensitive `FindFirstFile`), so keep placeholder directories tiny to avoid O(K^2) stat storms.
+                let bucket = replacement_index / 8;
+                let placeholder_path = placeholders_dir.join(format!("b{bucket}")).join(format!("p{replacement_index}"));
+                staged_entries.push((replacement_index, placeholder_path.clone(), meta.modified().ok()));
+                dir_specs.push((file_name.clone(), abs_path.clone(), Some(placeholder_path)));
+            }
+        }
+        write_with_long_path_support(&mut body, Some(dir.as_str()), &file_names, |out| {
+            let escaped = escape_win_path(dir);
+            if dir.is_empty() {
+                out.push_str("SetOutPath \"$INSTDIR\"\n");
+            } else {
+                let _ = writeln!(out, "SetOutPath \"$INSTDIR\\{escaped}\"");
+            }
+            for (file_name, abs_path, placeholder_path) in &dir_specs {
+                if let Some(placeholder) = placeholder_path {
+                    let oname = escape_nsis_oname(file_name);
+                    let _ = writeln!(out, "File \"/oname={oname}\" \"{}\"", placeholder.display());
+                } else {
+                    let _ = writeln!(out, "File \"{}\"", abs_path.display());
+                }
+            }
+        });
+    }
+
+    let num_buckets = staged_entries.len().div_ceil(8);
+    for bucket in 0..num_buckets {
+        fs::create_dir_all(placeholders_dir.join(format!("b{bucket}")))?;
+    }
+    staged_entries.par_iter().try_for_each(|(index, path, mtime)| -> Result<()> {
+        let mut file = File::create(path).with_context(|| format!("cannot create placeholder {}", path.display()))?;
+        file.write_all(&encode_placeholder(*index))?;
+        if let Some(modified) = mtime {
+            let _ = file.set_modified(*modified);
+        }
+        Ok(())
+    })?;
+
+    let mut installer = String::with_capacity(body.len() + 64);
+    installer.push_str("SetCompress off\n");
+    if extra_size_kb > 0 {
+        let _ = writeln!(installer, "AddSize {extra_size_kb}");
+    }
+    installer.push_str(&body);
+    installer.push_str("\nSetCompress auto\n");
+    Ok((installer, replacements))
+}
+
+fn group_files_by_directory(files: &[(String, PathBuf)]) -> BTreeMap<String, Vec<(String, PathBuf)>> {
+    let mut directory_to_files: BTreeMap<String, Vec<(String, PathBuf)>> = BTreeMap::new();
     for (relative_path, abs_path) in files {
-        relative_paths.push(relative_path.clone());
         let (dir, file_name) = match relative_path.rsplit_once('/') {
             Some((dir, name)) => (dir.to_owned(), name.to_owned()),
             None => (String::new(), relative_path.clone()),
@@ -412,10 +512,16 @@ pub(crate) fn generate_nsis_file_lists(files: &[(String, PathBuf)]) -> (String, 
             .push((file_name, abs_path.clone()));
         register_parent_directories(&dir, &mut directory_to_files);
     }
-
     for list in directory_to_files.values_mut() {
         list.sort_by(|first, second| first.0.cmp(&second.0));
     }
+    directory_to_files
+}
+
+/// Generates `(idea_win.nsh, un_idea_win.nsh)` matching `NsisFileListGenerator.kt`.
+pub(crate) fn generate_nsis_file_lists(files: &[(String, PathBuf)]) -> (String, String) {
+    let directory_to_files = group_files_by_directory(files);
+    let mut relative_paths: Vec<String> = files.iter().map(|(path, _)| path.clone()).collect();
     relative_paths.sort();
 
     let mut installer = String::new();
@@ -477,6 +583,10 @@ fn register_parent_directories(dir: &str, directory_to_files: &mut BTreeMap<Stri
 
 fn escape_win_path(path: &str) -> String {
     path.replace('/', "\\").replace('$', "$$")
+}
+
+fn escape_nsis_oname(file_name: &str) -> String {
+    file_name.replace('$', "$$").replace('"', "$\\\"")
 }
 
 fn write_with_long_path_support(out: &mut String, relative_path: Option<&str>, files: &[&str], write_body: impl FnOnce(&mut String)) {
@@ -661,6 +771,10 @@ fn stage_images(images: &[PathBuf], images_dir: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn is_nsisbi_dir(nsis_dir: &Path) -> bool {
+    nsis_dir.join("Stubs").join("lzma-amd64-unicode").is_file()
 }
 
 fn resolve_makensis_binary(nsis_dir: &Path, work_dir: &Path) -> Result<PathBuf> {

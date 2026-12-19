@@ -16,20 +16,20 @@ use flate2::read::DeflateDecoder;
 use lzma_rust2::LzmaReader;
 
 const FIRST_HEADER_ALIGN: usize = 512;
-const FIRST_HEADER_MAGIC: &[u8; 16] = b"\xef\xbe\xad\xdeNullsoftInst";
-const FIRST_HEADER_SIZE_NSIS: u64 = 28;
-const FIRST_HEADER_SIZE_NSISBI: u64 = 36;
+pub(crate) const FIRST_HEADER_MAGIC: &[u8; 16] = b"\xef\xbe\xad\xdeNullsoftInst";
+pub(crate) const FIRST_HEADER_SIZE_NSIS: u64 = 28;
+pub(crate) const FIRST_HEADER_SIZE_NSISBI: u64 = 36;
 const MAX_VALID_FLAGS: u32 = 0x7f;
-const NSISBI_FLAGS_MASK: u32 = 0x70;
-const COMPRESSED_CHUNK_FLAG: u32 = 0x8000_0000;
-const CHUNK_LEN_MASK: u32 = 0x7fff_ffff;
+pub(crate) const NSISBI_FLAGS_MASK: u32 = 0x70;
+pub(crate) const COMPRESSED_CHUNK_FLAG: u32 = 0x8000_0000;
+pub(crate) const CHUNK_LEN_MASK: u32 = 0x7fff_ffff;
 const COMMON_HEADER_MIN_LEN: usize = 68;
 const COMMON_HEADER_MIN_LEN_U32: u32 = 68;
-const ENTRY_SIZE_NSIS: usize = 28;
+pub(crate) const ENTRY_SIZE_NSIS: usize = 28;
 const ENTRY_SIZE_NSISBI_MIN: usize = 32;
 
 const EW_CREATEDIR: i32 = 11;
-const EW_EXTRACTFILE: i32 = 20;
+pub(crate) const EW_EXTRACTFILE: i32 = 20;
 
 const NS_LANG_CODE: u16 = 1;
 const NS_SHELL_CODE: u16 = 2;
@@ -181,21 +181,22 @@ impl NsisArchive {
 }
 
 #[derive(Debug, Clone, Copy)]
-struct FirstHeader {
-    offset: u64,
-    flags: u32,
-    header_len: u32,
-    archive_len: u32,
+pub(crate) struct FirstHeader {
+    pub(crate) offset: u64,
+    pub(crate) flags: u32,
+    pub(crate) header_len: u32,
+    pub(crate) archive_len: u32,
 }
 
-struct ParsedHeader {
-    header_raw: Vec<u8>,
-    datablock_offset: u64,
-    archive_end: u64,
-    compression: NsisCompression,
+pub(crate) struct ParsedHeader {
+    pub(crate) header_raw: Vec<u8>,
+    pub(crate) first_header_size: u64,
+    pub(crate) datablock_offset: u64,
+    pub(crate) archive_end: u64,
+    pub(crate) compression: NsisCompression,
 }
 
-fn find_first_header(file: &mut File, file_len: u64) -> Result<FirstHeader> {
+pub(crate) fn find_first_header(file: &mut File, file_len: u64) -> Result<FirstHeader> {
     let mut offset = 0u64;
     let mut buf = vec![0u8; SCAN_CHUNK_SIZE];
     while offset < file_len {
@@ -233,7 +234,7 @@ fn find_first_header(file: &mut File, file_len: u64) -> Result<FirstHeader> {
     bail!("no 512-byte-aligned NSIS firstheader found");
 }
 
-fn decompress_common_header(file: &mut File, first: &FirstHeader, file_len: u64) -> Result<ParsedHeader> {
+pub(crate) fn decompress_common_header(file: &mut File, first: &FirstHeader, file_len: u64) -> Result<ParsedHeader> {
     let header_len = usize::try_from(first.header_len).context("NSIS header length overflows usize")?;
     if header_len > MAX_HEADER_BYTES {
         bail!("NSIS header length {header_len} exceeds limit {MAX_HEADER_BYTES}");
@@ -300,6 +301,7 @@ fn try_decompress_header_at(
         validate_common_header(&chunk)?;
         return Ok(ParsedHeader {
             header_raw: chunk,
+            first_header_size,
             datablock_offset,
             archive_end,
             compression: NsisCompression::Uncompressed,
@@ -309,6 +311,7 @@ fn try_decompress_header_at(
     if let Ok(header_raw) = try_decompress_lzma_header(&chunk, header_len) {
         return Ok(ParsedHeader {
             header_raw,
+            first_header_size,
             datablock_offset,
             archive_end,
             compression: NsisCompression::Lzma,
@@ -318,6 +321,7 @@ fn try_decompress_header_at(
     if let Ok(header_raw) = try_decompress_zlib_header(&chunk, header_len) {
         return Ok(ParsedHeader {
             header_raw,
+            first_header_size,
             datablock_offset,
             archive_end,
             compression: NsisCompression::Zlib,
@@ -372,7 +376,7 @@ fn validate_common_header(header: &[u8]) -> Result<()> {
     Ok(())
 }
 
-const fn read_block_header(header: &[u8], index: usize) -> (usize, usize) {
+pub(crate) const fn read_block_header(header: &[u8], index: usize) -> (usize, usize) {
     let base = 4 + index * 8;
     let offset = read_u32(header, base) as usize;
     let num = read_u32(header, base + 4) as usize;
@@ -641,11 +645,11 @@ const fn read_u16(bytes: &[u8], offset: usize) -> u16 {
     u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
 }
 
-const fn read_u32(bytes: &[u8], offset: usize) -> u32 {
+pub(crate) const fn read_u32(bytes: &[u8], offset: usize) -> u32 {
     u32::from_le_bytes([bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]])
 }
 
-const fn read_i32(bytes: &[u8], offset: usize) -> i32 {
+pub(crate) const fn read_i32(bytes: &[u8], offset: usize) -> i32 {
     i32::from_le_bytes([bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]])
 }
 

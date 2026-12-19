@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-use std::fs;
+use std::fs::{self, File};
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use appinfo::ApplicationInfo;
@@ -10,8 +11,9 @@ use super::{
     ConfigNsiParams, WindowsArch, amend_version_number, check_build_number, check_nsis_zip, format_uninstaller_copy_cmd,
     format_uninstaller_sign_cmd, generate_nsis_file_lists, render_config_nsi,
 };
-use crate::nsis_reader::NsisCompression;
 use crate::nsis_reader::tests::write_synthetic_nsis_exe;
+use crate::nsis_reader::{NsisArchive, NsisCompression};
+use crate::nsis_repack::encode_placeholder;
 use crate::test_support::runfile;
 use crate::zip_archive::{ZipArchiveOptions, write_zip_archive};
 
@@ -255,16 +257,14 @@ fn build_nsis_installer_invokes_fake_makensis_and_signs_outputs() {
     let temp = testkit::TempDir::new();
     let export = temp.path().join("export");
     let layout = temp.path().join("local-layout.json");
+    let launcher_bytes = b"launcher-payload-".repeat(80);
+    let product_info_bytes = br#"{"dataDirectoryName":"GoLand2027.1","launch":[{"launcherPath":"bin/goland64.exe"}]}"#;
     write_win_export(
         &export,
         &layout,
         &[
-            ("bin/goland64.exe", b"launcher", true),
-            (
-                "product-info.json",
-                br#"{"dataDirectoryName":"GoLand2027.1","launch":[{"launcherPath":"bin/goland64.exe"}]}"#,
-                false,
-            ),
+            ("bin/goland64.exe", &launcher_bytes, true),
+            ("product-info.json", product_info_bytes, false),
         ],
     );
 
@@ -386,10 +386,26 @@ mv -f "$work_dir/signed/Uninstall.exe" "$target"
         "aarch64" => "aarch64",
         other => panic!("unexpected ARCH {other}"),
     };
+    let fake_exe_template = temp.path().join("fake-makensis-output.exe");
+    let ph0 = encode_placeholder(0);
+    let ph1 = encode_placeholder(1);
+    write_synthetic_nsis_exe(
+        &fake_exe_template,
+        &[
+            // Directory "" comes before "bin" in BTreeMap order, so product-info.json is placeholder 0 and bin/goland64.exe is 1.
+            ("product-info.json", &ph0),
+            ("bin/goland64.exe", &ph1),
+        ],
+        NsisCompression::Uncompressed,
+        false,
+        0,
+    );
+
     let fake_makensis = nsis_dir.join("Bin").join(format!("makensis-{os}-{arch}"));
     fs::write(
         &fake_makensis,
-        r#"#!/bin/sh
+        format!(
+            r#"#!/bin/sh
 set -eu
 if env | grep -Eq '^(SERVICE_ACCOUNT_NAME=test-user|SERVICE_ACCOUNT_TOKEN=test-secret)$'; then
   echo "secrets leaked into makensis env" >&2
@@ -400,15 +416,17 @@ out_file=""
 script=""
 for arg in "$@"; do
   case "$arg" in
-    -DOUT_DIR=*) out_dir="${arg#-DOUT_DIR=}" ;;
-    -DOUT_FILE=*) out_file="${arg#-DOUT_FILE=}" ;;
+    -DOUT_DIR=*) out_dir="${{arg#-DOUT_DIR=}}" ;;
+    -DOUT_FILE=*) out_file="${{arg#-DOUT_FILE=}}" ;;
     *.nsi) script="$arg" ;;
   esac
 done
 conf_dir="$(dirname "$script")"
-grep -q '${IMAGES_LOCATION}/' "$script"
+grep -q '${{IMAGES_LOCATION}}/' "$script"
 grep -q '; overridden' "$conf_dir/customInstallActions.nsi"
 grep -q '!define INSTALLER_ARCH 34404' "$conf_dir/config.nsi"
+grep -q '^SetCompress off$' "$conf_dir/idea_win.nsh"
+grep -q '^SetCompress auto$' "$conf_dir/idea_win.nsh"
 [ ! -e "$conf_dir/sign-uninstaller.sh" ]
 [ ! -e "$conf_dir/sign-uninstaller.cmd" ]
 uninst_cmd="$(sed -n 's/^!uninstfinalize "\(.*\)"$/\1/p' "$conf_dir/config.nsi")"
@@ -416,9 +434,10 @@ tmp_uninst="$conf_dir/temp-uninst.exe"
 printf 'UNINST-RAW' > "$tmp_uninst"
 run_cmd="$(printf '%s' "$uninst_cmd" | sed "s|%1|$tmp_uninst|g")"
 sh -c "$run_cmd"
-printf 'EXE-RAW:' > "$out_dir/$out_file.exe"
-cat "$tmp_uninst" >> "$out_dir/$out_file.exe"
+cp -f '{}' "$out_dir/$out_file.exe"
 "#,
+            fake_exe_template.display()
+        ),
     )
     .unwrap();
     fs::set_permissions(&fake_makensis, fs::Permissions::from_mode(0o755)).unwrap();
@@ -465,7 +484,27 @@ cat "$tmp_uninst" >> "$out_dir/$out_file.exe"
     .unwrap();
 
     assert_eq!(fs::read(&out_uninst).unwrap(), b"SIGNED:UNINST-RAW");
-    assert_eq!(fs::read(&out_exe).unwrap(), b"SIGNED:EXE-RAW:SIGNED:UNINST-RAW");
+    let signed_exe_bytes = fs::read(&out_exe).unwrap();
+    let repacked_exe_bytes = signed_exe_bytes.strip_prefix(b"SIGNED:").expect("expected fake signer prefix");
+    let repacked_copy = temp.path().join("repacked-stripped.exe");
+    fs::write(&repacked_copy, repacked_exe_bytes).unwrap();
+    let archive = NsisArchive::open(&repacked_copy).unwrap();
+    let names: Vec<&str> = archive.files().iter().map(|entry| entry.path.as_str()).collect();
+    assert_eq!(names, ["bin/goland64.exe", "product-info.json"]);
+    let mut handle = File::open(&repacked_copy).unwrap();
+    for (expected_path, expected_bytes) in [
+        ("bin/goland64.exe", launcher_bytes.as_slice()),
+        ("product-info.json", product_info_bytes.as_slice()),
+    ] {
+        let entry = archive.files().iter().find(|item| item.path == expected_path).unwrap();
+        let mut actual = Vec::new();
+        archive
+            .open_entry_reader(&mut handle, entry, expected_bytes.len() as u64)
+            .unwrap()
+            .read_to_end(&mut actual)
+            .unwrap();
+        assert_eq!(actual, expected_bytes, "mismatch for {expected_path}");
+    }
     assert_eq!(fs::read_to_string(&exe_signed_list).unwrap(), "goland.exe\n");
     assert_eq!(fs::read_to_string(&uninst_signed_list).unwrap(), "Uninstall-GO-amd64.exe\n");
 }
