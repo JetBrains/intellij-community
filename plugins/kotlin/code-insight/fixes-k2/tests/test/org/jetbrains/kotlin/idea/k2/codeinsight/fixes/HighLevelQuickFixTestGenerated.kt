@@ -17055,6 +17055,30 @@ abstract class HighLevelQuickFixTestGenerated {
         }
 
         @Test
+        @TestMetadata("companionFunQualifiedCompanionBlockMember.kt")
+        fun testCompanionFunQualifiedCompanionBlockMember() {
+            runTest("../../../idea/tests/testData/quickfix/removeUnusedReceiver/companionFunQualifiedCompanionBlockMember.kt")
+        }
+
+        @Test
+        @TestMetadata("companionFunUsesCompanionBlockMember.kt")
+        fun testCompanionFunUsesCompanionBlockMember() {
+            runTest("../../../idea/tests/testData/quickfix/removeUnusedReceiver/companionFunUsesCompanionBlockMember.kt")
+        }
+
+        @Test
+        @TestMetadata("companionFunUsesCompanionBlockProperty.kt")
+        fun testCompanionFunUsesCompanionBlockProperty() {
+            runTest("../../../idea/tests/testData/quickfix/removeUnusedReceiver/companionFunUsesCompanionBlockProperty.kt")
+        }
+
+        @Test
+        @TestMetadata("companionFunUsesCompanionExtension.kt")
+        fun testCompanionFunUsesCompanionExtension() {
+            runTest("../../../idea/tests/testData/quickfix/removeUnusedReceiver/companionFunUsesCompanionExtension.kt")
+        }
+
+        @Test
         @TestMetadata("companionObject.kt")
         fun testCompanionObject() {
             runTest("../../../idea/tests/testData/quickfix/removeUnusedReceiver/companionObject.kt")
@@ -17064,6 +17088,12 @@ abstract class HighLevelQuickFixTestGenerated {
         @TestMetadata("companionProperty.kt")
         fun testCompanionProperty() {
             runTest("../../../idea/tests/testData/quickfix/removeUnusedReceiver/companionProperty.kt")
+        }
+
+        @Test
+        @TestMetadata("companionPropertyUsesCompanionBlockMember.kt")
+        fun testCompanionPropertyUsesCompanionBlockMember() {
+            runTest("../../../idea/tests/testData/quickfix/removeUnusedReceiver/companionPropertyUsesCompanionBlockMember.kt")
         }
 
         @Test

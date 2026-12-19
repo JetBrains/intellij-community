@@ -20,12 +20,14 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaReceiverParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaTypeParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.containingDeclaration
+import org.jetbrains.kotlin.analysis.api.symbols.containingSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.receiverType
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType
 import org.jetbrains.kotlin.analysis.api.types.buildSubstitutor
 import org.jetbrains.kotlin.analysis.api.types.defaultType
+import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.analysis.api.types.isSubtypeOf
 import org.jetbrains.kotlin.analysis.api.types.semanticallyEquals
 import org.jetbrains.kotlin.analysis.api.types.symbol
@@ -40,6 +42,7 @@ import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinMethodDesc
 import org.jetbrains.kotlin.idea.k2.refactoring.getThisReceiverOwner
 import org.jetbrains.kotlin.idea.references.KtSimpleNameReference
 import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtClassLiteralExpression
@@ -63,6 +66,8 @@ import org.jetbrains.kotlin.psi.psiUtil.forEachDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.getChildOfType
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfTypesAndPredicate
 import org.jetbrains.kotlin.psi.psiUtil.getPrevSiblingIgnoringWhitespaceAndComments
+import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelector
+import org.jetbrains.kotlin.psi.psiUtil.isFromCompanionBlock
 import org.jetbrains.kotlin.psi.psiUtil.parents
 import org.jetbrains.kotlin.resolution.KtResolvable
 import org.jetbrains.kotlin.resolution.KtResolvableCall
@@ -171,6 +176,30 @@ object ReceiverParameterChangeSignatureUtils {
     }
 
     /**
+     * Returns whether the [element] is a call without a qualifier from the body of a companion extension to a companion member of its receiver class.
+     * The body of `companion fun Registry.describe()` finds the companion members of `Registry`, as in `defaultName()`, through the receiver.
+     * Such a member is a member of a companion block of the class, or another companion extension of the class.
+     */
+    context(_: KaSession)
+    private fun isUnqualifiedCompanionScopeCall(symbol: KaDeclarationSymbol, element: KtExpression, call: KaSimpleCall<*, *>): Boolean {
+        if (symbol !is KaCallableSymbol || !symbol.isCompanionExtension()) return false
+        if (element !is KtCallExpression && !(element is KtNameReferenceExpression && element.parent !is KtCallExpression)) return false
+        if (element.getQualifiedExpressionForSelector() != null) return false
+        val receiverClass = symbol.receiverType?.expandedSymbol ?: return false
+        val target = call.symbol
+        val ownerClass = when {
+            target.isCompanionExtension() -> target.receiverType?.expandedSymbol
+            (target.psi as? KtCallableDeclaration)?.isFromCompanionBlock == true -> target.containingSymbol
+            else -> null
+        }
+        return ownerClass == receiverClass
+    }
+
+    /** A member of a companion block is also [KaCallableSymbol.isCompanion], so the check uses the `companion` modifier. */
+    private fun KaCallableSymbol.isCompanionExtension(): Boolean =
+        (psi as? KtCallableDeclaration)?.hasModifier(KtTokens.COMPANION_KEYWORD) == true
+
+    /**
      * We use this function to check if the callable symbol has a receiver that might potentially be used as a context receiver of this symbol.
      * This is needed because the analysis API does not expose passed context receivers yet: KT-73709
      */
@@ -207,7 +236,8 @@ object ReceiverParameterChangeSignatureUtils {
                 resolvedCall.dispatchReceiver?.getThisReceiverOwner() == symbol ||
                         resolvedCall.extensionReceiver?.getThisReceiverOwner() == symbol ||
                         resolvedCall.contextArguments.any { it.getThisReceiverOwner() == symbol } ||
-                        (receiverType != null && resolvedCall.hasContextReceiverOfType(receiverType))
+                        (receiverType != null && resolvedCall.hasContextReceiverOfType(receiverType)) ||
+                        isUnqualifiedCompanionScopeCall(symbol, element, resolvedCall)
             }
 
             else -> false
