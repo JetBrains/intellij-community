@@ -56,7 +56,8 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
   /**
    * Receives the tokens of {@link #setText}. An implementation overrides one of the two {@code addToken} methods.
    * The highlighter calls the {@code long} form when the class of the processor overrides it.
-   * Otherwise it calls the deprecated {@code int} form with the legacy view of the datum, see {@link DataStorage#toLegacyData}.
+   * Otherwise it calls the deprecated {@code int} form with the legacy view of the datum, see {@link DataStorage#toLegacyData},
+   * and logs one warning for the class of the processor.
    * The platform processors override both forms, so a processor that wraps one of them can forward either form.
    */
   protected interface TokenProcessor {
@@ -95,8 +96,14 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
     protected Boolean computeValue(@NotNull Class<?> type) {
       try {
         // getMethod also finds an override in an interface default method, which a walk over the superclasses misses.
-        return type.getMethod("addToken", int.class, int.class, int.class, long.class, IElementType.class).getDeclaringClass() !=
-               TokenProcessor.class;
+        boolean addsLongData = type.getMethod("addToken", int.class, int.class, int.class, long.class, IElementType.class)
+                                 .getDeclaringClass() != TokenProcessor.class;
+        if (!addsLongData) {
+          LOG.warn(type.getName() + " overrides only the deprecated int form of TokenProcessor.addToken. " +
+                   "The int datum keeps 16 bits of the lexer state and has no restartable flag, " +
+                   "so an incremental update can restart the lexer where it cannot restart. Override the long form.");
+        }
+        return addsLongData;
       }
       catch (NoSuchMethodException e) {
         throw new AssertionError(e);

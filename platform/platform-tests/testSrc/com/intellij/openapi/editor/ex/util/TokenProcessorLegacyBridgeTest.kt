@@ -6,6 +6,7 @@ import com.intellij.lexer.Lexer
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.fileTypes.PlainSyntaxHighlighter
 import com.intellij.psi.tree.IElementType
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -30,13 +31,17 @@ internal class TokenProcessorLegacyBridgeTest {
         }
       }
     }
-    highlighter.setText("text")
+    val warnings = recordWarnings {
+      highlighter.setText("text")
+      highlighter.setText("other text")
+    }
 
-    val (data, tokenType) = calls.single()
+    val (data, tokenType) = calls.first()
     @Suppress("DEPRECATION")
     val expected = SegmentArrayWithData(PlainTokenStorage()).packData(tokenType, 0, true)
     assertThat(data).isEqualTo(expected)
     assertThat(highlighter.createIterator(0).tokenType).isSameAs(tokenType)
+    assertThat(warnings).singleElement().asString().contains("overrides only the deprecated int form")
   }
 
   @Test
@@ -52,12 +57,13 @@ internal class TokenProcessorLegacyBridgeTest {
         }
       }
     }
-    highlighter.setText("text")
+    val warnings = recordWarnings { highlighter.setText("text") }
 
     val (data, tokenType) = calls.single()
     val expected = SegmentArrayWithData(PlainTokenStorage()).packTokenData(tokenType, 0, true)
     assertThat(data).isEqualTo(expected)
     assertThat(highlighter.createIterator(0).tokenType).isSameAs(tokenType)
+    assertThat(warnings).isEmpty()
   }
 
   @Test
@@ -73,6 +79,19 @@ internal class TokenProcessorLegacyBridgeTest {
   }
 
   private fun scheme() = EditorColorsManager.getInstance().globalScheme
+
+  /** Runs [action] and returns the messages of the warnings that it logs. */
+  private fun recordWarnings(action: () -> Unit): List<String> {
+    val warnings = mutableListOf<String>()
+    val recorder = object : LoggedErrorProcessor() {
+      override fun processWarn(category: String, message: String, t: Throwable?): Boolean {
+        warnings.add(message)
+        return false
+      }
+    }
+    LoggedErrorProcessor.executeWith(recorder).use { action() }
+    return warnings
+  }
 
   private class InterfaceDefaultHighlighter(
     private val calls: MutableList<Pair<Long, IElementType>>,
