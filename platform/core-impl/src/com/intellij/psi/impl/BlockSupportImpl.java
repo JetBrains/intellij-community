@@ -157,6 +157,7 @@ public final class BlockSupportImpl extends BlockSupport {
     ASTNode newRoot = replaced.getNewNode();
     if (replaced instanceof NodeReparse.RangeReplaced) {
       NodeReparse.RangeReplaced range = (NodeReparse.RangeReplaced)replaced;
+      LeafLookupKt.rememberLeafLookupHint(oldFileNode, range.getFirstOldChild());
       ASTNode last = range.getLastOldChild();
       newRoot.putUserData(REPLACED_OLD_RANGE, new TextRange(range.getFirstOldChild().getStartOffset(), last.getStartOffset() + last.getTextLength()));
     }
@@ -196,8 +197,11 @@ public final class BlockSupportImpl extends BlockSupport {
 
     boolean isTemplateFile = oldFileNode.getElementType() instanceof ITemplateDataElementType;
 
-    ASTNode leafAtStart = oldFileNode.findLeafElementAt(Math.max(0, changedPsiRange.getStartOffset() - 1));
-    ASTNode leafAtEnd = oldFileNode.findLeafElementAt(Math.min(changedPsiRange.getEndOffset(), oldFileNode.getTextLength() - 1));
+    int startOffset = Math.max(0, changedPsiRange.getStartOffset() - 1);
+    int endOffset = Math.min(changedPsiRange.getEndOffset(), oldFileNode.getTextLength() - 1);
+    ChangedLeaves changedLeaves = LeafLookupKt.findChangedLeaves(oldFileNode, startOffset, endOffset);
+    ASTNode leafAtStart = changedLeaves.start;
+    ASTNode leafAtEnd = changedLeaves.end;
     ASTNode node = leafAtStart != null && leafAtEnd != null ? TreeUtil.findCommonParent(leafAtStart, leafAtEnd) : oldFileNode;
 
     TextRange startLeafRange = leafAtStart == null ? null : leafAtStart.getTextRange();
