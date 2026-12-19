@@ -850,13 +850,13 @@ fn parse_zip64_extra(extra: &[u8], uncompressed_size: &mut u64, compressed_size:
     bail!("ZIP64 sentinel value without ZIP64 extra field");
 }
 
-/// Returns `true` if `disk_file` has byte-identical contents to `entry` inside `archive`.
-pub(crate) fn zip_entry_matches_file(archive: &Path, entry: &ZipEntryLocation, disk_file: &Path) -> Result<bool> {
-    let disk_meta = fs::metadata(disk_file).with_context(|| format!("cannot stat {}", disk_file.display()))?;
-    if disk_meta.len() != entry.uncompressed_size {
-        return Ok(false);
-    }
-    let mut zip_file = File::open(archive).with_context(|| format!("cannot open {}", archive.display()))?;
+/// Returns `true` if `reader` yields byte-identical contents to `entry` inside an already-open ZIP `zip_file`.
+pub(crate) fn zip_entry_matches_reader(
+    zip_file: &mut File,
+    archive: &Path,
+    entry: &ZipEntryLocation,
+    reader: impl std::io::Read,
+) -> Result<bool> {
     zip_file.seek(SeekFrom::Start(entry.local_header_offset))?;
     let mut lfh = [0u8; 30];
     zip_file.read_exact(&mut lfh)?;
@@ -868,11 +868,10 @@ pub(crate) fn zip_entry_matches_file(archive: &Path, entry: &ZipEntryLocation, d
     let data_offset = entry.local_header_offset + 30 + lfh_name_len + lfh_extra_len;
     zip_file.seek(SeekFrom::Start(data_offset))?;
 
-    let mut disk = File::open(disk_file).with_context(|| format!("cannot open {}", disk_file.display()))?;
     let bounded = zip_file.take(entry.compressed_size);
     match entry.method {
-        METHOD_STORED => compare_readers(bounded, &mut disk),
-        METHOD_DEFLATED => compare_readers(DeflateDecoder::new(bounded), &mut disk),
+        METHOD_STORED => compare_readers(bounded, reader),
+        METHOD_DEFLATED => compare_readers(DeflateDecoder::new(bounded), reader),
         other => bail!("unsupported ZIP compression method {other} for {}", entry.name),
     }
 }

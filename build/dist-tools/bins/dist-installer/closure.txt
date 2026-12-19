@@ -30,6 +30,7 @@ indexmap
 itoa
 jarpack
 javaglob
+lzma_rust2
 memchr
 memmap2
 miniz_oxide

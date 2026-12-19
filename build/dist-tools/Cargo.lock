@@ -539,6 +539,7 @@ dependencies = [
  "distpath",
  "flate2",
  "fscopy",
+ "lzma-rust2",
  "rayon",
  "serde_json",
  "tar",

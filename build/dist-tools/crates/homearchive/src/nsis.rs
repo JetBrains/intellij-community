@@ -7,9 +7,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::env;
-use std::ffi::OsString;
 use std::fmt::Write as _;
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -25,7 +24,8 @@ use walkdir::WalkDir;
 use crate::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home};
 use crate::installer::read_build_number;
 use crate::join_slash;
-use crate::zip_archive::{list_zip_entries, zip_entry_matches_file};
+use crate::nsis_reader::{NsisArchive, NsisFileEntry};
+use crate::zip_archive::{ZipEntryLocation, list_zip_entries, zip_entry_matches_reader};
 
 const MAX_PATH: usize = 260;
 const INST_DIR_GUESSED_LENGTH: usize =
@@ -93,13 +93,6 @@ pub struct NsisOptions<'a> {
     pub out: &'a Path,
     pub uninstaller_out: Option<&'a Path>,
     pub signing: Option<NsisSigning<'a>>,
-}
-
-/// Outcome of [`check_nsis_zip`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CheckNsisZipOutcome {
-    Checked(usize),
-    SkippedMissing7z,
 }
 
 /// Builds the Windows NSIS `.exe` installer (and optional standalone `Uninstall.exe`) from a Bazel Windows export.
@@ -313,104 +306,68 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
     Ok(())
 }
 
-/// Verifies that unpacking `exe` with `7z x -bd` yields the exact same files and bytes as `zip`
+/// Verifies that the files embedded in the NSIS `exe` installer are byte-identical to `zip`
 /// (excluding NSIS-only `$PLUGINSDIR`, `bin/Uninstall.exe`, and `bin/Uninstall.exe.nsis`).
-pub fn check_nsis_zip(exe: &Path, zip: &Path, seven_zip: Option<&Path>, allow_missing_7z: bool) -> Result<CheckNsisZipOutcome> {
-    let tool = match seven_zip {
-        Some(path) => Some(path.to_path_buf()),
-        None => find_seven_zip(),
-    };
-    let Some(seven_zip_bin) = tool else {
-        if allow_missing_7z {
-            return Ok(CheckNsisZipOutcome::SkippedMissing7z);
-        }
-        bail!("7z is required on PATH to validate {} against {}", exe.display(), zip.display());
-    };
+pub fn check_nsis_zip(exe: &Path, zip: &Path) -> Result<usize> {
+    let archive = NsisArchive::open(exe)?;
+    let nsis_by_path: BTreeMap<&str, &NsisFileEntry> = archive.files().iter().map(|entry| (entry.path.as_str(), entry)).collect();
 
-    let abs_exe = std::path::absolute(exe).with_context(|| exe.display().to_string())?;
-    let work = WorkDir::create("homearchive-check-nsis")?;
-    let output = Command::new(&seven_zip_bin)
-        .args(["x", "-bd"])
-        .arg(&abs_exe)
-        .current_dir(&work.path)
-        .output()
-        .with_context(|| format!("cannot run {}", seven_zip_bin.display()))?;
-    if !output.status.success() {
-        bail!(
-            "{} x -bd {} failed with {}:\n{}{}",
-            seven_zip_bin.display(),
-            abs_exe.display(),
-            output.status,
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        );
-    }
-
-    let plugins_dir = work.path.join("$PLUGINSDIR");
-    if plugins_dir.exists() {
-        fs::remove_dir_all(&plugins_dir).with_context(|| format!("cannot remove {}", plugins_dir.display()))?;
-    }
-    for nsis_file in ["bin/Uninstall.exe.nsis", "bin/Uninstall.exe"] {
-        let path = join_slash(&work.path, nsis_file);
-        if path.exists() {
-            fs::remove_file(&path).with_context(|| format!("cannot remove {}", path.display()))?;
-        }
-    }
-
-    let checked_count = compare_zip_with_extracted_dir(zip, &work.path)?;
-    Ok(CheckNsisZipOutcome::Checked(checked_count))
-}
-
-/// Compares all file entries in `zip` against all regular files in `extracted_dir`.
-pub(crate) fn compare_zip_with_extracted_dir(zip: &Path, extracted_dir: &Path) -> Result<usize> {
-    let entries: Vec<_> = list_zip_entries(zip)?
+    let zip_entries: Vec<_> = list_zip_entries(zip)?
         .into_iter()
         .filter(|entry| !entry.name.ends_with('/'))
         .collect();
-    let expected_names: HashSet<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+    let zip_names: HashSet<&str> = zip_entries.iter().map(|entry| entry.name.as_str()).collect();
 
-    let comparisons: Vec<Result<Option<(&str, bool)>>> = entries
-        .par_iter()
-        .map(|entry| {
-            let file_in_exe = join_slash(extracted_dir, &entry.name);
-            if !file_in_exe.is_file() {
-                return Ok(Some((entry.name.as_str(), true)));
-            }
-            if zip_entry_matches_file(zip, entry, &file_in_exe)? {
-                Ok(None)
-            } else {
-                Ok(Some((entry.name.as_str(), false)))
-            }
-        })
+    let mut extra_in_zip: Vec<String> = zip_entries
+        .iter()
+        .filter(|entry| !nsis_by_path.contains_key(entry.name.as_str()))
+        .map(|entry| entry.name.clone())
+        .collect();
+    extra_in_zip.sort();
+
+    let mut extra_in_exe: Vec<String> = archive
+        .files()
+        .iter()
+        .filter(|entry| !zip_names.contains(entry.path.as_str()))
+        .map(|entry| entry.path.clone())
+        .collect();
+    extra_in_exe.sort();
+
+    let shared: Vec<(&ZipEntryLocation, &NsisFileEntry)> = zip_entries
+        .iter()
+        .filter_map(|zip_entry| nsis_by_path.get(zip_entry.name.as_str()).map(|&nsis_entry| (zip_entry, nsis_entry)))
         .collect();
 
-    let mut extra_in_zip = Vec::new();
+    let comparisons: Vec<Result<Option<&str>>> = shared
+        .par_iter()
+        .map_init(
+            || -> Result<(File, File)> {
+                let exe_file = File::open(exe).with_context(|| format!("cannot open {}", exe.display()))?;
+                let zip_file = File::open(zip).with_context(|| format!("cannot open {}", zip.display()))?;
+                Ok((exe_file, zip_file))
+            },
+            |handles, &(zip_entry, nsis_entry)| {
+                let (exe_file, zip_file) = match handles {
+                    Ok(pair) => pair,
+                    Err(error) => return Err(anyhow::anyhow!("{error:#}")),
+                };
+                let nsis_reader = archive.open_entry_reader(exe_file, nsis_entry, zip_entry.uncompressed_size)?;
+                if zip_entry_matches_reader(zip_file, zip, zip_entry, nsis_reader)? {
+                    Ok(None)
+                } else {
+                    Ok(Some(zip_entry.name.as_str()))
+                }
+            },
+        )
+        .collect();
+
     let mut differ = Vec::new();
     for item in comparisons {
-        if let Some((path, only_in_zip)) = item? {
-            if only_in_zip {
-                extra_in_zip.push(path.to_owned());
-            } else {
-                differ.push(path.to_owned());
-            }
+        if let Some(path) = item? {
+            differ.push(path.to_owned());
         }
     }
-    extra_in_zip.sort();
     differ.sort();
-
-    let mut extra_in_exe = Vec::new();
-    for entry in WalkDir::new(extracted_dir).min_depth(1).sort_by_file_name() {
-        let entry = entry.with_context(|| format!("cannot walk {}", extracted_dir.display()))?;
-        if !entry.file_type().is_file() {
-            continue;
-        }
-        let Some(relative) = entry.path().strip_prefix(extracted_dir).ok().and_then(distpath::slash_path) else {
-            bail!("non-UTF-8 path in extracted installer: {}", entry.path().display());
-        };
-        if !expected_names.contains(relative.as_str()) {
-            extra_in_exe.push(relative);
-        }
-    }
 
     if !extra_in_zip.is_empty() || !extra_in_exe.is_empty() || !differ.is_empty() {
         let mut message = String::new();
@@ -435,7 +392,7 @@ pub(crate) fn compare_zip_with_extracted_dir(zip: &Path, extracted_dir: &Path) -
         bail!("{message}");
     }
 
-    Ok(entries.len())
+    Ok(zip_entries.len())
 }
 
 /// Generates `(idea_win.nsh, un_idea_win.nsh)` matching `NsisFileListGenerator.kt`.
@@ -858,24 +815,6 @@ fn write_single_signed_name(list_path: &Path, file: &Path) -> Result<()> {
         fs::create_dir_all(parent)?;
     }
     fs::write(list_path, format!("{name}\n")).with_context(|| format!("cannot write {}", list_path.display()))
-}
-
-fn find_seven_zip() -> Option<PathBuf> {
-    let path_var: OsString = env::var_os("PATH")?;
-    let candidates: &[&str] = if cfg!(windows) {
-        &["7z.exe", "7zz.exe", "7za.exe"]
-    } else {
-        &["7z", "7zz", "7za"]
-    };
-    for candidate in candidates {
-        for dir in env::split_paths(&path_var) {
-            let full = dir.join(candidate);
-            if full.is_file() {
-                return Some(full);
-            }
-        }
-    }
-    None
 }
 
 struct WorkDir {

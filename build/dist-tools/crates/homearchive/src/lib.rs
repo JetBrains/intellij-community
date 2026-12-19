@@ -6,6 +6,7 @@ pub mod home;
 pub mod installer;
 pub mod linux_archive;
 pub mod nsis;
+pub mod nsis_reader;
 pub mod zip_archive;
 
 #[cfg(test)]

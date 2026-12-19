@@ -7,9 +7,11 @@ use appinfo::ApplicationInfo;
 use component::layout::LocalLayout;
 
 use super::{
-    CheckNsisZipOutcome, ConfigNsiParams, WindowsArch, amend_version_number, check_build_number, check_nsis_zip,
-    compare_zip_with_extracted_dir, format_uninstaller_copy_cmd, format_uninstaller_sign_cmd, generate_nsis_file_lists, render_config_nsi,
+    ConfigNsiParams, WindowsArch, amend_version_number, check_build_number, check_nsis_zip, format_uninstaller_copy_cmd,
+    format_uninstaller_sign_cmd, generate_nsis_file_lists, render_config_nsi,
 };
+use crate::nsis_reader::NsisCompression;
+use crate::nsis_reader::tests::write_synthetic_nsis_exe;
 use crate::test_support::runfile;
 use crate::zip_archive::{ZipArchiveOptions, write_zip_archive};
 
@@ -129,23 +131,20 @@ fn build_number_and_version_amendment() {
 }
 
 #[test]
-fn compare_zip_with_extracted_dir_detects_matches_and_differences() {
+fn check_nsis_zip_detects_matches_and_differences() {
     let temp = testkit::TempDir::new();
     let export = temp.path().join("export");
     let layout = temp.path().join("local-layout.json");
-    write_win_export(
-        &export,
-        &layout,
-        &[
-            ("bin/goland64.exe", b"launcher-bytes", true),
-            ("lib/app.jar", b"jar-payload-0123456789", false),
-            (
-                "product-info.json",
-                br#"{"dataDirectoryName":"GoLand2027.1","launch":[{"launcherPath":"bin/goland64.exe"}]}"#,
-                false,
-            ),
-        ],
-    );
+    let files: &[(&str, &[u8], bool)] = &[
+        ("bin/goland64.exe", b"launcher-bytes", true),
+        ("lib/app.jar", b"jar-payload-0123456789", false),
+        (
+            "product-info.json",
+            br#"{"dataDirectoryName":"GoLand2027.1","launch":[{"launcherPath":"bin/goland64.exe"}]}"#,
+            false,
+        ),
+    ];
+    write_win_export(&export, &layout, files);
     let zip = temp.path().join("goland.win.zip");
     write_zip_archive(&ZipArchiveOptions {
         export: &export,
@@ -159,51 +158,91 @@ fn compare_zip_with_extracted_dir_detects_matches_and_differences() {
     })
     .unwrap();
 
-    let extracted = temp.path().join("extracted");
-    fs::create_dir_all(extracted.join("bin")).unwrap();
-    fs::create_dir_all(extracted.join("lib")).unwrap();
-    fs::write(extracted.join("bin/goland64.exe"), b"launcher-bytes").unwrap();
-    fs::write(extracted.join("lib/app.jar"), b"jar-payload-0123456789").unwrap();
-    fs::write(
-        extracted.join("product-info.json"),
-        br#"{"dataDirectoryName":"GoLand2027.1","launch":[{"launcherPath":"bin/goland64.exe"}]}"#,
-    )
-    .unwrap();
-
-    assert_eq!(compare_zip_with_extracted_dir(&zip, &extracted).unwrap(), 3);
+    let exe = temp.path().join("goland.exe");
+    let matching: &[(&str, &[u8])] = &[
+        ("bin/goland64.exe", b"launcher-bytes"),
+        ("lib/app.jar", b"jar-payload-0123456789"),
+        (
+            "product-info.json",
+            br#"{"dataDirectoryName":"GoLand2027.1","launch":[{"launcherPath":"bin/goland64.exe"}]}"#,
+        ),
+    ];
+    write_synthetic_nsis_exe(&exe, matching, NsisCompression::Zlib, false, 4096);
+    assert_eq!(check_nsis_zip(&exe, &zip).unwrap(), 3);
 
     // Extra file in EXE fails.
-    fs::write(extracted.join("extra.txt"), b"unexpected").unwrap();
-    let err = compare_zip_with_extracted_dir(&zip, &extracted).unwrap_err();
+    let with_extra: &[(&str, &[u8])] = &[
+        ("bin/goland64.exe", b"launcher-bytes"),
+        ("lib/app.jar", b"jar-payload-0123456789"),
+        (
+            "product-info.json",
+            br#"{"dataDirectoryName":"GoLand2027.1","launch":[{"launcherPath":"bin/goland64.exe"}]}"#,
+        ),
+        ("extra.txt", b"unexpected"),
+    ];
+    write_synthetic_nsis_exe(&exe, with_extra, NsisCompression::Zlib, false, 0);
+    let err = check_nsis_zip(&exe, &zip).unwrap_err();
     assert!(err.to_string().contains("Files present only in EXE:\n  extra.txt"));
-    fs::remove_file(extracted.join("extra.txt")).unwrap();
 
-    // Modified file fails.
-    fs::write(extracted.join("lib/app.jar"), b"different-payload-1234").unwrap();
-    let err = compare_zip_with_extracted_dir(&zip, &extracted).unwrap_err();
+    // Modified file (including +1 extra byte in NSIS) fails.
+    let with_modified: &[(&str, &[u8])] = &[
+        ("bin/goland64.exe", b"launcher-bytes"),
+        ("lib/app.jar", b"jar-payload-0123456789!"),
+        (
+            "product-info.json",
+            br#"{"dataDirectoryName":"GoLand2027.1","launch":[{"launcherPath":"bin/goland64.exe"}]}"#,
+        ),
+    ];
+    write_synthetic_nsis_exe(&exe, with_modified, NsisCompression::Zlib, false, 0);
+    let err = check_nsis_zip(&exe, &zip).unwrap_err();
     assert!(err.to_string().contains("Files with different content:\n  lib/app.jar"));
 
     // Missing file fails.
-    fs::remove_file(extracted.join("lib/app.jar")).unwrap();
-    let err = compare_zip_with_extracted_dir(&zip, &extracted).unwrap_err();
+    let with_missing: &[(&str, &[u8])] = &[
+        ("bin/goland64.exe", b"launcher-bytes"),
+        (
+            "product-info.json",
+            br#"{"dataDirectoryName":"GoLand2027.1","launch":[{"launcherPath":"bin/goland64.exe"}]}"#,
+        ),
+    ];
+    write_synthetic_nsis_exe(&exe, with_missing, NsisCompression::Zlib, false, 0);
+    let err = check_nsis_zip(&exe, &zip).unwrap_err();
     assert!(err.to_string().contains("Files present only in ZIP:\n  lib/app.jar"));
-}
 
-#[test]
-fn check_nsis_zip_respects_allow_missing_7z_flag() {
-    let temp = testkit::TempDir::new();
-    let exe = temp.path().join("fake.exe");
-    let zip = temp.path().join("fake.zip");
-    fs::write(&exe, b"mz").unwrap();
-    fs::write(&zip, b"pk").unwrap();
-
-    if super::find_seven_zip().is_none() {
-        assert_eq!(
-            check_nsis_zip(&exe, &zip, None, true).unwrap(),
-            CheckNsisZipOutcome::SkippedMissing7z
-        );
-        check_nsis_zip(&exe, &zip, None, false).unwrap_err();
-    }
+    // Real makensis LZMA installer matches matching ZIP archive.
+    let lzma_export = temp.path().join("lzma-export");
+    let lzma_layout = temp.path().join("lzma-layout.json");
+    let hello_bytes = b"Hello NSIS world!\n".repeat(10);
+    let nested_bytes: Vec<u8> = (0u8..=255).cycle().take(1024).collect();
+    write_win_export(
+        &lzma_export,
+        &lzma_layout,
+        &[
+            ("hello.txt", &hello_bytes, false),
+            ("empty.bin", b"", false),
+            ("sub/$dir/nested.dat", &nested_bytes, false),
+            ("product-info.json", br#"{"launch":[]}"#, false),
+        ],
+    );
+    // Drop product-info.json from ZIP check by writing a minimal ZIP matching the fixture directly via write_zip_archive
+    // is tested above; verify mismatch reporting on the real LZMA fixture too.
+    let lzma_zip = temp.path().join("lzma.win.zip");
+    write_zip_archive(&ZipArchiveOptions {
+        export: &lzma_export,
+        layout: &lzma_layout,
+        root: "",
+        mtime: PINNED_MTIME,
+        without_runtime: None,
+        excluded_runtime_paths: &[],
+        compression_level: 6,
+        out: &lzma_zip,
+    })
+    .unwrap();
+    let fixture = testkit::testdata_dir().join("sample_nsis_lzma.exe");
+    let err = check_nsis_zip(&fixture, &lzma_zip).unwrap_err();
+    assert!(err.to_string().contains("Files present only in ZIP:\n  product-info.json"));
+    assert!(!err.to_string().contains("Files with different content:"));
+    assert!(!err.to_string().contains("Files present only in EXE:"));
 }
 
 #[cfg(unix)]
@@ -429,58 +468,6 @@ cat "$tmp_uninst" >> "$out_dir/$out_file.exe"
     assert_eq!(fs::read(&out_exe).unwrap(), b"SIGNED:EXE-RAW:SIGNED:UNINST-RAW");
     assert_eq!(fs::read_to_string(&exe_signed_list).unwrap(), "goland.exe\n");
     assert_eq!(fs::read_to_string(&uninst_signed_list).unwrap(), "Uninstall-GO-amd64.exe\n");
-}
-
-#[cfg(unix)]
-#[test]
-fn check_nsis_zip_strips_nsis_metadata_using_7z() {
-    use std::os::unix::fs::PermissionsExt as _;
-
-    let temp = testkit::TempDir::new();
-    let export = temp.path().join("export");
-    let layout = temp.path().join("local-layout.json");
-    write_win_export(
-        &export,
-        &layout,
-        &[
-            ("bin/goland64.exe", b"launcher", true),
-            ("product-info.json", br#"{"launch":[]}"#, false),
-        ],
-    );
-    let zip = temp.path().join("goland.win.zip");
-    write_zip_archive(&ZipArchiveOptions {
-        export: &export,
-        layout: &layout,
-        root: "",
-        mtime: PINNED_MTIME,
-        without_runtime: None,
-        excluded_runtime_paths: &[],
-        compression_level: 6,
-        out: &zip,
-    })
-    .unwrap();
-
-    let fake_exe = temp.path().join("goland.exe");
-    fs::write(&fake_exe, b"exe").unwrap();
-
-    let fake_7z = temp.path().join("fake-7z.sh");
-    fs::write(
-        &fake_7z,
-        r#"#!/bin/sh
-set -eu
-mkdir -p '$PLUGINSDIR' bin
-printf 'plugin' > '$PLUGINSDIR/UAC.dll'
-printf 'uninst' > bin/Uninstall.exe
-printf 'uninst-nsis' > bin/Uninstall.exe.nsis
-printf 'launcher' > bin/goland64.exe
-printf '{"launch":[]}' > product-info.json
-"#,
-    )
-    .unwrap();
-    fs::set_permissions(&fake_7z, fs::Permissions::from_mode(0o755)).unwrap();
-
-    let outcome = check_nsis_zip(&fake_exe, &zip, Some(&fake_7z), false).unwrap();
-    assert_eq!(outcome, CheckNsisZipOutcome::Checked(2));
 }
 
 #[test]

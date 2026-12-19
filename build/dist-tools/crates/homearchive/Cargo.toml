@@ -17,6 +17,7 @@ component.workspace = true
 distpath.workspace = true
 flate2.workspace = true
 fscopy.workspace = true
+lzma-rust2.workspace = true
 rayon.workspace = true
 serde_json.workspace = true
 tar.workspace = true
