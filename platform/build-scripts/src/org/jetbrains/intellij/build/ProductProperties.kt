@@ -419,6 +419,14 @@ abstract class ProductProperties {
   open fun sharedDistFiles(): List<SharedDistFile> = emptyList()
 
   /**
+   * The extracted archive trees of the distributions of every OS and architecture, as data.
+   *
+   * The build scripts write each tree into the directory that all distributions share, after [sharedDistFiles].
+   * A split distribution places the same trees from their `extracted_download_repo` repositories.
+   */
+  open fun sharedDistArchiveTrees(): List<SharedDistArchiveTree> = emptyList()
+
+  /**
    * The additional OS- and arch-specific files of the product, as data.
    *
    * [copyAdditionalOsSpecificFiles] copies them. A split distribution places the same files without build code,

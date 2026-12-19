@@ -306,6 +306,11 @@ private fun layoutShared(context: BuildContext) {
       Files.createDirectories(target.parent)
       file.write(target, context)
     }
+    for (tree in context.productProperties.sharedDistArchiveTrees()) {
+      val targetDir = context.paths.distAllDir.resolve(tree.relativePath)
+      Files.createDirectories(targetDir)
+      tree.write(targetDir, context)
+    }
     registerPlatformDistFiles(context.distributionState().platformLayout, context)
     context.productProperties.registerDistFiles(context)
   }

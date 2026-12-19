@@ -203,9 +203,6 @@ data class SplitDistribution(
     get() = installerTargetPrefix.isNotEmpty()
 
   init {
-    require(!installer || updatePlugins != DistUpdatePlugins.NONE) {
-      "An installer product ('$installerTargetPrefix') must declare updatePlugins"
-    }
     require(updatePluginsRow.isEmpty() || updatePlugins != DistUpdatePlugins.NONE) {
       "A product with updatePluginsRow ('$updatePluginsRow') must declare updatePlugins"
     }

@@ -294,3 +294,29 @@ fn a_spec_takes_only_the_keys_of_its_shape() {
     );
     run_collector(&plugin_component_args()).assert_error("unknown field");
 }
+
+#[test]
+fn copied_lib_jars_with_class_path_populate_the_plugin_classpath_record() {
+    let _directory = WorkingDirectory::enter();
+    write_file("metadata/plugin.xml", "<idea-plugin><id>external</id></idea-plugin>\n");
+    write_file("payload/external.jar", "jar-bytes");
+    write_file("payload/extra.txt", "extra");
+    write_json(
+        "component-spec.json",
+        &json!({
+            "version": 1,
+            "pluginDirectory": "plugins/external",
+            "descriptor": "metadata/plugin.xml",
+            "jars": [],
+            "files": [
+                {"destination": "lib/external.jar", "source": "payload/external.jar", "classPath": true},
+                {"destination": "lib/extra.txt", "source": "payload/extra.txt", "classPath": false},
+            ],
+        }),
+    );
+    run_collector(&plugin_component_args()).assert_success();
+    let classpath = std::fs::read("component.plugin-classpath-part").unwrap();
+    let expected =
+        planfile::classpath::record("external", b"<idea-plugin><id>external</id></idea-plugin>\n", &["lib/external.jar"]).unwrap();
+    assert_eq!(classpath, expected);
+}

@@ -24,3 +24,27 @@ class SharedDistFile(
 
   override fun toString(): String = "$label -> $relativePath"
 }
+
+/**
+ * One extracted archive tree that [ProductProperties.sharedDistArchiveTrees] declares for the distributions of every OS
+ * and architecture.
+ *
+ * [repository] is the name of an `extracted_download_repo` with an executable list. A split distribution places the
+ * selected files of that repository below [relativePath] on every platform.
+ *
+ * The build scripts read no Bazel output here. They call [write] once with the target directory in the directory that
+ * all distributions share.
+ */
+class SharedDistArchiveTree(
+  @JvmField val repository: String,
+  @JvmField val relativePath: String,
+  @JvmField val includes: List<String> = emptyList(),
+  @JvmField val executables: List<String> = emptyList(),
+  private val writer: (targetDir: Path, context: BuildContext) -> Unit,
+) {
+  fun write(targetDir: Path, context: BuildContext) {
+    writer(targetDir, context)
+  }
+
+  override fun toString(): String = "@$repository -> $relativePath"
+}

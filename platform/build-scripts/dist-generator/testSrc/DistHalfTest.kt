@@ -109,10 +109,8 @@ class DistHalfTest {
   fun `SplitDistribution derives installer from installerTargetPrefix and rejects inconsistent updater fields`() {
     assertThat(SplitDistribution().installer).isFalse()
     assertThat(SplitDistribution(updatePlugins = DistUpdatePlugins.ALL, installerTargetPrefix = "light").installer).isTrue()
+    assertThat(SplitDistribution(installerTargetPrefix = "gateway").installer).isTrue()
 
-    assertThatThrownBy { SplitDistribution(installerTargetPrefix = "light") }
-      .isInstanceOf(IllegalArgumentException::class.java)
-      .hasMessageContaining("updatePlugins")
     assertThatThrownBy { SplitDistribution(updatePluginsRow = "all") }
       .isInstanceOf(IllegalArgumentException::class.java)
       .hasMessageContaining("updatePlugins")

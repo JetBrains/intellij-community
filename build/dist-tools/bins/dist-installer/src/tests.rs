@@ -1304,3 +1304,107 @@ fn searchable_options_spec_cli_injects_and_refuses_mixed_flags() {
     assert_eq!(report["ok"], Value::Bool(false));
     assert!(report["error"].as_str().unwrap().contains("--spec cannot be combined"));
 }
+
+#[test]
+fn extract_plugin_descriptor_reads_unique_plugin_xml() {
+    let temporary = TempDir::new();
+    let lib_jar = temporary.path().join("lib-only.jar");
+    let main_jar = temporary.path().join("main.jar");
+    let dup_jar = temporary.path().join("dup.jar");
+    write_jar(&lib_jar, &[("com/example/Helper.class", b"class")]);
+    write_jar(&main_jar, &[("META-INF/plugin.xml", b"<idea-plugin><id>demo</id></idea-plugin>")]);
+    write_jar(&dup_jar, &[("META-INF/plugin.xml", b"<idea-plugin><id>dup</id></idea-plugin>")]);
+
+    let out = temporary.path().join("plugin.xml");
+    let (code, report, stderr) = run_json(&[
+        "extract-plugin-descriptor".to_owned(),
+        format!("--jar={}", lib_jar.display()),
+        format!("--jar={}", main_jar.display()),
+        format!("--out={}", out.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 0, "stderr={stderr}, report={report}");
+    assert_eq!(report["ok"], Value::Bool(true));
+    assert_eq!(fs::read_to_string(&out).unwrap(), "<idea-plugin><id>demo</id></idea-plugin>");
+
+    let (code, report, _) = run_json(&[
+        "extract-plugin-descriptor".to_owned(),
+        format!("--jar={}", lib_jar.display()),
+        format!("--out={}", out.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 1);
+    assert!(report["error"].as_str().unwrap().contains("no jar contains META-INF/plugin.xml"));
+
+    let (code, report, _) = run_json(&[
+        "extract-plugin-descriptor".to_owned(),
+        format!("--jar={}", main_jar.display()),
+        format!("--jar={}", dup_jar.display()),
+        format!("--out={}", out.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 1);
+    assert!(
+        report["error"]
+            .as_str()
+            .unwrap()
+            .contains("multiple jars contain META-INF/plugin.xml")
+    );
+}
+
+#[test]
+fn filter_builtin_modules_filters_aliases_and_clears_file_extensions() {
+    let temporary = TempDir::new();
+    let input = temporary.path().join("builtin.json");
+    write_file(
+        &input,
+        serde_json::json!({
+            "plugins": ["com.intellij", "org.jetbrains.plugins.terminal"],
+            "layout": [
+                {"name": "com.intellij", "kind": "plugin", "classPath": ["lib/app.jar"]},
+                {"name": "com.intellij.modules.platform", "kind": "pluginAlias"},
+                {"name": "com.intellij.modules.extra", "kind": "pluginAlias"},
+                {"name": "intellij.gateway.core", "kind": "productModuleV2", "classPath": ["lib/gateway.jar"]}
+            ],
+            "fileExtensions": ["*.txt", "*.json"]
+        })
+        .to_string(),
+    );
+
+    let out = temporary.path().join("filtered.json");
+    let (code, report, stderr) = run_json(&[
+        "filter-builtin-modules".to_owned(),
+        format!("--in={}", input.display()),
+        format!("--out={}", out.display()),
+        "--allow-plugin-alias=com.intellij.modules.platform".to_owned(),
+        "--clear-file-extensions".to_owned(),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 0, "stderr={stderr}, report={report}");
+    assert_eq!(report["ok"], Value::Bool(true));
+
+    let filtered: Value = serde_json::from_str(&fs::read_to_string(&out).unwrap()).unwrap();
+    assert_eq!(
+        filtered["plugins"],
+        serde_json::json!(["com.intellij", "org.jetbrains.plugins.terminal"])
+    );
+    assert_eq!(filtered["fileExtensions"], serde_json::json!([]));
+    assert_eq!(
+        filtered["layout"],
+        serde_json::json!([
+            {"name": "com.intellij", "kind": "plugin", "classPath": ["lib/app.jar"]},
+            {"name": "com.intellij.modules.platform", "kind": "pluginAlias"},
+            {"name": "intellij.gateway.core", "kind": "productModuleV2", "classPath": ["lib/gateway.jar"]}
+        ])
+    );
+
+    let (code, report, _) = run_json(&[
+        "filter-builtin-modules".to_owned(),
+        format!("--in={}", input.display()),
+        format!("--out={}", out.display()),
+        "--allow-plugin-alias=com.intellij.modules.missing".to_owned(),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 1);
+    assert!(report["error"].as_str().unwrap().contains("was not found"));
+}

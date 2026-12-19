@@ -54,7 +54,11 @@ const USAGE: &str = "usage: dist-installer <command> [options]
   tar-gz --out=<file> --root=<name> --dir=<dir>... [--exec-glob=<glob>]... --mtime=<seconds> [--format=text|json]
                                                   pack directories into a deterministic POSIX .tar.gz archive
   zip-dir --out=<file> [--root=<prefix>] --dir=<dir>... [--store] [--mtime=<seconds>] [--format=text|json]
-                                                  pack directories into a deterministic .zip archive";
+                                                  pack directories into a deterministic .zip archive
+  extract-plugin-descriptor --jar=<jar>... --out=<file> [--format=text|json]
+                                                  extract META-INF/plugin.xml from plugin jars
+  filter-builtin-modules --in=<file> --out=<file> [--allow-plugin-alias=<alias>]... [--clear-file-extensions] [--format=text|json]
+                                                  filter builtinModules.json plugin aliases and file extensions";
 
 const JUNK_FILES_USAGE: &str = "usage: dist-installer junk-files --dir=<dir> [--out=<file>] [--format=text|json]
 
@@ -214,6 +218,25 @@ linked files and directories as regular files. Fails on broken or cyclic symboli
   --store             optional: store entries uncompressed (level 0) instead of deflate
   --mtime=<seconds>   optional: modification time of every entry in seconds since the Unix epoch, default 0
   --format=text|json  optional: output format, default text";
+
+const EXTRACT_PLUGIN_DESCRIPTOR_USAGE: &str =
+    "usage: dist-installer extract-plugin-descriptor --jar=<jar>... --out=<file> [--format=text|json]
+
+Extracts META-INF/plugin.xml from the given plugin jars into --out. Fails when zero or multiple jars contain it.
+
+  --jar=<jar>           repeatable: plugin jar to inspect
+  --out=<file>          destination file path for META-INF/plugin.xml
+  --format=text|json    optional: output format, default text";
+
+const FILTER_BUILTIN_MODULES_USAGE: &str = "usage: dist-installer filter-builtin-modules --in=<file> --out=<file> [--allow-plugin-alias=<alias>]... [--clear-file-extensions] [--format=text|json]
+
+Filters builtinModules.json in the same way as customizeBuiltinModulesAllowOnlySpecified.
+
+  --in=<file>                   source builtinModules.json
+  --out=<file>                  destination filtered JSON file
+  --allow-plugin-alias=<alias>  repeatable: keep only these pluginAlias entries in layout
+  --clear-file-extensions       optional: clear the fileExtensions list
+  --format=text|json            optional: output format, default text";
 
 /// The exit outcome of one command run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -692,6 +715,44 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
                 "zip-dir",
                 format,
                 primitives::write_zip_dir(&dirs, &root, store, mtime, &out),
+                output,
+            )
+        }
+        "extract-plugin-descriptor" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{EXTRACT_PLUGIN_DESCRIPTOR_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let jars = required_paths(&mut options, "--jar", EXTRACT_PLUGIN_DESCRIPTOR_USAGE)?;
+            let out = required(&mut options, "--out", EXTRACT_PLUGIN_DESCRIPTOR_USAGE)?;
+            let format = output_format(&mut options, EXTRACT_PLUGIN_DESCRIPTOR_USAGE)?;
+            finish(options, EXTRACT_PLUGIN_DESCRIPTOR_USAGE)?;
+            finish_primitive(
+                "extract-plugin-descriptor",
+                format,
+                primitives::extract_plugin_descriptor(&jars, &out),
+                output,
+            )
+        }
+        "filter-builtin-modules" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{FILTER_BUILTIN_MODULES_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let input = required(&mut options, "--in", FILTER_BUILTIN_MODULES_USAGE)?;
+            let out = required(&mut options, "--out", FILTER_BUILTIN_MODULES_USAGE)?;
+            let allowed_plugin_aliases = options
+                .take_all("--allow-plugin-alias")
+                .map_err(|error| anyhow!("{error:#}\n{FILTER_BUILTIN_MODULES_USAGE}"))?;
+            let clear_file_extensions = options.flag("--clear-file-extensions")?;
+            let format = output_format(&mut options, FILTER_BUILTIN_MODULES_USAGE)?;
+            finish(options, FILTER_BUILTIN_MODULES_USAGE)?;
+            finish_primitive(
+                "filter-builtin-modules",
+                format,
+                primitives::filter_builtin_modules(&input, &out, &allowed_plugin_aliases, clear_file_extensions),
                 output,
             )
         }

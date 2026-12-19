@@ -2042,7 +2042,7 @@ private fun collectComponentPlan(
     },
     installerArtifactNames = installerArtifactNames,
     installerZkm = installerZkm,
-    installerPluginZips = if (config.installer) {
+    installerPluginZips = if (config.installer && config.updatePlugins != DistUpdatePlugins.NONE) {
       installerPluginZips(publishedPluginLayouts, platformComponents, publishedComponents.mapValues { index.planLabel(it.value) })
     }
     else {
@@ -2504,6 +2504,21 @@ internal fun collectPlatformAssets(
     for (os in OsFamily.ALL) {
       for (arch in JvmArchitecture.entries) {
         archiveTrees.getOrPut(hostPlatformName(os, arch)) { ArrayList() }.addAll(productTrees)
+      }
+    }
+  }
+  val sharedArchiveTrees = properties.sharedDistArchiveTrees().map { tree ->
+    PlatformArchiveTree(
+      repository = tree.repository,
+      directory = tree.relativePath,
+      includes = tree.includes,
+      executables = tree.executables,
+    )
+  }
+  if (sharedArchiveTrees.isNotEmpty()) {
+    for (os in OsFamily.ALL) {
+      for (arch in JvmArchitecture.entries) {
+        archiveTrees.getOrPut(hostPlatformName(os, arch)) { ArrayList() }.addAll(sharedArchiveTrees)
       }
     }
   }

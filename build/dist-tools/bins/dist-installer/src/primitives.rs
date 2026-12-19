@@ -2,9 +2,9 @@
 
 //! Self-contained distribution primitives exposed by the `dist-installer` facade.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
-use std::io::Write as _;
+use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail, ensure};
@@ -484,5 +484,126 @@ pub(crate) fn write_zip_dir(dirs: &[PathBuf], root: &str, store: bool, mtime: u6
     Ok(ArchiveSummary {
         out: out.display().to_string(),
         entries,
+    })
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PluginDescriptorSummary {
+    pub(crate) out: String,
+    pub(crate) source_jar: String,
+}
+
+const PLUGIN_XML_ENTRY: &str = "META-INF/plugin.xml";
+
+pub(crate) fn extract_plugin_descriptor(jars: &[PathBuf], out: &Path) -> Result<PluginDescriptorSummary> {
+    ensure!(!jars.is_empty(), "at least one --jar is required");
+    let mut found: Option<(PathBuf, Vec<u8>)> = None;
+    for jar in jars {
+        let file = File::open(jar).with_context(|| format!("cannot open {}", jar.display()))?;
+        let mut archive = ZipArchive::new(file).with_context(|| format!("cannot read {}", jar.display()))?;
+        match archive.by_name(PLUGIN_XML_ENTRY) {
+            Ok(mut entry) => {
+                if let Some((previous, _)) = &found {
+                    bail!(
+                        "multiple jars contain {PLUGIN_XML_ENTRY}: {} and {}",
+                        previous.display(),
+                        jar.display()
+                    );
+                }
+                let mut bytes = Vec::new();
+                entry
+                    .read_to_end(&mut bytes)
+                    .with_context(|| format!("cannot read {PLUGIN_XML_ENTRY} from {}", jar.display()))?;
+                found = Some((jar.clone(), bytes));
+            }
+            Err(zip::result::ZipError::FileNotFound) => {}
+            Err(error) => {
+                return Err(error).with_context(|| format!("cannot read {PLUGIN_XML_ENTRY} from {}", jar.display()));
+            }
+        }
+    }
+    let Some((source_jar, bytes)) = found else {
+        bail!("no jar contains {PLUGIN_XML_ENTRY}");
+    };
+    if let Some(parent) = out.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
+    }
+    fs::write(out, &bytes).with_context(|| format!("cannot write {}", out.display()))?;
+    Ok(PluginDescriptorSummary {
+        out: out.display().to_string(),
+        source_jar: source_jar.display().to_string(),
+    })
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct BuiltinModulesFileData {
+    #[serde(default)]
+    plugins: Vec<String>,
+    #[serde(default)]
+    layout: Vec<BuiltinModuleLayoutItem>,
+    #[serde(default)]
+    file_extensions: Vec<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct BuiltinModuleLayoutItem {
+    name: String,
+    kind: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    class_path: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct FilterBuiltinModulesSummary {
+    pub(crate) out: String,
+    pub(crate) layout_count: usize,
+    pub(crate) file_extensions_count: usize,
+}
+
+pub(crate) fn filter_builtin_modules(
+    input: &Path,
+    out: &Path,
+    allowed_plugin_aliases: &[String],
+    clear_file_extensions: bool,
+) -> Result<FilterBuiltinModulesSummary> {
+    let text = fs::read_to_string(input).with_context(|| format!("cannot read {}", input.display()))?;
+    let mut data: BuiltinModulesFileData =
+        serde_json::from_str(&text).with_context(|| format!("{} is not a builtin modules file", input.display()))?;
+
+    if !allowed_plugin_aliases.is_empty() {
+        let existing: HashSet<&str> = data.layout.iter().map(|item| item.name.as_str()).collect();
+        for alias in allowed_plugin_aliases {
+            ensure!(
+                existing.contains(alias.as_str()),
+                "plugin alias '{alias}' was not found in {}",
+                input.display()
+            );
+        }
+        let allowed: HashSet<&str> = allowed_plugin_aliases.iter().map(String::as_str).collect();
+        data.layout
+            .retain(|item| item.kind != "pluginAlias" || allowed.contains(item.name.as_str()));
+    }
+
+    if clear_file_extensions {
+        data.file_extensions.clear();
+    }
+
+    if let Some(parent) = out.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
+    }
+    let rendered = serde_json::to_string(&data).context("cannot serialize builtin modules")?;
+    fs::write(out, rendered).with_context(|| format!("cannot write {}", out.display()))?;
+    Ok(FilterBuiltinModulesSummary {
+        out: out.display().to_string(),
+        layout_count: data.layout.len(),
+        file_extensions_count: data.file_extensions.len(),
     })
 }
