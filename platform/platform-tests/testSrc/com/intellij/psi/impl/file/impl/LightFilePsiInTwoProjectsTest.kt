@@ -33,7 +33,7 @@ import java.util.EnumSet
 
 /**
  * The behavior when two projects hold PSI of one [LightVirtualFile].
- * `LightFileViewProviderCache.checkLightFileHasNoOtherPsi` reports this state, and each test lets the report pass.
+ * `LightFileViewProviderCache.checkLightFileHasNoOtherPsi` reports this state only for PSI with no event system, and each test lets the report pass.
  */
 @TestApplication
 internal class LightFilePsiInTwoProjectsTest {
@@ -54,7 +54,7 @@ internal class LightFilePsiInTwoProjectsTest {
     val file = LightVirtualFile("a.txt", PlainTextFileType.INSTANCE, "abc")
     val psiA = findFile(projectA, file)
     val psiB = findFile(projectB, file)
-    assertEquals(1, conflicts, "both projects hold PSI of the file")
+    assertEquals(0, conflicts, "the check does not report PSI with the event system on")
     val document = document(file)
 
     WriteCommandAction.runWriteCommandAction(projectA) { document.insertString(0, "x") }
@@ -70,7 +70,7 @@ internal class LightFilePsiInTwoProjectsTest {
     val file = LightVirtualFile("a.xml", XMLLanguage.INSTANCE, "<a/>")
     val psiA = findFile(projectA, file) as XmlFile
     val psiB = findFile(projectB, file)
-    assertEquals(1, conflicts, "both projects hold PSI of the file")
+    assertEquals(0, conflicts, "the check does not report PSI with the event system on")
     val document = document(file)
 
     WriteCommandAction.runWriteCommandAction(projectA) {
@@ -88,7 +88,7 @@ internal class LightFilePsiInTwoProjectsTest {
     val file = LightVirtualFile("b.xml", XMLLanguage.INSTANCE, "<a/>")
     findFile(projectA, file)
     findFile(projectB, file)
-    assertEquals(1, conflicts, "both projects hold PSI of the file")
+    assertEquals(0, conflicts, "the check does not report PSI with the event system on")
     // FileDocumentManagerBase.loadText takes the text of the light file from this provider
     val textSource = runReadActionBlocking { FileDocumentManager.getInstance().findCachedPsiInAnyProject(file) }
     assertNotNull(textSource)
@@ -126,7 +126,7 @@ internal class LightFilePsiInTwoProjectsTest {
     val nonPhysicalPsi = createNonPhysicalFile(nonPhysicalProject)
     val file = nonPhysicalPsi.viewProvider.virtualFile as LightVirtualFile
     val textSourcePsi = findFile(textSourceProject, file)
-    assertEquals(1, conflicts, "both projects hold PSI of the file")
+    assertEquals(1, conflicts, "the check reports PSI with no event system")
     assertSame(textSourceProject, runReadActionBlocking { FileDocumentManager.getInstance().findCachedPsiInAnyProject(file) }!!.manager.project)
     assertEquals(null, runReadActionBlocking { FileDocumentManager.getInstance().getCachedDocument(file) }, "no document before the change")
 
@@ -146,7 +146,7 @@ internal class LightFilePsiInTwoProjectsTest {
     val projectC = PlatformTestUtil.loadAndOpenProject(tempDirFixture.get().resolve("c"), disposable)
     findFile(projectA, file)
     findFile(projectC, file)
-    assertEquals(1, conflicts, "both projects hold PSI of the file")
+    assertEquals(0, conflicts, "the check does not report PSI with the event system on")
 
     PlatformTestUtil.forceCloseProjectWithoutSaving(projectC)
 
