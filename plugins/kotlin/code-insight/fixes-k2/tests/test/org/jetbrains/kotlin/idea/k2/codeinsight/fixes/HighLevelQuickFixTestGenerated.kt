@@ -13804,6 +13804,12 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("companionBlockMemberExtensionPropertyRemoveReceiverUnavailableInheritedMember.kt")
+            fun testCompanionBlockMemberExtensionPropertyRemoveReceiverUnavailableInheritedMember() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/companionBlockMemberExtensionPropertyRemoveReceiverUnavailableInheritedMember.kt")
+            }
+
+            @Test
             @TestMetadata("companionBlockMemberExtensionPropertyRemoveReceiverUnavailableInstanceMember.kt")
             fun testCompanionBlockMemberExtensionPropertyRemoveReceiverUnavailableInstanceMember() {
                 runTest("../../../idea/tests/testData/quickfix/modifiers/companionBlockMemberExtensionPropertyRemoveReceiverUnavailableInstanceMember.kt")
@@ -13831,6 +13837,12 @@ abstract class HighLevelQuickFixTestGenerated {
             @TestMetadata("companionBlockMemberExtensionRemoveReceiverUnavailable.kt")
             fun testCompanionBlockMemberExtensionRemoveReceiverUnavailable() {
                 runTest("../../../idea/tests/testData/quickfix/modifiers/companionBlockMemberExtensionRemoveReceiverUnavailable.kt")
+            }
+
+            @Test
+            @TestMetadata("companionBlockMemberExtensionRemoveReceiverUnavailableAnyMember.kt")
+            fun testCompanionBlockMemberExtensionRemoveReceiverUnavailableAnyMember() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/companionBlockMemberExtensionRemoveReceiverUnavailableAnyMember.kt")
             }
 
             @Test
