@@ -1331,9 +1331,7 @@ pub(crate) mod os {
         Some(ProcessInfo {
             pid,
             executable: executable(pid)?,
-            arguments: fs::read(format!("/proc/{pid}/cmdline"))
-                .map(|bytes| arguments_of_cmdline(&bytes))
-                .unwrap_or_default(),
+            arguments: fs::read(format!("/proc/{pid}/cmdline")).map_or_default(|bytes| arguments_of_cmdline(&bytes)),
         })
     }
 
