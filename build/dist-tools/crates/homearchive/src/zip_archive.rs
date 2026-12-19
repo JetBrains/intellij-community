@@ -142,7 +142,8 @@ pub struct DirectoryZipOptions<'a> {
 
 /// Packs one or more directories into a deterministic `.zip` archive in parallel batches.
 ///
-/// Returns the number of entries written.
+/// Follows symbolic links and writes linked files and directories as regular files. Fails on broken or cyclic symbolic
+/// links. Returns the number of entries written.
 pub fn write_directory_zip(options: &DirectoryZipOptions<'_>) -> Result<usize> {
     validate_root(options.root)?;
     if options.compression_level > 9 {
@@ -157,7 +158,7 @@ pub fn write_directory_zip(options: &DirectoryZipOptions<'_>) -> Result<usize> {
         if !dir.is_dir() {
             bail!("{} is not a directory", dir.display());
         }
-        for item in WalkDir::new(dir).min_depth(1).follow_links(false) {
+        for item in WalkDir::new(dir).min_depth(1).follow_links(true) {
             let item = item.with_context(|| format!("cannot walk {}", dir.display()))?;
             let file_type = item.file_type();
             if file_type.is_dir() {
@@ -172,21 +173,7 @@ pub fn write_directory_zip(options: &DirectoryZipOptions<'_>) -> Result<usize> {
                 continue;
             }
             let archive_name = qualify_name(options.root, &rel_slash);
-            let entry = if file_type.is_symlink() {
-                let target = fs::read_link(path).with_context(|| format!("cannot read link {}", path.display()))?;
-                let target_str = target
-                    .to_str()
-                    .with_context(|| format!("link target of {} is not UTF-8", path.display()))?
-                    .replace('\\', "/");
-                let size_hint = target_str.len() as u64;
-                PlannedZipEntry {
-                    archive_name: archive_name.clone(),
-                    home_relative: rel_slash,
-                    source: EntrySource::Symlink(target_str),
-                    unix_mode: S_IFLNK | LINK_MODE,
-                    size_hint,
-                }
-            } else if file_type.is_file() {
+            let entry = if file_type.is_file() {
                 let meta = item.metadata().with_context(|| format!("cannot stat {}", path.display()))?;
                 let mode = directory_file_mode(&meta);
                 PlannedZipEntry {
@@ -414,8 +401,13 @@ fn plan_zip_entries(options: &ZipArchiveOptions<'_>) -> Result<Vec<PlannedZipEnt
             size_hint,
         });
     }
+    let mut unsupported_links = Vec::new();
     for (path, target) in plan.links {
         if is_skipped_path(&path, options.without_runtime.is_some(), &excluded_runtime) {
+            continue;
+        }
+        if !is_macos {
+            unsupported_links.push(path);
             continue;
         }
         let size_hint = target.len() as u64;
@@ -426,6 +418,16 @@ fn plan_zip_entries(options: &ZipArchiveOptions<'_>) -> Result<Vec<PlannedZipEnt
             unix_mode: S_IFLNK | LINK_MODE,
             size_hint,
         });
+    }
+    if !unsupported_links.is_empty() {
+        unsupported_links.sort();
+        let shown: Vec<&str> = unsupported_links.iter().take(SHOWN_DIFFERENCES).map(String::as_str).collect();
+        bail!(
+            "Windows ZIP archive export {} contains {} symbolic link(s), which Windows archives do not support: {}",
+            export_home.display(),
+            unsupported_links.len(),
+            shown.join(", ")
+        );
     }
 
     entries.sort_by(|first, second| first.archive_name.cmp(&second.archive_name));

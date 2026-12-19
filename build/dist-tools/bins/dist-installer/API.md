@@ -54,7 +54,7 @@ This tool runs installer validation checks and self-contained distribution primi
   - Bazel export mode (`--options`, `--layout`, `--application-info-module`, `--home`|`--home-spec`, optional `--base`, `--out`).
   - JPS spec mode (`--spec=<file>`): reads a JSON array of `{ "jar": "<path>", "entries": [{ "name": "...", "file": "..." }] }` and rewrites each listed jar in place.
 - `tar-gz` packs one or more `--dir=<dir>` directories under `--root=<name>` into a deterministic POSIX `.tar.gz` archive (`--out=<file>`) with `--mtime=<seconds>` and parallel gzip compression. Preserves Unix owner-execute bits and marks files matching `--exec-glob=<glob>` as `0755`.
-- `zip-dir` packs one or more `--dir=<dir>` directories (optionally under `--root=<prefix>`) into a deterministic `.zip` archive (`--out=<file>`) in parallel batches, with optional `--store` (level 0) and `--mtime=<seconds>`.
+- `zip-dir` packs one or more `--dir=<dir>` directories (optionally under `--root=<prefix>`) into a deterministic `.zip` archive (`--out=<file>`) in parallel batches, with optional `--store` (level 0) and `--mtime=<seconds>`. It follows symbolic links and writes linked files and directories as regular files. It fails on broken or cyclic symbolic links.
 - `--out=<file>` is optional on the three check commands. When `--out` is given, the check writes an empty output file
   only after it passes.
 - `--format=text|json` is optional and defaults to `text`. With `--format=json`, the command writes one JSON object to
@@ -100,5 +100,6 @@ legacy Kotlin generator:
 | Invalid `--extension`, missing `--target`, or signing client failure | `sign-uninstaller` | The error names the offending option or client exit status; on signing failure `--target` is already moved away and `--copy-out` is not written. |
 | `--spec` combined with Bazel-mode flags, duplicate jar paths in `--spec`, or an entry already present in a target jar | `searchable-options` | The error names the conflicting option, jar, or entry. |
 | Invalid `--root`, missing or non-directory `--dir`, invalid `--exec-glob`, or non-numeric `--mtime` | `tar-gz`, `zip-dir` | The error names the offending option or path. |
+| A broken or cyclic symbolic link inside `--dir` | `zip-dir` | The error names the directory and link path. |
 
 The command does not create its output file when a check fails. Bazel also removes action outputs before it runs the command.

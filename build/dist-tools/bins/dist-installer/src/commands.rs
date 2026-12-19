@@ -205,7 +205,8 @@ Packs one or more directories into a deterministic POSIX .tar.gz archive under -
 const ZIP_DIR_USAGE: &str = "usage: dist-installer zip-dir --out=<file> [--root=<prefix>] --dir=<dir>...
     [--store] [--mtime=<seconds>] [--format=text|json]
 
-Packs one or more directories into a deterministic .zip archive in parallel batches.
+Packs one or more directories into a deterministic .zip archive in parallel batches. Follows symbolic links and writes
+linked files and directories as regular files. Fails on broken or cyclic symbolic links.
 
   --out=<file>        output .zip archive path
   --root=<prefix>     optional: relative slash-separated root prefix inside the archive

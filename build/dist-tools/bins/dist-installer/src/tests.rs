@@ -1208,6 +1208,68 @@ fn tar_gz_and_zip_dir_pack_directories_deterministically_and_report_json() {
     assert_eq!(store_zip.by_name("lib/app.txt").unwrap().compression(), CompressionMethod::Stored);
 }
 
+#[cfg(unix)]
+#[test]
+fn zip_dir_follows_symlinks_and_refuses_broken_symlinks() {
+    use std::os::unix::fs::symlink;
+
+    let temporary = TempDir::new();
+    let dir = temporary.path().join("dist");
+    write_file(dir.join("target.txt"), "hello-from-target");
+    write_file(dir.join("sub/nested.txt"), "nested-payload");
+    symlink("target.txt", dir.join("link.txt")).unwrap();
+    symlink("sub", dir.join("sub-link")).unwrap();
+
+    let out = temporary.path().join("out.zip");
+    let (code, report, stderr) = run_json(&[
+        "zip-dir".to_owned(),
+        format!("--out={}", out.display()),
+        format!("--dir={}", dir.display()),
+        "--mtime=1700000000".to_owned(),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 0, "stderr={stderr}, report={report}");
+    assert_eq!(stderr, "");
+    assert_eq!(report["ok"], Value::Bool(true));
+    assert_eq!(report["command"], Value::String("zip-dir".to_owned()));
+    assert_eq!(report["entries"], serde_json::json!(4));
+
+    let mut archive = ZipArchive::new(File::open(&out).unwrap()).unwrap();
+    assert_eq!(archive.len(), 4);
+    for index in 0..archive.len() {
+        let entry = archive.by_index(index).unwrap();
+        let mode = entry.unix_mode().unwrap();
+        assert_eq!(mode & 0o170_000, 0o100_000, "entry {:?} must be a regular file", entry.name());
+    }
+    let mut link_content = String::new();
+    archive.by_name("link.txt").unwrap().read_to_string(&mut link_content).unwrap();
+    assert_eq!(link_content, "hello-from-target");
+    let mut nested_content = String::new();
+    archive
+        .by_name("sub-link/nested.txt")
+        .unwrap()
+        .read_to_string(&mut nested_content)
+        .unwrap();
+    assert_eq!(nested_content, "nested-payload");
+
+    let broken_dir = temporary.path().join("broken");
+    fs::create_dir_all(&broken_dir).unwrap();
+    symlink("missing.txt", broken_dir.join("dangling.txt")).unwrap();
+    let broken_out = temporary.path().join("broken.zip");
+    let (code, report, stderr) = run_json(&[
+        "zip-dir".to_owned(),
+        format!("--out={}", broken_out.display()),
+        format!("--dir={}", broken_dir.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 1);
+    assert_eq!(stderr, "");
+    assert_eq!(report["ok"], Value::Bool(false));
+    assert_eq!(report["command"], Value::String("zip-dir".to_owned()));
+    assert!(report["error"].as_str().unwrap().contains("cannot walk"), "report={report}");
+    assert!(!broken_out.exists());
+}
+
 #[test]
 fn searchable_options_spec_cli_injects_and_refuses_mixed_flags() {
     let temporary = TempDir::new();

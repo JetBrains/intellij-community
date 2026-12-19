@@ -252,3 +252,207 @@ fn write_directory_zip_packs_multiple_dirs_and_respects_store_level() {
     assert_eq!(names, vec!["bin/app.exe", "product-info.json"]);
     assert!(entries.iter().all(|entry| entry.method == super::METHOD_STORED));
 }
+
+#[cfg(unix)]
+#[test]
+fn write_directory_zip_materializes_framework_file_and_directory_symlinks() {
+    use std::io::Cursor;
+    use std::os::unix::fs::{PermissionsExt as _, symlink};
+
+    let temp = TempDir::new();
+    let dir = temp.path().join("dist");
+    let framework = dir.join("bin/Bridge.framework");
+    let bridge_bin = framework.join("Versions/A/Bridge");
+    let info_plist = framework.join("Versions/A/Resources/Info.plist");
+    write_file(&bridge_bin, "macho-bridge-binary");
+    fs::set_permissions(&bridge_bin, fs::Permissions::from_mode(0o755)).unwrap();
+    write_file(&info_plist, "<plist><key>CFBundleName</key><string>Bridge</string></plist>");
+    fs::set_permissions(&info_plist, fs::Permissions::from_mode(0o644)).unwrap();
+
+    symlink("A", framework.join("Versions/Current")).unwrap();
+    symlink("Versions/Current/Resources", framework.join("Resources")).unwrap();
+    symlink("Versions/Current/Bridge", framework.join("Bridge")).unwrap();
+
+    let out = temp.path().join("rider.win.zip");
+    let count = write_directory_zip(&DirectoryZipOptions {
+        dirs: &[dir],
+        root: "",
+        mtime: PINNED_MTIME,
+        compression_level: 6,
+        out: &out,
+    })
+    .unwrap();
+    assert_eq!(count, 6);
+
+    let entries = super::list_zip_entries(&out).unwrap();
+    let expected: [(&str, u32, &[u8]); 6] = [
+        ("bin/Bridge.framework/Bridge", super::S_IFREG | 0o755, b"macho-bridge-binary"),
+        (
+            "bin/Bridge.framework/Resources/Info.plist",
+            super::S_IFREG | 0o644,
+            b"<plist><key>CFBundleName</key><string>Bridge</string></plist>",
+        ),
+        (
+            "bin/Bridge.framework/Versions/A/Bridge",
+            super::S_IFREG | 0o755,
+            b"macho-bridge-binary",
+        ),
+        (
+            "bin/Bridge.framework/Versions/A/Resources/Info.plist",
+            super::S_IFREG | 0o644,
+            b"<plist><key>CFBundleName</key><string>Bridge</string></plist>",
+        ),
+        (
+            "bin/Bridge.framework/Versions/Current/Bridge",
+            super::S_IFREG | 0o755,
+            b"macho-bridge-binary",
+        ),
+        (
+            "bin/Bridge.framework/Versions/Current/Resources/Info.plist",
+            super::S_IFREG | 0o644,
+            b"<plist><key>CFBundleName</key><string>Bridge</string></plist>",
+        ),
+    ];
+
+    assert_eq!(entries.len(), expected.len());
+    assert!(
+        entries.iter().all(|entry| entry.unix_mode & 0o170_000 == super::S_IFREG),
+        "must not write S_IFLNK entries: {entries:?}"
+    );
+
+    let mut zip_file = fs::File::open(&out).unwrap();
+    for (entry, (expected_name, expected_mode, expected_bytes)) in entries.iter().zip(expected) {
+        assert_eq!(entry.name, expected_name);
+        assert_eq!(entry.unix_mode, expected_mode, "mode mismatch for {}", entry.name);
+        assert!(
+            super::zip_entry_matches_reader(&mut zip_file, &out, entry, Cursor::new(expected_bytes)).unwrap(),
+            "content mismatch for {}",
+            entry.name
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn write_directory_zip_rejects_broken_and_cyclic_symlinks() {
+    use std::os::unix::fs::symlink;
+
+    let temp = TempDir::new();
+
+    let broken_dir = temp.path().join("broken");
+    fs::create_dir_all(&broken_dir).unwrap();
+    symlink("missing-target", broken_dir.join("dangling.txt")).unwrap();
+    let broken_out = temp.path().join("broken.zip");
+    let broken_err = write_directory_zip(&DirectoryZipOptions {
+        dirs: &[broken_dir],
+        root: "",
+        mtime: PINNED_MTIME,
+        compression_level: 6,
+        out: &broken_out,
+    })
+    .unwrap_err();
+    let broken_msg = format!("{broken_err:#}");
+    assert!(broken_msg.contains("cannot walk"), "unexpected broken error: {broken_msg}");
+    assert!(!broken_out.exists());
+
+    let cyclic_dir = temp.path().join("cyclic");
+    fs::create_dir_all(cyclic_dir.join("sub")).unwrap();
+    symlink("..", cyclic_dir.join("sub/loop")).unwrap();
+    let cyclic_out = temp.path().join("cyclic.zip");
+    let cyclic_err = write_directory_zip(&DirectoryZipOptions {
+        dirs: &[cyclic_dir],
+        root: "",
+        mtime: PINNED_MTIME,
+        compression_level: 6,
+        out: &cyclic_out,
+    })
+    .unwrap_err();
+    let cyclic_msg = format!("{cyclic_err:#}");
+    assert!(cyclic_msg.contains("cannot walk"), "unexpected cyclic error: {cyclic_msg}");
+    assert!(cyclic_msg.contains("loop"), "expected loop detail: {cyclic_msg}");
+    assert!(!cyclic_out.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn windows_zip_archive_rejects_unfiltered_symlinks_and_allows_excluded_runtime_symlinks() {
+    use std::os::unix::fs::symlink;
+
+    let temp = TempDir::new();
+    let export = temp.path().join("win.dist");
+    write_file(export.join("bin/app64.exe"), "MZ-launcher");
+    write_file(export.join("product-info.json"), r#"{"launch":[{"launcherPath":"bin/app64.exe"}]}"#);
+    symlink("app64.exe", export.join("bin/app-link.exe")).unwrap();
+    write_file(export.join("jbr/bin/java.exe"), "MZ-java");
+    symlink("java.exe", export.join("jbr/bin/java-link.exe")).unwrap();
+
+    let layout = temp.path().join("launch/local-layout.json");
+    write_layout(
+        &layout,
+        vec![
+            file_entry("bin/app64.exe", false, None),
+            link_entry("bin/app-link.exe", "app64.exe"),
+            file_entry("jbr/bin/java.exe", false, None),
+            link_entry("jbr/bin/java-link.exe", "java.exe"),
+            file_entry("product-info.json", false, None),
+        ],
+        vec![],
+    );
+
+    let out = temp.path().join("app.win.zip");
+    let opts = ZipArchiveOptions {
+        export: &export,
+        layout: &layout,
+        root: "",
+        mtime: PINNED_MTIME,
+        without_runtime: None,
+        excluded_runtime_paths: &[],
+        compression_level: 6,
+        out: &out,
+    };
+
+    let write_err = format!("{:#}", write_zip_archive(&opts).unwrap_err());
+    assert!(write_err.contains("symbolic link"), "unexpected write error: {write_err}");
+    assert!(write_err.contains("bin/app-link.exe"), "write error should name link: {write_err}");
+    assert!(!out.exists());
+
+    let check_err = format!("{:#}", check_zip_archive(&opts).unwrap_err());
+    assert!(check_err.contains("symbolic link"), "unexpected check error: {check_err}");
+    assert!(check_err.contains("bin/app-link.exe"), "check error should name link: {check_err}");
+
+    // When the only symlink is under jbr/ and excluded by without_runtime, Windows zip succeeds.
+    let export_jbr_only = temp.path().join("win-jbr-link.dist");
+    write_file(export_jbr_only.join("bin/app64.exe"), "MZ-launcher");
+    write_file(export_jbr_only.join("jbr/bin/java.exe"), "MZ-java");
+    symlink("java.exe", export_jbr_only.join("jbr/bin/java-link.exe")).unwrap();
+    write_file(
+        export_jbr_only.join("product-info.json"),
+        r#"{"launch":[{"launcherPath":"bin/app64.exe"}]}"#,
+    );
+    let layout_jbr_only = temp.path().join("launch-jbr-only/local-layout.json");
+    write_layout(
+        &layout_jbr_only,
+        vec![
+            file_entry("bin/app64.exe", false, None),
+            file_entry("jbr/bin/java.exe", false, None),
+            link_entry("jbr/bin/java-link.exe", "java.exe"),
+            file_entry("product-info.json", false, None),
+        ],
+        vec![],
+    );
+    let pi_no_jbr = temp.path().join("product-info-no-jbr.json");
+    write_file(&pi_no_jbr, r#"{"launch":[{"launcherPath":"bin/app64.exe"}]}"#);
+    let out_no_jbr = temp.path().join("app-no-jbr.win.zip");
+    let opts_no_jbr = ZipArchiveOptions {
+        export: &export_jbr_only,
+        layout: &layout_jbr_only,
+        root: "",
+        mtime: PINNED_MTIME,
+        without_runtime: Some(&pi_no_jbr),
+        excluded_runtime_paths: &[],
+        compression_level: 6,
+        out: &out_no_jbr,
+    };
+    write_zip_archive(&opts_no_jbr).unwrap();
+    check_zip_archive(&opts_no_jbr).unwrap();
+}
