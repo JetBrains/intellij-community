@@ -205,6 +205,11 @@ fn lane_runfiles(root: &std::path::Path) -> (PathBuf, PathBuf) {
 /// the two CLI runtimes of the descriptor and the two services that the daemon serves, and each suite document of
 /// `suites` under `flow-profiles/<name>.json`.
 fn documents_jar(suites: &[(&str, serde_json::Value)]) -> Vec<u8> {
+    documents_jar_with_skips(suites, None)
+}
+
+/// [`documents_jar`] with the text `skips` as its remote project skip list.
+fn documents_jar_with_skips(suites: &[(&str, serde_json::Value)], skips: Option<&str>) -> Vec<u8> {
     use std::io::Write as _;
     let lane = serde_json::json!({
         "schemaVersion": 2, "lane": "UI", "launchProperties": [], "requirements": [],
@@ -217,6 +222,10 @@ fn documents_jar(suites: &[(&str, serde_json::Value)]) -> Vec<u8> {
     writer.write_all(lane.to_string().as_bytes()).unwrap();
     writer.start_file(avl_wire::program::FLOW_VOCABULARY_FILE, options).unwrap();
     writer.write_all(b"{\"actions\":{\n}}\n").unwrap();
+    if let Some(skips) = skips {
+        writer.start_file(avl_wire::program::REMOTE_PROJECT_SKIPS_FILE, options).unwrap();
+        writer.write_all(skips.as_bytes()).unwrap();
+    }
     for (name, suite) in suites {
         writer.start_file(format!("flow-profiles/{name}.json"), options).unwrap();
         writer.write_all(suite.to_string().as_bytes()).unwrap();
@@ -338,7 +347,7 @@ fn lane_run_plan_only_writes_the_plan_and_launches_no_ide() {
         "vocabulary": {"runnerAnswers": [], "actions": {}, "assertions": {}},
         "profiles": [{"name": "within budget", "fixture": "bare", "flags": {}, "setups": [], "steps": [], "program": []}],
     });
-    let jar = documents_jar(&[("startup-class-loading", startup), ("rename-session", rename_session())]);
+    let jar = documents_jar(&[("startup-class-loading", startup.clone()), ("rename-session", rename_session())]);
     put(&main.join("documents.jar"), &jar, false);
     put(&main.join("acp-fake-agent"), b"fake agent", true);
     put(&main.join("genui-fixture-app.jar"), b"genui fixture app jar", false);
@@ -461,8 +470,9 @@ fn lane_run_plan_only_writes_the_plan_and_launches_no_ide() {
         "{stdout}{stderr}"
     );
 
-    // A plan launches no IDE, so it starts no remote container: the variable of the remote project changes no plan, and
-    // the plan needs no Docker engine. A value that is no 1 and no 0 is a typo of the build, and also a plan refuses it.
+    // A plan launches no IDE, so it starts no remote container, and the plan needs no Docker engine. These documents
+    // hold no remote project skip list, so the variable of the remote project changes no plan. A value that is no 1 and
+    // no 0 is a typo of the build, and also a plan refuses it.
     let (runfiles, run_root) = (path(&runfiles), path(&run_root));
     let remote_project = |value: &str| {
         avl_testkit::answer(
@@ -480,6 +490,45 @@ fn lane_run_plan_only_writes_the_plan_and_launches_no_ide() {
     assert!(
         stderr.contains("lane_run_remote_project") && stderr.contains("maybe"),
         "{stdout}{stderr}"
+    );
+
+    // A run with a remote project does not run a scenario of the remote project skip list. So its plan leaves the
+    // scenario out, a suite that keeps no scenario leaves the plan, and a note counts the scenarios. The plan of a run
+    // without a remote project names each scenario.
+    let skips = "# comment\nAirStartupClassLoadingBudgetUiTest#within budget\tIJAI-8693: the cause.\n";
+    let listed = documents_jar_with_skips(
+        &[("startup-class-loading", startup), ("rename-session", rename_session())],
+        Some(skips),
+    );
+    put(&main.join("documents.jar"), &listed, false);
+    let planned = |value: &str| {
+        let (code, stdout, stderr) = remote_project(value);
+        assert_eq!(code, Some(0), "{stderr}");
+        let plan = serde_json::from_str::<serde_json::Value>(&stdout).unwrap();
+        let classes: Vec<String> = plan["suites"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|suite| suite["testClassName"].as_str().unwrap().to_owned())
+            .collect();
+        (classes, notes(&plan))
+    };
+    assert_eq!(
+        planned("1"),
+        (
+            vec!["AirRenameSessionGeneratedFlowUiTest".to_owned()],
+            vec!["lane ui: 1 scenario(s) of remote-project-skips.tsv do not run with a remote project".to_owned()]
+        )
+    );
+    assert_eq!(
+        planned("0"),
+        (
+            vec![
+                "AirRenameSessionGeneratedFlowUiTest".to_owned(),
+                "AirStartupClassLoadingBudgetUiTest".to_owned()
+            ],
+            Vec::new()
+        )
     );
 }
 

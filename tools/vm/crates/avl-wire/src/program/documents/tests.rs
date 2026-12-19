@@ -77,6 +77,51 @@ fn a_directory_and_a_zip_of_one_root_give_the_same_documents() {
     assert_eq!(read_lane_documents(&jar).unwrap(), lanes);
 }
 
+// The remote project skip list is a file at the resource root, which a person writes. The lane daemon reads it from the
+// jar and a host test from the directory, and both get one list. A root of another product has no such file, and then
+// the list is empty. A file that cannot be read as the list is refused by its name and the name of its source.
+#[test]
+fn a_directory_and_a_zip_of_one_root_give_the_same_remote_project_skip_list_and_a_root_without_the_file_an_empty_one() {
+    use crate::program::{RemoteProjectSkips, read_remote_project_skips};
+
+    let temp = tempfile::tempdir().unwrap();
+    let (directory, jar) = directory_and_zip(temp.path(), &ROOT, "flow-profiles.jar");
+    assert_eq!(read_remote_project_skips(&directory).unwrap(), RemoteProjectSkips::default());
+    assert_eq!(read_remote_project_skips(&jar).unwrap(), RemoteProjectSkips::default());
+
+    let listed = temp.path().join("listed");
+    fs::create_dir_all(&listed).unwrap();
+    let files = [
+        ("lanes/ui.json", "{}"),
+        (
+            "remote-project-skips.tsv",
+            "# comment\nAirSessionHostUiTest#entered-worktree\tIJAI-9011\n",
+        ),
+    ];
+    let (directory, jar) = directory_and_zip(&listed, &files, "flow-profiles.jar");
+    let from_directory = read_remote_project_skips(&directory).unwrap();
+    assert_eq!(
+        from_directory.reason("AirSessionHostUiTest", "a scenario", Some("entered-worktree")),
+        Some("IJAI-9011")
+    );
+    assert_eq!(read_remote_project_skips(&jar).unwrap(), from_directory);
+
+    let broken = temp.path().join("broken");
+    fs::create_dir_all(&broken).unwrap();
+    let (directory, _) = directory_and_zip(
+        &broken,
+        &[("remote-project-skips.tsv", "AirSessionHostUiTest\tIJAI-9011\n")],
+        "broken.jar",
+    );
+    assert_eq!(
+        read_remote_project_skips(&directory).unwrap_err(),
+        format!(
+            "remote-project-skips.tsv of {}: line 1 names no <test class>#<scenario>: \"AirSessionHostUiTest\"",
+            directory.display()
+        )
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn a_document_that_is_a_link_is_read_through_it() {

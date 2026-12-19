@@ -62,7 +62,7 @@ fn read_documents(source: &Path, directory: &str) -> Result<BTreeMap<String, Vec
 }
 
 /// The bytes of the file `name` at the root of `source`, or `None` when the root holds no such file.
-fn read_root_file(source: &Path, name: &str) -> Result<Option<Vec<u8>>, String> {
+pub(super) fn read_root_file(source: &Path, name: &str) -> Result<Option<Vec<u8>>, String> {
     if is_directory(source)? {
         let path = source.join(name);
         // Through the link: a runfiles tree holds each file as a link to its file.

@@ -426,7 +426,7 @@ fn run_lane(args: &LaneRunArgs, variable: &dyn Fn(&str) -> Option<String>) -> Re
         remote_container: remote_container.as_ref().map(|container| container.access().clone()),
     };
     if args.plan_only {
-        let plan = plan(&daemon, &request, &split, &notes)?;
+        let plan = plan(&daemon, &request, &split, remote_project, &notes)?;
         let mut out = io::stdout().lock();
         serde_json::to_writer_pretty(&mut out, &plan)
             .map_err(io::Error::from)
@@ -621,15 +621,17 @@ pub(crate) fn run_end(
     variable: &dyn Fn(&str) -> Option<String>,
 ) -> RunEnd {
     let suites = match (&plan, &request.lane, &request.lane_inputs) {
-        (Some(_), Some(lane), Some(lane_inputs)) => match iteration::selection_of(daemon, lane, lane_inputs, request, split) {
-            Ok(selection) => selection.suites.into_iter().map(|suite| suite.program).collect(),
-            Err(reason) => {
-                log(&format!(
-                    "the IJ Perf files get no part files, because the suites cannot be read: {reason}"
-                ));
-                Vec::new()
+        (Some(_), Some(lane), Some(lane_inputs)) => {
+            match iteration::selection_of(daemon, lane, lane_inputs, request, split, request.remote_container.is_some()) {
+                Ok(selection) => selection.suites.into_iter().map(|suite| suite.program).collect(),
+                Err(reason) => {
+                    log(&format!(
+                        "the IJ Perf files get no part files, because the suites cannot be read: {reason}"
+                    ));
+                    Vec::new()
+                }
             }
-        },
+        }
         _ => Vec::new(),
     };
     let outputs = bazel_outputs(variable);
@@ -746,7 +748,8 @@ pub(crate) struct RunPlan {
     pub suites: Vec<PlannedSuite>,
     /// The notes that the run stream of the run gives before its first suite: the notes of its flags and of the season
     /// file, then the note of the runner split. So the plan of a runner of a TeamCity job names its share and the
-    /// expected total of each runner.
+    /// expected total of each runner. Before the note of the split, the plan of a run with a remote project counts the
+    /// scenarios of the remote project skip list, which `suites` leaves out.
     pub notes: Vec<String>,
 }
 
@@ -766,13 +769,20 @@ pub(crate) struct PlannedSuite {
 }
 
 /// The plan of `request` for the share `split`: the selection of a run, the key of the IDE that the run would launch,
-/// and the notes of its start, `notes` and then the note of the split.
-pub(crate) fn plan(daemon: &channel::Daemon, request: &RunRequest, split: &RunnerSplit, notes: &[String]) -> Result<RunPlan, AgentRefusal> {
+/// and the notes of its start, `notes` and then the notes of the selection. `remote_project` says whether the run would
+/// have a remote container, which a plan does not start.
+pub(crate) fn plan(
+    daemon: &channel::Daemon,
+    request: &RunRequest,
+    split: &RunnerSplit,
+    remote_project: bool,
+    notes: &[String],
+) -> Result<RunPlan, AgentRefusal> {
     let refused = |message: String| AgentRefusal::refused(PLAN_CODE, message);
     let (Some(lane), Some(lane_inputs)) = (&request.lane, &request.lane_inputs) else {
         return Err(refused("the run request names no lane and no lane inputs".to_owned()));
     };
-    let selection = iteration::selection_of(daemon, lane, lane_inputs, request, split).map_err(refused)?;
+    let selection = iteration::selection_of(daemon, lane, lane_inputs, request, split, remote_project).map_err(refused)?;
     let shared = selection.suites.iter().any(|suite| suite.program.launch.is_none());
     let lane_key = if shared {
         Some(iteration::lane_key(daemon, &selection, &request.product_stamp).map_err(refused)?)
@@ -800,7 +810,7 @@ pub(crate) fn plan(daemon: &channel::Daemon, request: &RunRequest, split: &Runne
         context_plugin_files: request.ide_plugins.len(),
         cli_runtimes,
         suites,
-        notes: notes.iter().cloned().chain(selection.split_note).collect(),
+        notes: notes.iter().cloned().chain(selection.notes(lane)).collect(),
     })
 }
 

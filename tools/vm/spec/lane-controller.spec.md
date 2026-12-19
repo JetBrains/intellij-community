@@ -2326,6 +2326,35 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   [@test] ../crates/avl-guest/src/lane/iteration/tests.rs (`only_the_plan_of_a_run_with_a_remote_container_holds_the_case_label`)
   [@test] ../crates/avl-wire/src/daemon/tests.rs (`the_plan_record_carries_its_case_label_only_when_it_has_one`)
 
+- The remote project skip list is the file `remote-project-skips.tsv` at the root of the lane documents. A person
+  writes it. A line is `<test class>#<scenario>`, a tab, and a reason. The test class is the simple name of the test
+  class of a suite. The scenario is a key or a name, as in a selector. A blank line and a line that starts with `#`
+  are no lines of the list. A line with no tab, with no scenario or with no reason is refused by its number. So is a
+  line that names the scenario of an earlier line. A root without the file has an empty list.
+  [@test] ../crates/avl-wire/src/program/remote_project_skips/tests.rs (`the_list_holds_each_line_in_file_order_without_the_comment_and_the_blank_lines`)
+  [@test] ../crates/avl-wire/src/program/remote_project_skips/tests.rs (`a_line_names_a_scenario_of_its_test_class_by_its_key_or_by_its_name`)
+  [@test] ../crates/avl-wire/src/program/remote_project_skips/tests.rs (`a_line_with_no_scenario_with_no_reason_or_with_a_scenario_of_an_earlier_line_is_refused_by_its_number`)
+  [@test] ../crates/avl-wire/src/program/documents/tests.rs (`a_directory_and_a_zip_of_one_root_give_the_same_remote_project_skip_list_and_a_root_without_the_file_an_empty_one`)
+
+- A run with an access does not run a scenario of the remote project skip list. Such a scenario fails in each run
+  with an access, and a run reruns a failed scenario only when few scenarios failed. The list applies after the
+  selectors, the filters and the runner split. After the plan record, the run stream holds a `testSkipped` record of
+  each listed scenario of the share of the runner. The record has the reason of the line. The plan record names only
+  the scenarios that run. A suite whose scenarios are all in the list does not run, and neither does its prologue. A
+  note counts the scenarios that do not run. A list that cannot be read refuses the run before the IDE launches. A
+  run without an access does not read the list.
+  [@test] ../crates/avl-guest/src/lane/iteration/tests.rs (`only_a_run_with_a_remote_container_skips_the_scenarios_of_the_remote_project_skip_list`)
+  [@test] ../crates/avl-guest/src/lane/iteration/tests.rs (`each_runner_of_a_split_skips_the_listed_scenarios_of_its_own_share`)
+  [@test] ../crates/avl-guest/src/lane/iteration/tests.rs (`a_remote_project_skip_list_that_cannot_be_read_refuses_only_a_run_with_a_remote_container`)
+
+- A plan of `lane-run --plan-only` with `AIR_LANE_REMOTE_PROJECT=1` leaves out the scenarios of the remote project
+  skip list as the run does. A note counts them, before the note of the split.
+  [@test] ../crates/avl-guest/tests/cli.rs (`lane_run_plan_only_writes_the_plan_and_launches_no_ide`)
+
+- Each line of the committed remote project skip list names a scenario of a committed suite document. Its reason
+  starts with the issue of its cause and a colon.
+  [@test] ../../../../plugins/air/tests/integration/vm-contract/lane_documents.rs (`every_line_of_the_remote_project_skip_list_names_a_scenario_of_the_jar_and_the_issue_of_its_cause`)
+
 - A live run with an access is refused `lane_context_input`, before a command reaches the remote container. A live
   run seeds the home and the project of its IDE on the machine of the IDE.
   [@test] ../crates/avl-guest/src/lane/live/tests.rs (`a_live_context_names_no_fake_registry_and_no_codex_mock`)

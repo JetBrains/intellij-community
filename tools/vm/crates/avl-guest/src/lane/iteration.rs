@@ -19,7 +19,10 @@ use avl_control::proxy::ControlEndpoint;
 use avl_trace::protocol;
 use avl_wire::daemon::{LaneClass, LaneInputs, PlanStarted, RunEventKind, RunFailed, RunRequest, RunStarted, Summary, WatchdogState};
 use avl_wire::program::lane::{LaneDocument, parse_lane_document};
-use avl_wire::program::{parse_suite_program, read_lane_documents, read_suite_documents, read_vocabulary_digest};
+use avl_wire::program::{
+    REMOTE_PROJECT_SKIPS_FILE, RemoteProjectSkips, ScenarioProgram, parse_suite_program, read_lane_documents, read_remote_project_skips,
+    read_suite_documents, read_vocabulary_digest,
+};
 use regex::Regex;
 use serde_json::{Value, json};
 
@@ -37,7 +40,7 @@ use super::readiness::{self, Bridge, READY_TIMEOUT, request};
 use super::rerun::Rerun;
 use super::session_logs;
 use super::split::RunnerSplit;
-use super::stream::Stream;
+use super::stream::{CaseIdentity, Stream};
 use super::trace::{MAX_LOOSE_BYTES, RecorderProcess, Trace};
 use super::watchdog::{self, DISMISS_TIMEOUT, INTRUDER_GRACE_MS, KillOutcome, PROBE_TIMEOUT, Policy, Probes, WATCHDOG_THREAD, Watch};
 use crate::cli::{CancelArgs, RootArgs, RunArgs};
@@ -66,6 +69,9 @@ pub(crate) struct Selection {
     pub undocumented: Vec<LaneClass>,
     /// The note that names the runner split and the share of this runner, or `None` for the whole lane.
     pub split_note: Option<String>,
+    /// The scenarios of the share of this runner that the run does not run, with the reason of each: the scenarios of
+    /// the remote project skip list in a run with a remote container. `suites` holds none of them.
+    pub skipped: Vec<(CaseIdentity, String)>,
 }
 
 impl Selection {
@@ -78,6 +84,19 @@ impl Selection {
             .chain(self.undocumented.iter().map(|class| class.test_class_name.clone()))
             .collect();
         names.into_iter().collect()
+    }
+
+    /// The notes of the selection of the lane `lane`, which a run stream and a plan give before the first suite: the
+    /// count of the scenarios that the run does not run, then the note of the runner split. The note of the split
+    /// stays the last one, as a plan of a runner of a TeamCity job has it.
+    pub(crate) fn notes(&self, lane: &str) -> Vec<String> {
+        let skipped = (!self.skipped.is_empty()).then(|| {
+            format!(
+                "lane {lane}: {} scenario(s) of {REMOTE_PROJECT_SKIPS_FILE} do not run with a remote project",
+                self.skipped.len()
+            )
+        });
+        skipped.into_iter().chain(self.split_note.clone()).collect()
     }
 }
 
@@ -93,6 +112,8 @@ pub(crate) struct SelectionInputs<'a> {
     pub lane_classes: &'a [LaneClass],
     /// The share of this runner of the selected suites.
     pub split: &'a RunnerSplit,
+    /// Whether the run has a remote container, so the remote project skip list applies.
+    pub remote_project: bool,
 }
 
 /// Reads the lane document `<lane>.json`, the digest of the flow vocabulary beside it, and the suite documents of its
@@ -102,6 +123,10 @@ pub(crate) struct SelectionInputs<'a> {
 ///
 /// A suite of `lane_classes` that has no suite document is planned too, so that the plan names every class that the JVM
 /// runner runs. The selectors and the filters narrow these suites by their test class as well.
+///
+/// A run with a remote container then loses the scenarios of the remote project skip list, which is beside the lane
+/// documents, see [`remove_listed`]. The list applies after the runner split, so each runner of a split reports the
+/// skipped scenarios of its own share.
 pub(crate) fn select(inputs: &SelectionInputs<'_>) -> Result<Selection, String> {
     let lanes = read_lane_documents(inputs.lane_documents)?;
     let name = format!("{}.json", inputs.lane);
@@ -162,14 +187,51 @@ pub(crate) fn select(inputs: &SelectionInputs<'_>) -> Result<Selection, String> 
     apply_filters(&mut suites, &mut undocumented, inputs.junit5_filters, &lane.lane)?;
     suites.sort_by(|left, right| left.program.test_class_name.cmp(&right.program.test_class_name));
     let share = inputs.split.share(inputs.lane, suites, undocumented);
+    let mut suites = share.suites;
+    let skipped = if inputs.remote_project {
+        remove_listed(&mut suites, &read_remote_project_skips(inputs.lane_documents)?)
+    } else {
+        Vec::new()
+    };
     Ok(Selection {
         lane_bytes,
         lane,
         vocabulary_digest,
-        suites: share.suites,
+        suites,
         undocumented: share.undocumented,
         split_note: share.note,
+        skipped,
     })
+}
+
+/// Removes the scenarios that `skips` names from `suites`, and answers the case and the skip reason of each. A suite
+/// that keeps no scenario leaves `suites`, so the run launches no IDE for it and runs no prologue of it.
+fn remove_listed(suites: &mut Vec<Suite>, skips: &RemoteProjectSkips) -> Vec<(CaseIdentity, String)> {
+    let mut skipped = Vec::new();
+    suites.retain_mut(|suite| {
+        let test_class = suite.program.test_class_name.clone();
+        let reason = |profile: &ScenarioProgram| skips.reason(&test_class, &profile.name, profile.key.as_deref());
+        let listed: Vec<(CaseIdentity, String)> = suite
+            .program
+            .profiles
+            .iter()
+            .filter_map(|profile| {
+                let text = format!(
+                    "scenario '{}' does not run with a remote project: {} ({REMOTE_PROJECT_SKIPS_FILE})",
+                    profile.name,
+                    reason(profile)?
+                );
+                Some((case_identity(&suite.program, profile), text))
+            })
+            .collect();
+        if listed.is_empty() {
+            return true;
+        }
+        suite.retain_scenarios(|profile| reason(profile).is_none());
+        skipped.extend(listed);
+        !suite.program.profiles.is_empty()
+    });
+    skipped
 }
 
 /// The failure of a planned suite that has no suite document, [`kind::UNSUPPORTED`].
@@ -332,13 +394,15 @@ pub(crate) fn run_split(
 }
 
 /// The selection of `request` from the documents that the push stored: the documents of `lane`, narrowed by the
-/// selectors and the filters of the request.
+/// selectors and the filters of the request. `remote_project` says whether the run has a remote container. A plan has
+/// no container, so the request does not say it.
 pub(crate) fn selection_of(
     daemon: &Daemon,
     lane: &str,
     lane_inputs: &LaneInputs,
     request: &RunRequest,
     split: &RunnerSplit,
+    remote_project: bool,
 ) -> Result<Selection, String> {
     let lane_documents = daemon.stored(&lane_inputs.lane_documents)?;
     let suite_documents = daemon.stored(&lane_inputs.suite_documents)?;
@@ -350,6 +414,7 @@ pub(crate) fn selection_of(
         junit5_filters: &request.junit5_filters,
         lane_classes: &request.lane_classes,
         split,
+        remote_project,
     })
 }
 
@@ -405,9 +470,9 @@ fn execute(
         fake_agent: daemon.stored(&lane_inputs.fake_agent)?,
         genui_fixture_jar: daemon.stored(&lane_inputs.genui_fixture_jar)?,
     };
-    let selection = selection_of(daemon, lane, lane_inputs, request, split)?;
-    if let Some(note) = &selection.split_note {
-        stream.note(note.clone());
+    let selection = selection_of(daemon, lane, lane_inputs, request, split, request.remote_container.is_some())?;
+    for note in selection.notes(lane) {
+        stream.note(note);
     }
     let live = start_live(daemon, &selection, stream)?;
     let outcome = execute_selection(
@@ -593,6 +658,10 @@ fn execute_selection(
             &class.test_class_name,
             undocumented_failure(class, lane).typed(),
         );
+    }
+    // After the plan record, so each skipped case gets the case label of the plan.
+    for (case, reason) in &selection.skipped {
+        stream.skipped(case, reason.clone());
     }
     let token = identity.secret(BRIDGE_TOKEN_PURPOSE);
     let daemon_lane = DaemonLane {

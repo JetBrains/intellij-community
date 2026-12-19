@@ -70,7 +70,166 @@ fn planned(root: &Path, lane: &str, selectors: &[&str], filters: &[&str], lane_c
         junit5_filters: &owned(filters),
         lane_classes,
         split: &RunnerSplit::WHOLE,
+        remote_project: false,
     })
+}
+
+/// The share of the runner `index` of `count` runners of the lane `ui` of `root`, in a run with a remote container.
+fn remote_share(root: &Path, index: u32, count: u32) -> Result<Selection, String> {
+    select(&SelectionInputs {
+        lane: "ui",
+        lane_documents: root,
+        suite_documents: root,
+        selectors: &[],
+        junit5_filters: &[],
+        lane_classes: &[],
+        split: &RunnerSplit {
+            index,
+            count,
+            durations: None,
+        },
+        remote_project: true,
+    })
+}
+
+/// Writes `lines` as the remote project skip list of `root`, after a comment line.
+fn write_skips(root: &Path, lines: &[&str]) {
+    let text = format!(
+        "# The scenarios that a run with a remote project does not run.\n{}\n",
+        lines.join("\n")
+    );
+    fs::write(root.join(REMOTE_PROJECT_SKIPS_FILE), text).unwrap();
+}
+
+/// The names of the scenarios of each suite of `selection`, by test class.
+fn scenarios(selection: &Selection) -> Vec<(&str, Vec<&str>)> {
+    selection
+        .suites
+        .iter()
+        .map(|suite| {
+            (
+                suite.program.test_class_name.as_str(),
+                suite.program.profiles.iter().map(|profile| profile.name.as_str()).collect(),
+            )
+        })
+        .collect()
+}
+
+/// The test class and the scenario of each skipped case of `selection`.
+fn skipped(selection: &Selection) -> Vec<(&str, &str)> {
+    selection
+        .skipped
+        .iter()
+        .map(|(case, _)| (case.class_name.rsplit('.').next().unwrap(), case.name.as_str()))
+        .collect()
+}
+
+// A scenario of the remote project skip list fails in each run with a remote container. A run reruns a failed scenario
+// only when few scenarios failed, so such a run must not run a listed scenario. It reports the scenario as skipped,
+// with the reason of the list, and its plan counts only the scenarios that run. A suite whose scenarios are all listed
+// leaves the run, so no IDE launches for it. A run without a remote container runs each scenario.
+#[test]
+fn only_a_run_with_a_remote_container_skips_the_scenarios_of_the_remote_project_skip_list() {
+    let root = documents();
+    write_skips(
+        root.path(),
+        &[
+            "AirRenameSessionGeneratedFlowUiTest#scenario 1\tIJAI-9011: no session starts in air-mux.",
+            "AirAddToAgentContextGeneratedFlowUiTest#scenario 0\tIJAI-9012: no air-ide.",
+            "AirAddToAgentContextGeneratedFlowUiTest#scenario 1\tIJAI-9012: no air-ide.",
+            "AirAddToAgentContextGeneratedFlowUiTest#scenario 2\tIJAI-9012: no air-ide.",
+            "AirChatReplyGeneratedFlowUiTest#scenario 0\tIJAI-9013: a scenario of another lane.",
+        ],
+    );
+
+    let remote = remote_share(root.path(), 0, 1).unwrap();
+    assert_eq!(scenarios(&remote), [("AirRenameSessionGeneratedFlowUiTest", vec!["scenario 0"])]);
+    assert_eq!(remote.suites[0].raw_profiles.len(), 1);
+    assert_eq!(
+        skipped(&remote),
+        [
+            ("AirAddToAgentContextGeneratedFlowUiTest", "scenario 0"),
+            ("AirAddToAgentContextGeneratedFlowUiTest", "scenario 1"),
+            ("AirAddToAgentContextGeneratedFlowUiTest", "scenario 2"),
+            ("AirRenameSessionGeneratedFlowUiTest", "scenario 1"),
+        ]
+    );
+    let (case, reason) = &remote.skipped[3];
+    assert_eq!(
+        (case.suite.as_str(), case.class_name.as_str()),
+        (
+            "rename-session",
+            "com.intellij.air.integration.flow.generated.ui.AirRenameSessionGeneratedFlowUiTest"
+        ),
+        "a skipped case has the identity of the case of a run"
+    );
+    assert_eq!(
+        reason,
+        "scenario 'scenario 1' does not run with a remote project: IJAI-9011: no session starts in air-mux. \
+         (remote-project-skips.tsv)"
+    );
+    let plan = plan_of(&remote, true);
+    assert_eq!(plan.discovered_executions, 1);
+    assert_eq!(plan.class_names, ["AirRenameSessionGeneratedFlowUiTest"]);
+    assert_eq!(
+        remote.notes("ui"),
+        ["lane ui: 4 scenario(s) of remote-project-skips.tsv do not run with a remote project"]
+    );
+
+    let local = selected(root.path(), "ui", &[]).unwrap();
+    assert_eq!(plan_of(&local, false).discovered_executions, 5);
+    assert_eq!(local.skipped, []);
+    assert_eq!(local.notes("ui"), Vec::<String>::new());
+}
+
+// The runners of a split report into one build. So the list applies after the split, and each runner reports the
+// skipped scenarios of its own share only.
+#[test]
+fn each_runner_of_a_split_skips_the_listed_scenarios_of_its_own_share() {
+    let root = documents();
+    write_skips(
+        root.path(),
+        &[
+            "AirRenameSessionGeneratedFlowUiTest#scenario 1\tIJAI-9011",
+            "AirAddToAgentContextGeneratedFlowUiTest#scenario 0\tIJAI-9012",
+        ],
+    );
+    let first = remote_share(root.path(), 0, 2).unwrap();
+    assert_eq!(skipped(&first), [("AirAddToAgentContextGeneratedFlowUiTest", "scenario 0")]);
+    assert_eq!(
+        scenarios(&first),
+        [("AirAddToAgentContextGeneratedFlowUiTest", vec!["scenario 1", "scenario 2"])]
+    );
+    let second = remote_share(root.path(), 1, 2).unwrap();
+    assert_eq!(skipped(&second), [("AirRenameSessionGeneratedFlowUiTest", "scenario 1")]);
+    assert_eq!(scenarios(&second), [("AirRenameSessionGeneratedFlowUiTest", vec!["scenario 0"])]);
+    let notes = second.notes("ui");
+    assert_eq!(
+        (notes.len(), notes.first().map(String::as_str), notes.last()),
+        (
+            2,
+            Some("lane ui: 1 scenario(s) of remote-project-skips.tsv do not run with a remote project"),
+            second.split_note.as_ref()
+        ),
+        "the note of the list, then the note of the split"
+    );
+}
+
+// A list that cannot be read would run the scenarios that it means to stop. So a run with a remote container refuses
+// it before the IDE launches, and the refusal names the file and the line. A run without a remote container does not
+// read the list.
+#[test]
+fn a_remote_project_skip_list_that_cannot_be_read_refuses_only_a_run_with_a_remote_container() {
+    let root = documents();
+    write_skips(root.path(), &["AirRenameSessionGeneratedFlowUiTest#scenario 1 IJAI-9011"]);
+    assert_eq!(
+        remote_share(root.path(), 0, 1).unwrap_err(),
+        format!(
+            "remote-project-skips.tsv of {}: line 2 has no tab between the scenario and its reason",
+            root.path().display()
+        )
+    );
+    assert_eq!(selected(root.path(), "ui", &[]).unwrap().suites.len(), 2);
 }
 
 fn lane_class(suite: &str, test_class_name: &str) -> LaneClass {
@@ -280,6 +439,7 @@ fn the_runners_of_a_split_run_each_selected_suite_once_and_one_runner_runs_the_w
                 count,
                 durations: None,
             },
+            remote_project: false,
         })
         .unwrap()
     };

@@ -344,6 +344,15 @@ A mute of such a test does not mute the test of a run without the flag, and each
 The plan record of the run stream holds the label as `caseLabel`. The run report, the dashboard and a trace bundle
 name the scenario without it.
 
+A run with the flag does not run the scenarios of the remote project skip list,
+`plugins/air/tests/integration/flow-profiles/resources/remote-project-skips.tsv`
+([A run with a remote container does not run the scenarios of the remote project skip list](../openspec/changes/archive/2026-12-19-a-run-with-a-remote-container-does-not-run-the-scenarios-of-the-remote-project-skip-list/design.md)).
+Each of them fails in each run with a remote project, for the cause that its line names. A run reruns its failed
+scenarios only when few of them failed, so such a scenario must not run. The run reports it as skipped with the
+reason of its line, and TeamCity shows the test as ignored. A run without the flag runs each scenario. The comment
+at the top of the file says how to add a line and how to remove one. To check the fix of a cause, remove its lines
+and run the scenario with the flag.
+
 The suite `remote-container-smoke` of the lane `ui` reads the file `remote-container.json`. It then reads
 `/etc/hostname` of the remote container through the path `/$ssh.ij-u$<address>/etc/hostname`. It checks that the
 project of the IDE is in the remote container, and it runs the fake agent there through Eel. Without the file the
