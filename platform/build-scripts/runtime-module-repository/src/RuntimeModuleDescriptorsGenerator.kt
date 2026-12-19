@@ -5,10 +5,28 @@ import com.intellij.platform.runtime.repository.RuntimeModuleId
 import com.intellij.platform.runtime.repository.RuntimeModuleVisibility
 import com.intellij.platform.runtime.repository.serialization.RawRuntimeModuleDescriptor
 
-internal fun generateRuntimeModuleDescriptors(pluginHeadersData: List<RuntimePluginHeaderData>, model: RuntimeModuleModel): List<RawRuntimeModuleDescriptor> {
-  val elementToIds = pluginHeadersData
-    .flatMap { it.includedElementToId.entries }
-    .groupBy({ it.key }, { it.value })
+internal fun generateRuntimeModuleDescriptors(
+  pluginHeadersData: List<RuntimePluginHeaderData>,
+  model: RuntimeModuleModel,
+  existingElementToIds: Map<RuntimeModelElement, List<RuntimeModuleId>> = emptyMap(),
+): List<RawRuntimeModuleDescriptor> {
+  val elementToIds = if (existingElementToIds.isEmpty()) {
+    pluginHeadersData
+      .flatMap { it.includedElementToId.entries }
+      .groupBy({ it.key }, { it.value })
+  }
+  else {
+    LinkedHashMap<RuntimeModelElement, MutableList<RuntimeModuleId>>(existingElementToIds.size + pluginHeadersData.size).apply {
+      for ((element, ids) in existingElementToIds) {
+        put(element, ArrayList(ids))
+      }
+      for (headerData in pluginHeadersData) {
+        for ((element, id) in headerData.includedElementToId) {
+          computeIfAbsent(element) { ArrayList() }.add(id)
+        }
+      }
+    }
+  }
   return pluginHeadersData.asSequence().flatMap {
     generateRuntimeModuleDescriptorsForPluginHeader(it, elementToIds, model)
   }.toList()

@@ -1,11 +1,19 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl
 
+import com.intellij.platform.runtime.repository.RuntimeModuleId
+import com.intellij.platform.runtime.repository.RuntimeModuleLoadingRule
+import com.intellij.platform.runtime.repository.RuntimeModuleVisibility
+import com.intellij.platform.runtime.repository.impl.IncludedRuntimeModuleImpl
+import com.intellij.platform.runtime.repository.impl.RuntimePluginHeaderImpl
+import com.intellij.platform.runtime.repository.serialization.RawRuntimeModuleDescriptor
+import com.intellij.platform.runtime.repository.serialization.RuntimeModuleRepositorySerialization
 import kotlinx.collections.immutable.persistentListOf
 import org.apache.commons.compress.archivers.zip.ZipFile
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.assertj.core.api.Assertions.entry
+import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildLifetime
 import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.BuildPaths.Companion.COMMUNITY_ROOT
@@ -17,8 +25,12 @@ import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.LinuxLibcImpl
 import org.jetbrains.intellij.build.OsFamily
+import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
 import org.jetbrains.intellij.build.ResolvedDownload
+import org.jetbrains.intellij.build.classPath.PluginBuildDescriptor
+import org.jetbrains.intellij.build.classPath.PluginBuildResult
 import org.jetbrains.intellij.build.executeStep
+import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
 import org.jetbrains.intellij.build.impl.sbom.SoftwareBillOfMaterialsImpl
 import org.jetbrains.intellij.build.impl.sbom.resolveRuntimeArchiveChecksums
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
@@ -400,7 +412,7 @@ class BazelDistInstallersTest {
   }
 
   @Test
-  fun `cross-platform portable zip is built from all supported distribution exports with correct structure and executable modes`(@TempDir tempDir: Path) {
+  fun `cross-platform portable zip generates cross-platform runtime module repository and replaces cross-platform plugins`(@TempDir tempDir: Path) {
     BuildLifetime().use { lifetime ->
       val properties = object : IdeaCommunityProperties(COMMUNITY_ROOT.communityRoot) {
         init {
@@ -420,53 +432,49 @@ class BazelDistInstallersTest {
         lifetime = lifetime,
       )
 
-      val executableName = "idea"
-      val executableName64 = "idea64"
+      val distResults = createCrossPlatformTestDistResults(tempDir, context)
 
-      val distResults = SUPPORTED_DISTRIBUTIONS.map { (os, arch, libc) ->
-        val distDir = tempDir.resolve("${os.osId}_${arch.name}_$libc").createDirectories()
-        distDir.resolve("bin").createDirectories()
-        distDir.resolve("bin/idea.properties").writeText("idea.is.internal=true")
-        distDir.resolve("bin/${executableName}.svg").writeText("<svg/>")
-        distDir.resolve("bin/fsnotifier").writeText("fsnotifier binary")
-        when (os) {
-          OsFamily.WINDOWS -> {
-            distDir.resolve("bin/${executableName}.bat").writeText("@echo off")
-            distDir.resolve("bin/${executableName64}.exe.vmoptions").writeText("-Xmx2048m")
-          }
-          OsFamily.MACOS -> {
-            distDir.resolve("bin/${executableName}.vmoptions").writeText("-Xmx2048m")
-          }
-          OsFamily.LINUX -> {
-            distDir.resolve("bin/${executableName}.sh").writeText("#!/bin/sh")
-            distDir.resolve("bin/${executableName64}.vmoptions").writeText("-Xmx2048m")
-          }
-          OsFamily.OHOS -> Unit
-        }
-        distDir.resolve("lib").createDirectories()
-        distDir.resolve("lib/app.jar").writeText("app")
-        distDir.resolve("plugins/jna/lib/jna/${arch.dirName}").createDirectories()
-        distDir.resolve("plugins/jna/lib/jna/${arch.dirName}/libjnidispatch.bin").writeText("jna-${arch.dirName}")
-        distDir.resolve("plugins/pty4j/lib/pty4j").createDirectories()
-        distDir.resolve("plugins/pty4j/lib/pty4j/libpty.bin").writeText("pty")
-        distDir.resolve("plugins/platform-compose/lib/skiko-awt-runtime-all").createDirectories()
-        distDir.resolve("plugins/platform-compose/lib/skiko-awt-runtime-all/libskiko.bin").writeText("skiko")
-        distDir.resolve("modules").createDirectories()
-        distDir.resolve("modules/module-descriptors.dat").writeText("descriptors dat")
-        distDir.resolve("modules/module-descriptors.jar").writeText("descriptors jar")
-        distDir.resolve("product-info.json").writeText("""{"name": "IntelliJ IDEA", "version": "2026.1"}""")
-        distDir.resolve("core-classpath.txt").writeText("lib/platform-loader.jar\nlib/app.jar\n")
-        distDir.resolve("fingerprint.txt").writeText("fp-${os.osId}-${arch.name}")
-        distDir.resolve("jbr/bin").createDirectories()
-        distDir.resolve("jbr/bin/java").writeText("java")
-        distDir.resolve("jre/bin").createDirectories()
-        distDir.resolve("jre/bin/java").writeText("java")
-        distDir.resolve("help").createDirectories()
-        distDir.resolve("help/help.jar").writeText("help")
-
-        val builder = getOsDistributionBuilder(os = os, libcImpl = libc, context = context)!!
-        DistributionForOsTaskResult(builder = builder, arch = arch, libc = libc, outDir = distDir)
+      val crossPlatformPluginsDir = tempDir.resolve("cross-platform-plugins").createDirectories()
+      val jnaDir = crossPlatformPluginsDir.resolve("jna")
+      val jnaJar = jnaDir.resolve("lib/jna-plugin-cross.jar")
+      jnaJar.parent.createDirectories()
+      jnaJar.writeText("cross-platform jna jar")
+      for (arch in listOf(JvmArchitecture.x64, JvmArchitecture.aarch64)) {
+        val jnaNative = jnaDir.resolve("lib/jna/${arch.dirName}/libjnidispatch.bin")
+        jnaNative.parent.createDirectories()
+        jnaNative.writeText("cross-platform-jna-${arch.dirName}")
       }
+
+      val jnaPluginXml = """
+        <idea-plugin>
+          <id>com.intellij.modules.jna</id>
+          <dependencies>
+            <plugin id="com.intellij.modules.platform"/>
+          </dependencies>
+        </idea-plugin>
+      """.trimIndent().encodeToByteArray()
+      context.distributionState().platformLayout.descriptorCacheContainer.forPlugin(jnaDir).put(PLUGIN_XML_RELATIVE_PATH, jnaPluginXml)
+
+      val jnaLayout = PluginLayout.plugin("intellij.jna.plugin") {
+        it.directoryName = "jna"
+      }
+      val jnaBuildResult = PluginBuildResult(
+        mainModule = "intellij.jna.plugin",
+        dir = jnaDir,
+        os = null,
+        arch = null,
+        distribution = listOf(
+          ModuleOutputEntry(
+            path = jnaJar,
+            owner = ModuleItem(moduleName = "intellij.jna.plugin", relativeOutputFile = "jna-plugin-cross.jar", reason = null),
+            size = 10,
+            hash = 0L,
+            relativeOutputFile = "jna-plugin-cross.jar",
+            reason = null,
+          )
+        ),
+      )
+      val crossPlatformPlugins = crossPlatformPluginsDir to listOf(PluginBuildDescriptor(jnaLayout, jnaBuildResult))
 
       val builtinModules = BuiltinModulesFileData(plugins = mutableListOf("com.intellij.java"), fileExtensions = mutableListOf("java"))
       val targetFile = buildCrossPlatformZip(
@@ -474,6 +482,7 @@ class BazelDistInstallersTest {
         context = context,
         builtinModules = builtinModules,
         bootClassPathJarNames = listOf("platform-loader.jar", "app.jar"),
+        crossPlatformPlugins = crossPlatformPlugins,
       )
       assertThat(Files.isRegularFile(targetFile)).isTrue()
       assertThat(targetFile.fileName.toString()).matches("""ideaIC-.*\.portable\.zip""")
@@ -496,12 +505,16 @@ class BazelDistInstallersTest {
           "bin/win/amd64/fsnotifier",
           "bin/mac/aarch64/fsnotifier",
           "lib/app.jar",
+          "plugins/jna/lib/jna-plugin-cross.jar",
+          "plugins/jna/lib/jna/amd64/libjnidispatch.bin",
+          "plugins/jna/lib/jna/aarch64/libjnidispatch.bin",
           "modules/module-descriptors.dat",
           "modules/module-descriptors.jar",
           "dependencies.txt",
           "product-info.json",
         )
         assertThat(entries).doesNotContain("core-classpath.txt", "fingerprint.txt", "bin/linux/amd64/idea.svg")
+        assertThat(entries.none { it.startsWith("plugins/jna/lib/os-only-") }).isTrue()
         assertThat(entries.none { it.startsWith("jbr/") || it.startsWith("jre/") }).isTrue()
         assertThat(entries.none { it.startsWith("help/") }).isTrue()
 
@@ -516,7 +529,215 @@ class BazelDistInstallersTest {
         assertThat(productInfoJson).contains("\"app.jar\"")
         assertThat(productInfoJson).contains("\"com.intellij.java\"")
         assertThat(productInfoJson).doesNotContain("\"javaExecutablePath\"")
+
+        val extractedDir = tempDir.resolve("extracted-modules").createDirectories()
+        val datFile = extractedDir.resolve("module-descriptors.dat")
+        val jarFile = extractedDir.resolve("module-descriptors.jar")
+        datFile.writeBytes(zip.getInputStream(zip.getEntry("modules/module-descriptors.dat")).readAllBytes())
+        jarFile.writeBytes(zip.getInputStream(zip.getEntry("modules/module-descriptors.jar")).readAllBytes())
+
+        val jnaModuleId = RuntimeModuleId.legacyJpsModule("intellij.jna.plugin")
+        val bootstrapModuleId = RuntimeModuleId.legacyJpsModule("intellij.platform.bootstrap")
+        for (repo in listOf(
+          RuntimeModuleRepositorySerialization.loadFromCompactFile(datFile),
+          RuntimeModuleRepositorySerialization.loadFromJar(jarFile),
+        )) {
+          val jnaDescriptor = repo.findDescriptor(jnaModuleId)
+          assertThat(jnaDescriptor).isNotNull()
+          assertThat(jnaDescriptor!!.resourcePaths).containsExactly("../plugins/jna/lib/jna-plugin-cross.jar")
+          assertThat(jnaDescriptor.dependencyIds.map { it.name })
+            .contains("com.intellij.modules.platform")
+            .noneMatch { it.startsWith("com.intellij.modules.os.") || it.startsWith("com.intellij.modules.arch.") }
+          assertThat(repo.findDescriptor(bootstrapModuleId)).isNotNull()
+        }
       }
+    }
+  }
+
+  @Test
+  fun `cross-platform portable zip picks canonical target-OS copies for re-signed shared native binaries and rejects non-native conflicts`(@TempDir tempDir: Path) {
+    BuildLifetime().use { lifetime ->
+      val properties = object : IdeaCommunityProperties(COMMUNITY_ROOT.communityRoot) {
+        init {
+          buildCrossPlatformDistribution = true
+          productLayout.pluginLayouts = lazyOf(persistentListOf())
+        }
+      }
+      val options = BuildOptions().apply {
+        outRootDir = tempDir.resolve("out")
+        generateRuntimeModuleRepository = true
+      }
+      val context = createBuildContext(
+        projectHome = COMMUNITY_ROOT.communityRoot,
+        productProperties = properties,
+        setupTracer = false,
+        options = options,
+        lifetime = lifetime,
+      )
+
+      val distResults = createCrossPlatformTestDistResults(tempDir, context)
+      val machO64LeMagic = byteArrayOf(0xCF.toByte(), 0xFA.toByte(), 0xED.toByte(), 0xFE.toByte(), 0x0C, 0x00, 0x00, 0x01)
+      val elfMagic = byteArrayOf(0x7F, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte(), 0x02, 0x01, 0x01, 0x00)
+
+      for (result in distResults) {
+        val tag = "${result.builder.targetOs.osId}-${result.arch.name}"
+        val helpers = result.outDir.resolve("plugins/python-ce/helpers").createDirectories()
+        helpers.resolve("attach.dylib").writeBytes(machO64LeMagic + "dylib-$tag".encodeToByteArray())
+        helpers.resolve("libtest.jnilib").writeBytes(machO64LeMagic + "jnilib-$tag".encodeToByteArray())
+        helpers.resolve("attach_amd64.dll").writeText("dll-$tag")
+        helpers.resolve("inject_dll_amd64.exe").writeText("exe-$tag")
+        helpers.resolve("attach_linux_amd64.so").writeBytes(elfMagic + "linux-so-$tag".encodeToByteArray())
+        helpers.resolve("pydevd_cython_darwin_311.so").writeBytes(machO64LeMagic + "mac-so-$tag".encodeToByteArray())
+        helpers.resolve("macho-helper").writeBytes(machO64LeMagic + "macho-helper-$tag".encodeToByteArray())
+      }
+
+      val builtinModules = BuiltinModulesFileData(plugins = mutableListOf("com.intellij.java"), fileExtensions = mutableListOf("java"))
+      val targetFile = buildCrossPlatformZip(
+        distResults = distResults,
+        context = context,
+        builtinModules = builtinModules,
+        bootClassPathJarNames = listOf("platform-loader.jar", "app.jar"),
+        crossPlatformPlugins = null to emptyList(),
+      )
+
+      @Suppress("DEPRECATION")
+      ZipFile(targetFile.toFile()).use { zip ->
+        fun readBytes(path: String): ByteArray = zip.getInputStream(zip.getEntry(path)).readAllBytes()
+        assertThat(readBytes("plugins/python-ce/helpers/attach.dylib")).isEqualTo(machO64LeMagic + "dylib-mac-aarch64".encodeToByteArray())
+        assertThat(readBytes("plugins/python-ce/helpers/libtest.jnilib")).isEqualTo(machO64LeMagic + "jnilib-mac-aarch64".encodeToByteArray())
+        assertThat(readBytes("plugins/python-ce/helpers/attach_amd64.dll").decodeToString()).isEqualTo("dll-windows-x64")
+        assertThat(readBytes("plugins/python-ce/helpers/inject_dll_amd64.exe").decodeToString()).isEqualTo("exe-windows-x64")
+        assertThat(readBytes("plugins/python-ce/helpers/attach_linux_amd64.so")).isEqualTo(elfMagic + "linux-so-linux-x64".encodeToByteArray())
+        assertThat(readBytes("plugins/python-ce/helpers/pydevd_cython_darwin_311.so")).isEqualTo(machO64LeMagic + "mac-so-mac-aarch64".encodeToByteArray())
+        assertThat(readBytes("plugins/python-ce/helpers/macho-helper")).isEqualTo(machO64LeMagic + "macho-helper-mac-aarch64".encodeToByteArray())
+      }
+
+      val conflictTxtPath = "plugins/python-ce/helpers/data.txt"
+      for (result in distResults) {
+        result.outDir.resolve(conflictTxtPath).writeText("data-${result.builder.targetOs.osId}")
+      }
+      Files.deleteIfExists(targetFile)
+      assertThatThrownBy {
+        buildCrossPlatformZip(
+          distResults = distResults,
+          context = context,
+          builtinModules = builtinModules,
+          bootClassPathJarNames = listOf("platform-loader.jar", "app.jar"),
+          crossPlatformPlugins = null to emptyList(),
+        )
+      }.hasMessageContaining("have different content").hasMessageContaining(conflictTxtPath)
+
+      for (result in distResults) {
+        Files.delete(result.outDir.resolve(conflictTxtPath))
+        val jar = result.outDir.resolve("plugins/python-ce/lib/conflict.jar")
+        jar.parent.createDirectories()
+        jar.writeText("jar-${result.builder.targetOs.osId}")
+      }
+      Files.deleteIfExists(targetFile)
+      assertThatThrownBy {
+        buildCrossPlatformZip(
+          distResults = distResults,
+          context = context,
+          builtinModules = builtinModules,
+          bootClassPathJarNames = listOf("platform-loader.jar", "app.jar"),
+          crossPlatformPlugins = null to emptyList(),
+        )
+      }.hasMessageContaining("have different content").hasMessageContaining("plugins/python-ce/lib/conflict.jar")
+    }
+  }
+
+  private fun createCrossPlatformTestDistResults(tempDir: Path, context: BuildContext): List<DistributionForOsTaskResult> {
+    val executableName = "idea"
+    val executableName64 = "idea64"
+    return SUPPORTED_DISTRIBUTIONS.map { (os, arch, libc) ->
+      val distDir = tempDir.resolve("${os.osId}_${arch.name}_$libc").createDirectories()
+      distDir.resolve("bin").createDirectories()
+      distDir.resolve("bin/idea.properties").writeText("idea.is.internal=true")
+      distDir.resolve("bin/${executableName}.svg").writeText("<svg/>")
+      distDir.resolve("bin/fsnotifier").writeText("fsnotifier binary")
+      when (os) {
+        OsFamily.WINDOWS -> {
+          distDir.resolve("bin/${executableName}.bat").writeText("@echo off")
+          distDir.resolve("bin/${executableName64}.exe.vmoptions").writeText("-Xmx2048m")
+        }
+        OsFamily.MACOS -> {
+          distDir.resolve("bin/${executableName}.vmoptions").writeText("-Xmx2048m")
+        }
+        OsFamily.LINUX -> {
+          distDir.resolve("bin/${executableName}.sh").writeText("#!/bin/sh")
+          distDir.resolve("bin/${executableName64}.vmoptions").writeText("-Xmx2048m")
+        }
+        OsFamily.OHOS -> Unit
+      }
+      distDir.resolve("lib").createDirectories()
+      distDir.resolve("lib/app.jar").writeText("app")
+      distDir.resolve("plugins/jna/lib/jna/${arch.dirName}").createDirectories()
+      distDir.resolve("plugins/jna/lib/jna/${arch.dirName}/libjnidispatch.bin").writeText("jna-${arch.dirName}")
+      distDir.resolve("plugins/jna/lib/os-only-${os.osId}-${arch.name}.bin").writeText("jna-${os.osId}-${arch.name}")
+      distDir.resolve("plugins/pty4j/lib/pty4j").createDirectories()
+      distDir.resolve("plugins/pty4j/lib/pty4j/libpty.bin").writeText("pty")
+      distDir.resolve("plugins/platform-compose/lib/skiko-awt-runtime-all").createDirectories()
+      distDir.resolve("plugins/platform-compose/lib/skiko-awt-runtime-all/libskiko.bin").writeText("skiko")
+
+      val bootstrapId = RuntimeModuleId.legacyJpsModule("intellij.platform.bootstrap")
+      val jnaId = RuntimeModuleId.legacyJpsModule("intellij.jna.plugin")
+      val kotlinStdlibId = RuntimeModuleId.projectLibrary("kotlin-stdlib")
+      val osDepId = RuntimeModuleId.pluginDescriptorModule("com.intellij.modules.os.${os.osId}")
+      val archDepId = RuntimeModuleId.pluginDescriptorModule("com.intellij.modules.arch.${arch.marketplaceName}")
+      val platformDepId = RuntimeModuleId.pluginDescriptorModule("com.intellij.modules.platform")
+      val descriptors = listOf(
+        RawRuntimeModuleDescriptor.create(bootstrapId, RuntimeModuleVisibility.PUBLIC, listOf("../lib/app.jar"), listOf(kotlinStdlibId)),
+        RawRuntimeModuleDescriptor.create(kotlinStdlibId, RuntimeModuleVisibility.PUBLIC, listOf("../lib/app.jar"), emptyList()),
+        RawRuntimeModuleDescriptor.create(
+          jnaId,
+          RuntimeModuleVisibility.PUBLIC,
+          listOf("../plugins/jna/lib/jna-os-only.jar"),
+          listOf(kotlinStdlibId, osDepId, archDepId, platformDepId),
+        ),
+      )
+      val pluginHeaders = listOf(
+        RuntimePluginHeaderImpl(
+          "com.intellij",
+          bootstrapId,
+          listOf(
+            IncludedRuntimeModuleImpl(bootstrapId, RuntimeModuleLoadingRule.EMBEDDED, null),
+            IncludedRuntimeModuleImpl(kotlinStdlibId, RuntimeModuleLoadingRule.EMBEDDED, null),
+          ),
+        ),
+        RuntimePluginHeaderImpl(
+          "com.intellij.modules.jna",
+          jnaId,
+          listOf(IncludedRuntimeModuleImpl(jnaId, RuntimeModuleLoadingRule.EMBEDDED, null)),
+        ),
+      )
+      val modulesDir = distDir.resolve("modules").createDirectories()
+      RuntimeModuleRepositorySerialization.saveToCompactFile(
+        descriptors,
+        pluginHeaders,
+        "intellij.platform.bootstrap",
+        modulesDir.resolve("module-descriptors.dat"),
+        3,
+      )
+      RuntimeModuleRepositorySerialization.saveToJar(
+        descriptors,
+        pluginHeaders,
+        "intellij.platform.bootstrap",
+        modulesDir.resolve("module-descriptors.jar"),
+        3,
+      )
+
+      distDir.resolve("product-info.json").writeText("""{"name": "IntelliJ IDEA", "version": "2026.1"}""")
+      distDir.resolve("core-classpath.txt").writeText("lib/platform-loader.jar\nlib/app.jar\n")
+      distDir.resolve("fingerprint.txt").writeText("fp-${os.osId}-${arch.name}")
+      distDir.resolve("jbr/bin").createDirectories()
+      distDir.resolve("jbr/bin/java").writeText("java")
+      distDir.resolve("jre/bin").createDirectories()
+      distDir.resolve("jre/bin/java").writeText("java")
+      distDir.resolve("help").createDirectories()
+      distDir.resolve("help/help.jar").writeText("help")
+
+      val builder = getOsDistributionBuilder(os = os, libcImpl = libc, context = context)!!
+      DistributionForOsTaskResult(builder = builder, arch = arch, libc = libc, outDir = distDir)
     }
   }
 

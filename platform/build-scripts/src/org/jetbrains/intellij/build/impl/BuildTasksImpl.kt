@@ -51,6 +51,7 @@ import org.jetbrains.intellij.build.impl.moduleRepository.MODULE_DESCRIPTORS_COM
 import org.jetbrains.intellij.build.impl.moduleRepository.MODULE_DESCRIPTORS_JAR_PATH
 import org.jetbrains.intellij.build.impl.moduleRepository.RUNTIME_REPOSITORY_MODULES_DIR_NAME
 import org.jetbrains.intellij.build.impl.moduleRepository.generateCrossPlatformRepository
+import org.jetbrains.intellij.build.impl.moduleRepository.generateCrossPlatformRepositoryFromBazelDist
 import org.jetbrains.intellij.build.impl.plugins.buildNonBundledPlugins
 import org.jetbrains.intellij.build.impl.plugins.buildPlugins
 import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
@@ -85,6 +86,7 @@ import java.nio.file.attribute.DosFileAttributeView
 import java.nio.file.attribute.FileTime
 import java.nio.file.attribute.PosixFilePermission
 import java.util.EnumSet
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.zip.Deflater
 import kotlin.io.path.exists
@@ -885,6 +887,7 @@ internal fun buildCrossPlatformZip(
   platformLayout: PlatformLayout? = null,
   builtinModules: BuiltinModulesFileData? = context.builtinModules(),
   bootClassPathJarNames: List<String> = context.bootClassPathJarNames,
+  crossPlatformPlugins: Pair<Path?, List<PluginBuildDescriptor>> = buildCrossPlatformOnlyPlugins(context),
 ): Path {
   val executableName = context.productProperties.baseFileName
   val executableName64 = context.add64IfNeeded(executableName)
@@ -930,17 +933,30 @@ internal fun buildCrossPlatformZip(
     context,
   )
 
-  val (crossPlatformPluginsDir, crossPlatformBuiltPlugins) = buildCrossPlatformOnlyPlugins(context)
+  val (crossPlatformPluginsDir, crossPlatformBuiltPlugins) = crossPlatformPlugins
+  val isBazelDist = contentReport == null && platformLayout == null
 
-  val runtimeModuleRepositoryDirPath = if (context.generateRuntimeModuleRepository && contentReport != null && platformLayout != null) {
-    spanBuilder("generate runtime repository for cross-platform distribution").use {
-      generateCrossPlatformRepository(
-        contentReport = contentReport,
-        platformLayout = platformLayout,
-        context = context,
-        crossPlatformPluginsDir = crossPlatformPluginsDir,
-        crossPlatformBuiltPlugins = crossPlatformBuiltPlugins,
-      )
+  val runtimeModuleRepositoryDirPath = if (context.generateRuntimeModuleRepository) {
+    if (contentReport != null && platformLayout != null) {
+      spanBuilder("generate runtime repository for cross-platform distribution").use {
+        generateCrossPlatformRepository(
+          contentReport = contentReport,
+          platformLayout = platformLayout,
+          context = context,
+          crossPlatformPluginsDir = crossPlatformPluginsDir,
+          crossPlatformBuiltPlugins = crossPlatformBuiltPlugins,
+        )
+      }
+    }
+    else {
+      spanBuilder("generate runtime repository for cross-platform Bazel distribution").use {
+        generateCrossPlatformRepositoryFromBazelDist(
+          distResults = distResults,
+          context = context,
+          crossPlatformPluginsDir = crossPlatformPluginsDir,
+          crossPlatformBuiltPlugins = crossPlatformBuiltPlugins,
+        )
+      }
     }
   }
   else {
@@ -957,12 +973,6 @@ internal fun buildCrossPlatformZip(
       extraFiles.put("$RUNTIME_REPOSITORY_MODULES_DIR_NAME/${file.fileName}", file)
     }
   }
-  else if (context.generateRuntimeModuleRepository && !context.paths.distAllDir.resolve(MODULE_DESCRIPTORS_COMPACT_PATH).exists()) {
-    distResults.firstNotNullOfOrNull { it.outDir.resolve(RUNTIME_REPOSITORY_MODULES_DIR_NAME).takeIf(Files::isDirectory) }
-      ?.listDirectoryEntries()?.forEach { file ->
-        extraFiles.put("$RUNTIME_REPOSITORY_MODULES_DIR_NAME/${file.fileName}", file)
-      }
-  }
 
   crossPlatformZip(
     distResults = distResults.filter { it.libc != LinuxLibcImpl.MUSL },
@@ -972,6 +982,7 @@ internal fun buildCrossPlatformZip(
     crossPlatformPluginsDir = crossPlatformPluginsDir,
     crossPlatformBuiltPlugins = crossPlatformBuiltPlugins,
     context = context,
+    canonicalizeSharedNativeFiles = isBazelDist,
   )
 
   validateProductJson(targetFile, pathInArchive = "", context)
@@ -1089,6 +1100,7 @@ private fun crossPlatformZip(
   crossPlatformPluginsDir: Path?,
   crossPlatformBuiltPlugins: List<PluginBuildDescriptor>,
   context: BuildContext,
+  canonicalizeSharedNativeFiles: Boolean = false,
 ) {
   val executableName = context.productProperties.baseFileName
   val executableName64 = context.add64IfNeeded(executableName)
@@ -1222,33 +1234,48 @@ private fun crossPlatformZip(
         else -> { _: DistributionForOsTaskResult, _: Path, _: String -> true }
       }
 
+      val canonicalNativeDistCache = HashMap<String, DistributionForOsTaskResult>()
       distResults.forEach {
         out.dir(
           startDir = it.outDir,
           prefix = "",
           fileFilter = { file, relPath ->
-            !relPath.startsWith("bin/") &&
-            !relPath.startsWith("help/") &&
-            !relPath.startsWith("jbr/") &&
-            !relPath.startsWith("jre/") &&
-            relPath != "jbr" &&
-            relPath != "jre" &&
-            relPath != "core-classpath.txt" &&
-            relPath != "fingerprint.txt" &&
-            relPath != PRODUCT_INFO_FILE_NAME &&
-            relPath != MODULE_DESCRIPTORS_JAR_PATH &&
-            relPath != MODULE_DESCRIPTORS_COMPACT_PATH &&
-            relPath != PLUGIN_CLASSPATH &&
-            !relPath.startsWith("bin/remote-dev-server") &&
-            !relPath.startsWith("license/remote-dev-server") &&
-            !relPath.startsWith("plugins/remote-dev-server") &&
-            !relPath.startsWith("MacOS/") &&
-            !relPath.startsWith("Resources/") &&
-            !relPath.startsWith("Info.plist") &&
-            !relPath.startsWith("Helpers/") &&
-            !relPath.startsWith("lib/build-marker") &&
-            !crossPlatformPluginDirNames.any { dir -> relPath.startsWith("plugins/$dir/") } &&
-            productFilter(it, file, relPath) &&
+            if (relPath.startsWith("bin/") ||
+                relPath.startsWith("help/") ||
+                relPath.startsWith("jbr/") ||
+                relPath.startsWith("jre/") ||
+                relPath == "jbr" ||
+                relPath == "jre" ||
+                relPath == "core-classpath.txt" ||
+                relPath == "fingerprint.txt" ||
+                relPath == PRODUCT_INFO_FILE_NAME ||
+                relPath == MODULE_DESCRIPTORS_JAR_PATH ||
+                relPath == MODULE_DESCRIPTORS_COMPACT_PATH ||
+                relPath == PLUGIN_CLASSPATH ||
+                relPath.startsWith("bin/remote-dev-server") ||
+                relPath.startsWith("license/remote-dev-server") ||
+                relPath.startsWith("plugins/remote-dev-server") ||
+                relPath.startsWith("MacOS/") ||
+                relPath.startsWith("Resources/") ||
+                relPath.startsWith("Info.plist") ||
+                relPath.startsWith("Helpers/") ||
+                relPath.startsWith("lib/build-marker") ||
+                crossPlatformPluginDirNames.any { dir -> relPath.startsWith("plugins/$dir/") } ||
+                !productFilter(it, file, relPath)
+            ) {
+              return@dir false
+            }
+            if (canonicalizeSharedNativeFiles) {
+              val preferredOs = preferredOsForSharedNativeFile(relPath, file)
+              if (preferredOs != null) {
+                val canonicalDist = canonicalNativeDistCache.computeIfAbsent(relPath) {
+                  canonicalDistForSharedNativeFile(relPath, preferredOs, distResults)
+                }
+                if (canonicalDist !== it) {
+                  return@dir false
+                }
+              }
+            }
             filterFileIfAlreadyInZip(relPath, file, zipFileUniqueGuard)
           },
           entryCustomizer = entryCustomizer,
@@ -1279,6 +1306,77 @@ private fun crossPlatformZip(
       out.entry(PRODUCT_INFO_FILE_NAME, productJson.encodeToByteArray())
     }
   }
+}
+
+private val NON_NATIVE_EXTENSIONS: Set<String> = setOf(
+  "bat", "c", "cfg", "class", "cmd", "cpp", "css", "csv", "dtd", "eot", "gif", "gz", "h", "hpp",
+  "html", "ico", "ini", "jar", "java", "js", "json", "kt", "map", "md", "png", "properties", "pxd",
+  "py", "pyi", "pyx", "rst", "sh", "sql", "svg", "tar", "toml", "ts", "ttf", "txt", "typed", "woff",
+  "woff2", "xml", "xsd", "xsl", "xslt", "yaml", "yml", "zip",
+)
+
+private fun preferredOsForSharedNativeFile(relPath: String, file: Path): OsFamily? {
+  val fileName = relPath.substringAfterLast('/')
+  val ext = fileName.substringAfterLast('.', missingDelimiterValue = "").lowercase(Locale.ROOT)
+  return when (ext) {
+    "dll", "exe" -> OsFamily.WINDOWS
+    "dylib", "jnilib" -> OsFamily.MACOS
+    "so" -> if (isMachOBinary(file)) OsFamily.MACOS else OsFamily.LINUX
+    in NON_NATIVE_EXTENSIONS -> null
+    else -> if (isMachOBinary(file)) OsFamily.MACOS else null
+  }
+}
+
+private fun isMachOBinary(file: Path): Boolean {
+  val header = ByteArray(8)
+  val read = try {
+    Files.newInputStream(file).use { input ->
+      var total = 0
+      while (total < header.size) {
+        val count = input.read(header, total, header.size - total)
+        if (count < 0) break
+        total += count
+      }
+      total
+    }
+  }
+  catch (_: Exception) {
+    return false
+  }
+  if (read < 4) return false
+  val magicBe = ((header[0].toInt() and 0xff) shl 24) or
+                ((header[1].toInt() and 0xff) shl 16) or
+                ((header[2].toInt() and 0xff) shl 8) or
+                (header[3].toInt() and 0xff)
+  return when (magicBe) {
+    0xFEEDFACE.toInt(), 0xFEEDFACF.toInt(), 0xCEFAEDFE.toInt(), 0xCFFAEDFE.toInt() -> true
+    0xCAFEBABE.toInt(), 0xCAFEBABF.toInt() -> {
+      if (read < 8) return false
+      val nfatArch = ((header[4].toInt() and 0xff) shl 24) or
+                     ((header[5].toInt() and 0xff) shl 16) or
+                     ((header[6].toInt() and 0xff) shl 8) or
+                     (header[7].toInt() and 0xff)
+      nfatArch in 1..20
+    }
+    else -> false
+  }
+}
+
+private fun canonicalDistForSharedNativeFile(
+  relPath: String,
+  preferredOs: OsFamily,
+  distResults: List<DistributionForOsTaskResult>,
+): DistributionForOsTaskResult {
+  val candidates = distResults.filter { Files.isRegularFile(it.outDir.resolve(relPath)) }
+  val preferred = when (preferredOs) {
+    OsFamily.WINDOWS -> candidates.firstOrNull { it.builder.targetOs == OsFamily.WINDOWS && it.arch == JvmArchitecture.x64 }
+    OsFamily.MACOS -> candidates.firstOrNull { it.builder.targetOs == OsFamily.MACOS && it.arch == JvmArchitecture.aarch64 }
+    OsFamily.LINUX -> candidates.firstOrNull { it.builder.targetOs == OsFamily.LINUX && it.arch == JvmArchitecture.x64 && it.libc == LinuxLibcImpl.GLIBC }
+    OsFamily.OHOS -> null
+  }
+  return preferred
+         ?: candidates.firstOrNull { it.builder.targetOs == preferredOs }
+         ?: candidates.first()
 }
 
 internal fun lookForJunkFiles(context: BuildContext, paths: List<Path>) {

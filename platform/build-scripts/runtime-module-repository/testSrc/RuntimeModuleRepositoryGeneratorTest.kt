@@ -188,6 +188,78 @@ class RuntimeModuleRepositoryGeneratorTest {
     }
   }
 
+  @Test
+  fun `replacePluginsInRuntimeModuleRepository replaces OS-specific plugin descriptors and keeps other plugins`() {
+    val platform = addModule("platform.core")
+    addModule("other.plugin", platform)
+    addModule("cross.plugin", platform)
+
+    val osMacAlias = RuntimeModuleId.pluginDescriptorModule("com.intellij.modules.os.mac")
+    val archArm64Alias = RuntimeModuleId.pluginDescriptorModule("com.intellij.modules.arch.arm64")
+    val platformAlias = RuntimeModuleId.pluginDescriptorModule("com.intellij.modules.platform")
+
+    val platformPlugin = createHeader("platform.core")
+    val otherPlugin = createHeader("other.plugin")
+    val osSpecificCrossPlugin = PluginDescriptorDataForHeader(
+      pluginId = "com.cross.plugin",
+      pluginDescriptorJpsModuleName = "cross.plugin",
+      additionalFrontendOnlyPlugin = false,
+      contentModules = emptyMap(),
+      pluginDescriptorDependenciesOnPluginDescriptorModules = listOf(osMacAlias, archArm64Alias, platformAlias),
+    )
+
+    val baseContent = generateRuntimeModuleRepository(
+      pluginDescriptorsData = listOf(platformPlugin, otherPlugin, osSpecificCrossPlugin),
+      pluginConfigurationModuleToDistributionEntries = mapOf(
+        "platform.core" to listOf(moduleOutput("platform.core")),
+        "other.plugin" to listOf(moduleOutput("other.plugin", pathPrefix = "plugins/other/lib/")),
+        "cross.plugin" to listOf(moduleOutput("cross.plugin", relativeOutput = "cross-mac.jar", pathPrefix = "plugins/cross/lib/")),
+      ),
+      additionalFrontendOnlyPluginModules = emptySet(),
+      project = project,
+    )
+    val baseRepo = RawRuntimeModuleRepositoryData.create(
+      baseContent.descriptors.associateBy { it.moduleId },
+      baseContent.pluginHeaders,
+      tempDirectory,
+    )
+
+    val crossPlatformPlugin = PluginDescriptorDataForHeader(
+      pluginId = "com.cross.plugin",
+      pluginDescriptorJpsModuleName = "cross.plugin",
+      additionalFrontendOnlyPlugin = false,
+      contentModules = emptyMap(),
+      pluginDescriptorDependenciesOnPluginDescriptorModules = listOf(platformAlias),
+    )
+    val updated = replacePluginsInRuntimeModuleRepository(
+      baseRepository = baseRepo,
+      replacementPluginDescriptorsData = listOf(crossPlatformPlugin),
+      replacementPluginConfigurationModuleToDistributionEntries = mapOf(
+        "cross.plugin" to listOf(moduleOutput("cross.plugin", relativeOutput = "cross-all.jar", pathPrefix = "plugins/cross/lib/")),
+      ),
+      replacementPluginDirNames = setOf("cross"),
+      project = project,
+    )
+    val updatedRepo = RawRuntimeModuleRepositoryData.create(
+      updated.descriptors.associateBy { it.moduleId },
+      updated.pluginHeaders,
+      tempDirectory,
+    )
+
+    ExpectedRuntimeRepositoryBuilder().apply {
+      descriptor(legacyJpsModule("platform.core"), listOf("../lib/platform.core.jar"))
+      descriptor(legacyJpsModule("other.plugin"), listOf("../plugins/other/lib/other.plugin.jar"), dependencies = listOf(legacyJpsModule("platform.core")))
+      descriptor(
+        legacyJpsModule("cross.plugin"),
+        listOf("../plugins/cross/lib/cross-all.jar"),
+        dependencies = listOf(legacyJpsModule("platform.core"), platformAlias),
+      )
+      pluginHeader("com.platform.core", legacyJpsModule("platform.core"), includedJpsModule("platform.core"))
+      pluginHeader("com.other.plugin", legacyJpsModule("other.plugin"), includedJpsModule("other.plugin"))
+      pluginHeader("com.cross.plugin", legacyJpsModule("cross.plugin"), includedJpsModule("cross.plugin"))
+    }.checkRuntimeModuleRepository(updatedRepo)
+  }
+
   private fun generateAndCheck(
     plugin: PluginDescriptorDataForHeader,
     distributionEntries: List<PluginDistributionEntry>,

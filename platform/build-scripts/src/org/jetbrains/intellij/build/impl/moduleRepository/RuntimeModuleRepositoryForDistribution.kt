@@ -8,13 +8,17 @@ import com.intellij.platform.buildScripts.runtimeModuleRepository.PluginDistribu
 import com.intellij.platform.buildScripts.runtimeModuleRepository.RuntimeModuleRepositoryException
 import com.intellij.platform.buildScripts.runtimeModuleRepository.generateRuntimeModuleRepository
 import com.intellij.platform.buildScripts.runtimeModuleRepository.removeDataForSuppressedPlugins
+import com.intellij.platform.buildScripts.runtimeModuleRepository.replacePluginsInRuntimeModuleRepository
 import com.intellij.platform.buildScripts.runtimeModuleRepository.saveRuntimeModuleRepository
+import com.intellij.platform.runtime.repository.serialization.RawRuntimeModuleRepositoryData
+import com.intellij.platform.runtime.repository.serialization.RuntimeModuleRepositorySerialization
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.classPath.PluginBuildDescriptor
 import org.jetbrains.intellij.build.classPath.PluginBuildResult
 import org.jetbrains.intellij.build.classPath.getEmbeddedProductTempPluginDir
 import org.jetbrains.intellij.build.classPath.resolveAndCacheDescriptorForEmbeddedProduct
 import org.jetbrains.intellij.build.impl.DistributionBuilderState
+import org.jetbrains.intellij.build.impl.DistributionForOsTaskResult
 import org.jetbrains.intellij.build.impl.ModuleOutputPatcher
 import org.jetbrains.intellij.build.impl.PlatformLayout
 import org.jetbrains.intellij.build.impl.PluginLayout
@@ -32,6 +36,7 @@ import org.jetbrains.intellij.build.impl.projectStructureMapping.ProjectLibraryE
 import org.jetbrains.intellij.build.impl.supportedAndRequestedDistributions
 import org.jetbrains.intellij.build.telemetry.TraceManager
 import org.jetbrains.intellij.build.telemetry.use
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.Path
 import kotlin.io.path.exists
@@ -157,6 +162,85 @@ internal fun generateCrossPlatformRepository(
     },
   )
   return targetDir.resolve(RUNTIME_REPOSITORY_MODULES_DIR_NAME)
+}
+
+/**
+ * Generates a cross-platform runtime module repository from Bazel distribution exports by replacing OS-specific copies of
+ * [crossPlatformBuiltPlugins] with their OS-independent descriptors and resource paths.
+ *
+ * Returns the directory holding `module-descriptors.dat` and `module-descriptors.jar`, or `null` if `distAllDir` already
+ * contains a common repository or no export carries a runtime module repository.
+ */
+internal fun generateCrossPlatformRepositoryFromBazelDist(
+  distResults: List<DistributionForOsTaskResult>,
+  context: BuildContext,
+  crossPlatformPluginsDir: Path?,
+  crossPlatformBuiltPlugins: List<PluginBuildDescriptor>,
+): Path? {
+  if (context.paths.distAllDir.resolve(MODULE_DESCRIPTORS_COMPACT_PATH).exists()) {
+    return null
+  }
+  val baseRepository = loadBaseRepositoryFromDistResults(distResults) ?: return null
+  val targetDir = context.paths.tempDir.resolve("cross-platform-module-repository")
+  val repository = if (crossPlatformBuiltPlugins.isEmpty() || crossPlatformPluginsDir == null) {
+    replacePluginsInRuntimeModuleRepository(
+      baseRepository = baseRepository,
+      replacementPluginDescriptorsData = emptyList(),
+      replacementPluginConfigurationModuleToDistributionEntries = emptyMap(),
+      replacementPluginDirNames = emptySet(),
+      project = context.project,
+    )
+  }
+  else {
+    val descriptorCacheContainer = context.distributionState().platformLayout.descriptorCacheContainer
+    val rawDescriptorsData = fetchPluginDescriptorsDataForPlugins(
+      descriptorCacheContainer = descriptorCacheContainer,
+      plugins = crossPlatformBuiltPlugins.map { it.buildResult },
+    )
+    val descriptorsData = removeDataForSuppressedPlugins(rawDescriptorsData, context.productProperties.additionalIDEPropertiesFilePaths)
+    val entryPathRelativizer: (Path) -> Path? = {
+      if (it.startsWith(crossPlatformPluginsDir)) Path("plugins").resolve(crossPlatformPluginsDir.relativize(it)) else null
+    }
+    val distributionEntries = crossPlatformBuiltPlugins.associateBy(
+      keySelector = { it.buildResult.mainModule },
+      valueTransform = { toPluginDistributionEntries(it.buildResult.distribution, entryPathRelativizer) },
+    )
+    val pluginDirNames = crossPlatformBuiltPlugins.mapTo(HashSet()) { it.layout.directoryName }
+    try {
+      replacePluginsInRuntimeModuleRepository(
+        baseRepository = baseRepository,
+        replacementPluginDescriptorsData = descriptorsData,
+        replacementPluginConfigurationModuleToDistributionEntries = distributionEntries,
+        replacementPluginDirNames = pluginDirNames,
+        project = context.project,
+      )
+    }
+    catch (e: RuntimeModuleRepositoryException) {
+      val cause = e.cause
+      if (cause == null) {
+        context.messages.logErrorAndThrow(e.message)
+      }
+      else {
+        context.messages.logErrorAndThrow(e.message, cause)
+      }
+      return null
+    }
+  }
+  val modulesDir = targetDir.resolve(RUNTIME_REPOSITORY_MODULES_DIR_NAME)
+  saveRuntimeModuleRepository(repository, modulesDir)
+  return modulesDir
+}
+
+private fun loadBaseRepositoryFromDistResults(distResults: List<DistributionForOsTaskResult>): RawRuntimeModuleRepositoryData? {
+  val compactFile = distResults.firstNotNullOfOrNull { it.outDir.resolve(MODULE_DESCRIPTORS_COMPACT_PATH).takeIf(Files::isRegularFile) }
+  if (compactFile != null) {
+    return RuntimeModuleRepositorySerialization.loadFromCompactFile(compactFile)
+  }
+  val jarFile = distResults.firstNotNullOfOrNull { it.outDir.resolve(MODULE_DESCRIPTORS_JAR_PATH).takeIf(Files::isRegularFile) }
+  if (jarFile != null) {
+    return RuntimeModuleRepositorySerialization.loadFromJar(jarFile)
+  }
+  return null
 }
 
 /**

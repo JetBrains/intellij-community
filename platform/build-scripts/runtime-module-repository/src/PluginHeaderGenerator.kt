@@ -67,7 +67,7 @@ internal fun generateRuntimePluginHeaders(
   return regularPluginHeaderData + frontendOnlyPluginHeaderData
 }
 
-private fun collectElementsIncludedInPlugin(distributionEntries: Collection<PluginDistributionEntry>, model: RuntimeModuleModel): Set<RuntimeModelElement> {
+internal fun collectElementsIncludedInPlugin(distributionEntries: Collection<PluginDistributionEntry>, model: RuntimeModuleModel): Set<RuntimeModelElement> {
   return distributionEntries.mapNotNullTo(LinkedHashSet()) { entry ->
     when (entry.kind) {
       PluginDistributionEntry.Kind.MODULE_OUTPUT -> if (model.findModule(entry.name) != null) moduleElement(entry.name) else null
@@ -77,7 +77,7 @@ private fun collectElementsIncludedInPlugin(distributionEntries: Collection<Plug
   }
 }
 
-private fun generateRuntimePluginHeader(
+internal fun generateRuntimePluginHeader(
   pluginDescriptorData: PluginDescriptorDataForHeader,
   distributionEntries: Collection<PluginDistributionEntry>,
   model: RuntimeModuleModel,

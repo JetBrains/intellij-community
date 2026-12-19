@@ -5,6 +5,7 @@ import com.intellij.platform.buildScripts.runtimeModuleRepository.PluginDescript
 import com.intellij.platform.buildScripts.runtimeModuleRepository.readPluginDescriptorDataForHeader
 import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
 import org.jetbrains.intellij.build.classPath.PluginBuildResult
+import org.jetbrains.intellij.build.impl.DescriptorCacheContainer
 import org.jetbrains.intellij.build.impl.PRODUCT_DESCRIPTOR_META_PATH
 import org.jetbrains.intellij.build.impl.PlatformLayout
 import org.jetbrains.intellij.build.impl.ScopedCachedDescriptorContainer
@@ -61,6 +62,28 @@ internal fun fetchPluginDescriptorsData(
   val bundledPluginDescriptorsData = bundledPlugins.map { plugin -> fetchPluginDescriptorDataForHeader(plugin, additionalFrontendOnlyPlugin = false) }
   val additionalFrontendPluginDescriptorsData = additionalFrontendOnlyPlugins.map { plugin -> fetchPluginDescriptorDataForHeader(plugin, additionalFrontendOnlyPlugin = true) }
   return listOf(corePluginDescriptorData) + bundledPluginDescriptorsData + additionalFrontendPluginDescriptorsData
+}
+
+/**
+ * Fetches plugin descriptor data for [plugins] whose descriptors are already cached in [descriptorCacheContainer].
+ */
+internal fun fetchPluginDescriptorsDataForPlugins(
+  descriptorCacheContainer: DescriptorCacheContainer,
+  plugins: List<PluginBuildResult>,
+): List<PluginDescriptorDataForHeader> {
+  return plugins.map { plugin ->
+    val descriptorContainer = descriptorCacheContainer.forPlugin(plugin.dir)
+    val fileContent = descriptorContainer.getCachedFileData(PLUGIN_XML_RELATIVE_PATH) ?: error(
+      "Cannot find plugin.xml for ${plugin.dir} in the cache"
+    )
+    fetchPluginDescriptorDataForHeader(
+      pluginDescriptorContent = fileContent,
+      pluginDescriptorJpsModuleName = plugin.mainModule,
+      descriptorContainer = descriptorContainer,
+      additionalContainersForEmbeddedFrontend = emptyList(),
+      additionalFrontendOnlyPlugin = false,
+    )
+  }
 }
 
 private fun fetchPluginDescriptorDataForHeader(
