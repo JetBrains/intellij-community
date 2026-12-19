@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.codeserver.core;
 
 import com.intellij.psi.ExternallyDefinedPsiElement;
@@ -83,13 +83,22 @@ public final class JavaPsiVariableUtil {
       }
       if (parent instanceof PsiPolyadicExpression expression) {
         IElementType tokenType = expression.getOperationTokenType();
-        if (tokenType.equals(JavaTokenType.ANDAND) || tokenType.equals(JavaTokenType.OROR)) {
+        if (tokenType.equals(JavaTokenType.ANDAND)) {
           PatternResolveState targetHint = PatternResolveState.fromBoolean(tokenType.equals(JavaTokenType.OROR));
           if (hint == targetHint) {
             for (PsiExpression operand : expression.getOperands()) {
               if (operand == lastParent) break;
               operand.processDeclarations(proc, hint.putInto(ResolveState.initial()), null, pattern);
             }
+          }
+          continue;
+        }
+        else if (tokenType.equals(JavaTokenType.OROR)) { // JLS 6.3.1.2
+          PatternResolveState targetHint = PatternResolveState.fromBoolean(tokenType.equals(JavaTokenType.OROR));
+          if (hint == targetHint) {
+            PsiExpression firstOperand = expression.getOperands()[0];
+            if (firstOperand == lastParent) break;
+            firstOperand.processDeclarations(proc, hint.putInto(ResolveState.initial()), null, pattern);
           }
           continue;
         }

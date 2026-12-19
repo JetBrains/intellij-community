@@ -10,6 +10,10 @@ class X {
     boolean b6 = o1 instanceof String s && (!(o2 instanceof String <error descr="Variable 's' is already defined in the scope">s</error>) || s.isEmpty());
     boolean b7 = !(o2 instanceof String s) && o1 instanceof String s;
     boolean b8 = (!(o2 instanceof String s) || s.isEmpty()) && o1 instanceof String s && s.isEmpty();
+    
+    // IDEA-397374
+    boolean b9 = true || o1 instanceof String s || o2 instanceof String s;
+    boolean b10 = (true || o1 instanceof String s) || o2 instanceof String s;
   }
   
   void ternary(Object o1, Object o2, Object o3) {
