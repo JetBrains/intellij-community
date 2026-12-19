@@ -72,7 +72,9 @@ private data class Jediterm(val source: String, val sourceArgs: List<String>? = 
   }
 }
 
-internal class PyVirtualEnvTerminalCustomizer : ShellExecOptionsCustomizer {
+@VisibleForTesting
+@ApiStatus.Internal
+class PyVirtualEnvTerminalCustomizer : ShellExecOptionsCustomizer {
   private companion object {
     val logger = fileLogger()
   }

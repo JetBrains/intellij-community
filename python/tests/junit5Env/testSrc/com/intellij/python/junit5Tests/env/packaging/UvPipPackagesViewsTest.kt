@@ -84,7 +84,7 @@ class UvPipPackagesViewsTest {
   fun `a line removed from requirements txt moves its package to the undeclared group`(view: PackagesView): Unit = timeoutRunBlocking(3.minutes) {
     val requirements = writeFile(REQUIREMENTS_TXT, "six\ntabulate\ncolorama\n")
     val shown = openWithPackagesInstalled(view)
-    assertThat(shown.read()).isEqualTo(ShownPackages(declared = ALL_PACKAGES))
+    waitForShownPackages(shown, ShownPackages(declared = ALL_PACKAGES))
 
     edtWriteAction { VfsUtil.saveText(requirements, "six\ntabulate\n") }
 
@@ -96,7 +96,7 @@ class UvPipPackagesViewsTest {
   fun `a line added to requirements txt takes its package out of the undeclared group`(view: PackagesView): Unit = timeoutRunBlocking(3.minutes) {
     val requirements = writeFile(REQUIREMENTS_TXT, "six\ntabulate\n")
     val shown = openWithPackagesInstalled(view)
-    assertThat(shown.read()).isEqualTo(ShownPackages(declared = setOf("six", "tabulate"), undeclared = setOf("colorama")))
+    waitForShownPackages(shown, ShownPackages(declared = setOf("six", "tabulate"), undeclared = setOf("colorama")))
 
     edtWriteAction { VfsUtil.saveText(requirements, "six\ntabulate\ncolorama\n") }
 
@@ -107,7 +107,7 @@ class UvPipPackagesViewsTest {
   @EnumSource(PackagesView::class)
   fun `a new requirements txt splits the packages into declared and undeclared`(view: PackagesView): Unit = timeoutRunBlocking(3.minutes) {
     val shown = openWithPackagesInstalled(view)
-    assertThat(shown.read()).isEqualTo(ShownPackages(declared = ALL_PACKAGES))
+    waitForShownPackages(shown, ShownPackages(declared = ALL_PACKAGES))
 
     writeFile(REQUIREMENTS_TXT, "six\ntabulate\n")
 

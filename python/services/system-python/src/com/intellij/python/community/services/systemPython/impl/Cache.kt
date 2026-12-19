@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.jetbrains.annotations.VisibleForTesting
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 
@@ -128,7 +129,8 @@ internal class Cache<K : Any, V>(
  *
  * Returned value (if any) is called after each cache update
  */
-internal fun interface UpdateCacheDelayer {
+@VisibleForTesting
+fun interface UpdateCacheDelayer {
   suspend fun delayBeforeUpdate(): (() -> Unit)?
   class TimeBased(private val duration: Duration) : UpdateCacheDelayer {
     override suspend fun delayBeforeUpdate(): (() -> Unit)? {

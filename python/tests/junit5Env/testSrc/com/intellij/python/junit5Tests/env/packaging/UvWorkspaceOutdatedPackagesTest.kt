@@ -29,6 +29,7 @@ import kotlin.time.Duration.Companion.minutes
 /**
  * The outdated packages of a uv workspace. The root accepts Python 3.8 and the member `core` accepts Python 3.9, so uv
  * resolves for Python 3.9. The environment runs Python 3.12. For Python 3.9, urllib3 2.6.3 is the newest release.
+ * When a member raises the floor to Python 3.10, uv resolves the newest urllib3 for that floor.
  */
 @PyEnvTestCase
 @Subsystems.Interpreters
@@ -72,7 +73,7 @@ class UvWorkspaceOutdatedPackagesTest {
     }
 
     assertThat(manager.listOutdatedPackagesSnapshot().values.associate { it.name to it.latestVersion })
-      .containsEntry("urllib3", "2.8.0")
+      .containsEntry("urllib3", "2.8.1")
   }
 
   /** Installs the locked packages of the workspace, and waits for the check of the outdated packages that this starts. */
