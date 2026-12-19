@@ -15,9 +15,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
-import kotlin.io.path.exists
 import kotlin.io.path.readLines
-import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
 /**
@@ -161,6 +159,7 @@ class DistInstallerChecksTest {
     val client = tempDir.resolve("codesign-client")
     val options = tempDir.resolve("sign-options")
     val credentials = tempDir.resolve("credentials")
+    val cacheDir = tempDir.resolve("overlay-cache")
 
     signNativeJarWithDistInstaller(
       tool = tool,
@@ -202,6 +201,29 @@ class DistInstallerChecksTest {
       "--sign-options=$options",
       "--sign-credentials=$credentials",
       "--kinds=mac",
+      "--format=json",
+    )
+
+    signNativeJarWithDistInstaller(
+      tool = tool,
+      library = archive,
+      out = overlay,
+      overlay = true,
+      signClient = client,
+      signOptions = options,
+      signCredentials = credentials,
+      allowUnsigned = false,
+      cacheDir = cacheDir,
+    )
+    assertThat(argsLog.readLines()).containsExactly(
+      "sign-native-jar",
+      "--library=$archive",
+      "--overlay=$overlay",
+      "--sign-client=$client",
+      "--sign-options=$options",
+      "--sign-credentials=$credentials",
+      "--kinds=mac",
+      "--cache-dir=$cacheDir",
       "--format=json",
     )
   }
@@ -301,245 +323,6 @@ class DistInstallerChecksTest {
       assertThat(zip.getEntry("demo/bin/idea.sh")).isNotNull()
       assertThat(zip.getEntry("demo/product-info.json")).isNotNull()
     }
-  }
-
-  @Test
-  fun `transient codesign classifier distinguishes transient and non-transient failures`() {
-    val transientSamples = listOf(
-      "POST https://codesign.labs.jb.gg/login: 502 Bad Gateway",
-      "HTTP/1.1 503 Service Unavailable",
-      "HTTP/2 500 Internal Server Error",
-      "status: 504",
-      "statusCode=429",
-      "<title>502 Bad Gateway</title>",
-      "connection reset by peer",
-      "dial tcp: connection refused",
-      "unexpected EOF",
-      "net/http: TLS handshake timeout",
-      "i/o timeout",
-      "Client.Timeout exceeded while awaiting headers",
-      "context deadline exceeded",
-      "write: broken pipe",
-      "Temporary failure in name resolution",
-      "read tcp 10.0.0.1:12345->10.0.0.2:443: EOF",
-      "request timeout while signing",
-    )
-    for (sample in transientSamples) {
-      assertThat(isTransientCodesignFailure(sample)).describedAs("Expected transient: %s", sample).isTrue()
-    }
-
-    val nonTransientSamples = listOf(
-      "400 Bad Request",
-      "401 Unauthorized",
-      "403 Forbidden",
-      "404 Not Found",
-      "invalid credentials",
-      "flag provided but not defined: -timeout",
-      "cannot find timeout.exe",
-      "my_timeout option invalid",
-      "foo.timeout is not valid",
-      "/usr/bin/timeout failed",
-      "pid 5023 exited with code 1",
-      "/tmp/502/library.jar not found",
-    )
-    for (sample in nonTransientSamples) {
-      assertThat(isTransientCodesignFailure(sample)).describedAs("Expected non-transient: %s", sample).isFalse()
-    }
-  }
-
-  @Test
-  fun `sign retry delay stays within base backoff plus jitter`() {
-    assertThat(signRetryDelayMs(0)).isBetween(2_000L, 2_499L)
-    assertThat(signRetryDelayMs(1)).isBetween(5_000L, 5_499L)
-    assertThat(signRetryDelayMs(2)).isBetween(10_000L, 10_499L)
-  }
-
-  @Test
-  fun `signNativeJarWithDistInstaller retries after 502 and deletes partial overlay`(@TempDir tempDir: Path) {
-    assumeTrue(File.separatorChar == '/')
-    val countFile = tempDir.resolve("attempts.txt")
-    val library = tempDir.resolve("lib.jar").also { it.writeText("jar") }
-    val overlay = tempDir.resolve("overlay.zip")
-    val tool = writeExecutableScript(
-      file = tempDir.resolve("fake-sign-502.sh"),
-      content = """
-        #!/bin/sh
-        set -eu
-        count=0
-        if [ -f "$countFile" ]; then
-          count=${'$'}(cat "$countFile")
-        fi
-        count=${'$'}((count + 1))
-        printf '%s' "${'$'}count" > "$countFile"
-        if [ "${'$'}count" -eq 1 ]; then
-          printf 'partial-corrupt' > "$overlay"
-          printf '{"ok":false,"command":"sign-native-jar","error":"codesign-client failed: 502 Bad Gateway","problems":[]}\n'
-          exit 1
-        fi
-        if [ -e "$overlay" ]; then
-          printf '{"ok":false,"command":"sign-native-jar","error":"stale overlay was not deleted before retry","problems":[]}\n'
-          exit 1
-        fi
-        printf 'signed-overlay' > "$overlay"
-        printf '{"ok":true,"command":"sign-native-jar","output":"%s","signedFiles":["lib.dylib"]}\n' "$overlay"
-      """.trimIndent() + "\n",
-    )
-
-    val recordedDelays = mutableListOf<Long>()
-    signNativeJarWithDistInstaller(
-      tool = tool,
-      library = library,
-      out = overlay,
-      overlay = true,
-      signClient = tempDir.resolve("client"),
-      signOptions = tempDir.resolve("options"),
-      signCredentials = tempDir.resolve("credentials"),
-      allowUnsigned = false,
-      sleep = { recordedDelays.add(it) },
-    )
-
-    assertThat(countFile.readText()).isEqualTo("2")
-    assertThat(overlay.readText()).isEqualTo("signed-overlay")
-    assertThat(recordedDelays).hasSize(1)
-    assertThat(recordedDelays[0]).isBetween(2_000L, 2_499L)
-  }
-
-  @Test
-  fun `signNativeJarWithDistInstaller preserves input archive when retrying in-place signing`(@TempDir tempDir: Path) {
-    assumeTrue(File.separatorChar == '/')
-    val countFile = tempDir.resolve("attempts.txt")
-    val library = tempDir.resolve("lib.jar").also { it.writeText("original-jar") }
-    val tool = writeExecutableScript(
-      file = tempDir.resolve("fake-sign-inplace.sh"),
-      content = """
-        #!/bin/sh
-        set -eu
-        count=0
-        if [ -f "$countFile" ]; then
-          count=${'$'}(cat "$countFile")
-        fi
-        count=${'$'}((count + 1))
-        printf '%s' "${'$'}count" > "$countFile"
-        if [ ! -f "$library" ]; then
-          printf '{"ok":false,"command":"sign-native-jar","error":"input archive was deleted","problems":[]}\n'
-          exit 1
-        fi
-        if [ "${'$'}count" -eq 1 ]; then
-          printf '{"ok":false,"command":"sign-native-jar","error":"503 Service Unavailable","problems":[]}\n'
-          exit 1
-        fi
-        printf '{"ok":true,"command":"sign-native-jar","output":"%s","signedFiles":["lib.dylib"]}\n' "$library"
-      """.trimIndent() + "\n",
-    )
-
-    val recordedDelays = mutableListOf<Long>()
-    signNativeJarWithDistInstaller(
-      tool = tool,
-      library = library,
-      out = library,
-      overlay = false,
-      signClient = tempDir.resolve("client"),
-      signOptions = tempDir.resolve("options"),
-      signCredentials = tempDir.resolve("credentials"),
-      allowUnsigned = false,
-      sleep = { recordedDelays.add(it) },
-    )
-
-    assertThat(countFile.readText()).isEqualTo("2")
-    assertThat(library.exists()).isTrue()
-    assertThat(library.readText()).isEqualTo("original-jar")
-    assertThat(recordedDelays).hasSize(1)
-  }
-
-  @Test
-  fun `signNativeJarWithDistInstaller fails fast on 401 without retries`(@TempDir tempDir: Path) {
-    assumeTrue(File.separatorChar == '/')
-    val countFile = tempDir.resolve("attempts.txt")
-    val tool = writeExecutableScript(
-      file = tempDir.resolve("fake-sign-401.sh"),
-      content = """
-        #!/bin/sh
-        set -eu
-        count=0
-        if [ -f "$countFile" ]; then
-          count=${'$'}(cat "$countFile")
-        fi
-        count=${'$'}((count + 1))
-        printf '%s' "${'$'}count" > "$countFile"
-        printf '{"ok":false,"command":"sign-native-jar","error":"POST /login: 401 Unauthorized","problems":[]}\n'
-        exit 1
-      """.trimIndent() + "\n",
-    )
-
-    val recordedDelays = mutableListOf<Long>()
-    assertThatThrownBy {
-      signNativeJarWithDistInstaller(
-        tool = tool,
-        library = tempDir.resolve("lib.jar"),
-        out = tempDir.resolve("overlay.zip"),
-        overlay = true,
-        signClient = tempDir.resolve("client"),
-        signOptions = tempDir.resolve("options"),
-        signCredentials = tempDir.resolve("credentials"),
-        allowUnsigned = false,
-        sleep = { recordedDelays.add(it) },
-      )
-    }
-      .isInstanceOf(IllegalStateException::class.java)
-      .hasMessage("POST /login: 401 Unauthorized")
-
-    assertThat(countFile.readText()).isEqualTo("1")
-    assertThat(recordedDelays).isEmpty()
-  }
-
-  @Test
-  fun `signNativeJarWithDistInstaller stops after four attempts on persistent 503`(@TempDir tempDir: Path) {
-    assumeTrue(File.separatorChar == '/')
-    val countFile = tempDir.resolve("attempts.txt")
-    val tool = writeExecutableScript(
-      file = tempDir.resolve("fake-sign-503.sh"),
-      content = """
-        #!/bin/sh
-        set -eu
-        count=0
-        if [ -f "$countFile" ]; then
-          count=${'$'}(cat "$countFile")
-        fi
-        count=${'$'}((count + 1))
-        printf '%s' "${'$'}count" > "$countFile"
-        printf '{"ok":false,"command":"sign-native-jar","error":"503 Service Unavailable","problems":[]}\n'
-        exit 1
-      """.trimIndent() + "\n",
-    )
-
-    val recordedDelays = mutableListOf<Long>()
-    assertThatThrownBy {
-      signNativeJarWithDistInstaller(
-        tool = tool,
-        library = tempDir.resolve("lib.jar"),
-        out = tempDir.resolve("overlay.zip"),
-        overlay = true,
-        signClient = tempDir.resolve("client"),
-        signOptions = tempDir.resolve("options"),
-        signCredentials = tempDir.resolve("credentials"),
-        allowUnsigned = false,
-        sleep = { recordedDelays.add(it) },
-      )
-    }
-      .isInstanceOf(IllegalStateException::class.java)
-      .hasMessage("503 Service Unavailable (after 4 attempts)")
-
-    assertThat(countFile.readText()).isEqualTo("4")
-    assertThat(recordedDelays).hasSize(3)
-    assertThat(recordedDelays[0]).isBetween(2_000L, 2_499L)
-    assertThat(recordedDelays[1]).isBetween(5_000L, 5_499L)
-    assertThat(recordedDelays[2]).isBetween(10_000L, 10_499L)
-  }
-
-  private fun writeExecutableScript(file: Path, content: String): Path {
-    file.writeText(content)
-    Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rwxr-xr-x"))
-    return file
   }
 
   private fun writeFakeDistInstaller(file: Path, argsLog: Path, stdout: String, exitCode: Int): Path {

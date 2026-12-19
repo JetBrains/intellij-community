@@ -3,6 +3,7 @@ anyhow
 appinfo
 cfg_if
 cli
+codesign
 component
 crc32fast
 crossbeam_deque

@@ -18,6 +18,8 @@ use zip::{ZipArchive, ZipWriter};
 
 use crate::{run, run_with_output};
 
+mod signing;
+
 fn args(values: &[&str]) -> Vec<OsString> {
     values.iter().map(OsString::from).collect()
 }

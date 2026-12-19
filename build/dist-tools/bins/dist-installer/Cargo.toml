@@ -13,6 +13,7 @@ workspace = true
 anyhow.workspace = true
 appinfo.workspace = true
 cli.workspace = true
+codesign.workspace = true
 crc32fast.workspace = true
 # The ZIP reader uses flate2 without default features, so this enables its compression backend.
 flate2.workspace = true
@@ -27,6 +28,7 @@ pluginrepo.workspace = true
 rayon.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 walkdir.workspace = true
 zip.workspace = true
 

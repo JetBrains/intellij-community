@@ -120,6 +120,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "codesign"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "testkit",
+]
+
+[[package]]
 name = "component"
 version = "0.1.0"
 dependencies = [
@@ -330,6 +338,7 @@ dependencies = [
  "anyhow",
  "appinfo",
  "cli",
+ "codesign",
  "crc32fast",
  "flate2",
  "helpplugin",
@@ -342,6 +351,7 @@ dependencies = [
  "rayon",
  "serde",
  "serde_json",
+ "sha2",
  "testkit",
  "walkdir",
  "zip",
@@ -524,6 +534,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "appinfo",
+ "codesign",
  "component",
  "distpath",
  "flate2",
@@ -732,6 +743,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "cli",
+ "codesign",
  "homearchive",
  "testkit",
 ]
@@ -824,6 +836,7 @@ name = "nativesign"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "codesign",
  "crc32fast",
  "flate2",
  "fscopy",

@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 appinfo.workspace = true
+codesign.workspace = true
 component.workspace = true
 distpath.workspace = true
 flate2.workspace = true

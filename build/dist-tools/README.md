@@ -29,6 +29,7 @@ states no package of such a crate.
 | `crates/appinfo` | The application info: the descriptor XML round trip, the markers, the frontend merge, the reader of the facts that `product-info.json` states, and the version stamps of a published plugin. | `@community//build/dist-tools/crates/appinfo:appinfo_test` |
 | `crates/checkout-files` | Shared, not a distribution tool. The files of a git checkout, as `git ls-files --cached --others --exclude-standard` lists them, without the `git` executable: the index reader and the walk. BT links it. Its `Cargo.toml` spells the `[package]` values inline, so a crate of another workspace can link it by path. | `@community//build/dist-tools/crates/checkout-files:checkout-files_test` |
 | `crates/cli` | The command line of every tool: the options `--key=value` and `--flag`, the positional arguments, the refusal of every other form, and the `ERROR:` line of a failure. | `@community//build/dist-tools/crates/cli:cli_test` |
+| `crates/codesign` | The code signing client: the credentials, the retry logic, the transient error classifier, and the uninstaller signing. `crates/nativesign`, `crates/homearchive`, `bins/linux-archive`, and `bins/dist-installer` link it. | `@community//build/dist-tools/crates/codesign:codesign_test` |
 | `crates/component` | The component contract of the collector and the composer: the manifest, the types and the reader of the local layout, the core classpath order, and the host paths. | `@community//build/dist-tools/crates/component:component_test` |
 | `crates/distpath` | The slash-path rules: the path inside a distribution, the jar entry name, the link target, and the lexical path functions `clean`, `dir` and `join`. | `@community//build/dist-tools/crates/distpath:distpath_test` |
 | `crates/docs-gate` | Shared, not a distribution tool. The docs gate of a docs site on the declared bun and OpenSpec CLI: the declared runtime, the run with a deadline, and the meaning of the sentinel and the exit code. The Rust tests of the docs sites link it. | `@community//build/dist-tools/crates/docs-gate:docs-gate_test` |
@@ -74,6 +75,15 @@ states no package of such a crate.
 | `build/dist-tools/bins/zkm-scramble` | Bazel-only ZKM scramble binary in the ultimate root (no `Cargo.toml`). | `//build/dist-tools/bins/zkm-scramble:zkm-scramble_test` |
 
 The `API.md` of a crate states its supported subset and the input that it refuses. Rustdoc states the public items.
+
+## Kotlin and Rust boundary
+
+Keep Kotlin build scripts as thin wrappers.
+Put distribution logic and its tests in `community/build/dist-tools`.
+This logic includes signing retries, caching, and archive or installer manipulation.
+Invoke this logic via `dist-installer`.
+Do not generate `.sh` or `.cmd` helper scripts.
+Do not add heavy Kotlin unit tests for distribution primitives.
 
 ## The gates
 

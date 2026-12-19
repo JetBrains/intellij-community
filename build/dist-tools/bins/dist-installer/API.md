@@ -41,6 +41,15 @@ This tool runs installer validation checks and self-contained distribution primi
     safe. When `--out` is a symbolic link, the rename replaces the link with a regular file and leaves the link target
     unchanged.
   - `--overlay=<zip>` refuses a path that resolves to the same file as `--library` or `--candidates`.
+  - `--cache-dir=<dir>` enables a content-addressed single-flight disk cache for `--overlay` runs (cannot be combined
+    with `--out`). The key hashes the format version, input mode, input archive bytes, signing options bytes (including
+    entitlements content), `--kinds`, and signature verification mode. Concurrent callers for the same key coordinate
+    through `<key>.lock` so only one caller runs the signing client; failed runs leave no cached `<key>.zip`.
+- `sign-uninstaller` moves `--target=<file>` into `--work-dir=<dir>` as `Uninstall.exe`, signs it with
+  `--sign-client=<exe>` (with transient-error retries), copies the signed file to `--copy-out=<file>`, and restores it
+  to `--target`.
+  - Accepts either `--sign-options=<file>` or `--content-type=<mime>` with repeatable `--extension=<k=v>`.
+  - `--sign-credentials=<file>` is optional; when omitted, `--sign-client` inherits the environment of the process.
 - `searchable-options` injects searchable options JSON files into jars and rebuilds `__index__` via `jarpack`:
   - Bazel export mode (`--options`, `--layout`, `--application-info-module`, `--home`|`--home-spec`, optional `--base`, `--out`).
   - JPS spec mode (`--spec=<file>`): reads a JSON array of `{ "jar": "<path>", "entries": [{ "name": "...", "file": "..." }] }` and rewrites each listed jar in place.
@@ -74,8 +83,8 @@ legacy Kotlin generator:
 |---|---|---|
 | No command, an unknown command, a positional argument, an unknown option, or an option in the wrong form | command dispatch or `cli` | The error names the command or argument. |
 | Missing `--dir`, missing `--rules`, an empty `--out`, an unsupported `--format`, or an unsupported `--kinds` | command dispatch | The command prints its usage (or JSON error when `--format=json`). |
-| Missing `--spec`, `--dir`, `--file`, `--keymaps`, `--main-jar`, `--topics`, `--search`, `--out`, `--sign-client`, `--sign-options`, or `--sign-credentials` | command dispatch | The command prints its usage (or JSON error when `--format=json`). |
-| Mutually exclusive options (`--application-info`/`--product-name`, `--build-number`/`--build-number-file`, `--library`/`--candidates`, `--overlay`/`--out`, `--candidates` with `--out`, unpaired `--zh-cn-*`) | command dispatch | The error names the conflicting options. |
+| Missing `--spec`, `--dir`, `--file`, `--keymaps`, `--main-jar`, `--topics`, `--search`, `--out`, `--target`, `--copy-out`, `--work-dir`, `--sign-client`, `--sign-options`, `--content-type`, or `--sign-credentials` | command dispatch | The command prints its usage (or JSON error when `--format=json`). |
+| Mutually exclusive options (`--application-info`/`--product-name`, `--build-number`/`--build-number-file`, `--library`/`--candidates`, `--overlay`/`--out`, `--candidates` with `--out`, `--cache-dir` with `--out`, `--sign-options` with `--content-type` or `--extension`, unpaired `--zh-cn-*`) | command dispatch | The error names the conflicting options. |
 | A rule file that is not valid JSON or has an unknown field | `check-class-files` | The error names the rule file. |
 | One version prefix in more than one rule file | `check-class-files` | The error names both files and the prefix. |
 | An invalid Java version, a class version above its rule, or a version rule that matches no class | `check-class-files` | The error names the rule or class path. |
@@ -88,6 +97,7 @@ legacy Kotlin generator:
 | Empty `--build-number-file`, invalid `ApplicationInfo.xml`, or directory name mismatch with `--expected-directory` | `help-plugin` | The error names the file or mismatched name. |
 | Missing `<keymap>.xml` file or `--build-number` without a dot | `keymap-plugins` | The error names the missing file or invalid build number. |
 | `--overlay` resolving to the same file as `--library` or `--candidates`, signing client failure, or unsigned client output (without `--allow-unsigned`) | `sign-native-jar` | The error names the path or entry and leaves the input untouched. |
+| Invalid `--extension`, missing `--target`, or signing client failure | `sign-uninstaller` | The error names the offending option or client exit status; on signing failure `--target` is already moved away and `--copy-out` is not written. |
 | `--spec` combined with Bazel-mode flags, duplicate jar paths in `--spec`, or an entry already present in a target jar | `searchable-options` | The error names the conflicting option, jar, or entry. |
 | Invalid `--root`, missing or non-directory `--dir`, invalid `--exec-glob`, or non-numeric `--mtime` | `tar-gz`, `zip-dir` | The error names the offending option or path. |
 

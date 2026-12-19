@@ -7,6 +7,7 @@ import io.opentelemetry.api.trace.Span
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.JvmArchitecture
+import org.jetbrains.intellij.build.NativeBinaryDownloader
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.WindowsDistributionCustomizer
 import org.jetbrains.intellij.build.downloadFileToCacheLocation
@@ -183,14 +184,13 @@ private fun prepareConfigurationFiles(nsiConfDir: Path, uninstallerFileName: Str
       "echo uninstaller not published"
     }
     !context.isStepSkipped(BuildOptions.WIN_SIGN_STEP) -> {
-      val signTool = prepareSignTool(nsiConfDir, context, uninstallerCopy)
-      "'${signTool}' '%1'"
+      prepareSignTool(nsiConfDir, context, uninstallerCopy)
     }
     OsFamily.currentOs == OsFamily.WINDOWS -> {
-      $$"COPY /B /Y $\\\"%1$\\\" $\\\"$${uninstallerCopy}$\\\""
+      $$"COPY /B /Y $\\\"%1$\\\" $${nsisWindowsQuote(uninstallerCopy.toString())}"
     }
     else -> {
-      "cp -f '%1' '${uninstallerCopy}'"
+      "cp -f '%1' ${nsisPosixSingleQuote(uninstallerCopy.toString())}"
     }
   }
 
@@ -224,166 +224,59 @@ private fun prepareConfigurationFiles(nsiConfDir: Path, uninstallerFileName: Str
 
 private fun amendVersionNumber(base: String): String = base + ".0".repeat(3 - base.count { it == '.' })
 
-private val UNINSTALLER_SIGN_RETRY_DELAYS_SECS = intArrayOf(2, 5, 10)
-
-internal const val UNIX_TRANSIENT_CODESIGN_ERE: String =
-  "internal server error|bad gateway|service unavailable|gateway time-?out|too many requests" +
-  "|connection reset|connection refused|unexpected eof|timed out|tls handshake timeout|i/o timeout|client\\.timeout" +
-  "|deadline exceeded|broken pipe|temporary failure in name resolution|no such host|server misbehaving|eai_again" +
-  "|client connection lost|server sent goaway|use of closed network connection" +
-  "|network is unreachable|host is unreachable|no route to host|forcibly closed" +
-  "|((^|[^[:alnum:]_/.])(http/[0-9.]+|http|status|status_code|statuscode|code|returned|got|received|response|error)[[:space:]:=(\"']+|<title>)(429|500|502|503|504)([^[:alnum:]]|$)" +
-  "|(^|[^[:alnum:]/\\_.-])timeout([^[:alnum:]_.-]|$)" +
-  "|: eof([^[:alnum:]_]|$)"
-
-private fun prepareSignTool(nsiConfDir: Path, context: BuildContext, uninstallerCopy: Path): Path {
-  val toolFile =
+private fun prepareSignTool(nsiConfDir: Path, context: BuildContext, uninstallerCopy: Path): String {
+  val signClient =
     context.proprietaryBuildTools.signTool.commandLineClient(context, OsFamily.currentOs, JvmArchitecture.currentJvmArch)
     ?: error("No command line sign tool is configured")
-  val scriptContent = renderUninstallerSignScript(
-    os = OsFamily.currentOs,
-    nsiConfDir = nsiConfDir,
-    toolFile = toolFile,
-    uninstallerCopy = uninstallerCopy,
-    signOptions = BuildOptions.WIN_SIGN_OPTIONS,
-  )
-  val scriptFile = Files.writeString(nsiConfDir.resolve("sign-tool.cmd"), scriptContent)
-  NioFiles.setExecutable(scriptFile)
-  return scriptFile
-}
-
-internal fun renderUninstallerSignScript(
-  os: OsFamily,
-  nsiConfDir: Path,
-  toolFile: Path,
-  uninstallerCopy: Path,
-  signOptions: Map<String, String> = BuildOptions.WIN_SIGN_OPTIONS,
-  retryDelaysSecs: IntArray = UNINSTALLER_SIGN_RETRY_DELAYS_SECS,
-): String {
-  // Moving the file back and forth is required for NSIS to fail if signing did not happen.
-  return when (os) {
-    OsFamily.WINDOWS -> renderWindowsUninstallerSignScript(
-      nsiConfDir = nsiConfDir,
-      toolFile = toolFile,
-      uninstallerCopy = uninstallerCopy,
-      signOptions = signOptions,
-      retryDelaysSecs = retryDelaysSecs,
-    )
-    OsFamily.LINUX, OsFamily.MACOS, OsFamily.OHOS -> renderUnixUninstallerSignScript(
-      nsiConfDir = nsiConfDir,
-      toolFile = toolFile,
-      uninstallerCopy = uninstallerCopy,
-      signOptions = signOptions,
-      retryDelaysSecs = retryDelaysSecs,
-    )
+  val distInstaller = NativeBinaryDownloader.getDistTool(context, "dist-installer")
+  val args = buildList {
+    add("--target=%1")
+    add("--copy-out=$uninstallerCopy")
+    add("--work-dir=${nsiConfDir.resolve("sign-uninstaller")}")
+    add("--sign-client=$signClient")
+    add("--content-type=application/x-exe")
+    for ((key, value) in BuildOptions.WIN_SIGN_OPTIONS) {
+      add("--extension=$key=$value")
+    }
+  }
+  return if (OsFamily.currentOs == OsFamily.WINDOWS) {
+    // NSIS runs `!uninstfinalize` via `cmd.exe /C`, which strips the first and last quote when
+    // multiple quoted arguments are present; wrapping the entire command in extra outer quotes
+    // preserves all inner argument quotes.
+    val quotedTool = nsisWindowsQuote(distInstaller.toString())
+    val quotedArgs = args.joinToString(separator = " ") { nsisWindowsQuote(it) }
+    "\$\\\"$quotedTool sign-uninstaller $quotedArgs\$\\\""
+  }
+  else {
+    (listOf(distInstaller.toString(), "sign-uninstaller") + args)
+      .joinToString(separator = " ") { nsisPosixSingleQuote(it) }
   }
 }
 
-private fun renderWindowsUninstallerSignScript(
-  nsiConfDir: Path,
-  toolFile: Path,
-  uninstallerCopy: Path,
-  signOptions: Map<String, String>,
-  retryDelaysSecs: IntArray,
-): String {
-  val extensions = signOptions.takeIf { it.isNotEmpty() }
-    ?.entries
-    ?.joinToString(prefix = " -extensions ", separator = ",") { "${it.key}=${it.value}" }
-    ?: ""
-  val signedDir = "${nsiConfDir}\\_signed"
-  val uninstaller = "${nsiConfDir}\\Uninstall.exe"
-  val signedUninstaller = "${signedDir}\\Uninstall.exe"
-  val maxAttempts = retryDelaysSecs.size + 1
-  return buildString {
-    append("@ECHO OFF\r\n")
-    append("SETLOCAL\r\n")
-    append("MOVE /Y \"%~1\" \"").append(uninstaller).append("\"\r\n")
-    append("IF NOT %ERRORLEVEL% EQU 0 EXIT /B %ERRORLEVEL%\r\n")
-    append("SET ATTEMPT=0\r\n")
-    append(":RETRY_SIGN\r\n")
-    append("SET /A ATTEMPT+=1\r\n")
-    append("IF EXIST \"").append(signedDir).append("\" RD /S /Q \"").append(signedDir).append("\"\r\n")
-    append("MKDIR \"").append(signedDir).append("\"\r\n")
-    append("IF NOT %ERRORLEVEL% EQU 0 EXIT /B %ERRORLEVEL%\r\n")
-    append("\"").append(toolFile).append('"').append(extensions)
-      .append(" -denoted-content-type application/x-exe -signed-files-dir \"")
-      .append(signedDir).append("\" \"").append(uninstaller).append("\"\r\n")
-    append("SET SIGN_EXIT=%ERRORLEVEL%\r\n")
-    append("IF %SIGN_EXIT% EQU 0 GOTO SIGN_OK\r\n")
-    append("IF %ATTEMPT% GEQ ").append(maxAttempts).append(" EXIT /B %SIGN_EXIT%\r\n")
-    append("SET WAIT_PINGS=0\r\n")
-    for ((index, delaySecs) in retryDelaysSecs.withIndex()) {
-      if (delaySecs > 0) {
-        append("IF %ATTEMPT% EQU ").append(index + 1).append(" SET WAIT_PINGS=").append(delaySecs + 1).append("\r\n")
+private fun nsisPosixSingleQuote(value: String): String {
+  val escaped = value.replace("\"", "\$\\\"")
+  return "'${escaped.replace("'", "'\\''")}'"
+}
+
+private fun nsisWindowsQuote(value: String): String {
+  val quoted = StringBuilder("\$\\\"")
+  var backslashes = 0
+  for (ch in value) {
+    when (ch) {
+      '\\' -> backslashes += 1
+      '"' -> {
+        repeat(backslashes * 2 + 1) { quoted.append('\\') }
+        quoted.append("\$\\\"")
+        backslashes = 0
+      }
+      else -> {
+        repeat(backslashes) { quoted.append('\\') }
+        backslashes = 0
+        quoted.append(ch)
       }
     }
-    append("IF %WAIT_PINGS% GTR 0 ping -n %WAIT_PINGS% 127.0.0.1 >nul\r\n")
-    append("GOTO RETRY_SIGN\r\n")
-    append(":SIGN_OK\r\n")
-    append("COPY /B /Y \"").append(signedUninstaller).append("\" \"").append(uninstallerCopy).append("\"\r\n")
-    append("IF NOT %ERRORLEVEL% EQU 0 EXIT /B %ERRORLEVEL%\r\n")
-    append("MOVE /Y \"").append(signedUninstaller).append("\" \"%~1\"\r\n")
-    append("IF NOT %ERRORLEVEL% EQU 0 EXIT /B %ERRORLEVEL%\r\n")
   }
+  repeat(backslashes * 2) { quoted.append('\\') }
+  quoted.append("\$\\\"")
+  return quoted.toString()
 }
-
-private fun renderUnixUninstallerSignScript(
-  nsiConfDir: Path,
-  toolFile: Path,
-  uninstallerCopy: Path,
-  signOptions: Map<String, String>,
-  retryDelaysSecs: IntArray,
-): String {
-  val confUninst = posixSingleQuote(nsiConfDir.resolve("Uninstall.exe").toString())
-  val signedDirPath = nsiConfDir.resolve("_signed")
-  val signedDir = posixSingleQuote(signedDirPath.toString())
-  val signedUninst = posixSingleQuote(signedDirPath.resolve("Uninstall.exe").toString())
-  val copyPath = posixSingleQuote(uninstallerCopy.toString())
-  val logPrefix = posixSingleQuote(nsiConfDir.resolve("sign-uninstaller").toString())
-  val transientPattern = posixSingleQuote(UNIX_TRANSIENT_CODESIGN_ERE)
-  val command = buildList {
-    add(posixSingleQuote(toolFile.toString()))
-    if (signOptions.isNotEmpty()) {
-      add("'-extensions'")
-      add(posixSingleQuote(signOptions.entries.joinToString(",") { "${it.key}=${it.value}" }))
-    }
-    add("'-denoted-content-type'")
-    add("'application/x-exe'")
-    add("'-signed-files-dir'")
-    add(signedDir)
-    add(confUninst)
-  }.joinToString(" ")
-  val delayItems = buildString {
-    for (delay in retryDelaysSecs) {
-      append(delay).append(' ')
-    }
-    append("''")
-  }
-  return buildString {
-    append("#!/bin/sh\n")
-    append("set -eu\n")
-    append("mv -f \"\$1\" ").append(confUninst).append('\n')
-    append("log_file=").append(logPrefix).append("\".\$\$.log\"\n")
-    append("trap 'rm -f \"\$log_file\"' EXIT\n")
-    append("for delay in ").append(delayItems).append("; do\n")
-    append("  rm -rf ").append(signedDir).append('\n')
-    append("  mkdir -p ").append(signedDir).append('\n')
-    append("  status=0\n")
-    append("  ").append(command).append(" >\"\$log_file\" 2>&1 || status=\$?\n")
-    append("  if [ \"\$status\" -eq 0 ]; then\n")
-    append("    break\n")
-    append("  fi\n")
-    append("  if [ -z \"\$delay\" ] || ! grep -Eiq -e ").append(transientPattern).append(" -- \"\$log_file\"; then\n")
-    append("    cat \"\$log_file\" >&2\n")
-    append("    exit \"\$status\"\n")
-    append("  fi\n")
-    append("  if [ \"\$delay\" -gt 0 ]; then\n")
-    append("    sleep \"\$delay\"\n")
-    append("  fi\n")
-    append("done\n")
-    append("cp -f ").append(signedUninst).append(' ').append(copyPath).append('\n')
-    append("mv -f ").append(signedUninst).append(" \"\$1\"\n")
-  }
-}
-
-private fun posixSingleQuote(value: String): String = "'${value.replace("'", "'\"'\"'")}'"

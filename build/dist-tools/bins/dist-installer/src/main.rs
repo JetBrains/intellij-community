@@ -6,6 +6,7 @@ mod class_files;
 mod commands;
 mod junk_files;
 mod native_signatures;
+mod overlay_cache;
 mod primitives;
 mod searchable_options;
 

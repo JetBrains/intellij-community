@@ -142,7 +142,8 @@ fn write_signed_files_list<'a>(path: &Path, names: impl IntoIterator<Item = &'a 
     fs::write(path, list).with_context(|| path.display().to_string())
 }
 
-fn ensure_distinct_paths(input: &Path, output: &Path, label: &str) -> anyhow::Result<()> {
+/// Refuses an output path that resolves to the same file as `input`.
+pub fn ensure_distinct_paths(input: &Path, output: &Path, label: &str) -> anyhow::Result<()> {
     let Ok(input_canon) = fscopy::resolve_links(input) else {
         return Ok(());
     };

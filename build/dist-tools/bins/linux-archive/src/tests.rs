@@ -143,4 +143,98 @@ fn help_succeeds_in_both_modes() {
     run_tool(run, &["check-zip", "--help"]).assert_success();
     run_tool(run, &["nsis", "--help"]).assert_success();
     run_tool(run, &["check-nsis-zip", "--help"]).assert_success();
+    run_tool(run, &["sign-uninstaller", "--help"]).assert_success();
+}
+
+#[test]
+fn sign_uninstaller_refuses_invalid_option_combinations() {
+    let temporary = TempDir::new();
+    let base = [
+        "sign-uninstaller".to_owned(),
+        format!("--target={}", temporary.path().join("u.exe").display()),
+        format!("--copy-out={}", temporary.path().join("copy.exe").display()),
+        format!("--work-dir={}", temporary.path().join("work").display()),
+        format!("--sign-client={}", temporary.path().join("client").display()),
+    ];
+
+    run_tool(run, &base).assert_error("--sign-options or --content-type is required");
+
+    let mut both = base.to_vec();
+    both.push("--sign-options=opts".to_owned());
+    both.push("--content-type=application/x-exe".to_owned());
+    run_tool(run, &both).assert_error("mutually exclusive");
+
+    let mut opts_with_ext = base.to_vec();
+    opts_with_ext.push("--sign-options=opts".to_owned());
+    opts_with_ext.push("--extension=jsign_replace=true".to_owned());
+    run_tool(run, &opts_with_ext).assert_error("cannot be combined with --extension");
+}
+
+#[cfg(unix)]
+#[test]
+fn sign_uninstaller_round_trips_with_options_file_and_inline_flags() {
+    let temporary = TempDir::new();
+    let client = temporary.path().join("codesign-client.sh");
+    write_file(
+        &client,
+        "#!/bin/sh\n\
+         set -eu\n\
+         out=''\n\
+         for arg in \"$@\"; do\n\
+           case \"$arg\" in\n\
+             -signed-files-dir=*) out=\"${arg#-signed-files-dir=}\" ;;\n\
+             -*) ;;\n\
+             *) file=\"$arg\" ;;\n\
+           esac\n\
+         done\n\
+         printf 'SIGNED:' > \"$out/$(basename \"$file\")\"\n\
+         cat \"$file\" >> \"$out/$(basename \"$file\")\"\n",
+    );
+    testkit::set_mode(&client, 0o755);
+
+    let options = temporary.path().join("sign-options.txt");
+    write_file(
+        &options,
+        "windows-content-type=application/x-exe\nwindows-extension=jsign_replace=true\n",
+    );
+    let credentials = temporary.path().join("creds.txt");
+    write_file(&credentials, "SERVICE_ACCOUNT_NAME=u\nSERVICE_ACCOUNT_TOKEN=t\n");
+
+    let target_file = temporary.path().join("tmp-uninst-1.exe");
+    write_file(&target_file, "RAW-1");
+    let copy_out = temporary.path().join("out/Uninstall-1.exe");
+    run_tool(
+        run,
+        &[
+            "sign-uninstaller".to_owned(),
+            format!("--target={}", target_file.display()),
+            format!("--copy-out={}", copy_out.display()),
+            format!("--work-dir={}", temporary.path().join("work-1").display()),
+            format!("--sign-client={}", client.display()),
+            format!("--sign-options={}", options.display()),
+            format!("--sign-credentials={}", credentials.display()),
+        ],
+    )
+    .assert_success();
+    assert_eq!(std::fs::read(&target_file).unwrap(), b"SIGNED:RAW-1");
+    assert_eq!(std::fs::read(&copy_out).unwrap(), b"SIGNED:RAW-1");
+
+    let target_inline = temporary.path().join("tmp-uninst-2.exe");
+    write_file(&target_inline, "RAW-2");
+    let copy_inline = temporary.path().join("out/Uninstall-2.exe");
+    run_tool(
+        run,
+        &[
+            "sign-uninstaller".to_owned(),
+            format!("--target={}", target_inline.display()),
+            format!("--copy-out={}", copy_inline.display()),
+            format!("--work-dir={}", temporary.path().join("work-2").display()),
+            format!("--sign-client={}", client.display()),
+            "--content-type=application/x-exe".to_owned(),
+            "--extension=jsign_replace=true".to_owned(),
+        ],
+    )
+    .assert_success();
+    assert_eq!(std::fs::read(&target_inline).unwrap(), b"SIGNED:RAW-2");
+    assert_eq!(std::fs::read(&copy_inline).unwrap(), b"SIGNED:RAW-2");
 }

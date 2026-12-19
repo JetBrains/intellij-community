@@ -10,7 +10,6 @@ use std::env;
 use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::fs;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -18,6 +17,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, Result, bail};
 use appinfo::ApplicationInfo;
+use codesign::{ClientOptions, Credentials, SignFileRequest};
 use component::layout::read_layout;
 use rayon::prelude::*;
 use walkdir::WalkDir;
@@ -30,70 +30,6 @@ use crate::zip_archive::{list_zip_entries, zip_entry_matches_file};
 const MAX_PATH: usize = 260;
 const INST_DIR_GUESSED_LENGTH: usize =
     "C:\\Users\\some-reasonably-long-user-name\\AppData\\Local\\JetBrains\\IntelliJ IDEA Community Edition 2024.1.2.SNAPSHOT\\".len() + 10;
-
-const ACCOUNT_NAME: &str = "SERVICE_ACCOUNT_NAME";
-const ACCOUNT_TOKEN: &str = "SERVICE_ACCOUNT_TOKEN";
-const SERVICE_URL: &str = "SERVICE_URL";
-
-const MAX_SIGN_ATTEMPTS: usize = 4;
-const RETRY_BASE_DELAYS: [Duration; MAX_SIGN_ATTEMPTS - 1] = [Duration::from_secs(2), Duration::from_secs(5), Duration::from_secs(10)];
-const UNINSTALLER_RETRY_DELAYS_SECS: [u64; MAX_SIGN_ATTEMPTS - 1] = [2, 5, 10];
-const MAX_RETRY_JITTER_MS: u64 = 500;
-
-const TRANSIENT_PHRASES: &[&str] = &[
-    "internal server error",
-    "bad gateway",
-    "service unavailable",
-    "gateway timeout",
-    "gateway time-out",
-    "too many requests",
-    "connection reset",
-    "connection refused",
-    "unexpected eof",
-    "timed out",
-    "tls handshake timeout",
-    "i/o timeout",
-    "client.timeout",
-    "deadline exceeded",
-    "broken pipe",
-    "temporary failure in name resolution",
-    "no such host",
-    "server misbehaving",
-    "eai_again",
-    "client connection lost",
-    "server sent goaway",
-    "use of closed network connection",
-    "network is unreachable",
-    "host is unreachable",
-    "no route to host",
-    "forcibly closed",
-];
-
-const TRANSIENT_HTTP_CODES: &[&str] = &["429", "500", "502", "503", "504"];
-
-const HTTP_STATUS_PREFIX_WORDS: &[&str] = &[
-    "http",
-    "status",
-    "status_code",
-    "statuscode",
-    "code",
-    "returned",
-    "got",
-    "received",
-    "response",
-    "error",
-];
-
-const UNIX_TRANSIENT_ERE: &str = concat!(
-    "internal server error|bad gateway|service unavailable|gateway time-?out|too many requests",
-    "|connection reset|connection refused|unexpected eof|timed out|tls handshake timeout|i/o timeout|client\\.timeout",
-    "|deadline exceeded|broken pipe|temporary failure in name resolution|no such host|server misbehaving|eai_again",
-    "|client connection lost|server sent goaway|use of closed network connection",
-    "|network is unreachable|host is unreachable|no route to host|forcibly closed",
-    "|((^|[^[:alnum:]_/.])(http/[0-9.]+|http|status|status_code|statuscode|code|returned|got|received|response|error)[[:space:]:=(\"']+|<title>)(429|500|502|503|504)([^[:alnum:]]|$)",
-    "|(^|[^[:alnum:]/\\_.-])timeout([^[:alnum:]_.-]|$)",
-    "|: eof([^[:alnum:]_]|$)",
-);
 
 /// Target Windows CPU architecture for `INSTALLER_ARCH` in `config.nsi`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -166,20 +102,13 @@ pub enum CheckNsisZipOutcome {
     SkippedMissing7z,
 }
 
-#[derive(Debug)]
-struct WindowsSignConfig {
-    content_type: String,
-    extensions: Vec<(String, String)>,
-}
-
-struct Credentials {
-    name: String,
-    token: String,
-    url: Option<String>,
-}
-
 /// Builds the Windows NSIS `.exe` installer (and optional standalone `Uninstall.exe`) from a Bazel Windows export.
 pub fn build_nsis_installer(options: &NsisOptions<'_>) -> Result<()> {
+    let self_exe = env::current_exe().context("cannot determine current executable path")?;
+    build_nsis_installer_with_self_exe(options, &self_exe)
+}
+
+fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path) -> Result<()> {
     let prefix = layout_home_prefix(options.layout);
     if !prefix.is_empty() {
         bail!("NSIS installer requires a Windows export at the root, not prefix {prefix:?}");
@@ -245,7 +174,9 @@ pub fn build_nsis_installer(options: &NsisOptions<'_>) -> Result<()> {
     let parsed_signing = match options.signing {
         Some(signing) => Some((
             std::path::absolute(signing.client).with_context(|| signing.client.display().to_string())?,
-            read_windows_sign_config(signing.options)?,
+            std::path::absolute(signing.options).with_context(|| signing.options.display().to_string())?,
+            std::path::absolute(signing.credentials).with_context(|| signing.credentials.display().to_string())?,
+            ClientOptions::read_windows(signing.options)?,
             Credentials::read(signing.credentials)?,
             signing,
         )),
@@ -266,9 +197,18 @@ pub fn build_nsis_installer(options: &NsisOptions<'_>) -> Result<()> {
 
     let uninstaller_sign_cmd = match (&uninstaller_abs, &parsed_signing) {
         (None, _) => "echo uninstaller not published".to_owned(),
-        (Some(uninstaller_copy), Some((client, sign_config, credentials, _))) => {
-            let script = prepare_uninstaller_sign_script(&nsi_conf_dir, client, sign_config, credentials.url.as_deref(), uninstaller_copy)?;
-            format_uninstaller_sign_cmd(&script, cfg!(windows))
+        (Some(uninstaller_copy), Some((client, sign_options_path, credentials_path, _, _, _))) => {
+            let abs_self_exe = std::path::absolute(self_exe).with_context(|| self_exe.display().to_string())?;
+            let uninstaller_work_dir = work.path.join("sign-uninstaller");
+            format_uninstaller_sign_cmd(
+                &abs_self_exe,
+                uninstaller_copy,
+                &uninstaller_work_dir,
+                client,
+                sign_options_path,
+                credentials_path,
+                cfg!(windows),
+            )
         }
         (Some(uninstaller_copy), None) => format_uninstaller_copy_cmd(uninstaller_copy, cfg!(windows)),
     };
@@ -321,9 +261,6 @@ pub fn build_nsis_installer(options: &NsisOptions<'_>) -> Result<()> {
             .env("NSISDIR", &abs_nsis_dir)
             .env("LC_CTYPE", "C.UTF-8");
     }
-    if let Some((_, _, credentials, _)) = &parsed_signing {
-        command.env(ACCOUNT_NAME, &credentials.name).env(ACCOUNT_TOKEN, &credentials.token);
-    }
     command.arg(nsi_conf_dir.join("idea.nsi")).current_dir(&work.path);
 
     let output = command
@@ -354,9 +291,15 @@ pub fn build_nsis_installer(options: &NsisOptions<'_>) -> Result<()> {
         fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
     }
 
-    if let Some((client, sign_config, credentials, signing)) = &parsed_signing {
+    if let Some((client, _, _, client_options, credentials, signing)) = &parsed_signing {
         let sign_dir = work.path.join("sign-exe");
-        let signed_exe = sign_windows_exe(client, sign_config, credentials, &sign_dir, &built_exe)?;
+        let signed_exe = codesign::sign_file(&SignFileRequest {
+            client,
+            options: client_options,
+            credentials: Some(credentials),
+            work_dir: &sign_dir,
+            file: &built_exe,
+        })?;
         copy_replace(&signed_exe, options.out)?;
         if let Some(list_path) = signing.signed_files_out {
             write_single_signed_name(list_path, options.out)?;
@@ -810,464 +753,90 @@ fn prepare_unix_makensis(nsis_dir: &Path, work_dir: &Path, suffix: &str) -> Resu
     }
 }
 
-fn read_windows_sign_config(path: &Path) -> Result<WindowsSignConfig> {
-    let text = fs::read_to_string(path).with_context(|| format!("cannot read signing options {}", path.display()))?;
-    let mut content_type = None;
-    let mut extensions = Vec::new();
-    for line in text.lines() {
-        if line.is_empty() {
-            continue;
-        }
-        let Some((key, value)) = line.split_once('=') else {
-            continue;
-        };
-        match key {
-            "windows-content-type" => content_type = Some(value.to_owned()),
-            "windows-extension" => {
-                if let Some((name, val)) = value.split_once('=') {
-                    extensions.push((name.to_owned(), val.to_owned()));
-                }
+fn nsis_posix_single_quote(value: &str) -> String {
+    let escaped = value.replace('"', "$\\\"");
+    format!("'{}'", escaped.replace('\'', "'\\''"))
+}
+
+fn nsis_windows_quote(value: &str) -> String {
+    let mut quoted = String::from("$\\\"");
+    let mut backslashes = 0usize;
+    for ch in value.chars() {
+        if ch == '\\' {
+            backslashes += 1;
+        } else if ch == '"' {
+            for _ in 0..=(backslashes * 2) {
+                quoted.push('\\');
             }
-            _ => {}
+            quoted.push_str("$\\\"");
+            backslashes = 0;
+        } else {
+            for _ in 0..backslashes {
+                quoted.push('\\');
+            }
+            backslashes = 0;
+            quoted.push(ch);
         }
     }
-    let content_type = content_type.with_context(|| format!("{} has no windows-content-type", path.display()))?;
-    Ok(WindowsSignConfig { content_type, extensions })
-}
-
-impl Credentials {
-    fn read(path: &Path) -> Result<Self> {
-        let text = fs::read_to_string(path).with_context(|| {
-            format!(
-                "cannot read signing credentials {}, which must state {ACCOUNT_NAME} and {ACCOUNT_TOKEN}",
-                path.display()
-            )
-        })?;
-        let (mut name, mut token, mut url) = (None, None, None);
-        for line in text.lines().filter(|line| !line.trim().is_empty()) {
-            let Some((key, value)) = line.split_once('=') else {
-                bail!("signing credentials {} hold a line that is not key=value", path.display());
-            };
-            let value = value.trim();
-            if value.is_empty() {
-                continue;
-            }
-            match key.trim() {
-                ACCOUNT_NAME => name = Some(value.to_owned()),
-                ACCOUNT_TOKEN => token = Some(value.to_owned()),
-                SERVICE_URL => url = Some(value.to_owned()),
-                other => bail!("signing credentials {} state unknown key {other}", path.display()),
-            }
-        }
-        match (name, token) {
-            (Some(name), Some(token)) => Ok(Self { name, token, url }),
-            _ => bail!(
-                "signing credentials {} do not state {ACCOUNT_NAME} and {ACCOUNT_TOKEN}",
-                path.display()
-            ),
-        }
+    for _ in 0..(backslashes * 2) {
+        quoted.push('\\');
     }
+    quoted.push_str("$\\\"");
+    quoted
 }
 
-fn posix_single_quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "'\\''"))
-}
-
-fn format_uninstaller_sign_cmd(script: &Path, windows: bool) -> String {
+fn format_uninstaller_sign_cmd(
+    tool: &Path,
+    copy_out: &Path,
+    work_dir: &Path,
+    client: &Path,
+    options: &Path,
+    credentials: &Path,
+    windows: bool,
+) -> String {
+    let copy_arg = format!("--copy-out={}", copy_out.display());
+    let work_arg = format!("--work-dir={}", work_dir.display());
+    let client_arg = format!("--sign-client={}", client.display());
+    let options_arg = format!("--sign-options={}", options.display());
+    let credentials_arg = format!("--sign-credentials={}", credentials.display());
     if windows {
-        format!("$\\\"{}$\\\" $\\\"%1$\\\"", script.display())
+        // NSIS runs `!uninstfinalize` via `cmd.exe /C`, which strips the first and last quote when
+        // multiple quoted arguments are present; wrapping the entire command in extra outer quotes
+        // preserves all inner argument quotes.
+        format!(
+            "$\\\"{} sign-uninstaller {} {} {} {} {} {}$\\\"",
+            nsis_windows_quote(&tool.display().to_string()),
+            nsis_windows_quote("--target=%1"),
+            nsis_windows_quote(&copy_arg),
+            nsis_windows_quote(&work_arg),
+            nsis_windows_quote(&client_arg),
+            nsis_windows_quote(&options_arg),
+            nsis_windows_quote(&credentials_arg),
+        )
     } else {
-        format!("{} '%1'", posix_single_quote(&script.display().to_string()))
+        let args = [
+            tool.display().to_string(),
+            "sign-uninstaller".to_owned(),
+            "--target=%1".to_owned(),
+            copy_arg,
+            work_arg,
+            client_arg,
+            options_arg,
+            credentials_arg,
+        ];
+        args.iter().map(|arg| nsis_posix_single_quote(arg)).collect::<Vec<_>>().join(" ")
     }
 }
 
 fn format_uninstaller_copy_cmd(uninstaller_copy: &Path, windows: bool) -> String {
     if windows {
-        format!("COPY /B /Y $\\\"%1$\\\" $\\\"{}$\\\"", uninstaller_copy.display())
+        format!(
+            "COPY /B /Y $\\\"%1$\\\" {}",
+            nsis_windows_quote(&uninstaller_copy.display().to_string())
+        )
     } else {
-        format!("cp -f '%1' {}", posix_single_quote(&uninstaller_copy.display().to_string()))
+        format!("cp -f '%1' {}", nsis_posix_single_quote(&uninstaller_copy.display().to_string()))
     }
-}
-
-fn render_unix_uninstaller_sign_script(
-    nsi_conf_dir: &Path,
-    client: &Path,
-    sign_config: &WindowsSignConfig,
-    server_url: Option<&str>,
-    signed_dir: &Path,
-    uninstaller_copy: &Path,
-) -> String {
-    render_unix_uninstaller_sign_script_with_delays(
-        nsi_conf_dir,
-        client,
-        sign_config,
-        server_url,
-        signed_dir,
-        uninstaller_copy,
-        &UNINSTALLER_RETRY_DELAYS_SECS,
-    )
-}
-
-fn render_unix_uninstaller_sign_script_with_delays(
-    nsi_conf_dir: &Path,
-    client: &Path,
-    sign_config: &WindowsSignConfig,
-    server_url: Option<&str>,
-    signed_dir: &Path,
-    uninstaller_copy: &Path,
-    retry_delays_secs: &[u64],
-) -> String {
-    let conf_uninst = posix_single_quote(&nsi_conf_dir.join("Uninstall.exe").display().to_string());
-    let signed_dir_quoted = posix_single_quote(&signed_dir.display().to_string());
-    let signed_uninst = posix_single_quote(&signed_dir.join("Uninstall.exe").display().to_string());
-    let copy_path = posix_single_quote(&uninstaller_copy.display().to_string());
-    let client_path = posix_single_quote(&client.display().to_string());
-    let signed_flag = posix_single_quote(&format!("-signed-files-dir={}", signed_dir.display()));
-    let ct_flag = posix_single_quote(&format!("-denoted-content-type={}", sign_config.content_type));
-    let log_prefix = posix_single_quote(&nsi_conf_dir.join("sign-uninstaller").display().to_string());
-    let transient_pattern = posix_single_quote(UNIX_TRANSIENT_ERE);
-
-    let mut args = vec![client_path, "'-log-format=text'".to_owned()];
-    if let Some(url) = server_url {
-        args.push(posix_single_quote(&format!("-server-url={url}")));
-    }
-    if !sign_config.extensions.is_empty() {
-        let joined = sign_config
-            .extensions
-            .iter()
-            .map(|(k, v)| format!("{k}={v}"))
-            .collect::<Vec<_>>()
-            .join(",");
-        args.push(posix_single_quote(&format!("-extensions={joined}")));
-    }
-    args.push(ct_flag);
-    args.push(signed_flag);
-    args.push(conf_uninst.clone());
-
-    let mut delay_items = String::new();
-    for delay in retry_delays_secs {
-        let _ = write!(delay_items, "{delay} ");
-    }
-    delay_items.push_str("''");
-
-    format!(
-        "#!/bin/sh\n\
-set -eu\n\
-mv -f \"$1\" {conf_uninst}\n\
-log_file={log_prefix}\".$$.log\"\n\
-trap 'rm -f \"$log_file\"' EXIT\n\
-for delay in {delay_items}; do\n\
-  rm -rf {signed_dir_quoted}\n\
-  mkdir -p {signed_dir_quoted}\n\
-  status=0\n\
-  {} >\"$log_file\" 2>&1 || status=$?\n\
-  if [ \"$status\" -eq 0 ]; then\n\
-    break\n\
-  fi\n\
-  if [ -z \"$delay\" ] || ! grep -Eiq {transient_pattern} \"$log_file\"; then\n\
-    cat \"$log_file\" >&2\n\
-    exit \"$status\"\n\
-  fi\n\
-  if [ \"$delay\" -gt 0 ]; then\n\
-    sleep \"$delay\"\n\
-  fi\n\
-done\n\
-cp -f {signed_uninst} {copy_path}\n\
-mv -f {signed_uninst} \"$1\"\n",
-        args.join(" "),
-    )
-}
-
-fn render_windows_uninstaller_sign_script(
-    nsi_conf_dir: &Path,
-    client: &Path,
-    sign_config: &WindowsSignConfig,
-    server_url: Option<&str>,
-    signed_dir: &Path,
-    uninstaller_copy: &Path,
-) -> String {
-    render_windows_uninstaller_sign_script_with_delays(
-        nsi_conf_dir,
-        client,
-        sign_config,
-        server_url,
-        signed_dir,
-        uninstaller_copy,
-        &UNINSTALLER_RETRY_DELAYS_SECS,
-    )
-}
-
-fn render_windows_uninstaller_sign_script_with_delays(
-    nsi_conf_dir: &Path,
-    client: &Path,
-    sign_config: &WindowsSignConfig,
-    server_url: Option<&str>,
-    signed_dir: &Path,
-    uninstaller_copy: &Path,
-    retry_delays_secs: &[u64],
-) -> String {
-    let extensions_flag = if sign_config.extensions.is_empty() {
-        String::new()
-    } else {
-        let joined = sign_config
-            .extensions
-            .iter()
-            .map(|(k, v)| format!("{k}={v}"))
-            .collect::<Vec<_>>()
-            .join(",");
-        format!(" -extensions={joined}")
-    };
-    let server_flag = server_url.map_or_else(String::new, |url| format!(" -server-url={url}"));
-    let max_attempts = retry_delays_secs.len() + 1;
-    let mut wait_rules = String::new();
-    for (index, &delay_secs) in retry_delays_secs.iter().enumerate() {
-        if delay_secs > 0 {
-            let attempt_number = index + 1;
-            let pings = delay_secs + 1;
-            let _ = write!(wait_rules, "IF %ATTEMPT% EQU {attempt_number} SET WAIT_PINGS={pings}\r\n");
-        }
-    }
-
-    format!(
-        "@ECHO OFF\r\n\
-SETLOCAL\r\n\
-MOVE /Y \"%~1\" \"{conf}\\Uninstall.exe\"\r\n\
-IF NOT %ERRORLEVEL% EQU 0 EXIT /B %ERRORLEVEL%\r\n\
-SET ATTEMPT=0\r\n\
-:RETRY_SIGN\r\n\
-SET /A ATTEMPT+=1\r\n\
-IF EXIST \"{signed}\" RD /S /Q \"{signed}\"\r\n\
-MKDIR \"{signed}\"\r\n\
-IF NOT %ERRORLEVEL% EQU 0 EXIT /B %ERRORLEVEL%\r\n\
-\"{client}\" -log-format=text{server_flag}{extensions_flag} -denoted-content-type={ct} -signed-files-dir=\"{signed}\" \"{conf}\\Uninstall.exe\"\r\n\
-SET SIGN_EXIT=%ERRORLEVEL%\r\n\
-IF %SIGN_EXIT% EQU 0 GOTO SIGN_OK\r\n\
-IF %ATTEMPT% GEQ {max_attempts} EXIT /B %SIGN_EXIT%\r\n\
-SET WAIT_PINGS=0\r\n\
-{wait_rules}\
-IF %WAIT_PINGS% GTR 0 ping -n %WAIT_PINGS% 127.0.0.1 >nul\r\n\
-GOTO RETRY_SIGN\r\n\
-:SIGN_OK\r\n\
-COPY /B /Y \"{signed}\\Uninstall.exe\" \"{copy}\"\r\n\
-IF NOT %ERRORLEVEL% EQU 0 EXIT /B %ERRORLEVEL%\r\n\
-MOVE /Y \"{signed}\\Uninstall.exe\" \"%~1\"\r\n\
-IF NOT %ERRORLEVEL% EQU 0 EXIT /B %ERRORLEVEL%\r\n",
-        conf = nsi_conf_dir.display(),
-        client = client.display(),
-        ct = sign_config.content_type,
-        signed = signed_dir.display(),
-        copy = uninstaller_copy.display(),
-    )
-}
-
-fn prepare_uninstaller_sign_script(
-    nsi_conf_dir: &Path,
-    client: &Path,
-    sign_config: &WindowsSignConfig,
-    server_url: Option<&str>,
-    uninstaller_copy: &Path,
-) -> Result<PathBuf> {
-    let signed_dir = nsi_conf_dir.join("_signed");
-    fs::create_dir_all(&signed_dir)?;
-
-    let script_path = nsi_conf_dir.join(if cfg!(windows) {
-        "sign-uninstaller.cmd"
-    } else {
-        "sign-uninstaller.sh"
-    });
-    let content = if cfg!(windows) {
-        render_windows_uninstaller_sign_script(nsi_conf_dir, client, sign_config, server_url, &signed_dir, uninstaller_copy)
-    } else {
-        render_unix_uninstaller_sign_script(nsi_conf_dir, client, sign_config, server_url, &signed_dir, uninstaller_copy)
-    };
-    fs::write(&script_path, content).with_context(|| format!("cannot write {}", script_path.display()))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        fs::set_permissions(&script_path, fs::Permissions::from_mode(0o755))?;
-    }
-    Ok(script_path)
-}
-
-fn sign_windows_exe(
-    client: &Path,
-    sign_config: &WindowsSignConfig,
-    credentials: &Credentials,
-    directory: &Path,
-    exe_path: &Path,
-) -> Result<PathBuf> {
-    sign_windows_exe_with_sleep(client, sign_config, credentials, directory, exe_path, &std::thread::sleep)
-}
-
-fn sign_windows_exe_with_sleep(
-    client: &Path,
-    sign_config: &WindowsSignConfig,
-    credentials: &Credentials,
-    directory: &Path,
-    exe_path: &Path,
-    sleep: &impl Fn(Duration),
-) -> Result<PathBuf> {
-    let Some(name) = exe_path.file_name() else {
-        bail!("installer path has no file name: {}", exe_path.display());
-    };
-    let signed_dir = directory.join("signed");
-    let mut attempt = 1;
-    loop {
-        reset_directory(&signed_dir)?;
-        let mut command = Command::new(client);
-        command
-            .arg("-log-format=text")
-            .arg(format!("-signed-files-dir={}", signed_dir.display()))
-            .arg(format!("-denoted-content-type={}", sign_config.content_type));
-        if let Some(url) = &credentials.url {
-            command.arg(format!("-server-url={url}"));
-        }
-        if !sign_config.extensions.is_empty() {
-            let joined = sign_config
-                .extensions
-                .iter()
-                .map(|(k, v)| format!("{k}={v}"))
-                .collect::<Vec<_>>()
-                .join(",");
-            command.arg(format!("-extensions={joined}"));
-        }
-        command
-            .arg(exe_path)
-            .current_dir(directory)
-            .env(ACCOUNT_NAME, &credentials.name)
-            .env(ACCOUNT_TOKEN, &credentials.token);
-
-        let output = command
-            .output()
-            .with_context(|| format!("cannot run signing client {}", client.display()))?;
-        if output.status.success() {
-            let signed = signed_dir.join(name);
-            if !signed.is_file() {
-                bail!("signing client wrote no {}", signed.display());
-            }
-            return Ok(signed);
-        }
-        let combined_output = format!(
-            "{}{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        );
-        if attempt < MAX_SIGN_ATTEMPTS && is_transient_client_failure(&combined_output) {
-            sleep(retry_delay(attempt - 1));
-            attempt += 1;
-            continue;
-        }
-        if attempt == 1 {
-            bail!("signing client exited with {}:\n{combined_output}", output.status);
-        }
-        bail!(
-            "signing client exited with {} after {attempt} attempts:\n{combined_output}",
-            output.status
-        );
-    }
-}
-
-fn reset_directory(path: &Path) -> Result<()> {
-    match fs::remove_dir_all(path) {
-        Ok(()) => {}
-        Err(error) if error.kind() == ErrorKind::NotFound => {}
-        Err(error) => {
-            return Err(anyhow::Error::from(error).context(format!("cannot clean {}", path.display())));
-        }
-    }
-    fs::create_dir_all(path).with_context(|| format!("cannot create {}", path.display()))
-}
-
-fn retry_delay(retry_index: usize) -> Duration {
-    static JITTER_COUNTER: AtomicU64 = AtomicU64::new(0);
-    let base = RETRY_BASE_DELAYS[retry_index];
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |time| u64::from(time.subsec_nanos()));
-    let counter = JITTER_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let seed = nanos.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(
-        u64::from(std::process::id()).wrapping_mul(1_442_695_040_888_963_407) ^ counter.wrapping_mul(2_862_933_555_777_941_757),
-    );
-    base + Duration::from_millis(seed % MAX_RETRY_JITTER_MS)
-}
-
-fn is_transient_client_failure(output: &str) -> bool {
-    let lower = output.to_ascii_lowercase();
-    if TRANSIENT_PHRASES.iter().any(|phrase| lower.contains(phrase)) {
-        return true;
-    }
-    if contains_transient_http_status(&lower) {
-        return true;
-    }
-    if contains_standalone_timeout(&lower) {
-        return true;
-    }
-    contains_connection_eof(&lower)
-}
-
-fn contains_transient_http_status(lower: &str) -> bool {
-    let bytes = lower.as_bytes();
-    for code in TRANSIENT_HTTP_CODES {
-        let mut search_from = 0;
-        while let Some(offset) = lower[search_from..].find(code) {
-            let start = search_from + offset;
-            let end = start + code.len();
-            search_from = end;
-
-            let before_is_alnum = start > 0 && bytes[start - 1].is_ascii_alphanumeric();
-            let after_is_alnum = end < bytes.len() && bytes[end].is_ascii_alphanumeric();
-            if before_is_alnum || after_is_alnum {
-                continue;
-            }
-            if lower[..start].ends_with("<title>") {
-                return true;
-            }
-            let prefix = lower[..start].trim_end_matches([' ', '\t', ':', '=', '(', '"', '\'']);
-            let word_start = prefix
-                .as_bytes()
-                .iter()
-                .rposition(|byte| !byte.is_ascii_alphanumeric() && !matches!(byte, b'_' | b'/' | b'.'))
-                .map_or(0, |index| index + 1);
-            let word = &prefix[word_start..];
-            if word.starts_with("http/") || HTTP_STATUS_PREFIX_WORDS.contains(&word) {
-                return true;
-            }
-        }
-    }
-    false
-}
-
-fn contains_standalone_timeout(lower: &str) -> bool {
-    const NEEDLE: &str = "timeout";
-    let bytes = lower.as_bytes();
-    let mut search_from = 0;
-    while let Some(offset) = lower[search_from..].find(NEEDLE) {
-        let start = search_from + offset;
-        let end = start + NEEDLE.len();
-        search_from = end;
-
-        let before_blocks =
-            start > 0 && (bytes[start - 1].is_ascii_alphanumeric() || matches!(bytes[start - 1], b'/' | b'\\' | b'-' | b'_' | b'.'));
-        let after_blocks = end < bytes.len() && (bytes[end].is_ascii_alphanumeric() || matches!(bytes[end], b'-' | b'_' | b'.'));
-        if !before_blocks && !after_blocks {
-            return true;
-        }
-    }
-    false
-}
-
-fn contains_connection_eof(lower: &str) -> bool {
-    const NEEDLE: &str = ": eof";
-    let bytes = lower.as_bytes();
-    let mut search_from = 0;
-    while let Some(offset) = lower[search_from..].find(NEEDLE) {
-        let end = search_from + offset + NEEDLE.len();
-        search_from = end;
-        if end == bytes.len() || (!bytes[end].is_ascii_alphanumeric() && bytes[end] != b'_') {
-            return true;
-        }
-    }
-    false
 }
 
 fn copy_replace(source: &Path, destination: &Path) -> Result<()> {

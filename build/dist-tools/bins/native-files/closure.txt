@@ -3,6 +3,7 @@ anyhow
 block_buffer
 cfg_if
 cli
+codesign
 const_oid
 cpufeatures
 crc32fast

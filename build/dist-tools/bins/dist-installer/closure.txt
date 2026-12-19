@@ -5,6 +5,7 @@ appinfo
 block_buffer
 cfg_if
 cli
+codesign
 component
 const_oid
 cpufeatures

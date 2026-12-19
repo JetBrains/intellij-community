@@ -8,11 +8,15 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, anyhow, bail};
+use codesign::ClientOptions;
 use nativesign::overlay::Input as OverlayInput;
 use nativesign::signing::KindFilter;
 use serde::Serialize;
 
-use crate::primitives::{BuildNumberSource, HelpPluginRequest, ProductSource, SignNativeJarRequest, SignNativeJarTarget};
+use crate::primitives::{
+    BuildNumberSource, HelpPluginRequest, ProductSource, SignNativeJarRequest, SignNativeJarTarget, SignUninstallerCommandRequest,
+    SignUninstallerOptions,
+};
 use crate::{class_files, junk_files, native_signatures, primitives, searchable_options};
 
 const USAGE: &str = "usage: dist-installer <command> [options]
@@ -37,8 +41,13 @@ const USAGE: &str = "usage: dist-installer <command> [options]
                                                   write the six keymap plugin zips into --out
   sign-native-jar (--library=<jar> | --candidates=<zip>) (--overlay=<zip> | --out=<jar>)
                   --sign-client=<exe> --sign-options=<file> --sign-credentials=<file>
-                  [--kinds=all|mac|windows] [--allow-unsigned] [--signed-files=<list>] [--format=text|json]
+                  [--kinds=all|mac|windows] [--allow-unsigned] [--signed-files=<list>]
+                  [--cache-dir=<dir>] [--format=text|json]
                                                   sign unsigned native entries of a jar into an overlay or signed jar
+  sign-uninstaller --target=<file> --copy-out=<file> --work-dir=<dir> --sign-client=<exe>
+                   (--sign-options=<file> | --content-type=<mime> [--extension=<k=v>]...)
+                   [--sign-credentials=<file>] [--format=text|json]
+                                                  sign an NSIS uninstaller, copy it to --copy-out, and restore --target
   searchable-options (--spec=<file> | --options=<dir> --layout=<file> --application-info-module=<module>
                      (--home=<dir> | --home-spec=<file>) [--base=<dir>]... --out=<dir>) [--format=text|json]
                                                   inject searchable options into distribution jars
@@ -128,7 +137,7 @@ Writes the six keymap plugin zips into --out from the <keymap>.xml files in --ke
 const SIGN_NATIVE_JAR_USAGE: &str =
     "usage: dist-installer sign-native-jar (--library=<jar> | --candidates=<zip>) (--overlay=<zip> | --out=<jar>)
     --sign-client=<exe> --sign-options=<file> --sign-credentials=<file>
-    [--kinds=all|mac|windows] [--allow-unsigned] [--signed-files=<list>] [--format=text|json]
+    [--kinds=all|mac|windows] [--allow-unsigned] [--signed-files=<list>] [--cache-dir=<dir>] [--format=text|json]
 
 Signs unsigned native entries of a jar or candidate zip and writes an overlay zip or a signed jar.
 
@@ -142,6 +151,25 @@ Signs unsigned native entries of a jar or candidate zip and writes an overlay zi
   --kinds=all|mac|windows     optional: native binary kinds to sign, default all
   --allow-unsigned            optional: skip signature verification of signed outputs (development mode only)
   --signed-files=<list>       optional: output text file listing signed entry names
+  --cache-dir=<dir>           optional: content-addressed single-flight disk cache directory (requires --overlay)
+  --format=text|json          optional: output format, default text";
+
+const SIGN_UNINSTALLER_USAGE: &str =
+    "usage: dist-installer sign-uninstaller --target=<file> --copy-out=<file> --work-dir=<dir> --sign-client=<exe>
+    (--sign-options=<file> | --content-type=<mime> [--extension=<k=v>]...)
+    [--sign-credentials=<file>] [--format=text|json]
+
+Moves --target into --work-dir as Uninstall.exe, signs it with --sign-client, copies the signed file to --copy-out,
+and restores it to --target.
+
+  --target=<file>             uninstaller file path supplied by NSIS (%1 in !uninstfinalize)
+  --copy-out=<file>           destination path for the published signed uninstaller copy
+  --work-dir=<dir>            working directory where Uninstall.exe is staged and signed
+  --sign-client=<exe>         path to the JetBrains signing client executable
+  --sign-options=<file>       signing options file (mutually exclusive with --content-type and --extension)
+  --content-type=<mime>       Windows signing content type (mutually exclusive with --sign-options)
+  --extension=<k=v>           optional repeatable: signing client extension (requires --content-type)
+  --sign-credentials=<file>   optional: credentials file; when omitted, --sign-client inherits the process environment
   --format=text|json          optional: output format, default text";
 
 const SEARCHABLE_OPTIONS_USAGE: &str = "usage:
@@ -464,6 +492,7 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
             let sign_options = required(&mut options, "--sign-options", SIGN_NATIVE_JAR_USAGE)?;
             let credentials = required(&mut options, "--sign-credentials", SIGN_NATIVE_JAR_USAGE)?;
             let signed_files = optional_path(&mut options, "--signed-files", SIGN_NATIVE_JAR_USAGE)?;
+            let cache_dir = optional_path(&mut options, "--cache-dir", SIGN_NATIVE_JAR_USAGE)?;
             let kinds = kind_filter(&mut options, SIGN_NATIVE_JAR_USAGE)?;
             let allow_unsigned = options.flag("--allow-unsigned")?;
             let format = output_format(&mut options, SIGN_NATIVE_JAR_USAGE)?;
@@ -473,12 +502,19 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
                 (Some(library), None, Some(overlay), None) => SignNativeJarTarget::Overlay {
                     input: OverlayInput::Library(library),
                     overlay,
+                    cache_dir,
                 },
                 (None, Some(candidates), Some(overlay), None) => SignNativeJarTarget::Overlay {
                     input: OverlayInput::Candidates(candidates),
                     overlay,
+                    cache_dir,
                 },
-                (Some(library), None, None, Some(out)) => SignNativeJarTarget::SignedJar { library, out },
+                (Some(library), None, None, Some(out)) => {
+                    if cache_dir.is_some() {
+                        bail!("--cache-dir requires --overlay and cannot be combined with --out\n{SIGN_NATIVE_JAR_USAGE}");
+                    }
+                    SignNativeJarTarget::SignedJar { library, out }
+                }
                 (None, Some(_), None, Some(_)) => {
                     bail!("--candidates requires --overlay and cannot be combined with --out\n{SIGN_NATIVE_JAR_USAGE}")
                 }
@@ -499,6 +535,56 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
                 verify_signed: !allow_unsigned,
             };
             finish_primitive("sign-native-jar", format, primitives::sign_native_jar(&request), output)
+        }
+        "sign-uninstaller" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{SIGN_UNINSTALLER_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let target = required(&mut options, "--target", SIGN_UNINSTALLER_USAGE)?;
+            let copy_out = required(&mut options, "--copy-out", SIGN_UNINSTALLER_USAGE)?;
+            let work_dir = required(&mut options, "--work-dir", SIGN_UNINSTALLER_USAGE)?;
+            let client = required(&mut options, "--sign-client", SIGN_UNINSTALLER_USAGE)?;
+            let sign_options_file = optional_path(&mut options, "--sign-options", SIGN_UNINSTALLER_USAGE)?;
+            let content_type = optional_string(&mut options, "--content-type", SIGN_UNINSTALLER_USAGE)?;
+            let raw_extensions = options
+                .take_all("--extension")
+                .map_err(|error| anyhow!("{error:#}\n{SIGN_UNINSTALLER_USAGE}"))?;
+            let credentials = optional_path(&mut options, "--sign-credentials", SIGN_UNINSTALLER_USAGE)?;
+            let format = output_format(&mut options, SIGN_UNINSTALLER_USAGE)?;
+            finish(options, SIGN_UNINSTALLER_USAGE)?;
+
+            let sign_options = match (sign_options_file, content_type) {
+                (Some(path), None) => {
+                    if !raw_extensions.is_empty() {
+                        bail!("--sign-options cannot be combined with --extension\n{SIGN_UNINSTALLER_USAGE}");
+                    }
+                    SignUninstallerOptions::File(path)
+                }
+                (None, Some(content_type)) => {
+                    let extensions = raw_extensions
+                        .iter()
+                        .map(|raw| ClientOptions::parse_extension(raw))
+                        .collect::<Result<Vec<_>>>()
+                        .map_err(|error| anyhow!("{error:#}\n{SIGN_UNINSTALLER_USAGE}"))?;
+                    SignUninstallerOptions::Inline { content_type, extensions }
+                }
+                (Some(_), Some(_)) => {
+                    bail!("--sign-options and --content-type are mutually exclusive\n{SIGN_UNINSTALLER_USAGE}")
+                }
+                (None, None) => bail!("--sign-options or --content-type is required\n{SIGN_UNINSTALLER_USAGE}"),
+            };
+
+            let request = SignUninstallerCommandRequest {
+                target,
+                copy_out,
+                work_dir,
+                client,
+                options: sign_options,
+                credentials,
+            };
+            finish_primitive("sign-uninstaller", format, primitives::sign_uninstaller(&request), output)
         }
         "searchable-options" => {
             let mut options = cli::parse(arguments)?;

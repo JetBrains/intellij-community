@@ -152,6 +152,7 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Stora
 appinfo = { path = "crates/appinfo" }
 checkout-files = { path = "crates/checkout-files" }
 cli = { path = "crates/cli" }
+codesign = { path = "crates/codesign" }
 component = { path = "crates/component" }
 distpath = { path = "crates/distpath" }
 filemeta = { path = "crates/filemeta" }

@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context as _, Result, anyhow, bail};
+use codesign::{ClientOptions, SignUninstallerRequest, WindowsSignOptions};
 use homearchive::installer::{BUILD_NUMBER_PLACEHOLDER, read_build_number};
 use homearchive::linux_archive::{LinuxArchive, check_linux_archive, write_linux_archive};
 use homearchive::nsis::{CheckNsisZipOutcome, NsisOptions, NsisSigning, WindowsArch, build_nsis_installer, check_nsis_zip};
@@ -27,6 +28,8 @@ const NSIS_USAGE: &str = "usage: linux-archive nsis --export=<dir> --layout=<fil
 
 const CHECK_NSIS_ZIP_USAGE: &str =
     "usage: linux-archive check-nsis-zip --exe=<file> --zip=<file> [--seven-zip=<file>] [--allow-missing-7z] [--stamp=<file>]";
+
+const SIGN_UNINSTALLER_USAGE: &str = "usage: linux-archive sign-uninstaller --target=<file> --copy-out=<file> --work-dir=<dir> --sign-client=<exe> (--sign-options=<file> | --content-type=<mime> [--extension=<k=v>]...) [--sign-credentials=<file>]";
 
 fn main() -> ExitCode {
     cli::main(run)
@@ -59,6 +62,10 @@ fn execute(args: impl IntoIterator<Item = OsString>) -> Result<()> {
             "check-nsis-zip" => {
                 arguments.remove(0);
                 return run_check_nsis_zip(arguments);
+            }
+            "sign-uninstaller" => {
+                arguments.remove(0);
+                return run_sign_uninstaller(arguments);
             }
             _ => {}
         }
@@ -307,8 +314,69 @@ fn run_check_nsis_zip(arguments: Vec<OsString>) -> Result<()> {
     Ok(())
 }
 
+fn run_sign_uninstaller(arguments: Vec<OsString>) -> Result<()> {
+    let mut options = cli::parse(arguments)?;
+    if options.flag("--help")? {
+        println!("{SIGN_UNINSTALLER_USAGE}");
+        return Ok(());
+    }
+    let target = required(&mut options, "--target", SIGN_UNINSTALLER_USAGE)?;
+    let copy_out = required(&mut options, "--copy-out", SIGN_UNINSTALLER_USAGE)?;
+    let work_dir = required(&mut options, "--work-dir", SIGN_UNINSTALLER_USAGE)?;
+    let sign_client = required(&mut options, "--sign-client", SIGN_UNINSTALLER_USAGE)?;
+    let sign_options_file = optional_non_empty_path(&mut options, "--sign-options", SIGN_UNINSTALLER_USAGE)?;
+    let content_type = optional_non_empty_string(&mut options, "--content-type", SIGN_UNINSTALLER_USAGE)?;
+    let raw_extensions = options
+        .take_all("--extension")
+        .map_err(|error| anyhow!("{error:#}\n{SIGN_UNINSTALLER_USAGE}"))?;
+    let sign_credentials = optional_non_empty_path(&mut options, "--sign-credentials", SIGN_UNINSTALLER_USAGE)?;
+    finish(options, SIGN_UNINSTALLER_USAGE)?;
+
+    let sign_options = match (sign_options_file.as_deref(), content_type) {
+        (Some(path), None) => {
+            if !raw_extensions.is_empty() {
+                bail!("--sign-options cannot be combined with --extension\n{SIGN_UNINSTALLER_USAGE}");
+            }
+            WindowsSignOptions::File(path)
+        }
+        (None, Some(content_type)) => {
+            let extensions = raw_extensions
+                .iter()
+                .map(|raw| ClientOptions::parse_extension(raw))
+                .collect::<Result<Vec<_>>>()?;
+            WindowsSignOptions::Inline(ClientOptions { content_type, extensions })
+        }
+        (Some(_), Some(_)) => bail!("--sign-options and --content-type are mutually exclusive\n{SIGN_UNINSTALLER_USAGE}"),
+        (None, None) => bail!("--sign-options or --content-type is required\n{SIGN_UNINSTALLER_USAGE}"),
+    };
+
+    codesign::sign_uninstaller(&SignUninstallerRequest {
+        target: &target,
+        copy_out: &copy_out,
+        work_dir: &work_dir,
+        client: &sign_client,
+        options: sign_options,
+        credentials: sign_credentials.as_deref(),
+    })
+}
+
+fn optional_non_empty_string(options: &mut cli::Options, name: &str, usage: &str) -> Result<Option<String>> {
+    match options.take(name).map_err(|error| anyhow!("{error:#}\n{usage}"))? {
+        None => Ok(None),
+        Some(value) if value.is_empty() => bail!("{name} must not be empty\n{usage}"),
+        Some(value) => Ok(Some(value)),
+    }
+}
+
+fn optional_non_empty_path(options: &mut cli::Options, name: &str, usage: &str) -> Result<Option<PathBuf>> {
+    Ok(optional_non_empty_string(options, name, usage)?.map(PathBuf::from))
+}
+
 fn required(options: &mut cli::Options, name: &str, usage: &str) -> Result<PathBuf> {
     let value = options.require(name).map_err(|error| anyhow!("{error:#}\n{usage}"))?;
+    if value.is_empty() {
+        bail!("{name} must not be empty\n{usage}");
+    }
     Ok(PathBuf::from(value))
 }
 

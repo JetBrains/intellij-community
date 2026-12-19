@@ -8,6 +8,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail, ensure};
+use codesign::{ClientOptions, SignUninstallerRequest, WindowsSignOptions};
 use helpplugin::{HelpPluginForProduct, read_product_name, write_help_plugin_for_product};
 use homearchive::linux_archive::{DirectoryTarGz, write_directory_tar_gz};
 use homearchive::zip_archive::{DirectoryZipOptions, write_directory_zip};
@@ -21,6 +22,8 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
+
+use crate::overlay_cache;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -125,8 +128,15 @@ pub(crate) struct KeymapPluginsSummary {
 }
 
 pub(crate) enum SignNativeJarTarget {
-    Overlay { input: Input, overlay: PathBuf },
-    SignedJar { library: PathBuf, out: PathBuf },
+    Overlay {
+        input: Input,
+        overlay: PathBuf,
+        cache_dir: Option<PathBuf>,
+    },
+    SignedJar {
+        library: PathBuf,
+        out: PathBuf,
+    },
 }
 
 pub(crate) struct SignNativeJarRequest {
@@ -144,6 +154,30 @@ pub(crate) struct SignNativeJarRequest {
 pub(crate) struct SignNativeJarSummary {
     pub(crate) output: String,
     pub(crate) signed_files: Vec<String>,
+}
+
+pub(crate) enum SignUninstallerOptions {
+    File(PathBuf),
+    Inline {
+        content_type: String,
+        extensions: Vec<(String, String)>,
+    },
+}
+
+pub(crate) struct SignUninstallerCommandRequest {
+    pub(crate) target: PathBuf,
+    pub(crate) copy_out: PathBuf,
+    pub(crate) work_dir: PathBuf,
+    pub(crate) client: PathBuf,
+    pub(crate) options: SignUninstallerOptions,
+    pub(crate) credentials: Option<PathBuf>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SignUninstallerSummary {
+    pub(crate) target: String,
+    pub(crate) copy_out: String,
 }
 
 pub(crate) fn plugin_repository_xml(spec_path: &Path, dir: &Path) -> Result<PluginRepositoryXmlSummary> {
@@ -298,8 +332,11 @@ pub(crate) fn sign_native_jar(request: &SignNativeJarRequest) -> Result<SignNati
         verify_signed: request.verify_signed,
     };
     match &request.target {
-        SignNativeJarTarget::Overlay { input, overlay } => {
-            let signed_files = overlay::write_overlay_with_policy(input, overlay, &signing, policy, write_signed_files)?;
+        SignNativeJarTarget::Overlay { input, overlay, cache_dir } => {
+            let signed_files = match cache_dir {
+                Some(cache_dir) => overlay_cache::write_cached_overlay(input, overlay, cache_dir, &signing, policy, write_signed_files)?,
+                None => overlay::write_overlay_with_policy(input, overlay, &signing, policy, write_signed_files)?,
+            };
             Ok(SignNativeJarSummary {
                 output: overlay.display().to_string(),
                 signed_files,
@@ -314,6 +351,28 @@ pub(crate) fn sign_native_jar(request: &SignNativeJarRequest) -> Result<SignNati
             })
         }
     }
+}
+
+pub(crate) fn sign_uninstaller(request: &SignUninstallerCommandRequest) -> Result<SignUninstallerSummary> {
+    let options = match &request.options {
+        SignUninstallerOptions::File(path) => WindowsSignOptions::File(path),
+        SignUninstallerOptions::Inline { content_type, extensions } => WindowsSignOptions::Inline(ClientOptions {
+            content_type: content_type.clone(),
+            extensions: extensions.clone(),
+        }),
+    };
+    codesign::sign_uninstaller(&SignUninstallerRequest {
+        target: &request.target,
+        copy_out: &request.copy_out,
+        work_dir: &request.work_dir,
+        client: &request.client,
+        options,
+        credentials: request.credentials.as_deref(),
+    })?;
+    Ok(SignUninstallerSummary {
+        target: request.target.display().to_string(),
+        copy_out: request.copy_out.display().to_string(),
+    })
 }
 
 fn write_signed_jar(library: &Path, out: &Path, signed_map: &BTreeMap<String, Vec<u8>>) -> Result<()> {
