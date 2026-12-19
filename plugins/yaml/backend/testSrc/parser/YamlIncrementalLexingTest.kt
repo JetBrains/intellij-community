@@ -117,12 +117,15 @@ class YamlIncrementalLexingTest {
     return "token $index: expected ${expected.getOrNull(index)}, actual ${actual.getOrNull(index)}"
   }
 
-  /** Returns the range, the token type and the lexer state of each segment. */
+  /**
+   * Returns the range, the token type, the lexer state and the full datum of each segment.
+   * The datum also holds the restartable flag and all bits of the state.
+   */
   private fun segments(highlighter: LexerEditorHighlighter): List<String> {
     val segments = highlighter.segments
     return (0 until segments.segmentCount).map { i ->
-      val data = segments.getSegmentData(i)
-      "${segments.getSegmentStart(i)}-${segments.getSegmentEnd(i)} ${segments.unpackTokenFromData(data)} state ${segments.unpackStateFromData(data)}"
+      val data = segments.getSegmentTokenData(i)
+      "${segments.getSegmentStart(i)}-${segments.getSegmentEnd(i)} ${segments.unpackToken(data)} state ${segments.unpackState(data)} data ${data.toULong().toString(16)}"
     }
   }
 
