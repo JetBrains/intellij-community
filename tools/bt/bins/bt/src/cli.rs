@@ -35,6 +35,8 @@ pub(crate) struct Boundary<'a> {
     pub(crate) repo_root: Option<&'a Path>,
     /// The checkout is a host slot of `brd-host`, see [`bt_core::os_runtime::OsRuntimeBuilder::host_slot`].
     pub(crate) host_slot: bool,
+    /// The process runs on CI, see [`bt_core::os_runtime::OsRuntimeBuilder::ci`].
+    pub(crate) ci: bool,
     /// The time of the build of this binary, see [`bt_core::Runtime::self_build_ms`].
     pub(crate) self_build_ms: Option<u64>,
 }
@@ -73,6 +75,7 @@ where
     let runtime = OsRuntime::builder(repo_root)
         .spawn(Spawner::ChildIn(repo_root.to_path_buf()))
         .host_slot(boundary.host_slot)
+        .ci(boundary.ci)
         .self_build_ms(boundary.self_build_ms)
         .build();
     execute(argv, &runtime)

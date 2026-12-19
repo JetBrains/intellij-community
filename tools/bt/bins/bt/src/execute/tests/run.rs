@@ -357,3 +357,24 @@ fn native_bazel_flags_forward_to_bazel_test() {
         ],
     );
 }
+
+#[test]
+fn multi_target_runs_inject_adaptive_local_test_jobs_outside_ci() {
+    let fake = fake_sample_tree();
+    fake.state().host_cpus = Some(20);
+    let outcome = run(&["--lane", "fast", "--dry-run"], &fake);
+    assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
+    assert_mentions(&outcome.text, &["--local_test_jobs=16"]);
+
+    // CI keeps its own `--local_test_jobs` policy.
+    fake.state().is_ci = true;
+    let ci_outcome = run(&["--lane", "fast", "--dry-run"], &fake);
+    assert_eq!(ci_outcome.exit_code, exit::GREEN, "{}", ci_outcome.text);
+    assert!(!ci_outcome.text.contains("--local_test_jobs"), "{}", ci_outcome.text);
+
+    // A single-target run never injects `--local_test_jobs`.
+    fake.state().is_ci = false;
+    let single_outcome = run(&["AgentThreadIdentityTest", "--dry-run"], &fake);
+    assert_eq!(single_outcome.exit_code, exit::GREEN, "{}", single_outcome.text);
+    assert!(!single_outcome.text.contains("--local_test_jobs"), "{}", single_outcome.text);
+}

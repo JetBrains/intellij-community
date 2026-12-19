@@ -137,6 +137,10 @@ pub struct State {
     pub changed_paths: BTreeMap<String, Vec<String>>,
     /// The answer of [`Runtime::host_slot`].
     pub host_slot: bool,
+    /// The answer of [`Runtime::host_cpus`].
+    pub host_cpus: Option<usize>,
+    /// The answer of [`Runtime::is_ci`].
+    pub is_ci: bool,
     /// The model that [`Runtime::accio`] answers from.
     pub accio: FakeAccio,
     /// Each [`Runtime::accio`] call, as its arguments joined by spaces, in order.
@@ -529,6 +533,14 @@ impl Runtime for FakeRuntime {
 
     fn host_slot(&self) -> bool {
         self.state().host_slot
+    }
+
+    fn host_cpus(&self) -> Option<usize> {
+        self.state().host_cpus
+    }
+
+    fn is_ci(&self) -> bool {
+        self.state().is_ci
     }
 
     fn exists(&self, path: &Path) -> bool {

@@ -100,6 +100,16 @@ pub trait Runtime: Sync {
         false
     }
 
+    /// The logical CPU count of the host that runs Bazel, or `None` when the runtime does not supply one.
+    fn host_cpus(&self) -> Option<usize> {
+        None
+    }
+
+    /// Whether this process runs on CI, where the CI configuration owns `--local_test_jobs`.
+    fn is_ci(&self) -> bool {
+        false
+    }
+
     /// Answers for a directory as well as a file: every test source root this crate probes is a directory.
     fn exists(&self, path: &Path) -> bool;
 

@@ -59,6 +59,7 @@ pub struct OsRuntime {
     repo_root: PathBuf,
     spawner: Spawner,
     host_slot: bool,
+    ci: bool,
     self_build_ms: Option<u64>,
     write: Sink,
     write_error: Sink,
@@ -69,6 +70,7 @@ pub struct OsRuntimeBuilder {
     repo_root: PathBuf,
     spawner: Spawner,
     host_slot: bool,
+    ci: bool,
     self_build_ms: Option<u64>,
     write: Option<Sink>,
     write_error: Option<Sink>,
@@ -83,6 +85,7 @@ impl OsRuntime {
             repo_root: repo_root.into(),
             spawner: Spawner::Refuse,
             host_slot: false,
+            ci: false,
             self_build_ms: None,
             write: None,
             write_error: None,
@@ -118,6 +121,13 @@ impl OsRuntimeBuilder {
         self
     }
 
+    /// Whether this process runs on CI, see [`Runtime::is_ci`]. The default is `false`.
+    #[must_use]
+    pub const fn ci(mut self, ci: bool) -> Self {
+        self.ci = ci;
+        self
+    }
+
     /// How long the wrapper built this binary, see [`Runtime::self_build_ms`]. The default is `None`.
     #[must_use]
     pub const fn self_build_ms(mut self, self_build_ms: Option<u64>) -> Self {
@@ -145,6 +155,7 @@ impl OsRuntimeBuilder {
             repo_root: self.repo_root,
             spawner: self.spawner,
             host_slot: self.host_slot,
+            ci: self.ci,
             self_build_ms: self.self_build_ms,
             // A handle per call rather than a held lock: the heartbeat writes from its own thread while the run is
             // in progress.
@@ -813,6 +824,14 @@ impl Runtime for OsRuntime {
 
     fn host_slot(&self) -> bool {
         self.host_slot
+    }
+
+    fn host_cpus(&self) -> Option<usize> {
+        Some(thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get))
+    }
+
+    fn is_ci(&self) -> bool {
+        self.ci
     }
 
     fn exists(&self, path: &Path) -> bool {

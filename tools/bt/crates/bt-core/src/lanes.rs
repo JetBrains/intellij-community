@@ -457,11 +457,40 @@ pub struct RunPlan {
     /// The file that names the labels of the run, one a line, as `--target_pattern_file`. The labels of the resolution
     /// then stay off the command line, which on Windows takes at most 8191 characters through `cmd.exe`.
     pub target_pattern_file: Option<String>,
+    /// The local test job limit to pass to Bazel for a multi-target run, or `None` when the run leaves the limit to
+    /// Bazel. Ignored when `extra` or `passthrough` already sets `--local_test_jobs` or `--config=ci`.
+    pub local_test_jobs: Option<usize>,
 }
 
 pub const BEP_FLAG: &str = "--build_event_json_file";
+pub const CONFIG_FLAG: &str = "--config";
+pub const LOCAL_TEST_JOBS_FLAG: &str = "--local_test_jobs";
 pub const TEST_FILTER_FLAG: &str = "--test_filter";
 pub const TEST_OUTPUT_FLAG: &str = "--test_output";
+
+/// The default `--local_test_jobs` limit for a multi-target run on a host with `host_cpus` logical CPUs.
+///
+/// Bazel defaults to `HOST_CPUS*2`, which launches twice as many concurrent test JVMs as the host has cores and
+/// stalls every shard on GC and scheduler contention. Keeping the cap at 80% of the host's cores leaves headroom for
+/// Bazel itself and for each JVM's background threads.
+pub const fn default_local_test_jobs(host_cpus: usize) -> usize {
+    let jobs = host_cpus.saturating_mul(4) / 5;
+    if jobs == 0 { 1 } else { jobs }
+}
+
+/// Whether `args` activates Bazel's `ci` config (`--config=ci` or `--config ci`), which sets its own
+/// `--local_test_jobs` policy in `common.bazelrc`.
+fn has_ci_config(args: &[String]) -> bool {
+    for (index, argument) in args.iter().enumerate() {
+        if argument == "--config=ci" {
+            return true;
+        }
+        if argument == CONFIG_FLAG && args.get(index + 1).is_some_and(|value| value == "ci") {
+            return true;
+        }
+    }
+    false
+}
 
 /// The last non-empty value of `flag` in `passthrough`, matching both `--flag=value` and `--flag value`.
 fn passthrough_flag_value<'a>(passthrough: &'a [String], flag: &str) -> Option<&'a str> {
@@ -547,6 +576,14 @@ pub fn build_bazel_args(plan: &RunPlan) -> Vec<String> {
     // One failing target must not hide the rest when the run covers many.
     if resolution.multi_target {
         args.push("-k".to_owned());
+        if let Some(jobs) = plan.local_test_jobs
+            && passthrough_flag_value(&plan.extra, LOCAL_TEST_JOBS_FLAG).is_none()
+            && passthrough_flag_value(&plan.passthrough, LOCAL_TEST_JOBS_FLAG).is_none()
+            && !has_ci_config(&plan.extra)
+            && !has_ci_config(&plan.passthrough)
+        {
+            args.push(format!("{LOCAL_TEST_JOBS_FLAG}={jobs}"));
+        }
     }
     args.extend(plan.extra.iter().cloned());
     args.extend(plan.test_env.iter().map(|name| format!("--test_env={name}")));

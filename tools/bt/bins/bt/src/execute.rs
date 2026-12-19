@@ -20,8 +20,8 @@ use bt_core::affected_targets::{DEFAULT_BASE, Scope, Selection, TargetScope, rea
 use bt_core::bep::{BepSummary, parse_bep};
 use bt_core::evidence::{keep_bazel_output, keep_failed_evidence};
 use bt_core::lanes::{
-    BEP_FLAG, LaneSpec, RunPlan, TestOutput, bazel_command, bep_override, build_bazel_args, test_filter_override, test_output_override,
-    wildcard_guards,
+    BEP_FLAG, LaneSpec, RunPlan, TestOutput, bazel_command, bep_override, build_bazel_args, default_local_test_jobs, test_filter_override,
+    test_output_override, wildcard_guards,
 };
 use bt_core::modules::{bt_wrapper, resolve_module};
 use bt_core::os_runtime::command_line;
@@ -464,6 +464,11 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         .and_then(Selection::labels)
         .filter(|labels| !labels.is_empty())
         .map(|_| repo_file(runtime, AFFECTED_TARGETS_FILE).to_string_lossy().into_owned());
+    let local_test_jobs = if runtime.is_ci() {
+        None
+    } else {
+        runtime.host_cpus().map(default_local_test_jobs)
+    };
     let plan = RunPlan {
         resolution,
         extra,
@@ -475,6 +480,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         test_env: args.test_env.clone(),
         passthrough: args.passthrough.clone(),
         target_pattern_file,
+        local_test_jobs,
     };
     let all_classes = runs_all_classes(&plan);
     let class_time_budget = class_time_budget_config.filter(|_| all_classes);

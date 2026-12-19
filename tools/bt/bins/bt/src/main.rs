@@ -25,11 +25,20 @@ mod shards;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+fn env_truthy(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|value| {
+        let text = value.to_string_lossy();
+        let trimmed = text.trim();
+        !trimmed.is_empty() && trimmed != "0" && !trimmed.eq_ignore_ascii_case("false")
+    })
+}
+
 fn main() -> ExitCode {
     let repo_root = std::env::var_os("BUILD_WORKSPACE_DIRECTORY").map(PathBuf::from);
     let boundary = cli::Boundary {
         repo_root: repo_root.as_deref(),
         host_slot: std::env::var_os("BD_HOST_RUN").is_some_and(|run| !run.is_empty()),
+        ci: env_truthy("TEAMCITY_VERSION") || env_truthy("CI"),
         self_build_ms: std::env::var("BT_SELF_BUILD_MS").ok().and_then(|millis| millis.trim().parse().ok()),
     };
     // Unlocked handles: the heartbeat writes to stderr from its own thread while a run is in progress.

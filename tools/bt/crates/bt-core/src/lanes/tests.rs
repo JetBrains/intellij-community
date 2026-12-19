@@ -353,3 +353,78 @@ fn a_passthrough_test_filter_disables_sharding() {
     assert_eq!(test_filter_override(&["--test_filter".to_owned(), "b".to_owned()]), Some("b"));
     assert_eq!(test_filter_override(&["--test_filter=".to_owned()]), None);
 }
+
+#[test]
+fn default_local_test_jobs_scales_to_eighty_percent_of_host_cpus() {
+    for (host_cpus, expected) in [
+        (0, 1),
+        (1, 1),
+        (2, 1),
+        (4, 3),
+        (8, 6),
+        (12, 9),
+        (14, 11),
+        (16, 12),
+        (20, 16),
+        (32, 25),
+    ] {
+        assert_eq!(default_local_test_jobs(host_cpus), expected, "host_cpus={host_cpus}");
+    }
+}
+
+#[test]
+fn multi_target_runs_cap_local_test_jobs_unless_overridden_or_ci() {
+    let multi = Resolution {
+        multi_target: true,
+        ..labelled("//p/...")
+    };
+    let single = labelled("//p:t");
+
+    let capped = build_bazel_args(&RunPlan {
+        local_test_jobs: Some(default_local_test_jobs(20)),
+        ..base_plan(multi.clone())
+    });
+    assert!(has(&capped, "--local_test_jobs=16"), "{capped:?}");
+
+    // A single-target run leaves `--local_test_jobs` unset so a sharded target can use its own shards.
+    let single_args = build_bazel_args(&RunPlan {
+        local_test_jobs: Some(default_local_test_jobs(20)),
+        ..base_plan(single)
+    });
+    assert!(
+        !single_args.iter().any(|argument| argument.starts_with(LOCAL_TEST_JOBS_FLAG)),
+        "{single_args:?}"
+    );
+
+    // An explicit `--local_test_jobs` or `--config=ci` in passthrough or extra suppresses the default cap.
+    for flags in [
+        vec!["--local_test_jobs=8".to_owned()],
+        vec!["--local_test_jobs".to_owned(), "8".to_owned()],
+        vec!["--config=ci".to_owned()],
+        vec!["--config".to_owned(), "ci".to_owned()],
+    ] {
+        let via_passthrough = build_bazel_args(&RunPlan {
+            local_test_jobs: Some(16),
+            passthrough: flags.clone(),
+            ..base_plan(multi.clone())
+        });
+        assert!(!has(&via_passthrough, "--local_test_jobs=16"), "{via_passthrough:?}");
+
+        let via_extra = build_bazel_args(&RunPlan {
+            local_test_jobs: Some(16),
+            extra: flags,
+            ..base_plan(multi.clone())
+        });
+        assert!(!has(&via_extra, "--local_test_jobs=16"), "{via_extra:?}");
+    }
+
+    // Leaving `local_test_jobs` unset (such as on CI) adds no flag.
+    let ci_args = build_bazel_args(&RunPlan {
+        local_test_jobs: None,
+        ..base_plan(multi)
+    });
+    assert!(
+        !ci_args.iter().any(|argument| argument.starts_with(LOCAL_TEST_JOBS_FLAG)),
+        "{ci_args:?}"
+    );
+}
