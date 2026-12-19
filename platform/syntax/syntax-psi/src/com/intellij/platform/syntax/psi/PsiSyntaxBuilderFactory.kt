@@ -11,15 +11,20 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.util.Pair
 import com.intellij.platform.syntax.SyntaxElementType
 import com.intellij.platform.syntax.lexer.Lexer
+import com.intellij.platform.syntax.parser.SafePointStop
+import com.intellij.platform.syntax.parser.SyntaxTreeBuilder
 import com.intellij.platform.syntax.parser.WhitespaceOrCommentBindingPolicy
 import com.intellij.platform.syntax.psi.PsiSyntaxBuilderFactory.Companion.getInstance
 import com.intellij.platform.syntax.psi.impl.LazyParseableToken
 import com.intellij.platform.syntax.psi.impl.PsiSyntaxBuilderImpl
 import com.intellij.platform.syntax.psi.impl.extractCachedLexemes
 import com.intellij.platform.syntax.psi.impl.performLexingIfNecessary
+import com.intellij.psi.impl.ChildrenReparseStop
 import com.intellij.psi.impl.source.tree.SharedImplUtil
 import com.intellij.psi.text.BlockSupport
 import com.intellij.psi.tree.IElementType
+import com.intellij.psi.tree.IReparseableChildrenElementType
+import org.jetbrains.annotations.ApiStatus
 
 interface PsiSyntaxBuilderFactory {
   fun createBuilder(
@@ -37,6 +42,23 @@ interface PsiSyntaxBuilderFactory {
     additionalConverter: ElementTypeConverter?,
   ): PsiSyntaxBuilder {
     return createBuilder(chameleon, lexer, lang, text)
+  }
+
+  /**
+   * Creates a builder for [IReparseableChildrenElementType.reparseChildren].
+   * The builder ends the text at the safe point where [reparse] stops the parse, see [SyntaxTreeBuilder.markSafePoint].
+   *
+   * The default implementation ignores [reparse]. Then the parse does not stop, and the IDE refuses the range reparse.
+   */
+  @ApiStatus.Experimental
+  fun createChildrenReparseBuilder(
+    container: ASTNode,
+    lexer: Lexer?,
+    lang: Language,
+    text: CharSequence,
+    reparse: IReparseableChildrenElementType.ChildrenReparse,
+  ): PsiSyntaxBuilder {
+    return createBuilder(container, lexer, lang, text)
   }
 
   fun createBuilder(
@@ -99,6 +121,29 @@ internal class PsiSyntaxBuilderFactoryImpl : PsiSyntaxBuilderFactory {
     text: CharSequence,
     additionalConverter: ElementTypeConverter?,
   ): PsiSyntaxBuilder {
+    return createBuilder(chameleon, lexer, lang, text, additionalConverter, safePointStop = null)
+  }
+
+  override fun createChildrenReparseBuilder(
+    container: ASTNode,
+    lexer: Lexer?,
+    lang: Language,
+    text: CharSequence,
+    reparse: IReparseableChildrenElementType.ChildrenReparse,
+  ): PsiSyntaxBuilder {
+    // ChildrenReparse is NonExtendable, and every implementation of the IDE is a ChildrenReparseStop.
+    val stop = reparse as ChildrenReparseStop
+    return createBuilder(container, lexer, lang, text, additionalConverter = null, safePointStop = stop::isStopAt)
+  }
+
+  private fun createBuilder(
+    chameleon: ASTNode,
+    lexer: Lexer?,
+    lang: Language,
+    text: CharSequence,
+    additionalConverter: ElementTypeConverter?,
+    safePointStop: SafePointStop?,
+  ): PsiSyntaxBuilder {
     val parserDefinition = getParserDefinition(lang, chameleon.getElementType())
     val tokenConverter = getConverter(lang, chameleon.getElementType(), additionalConverter)
     val syntaxDefinition = LanguageSyntaxDefinitions.INSTANCE.forLanguage(lang)
@@ -121,6 +166,7 @@ internal class PsiSyntaxBuilderFactoryImpl : PsiSyntaxBuilderFactory {
       tokenConverter = tokenConverter,
       opaquePolicy = null,
       whitespaceOrCommentBindingPolicy = DefaultWhitespaceOrCommentPolicy(tokenConverter),
+      safePointStop = safePointStop,
     )
   }
 

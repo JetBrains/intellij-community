@@ -19,6 +19,7 @@ import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.TextRange;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileUtil;
 import com.intellij.psi.FileViewProvider;
@@ -31,6 +32,7 @@ import com.intellij.psi.SingleRootFileViewProvider;
 import com.intellij.psi.impl.source.DummyHolder;
 import com.intellij.psi.impl.source.DummyHolderFactory;
 import com.intellij.psi.impl.source.PsiFileImpl;
+import com.intellij.psi.impl.source.tree.ASTChildRangeStructure;
 import com.intellij.psi.impl.source.tree.ASTShallowComparator;
 import com.intellij.psi.impl.source.tree.ASTStructure;
 import com.intellij.psi.impl.source.tree.CompositeElement;
@@ -46,6 +48,7 @@ import com.intellij.psi.tree.CustomLanguageASTComparator;
 import com.intellij.psi.tree.ICustomParsingType;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.tree.ILazyParseableElementType;
+import com.intellij.psi.tree.IReparseableChildrenElementType;
 import com.intellij.psi.tree.IReparseableElementTypeBase;
 import com.intellij.psi.tree.IReparseableLeafElementType;
 import com.intellij.psi.tree.OuterLanguageElementType;
@@ -107,7 +110,21 @@ public final class BlockSupportImpl extends BlockSupport {
     return reparse(file, oldFileNode, changedPsiRange, newFileText, indicator, lastCommittedText).log;
   }
 
+  /** The old text range that the new root of a range reparse replaces, see {@link #getReplacedOldRange}. */
+  private static final Key<TextRange> REPLACED_OLD_RANGE = Key.create("BlockSupportImpl.REPLACED_OLD_RANGE");
+
+  /**
+   * Returns the old text range that {@code newRoot} of a {@link ReparseResult} replaces.
+   * A node reparse and a full reparse replace the whole {@code oldRoot}.
+   * A range reparse replaces only the children of {@code oldRoot} from the first child of the range to the last one.
+   * Then {@code newRoot} holds only the new children of the range.
+   */
   @ApiStatus.Internal
+  public static @NotNull TextRange getReplacedOldRange(@NotNull ASTNode oldRoot, @NotNull ASTNode newRoot) {
+    TextRange range = newRoot.getUserData(REPLACED_OLD_RANGE);
+    return range != null ? range : oldRoot.getTextRange();
+  }
+
   public static final class ReparseResult {
     public final @NotNull DiffLog log;
     public final @NotNull ASTNode oldRoot;
@@ -138,13 +155,23 @@ public final class BlockSupportImpl extends BlockSupport {
     }
     ASTNode oldRoot = replaced.getOldNode();
     ASTNode newRoot = replaced.getNewNode();
-    DiffLog diffLog = mergeTrees(fileImpl, oldRoot, newRoot, indicator, lastCommittedText);
+    if (replaced instanceof NodeReparse.RangeReplaced) {
+      NodeReparse.RangeReplaced range = (NodeReparse.RangeReplaced)replaced;
+      ASTNode last = range.getLastOldChild();
+      newRoot.putUserData(REPLACED_OLD_RANGE, new TextRange(range.getFirstOldChild().getStartOffset(), last.getStartOffset() + last.getTextLength()));
+    }
+    DiffLog diffLog = replaced instanceof NodeReparse.RangeReplaced
+                      ? RangeReparseKt.mergeChildren(fileImpl, (NodeReparse.RangeReplaced)replaced, indicator, lastCommittedText)
+                      : mergeTrees(fileImpl, oldRoot, newRoot, indicator, lastCommittedText);
     return new ReparseResult(diffLog, oldRoot, newRoot);
   }
 
 
   /**
    * Finds the deepest AST node that can be reparsed incrementally, tries reparsing it, and returns the old node and the new node.
+   * The reparse has three layers: a leaf of {@link IReparseableLeafElementType}, a range of children of a node of
+   * {@link IReparseableChildrenElementType}, and a whole node of {@link IReparseableElementTypeBase}.
+   * At a node of {@link IReparseableChildrenElementType}, the range reparse comes before the node reparse of the same node.
    *
    * @param file            the PsiFile being reparsed with the new underlying AST
    * @param oldFileNode     the old AST node of the file
@@ -152,6 +179,7 @@ public final class BlockSupportImpl extends BlockSupport {
    * @param newFileText     new file text
    *
    * @return the old reparseable node and the new replacement node, or {@code null} if reparse can't be done.
+   *         A range reparse gives {@link NodeReparse.RangeReplaced}.
    */
   @ApiStatus.Internal
   @VisibleForTesting
@@ -164,6 +192,7 @@ public final class BlockSupportImpl extends BlockSupport {
     }
 
     Reparser reparser = new Reparser(file, oldFileNode, newFileText);
+    RangeReparser rangeReparser = new RangeReparser(file, oldFileNode, newFileText);
 
     boolean isTemplateFile = oldFileNode.getElementType() instanceof ITemplateDataElementType;
 
@@ -193,9 +222,22 @@ public final class BlockSupportImpl extends BlockSupport {
       }
     }
 
-    while (node != null && !(node instanceof FileElement)) {
+    // The file node gets only the range reparse. Its node reparse is the full reparse of the caller.
+    while (node != null) {
       if (isTemplateFile && !(PsiUtilCore.getElementType(node) instanceof OuterLanguageElementType)) {
         return null;
+      }
+      if (leafAtStart != null && leafAtEnd != null && node instanceof CompositeElement &&
+          node.getElementType() instanceof IReparseableChildrenElementType) {
+        IReparseableChildrenElementType childrenType = (IReparseableChildrenElementType)node.getElementType();
+        NodeReparse rangeResult = rangeReparser.reparseChildren(node, childrenType, leafAtStart, leafAtEnd,
+                                                                changedPsiRange.getStartOffset(), changedPsiRange.getEndOffset());
+        if (rangeResult != null) {
+          return rangeResult instanceof NodeReparse.Replaced ? (NodeReparse.Replaced)rangeResult : null;
+        }
+      }
+      if (node instanceof FileElement) {
+        break;
       }
       NodeReparse nodeResult = reparser.reparseNode(node);
       if (nodeResult != null) {
@@ -208,7 +250,7 @@ public final class BlockSupportImpl extends BlockSupport {
 
   /**
    * Parses {@code newFileText} as a copy of {@code fileImpl} without PSI events.
-   * The full reparse merges the result into the old tree.
+   * The full reparse merges the result into the old tree, and the check of a range reparse compares a node with it.
    */
   static @NotNull ASTNode parseFileCopy(@NotNull PsiFileImpl fileImpl, @NotNull FileASTNode oldFileNode, @NotNull CharSequence newFileText) {
     FileViewProvider viewProvider = fileImpl.getViewProvider();
@@ -234,10 +276,10 @@ public final class BlockSupportImpl extends BlockSupport {
     return PsiVersioningService.createVersionedPsiElements(oldFileNode, () -> newFile.getNode());
   }
 
-  private static void addToDummyHolder(@NotNull ASTNode chameleon,
-                                       @NotNull ASTNode context,
-                                       @NotNull PsiManager manager,
-                                       @NotNull CharTable charTable) {
+  static void addToDummyHolder(@NotNull ASTNode chameleon,
+                               @NotNull ASTNode context,
+                               @NotNull PsiManager manager,
+                               @NotNull CharTable charTable) {
     InternalPsiVersioning.runModificationOfVersionedPsi(() -> {
       DummyHolder holder = DummyHolderFactory.createHolder(manager, null, context.getPsi(), charTable);
       holder.getTreeElement().rawAddChildren((TreeElement)chameleon);
@@ -281,7 +323,7 @@ public final class BlockSupportImpl extends BlockSupport {
     return reparseable.reparseLeaf(node, newTextStr);
   }
 
-  private static void reportInconsistentLength(PsiFile file, CharSequence newFileText, ASTNode node, int start, int end) {
+  static void reportInconsistentLength(PsiFile file, CharSequence newFileText, ASTNode node, int start, int end) {
     @NonNls String message = "Index out of bounds: type=" + node.getElementType() +
                              "; file=" + file +
                              "; file.class=" + file.getClass() +
@@ -423,32 +465,36 @@ public final class BlockSupportImpl extends BlockSupport {
                                    @NotNull ProgressIndicator indicator,
                                    @NotNull CharSequence lastCommittedText) {
     ASTStructure oldTreeStructure = createInterruptibleASTStructure(oldRoot, indicator);
-    CharSequence oldRootText = getOldRootText(oldRoot, oldTreeStructure, lastCommittedText);
+    CharSequence oldRootText = getOldRootText(oldRoot, oldTreeStructure, lastCommittedText, true);
     DiffTree.diff(oldTreeStructure, newTreeStructure, comparator, builder, oldRootText);
   }
 
   /**
-   * Returns the text of {@code oldRoot} in {@code lastCommittedText}, which is the text of the file or of the root.
+   * Returns the text of {@code oldRoot} in {@code oldTreeStructure}, taken from {@code lastCommittedText}.
+   * {@code lastCommittedText} is the text of the file.
+   * When {@code mayBeRootText} is true, it can also be the text of the root, and a text of the same length as the root is that text.
+   * For an {@link ASTChildRangeStructure}, the text of the root is the text of the children of its range.
    * {@link DiffTree} trusts this text and does not compare the leaf texts in a range that it knows is equal.
    * So this method checks the text against the old tree, and returns the text of the tree if they differ.
    * The check compares the lengths. In the unit test mode, except in a stress test, it also compares the chars.
    */
-  private static @NotNull CharSequence getOldRootText(@NotNull ASTNode oldRoot,
-                                                      @NotNull ASTStructure oldTreeStructure,
-                                                      @NotNull CharSequence lastCommittedText) {
+  static @NotNull CharSequence getOldRootText(@NotNull ASTNode oldRoot,
+                                              @NotNull ASTStructure oldTreeStructure,
+                                              @NotNull CharSequence lastCommittedText,
+                                              boolean mayBeRootText) {
     int oldRootStart = oldTreeStructure.getStartOffset(oldRoot);
     int oldRootEnd = oldTreeStructure.getEndOffset(oldRoot);
     int oldRootLength = oldRootEnd - oldRootStart;
-    CharSequence text = oldRootLength == lastCommittedText.length() ? lastCommittedText
+    CharSequence text = mayBeRootText && oldRootLength == lastCommittedText.length() ? lastCommittedText
                         : oldRootEnd <= lastCommittedText.length() ? lastCommittedText.subSequence(oldRootStart, oldRootEnd)
                         : null;
-    if (text != null && (!isFullTextCheckEnabled() || ((TreeElement)oldRoot).textMatches(text))) {
+    if (text != null && (!isFullTextCheckEnabled() || StringUtil.equals(oldTreeStructure.toString(oldRoot), text))) {
       return text;
     }
     LOG.error("The last committed text does not match the old tree: old root " + oldRoot.getElementType() +
               " from " + oldRootStart + " to " + oldRootEnd + ", last committed text length " + lastCommittedText.length() +
               (text == null ? "" : ", the same length but other chars"));
-    return oldRoot.getText();
+    return oldTreeStructure.toString(oldRoot).toString();
   }
 
   private static boolean isFullTextCheckEnabled() {

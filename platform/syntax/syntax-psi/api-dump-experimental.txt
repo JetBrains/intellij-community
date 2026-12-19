@@ -1,3 +1,5 @@
+com.intellij.platform.syntax.psi.PsiSyntaxBuilderFactory
+- *:createChildrenReparseBuilder(com.intellij.lang.ASTNode,com.intellij.platform.syntax.lexer.Lexer,com.intellij.lang.Language,java.lang.CharSequence,com.intellij.psi.tree.IReparseableChildrenElementType$ChildrenReparse):com.intellij.platform.syntax.psi.PsiSyntaxBuilder
 *c:com.intellij.platform.syntax.psi.lexer.RestartableLexerAdapter
 - com.intellij.platform.syntax.psi.lexer.LexerAdapter
 - com.intellij.lexer.RestartableLexer

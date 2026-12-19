@@ -4,6 +4,8 @@ package com.intellij.lang;
 import com.intellij.lexer.Lexer;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.project.Project;
+import com.intellij.psi.tree.IReparseableChildrenElementType;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,6 +33,22 @@ public abstract class PsiBuilderFactory {
                                                     @Nullable Lexer lexer,
                                                     @NotNull Language lang,
                                                     @NotNull CharSequence seq);
+
+  /**
+   * Creates a builder for {@link IReparseableChildrenElementType#reparseChildren}.
+   * The builder ends the text at the safe point where {@code reparse} stops the parse, see {@link SyntaxTreeBuilder#markSafePoint()}.
+   * <p>
+   * The default implementation ignores {@code reparse}. Then the parse does not stop, and the IDE refuses the range reparse.
+   */
+  @ApiStatus.Experimental
+  public @NotNull PsiBuilder createChildrenReparseBuilder(@NotNull Project project,
+                                                          @NotNull ASTNode container,
+                                                          @Nullable Lexer lexer,
+                                                          @NotNull Language lang,
+                                                          @NotNull CharSequence seq,
+                                                          @NotNull IReparseableChildrenElementType.ChildrenReparse reparse) {
+    return createBuilder(project, container, lexer, lang, seq);
+  }
 
   public abstract @NotNull PsiBuilder createBuilder(@NotNull ParserDefinition parserDefinition, @NotNull Lexer lexer, @NotNull CharSequence seq);
 }

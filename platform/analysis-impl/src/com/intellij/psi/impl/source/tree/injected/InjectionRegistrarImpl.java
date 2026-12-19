@@ -814,6 +814,10 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
       PsiLanguageInjectionHost newDummyInjectionHost;
       TextRange newInjectionHostRange;
       if (oldRootPsi != null && PsiTreeUtil.isAncestor(oldHost, oldRootPsi, true)) {
+        // The copy replaces the whole oldRoot, but the new root of a range reparse holds only the new children of its range.
+        if (!BlockSupportImpl.getReplacedOldRange(oldRoot, newRoot).equals(oldRoot.getTextRange())) {
+          return null;
+        }
         newDummyInjectionHost =
           oldHost == previousOldHost ? previousHostCopy : copyHostWithNewRoot(oldHost, oldRootPsi, newRoot);
         if (newDummyInjectionHost == null) {
@@ -1033,7 +1037,8 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
                                                                                          @NotNull ASTNode newRoot,
                                                                                          @NotNull PsiLanguageInjectionHost oldInjectionHost,
                                                                                          @NotNull Segment newInjectionHostRange) {
-    TextRange oldRootRange = oldRoot.getTextRange();
+    // A range reparse replaces only a part of oldRoot.
+    TextRange oldRootRange = BlockSupportImpl.getReplacedOldRange(oldRoot, newRoot);
     int lengthDelta = newRoot.getTextLength() - oldRootRange.getLength();
     PsiElement toLookIn;
     // the shift from the offsets in toLookIn to the offsets in the new document

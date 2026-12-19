@@ -10,7 +10,10 @@ import com.intellij.lang.PsiBuilder;
 import com.intellij.lang.PsiBuilderFactory;
 import com.intellij.lexer.Lexer;
 import com.intellij.openapi.project.Project;
+import com.intellij.psi.impl.ChildrenReparseStop;
 import com.intellij.psi.tree.IElementType;
+import com.intellij.psi.tree.IReparseableChildrenElementType;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -35,6 +38,22 @@ public class PsiBuilderFactoryImpl extends PsiBuilderFactory {
                                            @NotNull CharSequence seq) {
     ParserDefinition parserDefinition = getParserDefinition(lang, chameleon.getElementType());
     return new PsiBuilderImpl(project, parserDefinition, lexer != null ? lexer : parserDefinition.createLexer(project), chameleon, seq);
+  }
+
+  @ApiStatus.Experimental
+  @Override
+  public @NotNull PsiBuilder createChildrenReparseBuilder(@NotNull Project project,
+                                                          @NotNull ASTNode container,
+                                                          @Nullable Lexer lexer,
+                                                          @NotNull Language lang,
+                                                          @NotNull CharSequence seq,
+                                                          @NotNull IReparseableChildrenElementType.ChildrenReparse reparse) {
+    ParserDefinition parserDefinition = getParserDefinition(lang, container.getElementType());
+    PsiBuilderImpl builder =
+      new PsiBuilderImpl(project, parserDefinition, lexer != null ? lexer : parserDefinition.createLexer(project), container, seq);
+    // ChildrenReparse is NonExtendable, and every implementation of the IDE is a ChildrenReparseStop.
+    builder.setSafePointStop(((ChildrenReparseStop)reparse)::isStopAt);
+    return builder;
   }
 
   @Override

@@ -4,6 +4,7 @@ package com.intellij.psi.impl;
 import com.intellij.lang.ASTNode;
 import com.intellij.lang.FileASTNode;
 import com.intellij.openapi.application.AccessToken;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.progress.ProgressIndicatorProvider;
 import com.intellij.pom.PomManager;
@@ -31,6 +32,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -60,18 +62,73 @@ import java.util.List;
  */
 @ApiStatus.Internal
 public class DiffLog implements DiffTreeChangeBuilder<ASTNode,ASTNode> {
+  private static final Logger LOG = Logger.getInstance(DiffLog.class);
+
   public DiffLog() { }
 
   private final List<LogEntry> myEntries = new ArrayList<>();
 
+  private @Nullable CompositeElement myLengthContainer;
+  private int myLengthShift;
+  private boolean myVerifyLengths;
+
+  /**
+   * Declares that each entry changes only the subtree of {@code container}, and that the entries change its text length by {@code lengthShift}.
+   * Then {@link #performActualPsiChange} sets the text length of {@code container} and of each of its ancestors to the old length plus {@code lengthShift}.
+   * Without this, the next read of the length walks all children of each changed node.
+   * With {@code verify}, it compares each length with the sum of the lengths of the children, and it logs an error on a difference.
+   */
+  void keepLengthsAbove(@NotNull CompositeElement container, int lengthShift, boolean verify) {
+    myLengthContainer = container;
+    myLengthShift = lengthShift;
+    myVerifyLengths = verify;
+  }
+
   public @NotNull TreeChangeEventImpl performActualPsiChange(@NotNull PsiFile file) {
     TreeAspect modelAspect = PomManager.getModel(file.getProject()).getModelAspect(TreeAspect.class);
     TreeChangeEventImpl event = new TreeChangeEventImpl(modelAspect, file.getNode());
+    List<CompositeElement> ancestors = myLengthContainer == null ? Collections.emptyList() : ancestorsOf(myLengthContainer);
+    int[] oldLengths = new int[ancestors.size()];
+    for (int i = 0; i < oldLengths.length; i++) {
+      oldLengths[i] = ancestors.get(i).getTextLength();
+    }
     for (LogEntry entry : myEntries) {
       entry.doActualPsiChange(file, event);
     }
     file.subtreeChanged();
+    for (int i = 0; i < oldLengths.length; i++) {
+      ancestors.get(i).setCachedLength(oldLengths[i] + myLengthShift);
+    }
+    if (myVerifyLengths) {
+      verifyLengths(ancestors);
+    }
     return event;
+  }
+
+  /** The node {@code container} and its ancestors up to the file node, from the inside out. */
+  private static @NotNull List<CompositeElement> ancestorsOf(@NotNull CompositeElement container) {
+    List<CompositeElement> ancestors = new ArrayList<>();
+    for (CompositeElement node = container; node != null; node = node.getTreeParent()) {
+      ancestors.add(node);
+    }
+    return ancestors;
+  }
+
+  /** Compares the set length of each node of {@code ancestors} with the sum of the lengths of its children. A difference clears all set lengths. */
+  private static void verifyLengths(@NotNull List<CompositeElement> ancestors) {
+    for (CompositeElement node : ancestors) {
+      int sum = 0;
+      for (TreeElement child = node.getFirstChildNode(); child != null; child = child.getTreeNext()) {
+        sum += child.getTextLength();
+      }
+      if (sum != node.getTextLength()) {
+        LOG.error("Wrong kept length of " + node + ": " + node.getTextLength() + ", the children give " + sum);
+        for (CompositeElement each : ancestors) {
+          each.setCachedLength(-1);
+        }
+        return;
+      }
+    }
   }
 
   @Override
@@ -110,6 +167,15 @@ public class DiffLog implements DiffTreeChangeBuilder<ASTNode,ASTNode> {
    */
   public void nodeInsertedAfter(@NotNull ASTNode oldParent, @NotNull ASTNode newNode, @Nullable ASTNode anchor) {
     myEntries.add(new InsertEntry(oldParent, newNode, -1, anchor));
+  }
+
+  /**
+   * Logs an insert of {@code newNode} into {@code oldParent} after the child that is {@code pos} children after {@code anchor}.
+   * So {@code pos} 0 inserts right after {@code anchor}. A {@code null} anchor counts from the first child, as {@link #nodeInserted} does.
+   * The entry walks {@code pos} children only, not the children before {@code anchor}.
+   */
+  public void nodeInsertedAt(@NotNull ASTNode oldParent, @NotNull ASTNode newNode, @Nullable ASTNode anchor, int pos) {
+    myEntries.add(new InsertEntry(oldParent, newNode, pos, anchor));
   }
 
   private static final class ReplaceEntry extends LogEntry {
@@ -194,7 +260,7 @@ public class DiffLog implements DiffTreeChangeBuilder<ASTNode,ASTNode> {
   private static final class InsertEntry extends LogEntry {
     private final @NotNull ASTNode myOldParent;
     private final @NotNull ASTNode myNewNode;
-    /** The index of the new node, or -1 when {@link #myAnchor} gives the position. */
+    /** The number of children after {@link #myAnchor} before the new node, or -1 when the new node goes right after {@link #myAnchor}. */
     private final int myPos;
     private final @Nullable ASTNode myAnchor;
 

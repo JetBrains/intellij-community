@@ -722,7 +722,9 @@ public class CompositeElement extends TreeElement {
     throw new IllegalStateException("Null parent of " + cur + " " + cur.getClass());
   }
 
-  final void setCachedLength(int cachedLength) {
+  /** Sets the cached text length of this node. The caller must know the length: the next read of the length returns it without a walk. */
+  @ApiStatus.Internal
+  public final void setCachedLength(int cachedLength) {
     long version = getVersionForReading();
     doSetMyCachedLength(version, cachedLength);
   }

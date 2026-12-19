@@ -188,6 +188,15 @@ public final class ParsingTestUtil {
     if (reparseableRoots == null) {
       reparsedRange = TextRange.create(0, newText.length());
     }
+    else if (reparseableRoots instanceof NodeReparse.RangeReplaced range) {
+      // A range reparse replaces the old children of the range, up to the old safe point of the stop, with the new children.
+      int length = 0;
+      for (ASTNode child = range.getFirstNewChild(); child != null; child = child.getTreeNext()) {
+        length += child.getTextLength();
+        if (child == range.getLastNewChild()) break;
+      }
+      reparsedRange = TextRange.from(range.getFirstOldChild().getStartOffset(), length);
+    }
     else {
       reparsedRange = TextRange.from(reparseableRoots.getOldNode().getStartOffset(), reparseableRoots.getNewNode().getTextLength());
     }

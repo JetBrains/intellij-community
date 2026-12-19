@@ -29,6 +29,9 @@
 c:com.intellij.lang.impl.PsiBuilderAdapter
 - com.intellij.lang.PsiBuilder
 - *:markSafePoint():V
+c:com.intellij.lang.impl.PsiBuilderFactoryImpl
+- com.intellij.lang.PsiBuilderFactory
+- *:createChildrenReparseBuilder(com.intellij.openapi.project.Project,com.intellij.lang.ASTNode,com.intellij.lexer.Lexer,com.intellij.lang.Language,java.lang.CharSequence,com.intellij.psi.tree.IReparseableChildrenElementType$ChildrenReparse):com.intellij.lang.PsiBuilder
 c:com.intellij.lang.impl.PsiBuilderImpl
 - com.intellij.openapi.util.UnprotectedUserDataHolder
 - com.intellij.lang.PsiBuilder

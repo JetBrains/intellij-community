@@ -91,6 +91,8 @@ c:com.intellij.lang.LanguageExtension
 - a:matchesLanguage(com.intellij.lang.Language):Z
 com.intellij.lang.ParserDefinition
 - *:reparseSpace(com.intellij.lang.ASTNode,java.lang.CharSequence):com.intellij.lang.ASTNode
+a:com.intellij.lang.PsiBuilderFactory
+- *:createChildrenReparseBuilder(com.intellij.openapi.project.Project,com.intellij.lang.ASTNode,com.intellij.lexer.Lexer,com.intellij.lang.Language,java.lang.CharSequence,com.intellij.psi.tree.IReparseableChildrenElementType$ChildrenReparse):com.intellij.lang.PsiBuilder
 com.intellij.lang.SyntaxTreeBuilder
 - *:markSafePoint():V
 com.intellij.lexer.RestartableLexer
@@ -555,6 +557,11 @@ f:com.intellij.psi.stubs.StubBuildCachedValuesManager
 com.intellij.psi.templateLanguages.TemplateLanguageFileViewProvider
 - com.intellij.psi.FileViewProvider
 - *:getContentElementType(com.intellij.lang.Language):com.intellij.psi.tree.IElementType
+*:com.intellij.psi.tree.IReparseableChildrenElementType
+- a:isSafePoint(com.intellij.lang.ASTNode,com.intellij.lang.ASTNode):Z
+- a:reparseChildren(com.intellij.lang.ASTNode,com.intellij.lang.ASTNode,java.lang.CharSequence,com.intellij.psi.tree.IReparseableChildrenElementType$ChildrenReparse):com.intellij.lang.ASTNode
+*:com.intellij.psi.tree.IReparseableChildrenElementType$ChildrenReparse
+- a:getCutChild():com.intellij.lang.ASTNode
 a:com.intellij.psi.util.CachedValuesManager
 - *s:getGlobalKeyForClass(java.lang.Class):com.intellij.openapi.util.Key
 f:com.intellij.psi.util.PsiTreeUtilKt
