@@ -9,6 +9,7 @@
     "plugins/junit/lib/modules/intellij.junit.v5.rt.jar": "1.8",
     "plugins/gradle/lib/intellij.gradle.toolingExtension.jar": "1.8",
     "plugins/gradle/lib/intellij.gradle.toolingExtension.impl.jar": "1.8",
+    "plugins/gradle/lib/intellij.gradle.java.testRepeat.rt.jar": "1.8",
     "plugins/maven/lib/maven-server.jar": "1.8",
     "plugins/maven/lib/intellij.maven.server3/maven3-server-common.jar": "1.8",
     "plugins/maven/lib/intellij.maven.server3/maven3-server.jar": "1.8",

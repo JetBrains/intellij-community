@@ -25,6 +25,7 @@
     <module name="intellij.gradle.toolingExtension" loading="embedded"/>
     <module name="intellij.gradle.toolingExtension.impl" loading="embedded"/>
     <module name="intellij.gradle.toolingProxy" loading="embedded"/>
+    <module name="intellij.gradle.java.testRepeat.rt" loading="embedded"/>
     <module name="intellij.gradle.completion"/>
     <module name="intellij.gradle.completion.kotlin"/>
     <module name="intellij.gradle.completion.toml"/>
