@@ -21,10 +21,13 @@ import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulCall
 import org.jetbrains.kotlin.analysis.api.resolution.simple
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.scopes.memberScope
-import org.jetbrains.kotlin.analysis.api.scopes.staticMemberScope
+import org.jetbrains.kotlin.analysis.api.scopes.staticDeclaredMemberScope
 import org.jetbrains.kotlin.analysis.api.session.analyze
+import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.receiverType
 import org.jetbrains.kotlin.analysis.api.types.KaType
+import org.jetbrains.kotlin.analysis.api.types.allSupertypes
 import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.analysis.api.types.fullyExpandedType
 import org.jetbrains.kotlin.config.LanguageFeature
@@ -104,23 +107,24 @@ internal object CompanionMemberFixFactories {
         if (!isReceiverPure(qualified)) return emptyList()
 
         val receiverType = reference.getReceiverExpression()?.expressionType?.fullyExpandedType ?: return emptyList()
-        val receiverClass = receiverType.expandedSymbol as? KaNamedClassSymbol ?: return emptyList()
-        val classId = receiverClass.classId ?: return emptyList()
 
         val name = reference.getReferencedNameAsName()
-        val targets = receiverClass.findCompanionDeclarations(name, receiverType, qualified)
+        val targetsByClass = findCompanionDeclarations(name, receiverType, qualified)
+        val targets = targetsByClass.values.flatten().toSet()
         if (targets.isEmpty()) return emptyList()
 
         val selectorText = qualified.selectorExpression?.text ?: return emptyList()
-        val fqClassName = classId.asSingleFqName().asString()
 
-        return buildList {
-            if (resolvesTo(qualified, selectorText, targets)) {
-                add(RemoveInstanceReceiverForCompanionMemberFix(qualified))
-            } else if (resolvesTo(qualified, "$fqClassName.$selectorText", targets)) {
-                add(ReplaceInstanceReceiverWithClassNameFix(qualified, fqClassName))
+        if (resolvesTo(qualified, selectorText, targets)) return listOf(RemoveInstanceReceiverForCompanionMemberFix(qualified))
+
+        for ((classSymbol, classTargets) in targetsByClass) {
+            val classId = classSymbol.classId ?: continue
+            val fqClassName = classId.asSingleFqName().asString()
+            if (resolvesTo(qualified, "$fqClassName.$selectorText", classTargets)) {
+                return listOf(ReplaceInstanceReceiverWithClassNameFix(qualified, fqClassName))
             }
         }
+        return emptyList()
     }
 
     private fun findReferenceExpression(diagnosticPsi: PsiElement): KtSimpleNameExpression? {
@@ -136,38 +140,56 @@ internal object CompanionMemberFixFactories {
         return reference
     }
 
-    // companion can appear in a form of companion object, companion block or companion extension
-    // the latter are only possible when corresponding language feature is enabled
+    /**
+     * Returns the companion declarations with the [name] for each class that can qualify them, the class of the receiver first.
+     * The classes are the class of the receiver, the classes of the bounds of a type parameter, and their supertypes.
+     * A companion can be a companion object, a companion block or a companion extension.
+     * The latter two are only possible when the corresponding language feature is enabled.
+     */
     context(_: KaSession)
-    private fun KaNamedClassSymbol.findCompanionDeclarations(
+    private fun findCompanionDeclarations(
         name: Name,
         receiverType: KaType,
         qualified: KtQualifiedExpression,
-    ): Set<KtCallableDeclaration> {
+    ): Map<KaNamedClassSymbol, Set<KtCallableDeclaration>> {
         val languageVersionSettings = qualified.languageVersionSettings
+        val supportsCompanionBlocks = languageVersionSettings.supportsFeature(LanguageFeature.CompanionBlocks)
 
-        val objectMembers = companionObject?.memberScope?.callables(name).orEmpty()
+        val classSymbols = (sequenceOf(receiverType) + receiverType.allSupertypes)
+            .mapNotNull { it.expandedSymbol as? KaNamedClassSymbol }
+            .distinct()
 
-        val blockMembers = if (languageVersionSettings.supportsFeature(LanguageFeature.CompanionBlocks)) {
-            staticMemberScope.callables(name)
-                .filter { (it.psi as? KtCallableDeclaration)?.isFromCompanionBlock == true }
-        } else {
-            emptySequence()
+        val result = LinkedHashMap<KaNamedClassSymbol, MutableSet<KtCallableDeclaration>>()
+        fun add(classSymbol: KaNamedClassSymbol, callables: Sequence<KaCallableSymbol>) {
+            callables
+                .filter { it.isVisible(qualified) }
+                .mapNotNull { it.psi as? KtCallableDeclaration }
+                .forEach { result.getOrPut(classSymbol) { mutableSetOf() }.add(it) }
         }
 
-        val extensions = if (languageVersionSettings.supportsFeature(LanguageFeature.CompanionExtensions)) {
+        for (classSymbol in classSymbols) {
+            add(classSymbol, classSymbol.companionObject?.memberScope?.callables(name).orEmpty())
+            if (supportsCompanionBlocks) {
+                add(
+                    classSymbol,
+                    classSymbol.staticDeclaredMemberScope.callables(name)
+                        .filter { (it.psi as? KtCallableDeclaration)?.isFromCompanionBlock == true },
+                )
+            }
+        }
+
+        if (languageVersionSettings.supportsFeature(LanguageFeature.CompanionExtensions)) {
             KtSymbolFromIndexProvider(qualified.containingKtFile).getExtensionCallableSymbolsByName(
                 name = name,
                 receiverTypes = listOf(receiverType),
                 psiFilter = { it.hasModifier(KtTokens.COMPANION_KEYWORD) },
-            )
-        } else {
-            emptySequence()
+            ).forEach { extension ->
+                val classSymbol = extension.receiverType?.expandedSymbol as? KaNamedClassSymbol ?: return@forEach
+                add(classSymbol, sequenceOf(extension))
+            }
         }
 
-        return (objectMembers + blockMembers + extensions)
-            .filter { it.isVisible(qualified) }
-            .mapNotNullTo(mutableSetOf()) { it.psi as? KtCallableDeclaration }
+        return result
     }
 
     private fun isReceiverPure(qualified: KtQualifiedExpression): Boolean =

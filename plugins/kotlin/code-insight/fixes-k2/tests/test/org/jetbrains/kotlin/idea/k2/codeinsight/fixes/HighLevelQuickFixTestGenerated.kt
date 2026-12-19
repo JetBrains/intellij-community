@@ -3616,6 +3616,18 @@ abstract class HighLevelQuickFixTestGenerated {
         }
 
         @Test
+        @TestMetadata("removeReceiverSuperclassCompanionBlockMember.kt")
+        fun testRemoveReceiverSuperclassCompanionBlockMember() {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/removeReceiverSuperclassCompanionBlockMember.kt")
+        }
+
+        @Test
+        @TestMetadata("removeReceiverSuperclassCompanionObjectMember.kt")
+        fun testRemoveReceiverSuperclassCompanionObjectMember() {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/removeReceiverSuperclassCompanionObjectMember.kt")
+        }
+
+        @Test
         @TestMetadata("removeReceiverUnavailableOutsideClass.kt")
         fun testRemoveReceiverUnavailableOutsideClass() {
             runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/removeReceiverUnavailableOutsideClass.kt")
@@ -3676,6 +3688,18 @@ abstract class HighLevelQuickFixTestGenerated {
         }
 
         @Test
+        @TestMetadata("replaceReceiverGrandSuperclassGenericCompanionObjectMember.kt")
+        fun testReplaceReceiverGrandSuperclassGenericCompanionObjectMember() {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverGrandSuperclassGenericCompanionObjectMember.kt")
+        }
+
+        @Test
+        @TestMetadata("replaceReceiverInterfaceCompanionObjectMember.kt")
+        fun testReplaceReceiverInterfaceCompanionObjectMember() {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverInterfaceCompanionObjectMember.kt")
+        }
+
+        @Test
         @TestMetadata("replaceReceiverMemberInsideClass.kt")
         fun testReplaceReceiverMemberInsideClass() {
             runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverMemberInsideClass.kt")
@@ -3727,6 +3751,18 @@ abstract class HighLevelQuickFixTestGenerated {
         @TestMetadata("replaceReceiverSideEffectingReceiverObject.kt")
         fun testReplaceReceiverSideEffectingReceiverObject() {
             runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverSideEffectingReceiverObject.kt")
+        }
+
+        @Test
+        @TestMetadata("replaceReceiverSuperclassCompanionBlockMemberOutside.kt")
+        fun testReplaceReceiverSuperclassCompanionBlockMemberOutside() {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverSuperclassCompanionBlockMemberOutside.kt")
+        }
+
+        @Test
+        @TestMetadata("replaceReceiverTypeParameter.kt")
+        fun testReplaceReceiverTypeParameter() {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverTypeParameter.kt")
         }
 
         @Test
