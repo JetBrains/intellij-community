@@ -122,7 +122,18 @@ public final class DurableStringEnumerator implements DurableDataEnumerator<Stri
     @NotNull AsyncExecutor executor,
     @NotNull MMappedFileStorageFactory mmappedStorageDefaults
   ) throws IOException {
-    return VALUES_LOG_FACTORY.mmappedStorageDefaults(mmappedStorageDefaults).wrapStorageSafely(
+    return openAsync(storagePath, executor, mmappedStorageDefaults, /*fsyncOnOpen: */ true);
+  }
+
+  /// @param mmappedStorageDefaults the base [MMappedFileStorageFactory] for the underlying values log, see [AppendOnlyLogFactory#mmappedStorageDefaults]
+  /// @param fsyncOnOpen            see [AppendOnlyLogFactory#fsyncOnOpen]
+  public static @NotNull DurableStringEnumerator openAsync(
+    @NotNull Path storagePath,
+    @NotNull AsyncExecutor executor,
+    @NotNull MMappedFileStorageFactory mmappedStorageDefaults,
+    boolean fsyncOnOpen
+  ) throws IOException {
+    return VALUES_LOG_FACTORY.mmappedStorageDefaults(mmappedStorageDefaults).fsyncOnOpen(fsyncOnOpen).wrapStorageSafely(
       storagePath,
       valuesLog -> {
         return new DurableStringEnumerator(

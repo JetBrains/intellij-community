@@ -18,6 +18,8 @@ abstract class PersistentFSRecordsStorageFactory(val id: Int) : StorageFactory<P
   /** Currently the default impl */
   data class OverMMappedFile(val pageSize: Int = PersistentFSRecordsOverMMappedFile.DEFAULT_MAPPED_CHUNK_SIZE,
                              val acquireStorageOwnership: Boolean = true,
+                             /** fsync the ownership info as it is acquired, see [PersistentFSRecordsOverMMappedFile] ctor */
+                             val fsyncOnOpen: Boolean = true,
                              /** Base [MMappedFileStorageFactory]: this factory sets its own params on top of it */
                              val mmappedStorageDefaults: MMappedFileStorageFactory = MMappedFileStorageFactory.withDefaults())
     : PersistentFSRecordsStorageFactory(id = 0) {
@@ -29,11 +31,13 @@ abstract class PersistentFSRecordsStorageFactory(val id: Int) : StorageFactory<P
     fun mmappedStorageDefaults(mmappedStorageDefaults: MMappedFileStorageFactory): OverMMappedFile =
       copy(mmappedStorageDefaults = mmappedStorageDefaults)
 
+    fun fsyncOnOpen(fsyncOnOpen: Boolean): OverMMappedFile = copy(fsyncOnOpen = fsyncOnOpen)
+
     override fun open(storagePath: Path): PersistentFSRecordsOverMMappedFile =
       mmappedStorageDefaults
       .pageSize(pageSize)
       .wrapStorageSafely<PersistentFSRecordsOverMMappedFile, IOException>(storagePath) { mappedFileStorage ->
-        val recordsStorage = PersistentFSRecordsOverMMappedFile(mappedFileStorage)
+        val recordsStorage = PersistentFSRecordsOverMMappedFile(mappedFileStorage, fsyncOnOpen)
 
         if (acquireStorageOwnership) {
           try {

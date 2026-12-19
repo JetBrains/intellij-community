@@ -69,6 +69,13 @@ public final class FSRecords {
     CurrentProductMode.INSTANCE.getValue().isLight()
   );
 
+  private static final boolean SKIP_FSYNC_ON_START = getBooleanProperty(
+    "vfs.storages.skip-fsync-on-start",
+    // fsync() on start is needed to keep 'wasClosedProperly'-like statuses even across OS crashes -- less important for Light,
+    // which care less about long-run VFS persistence, and more about quick startup. fsync() could add 10-100ms overhead on startup,
+    // especially on MacOS there it seems to involve hardware SSD flush
+    CurrentProductMode.INSTANCE.getValue().isLight()
+  );
 
 
   /**
@@ -129,9 +136,14 @@ public final class FSRecords {
         "Current instance: " + oldImpl
       );
     }
-    MMappedFileStorageFactory mmappedStorageDefaults = MMappedFileStorageFactory.withDefaults()
-      .pageRegionAllocator(SKIP_FILE_REGION_ZEROING ? FileRegionAllocatorFactory.SPARSE : FileRegionAllocatorFactory.ZERO_FILLING);
-    FSRecordsImpl _impl = FSRecordsImpl.connect(getCacheDir(), errorHandler, mmappedStorageDefaults);
+
+    FSRecordsImpl _impl = FSRecordsImpl.connect(
+      getCacheDir(),
+      errorHandler,
+      MMappedFileStorageFactory.withDefaults()
+        .pageRegionAllocator(SKIP_FILE_REGION_ZEROING ? FileRegionAllocatorFactory.SPARSE : FileRegionAllocatorFactory.ZERO_FILLING),
+      /*fsyncOnOpen: */ !SKIP_FSYNC_ON_START
+    );
     impl = _impl;
     return _impl;
   }

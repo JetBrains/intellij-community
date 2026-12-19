@@ -210,18 +210,21 @@ public final class FSRecordsImpl implements Closeable {
 
   public static FSRecordsImpl connect(@NotNull Path storagesDirectoryPath,
                                       @NotNull ErrorHandler errorHandler) throws UncheckedIOException {
-    return connect(storagesDirectoryPath, errorHandler, MMappedFileStorageFactory.withDefaults());
+    return connect(storagesDirectoryPath, errorHandler, MMappedFileStorageFactory.withDefaults(), /*fsyncOnOpen: */ true);
   }
 
   /// @param mmappedStorageDefaults the base [MMappedFileStorageFactory] for all the VFS storages, e.g., to configure their page region allocator
+  /// @param fsyncOnOpen            should the VFS storages fsync their status on open? It costs time, and protects only from an OS crash
   public static FSRecordsImpl connect(@NotNull Path storagesDirectoryPath,
                                       @NotNull ErrorHandler errorHandler,
-                                      @NotNull MMappedFileStorageFactory mmappedStorageDefaults) throws UncheckedIOException {
+                                      @NotNull MMappedFileStorageFactory mmappedStorageDefaults,
+                                      boolean fsyncOnOpen) throws UncheckedIOException {
     int currentVersion = currentImplementationVersion();
     VFSInitializationResult initializationResult = PersistentFSConnector.connect(
       storagesDirectoryPath,
       currentVersion,
-      mmappedStorageDefaults
+      mmappedStorageDefaults,
+      fsyncOnOpen
     );
 
     PersistentFSConnection connection = initializationResult.connection;

@@ -34,6 +34,8 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
   private final int magicWord;
   private final int pageSize;
   private final boolean fsyncOnFlush;
+  /** fsync the 'opened' status on open, see {@link AppendOnlyLogOverMMappedFile} ctor */
+  private final boolean fsyncOnOpen;
 
   private final int expectedDataVersion;
   private final boolean ensureDataVersion;
@@ -57,6 +59,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
   private AppendOnlyLogFactory(int magicWord,
                                int pageSize,
                                boolean fsyncOnFlush,
+                               boolean fsyncOnOpen,
                                boolean ensureDataVersion,
                                int expectedDataVersion,
                                boolean failInsteadOfRecovery,
@@ -66,6 +69,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
     this.pageSize = pageSize;
     this.magicWord = magicWord;
     this.fsyncOnFlush = fsyncOnFlush;
+    this.fsyncOnOpen = fsyncOnOpen;
     this.expectedDataVersion = expectedDataVersion;
     this.ensureDataVersion = ensureDataVersion;
     this.eagerlyCheckFileCompatibility = eagerlyCheckFileCompatibility;
@@ -78,6 +82,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
     return new AppendOnlyLogFactory(
       AppendOnlyLogOverMMappedFile.DEFAULT_MAGIC_WORD, DEFAULT_PAGE_SIZE,
       MMappedFileStorage.FSYNC_ON_FLUSH_BY_DEFAULT,
+      /* fsyncOnOpen:               */ true,
       /* ensureDataVersion:         */ false, 0,
       /* failInsteadOfRecovery:     */ false,
       /* eagerlyCheckCompatibility: */ true,
@@ -89,7 +94,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
   public AppendOnlyLogFactory pageSize(int pageSize) {
     return new AppendOnlyLogFactory(
       magicWord, pageSize,
-      fsyncOnFlush,
+      fsyncOnFlush, fsyncOnOpen,
       ensureDataVersion, expectedDataVersion,
       failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
       mmappedStorageDefaults
@@ -98,7 +103,17 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
 
   public AppendOnlyLogFactory fsyncOnFlush(boolean newFsyncOnFlush) {
     return new AppendOnlyLogFactory(
-      magicWord, pageSize, newFsyncOnFlush,
+      magicWord, pageSize, newFsyncOnFlush, fsyncOnOpen,
+      ensureDataVersion, expectedDataVersion,
+      failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
+      mmappedStorageDefaults
+    );
+  }
+
+  /** @see AppendOnlyLogOverMMappedFile#AppendOnlyLogOverMMappedFile(MMappedFileStorage, int, boolean) */
+  public AppendOnlyLogFactory fsyncOnOpen(boolean newFsyncOnOpen) {
+    return new AppendOnlyLogFactory(
+      magicWord, pageSize, fsyncOnFlush, newFsyncOnOpen,
       ensureDataVersion, expectedDataVersion,
       failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
       mmappedStorageDefaults
@@ -109,7 +124,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
   public AppendOnlyLogFactory magicWord(int magicWord) {
     return new AppendOnlyLogFactory(
       magicWord, pageSize,
-      fsyncOnFlush,
+      fsyncOnFlush, fsyncOnOpen,
       ensureDataVersion, expectedDataVersion,
       failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
       mmappedStorageDefaults
@@ -119,7 +134,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
   public AppendOnlyLogFactory failIfDataFormatVersionNotMatch(int expectedDataVersion) {
     return new AppendOnlyLogFactory(
       magicWord, pageSize,
-      fsyncOnFlush,
+      fsyncOnFlush, fsyncOnOpen,
       /*ensureDataVersion: */ true, expectedDataVersion,
       failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
       mmappedStorageDefaults
@@ -129,7 +144,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
   public AppendOnlyLogFactory ignoreDataFormatVersion() {
     return new AppendOnlyLogFactory(
       magicWord, pageSize,
-      fsyncOnFlush,
+      fsyncOnFlush, fsyncOnOpen,
       /*ensureDataVersion: */ false, /*expectedDataVersion: */ 0,
       failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
       mmappedStorageDefaults
@@ -139,7 +154,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
   /** Fail if recovery was needed */
   public AppendOnlyLogFactory dontRecoverFailInstead() {
     return new AppendOnlyLogFactory(
-      magicWord, pageSize, fsyncOnFlush, ensureDataVersion, expectedDataVersion,
+      magicWord, pageSize, fsyncOnFlush, fsyncOnOpen, ensureDataVersion, expectedDataVersion,
       /* dontRecoverFailInstead: */ true,
       eagerlyCheckFileCompatibility,
       cleanFileIfIncompatible,
@@ -149,7 +164,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
 
   public AppendOnlyLogFactory checkIfFileCompatibleEagerly(boolean eagerlyCheckCompatibility) {
     return new AppendOnlyLogFactory(
-      magicWord, pageSize, fsyncOnFlush, ensureDataVersion, expectedDataVersion, failInsteadOfRecovery, eagerlyCheckCompatibility,
+      magicWord, pageSize, fsyncOnFlush, fsyncOnOpen, ensureDataVersion, expectedDataVersion, failInsteadOfRecovery, eagerlyCheckCompatibility,
       cleanFileIfIncompatible,
       mmappedStorageDefaults
     );
@@ -157,7 +172,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
 
   public AppendOnlyLogFactory cleanIfFileIncompatible() {
     return new AppendOnlyLogFactory(
-      magicWord, pageSize, fsyncOnFlush, ensureDataVersion, expectedDataVersion, failInsteadOfRecovery,
+      magicWord, pageSize, fsyncOnFlush, fsyncOnOpen, ensureDataVersion, expectedDataVersion, failInsteadOfRecovery,
       /* eagerlyCheckFileCompatibility: */ true,
       /* cleanFileIfIncompatible:       */ true,
       mmappedStorageDefaults
@@ -166,7 +181,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
 
   public AppendOnlyLogFactory failIfFileIncompatible() {
     return new AppendOnlyLogFactory(
-      magicWord, pageSize, fsyncOnFlush, ensureDataVersion, expectedDataVersion, failInsteadOfRecovery,
+      magicWord, pageSize, fsyncOnFlush, fsyncOnOpen, ensureDataVersion, expectedDataVersion, failInsteadOfRecovery,
       /* eagerlyCheckFileCompatibility: */ true,
       /* cleanFileIfIncompatible:       */ false,
       mmappedStorageDefaults
@@ -178,7 +193,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
   /// This factory then overrides only the params it needs (e.g. page size, fsync).
   public AppendOnlyLogFactory mmappedStorageDefaults(@NotNull MMappedFileStorageFactory mmappedStorageDefaults) {
     return new AppendOnlyLogFactory(
-      magicWord, pageSize, fsyncOnFlush, ensureDataVersion, expectedDataVersion,
+      magicWord, pageSize, fsyncOnFlush, fsyncOnOpen, ensureDataVersion, expectedDataVersion,
       failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
       mmappedStorageDefaults
     );
@@ -225,7 +240,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
     return mappedFileStorageFactory.wrapStorageSafely(
       storagePath,
       storage -> {
-        AppendOnlyLogOverMMappedFile appendOnlyLog = new AppendOnlyLogOverMMappedFile(storage, magicWord);
+        AppendOnlyLogOverMMappedFile appendOnlyLog = new AppendOnlyLogOverMMappedFile(storage, magicWord, fsyncOnOpen);
 
         if (failInsteadOfRecovery) {
           if (appendOnlyLog.wasRecoveryNeeded()) {
@@ -257,6 +272,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
            "magicWord=" + magicWord +
            ", pageSize=" + pageSize +
            ", fsyncOnFlush=" + fsyncOnFlush +
+           ", fsyncOnOpen=" + fsyncOnOpen +
            (ensureDataVersion ? ", ensure data version: " + expectedDataVersion : "") +
            ", failInsteadOfRecovery=" + failInsteadOfRecovery +
            ", eagerlyCheckFileCompatibility=" + eagerlyCheckFileCompatibility +

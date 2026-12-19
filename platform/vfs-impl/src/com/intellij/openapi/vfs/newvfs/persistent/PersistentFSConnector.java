@@ -56,21 +56,24 @@ public final class PersistentFSConnector {
 
   public static @NotNull VFSInitializationResult connect(@NotNull Path cachesDir,
                                                          int version) {
-    return connect(cachesDir, version, MMappedFileStorageFactory.withDefaults());
+    return connect(cachesDir, version, MMappedFileStorageFactory.withDefaults(), /*fsyncOnOpen: */ true);
   }
 
   /// @param mmappedStorageDefaults the base [MMappedFileStorageFactory] for all the VFS storages, e.g., to configure their page region allocator
+  /// @param fsyncOnOpen            should the VFS storages fsync their status on open? It costs time, and protects only from an OS crash
   public static @NotNull VFSInitializationResult connect(@NotNull Path cachesDir,
                                                          int version,
-                                                         @NotNull MMappedFileStorageFactory mmappedStorageDefaults) {
-    return init(cachesDir, version, mmappedStorageDefaults);
+                                                         @NotNull MMappedFileStorageFactory mmappedStorageDefaults,
+                                                         boolean fsyncOnOpen) {
+    return init(cachesDir, version, mmappedStorageDefaults, fsyncOnOpen);
   }
 
   //=== internals:
 
   private static @NotNull VFSInitializationResult init(@NotNull Path cachesDir,
                                                        int expectedVersion,
-                                                       @NotNull MMappedFileStorageFactory mmappedStorageDefaults) {
+                                                       @NotNull MMappedFileStorageFactory mmappedStorageDefaults,
+                                                       boolean fsyncOnOpen) {
     List<Throwable> attemptsFailures = new ArrayList<>();
     long initializationStartedNs = System.nanoTime();
     for (int attempt = 0; attempt < MAX_INITIALIZATION_ATTEMPTS; attempt++) {
@@ -79,7 +82,8 @@ public final class PersistentFSConnector {
           cachesDir,
           expectedVersion,
           recoverers(),
-          mmappedStorageDefaults
+          mmappedStorageDefaults,
+          fsyncOnOpen
         );
         //heuristics: just created VFS contains only 1 record (=super-root):
         boolean justCreated = connection.records().recordsCount() == 1
@@ -131,14 +135,15 @@ public final class PersistentFSConnector {
   public static @NotNull PersistentFSConnection tryInit(@NotNull Path cachesDir,
                                                         int currentImplVersion,
                                                         @NotNull List<VFSRecoverer> recoverers) throws IOException {
-    return tryInit(cachesDir, currentImplVersion, recoverers, MMappedFileStorageFactory.withDefaults());
+    return tryInit(cachesDir, currentImplVersion, recoverers, MMappedFileStorageFactory.withDefaults(), /*fsyncOnOpen: */ true);
   }
 
   @VisibleForTesting
   public static @NotNull PersistentFSConnection tryInit(@NotNull Path cachesDir,
                                                         int currentImplVersion,
                                                         @NotNull List<VFSRecoverer> recoverers,
-                                                        @NotNull MMappedFileStorageFactory mmappedStorageDefaults) throws IOException {
+                                                        @NotNull MMappedFileStorageFactory mmappedStorageDefaults,
+                                                        boolean fsyncOnOpen) throws IOException {
     //RC: Mental model behind VFS initialization:
     //   VFS consists of few different storages: records, attributes, content... Each storage has its own on-disk
     //   data format. Each storage also has a writeable header field .version, which is (must be) 0 by default.
@@ -186,7 +191,7 @@ public final class PersistentFSConnector {
     VFSAsyncTaskExecutor asyncExecutor = PersistentFsConnectorHelper.INSTANCE.executor();
 
     PersistentFSPaths persistentFSPaths = new PersistentFSPaths(cachesDir);
-    PersistentFSLoader vfsLoader = new PersistentFSLoader(persistentFSPaths, asyncExecutor, mmappedStorageDefaults);
+    PersistentFSLoader vfsLoader = new PersistentFSLoader(persistentFSPaths, asyncExecutor, mmappedStorageDefaults, fsyncOnOpen);
     try {
       vfsLoader.failIfCorruptionMarkerPresent();
 

@@ -383,6 +383,14 @@ public final class AppendOnlyLogOverMMappedFile implements AppendOnlyLog, Unmapp
   /** Creates a log with a caller-owned file marker for use inside another file format. */
   public AppendOnlyLogOverMMappedFile(@NotNull MMappedFileStorage storage,
                                       int magicWord) throws IOException {
+    this(storage, magicWord, /*fsyncOnOpen: */ true);
+  }
+
+  /// @param fsyncOnOpen fsync the 'opened' status on open, so an OS crash can't leave the log looking 'properly closed'.
+  ///                    The fsync is expensive (esp. on macOS), so a storage that is cheap to rebuild can skip it.
+  public AppendOnlyLogOverMMappedFile(@NotNull MMappedFileStorage storage,
+                                      int magicWord,
+                                      boolean fsyncOnOpen) throws IOException {
     this.storage = storage;
     boolean fileIsEmpty = (storage.actualFileSize() == 0);
 
@@ -462,7 +470,9 @@ public final class AppendOnlyLogOverMMappedFile implements AppendOnlyLog, Unmapp
 
     wasClosedProperly = (getIntHeaderField(HeaderLayout.STORAGE_STATUS) == HeaderLayout.STORAGE_STATUS_CLOSED);
     setIntHeaderField(HeaderLayout.STORAGE_STATUS, HeaderLayout.STORAGE_STATUS_OPENED);
-    storage.fsync();//make sure 'opened' status persists
+    if (fsyncOnOpen) {
+      storage.fsync();//make sure 'opened' status persists
+    }
 
     setLongHeaderField(HeaderLayout.NEXT_RECORD_TO_BE_ALLOCATED, nextRecordToBeAllocatedOffset);
     setLongHeaderField(HeaderLayout.NEXT_RECORD_TO_BE_COMMITTED, nextRecordToBeCommittedOffset);

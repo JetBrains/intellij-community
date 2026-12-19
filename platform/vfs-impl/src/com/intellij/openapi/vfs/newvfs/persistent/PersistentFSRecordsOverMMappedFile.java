@@ -207,7 +207,18 @@ public final class PersistentFSRecordsOverMMappedFile implements PersistentFSRec
 
   private volatile int owningProcessId = 0;
 
+  /** fsync the ownership info as it is acquired, see {@link #tryAcquireExclusiveAccess(int, long, boolean)} */
+  private final boolean fsyncOnOpen;
+
   public PersistentFSRecordsOverMMappedFile(@NotNull MMappedFileStorage storage) throws IOException {
+    this(storage, /*fsyncOnOpen: */ true);
+  }
+
+  /// @param fsyncOnOpen fsync the ownership info as it is acquired, so it survives an OS crash.
+  ///                    The fsync is expensive (esp. on macOS), so a storage that is cheap to rebuild can skip it.
+  public PersistentFSRecordsOverMMappedFile(@NotNull MMappedFileStorage storage,
+                                            boolean fsyncOnOpen) throws IOException {
+    this.fsyncOnOpen = fsyncOnOpen;
     int pageSize = storage.pageSize();
     if (pageSize < FileHeader.HEADER_SIZE) {
       throw new IllegalArgumentException("pageSize(=" + pageSize + ") must fit header(=" + FileHeader.HEADER_SIZE + " b)");
@@ -694,7 +705,9 @@ public final class PersistentFSRecordsOverMMappedFile implements PersistentFSRec
       )) {
         owningProcessId = acquiringProcessId;
         FileHeader.OWNERSHIP_ACQUIRED_TIMESTAMP.setVolatile(headerPageSegment, 0L, acquiringTimestampMs);
-        storage.fsync();//ensure status is persisted
+        if (fsyncOnOpen) {
+          storage.fsync();//ensure status is persisted
+        }
         return new OwnershipInfo(acquiringProcessId, acquiringTimestampMs);
       }
     }

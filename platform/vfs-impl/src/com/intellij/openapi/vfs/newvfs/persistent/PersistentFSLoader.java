@@ -123,6 +123,8 @@ public final class PersistentFSLoader {
    * params it needs
    */
   private final @NotNull MMappedFileStorageFactory mmappedStorageDefaults;
+  /** Should the VFS storages fsync their status on open? See e.g. {@link PersistentFSRecordsStorageFactory.OverMMappedFile#getFsyncOnOpen()} */
+  private final boolean fsyncOnOpen;
 
   public final @NotNull Path namesFile;
   public final @NotNull Path attributesFile;
@@ -160,7 +162,8 @@ public final class PersistentFSLoader {
 
   PersistentFSLoader(@NotNull PersistentFSPaths persistentFSPaths,
                      @NotNull VFSAsyncTaskExecutor pool,
-                     @NotNull MMappedFileStorageFactory mmappedStorageDefaults) {
+                     @NotNull MMappedFileStorageFactory mmappedStorageDefaults,
+                     boolean fsyncOnOpen) {
     recordsFile = persistentFSPaths.storagePath("records");
     namesFile = persistentFSPaths.storagePath("names");
     attributesFile = persistentFSPaths.storagePath("attributes");
@@ -172,6 +175,7 @@ public final class PersistentFSLoader {
     vfsPaths = persistentFSPaths;
     this.executorService = pool;
     this.mmappedStorageDefaults = mmappedStorageDefaults;
+    this.fsyncOnOpen = fsyncOnOpen;
   }
 
   public void failIfCorruptionMarkerPresent() throws IOException {
@@ -528,14 +532,14 @@ public final class PersistentFSLoader {
       .ifFileIsNotPageAligned(EXPAND_FILE)
       .wrapStorageSafely(
         attributesFile,
-        storage -> new StreamlinedBlobStorageOverMMappedFile(storage, allocationStrategy)
+        storage -> new StreamlinedBlobStorageOverMMappedFile(storage, allocationStrategy, fsyncOnOpen)
       );
     return new AttributesStorageOverBlobStorage(blobStorage);
   }
 
   private @NotNull ScannableDataEnumeratorEx<String> createFileNamesEnumerator(@NotNull Path namesFile) throws IOException {
     LOG.info("VFS uses names enumerator over mmapped file");
-    return DurableStringEnumerator.openAsync(namesFile, executorService::async, mmappedStorageDefaults);
+    return DurableStringEnumerator.openAsync(namesFile, executorService::async, mmappedStorageDefaults, fsyncOnOpen);
   }
 
   public @NotNull VFSContentStorage createContentStorage(@NotNull Path contentsFile) throws IOException {
@@ -555,14 +559,16 @@ public final class PersistentFSLoader {
       default -> new CompressingAlgo.NoCompressionAlgo();
     };
     LOG.info("VFS uses content storage over memory-mapped file, with compression algo: " + compressionAlgo);
-    return new VFSContentStorageOverMMappedFile(contentsFile, pageSize, compressionAlgo, mmappedStorageDefaults);
+    return new VFSContentStorageOverMMappedFile(contentsFile, pageSize, compressionAlgo, mmappedStorageDefaults, fsyncOnOpen);
   }
 
   public @NotNull PersistentFSRecordsStorage createRecordsStorage(@NotNull Path recordsFile) throws IOException {
     PersistentFSRecordsStorageFactory recordsStorageFactory = PersistentFSRecordsStorageFactory.storageImplementation();
     if (recordsStorageFactory instanceof PersistentFSRecordsStorageFactory.OverMMappedFile overMMappedFile) {
       //other implementations don't use mmapped files
-      recordsStorageFactory = overMMappedFile.mmappedStorageDefaults(mmappedStorageDefaults);
+      recordsStorageFactory = overMMappedFile
+        .mmappedStorageDefaults(mmappedStorageDefaults)
+        .fsyncOnOpen(fsyncOnOpen);
     }
     LOG.info("VFS uses " + recordsStorageFactory + " storage for main file records table");
     return recordsStorageFactory.open(recordsFile);

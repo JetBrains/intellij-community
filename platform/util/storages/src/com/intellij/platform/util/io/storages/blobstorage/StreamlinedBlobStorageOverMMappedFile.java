@@ -201,6 +201,14 @@ public final class StreamlinedBlobStorageOverMMappedFile implements StreamlinedB
 
   public StreamlinedBlobStorageOverMMappedFile(@NotNull MMappedFileStorage storage,
                                                @NotNull SpaceAllocationStrategy allocationStrategy) throws IOException {
+    this(storage, allocationStrategy, /*fsyncOnOpen: */ true);
+  }
+
+  /// @param fsyncOnOpen fsync the 'not closed properly' status on open, so an OS crash can't leave the storage looking
+  ///                    'properly closed'. The fsync is expensive (esp. on macOS), so a storage that is cheap to rebuild can skip it.
+  public StreamlinedBlobStorageOverMMappedFile(@NotNull MMappedFileStorage storage,
+                                               @NotNull SpaceAllocationStrategy allocationStrategy,
+                                               boolean fsyncOnOpen) throws IOException {
     int pageSize = storage.pageSize();
     if (pageSize < headerSize()) {
       throw new IllegalStateException("header(" + headerSize() + " b) must fit on 0th page(" + pageSize + " b)");
@@ -277,7 +285,9 @@ public final class StreamlinedBlobStorageOverMMappedFile implements StreamlinedB
     // CLOSED_PROPERLY will be set back to true in .close(), but will remain false if _not_ closed properly:
     int fileStatusBitmask = wasAlwaysClosedProperly ? HeaderLayout.FILE_STATUS_ALWAYS_CLOSED_PROPERLY_MASK : 0;
     putHeaderInt(HeaderLayout.FILE_STATUS_OFFSET, fileStatusBitmask);
-    storage.fsync();//ensure status is persisted
+    if (fsyncOnOpen) {
+      storage.fsync();//ensure status is persisted
+    }
 
 
 

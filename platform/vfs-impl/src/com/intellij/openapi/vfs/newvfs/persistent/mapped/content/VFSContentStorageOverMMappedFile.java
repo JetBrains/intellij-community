@@ -154,6 +154,18 @@ public class VFSContentStorageOverMMappedFile implements VFSContentStorage, Unma
                                           @NotNull CompressingAlgo compressingAlgo,
                                           @NotNull MMappedFileStorageFactory mmappedStorageDefaults)
     throws IOException {
+    this(storagePath, pageSize, compressingAlgo, mmappedStorageDefaults, /*fsyncOnOpen: */ true);
+  }
+
+  /// @param mmappedStorageDefaults the base [MMappedFileStorageFactory] for both underlying storages (content log and hash map),
+  ///                               this class then overrides only the params it needs (e.g. page size)
+  /// @param fsyncOnOpen            see [AppendOnlyLogFactory#fsyncOnOpen]
+  public VFSContentStorageOverMMappedFile(@NotNull Path storagePath,
+                                          int pageSize,
+                                          @NotNull CompressingAlgo compressingAlgo,
+                                          @NotNull MMappedFileStorageFactory mmappedStorageDefaults,
+                                          boolean fsyncOnOpen)
+    throws IOException {
     this.storagePath = storagePath;
     this.compressingAlgo = compressingAlgo;
 
@@ -168,6 +180,7 @@ public class VFSContentStorageOverMMappedFile implements VFSContentStorage, Unma
         .failIfFileIncompatible()
         .failIfDataFormatVersionNotMatch(storageFormatVersion)
         .mmappedStorageDefaults(mmappedStorageDefaults)
+        .fsyncOnOpen(fsyncOnOpen)
         .open(storagePath);
 
       Path mapPath = storagePath.resolveSibling(storagePath.getFileName().toString() + ".hashToId");
