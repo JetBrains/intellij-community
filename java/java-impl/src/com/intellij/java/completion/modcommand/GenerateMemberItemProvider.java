@@ -5,6 +5,7 @@ import com.intellij.codeInsight.completion.CompletionUtil;
 import com.intellij.codeInsight.completion.JavaCompletionUtil;
 import com.intellij.codeInsight.completion.JavaGenerateMemberCompletionContributor;
 import com.intellij.codeInsight.completion.JavaMemberNameCompletionContributor;
+import com.intellij.codeInsight.completion.PrefixMatcher;
 import com.intellij.codeInsight.generation.GenerateMembersUtil;
 import com.intellij.codeInsight.generation.GenerationInfo;
 import com.intellij.codeInsight.generation.GetterSetterPrototypeProvider;
@@ -15,8 +16,11 @@ import com.intellij.codeInsight.generation.TemplateGenerationInfo;
 import com.intellij.icons.AllIcons;
 import com.intellij.modcommand.ModPsiUpdater;
 import com.intellij.modcompletion.CommonCompletionItem;
+import com.intellij.modcompletion.ModCompletionItem;
 import com.intellij.modcompletion.ModCompletionItemPresentation;
 import com.intellij.modcompletion.ModCompletionResult;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ex.ApplicationManagerEx;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.util.Iconable;
 import com.intellij.openapi.util.NlsSafe;
@@ -41,6 +45,7 @@ import com.intellij.psi.SyntheticElement;
 import com.intellij.psi.infos.CandidateInfo;
 import com.intellij.psi.util.MethodSignature;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.psi.util.TypeConversionUtil;
 import com.intellij.ui.IconManager;
 import com.intellij.util.SmartList;
 import com.intellij.util.VisibilityUtil;
@@ -71,7 +76,7 @@ final class GenerateMemberItemProvider extends JavaModCompletionItemProvider {
       andNot(JavaCompletionUtil.AFTER_DOT).accepts(position)) {
       PsiElement prevLeaf = PsiTreeUtil.prevVisibleLeaf(position);
       PsiModifierList modifierList = PsiTreeUtil.getParentOfType(prevLeaf, PsiModifierList.class);
-      suggestGeneratedMethods(sink, position, modifierList);
+      suggestGeneratedMethods(sink, context.matcher(), position, modifierList);
     }
     else if (JavaGenerateMemberCompletionContributor.isTypingAnnotationForNewMember(position)) {
       PsiAnnotation annotation = Objects.requireNonNull(PsiTreeUtil.getParentOfType(position, PsiAnnotation.class));
@@ -80,52 +85,138 @@ final class GenerateMemberItemProvider extends JavaModCompletionItemProvider {
 
       suggestGeneratedMethods(
         sink,
+        context.matcher(),
         position,
         (PsiModifierList)annotation.getParent());
     }
   }
 
   private static void suggestGeneratedMethods(ModCompletionResult sink,
+                                              PrefixMatcher matcher,
                                               PsiElement position,
                                               @Nullable PsiModifierList modifierList) {
     PsiClass parent = CompletionUtil.getOriginalElement(Objects.requireNonNull(PsiTreeUtil.getParentOfType(position, PsiClass.class)));
     if (parent != null) {
       Set<MethodSignature> addedSignatures = new HashSet<>();
-      addGetterSetterElements(sink, parent, addedSignatures);
+      addGetterSetterElements(sink, matcher, parent, addedSignatures);
       boolean generateDefaultMethods = modifierList != null && modifierList.hasModifierProperty(PsiModifier.DEFAULT);
       addSuperSignatureElements(parent, true, sink, addedSignatures, generateDefaultMethods);
       addSuperSignatureElements(parent, false, sink, addedSignatures, generateDefaultMethods);
     }
   }
 
+  /**
+   * @param matcher the prefix matcher of the completion. The sink drops each item whose lookup strings do not match it.
+   */
   private static void addGetterSetterElements(ModCompletionResult sink,
+                                              PrefixMatcher matcher,
                                               PsiClass parent,
                                               Set<? super MethodSignature> addedSignatures) {
     int count = 0;
     for (PsiField field : parent.getFields()) {
       if (isConstant(field)) continue;
 
-      List<PsiMethod> prototypes = new SmartList<>();
+      List<GetterSetter> prototypes = new SmartList<>();
       try {
-        Collections.addAll(prototypes, GetterSetterPrototypeProvider.generateGetterSetters(field, true, false));
+        addGetterSetters(prototypes, field, true);
         if (!field.hasModifierProperty(PsiModifier.FINAL)) {
-          Collections.addAll(prototypes, GetterSetterPrototypeProvider.generateGetterSetters(field, false, false));
+          addGetterSetters(prototypes, field, false);
         }
       }
       catch (GenerateCodeException ignore) {
       }
-      for (final PsiMethod prototype : prototypes) {
-        PsiMethod existingMethod = parent.findMethodBySignature(prototype, false);
-        if ((existingMethod == null || existingMethod instanceof SyntheticElement) &&
-            addedSignatures.add(prototype.getSignature(PsiSubstitutor.EMPTY))) {
+      for (GetterSetter getterSetter : prototypes) {
+        GenerateMembersUtil.PrototypeDraft draft = getterSetter.draft;
+        if (draft != null && draft.hasSignatureOfPrototype()) {
+          if (!addDraftElement(sink, matcher, draft, parent, addedSignatures)) continue;
+        }
+        else {
+          // An extension gave the prototype, or the draft does not have the signature of the prototype.
+          final PsiMethod prototype = getterSetter.prototype != null ? getterSetter.prototype : Objects.requireNonNull(draft).finish();
+          PsiMethod existingMethod = parent.findMethodBySignature(prototype, false);
+          if (existingMethod != null && !(existingMethod instanceof SyntheticElement) ||
+              !addedSignatures.add(prototype.getSignature(PsiSubstitutor.EMPTY))) {
+            continue;
+          }
           sink.accept(createGenerateMethodElement(prototype, PsiSubstitutor.EMPTY,
                                                   () -> prototype.getIcon(Iconable.ICON_FLAG_VISIBILITY),
                                                   "", insertPrototype(() -> prototype), false, parent));
-
-          if (count++ > 100) return;
         }
+        if (count++ > 100) return;
       }
     }
+  }
+
+  /**
+   * Adds the item of the prototype that the draft becomes. The item has the texts of the prototype: the draft knows the name,
+   * the parameters, the visibility and the return type. The draft becomes the prototype only when the item is inserted,
+   * or when its icon is shown: this step runs the code style and copies annotations, and a class has many fields.
+   * Until then, the context object of the item is the draft: a method with the name, the parameters and the visibility modifier
+   * of the prototype, but without its annotations and its format.
+   * An item whose lookup strings do not match the prefix is not made, but the next items still need its signature
+   * and its part of the limit.
+   *
+   * @return false if the class has a method with the signature of the draft, or an item with this signature was added before
+   */
+  private static boolean addDraftElement(ModCompletionResult sink,
+                                         PrefixMatcher matcher,
+                                         GenerateMembersUtil.PrototypeDraft draft,
+                                         PsiClass parent,
+                                         Set<? super MethodSignature> addedSignatures) {
+    PsiMethod draftMethod = draft.getDraft();
+    PsiMethod existingMethod = parent.findMethodBySignature(draftMethod, false);
+    if (existingMethod != null && !(existingMethod instanceof SyntheticElement) ||
+        !addedSignatures.add(draftMethod.getSignature(PsiSubstitutor.EMPTY))) {
+      return false;
+    }
+    String visibility = draft.getVisibility();
+    PsiType returnType = draft.getReturnType();
+    String signature = signature(visibility, returnType, draftMethod.getName(), false, parent);
+    boolean unitTestMode = ApplicationManager.getApplication().isUnitTestMode() && !ApplicationManagerEx.isInStressTest();
+    if (!unitTestMode && !prefixMatches(matcher, lookupStrings(signature, draftMethod.getName()))) return true;
+
+    Supplier<PsiMethod> prototype = new Supplier<>() {
+      private @Nullable PsiMethod myPrototype;
+
+      @Override
+      public synchronized PsiMethod get() {
+        PsiMethod result = myPrototype;
+        if (result == null) {
+          result = draft.finish();
+          myPrototype = result;
+        }
+        return result;
+      }
+    };
+    CommonCompletionItem item = createGenerateMethodElement(draftMethod, signature, parameters(draftMethod, PsiSubstitutor.EMPTY),
+                                                            draftMethod.isDeprecated(),
+                                                            () -> prototype.get().getIcon(Iconable.ICON_FLAG_VISIBILITY),
+                                                            "", insertPrototype(prototype));
+    if (unitTestMode) {
+      // Tests make each draft the prototype and check that the item of the draft has the texts of the item of the prototype.
+      // The parameter types of the draft come first: the draft becomes the prototype.
+      String erasedParameterTypes = erasedParameterTypes(draftMethod);
+      PsiMethod finished = prototype.get();
+      CommonCompletionItem expected = createGenerateMethodElement(finished, PsiSubstitutor.EMPTY, () -> null, "", (start, updater) -> { },
+                                                                  false, parent);
+      String texts = texts(item) + erasedParameterTypes;
+      String expectedTexts = texts(expected) + erasedParameterTypes(finished);
+      if (!texts.equals(expectedTexts) || draftMethod.isDeprecated() != finished.isDeprecated()) {
+        throw new AssertionError("The draft gives the item '" + texts + "', and the prototype gives '" + expectedTexts + "'");
+      }
+    }
+    sink.accept(item);
+    return true;
+  }
+
+  /** True if a lookup string of the item matches the prefix, as the sink checks it for each item. */
+  private static boolean prefixMatches(PrefixMatcher matcher, ModCompletionItem item) {
+    return matcher.prefixMatches(item.mainLookupString()) || ContainerUtil.exists(item.additionalLookupStrings(), matcher::prefixMatches);
+  }
+
+  private static String texts(CommonCompletionItem item) {
+    return item.mainLookupString() + "|" + item.presentation().mainText().toText() + "|" +
+           StringUtil.join(ContainerUtil.sorted(item.additionalLookupStrings()), "|");
   }
 
   /** Deletes the lookup string and inserts the prototype. */
@@ -135,6 +226,26 @@ final class GenerateMemberItemProvider extends JavaModCompletionItemProvider {
 
       insertGenerationInfos(completionStart, updater, Collections.singletonList(new PsiGenerationInfo<>(prototype.get())));
     };
+  }
+
+  private static void addGetterSetters(List<GetterSetter> result, PsiField field, boolean getter) {
+    GenerateMembersUtil.PrototypeDraft draft = GetterSetterPrototypeProvider.generateGetterSetterDraft(field, getter, false);
+    if (draft != null) {
+      result.add(new GetterSetter(null, draft));
+      return;
+    }
+    for (PsiMethod method : GetterSetterPrototypeProvider.generateGetterSetters(field, getter, false)) {
+      result.add(new GetterSetter(method, null));
+    }
+  }
+
+  /** A getter or a setter of a field: the prototype that an extension gives, or the draft of the prototype of the template. */
+  private record GetterSetter(@Nullable PsiMethod prototype, GenerateMembersUtil.@Nullable PrototypeDraft draft) {
+  }
+
+  private static String erasedParameterTypes(PsiMethod method) {
+    return "(" + StringUtil.join(method.getParameterList().getParameters(),
+                                 p -> TypeConversionUtil.erasure(p.getType()).getCanonicalText(), ",") + ")";
   }
 
   private static String signature(String visibility,

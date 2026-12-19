@@ -3,16 +3,20 @@ package com.intellij.java.codeInsight.completion.modcompletion;
 
 import com.intellij.codeInsight.completion.CompletionType;
 import com.intellij.codeInsight.completion.LightModCompletionServiceImpl;
+import com.intellij.codeInsight.generation.GetterTemplatesManager;
+import com.intellij.codeInsight.generation.SetterTemplatesManager;
 import com.intellij.modcommand.ActionContext;
 import com.intellij.modcommand.ModCommand;
 import com.intellij.modcommand.ModCommandExecutor;
 import com.intellij.modcompletion.CommonCompletionItem;
 import com.intellij.modcompletion.ModCompletionItem;
 import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.application.ex.ApplicationManagerEx;
 import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.platform.testFramework.junit5.codeInsight.indexing.IndexingModeTemplate;
 import com.intellij.pom.java.LanguageLevel;
+import com.intellij.psi.PsiMethod;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.NeedsIndex;
@@ -21,6 +25,8 @@ import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
+import org.jetbrains.java.generate.template.TemplateResource;
+import org.jetbrains.java.generate.template.TemplatesManager;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -230,5 +236,192 @@ public final class LightModCompletionTest {
         myFixture.getFile(), myFixture.getEditor().getCaretModel().getOffset(), 1, CompletionType.BASIC, result::add);
       assertEquals(List.of("*", "beta", "zeta", "ALPHA"), ContainerUtil.map(result, ModCompletionItem::mainLookupString));
     });
+  }
+
+  /**
+   * The getter and setter items of the fields whose prototype matches the prefix. The provider completes only these prototypes.
+   * For each other field, it checks in tests that the draft has the signature of the complete prototype.
+   */
+  @Test
+  @NeedsIndex.ForStandardLibrary(reason = "The prototypes resolve the JDK types of the fields")
+  public void testGetterSetterItems() {
+    EdtTestUtil.runInEdtAndWait(() -> {
+      assertEquals(List.of("public String getName"), generatedMethods("getNa"));
+      assertEquals(List.of("public boolean isReady"), generatedMethods("isR"));
+      assertEquals(List.of("public void setCount", "public void setName", "public void setReady", "public void setTags",
+                           "public void setValues"),
+                   generatedMethods("set"));
+      assertEquals(List.of("public List<String> getTags", "public void setTags"), generatedMethods("tags"));
+      assertEquals(List.of(), generatedMethods("getId"));
+      assertEquals(List.of("public String getValues"), generatedMethods("getVal"));
+    });
+  }
+
+  /**
+   * A setter template can put the array brackets after the parameter name. The complete prototype keeps these brackets
+   * and gets the type of the field too, so its parameter type is {@code String[][]}.
+   * A draft that the prefix drops must not hide the method of the superclass with the parameter type {@code String[]}.
+   */
+  @Test
+  @NeedsIndex.ForStandardLibrary(reason = "The prototypes resolve the JDK types of the fields")
+  public void testSetterTemplateWithBracketsAfterParameterName() {
+    withTemplate(SetterTemplatesManager.getInstance(), "public void setValues(String values[]) { this.values = values; }", () -> {
+      // The prefix `in` drops the setter draft. It matches the method of the superclass and the `String[]` of the getter.
+      assertEquals(List.of("public int setValues", "public String[] getValues"), inheritedAndGeneratedMethods("in"));
+      assertEquals(List.of("public void setValues"), inheritedAndGeneratedMethods("vo"));
+    });
+  }
+
+  /** A getter template can put the array brackets after the parameter list. The lookup string of the draft has the complete return type. */
+  @Test
+  @NeedsIndex.ForStandardLibrary(reason = "The prototypes resolve the JDK types of the fields")
+  public void testGetterTemplateWithBracketsAfterParameterList() {
+    withTemplate(GetterTemplatesManager.getInstance(), "public String[] getValues()[] { return null; }", () -> {
+      // The prefix drops the draft of the getter. The check of the provider in tests compares its lookup string with the prototype.
+      assertEquals(List.of("public void setValues"), inheritedAndGeneratedMethods("vo"));
+      assertEquals(List.of("public String[][] getValues"), inheritedAndGeneratedMethods("getVal"));
+    });
+  }
+
+  private static void withTemplate(TemplatesManager manager, String text, Runnable test) {
+    TemplateResource template = new TemplateResource("BracketsAfterName", text, false);
+    manager.addTemplate(template);
+    manager.setDefaultTemplate(template);
+    try {
+      EdtTestUtil.runInEdtAndWait(test::run);
+    }
+    finally {
+      manager.getState().defaultTemplateName = null;
+      manager.getState().templates.remove(template);
+    }
+  }
+
+  /** The lookup strings of the items that generate or override a method named {@code *Values}, in the order of the list. */
+  private List<String> inheritedAndGeneratedMethods(String prefix) {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByText("Test.java", """
+      class Base {
+        public int setValues(String[] values) {
+          return 0;
+        }
+      }
+
+      public class Test extends Base {
+        private String[] values;
+
+        %s<caret>
+      }
+      """.formatted(prefix));
+    List<ModCompletionItem> result = new ArrayList<>();
+    LightModCompletionServiceImpl.getItems(
+      myFixture.getFile(), myFixture.getEditor().getCaretModel().getOffset(), 1, CompletionType.BASIC, result::add);
+    return result.stream()
+      .filter(item -> item.contextObject() instanceof PsiMethod method && method.getName().endsWith("Values"))
+      .map(ModCompletionItem::mainLookupString)
+      .toList();
+  }
+
+  /**
+   * Outside of tests, the provider drops a draft whose lookup strings do not match the prefix before it makes the item.
+   * The dropped draft still takes its part of the limit of 100 items. The tests run this path in the stress mode,
+   * where the provider does not finish each draft, and compare the items with the items of the unit test mode.
+   */
+  @Test
+  @NeedsIndex.ForStandardLibrary(reason = "The prototypes resolve the JDK types of the fields")
+  public void testDroppedDraftsKeepTheLimitOfItems() {
+    // 50 fields give 100 items. The provider stops after the getter and the setter of the next field, `edge`.
+    StringBuilder fields = new StringBuilder();
+    for (int i = 0; i < 50; i++) {
+      fields.append("  private int value").append(i).append(";\n");
+    }
+    String classText = """
+      public class Test {
+      %s  private int edge;
+        private int beyond;
+
+        %%s<caret>
+      }
+      """.formatted(fields);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      for (String prefix : List.of("setEdge", "getEdge", "setBeyond", "getBeyond", "getValue4")) {
+        List<String> expected = generatedMethods(classText, prefix);
+        List<String> actual = new ArrayList<>();
+        ApplicationManagerEx.runInStressTest(true, () -> actual.addAll(generatedMethods(classText, prefix)));
+        assertEquals(expected, actual, prefix);
+      }
+      List<String> dropped = new ArrayList<>();
+      ApplicationManagerEx.runInStressTest(true, () -> {
+        assertEquals(List.of("public void setEdge"), generatedMethods(classText, "setEdge"));
+        dropped.addAll(generatedMethods(classText, "setBeyond"));
+      });
+      assertEquals(List.of(), dropped, "The dropped drafts of the fields before `beyond` take the limit");
+    });
+  }
+
+  /** The class has a getter of a field. The provider gives no getter item for this field, but it gives the setter item. */
+  @Test
+  @NeedsIndex.ForStandardLibrary(reason = "The prototypes resolve the JDK types of the fields")
+  public void testExistingGetterHidesTheGetterItem() {
+    String classText = """
+      public class Test {
+        private int id;
+        private String name;
+
+        public int getId() {
+          return id;
+        }
+
+        %s<caret>
+      }
+      """;
+    EdtTestUtil.runInEdtAndWait(() -> {
+      assertExistingGetterHidesTheGetterItem(classText);
+      ApplicationManagerEx.runInStressTest(true, () -> assertExistingGetterHidesTheGetterItem(classText));
+    });
+  }
+
+  private void assertExistingGetterHidesTheGetterItem(String classText) {
+    assertEquals(List.of(), generatedMethods(classText, "getI"));
+    assertEquals(List.of("public void setId"), generatedMethods(classText, "setI"));
+    assertEquals(List.of("public String getName"), generatedMethods(classText, "getN"));
+  }
+
+  /** The lookup strings of the getter and setter items at member level of a class with fields, for a prefix, in the order of the list. */
+  private List<String> generatedMethods(String prefix) {
+    return generatedMethods("""
+      import java.util.List;
+
+      public class Test {
+        private int count;
+        private String name;
+        private boolean ready;
+        private List<String> tags;
+        private String values[];
+        public static final long ID = 1;
+
+        public long getId() {
+          return ID;
+        }
+
+        %s<caret>
+      }
+      """, prefix);
+  }
+
+  /**
+   * The lookup strings of the getter and setter items at the caret of the class, in the order of the list.
+   *
+   * @param classText the text of the class, with {@code %s} in place of the prefix
+   */
+  private List<String> generatedMethods(String classText, String prefix) {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByText("Test.java", classText.formatted(prefix));
+    List<ModCompletionItem> result = new ArrayList<>();
+    LightModCompletionServiceImpl.getItems(
+      myFixture.getFile(), myFixture.getEditor().getCaretModel().getOffset(), 1, CompletionType.BASIC, result::add);
+    return result.stream()
+      .filter(item -> item.contextObject() instanceof PsiMethod method && !method.isPhysical())
+      .map(ModCompletionItem::mainLookupString)
+      .toList();
   }
 }

@@ -8,8 +8,10 @@ import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
 import com.intellij.psi.util.PropertyUtilBase;
 import com.intellij.util.indexing.DumbModeAccessType;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public abstract class GetterSetterPrototypeProvider {
   public static final ExtensionPointName<GetterSetterPrototypeProvider> EP_NAME = ExtensionPointName.create("com.intellij.getterSetterProvider");
@@ -56,6 +58,24 @@ public abstract class GetterSetterPrototypeProvider {
     }
     return new PsiMethod[]{generateGetter ? GenerateMembersUtil.generateGetterPrototype(field, ignoreInvalidTemplate, options) :
                            GenerateMembersUtil.generateSetterPrototype(field, ignoreInvalidTemplate, options)};
+  }
+
+  /**
+   * The getter or the setter of the field as a draft, for a caller that needs only the signature of most prototypes.
+   *
+   * @return the draft of the method that {@link #generateGetterSetters(PsiField, boolean, boolean)} gives,
+   * or null if an extension generates the methods of the field: the extension has no drafts
+   */
+  @ApiStatus.Internal
+  public static @Nullable GenerateMembersUtil.PrototypeDraft generateGetterSetterDraft(@NotNull PsiField field,
+                                                                                      boolean generateGetter,
+                                                                                      boolean ignoreInvalidTemplate) {
+    for (GetterSetterPrototypeProvider provider : EP_NAME.getExtensionList()) {
+      if (provider.canGeneratePrototypeFor(field)) {
+        return null;
+      }
+    }
+    return GenerateMembersUtil.generatePrototypeDraft(field, generateGetter, ignoreInvalidTemplate);
   }
 
   public static boolean isReadOnlyProperty(PsiField field) {
