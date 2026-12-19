@@ -62,12 +62,15 @@ pub(super) fn of_zip(archive: &Path) -> Result<Vec<u8>, String> {
     for index in 0..zip.len() {
         let mut entry = zip.by_index(index).map_err(|error| format!("cannot read entry {index}: {error}"))?;
         let Some(relative) = entry.enclosed_name() else {
-            return Err(format!("the entry {} leaves the archive", entry.name()));
+            let name = entry.name().map_err(|error| format!("cannot read entry {index}: {error}"))?;
+            return Err(format!("the entry {name} leaves the archive"));
         };
-        let name = relative
-            .to_str()
-            .map(|name| name.trim_end_matches('/').to_owned())
-            .ok_or_else(|| format!("the name of the entry {} is not UTF-8", entry.name()))?;
+        let name = if let Some(name) = relative.to_str() {
+            name.trim_end_matches('/').to_owned()
+        } else {
+            let name = entry.name().map_err(|error| format!("cannot read entry {index}: {error}"))?;
+            return Err(format!("the name of the entry {name} is not UTF-8"));
+        };
         if name.is_empty() {
             continue;
         }

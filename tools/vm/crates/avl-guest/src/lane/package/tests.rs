@@ -16,7 +16,7 @@ fn entries(archive: &[u8]) -> Vec<(String, bool, Vec<u8>)> {
             let mut bytes = Vec::new();
             entry.read_to_end(&mut bytes).unwrap();
             (
-                entry.name().to_owned(),
+                entry.name().unwrap().into_owned(),
                 entry.compression() == zip::CompressionMethod::Stored,
                 bytes,
             )
@@ -44,14 +44,14 @@ fn every_entry_has_the_time_zero_and_no_file_attributes() {
     let mut zip = zip::ZipArchive::new(Cursor::new(packages.archive(FIXTURE_PLATFORM).unwrap())).unwrap();
     for index in 0..zip.len() {
         let entry = zip.by_index(index).unwrap();
+        let name = entry.name().unwrap().into_owned();
         let time = entry.last_modified().unwrap();
         assert_eq!(
             (time.year(), time.month(), time.day(), time.hour(), time.minute()),
             (1980, 1, 1, 0, 0),
-            "{}",
-            entry.name()
+            "{name}"
         );
-        assert_eq!(entry.unix_mode(), None, "{}", entry.name());
+        assert_eq!(entry.unix_mode(), None, "{name}");
     }
 }
 

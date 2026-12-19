@@ -184,7 +184,7 @@ pub fn start_detached(
     let log_path = dir.join(SERVE_LOG_FILE);
     let header = format!(
         "{}: air-trace serve started detached",
-        jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S%:z")
+        jiff::ZonedDateTime::now().strftime("%Y-%m-%dT%H:%M:%S%:z")
     );
     let (log, log_err) = open_session_log(&log_path, &header)
         .map_err(|error| Refusal::new("viewer_log_unusable", Exit::CANT_CREATE, format!("{}: {error}", log_path.display())))?;

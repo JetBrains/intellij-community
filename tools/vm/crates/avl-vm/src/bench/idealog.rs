@@ -23,7 +23,7 @@ impl LogLine {
         let offset = Offset::from_seconds(utc_offset_s).with_context(|| format!("the UTC offset {utc_offset_s} s"))?;
         let zoned = self
             .local
-            .to_zoned(TimeZone::fixed(offset))
+            .to_zoned_datetime(TimeZone::fixed(offset))
             .with_context(|| format!("the local time {}", self.local))?;
         Ok(zoned.timestamp().as_millisecond())
     }

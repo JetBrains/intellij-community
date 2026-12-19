@@ -135,7 +135,7 @@ fn a_cache_in_another_format_is_a_miss_and_is_rewritten() {
     let root = tempfile::tempdir().unwrap();
     let jar = root.path().join("util.jar");
     fs::write(&jar, "bytes").unwrap();
-    let key = StatKey::of(&fs::metadata(&jar).unwrap());
+    let key = StatKey::of(&walkdir::metadata(&jar).unwrap());
     let poisoned = "b".repeat(64);
     let written = format!(
         r#"{{{}:{{"size":{},"mtimeMs":{},"ino":{},"sha256":"{poisoned}"}}}}"#,

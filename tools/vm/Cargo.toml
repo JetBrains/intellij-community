@@ -172,53 +172,53 @@ distpath = { path = "../../build/dist-tools/crates/distpath" }
 fscopy = { path = "../../build/dist-tools/crates/fscopy" }
 
 # Documents and errors.
-anyhow = "1.0.104"
-indexmap = "2.14.2"
+anyhow = "1.0.105"
+indexmap = "2.15.0"
 java-properties = "2.0.0"
 monostate = "1.0.3"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = { version = "1.0.151", features = ["raw_value"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
 serde_path_to_error = "0.1.20"
 thiserror = "2.0.21"
 
 # Command line and terminal.
-anstyle = "1.0.14"
-anstyle-lossy = "1.1.5"
-clap = { version = "4.6.7", features = ["derive", "env", "wrap_help"] }
-console = "0.16.6"
+anstyle = "1.0.15"
+anstyle-lossy = "1.1.6"
+clap = { version = "4.6.10", features = ["derive", "env", "wrap_help"] }
+console = "0.16.8"
 terminal-colorsaurus = "1.0.3"
 
 # Formats.
 base64 = "0.23.1"
-form_urlencoded = "1.2.2"
+form_urlencoded = "1.2.3"
 hex = "0.4.3"
 # The recorder's still encoders. `image-webp`, pure Rust, writes a lossless WebP still. `avl-aom-sys` links libaom, the
 # AV1 encoder of a lossy AVIF still, and `avif-serialize` writes the AVIF container around it. `cmake` builds libaom
 # under cargo only.
 avif-serialize = "0.8.9"
 cmake = "0.1.58"
-image-webp = "0.2.4"
-jiff = "0.2.37"
+image-webp = "0.2.5"
+jiff = "1.1.1"
 # The recorder's H.264 encoder, Cisco's sources built by `cc` (the default `source` feature).
-openh264 = "0.9.8"
+openh264 = "0.9.10"
 png = "0.18.1"
-sha2 = "0.11.0"
-xxhash-rust = { version = "0.8.18", features = ["xxh3"] }
+sha2 = "0.11.3"
+xxhash-rust = { version = "0.8.21", features = ["xxh3"] }
 # Deflate through flate2 over zlib-rs only: the packer deflates at level 6, which zip gives to flate2 whenever it is
 # built in, so `deflate`'s zopfli encoder would only add a crate to the guest agent.
-zip = { version = "8.6.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zip = { version = "9.10.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 # System.
 crossbeam-channel = "0.5.17"
 glob = "0.3.4"
-libc = "0.2.189"
-nix = { version = "0.31.3", features = ["fs", "process", "signal", "term", "user"] }
-notify = "8.2.0"
-signal-hook = "0.4.4"
+libc = "0.2.191"
+nix = { version = "0.32.0", features = ["fs", "process", "signal", "term", "user"] }
+notify = "9.0.1"
+signal-hook = "0.4.6"
 tempfile = "3.27.0"
 # The Windows host half of the controller: Job Objects for a child's process tree, console control events, owner-only
 # DACLs for private files, and handle-based file identity. Already in the lock through tokio and tempfile.
-windows-sys = { version = "0.61.2", features = [
+windows-sys = { version = "0.101.0", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Security_Authorization",
@@ -228,24 +228,24 @@ windows-sys = { version = "0.61.2", features = [
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
 ] }
-uuid = { version = "1.26.1", features = ["v4"] }
-walkdir = "2.5.0"
+uuid = { version = "1.29.3", features = ["v4"] }
+walkdir = "3.1.1"
 x11rb = { version = "0.14.0", features = ["shm"] }
 
 # Async and HTTP.
 async-trait = "0.1.92"
 axum = "0.8.9"
-bytes = "1.12.1"
+bytes = "1.12.2"
 futures = "0.3.34"
-http = "1.5.0"
+http = "1.6.0"
 http-body-util = "0.1.5"
-http-range-header = "0.4.2"
-hyper = { version = "1.11.1", features = ["client", "http1", "server"] }
-hyper-util = { version = "0.1.21", features = ["client-legacy", "http1", "server", "service", "tokio"] }
+http-range-header = "1.1.0"
+hyper = { version = "1.13.1", features = ["client", "http1", "server"] }
+hyper-util = { version = "0.1.22", features = ["client-legacy", "http1", "server", "service", "tokio"] }
 mime_guess = "2.0.5"
-regex = "1.13.1"
-tokio = { version = "1.53.1", features = ["full"] }
-tokio-util = { version = "0.7.19", features = ["io", "rt"] }
+regex = "1.13.2"
+tokio = { version = "1.54.2", features = ["full"] }
+tokio-util = { version = "0.7.20", features = ["io", "rt"] }
 tower = { version = "0.5.3", features = ["util"] }
 tower-http = { version = "0.7.1", features = ["fs", "set-header"] }
 tower-service = "0.3.3"
@@ -253,7 +253,7 @@ tower-service = "0.3.3"
 # Tests.
 expect-test = "1.5.1"
 pretty_assertions = "1.4.1"
-proptest = "1.11.0"
+proptest = "1.12.0"
 strip-ansi-escapes = "0.2.1"
 
 [profile.release]

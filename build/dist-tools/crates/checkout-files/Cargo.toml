@@ -13,8 +13,8 @@ license = "Apache-2.0"
 workspace = true
 
 [dependencies]
-anyhow = "1.0.104"
-ignore = "0.4.34"
+anyhow = "1.0.105"
+ignore = "0.4.35"
 
 [dev-dependencies]
 tempfile = "3.27.0"

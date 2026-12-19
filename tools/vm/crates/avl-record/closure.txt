@@ -34,7 +34,6 @@ png
 portable_atomic
 portable_atomic_util
 quick_error
-safe_arch
 serde
 serde_core
 serde_json

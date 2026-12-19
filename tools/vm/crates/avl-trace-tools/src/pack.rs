@@ -196,11 +196,13 @@ pub fn pack_zip_bundle(zip: &Path, prefix: &str, destination: &Path) -> Result<R
     let mut archive = File::open(&source)
         .map_err(|error| read_error(&error))
         .and_then(|file| zip::ZipArchive::new(file).map_err(|error| read_error(&error)))?;
-    let mut names: Vec<String> = archive
-        .file_names()
-        .filter(|name| !name.ends_with('/'))
-        .filter_map(|name| name.strip_prefix(prefix).map(|_| name.to_owned()))
-        .collect();
+    let mut names = Vec::new();
+    for name in archive.file_names() {
+        let name = name.map_err(|error| read_error(&error))?;
+        if !name.ends_with('/') && name.starts_with(prefix) {
+            names.push(name.into_owned());
+        }
+    }
     names.sort();
     if !names.iter().any(|name| name.strip_prefix(prefix) == Some(SPANS_FILE)) {
         refuse!("{} holds no bundle at {prefix:?}: no {SPANS_FILE} there", source.display());

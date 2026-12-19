@@ -12,7 +12,7 @@
 //! The Bazel runtime descriptor these identities are taken over is [`avl_wire::runtime`].
 
 use std::collections::{BTreeMap, HashSet};
-use std::fs::{self, File, Metadata};
+use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
@@ -134,7 +134,7 @@ struct StatKey {
 }
 
 impl StatKey {
-    fn of(metadata: &Metadata) -> Self {
+    fn of(metadata: &walkdir::Metadata) -> Self {
         // An mtime before the epoch or past 2554 has no u64 nanosecond spelling; 0 still keys on size and inode.
         let mtime_ns = metadata
             .modified()
@@ -151,26 +151,26 @@ impl StatKey {
 }
 
 #[cfg(unix)]
-fn inode(metadata: &Metadata) -> u64 {
-    use std::os::unix::fs::MetadataExt;
+fn inode(metadata: &walkdir::Metadata) -> u64 {
+    use walkdir::os::unix::MetadataExt;
     metadata.ino()
 }
 
 #[cfg(not(unix))]
-const fn inode(_metadata: &Metadata) -> u64 {
+const fn inode(_metadata: &walkdir::Metadata) -> u64 {
     0
 }
 
 /// The permission bits a directory digest records: the mode where there is one, and the read-only flag, the only
 /// permission Windows reports, elsewhere.
 #[cfg(unix)]
-fn permission_bits(metadata: &Metadata) -> u32 {
-    use std::os::unix::fs::PermissionsExt;
+fn permission_bits(metadata: &walkdir::Metadata) -> u32 {
+    use walkdir::os::unix::PermissionsExt;
     metadata.permissions().mode() & 0o777
 }
 
 #[cfg(not(unix))]
-fn permission_bits(metadata: &Metadata) -> u32 {
+fn permission_bits(metadata: &walkdir::Metadata) -> u32 {
     if metadata.permissions().readonly() { 0o444 } else { 0o644 }
 }
 
@@ -215,14 +215,14 @@ impl FileDigestCache {
     /// The failure is a plain error rather than a refusal, because the callers are the ones that know what a
     /// missing declared input means and which rule declared it.
     pub fn digest(&mut self, path: &Path) -> io::Result<String> {
-        let metadata = fs::metadata(path)?;
+        let metadata = walkdir::metadata(path)?;
         if metadata.is_dir() {
             return self.directory_digest(path);
         }
         self.file_digest(path, &metadata)
     }
 
-    fn file_digest(&mut self, path: &Path, metadata: &Metadata) -> io::Result<String> {
+    fn file_digest(&mut self, path: &Path, metadata: &walkdir::Metadata) -> io::Result<String> {
         let key = StatKey::of(metadata);
         // A path that is not UTF-8 cannot be a key of the JSON file; it is hashed every time instead.
         let Some(name) = path.to_str() else {
@@ -270,7 +270,7 @@ impl FileDigestCache {
             };
             // walkdir reports a root link as a link, so the root takes the metadata of the directory it names.
             let metadata = if entry.depth() == 0 {
-                fs::metadata(path)?
+                walkdir::metadata(path)?
             } else {
                 entry.metadata()?
             };

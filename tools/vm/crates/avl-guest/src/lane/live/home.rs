@@ -441,15 +441,12 @@ impl LiveHome<'_> {
             "WARNING: a Central instance ran under the lane HOME; its state is deleted: {}",
             state.display()
         ));
-        let files: Vec<PathBuf> = walkdir::WalkDir::new(&state)
+        let deleted = walkdir::WalkDir::new(&state)
             .follow_links(false)
             .into_iter()
             .filter_map(Result::ok)
             .filter(|entry| entry.file_type().is_file())
             .map(walkdir::DirEntry::into_path)
-            .collect();
-        let deleted = files
-            .into_iter()
             .filter(|file| delete_credential_copy(file, self.lane_home))
             .collect();
         for entry in walkdir::WalkDir::new(&state)

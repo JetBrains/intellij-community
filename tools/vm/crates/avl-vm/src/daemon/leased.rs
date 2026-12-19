@@ -350,6 +350,6 @@ pub(crate) fn rfc3339_of_process_start(answer: &str) -> Option<String> {
         return Some(timestamp.to_string());
     }
     let local = jiff::civil::DateTime::strptime("%a %b %e %H:%M:%S %Y", answer).ok()?;
-    let zoned = local.to_zoned(jiff::tz::TimeZone::system()).ok()?;
+    let zoned = local.to_zoned_datetime(jiff::tz::TimeZone::system()).ok()?;
     Some(zoned.timestamp().to_string())
 }

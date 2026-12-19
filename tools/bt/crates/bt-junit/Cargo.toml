@@ -14,7 +14,7 @@ license = "Apache-2.0"
 workspace = true
 
 [dependencies]
-jiff = "0.2.37"
+jiff = "1.1.1"
 quick-xml = "0.42.0"
 
 [dev-dependencies]

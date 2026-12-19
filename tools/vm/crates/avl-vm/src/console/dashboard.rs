@@ -135,7 +135,7 @@ impl Dashboard {
     }
 
     fn now(&self) -> SystemTime {
-        SystemTime::from(self.clock.now())
+        SystemTime::try_from(self.clock.now()).unwrap_or(SystemTime::UNIX_EPOCH)
     }
 
     /// Prints the lines that still wait, turns the live region into the verdict card, and waits until the thread
@@ -210,7 +210,7 @@ impl Drop for Dashboard {
 fn draw(shared: &Mutex<Shared>, canvas: &Mutex<Canvas>, clock: &dyn Clock, follow: bool, last: bool) {
     // A cheap ioctl, and outside the state's lock.
     let size = if follow { console::Term::stderr().size_checked() } else { None };
-    let now = SystemTime::from(clock.now());
+    let now = SystemTime::try_from(clock.now()).unwrap_or(SystemTime::UNIX_EPOCH);
     let (pending, frame) = {
         let mut shared = lock(shared);
         if let Some((rows, columns)) = size {

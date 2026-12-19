@@ -134,6 +134,7 @@ impl Prepared {
 /// Every file below `context` in path order, with its mode when the writer sets one and its text, `<ctx>` for the
 /// context. A file that is no text is its SHA-256.
 fn tree(context: &Path) -> String {
+    use walkdir::os::unix::PermissionsExt as _;
     let real = real_path(context).unwrap();
     let mask = |text: &str| {
         text.replace(&real.display().to_string(), "<ctx>")

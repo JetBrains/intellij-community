@@ -434,7 +434,7 @@ fn a_process_start_reads_as_rfc3339_in_utc() {
     let local = |day| {
         jiff::civil::date(2026, 10, day)
             .at(15, 41, 37, 0)
-            .to_zoned(jiff::tz::TimeZone::system())
+            .to_zoned_datetime(jiff::tz::TimeZone::system())
             .unwrap()
             .timestamp()
             .to_string()

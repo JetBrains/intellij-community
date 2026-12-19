@@ -19,6 +19,7 @@ clap_builder
 clap_lex
 colorchoice
 const_oid
+constant_time_eq
 core_detect
 cpufeatures
 crc32fast
@@ -51,6 +52,7 @@ once_cell
 percent_encoding
 portable_atomic
 portable_atomic_util
+rand_core
 refusal
 regex
 regex_automata
@@ -73,6 +75,7 @@ utf8parse
 walkdir
 x11rb
 x11rb_protocol
+zeroize
 zip
 zlib_rs
 zmij

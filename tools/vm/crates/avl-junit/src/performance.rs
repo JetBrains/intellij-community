@@ -274,7 +274,7 @@ pub fn build_without_product_code(build_txt: &str) -> String {
 
 /// `time` in the RFC 1123 form of `DateTimeFormatter.RFC_1123_DATE_TIME`, such as `Mon, 5 Oct 2026 15:49:56 +0200`. A
 /// zero offset is `GMT`.
-pub fn rfc_1123(time: &jiff::Zoned) -> String {
+pub fn rfc_1123(time: &jiff::ZonedDateTime) -> String {
     let stamp = time.strftime("%a, %-d %b %Y %H:%M:%S").to_string();
     if time.offset().seconds() == 0 {
         format!("{stamp} GMT")

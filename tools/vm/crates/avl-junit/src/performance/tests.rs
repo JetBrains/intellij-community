@@ -102,7 +102,7 @@ fn the_build_drops_the_product_code_and_keeps_every_other_form() {
 
 #[test]
 fn the_time_is_rfc_1123_with_gmt_for_a_zero_offset() {
-    let time = |text: &str| text.parse::<jiff::Zoned>().unwrap();
+    let time = |text: &str| text.parse::<jiff::ZonedDateTime>().unwrap();
     assert_eq!(
         rfc_1123(&time("2026-10-05T15:49:56+02:00[+02:00]")),
         "Mon, 5 Oct 2026 15:49:56 +0200"

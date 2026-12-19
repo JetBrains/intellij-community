@@ -77,7 +77,7 @@ fn pack_stores_media_and_deflates_text() {
     let mut names = Vec::new();
     for index in 0..archive.len() {
         let mut file = archive.by_index(index).unwrap();
-        let name = file.name().to_owned();
+        let name = file.name().unwrap().into_owned();
         let stored = [".webp", ".mp4", ".png"].iter().any(|extension| name.ends_with(extension));
         let want = if stored {
             CompressionMethod::Stored
@@ -235,7 +235,7 @@ fn a_selection_packs_only_the_bundles_it_keeps() {
     );
     assert_eq!(report.packed, std::slice::from_ref(&bundle));
     let archive = ZipArchive::new(File::open(&destination).unwrap()).unwrap();
-    assert!(archive.file_names().all(|name| name.starts_with(&format!("{bundle}/"))));
+    assert!(archive.file_names().all(|name| name.unwrap().starts_with(&format!("{bundle}/"))));
 
     let nothing = |_: &str, _: bool| false;
     fs::remove_file(&destination).unwrap();
@@ -320,7 +320,7 @@ fn a_pack_keeps_the_allure_results_of_its_bundles() {
         ZipArchive::new(File::open(zip).unwrap())
             .unwrap()
             .file_names()
-            .map(str::to_owned)
+            .map(|name| name.unwrap().into_owned())
             .collect()
     };
 
@@ -438,7 +438,7 @@ fn one_bundle_of_a_zip_is_packed_with_its_media_stored() {
     drop(entry);
     assert_eq!(content, fs::read(bundle_file(root.path(), &bundle).join(&image)).unwrap());
     assert_eq!(archive.by_name(SPANS_FILE).unwrap().compression(), CompressionMethod::Deflated);
-    assert!(archive.file_names().all(|name| !name.contains("AirOtherTest")));
+    assert!(archive.file_names().all(|name| !name.unwrap().contains("AirOtherTest")));
 
     let refused = pack_zip_bundle(&outputs, "air-traces/missing/", &out.path().join("none.zip")).unwrap_err();
     assert!(
@@ -491,7 +491,7 @@ fn an_archive_keeps_its_order_and_stores_its_zips() {
     let listing: Vec<(String, CompressionMethod)> = (0..zip.len())
         .map(|index| {
             let entry = zip.by_index(index).unwrap();
-            (entry.name().to_owned(), entry.compression())
+            (entry.name().unwrap().into_owned(), entry.compression())
         })
         .collect();
     assert_eq!(

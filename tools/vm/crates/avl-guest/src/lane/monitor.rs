@@ -281,9 +281,14 @@ impl<'a> Monitor<'a> {
             .as_ref()
             .map(|evidence| (evidence, evidence::keep(evidence, &events, Moment::HardStop, Limits::LANE)));
         // The end of the run never came, so the hard stop writes what it writes. The run is not green.
-        let ended = self
-            .run_end
-            .map(|end| end.write(&events, false, &|id| self.daemon.iteration_dir(id), &rfc_1123(&jiff::Zoned::now())));
+        let ended = self.run_end.map(|end| {
+            end.write(
+                &events,
+                false,
+                &|id| self.daemon.iteration_dir(id),
+                &rfc_1123(&jiff::ZonedDateTime::now()),
+            )
+        });
         let snapshot = self.daemon.watch().map_or_default(|watch| watch.snapshot());
         let written = cases.map_or_else(
             || "the run thread writes the JUnit XML".to_owned(),

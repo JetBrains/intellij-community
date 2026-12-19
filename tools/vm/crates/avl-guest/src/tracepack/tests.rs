@@ -101,7 +101,7 @@ fn allure_result(uuid: &str, bundle: &str) -> String {
 
 fn zip_names(zip: &Path) -> Vec<String> {
     let archive = zip::ZipArchive::new(fs::File::open(zip).unwrap()).unwrap();
-    archive.file_names().map(str::to_owned).collect()
+    archive.file_names().map(|name| name.unwrap().into_owned()).collect()
 }
 
 /// The verb packs the Allure result of each bundle it packs, with the file that the result names. The result of a

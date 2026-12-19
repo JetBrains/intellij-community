@@ -61,7 +61,7 @@ fn write_journal(root: &Path, run_id: &str, modified: Timestamp, writer: &Journa
     fs::create_dir_all(&directory).expect("a run directory");
     let path = directory.join(FILE_NAME);
     fs::write(&path, writer.lines.join("\n") + "\n").expect("a journal");
-    let modified = SystemTime::from(modified);
+    let modified = SystemTime::try_from(modified).expect("a system time");
     File::options()
         .write(true)
         .open(&path)

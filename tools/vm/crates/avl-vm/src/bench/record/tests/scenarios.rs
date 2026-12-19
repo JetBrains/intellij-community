@@ -16,7 +16,7 @@ fn cargo_sync_run(session: &Path, after_ms: i64, log_ms: i64) -> std::path::Path
     let offset = jiff::tz::Offset::from_seconds(7200).expect("an offset");
     let local = jiff::Timestamp::from_microsecond(origin_us + after_ms * 1000)
         .expect("a time")
-        .to_zoned(jiff::tz::TimeZone::fixed(offset))
+        .to_zoned_datetime(jiff::tz::TimeZone::fixed(offset))
         .datetime();
     let line = format!(
         "{:04}-{:02}-{:02} {:02}:{:02}:{:02},{:03} [{log_ms:>7}]   INFO - #o.r.c.p.m.i.CargoSyncTask - CargoSyncTask started\n",

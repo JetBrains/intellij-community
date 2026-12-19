@@ -425,7 +425,7 @@ pub(crate) fn screen_dimensions(xdpyinfo: &str) -> Option<(u32, u32)> {
 /// a link is followed, as the distribution of a guest runfiles tree is one. Below the root, regular files only: a
 /// symlink would be `ldd`'d twice under two names. Sorted whole, so two boots of the same broken guest name the same
 /// objects under the cap.
-pub(crate) fn find_shared_objects(root: &Path) -> walkdir::Result<Vec<PathBuf>> {
+pub(crate) fn find_shared_objects(root: &Path) -> Result<Vec<PathBuf>, walkdir::Error> {
     if !fs::metadata(root).is_ok_and(|info| info.is_dir()) {
         return Ok(Vec::new());
     }

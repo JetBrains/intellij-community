@@ -167,7 +167,7 @@ fn teamcity_publish_builds_no_viewer_and_starts_no_bazel() {
         assert!(!fixture.path().join("bazel-calls").exists(), "no Bazel runs: {stderr}");
         let archive = std::fs::File::open(fixture.path().join("out/air-traces.zip")).unwrap();
         let archive = zip::ZipArchive::new(archive).unwrap();
-        let names: Vec<&str> = archive.file_names().collect();
+        let names: Vec<String> = archive.file_names().map(|name| name.unwrap().into_owned()).collect();
         assert_eq!(names.len(), 2, "{names:?}");
         assert_eq!(names[0], "runs.json", "{names:?}");
         assert!(names[1].ends_with(".zip"), "{names:?}");

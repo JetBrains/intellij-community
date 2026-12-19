@@ -29,6 +29,7 @@ clap_builder
 clap_lex
 colorchoice
 const_oid
+constant_time_eq
 cpufeatures
 crc32fast
 crossbeam_deque
@@ -131,6 +132,8 @@ utf8parse
 uuid
 walkdir
 want
+xxhash_rust
+zeroize
 zip
 zlib_rs
 zmij

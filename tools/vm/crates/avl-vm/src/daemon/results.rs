@@ -169,7 +169,7 @@ impl Results {
                 .find(|(known, _)| known.as_deref() == worker)
                 .map(|(_, plan)| plan);
             if let Some(plan) = plan {
-                let files = performance::files(plan, &iteration.events, &performance::rfc_1123(&jiff::Zoned::now()));
+                let files = performance::files(plan, &iteration.events, &performance::rfc_1123(&jiff::ZonedDateTime::now()));
                 self.write_performance(Path::new(&reported.report_path), files);
             }
         }

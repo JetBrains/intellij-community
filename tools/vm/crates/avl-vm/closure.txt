@@ -30,6 +30,7 @@ clap_lex
 colorchoice
 console
 const_oid
+constant_time_eq
 cpufeatures
 crc32fast
 crossbeam_deque
@@ -102,6 +103,7 @@ slab
 smallvec
 socket2
 strsim
+sync_wrapper
 tempfile
 terminal_colorsaurus
 terminal_size
@@ -121,6 +123,7 @@ uuid
 walkdir
 want
 xterm_color
+zeroize
 zip
 zlib_rs
 zmij

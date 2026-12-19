@@ -579,7 +579,7 @@ impl Ending for LaneRunEnding<'_> {
             &self.events,
             green,
             &|id| self.daemon.iteration_dir(id),
-            &rfc_1123(&jiff::Zoned::now()),
+            &rfc_1123(&jiff::ZonedDateTime::now()),
         );
         if !ended.messages.is_empty() {
             let mut out = io::stdout().lock();

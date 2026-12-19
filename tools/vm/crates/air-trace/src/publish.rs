@@ -112,7 +112,8 @@ fn since_of(
     on_team_city: bool,
 ) -> Result<Option<(SystemTime, &'static str)>, String> {
     if let Some(since) = given {
-        return Ok(Some((SystemTime::from(since), "--since")));
+        let time = SystemTime::try_from(since).map_err(|error| format!("--since: {error}"))?;
+        return Ok(Some((time, "--since")));
     }
     let Some(value) = variable(SINCE_VARIABLE).filter(|value| !value.trim().is_empty()) else {
         return if on_team_city {
@@ -124,8 +125,8 @@ fn since_of(
             Ok(None)
         };
     };
-    match parse_since(value.trim()) {
-        Ok(since) => Ok(Some((SystemTime::from(since), SINCE_VARIABLE))),
+    match parse_since(value.trim()).and_then(|since| SystemTime::try_from(since).map_err(|error| error.to_string())) {
+        Ok(since) => Ok(Some((since, SINCE_VARIABLE))),
         Err(reason) => Err(format!("{SINCE_VARIABLE}: {reason}; so the tests of earlier builds publish too")),
     }
 }

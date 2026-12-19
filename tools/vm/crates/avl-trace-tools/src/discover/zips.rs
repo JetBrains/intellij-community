@@ -261,7 +261,7 @@ fn entry_metas<R: Read + Seek>(archive: &mut ZipArchive<R>) -> io::Result<BTreeM
             stored: entry.compression() == CompressionMethod::Stored,
             crc32: entry.crc32(),
         };
-        entries.insert(entry.name().to_owned(), meta);
+        entries.insert(entry.name()?.into_owned(), meta);
     }
     Ok(entries)
 }
@@ -311,6 +311,7 @@ fn nested_container(container: &str, entry: &str) -> String {
 fn inner_zip_names<R: Read + Seek>(archive: &ZipArchive<R>, bundles: &[ZipBundle]) -> Vec<String> {
     archive
         .file_names()
+        .filter_map(Result::ok)
         .filter(|name| {
             name.len() > ".zip".len()
                 && name
@@ -319,7 +320,7 @@ fn inner_zip_names<R: Read + Seek>(archive: &ZipArchive<R>, bundles: &[ZipBundle
         })
         .filter(|name| clean_bundle_path(name).is_some())
         .filter(|name| !bundles.iter().any(|bundle| name.starts_with(&bundle.prefix)))
-        .map(str::to_owned)
+        .map(std::borrow::Cow::into_owned)
         .collect()
 }
 
@@ -457,7 +458,11 @@ impl ZipBundle {
 /// Every bundle in a zip. A bundle is found by its `spans.jsonl` wherever it sits, which is how one reader serves
 /// the controller's iteration zip, Bazel's `outputs.zip` and a zipped bundle alike.
 fn find_bundles<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Vec<ZipBundle> {
-    let names: Vec<String> = archive.file_names().map(str::to_owned).collect();
+    let names: Vec<String> = archive
+        .file_names()
+        .filter_map(Result::ok)
+        .map(std::borrow::Cow::into_owned)
+        .collect();
     let mut prefixes: Vec<String> = names
         .iter()
         .filter_map(|name| name.strip_suffix(SPANS_FILE))

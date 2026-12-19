@@ -140,6 +140,7 @@ fn from_zip(source: &Path, directory: &str) -> Result<BTreeMap<String, Vec<u8>>,
             .map_err(|error| format!("cannot read entry {index} of {shown}: {error}"))?;
         let Some(name) = entry
             .name()
+            .map_err(|error| format!("cannot read entry {index} of {shown}: {error}"))?
             .strip_prefix(&prefix)
             .filter(|name| is_document_name(name))
             .map(str::to_owned)

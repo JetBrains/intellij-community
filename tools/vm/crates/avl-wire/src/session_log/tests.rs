@@ -81,8 +81,9 @@ fn a_log_packs_its_events_and_siblings_and_unpacks_to_the_same_tree() {
     let mut names = Vec::new();
     for index in 0..zip.len() {
         let entry = zip.by_index(index).unwrap();
-        assert_eq!(entry.compression(), CompressionMethod::Stored, "{}", entry.name());
-        names.push(entry.name().to_owned());
+        let name = entry.name().unwrap().into_owned();
+        assert_eq!(entry.compression(), CompressionMethod::Stored, "{name}");
+        names.push(name);
     }
     assert_eq!(names, ["events.jsonl", "attachments/b.png", "outputs/sub/c.txt"]);
     let again = root.path().join("again.zip");

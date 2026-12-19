@@ -26,7 +26,7 @@ use avl_base::sync::lock;
 use avl_trace::bundle::{LOGS_FILE, MANIFEST_FILE, SPANS_FILE};
 use avl_trace_tools::discover::{SourceKind, Status};
 use notify::event::{AccessKind, AccessMode, ModifyKind};
-use notify::{EventKind, RecursiveMode};
+use notify::{EventKind, PathOp};
 use serde::Serialize;
 use tokio::sync::mpsc;
 use tokio::time::{Instant, interval_at, sleep};
@@ -377,20 +377,54 @@ impl WatchedSet {
             return false;
         }
         // One batch: the FSEvents watcher restarts its stream once for the batch rather than once per path.
-        let mut paths = watcher.paths_mut();
-        for dir in &removed {
-            let _ = paths.remove(dir);
-            self.watched.remove(dir);
-        }
-        for dir in added {
-            if paths.add(&dir, RecursiveMode::NonRecursive).is_ok() {
-                self.watched.insert(dir);
-            } else {
-                self.refused.insert(dir);
+        // An error stops the batch at `origin` and returns `remaining`, so record the ops before it and continue.
+        let mut ops: Vec<PathOp> = removed
+            .into_iter()
+            .map(PathOp::unwatch)
+            .chain(added.into_iter().map(PathOp::watch_non_recursive))
+            .collect();
+        let mut changed = false;
+        while !ops.is_empty() {
+            let planned: Vec<(bool, PathBuf)> = ops
+                .iter()
+                .map(|op| (matches!(op, PathOp::Watch(..)), op.as_path().to_path_buf()))
+                .collect();
+            let planned_len = planned.len();
+            let (applied, failed, remaining) = match watcher.update_paths(ops) {
+                Ok(()) => (planned_len, None, Vec::new()),
+                Err(error) => {
+                    let applied = planned_len
+                        .saturating_sub(error.remaining.len())
+                        .saturating_sub(usize::from(error.origin.is_some()));
+                    (applied, error.origin, error.remaining)
+                }
+            };
+            if applied > 0 {
+                changed = true;
             }
+            for (is_watch, dir) in planned.into_iter().take(applied) {
+                if is_watch {
+                    self.watched.insert(dir);
+                } else {
+                    self.watched.remove(&dir);
+                }
+            }
+            match failed {
+                Some(PathOp::Watch(dir, _)) => {
+                    self.refused.insert(dir);
+                }
+                Some(PathOp::Unwatch(dir)) => {
+                    self.watched.remove(&dir);
+                }
+                Some(_) => {}
+                None => break,
+            }
+            if remaining.len() >= planned_len {
+                break;
+            }
+            ops = remaining;
         }
-        let _ = paths.commit();
-        true
+        changed
     }
 }
 
@@ -496,3 +530,6 @@ pub(crate) fn complete_length(path: &Path) -> u64 {
     }
     0
 }
+
+#[cfg(test)]
+mod tests;

@@ -93,7 +93,7 @@ fn listing_of(zip: &Path) -> String {
             } else {
                 "deflated"
             };
-            format!("{method} {}\n", entry.name())
+            format!("{method} {}\n", entry.name().unwrap())
         })
         .collect()
 }
@@ -564,11 +564,11 @@ fn the_start_of_the_build_is_the_flag_or_the_variable_of_the_first_step() {
     let unset = |_: &str| None;
     assert_eq!(
         since_of(Some(time("2026-10-21T08:00:00Z")), &set("2026-10-21T09:00:00Z"), true),
-        Ok(Some((SystemTime::from(time("2026-10-21T08:00:00Z")), "--since")))
+        Ok(Some((SystemTime::try_from(time("2026-10-21T08:00:00Z")).unwrap(), "--since")))
     );
     assert_eq!(
         since_of(None, &set(" 2026-10-21T09:00:00Z\n"), true),
-        Ok(Some((SystemTime::from(time("2026-10-21T09:00:00Z")), SINCE_VARIABLE)))
+        Ok(Some((SystemTime::try_from(time("2026-10-21T09:00:00Z")).unwrap(), SINCE_VARIABLE)))
     );
     let refused = since_of(None, &set("yesterday"), true).unwrap_err();
     assert!(
