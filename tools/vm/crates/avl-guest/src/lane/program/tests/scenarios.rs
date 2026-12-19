@@ -418,3 +418,34 @@ fn a_failed_scenario_attaches_the_codex_daemon_ledger_and_records_of_the_ide() {
     assert_eq!(ran.events("testFinished")[0]["status"], "FAILED");
     assert_eq!(codex_attachments(&ran), []);
 }
+
+// The vocabulary of a suite document states the ids of each of its scenarios. A selection can remove scenarios from a
+// selected suite, as a selector of one scenario does. So the runner holds the suite to the check of its whole document:
+// a suite that lost a scenario runs its other scenarios, and a document with an id that no scenario runs still fails.
+#[test]
+fn a_suite_that_lost_a_scenario_keeps_the_check_of_its_whole_document() {
+    let vocabulary = json!({"runnerAnswers": [], "actions": {"rename-session-select": ide(&[], &[], &[])},
+        "assertions": {"rename-session-title": ide(&[], &[], &[])}});
+    let selects = scenario("selects", &json!([{"action": "rename-session-select"}]));
+    let titles = scenario(
+        "titles",
+        &json!([{"assertion": "rename-session-title", "expectation": "The title shows."}]),
+    );
+    let mut suite = story(&vocabulary, &json!([selects, titles]));
+    suite.retain_scenarios(|profile| profile.name == "selects");
+    let ran = run(&Fake::new(Script::default()), &[suite], None);
+    assert_eq!(ran.events("containerFailed"), Vec::<&Value>::new());
+    assert_eq!(ran.finished_statuses(), [("selects".to_owned(), "SUCCESSFUL".to_owned())]);
+
+    let bytes = story_document(&vocabulary, &json!([selects])).to_string().into_bytes();
+    let stale = suites_of(vec![(parse_suite_program(&bytes).unwrap(), bytes)]).unwrap().remove(0);
+    let ran = run(&Fake::new(Script::default()), &[stale], None);
+    let failed = ran.events("containerFailed");
+    assert_eq!(failed[0]["type"], "lane_document");
+    assert_eq!(
+        failed[0]["message"],
+        "the suite document 'rename-session' does not fit its vocabulary: the vocabulary states the assertion \
+         'rename-session-title', which no instruction runs"
+    );
+    assert_eq!(ran.events("testStarted"), Vec::<&Value>::new());
+}

@@ -2066,6 +2066,11 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   its reset, or without the bridge requests of a story fixture, fails it too.
   [@test] ../crates/avl-guest/src/lane/program/tests/recycle.rs (`a_suite_without_its_bridge_requests_fails_its_prologue`)
 
+- The vocabulary check reads the whole document of a suite. A selection can remove scenarios from a selected suite,
+  as a selector of one scenario does. Such a suite runs its other scenarios, although its vocabulary states the ids
+  of the removed ones.
+  [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_suite_that_lost_a_scenario_keeps_the_check_of_its_whole_document`)
+
 - The prologue of a suite clears the registry fault and resets the managed agents of the lane, in sorted order.
   [@test] ../crates/avl-guest/src/lane/program/tests/scenarios.rs (`a_green_scenario_runs_between_two_resets_and_writes_the_golden_transcript`)
 

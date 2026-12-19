@@ -253,6 +253,10 @@ pub(crate) struct IdeProcess {
 pub(crate) struct Suite {
     pub program: SuiteProgram,
     pub raw_profiles: Vec<Box<RawValue>>,
+    /// Every way in which the whole document does not fit its vocabulary, as [`SuiteProgram::refusals`] gives them
+    /// before a selection removes a scenario. The vocabulary states the ids of each scenario, so the check of a
+    /// program with fewer scenarios would refuse the ids that only a removed scenario runs.
+    pub refusals: Vec<String>,
 }
 
 impl Suite {
@@ -665,7 +669,7 @@ impl<'r, 's> Runner<'r, 's> {
     /// The suite at `position` of the suites of the shared IDE: its prologue, then each scenario.
     fn suite(&self, position: usize, suite: &Suite) {
         let program = &suite.program;
-        let reset = match self.prologue(program) {
+        let reset = match self.prologue(suite) {
             Ok(reset) => reset,
             Err(failure) => {
                 self.stream
@@ -738,7 +742,7 @@ impl<'r, 's> Runner<'r, 's> {
                 break;
             }
             let program = &suite.program;
-            let reset = match self.prologue(program) {
+            let reset = match self.prologue(suite) {
                 Ok(reset) => reset,
                 Err(failure) => {
                     self.stream.note(format!(
@@ -763,10 +767,11 @@ impl<'r, 's> Runner<'r, 's> {
 
     /// The prologue of a suite: the document, the declared CLIs, the managed-agent baseline, and the Agent Spawner of the
     /// Cloud emulator. It answers what the reset of each scenario sends.
-    fn prologue<'p>(&self, suite: &'p SuiteProgram) -> Result<ScenarioReset<'p>, Failure> {
+    fn prologue<'p>(&self, suite: &'p Suite) -> Result<ScenarioReset<'p>, Failure> {
         // The prologue changes the IDE, and the next suite sends another reset, so its first scenario resets before.
         self.clean_handover.set(false);
         document_fits(suite, self.document)?;
+        let suite = &suite.program;
         if self.document.lane != LIVE_LANE {
             refuse_live_host_ids(suite)?;
         }
@@ -1061,7 +1066,7 @@ impl<'r, 's> Runner<'r, 's> {
     fn bare_suite(&self, suite: &Suite) {
         let program = &suite.program;
         let Some(launch) = &program.launch else { return };
-        if let Err(failure) = document_fits(program, self.document) {
+        if let Err(failure) = document_fits(suite, self.document) {
             self.stream
                 .container_failed(&program.suite, &program.test_class_name, &class_label(program), failure.typed());
             return;
@@ -1994,10 +1999,11 @@ fn extension_of_media_type(media_type: &str) -> &'static str {
     }
 }
 
-/// Refuses a suite document that does not fit its vocabulary.
-fn document_fits(suite: &SuiteProgram, lane: &LaneDocument) -> Result<(), Failure> {
-    let mut refusals = suite.refusals();
-    refusals.extend(suite.lane_refusals(lane));
+/// Refuses a suite document that does not fit its vocabulary. The check is of the whole document, also when a
+/// selection removed a scenario of `suite`.
+fn document_fits(suite: &Suite, lane: &LaneDocument) -> Result<(), Failure> {
+    let mut refusals = suite.refusals.clone();
+    refusals.extend(suite.program.lane_refusals(lane));
     if refusals.is_empty() {
         return Ok(());
     }
@@ -2005,7 +2011,7 @@ fn document_fits(suite: &SuiteProgram, lane: &LaneDocument) -> Result<(), Failur
         kind::DOCUMENT,
         format!(
             "the suite document '{}' does not fit its vocabulary: {}",
-            suite.suite,
+            suite.program.suite,
             refusals.join("; ")
         ),
     ))
@@ -2170,7 +2176,12 @@ pub(crate) fn suites_of(documents: Vec<(SuiteProgram, Vec<u8>)>) -> Result<Vec<S
         .map(|(program, bytes)| {
             let raw_profiles =
                 avl_wire::program::raw_profiles(&bytes).map_err(|problem| format!("the suite document {} {problem}", program.suite))?;
-            Ok(Suite { program, raw_profiles })
+            let refusals = program.refusals();
+            Ok(Suite {
+                program,
+                raw_profiles,
+                refusals,
+            })
         })
         .collect()
 }
