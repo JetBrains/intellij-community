@@ -62,6 +62,13 @@
     "license": "Apache 2.0",
     "licenseUrl": "https://ant.apache.org/license.html"
   },
+  "Apache Axis | 1.4": {
+    "name": "Apache Axis",
+    "url": "https://axis.apache.org/axis/",
+    "version": "1.4",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://svn.apache.org/viewvc/axis/axis1/java/trunk/LICENSE?view=markup"
+  },
   "Apache Commons CLI | commons-cli": {
     "name": "Apache Commons CLI",
     "url": "https://commons.apache.org/proper/commons-cli/",
@@ -82,6 +89,20 @@
     "library": "commons-compress",
     "license": "Apache 2.0",
     "licenseUrl": "https://github.com/apache/commons-compress/blob/master/LICENSE.txt"
+  },
+  "Apache Commons Discovery | commons-discovery": {
+    "name": "Apache Commons Discovery",
+    "url": "https://commons.apache.org/dormant/commons-discovery/",
+    "library": "commons-discovery",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://commons.apache.org/dormant/commons-discovery/license.html"
+  },
+  "Apache Commons HTTPClient | 3.1 (with patch by JetBrains)": {
+    "name": "Apache Commons HTTPClient",
+    "url": "https://hc.apache.org/httpclient-3.x",
+    "version": "3.1 (with patch by JetBrains)",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://svn.apache.org/viewvc/httpcomponents/oac.hc3x/trunk/LICENSE.txt?view=markup"
   },
   "Apache Commons IO | commons-io": {
     "name": "Apache Commons IO",
@@ -131,6 +152,13 @@
     "library": "lucene-core",
     "license": "Apache 2.0",
     "licenseUrl": "https://github.com/apache/lucene/blob/main/LICENSE.txt"
+  },
+  "Apache Tuweni-Toml | tuweni-toml": {
+    "name": "Apache Tuweni-Toml",
+    "url": "https://github.com/apache/incubator-tuweni/tree/main/toml",
+    "library": "tuweni-toml",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/incubator-tuweni/blob/main/LICENSE"
   },
   "AsciiDoc support for Visual Studio Code | 3.2.4": {
     "name": "AsciiDoc support for Visual Studio Code",
@@ -993,6 +1021,13 @@
     "license": "Apache 2.0",
     "licenseUrl": "https://github.com/erlang-ls/vscode/blob/main/LICENSE.md"
   },
+  "Thrift | libthrift": {
+    "name": "Thrift",
+    "url": "https://thrift.apache.org/",
+    "library": "libthrift",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/thrift/blob/master/LICENSE"
+  },
   "Trang | custom revision": {
     "name": "Trang",
     "url": "https://relaxng.org/jclark/trang.html",
@@ -1076,6 +1111,13 @@
     "library": "sqlite-native",
     "license": "Apache 2.0",
     "licenseUrl": "https://github.com/xerial/sqlite-jdbc/blob/master/LICENSE"
+  },
+  "XmlRPC | xml-rpc": {
+    "name": "XmlRPC",
+    "url": "https://ws.apache.org/xmlrpc/xmlrpc2/",
+    "library": "xml-rpc",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://ws.apache.org/xmlrpc/xmlrpc2/license.html"
   },
   "aalto-xml | aalto-xml": {
     "name": "aalto-xml",
@@ -1364,6 +1406,13 @@
     "license": "Apache 2.0",
     "licenseUrl": "https://github.com/jspecify/jspecify/blob/main/LICENSE"
   },
+  "jsr305 | jsr305": {
+    "name": "jsr305",
+    "url": "https://github.com/amaembo/jsr-305",
+    "library": "jsr305",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/amaembo/jsr-305/blob/master/ri/LICENSE"
+  },
   "jsvg | jsvg": {
     "name": "jsvg",
     "url": "https://github.com/weisJ/jsvg",
@@ -1510,6 +1559,13 @@
     "library": "mvstore",
     "license": "EPL 1.0",
     "licenseUrl": "https://github.com/h2database/h2database/blob/master/LICENSE.txt"
+  },
+  "nest_asyncio | custom revision": {
+    "name": "nest_asyncio",
+    "url": "https://github.com/erdewit/nest_asyncio",
+    "version": "custom revision",
+    "license": "BSD 2-Clause",
+    "licenseUrl": "https://github.com/erdewit/nest_asyncio/blob/master/LICENSE"
   },
   "net.loomchild.segment | net.loomchild:segment:2.0.1": {
     "name": "net.loomchild.segment",

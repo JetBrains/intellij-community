@@ -20,6 +20,7 @@ DIST_PLAN_FILES = [
     "//plugins/maven/plugin:intellij.maven.plugin.dev-plan",
     "//plugins/pty4j/plugin:intellij.pty4j.plugin.dev-plan",
     "//plugins/terminal:intellij.terminal.dev-plan",
+    "//plugins/webp:intellij.webp.PyCharmCore-published.dev-plan",
     "//plugins/webp:intellij.webp.dev-plan",
     "//python/pluginCore:intellij.python.community.plugin.Idea-published.dev-plan",
     "//python/pluginCore:intellij.python.community.plugin.dev-plan",

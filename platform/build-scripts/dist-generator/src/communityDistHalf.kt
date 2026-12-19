@@ -38,6 +38,10 @@ object CommunityDistHalf : DistHalf {
       updatePlugins = DistUpdatePlugins.COMMUNITY_ALL,
       installerTargetPrefix = "idea_community",
     ),
+    "PyCharmCore" to SplitDistribution(
+      updatePlugins = DistUpdatePlugins.COMMUNITY_ALL,
+      installerTargetPrefix = "pycharm_community",
+    ),
   ).also { products ->
     checkSplitProductNamesAreCaseSafe(products.mapValues { it.value.caseSafeName })
   }

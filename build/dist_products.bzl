@@ -9,6 +9,7 @@ read it without analysis. `build/dist_products.bzl` of the ultimate checkout is 
 DIST_PRODUCTS = {
     "AndroidStudio": struct(platform_set = "android_studio_platform"),
     "Idea": struct(platform_set = "idea_community_platform"),
+    "PyCharmCore": struct(platform_set = "pycharm_core_platform"),
 }
 
 def dist_product(product):

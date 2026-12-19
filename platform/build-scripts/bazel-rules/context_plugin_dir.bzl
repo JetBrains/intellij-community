@@ -33,6 +33,7 @@ directory tree too, in destination order. The composer writes it from the compon
         "stamps": """The stamps file `File`: one `<main module>\t<version suffix>\t<range>` line per plugin, in module order.
 It holds the `DistPublishStampsInfo` of each plugin, and a component without one gives empty fields. It is the sibling
 `<name>.context-plugin-stamps.txt` of the manifest.""",
+        "component_labels": "List of Label: the labels of the plugin components placed in this pool.",
     },
 )
 
@@ -204,6 +205,7 @@ def _context_plugin_dir_impl(ctx):
             executables = sorted(executables),
             executable_list = executable_list,
             stamps = stamps,
+            component_labels = [plugin.label for plugin in views],
         ),
         OutputGroupInfo(
             context_plugin_manifest = depset([manifest]),

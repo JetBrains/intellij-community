@@ -4,13 +4,13 @@ package com.intellij.platform.buildScripts.distGenerator
 import com.intellij.platform.buildScripts.pluginModelTool.DerivedPlugin
 import com.intellij.platform.buildScripts.pluginModelTool.ProductDerivation
 import com.intellij.platform.buildScripts.pluginModelTool.derivePluginPopulation
+import com.intellij.platform.buildScripts.pluginModelTool.isCommunityModule
 import com.intellij.platform.distributionContent.DistPlatformJars
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
-import org.jetbrains.jps.util.JpsPathUtil
 import java.nio.file.Path
 import java.util.TreeSet
 
@@ -129,10 +129,7 @@ internal fun derivePluginPackings(
       platformJars = platformRows,
       bundledPluginModulesResolver = derivation.bundledPluginModulesResolver,
       isCommunityModule = { moduleName ->
-        val module = outputProvider.findModule(moduleName)
-        module != null && module.contentRootsList.urls.all { url ->
-          Path.of(JpsPathUtil.urlToPath(url)).toAbsolutePath().normalize().startsWith(communityRoot)
-        }
+        outputProvider.findModule(moduleName)?.let { isCommunityModule(it, communityRoot) } == true
       },
     ),
   )

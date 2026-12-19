@@ -103,7 +103,7 @@ class PyCharmCommunityProperties(private val communityHome: Path) : PyCharmPrope
       }
     }
     return referenceCards + licenses + listOf(
-      SharedDistFile(label = "//python/build:pycharm_openapi_sources", relativePath = "lib/src/pycharm-openapi-src.zip") { target, context ->
+      SharedDistFile(label = "@community//python/build:pycharm_openapi_sources", relativePath = "lib/src/pycharm-openapi-src.zip") { target, context ->
         zipSourcesOfModules(
           modules = listOf("intellij.python.community", "intellij.python.psi"),
           targetFile = target,

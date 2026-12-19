@@ -3,6 +3,7 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
+load("//build:module_sources_jar.bzl", "module_sources_jar")
 
 # The files of the home of a split distribution that the product files action renders or copies: the icons and the
 # templates (`dist_product_files`). The plan generator names each file.
@@ -49,6 +50,21 @@ filegroup(
 # as an extra project file.
 exports_files(
     ["plugin-list.txt"],
+    visibility = ["//visibility:public"],
+)
+
+# `lib/src/pycharm-openapi-src.zip`: the source files of the two open API modules.
+module_sources_jar(
+    name = "pycharm_openapi_sources",
+    srcs = [
+        "//python/openapi:module_sources",
+        "//python/python-psi-api:module_sources",
+    ],
+    out = "pycharm-openapi-src.zip",
+    source_roots = [
+        "src",
+        "gen",
+    ],
     visibility = ["//visibility:public"],
 )
 

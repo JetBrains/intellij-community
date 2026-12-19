@@ -74,6 +74,27 @@ dist_complex_plugin(
         "@libwebp_natives//:files": "layout-source:platform-resource-generator:0:0",
     },
 )
+
+dist_complex_plugin(
+    artifact_inputs = {
+        "//plugins/webp:webp.jar": "intellij.webp",
+    },
+    chain_class = "PyCharmCore-published",
+    descriptor = "//build/dist-descriptors/intellij.webp/PyCharmCore:intellij.webp_dev_descriptor",
+    libraries = {
+        "//plugins/webp/lib:webp-libwebp": "//plugins/webp/lib:webp-libwebp",
+    },
+    main_module = "intellij.webp",
+    plan_class = "PyCharmCore-published",
+    remainder_files = {
+        "lib/webp.jar": ["intellij.webp"],
+        "lib/libwebp.jar": [],
+    },
+    remainder_trees = ["lib/libwebp"],
+    resource_inputs = {
+        "@libwebp_natives//:files": "layout-source:resource-generator:0:0",
+    },
+)
 ### auto-generated section `dev intellij.webp` end
 
 # The path of the native file of each platform in the libwebp archive, and its directory in the plugin.

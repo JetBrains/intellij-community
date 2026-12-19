@@ -25,6 +25,15 @@
         "intellij.platform.buildScripts.licenses"
       ],
       "class": "org.jetbrains.intellij.build.mps.MPSProperties"
+    },
+    "PyCharmCore": {
+      "modules": [
+        "intellij.pycharm.community.build",
+        "intellij.idea.community.build",
+        "intellij.idea.community.build.dependencies",
+        "intellij.platform.buildScripts"
+      ],
+      "class": "org.jetbrains.intellij.build.pycharm.PyCharmCommunityProperties"
     }
   }
 }

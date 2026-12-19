@@ -1,6 +1,26 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
+
+### auto-generated section `dev intellij.pycharm.community.customization.shared` start
+dist_plugin(
+    content_modules = {
+        "intellij.pycharm.community.ide.impl": "//python/ide/impl",
+        "intellij.pycharm.community.customization.frontend": "//python/ide/customization.frontend",
+        "intellij.pycharm.community.ide.implTraining": "//python/ide/implTraining/intellij.pycharm.community.ide.implTraining:pycharm-community-ide-implTraining",
+        "intellij.platform.whatsNew": "//platform/whatsNew",
+        "intellij.platform.ide.nonModalWelcomeScreen": "//platform/non-modal-welcome-screen",
+        "intellij.platform.ide.nonModalWelcomeScreen.backend": "//platform/non-modal-welcome-screen/backend",
+        "intellij.platform.ide.nonModalWelcomeScreen.frontend": "//platform/non-modal-welcome-screen/frontend",
+        "intellij.pycharm.community.newUiOnboarding": "//python/ide/newUiOnboarding",
+        "intellij.pycharm.community.customization.scratch": "//python/ide/customization.scratch",
+        "intellij.pycharm.community.customization.backend": "//python/ide/customization.backend",
+    },
+    main_module = "intellij.pycharm.community.customization.shared",
+    module_labels = {"intellij.pycharm.community.customization.shared": "//python/ide/customization.shared"},
+)
+### auto-generated section `dev intellij.pycharm.community.customization.shared` end
 
 ### auto-generated section `build intellij.pycharm.community.customization.shared` start
 jvm_library(

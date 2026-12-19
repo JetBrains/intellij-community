@@ -24,6 +24,12 @@ load(
 _PLANNED_PRODUCTS = [
     "Idea",
     "AndroidStudio",
+    "PyCharmCore",
+]
+
+_INSTALLER_PRODUCTS = [
+    "Idea",
+    "PyCharmCore",
 ]
 
 _COMPONENT_NAMES = [
@@ -44,14 +50,21 @@ _ANDROID_STUDIO_COMPONENTS = [
     "//build:android_studio_platform_assets",
 ]
 
+_PYCHARM_CORE_COMPONENTS = [
+    "//build:pycharm_core_platform_resources",
+    "//build:pycharm_core_platform_platform_packed_content_modules",
+    "//build:pycharm_core_platform_assets",
+]
+
 def _check_plan_test_impl(ctx):
     env = unittest.begin(ctx)
     for product in _PLANNED_PRODUCTS:
         asserts.equals(env, None, dev_run_configuration_check_plan("x", product), product + " has a generated plan")
-        asserts.false(
+        asserts.equals(
             env,
+            product in _INSTALLER_PRODUCTS,
             getattr(DIST_PLANS[product], "runtime_module_repository", False),
-            "%s has no runtime module repository, so the community half declares no project model tree" % product,
+            "%s runtime module repository flag matches its installer plan" % product,
         )
     return unittest.end(env)
 
@@ -99,6 +112,15 @@ def _android_studio_platform_components_test_impl(ctx):
     return unittest.end(env)
 
 android_studio_platform_components_test = unittest.make(_android_studio_platform_components_test_impl)
+
+def _pycharm_core_platform_components_test_impl(ctx):
+    env = unittest.begin(ctx)
+    platform = dist_platform_components("PyCharmCore")
+    asserts.equals(env, _PYCHARM_CORE_COMPONENTS, platform.components)
+    asserts.equals(env, _COMPONENT_NAMES, platform.component_names)
+    return unittest.end(env)
+
+pycharm_core_platform_components_test = unittest.make(_pycharm_core_platform_components_test_impl)
 
 def _product_info_destination_test_impl(ctx):
     env = unittest.begin(ctx)
@@ -157,6 +179,7 @@ def dev_run_configuration_test_suite(name):
         distribution_name_test,
         idea_platform_components_test,
         android_studio_platform_components_test,
+        pycharm_core_platform_components_test,
         product_info_destination_test,
         build_txt_destination_test,
         vm_options_file_name_test,

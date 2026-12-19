@@ -264,4 +264,51 @@ DIST_COMPONENT_INPUTS = {
             plugin_classpath_prefix = "//build/dist-product-descriptors:idea_community_product_descriptor.plugin-classpath-prefix",
         ),
     },
+    "PyCharmCore": {
+        "platform_lib": struct(
+            module_sets = [
+                "intellij.moduleSets.compose.runtime",
+                "intellij.moduleSets.ide.common",
+                "intellij.moduleSets.platform.resources.defaults",
+            ],
+            packed_content_module_jars = [
+                "//libraries/sqlite:sqlite_content_module_jar",
+                "//platform/new-ui-onboarding:new-ui-onboarding_content_module_jar",
+                "//platform/remote-servers/impl:impl_content_module_jar",
+                "//plugins/ide-startup/importSettings:importSettings_content_module_jar",
+                "//python/ide-common/ide-customization:pycharm-community-ide-customization_content_module_jar",
+            ],
+            module_system_loaded = [
+                "//libraries/sqlite:sqlite_content_module_jar",
+                "//platform/new-ui-onboarding:new-ui-onboarding_content_module_jar",
+                "//platform/remote-servers/impl:impl_content_module_jar",
+                "//plugins/ide-startup/importSettings:importSettings_content_module_jar",
+            ],
+            residual_jars = {
+                "external-system-rt.jar": _RESIDUAL_JAR_external_system_rt,
+                "externalProcess-rt.jar": _RESIDUAL_JAR_externalProcess_rt,
+                "forms_rt.jar": _RESIDUAL_JAR_forms_rt,
+                "intellij.platform.starter.jar": _RESIDUAL_JAR_intellij_platform_starter,
+                "intellij.pycharm.community.jar": struct(
+                    modules = [
+                        "//python:pycharm-community",
+                    ],
+                    patches = {
+                        "//build/dist-product-descriptors:PyCharmCore_application_info": "idea/PyCharmCoreApplicationInfo.xml",
+                        "//build/dist-product-descriptors:PyCharmCore_product_descriptor": "META-INF/PyCharmCorePlugin.xml",
+                    },
+                    patched_module = "intellij.pycharm.community",
+                ),
+                "jetbrains.intellij.deps.java.atk.wrapper.linux.jar": _RESIDUAL_JAR_jetbrains_intellij_deps_java_atk_wrapper_linux,
+                "jps-model.jar": _RESIDUAL_JAR_jps_model,
+                "nio-fs.jar": _RESIDUAL_JAR_nio_fs,
+                "platform-loader.jar": _RESIDUAL_JAR_platform_loader,
+                "trove.jar": _RESIDUAL_JAR_trove,
+                "util-8.jar": _RESIDUAL_JAR_util_8,
+                "util.jar": _RESIDUAL_JAR_util,
+                "util_rt.jar": _RESIDUAL_JAR_util_rt,
+            },
+            plugin_classpath_prefix = "//build/dist-product-descriptors:PyCharmCore_product_descriptor.plugin-classpath-prefix",
+        ),
+    },
 }

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.buildScripts.distGenerator
 
+import com.intellij.platform.buildScripts.pluginModelTool.isCommunityModule
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import org.assertj.core.api.Assertions.assertThat
@@ -12,6 +13,7 @@ import org.jetbrains.intellij.build.impl.BazelTargetsInfo
 import org.jetbrains.jps.model.JpsElementFactory
 import org.jetbrains.jps.model.java.JpsJavaLibraryType
 import org.jetbrains.jps.model.java.JpsJavaModuleType
+import org.jetbrains.jps.util.JpsPathUtil
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -66,7 +68,30 @@ class DistHalfTest {
       entry("published", listOf("intellij.published")),
     )
     assertThat(CommunityDistHalf.splitDistributions.getValue("Idea").updatePlugins).isEqualTo(DistUpdatePlugins.COMMUNITY_ALL)
+    assertThat(CommunityDistHalf.splitDistributions.getValue("PyCharmCore").updatePlugins).isEqualTo(DistUpdatePlugins.COMMUNITY_ALL)
     assertThat(CommunityDistHalf.splitDistributions.getValue("AndroidStudio").updatePlugins).isEqualTo(DistUpdatePlugins.NONE)
+  }
+
+  @Test
+  fun `isCommunityModule rejects modules without content roots and checks every content root`() {
+    val communityRoot = dir.resolve("community")
+    val project = JpsElementFactory.getInstance().createModel().project
+
+    val noRoots = project.addModule("intellij.ultimate.empty", JpsJavaModuleType.INSTANCE)
+    assertThat(isCommunityModule(noRoots, communityRoot)).isFalse()
+
+    val communityOnly = project.addModule("intellij.community.one", JpsJavaModuleType.INSTANCE)
+    communityOnly.contentRootsList.addUrl(JpsPathUtil.pathToUrl(communityRoot.resolve("platform/core").toString()))
+    assertThat(isCommunityModule(communityOnly, communityRoot)).isTrue()
+
+    val ultimateOnly = project.addModule("intellij.ultimate.one", JpsJavaModuleType.INSTANCE)
+    ultimateOnly.contentRootsList.addUrl(JpsPathUtil.pathToUrl(dir.resolve("plugins/ultimate").toString()))
+    assertThat(isCommunityModule(ultimateOnly, communityRoot)).isFalse()
+
+    val mixedRoots = project.addModule("intellij.mixed", JpsJavaModuleType.INSTANCE)
+    mixedRoots.contentRootsList.addUrl(JpsPathUtil.pathToUrl(communityRoot.resolve("platform/core").toString()))
+    mixedRoots.contentRootsList.addUrl(JpsPathUtil.pathToUrl(dir.resolve("plugins/ultimate").toString()))
+    assertThat(isCommunityModule(mixedRoots, communityRoot)).isFalse()
   }
 
   @Test

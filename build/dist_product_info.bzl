@@ -26,4 +26,5 @@ _STAMPS_AndroidStudio = struct(
 DIST_PRODUCT_INFO = {
     "AndroidStudio": _STAMPS_AndroidStudio,
     "Idea": _STAMPS_AndroidStudio,
+    "PyCharmCore": _STAMPS_AndroidStudio,
 }
