@@ -571,7 +571,7 @@ public abstract class PyTypeRenderer extends PyTypeVisitorExt<@NotNull HtmlChunk
     return PyTypeLayout.concat(
       qualifiedNameLink(isRenderingFqn() ? PyTypingTypeProvider.LITERAL : "Literal", PyTypingTypeProvider.LITERAL), //NON-NLS
       PyTypeLayout.bracketed(styled("[", PyHighlighter.PY_BRACKETS),
-                             ContainerUtil.map(ContainerUtil.map(literals, PyLiteralType::getExpressionText), HtmlChunk::raw),
+                             ContainerUtil.map(literals, literal -> escaped(literal.getExpressionText())),
                              commaSeparator(),
                              styled(",", PyHighlighter.PY_COMMA),
                              styled("]", PyHighlighter.PY_BRACKETS),
@@ -966,7 +966,7 @@ public abstract class PyTypeRenderer extends PyTypeVisitorExt<@NotNull HtmlChunk
     }
     else {
       @NlsSafe String text = literalType.getExpressionText();
-      result.appendRaw(bare ? firstLine(text) : text); // append raw since the literal can include quotes: Literal["foo"]
+      result.append(escaped(bare ? firstLine(text) : text));
     }
     if (!bare) {
       result.append("]");

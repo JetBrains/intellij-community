@@ -86,7 +86,7 @@ public final class PyTypeCachingTest {
     // Here can be any action using TypeEvalContext with myAllowStubToAST==true
     PyTargetExpression argument = ReadAction.computeBlocking(() -> myFixture.findElementByText("x", PyTargetExpression.class));
     String argumentQuickDoc = ReadAction.computeBlocking(() -> new PythonDocumentationProvider().generateDoc(argument, argument));
-    assertTrue(argumentQuickDoc.contains("<span style=\"color:#000000;\">Literal[\"foo\"]</span>"));
+    assertTrue(argumentQuickDoc.contains("<span style=\"color:#000000;\">Literal[&quot;foo&quot;]</span>"));
 
     myFixture.enableInspections(PyTypeCheckerInspection.class);
     myFixture.checkHighlighting();
@@ -103,7 +103,7 @@ public final class PyTypeCachingTest {
 
     PyTargetExpression argument = ReadAction.computeBlocking(() -> myFixture.findElementByText("x", PyTargetExpression.class));
     String argumentQuickDoc = ReadAction.computeBlocking(() -> new PythonDocumentationProvider().generateDoc(argument, argument));
-    assertTrue(argumentQuickDoc.contains("</span><span style=\"color:#000000;\">Literal[\"foo\"]</span>"));
+    assertTrue(argumentQuickDoc.contains("</span><span style=\"color:#000000;\">Literal[&quot;foo&quot;]</span>"));
   }
 
   @Test

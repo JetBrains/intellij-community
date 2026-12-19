@@ -372,7 +372,7 @@ public class PythonDocumentationProvider implements DocumentationProvider {
 
     result.append(styledSpan(")", PyHighlighter.PY_PARENTHS));
 
-    if (!forTooltip && StringUtil.stripHtml(result.substring(result.lastIndexOf("\n") + 1), false).length() > RETURN_TYPE_WRAPPING_THRESHOLD) {
+    if (!forTooltip && PyTypeLayout.lastLineWidth(result.toString()) > RETURN_TYPE_WRAPPING_THRESHOLD) {
       result.append("\n ");
     }
     final PyType returnType = context.getReturnType(function);
