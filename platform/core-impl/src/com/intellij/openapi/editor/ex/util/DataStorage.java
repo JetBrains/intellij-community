@@ -16,7 +16,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * A class implements one full set. The defaults of each set call the other set through the legacy view.
  * A class that implements neither method of a pair (for example, neither {@code setData} nor {@code setTokenData})
- * recurses until {@link StackOverflowError}.
+ * recurses until {@link StackOverflowError}. {@link SegmentArrayWithData} logs one error for such a class.
  * <p>
  * The legacy view is the {@code int} form of a {@code long} datum. The default {@link #toLegacyData} returns the datum
  * when it fits an {@code int}. Otherwise it returns the low 16 bits of the state in bits 31..16 and the low 16 bits of the

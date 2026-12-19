@@ -1,10 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.editor.ex.util;
 
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.util.ArrayUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Expands {@link SegmentArray} contract by providing ability to attach additional data to target segment,
@@ -18,6 +22,57 @@ import org.jetbrains.annotations.NotNull;
  * Not thread-safe.
  */
 public class SegmentArrayWithData extends SegmentArray {
+  private static final Logger LOG = Logger.getInstance(SegmentArrayWithData.class);
+
+  /**
+   * Logs one error for a class of storage that implements neither method of a codec pair of {@link DataStorage}.
+   * The defaults of such a pair call each other, so the first call of the pair ends with {@link StackOverflowError}.
+   * The value tells whether the class implements each pair.
+   */
+  private static final ClassValue<Boolean> IMPLEMENTS_CODEC = new ClassValue<Boolean>() {
+    @Override
+    protected Boolean computeValue(Class<?> type) {
+      List<String> missingPairs = new ArrayList<>();
+      addIfMissing(missingPairs, type, "setData", new Class<?>[]{int.class, int.class},
+                   "setTokenData", new Class<?>[]{int.class, long.class});
+      addIfMissing(missingPairs, type, "getData", new Class<?>[]{int.class}, "getTokenData", new Class<?>[]{int.class});
+      addIfMissing(missingPairs, type, "packData", new Class<?>[]{IElementType.class, int.class, boolean.class},
+                   "packTokenData", new Class<?>[]{IElementType.class, int.class, boolean.class});
+      addIfMissing(missingPairs, type, "unpackStateFromData", new Class<?>[]{int.class}, "unpackState", new Class<?>[]{long.class});
+      addIfMissing(missingPairs, type, "unpackTokenFromData", new Class<?>[]{int.class}, "unpackToken", new Class<?>[]{long.class});
+      if (missingPairs.isEmpty()) {
+        return true;
+      }
+      LOG.error(type.getName() + " implements neither method of the DataStorage pairs " +
+                String.join(", ", missingPairs) + ". " +
+                "The defaults of each pair call each other, so a call ends with StackOverflowError. Implement the long method of each pair.");
+      return false;
+    }
+  };
+
+  /**
+   * Adds the pair of {@code intName} and {@code longName} to {@code missingPairs} when {@code type} implements neither method.
+   */
+  private static void addIfMissing(@NotNull List<String> missingPairs,
+                                   @NotNull Class<?> type,
+                                   @NotNull String intName,
+                                   Class<?> @NotNull [] intParameters,
+                                   @NotNull String longName,
+                                   Class<?> @NotNull [] longParameters) {
+    if (isDefaultOfDataStorage(type, intName, intParameters) && isDefaultOfDataStorage(type, longName, longParameters)) {
+      missingPairs.add(intName + "/" + longName);
+    }
+  }
+
+  private static boolean isDefaultOfDataStorage(@NotNull Class<?> type, @NotNull String name, Class<?> @NotNull ... parameterTypes) {
+    try {
+      return type.getMethod(name, parameterTypes).getDeclaringClass() == DataStorage.class;
+    }
+    catch (NoSuchMethodException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
   /**
    * Tells whether a class keeps the {@link #unpackTokenFromData} of {@code SegmentArrayWithData}, which asks the storage.
    */
@@ -53,6 +108,7 @@ public class SegmentArrayWithData extends SegmentArray {
   private DataStorage myStorage;
 
   public SegmentArrayWithData(@NotNull DataStorage storage) {
+    IMPLEMENTS_CODEC.get(storage.getClass());
     myStorage = storage;
   }
 
