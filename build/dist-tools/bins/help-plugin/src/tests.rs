@@ -66,7 +66,7 @@ fn cli_writes_help_plugin_zip() {
 
     let mut archive = ZipArchive::new(File::open(&out).unwrap()).unwrap();
     let names: Vec<String> = (0..archive.len())
-        .map(|index| archive.by_index(index).unwrap().name().to_owned())
+        .map(|index| archive.by_index(index).unwrap().name().unwrap().into_owned())
         .collect();
     assert!(names.iter().any(|name| name == "GoLandHelp/lib/goland-help.jar"), "{names:?}");
     assert!(

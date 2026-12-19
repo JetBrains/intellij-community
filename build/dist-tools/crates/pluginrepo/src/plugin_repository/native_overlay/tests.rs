@@ -36,7 +36,7 @@ fn jar_entry(jar: &[u8], name: &str) -> (Vec<u8>, zip::CompressionMethod) {
 
 fn jar_names(jar: &[u8]) -> Vec<String> {
     let archive = zip::ZipArchive::new(Cursor::new(jar)).unwrap();
-    archive.file_names().map(str::to_owned).collect()
+    archive.file_names().map(|name| name.unwrap().into_owned()).collect()
 }
 
 /// A signed loose file keeps the mode of the pool. A jar with a signed entry keeps its other entries, their order and

@@ -67,17 +67,17 @@ fn writer_emits_normalised_headers() {
     let mut archive = open_packed(&data);
     for i in 0..archive.len() {
         let file = archive.by_index(i).unwrap();
-        assert_eq!(file.compression(), CompressionMethod::Stored, "{} is not STORED", file.name());
+        let name = file.name().unwrap();
+        assert_eq!(file.compression(), CompressionMethod::Stored, "{name} is not STORED");
         assert!(
-            file.extra_data().is_none_or(<[u8]>::is_empty),
-            "{} holds an extra field",
-            file.name()
+            file.extra_data().as_deref().is_none_or(<[u8]>::is_empty),
+            "{name} holds an extra field",
         );
         let metadata = file.get_metadata();
         // No unix mode gets into the archive.
-        assert_eq!(metadata.external_attributes, 0, "{} holds external attributes", file.name());
-        assert_eq!(metadata.flags, 0, "{} holds flags", file.name());
-        assert_eq!(file.version_made_by(), (0, 0), "{} states a version", file.name());
+        assert_eq!(metadata.external_attributes, 0, "{name} holds external attributes");
+        assert_eq!(metadata.flags.as_u16(), 0, "{name} holds flags");
+        assert_eq!(file.version_made_by(), (0, 0), "{name} states a version");
     }
 }
 

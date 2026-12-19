@@ -43,7 +43,7 @@ fn write_module_jar(dir: &Path, name: &str, entries: &[(&str, &[u8])]) -> PathBu
 fn entry_names(jar: &Path) -> Vec<String> {
     let archive = ZipArchive::new(File::open(jar).expect("the packed jar")).expect("a jar that the zip crate reads");
     (0..archive.len())
-        .map(|index| archive.name_for_index(index).expect("a name").to_owned())
+        .map(|index| archive.name_for_index(index).expect("a name").expect("a UTF-8 name").into_owned())
         .collect()
 }
 

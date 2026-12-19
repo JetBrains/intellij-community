@@ -262,7 +262,10 @@ impl Checker<'_> {
             if entry.is_dir() {
                 continue;
             }
-            let name = entry.name().to_owned();
+            let name = entry
+                .name()
+                .with_context(|| format!("cannot read the entry {index} name of {archive_path}"))?
+                .into_owned();
             let path = format!("{archive_path}!/{name}");
             if is_archive(&name) {
                 let mut bytes = Vec::with_capacity(usize::try_from(entry.size()).unwrap_or(0));

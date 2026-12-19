@@ -90,14 +90,19 @@ fn read_jar(path: &Path, classes: &mut Vec<ClassFile>) -> Result<()> {
     let mut bytes = Vec::new();
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index)?;
-        if entry.is_dir() || !is_class_entry(entry.name()) {
+        if entry.is_dir() {
             continue;
         }
+        let name = entry.name()?;
+        if !is_class_entry(&name) {
+            continue;
+        }
+        let name = name.into_owned();
         bytes.clear();
         entry
             .read_to_end(&mut bytes)
-            .with_context(|| format!("cannot read the entry {}", entry.name()))?;
-        classes.push(ClassFile::read(&bytes).with_context(|| format!("cannot read the class file {}", entry.name()))?);
+            .with_context(|| format!("cannot read the entry {name}"))?;
+        classes.push(ClassFile::read(&bytes).with_context(|| format!("cannot read the class file {name}"))?);
     }
     Ok(())
 }

@@ -445,7 +445,8 @@ pub(crate) fn resolve_directory_tree(destination: &str, tree_root: &Path) -> Res
     for item in walkdir::WalkDir::new(&root).sort_by_file_name() {
         let item = item.map_err(|error| paths::walk_error(&error))?;
         let mut source = item.path().to_path_buf();
-        let mut metadata = item.metadata().map_err(|error| paths::walk_error(&error))?;
+        let walk_metadata = item.metadata().map_err(|error| paths::walk_error(&error))?;
+        let mut transport_metadata = None;
         let relative = source.strip_prefix(&root).expect("a walk entry is below the walked root");
         let name = match distpath::slash_path(relative) {
             Some(name) if name.is_empty() => ".".to_owned(),
@@ -456,7 +457,7 @@ pub(crate) fn resolve_directory_tree(destination: &str, tree_root: &Path) -> Res
             None => bail!("unsupported tree entry name: {}", source.display()),
         };
         let action;
-        let file_type = metadata.file_type();
+        let file_type = walk_metadata.file_type();
         if file_type.is_dir() {
             action = Action::Directory;
         } else if file_type.is_file() {
@@ -467,7 +468,7 @@ pub(crate) fn resolve_directory_tree(destination: &str, tree_root: &Path) -> Res
                 let (file, file_metadata, root) = resolve_transport_file(&target, &name, backing_root.as_deref())?;
                 backing_root = Some(root);
                 source = file;
-                metadata = file_metadata;
+                transport_metadata = Some(file_metadata);
                 action = Action::Copy(source.clone());
             } else {
                 if target.contains(['\r', '\n']) {
@@ -479,10 +480,15 @@ pub(crate) fn resolve_directory_tree(destination: &str, tree_root: &Path) -> Res
         } else {
             bail!("unsupported tree entry: {}", source.display());
         }
-        if !matches!(action, Action::Symlink(_))
-            && !identities.insert(paths::entry_id(&source, &metadata).with_context(|| source.display().to_string())?)
-        {
-            bail!("aliased tree entry: {}", source.display());
+        if !matches!(action, Action::Symlink(_)) {
+            let id = match &transport_metadata {
+                Some(metadata) => paths::entry_id(&source, metadata),
+                None => paths::walk_entry_id(&source, &walk_metadata),
+            }
+            .with_context(|| source.display().to_string())?;
+            if !identities.insert(id) {
+                bail!("aliased tree entry: {}", source.display());
+            }
         }
         let mut prefix = name.clone();
         while prefix != "." {

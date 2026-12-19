@@ -20,6 +20,7 @@ equivalent
 filemeta
 filetime
 flate2
+foldhash
 fscopy
 hashbrown
 homearchive

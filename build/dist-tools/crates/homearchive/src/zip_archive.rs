@@ -210,13 +210,13 @@ pub fn write_directory_zip(options: &DirectoryZipOptions<'_>) -> Result<usize> {
 }
 
 #[cfg(unix)]
-fn directory_file_mode(meta: &fs::Metadata) -> u32 {
-    use std::os::unix::fs::PermissionsExt as _;
+fn directory_file_mode(meta: &walkdir::Metadata) -> u32 {
+    use walkdir::os::unix::PermissionsExt as _;
     if meta.permissions().mode() & 0o111 != 0 { 0o755 } else { 0o644 }
 }
 
 #[cfg(not(unix))]
-const fn directory_file_mode(_meta: &fs::Metadata) -> u32 {
+const fn directory_file_mode(_meta: &walkdir::Metadata) -> u32 {
     0o644
 }
 

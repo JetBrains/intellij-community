@@ -76,7 +76,6 @@ memchr
 miniz_oxide
 mio
 monostate
-nix
 once_cell
 parking_lot
 parking_lot_core
@@ -85,6 +84,7 @@ pin_project_lite
 portable_atomic
 portable_atomic_util
 quick_xml
+rand_core
 refusal
 regex
 regex_automata

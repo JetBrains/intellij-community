@@ -321,14 +321,14 @@ fn copy_extra_plugin(path: &str, zip: &Path, index_paths: &BTreeSet<String>, req
 fn zip_plugin_descriptor(zip: &Path) -> Result<String> {
     let file = fs::File::open(zip).with_context(|| format!("cannot open {}", zip.display()))?;
     let mut archive = zip::ZipArchive::new(file).with_context(|| format!("{} is not a zip", zip.display()))?;
-    let mut jars: Vec<String> = archive
-        .file_names()
-        .filter(|name| {
-            let parts: Vec<&str> = name.split('/').collect();
-            parts.len() == 3 && parts[1] == "lib" && parts[2].ends_with(".jar")
-        })
-        .map(str::to_owned)
-        .collect();
+    let mut jars: Vec<String> = Vec::new();
+    for name in archive.file_names() {
+        let name = name.with_context(|| format!("cannot read an entry name of {}", zip.display()))?;
+        let parts: Vec<&str> = name.split('/').collect();
+        if parts.len() == 3 && parts[1] == "lib" && parts[2].ends_with(".jar") {
+            jars.push(name.into_owned());
+        }
+    }
     jars.sort();
     let mut found = Vec::new();
     for name in jars {

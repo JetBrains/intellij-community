@@ -2,6 +2,7 @@ anyhow
 appinfo
 cli
 equivalent
+foldhash
 fscopy
 hashbrown
 indexmap

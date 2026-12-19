@@ -59,12 +59,28 @@ pub(crate) fn file_id(path: &Path) -> io::Result<FileId> {
     }
 }
 
-/// Returns the [`FileId`] of an entry that a walk or an `lstat` found. On Unix it takes the numbers of the metadata.
+/// Returns the [`FileId`] of an entry that an `lstat` found. On Unix it takes the numbers of the metadata.
 #[cfg_attr(unix, expect(clippy::unnecessary_wraps, reason = "the Windows path can fail"))]
 pub(crate) fn entry_id(path: &Path, metadata: &fs::Metadata) -> io::Result<FileId> {
     #[cfg(unix)]
     {
-        use std::os::unix::fs::MetadataExt;
+        use std::os::unix::fs::MetadataExt as _;
+        let _ = path;
+        Ok(FileId((metadata.dev(), metadata.ino())))
+    }
+    #[cfg(windows)]
+    {
+        let _ = metadata;
+        file_id(path)
+    }
+}
+
+/// Returns the [`FileId`] of an entry that a walk found. On Unix it takes the numbers of the metadata.
+#[cfg_attr(unix, expect(clippy::unnecessary_wraps, reason = "the Windows path can fail"))]
+pub(crate) fn walk_entry_id(path: &Path, metadata: &walkdir::Metadata) -> io::Result<FileId> {
+    #[cfg(unix)]
+    {
+        use walkdir::os::unix::MetadataExt as _;
         let _ = path;
         Ok(FileId((metadata.dev(), metadata.ino())))
     }

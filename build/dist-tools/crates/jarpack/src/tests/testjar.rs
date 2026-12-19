@@ -202,7 +202,7 @@ pub(crate) fn open_packed(data: &[u8]) -> ZipArchive<Cursor<&[u8]>> {
 pub(crate) fn entry_names(data: &[u8]) -> Vec<String> {
     let archive = open_packed(data);
     (0..archive.len())
-        .map(|i| archive.name_for_index(i).expect("a name").to_string())
+        .map(|i| archive.name_for_index(i).expect("a name").expect("a UTF-8 name").into_owned())
         .collect()
 }
 

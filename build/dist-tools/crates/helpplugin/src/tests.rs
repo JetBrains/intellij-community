@@ -78,7 +78,9 @@ fn write_help_plugin_excludes_indexer_and_packs_assets_and_libs() {
     .unwrap();
 
     let mut archive = zip::ZipArchive::new(File::open(&out).unwrap()).unwrap();
-    let names: Vec<String> = (0..archive.len()).map(|i| archive.by_index(i).unwrap().name().to_owned()).collect();
+    let names: Vec<String> = (0..archive.len())
+        .map(|i| archive.by_index(i).unwrap().name().unwrap().into_owned())
+        .collect();
     assert_eq!(
         names,
         vec![
@@ -133,7 +135,7 @@ fn write_help_plugin_excludes_indexer_and_packs_assets_and_libs() {
         .map(|i| {
             let entry = assets_archive.by_index(i).unwrap();
             assert_eq!(entry.compression(), zip::CompressionMethod::Deflated);
-            entry.name().to_owned()
+            entry.name().unwrap().into_owned()
         })
         .collect();
     assert_eq!(

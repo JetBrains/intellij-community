@@ -81,7 +81,6 @@ mime_guess
 miniz_oxide
 mio
 monostate
-nix
 notify
 notify_types
 once_cell
@@ -92,6 +91,7 @@ pin_project_lite
 portable_atomic
 portable_atomic_util
 quick_xml
+rand_core
 refusal
 regex
 regex_automata

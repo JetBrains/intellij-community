@@ -8,6 +8,7 @@ cli
 codesign
 component
 const_oid
+constant_time_eq
 cpufeatures
 crc32fast
 crossbeam_deque
@@ -21,7 +22,9 @@ equivalent
 filemeta
 filetime
 flate2
+foldhash
 fscopy
+getrandom
 hashbrown
 helpplugin
 homearchive
@@ -56,5 +59,6 @@ typenum
 walkdir
 xxh3
 xxhash_rust
+zeroize
 zip
 zmij

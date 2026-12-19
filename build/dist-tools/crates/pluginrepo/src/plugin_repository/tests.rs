@@ -189,7 +189,7 @@ fn the_zip_of_a_pool_has_the_modes_of_the_executable_list() {
     let mut modes = Vec::new();
     for index in 0..archive.len() {
         let entry = archive.by_index(index).unwrap();
-        modes.push((entry.name().to_owned(), entry.unix_mode().unwrap() & 0o777));
+        modes.push((entry.name().unwrap().into_owned(), entry.unix_mode().unwrap() & 0o777));
     }
     assert_eq!(
         modes,

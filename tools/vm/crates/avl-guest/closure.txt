@@ -47,7 +47,6 @@ lazy_static
 memchr
 miniz_oxide
 monostate
-nix
 once_cell
 percent_encoding
 portable_atomic

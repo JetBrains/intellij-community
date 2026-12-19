@@ -43,7 +43,7 @@ fn snapshot(root: &Path) -> Vec<String> {
     for entry in walkdir::WalkDir::new(root).min_depth(1).sort_by_file_name() {
         let entry = entry.unwrap();
         let relative = entry.path().strip_prefix(root).unwrap().display().to_string();
-        let metadata = entry.metadata().unwrap();
+        let metadata = fs::symlink_metadata(entry.path()).unwrap();
         let mode = testkit::permission_bits(&metadata);
         if metadata.is_file() {
             record.push(format!("{relative} file {mode:o} {:?}", fs::read(entry.path()).unwrap()));

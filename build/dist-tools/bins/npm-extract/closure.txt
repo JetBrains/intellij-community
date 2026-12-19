@@ -10,6 +10,7 @@ either
 equivalent
 filetime
 flate2
+foldhash
 fscopy
 hashbrown
 indexmap

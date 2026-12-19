@@ -7,6 +7,7 @@ cpufeatures
 crypto_common
 digest
 equivalent
+foldhash
 fscopy
 hashbrown
 hybrid_array

@@ -120,10 +120,16 @@ fn unsigned_entries(home: &Path, jar: &Path) -> Result<Vec<String>> {
         let mut entry = archive
             .by_index(index)
             .with_context(|| format!("cannot read the entry {index} of {}", jar.display()))?;
-        if entry.is_dir() || entry.name().ends_with(".class") {
+        if entry.is_dir() {
             continue;
         }
-        let path = entry.name().to_owned();
+        let path = entry
+            .name()
+            .with_context(|| format!("cannot read the entry {index} name of {}", jar.display()))?
+            .into_owned();
+        if path.ends_with(".class") {
+            continue;
+        }
         let shown = format!("{relative}!/{path}");
         let name = path.rsplit('/').next().unwrap_or(&path);
         let mut data = Vec::new();

@@ -125,15 +125,15 @@ fn unpack(zip_file: &Path, directory: &str, destination: &Path) -> Result<()> {
         let mut entry = archive
             .by_index(index)
             .with_context(|| format!("cannot read entry {index} of {}", zip_file.display()))?;
+        let name = entry
+            .name()
+            .with_context(|| format!("cannot read entry {index} name of {}", zip_file.display()))?
+            .into_owned();
         let Some(relative) = entry.enclosed_name() else {
-            bail!("{} has the entry {}, which leaves the zip", zip_file.display(), entry.name());
+            bail!("{} has the entry {name}, which leaves the zip", zip_file.display());
         };
         if !relative.starts_with(directory) {
-            bail!(
-                "{} has the entry {}, which is not below {directory}/",
-                zip_file.display(),
-                entry.name()
-            );
+            bail!("{} has the entry {name}, which is not below {directory}/", zip_file.display());
         }
         let path = destination.join(&relative);
         if entry.is_dir() {
@@ -144,7 +144,7 @@ fn unpack(zip_file: &Path, directory: &str, destination: &Path) -> Result<()> {
             fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
         }
         let mut output = File::create(&path).with_context(|| format!("cannot create {}", path.display()))?;
-        io::copy(&mut entry, &mut output).with_context(|| format!("cannot unpack {} of {}", entry.name(), zip_file.display()))?;
+        io::copy(&mut entry, &mut output).with_context(|| format!("cannot unpack {name} of {}", zip_file.display()))?;
         #[cfg(unix)]
         if let Some(mode) = entry.unix_mode() {
             use std::os::unix::fs::PermissionsExt as _;

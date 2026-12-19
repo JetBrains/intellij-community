@@ -13,6 +13,7 @@ either
 equivalent
 filemeta
 flate2
+foldhash
 fscopy
 getrandom
 hashbrown

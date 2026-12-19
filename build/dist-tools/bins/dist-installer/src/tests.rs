@@ -371,7 +371,7 @@ fn blockmap_writes_blockmap_and_hash_with_json_report() {
 
         let mut archive = ZipArchive::new(File::open(blockmap_path).unwrap()).unwrap();
         assert_eq!(archive.len(), 1);
-        assert_eq!(archive.by_index(0).unwrap().name(), "blockmap.json");
+        assert_eq!(archive.by_index(0).unwrap().name().unwrap(), "blockmap.json");
 
         let hash_json: Value = serde_json::from_str(&fs::read_to_string(hash_path).unwrap()).unwrap();
         assert_eq!(hash_json["algorithm"], "SHA-256");
@@ -444,7 +444,7 @@ fn help_plugin_writes_zip_with_json_and_text_modes() {
 
     let mut archive = ZipArchive::new(File::open(&out).unwrap()).unwrap();
     let names: Vec<String> = (0..archive.len())
-        .map(|index| archive.by_index(index).unwrap().name().to_owned())
+        .map(|index| archive.by_index(index).unwrap().name().unwrap().into_owned())
         .collect();
     assert!(names.contains(&"IntelliJIDEAHelp/lib/intellij-idea-help.jar".to_owned()));
     assert!(names.contains(&"IntelliJIDEAHelp/lib/help-intellij-idea-assets.jar".to_owned()));
@@ -458,7 +458,7 @@ fn help_plugin_writes_zip_with_json_and_text_modes() {
         .unwrap();
     let mut inner_jar = ZipArchive::new(Cursor::new(inner_bytes)).unwrap();
     let inner_names: Vec<String> = (0..inner_jar.len())
-        .map(|index| inner_jar.by_index(index).unwrap().name().to_owned())
+        .map(|index| inner_jar.by_index(index).unwrap().name().unwrap().into_owned())
         .collect();
     assert!(inner_names.contains(&"com/jetbrains/builtInHelp/Manager.class".to_owned()));
     assert!(
@@ -928,7 +928,7 @@ fn sign_native_jar_signs_mach_o_with_kinds_verification_parity_and_in_place_safe
     let entries: Vec<(String, CompressionMethod)> = (0..archive.len())
         .map(|index| {
             let entry = archive.by_index(index).unwrap();
-            (entry.name().to_owned(), entry.compression())
+            (entry.name().unwrap().into_owned(), entry.compression())
         })
         .collect();
     assert_eq!(

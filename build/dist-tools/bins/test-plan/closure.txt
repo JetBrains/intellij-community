@@ -2,9 +2,11 @@ adler2
 anyhow
 cfg_if
 cli
+constant_time_eq
 crc32fast
 equivalent
 flate2
+getrandom
 hashbrown
 indexmap
 memchr
@@ -12,4 +14,5 @@ miniz_oxide
 simd_adler32
 test_plan
 typed_path
+zeroize
 zip

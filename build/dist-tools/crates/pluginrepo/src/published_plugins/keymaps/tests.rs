@@ -10,7 +10,7 @@ use crate::test_support::write_keymaps;
 
 fn entries(archive: &mut zip::ZipArchive<impl std::io::Read + std::io::Seek>) -> Vec<String> {
     (0..archive.len())
-        .map(|index| archive.by_index(index).unwrap().name().to_owned())
+        .map(|index| archive.by_index(index).unwrap().name().unwrap().into_owned())
         .collect()
 }
 

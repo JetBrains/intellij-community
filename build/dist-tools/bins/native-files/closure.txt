@@ -14,6 +14,7 @@ equivalent
 filemeta
 filetime
 flate2
+foldhash
 fscopy
 hashbrown
 hybrid_array

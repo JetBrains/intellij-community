@@ -5,6 +5,7 @@ block_buffer
 cfg_if
 cli
 const_oid
+constant_time_eq
 cpufeatures
 crc32fast
 crossbeam_deque
@@ -16,6 +17,8 @@ distpath
 either
 equivalent
 flate2
+foldhash
+getrandom
 hashbrown
 helpplugin
 hybrid_array
@@ -41,5 +44,6 @@ typenum
 walkdir
 xxh3
 xxhash_rust
+zeroize
 zip
 zmij

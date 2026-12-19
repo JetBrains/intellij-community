@@ -189,7 +189,7 @@ fn read_zip_file_entries(path: &Path) -> Vec<(String, Vec<u8>)> {
         }
         let mut bytes = Vec::new();
         entry.read_to_end(&mut bytes).unwrap();
-        entries.push((entry.name().to_owned(), bytes));
+        entries.push((entry.name().unwrap().into_owned(), bytes));
     }
     entries
 }

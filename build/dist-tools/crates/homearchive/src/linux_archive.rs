@@ -225,13 +225,13 @@ pub fn write_directory_tar_gz(archive: &DirectoryTarGz<'_>) -> Result<usize> {
 }
 
 #[cfg(unix)]
-fn is_owner_executable(meta: &fs::Metadata) -> bool {
-    use std::os::unix::fs::PermissionsExt as _;
+fn is_owner_executable(meta: &walkdir::Metadata) -> bool {
+    use walkdir::os::unix::PermissionsExt as _;
     meta.permissions().mode() & 0o100 != 0
 }
 
 #[cfg(not(unix))]
-const fn is_owner_executable(_meta: &fs::Metadata) -> bool {
+const fn is_owner_executable(_meta: &walkdir::Metadata) -> bool {
     false
 }
 

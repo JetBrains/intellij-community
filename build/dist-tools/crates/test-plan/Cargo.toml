@@ -13,4 +13,4 @@ license = "Apache-2.0"
 workspace = true
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"

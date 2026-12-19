@@ -3,6 +3,7 @@ aho_corasick
 anyhow
 cfg_if
 cli
+constant_time_eq
 crc32fast
 distpath
 equivalent
@@ -10,6 +11,7 @@ fastrand
 filemeta
 filetime
 flate2
+foldhash
 fscopy
 getrandom
 hashbrown
@@ -40,5 +42,6 @@ typed_path
 walkdir
 xxh3
 xxhash_rust
+zeroize
 zip
 zmij

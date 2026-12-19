@@ -147,7 +147,11 @@ fn rewrite_jar(jar: &str, bytes: Vec<u8>, replacements: &HashMap<&str, &Arc<[u8]
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     for position in 0..archive.len() {
         let entry = archive.by_index_raw(position)?;
-        let Some(data) = replacements.get(entry.name()) else {
+        let replacement = {
+            let name = entry.name()?;
+            replacements.get(name.as_ref()).map(|data| (name.into_owned(), *data))
+        };
+        let Some((name, data)) = replacement else {
             writer.raw_copy_file(entry)?;
             continue;
         };
@@ -157,7 +161,6 @@ fn rewrite_jar(jar: &str, bytes: Vec<u8>, replacements: &HashMap<&str, &Arc<[u8]
         if let Some(mode) = entry.unix_mode() {
             options = options.unix_permissions(mode);
         }
-        let name = entry.name().to_owned();
         drop(entry);
         writer.start_file(name.as_str(), options)?;
         writer.write_all(data)?;

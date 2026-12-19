@@ -308,7 +308,10 @@ fn build_main_jar(main_jar: &Path, descriptor: &[u8]) -> Result<Vec<u8>> {
             if entry.is_dir() {
                 continue;
             }
-            let name = entry.name().to_owned();
+            let name = entry
+                .name()
+                .with_context(|| format!("cannot read an entry name of {}", main_jar.display()))?
+                .into_owned();
             if name == PLUGIN_XML_ENTRY || name.starts_with(INDEXER_PREFIX) {
                 continue;
             }

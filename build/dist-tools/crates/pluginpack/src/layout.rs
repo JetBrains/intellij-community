@@ -48,11 +48,46 @@ impl LayoutInput {
     }
 }
 
-/// One entry of a layout tree walk: the slash path below the walked root, the host path, and the `lstat` metadata.
+/// The entry kind of a file system or walk metadata value.
+#[derive(Clone, Copy)]
+enum EntryFileType {
+    File,
+    Symlink,
+    Directory,
+    Other,
+}
+
+impl EntryFileType {
+    fn from_fs(file_type: fs::FileType) -> Self {
+        if file_type.is_file() {
+            Self::File
+        } else if file_type.is_symlink() {
+            Self::Symlink
+        } else if file_type.is_dir() {
+            Self::Directory
+        } else {
+            Self::Other
+        }
+    }
+
+    fn from_walkdir(file_type: walkdir::FileType) -> Self {
+        if file_type.is_file() {
+            Self::File
+        } else if file_type.is_symlink() {
+            Self::Symlink
+        } else if file_type.is_dir() {
+            Self::Directory
+        } else {
+            Self::Other
+        }
+    }
+}
+
+/// One entry of a layout tree walk: the slash path below the walked root, the host path, and the `lstat` file type.
 struct TreeEntry {
     relative: String,
     full: PathBuf,
-    metadata: fs::Metadata,
+    file_type: EntryFileType,
 }
 
 /// Lists a directory in pre-order and raw directory order, the order of Kotlin's `Files.walk`. It does not sort and
@@ -69,7 +104,7 @@ fn walk_layout_tree(root: &Path) -> Result<Vec<TreeEntry>> {
         entries.push(TreeEntry {
             relative,
             full: item.path().to_path_buf(),
-            metadata,
+            file_type: EntryFileType::from_walkdir(metadata.file_type()),
         });
     }
     Ok(entries)
@@ -89,18 +124,18 @@ fn layout_directory(root: &str) -> Result<PathBuf> {
 
 /// Writes one file, link, or directory. The declared mode of the asset gives the executable bit of a file. The mode of
 /// the source on disk gives nothing, so mode zero writes a file that is not executable.
-fn copy_layout_entry(source: &Path, metadata: &fs::Metadata, destination: &str, mode: u32, writer: &mut dyn LayoutWriter) -> Result<()> {
-    let file_type = metadata.file_type();
-    if file_type.is_file() {
-        // The writer gets the file itself, so it can clone the file.
-        writer.file(destination, Content::File(source.to_path_buf()), has_executable_bit(mode))
-    } else if file_type.is_symlink() {
-        let target = filemeta::read_link_target(source).with_context(|| source.display().to_string())?;
-        writer.symlink(destination, &target)
-    } else if file_type.is_dir() {
-        writer.directory(destination)
-    } else {
-        bail!("unsupported layout source: {}", source.display())
+fn copy_layout_entry(source: &Path, file_type: EntryFileType, destination: &str, mode: u32, writer: &mut dyn LayoutWriter) -> Result<()> {
+    match file_type {
+        EntryFileType::File => {
+            // The writer gets the file itself, so it can clone the file.
+            writer.file(destination, Content::File(source.to_path_buf()), has_executable_bit(mode))
+        }
+        EntryFileType::Symlink => {
+            let target = filemeta::read_link_target(source).with_context(|| source.display().to_string())?;
+            writer.symlink(destination, &target)
+        }
+        EntryFileType::Directory => writer.directory(destination),
+        EntryFileType::Other => bail!("unsupported layout source: {}", source.display()),
     }
 }
 
@@ -217,7 +252,15 @@ impl Resolver<'_> {
     fn copy_asset(input: &LayoutInput, asset: &LayoutAsset, writer: &mut dyn LayoutWriter) -> Result<()> {
         let root = match input {
             LayoutInput::Symlink { target, .. } => return writer.symlink(&asset.destination, target),
-            LayoutInput::File { path, metadata } => return copy_layout_entry(path, metadata, &asset.destination, asset.mode, writer),
+            LayoutInput::File { path, metadata } => {
+                return copy_layout_entry(
+                    path,
+                    EntryFileType::from_fs(metadata.file_type()),
+                    &asset.destination,
+                    asset.mode,
+                    writer,
+                );
+            }
             LayoutInput::Directory(root) => root,
         };
         writer.directory(&asset.destination)?;
@@ -225,9 +268,9 @@ impl Resolver<'_> {
         entries.sort_by(|first, second| first.relative.cmp(&second.relative));
         let mut transport_root = None;
         for entry in &entries {
-            let (source, metadata) = transport_entry(entry, &mut transport_root)?;
+            let (source, file_type) = transport_entry(entry, &mut transport_root)?;
             let destination = distpath::join(&asset.destination, &entry.relative);
-            copy_layout_entry(&source, &metadata, &destination, asset.mode, writer)?;
+            copy_layout_entry(&source, file_type, &destination, asset.mode, writer)?;
         }
         Ok(())
     }
@@ -325,17 +368,17 @@ impl Resolver<'_> {
 }
 
 /// Replaces an absolute link by the Bazel transport file it names. Every other entry is returned as it is.
-fn transport_entry(entry: &TreeEntry, transport_root: &mut Option<PathBuf>) -> Result<(PathBuf, fs::Metadata)> {
-    if !entry.metadata.file_type().is_symlink() {
-        return Ok((entry.full.clone(), entry.metadata.clone()));
+fn transport_entry(entry: &TreeEntry, transport_root: &mut Option<PathBuf>) -> Result<(PathBuf, EntryFileType)> {
+    if !matches!(entry.file_type, EntryFileType::Symlink) {
+        return Ok((entry.full.clone(), entry.file_type));
     }
     let target = filemeta::read_link_target(&entry.full).with_context(|| entry.full.display().to_string())?;
     if !paths::is_absolute_target(&target) {
-        return Ok((entry.full.clone(), entry.metadata.clone()));
+        return Ok((entry.full.clone(), entry.file_type));
     }
     let (source, metadata, root) = resolve_transport_file(&target, &entry.relative, transport_root.as_deref())?;
     *transport_root = Some(root);
-    Ok((source, metadata))
+    Ok((source, EntryFileType::from_fs(metadata.file_type())))
 }
 
 #[cfg(test)]

@@ -180,6 +180,7 @@ _HOST_CRATES = [
     "errno",
     "libc",
     "linux_raw_sys",
+    "nix",
     "rustix",
     "winapi_util",
     "windows_link",

@@ -391,7 +391,13 @@ fn write_signed_jar(library: &Path, out: &Path, signed_map: &BTreeMap<String, Ve
                 let file = archive
                     .by_index(index)
                     .with_context(|| format!("cannot read entry {index} of {}", library.display()))?;
-                if let Some(signed_bytes) = signed_map.get(file.name()) {
+                let replacement = {
+                    let name = file
+                        .name()
+                        .with_context(|| format!("cannot read entry {index} name of {}", library.display()))?;
+                    signed_map.get(name.as_ref()).map(|signed_bytes| (name.into_owned(), signed_bytes))
+                };
+                if let Some((name, signed_bytes)) = replacement {
                     let mut options = SimpleFileOptions::default().compression_method(file.compression());
                     if let Some(modified) = file.last_modified() {
                         options = options.last_modified_time(modified);
@@ -399,12 +405,13 @@ fn write_signed_jar(library: &Path, out: &Path, signed_map: &BTreeMap<String, Ve
                     if let Some(mode) = file.unix_mode() {
                         options = options.unix_permissions(mode);
                     }
+                    drop(file);
                     writer
-                        .start_file(file.name(), options)
-                        .with_context(|| format!("cannot write {} to {}", file.name(), temp.display()))?;
+                        .start_file(name.as_str(), options)
+                        .with_context(|| format!("cannot write {name} to {}", temp.display()))?;
                     writer
                         .write_all(signed_bytes)
-                        .with_context(|| format!("cannot write {} to {}", file.name(), temp.display()))?;
+                        .with_context(|| format!("cannot write {name} to {}", temp.display()))?;
                 } else {
                     writer
                         .raw_copy_file(file)

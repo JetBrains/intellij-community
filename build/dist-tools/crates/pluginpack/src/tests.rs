@@ -518,8 +518,9 @@ pub(crate) fn read_archive(file: &Path) -> (Vec<String>, BTreeMap<String, Vec<u8
         let mut entry = archive.by_index(index).unwrap();
         let mut data = Vec::new();
         entry.read_to_end(&mut data).unwrap();
-        names.push(entry.name().to_owned());
-        entries.insert(entry.name().to_owned(), data);
+        let name = entry.name().unwrap().into_owned();
+        names.push(name.clone());
+        entries.insert(name, data);
     }
     (names, entries)
 }
@@ -555,7 +556,7 @@ pub(crate) fn materialization_record(root: &Path) -> Vec<String> {
             .map(|component| component.as_os_str().to_str().unwrap())
             .collect::<Vec<_>>()
             .join("/");
-        let metadata = entry.metadata().unwrap();
+        let metadata = fs::symlink_metadata(entry.path()).unwrap();
         let mode = testkit::permission_bits(&metadata);
         if metadata.is_file() {
             record.push(format!("{relative}\tfile\t{mode:04o}\t{}", sha256_hex(&read_bytes(entry.path()))));

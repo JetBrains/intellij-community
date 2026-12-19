@@ -192,7 +192,7 @@ impl EntryContent for ZipContent<'_> {
     fn deflate(&mut self) -> Result<DeflateStream> {
         let mut entry = self.archive.by_index_raw(self.index).map_err(|error| anyhow!("{error}"))?;
         let Ok(size) = u32::try_from(entry.size()) else {
-            bail!("{} is larger than 4 GiB", entry.name());
+            bail!("{} is larger than 4 GiB", entry.name().map_err(|error| anyhow!("{error}"))?);
         };
         let crc = entry.crc32();
         let method = entry.compression();
@@ -201,7 +201,10 @@ impl EntryContent for ZipContent<'_> {
         let data = match method {
             CompressionMethod::Deflated => data,
             CompressionMethod::Stored => stored_deflate_blocks(&data),
-            method => bail!("{} uses compression method {method:?}, not deflate", entry.name()),
+            method => bail!(
+                "{} uses compression method {method:?}, not deflate",
+                entry.name().map_err(|error| anyhow!("{error}"))?
+            ),
         };
         Ok(DeflateStream { data, crc, size })
     }

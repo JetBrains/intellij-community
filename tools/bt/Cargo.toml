@@ -132,20 +132,20 @@ bt-core = { path = "crates/bt-core" }
 bt-junit = { path = "crates/bt-junit" }
 
 # Documents and text.
-regex = "1.13.1"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
+regex = "1.13.2"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 
 # Command line.
-clap = { version = "4.6.7", features = ["derive", "env", "wrap_help"] }
+clap = { version = "4.6.10", features = ["derive", "env", "wrap_help"] }
 
 # System. `bt --host` keeps a handler of Ctrl+C while `brd-host` runs, so bt waits for its end.
-ctrlc = "3.5.2"
+ctrlc = "3.5.4"
 tempfile = "3.27.0"
 
 # Tests.
 pretty_assertions = "1.4.1"
-proptest = "1.11.0"
+proptest = "1.12.0"
 
 [profile.release]
 debug = "line-tables-only"
