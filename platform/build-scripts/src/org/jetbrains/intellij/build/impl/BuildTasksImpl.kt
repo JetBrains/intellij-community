@@ -878,13 +878,20 @@ private fun logFreeDiskSpace(phase: String, context: CompilationContext) {
   }
 }
 
-private fun buildCrossPlatformZip(distResults: List<DistributionForOsTaskResult>, context: BuildContext, contentReport: ContentReport, platformLayout: PlatformLayout): Path {
+internal fun buildCrossPlatformZip(
+  distResults: List<DistributionForOsTaskResult>,
+  context: BuildContext,
+  contentReport: ContentReport? = null,
+  platformLayout: PlatformLayout? = null,
+  builtinModules: BuiltinModulesFileData? = context.builtinModules(),
+  bootClassPathJarNames: List<String> = context.bootClassPathJarNames,
+): Path {
   val executableName = context.productProperties.baseFileName
   val executableName64 = context.add64IfNeeded(executableName)
 
   val productJson = generateProductInfoJson(
     relativePathToBin = "bin",
-    builtinModules = context.builtinModules(),
+    builtinModules = builtinModules,
     launch = sequenceOf(JvmArchitecture.x64, JvmArchitecture.aarch64).flatMap { arch ->
       listOf(
         ProductInfoLaunchData.create(
@@ -893,7 +900,7 @@ private fun buildCrossPlatformZip(distResults: List<DistributionForOsTaskResult>
           launcherPath = "bin/${executableName}.bat",
           javaExecutablePath = null,
           vmOptionsFilePath = "bin/win/${executableName64}.exe.vmoptions",
-          bootClassPathJarNames = context.bootClassPathJarNames,
+          bootClassPathJarNames = bootClassPathJarNames,
           additionalJvmArguments = context.getAdditionalJvmArguments(OsFamily.WINDOWS, arch, isPortableDist = true),
           mainClass = context.ideMainClassName,
         ),
@@ -903,7 +910,7 @@ private fun buildCrossPlatformZip(distResults: List<DistributionForOsTaskResult>
           launcherPath = "bin/${executableName}.sh",
           javaExecutablePath = null,
           vmOptionsFilePath = "bin/linux/${executableName64}.vmoptions",
-          bootClassPathJarNames = context.bootClassPathJarNames,
+          bootClassPathJarNames = bootClassPathJarNames,
           additionalJvmArguments = context.getAdditionalJvmArguments(OsFamily.LINUX, arch, isPortableDist = true),
           mainClass = context.ideMainClassName,
           startupWmClass = getLinuxFrameClass(context),
@@ -914,7 +921,7 @@ private fun buildCrossPlatformZip(distResults: List<DistributionForOsTaskResult>
           launcherPath = "bin/${executableName}.sh",
           javaExecutablePath = null,
           vmOptionsFilePath = "bin/mac/${executableName}.vmoptions",
-          bootClassPathJarNames = context.bootClassPathJarNames,
+          bootClassPathJarNames = bootClassPathJarNames,
           additionalJvmArguments = context.getAdditionalJvmArguments(OsFamily.MACOS, arch, isPortableDist = true),
           mainClass = context.ideMainClassName,
         )
@@ -925,7 +932,7 @@ private fun buildCrossPlatformZip(distResults: List<DistributionForOsTaskResult>
 
   val (crossPlatformPluginsDir, crossPlatformBuiltPlugins) = buildCrossPlatformOnlyPlugins(context)
 
-  val runtimeModuleRepositoryDirPath = if (context.generateRuntimeModuleRepository) {
+  val runtimeModuleRepositoryDirPath = if (context.generateRuntimeModuleRepository && contentReport != null && platformLayout != null) {
     spanBuilder("generate runtime repository for cross-platform distribution").use {
       generateCrossPlatformRepository(
         contentReport = contentReport,
@@ -945,8 +952,16 @@ private fun buildCrossPlatformZip(distResults: List<DistributionForOsTaskResult>
   val extraFiles = mutableMapOf(
     "dependencies.txt" to copyDependenciesFile(context),
   )
-  runtimeModuleRepositoryDirPath?.listDirectoryEntries()?.forEach { file ->
-    extraFiles.put("$RUNTIME_REPOSITORY_MODULES_DIR_NAME/${file.fileName}", file)
+  if (runtimeModuleRepositoryDirPath != null) {
+    runtimeModuleRepositoryDirPath.listDirectoryEntries().forEach { file ->
+      extraFiles.put("$RUNTIME_REPOSITORY_MODULES_DIR_NAME/${file.fileName}", file)
+    }
+  }
+  else if (context.generateRuntimeModuleRepository && !context.paths.distAllDir.resolve(MODULE_DESCRIPTORS_COMPACT_PATH).exists()) {
+    distResults.firstNotNullOfOrNull { it.outDir.resolve(RUNTIME_REPOSITORY_MODULES_DIR_NAME).takeIf(Files::isDirectory) }
+      ?.listDirectoryEntries()?.forEach { file ->
+        extraFiles.put("$RUNTIME_REPOSITORY_MODULES_DIR_NAME/${file.fileName}", file)
+      }
   }
 
   crossPlatformZip(
@@ -1133,6 +1148,15 @@ private fun crossPlatformZip(
       out.entryToDir(macArm64DistDir.resolve("bin/${executableName}.vmoptions"), "bin/mac")
       out.entryToDir(linuxX64DistDir.resolve("bin/${executableName64}.vmoptions"), "bin/linux")
 
+      if (context.applicationInfo.svgRelativePath != null &&
+          !context.paths.distAllDir.resolve("bin/${executableName}.svg").exists()
+      ) {
+        val svgFile = linuxX64DistDir.resolve("bin/${executableName}.svg")
+        if (svgFile.exists()) {
+          out.entryToDir(svgFile, "bin")
+        }
+      }
+
       val zipFileUniqueGuard = HashMap<String, DistFileContent>()
 
       val nonConflictingBinDirs = when (context.applicationInfo.productCode) {
@@ -1153,6 +1177,7 @@ private fun crossPlatformZip(
             relPath != "${executableName}.bat" &&
             relPath != executableName &&
             relPath != "${executableName}.sh" &&
+            relPath != "${executableName}.svg" &&
             relPath != "idea.properties" &&
             !relPath.endsWith(".vmoptions") &&
             !relPath.startsWith("repair") &&
@@ -1204,6 +1229,13 @@ private fun crossPlatformZip(
           fileFilter = { file, relPath ->
             !relPath.startsWith("bin/") &&
             !relPath.startsWith("help/") &&
+            !relPath.startsWith("jbr/") &&
+            !relPath.startsWith("jre/") &&
+            relPath != "jbr" &&
+            relPath != "jre" &&
+            relPath != "core-classpath.txt" &&
+            relPath != "fingerprint.txt" &&
+            relPath != PRODUCT_INFO_FILE_NAME &&
             relPath != MODULE_DESCRIPTORS_JAR_PATH &&
             relPath != MODULE_DESCRIPTORS_COMPACT_PATH &&
             relPath != PLUGIN_CLASSPATH &&

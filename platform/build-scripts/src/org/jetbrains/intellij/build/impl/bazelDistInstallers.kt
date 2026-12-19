@@ -11,6 +11,7 @@ import io.opentelemetry.api.trace.Span
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
+import org.jetbrains.intellij.build.BuiltinModulesFileData
 import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.OsFamily
@@ -300,6 +301,28 @@ fun buildDistributionsFromBazelDist(
 
     val distributions = buildArtifactsFromExports(context, exports)
 
+    if (context.productProperties.buildCrossPlatformDistribution) {
+      if (hasAllSupportedDistributions(distributions)) {
+        fork("build cross-platform distribution") {
+          context.executeStep(spanBuilder("build cross-platform distribution"), BuildOptions.CROSS_PLATFORM_DISTRIBUTION_STEP) {
+            val bootClassPathJarNames = exports.firstOrNull()?.export?.productInfoWithoutRuntime
+              ?.let(::readBootClassPathJarNames)
+              ?.takeIf { it.isNotEmpty() }
+              ?: context.bootClassPathJarNames
+            buildCrossPlatformZip(
+              distResults = distributions,
+              context = context,
+              builtinModules = readBazelBuiltinModules(context),
+              bootClassPathJarNames = bootClassPathJarNames,
+            )
+          }
+        }
+      }
+      else {
+        Span.current().addEvent("skip building cross-platform distribution because some OS/arch-specific distributions were skipped")
+      }
+    }
+
     fork("generate software bill of materials") {
       context.executeStep(spanBuilder("generate software bill of materials"), SoftwareBillOfMaterials.STEP_ID) {
         generateSoftwareBillOfMaterials(context = context, exports = exports, distributions = distributions)
@@ -307,6 +330,39 @@ fun buildDistributionsFromBazelDist(
     }
     join()
   }
+}
+
+/**
+ * Checks whether [distributions] contains every OS/arch/libc entry of [SUPPORTED_DISTRIBUTIONS],
+ * required to assemble a cross-platform portable distribution.
+ */
+internal fun hasAllSupportedDistributions(distributions: List<DistributionForOsTaskResult>): Boolean {
+  return SUPPORTED_DISTRIBUTIONS.all { (os, arch, libc) ->
+    distributions.any { it.builder.targetOs == os && it.arch == arch && it.libc == libc }
+  }
+}
+
+/**
+ * Reads the prebuilt `<productCode>-builtinModules.json` that [publishBazelArtifacts] copied into the artifact directory,
+ * avoiding a headless IDE launch during Bazel dist installer builds.
+ */
+internal fun readBazelBuiltinModules(context: BuildContext): BuiltinModulesFileData? {
+  if (context.isStepSkipped(BuildOptions.PROVIDED_MODULES_LIST_STEP)) {
+    return null
+  }
+  val file = context.paths.artifactDir.resolve("${context.applicationInfo.productCode}-builtinModules.json")
+  return if (Files.isRegularFile(file)) readBuiltinModulesFile(file) else null
+}
+
+/**
+ * Reads `bootClassPathJarNames` from the first launch entry of a Bazel-rendered `product-info.json`.
+ */
+internal fun readBootClassPathJarNames(productInfoFile: Path): List<String> {
+  val root = JSON.std.mapFrom(Files.readString(productInfoFile))
+  val launch = root["launch"] as? List<*> ?: return emptyList()
+  val firstLaunch = launch.firstOrNull() as? Map<*, *> ?: return emptyList()
+  val jars = firstLaunch["bootClassPathJarNames"] as? List<*> ?: return emptyList()
+  return jars.filterIsInstance<String>()
 }
 
 /**

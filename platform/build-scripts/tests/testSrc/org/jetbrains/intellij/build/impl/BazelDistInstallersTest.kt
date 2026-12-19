@@ -1,17 +1,27 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl
 
+import kotlinx.collections.immutable.persistentListOf
+import org.apache.commons.compress.archivers.zip.ZipFile
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.assertj.core.api.Assertions.entry
+import org.jetbrains.intellij.build.BuildLifetime
+import org.jetbrains.intellij.build.BuildOptions
+import org.jetbrains.intellij.build.BuildPaths.Companion.COMMUNITY_ROOT
+import org.jetbrains.intellij.build.BuildPaths.Companion.ULTIMATE_HOME
+import org.jetbrains.intellij.build.BuiltinModulesFileData
+import org.jetbrains.intellij.build.IdeaCommunityProperties
 import org.jetbrains.intellij.build.JetBrainsRuntimeDistribution
 import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.LinuxLibcImpl
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.ResolvedDownload
+import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.impl.sbom.SoftwareBillOfMaterialsImpl
 import org.jetbrains.intellij.build.impl.sbom.resolveRuntimeArchiveChecksums
+import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -387,6 +397,197 @@ class BazelDistInstallersTest {
     assertThat(fallback.archiveName).isEqualTo("jbr-25.0.5.1-linux-musl-x64-b765.38.tar.gz")
     assertThat(fallback.sha256sum).isEqualTo("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08")
     assertThat(fallback.sha1sum).isEqualTo("a94a8fe5ccb19ba61c4c0873d391e987982fbbd3")
+  }
+
+  @Test
+  fun `cross-platform portable zip is built from all supported distribution exports with correct structure and executable modes`(@TempDir tempDir: Path) {
+    BuildLifetime().use { lifetime ->
+      val properties = object : IdeaCommunityProperties(COMMUNITY_ROOT.communityRoot) {
+        init {
+          buildCrossPlatformDistribution = true
+          productLayout.pluginLayouts = lazyOf(persistentListOf())
+        }
+      }
+      val options = BuildOptions().apply {
+        outRootDir = tempDir.resolve("out")
+        generateRuntimeModuleRepository = true
+      }
+      val context = createBuildContext(
+        projectHome = COMMUNITY_ROOT.communityRoot,
+        productProperties = properties,
+        setupTracer = false,
+        options = options,
+        lifetime = lifetime,
+      )
+
+      val executableName = "idea"
+      val executableName64 = "idea64"
+
+      val distResults = SUPPORTED_DISTRIBUTIONS.map { (os, arch, libc) ->
+        val distDir = tempDir.resolve("${os.osId}_${arch.name}_$libc").createDirectories()
+        distDir.resolve("bin").createDirectories()
+        distDir.resolve("bin/idea.properties").writeText("idea.is.internal=true")
+        distDir.resolve("bin/${executableName}.svg").writeText("<svg/>")
+        distDir.resolve("bin/fsnotifier").writeText("fsnotifier binary")
+        when (os) {
+          OsFamily.WINDOWS -> {
+            distDir.resolve("bin/${executableName}.bat").writeText("@echo off")
+            distDir.resolve("bin/${executableName64}.exe.vmoptions").writeText("-Xmx2048m")
+          }
+          OsFamily.MACOS -> {
+            distDir.resolve("bin/${executableName}.vmoptions").writeText("-Xmx2048m")
+          }
+          OsFamily.LINUX -> {
+            distDir.resolve("bin/${executableName}.sh").writeText("#!/bin/sh")
+            distDir.resolve("bin/${executableName64}.vmoptions").writeText("-Xmx2048m")
+          }
+          OsFamily.OHOS -> Unit
+        }
+        distDir.resolve("lib").createDirectories()
+        distDir.resolve("lib/app.jar").writeText("app")
+        distDir.resolve("plugins/jna/lib/jna/${arch.dirName}").createDirectories()
+        distDir.resolve("plugins/jna/lib/jna/${arch.dirName}/libjnidispatch.bin").writeText("jna-${arch.dirName}")
+        distDir.resolve("plugins/pty4j/lib/pty4j").createDirectories()
+        distDir.resolve("plugins/pty4j/lib/pty4j/libpty.bin").writeText("pty")
+        distDir.resolve("plugins/platform-compose/lib/skiko-awt-runtime-all").createDirectories()
+        distDir.resolve("plugins/platform-compose/lib/skiko-awt-runtime-all/libskiko.bin").writeText("skiko")
+        distDir.resolve("modules").createDirectories()
+        distDir.resolve("modules/module-descriptors.dat").writeText("descriptors dat")
+        distDir.resolve("modules/module-descriptors.jar").writeText("descriptors jar")
+        distDir.resolve("product-info.json").writeText("""{"name": "IntelliJ IDEA", "version": "2026.1"}""")
+        distDir.resolve("core-classpath.txt").writeText("lib/platform-loader.jar\nlib/app.jar\n")
+        distDir.resolve("fingerprint.txt").writeText("fp-${os.osId}-${arch.name}")
+        distDir.resolve("jbr/bin").createDirectories()
+        distDir.resolve("jbr/bin/java").writeText("java")
+        distDir.resolve("jre/bin").createDirectories()
+        distDir.resolve("jre/bin/java").writeText("java")
+        distDir.resolve("help").createDirectories()
+        distDir.resolve("help/help.jar").writeText("help")
+
+        val builder = getOsDistributionBuilder(os = os, libcImpl = libc, context = context)!!
+        DistributionForOsTaskResult(builder = builder, arch = arch, libc = libc, outDir = distDir)
+      }
+
+      val builtinModules = BuiltinModulesFileData(plugins = mutableListOf("com.intellij.java"), fileExtensions = mutableListOf("java"))
+      val targetFile = buildCrossPlatformZip(
+        distResults = distResults,
+        context = context,
+        builtinModules = builtinModules,
+        bootClassPathJarNames = listOf("platform-loader.jar", "app.jar"),
+      )
+      assertThat(Files.isRegularFile(targetFile)).isTrue()
+      assertThat(targetFile.fileName.toString()).matches("""ideaIC-.*\.portable\.zip""")
+
+      @Suppress("DEPRECATION")
+      ZipFile(targetFile.toFile()).use { zip ->
+        val entries = zip.entries.asSequence().map { it.name }.toSet()
+        assertThat(entries).contains(
+          "bin/idea.bat",
+          "bin/idea.sh",
+          "bin/idea.svg",
+          "bin/win/idea.properties",
+          "bin/mac/idea.properties",
+          "bin/linux/idea.properties",
+          "bin/win/idea64.exe.vmoptions",
+          "bin/mac/idea.vmoptions",
+          "bin/linux/idea64.vmoptions",
+          "bin/linux/amd64/fsnotifier",
+          "bin/linux/aarch64/fsnotifier",
+          "bin/win/amd64/fsnotifier",
+          "bin/mac/aarch64/fsnotifier",
+          "lib/app.jar",
+          "modules/module-descriptors.dat",
+          "modules/module-descriptors.jar",
+          "dependencies.txt",
+          "product-info.json",
+        )
+        assertThat(entries).doesNotContain("core-classpath.txt", "fingerprint.txt", "bin/linux/amd64/idea.svg")
+        assertThat(entries.none { it.startsWith("jbr/") || it.startsWith("jre/") }).isTrue()
+        assertThat(entries.none { it.startsWith("help/") }).isTrue()
+
+        val shEntry = zip.getEntry("bin/idea.sh")
+        assertThat(shEntry.unixMode and 0x49).isNotEqualTo(0)
+
+        val fsnotifierEntry = zip.getEntry("bin/linux/amd64/fsnotifier")
+        assertThat(fsnotifierEntry.unixMode and 0x49).isNotEqualTo(0)
+
+        val productInfoJson = zip.getInputStream(zip.getEntry("product-info.json")).readAllBytes().decodeToString()
+        assertThat(productInfoJson).contains("\"launch\"")
+        assertThat(productInfoJson).contains("\"app.jar\"")
+        assertThat(productInfoJson).contains("\"com.intellij.java\"")
+        assertThat(productInfoJson).doesNotContain("\"javaExecutablePath\"")
+      }
+    }
+  }
+
+  @Test
+  fun `cross-platform distribution helpers read Bazel metadata and skip incomplete or disabled builds`(@TempDir tempDir: Path) {
+    val productInfo = tempDir.resolve("product-info.json")
+    productInfo.writeText(
+      """
+      {
+        "launch": [
+          {
+            "os": "Linux",
+            "bootClassPathJarNames": ["platform-loader.jar", "util.jar", "app.jar"]
+          }
+        ]
+      }
+      """.trimIndent()
+    )
+    assertThat(readBootClassPathJarNames(productInfo)).containsExactly("platform-loader.jar", "util.jar", "app.jar")
+
+    BuildLifetime().use { lifetime ->
+      val properties = object : IdeaCommunityProperties(COMMUNITY_ROOT.communityRoot) {
+        init {
+          buildCrossPlatformDistribution = true
+        }
+      }
+      val options = BuildOptions().apply {
+        outRootDir = tempDir.resolve("out")
+        buildStepsToSkip = setOf(BuildOptions.CROSS_PLATFORM_DISTRIBUTION_STEP)
+      }
+      val context = createBuildContext(
+        projectHome = COMMUNITY_ROOT.communityRoot,
+        productProperties = properties,
+        setupTracer = false,
+        options = options,
+        lifetime = lifetime,
+      )
+
+      val artifactDir = context.paths.artifactDir.createDirectories()
+      artifactDir.resolve("IC-builtinModules.json").writeText(
+        """{"plugins":["com.intellij.java"],"layout":[],"fileExtensions":["java"]}"""
+      )
+      val builtinModules = readBazelBuiltinModules(context)
+      assertThat(builtinModules?.plugins).containsExactly("com.intellij.java")
+      assertThat(builtinModules?.fileExtensions).containsExactly("java")
+
+      val allDistributions = SUPPORTED_DISTRIBUTIONS.map { (os, arch, libc) ->
+        val builder = getOsDistributionBuilder(os = os, libcImpl = libc, context = context)!!
+        DistributionForOsTaskResult(builder = builder, arch = arch, libc = libc, outDir = tempDir)
+      }
+      assertThat(hasAllSupportedDistributions(allDistributions)).isTrue()
+      assertThat(hasAllSupportedDistributions(allDistributions.take(1))).isFalse()
+
+      var stepExecuted = false
+      context.executeStep(spanBuilder("build cross-platform distribution"), BuildOptions.CROSS_PLATFORM_DISTRIBUTION_STEP) {
+        stepExecuted = true
+      }
+      assertThat(stepExecuted).isFalse()
+
+      val skipBuiltinContext = createBuildContext(
+        projectHome = COMMUNITY_ROOT.communityRoot,
+        productProperties = properties,
+        setupTracer = false,
+        options = BuildOptions().apply {
+          outRootDir = tempDir.resolve("out")
+          buildStepsToSkip = setOf(BuildOptions.PROVIDED_MODULES_LIST_STEP)
+        },
+        lifetime = lifetime,
+      )
+      assertThat(readBazelBuiltinModules(skipBuiltinContext)).isNull()
+    }
   }
 }
 
