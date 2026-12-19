@@ -13834,6 +13834,12 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("companionBlockMemberExtensionRemoveReceiverTypeParameterInParameter.kt")
+            fun testCompanionBlockMemberExtensionRemoveReceiverTypeParameterInParameter() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/companionBlockMemberExtensionRemoveReceiverTypeParameterInParameter.kt")
+            }
+
+            @Test
             @TestMetadata("companionBlockMemberExtensionRemoveReceiverUnavailable.kt")
             fun testCompanionBlockMemberExtensionRemoveReceiverUnavailable() {
                 runTest("../../../idea/tests/testData/quickfix/modifiers/companionBlockMemberExtensionRemoveReceiverUnavailable.kt")
@@ -13879,6 +13885,18 @@ abstract class HighLevelQuickFixTestGenerated {
             @TestMetadata("companionBlockMemberExtensionRemoveReceiverUnavailableInterfaceMember.kt")
             fun testCompanionBlockMemberExtensionRemoveReceiverUnavailableInterfaceMember() {
                 runTest("../../../idea/tests/testData/quickfix/modifiers/companionBlockMemberExtensionRemoveReceiverUnavailableInterfaceMember.kt")
+            }
+
+            @Test
+            @TestMetadata("companionBlockMemberExtensionRemoveReceiverUnavailableTypeParameterInInferredReturnType.kt")
+            fun testCompanionBlockMemberExtensionRemoveReceiverUnavailableTypeParameterInInferredReturnType() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/companionBlockMemberExtensionRemoveReceiverUnavailableTypeParameterInInferredReturnType.kt")
+            }
+
+            @Test
+            @TestMetadata("companionBlockMemberExtensionRemoveReceiverUnavailableTypeParameterInReturnType.kt")
+            fun testCompanionBlockMemberExtensionRemoveReceiverUnavailableTypeParameterInReturnType() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/companionBlockMemberExtensionRemoveReceiverUnavailableTypeParameterInReturnType.kt")
             }
 
             @Test
