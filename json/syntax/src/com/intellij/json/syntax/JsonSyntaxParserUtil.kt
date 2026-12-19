@@ -58,15 +58,37 @@ internal fun leftoverErrorInArray(runtime: SyntaxGeneratedParserRuntime, level: 
 
 /**
  * Takes a comma with no item before it, for example a doubled comma, as an error element around the comma only.
- * So the items after it parse as items.
+ * So the items after it parse as items. The position is a safe point, as the start of an item.
  * The rule fails without a side effect at any other token, and it adds no expected token to the error messages.
  */
 fun strayComma(runtime: SyntaxGeneratedParserRuntime, level: Int): Boolean {
   val b = runtime.syntaxBuilder
   if (b.tokenType != JsonSyntaxElementTypes.COMMA) return false
+  b.markSafePoint()
   val marker = b.mark()
   b.advanceLexer()
   marker.error(SyntaxRuntimeBundle.message("parsing.error.unexpected", ","))
+  return true
+}
+
+/**
+ * Marks a safe point at the closing brace of an object or at the end of the text, after the items.
+ * The parser reaches the closing brace in the item state, so a range of items can end at it.
+ * A leftover value is no safe point. In an array, it has the type of an item.
+ * A range that ends at it would keep the old items after it as items, while a full parse makes them leftovers.
+ */
+fun markSafePointAtObjectEnd(runtime: SyntaxGeneratedParserRuntime, level: Int): Boolean =
+  markSafePointAtEnd(runtime, JsonSyntaxElementTypes.R_CURLY)
+
+/** Marks a safe point at the closing bracket of an array or at the end of the text, see [markSafePointAtObjectEnd]. */
+fun markSafePointAtArrayEnd(runtime: SyntaxGeneratedParserRuntime, level: Int): Boolean =
+  markSafePointAtEnd(runtime, JsonSyntaxElementTypes.R_BRACKET)
+
+@Suppress("SameReturnValue")
+private fun markSafePointAtEnd(runtime: SyntaxGeneratedParserRuntime, closingToken: SyntaxElementType): Boolean {
+  val b = runtime.syntaxBuilder
+  val tokenType = b.tokenType
+  if (tokenType == null || tokenType == closingToken) b.markSafePoint()
   return true
 }
 

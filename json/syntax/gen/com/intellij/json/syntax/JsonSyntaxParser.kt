@@ -57,12 +57,13 @@ object JsonSyntaxParser {
   }
 
   /* ********************************************************** */
-  // (<<strayComma>> | array_element)* array_leftovers
+  // (<<strayComma>> | array_element)* <<markSafePointAtArrayEnd>> array_leftovers
   internal fun array_content(s: SyntaxGeneratedParserRuntime, l: Int): Boolean {
     if (!s.recursion_guard_(l, "array_content")) return false
     var r: Boolean
     val m: Marker = s.enter_section_()
     r = array_content_0(s, l + 1)
+    r = r && markSafePointAtArrayEnd(s, l + 1)
     r = r && array_leftovers(s, l + 1)
     s.exit_section_(m, null, r)
     return r
@@ -89,14 +90,15 @@ object JsonSyntaxParser {
   }
 
   /* ********************************************************** */
-  // value_impl (','|&']')
+  // <<markSafePoint>> value_impl (','|&']')
   internal fun array_element(s: SyntaxGeneratedParserRuntime, l: Int): Boolean {
     if (!s.recursion_guard_(l, "array_element")) return false
     var r: Boolean
     var p: Boolean
     val m: Marker = s.enter_section_(l, Modifiers._NONE_)
-    r = value_impl(s, l + 1)
-    p = r // pin = 1
+    r = markSafePoint(s, l + 1)
+    r = r && value_impl(s, l + 1)
+    p = r // pin = 2
     r = r && array_element_1(s, l + 1)
     s.exit_section_(l, m, r, p, JsonSyntaxParser::not_bracket_or_next_value)
     return r || p
@@ -352,12 +354,13 @@ object JsonSyntaxParser {
   }
 
   /* ********************************************************** */
-  // (<<strayComma>> | object_element)* object_leftovers
+  // (<<strayComma>> | object_element)* <<markSafePointAtObjectEnd>> object_leftovers
   internal fun object_content(s: SyntaxGeneratedParserRuntime, l: Int): Boolean {
     if (!s.recursion_guard_(l, "object_content")) return false
     var r: Boolean
     val m: Marker = s.enter_section_()
     r = object_content_0(s, l + 1)
+    r = r && markSafePointAtObjectEnd(s, l + 1)
     r = r && object_leftovers(s, l + 1)
     s.exit_section_(m, null, r)
     return r
@@ -384,14 +387,15 @@ object JsonSyntaxParser {
   }
 
   /* ********************************************************** */
-  // property (','|&'}')
+  // <<markSafePoint>> property (','|&'}')
   internal fun object_element(s: SyntaxGeneratedParserRuntime, l: Int): Boolean {
     if (!s.recursion_guard_(l, "object_element")) return false
     var r: Boolean
     var p: Boolean
     val m: Marker = s.enter_section_(l, Modifiers._NONE_)
-    r = property__(s, l + 1)
-    p = r // pin = 1
+    r = markSafePoint(s, l + 1)
+    r = r && property__(s, l + 1)
+    p = r // pin = 2
     r = r && object_element_1(s, l + 1)
     s.exit_section_(l, m, r, p, JsonSyntaxParser::not_brace_or_next_value)
     return r || p

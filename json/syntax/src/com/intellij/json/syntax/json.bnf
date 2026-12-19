@@ -108,12 +108,16 @@ private leftover_value_inside_object ::= value_impl {
 
 private leftover_value_inside_object_recoverer ::= !(value_start | '}')
 
-// The content of an object between the braces.
-private object_content ::= (<<strayComma>> | object_element)* object_leftovers
+// The content of an object between the braces, also the rule of a reparse of the items around a change.
+// A safe point before each item and at the closing brace lets the platform parse only the items around a change,
+// see IReparseableChildrenElementType. A stop of the builder at a safe point ends the text there, and the item rule after it
+// fails before its pin with no error. The loop has no section of its own: a rollback of the loop body would undo the recovery of the item.
+// A leftover value is no safe point: in an array it has the type of an item, so the platform could not tell them apart.
+private object_content ::= (<<strayComma>> | object_element)* <<markSafePointAtObjectEnd>> object_leftovers
 
-private object_element ::= property (','|&'}') {
+private object_element ::= <<markSafePoint>> property (','|&'}') {
   recoverWhile = not_brace_or_next_value
-  pin = 1
+  pin = 2
 }
 
 // <<strayComma>> takes a comma with no item before it, for example a doubled comma, with an error on the comma only.
@@ -162,11 +166,11 @@ private leftover_value_inside_array ::= value_impl {
 private leftover_value_inside_array_recoverer ::= !(value_start | ']')
 
 // See object_content.
-private array_content ::= (<<strayComma>> | array_element)* array_leftovers
+private array_content ::= (<<strayComma>> | array_element)* <<markSafePointAtArrayEnd>> array_leftovers
 
-private array_element ::= value_impl (','|&']') {
+private array_element ::= <<markSafePoint>> value_impl (','|&']') {
   recoverWhile = not_bracket_or_next_value
-  pin=1
+  pin=2
 }
 
 string_literal ::= SINGLE_QUOTED_STRING | DOUBLE_QUOTED_STRING {
