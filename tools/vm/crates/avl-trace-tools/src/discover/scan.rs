@@ -426,7 +426,7 @@ fn ancestor_watch(missing: &Path) -> Vec<PathBuf> {
             return Vec::new();
         }
         if parent.is_dir() {
-            return fscopy::resolve_links(parent).map(|real| vec![real]).unwrap_or_default();
+            return fscopy::resolve_links(parent).map_or_default(|real| vec![real]);
         }
         current = parent;
     }

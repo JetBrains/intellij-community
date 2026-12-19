@@ -88,7 +88,7 @@ impl BazelHost for PinnedBazel {
         Ok(match command {
             "cquery" => {
                 let joined = args.join(" ");
-                let named: Vec<&str> = args.last().map(|expression| expression.split(" + ").collect()).unwrap_or_default();
+                let named: Vec<&str> = args.last().map_or_default(|expression| expression.split(" + ").collect());
                 let answer = self
                     .pins
                     .iter()

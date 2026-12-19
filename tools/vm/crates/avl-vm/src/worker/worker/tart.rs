@@ -37,7 +37,7 @@ pub(crate) struct SuspendedState {
 
 impl Manager {
     fn tart_program(&self) -> String {
-        self.tart().map(Tart::program).unwrap_or_default()
+        self.tart().map_or_default(Tart::program)
     }
 
     // --- the run process -------------------------------------------------------------------------------------
@@ -148,7 +148,7 @@ impl Manager {
         let log_for_stderr = log.try_clone().or_refuse("state_write_failed", Exit::FAILURE, || {
             format!("cannot share the Tart log for {worker}")
         })?;
-        let program = argv.first().map(String::as_str).unwrap_or_default();
+        let program = argv.first().map_or_default(String::as_str);
         let pid = self
             .runner
             .spawn_detached(argv, &self.settings.worker_dir(worker), log, log_for_stderr)
@@ -450,14 +450,12 @@ impl Manager {
     /// The tail is the whole value of this refusal: `tart run` reports an unusable share, a missing image and the
     /// host's VM limit only on its own stderr.
     pub(super) fn tart_exited(&self, worker: &str) -> Refusal {
-        let tail = std::fs::read_to_string(self.settings.tart_log_path(worker))
-            .map(|content| {
-                let content = content.replace("\r\n", "\n");
-                let lines: Vec<&str> = content.split('\n').collect();
-                let start = lines.len().saturating_sub(40);
-                lines[start..].join("\n")
-            })
-            .unwrap_or_default();
+        let tail = std::fs::read_to_string(self.settings.tart_log_path(worker)).map_or_default(|content| {
+            let content = content.replace("\r\n", "\n");
+            let lines: Vec<&str> = content.split('\n').collect();
+            let start = lines.len().saturating_sub(40);
+            lines[start..].join("\n")
+        });
         let tail = if tail.is_empty() { String::new() } else { format!(":\n{tail}") };
         Refusal::new("tart_exited", Exit::FAILURE, format!("Tart exited while starting {worker}{tail}"))
     }

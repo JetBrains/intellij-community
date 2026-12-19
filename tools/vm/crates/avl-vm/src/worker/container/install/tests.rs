@@ -90,13 +90,11 @@ impl Install {
 
     /// The names in the directory of the copies.
     fn entries(&self) -> Vec<String> {
-        let mut names: Vec<String> = fs::read_dir(self.copies())
-            .map(|entries| {
-                entries
-                    .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let mut names: Vec<String> = fs::read_dir(self.copies()).map_or_default(|entries| {
+            entries
+                .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+                .collect()
+        });
         names.sort();
         names
     }

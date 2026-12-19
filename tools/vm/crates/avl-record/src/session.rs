@@ -221,7 +221,7 @@ impl<W: Write> Session<W> {
         };
         let screen = ScreenAccess {
             display: facts.and_then(|facts| facts.display.clone()).unwrap_or_default(),
-            os: facts.map(|facts| facts.os.clone()).unwrap_or_default(),
+            os: facts.map_or_default(|facts| facts.os.clone()),
             allowed: self.hello.as_ref().is_some_and(|hello| hello.screen),
         };
         // The old source goes first, so an X11 connection is not open twice.

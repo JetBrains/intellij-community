@@ -204,7 +204,7 @@ pub(crate) fn publish_lines(published: &[Published]) -> Vec<String> {
 pub(crate) fn write_replacing(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let parent = path.parent().unwrap_or(Path::new("."));
     fs::create_dir_all(parent)?;
-    let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = path.file_name().map_or_default(|name| name.to_string_lossy().into_owned());
     let temporary = parent.join(format!(".{name}.{}.tmp", std::process::id()));
     let written = fs::write(&temporary, bytes).and_then(|()| fs::rename(&temporary, path));
     if written.is_err() {

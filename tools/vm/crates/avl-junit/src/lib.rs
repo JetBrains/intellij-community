@@ -231,8 +231,7 @@ fn write_failure(out: &mut String, head: &str, failure: &CaseFailure) {
     let kind = failure
         .r#type
         .as_deref()
-        .map(|kind| format!(r#" type="{}""#, escape(kind)))
-        .unwrap_or_default();
+        .map_or_default(|kind| format!(r#" type="{}""#, escape(kind)));
     let _ = writeln!(
         out,
         "{head}>\n      <failure message=\"{}\"{kind}><![CDATA[{}]]></failure>\n    </testcase>",

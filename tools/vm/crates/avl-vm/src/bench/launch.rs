@@ -493,7 +493,7 @@ pub(crate) fn dist_options(dist: &Path, config: &DistConfig, repo_root: &Path) -
             .map(|argument| argument.replace(home_macro(), &home)),
     );
 
-    let dist_name = dist.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let dist_name = dist.file_name().map_or_default(|name| name.to_string_lossy().into_owned());
     options.extend([
         "-Didea.use.dev.build.server=true".to_owned(),
         "-Didea.ui.icons.svg.disk.cache=false".to_owned(),

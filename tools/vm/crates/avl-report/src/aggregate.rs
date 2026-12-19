@@ -433,18 +433,14 @@ pub fn merge_shard_verdict(attempts: &[ShardAttempt]) -> ShardVerdict {
             ShardCoverage {
                 shard_index: attempt.shard_index,
                 worker: attempt.attempt.worker.clone(),
-                classes: report
-                    .map(|report| executed_classes(report).into_iter().collect())
-                    .unwrap_or_default(),
-                skipped_classes: report
-                    .map(|report| {
-                        skipped_class_entries(report)
-                            .map(|(class_name, _)| class_name.to_owned())
-                            .collect::<BTreeSet<_>>()
-                            .into_iter()
-                            .collect()
-                    })
-                    .unwrap_or_default(),
+                classes: report.map_or_default(|report| executed_classes(report).into_iter().collect()),
+                skipped_classes: report.map_or_default(|report| {
+                    skipped_class_entries(report)
+                        .map(|(class_name, _)| class_name.to_owned())
+                        .collect::<BTreeSet<_>>()
+                        .into_iter()
+                        .collect()
+                }),
             }
         })
         .collect();

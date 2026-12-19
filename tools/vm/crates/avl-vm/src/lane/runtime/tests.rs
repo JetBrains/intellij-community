@@ -78,10 +78,7 @@ fn the_selector_runtime_names_and_removes_its_own_temporaries() {
     let second = runtime.temp_file("bep");
     // A name two processes can both choose is one they can share.
     assert_ne!(first, second);
-    let name = first
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let name = first.file_name().map_or_default(|name| name.to_string_lossy().into_owned());
     assert!(name.starts_with("bep-"), "the temporary is named {name}");
     std::fs::write(&first, "{}").expect("the temporary is written");
     runtime.remove(&first).expect("the temporary is removed");

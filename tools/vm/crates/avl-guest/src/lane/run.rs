@@ -658,7 +658,7 @@ pub(crate) fn budget_problem(events: &[RunEvent], budget: Option<Duration>, vari
     let case = expired.active_execution.as_ref().map_or_else(
         || "between two scenarios".to_owned(),
         |execution| {
-            let class = execution.class_name.as_deref().map(simple_class_name).unwrap_or_default();
+            let class = execution.class_name.as_deref().map_or_default(simple_class_name);
             format!("in {class}.{}", execution.display_name)
         },
     );

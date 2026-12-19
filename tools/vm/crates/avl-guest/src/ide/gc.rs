@@ -42,7 +42,7 @@ pub(crate) fn collect(system: &dyn System, args: &IdeGcArgs) -> Result<IdeGcResu
                     &CancelArgs {
                         run: RunArgs {
                             root: RootArgs { root: context.clone() },
-                            run_id: run.run_id.clone(),
+                            run_id: run.run_id,
                         },
                         grace_ms: args.grace_ms,
                         thread_dump: None,
@@ -61,7 +61,7 @@ pub(crate) fn collect(system: &dyn System, args: &IdeGcArgs) -> Result<IdeGcResu
         }
         if let Some(abandoned) = abandoned_run(system, &context) {
             result.abandoned.push(IdeRun {
-                launch_key: launch_key.clone(),
+                launch_key,
                 run_id: abandoned.run_id,
             });
         }

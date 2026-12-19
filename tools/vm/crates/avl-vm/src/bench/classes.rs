@@ -757,8 +757,7 @@ impl ClassReport {
         write_group(&mut text, "totals", &totals, |metric| {
             self.totals
                 .get(metric)
-                .map(|stat| vec![number(stat.median), number(stat.min), number(stat.max)])
-                .unwrap_or_default()
+                .map_or_default(|stat| vec![number(stat.median), number(stat.min), number(stat.max)])
         });
         if self.totals.is_empty() {
             let _ = writeln!(text, "no class count: the runs have no class-load.log");

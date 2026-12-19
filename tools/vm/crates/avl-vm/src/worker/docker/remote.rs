@@ -263,8 +263,7 @@ impl Docker {
         let answer = self
             .inspect(ctx, &name, ADDRESS_FORMAT)
             .await?
-            .map(|captured| captured.stdout)
-            .unwrap_or_default();
+            .map_or_default(|captured| captured.stdout);
         first_address(&answer).ok_or_else(|| {
             Refusal::new(
                 "remote_container_unreachable",

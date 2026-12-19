@@ -66,9 +66,7 @@ pub(crate) async fn command_vnc(ctx: &Ctx, manager: &Manager, lease_file: Option
         }
         let path = settings.tart_log_path(&worker);
         // An unreadable log is an empty tail, not a refusal: the answer is still where the log would be.
-        let content = std::fs::read(&path)
-            .map(|content| String::from_utf8_lossy(&content).into_owned())
-            .unwrap_or_default();
+        let content = std::fs::read(&path).map_or_default(|content| String::from_utf8_lossy(&content).into_owned());
         let lines: Vec<&str> = if content.is_empty() {
             Vec::new()
         } else {

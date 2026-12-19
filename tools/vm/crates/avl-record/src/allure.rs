@@ -211,7 +211,7 @@ impl Tree {
                         LaneSpan {
                             name: span.name,
                             status,
-                            message: span.status.map(|status| status.message).unwrap_or_default(),
+                            message: span.status.map_or_default(|status| status.message),
                             start,
                             stop: span.end_time_unix_nano.ms(),
                         },

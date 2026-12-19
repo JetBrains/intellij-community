@@ -271,9 +271,7 @@ pub(crate) fn configured_servers(args: &[String]) -> Offer {
     };
     match fs::read_to_string(&config) {
         Ok(text) => {
-            let servers = serde_json::from_str::<Value>(&text)
-                .map(|root| mcp::config_servers(&root))
-                .unwrap_or_default();
+            let servers = serde_json::from_str::<Value>(&text).map_or_default(|root| mcp::config_servers(&root));
             let names: Vec<&str> = servers.iter().map(|(name, _)| name.as_str()).collect();
             say(format_args!("acp-fake-agent-tui-mcp;servers=[{}]", names.join(", ")));
             servers
@@ -323,8 +321,7 @@ pub(crate) fn write_claude_history(
     let prompt = args
         .iter()
         .position(|arg| arg == PROMPT_BOUNDARY)
-        .map(|boundary| args[boundary + 1..].join(" "))
-        .unwrap_or_default();
+        .map_or_default(|boundary| args[boundary + 1..].join(" "));
     let line = format!(
         "{{\"type\":\"user\",\"sessionId\":{},\"cwd\":{},\"isSidechain\":false,\"timestamp\":{},\
          \"message\":{{\"role\":\"user\",\"content\":{}}}}}\n",

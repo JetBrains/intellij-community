@@ -479,8 +479,7 @@ impl Comparison {
                 write_group(&mut text, title, &metrics, |metric| {
                     rows.iter()
                         .find(|(name, _)| name == metric)
-                        .map(|(_, row)| cells(metric, row))
-                        .unwrap_or_default()
+                        .map_or_default(|(_, row)| cells(metric, row))
                 });
             }
         }

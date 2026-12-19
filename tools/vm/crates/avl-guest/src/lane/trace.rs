@@ -422,7 +422,7 @@ impl Trace {
                 "recording run {run_id} under {root}: capture {}, video {}{}",
                 ack.capture.as_deref().unwrap_or("?"),
                 ack.video.as_deref().unwrap_or("?"),
-                ack.reason.map(|reason| format!(" ({reason})")).unwrap_or_default()
+                ack.reason.map_or_default(|reason| format!(" ({reason})"))
             )),
         }
         trace

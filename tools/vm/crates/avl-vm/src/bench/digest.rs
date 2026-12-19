@@ -70,7 +70,7 @@ pub(crate) fn render(summary: &Summary) -> String {
     let commit = short(&summary.git.commit);
     let dirty = if summary.git.dirty { " (dirty)" } else { "" };
     let start = if summary.cold { "cold" } else { "warm" };
-    let max_load = summary.max_load.map(|load| format!(", max load {load}")).unwrap_or_default();
+    let max_load = summary.max_load.map_or_default(|load| format!(", max load {load}"));
     let modules = match summary.additional_modules.len() {
         0 => String::new(),
         count => format!(", with {count} additional modules"),

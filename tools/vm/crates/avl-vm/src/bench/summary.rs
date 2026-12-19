@@ -213,11 +213,11 @@ fn arm_summary(arm: Arm, runs: Vec<RunRecord>) -> ArmSummary {
         valid_runs: valid.len(),
         summary,
         edt_samples: profile.as_ref().map(|profile| profile.samples),
-        edt_frames: profile.as_ref().map(|profile| profile.top(PROFILE_TOP)).unwrap_or_default(),
+        edt_frames: profile.as_ref().map_or_default(|profile| profile.top(PROFILE_TOP)),
         define_samples: profile.as_ref().map(|profile| profile.triggers.define_samples),
         define_share: profile.as_ref().and_then(EdtProfile::define_share),
         excluded_samples: profile.as_ref().map(|profile| profile.excluded),
-        triggers: profile.map(|profile| profile.triggers.top(PROFILE_TOP)).unwrap_or_default(),
+        triggers: profile.map_or_default(|profile| profile.triggers.top(PROFILE_TOP)),
         runs,
     }
 }

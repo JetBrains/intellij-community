@@ -512,7 +512,7 @@ impl DeclarationIndex {
             suite_ids: documents.iter().map(|document| document.suite.clone()).collect(),
             vocabularies: suites
                 .iter()
-                .map(|requests| requests.as_ref().map(|requests| requests.vocabulary.clone()).unwrap_or_default())
+                .map(|requests| requests.as_ref().map_or_default(|requests| requests.vocabulary.clone()))
                 .collect(),
         };
         let mut global = Walk::new(index.nodes.len());

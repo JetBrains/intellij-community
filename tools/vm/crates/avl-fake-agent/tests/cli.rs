@@ -102,7 +102,7 @@ fn finish(mut agent: Agent) -> (Option<i32>, String, String) {
         assert!(Instant::now() < deadline, "the agent did not exit within {WAIT:?}");
         thread::sleep(Duration::from_millis(20));
     };
-    let stdout = agent.stdout.take().map(|reader| reader.join().unwrap()).unwrap_or_default();
+    let stdout = agent.stdout.take().map_or_default(|reader| reader.join().unwrap());
     let stderr = agent.stderr.join().unwrap();
     (
         status.code(),

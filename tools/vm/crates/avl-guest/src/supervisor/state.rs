@@ -96,7 +96,7 @@ fn encode(value: &impl Serialize) -> io::Result<Vec<u8>> {
 /// temporary beside it, fsynced, renamed, and the directory fsynced so the rename survives a hard reset.
 pub(crate) fn write_json_atomic(path: &Path, value: &impl Serialize) -> io::Result<()> {
     let parent = parent_of(path);
-    let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = path.file_name().map_or_default(|name| name.to_string_lossy().into_owned());
     let mut temporary = tempfile::Builder::new()
         .prefix(&format!(".{name}."))
         .suffix(".tmp")

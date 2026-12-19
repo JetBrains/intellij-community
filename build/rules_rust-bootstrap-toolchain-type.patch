@@ -1,6 +1,6 @@
 Select the bootstrap Rust toolchain with a toolchain type, not with a build setting.
 
-Companion patch: rules_rs-0.2.2-bootstrap-toolchain-type.patch. Apply both, or neither.
+Companion patch: rules_rs-0.2.7-bootstrap-toolchain-type.patch. Apply both, or neither.
 
 # The problem
 
@@ -81,8 +81,7 @@ A rule asks for the bootstrap toolchain like this:
         ...
         toolchains = [
             str(Label("//rust:bootstrap_toolchain_type")),
-            config_common.toolchain_type("@bazel_tools//tools/cpp:toolchain_type", mandatory = False),
-        ],
+        ] + use_cc_toolchain(mandatory = False),
     )
 
 `find_toolchain(ctx)` returns the bootstrap toolchain when the rule asked for its type. Otherwise it returns the
@@ -192,7 +191,7 @@ diff --git a/rust/BUILD.bazel b/rust/BUILD.bazel
 diff --git a/rust/private/BUILD.bazel b/rust/private/BUILD.bazel
 --- a/rust/private/BUILD.bazel
 +++ b/rust/private/BUILD.bazel
-@@ -75,8 +75,9 @@ rust_analyzer_detect_sysroot(
+@@ -82,8 +82,9 @@ rust_analyzer_detect_sysroot(
      visibility = ["//visibility:public"],
  )
  
@@ -207,7 +206,7 @@ diff --git a/rust/private/BUILD.bazel b/rust/private/BUILD.bazel
 diff --git a/rust/private/repository_utils.bzl b/rust/private/repository_utils.bzl
 --- a/rust/private/repository_utils.bzl
 +++ b/rust/private/repository_utils.bzl
-@@ -591,22 +591,21 @@ def BUILD_for_toolchain(
+@@ -651,22 +651,21 @@ def BUILD_for_toolchain(
          target_settings,
          target_compatible_with,
          exec_compatible_with):
@@ -240,7 +239,7 @@ diff --git a/rust/private/repository_utils.bzl b/rust/private/repository_utils.b
 diff --git a/rust/private/rust.bzl b/rust/private/rust.bzl
 --- a/rust/private/rust.bzl
 +++ b/rust/private/rust.bzl
-@@ -1566,14 +1566,12 @@ _RustBuiltWithoutProcessWrapperInfo = provider(
+@@ -1621,14 +1621,11 @@ _RustBuiltWithoutProcessWrapperInfo = provider(
      fields = {},
  )
  
@@ -256,12 +255,11 @@ diff --git a/rust/private/rust.bzl b/rust/private/rust.bzl
 +# transition, so the process wrapper shares the configuration, and the cc toolchain, of the targets that use it.
 +_BOOTSTRAP_TOOLCHAINS = [
 +    str(Label("//rust:bootstrap_toolchain_type")),
-+    config_common.toolchain_type("@bazel_tools//tools/cpp:toolchain_type", mandatory = False),
-+]
++] + use_cc_toolchain(mandatory = False)
  
  def _rust_binary_without_process_wrapper_impl(ctx):
      providers = _rust_binary_impl(ctx)
-@@ -1584,18 +1582,11 @@ rust_binary_without_process_wrapper = rule(
+@@ -1639,17 +1636,11 @@ rust_binary_without_process_wrapper = rule(
      doc = "A variant of `rust_binary` that uses a minimal process wrapper for `Rustc` actions.",
      provides = COMMON_PROVIDERS + [_RustBuiltWithoutProcessWrapperInfo],
      attrs = _COMMON_ATTRS | _RUST_BINARY_ATTRS | {
@@ -275,32 +273,29 @@ diff --git a/rust/private/rust.bzl b/rust/private/rust.bzl
 -    cfg = _bootstrap_process_wrapper_transition,
 -    toolchains = [
 -        str(Label("//rust:toolchain_type")),
--        config_common.toolchain_type("@bazel_tools//tools/cpp:toolchain_type", mandatory = False),
--    ],
+-    ] + use_cc_toolchain(mandatory = False),
 +    toolchains = _BOOTSTRAP_TOOLCHAINS,
  )
  
  def _rust_library_without_process_wrapper_impl(ctx):
-@@ -1608,10 +1599,7 @@ rust_library_without_process_wrapper = rule(
+@@ -1662,9 +1653,7 @@ rust_library_without_process_wrapper = rule(
      provides = COMMON_PROVIDERS + [_RustBuiltWithoutProcessWrapperInfo],
      attrs = _COMMON_ATTRS | _WITHOUT_PROCESS_WRAPPER_ATTRS,
      fragments = ["cpp"],
 -    toolchains = [
 -        str(Label("//rust:toolchain_type")),
--        config_common.toolchain_type("@bazel_tools//tools/cpp:toolchain_type", mandatory = False),
--    ],
+-    ] + use_cc_toolchain(mandatory = False),
 +    toolchains = _BOOTSTRAP_TOOLCHAINS,
  )
  
  def _rust_static_library_without_process_wrapper_impl(ctx):
-@@ -1623,10 +1611,7 @@ rust_static_library_without_process_wrapper = rule(
+@@ -1676,9 +1665,7 @@ rust_static_library_without_process_wrapper = rule(
      doc = "A variant of `rust_static_library` that uses a minimal process wrapper for `Rustc` actions.",
      attrs = _COMMON_ATTRS | _WITHOUT_PROCESS_WRAPPER_ATTRS,
      fragments = ["cpp"],
 -    toolchains = [
 -        str(Label("//rust:toolchain_type")),
--        config_common.toolchain_type("@bazel_tools//tools/cpp:toolchain_type", mandatory = False),
--    ],
+-    ] + use_cc_toolchain(mandatory = False),
 +    toolchains = _BOOTSTRAP_TOOLCHAINS,
      provides = [
          CcInfo,
@@ -308,7 +303,7 @@ diff --git a/rust/private/rust.bzl b/rust/private/rust.bzl
 diff --git a/rust/private/rust_allocator_libraries.bzl b/rust/private/rust_allocator_libraries.bzl
 --- a/rust/private/rust_allocator_libraries.bzl
 +++ b/rust/private/rust_allocator_libraries.bzl
-@@ -296,21 +296,40 @@ def _rust_allocator_libraries_impl(ctx):
+@@ -297,20 +297,38 @@ def _rust_allocator_libraries_impl(ctx):
  
      return providers
  
@@ -339,8 +334,7 @@ diff --git a/rust/private/rust_allocator_libraries.bzl b/rust/private/rust_alloc
 +    attrs = _RUST_ALLOCATOR_LIBRARIES_ATTRS,
      toolchains = [
          str(Label("//rust:toolchain_type")),
-         config_common.toolchain_type("@bazel_tools//tools/cpp:toolchain_type", mandatory = False),
-     ],
+     ] + use_cc_toolchain(mandatory = False),
  )
 +
 +rust_allocator_libraries_without_process_wrapper = rule(
@@ -356,8 +350,7 @@ diff --git a/rust/private/rust_allocator_libraries.bzl b/rust/private/rust_alloc
 +    attrs = _RUST_ALLOCATOR_LIBRARIES_ATTRS,
 +    toolchains = [
 +        str(Label("//rust:bootstrap_toolchain_type")),
-+        config_common.toolchain_type("@bazel_tools//tools/cpp:toolchain_type", mandatory = False),
-+    ],
++    ] + use_cc_toolchain(mandatory = False),
 +)
 diff --git a/rust/private/utils.bzl b/rust/private/utils.bzl
 --- a/rust/private/utils.bzl

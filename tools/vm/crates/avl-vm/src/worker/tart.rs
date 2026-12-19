@@ -108,10 +108,7 @@ impl Tart {
     /// `PATH`) takes the path from [`crate::worker::worker::Manager::tart_executable`], not from the settings, and never
     /// builds a second [`Tart`] over the same settings, which would ask Bazel again.
     pub(crate) fn program(&self) -> String {
-        self.executable
-            .get()
-            .map(|path| path.to_string_lossy().into_owned())
-            .unwrap_or_default()
+        self.executable.get().map_or_default(|path| path.to_string_lossy().into_owned())
     }
 
     /// The resolved `tart` executable: `TART_BIN`, or the pinned Tart once the gate resolved it; `None` before that.
@@ -874,10 +871,7 @@ fn error_cause(error: &std::io::Error) -> serde_json::Value {
         Some(errno) => {
             let text = nix::errno::Errno::from_raw(errno).desc();
             let mut chars = text.chars();
-            let lowered: String = chars
-                .next()
-                .map(|head| head.to_lowercase().chain(chars).collect())
-                .unwrap_or_default();
+            let lowered: String = chars.next().map_or_default(|head| head.to_lowercase().chain(chars).collect());
             json!(lowered)
         }
         None => serde_json::Value::Null,

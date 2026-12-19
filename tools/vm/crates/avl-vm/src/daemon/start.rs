@@ -601,8 +601,7 @@ impl Host {
                     &SpawnOptions::within(GUEST_COMMAND_TIMEOUT.min(wait.left())),
                 )
                 .await
-                .map(|captured| captured.stdout)
-                .unwrap_or_default();
+                .map_or_default(|captured| captured.stdout);
             if !published.trim_ascii().is_empty() {
                 // The daemon writes this file to a temporary path and moves it with ATOMIC_MOVE, so a reader sees a
                 // whole document or no file at all. That makes every failure below a fault rather than a race.

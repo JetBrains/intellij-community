@@ -308,7 +308,7 @@ impl LiveHome<'_> {
             let name = captures.get(1).or_else(|| captures.get(2))?.as_str().to_owned();
             Some((*line, name))
         });
-        let table = found.as_ref().map(|(_, name)| provider_table(&lines, name)).unwrap_or_default();
+        let table = found.as_ref().map_or_default(|(_, name)| provider_table(&lines, name));
         let Some((provider_line, provider)) = found.filter(|_| !table.is_empty()) else {
             return Err(refused(format!(
                 "Codex is not wired to Central in the guest account: ~/{CODEX_CONFIG} has no model_provider with its \

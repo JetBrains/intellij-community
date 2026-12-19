@@ -493,15 +493,12 @@ impl Bench<'_> {
             RunKind::Measured => format!("{} run {}/{}", id.arm.label(), id.index, running.plan.runs),
         };
         let host_load = load::read(ctx, self.runner).await;
-        let load_text = host_load
-            .as_ref()
-            .map(|load| {
-                format!(
-                    " (host load {:.1} {:.1} {:.1}, {} CPUs)",
-                    load.one, load.five, load.fifteen, load.cpus
-                )
-            })
-            .unwrap_or_default();
+        let load_text = host_load.as_ref().map_or_default(|load| {
+            format!(
+                " (host load {:.1} {:.1} {:.1}, {} CPUs)",
+                load.one, load.five, load.fifteen, load.cpus
+            )
+        });
         self.reporter.note(format!("{name}: starting{load_text}"), None);
         let plan = RunPlan {
             arm: id.arm.clone(),

@@ -556,7 +556,7 @@ pub(crate) fn plan_verdict(
         }
     }
     let mut data = RunLanesData {
-        worker: attempts.first().map(|attempt| attempt.worker.clone()).unwrap_or_default(),
+        worker: attempts.first().map_or_default(|attempt| attempt.worker.clone()),
         lanes: Vec::new(),
         not_run,
         has_failures: false,

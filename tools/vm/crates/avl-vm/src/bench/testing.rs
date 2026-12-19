@@ -78,7 +78,7 @@ pub(crate) fn run_record(arm: Arm, kind: RunKind, index: u32, metric: &str, valu
     RunRecord {
         valid: value.is_some(),
         reason: value.is_none().then(|| "no event".to_owned()),
-        metrics: value.map(|value| BTreeMap::from([(metric.to_owned(), value)])).unwrap_or_default(),
+        metrics: value.map_or_default(|value| BTreeMap::from([(metric.to_owned(), value)])),
         ..RunRecord::new(&RunId { arm, kind, index }, LaunchFacts::default())
     }
 }

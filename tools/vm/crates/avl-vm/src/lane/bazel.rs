@@ -297,7 +297,7 @@ impl Bazel {
             // Something other than the build exiting non-zero, which must not be relabelled as a build failure.
             Err(other) => return Err(other.into()),
         };
-        let said = log_tail(log_path).map(|tail| format!(":\n{tail}")).unwrap_or_default();
+        let said = log_tail(log_path).map_or_default(|tail| format!(":\n{tail}"));
         Err(Refusal::new(
             "host_build_failed",
             Exit::BUILD_FAILED,

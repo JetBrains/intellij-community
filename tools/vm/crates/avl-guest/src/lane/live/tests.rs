@@ -204,13 +204,11 @@ impl Fixture {
     }
 
     fn calls(&self) -> Vec<String> {
-        fs::read_to_string(self.root.join("central-calls.log"))
-            .map(|text| {
-                text.lines()
-                    .map(|line| line.split(" HOME=").next().unwrap_or_default().to_owned())
-                    .collect()
-            })
-            .unwrap_or_default()
+        fs::read_to_string(self.root.join("central-calls.log")).map_or_default(|text| {
+            text.lines()
+                .map(|line| line.split(" HOME=").next().unwrap_or_default().to_owned())
+                .collect()
+        })
     }
 }
 

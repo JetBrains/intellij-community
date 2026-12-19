@@ -325,7 +325,7 @@ async fn probe_running_tart_guest(guest: &Guest<'_>, channel: &dyn Channel, host
 }
 
 fn render_tart_status_line(row: &TartWorkerStatus) -> String {
-    let pid = row.pid.map(|pid| format!(" pid={pid}")).unwrap_or_default();
+    let pid = row.pid.map_or_default(|pid| format!(" pid={pid}"));
     let root_disk = row.root_disk_gb.map_or_else(|| "missing".to_owned(), |disk| disk.to_string());
     // A fingerprint that exists is a collision until the second pass says it is unique, and `n/a` where the question
     // does not apply - `sshHostKeyUnique` can only be set where a fingerprint was read at all.

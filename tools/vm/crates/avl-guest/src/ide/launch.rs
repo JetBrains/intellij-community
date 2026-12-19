@@ -315,7 +315,7 @@ fn data_options(paths: &LaunchPaths) -> Vec<String> {
 /// failed publish leaves no temporary file.
 fn publish_privately(path: &Path, content: &[u8]) -> io::Result<()> {
     let parent = path.parent().unwrap_or(Path::new("."));
-    let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = path.file_name().map_or_default(|name| name.to_string_lossy().into_owned());
     let mut temporary = tempfile::Builder::new()
         .prefix(&format!(".{name}."))
         .permissions(fs::Permissions::from_mode(0o600))

@@ -57,8 +57,7 @@ pub(crate) fn text_error(status: StatusCode, message: &str) -> Response {
 pub(crate) fn content_type(file: &str) -> String {
     let extension = Path::new(file)
         .extension()
-        .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
+        .map_or_default(|extension| extension.to_string_lossy().to_ascii_lowercase());
     match extension.as_str() {
         "jsonl" => "application/jsonl; charset=utf-8".to_owned(),
         "json" => "application/json; charset=utf-8".to_owned(),
@@ -223,8 +222,7 @@ impl Server {
         // The entry's own name is never a path here: a zip may name anything, and the cache is written to.
         let extension = Path::new(name)
             .extension()
-            .map(|extension| format!(".{}", extension.to_string_lossy()))
-            .unwrap_or_default();
+            .map_or_default(|extension| format!(".{}", extension.to_string_lossy()));
         let target = dir.join(format!("{}{extension}", hex::encode(&entry_key[..8])));
 
         let _serialized = lock(&self.inflate);
@@ -277,7 +275,7 @@ pub(crate) async fn serve_file(mut request: Request<Body>, path: &Path, content_
             }
             response
         }
-        Err(error) => text_error(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
+        Err(error) => match error {},
     }
 }
 
@@ -331,7 +329,7 @@ fn ranged(
 
 /// The tag of a file on disk: its size and its modification time to the nanosecond.
 pub(crate) fn file_etag(prefix: char, info: &fs::Metadata) -> String {
-    let modified = info.modified().map(unix_nanos).unwrap_or_default();
+    let modified = info.modified().map_or_default(unix_nanos);
     format!("\"{prefix}-{}-{modified}\"", info.len())
 }
 

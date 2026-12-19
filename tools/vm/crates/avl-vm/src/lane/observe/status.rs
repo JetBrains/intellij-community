@@ -82,10 +82,7 @@ impl HostPaths {
             .err()
             .map(|refusal| refusal.code.into_owned());
         Self {
-            repo: settings
-                .host_repo()
-                .map(|repo| repo.to_string_lossy().into_owned())
-                .unwrap_or_default(),
+            repo: settings.host_repo().map_or_default(|repo| repo.to_string_lossy().into_owned()),
             bazel_user_root: settings
                 .host_bazel_user_root()
                 .unwrap_or_else(|_| settings.configured_bazel_user_root())
@@ -279,9 +276,7 @@ const fn tri_state_word(value: Option<bool>, when_true: &'static str, when_false
 /// own verdicts, the Tart report prepends it as the pool's own row ([`pool_report`]), and the Docker report appends
 /// it to its pool row, which names the engine.
 fn host_paths_fragment(refusal: Option<&str>) -> String {
-    refusal
-        .map(|refusal| format!(" host_paths={}", verdict_word(Some(false), Some(refusal))))
-        .unwrap_or_default()
+    refusal.map_or_default(|refusal| format!(" host_paths={}", verdict_word(Some(false), Some(refusal))))
 }
 
 /// The text report of a pool of workers: one line per worker, below the host-path refusal when there is one.
@@ -443,10 +438,7 @@ async fn docker_status(ctx: &Ctx, manager: &Manager, docker: &Docker) -> Result<
     let pool_rule = settings.pool_rule.to_string();
     let engine_line = format!(
         "pool: engine={engine}{} pool={} ({pool_rule}){}",
-        engine_status
-            .as_deref()
-            .map(|word| format!(" engine_status={word}"))
-            .unwrap_or_default(),
+        engine_status.as_deref().map_or_default(|word| format!(" engine_status={word}")),
         settings.workers.len(),
         host_paths_fragment(host_paths.error.as_deref())
     );
@@ -547,12 +539,11 @@ fn unreachable_docker_worker_status(settings: &Config, worker: &str, image: &Doc
 }
 
 fn render_docker_status_line(row: &DockerWorkerStatus) -> String {
-    let exit_code = row.exit_code.map(|code| format!("({code})")).unwrap_or_default();
+    let exit_code = row.exit_code.map_or_default(|code| format!("({code})"));
     let idle_stop = row
         .idle_stop_at
         .as_deref()
-        .map(|deadline| format!(" idle_stop={deadline}"))
-        .unwrap_or_default();
+        .map_or_default(|deadline| format!(" idle_stop={deadline}"));
     format!(
         "{}: {}{exit_code} lease={} image={} declaration={} parity={}{idle_stop}{}",
         row.worker,

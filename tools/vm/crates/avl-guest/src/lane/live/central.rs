@@ -369,7 +369,7 @@ impl<R: CentralRunner, P: AgentProcesses> Central<'_, R, P> {
         wipe(outcome.text);
         Err(refused(format!(
             "central provisioning failed at `central {name}`: {reason}{}",
-            line.map(|line| format!("; stderr: {line}")).unwrap_or_default()
+            line.map_or_default(|line| format!("; stderr: {line}"))
         )))
     }
 

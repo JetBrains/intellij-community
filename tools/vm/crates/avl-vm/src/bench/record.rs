@@ -856,7 +856,7 @@ fn class_metrics(
         maps.classes_by_loader = loader_rows(&plugin_log.counts.by_loader);
     }
     let Some(log) = class_log else {
-        maps.activations = plugin_log.map(|owners| activations(owners, None)).unwrap_or_default();
+        maps.activations = plugin_log.map_or_default(|owners| activations(owners, None));
         return;
     };
     let kinds = log.by_source_kind();
@@ -895,12 +895,10 @@ fn class_metrics(
         record.metrics.insert(JVM_PROCESS_START.to_owned(), start.uptime_ms);
     }
     let offset_ms = start.map(|start| start.uptime_ms);
-    maps.activations = plugin_log
-        .map(|owners| {
-            let first_loads = offset_ms.map(|offset_ms| (classload::first_loads(log, owners), offset_ms));
-            activations(owners, first_loads.as_ref())
-        })
-        .unwrap_or_default();
+    maps.activations = plugin_log.map_or_default(|owners| {
+        let first_loads = offset_ms.map(|offset_ms| (classload::first_loads(log, owners), offset_ms));
+        activations(owners, first_loads.as_ref())
+    });
     let Some(offset_ms) = offset_ms else {
         return;
     };

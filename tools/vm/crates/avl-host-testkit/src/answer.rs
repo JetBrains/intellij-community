@@ -45,8 +45,7 @@ pub fn answer_guest(
         Ok(rules
             .iter()
             .find(|(fragment, _)| joined.contains(fragment))
-            .map(|(_, captured)| captured.clone())
-            .unwrap_or_default())
+            .map_or_default(|(_, captured)| captured.clone()))
     }
 }
 

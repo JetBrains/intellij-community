@@ -321,15 +321,13 @@ async fn an_interrupt_keeps_the_leases_this_run_took_and_writes_no_summary() {
     assert!(fixture.leased(&workers[0]), "the caller's lease survives");
     // No summary: a truncated sample is not one.
     let aggregates = fixture.settings.runtime_root.join("aggregates");
-    let summaries: Vec<PathBuf> = std::fs::read_dir(&aggregates)
-        .map(|entries| {
-            entries
-                .flatten()
-                .map(|entry| entry.path().join("flake.json"))
-                .filter(|path| path.is_file())
-                .collect()
-        })
-        .unwrap_or_default();
+    let summaries: Vec<PathBuf> = std::fs::read_dir(&aggregates).map_or_default(|entries| {
+        entries
+            .flatten()
+            .map(|entry| entry.path().join("flake.json"))
+            .filter(|path| path.is_file())
+            .collect()
+    });
     assert_eq!(summaries, Vec::<PathBuf>::new());
     assert!(recorded.verdict().is_none(), "flake never publishes a verdict");
 }

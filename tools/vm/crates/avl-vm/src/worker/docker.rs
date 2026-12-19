@@ -417,10 +417,7 @@ impl Docker {
     /// head itself ([`Machine::guest_argv`](crate::worker::hypervisor::Machine::guest_argv)). The create record leaves
     /// the head out, so a record written before the gate compares the same.
     pub(crate) fn program(&self) -> String {
-        self.executable
-            .get()
-            .map(|path| path.to_string_lossy().into_owned())
-            .unwrap_or_default()
+        self.executable.get().map_or_default(|path| path.to_string_lossy().into_owned())
     }
 
     /// The `docker` executable as the head of an argv, resolved now when no gate resolved it yet. Memoized, as on
@@ -1588,8 +1585,7 @@ impl Docker {
         self.runner
             .capture(ctx, argv, &SpawnOptions::within(DOCKER_QUERY_TIMEOUT))
             .await
-            .map(|captured| format!("{}{}", captured.stdout, captured.stderr).trim().to_owned())
-            .unwrap_or_default()
+            .map_or_default(|captured| format!("{}{}", captured.stdout, captured.stderr).trim().to_owned())
     }
 
     async fn checked(&self, ctx: &Ctx, arguments: &[&str], timeout: Duration) -> Result<(), Refusal> {

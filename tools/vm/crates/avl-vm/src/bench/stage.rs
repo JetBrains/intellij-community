@@ -248,11 +248,7 @@ pub(crate) async fn stage(
         .map_err(|error| unsupported(format!("cannot read the dist config {}: {error}", sources.config.display())))?;
     let config = parse_config(&config_text)
         .map_err(|reason| unsupported(format!("the dist config {} is refused: {reason}", sources.config.display())))?;
-    let dist_name = sources
-        .dist
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let dist_name = sources.dist.file_name().map_or_default(|name| name.to_string_lossy().into_owned());
     if dist_name != config.dist_name() {
         return Err(unsupported(format!(
             "the dist config {} names the home {}, and the distribution is {}",

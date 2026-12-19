@@ -85,7 +85,7 @@ pub(crate) fn run_result(lane: &str, green: bool, events: &[RunEvent], artifacts
                 failure: capped(case.failure.text().trim()),
             })
             .collect(),
-        summaries: artifacts.map(summaries).unwrap_or_default(),
+        summaries: artifacts.map_or_default(summaries),
         performance,
         refusal: None,
     }
@@ -156,8 +156,7 @@ impl RunEnd {
         let published = if let Some(plan) = &self.plan {
             let scenarios = artifacts
                 .as_deref()
-                .map(|artifacts| performance::scenario_parts(&self.suites, artifacts))
-                .unwrap_or_default();
+                .map_or_default(|artifacts| performance::scenario_parts(&self.suites, artifacts));
             let (written, problems) = performance::write(plan, events, &scenarios, &self.performance_dir, generated);
             lines.extend(problems);
             if !written.is_empty() {

@@ -120,10 +120,11 @@ def rust_tool_hub(aliases, all_crate_deps, crate_name, edition, lint_config, wor
     )
 
 def _cross_module(dep, cross_module_crates):
-    # A hub names a crate of another workspace `@<hub>//:<package name>-<version>`.
-    repo, separator, target = dep.partition("//:")
-    if not separator or not repo.startswith("@"):
+    # A hub names a crate of another workspace `@<hub>//<package name>-<version>` (or `@<hub>//:<package name>-<version>`).
+    repo, separator, target = dep.partition("//")
+    if not separator or not repo.startswith("@") or "/" in target:
         return dep
+    target = target.removeprefix(":").partition(":")[0]
     return cross_module_crates.get(target.rpartition("-")[0], dep)
 
 def _cross_module_deps(dep_data, kinds, cross_module_crates, as_labels = False):

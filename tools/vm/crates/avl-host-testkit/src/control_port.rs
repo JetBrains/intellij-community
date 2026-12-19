@@ -202,7 +202,7 @@ async fn answer(stream: &mut BufReader<TcpStream>, status: &str, body: &[u8]) {
 
 /// The `arg` values of the query, in order, each decoded as a form value.
 fn argv_of(target: &str) -> Vec<String> {
-    let query = target.split_once('?').map(|(_, query)| query).unwrap_or_default();
+    let query = target.split_once('?').map_or_default(|(_, query)| query);
     query
         .split('&')
         .filter_map(|pair| pair.strip_prefix("arg="))

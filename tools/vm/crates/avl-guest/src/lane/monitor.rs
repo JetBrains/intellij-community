@@ -235,7 +235,7 @@ impl<'a> Monitor<'a> {
     /// The hang report: one line of the run as the watch knows it, and one line for each thread of this process as
     /// `process` names it.
     pub(crate) fn report(&self, process: &Path) -> Vec<String> {
-        let snapshot = self.daemon.watch().map(|watch| watch.snapshot()).unwrap_or_default();
+        let snapshot = self.daemon.watch().map_or_default(|watch| watch.snapshot());
         let mut lines = vec![format!("lane-run: hang report: {}", describe_run(&snapshot))];
         let own = (process == Path::new(PROC_SELF)).then(own_thread).flatten();
         lines.extend(thread_lines(process, own));
@@ -284,15 +284,14 @@ impl<'a> Monitor<'a> {
         let ended = self
             .run_end
             .map(|end| end.write(&events, false, &|id| self.daemon.iteration_dir(id), &rfc_1123(&jiff::Zoned::now())));
-        let snapshot = self.daemon.watch().map(|watch| watch.snapshot()).unwrap_or_default();
+        let snapshot = self.daemon.watch().map_or_default(|watch| watch.snapshot());
         let written = cases.map_or_else(
             || "the run thread writes the JUnit XML".to_owned(),
             |cases| format!("the JUnit XML holds {cases} case(s)"),
         );
         let evidence = kept
             .as_ref()
-            .map(|(evidence, kept)| format!("; {}", kept.describe(&evidence.destination)))
-            .unwrap_or_default();
+            .map_or_default(|(evidence, kept)| format!("; {}", kept.describe(&evidence.destination)));
         let line = format!(
             "lane-run: the hard stop ended the run: the lane budget of {budget} and the kill grace of the watchdog \
              passed, and the run thread did not return. {}. {written}; {} IDE run(s) canceled, {} recorder(s) \

@@ -135,9 +135,7 @@ impl Fixture {
     }
 
     fn calls(&self) -> Vec<String> {
-        fs::read_to_string(self.directory.path().join("calls.log"))
-            .map(|text| text.lines().map(str::to_owned).collect())
-            .unwrap_or_default()
+        fs::read_to_string(self.directory.path().join("calls.log")).map_or_default(|text| text.lines().map(str::to_owned).collect())
     }
 
     /// The calls without the stdin length and the home.

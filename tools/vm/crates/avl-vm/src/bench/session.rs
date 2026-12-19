@@ -661,7 +661,7 @@ pub(crate) fn display_name(session: &str) -> String {
 }
 
 fn file_name(path: &Path) -> String {
-    path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
+    path.file_name().map_or_default(|name| name.to_string_lossy().into_owned())
 }
 
 /// The directories under `bench_runs` with `session.json`, in name order. A directory that cannot be listed has none.

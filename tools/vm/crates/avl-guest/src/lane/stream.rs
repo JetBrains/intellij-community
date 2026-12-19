@@ -137,7 +137,7 @@ impl<'a> Stream<'a> {
             RunEventKind::WatchdogExpired(expired) => log(&format!(
                 "the watchdog expired: {}{}",
                 expired.reason,
-                expired.detail.as_deref().map(|detail| format!(": {detail}")).unwrap_or_default()
+                expired.detail.as_deref().map_or_default(|detail| format!(": {detail}"))
             )),
             _ => {}
         }

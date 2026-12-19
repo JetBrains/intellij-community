@@ -305,11 +305,7 @@ impl State {
                     self.failed += 1;
                     self.paint("✗", "31")
                 };
-                let suffix = finished
-                    .failure
-                    .headline()
-                    .map(|headline| format!(" — {headline}"))
-                    .unwrap_or_default();
+                let suffix = finished.failure.headline().map_or_default(|headline| format!(" — {headline}"));
                 let text = format!("{mark} {}{suffix}", finished.execution.describe());
                 self.line(scope, &text);
             }

@@ -339,7 +339,7 @@ fn parse_v2(text: &str, header_line: usize) -> anyhow::Result<PluginLog> {
     }
     for (id, loader) in loaders {
         if let Some(first_class) = loader.first_class {
-            let stack = stacks.remove(&id).map(|(_, stack)| stack).unwrap_or_default();
+            let stack = stacks.remove(&id).map_or_default(|(_, stack)| stack);
             log.activations.insert(loader.owner, Activation { first_class, stack });
         }
     }

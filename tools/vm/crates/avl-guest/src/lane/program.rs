@@ -1372,7 +1372,7 @@ impl<'r, 's> Runner<'r, 's> {
         let missing = |message: String| Failure::runner(kind::VALUE, message);
         let authored = id == AUTHORED_STEP && instruction.uses.is_some();
         if authored {
-            let takes = instruction.uses.as_ref().map(|uses| uses.takes.as_slice()).unwrap_or_default();
+            let takes = instruction.uses.as_ref().map_or_default(|uses| uses.takes.as_slice());
             fields.insert(
                 "values".to_owned(),
                 Value::Object(values.part_values(label, takes).map_err(missing)?),
@@ -1412,7 +1412,7 @@ impl<'r, 's> Runner<'r, 's> {
         })?;
         self.keep_attachments(label, &answer);
         if authored {
-            let declared = instruction.uses.as_ref().map(|uses| uses.answers.as_slice()).unwrap_or_default();
+            let declared = instruction.uses.as_ref().map_or_default(|uses| uses.answers.as_slice());
             let answered = answer.get("values").and_then(Value::as_object).cloned().unwrap_or_default();
             values.keep_part_values(label, &answered, declared).map_err(missing)?;
             self.report_part(label, &answer);
@@ -1621,7 +1621,7 @@ impl<'r, 's> Runner<'r, 's> {
             ));
         }
         for file in files {
-            let name = file.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+            let name = file.file_name().map_or_default(|name| name.to_string_lossy().into_owned());
             match read_codex_file(&file, name != CODEX_LEDGER_FILE) {
                 Ok(bytes) => {
                     self.trace()
@@ -2113,8 +2113,7 @@ pub(crate) fn request_class(kind: IdKind, id: &str) -> String {
             let mut characters = word.chars();
             characters
                 .next()
-                .map(|first| first.to_uppercase().chain(characters).collect::<String>())
-                .unwrap_or_default()
+                .map_or_default(|first| first.to_uppercase().chain(characters).collect::<String>())
         })
         .collect();
     format!("AirFlow{kind}{words}")

@@ -423,7 +423,7 @@ fn classify(event: &notify::Event) -> Change {
     );
     let mut change = Change::None;
     for path in &event.paths {
-        let base = path.file_name().map(|name| name.to_string_lossy()).unwrap_or_default();
+        let base = path.file_name().map_or_default(|name| name.to_string_lossy());
         if structural {
             return Change::Listing;
         }

@@ -123,7 +123,7 @@ pub(crate) fn first_routable_nameserver(scutil: &str) -> Option<IpAddr> {
 /// The install root of a CLI: the grandparent of its real path, `<root>/bin/container`. The tool finds its plugins
 /// and its server there.
 pub(crate) fn install_root_of(program: &Path) -> PathBuf {
-    program.parent().and_then(Path::parent).map(Path::to_path_buf).unwrap_or_default()
+    program.parent().and_then(Path::parent).map_or_default(Path::to_path_buf)
 }
 
 /// Two install roots compare as paths, so the trailing `/` that `system status` prints does not matter.

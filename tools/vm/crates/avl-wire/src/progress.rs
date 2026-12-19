@@ -316,7 +316,7 @@ impl Record {
             event: event.kind(),
             at: stamp(at),
             worker: worker.map(str::to_owned),
-            message: event.message().map(Cow::into_owned).unwrap_or_default(),
+            message: event.message().map_or_default(Cow::into_owned),
             data: event.data(),
         }
     }

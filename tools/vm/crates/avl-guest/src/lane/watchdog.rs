@@ -402,11 +402,7 @@ impl Watch {
         let state = self.lock();
         let deadlines = &state.deadlines;
         let scenario = deadlines.active.as_ref().zip(deadlines.active_since).map(|(active, since)| {
-            let class = active
-                .class_name
-                .as_deref()
-                .map(avl_junit::cases::simple_class_name)
-                .unwrap_or_default();
+            let class = active.class_name.as_deref().map_or_default(avl_junit::cases::simple_class_name);
             (format!("{class}.{}", active.display_name), now.saturating_duration_since(since))
         });
         let steps = state.steps.last().map(|innermost| {
@@ -557,7 +553,7 @@ pub(crate) fn watch(watch: &Watch, stream: &Stream<'_>, probes: &dyn Probes, ite
                     let record = slow_step(probes, iteration_dir, dumps, &step, &path, watch.slow_step);
                     if let RunEventKind::SlowStep(SlowStep { ide_dump: Some(file), .. }) = &record {
                         let mut state = watch.lock();
-                        state.dumps.push((step.title.clone(), PathBuf::from(file)));
+                        state.dumps.push((step.title, PathBuf::from(file)));
                         state.phase_dumps.push(PathBuf::from(file));
                     }
                     stream.emit(&record);
@@ -604,7 +600,7 @@ fn expire(watch: &Watch, stream: &Stream<'_>, probes: &dyn Probes, expiry: &Expi
     let reason = format!(
         "the watchdog ended the run: {}{}",
         expiry.reason.wire(),
-        expiry.detail.as_deref().map(|detail| format!(": {detail}")).unwrap_or_default()
+        expiry.detail.as_deref().map_or_default(|detail| format!(": {detail}"))
     );
     let dumps = {
         let mut state = watch.lock();

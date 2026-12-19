@@ -95,8 +95,7 @@ impl State {
         if width >= NARROW_WIDTH {
             let usual = self
                 .typical(row)
-                .map(|typical| format!("usual {}", format_elapsed(typical)))
-                .unwrap_or_default();
+                .map_or_default(|typical| format!("usual {}", format_elapsed(typical)));
             line.push_str(&format!("  {}", paint.muted(&format!("{usual:<12}"))));
         }
         if !row.why.is_empty() {

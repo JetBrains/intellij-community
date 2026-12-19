@@ -130,7 +130,7 @@ impl AffectedPayload {
                 Scope::WholeScope { reason, .. } => Some(reason.clone()),
                 Scope::Targets(_) => None,
             },
-            selected: selection.labels().map(<[String]>::to_vec).unwrap_or_default(),
+            selected: selection.labels().map_or_default(<[String]>::to_vec),
         }
     }
 }

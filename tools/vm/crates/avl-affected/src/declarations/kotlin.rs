@@ -686,8 +686,7 @@ impl Reader<'_, '_> {
     fn type_item(&mut self, item: &Item, index: usize, name_index: usize, path: &str) {
         let mut body = None;
         let mut depth = 0;
-        for at in item.keyword + 1..item.end {
-            let token = &self.tokens[at];
+        for (at, token) in self.tokens.iter().enumerate().take(item.end).skip(item.keyword + 1) {
             if token.is("(") || token.is("[") {
                 depth += 1;
             } else if token.is(")") || token.is("]") {

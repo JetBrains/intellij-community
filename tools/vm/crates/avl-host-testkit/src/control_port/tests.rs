@@ -30,7 +30,7 @@ fn status_line(answer: &str) -> &str {
 }
 
 fn body(answer: &str) -> &str {
-    answer.split_once("\r\n\r\n").map(|(_, body)| body).unwrap_or_default()
+    answer.split_once("\r\n\r\n").map_or_default(|(_, body)| body)
 }
 
 /// The execute route hands the decoded argv and the body to the worker's fake channel, and answers what the channel

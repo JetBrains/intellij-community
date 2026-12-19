@@ -397,8 +397,7 @@ fn read_plan_request(query: &HashMap<String, String>, headers: &HeaderMap, body:
         .get(header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.split(';').next())
-        .map(|value| value.trim().to_ascii_lowercase())
-        .unwrap_or_default();
+        .map_or_default(|value| value.trim().to_ascii_lowercase());
     if media_type == PLAN_FILE_CONTENT_TYPE {
         let name = query.get(PLAN_FILE_NAME_PARAMETER).filter(|name| !name.is_empty()).ok_or_else(|| {
             unreadable(format!(

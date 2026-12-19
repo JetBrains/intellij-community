@@ -160,7 +160,7 @@ impl BuildLog {
 
     /// Publishes the files of each failed bundle that is new since the last scan.
     fn publish_failed(&mut self) {
-        let lines = self.traces.as_mut().map(Traces::failed_artifacts).unwrap_or_default();
+        let lines = self.traces.as_mut().map_or_default(Traces::failed_artifacts);
         for line in lines {
             self.say(&line);
         }

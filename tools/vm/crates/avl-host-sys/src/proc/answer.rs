@@ -54,15 +54,12 @@ pub enum ProbeOutput {
 /// The refusal for a probe that gave no answer: `probe_unanswered`, exit 75. It names the command and its exit code,
 /// and it holds both streams unless `output` withholds them.
 pub fn probe_unanswered(argv: &[String], captured: &Captured, output: ProbeOutput) -> Refusal {
-    let command = argv
-        .split_first()
-        .map(|(program, arguments)| {
-            std::iter::once(base_name(program))
-                .chain(arguments.iter().map(String::as_str))
-                .collect::<Vec<_>>()
-                .join(" ")
-        })
-        .unwrap_or_default();
+    let command = argv.split_first().map_or_default(|(program, arguments)| {
+        std::iter::once(base_name(program))
+            .chain(arguments.iter().map(String::as_str))
+            .collect::<Vec<_>>()
+            .join(" ")
+    });
     let code = captured.exit_code;
     let (said, details) = match output {
         ProbeOutput::Quoted => {
