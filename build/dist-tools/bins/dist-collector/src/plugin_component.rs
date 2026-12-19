@@ -396,6 +396,9 @@ impl PluginComponentSpec {
         }
         let mut file_destinations = Vec::with_capacity(spec.files.len());
         for copied in &spec.files {
+            if copied.tree && copied.class_path {
+                bail!("copied tree {} must not set classPath", copied.destination);
+            }
             file_destinations.push(copied.destination.as_str());
             payload.push(copied.source.as_str());
         }
@@ -457,6 +460,11 @@ impl PluginComponentSpec {
             executables: Executables::compile(spec.executables.unwrap_or_default())?,
             main_jar_merge,
         };
+        for copied in &spec.files {
+            if copied.tree && copied.class_path {
+                bail!("copied tree {} must not set classPath", copied.destination);
+            }
+        }
         if spec.jars.is_empty()
             && !spec
                 .files

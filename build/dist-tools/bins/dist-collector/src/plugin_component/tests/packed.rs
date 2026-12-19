@@ -320,3 +320,23 @@ fn copied_lib_jars_with_class_path_populate_the_plugin_classpath_record() {
         planfile::classpath::record("external", b"<idea-plugin><id>external</id></idea-plugin>\n", &["lib/external.jar"]).unwrap();
     assert_eq!(classpath, expected);
 }
+
+#[test]
+fn copied_tree_refuses_class_path() {
+    let _directory = WorkingDirectory::enter();
+    write_file("metadata/plugin.xml", "<idea-plugin><id>external</id></idea-plugin>\n");
+    write_file("payload/tree/a.jar", "jar-bytes");
+    write_json(
+        "component-spec.json",
+        &json!({
+            "version": 1,
+            "pluginDirectory": "plugins/external",
+            "descriptor": "metadata/plugin.xml",
+            "jars": [],
+            "files": [
+                {"destination": "lib/tree.jar", "source": "payload/tree", "tree": true, "classPath": true},
+            ],
+        }),
+    );
+    run_collector(&plugin_component_args()).assert_error("must not set classPath");
+}
