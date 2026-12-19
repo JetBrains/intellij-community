@@ -16,7 +16,7 @@ load("//platform/build-scripts/bazel-rules:dist_product_files.bzl", "MAC_APP_FIL
 load("//platform/build-scripts/bazel-rules:dist_runtime_module_repository.bzl", "dist_runtime_layout_parts", "dist_runtime_module_repository")
 load("//platform/build-scripts/bazel-rules:intellij_dist.bzl", "intellij_components_dist", "intellij_packed_jars_component")
 load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "ide_build_marker")
-load(":download_rules.bzl", "EXECUTABLE_FILES_NAME", "EXECUTABLE_LIST_NAME", "LINK_FILES_NAME")
+load(":download_rules.bzl", "ARCHIVE_CHECKSUMS_NAME", "EXECUTABLE_FILES_NAME", "EXECUTABLE_LIST_NAME", "LINK_FILES_NAME")
 load(":host_platforms.bzl", "HOST_PLATFORMS", "platform_parts")
 load(":intellij_dev.bzl", "dist_build_test", "export_vm_options", "intellij_dev_java_launcher_binary", "intellij_dist_config")
 
@@ -265,6 +265,11 @@ def jbr_runtime_executable_list_label(platform):
     if platform_parts(platform).os == "windows":
         return None
     return Label("@jbr_runtime_%s_extracted//:%s" % (platform, EXECUTABLE_LIST_NAME))
+
+def jbr_runtime_archive_checksums_label(platform):
+    """The archive checksums JSON of the repository of [jbr_runtime_repository_label]."""
+    platform_parts(platform)
+    return Label("@jbr_runtime_%s_extracted//:%s" % (platform, ARCHIVE_CHECKSUMS_NAME))
 
 # The unpacked launcher archive, and its spelling of the `platform_parts` tokens in `<OS>-<Arch>/`.
 _LAUNCHER_REPOSITORY = "@launcher_extracted//:"

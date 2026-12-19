@@ -10,7 +10,7 @@ undeclared URL - and only on the platform that has it wrong.
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
 load(":download_helpers.bzl", "maven_coordinates_urls", "maven_url")
-load(":download_rules.bzl", "all_downloads_pinned", "find_download_conflict", "manifest_content", "text_repo_files")
+load(":download_rules.bzl", "all_downloads_pinned", "find_download_conflict", "manifest_content", "parse_sha1_output", "text_repo_files")
 load(":host_platforms.bzl", "HOST_PLATFORMS", "platform_parts")
 load(":platform_downloads.bzl", "jbr_runtime_archive_root", "jbr_runtime_url", "jbr_url", "nsis_url")
 
@@ -202,6 +202,33 @@ def _nsis_url_test_impl(ctx):
 
 nsis_url_test = unittest.make(_nsis_url_test_impl)
 
+def _parse_sha1_output_test_impl(ctx):
+    env = unittest.begin(ctx)
+    digest = "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3"
+    asserts.equals(env, digest, parse_sha1_output("%s  jbr.tar.gz\n" % digest))
+    asserts.equals(env, digest, parse_sha1_output("%s *jbr.tar.gz\n" % digest.upper()))
+    asserts.equals(
+        env,
+        digest,
+        parse_sha1_output(
+            "SHA1 hash of jbr.tar.gz:\n%s\nCertUtil: -hashfile command completed successfully.\n" % digest.upper(),
+            is_windows = True,
+        ),
+    )
+    asserts.equals(
+        env,
+        digest,
+        parse_sha1_output(
+            "SHA1 hash of jbr.tar.gz:\n" + " ".join([digest[i:i + 2] for i in range(0, 40, 2)]) + "\nCertUtil: ok\n",
+            is_windows = True,
+        ),
+    )
+    asserts.equals(env, None, parse_sha1_output("not-a-digest  jbr.tar.gz\n"))
+    asserts.equals(env, None, parse_sha1_output("SHA1 hash of jbr.tar.gz:\n", is_windows = True))
+    return unittest.end(env)
+
+parse_sha1_output_test = unittest.make(_parse_sha1_output_test_impl)
+
 def downloads_test_suite(name):
     """Test suite for the download rules, the download helpers and the platform downloads."""
     unittest.suite(
@@ -215,4 +242,5 @@ def downloads_test_suite(name):
         manifest_content_test,
         download_repository_integrity_test,
         text_repo_files_test,
+        parse_sha1_output_test,
     )

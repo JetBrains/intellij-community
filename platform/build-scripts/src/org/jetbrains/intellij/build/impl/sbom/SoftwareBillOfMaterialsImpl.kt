@@ -102,7 +102,16 @@ class SoftwareBillOfMaterialsImpl(
   private val context: BuildContext,
   private val distributions: List<DistributionForOsTaskResult>,
   private val distributionFiles: List<DistributionFileEntry>,
+  private val runtimeArchiveChecksums: Map<String, RuntimeArchiveChecksums> = emptyMap(),
 ) : SoftwareBillOfMaterials {
+  /** Precomputed checksums of a bundled JBR archive supplied by Bazel so SBOM generation does not download the archive again. */
+  @ApiStatus.Internal
+  class RuntimeArchiveChecksums(
+    @JvmField val archiveName: String,
+    @JvmField val sha256sum: String,
+    @JvmField val sha1sum: String,
+  )
+
   private companion object {
     /**
      * Cannot be enabled by default because the Maven resolver doesn't resolve pom.xml reproducibly, see IJI-1882.
@@ -269,11 +278,17 @@ class SoftwareBillOfMaterialsImpl(
    * then should be replaced with [addRuntimeDocumentRef]
    */
   private fun SpdxDocument.runtimePackage(os: OsFamily, arch: JvmArchitecture, libc: LibcImpl): SpdxPackage {
-    val checksums = Checksums.compute(context.bundledRuntime.resolveArchive(os = os, arch = arch, libc = libc).file)
+    val checksums = resolveRuntimeArchiveChecksums(
+      bundledRuntime = context.bundledRuntime,
+      os = os,
+      arch = arch,
+      libc = libc,
+      precomputed = runtimeArchiveChecksums,
+    )
     val version = context.bundledRuntime.build
     val runtimeArchivePackage = spdxPackageForFile(
       this,
-      name = context.bundledRuntime.archiveName(os = os, arch = arch, libc = libc),
+      name = checksums.archiveName,
       sha256sum = checksums.sha256sum,
       sha1sum = checksums.sha1sum
     ) {
@@ -1057,4 +1072,21 @@ class SoftwareBillOfMaterialsImpl(
       )
     }
   }
+}
+
+internal fun resolveRuntimeArchiveChecksums(
+  bundledRuntime: BundledRuntime,
+  os: OsFamily,
+  arch: JvmArchitecture,
+  libc: LibcImpl,
+  precomputed: Map<String, SoftwareBillOfMaterialsImpl.RuntimeArchiveChecksums>,
+): SoftwareBillOfMaterialsImpl.RuntimeArchiveChecksums {
+  val archiveName = bundledRuntime.archiveName(os = os, arch = arch, libc = libc)
+  precomputed[archiveName]?.let { return it }
+  val checksums = Checksums.compute(bundledRuntime.resolveArchive(os = os, arch = arch, libc = libc).file)
+  return SoftwareBillOfMaterialsImpl.RuntimeArchiveChecksums(
+    archiveName = archiveName,
+    sha256sum = checksums.sha256sum,
+    sha1sum = checksums.sha1sum,
+  )
 }

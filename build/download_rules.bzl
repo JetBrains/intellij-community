@@ -20,6 +20,9 @@ _MANIFEST_HEADER = "intellij-build-downloads\t1"
 # The executable list of an `extracted_download_repo`. See `_executable_files`.
 EXECUTABLE_LIST_NAME = "executables.json"
 
+# The archive checksums of an `extracted_download_repo` with `archive_checksums = True`.
+ARCHIVE_CHECKSUMS_NAME = "archive-checksums.json"
+
 # The filegroups of an `extracted_download_repo` with the files of `files` that the executable list names as
 # executable, without the links, and as links. Analysis reads them, because an action cannot tell analysis the mode of
 # a file.
@@ -183,6 +186,45 @@ def _archive_links(repository_ctx):
         fail("cannot list the links of %s: a link path or target holds a line end" % repository_ctx.attr.url)
     return {lines[index + 1].removeprefix("./"): lines[index] for index in range(0, len(lines), 2)}
 
+def _is_hex(value):
+    return all([ch in "0123456789abcdef" for ch in value.elems()])
+
+def parse_sha1_output(stdout, is_windows = False):
+    """Parses a 40-char lowercase SHA-1 hex digest from `sha1sum`, `shasum`, `openssl`, or `certutil` output."""
+    lines = [line.strip() for line in stdout.splitlines() if line.strip()]
+    if is_windows:
+        if len(lines) < 2:
+            return None
+        candidate = lines[1].replace(" ", "").lower()
+    else:
+        if not lines:
+            return None
+        candidate = lines[0].split(" ")[0].split("\t")[0].lower()
+    if len(candidate) != 40 or not _is_hex(candidate):
+        return None
+    return candidate
+
+def _archive_sha1(repository_ctx, archive_path):
+    """Computes the lowercase SHA-1 hex digest of an archive file inside a repository fetch."""
+    is_windows = repository_ctx.os.name.startswith("windows")
+    if is_windows:
+        cmd = ["certutil", "-hashfile", archive_path, "SHA1"]
+    elif repository_ctx.which("sha1sum"):
+        cmd = [repository_ctx.which("sha1sum"), archive_path]
+    elif repository_ctx.which("shasum"):
+        cmd = [repository_ctx.which("shasum"), "-a", "1", archive_path]
+    elif repository_ctx.which("openssl"):
+        cmd = [repository_ctx.which("openssl"), "dgst", "-sha1", "-r", archive_path]
+    else:
+        fail("cannot compute SHA-1 of %s: neither sha1sum, shasum nor openssl is on PATH" % repository_ctx.attr.url)
+    result = repository_ctx.execute(cmd)
+    if result.return_code != 0:
+        fail("cannot compute SHA-1 of %s: %s" % (repository_ctx.attr.url, result.stderr))
+    sha1 = parse_sha1_output(result.stdout, is_windows = is_windows)
+    if not sha1:
+        fail("unexpected SHA-1 output for %s: %r" % (repository_ctx.attr.url, result.stdout))
+    return sha1
+
 def _extracted_download_repo_impl(repository_ctx):
     if repository_ctx.attr.patronus_filegroups_only and repository_ctx.getenv("INTELLIJ_PATRONUS_QUERY") == "1":
         targets = ['package(default_visibility = ["//visibility:public"])', 'filegroup(name = "files")']
@@ -192,18 +234,47 @@ def _extracted_download_repo_impl(repository_ctx):
                 'filegroup(name = "%s")' % EXECUTABLE_FILES_NAME,
                 'filegroup(name = "%s")' % LINK_FILES_NAME,
             ])
+        if repository_ctx.attr.archive_checksums:
+            targets.append('exports_files(["%s"])' % ARCHIVE_CHECKSUMS_NAME)
         repository_ctx.file("BUILD", "\n".join(targets) + "\n")
         return repository_ctx.repo_metadata(reproducible = False)
 
     urls = [repository_ctx.attr.url]
-    result = repository_ctx.download_and_extract(
-        url = urls,
-        sha256 = repository_ctx.attr.sha256,
-        strip_prefix = repository_ctx.attr.strip_prefix,
-        canonical_id = get_default_canonical_id(repository_ctx, urls),
-        auth = get_auth(repository_ctx, urls),
-    )
     exported = []
+    if repository_ctx.attr.archive_checksums:
+        archive_name = _file_name(repository_ctx.attr.url)
+        tmp_archive = "_archive_download_" + archive_name
+        result = repository_ctx.download(
+            url = urls,
+            output = tmp_archive,
+            sha256 = repository_ctx.attr.sha256,
+            canonical_id = get_default_canonical_id(repository_ctx, urls),
+            auth = get_auth(repository_ctx, urls),
+        )
+        sha1 = _archive_sha1(repository_ctx, tmp_archive)
+        repository_ctx.extract(
+            archive = tmp_archive,
+            strip_prefix = repository_ctx.attr.strip_prefix,
+        )
+        repository_ctx.delete(tmp_archive)
+        repository_ctx.file(
+            ARCHIVE_CHECKSUMS_NAME,
+            json.encode({
+                "archiveName": archive_name,
+                "sha256": result.sha256,
+                "sha1": sha1,
+            }) + "\n",
+            executable = False,
+        )
+        exported.append(ARCHIVE_CHECKSUMS_NAME)
+    else:
+        result = repository_ctx.download_and_extract(
+            url = urls,
+            sha256 = repository_ctx.attr.sha256,
+            strip_prefix = repository_ctx.attr.strip_prefix,
+            canonical_id = get_default_canonical_id(repository_ctx, urls),
+            auth = get_auth(repository_ctx, urls),
+        )
     executables = None
     executable_files = ""
     if repository_ctx.attr.executable_list:
@@ -265,6 +336,8 @@ extracted_download_repo = repository_rule(
     implementation = _extracted_download_repo_impl,
     environ = [DEFAULT_CANONICAL_ID_ENV],
     attrs = {
+        # writes and exports `archive-checksums.json` with the archive name, SHA-256, and SHA-1 of the downloaded archive.
+        "archive_checksums": attr.bool(default = False),
         # globs of the extracted files that the `files` filegroup leaves out, beside the BUILD files and the `REPO.bazel`
         # boundary file that Bazel writes into the repository
         "excludes": attr.string_list(),

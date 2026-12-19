@@ -69,6 +69,7 @@ class BazelDistExport(
   @JvmField val windowsUninstaller: Path? = null,
   @JvmField val macZip: Path? = null,
   @JvmField val macZipWithoutRuntime: Path? = null,
+  @JvmField val runtimeChecksums: Path? = null,
 )
 
 /**
@@ -148,6 +149,7 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
       windowsUninstaller = optional(export, "windowsUninstaller")?.let(resolve),
       macZip = optional(export, "macZip")?.let(resolve),
       macZipWithoutRuntime = optional(export, "macZipWithoutRuntime")?.let(resolve),
+      runtimeChecksums = optional(export, "runtimeChecksums")?.let(resolve),
     )
   }
   check(exportsByPlatform.isEmpty()) { "The platforms ${exportsByPlatform.keys} of $manifest are not supported" }
@@ -568,8 +570,43 @@ private fun generateSoftwareBillOfMaterials(context: BuildContext, exports: List
     if (exportDistributions.isEmpty()) {
       continue
     }
-    SoftwareBillOfMaterialsImpl(context = context, distributions = exportDistributions, distributionFiles = contentFileEntries(prepared, context)).generate()
+    val runtimeArchiveChecksums = prepared.export.runtimeChecksums?.let { file ->
+      val checksums = readRuntimeArchiveChecksums(file)
+      mapOf(checksums.archiveName to checksums)
+    } ?: emptyMap()
+    SoftwareBillOfMaterialsImpl(
+      context = context,
+      distributions = exportDistributions,
+      distributionFiles = contentFileEntries(prepared, context),
+      runtimeArchiveChecksums = runtimeArchiveChecksums,
+    ).generate()
   }
+}
+
+/**
+ * Reads the precomputed checksums of the bundled JBR archive written by `extracted_download_repo` (`archive-checksums.json`).
+ */
+internal fun readRuntimeArchiveChecksums(file: Path): SoftwareBillOfMaterialsImpl.RuntimeArchiveChecksums {
+  val root = JSON.std.mapFrom(Files.readString(file))
+  fun required(key: String): String {
+    val value = root.get(key) as? String ?: error("The value of '$key' of $file is not a string")
+    check(value.isNotBlank()) { "The value of '$key' of $file is blank" }
+    return value
+  }
+  val archiveName = required("archiveName")
+  val sha256 = required("sha256").lowercase()
+  val sha1 = required("sha1").lowercase()
+  check(sha256.length == 64 && sha256.all { it in '0'..'9' || it in 'a'..'f' }) {
+    "Invalid SHA-256 '$sha256' in $file"
+  }
+  check(sha1.length == 40 && sha1.all { it in '0'..'9' || it in 'a'..'f' }) {
+    "Invalid SHA-1 '$sha1' in $file"
+  }
+  return SoftwareBillOfMaterialsImpl.RuntimeArchiveChecksums(
+    archiveName = archiveName,
+    sha256sum = sha256,
+    sha1sum = sha1,
+  )
 }
 
 /**

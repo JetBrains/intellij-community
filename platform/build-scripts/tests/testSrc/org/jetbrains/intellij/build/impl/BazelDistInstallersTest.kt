@@ -4,8 +4,14 @@ package org.jetbrains.intellij.build.impl
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.assertj.core.api.Assertions.entry
+import org.jetbrains.intellij.build.JetBrainsRuntimeDistribution
 import org.jetbrains.intellij.build.JvmArchitecture
+import org.jetbrains.intellij.build.LibcImpl
+import org.jetbrains.intellij.build.LinuxLibcImpl
 import org.jetbrains.intellij.build.OsFamily
+import org.jetbrains.intellij.build.ResolvedDownload
+import org.jetbrains.intellij.build.impl.sbom.SoftwareBillOfMaterialsImpl
+import org.jetbrains.intellij.build.impl.sbom.resolveRuntimeArchiveChecksums
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -240,8 +246,8 @@ class BazelDistInstallersTest {
         "distTool": "_main/build/dist-tools/bins/dist/dist_opt",
         "artifacts": "_main/build/light_installer_artifacts",
         "exports": [
-          {"platform": "darwin_aarch64", "export": "_main/build/darwin.dist", "launch": "_main/build/light_installer_launch_darwin_aarch64.metadata", "content": "_main/build/darwin.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macZip": "_main/build/darwin.mac.zip", "macZipWithoutRuntime": "_main/build/darwin-no-jdk.mac.zip"},
-          {"platform": "linux_x64", "export": "_main/build/linux.dist", "launch": "_main/build/light_installer_launch_linux_x64.metadata", "content": "_main/build/linux.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz"},
+          {"platform": "darwin_aarch64", "export": "_main/build/darwin.dist", "launch": "_main/build/light_installer_launch_darwin_aarch64.metadata", "content": "_main/build/darwin.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macZip": "_main/build/darwin.mac.zip", "macZipWithoutRuntime": "_main/build/darwin-no-jdk.mac.zip", "runtimeChecksums": "+platform_downloads+jbr_runtime_darwin_aarch64_extracted/archive-checksums.json"},
+          {"platform": "linux_x64", "export": "_main/build/linux.dist", "launch": "_main/build/light_installer_launch_linux_x64.metadata", "content": "_main/build/linux.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz", "runtimeChecksums": "+platform_downloads+jbr_runtime_linux_x64_extracted/archive-checksums.json"},
           {"platform": "windows_x64", "export": "_main/build/win.dist", "launch": "_main/build/light_installer_launch_windows_x64.metadata", "content": "_main/build/win.json", "productInfoWithoutRuntime": "_main/build/win-product-info.json", "windowsZip": "_main/build/win.zip", "windowsZipWithoutRuntime": "_main/build/win-no-jbr.zip", "windowsExe": "_main/build/win.exe", "windowsUninstaller": "_main/build/win.Uninstall.exe"}
         ],
         "publishedPlugins": "_main/build/light_installer_published_plugins"
@@ -256,10 +262,13 @@ class BazelDistInstallersTest {
     assertThat(mac.linuxArchive).isNull()
     assertThat(mac.macZip).isEqualTo(runfiles.resolve("_main/build/darwin.mac.zip"))
     assertThat(mac.macZipWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/darwin-no-jdk.mac.zip"))
+    assertThat(mac.runtimeChecksums).isEqualTo(runfiles.resolve("+platform_downloads+jbr_runtime_darwin_aarch64_extracted/archive-checksums.json"))
     assertThat(mac.productInfoWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/darwin-product-info.json"))
     assertThat(linux.layout).isEqualTo(runfiles.resolve("_main/build/light_installer_launch_linux_x64.metadata/local-layout.json"))
     assertThat(linux.linuxArchive).isEqualTo(runfiles.resolve("_main/build/linux.tar.gz"))
+    assertThat(linux.runtimeChecksums).isEqualTo(runfiles.resolve("+platform_downloads+jbr_runtime_linux_x64_extracted/archive-checksums.json"))
     assertThat(win.windowsZip).isEqualTo(runfiles.resolve("_main/build/win.zip"))
+    assertThat(win.runtimeChecksums).isNull()
     assertThat(win.windowsZipWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/win-no-jbr.zip"))
     assertThat(win.windowsExe).isEqualTo(runfiles.resolve("_main/build/win.exe"))
     assertThat(win.windowsUninstaller).isEqualTo(runfiles.resolve("_main/build/win.Uninstall.exe"))
@@ -309,6 +318,75 @@ class BazelDistInstallersTest {
     assertThat(map("@lib//:shared.jar", listOf("m.b"))).isEqualTo(BazelDistContentEntry.Kind.MODULE_LIBRARY to "m.b")
     assertThatThrownBy { map("@lib//:shared.jar", listOf("m.c")) }.hasMessageContaining("belongs to 2 libraries")
     assertThatThrownBy { map("@lib//:unknown") }.hasMessageContaining("is not in bazel-targets.json")
+  }
+
+  @Test
+  fun `runtime archive checksums are parsed and validated`(@TempDir tempDir: Path) {
+    val file = tempDir.resolve("archive-checksums.json")
+    val sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+    val sha1 = "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3"
+    file.writeText("""{"archiveName": "jbr-25.0.5.1-linux-x64-b765.38.tar.gz", "sha256": "${sha256.uppercase()}", "sha1": "${sha1.uppercase()}"}""")
+
+    val checksums = readRuntimeArchiveChecksums(file)
+    assertThat(checksums.archiveName).isEqualTo("jbr-25.0.5.1-linux-x64-b765.38.tar.gz")
+    assertThat(checksums.sha256sum).isEqualTo(sha256)
+    assertThat(checksums.sha1sum).isEqualTo(sha1)
+
+    file.writeText("""{"archiveName": "jbr.tar.gz", "sha256": "short", "sha1": "$sha1"}""")
+    assertThatThrownBy { readRuntimeArchiveChecksums(file) }.hasMessageContaining("Invalid SHA-256")
+
+    file.writeText("""{"archiveName": "jbr.tar.gz", "sha256": "$sha256", "sha1": "short"}""")
+    assertThatThrownBy { readRuntimeArchiveChecksums(file) }.hasMessageContaining("Invalid SHA-1")
+  }
+
+  @Test
+  fun `SBOM uses precomputed JBR checksums without downloading and falls back on archive name mismatch`(@TempDir tempDir: Path) {
+    val fallbackFile = tempDir.resolve("fallback.tar.gz").apply { writeText("test") }
+    var resolveArchiveCalls = 0
+    val stubRuntime = object : BundledRuntime {
+      override val prefix: String = "jbr-"
+      override val build: String = "25.0.5.1b765.38"
+      override fun getHomeForCurrentOsAndArch(): Path = error("unused")
+      override fun extract(os: OsFamily, arch: JvmArchitecture, libc: LibcImpl, prefix: String): Path = error("unused")
+      override fun extractTo(os: OsFamily, arch: JvmArchitecture, libc: LibcImpl, destinationDir: Path) = error("unused")
+      override fun downloadUrlFor(os: OsFamily, arch: JvmArchitecture, libc: LibcImpl, prefix: String): String = error("unused")
+      override fun resolveArchive(os: OsFamily, arch: JvmArchitecture, libc: LibcImpl, prefix: String): ResolvedDownload {
+        resolveArchiveCalls++
+        return ResolvedDownload(file = fallbackFile, sha256 = null)
+      }
+      override fun archiveName(os: OsFamily, arch: JvmArchitecture, libc: LibcImpl, prefix: String, forceVersionWithUnderscores: Boolean): String =
+        if (libc == LinuxLibcImpl.MUSL) "jbr-25.0.5.1-linux-musl-x64-b765.38.tar.gz" else "jbr-25.0.5.1-linux-x64-b765.38.tar.gz"
+      override fun executableFilesPatterns(os: OsFamily, distribution: JetBrainsRuntimeDistribution): Sequence<String> = emptySequence()
+    }
+
+    val precomputed = SoftwareBillOfMaterialsImpl.RuntimeArchiveChecksums(
+      archiveName = "jbr-25.0.5.1-linux-x64-b765.38.tar.gz",
+      sha256sum = "0".repeat(64),
+      sha1sum = "1".repeat(40),
+    )
+    val resolved = resolveRuntimeArchiveChecksums(
+      bundledRuntime = stubRuntime,
+      os = OsFamily.LINUX,
+      arch = JvmArchitecture.x64,
+      libc = LinuxLibcImpl.GLIBC,
+      precomputed = mapOf(precomputed.archiveName to precomputed),
+    )
+    assertThat(resolveArchiveCalls).isEqualTo(0)
+    assertThat(resolved.archiveName).isEqualTo(precomputed.archiveName)
+    assertThat(resolved.sha256sum).isEqualTo(precomputed.sha256sum)
+    assertThat(resolved.sha1sum).isEqualTo(precomputed.sha1sum)
+
+    val fallback = resolveRuntimeArchiveChecksums(
+      bundledRuntime = stubRuntime,
+      os = OsFamily.LINUX,
+      arch = JvmArchitecture.x64,
+      libc = LinuxLibcImpl.MUSL,
+      precomputed = mapOf(precomputed.archiveName to precomputed),
+    )
+    assertThat(resolveArchiveCalls).isEqualTo(1)
+    assertThat(fallback.archiveName).isEqualTo("jbr-25.0.5.1-linux-musl-x64-b765.38.tar.gz")
+    assertThat(fallback.sha256sum).isEqualTo("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08")
+    assertThat(fallback.sha1sum).isEqualTo("a94a8fe5ccb19ba61c4c0873d391e987982fbbd3")
   }
 }
 
