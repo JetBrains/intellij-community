@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
 use anyhow::{Context as _, Result, bail};
@@ -73,7 +73,7 @@ pub(crate) struct NsisArchive {
 /// Streaming decompressor over one file chunk inside an NSIS datablock.
 pub(crate) enum NsisEntryReader<'a> {
     Stored(io::Take<&'a mut File>),
-    Lzma(Box<LzmaReader<io::Take<&'a mut File>>>),
+    Lzma(Box<LzmaReader<BufReader<io::Take<&'a mut File>>>>),
     Deflate(DeflateDecoder<io::Take<&'a mut File>>),
 }
 
@@ -168,7 +168,7 @@ impl NsisArchive {
                 // Bounding the dictionary to `expected + 64 KiB` avoids allocating 8 MiB per small file without
                 // affecting any valid match up to and past the point where a size mismatch is detected.
                 let bounded_dict = dict_size.min(u32::try_from(expected_uncompressed_size.saturating_add(64 * 1024)).unwrap_or(u32::MAX));
-                let reader = LzmaReader::new_with_props(file.take(chunk_len - 5), u64::MAX, props, bounded_dict, None)
+                let reader = LzmaReader::new_with_props(BufReader::new(file.take(chunk_len - 5)), u64::MAX, props, bounded_dict, None)
                     .with_context(|| format!("cannot initialize LZMA decoder for '{}'", entry.path))?;
                 Ok(NsisEntryReader::Lzma(Box::new(reader)))
             }

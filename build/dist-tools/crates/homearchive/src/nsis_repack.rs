@@ -207,10 +207,8 @@ pub fn repack_nsis_lzma_with_replacements(input: &Path, output: &Path, replaceme
     }
 
     for patch in &patches {
-        let new_offset = new_offsets[patch.chunk_index];
-        let offset_u32 =
-            u32::try_from(new_offset).with_context(|| format!("repacked NSIS datablock offset {new_offset} exceeds 32-bit NSIS limit"))?;
-        parsed.header_raw[patch.header_byte_offset..patch.header_byte_offset + 4].copy_from_slice(&offset_u32.to_le_bytes());
+        let new_offset = check_nsis3_datablock_offset(new_offsets[patch.chunk_index])?;
+        parsed.header_raw[patch.header_byte_offset..patch.header_byte_offset + 4].copy_from_slice(&new_offset.to_le_bytes());
     }
 
     let (header_chunk_compressed, header_chunk_payload) = match compress_lzma_chunk(&parsed.header_raw)? {
@@ -233,8 +231,7 @@ pub fn repack_nsis_lzma_with_replacements(input: &Path, output: &Path, replaceme
         .and_then(|value| value.checked_add(new_datablock_len))
         .and_then(|value| value.checked_add(crc_len))
         .context("repacked NSIS archive size overflow")?;
-    let new_archive_len = u32::try_from(new_archive_len_u64)
-        .with_context(|| format!("repacked NSIS archive size {new_archive_len_u64} exceeds 32-bit NSIS limit"))?;
+    let new_archive_len = check_nsis3_archive_len(first.offset, new_archive_len_u64)?;
 
     let output_bytes = write_final_exe(
         &mut file,
@@ -259,6 +256,24 @@ pub fn repack_nsis_lzma_with_replacements(input: &Path, output: &Path, replaceme
         input_bytes: file_len,
         output_bytes,
     })
+}
+
+fn check_nsis3_datablock_offset(offset: u64) -> Result<u32> {
+    let offset_i32 = i32::try_from(offset)
+        .with_context(|| format!("repacked NSIS datablock offset {offset} exceeds 2 GiB NSIS 3 limit (use NSISBI)"))?;
+    u32::try_from(offset_i32).context("repacked NSIS datablock offset is negative")
+}
+
+fn check_nsis3_archive_len(first_header_offset: u64, archive_len: u64) -> Result<u32> {
+    let total_exe_len = first_header_offset
+        .checked_add(archive_len)
+        .context("repacked NSIS executable size overflow")?;
+    i32::try_from(total_exe_len).with_context(|| {
+        format!(
+            "repacked NSIS executable size {total_exe_len} (stub {first_header_offset} + archive {archive_len}) exceeds 2 GiB NSIS 3 limit (use NSISBI)"
+        )
+    })?;
+    u32::try_from(archive_len).context("repacked NSIS archive size exceeds 32-bit limit")
 }
 
 fn scan_datablock_chunks(
@@ -534,7 +549,9 @@ fn compress_chunks_to_scratch(
     let next_work = AtomicUsize::new(0);
     let aborted = AtomicBool::new(false);
     let worker_results: Vec<Result<()>> = rayon::broadcast(|_| -> Result<()> {
-        let mut reader = File::open(input_path).with_context(|| format!("cannot open {}", input_path.display()))?;
+        let mut reader = File::open(input_path)
+            .with_context(|| format!("cannot open {}", input_path.display()))
+            .inspect_err(|_| aborted.store(true, Ordering::Relaxed))?;
         let tx = sender.clone();
 
         loop {
@@ -547,47 +564,49 @@ fn compress_chunks_to_scratch(
             };
 
             let chunk = chunks[chunk_index];
-            let msg = match chunk.source {
-                ChunkSource::InputDatablock => {
-                    let payload_len = usize::try_from(chunk.payload_len).context("NSIS chunk payload overflows usize")?;
-                    let mut raw = vec![0u8; payload_len];
-                    reader.seek(SeekFrom::Start(datablock_offset + chunk.old_offset + 4))?;
-                    reader.read_exact(&mut raw)?;
-                    match compress_lzma_chunk(&raw)? {
-                        Some(payload) => WorkerMessage::Compressed { chunk_index, payload },
-                        None => WorkerMessage::KeepInputChunk { chunk_index },
-                    }
-                }
-                ChunkSource::ExternalFile {
-                    replacement_index,
-                    file_len,
-                } => {
-                    let real_path = &replacements[replacement_index];
-                    let raw = fs::read(real_path).with_context(|| format!("cannot read {}", real_path.display()))?;
-                    if raw.len() as u64 != file_len {
-                        aborted.store(true, Ordering::Relaxed);
-                        bail!(
-                            "replacement file {} size changed during packaging ({} != {file_len})",
-                            real_path.display(),
-                            raw.len()
-                        );
-                    }
-                    if let Some(payload) = compress_lzma_chunk(&raw)? {
-                        WorkerMessage::Compressed { chunk_index, payload }
-                    } else {
-                        let file_len_u32 = u32::try_from(file_len).context("uncompressed NSIS file chunk exceeds 32-bit limit")?;
-                        if file_len_u32 > CHUNK_LEN_MASK {
-                            aborted.store(true, Ordering::Relaxed);
-                            bail!("uncompressed NSIS file chunk size {file_len_u32} exceeds 31-bit NSIS chunk limit");
-                        }
-                        WorkerMessage::UncompressedExternal {
-                            chunk_index,
-                            replacement_index,
-                            file_len: file_len_u32,
+            let msg = (|| -> Result<WorkerMessage> {
+                match chunk.source {
+                    ChunkSource::InputDatablock => {
+                        let payload_len = usize::try_from(chunk.payload_len).context("NSIS chunk payload overflows usize")?;
+                        let mut raw = vec![0u8; payload_len];
+                        reader.seek(SeekFrom::Start(datablock_offset + chunk.old_offset + 4))?;
+                        reader.read_exact(&mut raw)?;
+                        match compress_lzma_chunk(&raw)? {
+                            Some(payload) => Ok(WorkerMessage::Compressed { chunk_index, payload }),
+                            None => Ok(WorkerMessage::KeepInputChunk { chunk_index }),
                         }
                     }
+                    ChunkSource::ExternalFile {
+                        replacement_index,
+                        file_len,
+                    } => {
+                        let real_path = &replacements[replacement_index];
+                        let raw = fs::read(real_path).with_context(|| format!("cannot read {}", real_path.display()))?;
+                        if raw.len() as u64 != file_len {
+                            bail!(
+                                "replacement file {} size changed during packaging ({} != {file_len})",
+                                real_path.display(),
+                                raw.len()
+                            );
+                        }
+                        if let Some(payload) = compress_lzma_chunk(&raw)? {
+                            Ok(WorkerMessage::Compressed { chunk_index, payload })
+                        } else {
+                            let file_len_u32 = u32::try_from(file_len).context("uncompressed NSIS file chunk exceeds 32-bit limit")?;
+                            if file_len_u32 > CHUNK_LEN_MASK {
+                                bail!("uncompressed NSIS file chunk size {file_len_u32} exceeds 31-bit NSIS chunk limit");
+                            }
+                            Ok(WorkerMessage::UncompressedExternal {
+                                chunk_index,
+                                replacement_index,
+                                file_len: file_len_u32,
+                            })
+                        }
+                    }
                 }
-            };
+            })()
+            .inspect_err(|_| aborted.store(true, Ordering::Relaxed))?;
+
             if tx.send(msg).is_err() {
                 aborted.store(true, Ordering::Relaxed);
                 bail!("NSIS scratch writer thread terminated early");

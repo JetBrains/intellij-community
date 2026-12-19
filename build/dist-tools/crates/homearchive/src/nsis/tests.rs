@@ -8,8 +8,8 @@ use appinfo::ApplicationInfo;
 use component::layout::LocalLayout;
 
 use super::{
-    ConfigNsiParams, WindowsArch, amend_version_number, check_build_number, check_nsis_zip, format_uninstaller_copy_cmd,
-    format_uninstaller_sign_cmd, generate_nsis_file_lists, render_config_nsi,
+    ConfigNsiParams, WindowsArch, amend_version_number, check_build_number, check_nsis_zip, escape_nsis_oname, format_uninstaller_copy_cmd,
+    format_uninstaller_sign_cmd, generate_nsis_file_lists, render_config_nsi, stage_placeholder_installer_list,
 };
 use crate::nsis_reader::tests::write_synthetic_nsis_exe;
 use crate::nsis_reader::{NsisArchive, NsisCompression};
@@ -425,6 +425,7 @@ conf_dir="$(dirname "$script")"
 grep -q '${{IMAGES_LOCATION}}/' "$script"
 grep -q '; overridden' "$conf_dir/customInstallActions.nsi"
 grep -q '!define INSTALLER_ARCH 34404' "$conf_dir/config.nsi"
+grep -q '^SetDatablockOptimize off$' "$conf_dir/config.nsi"
 grep -q '^SetCompress off$' "$conf_dir/idea_win.nsh"
 grep -q '^SetCompress auto$' "$conf_dir/idea_win.nsh"
 [ ! -e "$conf_dir/sign-uninstaller.sh" ]
@@ -507,6 +508,98 @@ cp -f '{}' "$out_dir/$out_file.exe"
     }
     assert_eq!(fs::read_to_string(&exe_signed_list).unwrap(), "goland.exe\n");
     assert_eq!(fs::read_to_string(&uninst_signed_list).unwrap(), "Uninstall-GO-amd64.exe\n");
+}
+
+#[test]
+fn stage_placeholder_installer_list_computes_add_size_and_bypasses_empty_files() {
+    let temp = testkit::TempDir::new();
+    let files_dir = temp.path().join("files");
+    fs::create_dir_all(&files_dir).unwrap();
+
+    let specs = [("a.txt", 0usize), ("b.txt", 1), ("c.txt", 1024), ("d.txt", 1025)];
+    let mut file_list = Vec::new();
+    for (name, len) in specs {
+        let path = files_dir.join(name);
+        fs::write(&path, vec![b'x'; len]).unwrap();
+        file_list.push((name.to_owned(), path));
+    }
+
+    let placeholders_dir = temp.path().join("placeholders");
+    fs::create_dir_all(&placeholders_dir).unwrap();
+    let (installer, replacements) = stage_placeholder_installer_list(&file_list, &placeholders_dir).unwrap();
+
+    // 0 -> bypassed (0 KiB), 1 -> 0 KiB, 1024 -> 0 KiB, 1025 -> 1 KiB => summed AddSize 1.
+    assert!(installer.starts_with("SetCompress off\nAddSize 1\n"), "installer:\n{installer}");
+    assert!(installer.ends_with("\nSetCompress auto\n"), "installer:\n{installer}");
+    assert_eq!(replacements.len(), 3);
+    assert_eq!(replacements[0], files_dir.join("b.txt"));
+    assert_eq!(replacements[1], files_dir.join("c.txt"));
+    assert_eq!(replacements[2], files_dir.join("d.txt"));
+
+    // 0-byte file bypasses placeholder staging and uses its real path directly.
+    assert!(installer.contains(&format!("File \"{}\"\n", files_dir.join("a.txt").display())));
+    assert!(!installer.contains("/oname=a.txt"));
+
+    for (index, name) in ["b.txt", "c.txt", "d.txt"].into_iter().enumerate() {
+        let placeholder_path = placeholders_dir.join("b0").join(format!("p{index}"));
+        assert!(
+            installer.contains(&format!("File \"/oname={name}\" \"{}\"\n", placeholder_path.display())),
+            "missing placeholder command for {name} in:\n{installer}"
+        );
+        assert_eq!(fs::read(&placeholder_path).unwrap(), encode_placeholder(index));
+    }
+
+    // When all non-empty files are <= 1024 bytes, extra_size_kb is 0 and AddSize is omitted.
+    let small_placeholders = temp.path().join("placeholders-small");
+    fs::create_dir_all(&small_placeholders).unwrap();
+    let (small_installer, small_replacements) = stage_placeholder_installer_list(&file_list[..3], &small_placeholders).unwrap();
+    assert_eq!(small_replacements.len(), 2);
+    assert!(!small_installer.contains("AddSize"), "installer:\n{small_installer}");
+}
+
+#[test]
+fn stage_placeholder_installer_list_escapes_oname_and_splits_buckets() {
+    assert_eq!(escape_nsis_oname("plain.txt"), "plain.txt");
+    assert_eq!(escape_nsis_oname(r#"cost$100"quote".txt"#), r#"cost$$100$\"quote$\".txt"#);
+
+    let temp = testkit::TempDir::new();
+    let files_dir = temp.path().join("files");
+    fs::create_dir_all(&files_dir).unwrap();
+
+    let mut file_list = Vec::new();
+    for i in 0..10usize {
+        let src = files_dir.join(format!("src_{i}.bin"));
+        fs::write(&src, vec![b'a'; 2048]).unwrap();
+        let rel = if i == 0 {
+            "sub/item$0\"q\".bin".to_owned()
+        } else {
+            format!("sub/item_{i:02}.bin")
+        };
+        file_list.push((rel, src));
+    }
+
+    let placeholders_dir = temp.path().join("placeholders");
+    fs::create_dir_all(&placeholders_dir).unwrap();
+    let (installer, replacements) = stage_placeholder_installer_list(&file_list, &placeholders_dir).unwrap();
+
+    assert_eq!(replacements.len(), 10);
+    // Each 2048-byte file adds 2048/1024 - 1 = 1 KiB => 10 KiB total.
+    assert!(installer.starts_with("SetCompress off\nAddSize 10\n"), "installer:\n{installer}");
+    assert!(
+        installer.contains(r#"File "/oname=item$$0$\"q$\".bin""#),
+        "missing escaped /oname in:\n{installer}"
+    );
+
+    assert!(placeholders_dir.join("b0").is_dir());
+    assert!(placeholders_dir.join("b1").is_dir());
+    assert!(!placeholders_dir.join("b2").exists());
+    for index in 0..10usize {
+        let bucket = index / 8;
+        let placeholder_path = placeholders_dir.join(format!("b{bucket}")).join(format!("p{index}"));
+        let bytes = fs::read(&placeholder_path).unwrap();
+        assert_eq!(bytes.len(), 24);
+        assert_eq!(bytes, encode_placeholder(index));
+    }
 }
 
 #[test]

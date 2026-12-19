@@ -9,8 +9,8 @@ use crc32fast::Hasher as Crc32Hasher;
 use lzma_rust2::LzmaReader;
 
 use super::{
-    CRC_START_OFFSET, EW_WRITEREG, EW_WRITEUNINSTALLER, FH_FLAGS_NO_CRC, REG_BINARY, compress_lzma_chunk, encode_placeholder,
-    repack_nsis_lzma, repack_nsis_lzma_with_replacements,
+    CRC_START_OFFSET, EW_WRITEREG, EW_WRITEUNINSTALLER, FH_FLAGS_NO_CRC, REG_BINARY, check_nsis3_archive_len, check_nsis3_datablock_offset,
+    compress_lzma_chunk, encode_placeholder, is_already_compressed_extension, repack_nsis_lzma, repack_nsis_lzma_with_replacements,
 };
 use crate::nsis::check_nsis_zip;
 use crate::nsis_reader::tests::write_synthetic_nsis_exe;
@@ -540,4 +540,120 @@ fn repacks_placeholders_with_compressible_and_incompressible_external_files() {
     fs::write(&extra_path, b"unused").unwrap();
     let err = repack_nsis_lzma_with_replacements(&input_exe, &output_exe, &[comp_path, rand_path, extra_path]).unwrap_err();
     assert!(format!("{err:#}").contains("NSIS placeholder 2"), "unexpected error: {err:#}");
+}
+
+#[test]
+fn checks_nsis3_signed_2gib_bounds_for_offsets_and_total_exe_size() {
+    let max_i32 = u64::try_from(i32::MAX).unwrap();
+
+    assert_eq!(check_nsis3_datablock_offset(0).unwrap(), 0);
+    assert_eq!(check_nsis3_datablock_offset(max_i32).unwrap(), u32::try_from(i32::MAX).unwrap());
+    let err = check_nsis3_datablock_offset(max_i32 + 1).unwrap_err();
+    let msg = format!("{err:#}");
+    assert!(msg.contains("2 GiB") && msg.contains("NSISBI"), "unexpected error: {msg}");
+
+    assert_eq!(
+        check_nsis3_archive_len(512, max_i32 - 512).unwrap(),
+        u32::try_from(max_i32 - 512).unwrap()
+    );
+    // Archive length itself fits in i32, but PE stub + archive exceeds signed 32-bit 2 GiB limit.
+    let err = check_nsis3_archive_len(512, max_i32 - 511).unwrap_err();
+    let msg = format!("{err:#}");
+    assert!(msg.contains("2 GiB") && msg.contains("NSISBI"), "unexpected error: {msg}");
+
+    let err = check_nsis3_archive_len(u64::MAX, 1).unwrap_err();
+    assert!(format!("{err:#}").contains("overflow"), "unexpected error: {err:#}");
+}
+
+#[test]
+fn stores_already_compressed_extension_replacements_without_lzma_flag() {
+    assert!(is_already_compressed_extension(Path::new("logo.png")));
+    assert!(is_already_compressed_extension(Path::new("ARCHIVE.GZ")));
+    assert!(!is_already_compressed_extension(Path::new("lib.jar")));
+    assert!(!is_already_compressed_extension(Path::new("README")));
+
+    let temp = testkit::TempDir::new();
+    // Use highly compressible bytes so LZMA would certainly compress them if not skipped by extension.
+    let png_bytes = b"PNG-REPEATED-PAYLOAD-".repeat(256);
+    let gz_bytes = b"GZ-REPEATED-PAYLOAD-".repeat(256);
+    let png_path = temp.path().join("splash.png");
+    let gz_path = temp.path().join("bundle.tar.gz");
+    fs::write(&png_path, &png_bytes).unwrap();
+    fs::write(&gz_path, &gz_bytes).unwrap();
+
+    let ph0 = encode_placeholder(0);
+    let ph1 = encode_placeholder(1);
+    let input_exe = temp.path().join("input.exe");
+    write_synthetic_nsis_exe(
+        &input_exe,
+        &[("images/splash.png", &ph0), ("data/bundle.tar.gz", &ph1)],
+        NsisCompression::Uncompressed,
+        false,
+        0,
+    );
+
+    let output_exe = temp.path().join("repacked.exe");
+    let stats = repack_nsis_lzma_with_replacements(&input_exe, &output_exe, &[png_path, gz_path]).unwrap();
+    assert_eq!(stats.compressed_chunks, 0);
+    verify_nsis_crc(&output_exe);
+
+    let archive = NsisArchive::open(&output_exe).unwrap();
+    let mut file = File::open(&output_exe).unwrap();
+    let file_len = file.metadata().unwrap().len();
+    let first = find_first_header(&mut file, file_len).unwrap();
+    let parsed = decompress_common_header(&mut file, &first, file_len).unwrap();
+
+    for (rel, expected) in [
+        ("images/splash.png", png_bytes.as_slice()),
+        ("data/bundle.tar.gz", gz_bytes.as_slice()),
+    ] {
+        let entry = archive.files().iter().find(|item| item.path == rel).unwrap();
+        file.seek(SeekFrom::Start(parsed.datablock_offset + entry.datablock_offset))
+            .unwrap();
+        let mut raw_len_bytes = [0u8; 4];
+        file.read_exact(&mut raw_len_bytes).unwrap();
+        let raw_len = u32::from_le_bytes(raw_len_bytes);
+        assert_eq!(
+            raw_len & COMPRESSED_CHUNK_FLAG,
+            0,
+            "{rel} should be stored without COMPRESSED_CHUNK_FLAG"
+        );
+        assert_eq!(raw_len & CHUNK_LEN_MASK, u32::try_from(expected.len()).unwrap());
+
+        let mut actual = Vec::new();
+        archive
+            .open_entry_reader(&mut file, entry, expected.len() as u64)
+            .unwrap()
+            .read_to_end(&mut actual)
+            .unwrap();
+        assert_eq!(actual, expected, "mismatch for {rel}");
+    }
+}
+
+#[test]
+fn rejects_duplicate_and_out_of_bounds_placeholder_indices() {
+    let temp = testkit::TempDir::new();
+    let output_exe = temp.path().join("repacked.exe");
+    let file_path = temp.path().join("data.bin");
+    fs::write(&file_path, b"payload").unwrap();
+
+    // 1. Duplicate placeholder index 0.
+    let ph0 = encode_placeholder(0);
+    let dup_exe = temp.path().join("dup.exe");
+    write_synthetic_nsis_exe(
+        &dup_exe,
+        &[("a.bin", &ph0), ("b.bin", &ph0)],
+        NsisCompression::Uncompressed,
+        false,
+        0,
+    );
+    let err = repack_nsis_lzma_with_replacements(&dup_exe, &output_exe, std::slice::from_ref(&file_path)).unwrap_err();
+    assert!(format!("{err:#}").contains("appeared more than once"), "unexpected error: {err:#}");
+
+    // 2. Out-of-bounds placeholder index 5 when only 1 replacement exists.
+    let ph5 = encode_placeholder(5);
+    let oob_exe = temp.path().join("oob.exe");
+    write_synthetic_nsis_exe(&oob_exe, &[("a.bin", &ph5)], NsisCompression::Uncompressed, false, 0);
+    let err = repack_nsis_lzma_with_replacements(&oob_exe, &output_exe, std::slice::from_ref(&file_path)).unwrap_err();
+    assert!(format!("{err:#}").contains("out of bounds"), "unexpected error: {err:#}");
 }
