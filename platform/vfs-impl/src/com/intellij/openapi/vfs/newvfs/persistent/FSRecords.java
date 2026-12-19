@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vfs.newvfs.persistent;
 
+import com.intellij.ide.plugins.CurrentProductMode;
 import com.intellij.ide.startup.ServiceNotReadyException;
 import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.diagnostic.Logger;
@@ -62,7 +63,12 @@ public final class FSRecords {
    *
    * @see FileRegionAllocatorFactory
    */
-  private static final boolean SKIP_FILE_REGION_ZEROING = getBooleanProperty("vfs.storages.skip-file-region-zeroing", true);
+  private static final boolean SKIP_FILE_REGION_ZEROING = getBooleanProperty(
+    "vfs.storages.skip-file-region-zeroing",
+    // For Light it is very important to start ASAP, while for Monolith 10-100 ms is less important than long-run stability
+    CurrentProductMode.INSTANCE.getValue().isLight()
+  );
+
 
 
   /**
