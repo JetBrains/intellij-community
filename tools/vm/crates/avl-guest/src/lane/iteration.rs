@@ -39,7 +39,7 @@ use super::session_logs;
 use super::split::RunnerSplit;
 use super::stream::Stream;
 use super::trace::{MAX_LOOSE_BYTES, RecorderProcess, Trace};
-use super::watchdog::{self, DISMISS_TIMEOUT, INTRUDER_GRACE_MS, PROBE_TIMEOUT, Policy, Probes, WATCHDOG_THREAD, Watch};
+use super::watchdog::{self, DISMISS_TIMEOUT, INTRUDER_GRACE_MS, KillOutcome, PROBE_TIMEOUT, Policy, Probes, WATCHDOG_THREAD, Watch};
 use crate::cli::{CancelArgs, RootArgs, RunArgs};
 use crate::clock::now_stamp;
 use crate::supervisor::{self, LiveSystem};
@@ -905,9 +905,9 @@ impl Probes for DaemonLane<'_, '_> {
         watchdog::ide_dump(&self.bridge)
     }
 
-    fn kill(&self) -> Result<(), String> {
+    fn kill(&self) -> Result<KillOutcome, String> {
         let Some((context, run_id, jcmd)) = self.target.current() else {
-            return Err("no IDE run is held".to_owned());
+            return Ok(KillOutcome::NoTarget);
         };
         supervisor::cancel(
             &LiveSystem,
@@ -920,7 +920,7 @@ impl Probes for DaemonLane<'_, '_> {
                 thread_dump: jcmd,
             },
         )
-        .map(|_| ())
+        .map(|_| KillOutcome::Killed)
         .map_err(|refusal| refusal.message)
     }
 

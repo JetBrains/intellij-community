@@ -17,7 +17,7 @@ use super::*;
 use crate::lane::inputs::TraceInputs;
 use crate::lane::stream::Counts;
 use crate::lane::trace::tests::Recording;
-use crate::lane::watchdog::Policy;
+use crate::lane::watchdog::{KillOutcome, Policy};
 
 mod agents;
 mod bare;
@@ -276,9 +276,9 @@ impl Probes for Fake {
         Ok("\"AWT-EventQueue-0\" RUNNABLE\n\tat Air.wait(Air.kt:1)".to_owned())
     }
 
-    fn kill(&self) -> Result<(), String> {
+    fn kill(&self) -> Result<KillOutcome, String> {
         self.killed.store(true, Ordering::SeqCst);
-        Ok(())
+        Ok(KillOutcome::Killed)
     }
 
     fn log_dir(&self) -> Option<PathBuf> {

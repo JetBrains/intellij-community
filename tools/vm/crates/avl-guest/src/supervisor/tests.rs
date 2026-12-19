@@ -775,6 +775,69 @@ fn a_real_run_starts_reports_and_cancels() {
     assert_eq!(super::active(&LiveSystem, &run.root).unwrap().active, None);
 }
 
+/// Cancelling a run with zero grace sends SIGKILL immediately and reaps the killed child so the supervisor finishes
+/// right away instead of polling a zombie until `FINISH_TIMEOUT`.
+#[test]
+fn a_real_run_canceled_with_zero_grace_reaps_the_child_without_waiting_out_finish_timeout() {
+    let Some(RealRun {
+        directory,
+        root,
+        launcher,
+        run,
+    }) = real_run("run-zero-grace", &["/bin/ps", "/bin/sleep"])
+    else {
+        return;
+    };
+    let args = StartArgs {
+        run: run.clone(),
+        cwd: directory.path().to_path_buf(),
+        snapshot_id: None,
+        argv: vec!["/bin/sh".into(), "-c".into(), "trap '' TERM; echo ready; exec /bin/sleep 60".into()],
+    };
+    let started = start(&LiveSystem, &launcher, &args).unwrap_or_else(|refusal| {
+        let log = fs::read_to_string(root.join("run-zero-grace/supervisor.log")).unwrap_or_default();
+        panic!("start was refused: {refusal}; supervisor log:\n{log}")
+    });
+    let pgid = started.pgid.unwrap();
+
+    // Wait until the shell has installed the SIGTERM trap and printed its readiness marker.
+    let log_args = LogArgs {
+        run: run.clone(),
+        tail: Some(5),
+    };
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    let mut reply = log(&LiveSystem, &log_args).unwrap();
+    while reply.content != "ready\n" && std::time::Instant::now() < until {
+        thread::sleep(POLL_INTERVAL);
+        reply = log(&LiveSystem, &log_args).unwrap();
+    }
+    assert_eq!(reply.content, "ready\n");
+
+    let cancel_started = std::time::Instant::now();
+    let finished = cancel(
+        &LiveSystem,
+        &CancelArgs {
+            run: run.clone(),
+            grace_ms: 0,
+            thread_dump: None,
+        },
+    )
+    .unwrap();
+    let cancel_elapsed = cancel_started.elapsed();
+    assert!(
+        cancel_elapsed < Duration::from_secs(2),
+        "zero-grace cancel took {cancel_elapsed:?}; the supervisor waited instead of reaping the SIGKILLed child"
+    );
+    assert_eq!(finished.phase, Phase::Finished);
+    assert_eq!(finished.outcome, Some(Outcome::Canceled));
+    assert_eq!(finished.signal, Some(Some("SIGKILL".to_owned())));
+    assert_eq!(finished.exit_code, Some(137));
+    assert_eq!(finished.native_exit_code, Some(None));
+    assert!(finished.cancellation.as_ref().is_some_and(|record| record.kill_sent_at.is_some()));
+    assert!(!identity::group_alive(pgid), "the child's group outlived the zero-grace cancel");
+    assert_eq!(active(&LiveSystem, &run.root).unwrap().active, None);
+}
+
 /// A child that exits and leaves a process in its group does not orphan its run: the supervisor kills that process,
 /// names it in the supervisor log, and the run finishes with the exit of the child.
 #[test]

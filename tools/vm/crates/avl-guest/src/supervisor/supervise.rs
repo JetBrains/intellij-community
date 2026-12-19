@@ -467,7 +467,7 @@ fn honour_cancellation(
         publish_state(root, current);
         let kill_deadline = deadline(system, FINISH_TIMEOUT);
         while system.group_alive(child.pgid) && system.now() < kill_deadline {
-            system.sleep(POLL_INTERVAL);
+            watched.await_or_sleep(system, POLL_INTERVAL);
         }
     }
     record

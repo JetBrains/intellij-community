@@ -1,5 +1,5 @@
 use std::io::Write;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -133,9 +133,9 @@ impl Probes for Intruded {
         Ok("\"main\" RUNNABLE".to_owned())
     }
 
-    fn kill(&self) -> Result<(), String> {
+    fn kill(&self) -> Result<KillOutcome, String> {
         *self.kills.lock().unwrap() += 1;
-        Ok(())
+        Ok(KillOutcome::Killed)
     }
 
     fn log_dir(&self) -> Option<PathBuf> {
@@ -194,8 +194,8 @@ impl Probes for Counting {
         Ok("\"main\" RUNNABLE".to_owned())
     }
 
-    fn kill(&self) -> Result<(), String> {
-        Ok(())
+    fn kill(&self) -> Result<KillOutcome, String> {
+        Ok(KillOutcome::Killed)
     }
 
     fn log_dir(&self) -> Option<PathBuf> {
@@ -324,9 +324,9 @@ impl<F: Fn() + Sync> Probes for OnKill<F> {
         Ok(String::new())
     }
 
-    fn kill(&self) -> Result<(), String> {
+    fn kill(&self) -> Result<KillOutcome, String> {
         (self.0)();
-        Ok(())
+        Ok(KillOutcome::Killed)
     }
 
     fn log_dir(&self) -> Option<PathBuf> {
@@ -418,11 +418,11 @@ impl Probes for Logged {
         Ok("\"main\" RUNNABLE".to_owned())
     }
 
-    fn kill(&self) -> Result<(), String> {
+    fn kill(&self) -> Result<KillOutcome, String> {
         let file = self.log_dir.join(thread_dump::file_name(Timestamp::now()));
         fs::write(&file, "\"main\" WAITING").map_err(|error| error.to_string())?;
         *self.kill_dump.lock().unwrap() = Some(file);
-        Ok(())
+        Ok(KillOutcome::Killed)
     }
 
     fn log_dir(&self) -> Option<PathBuf> {
@@ -536,5 +536,147 @@ fn the_evidence_of_an_expiry_keeps_the_four_newest_dumps() {
             "/slow-steps/03-ide-dump.txt",
             "/slow-steps/02-ide-dump.txt"
         ]
+    );
+}
+
+// When the watchdog expires before a launch publishes its kill target, the first kill reports no target. Once the
+// target appears during the kill grace, the late-kill loop kills it so the run thread unwinds instead of waiting out
+// the grace.
+#[test]
+fn an_expiry_before_the_target_is_published_kills_the_late_ide() {
+    struct LateTarget {
+        log_dir: Mutex<Option<PathBuf>>,
+        kill_attempts: AtomicU32,
+        killed: AtomicBool,
+    }
+    impl Probes for LateTarget {
+        fn intrusion(&self) -> Option<String> {
+            None
+        }
+        fn dismiss_intrusion(&self) -> Option<String> {
+            None
+        }
+        fn diagnostic_dump(&self) -> Result<String, String> {
+            Ok(String::new())
+        }
+        fn kill(&self) -> Result<KillOutcome, String> {
+            let has_target = self.log_dir.lock().unwrap().is_some();
+            self.kill_attempts.fetch_add(1, Ordering::SeqCst);
+            if !has_target {
+                return Ok(KillOutcome::NoTarget);
+            }
+            self.killed.store(true, Ordering::SeqCst);
+            Ok(KillOutcome::Killed)
+        }
+        fn log_dir(&self) -> Option<PathBuf> {
+            self.log_dir.lock().unwrap().clone()
+        }
+    }
+    let iteration = TempDir::new().unwrap();
+    let probes = LateTarget {
+        log_dir: Mutex::new(None),
+        kill_attempts: AtomicU32::new(0),
+        killed: AtomicBool::new(false),
+    };
+    let watch = Watch::new(SPENT).with_kill_grace(Duration::from_secs(30));
+    let mut out = Vec::new();
+    let stream = Stream::new(&mut out);
+    let started = Instant::now();
+    std::thread::scope(|scope| {
+        scope.spawn(|| super::watch(&watch, &stream, &probes, iteration.path()));
+        watch.execution_started(&stream, identity("late-launch"));
+        assert!(
+            eventually(|| probes.kill_attempts.load(Ordering::SeqCst) >= 1),
+            "the watchdog did not attempt the first kill"
+        );
+        assert!(
+            !probes.killed.load(Ordering::SeqCst),
+            "the first kill ran after a target was published"
+        );
+        *probes.log_dir.lock().unwrap() = Some(iteration.path().to_path_buf());
+        assert!(
+            eventually(|| probes.killed.load(Ordering::SeqCst)),
+            "the watchdog did not kill the IDE that published its target after the expiry"
+        );
+        assert!(
+            probes.kill_attempts.load(Ordering::SeqCst) >= 2,
+            "the late-kill path did not perform the kill"
+        );
+        watch.completed(&stream);
+    });
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "the watchdog waited out its kill grace instead of unwinding after the late kill"
+    );
+}
+
+// During a relaunch, log_dir can still name the old run when the quit clears the target before kill runs. Because
+// kill reports NoTarget, the watchdog still enters the late-kill loop and keeps polling until the new run is published
+// and killed.
+#[test]
+fn a_relaunch_that_clears_the_target_between_log_dir_and_kill_still_kills_the_new_ide() {
+    struct RelaunchTarget {
+        log_dir: PathBuf,
+        target_ready: AtomicBool,
+        kill_attempts: AtomicU32,
+        killed: AtomicBool,
+    }
+    impl Probes for RelaunchTarget {
+        fn intrusion(&self) -> Option<String> {
+            None
+        }
+        fn dismiss_intrusion(&self) -> Option<String> {
+            None
+        }
+        fn diagnostic_dump(&self) -> Result<String, String> {
+            Ok(String::new())
+        }
+        fn kill(&self) -> Result<KillOutcome, String> {
+            let ready = self.target_ready.load(Ordering::SeqCst);
+            self.kill_attempts.fetch_add(1, Ordering::SeqCst);
+            if !ready {
+                return Ok(KillOutcome::NoTarget);
+            }
+            self.killed.store(true, Ordering::SeqCst);
+            Ok(KillOutcome::Killed)
+        }
+        fn log_dir(&self) -> Option<PathBuf> {
+            Some(self.log_dir.clone())
+        }
+    }
+    let iteration = TempDir::new().unwrap();
+    let probes = RelaunchTarget {
+        log_dir: iteration.path().to_path_buf(),
+        target_ready: AtomicBool::new(false),
+        kill_attempts: AtomicU32::new(0),
+        killed: AtomicBool::new(false),
+    };
+    let watch = Watch::new(SPENT).with_kill_grace(Duration::from_secs(30));
+    let mut out = Vec::new();
+    let stream = Stream::new(&mut out);
+    let started = Instant::now();
+    std::thread::scope(|scope| {
+        scope.spawn(|| super::watch(&watch, &stream, &probes, iteration.path()));
+        watch.execution_started(&stream, identity("relaunch"));
+        // Attempt 1 is the kill in expire; attempt 2 proves the late-kill loop ran even though log_dir was Some.
+        assert!(
+            eventually(|| probes.kill_attempts.load(Ordering::SeqCst) >= 2),
+            "the watchdog did not enter the late-kill loop after NoTarget with a non-empty log_dir"
+        );
+        assert!(!probes.killed.load(Ordering::SeqCst), "the IDE was killed before it launched");
+        probes.target_ready.store(true, Ordering::SeqCst);
+        assert!(
+            eventually(|| probes.killed.load(Ordering::SeqCst)),
+            "the late-kill loop did not keep polling until the relaunched IDE was killed"
+        );
+        assert!(
+            probes.kill_attempts.load(Ordering::SeqCst) >= 3,
+            "the late-kill loop did not retry after NoTarget"
+        );
+        watch.completed(&stream);
+    });
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "the watchdog waited out its kill grace instead of unwinding after the relaunch kill"
     );
 }

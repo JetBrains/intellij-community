@@ -69,6 +69,15 @@ pub(crate) const SLOW_STEPS_DIR: &str = "slow-steps";
 pub(crate) const SCREENSHOTS_DIR: &str = "screenshots";
 const MAX_SLUG_CHARS: usize = 40;
 
+/// What [`Probes::kill`] found when the watchdog asked it to end the IDE run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum KillOutcome {
+    /// The watchdog sent the kill to the IDE run that the lane held.
+    Killed,
+    /// No IDE run was held when the kill ran, as before a launch publishes its target or during a relaunch.
+    NoTarget,
+}
+
 /// What the watchdog asks of the IDE. Every answer may be "nothing": a probe never fails a run by itself.
 pub(crate) trait Probes: Sync {
     /// A description of a modal window that no scenario opened, or `None`.
@@ -77,8 +86,8 @@ pub(crate) trait Probes: Sync {
     fn dismiss_intrusion(&self) -> Option<String>;
     /// The thread dump and the coroutine dump of the IDE, as one text.
     fn diagnostic_dump(&self) -> Result<String, String>;
-    /// Kills the IDE run with a thread dump first.
-    fn kill(&self) -> Result<(), String>;
+    /// Kills the IDE run with a thread dump first, or answers [`KillOutcome::NoTarget`] while no IDE run is held.
+    fn kill(&self) -> Result<KillOutcome, String>;
     /// The log directory of the IDE run that [`Probes::kill`] ends, or `None` while no IDE run is held. The IDE writes
     /// its heartbeat screenshots there, and the kill writes its thread dump there.
     fn log_dir(&self) -> Option<PathBuf>;
@@ -619,15 +628,51 @@ fn expire(watch: &Watch, stream: &Stream<'_>, probes: &dyn Probes, expiry: &Expi
         active_execution: expiry.active.clone(),
         evidence: evidence(log_dir.as_deref(), killed_since, &dumps),
     }));
-    if let Err(error) = killed {
-        stream.note(format!("the watchdog could not kill the IDE: {error}"));
-    }
-    if !watch.await_completion(watch.kill_grace) {
+    let completed = match killed {
+        Ok(KillOutcome::Killed) => watch.await_completion(watch.kill_grace),
+        Ok(KillOutcome::NoTarget) => await_completion_or_late_kill(watch, stream, probes),
+        Err(error) => {
+            stream.note(format!("the watchdog could not kill the IDE: {error}"));
+            watch.await_completion(watch.kill_grace)
+        }
+    };
+    if !completed {
         stream.note(format!(
             "the run thread did not unwind within {} ms after the watchdog killed the IDE: it waits on something \
              other than the IDE",
             watch.kill_grace.as_millis()
         ));
+    }
+}
+
+/// Waits for the run thread to complete up to the kill grace of `watch`, and kills an IDE run that publishes its target
+/// after the first kill found none.
+fn await_completion_or_late_kill(watch: &Watch, stream: &Stream<'_>, probes: &dyn Probes) -> bool {
+    const LATE_KILL_POLL: Duration = Duration::from_millis(100);
+    let deadline = Instant::now() + watch.kill_grace;
+    loop {
+        if watch.await_completion(Duration::ZERO) {
+            return true;
+        }
+        match probes.kill() {
+            Ok(KillOutcome::Killed) => {
+                let left = deadline.saturating_duration_since(Instant::now());
+                return watch.await_completion(left);
+            }
+            Ok(KillOutcome::NoTarget) => {}
+            Err(error) => {
+                stream.note(format!("the watchdog could not kill the IDE: {error}"));
+                let left = deadline.saturating_duration_since(Instant::now());
+                return watch.await_completion(left);
+            }
+        }
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return watch.await_completion(Duration::ZERO);
+        }
+        if watch.await_completion(left.min(LATE_KILL_POLL)) {
+            return true;
+        }
     }
 }
 
