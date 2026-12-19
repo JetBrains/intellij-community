@@ -15,6 +15,8 @@ import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiManager
+import com.intellij.psi.SmartPointerManager
+import com.intellij.psi.impl.source.resolve.FileContextUtil
 import com.intellij.psi.xml.XmlFile
 import com.intellij.testFramework.EdtTestUtil
 import com.intellij.testFramework.LightVirtualFile
@@ -137,6 +139,28 @@ internal class LightFilePsiInTwoProjectsTest {
     assertEquals("<a/>", text(textSourcePsi))
     assertTrue(runReadActionBlocking { PsiDocumentManager.getInstance(nonPhysicalProject).isCommitted(document) },
                "the project of the change sees a committed document")
+    assertEquals("<a/>", runReadActionBlocking { document.text }, "the document takes the text of the PSI of the other project")
+  }
+
+  @Test
+  fun `a document loaded after a change of PSI with a non-physical host loses the change in two projects`() {
+    val (textSourceProject, hostedProject) = ProjectManager.getInstance().openProjects.filter { it === projectA || it === projectB }
+    val file = LightVirtualFile("e.xml", XMLLanguage.INSTANCE, "<a/>")
+    val hostedPsi = findFile(hostedProject, file) as XmlFile
+    val host = createNonPhysicalFile(hostedProject)
+    runReadActionBlocking {
+      hostedPsi.putUserData(FileContextUtil.INJECTED_IN_ELEMENT, SmartPointerManager.createPointer(host.rootTag!!))
+    }
+    val textSourcePsi = findFile(textSourceProject, file)
+    assertEquals(1, conflicts, "the check reports PSI with a non-physical host")
+    assertSame(textSourceProject, runReadActionBlocking { FileDocumentManager.getInstance().findCachedPsiInAnyProject(file) }!!.manager.project)
+    assertEquals(null, runReadActionBlocking { FileDocumentManager.getInstance().getCachedDocument(file) }, "no document before the change")
+
+    WriteCommandAction.runWriteCommandAction(hostedProject) { hostedPsi.rootTag!!.name = "b" }
+    val document = document(file)
+
+    assertEquals("<b/>", text(hostedPsi))
+    assertEquals("<a/>", text(textSourcePsi))
     assertEquals("<a/>", runReadActionBlocking { document.text }, "the document takes the text of the PSI of the other project")
   }
 
