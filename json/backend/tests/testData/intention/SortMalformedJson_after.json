@@ -41,14 +41,10 @@
     can
     "defaultValue": [
       ,
-      "secret"
-      ,
-      "key"
-      ,
-      "token"
-      ,
-      ".*credentials.*"
-      ,
+      "secret",
+      "key",
+      "token",
+      ".*credentials.*",
       "vcap_services"
     ]
     "description": ""

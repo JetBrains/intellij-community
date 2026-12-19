@@ -377,30 +377,24 @@ JsonFile: Broken.json
             JsonArray
               PsiElement([)('[')
               PsiWhiteSpace('\n      ')
-              PsiErrorElement:<literal>, IDENTIFIER, '[' or '{' expected, got ','
+              PsiErrorElement:',' unexpected
                 PsiElement(,)(',')
-              PsiErrorElement:<value> or ']' expected, got 'DOUBLE_QUOTED_STRING'
-                <empty list>
               PsiWhiteSpace('\n    ')
               JsonStringLiteral
                 PsiElement(DOUBLE_QUOTED_STRING)('"secret"')
-              PsiErrorElement:',' unexpected
-                PsiElement(,)(',')
+              PsiElement(,)(',')
               PsiWhiteSpace('\n    ')
               JsonStringLiteral
                 PsiElement(DOUBLE_QUOTED_STRING)('"key"')
-              PsiErrorElement:',' unexpected
-                PsiElement(,)(',')
+              PsiElement(,)(',')
               PsiWhiteSpace('\n    ')
               JsonStringLiteral
                 PsiElement(DOUBLE_QUOTED_STRING)('"token"')
-              PsiErrorElement:',' unexpected
-                PsiElement(,)(',')
+              PsiElement(,)(',')
               PsiWhiteSpace('\n    ')
               JsonStringLiteral
                 PsiElement(DOUBLE_QUOTED_STRING)('".*credentials.*"')
-              PsiErrorElement:',' unexpected
-                PsiElement(,)(',')
+              PsiElement(,)(',')
               PsiWhiteSpace('\n    ')
               JsonStringLiteral
                 PsiElement(DOUBLE_QUOTED_STRING)('"vcap_services"')
@@ -1269,10 +1263,8 @@ JsonFile: Broken.json
                 JsonArray
                   PsiElement([)('[')
                   PsiWhiteSpace('\n        ')
-                  PsiErrorElement:<literal>, IDENTIFIER, '[' or '{' expected, got ','
+                  PsiErrorElement:',' unexpected
                     PsiElement(,)(',')
-                  PsiErrorElement:<value> or ']' expected, got '{'
-                    <empty list>
                   PsiWhiteSpace('\n  ')
                   JsonObject
                     PsiElement({)('{')
@@ -1338,8 +1330,7 @@ JsonFile: Broken.json
                         PsiElement(])(']')
                     PsiWhiteSpace('\n  ')
                     PsiElement(})('}')
-                  PsiErrorElement:',' unexpected
-                    PsiElement(,)(',')
+                  PsiElement(,)(',')
                   PsiWhiteSpace('\n  ')
                   JsonObject
                     PsiElement({)('{')
@@ -1401,8 +1392,7 @@ JsonFile: Broken.json
                         PsiElement(])(']')
                     PsiWhiteSpace('\n  ')
                     PsiElement(})('}')
-                  PsiErrorElement:',' unexpected
-                    PsiElement(,)(',')
+                  PsiElement(,)(',')
                   PsiWhiteSpace('\n  ')
                   JsonObject
                     PsiElement({)('{')

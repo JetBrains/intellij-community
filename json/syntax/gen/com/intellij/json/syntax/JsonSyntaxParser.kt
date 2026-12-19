@@ -40,7 +40,7 @@ object JsonSyntaxParser {
   )
 
   /* ********************************************************** */
-  // '[' <<consumeArrayContentIfTooDeep>> array_element* array_leftovers ']'
+  // '[' <<consumeArrayContentIfTooDeep>> array_content ']'
   fun array(s: SyntaxGeneratedParserRuntime, l: Int): Boolean {
     if (!s.recursion_guard_(l, "array")) return false
     if (!s.nextTokenIs(JsonSyntaxElementTypes.L_BRACKET)) return false
@@ -50,22 +50,42 @@ object JsonSyntaxParser {
     r = s.consumeToken(JsonSyntaxElementTypes.L_BRACKET)
     p = r // pin = 1
     r = r && s.report_error_(consumeArrayContentIfTooDeep(s, l + 1))
-    r = p && s.report_error_(array_2(s, l + 1)) && r
-    r = p && s.report_error_(array_leftovers(s, l + 1)) && r
+    r = p && s.report_error_(array_content(s, l + 1)) && r
     r = p && s.consumeToken(JsonSyntaxElementTypes.R_BRACKET) && r
     s.exit_section_(l, m, r, p, null)
     return r || p
   }
 
-  // array_element*
-  private fun array_2(s: SyntaxGeneratedParserRuntime, l: Int): Boolean {
-    if (!s.recursion_guard_(l, "array_2")) return false
+  /* ********************************************************** */
+  // (<<strayComma>> | array_element)* array_leftovers
+  internal fun array_content(s: SyntaxGeneratedParserRuntime, l: Int): Boolean {
+    if (!s.recursion_guard_(l, "array_content")) return false
+    var r: Boolean
+    val m: Marker = s.enter_section_()
+    r = array_content_0(s, l + 1)
+    r = r && array_leftovers(s, l + 1)
+    s.exit_section_(m, null, r)
+    return r
+  }
+
+  // (<<strayComma>> | array_element)*
+  private fun array_content_0(s: SyntaxGeneratedParserRuntime, l: Int): Boolean {
+    if (!s.recursion_guard_(l, "array_content_0")) return false
     while (true) {
       val c: Int = s.current_position_()
-      if (!array_element(s, l + 1)) break
-      if (!s.empty_element_parsed_guard_("array_2", c)) break
+      if (!array_content_0_0(s, l + 1)) break
+      if (!s.empty_element_parsed_guard_("array_content_0", c)) break
     }
     return true
+  }
+
+  // <<strayComma>> | array_element
+  private fun array_content_0_0(s: SyntaxGeneratedParserRuntime, l: Int): Boolean {
+    if (!s.recursion_guard_(l, "array_content_0_0")) return false
+    var r: Boolean
+    r = strayComma(s, l + 1)
+    if (!r) r = array_element(s, l + 1)
+    return r
   }
 
   /* ********************************************************** */
@@ -315,7 +335,7 @@ object JsonSyntaxParser {
   }
 
   /* ********************************************************** */
-  // '{' <<consumeObjectContentIfTooDeep>> object_element* object_leftovers '}'
+  // '{' <<consumeObjectContentIfTooDeep>> object_content '}'
   fun object__(s: SyntaxGeneratedParserRuntime, l: Int): Boolean {
     if (!s.recursion_guard_(l, "object__")) return false
     if (!s.nextTokenIs(JsonSyntaxElementTypes.L_CURLY)) return false
@@ -325,22 +345,42 @@ object JsonSyntaxParser {
     r = s.consumeToken(JsonSyntaxElementTypes.L_CURLY)
     p = r // pin = 1
     r = r && s.report_error_(consumeObjectContentIfTooDeep(s, l + 1))
-    r = p && s.report_error_(object_2(s, l + 1)) && r
-    r = p && s.report_error_(object_leftovers(s, l + 1)) && r
+    r = p && s.report_error_(object_content(s, l + 1)) && r
     r = p && s.consumeToken(JsonSyntaxElementTypes.R_CURLY) && r
     s.exit_section_(l, m, r, p, null)
     return r || p
   }
 
-  // object_element*
-  private fun object_2(s: SyntaxGeneratedParserRuntime, l: Int): Boolean {
-    if (!s.recursion_guard_(l, "object_2")) return false
+  /* ********************************************************** */
+  // (<<strayComma>> | object_element)* object_leftovers
+  internal fun object_content(s: SyntaxGeneratedParserRuntime, l: Int): Boolean {
+    if (!s.recursion_guard_(l, "object_content")) return false
+    var r: Boolean
+    val m: Marker = s.enter_section_()
+    r = object_content_0(s, l + 1)
+    r = r && object_leftovers(s, l + 1)
+    s.exit_section_(m, null, r)
+    return r
+  }
+
+  // (<<strayComma>> | object_element)*
+  private fun object_content_0(s: SyntaxGeneratedParserRuntime, l: Int): Boolean {
+    if (!s.recursion_guard_(l, "object_content_0")) return false
     while (true) {
       val c: Int = s.current_position_()
-      if (!object_element(s, l + 1)) break
-      if (!s.empty_element_parsed_guard_("object_2", c)) break
+      if (!object_content_0_0(s, l + 1)) break
+      if (!s.empty_element_parsed_guard_("object_content_0", c)) break
     }
     return true
+  }
+
+  // <<strayComma>> | object_element
+  private fun object_content_0_0(s: SyntaxGeneratedParserRuntime, l: Int): Boolean {
+    if (!s.recursion_guard_(l, "object_content_0_0")) return false
+    var r: Boolean
+    r = strayComma(s, l + 1)
+    if (!r) r = object_element(s, l + 1)
+    return r
   }
 
   /* ********************************************************** */

@@ -1,5 +1,7 @@
 JsonFile: n_structure_open_array_comma.json
   JsonArray
     PsiElement([)('[')
-    PsiErrorElement:<literal>, IDENTIFIER, '[' or '{' expected, got ','
+    PsiErrorElement:',' unexpected
       PsiElement(,)(',')
+    PsiErrorElement:<literal>, IDENTIFIER, '[', ']' or '{' expected
+      <empty list>

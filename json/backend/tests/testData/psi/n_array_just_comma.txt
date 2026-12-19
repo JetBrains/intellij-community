@@ -1,6 +1,6 @@
 JsonFile: n_array_just_comma.json
   JsonArray
     PsiElement([)('[')
-    PsiErrorElement:<literal>, IDENTIFIER, '[' or '{' expected, got ','
+    PsiErrorElement:',' unexpected
       PsiElement(,)(',')
     PsiElement(])(']')

@@ -21,6 +21,13 @@ fun consumeArrayContentIfTooDeep(runtime: SyntaxGeneratedParserRuntime, level: I
 fun consumeObjectContentIfTooDeep(runtime: SyntaxGeneratedParserRuntime, level: Int): Boolean =
   consumeContentIfTooDeep(runtime, level, "object", JsonSyntaxElementTypes.R_CURLY)
 
+/**
+ * The rule levels below the depth guard of a container that the parse can reach before the next guard.
+ * One nested container adds up to 10 levels, and the recovery of an item adds 4 more.
+ * So the guard fires before a rule between two guards reaches the recursion limit of the runtime.
+ */
+private const val CONTENT_DEPTH_MARGIN = 16
+
 /** if the current tree structure is too deep, consume the content in a flat way with an error */
 @Suppress("SameReturnValue")
 private fun consumeContentIfTooDeep(
@@ -29,7 +36,7 @@ private fun consumeContentIfTooDeep(
   name: String,
   closingToken: SyntaxElementType,
 ): Boolean {
-  if (level + 1 < runtime.maxRecursionDepth) {
+  if (level + CONTENT_DEPTH_MARGIN < runtime.maxRecursionDepth) {
     return true
   }
 
@@ -48,6 +55,20 @@ internal fun leftoverErrorInObject(runtime: SyntaxGeneratedParserRuntime, level:
 
 internal fun leftoverErrorInArray(runtime: SyntaxGeneratedParserRuntime, level: Int): Boolean =
   reportLeftoverError(runtime, "parsing.error.leftover.in.array")
+
+/**
+ * Takes a comma with no item before it, for example a doubled comma, as an error element around the comma only.
+ * So the items after it parse as items.
+ * The rule fails without a side effect at any other token, and it adds no expected token to the error messages.
+ */
+fun strayComma(runtime: SyntaxGeneratedParserRuntime, level: Int): Boolean {
+  val b = runtime.syntaxBuilder
+  if (b.tokenType != JsonSyntaxElementTypes.COMMA) return false
+  val marker = b.mark()
+  b.advanceLexer()
+  marker.error(SyntaxRuntimeBundle.message("parsing.error.unexpected", ","))
+  return true
+}
 
 private fun reportLeftoverError(runtime: SyntaxGeneratedParserRuntime, messageKey: String): Boolean {
   val b = runtime.syntaxBuilder

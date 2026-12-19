@@ -1,5 +1,7 @@
 JsonFile: n_structure_open_object_comma.json
   JsonObject
     PsiElement({)('{')
-    PsiErrorElement:<property> expected, got ','
+    PsiErrorElement:',' unexpected
       PsiElement(,)(',')
+    PsiErrorElement:<property> or '}' expected
+      <empty list>

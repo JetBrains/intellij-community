@@ -80,7 +80,7 @@ private shallow_object ::= &'{' <<shallowParseObject>>
 
 private shallow_array ::= &'[' <<shallowParseArray>>
 
-object ::= '{' <<consumeObjectContentIfTooDeep>> object_element* object_leftovers '}' {
+object ::= '{' <<consumeObjectContentIfTooDeep>> object_content '}' {
   pin=1
   methods=[
     findProperty
@@ -108,10 +108,16 @@ private leftover_value_inside_object ::= value_impl {
 
 private leftover_value_inside_object_recoverer ::= !(value_start | '}')
 
+// The content of an object between the braces.
+private object_content ::= (<<strayComma>> | object_element)* object_leftovers
+
 private object_element ::= property (','|&'}') {
   recoverWhile = not_brace_or_next_value
   pin = 1
 }
+
+// <<strayComma>> takes a comma with no item before it, for example a doubled comma, with an error on the comma only.
+// So the items after it parse as items. An external rule adds no expected token to the error messages of the other rules.
 
 private property_value ::= value_impl
 
@@ -130,7 +136,7 @@ property ::= property_name (':' property_value) {
 
 private property_name ::= literal | reference_expression
 
-array ::= '[' <<consumeArrayContentIfTooDeep>> array_element* array_leftovers ']' {
+array ::= '[' <<consumeArrayContentIfTooDeep>> array_content ']' {
   methods=[
     getPresentation
   ]
@@ -154,6 +160,9 @@ private leftover_value_inside_array ::= value_impl {
 }
 
 private leftover_value_inside_array_recoverer ::= !(value_start | ']')
+
+// See object_content.
+private array_content ::= (<<strayComma>> | array_element)* array_leftovers
 
 private array_element ::= value_impl (','|&']') {
   recoverWhile = not_bracket_or_next_value
