@@ -129,7 +129,6 @@ public final class FSRecords {
   public static synchronized FSRecordsImpl connect(@NotNull FSRecordsImpl.ErrorHandler errorHandler) throws UncheckedIOException {
     FSRecordsImpl oldImpl = impl;
     if (oldImpl != null && !oldImpl.isClosed()) {
-      //MAYBE RC: provide reconnect()
       throw new IllegalStateException(
         "Can't connect default VFS instance -- default VFS instance is already set up" +
         " and not yet disposed. " +
@@ -137,11 +136,13 @@ public final class FSRecords {
       );
     }
 
+    LOG.info("SKIP_FILE_REGION_ZEROING: " + SKIP_FILE_REGION_ZEROING + ", SKIP_FSYNC_ON_START: " + SKIP_FSYNC_ON_START);
+
     FSRecordsImpl _impl = FSRecordsImpl.connect(
       getCacheDir(),
       errorHandler,
       MMappedFileStorageFactory.withDefaults()
-        .pageRegionAllocator(SKIP_FILE_REGION_ZEROING ? FileRegionAllocatorFactory.WRITE_BEYOND_EOF
+        .pageRegionAllocator(SKIP_FILE_REGION_ZEROING ? FileRegionAllocatorFactory.NATIVE_JDK
                                                       : FileRegionAllocatorFactory.ZERO_FILLING),
       /*fsyncOnOpen: */ !SKIP_FSYNC_ON_START
     );
