@@ -2,13 +2,21 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::sync::Mutex;
+use std::time::Duration;
 
 use appinfo::ApplicationInfo;
 use component::layout::LocalLayout;
 
 use super::{
-    CheckNsisZipOutcome, ConfigNsiParams, WindowsArch, amend_version_number, check_build_number, check_nsis_zip,
-    compare_zip_with_extracted_dir, generate_nsis_file_lists, render_config_nsi,
+    CheckNsisZipOutcome, ConfigNsiParams, MAX_RETRY_JITTER_MS, RETRY_BASE_DELAYS, WindowsArch, WindowsSignConfig, amend_version_number,
+    check_build_number, check_nsis_zip, compare_zip_with_extracted_dir, generate_nsis_file_lists, is_transient_client_failure,
+    render_config_nsi, render_windows_uninstaller_sign_script, retry_delay,
+};
+#[cfg(unix)]
+use super::{
+    Credentials, render_unix_uninstaller_sign_script, render_unix_uninstaller_sign_script_with_delays, sign_windows_exe_with_sleep,
 };
 use crate::test_support::runfile;
 use crate::zip_archive::{ZipArchiveOptions, write_zip_archive};
@@ -467,8 +475,6 @@ fn unix_uninstaller_sign_script_safely_quotes_special_characters() {
     use std::os::unix::fs::PermissionsExt as _;
     use std::process::Command;
 
-    use super::{WindowsSignConfig, render_unix_uninstaller_sign_script};
-
     let temp = testkit::TempDir::new();
     let tricky_dir = temp.path().join("dir with $VAR `id` 'quote'");
     let conf_dir = tricky_dir.join("conf");
@@ -534,5 +540,633 @@ fn unix_uninstaller_sign_script_safely_quotes_special_characters() {
             &format!("-signed-files-dir={}", signed_dir.display()),
             &conf_dir.join("Uninstall.exe").display().to_string(),
         ]
+    );
+}
+
+#[test]
+fn transient_client_failure_classifier_matches_transient_http_and_network_errors() {
+    for transient in [
+        "level=error msg=\"failed to login: POST https://codesign.labs.jb.gg/login returned status 502 Bad Gateway\"",
+        "500 Internal Server Error",
+        "502 Bad Gateway",
+        "503 Service Unavailable",
+        "504 Gateway Timeout",
+        "504 Gateway Time-out",
+        "429 Too Many Requests",
+        "HTTP/1.1 502",
+        "HTTP/2 503",
+        "HTTP 500",
+        "unexpected status code: 502",
+        "status=503",
+        "status_code=429",
+        "statusCode: 504",
+        "server returned 502",
+        "response code 500",
+        "<title>502</title>",
+        "read tcp 10.0.0.1:54321->10.0.0.2:443: read: connection reset by peer",
+        "dial tcp 10.0.0.2:443: connect: connection refused",
+        "unexpected EOF",
+        "Post \"https://codesign.labs.jb.gg/login\": EOF",
+        "net/http: TLS handshake timeout",
+        "dial tcp 10.0.0.2:443: i/o timeout",
+        "Client.Timeout exceeded while awaiting headers",
+        "context deadline exceeded",
+        "request timed out",
+        "request timeout while signing",
+        "write tcp 10.0.0.1:1234->10.0.0.2:443: broken pipe",
+        "dial tcp: lookup codesign.labs.jb.gg: temporary failure in name resolution",
+        "dial tcp: lookup codesign.labs.jb.gg: no such host",
+        "dial tcp: lookup codesign.labs.jb.gg: server misbehaving",
+        "http2: client connection lost",
+        "http2: server sent GOAWAY",
+    ] {
+        assert!(is_transient_client_failure(transient), "expected transient: {transient}");
+    }
+
+    for fatal in [
+        "",
+        "400 Bad Request",
+        "401 Unauthorized",
+        "403 Forbidden",
+        "404 Not Found",
+        "HTTP/1.1 401",
+        "status code 403",
+        "flag provided but not defined: -timeout",
+        "invalid credentials",
+        "401 Unauthorized while signing /tmp/homearchive-nsis-502-0/installer500.exe",
+        "403 Forbidden for C:\\work\\503\\Uninstall.exe",
+        "400 Bad Request: file size 504 bytes invalid",
+        "404 Not Found: build 429 not found",
+        "401 Unauthorized: timeout.exe",
+        "401 Unauthorized: C:\\tools\\timeout.exe",
+        "401 Unauthorized: /tmp/timeout.dylib",
+        "400 Bad Request: invalid my_timeout parameter",
+        "400 Bad Request: invalid timeout_ms value",
+        "400 Bad Request: invalid foo.timeout value",
+        "error: eof_marker",
+        "error—502",
+    ] {
+        assert!(!is_transient_client_failure(fatal), "expected non-transient: {fatal}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn unix_transient_ere_matches_rust_classifier() {
+    use std::io::Write as _;
+    use std::process::{Command, Stdio};
+
+    let grep_matches = |text: &str| -> bool {
+        let mut child = Command::new("grep")
+            .args(["-Eiq", super::UNIX_TRANSIENT_ERE])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child.stdin.take().unwrap().write_all(text.as_bytes()).unwrap();
+        let output = child.wait_with_output().unwrap();
+        assert!(
+            output.status.code() == Some(0) || output.status.code() == Some(1),
+            "grep failed for {text:?}: {} {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        );
+        output.status.success()
+    };
+
+    for transient in [
+        "level=error msg=\"failed to login: POST https://codesign.labs.jb.gg/login returned status 502 Bad Gateway\"",
+        "500 Internal Server Error",
+        "502 Bad Gateway",
+        "503 Service Unavailable",
+        "504 Gateway Timeout",
+        "504 Gateway Time-out",
+        "429 Too Many Requests",
+        "HTTP/1.1 502",
+        "HTTP/2 503",
+        "HTTP 500",
+        "unexpected status code: 502",
+        "status=503",
+        "status_code=429",
+        "statusCode: 504",
+        "server returned 502",
+        "response code 500",
+        "<title>502</title>",
+        "read tcp 10.0.0.1:54321->10.0.0.2:443: read: connection reset by peer",
+        "dial tcp 10.0.0.2:443: connect: connection refused",
+        "unexpected EOF",
+        "Post \"https://codesign.labs.jb.gg/login\": EOF",
+        "net/http: TLS handshake timeout",
+        "dial tcp 10.0.0.2:443: i/o timeout",
+        "Client.Timeout exceeded while awaiting headers",
+        "context deadline exceeded",
+        "request timed out",
+        "request timeout while signing",
+        "write tcp 10.0.0.1:1234->10.0.0.2:443: broken pipe",
+        "dial tcp: lookup codesign.labs.jb.gg: temporary failure in name resolution",
+        "dial tcp: lookup codesign.labs.jb.gg: no such host",
+        "dial tcp: lookup codesign.labs.jb.gg: server misbehaving",
+        "http2: client connection lost",
+        "http2: server sent GOAWAY",
+    ] {
+        assert!(grep_matches(transient), "expected UNIX_TRANSIENT_ERE match: {transient}");
+    }
+
+    for fatal in [
+        "",
+        "400 Bad Request",
+        "401 Unauthorized",
+        "403 Forbidden",
+        "404 Not Found",
+        "HTTP/1.1 401",
+        "status code 403",
+        "flag provided but not defined: -timeout",
+        "invalid credentials",
+        "401 Unauthorized while signing /tmp/homearchive-nsis-502-0/installer500.exe",
+        "403 Forbidden for C:\\work\\503\\Uninstall.exe",
+        "400 Bad Request: file size 504 bytes invalid",
+        "404 Not Found: build 429 not found",
+        "401 Unauthorized: timeout.exe",
+        "401 Unauthorized: C:\\tools\\timeout.exe",
+        "401 Unauthorized: /tmp/timeout.dylib",
+        "400 Bad Request: invalid my_timeout parameter",
+        "400 Bad Request: invalid timeout_ms value",
+        "400 Bad Request: invalid foo.timeout value",
+        "status502",
+        "error: eof_marker",
+        "error—502",
+    ] {
+        assert!(!grep_matches(fatal), "expected UNIX_TRANSIENT_ERE non-match: {fatal}");
+    }
+}
+
+#[test]
+fn retry_delay_adds_bounded_jitter_to_base_backoff() {
+    let max_jitter = Duration::from_millis(MAX_RETRY_JITTER_MS);
+    for (index, base) in RETRY_BASE_DELAYS.iter().enumerate() {
+        let delay = retry_delay(index);
+        assert!(
+            delay >= *base && delay < *base + max_jitter,
+            "retry {index} delay {delay:?} out of range [{base:?}, {:?})",
+            *base + max_jitter
+        );
+    }
+}
+
+#[cfg(unix)]
+fn assert_delay_matches_retry(delay: Duration, retry_index: usize) {
+    let base = RETRY_BASE_DELAYS[retry_index];
+    let max = base + Duration::from_millis(MAX_RETRY_JITTER_MS);
+    assert!(
+        delay >= base && delay < max,
+        "retry {retry_index} delay {delay:?} out of range [{base:?}, {max:?})"
+    );
+}
+
+#[cfg(unix)]
+fn test_sign_config() -> WindowsSignConfig {
+    WindowsSignConfig {
+        content_type: "application/x-exe".to_owned(),
+        extensions: vec![("jsign_replace".to_owned(), "true".to_owned())],
+    }
+}
+
+#[cfg(unix)]
+fn test_credentials() -> Credentials {
+    Credentials {
+        name: "test-user".to_owned(),
+        token: "test-secret".to_owned(),
+        url: None,
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn sign_windows_exe_retries_after_503_and_cleans_signed_dir() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let temp = testkit::TempDir::new();
+    let counter = temp.path().join("attempts");
+    let exe_path = temp.path().join("installer.exe");
+    fs::write(&exe_path, b"EXE-RAW").unwrap();
+
+    let fake_client = temp.path().join("codesign-client.sh");
+    fs::write(
+        &fake_client,
+        format!(
+            "#!/bin/sh\n\
+set -eu\n\
+signed_dir=\"\"\n\
+for arg in \"$@\"; do\n\
+  case \"$arg\" in\n\
+    -signed-files-dir=*) signed_dir=\"${{arg#-signed-files-dir=}}\" ;;\n\
+  esac\n\
+  last=\"$arg\"\n\
+done\n\
+count=0\n\
+if [ -f '{counter}' ]; then count=$(cat '{counter}'); fi\n\
+count=$((count + 1))\n\
+printf '%s' \"$count\" > '{counter}'\n\
+name=$(basename \"$last\")\n\
+if [ \"$count\" -eq 1 ]; then\n\
+  printf 'STALE' > \"$signed_dir/stale.tmp\"\n\
+  printf 'PARTIAL' > \"$signed_dir/$name\"\n\
+  echo 'level=error msg=\"POST https://codesign.labs.jb.gg/login returned status 503 Service Unavailable\"' >&2\n\
+  exit 1\n\
+fi\n\
+if [ -e \"$signed_dir/stale.tmp\" ] || [ -e \"$signed_dir/$name\" ]; then\n\
+  echo '400 Bad Request: signed directory was not cleaned before retry' >&2\n\
+  exit 1\n\
+fi\n\
+printf 'SIGNED:' > \"$signed_dir/$name\"\n\
+cat \"$last\" >> \"$signed_dir/$name\"\n",
+            counter = counter.display(),
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake_client, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let delays = Mutex::new(Vec::new());
+    let work_dir = temp.path().join("sign-work");
+    let signed = sign_windows_exe_with_sleep(
+        &fake_client,
+        &test_sign_config(),
+        &test_credentials(),
+        &work_dir,
+        &exe_path,
+        &|delay| delays.lock().unwrap().push(delay),
+    )
+    .unwrap();
+
+    assert_eq!(fs::read(&signed).unwrap(), b"SIGNED:EXE-RAW");
+    assert_eq!(fs::read_to_string(&counter).unwrap(), "2");
+    let recorded = delays.into_inner().unwrap();
+    assert_eq!(recorded.len(), 1);
+    assert_delay_matches_retry(recorded[0], 0);
+}
+
+#[cfg(unix)]
+#[test]
+fn sign_windows_exe_fails_fast_on_401_unauthorized() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let temp = testkit::TempDir::new();
+    let counter = temp.path().join("attempts");
+    let exe_path = temp.path().join("installer.exe");
+    fs::write(&exe_path, b"EXE-RAW").unwrap();
+
+    let fake_client = temp.path().join("codesign-client.sh");
+    fs::write(
+        &fake_client,
+        format!(
+            "#!/bin/sh\n\
+set -eu\n\
+count=0\n\
+if [ -f '{counter}' ]; then count=$(cat '{counter}'); fi\n\
+count=$((count + 1))\n\
+printf '%s' \"$count\" > '{counter}'\n\
+echo 'level=error msg=\"POST https://codesign.labs.jb.gg/login returned status 401 Unauthorized\"' >&2\n\
+exit 1\n",
+            counter = counter.display(),
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake_client, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let delays = Mutex::new(Vec::new());
+    let work_dir = temp.path().join("sign-work");
+    let error = sign_windows_exe_with_sleep(
+        &fake_client,
+        &test_sign_config(),
+        &test_credentials(),
+        &work_dir,
+        &exe_path,
+        &|delay| delays.lock().unwrap().push(delay),
+    )
+    .unwrap_err();
+
+    let message = format!("{error:#}");
+    assert!(
+        message.contains("signing client exited with") && message.contains("401 Unauthorized"),
+        "{message}"
+    );
+    assert!(!message.contains("after "), "{message}");
+    assert_eq!(fs::read_to_string(&counter).unwrap(), "1");
+    assert_eq!(delays.into_inner().unwrap().as_slice(), &[]);
+}
+
+#[cfg(unix)]
+#[test]
+fn sign_windows_exe_exhausts_four_attempts_and_reports_diagnostics() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let temp = testkit::TempDir::new();
+    let counter = temp.path().join("attempts");
+    let exe_path = temp.path().join("installer.exe");
+    fs::write(&exe_path, b"EXE-RAW").unwrap();
+
+    let fake_client = temp.path().join("codesign-client.sh");
+    fs::write(
+        &fake_client,
+        format!(
+            "#!/bin/sh\n\
+set -eu\n\
+count=0\n\
+if [ -f '{counter}' ]; then count=$(cat '{counter}'); fi\n\
+count=$((count + 1))\n\
+printf '%s' \"$count\" > '{counter}'\n\
+echo \"attempt $count: 502 Bad Gateway\" >&2\n\
+exit 1\n",
+            counter = counter.display(),
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake_client, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let delays = Mutex::new(Vec::new());
+    let work_dir = temp.path().join("sign-work");
+    let error = sign_windows_exe_with_sleep(
+        &fake_client,
+        &test_sign_config(),
+        &test_credentials(),
+        &work_dir,
+        &exe_path,
+        &|delay| delays.lock().unwrap().push(delay),
+    )
+    .unwrap_err();
+
+    let message = format!("{error:#}");
+    assert!(
+        message.contains("after 4 attempts") && message.contains("attempt 4: 502 Bad Gateway"),
+        "{message}"
+    );
+    assert_eq!(fs::read_to_string(&counter).unwrap(), "4");
+    let recorded = delays.into_inner().unwrap();
+    assert_eq!(recorded.len(), 3);
+    for (index, delay) in recorded.into_iter().enumerate() {
+        assert_delay_matches_retry(delay, index);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn unix_uninstaller_sign_script_retries_after_503_and_cleans_stale_output() {
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::process::Command;
+
+    let temp = testkit::TempDir::new();
+    let conf_dir = temp.path().join("conf");
+    let signed_dir = conf_dir.join("_signed");
+    let out_dir = temp.path().join("out");
+    fs::create_dir_all(&signed_dir).unwrap();
+    fs::create_dir_all(&out_dir).unwrap();
+
+    let counter = temp.path().join("attempts");
+    let fake_client = temp.path().join("codesign-client.sh");
+    fs::write(
+        &fake_client,
+        format!(
+            "#!/bin/sh\n\
+set -eu\n\
+signed_dir=\"\"\n\
+for arg in \"$@\"; do\n\
+  case \"$arg\" in\n\
+    -signed-files-dir=*) signed_dir=\"${{arg#-signed-files-dir=}}\" ;;\n\
+  esac\n\
+  last=\"$arg\"\n\
+done\n\
+count=0\n\
+if [ -f '{counter}' ]; then count=$(cat '{counter}'); fi\n\
+count=$((count + 1))\n\
+printf '%s' \"$count\" > '{counter}'\n\
+name=$(basename \"$last\")\n\
+if [ \"$count\" -eq 1 ]; then\n\
+  printf 'STALE' > \"$signed_dir/stale.tmp\"\n\
+  printf 'PARTIAL' > \"$signed_dir/$name\"\n\
+  echo 'HTTP/1.1 503 Service Unavailable' >&2\n\
+  exit 1\n\
+fi\n\
+if [ -e \"$signed_dir/stale.tmp\" ] || [ -e \"$signed_dir/$name\" ]; then\n\
+  echo '400 Bad Request: stale signed output survived retry' >&2\n\
+  exit 1\n\
+fi\n\
+printf 'SIGNED:' > \"$signed_dir/$name\"\n\
+cat \"$last\" >> \"$signed_dir/$name\"\n",
+            counter = counter.display(),
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake_client, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let uninstaller_copy = out_dir.join("Uninstall.exe");
+    let prod_script =
+        render_unix_uninstaller_sign_script(&conf_dir, &fake_client, &test_sign_config(), None, &signed_dir, &uninstaller_copy);
+    assert!(prod_script.contains("for delay in 2 5 10 ''; do"), "{prod_script}");
+
+    let fast_script = render_unix_uninstaller_sign_script_with_delays(
+        &conf_dir,
+        &fake_client,
+        &test_sign_config(),
+        None,
+        &signed_dir,
+        &uninstaller_copy,
+        &[0, 0, 0],
+    );
+    let script_path = conf_dir.join("sign-uninstaller.sh");
+    fs::write(&script_path, fast_script).unwrap();
+    fs::set_permissions(&script_path, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let temp_uninst = temp.path().join("tmp-uninst.exe");
+    fs::write(&temp_uninst, b"RAW-UNINST").unwrap();
+
+    let output = Command::new(&script_path).arg(&temp_uninst).output().unwrap();
+    assert!(
+        output.status.success(),
+        "sign-uninstaller.sh failed with {}: {}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(fs::read(&temp_uninst).unwrap(), b"SIGNED:RAW-UNINST");
+    assert_eq!(fs::read(&uninstaller_copy).unwrap(), b"SIGNED:RAW-UNINST");
+    assert_eq!(fs::read_to_string(&counter).unwrap(), "2");
+
+    let leftover_logs: Vec<_> = fs::read_dir(&conf_dir)
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "log"))
+        .collect();
+    assert!(leftover_logs.is_empty(), "leftover log files: {leftover_logs:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn unix_uninstaller_sign_script_fails_fast_on_401_and_prints_output() {
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::process::Command;
+
+    let temp = testkit::TempDir::new();
+    let conf_dir = temp.path().join("conf");
+    let signed_dir = conf_dir.join("_signed");
+    let out_dir = temp.path().join("out");
+    fs::create_dir_all(&signed_dir).unwrap();
+    fs::create_dir_all(&out_dir).unwrap();
+
+    let counter = temp.path().join("attempts");
+    let fake_client = temp.path().join("codesign-client.sh");
+    fs::write(
+        &fake_client,
+        format!(
+            "#!/bin/sh\n\
+set -eu\n\
+count=0\n\
+if [ -f '{counter}' ]; then count=$(cat '{counter}'); fi\n\
+count=$((count + 1))\n\
+printf '%s' \"$count\" > '{counter}'\n\
+echo 'HTTP/1.1 401 Unauthorized for /tmp/timeout.exe (build 503)' >&2\n\
+exit 3\n",
+            counter = counter.display(),
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake_client, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let uninstaller_copy = out_dir.join("Uninstall.exe");
+    let script_body = render_unix_uninstaller_sign_script_with_delays(
+        &conf_dir,
+        &fake_client,
+        &test_sign_config(),
+        None,
+        &signed_dir,
+        &uninstaller_copy,
+        &[0, 0, 0],
+    );
+    let script_path = conf_dir.join("sign-uninstaller.sh");
+    fs::write(&script_path, script_body).unwrap();
+    fs::set_permissions(&script_path, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let temp_uninst = temp.path().join("tmp-uninst.exe");
+    fs::write(&temp_uninst, b"RAW-UNINST").unwrap();
+
+    let output = Command::new(&script_path).arg(&temp_uninst).output().unwrap();
+    assert_eq!(output.status.code(), Some(3));
+    assert_eq!(fs::read_to_string(&counter).unwrap(), "1");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("401 Unauthorized"), "{stderr}");
+
+    let leftover_logs: Vec<_> = fs::read_dir(&conf_dir)
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "log"))
+        .collect();
+    assert!(leftover_logs.is_empty(), "leftover log files: {leftover_logs:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn unix_uninstaller_sign_script_exhausts_four_attempts_on_persistent_502() {
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::process::Command;
+
+    let temp = testkit::TempDir::new();
+    let conf_dir = temp.path().join("conf");
+    let signed_dir = conf_dir.join("_signed");
+    let out_dir = temp.path().join("out");
+    fs::create_dir_all(&signed_dir).unwrap();
+    fs::create_dir_all(&out_dir).unwrap();
+
+    let counter = temp.path().join("attempts");
+    let fake_client = temp.path().join("codesign-client.sh");
+    fs::write(
+        &fake_client,
+        format!(
+            "#!/bin/sh\n\
+set -eu\n\
+count=0\n\
+if [ -f '{counter}' ]; then count=$(cat '{counter}'); fi\n\
+count=$((count + 1))\n\
+printf '%s' \"$count\" > '{counter}'\n\
+echo \"attempt $count: 502 Bad Gateway\" >&2\n\
+exit 2\n",
+            counter = counter.display(),
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake_client, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let uninstaller_copy = out_dir.join("Uninstall.exe");
+    let script_body = render_unix_uninstaller_sign_script_with_delays(
+        &conf_dir,
+        &fake_client,
+        &test_sign_config(),
+        None,
+        &signed_dir,
+        &uninstaller_copy,
+        &[0, 0, 0],
+    );
+    let script_path = conf_dir.join("sign-uninstaller.sh");
+    fs::write(&script_path, script_body).unwrap();
+    fs::set_permissions(&script_path, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let temp_uninst = temp.path().join("tmp-uninst.exe");
+    fs::write(&temp_uninst, b"RAW-UNINST").unwrap();
+
+    let output = Command::new(&script_path).arg(&temp_uninst).output().unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(fs::read_to_string(&counter).unwrap(), "4");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("attempt 4: 502 Bad Gateway"), "{stderr}");
+}
+
+#[test]
+fn windows_uninstaller_sign_script_retries_four_times_with_ping_backoff() {
+    let sign_config = WindowsSignConfig {
+        content_type: "application/x-exe".to_owned(),
+        extensions: vec![
+            ("jsign_replace".to_owned(), "true".to_owned()),
+            ("timestamp".to_owned(), "sha256".to_owned()),
+        ],
+    };
+    let script = render_windows_uninstaller_sign_script(
+        Path::new(r"C:\work dir\nsi-conf"),
+        Path::new(r"C:\tools\codesign-client.exe"),
+        &sign_config,
+        Some("https://codesign.labs.jb.gg"),
+        Path::new(r"C:\work dir\nsi-conf\_signed"),
+        Path::new(r"C:\out dir\Uninstall.exe"),
+    );
+
+    assert!(script.starts_with("@ECHO OFF\r\nSETLOCAL\r\n"), "{script}");
+    assert!(
+        script.contains("MOVE /Y \"%~1\" \"C:\\work dir\\nsi-conf\\Uninstall.exe\"\r\n"),
+        "{script}"
+    );
+    assert!(
+        script.contains("IF EXIST \"C:\\work dir\\nsi-conf\\_signed\" RD /S /Q \"C:\\work dir\\nsi-conf\\_signed\"\r\n"),
+        "{script}"
+    );
+    assert!(script.contains("MKDIR \"C:\\work dir\\nsi-conf\\_signed\"\r\n"), "{script}");
+    assert!(
+        script.contains(
+            "\"C:\\tools\\codesign-client.exe\" -log-format=text -server-url=https://codesign.labs.jb.gg -extensions=jsign_replace=true,timestamp=sha256 -denoted-content-type=application/x-exe -signed-files-dir=\"C:\\work dir\\nsi-conf\\_signed\" \"C:\\work dir\\nsi-conf\\Uninstall.exe\"\r\n"
+        ),
+        "{script}"
+    );
+    assert!(script.contains("IF %ATTEMPT% GEQ 4 EXIT /B %SIGN_EXIT%\r\n"), "{script}");
+    assert!(script.contains("IF %ATTEMPT% EQU 1 SET WAIT_PINGS=3\r\n"), "{script}");
+    assert!(script.contains("IF %ATTEMPT% EQU 2 SET WAIT_PINGS=6\r\n"), "{script}");
+    assert!(script.contains("IF %ATTEMPT% EQU 3 SET WAIT_PINGS=11\r\n"), "{script}");
+    assert!(
+        script.contains("IF %WAIT_PINGS% GTR 0 ping -n %WAIT_PINGS% 127.0.0.1 >nul\r\n"),
+        "{script}"
+    );
+    assert!(!script.to_ascii_lowercase().contains("timeout /t"), "{script}");
+    assert!(
+        script.contains("COPY /B /Y \"C:\\work dir\\nsi-conf\\_signed\\Uninstall.exe\" \"C:\\out dir\\Uninstall.exe\"\r\n"),
+        "{script}"
+    );
+    assert!(
+        script.contains("MOVE /Y \"C:\\work dir\\nsi-conf\\_signed\\Uninstall.exe\" \"%~1\"\r\n"),
+        "{script}"
     );
 }
