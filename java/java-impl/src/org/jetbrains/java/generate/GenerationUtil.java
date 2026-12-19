@@ -6,6 +6,7 @@ import com.intellij.application.options.CodeStyle;
 import com.intellij.codeInsight.generation.PsiElementClassMember;
 import com.intellij.codeInsight.generation.PsiFieldMember;
 import com.intellij.codeInsight.generation.PsiMethodMember;
+import com.intellij.diagnostic.ControlFlowExceptionsKt;
 import com.intellij.java.JavaBundle;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.ProcessCanceledException;
@@ -42,8 +43,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class GenerationUtil {
   private static final Logger LOG = Logger.getInstance(GenerationUtil.class);
@@ -284,9 +287,23 @@ public final class GenerationUtil {
       throw e;
     }
     catch (Exception e) {
+      rethrowControlFlowCause(e);
       throw new GenerateCodeException("Error in Velocity code generator", e);
     }
 
     return StringUtil.convertLineSeparators(sw.getBuffer().toString());
+  }
+
+  /**
+   * Velocity calls the properties and the methods of the context objects by reflection, and it wraps their exceptions,
+   * for example in {@code MethodInvocationException}. A cancellation in such a call is not an error of the template.
+   * This method throws the first control-flow exception in the cause chain of the given exception again.
+   * The chain has no length limit. The set of the visited causes stops the walk in a chain with a cycle.
+   */
+  private static void rethrowControlFlowCause(Exception e) {
+    Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+    for (Throwable cause = e; cause != null && visited.add(cause); cause = cause.getCause()) {
+      ControlFlowExceptionsKt.rethrowControlFlowException(cause);
+    }
   }
 }

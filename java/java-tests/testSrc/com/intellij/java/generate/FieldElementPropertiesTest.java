@@ -2,6 +2,10 @@
 package com.intellij.java.generate;
 
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.progress.EmptyProgressIndicator;
+import com.intellij.openapi.progress.ProcessCanceledException;
+import com.intellij.openapi.progress.ProgressIndicator;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiField;
@@ -18,6 +22,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.java.generate.GenerationUtil;
 import org.jetbrains.java.generate.element.ElementFactory;
 import org.jetbrains.java.generate.element.FieldElement;
+import org.jetbrains.java.generate.exception.GenerateCodeException;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -32,7 +37,9 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaP
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaTestDescriptor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * A field element computes the properties that need the resolve of the type on the first read.
@@ -203,6 +210,94 @@ public class FieldElementPropertiesTest {
   private static String generate(PsiField field, String template) {
     return GenerationUtil.velocityGenerateCode(field.getContainingClass(), List.of(field), List.of(), new HashMap<>(), new HashMap<>(),
                                                template, 0, false, false);
+  }
+
+  /**
+   * Velocity reads a property through reflection and wraps an exception of the getter.
+   * A cancellation in a property read must leave the template step as a cancellation, not as a template error.
+   */
+  @Test
+  public void testCancellationInPropertyReadOfTemplate() {
+    EdtTestUtil.runInEdtAndWait(() -> {
+      PsiField field = field("list");
+      ProgressIndicator indicator = new EmptyProgressIndicator();
+      // The bean cancels the indicator and checks it, as the resolve of a type does.
+      Map<String, Object> context = Map.of("canceling", new CancelingBean(indicator));
+      try {
+        ProgressManager.getInstance().runProcess(
+          () -> GenerationUtil.velocityGenerateCode(field.getContainingClass(), List.of(field), List.of(), new HashMap<>(), context,
+                                                    "$canceling.value", 0, false, false),
+          indicator);
+        fail("The template step must throw the cancellation");
+      }
+      catch (ProcessCanceledException expected) {
+        assertTrue(indicator.isCanceled());
+      }
+    });
+  }
+
+  /** A cancellation stays a cancellation also under more wrappers than a fixed limit of the cause walk can have. */
+  @Test
+  public void testCancellationUnderManyWrappersInPropertyReadOfTemplate() {
+    EdtTestUtil.runInEdtAndWait(() -> {
+      PsiField field = field("list");
+      Map<String, Object> context = Map.of("deep", new DeeplyWrappedCancellationBean());
+      try {
+        GenerationUtil.velocityGenerateCode(field.getContainingClass(), List.of(field), List.of(), new HashMap<>(), context,
+                                            "$deep.value", 0, false, false);
+        fail("The template step must throw the cancellation");
+      }
+      catch (ProcessCanceledException expected) {
+        assertNotNull(expected.getCause());
+      }
+    });
+  }
+
+  /** An error of a template that is not a cancellation stays a template error. */
+  @Test
+  public void testErrorInPropertyReadOfTemplate() {
+    EdtTestUtil.runInEdtAndWait(() -> {
+      PsiField field = field("list");
+      Map<String, Object> context = Map.of("broken", new BrokenBean());
+      try {
+        GenerationUtil.velocityGenerateCode(field.getContainingClass(), List.of(field), List.of(), new HashMap<>(), context,
+                                            "$broken.value", 0, false, false);
+        fail("The template step must throw the template error");
+      }
+      catch (GenerateCodeException expected) {
+        assertNotNull(expected.getCause());
+      }
+    });
+  }
+
+  public static final class CancelingBean {
+    private final ProgressIndicator myIndicator;
+
+    CancelingBean(ProgressIndicator indicator) {
+      myIndicator = indicator;
+    }
+
+    public String getValue() {
+      myIndicator.cancel();
+      ProgressManager.checkCanceled();
+      return "";
+    }
+  }
+
+  public static final class BrokenBean {
+    public String getValue() {
+      throw new IllegalStateException("broken");
+    }
+  }
+
+  public static final class DeeplyWrappedCancellationBean {
+    public String getValue() {
+      RuntimeException e = new ProcessCanceledException(new RuntimeException("deep"));
+      for (int i = 0; i < 30; i++) {
+        e = new IllegalStateException(e);
+      }
+      throw e;
+    }
   }
 
   private FieldElement element(String fieldName) {
