@@ -10,6 +10,7 @@ import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
+import org.jetbrains.jps.util.JpsPathUtil
 import java.nio.file.Path
 import java.util.TreeSet
 
@@ -114,6 +115,7 @@ internal fun derivePluginPackings(
     registryLayouts = emptySet()
     outsidePopulation = emptySet()
   }
+  val communityRoot = half.communityRoot(root).toAbsolutePath().normalize()
   val derived = derivation.pluginJars(if (outsidePopulation.isEmpty()) extraPopulation else extraPopulation + outsidePopulation)
   return PluginPackingDerivation(
     plugins = derived.plugins,
@@ -122,6 +124,16 @@ internal fun derivePluginPackings(
     runConfigurations = runConfigurations,
     registryLayouts = registryLayouts,
     contextPluginModules = contextPluginModules,
-    updatePluginModules = half.updatePluginModules(derivation.products, platformRows, derivation.bundledPluginModulesResolver),
+    updatePluginModules = half.updatePluginModules(
+      products = derivation.products,
+      platformJars = platformRows,
+      bundledPluginModulesResolver = derivation.bundledPluginModulesResolver,
+      isCommunityModule = { moduleName ->
+        val module = outputProvider.findModule(moduleName)
+        module != null && module.contentRootsList.urls.all { url ->
+          Path.of(JpsPathUtil.urlToPath(url)).toAbsolutePath().normalize().startsWith(communityRoot)
+        }
+      },
+    ),
   )
 }

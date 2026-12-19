@@ -227,6 +227,9 @@ enum class DistUpdatePlugins {
 
   /** Every published row of the product, also each compatible plugin when the product builds them all. */
   ALL,
+
+  /** Every published row of the product whose main module lives under the community checkout. */
+  COMMUNITY_ALL,
 }
 
 /**
@@ -242,6 +245,7 @@ fun DistHalf.updatePluginModules(
   products: List<DiscoveredProduct>,
   platformJars: DistPlatformJars,
   bundledPluginModulesResolver: BundledPluginModulesResolver,
+  isCommunityModule: (String) -> Boolean = { true },
 ): Map<String, List<String>> {
   val properties = LinkedHashMap<String, ProductProperties>()
   for (product in products) {
@@ -250,6 +254,7 @@ fun DistHalf.updatePluginModules(
   return updatePluginModules(
     properties = properties,
     publishedRows = publishedRowsByProduct(platformJars),
+    isCommunityModule = isCommunityModule,
     bundledPluginModules = bundledPluginModulesResolver::getBundledPluginModules,
   )
 }
@@ -261,6 +266,7 @@ fun DistHalf.updatePluginModules(
 internal fun DistHalf.updatePluginModules(
   properties: Map<String, ProductProperties>,
   publishedRows: Map<String, List<String>>,
+  isCommunityModule: (String) -> Boolean = { true },
   bundledPluginModules: (ProductProperties) -> Collection<String>,
 ): Map<String, List<String>> {
   val result = LinkedHashMap<String, List<String>>()
@@ -269,7 +275,7 @@ internal fun DistHalf.updatePluginModules(
       continue
     }
     val productProperties = checkNotNull(properties.get(product)) { "The updater product '$product' of the $name half has no ProductProperties" }
-    val rows = updatePluginRows(distribution.updatePlugins, productProperties, publishedRows.get(product).orEmpty())
+    val rows = updatePluginRows(distribution.updatePlugins, productProperties, publishedRows.get(product).orEmpty(), isCommunityModule)
     check(rows.isNotEmpty()) { "The updater product '$product' of the $name half has no published row of the mode ${distribution.updatePlugins}" }
     val bundled = bundledPluginModules(productProperties).toHashSet()
     result.put(product, rows.filterNot(bundled::contains))
@@ -287,7 +293,12 @@ internal fun publishedRowsByProduct(platformJars: DistPlatformJars): Map<String,
 }
 
 /** The published rows of a product that [mode] selects, sorted and distinct, bundled plugins included. */
-internal fun updatePluginRows(mode: DistUpdatePlugins, properties: ProductProperties, publishedRows: Collection<String>): List<String> {
+internal fun updatePluginRows(
+  mode: DistUpdatePlugins,
+  properties: ProductProperties,
+  publishedRows: Collection<String>,
+  isCommunityModule: (String) -> Boolean = { true },
+): List<String> {
   val published = properties.productLayout.pluginModulesToPublish
   val result = java.util.TreeSet<String>()
   for (mainModule in publishedRows) {
@@ -295,6 +306,7 @@ internal fun updatePluginRows(mode: DistUpdatePlugins, properties: ProductProper
       DistUpdatePlugins.NONE -> {}
       DistUpdatePlugins.PUBLISHED -> if (mainModule in published) result.add(mainModule)
       DistUpdatePlugins.ALL -> result.add(mainModule)
+      DistUpdatePlugins.COMMUNITY_ALL -> if (isCommunityModule(mainModule)) result.add(mainModule)
     }
   }
   return java.util.List.copyOf(result)

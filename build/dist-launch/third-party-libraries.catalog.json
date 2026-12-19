@@ -1,0 +1,1759 @@
+{
+  "A fast Java JSON schema validator | json-schema-validator-jetbrains": {
+    "name": "A fast Java JSON schema validator",
+    "url": "https://github.com/networknt/json-schema-validator",
+    "library": "json-schema-validator-jetbrains",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/networknt/json-schema-validator/blob/master/LICENSE"
+  },
+  "ASM (JetBrains's fork) | asm": {
+    "name": "ASM (JetBrains's fork)",
+    "url": "https://github.com/JetBrains/intellij-deps-asm",
+    "library": "asm",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/JetBrains/intellij-deps-asm/blob/master/LICENSE.txt"
+  },
+  "ASM Tools | asm-tools": {
+    "name": "ASM Tools",
+    "url": "https://asm.ow2.io",
+    "library": "asm-tools",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://asm.ow2.io/license.html"
+  },
+  "AhoCorasickDoubleArrayTrie | com.hankcs:aho-corasick-double-array-trie": {
+    "name": "AhoCorasickDoubleArrayTrie",
+    "url": "https://github.com/hankcs/AhoCorasickDoubleArrayTrie",
+    "library": "com.hankcs:aho-corasick-double-array-trie",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/hankcs/AhoCorasickDoubleArrayTrie/blob/master/README.md#license"
+  },
+  "Amazon Ion Java | ion": {
+    "name": "Amazon Ion Java",
+    "url": "https://github.com/amazon-ion/ion-java",
+    "library": "ion",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/amazon-ion/ion-java/blob/master/LICENSE"
+  },
+  "Android libwebp library | custom revision": {
+    "name": "Android libwebp library",
+    "url": "https://github.com/webmproject/libwebp",
+    "version": "custom revision",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/webmproject/libwebp/blob/main/COPYING"
+  },
+  "AndroidX Navigation Event Compose Desktop | androidx.navigationevent.navigationevent.compose.desktop": {
+    "name": "AndroidX Navigation Event Compose Desktop",
+    "url": "https://source.android.com/",
+    "library": "androidx.navigationevent.navigationevent.compose.desktop",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://source.android.com/setup/start/licenses"
+  },
+  "AndroidX Navigation Event Desktop | androidx.navigationevent.navigationevent.desktop": {
+    "name": "AndroidX Navigation Event Desktop",
+    "url": "https://source.android.com/",
+    "library": "androidx.navigationevent.navigationevent.desktop",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://source.android.com/setup/start/licenses"
+  },
+  "Apache Ant | 1.9": {
+    "name": "Apache Ant",
+    "url": "https://ant.apache.org/",
+    "version": "1.9",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://ant.apache.org/license.html"
+  },
+  "Apache Commons CLI | commons-cli": {
+    "name": "Apache Commons CLI",
+    "url": "https://commons.apache.org/proper/commons-cli/",
+    "library": "commons-cli",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/commons-cli/blob/master/LICENSE.txt"
+  },
+  "Apache Commons Codec | commons-codec": {
+    "name": "Apache Commons Codec",
+    "url": "https://commons.apache.org/proper/commons-codec/",
+    "library": "commons-codec",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/commons-codec/blob/master/LICENSE.txt"
+  },
+  "Apache Commons Compress | commons-compress": {
+    "name": "Apache Commons Compress",
+    "url": "https://commons.apache.org/proper/commons-compress/",
+    "library": "commons-compress",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/commons-compress/blob/master/LICENSE.txt"
+  },
+  "Apache Commons IO | commons-io": {
+    "name": "Apache Commons IO",
+    "url": "https://commons.apache.org/proper/commons-io/",
+    "library": "commons-io",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/commons-io/blob/master/LICENSE.txt"
+  },
+  "Apache Commons Imaging (JetBrains's fork) | commons-imaging": {
+    "name": "Apache Commons Imaging (JetBrains's fork)",
+    "url": "https://github.com/JetBrains/intellij-deps-commons-imaging",
+    "library": "commons-imaging",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/intellij-deps-commons-imaging/blob/master/LICENSE.txt"
+  },
+  "Apache Commons Lang | commons-lang3": {
+    "name": "Apache Commons Lang",
+    "url": "https://commons.apache.org/proper/commons-lang/",
+    "library": "commons-lang3",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/commons-lang/blob/master/LICENSE.txt"
+  },
+  "Apache Commons Logging | commons-logging": {
+    "name": "Apache Commons Logging",
+    "url": "https://commons.apache.org/proper/commons-logging/",
+    "library": "commons-logging",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/commons-logging/blob/master/LICENSE.txt"
+  },
+  "Apache Commons Text | commons-text": {
+    "name": "Apache Commons Text",
+    "url": "https://github.com/apache/commons-text",
+    "library": "commons-text",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/commons-text/blob/master/LICENSE.txt"
+  },
+  "Apache Ivy | ivy": {
+    "name": "Apache Ivy",
+    "url": "https://github.com/apache/ant-ivy",
+    "library": "ivy",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/ant-ivy/blob/master/LICENSE"
+  },
+  "Apache Lucene | lucene-core": {
+    "name": "Apache Lucene",
+    "url": "https://lucene.apache.org/java",
+    "library": "lucene-core",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/lucene/blob/main/LICENSE.txt"
+  },
+  "AsciiDoc support for Visual Studio Code | 3.2.4": {
+    "name": "AsciiDoc support for Visual Studio Code",
+    "url": "https://github.com/asciidoctor/asciidoctor-vscode",
+    "version": "3.2.4",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/asciidoctor/asciidoctor-vscode/blob/master/README.md"
+  },
+  "AssertJ Swing | assertj-swing": {
+    "name": "AssertJ Swing",
+    "url": "https://github.com/assertj/assertj-swing",
+    "library": "assertj-swing",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/assertj/assertj-swing/blob/main/licence-header.txt"
+  },
+  "AssertJ fluent assertions | assertJ": {
+    "name": "AssertJ fluent assertions",
+    "url": "https://github.com/assertj/assertj-core",
+    "library": "assertJ",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/assertj/assertj-core/blob/main/LICENSE.txt"
+  },
+  "Atlassian Commonmark": {
+    "name": "Atlassian Commonmark",
+    "url": "https://github.com/commonmark/commonmark-java",
+    "version": null,
+    "license": "BSD 2-Clause",
+    "licenseUrl": "https://github.com/commonmark/commonmark-java/blob/main/LICENSE.txt"
+  },
+  "Automaton | automaton": {
+    "name": "Automaton",
+    "url": "https://www.brics.dk/automaton/",
+    "library": "automaton",
+    "license": "BSD 2-Clause",
+    "licenseUrl": "https://github.com/cs-au-dk/dk.brics.automaton/blob/master/COPYING"
+  },
+  "Bash-Preexec | 0.5.0": {
+    "name": "Bash-Preexec",
+    "url": "https://github.com/rcaloras/bash-preexec",
+    "version": "0.5.0",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/rcaloras/bash-preexec/blob/master/LICENSE.md"
+  },
+  "Bodymovin | 5.5.10": {
+    "name": "Bodymovin",
+    "url": "https://github.com/airbnb/lottie-web",
+    "version": "5.5.10",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/airbnb/lottie-web/blob/master/LICENSE.md"
+  },
+  "CGLib | cglib": {
+    "name": "CGLib",
+    "url": "https://github.com/cglib/cglib/",
+    "library": "cglib",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/cglib/cglib/blob/master/LICENSE"
+  },
+  "CLDR plural categories (derived data) | 48": {
+    "name": "CLDR plural categories (derived data)",
+    "url": "https://cldr.unicode.org/",
+    "version": "48",
+    "license": "Unicode",
+    "licenseUrl": "https://www.unicode.org/license.txt"
+  },
+  "CLDR plural rules (derived data) | 48": {
+    "name": "CLDR plural rules (derived data)",
+    "url": "https://cldr.unicode.org/",
+    "version": "48",
+    "license": "Unicode",
+    "licenseUrl": "https://www.unicode.org/license.txt"
+  },
+  "CMake For VisualStudio Code | 0.0.17": {
+    "name": "CMake For VisualStudio Code",
+    "url": "https://github.com/twxs/vs.language.cmake",
+    "version": "0.0.17",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/twxs/vs.language.cmake/blob/master/LICENSE"
+  },
+  "Coil | io.coil.kt.coil3.compose.jvm": {
+    "name": "Coil",
+    "url": "https://github.com/coil-kt/coil",
+    "library": "io.coil.kt.coil3.compose.jvm",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/coil-kt/coil/blob/main/README.md#license"
+  },
+  "Command Line Interface Parser for Java | cli-parser": {
+    "name": "Command Line Interface Parser for Java",
+    "url": "https://github.com/spullara/cli-parser?tab=readme-ov-file",
+    "library": "cli-parser",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/spullara/cli-parser/blob/95edeb2d1a21fb13760b4f96f976a7f3108e0942/README.md?plain=1#L65"
+  },
+  "Common Annotations for the JavaTM Platform API | javax.annotation-api": {
+    "name": "Common Annotations for the JavaTM Platform API",
+    "url": "https://github.com/javaee/javax.annotation",
+    "library": "javax.annotation-api",
+    "license": "CDDL 1.1",
+    "licenseUrl": "https://github.com/javaee/javax.annotation/blob/master/LICENSE"
+  },
+  "Compose Multiplatform | compose-foundation-desktop": {
+    "name": "Compose Multiplatform",
+    "url": "https://github.com/JetBrains/compose-multiplatform",
+    "library": "compose-foundation-desktop",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/compose-multiplatform/blob/master/LICENSE.txt"
+  },
+  "Compose Runtime Retained | androidx.compose.runtime.retain.desktop": {
+    "name": "Compose Runtime Retained",
+    "url": "https://source.android.com/",
+    "library": "androidx.compose.runtime.retain.desktop",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://cs.android.com/androidx/platform/frameworks/support/+/androidx-main:LICENSE.txt"
+  },
+  "Compose Runtime Saveable Desktop | androidx.compose.runtime.saveable.desktop": {
+    "name": "Compose Runtime Saveable Desktop",
+    "url": "https://source.android.com/",
+    "library": "androidx.compose.runtime.saveable.desktop",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://cs.android.com/androidx/platform/frameworks/support/+/androidx-main:LICENSE.txt"
+  },
+  "Compose Runtime | androidx.compose.runtime.desktop": {
+    "name": "Compose Runtime",
+    "url": "https://source.android.com/",
+    "library": "androidx.compose.runtime.desktop",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://cs.android.com/androidx/platform/frameworks/support/+/androidx-main:LICENSE.txt"
+  },
+  "Compose Swing UI Animation | org.jetbrains.compose.swing.swing-ui-animation": {
+    "name": "Compose Swing UI Animation",
+    "url": "https://github.com/JetBrains/compose-swing-ui",
+    "library": "org.jetbrains.compose.swing.swing-ui-animation",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/compose-swing-ui/blob/master/LICENSE"
+  },
+  "Compose Swing UI Foundation | org.jetbrains.compose.swing.swing-ui-foundation": {
+    "name": "Compose Swing UI Foundation",
+    "url": "https://github.com/JetBrains/compose-swing-ui",
+    "library": "org.jetbrains.compose.swing.swing-ui-foundation",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/compose-swing-ui/blob/master/LICENSE"
+  },
+  "Compose Swing UI | org.jetbrains.compose.swing.swing-ui": {
+    "name": "Compose Swing UI",
+    "url": "https://github.com/JetBrains/compose-swing-ui",
+    "library": "org.jetbrains.compose.swing.swing-ui",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/compose-swing-ui/blob/master/LICENSE"
+  },
+  "Eclipse JDT Core | 4.25": {
+    "name": "Eclipse JDT Core",
+    "url": "https://www.eclipse.org/jdt/core/index.php",
+    "version": "4.25",
+    "license": "EPL 2.0",
+    "licenseUrl": "https://github.com/eclipse-jdt/eclipse.jdt.core/blob/master/LICENSE"
+  },
+  "EditorConfig Java Parser | ec4j-core": {
+    "name": "EditorConfig Java Parser",
+    "url": "https://github.com/ec4j/ec4j",
+    "library": "ec4j-core",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/ec4j/ec4j/blob/master/LICENSE"
+  },
+  "Ehcache SizeOf | ehcache.sizeof": {
+    "name": "Ehcache SizeOf",
+    "url": "https://github.com/ehcache/sizeof",
+    "library": "ehcache.sizeof",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/ehcache/sizeof/blob/master/LICENSE"
+  },
+  "FiraCode | 1.206": {
+    "name": "FiraCode",
+    "url": "https://github.com/tonsky/FiraCode",
+    "version": "1.206",
+    "license": "OFL",
+    "licenseUrl": "https://github.com/tonsky/FiraCode/blob/master/LICENSE"
+  },
+  "FreeMarker | 2.3.30": {
+    "name": "FreeMarker",
+    "url": "https://freemarker.apache.org",
+    "version": "2.3.30",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://freemarker.apache.org/docs/app_license.html"
+  },
+  "Gradle | Gradle": {
+    "name": "Gradle",
+    "url": "https://gradle.org/",
+    "library": "Gradle",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/gradle/gradle/blob/master/LICENSE"
+  },
+  "Groovy Ant | groovy-ant": {
+    "name": "Groovy Ant",
+    "url": "https://groovy-lang.org/",
+    "library": "groovy-ant",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/groovy/blob/master/LICENSE"
+  },
+  "Groovy JSR-223 | groovy-jsr223": {
+    "name": "Groovy JSR-223",
+    "url": "https://groovy-lang.org/",
+    "library": "groovy-jsr223",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/groovy/blob/master/LICENSE"
+  },
+  "Groovy | groovy": {
+    "name": "Groovy",
+    "url": "https://groovy-lang.org/",
+    "library": "groovy",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/groovy/blob/master/LICENSE"
+  },
+  "Gson | gson": {
+    "name": "Gson",
+    "url": "https://github.com/google/gson",
+    "library": "gson",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/google/gson/blob/master/LICENSE"
+  },
+  "Guava | Guava": {
+    "name": "Guava",
+    "url": "https://github.com/google/guava",
+    "library": "Guava",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/google/guava/raw/master/LICENSE"
+  },
+  "HDR Histogram | HdrHistogram": {
+    "name": "HDR Histogram",
+    "url": "https://github.com/HdrHistogram/HdrHistogram",
+    "library": "HdrHistogram",
+    "license": "Public Domain (CC0)",
+    "licenseUrl": "https://github.com/HdrHistogram/HdrHistogram/blob/master/LICENSE.txt"
+  },
+  "Hamcrest | hamcrest": {
+    "name": "Hamcrest",
+    "url": "https://hamcrest.org/",
+    "library": "hamcrest",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/hamcrest/JavaHamcrest/blob/master/LICENSE"
+  },
+  "HashiCorp Syntax | 0.6.0": {
+    "name": "HashiCorp Syntax",
+    "url": "https://github.com/asciidoctor/asciidoctor-vscode",
+    "version": "0.6.0",
+    "license": "MPL 2.0",
+    "licenseUrl": "https://github.com/hashicorp/syntax/blob/main/LICENSE"
+  },
+  "HttpComponents HttpClient | http-client": {
+    "name": "HttpComponents HttpClient",
+    "url": "https://github.com/apache/httpcomponents-client/",
+    "library": "http-client",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/httpcomponents-client/blob/master/LICENSE.txt"
+  },
+  "ICU4J MessagePattern (derived code) | 78.3": {
+    "name": "ICU4J MessagePattern (derived code)",
+    "url": "https://icu.unicode.org/",
+    "version": "78.3",
+    "license": "Unicode",
+    "licenseUrl": "https://www.unicode.org/license.txt"
+  },
+  "ISO RELAX | isorelax": {
+    "name": "ISO RELAX",
+    "url": "https://sourceforge.net/projects/iso-relax/",
+    "library": "isorelax",
+    "license": "MIT",
+    "licenseUrl": "https://sourceforge.net/projects/iso-relax/"
+  },
+  "Inconsolata | 001.010": {
+    "name": "Inconsolata",
+    "url": "https://github.com/google/fonts/tree/main/ofl/inconsolata",
+    "version": "001.010",
+    "license": "OFL",
+    "licenseUrl": "https://github.com/google/fonts/blob/master/ofl/inconsolata/OFL.txt"
+  },
+  "Incremental DOM | 0.7.0": {
+    "name": "Incremental DOM",
+    "url": "https://github.com/google/incremental-dom",
+    "version": "0.7.0",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/google/incremental-dom/blob/master/LICENSE"
+  },
+  "IntelliJ IDEA Code Coverage Agent | intellij-coverage": {
+    "name": "IntelliJ IDEA Code Coverage Agent",
+    "url": "https://github.com/jetbrains/intellij-coverage",
+    "library": "intellij-coverage",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/intellij-coverage/blob/master/LICENSE"
+  },
+  "IntelliJ IDEA Test Discovery Agent | intellij-test-discovery": {
+    "name": "IntelliJ IDEA Test Discovery Agent",
+    "url": "https://github.com/JetBrains/intellij-coverage/tree/master/test-discovery",
+    "library": "intellij-test-discovery",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/intellij-coverage/blob/master/LICENSE"
+  },
+  "JAXB (JSR 222) Reference Implementation | jaxb-runtime": {
+    "name": "JAXB (JSR 222) Reference Implementation",
+    "url": "https://github.com/javaee/jaxb-v2",
+    "library": "jaxb-runtime",
+    "license": "CDDL 1.1",
+    "licenseUrl": "https://github.com/javaee/jaxb-v2/blob/master/LICENSE"
+  },
+  "JAXB (Java Architecture for XML Binding) API | jaxb-api": {
+    "name": "JAXB (Java Architecture for XML Binding) API",
+    "url": "https://github.com/javaee/jaxb-spec",
+    "library": "jaxb-api",
+    "license": "CDDL 1.1",
+    "licenseUrl": "https://github.com/javaee/jaxb-spec/blob/master/LICENSE.txt"
+  },
+  "JCEF | jcef": {
+    "name": "JCEF",
+    "url": "https://bitbucket.org/chromiumembedded/java-cef",
+    "library": "jcef",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://bitbucket.org/chromiumembedded/java-cef/src/master/LICENSE.txt"
+  },
+  "JCIP Annotations | jcip": {
+    "name": "JCIP Annotations",
+    "url": "https://jcip.net",
+    "library": "jcip",
+    "license": "Creative Commons 2.5 Attribution",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.5"
+  },
+  "JCodings | 1.0.55": {
+    "name": "JCodings",
+    "url": "https://github.com/jruby/jcodings",
+    "version": "1.0.55",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/jruby/jcodings/blob/master/LICENSE.txt"
+  },
+  "JDOM (JetBrains's fork) | 2": {
+    "name": "JDOM (JetBrains's fork)",
+    "url": "https://github.com/JetBrains/intellij-deps-jdom/",
+    "version": "2",
+    "license": "JDOM License",
+    "licenseUrl": "https://github.com/JetBrains/intellij-deps-jdom/blob/master/LICENSE.txt"
+  },
+  "JGit (Settings Sync and SettingsRepo) | jetbrains.intellij.deps.eclipse.jgit": {
+    "name": "JGit (Settings Sync and SettingsRepo)",
+    "url": "https://www.eclipse.org/jgit/",
+    "library": "jetbrains.intellij.deps.eclipse.jgit",
+    "license": "Eclipse Distribution License 1.0",
+    "licenseUrl": "https://www.eclipse.org/org/documents/edl-v10.php"
+  },
+  "JGoodies Common | jgoodies-common": {
+    "name": "JGoodies Common",
+    "url": "https://www.jgoodies.com/freeware/libraries/looks/",
+    "library": "jgoodies-common",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://opensource.org/licenses/BSD-3-Clause"
+  },
+  "JGoodies Forms | jgoodies-forms": {
+    "name": "JGoodies Forms",
+    "url": "https://www.jgoodies.com/freeware/libraries/forms/",
+    "library": "jgoodies-forms",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://opensource.org/licenses/BSD-3-Clause"
+  },
+  "JNA | jna": {
+    "name": "JNA",
+    "url": "https://github.com/java-native-access/jna",
+    "library": "jna",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/java-native-access/jna/blob/master/LICENSE"
+  },
+  "JSON Schema (schema.json) | draft-04": {
+    "name": "JSON Schema (schema.json)",
+    "url": "https://json-schema.org/draft-04/schema#",
+    "version": "draft-04",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/json-schema-org/json-schema-spec/blob/main/LICENSE"
+  },
+  "JSON Schema (schema06.json) | draft-06": {
+    "name": "JSON Schema (schema06.json)",
+    "url": "https://json-schema.org/draft-06/schema#",
+    "version": "draft-06",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/json-schema-org/json-schema-spec/blob/main/LICENSE"
+  },
+  "JSON Schema (schema07.json) | draft-07": {
+    "name": "JSON Schema (schema07.json)",
+    "url": "https://json-schema.org/draft-07/schema#",
+    "version": "draft-07",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/json-schema-org/json-schema-spec/blob/main/LICENSE"
+  },
+  "JSON in Java | org.json:json": {
+    "name": "JSON in Java",
+    "url": "https://github.com/stleary/JSON-java",
+    "library": "org.json:json",
+    "license": "JSON License",
+    "licenseUrl": "https://www.json.org/license.html"
+  },
+  "JUnit4 | JUnit4": {
+    "name": "JUnit4",
+    "url": "https://junit.org/junit4/",
+    "library": "JUnit4",
+    "license": "EPL 1.0",
+    "licenseUrl": "https://junit.org/junit4/license.html"
+  },
+  "JaCoCo | JaCoCo": {
+    "name": "JaCoCo",
+    "url": "https://www.eclemma.org/jacoco/",
+    "library": "JaCoCo",
+    "license": "EPL 1.0",
+    "licenseUrl": "https://www.jacoco.org/jacoco/trunk/doc/license.html"
+  },
+  "Jackson Databind | jackson-databind": {
+    "name": "Jackson Databind",
+    "url": "https://github.com/FasterXML/jackson-databind",
+    "library": "jackson-databind",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/FasterXML/jackson-databind/blob/2.16/LICENSE"
+  },
+  "Jackson Dataformat TOML | jackson-dataformat-toml": {
+    "name": "Jackson Dataformat TOML",
+    "url": "https://github.com/FasterXML/jackson-dataformats-text",
+    "library": "jackson-dataformat-toml",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/FasterXML/jackson-dataformats-text/blob/2.16/pom.xml"
+  },
+  "Jackson Dataformat XML | jackson-dataformat-xml": {
+    "name": "Jackson Dataformat XML",
+    "url": "https://github.com/FasterXML/jackson-dataformat-xml",
+    "library": "jackson-dataformat-xml",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/FasterXML/jackson-dataformat-xml/blob/2.19/LICENSE"
+  },
+  "Jackson Dataformat YAML | jackson-dataformat-yaml": {
+    "name": "Jackson Dataformat YAML",
+    "url": "https://github.com/FasterXML/jackson-dataformats-text",
+    "library": "jackson-dataformat-yaml",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/FasterXML/jackson-dataformats-text/blob/2.16/pom.xml"
+  },
+  "Jackson Datatype JDK8 | jackson-datatype-jdk8": {
+    "name": "Jackson Datatype JDK8",
+    "url": "https://github.com/FasterXML/jackson-modules-java8",
+    "library": "jackson-datatype-jdk8",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/FasterXML/jackson-modules-java8/blob/2.18/LICENSE"
+  },
+  "Jackson Datatype JSR310 | jackson-datatype-jsr310": {
+    "name": "Jackson Datatype JSR310",
+    "url": "https://github.com/FasterXML/jackson-modules-java8",
+    "library": "jackson-datatype-jsr310",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/FasterXML/jackson-modules-java8/blob/2.18/LICENSE"
+  },
+  "Jackson Module Kotlin | jackson-module-kotlin": {
+    "name": "Jackson Module Kotlin",
+    "url": "https://github.com/FasterXML/jackson-module-kotlin",
+    "library": "jackson-module-kotlin",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/FasterXML/jackson-module-kotlin/blob/2.16/LICENSE"
+  },
+  "Jackson | jackson": {
+    "name": "Jackson",
+    "url": "https://github.com/FasterXML/jackson",
+    "library": "jackson",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/FasterXML/jackson-core/blob/2.14/LICENSE"
+  },
+  "Jakarta ORO | OroMatcher": {
+    "name": "Jakarta ORO",
+    "url": "https://jakarta.apache.org/oro/",
+    "library": "OroMatcher",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://svn.apache.org/repos/asf/jakarta/oro/trunk/LICENSE"
+  },
+  "Java Server Pages (JSP) for Visual Studio Code | 0.0.3": {
+    "name": "Java Server Pages (JSP) for Visual Studio Code",
+    "url": "https://github.com/pthorsson/vscode-jsp",
+    "version": "0.0.3",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/pthorsson/vscode-jsp/blob/master/LICENSE"
+  },
+  "Java-WebSocket | Java-WebSocket": {
+    "name": "Java-WebSocket",
+    "url": "https://github.com/TooTallNate/Java-WebSocket",
+    "library": "Java-WebSocket",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/TooTallNate/Java-WebSocket/blob/master/LICENSE"
+  },
+  "JavaBeans Activation Framework | javax.activation": {
+    "name": "JavaBeans Activation Framework",
+    "url": "https://github.com/javaee/activation",
+    "library": "javax.activation",
+    "license": "CDDL 1.1",
+    "licenseUrl": "https://github.com/javaee/activation/blob/master/LICENSE.txt"
+  },
+  "Jaxen | Jaxen": {
+    "name": "Jaxen",
+    "url": "https://github.com/jaxen-xpath/jaxen",
+    "library": "Jaxen",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/jaxen-xpath/jaxen/blob/master/LICENSE.txt"
+  },
+  "Jayway JsonPath | jsonpath": {
+    "name": "Jayway JsonPath",
+    "url": "https://github.com/json-path/JsonPath",
+    "library": "jsonpath",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/json-path/JsonPath/blob/master/LICENSE"
+  },
+  "JetBrains Annotations | jetbrains-annotations": {
+    "name": "JetBrains Annotations",
+    "url": "https://github.com/JetBrains/java-annotations",
+    "library": "jetbrains-annotations",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/java-annotations/blob/master/LICENSE.txt"
+  },
+  "JetBrains Runtime API | jbr-api": {
+    "name": "JetBrains Runtime API",
+    "url": "https://github.com/JetBrains/JetBrainsRuntime",
+    "library": "jbr-api",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/JetBrainsRuntime/blob/main/LICENSE"
+  },
+  "JetBrains Runtime | 21": {
+    "name": "JetBrains Runtime",
+    "url": "https://github.com/JetBrains/JetBrainsRuntime",
+    "version": "21",
+    "license": "GPL 2.0 + Classpath",
+    "licenseUrl": "https://github.com/JetBrains/JetBrainsRuntime/blob/master/LICENSE"
+  },
+  "Jettison | jettison": {
+    "name": "Jettison",
+    "url": "https://github.com/codehaus/jettison",
+    "library": "jettison",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/codehaus/jettison/blob/master/pom.xml"
+  },
+  "Jing | jing": {
+    "name": "Jing",
+    "url": "https://relaxng.org/jclark/jing.html",
+    "library": "jing",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://opensource.org/license/bsd-3-clause/"
+  },
+  "Joni | joni": {
+    "name": "Joni",
+    "url": "https://github.com/jruby/joni",
+    "library": "joni",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/jruby/joni/blob/master/LICENSE"
+  },
+  "Kconfig for the Zephyr Project | 1.2.0": {
+    "name": "Kconfig for the Zephyr Project",
+    "url": "https://github.com/trond-snekvik/vscode-kconfig",
+    "version": "1.2.0",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/trond-snekvik/vscode-kconfig/blob/master/LICENSE"
+  },
+  "Kotlin Coroutines for Guava | kotlinx-coroutines-guava": {
+    "name": "Kotlin Coroutines for Guava",
+    "url": "https://github.com/Kotlin/kotlinx.coroutines",
+    "library": "kotlinx-coroutines-guava",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/Kotlin/kotlinx.coroutines/blob/master/LICENSE.txt"
+  },
+  "Kotlin Coroutines for JDK 8 | kotlinx-coroutines-core": {
+    "name": "Kotlin Coroutines for JDK 8",
+    "url": "https://github.com/Kotlin/kotlinx.coroutines",
+    "library": "kotlinx-coroutines-core",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/Kotlin/kotlinx.coroutines/blob/master/LICENSE.txt"
+  },
+  "Kotlin Coroutines for Slf4j | kotlinx-coroutines-slf4j": {
+    "name": "Kotlin Coroutines for Slf4j",
+    "url": "https://github.com/Kotlin/kotlinx.coroutines",
+    "library": "kotlinx-coroutines-slf4j",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/Kotlin/kotlinx.coroutines/blob/master/LICENSE.txt"
+  },
+  "Kotlin Logging | io.github.oshai.kotlin.logging.jvm": {
+    "name": "Kotlin Logging",
+    "url": "https://github.com/oshai/kotlin-logging/",
+    "library": "io.github.oshai.kotlin.logging.jvm",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/oshai/kotlin-logging/blob/master/LICENSE"
+  },
+  "Kotlin Standard Library | kotlin-stdlib": {
+    "name": "Kotlin Standard Library",
+    "url": "https://github.com/JetBrains/kotlin",
+    "library": "kotlin-stdlib",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt"
+  },
+  "Kotlin library providing basic IO primitives | kotlinx-io-core": {
+    "name": "Kotlin library providing basic IO primitives",
+    "url": "https://github.com/Kotlin/kotlinx-io",
+    "library": "kotlinx-io-core",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/Kotlin/kotlinx-io/blob/master/LICENSE"
+  },
+  "Kotlin multiplatform / multi-format serialization | kotlinx-serialization-cbor": {
+    "name": "Kotlin multiplatform / multi-format serialization",
+    "url": "https://github.com/Kotlin/kotlinx.serialization",
+    "library": "kotlinx-serialization-cbor",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/Kotlin/kotlinx.serialization/blob/master/LICENSE.txt"
+  },
+  "Kotlin multiplatform / multi-format serialization | kotlinx-serialization-core": {
+    "name": "Kotlin multiplatform / multi-format serialization",
+    "url": "https://github.com/Kotlin/kotlinx.serialization",
+    "library": "kotlinx-serialization-core",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/Kotlin/kotlinx.serialization/blob/master/LICENSE.txt"
+  },
+  "Kotlin multiplatform / multi-format serialization | kotlinx-serialization-json": {
+    "name": "Kotlin multiplatform / multi-format serialization",
+    "url": "https://github.com/Kotlin/kotlinx.serialization",
+    "library": "kotlinx-serialization-json",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/Kotlin/kotlinx.serialization/blob/master/LICENSE.txt"
+  },
+  "Kotlin multiplatform / multi-format serialization | kotlinx-serialization-json-io": {
+    "name": "Kotlin multiplatform / multi-format serialization",
+    "url": "https://github.com/Kotlin/kotlinx.serialization",
+    "library": "kotlinx-serialization-json-io",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/Kotlin/kotlinx.serialization/blob/master/LICENSE.txt"
+  },
+  "Kotlin multiplatform / multi-format serialization | kotlinx-serialization-protobuf": {
+    "name": "Kotlin multiplatform / multi-format serialization",
+    "url": "https://github.com/Kotlin/kotlinx.serialization",
+    "library": "kotlinx-serialization-protobuf",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/Kotlin/kotlinx.serialization/blob/master/LICENSE.txt"
+  },
+  "Kotlin reflection library | kotlin-reflect": {
+    "name": "Kotlin reflection library",
+    "url": "https://github.com/JetBrains/kotlin",
+    "library": "kotlin-reflect",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt"
+  },
+  "Ktor Client Core | ktor-client-core": {
+    "name": "Ktor Client Core",
+    "url": "https://github.com/ktorio/ktor/tree/main/ktor-client/ktor-client-core",
+    "library": "ktor-client-core",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/ktorio/ktor/blob/main/LICENSE"
+  },
+  "Language Tool (JetBrains's fork) | org.jetbrains.intellij.deps.languagetool:languagetool-core": {
+    "name": "Language Tool (JetBrains's fork)",
+    "url": "https://github.com/JetBrains/languagetool",
+    "library": "org.jetbrains.intellij.deps.languagetool:languagetool-core",
+    "license": "LGPL 2.1",
+    "licenseUrl": "https://github.com/JetBrains/languagetool/blob/master/COPYING.txt"
+  },
+  "Language Tool (JetBrains's fork, English) | org.jetbrains.intellij.deps.languagetool:language-en": {
+    "name": "Language Tool (JetBrains's fork, English)",
+    "url": "https://github.com/JetBrains/languagetool",
+    "library": "org.jetbrains.intellij.deps.languagetool:language-en",
+    "license": "LGPL 2.1",
+    "licenseUrl": "https://github.com/JetBrains/languagetool/blob/master/COPYING.txt"
+  },
+  "Log4j | Log4J": {
+    "name": "Log4j",
+    "url": "https://www.slf4j.org/legacy.html#log4j-over-slf4j",
+    "library": "Log4J",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/qos-ch/slf4j/blob/master/log4j-over-slf4j/LICENSE.txt"
+  },
+  "MDX for Visual Studio Code | 1.8.7": {
+    "name": "MDX for Visual Studio Code",
+    "url": "https://github.com/mdx-js/mdx-analyzer/tree/main/packages/vscode-mdx",
+    "version": "1.8.7",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/mdx-js/mdx-analyzer/blob/main/packages/vscode-mdx/LICENSE"
+  },
+  "Maven Resolver Provider | maven-resolver-provider": {
+    "name": "Maven Resolver Provider",
+    "url": "https://maven.apache.org/ref/3.6.1/maven-resolver-provider/",
+    "library": "maven-resolver-provider",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/maven-resolver/blob/master/LICENSE"
+  },
+  "Maven archetype catalog | apache.maven.archetype.catalog-no-trans:321": {
+    "name": "Maven archetype catalog",
+    "url": "https://maven.apache.org/archetype/archetype-common/index.html",
+    "library": "apache.maven.archetype.catalog-no-trans:321",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/maven-archetype"
+  },
+  "Maven archetype common | apache.maven.archetype.common-no-trans:3.2.1": {
+    "name": "Maven archetype common",
+    "url": "https://maven.apache.org/archetype/archetype-common/index.html",
+    "library": "apache.maven.archetype.common-no-trans:3.2.1",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/maven-archetype"
+  },
+  "Maven core | apache.maven.core:3.8.3": {
+    "name": "Maven core",
+    "url": "https://maven.apache.org/ref/3.8.6/maven-core/",
+    "library": "apache.maven.core:3.8.3",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/maven/blob/master/LICENSE"
+  },
+  "Maven indexer | jetbrains.idea.maven.indexer.api.rt": {
+    "name": "Maven indexer",
+    "url": "https://maven.apache.org/maven-indexer/indexer-core/index.html",
+    "library": "jetbrains.idea.maven.indexer.api.rt",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/maven-indexer"
+  },
+  "Maven wagon provider api | apache.maven.wagon.provider.api:3.5.2": {
+    "name": "Maven wagon provider api",
+    "url": "https://maven.apache.org/wagon/wagon-provider-api/index.html",
+    "library": "apache.maven.wagon.provider.api:3.5.2",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/maven-wagon"
+  },
+  "Maven3 | 3.6.1": {
+    "name": "Maven3",
+    "url": "https://maven.apache.org/",
+    "version": "3.6.1",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/maven/blob/master/LICENSE"
+  },
+  "MigLayout | miglayout-swing": {
+    "name": "MigLayout",
+    "url": "https://github.com/mikaelgrev/miglayout/",
+    "library": "miglayout-swing",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/mikaelgrev/miglayout/blob/master/src/site/resources/docs/license.txt"
+  },
+  "NanoXML | 2.2.3": {
+    "name": "NanoXML",
+    "url": "https://central.sonatype.com/artifact/be.cyberelf.nanoxml/nanoxml/2.2.3",
+    "version": "2.2.3",
+    "license": "zlib/libpng",
+    "licenseUrl": "https://github.com/saulhidalgoaular/nanoxml/raw/master/LICENSE.txt"
+  },
+  "Night Config | night-config-toml": {
+    "name": "Night Config",
+    "url": "https://github.com/TheElectronWill/night-config",
+    "library": "night-config-toml",
+    "license": "LGPL 3.0",
+    "licenseUrl": "https://github.com/TheElectronWill/night-config/blob/master/LICENSE.txt"
+  },
+  "Plexus Utils | plexus-utils": {
+    "name": "Plexus Utils",
+    "url": "https://github.com/codehaus-plexus/plexus-utils",
+    "library": "plexus-utils",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/codehaus-plexus/plexus-utils/blob/master/LICENSE.txt"
+  },
+  "Protocol Buffers | protobuf": {
+    "name": "Protocol Buffers",
+    "url": "https://developers.google.com/protocol-buffers",
+    "library": "protobuf",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/google/protobuf/blob/master/LICENSE"
+  },
+  "Proxy Vole | proxy-vole": {
+    "name": "Proxy Vole",
+    "url": "https://github.com/akuhtz/proxy-vole",
+    "library": "proxy-vole",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/akuhtz/proxy-vole/blob/master/LICENSE.md"
+  },
+  "Relax NG Object Model | custom revision": {
+    "name": "Relax NG Object Model",
+    "url": "https://github.com/kohsuke/rngom",
+    "version": "custom revision",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/kohsuke/rngom/blob/master/licenceheader.txt"
+  },
+  "Rhino JavaScript Engine | rhino": {
+    "name": "Rhino JavaScript Engine",
+    "url": "https://github.com/mozilla/rhino",
+    "library": "rhino",
+    "license": "MPL 2.0",
+    "licenseUrl": "https://github.com/mozilla/rhino/blob/master/LICENSE.txt"
+  },
+  "Roboto | 1.100141": {
+    "name": "Roboto",
+    "url": "https://github.com/googlefonts/roboto",
+    "version": "1.100141",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/google/roboto/blob/master/LICENSE"
+  },
+  "SSHJ | SSHJ": {
+    "name": "SSHJ",
+    "url": "https://github.com/hierynomus/sshj",
+    "library": "SSHJ",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/hierynomus/sshj/blob/master/LICENSE"
+  },
+  "Schema Kenerator | io.github.smiley4.schema.kenerator.core": {
+    "name": "Schema Kenerator",
+    "url": "https://github.com/SMILEY4/schema-kenerator",
+    "library": "io.github.smiley4.schema.kenerator.core",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/SMILEY4/schema-kenerator/blob/develop/LICENSE"
+  },
+  "Skiko Runtime | jetbrains.skiko.awt.runtime.all": {
+    "name": "Skiko Runtime",
+    "url": "https://github.com/JetBrains/skiko/",
+    "library": "jetbrains.skiko.awt.runtime.all",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/skiko/blob/master/LICENSE"
+  },
+  "Skiko | jetbrains.skiko.awt.compose": {
+    "name": "Skiko",
+    "url": "https://github.com/JetBrains/skiko/",
+    "library": "jetbrains.skiko.awt.compose",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/skiko/blob/master/LICENSE"
+  },
+  "SnakeYAML | snakeyaml": {
+    "name": "SnakeYAML",
+    "url": "https://bitbucket.org/snakeyaml/snakeyaml/",
+    "library": "snakeyaml",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://bitbucket.org/snakeyaml/snakeyaml/src/master/LICENSE.txt"
+  },
+  "Sonatype Nexus: Indexer | 3.0.4": {
+    "name": "Sonatype Nexus: Indexer",
+    "url": "https://central.sonatype.com/artifact/org.sonatype.nexus/nexus-indexer",
+    "version": "3.0.4",
+    "license": "EPL 1.0",
+    "licenseUrl": "https://central.sonatype.com/artifact/org.sonatype.nexus/nexus-indexer"
+  },
+  "SourceCodePro | 2.010": {
+    "name": "SourceCodePro",
+    "url": "https://github.com/adobe-fonts/source-code-pro",
+    "version": "2.010",
+    "license": "OFL",
+    "licenseUrl": "https://github.com/adobe-fonts/source-code-pro/blob/master/LICENSE.md"
+  },
+  "Squareup Okio | squareup.okio.jvm": {
+    "name": "Squareup Okio",
+    "url": "https://github.com/square/okio",
+    "library": "squareup.okio.jvm",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/square/okio/blob/master/LICENSE.txt"
+  },
+  "StreamEx | StreamEx": {
+    "name": "StreamEx",
+    "url": "https://github.com/amaembo/streamex",
+    "library": "StreamEx",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/amaembo/streamex/blob/master/LICENSE"
+  },
+  "TestNG | TestNG": {
+    "name": "TestNG",
+    "url": "https://testng.org/",
+    "library": "TestNG",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/cbeust/testng/blob/master/LICENSE.txt"
+  },
+  "The Erlang LS extension for VSCode | 0.0.43": {
+    "name": "The Erlang LS extension for VSCode",
+    "url": "https://github.com/mblode/vscode-twig-language-2",
+    "version": "0.0.43",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/erlang-ls/vscode/blob/main/LICENSE.md"
+  },
+  "Trang | custom revision": {
+    "name": "Trang",
+    "url": "https://relaxng.org/jclark/trang.html",
+    "version": "custom revision",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://opensource.org/license/bsd-3-clause/"
+  },
+  "Trove4j (JetBrains's fork) | trove": {
+    "name": "Trove4j (JetBrains's fork)",
+    "url": "https://github.com/JetBrains/intellij-deps-trove4j",
+    "library": "trove",
+    "license": "LGPL 2.1",
+    "licenseUrl": "https://github.com/JetBrains/intellij-deps-trove4j/blob/master/LICENSE.txt"
+  },
+  "VS Code Twig Language 2 | 0.9.4": {
+    "name": "VS Code Twig Language 2",
+    "url": "https://github.com/mblode/vscode-twig-language-2",
+    "version": "0.9.4",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/mblode/vscode-twig-language-2/blob/master/LICENSE.md"
+  },
+  "Velocity | Velocity": {
+    "name": "Velocity",
+    "url": "https://velocity.apache.org/",
+    "library": "Velocity",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/apache/velocity-engine/blob/master/LICENSE"
+  },
+  "Vim Script language support for Atom | 1.2.1": {
+    "name": "Vim Script language support for Atom",
+    "url": "https://github.com/AlexPl292/language-viml",
+    "version": "1.2.1",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/AlexPl292/language-viml/blob/master/LICENSE.txt"
+  },
+  "Visual Studio Code | 1.90.0": {
+    "name": "Visual Studio Code",
+    "url": "https://github.com/Microsoft/vscode/",
+    "version": "1.90.0",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/Microsoft/vscode-react-native/blob/master/LICENSE.txt"
+  },
+  "XMLBeans | XmlBeans": {
+    "name": "XMLBeans",
+    "url": "https://xmlbeans.apache.org/",
+    "library": "XmlBeans",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://svn.jetbrains.org/idea/Trunk/bundled/WebServices/resources/lib/xmlbeans-2.3.0/xmlbeans.LICENSE"
+  },
+  "XStream | xstream": {
+    "name": "XStream",
+    "url": "https://x-stream.github.io/",
+    "library": "xstream",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://x-stream.github.io/license.html"
+  },
+  "XZ for Java | xz": {
+    "name": "XZ for Java",
+    "url": "https://tukaani.org/xz/java.html",
+    "library": "xz",
+    "license": "Public Domain (CC0)",
+    "licenseUrl": "https://git.tukaani.org/?p=xz-java.git;a=blob;f=COPYING;h=8dd17645c4610c3d5eed9bcdd2699ecfac00406b;hb=refs/heads/master"
+  },
+  "Xerces | Xerces": {
+    "name": "Xerces",
+    "url": "https://xerces.apache.org/xerces2-j/",
+    "library": "Xerces",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://svn.apache.org/repos/asf/xerces/java/trunk/LICENSE"
+  },
+  "Xerial SQLite JDBC | sqlite": {
+    "name": "Xerial SQLite JDBC",
+    "url": "https://github.com/xerial/sqlite-jdbc",
+    "library": "sqlite",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/xerial/sqlite-jdbc/blob/master/LICENSE"
+  },
+  "Xerial SQLite JDBC | sqlite-native": {
+    "name": "Xerial SQLite JDBC",
+    "url": "https://github.com/xerial/sqlite-jdbc",
+    "library": "sqlite-native",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/xerial/sqlite-jdbc/blob/master/LICENSE"
+  },
+  "aalto-xml | aalto-xml": {
+    "name": "aalto-xml",
+    "url": "https://github.com/FasterXML/aalto-xml/",
+    "library": "aalto-xml",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/FasterXML/aalto-xml/blob/master/LICENSE"
+  },
+  "apache.logging.log4j.to.slf4j | apache.logging.log4j.to.slf4j": {
+    "name": "apache.logging.log4j.to.slf4j",
+    "url": "https://ant.apache.org/",
+    "library": "apache.logging.log4j.to.slf4j",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://logging.apache.org/log4j/log4j-2.2/license.html"
+  },
+  "blockmap | blockmap": {
+    "name": "blockmap",
+    "url": "https://github.com/JetBrains/plugin-blockmap-patches",
+    "library": "blockmap",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/plugin-blockmap-patches/blob/master/LICENSE"
+  },
+  "bouncy-castle-pgp | bouncy-castle-pgp": {
+    "name": "bouncy-castle-pgp",
+    "url": "https://www.bouncycastle.org",
+    "library": "bouncy-castle-pgp",
+    "license": "MIT",
+    "licenseUrl": "https://www.bouncycastle.org/license.html"
+  },
+  "bouncy-castle-provider | bouncy-castle-provider": {
+    "name": "bouncy-castle-provider",
+    "url": "https://www.bouncycastle.org",
+    "library": "bouncy-castle-provider",
+    "license": "MIT",
+    "licenseUrl": "https://www.bouncycastle.org/license.html"
+  },
+  "caffeine | caffeine": {
+    "name": "caffeine",
+    "url": "https://github.com/ben-manes/caffeine",
+    "library": "caffeine",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/ben-manes/caffeine/blob/master/LICENSE"
+  },
+  "classgraph | classgraph": {
+    "name": "classgraph",
+    "url": "https://github.com/classgraph/classgraph",
+    "library": "classgraph",
+    "license": "codehaus",
+    "licenseUrl": "https://github.com/codehaus/classworlds/blob/master/classworlds/LICENSE.txt"
+  },
+  "coverage-report | coverage-report": {
+    "name": "coverage-report",
+    "url": "https://github.com/JetBrains/coverage-report",
+    "library": "coverage-report",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/coverage-report/blob/master/LICENSE"
+  },
+  "dbus-java | dbus-java": {
+    "name": "dbus-java",
+    "url": "https://github.com/hypfvieh/dbus-java",
+    "library": "dbus-java",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/hypfvieh/dbus-java/blob/dbus-java-parent-5.2.2/LICENSE"
+  },
+  "eclipse.lsp4j | eclipse.lsp4j": {
+    "name": "eclipse.lsp4j",
+    "url": "https://github.com/eclipse/lsp4j",
+    "library": "eclipse.lsp4j",
+    "license": "EPL 2.0",
+    "licenseUrl": "https://github.com/eclipse-lsp4j/lsp4j/blob/main/LICENSE"
+  },
+  "eclipse.lsp4j.debug | eclipse.lsp4j.debug": {
+    "name": "eclipse.lsp4j.debug",
+    "url": "https://github.com/eclipse/lsp4j",
+    "library": "eclipse.lsp4j.debug",
+    "license": "EPL 2.0",
+    "licenseUrl": "https://github.com/eclipse-lsp4j/lsp4j/blob/main/LICENSE"
+  },
+  "eclipse.lsp4j.jsonrpc | eclipse.lsp4j.jsonrpc": {
+    "name": "eclipse.lsp4j.jsonrpc",
+    "url": "https://github.com/eclipse/lsp4j",
+    "library": "eclipse.lsp4j.jsonrpc",
+    "license": "EPL 2.0",
+    "licenseUrl": "https://github.com/eclipse-lsp4j/lsp4j/blob/main/LICENSE"
+  },
+  "eclipse.lsp4j.jsonrpc.debug | eclipse.lsp4j.jsonrpc.debug": {
+    "name": "eclipse.lsp4j.jsonrpc.debug",
+    "url": "https://github.com/eclipse/lsp4j",
+    "library": "eclipse.lsp4j.jsonrpc.debug",
+    "license": "EPL 2.0",
+    "licenseUrl": "https://github.com/eclipse-lsp4j/lsp4j/blob/main/LICENSE"
+  },
+  "emoji-java | com.vdurmont:emoji-java": {
+    "name": "emoji-java",
+    "url": "https://github.com/vdurmont/emoji-java",
+    "library": "com.vdurmont:emoji-java",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/vdurmont/emoji-java/blob/master/LICENSE.md"
+  },
+  "fastutil | fastutil-min": {
+    "name": "fastutil",
+    "url": "https://github.com/vigna/fastutil",
+    "library": "fastutil-min",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/vigna/fastutil/blob/master/LICENSE-2.0"
+  },
+  "gRPC Kotlin: Stub | grpc-kotlin-stub": {
+    "name": "gRPC Kotlin: Stub",
+    "url": "https://grpc.io/",
+    "library": "grpc-kotlin-stub",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/grpc/grpc-java/blob/master/LICENSE"
+  },
+  "gRPC: Core | grpc-core": {
+    "name": "gRPC: Core",
+    "url": "https://grpc.io/",
+    "library": "grpc-core",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/grpc/grpc-java/blob/master/LICENSE"
+  },
+  "gRPC: Netty Shaded | grpc-netty-shaded": {
+    "name": "gRPC: Netty Shaded",
+    "url": "https://grpc.io/",
+    "library": "grpc-netty-shaded",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/grpc/grpc-java/blob/master/LICENSE"
+  },
+  "gRPC: Protobuf | grpc-protobuf": {
+    "name": "gRPC: Protobuf",
+    "url": "https://grpc.io/",
+    "library": "grpc-protobuf",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/grpc/grpc-java/blob/master/LICENSE"
+  },
+  "gRPC: Stub | grpc-stub": {
+    "name": "gRPC: Stub",
+    "url": "https://grpc.io/",
+    "library": "grpc-stub",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/grpc/grpc-java/blob/master/LICENSE"
+  },
+  "github.oshi.core | github.oshi.core": {
+    "name": "github.oshi.core",
+    "url": "https://github.com/oshi/oshi",
+    "library": "github.oshi.core",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/oshi/oshi/blob/master/LICENSE"
+  },
+  "googlecode.plist.dd | googlecode.plist.dd": {
+    "name": "googlecode.plist.dd",
+    "url": "https://github.com/3breadt/dd-plist/",
+    "library": "googlecode.plist.dd",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/3breadt/dd-plist/blob/master/LICENSE.txt"
+  },
+  "hash4j | hash4j": {
+    "name": "hash4j",
+    "url": "https://github.com/dynatrace-oss/hash4j",
+    "library": "hash4j",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/dynatrace-oss/hash4j/blob/main/LICENSE"
+  },
+  "hppc | com.carrotsearch:hppc": {
+    "name": "hppc",
+    "url": "https://github.com/carrotsearch/hppc",
+    "library": "com.carrotsearch:hppc",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/carrotsearch/hppc/blob/master/LICENSE.txt"
+  },
+  "imgscalr | imgscalr": {
+    "name": "imgscalr",
+    "url": "https://github.com/thebuzzmedia/imgscalr",
+    "library": "imgscalr",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/rkalla/imgscalr/blob/master/LICENSE"
+  },
+  "indriya | tech.units:indriya:1.3": {
+    "name": "indriya",
+    "url": "https://github.com/unitsofmeasurement/indriya",
+    "library": "tech.units:indriya:1.3",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/unitsofmeasurement/indriya/blob/master/LICENSE"
+  },
+  "ini4j (JetBrains's fork) | ini4j": {
+    "name": "ini4j (JetBrains's fork)",
+    "url": "https://github.com/JetBrains/intellij-deps-ini4j",
+    "library": "ini4j",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/intellij-deps-ini4j/blob/master/LICENSE.txt"
+  },
+  "intellij-markdown | jetbrains.markdown": {
+    "name": "intellij-markdown",
+    "url": "https://github.com/JetBrains/markdown",
+    "library": "jetbrains.markdown",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/markdown/blob/master/LICENSE"
+  },
+  "io.github.z4kn4fein.semver.jvm | io.github.z4kn4fein.semver.jvm": {
+    "name": "io.github.z4kn4fein.semver.jvm",
+    "url": "https://github.com/z4kn4fein/kotlin-semver/",
+    "library": "io.github.z4kn4fein.semver.jvm",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/z4kn4fein/kotlin-semver/blob/main/LICENSE"
+  },
+  "io.modelcontextprotocol.kotlin.sdk | io.modelcontextprotocol.kotlin.sdk": {
+    "name": "io.modelcontextprotocol.kotlin.sdk",
+    "url": "https://github.com/modelcontextprotocol/kotlin-sdk/",
+    "library": "io.modelcontextprotocol.kotlin.sdk",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/modelcontextprotocol/kotlin-sdk/blob/master/LICENSE"
+  },
+  "jackson-annotations | jackson-annotations": {
+    "name": "jackson-annotations",
+    "url": "https://github.com/FasterXML/jackson",
+    "library": "jackson-annotations",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/FasterXML/jackson-core/blob/2.14/LICENSE"
+  },
+  "jackson-jr-objects | jackson-jr-objects": {
+    "name": "jackson-jr-objects",
+    "url": "https://github.com/FasterXML/jackson-jr",
+    "library": "jackson-jr-objects",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/FasterXML/jackson-jr/blob/2.16/LICENSE"
+  },
+  "java-atk-wrapper | jetbrains.intellij.deps.java.atk.wrapper.linux": {
+    "name": "java-atk-wrapper",
+    "url": "https://github.com/JetBrains/intellij-deps-java-atk-wrapper",
+    "library": "jetbrains.intellij.deps.java.atk.wrapper.linux",
+    "license": "LGPL 2.1",
+    "licenseUrl": "https://github.com/JetBrains/intellij-deps-java-atk-wrapper/blob/master/COPYING.LESSER"
+  },
+  "java-compatibility | java-compatibility": {
+    "name": "java-compatibility",
+    "url": "https://github.com/JetBrains/intellij-deps-java-compatibility",
+    "library": "java-compatibility",
+    "license": "GPL 2.0 + Classpath",
+    "licenseUrl": "https://github.com/JetBrains/intellij-deps-java-compatibility/raw/master/LICENSE"
+  },
+  "jb-jdi | jb-jdi": {
+    "name": "jb-jdi",
+    "url": "https://github.com/JetBrains/intellij-deps-jdi",
+    "library": "jb-jdi",
+    "license": "GPL 2.0 + Classpath",
+    "licenseUrl": "https://github.com/JetBrains/intellij-deps-jdi/raw/master/LICENSE.txt"
+  },
+  "jediterm-core | jediterm-core": {
+    "name": "jediterm-core",
+    "url": "https://github.com/JetBrains/jediterm",
+    "library": "jediterm-core",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/jediterm/blob/master/LICENSE-APACHE-2.0.txt"
+  },
+  "jediterm-ui | jediterm-ui": {
+    "name": "jediterm-ui",
+    "url": "https://github.com/JetBrains/jediterm",
+    "library": "jediterm-ui",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/jediterm/blob/master/LICENSE-APACHE-2.0.txt"
+  },
+  "jps-javac-extension | jps-javac-extension": {
+    "name": "jps-javac-extension",
+    "url": "https://github.com/JetBrains/jps-javac-extension/",
+    "library": "jps-javac-extension",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/jps-javac-extension/blob/master/LICENSE.txt"
+  },
+  "jsch-agent-proxy | jsch-agent-proxy": {
+    "name": "jsch-agent-proxy",
+    "url": "https://github.com/ymnk/jsch-agent-proxy",
+    "library": "jsch-agent-proxy",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/ymnk/jsch-agent-proxy/blob/master/LICENSE.txt"
+  },
+  "jsoup | jsoup": {
+    "name": "jsoup",
+    "url": "https://jsoup.org",
+    "library": "jsoup",
+    "license": "MIT",
+    "licenseUrl": "https://jsoup.org/license"
+  },
+  "jspecify | jspecify": {
+    "name": "jspecify",
+    "url": "https://github.com/jspecify/jspecify",
+    "library": "jspecify",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/jspecify/jspecify/blob/main/LICENSE"
+  },
+  "jsvg | jsvg": {
+    "name": "jsvg",
+    "url": "https://github.com/weisJ/jsvg",
+    "library": "jsvg",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/weisJ/jsvg/blob/master/LICENSE"
+  },
+  "jzlib | jzlib": {
+    "name": "jzlib",
+    "url": "http://www.jcraft.com/jzlib/",
+    "library": "jzlib",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/ymnk/jzlib/raw/master/LICENSE.txt"
+  },
+  "kotlin-metadata | kotlin-metadata": {
+    "name": "kotlin-metadata",
+    "url": "https://github.com/JetBrains/kotlin",
+    "library": "kotlin-metadata",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt"
+  },
+  "kotlinx-datetime-jvm | kotlinx-datetime-jvm": {
+    "name": "kotlinx-datetime-jvm",
+    "url": "https://github.com/Kotlin/kotlinx-datetime",
+    "library": "kotlinx-datetime-jvm",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/Kotlin/kotlinx-datetime/blob/master/LICENSE.txt"
+  },
+  "kotlinx.html | kotlinx-html-jvm": {
+    "name": "kotlinx.html",
+    "url": "https://github.com/Kotlin/kotlinx.html",
+    "library": "kotlinx-html-jvm",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/Kotlin/kotlinx.html/blob/master/LICENSE"
+  },
+  "kryo | kryo": {
+    "name": "kryo",
+    "url": "https://github.com/EsotericSoftware/kryo",
+    "library": "kryo",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/EsotericSoftware/kryo/blob/master/LICENSE.md"
+  },
+  "ktor-client-auth | ktor-client-auth": {
+    "name": "ktor-client-auth",
+    "url": "https://github.com/ktorio/ktor",
+    "library": "ktor-client-auth",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/ktorio/ktor/blob/main/LICENSE"
+  },
+  "ktor-client-cio-internal | ktor-client-cio-internal": {
+    "name": "ktor-client-cio-internal",
+    "url": "https://github.com/ktorio/ktor",
+    "library": "ktor-client-cio-internal",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/ktorio/ktor/blob/main/LICENSE"
+  },
+  "ktor-client-content-negotiation | ktor-client-content-negotiation": {
+    "name": "ktor-client-content-negotiation",
+    "url": "https://github.com/ktorio/ktor",
+    "library": "ktor-client-content-negotiation",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/ktorio/ktor/blob/main/LICENSE"
+  },
+  "ktor-client-encoding | ktor-client-encoding": {
+    "name": "ktor-client-encoding",
+    "url": "https://github.com/ktorio/ktor",
+    "library": "ktor-client-encoding",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/ktorio/ktor/blob/main/LICENSE"
+  },
+  "ktor-client-java | ktor-client-java": {
+    "name": "ktor-client-java",
+    "url": "https://github.com/ktorio/ktor",
+    "library": "ktor-client-java",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/ktorio/ktor/blob/main/LICENSE"
+  },
+  "ktor-client-logging | ktor-client-logging": {
+    "name": "ktor-client-logging",
+    "url": "https://github.com/ktorio/ktor",
+    "library": "ktor-client-logging",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/ktorio/ktor/blob/main/LICENSE"
+  },
+  "ktor-serialization-kotlinx-json | ktor-serialization-kotlinx-json": {
+    "name": "ktor-serialization-kotlinx-json",
+    "url": "https://github.com/ktorio/ktor",
+    "library": "ktor-serialization-kotlinx-json",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/ktorio/ktor/blob/main/LICENSE"
+  },
+  "ktor.io TLS | ktor-network-tls": {
+    "name": "ktor.io TLS",
+    "url": "https://github.com/ktorio/ktor",
+    "library": "ktor-network-tls",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/ktorio/ktor/blob/main/LICENSE"
+  },
+  "lz4-java | lz4-java": {
+    "name": "lz4-java",
+    "url": "https://github.com/lz4/lz4-java",
+    "library": "lz4-java",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/lz4/lz4-java/blob/master/LICENSE.txt"
+  },
+  "microba | custom revision": {
+    "name": "microba",
+    "url": "https://microba.sourceforge.net/",
+    "version": "custom revision",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://microba.sourceforge.net/license.txt"
+  },
+  "morfologik-fsa | org.carrot2:morfologik-fsa": {
+    "name": "morfologik-fsa",
+    "url": "https://github.com/morfologik/morfologik-stemming",
+    "library": "org.carrot2:morfologik-fsa",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/morfologik/morfologik-stemming/blob/master/LICENSE.txt"
+  },
+  "morfologik-fsa-builders | org.carrot2:morfologik-fsa-builders": {
+    "name": "morfologik-fsa-builders",
+    "url": "https://github.com/morfologik/morfologik-stemming",
+    "library": "org.carrot2:morfologik-fsa-builders",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/morfologik/morfologik-stemming/blob/master/LICENSE.txt"
+  },
+  "morfologik-speller | org.carrot2:morfologik-speller": {
+    "name": "morfologik-speller",
+    "url": "https://github.com/morfologik/morfologik-stemming",
+    "library": "org.carrot2:morfologik-speller",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/morfologik/morfologik-stemming/blob/master/LICENSE.txt"
+  },
+  "morfologik-stemming | org.carrot2:morfologik-stemming": {
+    "name": "morfologik-stemming",
+    "url": "https://github.com/morfologik/morfologik-stemming",
+    "library": "org.carrot2:morfologik-stemming",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/morfologik/morfologik-stemming/blob/master/LICENSE.txt"
+  },
+  "mvstore | mvstore": {
+    "name": "mvstore",
+    "url": "https://github.com/h2database/h2database",
+    "library": "mvstore",
+    "license": "EPL 1.0",
+    "licenseUrl": "https://github.com/h2database/h2database/blob/master/LICENSE.txt"
+  },
+  "net.loomchild.segment | net.loomchild:segment:2.0.1": {
+    "name": "net.loomchild.segment",
+    "url": "https://github.com/loomchild/segment",
+    "library": "net.loomchild:segment:2.0.1",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/loomchild/segment/blob/master/LICENSE.txt"
+  },
+  "netty-buffer | netty-buffer": {
+    "name": "netty-buffer",
+    "url": "https://netty.io",
+    "library": "netty-buffer",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/netty/netty/blob/4.1/LICENSE.txt"
+  },
+  "netty-codec-compression | netty-codec-compression": {
+    "name": "netty-codec-compression",
+    "url": "https://netty.io",
+    "library": "netty-codec-compression",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/netty/netty/blob/4.1/LICENSE.txt"
+  },
+  "netty-codec-http | netty-codec-http": {
+    "name": "netty-codec-http",
+    "url": "https://netty.io",
+    "library": "netty-codec-http",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/netty/netty/blob/4.1/LICENSE.txt"
+  },
+  "netty-codec-protobuf | netty-codec-protobuf": {
+    "name": "netty-codec-protobuf",
+    "url": "https://netty.io",
+    "library": "netty-codec-protobuf",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/netty/netty/blob/4.1/LICENSE.txt"
+  },
+  "netty-handler-proxy | netty-handler-proxy": {
+    "name": "netty-handler-proxy",
+    "url": "https://netty.io",
+    "library": "netty-handler-proxy",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/netty/netty/blob/4.1/LICENSE.txt"
+  },
+  "ngram-slp | ngram-slp": {
+    "name": "ngram-slp",
+    "url": "https://github.com/SLP-team/SLP-Core",
+    "library": "ngram-slp",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/SLP-team/SLP-Core/blob/master/LICENSE"
+  },
+  "opencsv | opencsv": {
+    "name": "opencsv",
+    "url": "https://opencsv.sourceforge.net/",
+    "library": "opencsv",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://sourceforge.net/p/opencsv/source/ci/master/tree/LICENSE"
+  },
+  "opentelemetry | opentelemetry": {
+    "name": "opentelemetry",
+    "url": "https://opentelemetry.io/",
+    "library": "opentelemetry",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/open-telemetry/opentelemetry-java/blob/main/LICENSE"
+  },
+  "opentelemetry-exporter-otlp-common | opentelemetry-exporter-otlp-common": {
+    "name": "opentelemetry-exporter-otlp-common",
+    "url": "https://opentelemetry.io/",
+    "library": "opentelemetry-exporter-otlp-common",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/open-telemetry/opentelemetry-java/blob/main/LICENSE"
+  },
+  "opentelemetry-exporter-sender-jdk | opentelemetry-exporter-sender-jdk": {
+    "name": "opentelemetry-exporter-sender-jdk",
+    "url": "https://opentelemetry.io/",
+    "library": "opentelemetry-exporter-sender-jdk",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/open-telemetry/opentelemetry-java/blob/main/LICENSE"
+  },
+  "opentelemetry-extension-kotlin | opentelemetry-extension-kotlin": {
+    "name": "opentelemetry-extension-kotlin",
+    "url": "https://opentelemetry.io/",
+    "library": "opentelemetry-extension-kotlin",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/open-telemetry/opentelemetry-java/blob/main/LICENSE"
+  },
+  "opentelemetry-sdk-autoconfigure-spi | opentelemetry-sdk-autoconfigure-spi": {
+    "name": "opentelemetry-sdk-autoconfigure-spi",
+    "url": "https://opentelemetry.io/",
+    "library": "opentelemetry-sdk-autoconfigure-spi",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/open-telemetry/semantic-conventions-java/blob/main/LICENSE"
+  },
+  "opentelemetry-semconv | opentelemetry-semconv": {
+    "name": "opentelemetry-semconv",
+    "url": "https://opentelemetry.io/",
+    "library": "opentelemetry-semconv",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/open-telemetry/semantic-conventions-java/blob/main/LICENSE"
+  },
+  "opentest4j | opentest4j": {
+    "name": "opentest4j",
+    "url": "https://github.com/ota4j-team/opentest4j",
+    "library": "opentest4j",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/ota4j-team/opentest4j/blob/master/LICENSE"
+  },
+  "org.eclipse.xtext.xbase | xtext-xbase": {
+    "name": "org.eclipse.xtext.xbase",
+    "url": "https://github.com/eclipse/xtext-lib",
+    "library": "xtext-xbase",
+    "license": "EPL 2.0",
+    "licenseUrl": "https://github.com/eclipse/xtext-lib/blob/master/LICENSE"
+  },
+  "plexus-archiver | plexus-archiver": {
+    "name": "plexus-archiver",
+    "url": "https://github.com/codehaus-plexus/plexus-archiver",
+    "library": "plexus-archiver",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/codehaus-plexus/plexus-archiver/blob/master/LICENSE"
+  },
+  "protobuf-java-util | google.protobuf.java.util": {
+    "name": "protobuf-java-util",
+    "url": "https://developers.google.com/protocol-buffers",
+    "library": "google.protobuf.java.util",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/protocolbuffers/protobuf/blob/main/LICENSE"
+  },
+  "protobuf-kotlin | google.protobuf.kotlin": {
+    "name": "protobuf-kotlin",
+    "url": "https://developers.google.com/protocol-buffers",
+    "library": "google.protobuf.kotlin",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/protocolbuffers/protobuf/blob/main/LICENSE"
+  },
+  "pty4j | pty4j": {
+    "name": "pty4j",
+    "url": "https://github.com/JetBrains/pty4j",
+    "library": "pty4j",
+    "license": "EPL 1.0",
+    "licenseUrl": "https://github.com/JetBrains/pty4j/blob/master/LICENSE"
+  },
+  "qdox-java-parser | qdox-java-parser": {
+    "name": "qdox-java-parser",
+    "url": "https://github.com/paul-hammant/qdox",
+    "library": "qdox-java-parser",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/paul-hammant/qdox/blob/master/LICENSE.txt"
+  },
+  "rd Swing integration | rd-swing": {
+    "name": "rd Swing integration",
+    "url": "https://github.com/JetBrains/rd/tree/master/rd-kt/rd-swing",
+    "library": "rd-swing",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/rd/blob/master/LICENSE"
+  },
+  "rd core | rd-core": {
+    "name": "rd core",
+    "url": "https://github.com/JetBrains/rd/tree/master/rd-kt/rd-core",
+    "library": "rd-core",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/rd/blob/master/LICENSE"
+  },
+  "rd framework | rd-framework": {
+    "name": "rd framework",
+    "url": "https://github.com/JetBrains/rd/tree/master/rd-kt/rd-framework",
+    "library": "rd-framework",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/rd/blob/master/LICENSE"
+  },
+  "rd generator | rd-gen": {
+    "name": "rd generator",
+    "url": "https://github.com/JetBrains/rd/tree/master/rd-kt/rd-gen",
+    "library": "rd-gen",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/rd/blob/master/LICENSE"
+  },
+  "rd text buffers | rd-text": {
+    "name": "rd text buffers",
+    "url": "https://github.com/JetBrains/rd/tree/master/rd-kt/rd-text",
+    "library": "rd-text",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/rd/blob/master/LICENSE"
+  },
+  "sa-jdwp | sa-jdwp": {
+    "name": "sa-jdwp",
+    "url": "https://github.com/JetBrains/jdk-sa-jdwp",
+    "library": "sa-jdwp",
+    "license": "GPL 2.0 + Classpath",
+    "licenseUrl": "https://github.com/JetBrains/jdk-sa-jdwp/raw/master/LICENSE.txt"
+  },
+  "slf4j-api | slf4j-api": {
+    "name": "slf4j-api",
+    "url": "https://slf4j.org/",
+    "library": "slf4j-api",
+    "license": "MIT",
+    "licenseUrl": "https://www.slf4j.org/license.html"
+  },
+  "slf4j-jdk14 | slf4j-jdk14": {
+    "name": "slf4j-jdk14",
+    "url": "https://slf4j.org/",
+    "library": "slf4j-jdk14",
+    "license": "MIT",
+    "licenseUrl": "https://www.slf4j.org/license.html"
+  },
+  "snakeyaml-engine | snakeyaml-engine": {
+    "name": "snakeyaml-engine",
+    "url": "https://bitbucket.org/snakeyaml/snakeyaml-engine/",
+    "library": "snakeyaml-engine",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://bitbucket.org/snakeyaml/snakeyaml-engine/src/master/LICENSE.txt"
+  },
+  "unit-api | javax.measure:unit-api:1.0": {
+    "name": "unit-api",
+    "url": "https://github.com/unitsofmeasurement/unit-api",
+    "library": "javax.measure:unit-api:1.0",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/unitsofmeasurement/unit-api/blob/master/LICENSE"
+  },
+  "uom-lib-common | tech.uom.lib:uom-lib-common:1.1": {
+    "name": "uom-lib-common",
+    "url": "https://github.com/unitsofmeasurement/uom-lib",
+    "library": "tech.uom.lib:uom-lib-common:1.1",
+    "license": "BSD 3-Clause",
+    "licenseUrl": "https://github.com/unitsofmeasurement/uom-lib/blob/master/LICENSE"
+  },
+  "winp | winp": {
+    "name": "winp",
+    "url": "https://github.com/jenkinsci/winp",
+    "library": "winp",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/jenkinsci/winp/blob/master/LICENSE.txt"
+  },
+  "xml-resolver | xml-resolver": {
+    "name": "xml-resolver",
+    "url": "https://xerces.apache.org/xml-commons/components/resolver/",
+    "library": "xml-resolver",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://svn.apache.org/viewvc/xerces/xml-commons/trunk/LICENSE?view=markup"
+  },
+  "zip-signer | zip-signer": {
+    "name": "zip-signer",
+    "url": "https://github.com/JetBrains/marketplace-zip-signer",
+    "library": "zip-signer",
+    "license": "Apache 2.0",
+    "licenseUrl": "https://github.com/JetBrains/marketplace-zip-signer/blob/master/LICENSE"
+  }
+}

@@ -42,6 +42,7 @@ class DistHalfTest {
     val half = object : DistHalf by CommunityDistHalf {
       override val splitDistributions: Map<String, SplitDistribution> = linkedMapOf(
         "all" to SplitDistribution(updatePlugins = DistUpdatePlugins.ALL, updatePluginHoldOuts = mapOf("intellij.held" to "a reason")),
+        "community" to SplitDistribution(updatePlugins = DistUpdatePlugins.COMMUNITY_ALL),
         "published" to SplitDistribution(updatePlugins = DistUpdatePlugins.PUBLISHED),
         "none" to SplitDistribution(),
       )
@@ -53,17 +54,19 @@ class DistHalfTest {
     val rows = listOf("intellij.published", "intellij.compatible", "intellij.bundled", "intellij.held", "intellij.compatible")
 
     val modules = half.updatePluginModules(
-      properties = mapOf("all" to properties, "published" to properties, "none" to properties),
-      publishedRows = mapOf("all" to rows, "published" to rows, "none" to rows),
+      properties = mapOf("all" to properties, "community" to properties, "published" to properties, "none" to properties),
+      publishedRows = mapOf("all" to rows, "community" to rows, "published" to rows, "none" to rows),
+      isCommunityModule = { it != "intellij.held" },
       bundledPluginModules = { it.productLayout.bundledPluginModules },
     )
 
     assertThat(modules).containsExactly(
       entry("all", listOf("intellij.compatible", "intellij.held", "intellij.published")),
+      entry("community", listOf("intellij.compatible", "intellij.published")),
       entry("published", listOf("intellij.published")),
     )
-    assertThat(CommunityDistHalf.updatePluginModules(emptyMap(), emptyMap()) { emptyList() }).isEmpty()
-    assertThat(CommunityDistHalf.splitDistributions.values.map { it.updatePlugins }.distinct()).containsExactly(DistUpdatePlugins.NONE)
+    assertThat(CommunityDistHalf.splitDistributions.getValue("Idea").updatePlugins).isEqualTo(DistUpdatePlugins.COMMUNITY_ALL)
+    assertThat(CommunityDistHalf.splitDistributions.getValue("AndroidStudio").updatePlugins).isEqualTo(DistUpdatePlugins.NONE)
   }
 
   @Test
@@ -503,14 +506,19 @@ class DistHalfTest {
 
   @Test
   fun `the capability check fails for an output that the half has no capability for`() {
+    val emptyHalf = object : DistHalf by CommunityDistHalf {
+      override val capabilities: Set<DistCapability>
+        get() = emptySet()
+    }
     fun check(
+      half: DistHalf = CommunityDistHalf,
       embeddingProducts: List<String> = emptyList(),
       hasPlatformPatches: Boolean = false,
       runtimeModuleRepositoryProducts: List<String> = emptyList(),
     ) {
       requireHalfCapabilities(
-        half = CommunityDistHalf,
-      projectRoot = CommunityDistHalf.root(dir),
+        half = half,
+        projectRoot = half.root(dir),
         registryProducts = listOf("Idea"),
         plannedProducts = listOf("Idea"),
         embeddingProducts = embeddingProducts,
@@ -521,7 +529,8 @@ class DistHalfTest {
 
     assertThatThrownBy { check(embeddingProducts = listOf("Idea")) }.hasMessageContaining("embedded descriptor")
     assertThatThrownBy { check(hasPlatformPatches = true) }.hasMessageContaining("platform patch")
-    assertThatThrownBy { check(runtimeModuleRepositoryProducts = listOf("Idea")) }.hasMessageContaining("runtime module repository")
+    assertThatCode { check(runtimeModuleRepositoryProducts = listOf("Idea")) }.doesNotThrowAnyException()
+    assertThatThrownBy { check(half = emptyHalf, runtimeModuleRepositoryProducts = listOf("Idea")) }.hasMessageContaining("runtime module repository")
   }
 
   @Test

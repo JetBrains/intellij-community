@@ -11,6 +11,8 @@ load("//build:source_tree.bzl", "source_tree_files")
 # `platform_assets` component of a split distribution places each file. The plan generator names each file.
 exports_files(
     [
+        "LICENSE.txt",
+        "NOTICE.txt",
         "license/javahelp_license.txt",
         "license/javolution_license.txt",
         "license/saxon-conditions.html",

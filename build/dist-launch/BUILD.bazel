@@ -3,6 +3,10 @@
 # vmoptions file and `product-info.json` from it, see `dist_product_files`. Only the platform sets of `//build`
 # read the models. A distribution of a community product in the ultimate checkout composes those platform sets too.
 exports_files(
-    glob(["*.launch.json"]),
-    visibility = ["//build:__pkg__"],
+    glob([
+        "*.launch.json",
+        "*.third-party-libraries.json",
+        "third-party-libraries.catalog.json",
+    ]),
+    visibility = ["//visibility:public"],
 )

@@ -34,6 +34,17 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
+filegroup(
+    name = "win_installer_images",
+    srcs = [
+        "images/win/headerlogo.bmp",
+        "images/win/install.ico",
+        "images/win/logo.bmp",
+        "images/win/uninstall.ico",
+    ],
+    visibility = ["//visibility:public"],
+)
+
 # `PyCharmCommunityProperties` reads the bundled plugin list; the split platform set of the ultimate checkout reads it
 # as an extra project file.
 exports_files(

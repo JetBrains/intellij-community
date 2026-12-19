@@ -85,6 +85,24 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
+filegroup(
+    name = "idea_community_win_installer_images",
+    srcs = [
+        "idea-community-images/win/headerlogo.bmp",
+        "idea-community-images/win/install.ico",
+        "idea-community-images/win/logo.bmp",
+        "idea-community-images/win/uninstall.ico",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+# Production jars of every community JPS module, for Maven artifact publication of community products.
+filegroup(
+    name = "community_production_jars",
+    srcs = ["@jps_modules_community//:production_jars"],
+    visibility = ["//visibility:public"],
+)
+
 # The flag of the stamp class of a plugin component: the product mode, such as `frontend`. The consumer of a component
 # sets it for its product. A component keeps it only when its descriptor refuses content modules for that mode, so one
 # component serves every product of one stamp class. Bazel trims the default from the configuration.

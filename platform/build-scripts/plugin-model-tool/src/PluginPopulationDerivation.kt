@@ -19,6 +19,7 @@ import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
 import io.opentelemetry.api.trace.Span
+import org.jetbrains.jps.model.module.JpsModule
 import java.time.Instant
 import java.util.TreeMap
 import java.util.TreeSet
@@ -38,11 +39,13 @@ fun deriveDistPlatformJars(
   products: List<DiscoveredProduct>,
   outputProvider: ModuleOutputProvider,
   bundledPluginModulesResolver: BundledPluginModulesResolver,
+  communityModules: List<JpsModule>? = null,
 ): DistPlatformJars {
   return deriveDistPlatformJars(
     products = products.mapNotNull { product -> (product.properties as? ProductProperties)?.let { product.name to it } }.toMap(),
     outputProvider = outputProvider,
     bundledPluginModulesResolver = bundledPluginModulesResolver,
+    communityModules = communityModules,
   )
 }
 
@@ -62,6 +65,7 @@ fun deriveDistPlatformJars(
   products: Map<String, ProductProperties>,
   outputProvider: ModuleOutputProvider,
   bundledPluginModulesResolver: BundledPluginModulesResolver,
+  communityModules: List<JpsModule>? = null,
 ): DistPlatformJars {
   // Every product walks the whole project for a plugin descriptor, and the answer of that walk is the same for each
   // of them. One cache for the derivation turns 22 walks over the file system into one.
@@ -74,6 +78,7 @@ fun deriveDistPlatformJars(
         outputProvider = outputProvider,
         descriptorFiles = descriptorFiles,
         bundledPluginModulesResolver = bundledPluginModulesResolver,
+        communityModules = communityModules,
       )
     }
   }
@@ -98,6 +103,7 @@ private fun deriveProductPlatformJars(
   outputProvider: ModuleOutputProvider,
   descriptorFiles: PluginDescriptorFileCache,
   bundledPluginModulesResolver: BundledPluginModulesResolver,
+  communityModules: List<JpsModule>? = null,
 ): ProductPlatformJars {
   // the bundled plugin list is read once, and the layout and the compatible-plugin walk both take it
   val bundledPluginModules = bundledPluginModulesResolver.getBundledPluginModules(properties)
@@ -117,6 +123,7 @@ private fun deriveProductPlatformJars(
       productProperties = properties,
       outputProvider = outputProvider,
       bundledPluginModules = bundledPluginModules,
+      modules = if (productLayout.skipUnresolvedContentModules && communityModules != null) communityModules else outputProvider.getAllModules(),
       descriptorFiles = descriptorFiles,
     )
   }

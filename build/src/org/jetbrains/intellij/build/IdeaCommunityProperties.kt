@@ -7,12 +7,13 @@ import kotlinx.collections.immutable.plus
 import org.jetbrains.intellij.build.BuildPaths.Companion.COMMUNITY_ROOT
 import org.jetbrains.intellij.build.impl.createBuildContext
 import org.jetbrains.intellij.build.impl.qodana.QodanaProductProperties
-import org.jetbrains.intellij.build.io.copyFileToDir
 import org.jetbrains.intellij.build.productLayout.CommunityModuleSets
 import org.jetbrains.intellij.build.productLayout.CommunityProductFragments
 import org.jetbrains.intellij.build.productLayout.ProductModulesContentSpec
 import org.jetbrains.intellij.build.productLayout.productModules
+import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 
 val IDEA_COMMUNITY_MAVEN_ARTIFACTS_ADDITIONAL_MODULES: PersistentList<String> = persistentListOf(
   "intellij.tools.jps.build.standalone",
@@ -127,11 +128,16 @@ open class IdeaCommunityProperties(private val communityHomeDir: Path) : JetBrai
     include(intellijCommunityBaseFragment(platformPrefix))
   }
 
+  override fun sharedDistFiles(): List<SharedDistFile> {
+    return listOf("LICENSE.txt", "NOTICE.txt").map { name ->
+      SharedDistFile(label = "@community//:$name", relativePath = name) { target, context ->
+        Files.copy(context.paths.communityHomeDir.resolve(name), target, StandardCopyOption.REPLACE_EXISTING)
+      }
+    }
+  }
+
   override fun copyAdditionalFiles(targetDir: Path, context: BuildContext) {
     super.copyAdditionalFiles(targetDir, context)
-
-    copyFileToDir(context.paths.communityHomeDir.resolve("LICENSE.txt"), targetDir)
-    copyFileToDir(context.paths.communityHomeDir.resolve("NOTICE.txt"), targetDir)
 
     bundleExternalPlugins(context, targetDir)
   }

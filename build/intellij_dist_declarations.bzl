@@ -148,11 +148,14 @@ def _product_descriptor(tables, product):
     That is the descriptor of the plugin-classpath prefix, which the platform payload names. It embeds the descriptor of
     every content module, a scrambled one too, as the core plugin of the runtime module repository needs.
     """
-    inputs = tables.component_inputs.get(product, {}).get(tables.platform_lib_component)
+    community = _community_product(tables, product)
+    component_inputs = community.component_inputs if community != None else tables.component_inputs
+    inputs = component_inputs.get(product, {}).get(tables.platform_lib_component)
     prefix = getattr(inputs, "plugin_classpath_prefix", "") if inputs else ""
     if not prefix.endswith(".plugin-classpath-prefix"):
         fail("The plan of '%s' names no product descriptor, so its runtime module repository has no core plugin descriptor" % product)
-    return prefix.removesuffix(".plugin-classpath-prefix") + ".classpath.xml"
+    descriptor = prefix.removesuffix(".plugin-classpath-prefix") + ".classpath.xml"
+    return community.label(descriptor) if community != None else descriptor
 
 def _plugin_variant_ranks(entries, platform):
     """The rank of each per-platform plugin of `entries` on `platform`, as `orderBundledPluginDescriptors` sorts them.
@@ -401,8 +404,11 @@ def _launch_model(tables, product):
 
     `tables.case_safe_names` maps a product to its case-safe name when the name differs from the product key.
     """
-    name = tables.case_safe_names.get(product, product)
-    return "%s/dist-launch:%s.launch.json" % (tables.build_package, name)
+    community = _community_product(tables, product)
+    case_safe_names = community.case_safe_names if community != None else tables.case_safe_names
+    build_package = community.build_package if community != None else tables.build_package
+    name = case_safe_names.get(product, product)
+    return "%s/dist-launch:%s.launch.json" % (build_package, name)
 
 def _launch_destinations(plan, os):
     """The destinations of the launch files, as `struct(vm_options, product_info, build_txt, frontend_vm_options)`.
@@ -520,8 +526,9 @@ def _platform_components(tables, product, runtime_module_repository = False, pla
     """
     community = _community_product(tables, product)
     if platform_set != None and community != None:
-        fail("Product '%s' is a community product, so the community half owns its platform sets; do not pass platform_set '%s'" % (product, platform_set))
-    build_package = community.build_package if community != None else tables.build_package
+        build_package = tables.build_package
+    else:
+        build_package = community.build_package if community != None else tables.build_package
     platform_set = platform_set or (community.product if community != None else tables.product)(product).platform_set
     layout = _platform_component_layout(tables, product)
     components = ["%s:%s_%s" % (build_package, platform_set, entry.suffix) for entry in layout]
@@ -538,7 +545,9 @@ def _platform_components(tables, product, runtime_module_repository = False, pla
 
 def _residual_jars(tables, product):
     """The residual `lib/` jars of the platform of `product`, by destination."""
-    return getattr(tables.component_inputs[product][tables.platform_lib_component], "residual_jars", {})
+    community = _community_product(tables, product)
+    component_inputs = community.component_inputs if community != None else tables.component_inputs
+    return getattr(component_inputs[product][tables.platform_lib_component], "residual_jars", {})
 
 def _residual_jar_target_name(platform_set, destination):
     """The name of the `dist_platform_jar` target of the residual jar at `destination` in the platform set `platform_set`.
@@ -549,9 +558,16 @@ def _residual_jar_target_name(platform_set, destination):
 
 def _platform_set(tables, product, name, target_platform, visibility, installer = False, builtin_modules = None):
     """The platform set of one split product. The factory result documents it as `platform_set`."""
-    if _community_product(tables, product) != None:
+    community = _community_product(tables, product)
+    if community != None and not installer:
         fail("Product '%s' is a community product, so the community half declares its platform set; compose it through platform_components" % product)
-    name = name or tables.product(product).platform_set
+    from_half = community.label if community != None else (lambda label: label)
+    half_build_package = community.build_package if community != None else tables.build_package
+    half_case_safe_names = community.case_safe_names if community != None else tables.case_safe_names
+    half_component_inputs = community.component_inputs if community != None else tables.component_inputs
+    half_platform_jar_orders = community.platform_jar_orders if community != None else tables.platform_jar_orders
+    half_application_infos = community.application_infos if community != None else tables.application_infos
+    name = name or (community.product if community != None else tables.product)(product).platform_set
     plan = _plan(tables, product)
     if installer and not (_has_runtime_module_repository(tables, product) and hasattr(plan, "third_party_libraries")):
         fail("The generated distribution plan of '%s' is no installer plan: set `installer` of its `SplitDistribution` and run the plan generator" % product)
@@ -577,11 +593,11 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
     # The packing targets of the `lib/` jars. The `dist_platform_payload` target below reads them once and answers
     # every consumer from one provider, so the component that composes the jars in, the runtime module repository and
     # the reference target cannot disagree.
-    platform_lib_payload = tables.platform_lib_payload(product)
+    platform_lib_payload = community.platform_lib_payload(product) if community != None else tables.platform_lib_payload(product)
 
     # The `plugins/plugin-classpath.txt` prefix that `dist_product_descriptor` writes. The packed-jars component
     # carries it to the composer.
-    plugin_classpath_prefix = tables.component_inputs[product][tables.platform_lib_component].plugin_classpath_prefix
+    plugin_classpath_prefix = from_half(half_component_inputs[product][tables.platform_lib_component].plugin_classpath_prefix)
 
     def runtime_module_repository_component():
         # The runtime module repository from Bazel facts, see `dist_runtime_module_repository`. The component places
@@ -593,7 +609,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             name = repository + "_parts",
             plugins = bundled_components.labels,
             ij_plugins = bundled_components.ij_plugins,
-            stamp_class = tables.product_mode(product),
+            stamp_class = _product_mode(tables, product),
             tags = ["manual"],
         )
 
@@ -612,7 +628,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
                 name = repository + "_frontend_parts",
                 plugins = frontend_components.labels,
                 ij_plugins = frontend_components.ij_plugins,
-                stamp_class = tables.product_mode(product),
+                stamp_class = _product_mode(tables, product),
                 tags = ["manual"],
             )
             frontend_attrs = {
@@ -623,7 +639,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
                 "frontend_last_jars": frontend_order.last,
                 "frontend_plugins": ":" + repository + "_frontend_parts",
             }
-        order = tables.platform_jar_orders[product]
+        order = half_platform_jar_orders[product]
         dist_runtime_module_repository(
             name = repository,
             plugin_variant_ranks = per_platform(lambda platform: _plugin_variant_ranks(catalogue.bundled, platform)),
@@ -668,10 +684,10 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             dist_platform_jar(
                 name = target_name,
                 relative_output_file = destination,
-                modules = getattr(jar, "modules", []),
-                libraries = getattr(jar, "libraries", []),
+                modules = [from_half(m) for m in getattr(jar, "modules", [])],
+                libraries = [from_half(l) for l in getattr(jar, "libraries", [])],
                 # The application-info module jar: the product descriptor and the stamped application info.
-                patches = getattr(jar, "patches", {}),
+                patches = {from_half(k): v for k, v in getattr(jar, "patches", {}).items()},
                 patched_module = getattr(jar, "patched_module", ""),
             )
             residual_jars.append(":" + target_name)
@@ -744,7 +760,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         def home_icon_roles(platform):
             roles = {}
             for path, labels in home_icons.get(platform_parts(platform).os, {}).items():
-                for role, label in [("release", labels.release), ("eap", labels.eap)]:
+                for role, label in [("release", from_half(labels.release)), ("eap", from_half(labels.eap))]:
                     roles[label] = roles[label] + "," + role + ":" + path if label in roles else role + ":" + path
             return roles
 
@@ -773,17 +789,22 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
                 fail("%s: the plan of the embedded frontend %s names no Windows icon %s" % (product, frontend.product, frontend_icon_path))
             frontend_info = tables.application_infos[frontend.product]
 
-        application_info = tables.application_infos[product]
+        application_info = half_application_infos[product]
+        mac_bundle_icons = {
+            icon_name: struct(release = from_half(labels.release), eap = from_half(labels.eap))
+            for icon_name, labels in mac_bundle.icons.items()
+        } if mac_bundle else {}
 
         # The attributes of the product files target whose outputs are below `files`.
         def product_files_attrs(files):
+            host_app_info = getattr(application_info, "host", None)
             return dict(
                 tags = ["manual"],
                 model = _launch_model(tables, product),
-                application_info = application_info.source,
-                host_application_info = getattr(application_info, "host", None),
-                replacements = getattr(application_info, "replacements", []),
-                idea_properties = plan.launch.idea_properties,
+                application_info = from_half(application_info.source),
+                host_application_info = from_half(host_app_info) if host_app_info else None,
+                replacements = [from_half(r) for r in getattr(application_info, "replacements", [])],
+                idea_properties = from_half(plan.launch.idea_properties),
                 platform = per_platform(lambda platform: platform),
                 build_txt = files + "/build.txt",
                 idea_properties_out = files + "/idea.properties",
@@ -793,18 +814,18 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
                 frontend_vmoptions = files + "/frontend.vmoptions" if frontend_vmoptions else None,
                 platform_payload = None if _modular_loader(tables, product) else ":" + name + "_platform_payload",
                 runtime_module_repository = installer,
-                third_party_libraries = "%s/dist-launch:%s.third-party-libraries.json" % (tables.build_package, tables.case_safe_names.get(product, product)) if installer else None,
-                third_party_libraries_catalog = "%s/dist-launch:third-party-libraries.catalog.json" % tables.build_package if installer else None,
+                third_party_libraries = "%s/dist-launch:%s.third-party-libraries.json" % (half_build_package, half_case_safe_names.get(product, product)) if installer else None,
+                third_party_libraries_catalog = "%s/dist-launch:third-party-libraries.catalog.json" % half_build_package if installer else None,
                 # The plan states a shared base list plus the own declarations of the product, so the list is sorted here.
-                library_declarations = sorted(plan.third_party_libraries) if installer else [],
-                license_entries = getattr(plan, "third_party_license_entries", []) if installer else [],
+                library_declarations = sorted([from_half(d) for d in plan.third_party_libraries]) if installer else [],
+                license_entries = [from_half(e) for e in getattr(plan, "third_party_license_entries", [])] if installer else [],
                 third_party_libraries_html = files + "/third-party-libraries.html" if installer else None,
                 third_party_libraries_json = files + "/third-party-libraries.json" if installer else None,
                 mac_app_files = ["%s/Contents/%s" % (files, path) for path in mac_app_paths],
                 mac_app_template = per_platform(lambda platform: on_mac(platform, Label("//platform/build-scripts:mac_app_template"), None)),
-                mac_app_icons = per_platform(lambda platform: on_mac(platform, mac_app_icon_roles(mac_bundle.icons) if mac_bundle else {}, {})),
+                mac_app_icons = per_platform(lambda platform: on_mac(platform, mac_app_icon_roles(mac_bundle_icons) if mac_bundle else {}, {})),
                 home_files = [home_file_output(files, os, path) for os in home_oses for path in home_paths(os)],
-                templates = {label: key for key, label in getattr(plan.launch, "templates", {}).items()},
+                templates = {from_half(label): key for key, label in getattr(plan.launch, "templates", {}).items()},
                 home_icons = per_platform(home_icon_roles) if has_home_outputs else {},
                 windows_gui_launcher = windows_template("gui"),
                 windows_gui_launcher_out = windows_out("gui", files),
@@ -908,7 +929,11 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
 
         def platform_files(platform):
             launchers = _launcher_files(plan.launch.launcher, platform, windows_launcher_sources, frontend_launchers)
-            entries = getattr(plan, "platform_assets", {}).get(platform, []) + launchers
+            assets = [
+                struct(source = from_half(entry.source), path = entry.path, executable = entry.executable)
+                for entry in getattr(plan, "platform_assets", {}).get(platform, [])
+            ]
+            entries = assets + launchers
             paths = {}
             for entry in entries:
                 if entry.path in paths:

@@ -8,6 +8,8 @@ load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_mod
 # templates (`dist_product_files`). The plan generator names each file.
 exports_files(
     [
+        "help/ReferenceCard.pdf",
+        "help/ReferenceCardForMac.pdf",
         "resources/pycharm-ce-eap.svg",
         "resources/pycharm-ce.svg",
     ],

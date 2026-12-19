@@ -33,13 +33,17 @@ object CommunityDistHalf : DistHalf {
    */
   override val splitDistributions: Map<String, SplitDistribution> = linkedMapOf(
     "AndroidStudio" to SplitDistribution(),
-    "Idea" to SplitDistribution(caseSafeName = "idea_community"),
+    "Idea" to SplitDistribution(
+      caseSafeName = "idea_community",
+      updatePlugins = DistUpdatePlugins.COMMUNITY_ALL,
+      installerTargetPrefix = "idea_community",
+    ),
   ).also { products ->
     checkSplitProductNamesAreCaseSafe(products.mapValues { it.value.caseSafeName })
   }
 
   override val capabilities: Set<DistCapability>
-    get() = emptySet()
+    get() = setOf(DistCapability.RUNTIME_MODULE_REPOSITORY)
 
   override val assetBinder: DistAssetBinder = RefusingDistAssetBinder(name)
 

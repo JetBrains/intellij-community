@@ -11,6 +11,9 @@ import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
+import org.jetbrains.jps.model.module.JpsModule
+import org.jetbrains.jps.util.JpsPathUtil
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 
@@ -71,12 +74,24 @@ fun deriveProducts(projectRoot: Path, outputProvider: ModuleOutputProvider): Pro
       bundledPluginModulesResolver = bundledPluginModulesResolver,
     )
     span.setAttribute("productCount", products.size.toLong())
+    val communityDir = normalizedRoot.resolve("community")
+    val communityModules: List<JpsModule>? = if (Files.isRegularFile(communityDir.resolve(".community.root.marker"))) {
+      outputProvider.getAllModules().filter { module ->
+        module.contentRootsList.urls.all { url ->
+          Path.of(JpsPathUtil.urlToPath(url)).toAbsolutePath().normalize().startsWith(communityDir)
+        }
+      }
+    }
+    else {
+      null
+    }
     ProductDerivation(
       products = products,
       platformJars = deriveDistPlatformJars(
         products = products,
         outputProvider = outputProvider,
         bundledPluginModulesResolver = bundledPluginModulesResolver,
+        communityModules = communityModules,
       ),
       bundledPluginModulesResolver = bundledPluginModulesResolver,
       outputProvider = outputProvider,

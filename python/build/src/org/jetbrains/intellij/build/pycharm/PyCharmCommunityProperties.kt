@@ -5,14 +5,12 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.plus
 import org.jetbrains.intellij.build.ApplicationInfoProperties
-import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.FileAssociation
 import org.jetbrains.intellij.build.LinuxDistributionCustomizer
 import org.jetbrains.intellij.build.MacDistributionCustomizer
+import org.jetbrains.intellij.build.SharedDistFile
 import org.jetbrains.intellij.build.WindowsDistributionCustomizer
-import org.jetbrains.intellij.build.impl.copyDirWithFileFilter
 import org.jetbrains.intellij.build.impl.qodana.QodanaProductProperties
-import org.jetbrains.intellij.build.io.copyFileToDir
 import org.jetbrains.intellij.build.knownMissingModuleDependencies
 import org.jetbrains.intellij.build.productLayout.CommunityModuleSets
 import org.jetbrains.intellij.build.productLayout.CommunityProductFragments
@@ -23,7 +21,7 @@ import org.jetbrains.intellij.build.windowsCustomizer
 import org.jetbrains.intellij.build.zipSourcesOfModules
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.function.Predicate
+import java.nio.file.StandardCopyOption
 
 class PyCharmCommunityProperties(private val communityHome: Path) : PyCharmPropertiesBase(enlargeWelcomeScreen = true) {
   override val customProductCode: String
@@ -93,25 +91,27 @@ class PyCharmCommunityProperties(private val communityHome: Path) : PyCharmPrope
     bundledPlugins(productLayout.bundledPluginModules)
   }
 
-  override fun copyAdditionalFiles(targetDir: Path, context: BuildContext) {
-    super.copyAdditionalFiles(targetDir, context)
-
-    zipSourcesOfModules(
-      modules = listOf("intellij.python.community", "intellij.python.psi"),
-      targetFile = targetDir.resolve("lib/src/pycharm-openapi-src.zip"),
-      includeLibraries = false,
-      context = context,
+  override fun sharedDistFiles(): List<SharedDistFile> {
+    val referenceCards = listOf("ReferenceCard.pdf", "ReferenceCardForMac.pdf").map { name ->
+      SharedDistFile(label = "@community//python:help/$name", relativePath = "help/$name") { target, context ->
+        Files.copy(context.paths.communityHomeDir.resolve("python/help/$name"), target, StandardCopyOption.REPLACE_EXISTING)
+      }
+    }
+    val licenses = listOf("LICENSE.txt", "NOTICE.txt").map { name ->
+      SharedDistFile(label = "@community//:$name", relativePath = "license/$name") { target, context ->
+        Files.copy(context.paths.communityHomeDir.resolve(name), target, StandardCopyOption.REPLACE_EXISTING)
+      }
+    }
+    return referenceCards + licenses + listOf(
+      SharedDistFile(label = "//python/build:pycharm_openapi_sources", relativePath = "lib/src/pycharm-openapi-src.zip") { target, context ->
+        zipSourcesOfModules(
+          modules = listOf("intellij.python.community", "intellij.python.psi"),
+          targetFile = target,
+          includeLibraries = false,
+          context = context,
+        )
+      },
     )
-
-    copyDirWithFileFilter(
-      fromDir = context.paths.projectHome.resolve("python/help"),
-      targetDir = targetDir.resolve("help"),
-      fileFilter = Predicate { it.toString().endsWith(".pdf") }
-    )
-
-    val licenseTargetDir = targetDir.resolve("license")
-    copyFileToDir(context.paths.communityHomeDir.resolve("LICENSE.txt"), licenseTargetDir)
-    copyFileToDir(context.paths.communityHomeDir.resolve("NOTICE.txt"), licenseTargetDir)
   }
 
   override fun getSystemSelector(appInfo: ApplicationInfoProperties, buildNumber: String): String {
