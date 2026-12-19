@@ -5,6 +5,7 @@ import com.intellij.compiler.CompilerConfiguration
 import com.intellij.configurationStore.StoreReloadManager
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.edtWriteAction
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.externalSystem.ExternalSystemManager
@@ -596,7 +597,9 @@ class ExternalSystemProjectTest {
       }
       StoreReloadManager.getInstance(project).reloadChangedStorageFiles()
       waitUntil("the imported SDK is still in the external storage") {
-        project.workspaceModel.currentSnapshot.entities(ImportedProjectSdkEntity::class.java).none()
+        readAction {
+          project.workspaceModel.currentSnapshot.entities(ImportedProjectSdkEntity::class.java).none()
+        }
       }
       project.stateStore.save()
     }
