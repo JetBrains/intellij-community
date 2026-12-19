@@ -50,7 +50,8 @@ public class MMappedFileStorageTest {
   static List<FileRegionAllocatorFactory> pageRegionAllocators() {
     return List.of(
       FileRegionAllocatorFactory.ZERO_FILLING,
-      FileRegionAllocatorFactory.SPARSE
+      FileRegionAllocatorFactory.WRITE_BEYOND_EOF,
+      FileRegionAllocatorFactory.NATIVE_JDK
     );
   }
 

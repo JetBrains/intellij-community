@@ -141,7 +141,8 @@ public final class FSRecords {
       getCacheDir(),
       errorHandler,
       MMappedFileStorageFactory.withDefaults()
-        .pageRegionAllocator(SKIP_FILE_REGION_ZEROING ? FileRegionAllocatorFactory.SPARSE : FileRegionAllocatorFactory.ZERO_FILLING),
+        .pageRegionAllocator(SKIP_FILE_REGION_ZEROING ? FileRegionAllocatorFactory.WRITE_BEYOND_EOF
+                                                      : FileRegionAllocatorFactory.ZERO_FILLING),
       /*fsyncOnOpen: */ !SKIP_FSYNC_ON_START
     );
     impl = _impl;

@@ -70,9 +70,19 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
 
   /// Defines the _default_ page region allocator for all storages
   static final FileRegionAllocatorFactory PAGE_REGION_ALLOCATOR_BY_DEFAULT =
-    getBooleanProperty("MMappedFileStorage.SPARSE_REGION_ALLOCATION_BY_DEFAULT", false) ?
-    FileRegionAllocatorFactory.SPARSE :
-    FileRegionAllocatorFactory.ZERO_FILLING;
+    switch (System.getProperty("MMappedFileStorage.DEFAULT_REGION_ALLOCATION", "ZERO_FILLING")) {
+      case "ZERO_FILLING" -> FileRegionAllocatorFactory.ZERO_FILLING;
+      case "WRITE_BEYOND_EOF" -> FileRegionAllocatorFactory.WRITE_BEYOND_EOF;
+      case "NATIVE_JDK" -> FileRegionAllocatorFactory.NATIVE_JDK;
+      default -> {
+        LOG.warn(
+          "`MMappedFileStorage.DEFAULT_REGION_ALLOCATION` is invalid: [" +
+          System.getProperty("MMappedFileStorage.DEFAULT_REGION_ALLOCATION", "ZERO_FILLING") +
+          "] -> fallback to ZERO_FILLING"
+        );
+        yield FileRegionAllocatorFactory.ZERO_FILLING;
+      }
+    };
 
   /**
    * On .close() check that storage file and parent folder do exist.
@@ -674,8 +684,12 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
     FileRegionAllocatorFactory ZERO_FILLING = new ZeroFillingRegionAllocatorFactory();
 
     /// Fast, but risky: writes a single byte at the end of the new region, so the file could stay sparse, see
-    /// [SparseRegionAllocatorFactory]
-    FileRegionAllocatorFactory SPARSE = new SparseRegionAllocatorFactory();
+    /// [WriteBeyondEOFRegionAllocatorFactory]
+    FileRegionAllocatorFactory WRITE_BEYOND_EOF = new WriteBeyondEOFRegionAllocatorFactory();
+
+    /// Fast, but risky: lets [FileChannel#map] expand the file natively, so the file could stay sparse, see
+    /// [NativeJDKExpansionRegionAllocatorFactory]
+    FileRegionAllocatorFactory NATIVE_JDK = new NativeJDKExpansionRegionAllocatorFactory();
 
     /// Writes zeros into the whole new region, so the FS allocates all its blocks right away.
     /// Uses [RegionAllocationAtomicityLock] to finish the allocation after a crash in the middle of it
@@ -740,15 +754,23 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
       }
     }
 
-    /// Writes a single byte at the end of the new region: expect the FS expands the file up to it.
-    /// This is much faster than [ZeroFillingRegionAllocatorFactory], but the FS can leave the new region unallocated (sparse).
+    /// Writes a single byte at the end of the new region: expect the FS expands (and fill with zeroes) the file up to it.
+    /// Usually it is quite faster than [ZeroFillingRegionAllocatorFactory], but the FS can leave the new region unallocated (sparse).
     /// If a lack of disk space shows up later => an attempt by OS to flush the mmapped page would trigger a SIGBUS -- see the comments
     /// in [ZeroFillingRegionAllocatorFactory#ensureRegionAllocated(RegionAllocationAtomicityLock, FileChannel, long, int)].
     ///
-    /// **BEWARE:** it is assumed that an OS expands the file 'atomically' -- it is either expanded, or not, but never in-between => which is why
-    /// this allocator doesn't use [RegionAllocationAtomicityLock]. If this assumption turns out to be false,
-    /// [RegionAllocationAtomicityLock] may be needed.
-    final class SparseRegionAllocatorFactory implements FileRegionAllocatorFactory {
+    /// Likely behavior on different OSes:
+    /// - Linux: most modern FSes make the region 'sparse' -- i.e. file expansion costs ~nothing (some constant overhead), but disk
+    ///   space is NOT reserved => SIGBUS risk in case of out-of-disk-space in the future;
+    /// - Win/NTFS: likely lazily (asynchronously) fills the region with zeroes, but the disk space is reserved -- so SIGBUS is not
+    ///   an issue, but lazy zeroing could induce some cost later on;
+    /// - macOS/APFS: according to APFS docs, the region remains 'sparse', i.e. costs ~nothing (probably, the last block is still
+    ///   allocated and zeroed?), but disk space is NOT reserved => same SIGBUS risk in case of out-of-disk-space;
+    ///
+    /// **BEWARE:** it is assumed that an OS expands the file 'atomically' -- it is either expanded, or not, but never in-between
+    /// => which is why this allocator doesn't use [RegionAllocationAtomicityLock]. If this assumption turns out to be false,
+    ///  [RegionAllocationAtomicityLock] may be needed.
+    final class WriteBeyondEOFRegionAllocatorFactory implements FileRegionAllocatorFactory {
 
       @Override
       public @NotNull FileRegionAllocator open(@NotNull Path storagePath) throws IOException {
@@ -768,9 +790,54 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
 
       @Override
       public String toString() {
-        return "SPARSE";
+        return "WRITE_BEYOND_EOF";
       }
     }
+
+    /// Does nothing on its own: relies on [FileChannel#map] implementation to expand the file if the region is beyond EOF.
+    ///
+    /// This is an implementation detail: [FileChannel#map] contract doesn't promise file expansion -- quite the opposite,
+    /// it warns about writing beyond current EOF being an 'undefined behavior' -- but the actual JDK's implementation does
+    /// expand the file natively: with `ftruncate` on Unix, and with `SetFileInformationByHandle` on Windows. In both cases
+    /// it seems to be ~the fastest way available to expand the file with 'sparse' region.
+    ///
+    /// **BEWARE:**
+    /// - the new region stays unallocated (sparse) on Linux and macOS/APFS, with the same SIGBUS risk as
+    ///   [WriteBeyondEOFRegionAllocatorFactory];
+    /// - on Win/NTFS a new region is allocated on disk, so no SIGBUS risk on out-of-disk-space, but zeroing is executed lazily/async,
+    ///   so its overhead could still be noticeable later on;
+    /// - the file expansion is a JDK [FileChannel] implementation detail, not its contract: another [FileChannel] implementation
+    ///   (e.g. a future JBR's) could skip expanding the file -- then the mapping beyond EOF becomes an 'undefined behavior';
+    /// - implementation assumes the file expansion is atomic, the same as [WriteBeyondEOFRegionAllocatorFactory] does, so it
+    ///   doesn't use [RegionAllocationAtomicityLock]
+    final class NativeJDKExpansionRegionAllocatorFactory implements FileRegionAllocatorFactory {
+      @Override
+      public @NotNull FileRegionAllocator open(@NotNull Path storagePath) throws IOException {
+        FileChannel channel = FileChannel.open(storagePath, READ, WRITE, CREATE);
+        return new FileChannelRegionAllocator(channel) {
+          @Override
+          protected void ensureRegionAllocated(long offsetInFile,
+                                               int pageSize) {
+            //do nothing: rely on channel.map(READ_WRITE, ...) to expand the file itself
+          }
+        };
+      }
+
+      @Override
+      public String toString() {
+        return "NATIVE_JDK";
+      }
+    }
+
+
+    // There is also an option to expand file with RandomAccessFile.setLength(): it has almost the same native
+    // implementation as we assume for NativeJDKExpansionRegionAllocatorFactory (ftruncate/SetEndOfFile), but
+    // with slightly safer guarantees: .setLength() at least formally promises to expand the file length, while
+    // FileChannel.map() doesn't promise anything like that -- and we know that it does that only from JDK sources
+    // and experiments.
+    // But RandomAccessFile.setLength() has problem: our JBR re-implements java.io via java.nio (to support Eel),
+    // and in that re-implementation .setLength() is re-implemented with plain write(zeroes), same as in
+    // ZeroFillingRegionAllocatorFactory -- so, in JBR this is not better than ZeroFillingRegionAllocatorFactory.
   }
 
   /**
