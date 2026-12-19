@@ -3646,6 +3646,12 @@ abstract class HighLevelQuickFixTestGenerated {
         }
 
         @Test
+        @TestMetadata("replaceReceiverBacktickedClassName.kt")
+        fun testReplaceReceiverBacktickedClassName() {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverBacktickedClassName.kt")
+        }
+
+        @Test
         @TestMetadata("replaceReceiverBlockMemberWithCompanionObject.kt")
         fun testReplaceReceiverBlockMemberWithCompanionObject() {
             runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverBlockMemberWithCompanionObject.kt")
@@ -3685,6 +3691,18 @@ abstract class HighLevelQuickFixTestGenerated {
         @TestMetadata("replaceReceiverEndOfLineCommentInParenthesizedReceiver.kt")
         fun testReplaceReceiverEndOfLineCommentInParenthesizedReceiver() {
             runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverEndOfLineCommentInParenthesizedReceiver.kt")
+        }
+
+        @Test
+        @TestMetadata("replaceReceiverEnumEntry.kt")
+        fun testReplaceReceiverEnumEntry() {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverEnumEntry.kt")
+        }
+
+        @Test
+        @TestMetadata("replaceReceiverFunctionalTypeProperty.kt")
+        fun testReplaceReceiverFunctionalTypeProperty() {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverFunctionalTypeProperty.kt")
         }
 
         @Test
@@ -3757,6 +3775,12 @@ abstract class HighLevelQuickFixTestGenerated {
         @TestMetadata("replaceReceiverSuperclassCompanionBlockMemberOutside.kt")
         fun testReplaceReceiverSuperclassCompanionBlockMemberOutside() {
             runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverSuperclassCompanionBlockMemberOutside.kt")
+        }
+
+        @Test
+        @TestMetadata("replaceReceiverThisQualifiedReceiver.kt")
+        fun testReplaceReceiverThisQualifiedReceiver() {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverThisQualifiedReceiver.kt")
         }
 
         @Test

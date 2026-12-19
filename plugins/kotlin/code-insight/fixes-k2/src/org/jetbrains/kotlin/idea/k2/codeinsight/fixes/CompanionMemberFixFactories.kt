@@ -15,8 +15,10 @@ import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.psi.util.startOffset
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.components.ShortenStrategy
+import org.jetbrains.kotlin.analysis.api.components.resolveToSymbols
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
 import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
+import org.jetbrains.kotlin.analysis.api.resolution.KaImplicitInvokeCall
 import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulCall
 import org.jetbrains.kotlin.analysis.api.resolution.simple
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
@@ -47,13 +49,17 @@ import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveOperationD
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveSourceDescriptor
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveTargetDescriptor
 import org.jetbrains.kotlin.idea.k2.refactoring.move.processor.K2MoveDeclarationsRefactoringProcessor
+import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.idea.util.CommentSaver
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.render
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtCallableReferenceExpression
 import org.jetbrains.kotlin.psi.KtClass
+import org.jetbrains.kotlin.psi.KtClassOrObject
+import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
@@ -119,9 +125,9 @@ internal object CompanionMemberFixFactories {
 
         for ((classSymbol, classTargets) in targetsByClass) {
             val classId = classSymbol.classId ?: continue
-            val fqClassName = classId.asSingleFqName().asString()
+            val fqClassName = classId.asSingleFqName().render()
             if (resolvesTo(qualified, "$fqClassName.$selectorText", classTargets)) {
-                return listOf(ReplaceInstanceReceiverWithClassNameFix(qualified, fqClassName))
+                return listOf(ReplaceInstanceReceiverWithClassNameFix(qualified, fqClassName, classId.shortClassName.asString()))
             }
         }
         return emptyList()
@@ -192,8 +198,18 @@ internal object CompanionMemberFixFactories {
         return result
     }
 
-    private fun isReceiverPure(qualified: KtQualifiedExpression): Boolean =
-        qualified.receiverExpression.safeDeparenthesize().let { it is KtThisExpression || it.isPure() }
+    private fun isReceiverPure(qualified: KtQualifiedExpression): Boolean = qualified.receiverExpression.isPureReceiver()
+
+    /**
+     * Returns whether the receiver has no side effects, so the fix can drop it.
+     * In addition to [isPure], `this`, a class, an object and an enum entry are pure, also as a qualifier, as in `this.p` and `Color.RED`.
+     */
+    private fun KtExpression.isPureReceiver(): Boolean = when (val expression = safeDeparenthesize()) {
+        is KtThisExpression -> true
+        is KtDotQualifiedExpression -> expression.receiverExpression.isPureReceiver() && expression.selectorExpression?.isPureReceiver() == true
+        is KtSimpleNameExpression -> expression.isPure() || expression.mainReference.resolve() is KtClassOrObject
+        else -> expression.isPure()
+    }
 
     private fun resolvesTo(
         qualified: KtQualifiedExpression,
@@ -203,7 +219,15 @@ internal object CompanionMemberFixFactories {
         val fragment = KtPsiFactory.contextual(qualified).createExpressionCodeFragment(expressionText, context = qualified)
         val content = fragment.getContentElement() as? KtResolvableCall ?: return false
         return analyze(content) {
-            content.resolveSuccessfulCall()?.simple?.symbol?.psi in targets
+            val call = content.resolveSuccessfulCall()?.simple ?: return@analyze false
+            if (call is KaImplicitInvokeCall) {
+                // A call of a property of a functional type, as in `Handlers.handler()`, calls `invoke` of the property value
+                val callee = (content as? KtQualifiedExpression)?.selectorExpression ?: content
+                val calleeName = (callee as? KtCallExpression)?.calleeExpression as? KtSimpleNameExpression ?: return@analyze false
+                calleeName.mainReference.resolveToSymbols().any { it.psi in targets }
+            } else {
+                call.symbol.psi in targets
+            }
         }
     }
 }
@@ -283,6 +307,7 @@ private class MoveToCompanionBlockFix(
 class ReplaceInstanceReceiverWithClassNameFix(
     element: KtQualifiedExpression,
     private val fqClassName: String,
+    private val className: String,
 ) : KotlinPsiUpdateModCommandAction.ElementBased<KtQualifiedExpression, String>(element, fqClassName) {
 
     override fun invoke(
@@ -315,7 +340,7 @@ class ReplaceInstanceReceiverWithClassNameFix(
 
     override fun getActionPresentation(context: ActionContext, element: KtQualifiedExpression): Presentation =
         Presentation.of(
-            KotlinBundle.message("fix.companion.member.replace.receiver.text", fqClassName.substringAfterLast('.'))
+            KotlinBundle.message("fix.companion.member.replace.receiver.text", className)
         )
 
     override fun getFamilyName(): @IntentionFamilyName String =
