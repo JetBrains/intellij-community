@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-use std::fs::{self, File};
-use std::io::Read as _;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use appinfo::ApplicationInfo;
@@ -11,8 +10,8 @@ use super::{
     ConfigNsiParams, WindowsArch, amend_version_number, check_build_number, check_nsis_zip, escape_nsis_oname, format_uninstaller_copy_cmd,
     format_uninstaller_sign_cmd, generate_nsis_file_lists, render_config_nsi, stage_placeholder_installer_list,
 };
+use crate::nsis_reader::NsisCompression;
 use crate::nsis_reader::tests::write_synthetic_nsis_exe;
-use crate::nsis_reader::{NsisArchive, NsisCompression};
 use crate::nsis_repack::encode_placeholder;
 use crate::test_support::runfile;
 use crate::zip_archive::{ZipArchiveOptions, write_zip_archive};
@@ -250,9 +249,12 @@ fn check_nsis_zip_detects_matches_and_differences() {
 #[cfg(unix)]
 #[test]
 fn build_nsis_installer_invokes_fake_makensis_and_signs_outputs() {
+    use std::fs::File;
+    use std::io::Read as _;
     use std::os::unix::fs::PermissionsExt as _;
 
     use super::{NsisOptions, NsisSigning, build_nsis_installer_with_self_exe};
+    use crate::nsis_reader::NsisArchive;
 
     let temp = testkit::TempDir::new();
     let export = temp.path().join("export");
