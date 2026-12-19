@@ -166,6 +166,31 @@ public class JUnitModulePathTest {
                                 "org.opentest4j", moduleOptions.getParametersList().getParametersString());
   }
 
+  @Test
+  public void testPatternOpensPackagesOfSelectedClasses() throws Exception {
+    Module module = myFixture.createEmptyModule();
+    setupConfiguration(new JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-api", "5.3.0"), "modulePath/prod1", module);
+    JUnitConfiguration configuration = createPatternConfiguration(module, "p.MyTest", "p.MyTest,foo");
+    JavaParameters params4Tests = configuration.getTestObject().createJavaParameters4Tests();
+    ParamsGroup moduleOptions = JavaTestFrameworkRunnableState.getJigsawOptions(params4Tests);
+    assertNotNull(moduleOptions);
+    assertEquals("--patch-module m1=" + CompilerModuleExtension.getInstance(module).getCompilerOutputPathForTests().getPath() +
+                 " --add-reads m1=ALL-UNNAMED" +
+                 " --add-opens m1/p=ALL-UNNAMED" +
+                 " --add-modules m1", moduleOptions.getParametersList().getParametersString());
+  }
+
+  @Test
+  public void testRegexPatternOpensAllPackages() throws Exception {
+    Module module = myFixture.createEmptyModule();
+    setupConfiguration(new JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-api", "5.3.0"), "modulePath/prod1", module);
+    JUnitConfiguration configuration = createPatternConfiguration(module, "p.MyTest", ".*Test");
+    JavaParameters params4Tests = configuration.getTestObject().createJavaParameters4Tests();
+    ParamsGroup moduleOptions = JavaTestFrameworkRunnableState.getJigsawOptions(params4Tests);
+    assertNotNull(moduleOptions);
+    assertThat(moduleOptions.getParametersList().getList()).contains("m1/p=ALL-UNNAMED", "m1/q=ALL-UNNAMED");
+  }
+
   private static void checkLibrariesOnPathList(Module module, PathsList classPath) {
     Arrays.stream(
       OrderEnumerator.orderEntries(module).withoutModuleSourceEntries()
@@ -284,6 +309,14 @@ public class JUnitModulePathTest {
     assertNotNull(ReadAction.computeBlocking(() -> TestFrameworks.detectFramework(aClass)));
 
     return myFixture.createConfiguration(aClass);
+  }
+
+  private JUnitConfiguration createPatternConfiguration(Module module, String... patterns) {
+    JUnitConfiguration configuration = new JUnitConfiguration("", myFixture.getProject());
+    configuration.getPersistentData().TEST_OBJECT = JUnitConfiguration.TEST_PATTERN;
+    configuration.getPersistentData().setPatterns(ContainerUtil.newLinkedHashSet(patterns));
+    configuration.setModule(module);
+    return configuration;
   }
 
   private void setupModule(String sources, Module module) {

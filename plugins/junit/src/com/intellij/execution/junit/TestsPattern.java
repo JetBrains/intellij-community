@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.execution.junit;
 
 import com.intellij.execution.CantRunException;
@@ -28,12 +28,14 @@ import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiNamedElement;
 import com.intellij.psi.PsiPackage;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.psi.util.PsiUtil;
 import com.intellij.refactoring.listeners.RefactoringElementListener;
 import com.intellij.refactoring.listeners.RefactoringElementListenerComposite;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 public class TestsPattern extends TestPackage {
@@ -75,17 +77,17 @@ public class TestsPattern extends TestPackage {
     JUnitConfiguration.Data data = getConfiguration().getPersistentData();
     Project project = getConfiguration().getProject();
     for (String className : data.getPatterns()) {
-      final PsiClass psiClass = ReadAction.compute(() -> getTestClass(project, className));
+      final PsiClass psiClass = ReadAction.computeBlocking(() -> getTestClass(project, className));
       if (psiClass != null) {
-        if (ReadAction.compute(() -> JUnitUtil.isTestClass(psiClass))) {
+        if (ReadAction.computeBlocking(() -> JUnitUtil.isTestClass(psiClass))) {
           classes.add(findLocation(className, psiClass, PsiLocation.fromPsiElement(psiClass)));
         }
       }
       else if (junit5 && className.contains("$")) { //OuterClass$InnerInSuper
         String topLevelClassName = StringUtil.getPackageName(className, '$');
         String nestedClassName = StringUtil.getShortName(className, '$');
-        PsiClass cl = ReadAction.compute(() -> getTestClass(project, topLevelClassName));
-        if (cl != null && ReadAction.compute(() -> JUnitUtil.isJUnit5TestClass(cl, false))) {
+        PsiClass cl = ReadAction.computeBlocking(() -> getTestClass(project, topLevelClassName));
+        if (cl != null && ReadAction.computeBlocking(() -> JUnitUtil.isJUnit5TestClass(cl, false))) {
           PsiClass innerClassByName =
             cl.findInnerClassByName(nestedClassName.contains(",") ? StringUtil.getPackageName(nestedClassName, ',') : nestedClassName, true);
           if (innerClassByName != null) {
@@ -125,6 +127,23 @@ public class TestsPattern extends TestPackage {
     SourceScope sourceScope = getSourceScope();
     GlobalSearchScope searchScope = sourceScope != null ? sourceScope.getGlobalSearchScope() : GlobalSearchScope.allScope(project);
     return JavaExecutionUtil.findMainClass(project, className.contains(",") ? StringUtil.getPackageName(className, ',') : className, searchScope);
+  }
+
+  @Override
+  protected void collectPackagesToOpen(List<String> options) {
+    var project = getConfiguration().getProject();
+    var packages = new LinkedHashSet<String>();
+    for (String pattern : getConfiguration().getPersistentData().getPatterns()) {
+      var psiClass = getTestClass(project, pattern);
+      var packageName = psiClass != null ? PsiUtil.getPackageName(psiClass) : null;
+      if (packageName == null) {
+        // a regular expression can match a class of each package
+        super.collectPackagesToOpen(options);
+        return;
+      }
+      packages.add(packageName);
+    }
+    options.addAll(packages);
   }
 
   @Override
