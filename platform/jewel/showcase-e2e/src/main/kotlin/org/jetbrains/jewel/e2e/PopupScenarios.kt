@@ -46,12 +46,14 @@ public object ShowcaseE2eTags {
     public const val SCROLLBARS_CONTAINER_LAZY_ROW: String = "showcase.scrollbars.container.lazyRow"
     public const val SCROLLBARS_CONTAINER_GRID_DEFAULT: String = "showcase.scrollbars.container.gridDefault"
     public const val SCROLLBARS_CONTAINER_GRID_SPAN_AWARE: String = "showcase.scrollbars.container.gridSpanAware"
+    public const val SCROLLBARS_CONTAINER_2D: String = "showcase.scrollbars.container.twoDimensional"
 
     public const val SCROLLBARS_MODIFIER_LAZY_COLUMN: String = "showcase.scrollbars.modifier.lazyColumn"
     public const val SCROLLBARS_MODIFIER_COLUMN: String = "showcase.scrollbars.modifier.column"
     public const val SCROLLBARS_MODIFIER_ALIGNED_COLUMN: String = "showcase.scrollbars.modifier.alignedColumn"
     public const val SCROLLBARS_MODIFIER_ROW: String = "showcase.scrollbars.modifier.row"
     public const val SCROLLBARS_MODIFIER_LAZY_ROW: String = "showcase.scrollbars.modifier.lazyRow"
+    public const val SCROLLBARS_MODIFIER_2D: String = "showcase.scrollbars.modifier.twoDimensional"
 
     public const val SCROLLBARS_LAZY_COLUMN_FIRST_ITEM: String = "showcase.scrollbars.lazyColumn.firstItem"
     public const val SCROLLBARS_LAZY_COLUMN_FOURTH_ITEM: String = "showcase.scrollbars.lazyColumn.fourthItem"

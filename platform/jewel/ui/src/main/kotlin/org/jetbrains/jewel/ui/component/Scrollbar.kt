@@ -9,6 +9,7 @@ import androidx.compose.foundation.ScrollIndicatorState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.Scrollable2DState
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -18,6 +19,7 @@ import androidx.compose.foundation.gestures.awaitVerticalDragOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.gestures.scrollable2D
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.DragInteraction
@@ -255,7 +257,7 @@ public fun HorizontalScrollbar(
 }
 
 @Composable
-private fun BaseScrollbar(
+internal fun BaseScrollbar(
     scrollState: ScrollableState,
     reverseLayout: Boolean,
     enabled: Boolean,
@@ -265,6 +267,9 @@ private fun BaseScrollbar(
     keepVisible: Boolean,
     modifier: Modifier = Modifier,
     userAdapter: ScrollbarAdapter? = null,
+    // When not null, the mouse wheel and the trackpad over the scrollbar scroll this state on the two axes, instead of
+    // [scrollState] on the axis of the scrollbar.
+    twoAxisScrollState: Scrollable2DState? = null,
 ) {
     val isHovered by interactionSource.collectIsHoveredAsState()
 
@@ -416,11 +421,17 @@ private fun BaseScrollbar(
                 modifier
                     .semantics { hideFromAccessibility() }
                     .thenIf(showScrollbar && canScroll && isExpanded) { background(trackBackground) }
-                    .scrollable(
-                        state = scrollState,
-                        orientation = orientation,
-                        enabled = enabled,
-                        reverseDirection = isTrackScrollReversed,
+                    .then(
+                        if (twoAxisScrollState != null) {
+                            Modifier.scrollable2D(twoAxisScrollState, enabled = enabled)
+                        } else {
+                            Modifier.scrollable(
+                                state = scrollState,
+                                orientation = orientation,
+                                enabled = enabled,
+                                reverseDirection = isTrackScrollReversed,
+                            )
+                        }
                     )
                     .padding(trackPadding)
                     .hoverable(interactionSource = interactionSource)
