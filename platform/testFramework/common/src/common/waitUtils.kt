@@ -10,14 +10,16 @@ import org.jetbrains.annotations.TestOnly
 import java.util.concurrent.locks.LockSupport
 import kotlin.time.Duration
 
-private const val DELAY_INTERVAL: Long = 50
+private val POLL_INTERVALS_MS: LongArray = longArrayOf(1, 2, 5, 10, 25, 50)
 
 @TestOnly
 suspend fun waitUntil(message: String? = null, timeout: Duration = DEFAULT_TEST_TIMEOUT, condition: suspend CoroutineScope.() -> Boolean) {
   try {
     withTimeout(timeout) {
+      var attempt = 0
       while (!condition()) {
-        delay(DELAY_INTERVAL)
+        delay(POLL_INTERVALS_MS[attempt])
+        if (attempt < POLL_INTERVALS_MS.lastIndex) attempt++
       }
     }
   }
@@ -36,8 +38,10 @@ suspend fun waitUntil(message: String? = null, timeout: Duration = DEFAULT_TEST_
 suspend fun waitUntil(message: suspend () -> String, timeout: Duration = DEFAULT_TEST_TIMEOUT, condition: suspend CoroutineScope.() -> Boolean) {
   try {
     withTimeout(timeout) {
+      var attempt = 0
       while (!condition()) {
-        delay(DELAY_INTERVAL)
+        delay(POLL_INTERVALS_MS[attempt])
+        if (attempt < POLL_INTERVALS_MS.lastIndex) attempt++
       }
     }
   }
@@ -53,6 +57,7 @@ suspend fun waitUntilAssertSucceeds(message: String? = null, timeout: Duration =
 
   try {
     withTimeout(timeout) {
+      var attempt = 0
       while (true) {
         try {
           block()
@@ -61,7 +66,8 @@ suspend fun waitUntilAssertSucceeds(message: String? = null, timeout: Duration =
         catch (e: AssertionError) {
           storedFailure = e
         }
-        delay(DELAY_INTERVAL)
+        delay(POLL_INTERVALS_MS[attempt])
+        if (attempt < POLL_INTERVALS_MS.lastIndex) attempt++
       }
     }
   }
@@ -81,6 +87,7 @@ suspend fun waitUntilAssertSucceeds(message: String? = null, timeout: Duration =
 fun <T> waitUntilAssertSucceedsBlocking(timeout: Duration = DEFAULT_TEST_TIMEOUT, block: () -> T): T {
   val deadline = System.currentTimeMillis() + timeout.inWholeMilliseconds
   var storedFailure: AssertionError
+  var attempt = 0
   do {
     try {
       return block()
@@ -88,7 +95,8 @@ fun <T> waitUntilAssertSucceedsBlocking(timeout: Duration = DEFAULT_TEST_TIMEOUT
     catch (e: AssertionError) {
       storedFailure = e
     }
-    LockSupport.parkNanos(DELAY_INTERVAL * 1_000_000)
+    LockSupport.parkNanos(POLL_INTERVALS_MS[attempt] * 1_000_000)
+    if (attempt < POLL_INTERVALS_MS.lastIndex) attempt++
   } while (System.currentTimeMillis() < deadline)
   throw AssertionError(storedFailure)
 }
