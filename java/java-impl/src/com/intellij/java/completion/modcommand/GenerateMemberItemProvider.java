@@ -118,20 +118,46 @@ final class GenerateMemberItemProvider extends JavaModCompletionItemProvider {
         PsiMethod existingMethod = parent.findMethodBySignature(prototype, false);
         if ((existingMethod == null || existingMethod instanceof SyntheticElement) &&
             addedSignatures.add(prototype.getSignature(PsiSubstitutor.EMPTY))) {
-          sink.accept(createGenerateMethodElement(prototype, PsiSubstitutor.EMPTY, 
-                                                  () -> prototype.getIcon(Iconable.ICON_FLAG_VISIBILITY), 
-                                                  "",
-                                                  (completionStart, updater) -> {
-                                                    removeLookupString(completionStart, updater);
-
-                                                    insertGenerationInfos(completionStart, updater,
-                                                                          Collections.singletonList(new PsiGenerationInfo<>(prototype)));
-                                                  }, false, parent));
+          sink.accept(createGenerateMethodElement(prototype, PsiSubstitutor.EMPTY,
+                                                  () -> prototype.getIcon(Iconable.ICON_FLAG_VISIBILITY),
+                                                  "", insertPrototype(() -> prototype), false, parent));
 
           if (count++ > 100) return;
         }
       }
     }
+  }
+
+  /** Deletes the lookup string and inserts the prototype. */
+  private static CommonCompletionItem.UpdateHandler insertPrototype(Supplier<PsiMethod> prototype) {
+    return (completionStart, updater) -> {
+      removeLookupString(completionStart, updater);
+
+      insertGenerationInfos(completionStart, updater, Collections.singletonList(new PsiGenerationInfo<>(prototype.get())));
+    };
+  }
+
+  private static String signature(String visibility,
+                                  @Nullable PsiType returnType,
+                                  String methodName,
+                                  boolean generateDefaultMethod,
+                                  PsiClass targetClass) {
+    String modifiers = (visibility.equals(PsiModifier.PACKAGE_LOCAL) || visibility.equals(PsiModifier.PUBLIC) && targetClass.isInterface()
+                        ? ""
+                        : visibility + " ");
+    if (generateDefaultMethod) {
+      modifiers = "default " + modifiers;
+    }
+    return modifiers + (returnType == null ? "" : returnType.getPresentableText() + " ") + methodName;
+  }
+
+  /** An item with the lookup strings of the item of a method with the given signature. */
+  private static CommonCompletionItem lookupStrings(String signature, String methodName) {
+    String overrideSignature = " @Override " + signature; // leading space to make it a middle match, under all annotation suggestions
+    return new CommonCompletionItem(signature)
+      .addLookupString(methodName)
+      .addLookupString(signature)
+      .addLookupString(overrideSignature);
   }
 
   private static boolean isConstant(PsiField field) {
@@ -213,39 +239,43 @@ final class GenerateMemberItemProvider extends JavaModCompletionItemProvider {
                                                                   CommonCompletionItem.UpdateHandler insertHandler,
                                                                   boolean generateDefaultMethod,
                                                                   PsiClass targetClass) {
-    String methodName = prototype.getName();
-
     String visibility = VisibilityUtil.getVisibilityModifier(prototype.getModifierList());
-    String modifiers = (visibility.equals(PsiModifier.PACKAGE_LOCAL) || visibility.equals(PsiModifier.PUBLIC) && targetClass.isInterface()
-                        ? ""
-                        : visibility + " ");
-    if (generateDefaultMethod) {
-      modifiers = "default " + modifiers;
-    }
-
     PsiType type = substitutor.substitute(prototype.getReturnType());
-    String signature = modifiers + (type == null ? "" : type.getPresentableText() + " ") + methodName;
+    String signature = signature(visibility, type, prototype.getName(), generateDefaultMethod, targetClass);
+    return createGenerateMethodElement(prototype, signature, parameters(prototype, substitutor), prototype.isDeprecated(), icon, typeText,
+                                       insertHandler);
+  }
 
-    String parameters = "(" + StringUtil.join(prototype.getParameterList().getParameters(),
-                                              p -> getShortParameterName(substitutor, p) + " " + p.getName(),
-                                              ", ") + ")";
-
-    String overrideSignature = " @Override " + signature; // leading space to make it a middle match, under all annotation suggestions
+  /**
+   * @param method     the context object of the item: the method that the item generates, or its draft
+   * @param signature  the modifiers, the return type and the name of the generated method
+   * @param parameters the parameter list of the generated method, as the item shows it
+   */
+  private static CommonCompletionItem createGenerateMethodElement(PsiMethod method,
+                                                                  String signature,
+                                                                  String parameters,
+                                                                  boolean deprecated,
+                                                                  @UnknownNullability Supplier<Icon> icon,
+                                                                  @Nullable @NlsSafe String typeText,
+                                                                  CommonCompletionItem.UpdateHandler insertHandler) {
     String tailText = " {...}";
     MarkupText text = MarkupText.plainText(signature + parameters)
-      .highlightAll(prototype.isDeprecated() ? MarkupText.Kind.STRIKEOUT : MarkupText.Kind.NORMAL)
+      .highlightAll(deprecated ? MarkupText.Kind.STRIKEOUT : MarkupText.Kind.NORMAL)
       .concat(tailText, MarkupText.Kind.GRAYED);
     ModCompletionItemPresentation presentation = new ModCompletionItemPresentation(text)
       .withMainIcon(icon)
       .withDetailText(MarkupText.plainText(typeText == null ? "" : typeText));
-    return new CommonCompletionItem(signature)
-      .withObject(prototype)
-      .addLookupString(methodName)
-      .addLookupString(signature)
-      .addLookupString(overrideSignature)
+    return lookupStrings(signature, method.getName())
+      .withObject(method)
       .withPresentation(presentation)
       .withPriority(-1)
       .withAdditionalUpdater(insertHandler);
+  }
+
+  private static String parameters(PsiMethod method, PsiSubstitutor substitutor) {
+    return "(" + StringUtil.join(method.getParameterList().getParameters(),
+                                 p -> getShortParameterName(substitutor, p) + " " + p.getName(),
+                                 ", ") + ")";
   }
 
   private static String getShortParameterName(PsiSubstitutor substitutor, PsiParameter p) {
