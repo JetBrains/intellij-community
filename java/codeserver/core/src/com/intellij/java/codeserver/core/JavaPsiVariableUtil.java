@@ -77,7 +77,7 @@ public final class JavaPsiVariableUtil {
           parent instanceof PsiDeconstructionPattern) {
         continue;
       }
-      if (parent instanceof PsiPrefixExpression && ((PsiPrefixExpression)parent).getOperationTokenType().equals(JavaTokenType.EXCL)) {
+      if (parent instanceof PsiPrefixExpression prefixExpression && prefixExpression.getOperationTokenType().equals(JavaTokenType.EXCL)) {
         hint = hint.invert();
         continue;
       }
@@ -131,8 +131,8 @@ public final class JavaPsiVariableUtil {
     PsiVariable oldVariable = null;
     PsiElement declarationScope = null;
     if (variable instanceof PsiLocalVariable || variable instanceof PsiPatternVariable ||
-        variable instanceof PsiParameter &&
-        ((declarationScope = ((PsiParameter)variable).getDeclarationScope()) instanceof PsiCatchSection ||
+        variable instanceof PsiParameter parameter &&
+        ((declarationScope = parameter.getDeclarationScope()) instanceof PsiCatchSection ||
          declarationScope instanceof PsiForeachStatement ||
          declarationScope instanceof PsiLambdaExpression)) {
       PsiElement scope =
@@ -156,8 +156,8 @@ public final class JavaPsiVariableUtil {
       else if (declarationScope instanceof PsiLambdaExpression) {
         oldVariable = findSameNameSibling(variable);
       }
-      else if (variable instanceof PsiPatternVariable) {
-        oldVariable = findSamePatternVariableInBranches((PsiPatternVariable)variable);
+      else if (variable instanceof PsiPatternVariable patternVariable) {
+        oldVariable = findSamePatternVariableInBranches(patternVariable);
       }
     }
     else if (variable instanceof PsiField field) {
