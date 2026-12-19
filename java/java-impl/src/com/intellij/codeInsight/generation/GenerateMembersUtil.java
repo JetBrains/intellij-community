@@ -909,7 +909,7 @@ public final class GenerateMembersUtil {
     String template = (chosenTemplate == null ? templatesManager.getDefaultTemplate() : chosenTemplate).getTemplate();
     Function<String, String> calculateTemplateText =
       currentTemplate ->
-        GenerationUtil.velocityGenerateCode(psiClass, Collections.singletonList(field), new HashMap<>(), currentTemplate, 0, false);
+        GenerationUtil.velocityGenerateAccessorCode(psiClass, field, currentTemplate);
     String methodText;
     try {
       methodText = calculateTemplateText.fun(template);

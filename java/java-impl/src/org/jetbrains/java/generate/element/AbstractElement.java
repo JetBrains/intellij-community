@@ -15,6 +15,8 @@
  */
 package org.jetbrains.java.generate.element;
 
+import org.jetbrains.annotations.NotNull;
+
 /**
  * Base class to extends for Elements.
  * <p/>
@@ -57,6 +59,40 @@ public abstract class AbstractElement implements Element {
     protected boolean isModifierFinal;
     private boolean isNotNull;
     private boolean isNestedArray;
+    private volatile Runnable resolvedInfoLoader;
+    private boolean resolvedInfoLoading;
+
+    /**
+     * Sets the code that computes the properties that need the resolve of the type: collection, list, set, map, object, string,
+     * numeric, date and calendar. The element runs it before the first read or write of one of them.
+     * Most templates read none of them, and the resolve of each type of a big class takes time.
+     * <p>
+     * The loader reads the PSI at the first read of such a property. Only {@link ElementFactory} sets it,
+     * and it runs the loader before it returns an element that can live longer than one read of the PSI.
+     */
+    void setResolvedInfoLoader(@NotNull Runnable loader) {
+        resolvedInfoLoader = loader;
+    }
+
+    /**
+     * Runs the loader, if it did not run to its end before. A setter of a lazy property calls this first,
+     * so a value that a template sets is not replaced later. The loader calls these setters itself.
+     */
+    final void loadResolvedInfo() {
+        if (resolvedInfoLoader == null) return;
+        synchronized (this) {
+            Runnable loader = resolvedInfoLoader;
+            if (loader == null || resolvedInfoLoading) return;
+            resolvedInfoLoading = true;
+            try {
+                loader.run();
+                resolvedInfoLoader = null;
+            }
+            finally {
+                resolvedInfoLoading = false;
+            }
+        }
+    }
 
   @Override
   public String getName() {
@@ -79,11 +115,13 @@ public abstract class AbstractElement implements Element {
 
     @Override
     public boolean isCollection() {
+        loadResolvedInfo();
         return isCollection;
     }
 
     @Override
     public boolean isMap() {
+        loadResolvedInfo();
         return isMap;
     }
 
@@ -94,6 +132,7 @@ public abstract class AbstractElement implements Element {
 
     @Override
     public boolean isString() {
+        loadResolvedInfo();
         return isString;
     }
 
@@ -109,26 +148,31 @@ public abstract class AbstractElement implements Element {
 
     @Override
     public boolean isNumeric() {
+        loadResolvedInfo();
         return isNumeric;
     }
 
     @Override
     public boolean isObject() {
+        loadResolvedInfo();
         return isObject;
     }
 
     @Override
     public boolean isDate() {
+        loadResolvedInfo();
         return isDate;
     }
 
     @Override
     public boolean isSet() {
+        loadResolvedInfo();
         return isSet;
     }
 
     @Override
     public boolean isList() {
+        loadResolvedInfo();
         return isList;
     }
 
@@ -139,6 +183,7 @@ public abstract class AbstractElement implements Element {
 
     @Override
     public boolean isCalendar() {
+        loadResolvedInfo();
         return isCalendar;
     }
 
@@ -259,6 +304,7 @@ public abstract class AbstractElement implements Element {
     }
 
     public void setObject(boolean object) {
+        loadResolvedInfo();
         isObject = object;
     }
 
@@ -283,6 +329,7 @@ public abstract class AbstractElement implements Element {
     }
 
     public void setString(boolean string) {
+        loadResolvedInfo();
         isString = string;
     }
 
@@ -368,6 +415,7 @@ public abstract class AbstractElement implements Element {
 
     @Override
     public String toString() {
+        loadResolvedInfo();
         return "AbstractElement{" +
                 "name='" + name + "'" +
                 ", isArray=" + isArray +

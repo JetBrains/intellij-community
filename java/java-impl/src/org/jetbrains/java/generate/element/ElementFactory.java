@@ -35,6 +35,7 @@ import com.intellij.psi.util.JavaPsiRecordUtil;
 import com.intellij.psi.util.PropertyUtilBase;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.java.generate.psi.PsiAdapter;
 
 /**
@@ -99,6 +100,17 @@ public final class ElementFactory {
    * @return a new {@link FieldElement} object.
    */
   public static FieldElement newFieldElement(PsiField field, boolean useAccessor) {
+    FieldElement fe = newFieldElementWithTypeOnDemand(field, useAccessor);
+    fe.loadResolvedInfo();
+    return fe;
+  }
+
+  /**
+   * A {@link FieldElement} that computes the properties that need the resolve of the type on their first read.
+   * The caller must read the properties while the PSI of the field is the PSI of this call.
+   * After a change of the field, a part of the properties describes the old field, and the rest describes the new one.
+   */
+  static FieldElement newFieldElementWithTypeOnDemand(PsiField field, boolean useAccessor) {
     FieldElement fe = new FieldElement();
     fe.setName(field.getName());
     PsiRecordComponent component = JavaPsiRecordUtil.getComponentForField(field);
@@ -114,7 +126,6 @@ public final class ElementFactory {
     fe.setAccessor(getterForField != null ? getterForField.getName() + "()" : field.getName());
 
     if (PsiAdapter.isConstantField(field)) fe.setConstant(true);
-    if (PsiAdapter.isEnumField(field)) fe.setEnum(true);
     if (component != null) fe.setRecordComponent(true);
     PsiModifierList modifiers = field.getModifierList();
     if (modifiers != null) {
@@ -124,7 +135,9 @@ public final class ElementFactory {
 
     PsiElementFactory factory = JavaPsiFacade.getInstance(field.getProject()).getElementFactory();
     PsiType type = field.getType();
-    setElementInfo(fe, factory, type, modifiers);
+    setElementInfo(fe, factory, type, modifiers, () -> {
+      if (PsiAdapter.isEnumField(field)) fe.setEnum(true);
+    });
 
     return fe;
   }
@@ -137,6 +150,16 @@ public final class ElementFactory {
    * @since 2.15
    */
   public static MethodElement newMethodElement(PsiMethod method) {
+    MethodElement me = newMethodElementWithTypeOnDemand(method);
+    me.loadResolvedInfo();
+    return me;
+  }
+
+  /**
+   * A {@link MethodElement} that computes the properties that need the resolve of the type on their first read.
+   * The caller must read the properties while the PSI of the method is the PSI of this call.
+   */
+  static MethodElement newMethodElementWithTypeOnDemand(PsiMethod method) {
     MethodElement me = new MethodElement();
     PsiType type = method.getReturnType();
     PsiModifierList modifiers = method.getModifierList();
@@ -148,7 +171,7 @@ public final class ElementFactory {
       return me;
     }
     PsiElementFactory factory = JavaPsiFacade.getInstance(method.getProject()).getElementFactory();
-    setElementInfo(me, factory, type, modifiers);
+    setElementInfo(me, factory, type, modifiers, null);
 
     // names
     String fieldName = PsiAdapter.getGetterFieldName(method);
@@ -176,12 +199,14 @@ public final class ElementFactory {
    * @param element   the element to set information from the type
    * @param type      the type
    * @param modifiers modifier list
+   * @param resolvedInfo sets more information that needs the resolve of the type, or null
    * @since 2.15
    */
   private static void setElementInfo(AbstractElement element,
                                      PsiElementFactory factory,
                                      PsiType type,
-                                     PsiModifierList modifiers) {
+                                     PsiModifierList modifiers,
+                                     @Nullable Runnable resolvedInfo) {
 
     // type names
     element.setTypeName(PsiAdapter.getTypeClassName(type));
@@ -201,18 +226,22 @@ public final class ElementFactory {
       element.setPrimitiveArray(true);
       element.setArray(true);
     }
-    if (PsiAdapter.isCollectionType(factory, type)) element.setCollection(true);
-    if (PsiAdapter.isListType(factory, type)) element.setList(true);
-    if (PsiAdapter.isSetType(factory, type)) element.setSet(true);
-    if (PsiAdapter.isMapType(factory, type)) element.setMap(true);
+    // The types that need the resolve of the type and of its supertypes: the element computes them on the first read.
+    element.setResolvedInfoLoader(() -> {
+      if (PsiAdapter.isCollectionType(factory, type)) element.setCollection(true);
+      if (PsiAdapter.isListType(factory, type)) element.setList(true);
+      if (PsiAdapter.isSetType(factory, type)) element.setSet(true);
+      if (PsiAdapter.isMapType(factory, type)) element.setMap(true);
+      if (PsiAdapter.isObjectType(factory, type)) element.setObject(true);
+      if (PsiAdapter.isStringType(factory, type)) element.setString(true);
+      if (PsiAdapter.isNumericType(factory, type)) element.setNumeric(true);
+      if (PsiAdapter.isDateType(factory, type)) element.setDate(true);
+      if (PsiAdapter.isCalendarType(factory, type)) element.setCalendar(true);
+      if (resolvedInfo != null) resolvedInfo.run();
+    });
 
     // other types
     if (PsiAdapter.isPrimitiveType(type)) element.setPrimitive(true);
-    if (PsiAdapter.isObjectType(factory, type)) element.setObject(true);
-    if (PsiAdapter.isStringType(factory, type)) element.setString(true);
-    if (PsiAdapter.isNumericType(factory, type)) element.setNumeric(true);
-    if (PsiAdapter.isDateType(factory, type)) element.setDate(true);
-    if (PsiAdapter.isCalendarType(factory, type)) element.setCalendar(true);
     if (PsiAdapter.isBooleanType(factory, type)) element.setBoolean(true);
     if (PsiTypes.voidType().equals(type)) element.setVoid(true);
     if (PsiTypes.longType().equals(type)) element.setLong(true);

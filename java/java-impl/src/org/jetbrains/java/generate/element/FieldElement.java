@@ -62,6 +62,7 @@ public class FieldElement extends AbstractElement implements Element {
    * Is the field an enum type (JDK1.5)?
    */
   public boolean isEnum() {
+    loadResolvedInfo();
     return isEnum;
   }
 
@@ -89,6 +90,7 @@ public class FieldElement extends AbstractElement implements Element {
   }
 
   public void setEnum(boolean anEnum) {
+    loadResolvedInfo();
     isEnum = anEnum;
   }
 

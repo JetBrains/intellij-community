@@ -18,6 +18,7 @@ package org.jetbrains.java.generate.element;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -39,11 +40,25 @@ public final class ElementUtils {
     public static List<FieldElement> getOnlyAsFieldElements(Collection<? extends PsiMember> members,
                                                             Collection<? extends PsiMember> selectedNotNullMembers,
                                                             boolean useAccessors) {
+        return getOnlyAsFieldElements(members, selectedNotNullMembers, useAccessors, false);
+    }
+
+    /**
+     * {@link #getOnlyAsFieldElements(Collection, Collection, boolean)} for a caller that reads the elements at once.
+     *
+     * @param typeOnDemand true to compute the properties that need the resolve of the type on their first read.
+     *                     The caller must then read the elements while the PSI of the members is the PSI of this call.
+     */
+    @ApiStatus.Internal
+    public static List<FieldElement> getOnlyAsFieldElements(Collection<? extends PsiMember> members,
+                                                            Collection<? extends PsiMember> selectedNotNullMembers,
+                                                            boolean useAccessors,
+                                                            boolean typeOnDemand) {
         List<FieldElement> fieldElementList = new ArrayList<>();
 
         for (PsiMember member : members) {
             if (member instanceof PsiField field) {
-              FieldElement fe = ElementFactory.newFieldElement(field, useAccessors);
+              FieldElement fe = newFieldElement(field, useAccessors, typeOnDemand);
                 if (selectedNotNullMembers.contains(member)) {
                     fe.setNotNull(true);
                 }
@@ -61,11 +76,21 @@ public final class ElementUtils {
      * @return a filtered list of only the methods as a {@link MethodElement} objects.
      */
     public static List<MethodElement> getOnlyAsMethodElements(Collection<? extends PsiMember> members) {
+        return getOnlyAsMethodElements(members, false);
+    }
+
+    /**
+     * {@link #getOnlyAsMethodElements(Collection)} for a caller that reads the elements at once.
+     *
+     * @param typeOnDemand see {@link #getOnlyAsFieldElements(Collection, Collection, boolean, boolean)}
+     */
+    @ApiStatus.Internal
+    public static List<MethodElement> getOnlyAsMethodElements(Collection<? extends PsiMember> members, boolean typeOnDemand) {
         List<MethodElement> methodElementList = new ArrayList<>();
 
         for (PsiMember member : members) {
             if (member instanceof PsiMethod method) {
-              MethodElement me = ElementFactory.newMethodElement(method);
+              MethodElement me = newMethodElement(method, typeOnDemand);
                 methodElementList.add(me);
             }
         }
@@ -83,14 +108,27 @@ public final class ElementUtils {
     public static List<Element> getOnlyAsFieldAndMethodElements(Collection<? extends PsiMember> members,
                                                                 Collection<? extends PsiMember> selectedNotNullMembers,
                                                                 boolean useAccessors) {
+        return getOnlyAsFieldAndMethodElements(members, selectedNotNullMembers, useAccessors, false);
+    }
+
+    /**
+     * {@link #getOnlyAsFieldAndMethodElements(Collection, Collection, boolean)} for a caller that reads the elements at once.
+     *
+     * @param typeOnDemand see {@link #getOnlyAsFieldElements(Collection, Collection, boolean, boolean)}
+     */
+    @ApiStatus.Internal
+    public static List<Element> getOnlyAsFieldAndMethodElements(Collection<? extends PsiMember> members,
+                                                                Collection<? extends PsiMember> selectedNotNullMembers,
+                                                                boolean useAccessors,
+                                                                boolean typeOnDemand) {
         List<Element> elementList = new ArrayList<>();
 
         for (PsiMember member : members) {
             AbstractElement element = null;
-            if (member instanceof PsiField) {
-              element = ElementFactory.newFieldElement((PsiField) member, useAccessors);
-            } else if (member instanceof PsiMethod) {
-              element = ElementFactory.newMethodElement((PsiMethod) member);
+            if (member instanceof PsiField field) {
+              element = newFieldElement(field, useAccessors, typeOnDemand);
+            } else if (member instanceof PsiMethod method) {
+              element = newMethodElement(method, typeOnDemand);
             }
 
             if (element != null) {
@@ -101,5 +139,14 @@ public final class ElementUtils {
             }
         }
         return elementList;
+    }
+
+    private static FieldElement newFieldElement(PsiField field, boolean useAccessors, boolean typeOnDemand) {
+        return typeOnDemand ? ElementFactory.newFieldElementWithTypeOnDemand(field, useAccessors)
+                            : ElementFactory.newFieldElement(field, useAccessors);
+    }
+
+    private static MethodElement newMethodElement(PsiMethod method, boolean typeOnDemand) {
+        return typeOnDemand ? ElementFactory.newMethodElementWithTypeOnDemand(method) : ElementFactory.newMethodElement(method);
     }
 }
