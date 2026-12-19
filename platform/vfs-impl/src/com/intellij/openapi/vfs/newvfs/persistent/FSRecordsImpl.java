@@ -217,86 +217,77 @@ public final class FSRecordsImpl implements Closeable {
   public static FSRecordsImpl connect(@NotNull Path storagesDirectoryPath,
                                       @NotNull ErrorHandler errorHandler,
                                       @NotNull MMappedFileStorageFactory mmappedStorageDefaults) throws UncheckedIOException {
-    if (IOUtil.isSharedCachesEnabled()) {
-      //TODO RC: this has very little sense now: mmapped storages always use native byte order, regardless of this property
-      IOUtil.OVERRIDE_BYTE_BUFFERS_USE_NATIVE_BYTE_ORDER_PROP.set(false);
-    }
+    int currentVersion = currentImplementationVersion();
+    VFSInitializationResult initializationResult = PersistentFSConnector.connect(
+      storagesDirectoryPath,
+      currentVersion,
+      mmappedStorageDefaults
+    );
+
+    PersistentFSConnection connection = initializationResult.connection;
+
+    FileRecordLock fileRecordLock = new FileRecordLock();
+    // the light mode has no file-based index, so the file-by-name index fills on the move to the smart mode,
+    // see startFileNameIndexFill(). The same holds when the file-based index itself serves the filename index
+    // from a content index instead of this one (FileBasedIndexExtension.USE_VFS_FOR_FILENAME_INDEX=false):
+    // nothing here is ever queried then, so there is nothing to fill eagerly for.
+    boolean fillOnDemand = CurrentProductMode.INSTANCE.getValue().isLight() ||
+                           !FileBasedIndexExtension.USE_VFS_FOR_FILENAME_INDEX;
+    InvertedNameIndexLazy invertedNameIndexLazy = new InvertedNameIndexLazy(
+      () -> fillInvertedNameIndex(connection.records(), fileRecordLock),
+      fillOnDemand
+    );
+
+    LOG.info("VFS initialized: " + NANOSECONDS.toMillis(initializationResult.totalInitializationDurationNs) + " ms, " +
+             initializationResult.attemptsFailures.size() + " failed attempts, " +
+             initializationResult.connection.recoveryInfo().recoveredErrors.size() + " error(s) were recovered");
+
+    PersistentFSContentAccessor contentAccessor = new PersistentFSContentAccessor(connection);
+    PersistentFSAttributeAccessor attributeAccessor = new PersistentFSAttributeAccessor(connection);
+    PersistentFSRecordAccessor recordAccessor = new PersistentFSRecordAccessor(contentAccessor, attributeAccessor, connection);
+    PersistentFSTreeAccessor treeAccessor = attributeAccessor.supportsRawAccess() ?
+                                            new PersistentFSTreeRawAccessor(attributeAccessor, recordAccessor, connection) :
+                                            new PersistentFSTreeAccessor(attributeAccessor, recordAccessor, connection);
+
     try {
-      int currentVersion = currentImplementationVersion();
-      VFSInitializationResult initializationResult = PersistentFSConnector.connect(
-        storagesDirectoryPath,
+      treeAccessor.ensureLoaded();
+
+      return new FSRecordsImpl(
+        connection,
+        contentAccessor, attributeAccessor, treeAccessor, recordAccessor,
+        fileRecordLock, invertedNameIndexLazy,
         currentVersion,
-        mmappedStorageDefaults
+        errorHandler,
+        initializationResult
       );
-
-      PersistentFSConnection connection = initializationResult.connection;
-
-      FileRecordLock fileRecordLock = new FileRecordLock();
-      // the light mode has no file-based index, so the file-by-name index fills on the move to the smart mode,
-      // see startFileNameIndexFill(). The same holds when the file-based index itself serves the filename index
-      // from a content index instead of this one (FileBasedIndexExtension.USE_VFS_FOR_FILENAME_INDEX=false):
-      // nothing here is ever queried then, so there is nothing to fill eagerly for.
-      boolean fillOnDemand = CurrentProductMode.INSTANCE.getValue().isLight() ||
-                             !FileBasedIndexExtension.USE_VFS_FOR_FILENAME_INDEX;
-      InvertedNameIndexLazy invertedNameIndexLazy = new InvertedNameIndexLazy(
-        () -> fillInvertedNameIndex(connection.records(), fileRecordLock),
-        fillOnDemand
-      );
-
-      LOG.info("VFS initialized: " + NANOSECONDS.toMillis(initializationResult.totalInitializationDurationNs) + " ms, " +
-               initializationResult.attemptsFailures.size() + " failed attempts, " +
-               initializationResult.connection.recoveryInfo().recoveredErrors.size() + " error(s) were recovered");
-
-      PersistentFSContentAccessor contentAccessor = new PersistentFSContentAccessor(connection);
-      PersistentFSAttributeAccessor attributeAccessor = new PersistentFSAttributeAccessor(connection);
-      PersistentFSRecordAccessor recordAccessor = new PersistentFSRecordAccessor(contentAccessor, attributeAccessor, connection);
-      PersistentFSTreeAccessor treeAccessor = attributeAccessor.supportsRawAccess() ?
-                                              new PersistentFSTreeRawAccessor(attributeAccessor, recordAccessor, connection) :
-                                              new PersistentFSTreeAccessor(attributeAccessor, recordAccessor, connection);
+    }
+    catch (Throwable e) {
+      try {
+        //ensure async task is finished:
+        invertedNameIndexLazy.getIfStarted();
+      }
+      catch (Throwable scanningEx) {
+        e.addSuppressed(scanningEx);
+      }
 
       try {
-        treeAccessor.ensureLoaded();
-
-        return new FSRecordsImpl(
-          connection,
-          contentAccessor, attributeAccessor, treeAccessor, recordAccessor,
-          fileRecordLock, invertedNameIndexLazy,
-          currentVersion,
-          errorHandler,
-          initializationResult
-        );
+        connection.close();
       }
-      catch (Throwable e) {
-        try {
-          //ensure async task is finished:
-          invertedNameIndexLazy.getIfStarted();
-        }
-        catch (Throwable scanningEx) {
-          e.addSuppressed(scanningEx);
-        }
-
-        try {
-          connection.close();
-        }
-        catch (Throwable closingEx) {
-          e.addSuppressed(closingEx);
-        }
-        LOG.error(e);//because we need more details
-        //FIXME throw handleError(e) ?
-
-        //noinspection InstanceofCatchParameter
-        if (e instanceof Error) {
-          throw (Error)e;
-        }
-        //noinspection InstanceofCatchParameter
-        if (e instanceof RuntimeException) {
-          throw (RuntimeException)e;
-        }
-        throw new UncheckedIOException((IOException)e);
+      catch (Throwable closingEx) {
+        e.addSuppressed(closingEx);
       }
-    }
-    finally {
-      IOUtil.OVERRIDE_BYTE_BUFFERS_USE_NATIVE_BYTE_ORDER_PROP.remove();
+      LOG.error(e);//because we need more details
+      //FIXME throw handleError(e) ?
+
+      //noinspection InstanceofCatchParameter
+      if (e instanceof Error) {
+        throw (Error)e;
+      }
+      //noinspection InstanceofCatchParameter
+      if (e instanceof RuntimeException) {
+        throw (RuntimeException)e;
+      }
+      throw new UncheckedIOException((IOException)e);
     }
   }
 
@@ -1670,25 +1661,8 @@ public final class FSRecordsImpl implements Closeable {
       //MAYBE RC: should we call handleError() to mark VFS corrupted here?
       throw new RuntimeException(e.getMessage() + " {" + connection.describeConsistencyStatus() + "}", e);
     }
-    catch (InterruptedIOException ie) {
-      //TODO RC: do we still need these branch? Current VFSContentStorage impl never throws InterruptedIOException!
-      //RC: goal is to avoid handleError(): handleError() likely marks VFS corrupted,
-      //    but thread interruption during _read_ doesn't corrupt anything
-      throw new RuntimeException(ie);
-    }
     catch (OutOfMemoryError oom) {
-      throw oom;
-    }
-    catch (ZipException e) {
-      //TODO RC: do we still need these branch? Currently VFSContentStorage impl uses LZ4 instead of java.util.zip
-
-      // we use zip to compress content
-      String fileName = getName(fileId);
-      long length = getLength(fileId);
-      IOException diagnosticException = new IOException(
-        "Failed to decompress file's content for file. File name = " + fileName + ", length = " + length);
-      diagnosticException.addSuppressed(e);
-      throw handleError(diagnosticException);
+      throw oom;//avoid marking VFS corrupted
     }
     catch (Throwable e) {
       throw handleError(e);
@@ -1702,12 +1676,6 @@ public final class FSRecordsImpl implements Closeable {
     catch (InvalidRecordIdException e) {
       //MAYBE RC: should we call handleError() to mark VFS corrupted here?
       throw new RuntimeException(e.getMessage() + " {" + connection.describeConsistencyStatus() + "}", e);
-    }
-    catch (InterruptedIOException ie) {
-      //TODO RC: do we still need these branch? Current VFSContentStorage impl never throws InterruptedIOException!
-      //RC: goal is to avoid handleError(): handleError() likely marks VFS corrupted,
-      //    but thread interruption during _read_ doesn't corrupt anything
-      throw new RuntimeException(ie);
     }
     catch (OutOfMemoryError oom) {
       throw oom;
@@ -1755,11 +1723,9 @@ public final class FSRecordsImpl implements Closeable {
     try {
       contentAccessor.writeContent(fileId, bytes, fixedSize);
     }
-    //TODO RC: catch and rethrow InterruptedIOException & OoMError as in readContent(),
-    //         thus bypassing handleError() and VFS rebuild. But I'm not sure that writeContent
-    //         is really safe against thread-interruption/OoM: i.e. it could be InterruptedException
-    //         or OoM really left ContentStorage in a inconsistent state -- more thoughtful analysis
-    //         (and likely a tests!) needed
+    //TODO RC: catch and rethrow OoMError as in readContent(), thus bypassing handleError() and VFS rebuild?
+    //         But I'm not sure that writeContent is really safe against OoM: i.e. it could be OoM really left
+    //         ContentStorage in a inconsistent state -- more thoughtful analysis (and likely a tests!) needed
     catch (Throwable t) {
       throw handleError(t);
     }
