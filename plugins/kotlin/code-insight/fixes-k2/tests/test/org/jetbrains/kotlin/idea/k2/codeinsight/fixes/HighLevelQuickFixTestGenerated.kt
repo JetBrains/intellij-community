@@ -3718,6 +3718,12 @@ abstract class HighLevelQuickFixTestGenerated {
         }
 
         @Test
+        @TestMetadata("replaceReceiverInterfaceCompanionObjectMemberInsideImplementor.kt")
+        fun testReplaceReceiverInterfaceCompanionObjectMemberInsideImplementor() {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverInterfaceCompanionObjectMemberInsideImplementor.kt")
+        }
+
+        @Test
         @TestMetadata("replaceReceiverMemberInsideClass.kt")
         fun testReplaceReceiverMemberInsideClass() {
             runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverMemberInsideClass.kt")
@@ -3778,6 +3784,18 @@ abstract class HighLevelQuickFixTestGenerated {
         }
 
         @Test
+        @TestMetadata("replaceReceiverSuperclassCompanionBlockPropertyAccessOutside.kt")
+        fun testReplaceReceiverSuperclassCompanionBlockPropertyAccessOutside() {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverSuperclassCompanionBlockPropertyAccessOutside.kt")
+        }
+
+        @Test
+        @TestMetadata("replaceReceiverSuperclassCompanionObjectMemberOutside.kt")
+        fun testReplaceReceiverSuperclassCompanionObjectMemberOutside() {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverSuperclassCompanionObjectMemberOutside.kt")
+        }
+
+        @Test
         @TestMetadata("replaceReceiverThisQualifiedReceiver.kt")
         fun testReplaceReceiverThisQualifiedReceiver() {
             runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverThisQualifiedReceiver.kt")
@@ -3787,6 +3805,12 @@ abstract class HighLevelQuickFixTestGenerated {
         @TestMetadata("replaceReceiverTypeParameter.kt")
         fun testReplaceReceiverTypeParameter() {
             runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverTypeParameter.kt")
+        }
+
+        @Test
+        @TestMetadata("replaceReceiverTypeParameterInterfaceBound.kt")
+        fun testReplaceReceiverTypeParameterInterfaceBound() {
+            runTest("../../../idea/tests/testData/quickfix/companionBlocksAndObjects/replaceReceiverTypeParameterInterfaceBound.kt")
         }
 
         @Test
