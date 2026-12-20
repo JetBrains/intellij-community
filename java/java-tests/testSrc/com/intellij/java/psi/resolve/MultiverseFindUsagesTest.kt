@@ -7,10 +7,12 @@ import com.intellij.find.FindManager
 import com.intellij.find.findUsages.FindUsagesManager
 import com.intellij.find.impl.FindManagerImpl
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.smartReadAction
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.util.ProgressIndicatorBase
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.testFramework.junit5.projectStructure.fixture.multiverseProjectFixture
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiNamedElement
@@ -74,22 +76,24 @@ internal class MultiverseFindUsagesTest {
   }
 
   @Test
-  fun `usage of an instance method in a shared file is found once`(): Unit = timeoutRunBlocking {
+  fun `usage of an instance method in a shared file is found once`() {
     val project = projectFixture.get()
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
     val usageFile = VfsUtil.findFile(Path(project.basePath!!, "a/root/src/B.java"), true)!!
-    val contexts = readAction { CodeInsightContextManager.getInstance(project).getCodeInsightContexts(usageFile) }
-    assertEquals(2, contexts.size, "B.java must have a context for each module: $contexts")
+    val declarationFile = VfsUtil.findFile(Path(project.basePath!!, "lib/root/src/A.java"), true)!!
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    timeoutRunBlocking {
+      val contexts = readAction { CodeInsightContextManager.getInstance(project).getCodeInsightContexts(usageFile) }
+      assertEquals(2, contexts.size, "B.java must have a context for each module: $contexts")
 
-    val locations = findUsagesOfFoo(project, "lib/root/src/A.java")
-    assertEquals(listOf("B.java"), locations.map { it.substringBefore(':') }, "each usage must be found once: $locations")
+      val locations = findUsagesOfFoo(project, declarationFile)
+      assertEquals(listOf("B.java"), locations.map { it.substringBefore(':') }, "each usage must be found once: $locations")
+    }
   }
 
   /**
    * @return the usages of `A.foo`, as `file:offset:context`
    */
-  private suspend fun findUsagesOfFoo(project: Project, declarationPath: String): List<String> {
-    val file = VfsUtil.findFile(Path(project.basePath!!, declarationPath), true)!!
+  private suspend fun findUsagesOfFoo(project: Project, file: VirtualFile): List<String> {
     val target = readAction {
       val psiFile = PsiManager.getInstance(project).findFile(file)!!
       PsiTreeUtil.getParentOfType(psiFile.findElementAt(psiFile.text.indexOf("foo")), PsiNamedElement::class.java)!!
@@ -103,7 +107,7 @@ internal class MultiverseFindUsagesTest {
   }
 
   private suspend fun findUsages(project: Project, target: PsiNamedElement): List<Usage> {
-    val searcher = readAction {
+    val searcher = smartReadAction(project) {
       val handler = (FindManager.getInstance(project) as FindManagerImpl).findUsagesManager.getFindUsagesHandler(target, false)!!
       val options = handler.getFindUsagesOptions(null)
       options.searchScope = GlobalSearchScope.allScope(project)
