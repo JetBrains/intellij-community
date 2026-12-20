@@ -11,7 +11,8 @@ use ziparchive::{ZipArchiveOptions, write_zip_archive};
 
 use super::{
     CRC_START_OFFSET, EW_WRITEREG, EW_WRITEUNINSTALLER, FH_FLAGS_NO_CRC, REG_BINARY, check_nsis3_archive_len, check_nsis3_datablock_offset,
-    compress_lzma_chunk, encode_placeholder, is_already_compressed_extension, repack_nsis_lzma, repack_nsis_lzma_with_replacements,
+    compress_lzma_chunk, encode_placeholder, is_already_compressed_extension, is_already_compressed_file, repack_nsis_lzma,
+    repack_nsis_lzma_with_replacements,
 };
 use crate::nsis::check_nsis_zip;
 use crate::nsis_reader::tests::write_synthetic_nsis_exe;
@@ -656,4 +657,67 @@ fn rejects_duplicate_and_out_of_bounds_placeholder_indices() {
     write_synthetic_nsis_exe(&oob_exe, &[("a.bin", &ph5)], NsisCompression::Uncompressed, false, 0);
     let err = repack_nsis_lzma_with_replacements(&oob_exe, &output_exe, std::slice::from_ref(&file_path)).unwrap_err();
     assert!(format!("{err:#}").contains("out of bounds"), "unexpected error: {err:#}");
+}
+
+#[test]
+fn skips_deflated_zip_but_compresses_stored_zip_and_jar() {
+    use ziparchive::{DirectoryZipOptions, write_directory_zip};
+
+    let temp = testkit::TempDir::new();
+    let src_dir = temp.path().join("src");
+    fs::create_dir_all(&src_dir).unwrap();
+    let payload = "repeated-text-content-for-zip-test\n".repeat(300);
+    fs::write(src_dir.join("data.txt"), &payload).unwrap();
+
+    let deflated_zip = temp.path().join("deflated.zip");
+    write_directory_zip(&DirectoryZipOptions {
+        dirs: std::slice::from_ref(&src_dir),
+        root: "",
+        mtime: PINNED_MTIME,
+        compression_level: 6,
+        out: &deflated_zip,
+    })
+    .unwrap();
+
+    let stored_zip = temp.path().join("stored.zip");
+    write_directory_zip(&DirectoryZipOptions {
+        dirs: std::slice::from_ref(&src_dir),
+        root: "",
+        mtime: PINNED_MTIME,
+        compression_level: 0,
+        out: &stored_zip,
+    })
+    .unwrap();
+
+    let stored_jar = temp.path().join("app.jar");
+    write_directory_zip(&DirectoryZipOptions {
+        dirs: std::slice::from_ref(&src_dir),
+        root: "",
+        mtime: PINNED_MTIME,
+        compression_level: 0,
+        out: &stored_jar,
+    })
+    .unwrap();
+
+    assert!(is_already_compressed_file(&deflated_zip));
+    assert!(!is_already_compressed_file(&stored_zip));
+    assert!(!is_already_compressed_file(&stored_jar));
+
+    let ph0 = encode_placeholder(0);
+    let ph1 = encode_placeholder(1);
+    let ph2 = encode_placeholder(2);
+    let input_exe = temp.path().join("input.exe");
+    write_synthetic_nsis_exe(
+        &input_exe,
+        &[("lib/deflated.zip", &ph0), ("lib/stored.zip", &ph1), ("lib/app.jar", &ph2)],
+        NsisCompression::Uncompressed,
+        false,
+        0,
+    );
+
+    let output_exe = temp.path().join("repacked.exe");
+    let stats = repack_nsis_lzma_with_replacements(&input_exe, &output_exe, &[deflated_zip, stored_zip, stored_jar]).unwrap();
+    // stored.zip and app.jar are compressed; deflated.zip is stored verbatim.
+    assert_eq!(stats.compressed_chunks, 2);
+    verify_nsis_crc(&output_exe);
 }

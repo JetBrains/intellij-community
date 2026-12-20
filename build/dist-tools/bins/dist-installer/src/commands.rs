@@ -11,11 +11,12 @@ use anyhow::{Context as _, Result, anyhow, bail};
 use codesign::ClientOptions;
 use nativesign::overlay::Input as OverlayInput;
 use nativesign::signing::KindFilter;
+use nsis::WindowsArch;
 use serde::Serialize;
 
 use crate::primitives::{
-    BuildNumberSource, HelpPluginRequest, ProductSource, SignNativeJarRequest, SignNativeJarTarget, SignUninstallerCommandRequest,
-    SignUninstallerOptions,
+    BuildNumberSource, HelpPluginRequest, NsisAppInfoSource, NsisCommandRequest, NsisUninstallerSigningRequest, ProductSource,
+    SignNativeJarRequest, SignNativeJarTarget, SignUninstallerCommandRequest, SignUninstallerOptions,
 };
 use crate::{class_files, junk_files, native_signatures, primitives, searchable_options};
 
@@ -53,8 +54,21 @@ const USAGE: &str = "usage: dist-installer <command> [options]
                                                   inject searchable options into distribution jars
   tar-gz --out=<file> --root=<name> --dir=<dir>... [--exec-glob=<glob>]... --mtime=<seconds> [--format=text|json]
                                                   pack directories into a deterministic POSIX .tar.gz archive
-  zip-dir --out=<file> [--root=<prefix>] --dir=<dir>... [--store] [--mtime=<seconds>] [--format=text|json]
-                                                  pack directories into a deterministic .zip archive
+  zip-dir --out=<file> (--spec=<file> | [--root=<prefix>] --dir=<dir>...) [--store | --compression-level=<0-9>]
+          [--mtime=<seconds>] [--format=text|json]
+                                                  pack directories or a JSON manifest into a deterministic .zip archive
+  nsis --dir=<dir>... --nsis-dir=<dir> --nsis-conf-dir=<dir> [--community-dir=<dir>] --image=<file-or-dir>...
+       [--custom-nsi=<file>]... (--application-info=<file> | --manufacturer=<name> --full-name=<name>
+       --major-version=<v> --minor-version=<v> [--product-version=<v>] [--is-eap])
+       (--build-number=<value> | --build-number-file=<file>) --mtime=<seconds> --arch=<x64|aarch64>
+       --base-file-name=<name> --product-code=<code> [--associate-ipr] [--file-association=<ext>]...
+       [--full-name=<name>] [--alternative-full-name=<name>] [--uninstall-feedback-url=<url>]
+       [--install-dir-name=<name>] [--system-selector=<name>] [--exclude-runtime=<path>]... [--log-dir=<dir>]
+       [--uninstaller-out=<file>] [--uninstaller-sign-client=<exe> (--sign-options=<file> | --content-type=<mime>
+       [--extension=<k=v>]...) [--sign-credentials=<file>]] --out=<file> [--format=text|json]
+                                                  build a Windows NSIS .exe installer with parallel LZMA compression
+  check-nsis-zip --exe=<file> --zip=<file> [--out=<file>] [--format=text|json]
+                                                  verify that a Windows NSIS .exe installer matches a .win.zip archive
   extract-plugin-descriptor --jar=<jar>... --out=<file> [--format=text|json]
                                                   extract META-INF/plugin.xml from plugin jars
   filter-builtin-modules --in=<file> --out=<file> [--allow-plugin-alias=<alias>]... [--clear-file-extensions] [--format=text|json]
@@ -206,18 +220,85 @@ Packs one or more directories into a deterministic POSIX .tar.gz archive under -
   --mtime=<seconds>   modification time of every entry, in seconds since the Unix epoch
   --format=text|json  optional: output format, default text";
 
-const ZIP_DIR_USAGE: &str = "usage: dist-installer zip-dir --out=<file> [--root=<prefix>] --dir=<dir>...
-    [--store] [--mtime=<seconds>] [--format=text|json]
+const ZIP_DIR_USAGE: &str = "usage:
+  dist-installer zip-dir --out=<file> [--root=<prefix>] --dir=<dir>... [--store | --compression-level=<0-9>]
+    [--mtime=<seconds>] [--format=text|json]
+  dist-installer zip-dir --out=<file> --spec=<file> [--store | --compression-level=<0-9>]
+    [--mtime=<seconds>] [--format=text|json]
 
-Packs one or more directories into a deterministic .zip archive in parallel batches. Follows symbolic links and writes
-linked files and directories as regular files. Fails on broken or cyclic symbolic links.
+Packs one or more directories or a JSON manifest into a deterministic .zip archive in parallel. In --dir mode, follows
+symbolic links and writes linked files and directories as regular files, failing on broken or cyclic symbolic links. In
+--spec mode, preserves symbolic links (symlinkTarget) and explicit Unix permissions (unixMode).
 
-  --out=<file>        output .zip archive path
-  --root=<prefix>     optional: relative slash-separated root prefix inside the archive
-  --dir=<dir>         repeatable: source directory to pack
-  --store             optional: store entries uncompressed (level 0) instead of deflate
-  --mtime=<seconds>   optional: modification time of every entry in seconds since the Unix epoch, default 0
-  --format=text|json  optional: output format, default text";
+  --out=<file>                output .zip archive path
+  --spec=<file>               JSON array of { archiveName, sourceFile | symlinkTarget, unixMode? } (mutually exclusive with --dir/--root)
+  --root=<prefix>             optional: relative slash-separated root prefix inside the archive (requires --dir)
+  --dir=<dir>                 repeatable: source directory to pack (mutually exclusive with --spec)
+  --store                     optional: store entries uncompressed (level 0) instead of deflate (mutually exclusive with --compression-level)
+  --compression-level=<0-9>   optional: deflate compression level 0..=9, default 6 (mutually exclusive with --store)
+  --mtime=<seconds>           optional: modification time of every entry in seconds since the Unix epoch, default 0
+  --format=text|json          optional: output format, default text";
+
+const NSIS_USAGE: &str = "usage: dist-installer nsis --dir=<dir>... --nsis-dir=<dir> --nsis-conf-dir=<dir>
+    [--community-dir=<dir>] --image=<file-or-dir>... [--custom-nsi=<file>]...
+    (--application-info=<file> | --manufacturer=<name> --full-name=<name> --major-version=<v> --minor-version=<v>
+      [--product-version=<v>] [--is-eap])
+    (--build-number=<value> | --build-number-file=<file>) --mtime=<seconds> --arch=<x64|aarch64>
+    --base-file-name=<name> --product-code=<code> [--associate-ipr] [--file-association=<ext>]...
+    [--full-name=<name>] [--alternative-full-name=<name>] [--uninstall-feedback-url=<url>]
+    [--install-dir-name=<name>] [--system-selector=<name>] [--exclude-runtime=<path>]...
+    [--log-dir=<dir>] [--uninstaller-out=<file>]
+    [--uninstaller-sign-client=<exe> (--sign-options=<file> | --content-type=<mime> [--extension=<k=v>]...)
+      [--sign-credentials=<file>]]
+    --out=<file> [--format=text|json]
+
+Builds a Windows NSIS .exe installer from one or more directories using parallel LZMA compression.
+
+  --dir=<dir>                      repeatable: distribution directory to pack, in order (later overrides earlier)
+  --nsis-dir=<dir>                 extracted NSIS or NSISBI installation directory
+  --nsis-conf-dir=<dir>            directory holding idea.nsi and NSIS templates
+  --community-dir=<dir>            optional: community root passed to makensis as COMMUNITY_DIR
+  --image=<file-or-dir>            repeatable: installer icon/bitmap file or directory
+  --custom-nsi=<file>              optional repeatable: custom .nsi override copied into nsi-conf
+  --application-info=<file>        ApplicationInfo.xml (mutually exclusive with --manufacturer/--major-version/--minor-version/--product-version/--is-eap)
+  --manufacturer=<name>            short company name (with --major-version, --minor-version, --full-name)
+  --major-version=<v>              product major version
+  --minor-version=<v>              product minor version
+  --product-version=<v>            optional: full version string for release install dir name (default <major>.<minor>)
+  --is-eap                         optional: mark build as EAP
+  --build-number=<value>           product build number (mutually exclusive with --build-number-file)
+  --build-number-file=<file>       file containing the product build number
+  --mtime=<seconds>                timestamp in seconds since the Unix epoch
+  --arch=<x64|aarch64>             target Windows CPU architecture
+  --base-file-name=<name>          launcher base file name (without 64.exe)
+  --product-code=<code>            product code (e.g. IC, IU, GO)
+  --associate-ipr                  optional: associate .ipr project files
+  --file-association=<ext>         optional repeatable: file extension to associate
+  --full-name=<name>               full product name (required when --application-info is omitted)
+  --alternative-full-name=<name>   optional: alternative product name (MUI_PRODUCT_ALT)
+  --uninstall-feedback-url=<url>   optional: uninstall feedback URL template
+  --install-dir-name=<name>        optional: override install directory and shortcut name
+  --system-selector=<name>         optional: override PRODUCT_PATHS_SELECTOR (defaults to product-info.json dataDirectoryName)
+  --exclude-runtime=<path>         optional repeatable: runtime path under jbr/ to exclude
+  --log-dir=<dir>                  optional: directory to copy generated nsi-conf scripts into
+  --uninstaller-out=<file>         optional: destination path for published Uninstall.exe
+  --uninstaller-sign-client=<exe>  optional: signing client executable for Uninstall.exe (requires --uninstaller-out)
+  --sign-options=<file>            signing options file for uninstaller signing
+  --content-type=<mime>            Windows signing content type for uninstaller signing
+  --extension=<k=v>                optional repeatable: signing client extension (requires --content-type)
+  --sign-credentials=<file>        optional: credentials file for uninstaller signing
+  --out=<file>                     output .exe installer path
+  --format=text|json               optional: output format, default text";
+
+const CHECK_NSIS_ZIP_USAGE: &str = "usage: dist-installer check-nsis-zip --exe=<file> --zip=<file> [--out=<file>] [--format=text|json]
+
+Verifies that the files embedded in a Windows NSIS .exe installer are byte-identical to a .win.zip archive
+(excluding NSIS-only $PLUGINSDIR, bin/Uninstall.exe, and bin/Uninstall.exe.nsis).
+
+  --exe=<file>          Windows NSIS .exe installer to inspect
+  --zip=<file>          matching .win.zip archive
+  --out=<file>          optional: empty file written only when the check passes
+  --format=text|json    optional: output format, default text";
 
 const EXTRACT_PLUGIN_DESCRIPTOR_USAGE: &str =
     "usage: dist-installer extract-plugin-descriptor --jar=<jar>... --out=<file> [--format=text|json]
@@ -705,18 +786,237 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
                 return Ok(Outcome::Passed);
             }
             let out = required(&mut options, "--out", ZIP_DIR_USAGE)?;
-            let root = optional_string(&mut options, "--root", ZIP_DIR_USAGE)?.unwrap_or_default();
-            let dirs = required_paths(&mut options, "--dir", ZIP_DIR_USAGE)?;
+            let spec = optional_path(&mut options, "--spec", ZIP_DIR_USAGE)?;
+            let root = optional_string(&mut options, "--root", ZIP_DIR_USAGE)?;
+            let raw_dirs = options.take_all("--dir").map_err(|error| anyhow!("{error:#}\n{ZIP_DIR_USAGE}"))?;
             let store = options.flag("--store")?;
+            let compression_level_raw = optional_string(&mut options, "--compression-level", ZIP_DIR_USAGE)?;
             let mtime = optional_u64(&mut options, "--mtime", ZIP_DIR_USAGE)?.unwrap_or(0);
             let format = output_format(&mut options, ZIP_DIR_USAGE)?;
             finish(options, ZIP_DIR_USAGE)?;
+
+            let compression_level: u32 = match (store, compression_level_raw) {
+                (true, Some(_)) => bail!("--store and --compression-level are mutually exclusive\n{ZIP_DIR_USAGE}"),
+                (true, None) => 0,
+                (false, Some(raw)) => {
+                    let parsed: u32 = raw
+                        .parse()
+                        .with_context(|| format!("--compression-level={raw:?} is not an integer between 0 and 9\n{ZIP_DIR_USAGE}"))?;
+                    if parsed > 9 {
+                        bail!("--compression-level={parsed} must be between 0 and 9\n{ZIP_DIR_USAGE}");
+                    }
+                    parsed
+                }
+                (false, None) => 6,
+            };
+
+            if let Some(spec_path) = spec {
+                if !raw_dirs.is_empty() || root.is_some() {
+                    bail!("--spec cannot be combined with --dir or --root\n{ZIP_DIR_USAGE}");
+                }
+                return finish_primitive(
+                    "zip-dir",
+                    format,
+                    primitives::write_zip_spec(&spec_path, compression_level, mtime, &out),
+                    output,
+                );
+            }
+
+            if raw_dirs.is_empty() {
+                bail!("at least one --dir (or --spec) is required\n{ZIP_DIR_USAGE}");
+            }
+            let mut dirs = Vec::with_capacity(raw_dirs.len());
+            for value in raw_dirs {
+                if value.is_empty() {
+                    bail!("--dir must not be empty\n{ZIP_DIR_USAGE}");
+                }
+                dirs.push(PathBuf::from(value));
+            }
             finish_primitive(
                 "zip-dir",
                 format,
-                primitives::write_zip_dir(&dirs, &root, store, mtime, &out),
+                primitives::write_zip_dir(&dirs, root.as_deref().unwrap_or(""), compression_level, mtime, &out),
                 output,
             )
+        }
+        "nsis" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{NSIS_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let dirs = required_paths(&mut options, "--dir", NSIS_USAGE)?;
+            let nsis_dir = required(&mut options, "--nsis-dir", NSIS_USAGE)?;
+            let nsis_conf_dir = required(&mut options, "--nsis-conf-dir", NSIS_USAGE)?;
+            let community_dir = optional_path(&mut options, "--community-dir", NSIS_USAGE)?;
+            let images = required_paths(&mut options, "--image", NSIS_USAGE)?;
+            let custom_nsi_files: Vec<PathBuf> = options
+                .take_all("--custom-nsi")
+                .map_err(|error| anyhow!("{error:#}\n{NSIS_USAGE}"))?
+                .into_iter()
+                .map(PathBuf::from)
+                .collect();
+            let application_info = optional_path(&mut options, "--application-info", NSIS_USAGE)?;
+            let manufacturer = optional_string(&mut options, "--manufacturer", NSIS_USAGE)?;
+            let major_version = optional_string(&mut options, "--major-version", NSIS_USAGE)?;
+            let minor_version = optional_string(&mut options, "--minor-version", NSIS_USAGE)?;
+            let product_version = optional_string(&mut options, "--product-version", NSIS_USAGE)?;
+            let is_eap = options.flag("--is-eap")?;
+            let build_number = optional_string(&mut options, "--build-number", NSIS_USAGE)?;
+            let build_number_file = optional_path(&mut options, "--build-number-file", NSIS_USAGE)?;
+            let mtime = required_u64(&mut options, "--mtime", NSIS_USAGE)?;
+            let arch_raw = required_string(&mut options, "--arch", NSIS_USAGE)?;
+            let base_file_name = required_string(&mut options, "--base-file-name", NSIS_USAGE)?;
+            let product_code = required_string(&mut options, "--product-code", NSIS_USAGE)?;
+            let associate_ipr = options.flag("--associate-ipr")?;
+            let file_associations = options
+                .take_all("--file-association")
+                .map_err(|error| anyhow!("{error:#}\n{NSIS_USAGE}"))?;
+            let full_name = optional_string(&mut options, "--full-name", NSIS_USAGE)?;
+            let alternative_full_name = optional_string(&mut options, "--alternative-full-name", NSIS_USAGE)?;
+            let uninstall_feedback_url = optional_string(&mut options, "--uninstall-feedback-url", NSIS_USAGE)?;
+            let install_dir_name_override = optional_string(&mut options, "--install-dir-name", NSIS_USAGE)?;
+            let system_selector_override = optional_string(&mut options, "--system-selector", NSIS_USAGE)?;
+            let excluded_runtime_paths = options
+                .take_all("--exclude-runtime")
+                .map_err(|error| anyhow!("{error:#}\n{NSIS_USAGE}"))?;
+            let log_dir = optional_path(&mut options, "--log-dir", NSIS_USAGE)?;
+            let out = required(&mut options, "--out", NSIS_USAGE)?;
+            let uninstaller_out = optional_path(&mut options, "--uninstaller-out", NSIS_USAGE)?;
+            let uninstaller_sign_client = optional_path(&mut options, "--uninstaller-sign-client", NSIS_USAGE)?;
+            let sign_options_file = optional_path(&mut options, "--sign-options", NSIS_USAGE)?;
+            let content_type = optional_string(&mut options, "--content-type", NSIS_USAGE)?;
+            let raw_extensions = options
+                .take_all("--extension")
+                .map_err(|error| anyhow!("{error:#}\n{NSIS_USAGE}"))?;
+            let sign_credentials = optional_path(&mut options, "--sign-credentials", NSIS_USAGE)?;
+            let format = output_format(&mut options, NSIS_USAGE)?;
+            finish(options, NSIS_USAGE)?;
+
+            let arch = WindowsArch::parse(&arch_raw).map_err(|error| anyhow!("{error:#}\n{NSIS_USAGE}"))?;
+            let (app_info, full_name_override) = if let Some(path) = application_info {
+                if manufacturer.is_some() || major_version.is_some() || minor_version.is_some() || product_version.is_some() || is_eap {
+                    bail!(
+                        "--application-info cannot be combined with --manufacturer, --major-version, --minor-version, --product-version, or --is-eap\n{NSIS_USAGE}"
+                    );
+                }
+                (NsisAppInfoSource::XmlFile(path), full_name)
+            } else {
+                let Some(short_company_name) = manufacturer else {
+                    bail!("--application-info or --manufacturer is required\n{NSIS_USAGE}");
+                };
+                let Some(full_product_name) = full_name else {
+                    bail!("--full-name is required when --application-info is omitted\n{NSIS_USAGE}");
+                };
+                let Some(major) = major_version else {
+                    bail!("--major-version is required when --application-info is omitted\n{NSIS_USAGE}");
+                };
+                let Some(minor) = minor_version else {
+                    bail!("--minor-version is required when --application-info is omitted\n{NSIS_USAGE}");
+                };
+                let version = product_version.unwrap_or_else(|| format!("{major}.{minor}"));
+                (
+                    NsisAppInfoSource::Explicit {
+                        short_company_name,
+                        full_product_name,
+                        major_version: major,
+                        minor_version: minor,
+                        version,
+                        is_eap,
+                    },
+                    None,
+                )
+            };
+
+            let build_number = match (build_number, build_number_file) {
+                (Some(value), None) => BuildNumberSource::Value(value),
+                (None, Some(path)) => BuildNumberSource::File(path),
+                (Some(_), Some(_)) => bail!("--build-number and --build-number-file are mutually exclusive\n{NSIS_USAGE}"),
+                (None, None) => bail!("--build-number or --build-number-file is required\n{NSIS_USAGE}"),
+            };
+
+            let uninstaller_signing = if let Some(client) = uninstaller_sign_client {
+                if uninstaller_out.is_none() {
+                    bail!("--uninstaller-sign-client requires --uninstaller-out\n{NSIS_USAGE}");
+                }
+                let sign_options = match (sign_options_file, content_type) {
+                    (Some(path), None) => {
+                        if !raw_extensions.is_empty() {
+                            bail!("--sign-options cannot be combined with --extension\n{NSIS_USAGE}");
+                        }
+                        SignUninstallerOptions::File(path)
+                    }
+                    (None, Some(content_type)) => {
+                        let extensions = raw_extensions
+                            .iter()
+                            .map(|raw| ClientOptions::parse_extension(raw))
+                            .collect::<Result<Vec<_>>>()
+                            .map_err(|error| anyhow!("{error:#}\n{NSIS_USAGE}"))?;
+                        SignUninstallerOptions::Inline { content_type, extensions }
+                    }
+                    (Some(_), Some(_)) => bail!("--sign-options and --content-type are mutually exclusive\n{NSIS_USAGE}"),
+                    (None, None) => {
+                        bail!("--uninstaller-sign-client requires --sign-options or --content-type\n{NSIS_USAGE}")
+                    }
+                };
+                Some(NsisUninstallerSigningRequest {
+                    client,
+                    options: sign_options,
+                    credentials: sign_credentials,
+                })
+            } else {
+                if sign_options_file.is_some() || content_type.is_some() || !raw_extensions.is_empty() || sign_credentials.is_some() {
+                    bail!(
+                        "--sign-options, --content-type, --extension, and --sign-credentials require --uninstaller-sign-client\n{NSIS_USAGE}"
+                    );
+                }
+                None
+            };
+
+            let request = NsisCommandRequest {
+                dirs,
+                nsis_dir,
+                nsis_conf_dir,
+                community_dir,
+                images,
+                custom_nsi_files,
+                app_info,
+                build_number,
+                mtime,
+                arch,
+                base_file_name,
+                product_code,
+                associate_ipr,
+                file_associations,
+                full_name_override,
+                alternative_full_name,
+                uninstall_feedback_url,
+                install_dir_name_override,
+                system_selector_override,
+                excluded_runtime_paths,
+                log_dir,
+                out,
+                uninstaller_out,
+                uninstaller_signing,
+            };
+            finish_primitive("nsis", format, primitives::build_nsis(&request), output)
+        }
+        "check-nsis-zip" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{CHECK_NSIS_ZIP_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let exe = required(&mut options, "--exe", CHECK_NSIS_ZIP_USAGE)?;
+            let zip = required(&mut options, "--zip", CHECK_NSIS_ZIP_USAGE)?;
+            let out = optional_path(&mut options, "--out", CHECK_NSIS_ZIP_USAGE)?;
+            let format = output_format(&mut options, CHECK_NSIS_ZIP_USAGE)?;
+            finish(options, CHECK_NSIS_ZIP_USAGE)?;
+            let result = primitives::check_nsis_zip(&exe, &zip).and_then(|summary| {
+                write_out(out.as_deref())?;
+                Ok(summary)
+            });
+            finish_primitive("check-nsis-zip", format, result, output)
         }
         "extract-plugin-descriptor" => {
             let mut options = cli::parse(arguments)?;

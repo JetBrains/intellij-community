@@ -23,6 +23,7 @@ javaglob.workspace = true
 # The kind and the signature state of a native file in a jar.
 nativesig.workspace = true
 nativesign.workspace = true
+nsis.workspace = true
 pluginrepo.workspace = true
 rayon.workspace = true
 serde.workspace = true

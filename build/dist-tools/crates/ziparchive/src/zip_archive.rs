@@ -3,14 +3,15 @@
 //! Parallel `.win.zip` and `.mac.zip` installer archives (with and without bundled runtime).
 //!
 //! Packs the export home with the modes and symbolic links of `local-layout.json`, leaving out dev metadata
-//! (`core-classpath.txt` and `fingerprint.txt`) and any `.DS_Store` files. Entries are compressed in bounded-memory
-//! parallel batches via `rayon` and `flate2`, written in deterministic path order with a pinned MS-DOS timestamp,
+//! (`core-classpath.txt` and `fingerprint.txt`) and any `.DS_Store` files. Entries are compressed in a bounded-memory
+//! sliding window via `rayon` and `flate2`, written in deterministic path order with a pinned MS-DOS timestamp,
 //! UTF-8 filenames, Unix mode/symlink external attributes, and ZIP64 support when limits are exceeded.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::fs::{self, File};
 use std::io::{BufWriter, Read as _, Seek as _, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver};
 
 use anyhow::{Context as _, Result, bail};
 use appinfo::ApplicationInfo;
@@ -20,7 +21,7 @@ use flate2::read::DeflateDecoder;
 use flate2::write::DeflateEncoder;
 use homearchive::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home};
 use homearchive::{join_slash, relative_slash};
-use rayon::prelude::*;
+use serde::Deserialize;
 use walkdir::WalkDir;
 
 const LOCAL_FILE_HEADER_SIG: u32 = 0x0403_4b50;
@@ -42,8 +43,8 @@ const S_IFREG: u32 = 0o100_000;
 const S_IFLNK: u32 = 0o120_000;
 const LINK_MODE: u32 = 0o777;
 
-const BATCH_MAX_UNCOMPRESSED_BYTES: u64 = 64 * 1024 * 1024;
-const BATCH_MAX_ENTRIES: usize = 256;
+const MAX_INFLIGHT_BYTES: u64 = 128 * 1024 * 1024;
+const MAX_INFLIGHT_ENTRIES: usize = 256;
 const SHOWN_DIFFERENCES: usize = 20;
 
 /// Options for [`write_zip_archive`] and [`check_zip_archive`].
@@ -195,6 +196,133 @@ pub fn write_directory_zip(options: &DirectoryZipOptions<'_>) -> Result<usize> {
     Ok(count)
 }
 
+/// Options for packing entries described by a JSON manifest into a deterministic `.zip` archive.
+pub struct SpecZipOptions<'a> {
+    /// Path to a JSON array of `{ archiveName, sourceFile | symlinkTarget, unixMode? }` entries.
+    pub spec: &'a Path,
+    /// Modification time of every entry, in seconds since the Unix epoch.
+    pub mtime: u64,
+    /// Deflate compression level (`0..=9`; `0` stores uncompressed entries, `6` is default).
+    pub compression_level: u32,
+    /// Output `.zip` archive path.
+    pub out: &'a Path,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ZipSpecEntry {
+    archive_name: String,
+    source_file: Option<PathBuf>,
+    symlink_target: Option<String>,
+    unix_mode: Option<u32>,
+}
+
+/// Packs entries listed in a JSON manifest (`options.spec`) into a deterministic `.zip` archive.
+///
+/// Supports regular files (`sourceFile`) and symbolic links (`symlinkTarget`, stored with `S_IFLNK | 0o777` by default)
+/// with explicit or inferred Unix permissions. Rejects duplicate or malformed archive names and missing or non-regular
+/// source files. Returns the number of entries written.
+pub fn write_spec_zip(options: &SpecZipOptions<'_>) -> Result<usize> {
+    if options.compression_level > 9 {
+        bail!("--compression-level={} must be between 0 and 9", options.compression_level);
+    }
+    let raw = fs::read(options.spec).with_context(|| format!("cannot read {}", options.spec.display()))?;
+    let spec_entries: Vec<ZipSpecEntry> =
+        serde_json::from_slice(&raw).with_context(|| format!("cannot parse {}", options.spec.display()))?;
+
+    let mut by_name: BTreeMap<String, PlannedZipEntry> = BTreeMap::new();
+    for item in spec_entries {
+        validate_archive_name(&item.archive_name)?;
+        if by_name.contains_key(&item.archive_name) {
+            bail!("duplicate archiveName '{}' in {}", item.archive_name, options.spec.display());
+        }
+        let entry = match (item.source_file, item.symlink_target) {
+            (Some(source_file), None) => {
+                let meta = fs::metadata(&source_file)
+                    .with_context(|| format!("cannot stat {} for '{}'", source_file.display(), item.archive_name))?;
+                if !meta.is_file() {
+                    bail!("{} for '{}' is not a regular file", source_file.display(), item.archive_name);
+                }
+                let unix_mode = resolve_spec_file_mode(item.unix_mode, &meta, &item.archive_name)?;
+                PlannedZipEntry {
+                    archive_name: item.archive_name.clone(),
+                    home_relative: item.archive_name.clone(),
+                    source: EntrySource::File(source_file),
+                    unix_mode,
+                    size_hint: meta.len(),
+                }
+            }
+            (None, Some(symlink_target)) => {
+                if symlink_target.is_empty() {
+                    bail!("symlinkTarget for '{}' must not be empty", item.archive_name);
+                }
+                let unix_mode = resolve_spec_symlink_mode(item.unix_mode, &item.archive_name)?;
+                let size_hint = symlink_target.len() as u64;
+                PlannedZipEntry {
+                    archive_name: item.archive_name.clone(),
+                    home_relative: item.archive_name.clone(),
+                    source: EntrySource::Symlink(symlink_target),
+                    unix_mode,
+                    size_hint,
+                }
+            }
+            (Some(_), Some(_)) => {
+                bail!("entry '{}' sets both sourceFile and symlinkTarget", item.archive_name);
+            }
+            (None, None) => {
+                bail!("entry '{}' must set sourceFile or symlinkTarget", item.archive_name);
+            }
+        };
+        by_name.insert(item.archive_name, entry);
+    }
+
+    let planned: Vec<PlannedZipEntry> = by_name.into_values().collect();
+    let count = planned.len();
+    write_planned_zip(&planned, options.mtime, options.compression_level, options.out)?;
+    Ok(count)
+}
+
+fn validate_archive_name(name: &str) -> Result<()> {
+    if name.is_empty() {
+        bail!("archiveName must not be empty");
+    }
+    if name.starts_with('/') || name.ends_with('/') || name.contains('\\') || name.contains('\0') {
+        bail!("archiveName '{name}' is not a clean relative slash path");
+    }
+    for segment in name.split('/') {
+        if segment.is_empty() || segment == "." || segment == ".." {
+            bail!("archiveName '{name}' must not contain empty or dot segments");
+        }
+    }
+    Ok(())
+}
+
+fn resolve_spec_file_mode(explicit: Option<u32>, meta: &fs::Metadata, archive_name: &str) -> Result<u32> {
+    match explicit {
+        Some(mode) => {
+            let file_type = mode & 0o170_000;
+            if file_type != 0 && file_type != S_IFREG {
+                bail!("entry '{archive_name}' sets non-regular unixMode {mode:#o} for a sourceFile");
+            }
+            Ok(S_IFREG | (mode & 0o7777))
+        }
+        None => Ok(S_IFREG | fs_file_mode(meta)),
+    }
+}
+
+fn resolve_spec_symlink_mode(explicit: Option<u32>, archive_name: &str) -> Result<u32> {
+    match explicit {
+        Some(mode) => {
+            let file_type = mode & 0o170_000;
+            if file_type != 0 && file_type != S_IFLNK {
+                bail!("entry '{archive_name}' sets non-symlink unixMode {mode:#o} for a symlinkTarget");
+            }
+            Ok(S_IFLNK | (mode & 0o7777))
+        }
+        None => Ok(S_IFLNK | LINK_MODE),
+    }
+}
+
 #[cfg(unix)]
 fn directory_file_mode(meta: &walkdir::Metadata) -> u32 {
     use walkdir::os::unix::PermissionsExt as _;
@@ -203,6 +331,17 @@ fn directory_file_mode(meta: &walkdir::Metadata) -> u32 {
 
 #[cfg(not(unix))]
 const fn directory_file_mode(_meta: &walkdir::Metadata) -> u32 {
+    0o644
+}
+
+#[cfg(unix)]
+fn fs_file_mode(meta: &fs::Metadata) -> u32 {
+    use std::os::unix::fs::PermissionsExt as _;
+    if meta.permissions().mode() & 0o111 != 0 { 0o755 } else { 0o644 }
+}
+
+#[cfg(not(unix))]
+const fn fs_file_mode(_meta: &fs::Metadata) -> u32 {
     0o644
 }
 
@@ -219,10 +358,18 @@ fn write_planned_zip(planned: &[PlannedZipEntry], mtime: u64, level: u32, out: &
     let mut offset: u64 = 0;
     let mut records = Vec::with_capacity(planned.len());
 
-    for batch in partition_batches(planned) {
-        let compressed: Vec<CompressedEntry> = batch.par_iter().map(|entry| compress_entry(entry, level)).collect::<Result<_>>()?;
+    rayon::scope(|scope| -> Result<()> {
+        let mut pending: VecDeque<(u64, Receiver<Result<CompressedEntry>>)> = VecDeque::new();
+        let mut inflight_bytes: u64 = 0;
 
-        for entry in compressed {
+        let mut drain_one = |pending: &mut VecDeque<(u64, Receiver<Result<CompressedEntry>>)>, inflight_bytes: &mut u64| -> Result<()> {
+            let Some((size_hint, receiver)) = pending.pop_front() else {
+                return Ok(());
+            };
+            *inflight_bytes = inflight_bytes.saturating_sub(size_hint);
+            let entry = receiver
+                .recv()
+                .map_err(|error| anyhow::anyhow!("zip compression worker stopped: {error}"))??;
             let compressed_size = entry.compressed_data.len() as u64;
             let local_offset = offset;
             offset += write_local_header(&mut writer, &entry, dos_time, dos_date)?;
@@ -239,8 +386,33 @@ fn write_planned_zip(planned: &[PlannedZipEntry], mtime: u64, level: u32, out: &
                 uncompressed_size: entry.uncompressed_size,
                 local_header_offset: local_offset,
             });
+            Ok(())
+        };
+
+        for entry in planned {
+            while !pending.is_empty() {
+                // Exclude the head entry from the byte budget so one huge file (e.g. libcef.dll)
+                // does not block the remaining cores from compressing subsequent files.
+                let front_bytes = pending.front().map_or(0, |&(bytes, _)| bytes);
+                let tail_bytes = inflight_bytes.saturating_sub(front_bytes);
+                if pending.len() < MAX_INFLIGHT_ENTRIES && tail_bytes.saturating_add(entry.size_hint) <= MAX_INFLIGHT_BYTES {
+                    break;
+                }
+                drain_one(&mut pending, &mut inflight_bytes)?;
+            }
+            let (sender, receiver) = mpsc::sync_channel(1);
+            scope.spawn(move |_| {
+                let _ = sender.send(compress_entry(entry, level));
+            });
+            inflight_bytes = inflight_bytes.saturating_add(entry.size_hint);
+            pending.push_back((entry.size_hint, receiver));
         }
-    }
+
+        while !pending.is_empty() {
+            drain_one(&mut pending, &mut inflight_bytes)?;
+        }
+        Ok(())
+    })?;
 
     write_central_directory(&mut writer, &records, offset, dos_time, dos_date)?;
     writer.flush().with_context(|| format!("cannot finish {}", out.display()))
@@ -446,23 +618,14 @@ fn is_skipped_path(relative: &str, without_runtime: bool, excluded_runtime: &Has
     false
 }
 
-fn partition_batches(entries: &[PlannedZipEntry]) -> Vec<&[PlannedZipEntry]> {
-    let mut batches = Vec::new();
-    let mut start = 0;
-    let mut bytes = 0u64;
-    for (index, entry) in entries.iter().enumerate() {
-        let count = index - start;
-        if count > 0 && (count >= BATCH_MAX_ENTRIES || bytes.saturating_add(entry.size_hint) > BATCH_MAX_UNCOMPRESSED_BYTES) {
-            batches.push(&entries[start..index]);
-            start = index;
-            bytes = 0;
-        }
-        bytes = bytes.saturating_add(entry.size_hint);
-    }
-    if start < entries.len() {
-        batches.push(&entries[start..]);
-    }
-    batches
+fn is_already_compressed_extension(name: &str) -> bool {
+    let Some(ext) = Path::new(name).extension().and_then(|value| value.to_str()) else {
+        return false;
+    };
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "gz" | "tgz" | "xz" | "bz2" | "zst" | "lz4" | "7z" | "png" | "jpg" | "jpeg" | "webp" | "gif" | "woff2" | "mp4" | "ogg" | "br"
+    )
 }
 
 fn compress_entry(entry: &PlannedZipEntry, level: u32) -> Result<CompressedEntry> {
@@ -484,7 +647,7 @@ fn compress_entry(entry: &PlannedZipEntry, level: u32) -> Result<CompressedEntry
             let data = fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
             let crc = crc32(&data);
             let uncompressed_size = data.len() as u64;
-            if level == 0 || data.is_empty() {
+            if level == 0 || data.is_empty() || is_already_compressed_extension(&entry.archive_name) {
                 return Ok(CompressedEntry {
                     archive_name: entry.archive_name.clone(),
                     unix_mode: entry.unix_mode,

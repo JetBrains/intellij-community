@@ -32,10 +32,12 @@ indexmap
 itoa
 jarpack
 javaglob
+lzma_rust2
 memchr
 memmap2
 nativesig
 nativesign
+nsis
 platform
 pluginrepo
 quick_xml

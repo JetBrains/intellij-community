@@ -7,7 +7,8 @@ use component::layout::{CORE_CLASSPATH_FILE, FINGERPRINT_FILE, LOCAL_LAYOUT_VERS
 use testkit::{TempDir, write_file};
 
 use super::{
-    DirectoryZipOptions, ZipArchiveOptions, check_zip_archive, mac_zip_root, unix_to_dos_datetime, write_directory_zip, write_zip_archive,
+    DirectoryZipOptions, SpecZipOptions, ZipArchiveOptions, check_zip_archive, is_already_compressed_extension, mac_zip_root,
+    unix_to_dos_datetime, write_directory_zip, write_spec_zip, write_zip_archive,
 };
 
 const PINNED_MTIME: u64 = 1_704_067_200; // 2024-01-01T00:00:00Z
@@ -455,4 +456,192 @@ fn windows_zip_archive_rejects_unfiltered_symlinks_and_allows_excluded_runtime_s
     };
     write_zip_archive(&opts_no_jbr).unwrap();
     check_zip_archive(&opts_no_jbr).unwrap();
+}
+
+#[test]
+fn stores_already_compressed_extensions_and_deflates_jar_and_text() {
+    assert!(is_already_compressed_extension("icons/splash.png"));
+    assert!(is_already_compressed_extension("bundle/data.TAR.GZ"));
+    assert!(is_already_compressed_extension("fonts/ui.woff2"));
+    assert!(is_already_compressed_extension("data/archive.zst"));
+    assert!(!is_already_compressed_extension("lib/app.jar"));
+    assert!(!is_already_compressed_extension("bin/idea.txt"));
+
+    let temp = TempDir::new();
+    let dir = temp.path().join("dist");
+    let repeated = "compressible-repeated-content-".repeat(256);
+    write_file(dir.join("img/logo.png"), &repeated);
+    write_file(dir.join("data/bundle.tar.gz"), &repeated);
+    write_file(dir.join("lib/app.jar"), &repeated);
+    write_file(dir.join("README.txt"), &repeated);
+
+    let out = temp.path().join("out.zip");
+    write_directory_zip(&DirectoryZipOptions {
+        dirs: &[dir],
+        root: "",
+        mtime: PINNED_MTIME,
+        compression_level: 6,
+        out: &out,
+    })
+    .unwrap();
+
+    let entries = super::list_zip_entries(&out).unwrap();
+    let by_name: std::collections::BTreeMap<&str, u16> = entries.iter().map(|entry| (entry.name.as_str(), entry.method)).collect();
+    assert_eq!(by_name.get("img/logo.png"), Some(&super::METHOD_STORED));
+    assert_eq!(by_name.get("data/bundle.tar.gz"), Some(&super::METHOD_STORED));
+    assert_eq!(by_name.get("lib/app.jar"), Some(&super::METHOD_DEFLATED));
+    assert_eq!(by_name.get("README.txt"), Some(&super::METHOD_DEFLATED));
+}
+
+#[test]
+fn write_spec_zip_preserves_symlinks_unix_modes_and_determinism() {
+    use std::io::Cursor;
+
+    let temp = TempDir::new();
+    let files_dir = temp.path().join("files");
+    let launcher = files_dir.join("idea");
+    let plist = files_dir.join("Info.plist");
+    let dylib = files_dir.join("lib.jnilib");
+    write_file(&launcher, "macho-launcher-".repeat(64));
+    write_file(&plist, "<plist/>");
+    write_file(&dylib, "jnilib-bytes-".repeat(64));
+
+    let spec_path = temp.path().join("spec.json");
+    let spec_json = serde_json::json!([
+        {
+            "archiveName": "App.app/Contents/Info.plist",
+            "sourceFile": plist,
+            "unixMode": 0o644
+        },
+        {
+            "archiveName": "App.app/Contents/MacOS/idea",
+            "sourceFile": launcher,
+            "unixMode": 0o100_755
+        },
+        {
+            "archiveName": "App.app/Contents/bin/lib.jnilib",
+            "sourceFile": dylib
+        },
+        {
+            "archiveName": "App.app/Contents/bin/lib.dylib",
+            "symlinkTarget": "lib.jnilib"
+        }
+    ]);
+    fs::write(&spec_path, serde_json::to_string(&spec_json).unwrap()).unwrap();
+
+    let out_first = temp.path().join("mac-1.zip");
+    let out_second = temp.path().join("mac-2.zip");
+    let count = write_spec_zip(&SpecZipOptions {
+        spec: &spec_path,
+        mtime: PINNED_MTIME,
+        compression_level: 1,
+        out: &out_first,
+    })
+    .unwrap();
+    assert_eq!(count, 4);
+
+    write_spec_zip(&SpecZipOptions {
+        spec: &spec_path,
+        mtime: PINNED_MTIME,
+        compression_level: 1,
+        out: &out_second,
+    })
+    .unwrap();
+    assert_eq!(fs::read(&out_first).unwrap(), fs::read(&out_second).unwrap());
+
+    let entries = super::list_zip_entries(&out_first).unwrap();
+    let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+    assert_eq!(
+        names,
+        vec![
+            "App.app/Contents/Info.plist",
+            "App.app/Contents/MacOS/idea",
+            "App.app/Contents/bin/lib.dylib",
+            "App.app/Contents/bin/lib.jnilib",
+        ]
+    );
+    assert_eq!(entries[0].unix_mode, super::S_IFREG | 0o644);
+    assert_eq!(entries[1].unix_mode, super::S_IFREG | 0o755);
+    assert_eq!(entries[2].unix_mode, super::S_IFLNK | 0o777);
+    assert_eq!(entries[2].method, super::METHOD_STORED);
+    assert_eq!(entries[3].unix_mode, super::S_IFREG | 0o644);
+
+    let mut zip_file = fs::File::open(&out_first).unwrap();
+    assert!(super::zip_entry_matches_reader(&mut zip_file, &out_first, &entries[2], Cursor::new(b"lib.jnilib")).unwrap());
+}
+
+#[test]
+fn write_spec_zip_rejects_malformed_entries_and_paths() {
+    let temp = TempDir::new();
+    let valid_file = temp.path().join("ok.txt");
+    write_file(&valid_file, "ok");
+    let sub_dir = temp.path().join("dir");
+    fs::create_dir_all(&sub_dir).unwrap();
+
+    let cases: Vec<(&str, serde_json::Value, &str)> = vec![
+        (
+            "empty-name",
+            serde_json::json!([{"archiveName": "", "sourceFile": valid_file}]),
+            "must not be empty",
+        ),
+        (
+            "dotdot-name",
+            serde_json::json!([{"archiveName": "a/../b.txt", "sourceFile": valid_file}]),
+            "dot segments",
+        ),
+        (
+            "backslash-name",
+            serde_json::json!([{"archiveName": "a\\b.txt", "sourceFile": valid_file}]),
+            "relative slash path",
+        ),
+        (
+            "duplicate-name",
+            serde_json::json!([
+                {"archiveName": "a.txt", "sourceFile": valid_file},
+                {"archiveName": "a.txt", "sourceFile": valid_file}
+            ]),
+            "duplicate archiveName",
+        ),
+        (
+            "both-source-and-link",
+            serde_json::json!([{"archiveName": "a.txt", "sourceFile": valid_file, "symlinkTarget": "b"}]),
+            "sets both",
+        ),
+        (
+            "neither-source-nor-link",
+            serde_json::json!([{"archiveName": "a.txt"}]),
+            "must set sourceFile or symlinkTarget",
+        ),
+        (
+            "empty-symlink",
+            serde_json::json!([{"archiveName": "a.txt", "symlinkTarget": ""}]),
+            "must not be empty",
+        ),
+        (
+            "directory-source",
+            serde_json::json!([{"archiveName": "a.txt", "sourceFile": sub_dir}]),
+            "not a regular file",
+        ),
+        (
+            "wrong-mode-type",
+            serde_json::json!([{"archiveName": "a.txt", "sourceFile": valid_file, "unixMode": 0o120_777}]),
+            "non-regular unixMode",
+        ),
+    ];
+
+    for (label, value, expected_substr) in cases {
+        let spec_path = temp.path().join(format!("{label}.json"));
+        let out_path = temp.path().join(format!("{label}.zip"));
+        fs::write(&spec_path, serde_json::to_string(&value).unwrap()).unwrap();
+        let err = write_spec_zip(&SpecZipOptions {
+            spec: &spec_path,
+            mtime: PINNED_MTIME,
+            compression_level: 6,
+            out: &out_path,
+        })
+        .unwrap_err();
+        let msg = format!("{err:#}");
+        assert!(msg.contains(expected_substr), "{label}: expected {expected_substr:?} in {msg:?}");
+        assert!(!out_path.exists(), "{label}: output must not be created");
+    }
 }

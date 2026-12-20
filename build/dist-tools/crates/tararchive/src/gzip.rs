@@ -7,11 +7,16 @@
 //! all blocks make one deflate stream, as `pigz --independent` writes it. The last block ends the stream. Only the block
 //! size and the level decide the bytes, so the thread count does not change them. A reader of gzip sees one member.
 
+use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::io::{self, Write};
 use std::sync::mpsc::{self, Receiver};
 
 use flate2::{Compress, Compression, Crc, FlushCompress, Status};
+
+thread_local! {
+    static WORKER_COMPRESS: RefCell<Compress> = RefCell::new(Compress::new(Compression::default(), false));
+}
 
 /// The size of the input of one block. A block has its own window, so a larger block compresses a little better.
 pub(crate) const BLOCK_SIZE: usize = 1 << 20;
@@ -109,8 +114,15 @@ impl<W: Write> Write for ParallelGzWriter<W> {
 
 /// The deflate data of one block: a sync flush at its end, or the end of the stream for the last block.
 fn deflate(input: &[u8], last: bool) -> io::Result<Deflated> {
+    WORKER_COMPRESS.with(|cell| {
+        let mut compress = cell.borrow_mut();
+        compress.reset();
+        deflate_with(&mut compress, input, last)
+    })
+}
+
+fn deflate_with(compress: &mut Compress, input: &[u8], last: bool) -> io::Result<Deflated> {
     let flush = if last { FlushCompress::Finish } else { FlushCompress::Sync };
-    let mut compress = Compress::new(Compression::default(), false);
     // Above the worst case of deflate, so one call compresses the whole block.
     let mut data = Vec::with_capacity(input.len() + input.len() / 64 + 1024);
     loop {

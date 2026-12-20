@@ -16,6 +16,7 @@ component.workspace = true
 flate2.workspace = true
 homearchive.workspace = true
 rayon.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 walkdir.workspace = true
 

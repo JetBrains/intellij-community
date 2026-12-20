@@ -444,8 +444,65 @@ fn is_already_compressed_extension(path: &Path) -> bool {
     };
     matches!(
         ext.to_ascii_lowercase().as_str(),
-        "gz" | "tgz" | "xz" | "bz2" | "zst" | "7z" | "png" | "jpg" | "jpeg" | "webp" | "woff2" | "mp4" | "ogg" | "br"
+        "gz" | "tgz" | "xz" | "bz2" | "zst" | "lz4" | "7z" | "png" | "jpg" | "jpeg" | "webp" | "gif" | "woff2" | "mp4" | "ogg" | "br"
     )
+}
+
+/// Checks whether `path` is already compressed: either by known compressed extension, or for `.zip` files
+/// (not `.jar`) by inspecting the first non-empty Local File Header for a non-STORED compression method.
+pub(crate) fn is_already_compressed_file(path: &Path) -> bool {
+    if is_already_compressed_extension(path) {
+        return true;
+    }
+    let Some(ext) = path.extension().and_then(|value| value.to_str()) else {
+        return false;
+    };
+    if !ext.eq_ignore_ascii_case("zip") {
+        return false;
+    }
+    is_deflated_zip(path)
+}
+
+fn is_deflated_zip(path: &Path) -> bool {
+    const ZIP_LFH_SIG: u32 = 0x0403_4b50;
+    const FLAG_DATA_DESCRIPTOR: u16 = 1 << 3;
+    const MAX_HEADERS_TO_SCAN: usize = 16;
+
+    let Ok(mut file) = File::open(path) else {
+        return false;
+    };
+    let mut offset: u64 = 0;
+    let mut lfh = [0u8; 30];
+    for _ in 0..MAX_HEADERS_TO_SCAN {
+        if file.seek(SeekFrom::Start(offset)).is_err() || file.read_exact(&mut lfh).is_err() {
+            return false;
+        }
+        if u32::from_le_bytes([lfh[0], lfh[1], lfh[2], lfh[3]]) != ZIP_LFH_SIG {
+            return false;
+        }
+        let flags = u16::from_le_bytes([lfh[6], lfh[7]]);
+        let method = u16::from_le_bytes([lfh[8], lfh[9]]);
+        if method != 0 {
+            return true;
+        }
+        let comp_size = u64::from(u32::from_le_bytes([lfh[18], lfh[19], lfh[20], lfh[21]]));
+        let uncomp_size = u64::from(u32::from_le_bytes([lfh[22], lfh[23], lfh[24], lfh[25]]));
+        if uncomp_size > 0 || (flags & FLAG_DATA_DESCRIPTOR) != 0 {
+            return false;
+        }
+        let name_len = u64::from(u16::from_le_bytes([lfh[26], lfh[27]]));
+        let extra_len = u64::from(u16::from_le_bytes([lfh[28], lfh[29]]));
+        let Some(next) = offset
+            .checked_add(30)
+            .and_then(|v| v.checked_add(name_len))
+            .and_then(|v| v.checked_add(extra_len))
+            .and_then(|v| v.checked_add(comp_size))
+        else {
+            return false;
+        };
+        offset = next;
+    }
+    false
 }
 
 /// Compresses all non-verbatim chunks in a single global longest-processing-time-first `rayon` pass, spilling
@@ -469,7 +526,7 @@ fn compress_chunks_to_scratch(
             replacement_index,
             file_len,
         } = chunk.source
-            && is_already_compressed_extension(&replacements[replacement_index])
+            && is_already_compressed_file(&replacements[replacement_index])
         {
             let file_len_u32 = u32::try_from(file_len).context("uncompressed NSIS file chunk exceeds 32-bit limit")?;
             if file_len_u32 > CHUNK_LEN_MASK {

@@ -17,11 +17,11 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, Result, bail};
 use appinfo::ApplicationInfo;
-use codesign::{ClientOptions, Credentials, SignFileRequest};
+use codesign::{ClientOptions, Credentials, SignFileRequest, WindowsSignOptions};
 use component::layout::read_layout;
 use homearchive::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home};
 use homearchive::installer::read_build_number;
-use homearchive::join_slash;
+use homearchive::{join_slash, relative_slash};
 use rayon::prelude::*;
 use walkdir::WalkDir;
 use ziparchive::{ZipEntryLocation, list_zip_entries, zip_entry_matches_reader};
@@ -60,6 +60,37 @@ impl WindowsArch {
     }
 }
 
+/// Source files for the NSIS installer.
+pub enum NsisInput<'a> {
+    /// Bazel distribution export with its `local-layout.json`.
+    BazelExport { export: &'a Path, layout: &'a Path },
+    /// One or more JPS distribution directories, packed in order (later directories override earlier ones).
+    Directories(&'a [PathBuf]),
+}
+
+/// Product metadata source for `config.nsi`.
+pub enum NsisAppInfo<'a> {
+    /// `ApplicationInfo.xml` file parsed via `appinfo`.
+    XmlFile(&'a Path),
+    /// Explicit metadata supplied directly by the caller.
+    Explicit {
+        short_company_name: &'a str,
+        full_product_name: &'a str,
+        major_version: &'a str,
+        minor_version: &'a str,
+        version: &'a str,
+        is_eap: bool,
+    },
+}
+
+/// Build number source for `config.nsi`.
+pub enum NsisBuildNumber<'a> {
+    /// File containing the product build number.
+    File(&'a Path),
+    /// Build number string passed directly.
+    Value(&'a str),
+}
+
 /// Optional JetSign configuration used to sign `Uninstall.exe` and the final `.exe` installer.
 #[derive(Debug, Clone, Copy)]
 pub struct NsisSigning<'a> {
@@ -70,16 +101,28 @@ pub struct NsisSigning<'a> {
     pub uninstaller_signed_files_out: Option<&'a Path>,
 }
 
+/// Signing mode for `build_nsis_installer`.
+pub enum NsisSigningMode<'a> {
+    /// Signs both `Uninstall.exe` (during `!uninstfinalize`) and the final `.exe` installer.
+    Full(NsisSigning<'a>),
+    /// Signs only `Uninstall.exe` (during `!uninstfinalize`); leaves the final `.exe` unsigned.
+    UninstallerOnly {
+        client: &'a Path,
+        options: WindowsSignOptions<'a>,
+        credentials: Option<&'a Path>,
+    },
+}
+
 /// Inputs for [`build_nsis_installer`].
 pub struct NsisOptions<'a> {
-    pub export: &'a Path,
-    pub layout: &'a Path,
+    pub input: NsisInput<'a>,
     pub nsis_dir: &'a Path,
     pub nsis_conf_dir: &'a Path,
+    pub community_dir: Option<&'a Path>,
     pub images: &'a [PathBuf],
     pub custom_nsi_files: &'a [PathBuf],
-    pub application_info: &'a Path,
-    pub build_number_file: &'a Path,
+    pub app_info: NsisAppInfo<'a>,
+    pub build_number: NsisBuildNumber<'a>,
     pub mtime: u64,
     pub arch: WindowsArch,
     pub base_file_name: &'a str,
@@ -92,57 +135,161 @@ pub struct NsisOptions<'a> {
     pub install_dir_name_override: Option<&'a str>,
     pub system_selector_override: Option<&'a str>,
     pub excluded_runtime_paths: &'a [String],
+    pub log_dir: Option<&'a Path>,
     pub out: &'a Path,
     pub uninstaller_out: Option<&'a Path>,
-    pub signing: Option<NsisSigning<'a>>,
+    pub signing: Option<NsisSigningMode<'a>>,
 }
 
-/// Builds the Windows NSIS `.exe` installer (and optional standalone `Uninstall.exe`) from a Bazel Windows export.
+pub(crate) struct ResolvedAppMeta {
+    short_company_name: String,
+    full_product_name: String,
+    major_version: String,
+    minor_version: String,
+    version: String,
+    is_eap: bool,
+}
+
+/// Builds the Windows NSIS `.exe` installer (and optional standalone `Uninstall.exe`).
 pub fn build_nsis_installer(options: &NsisOptions<'_>) -> Result<()> {
     let self_exe = env::current_exe().context("cannot determine current executable path")?;
     build_nsis_installer_with_self_exe(options, &self_exe)
 }
 
-fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path) -> Result<()> {
-    let prefix = layout_home_prefix(options.layout);
-    if !prefix.is_empty() {
-        bail!("NSIS installer requires a Windows export at the root, not prefix {prefix:?}");
-    }
-    let build_number = read_build_number(options.build_number_file)?;
-    check_build_number(&build_number)?;
+struct CollectedNsisFiles {
+    files: Vec<(String, PathBuf)>,
+    product_info: Option<PathBuf>,
+}
 
-    let layout = read_layout(options.layout)?;
-    let export_home = export_home(options.export, prefix)?;
-    let plan = plan_home(&export_home, &layout, Metadata::LeaveOutDev, ExportLinks::Staged)?;
-    if !plan.links.is_empty() {
-        bail!(
-            "NSIS installer export {} contains {} symbolic link(s), which Windows installers do not support",
-            export_home.display(),
-            plan.links.len()
-        );
-    }
-
-    let excluded_runtime: HashSet<String> = options
-        .excluded_runtime_paths
+fn collect_nsis_files(input: &NsisInput<'_>, excluded_runtime_paths: &[String]) -> Result<CollectedNsisFiles> {
+    let excluded_runtime: HashSet<String> = excluded_runtime_paths
         .iter()
         .map(|item| format!("jbr/{}", item.trim_start_matches('/')))
         .collect();
 
-    let mut files: Vec<(String, PathBuf)> = Vec::with_capacity(plan.files.len());
-    for job in plan.files {
-        if job.path.rsplit('/').next() == Some(".DS_Store") || excluded_runtime.contains(&job.path) {
-            continue;
+    match input {
+        NsisInput::BazelExport { export, layout } => {
+            let prefix = layout_home_prefix(layout);
+            if !prefix.is_empty() {
+                bail!("NSIS installer requires a Windows export at the root, not prefix {prefix:?}");
+            }
+            let parsed_layout = read_layout(layout)?;
+            let export_home = export_home(export, prefix)?;
+            let plan = plan_home(&export_home, &parsed_layout, Metadata::LeaveOutDev, ExportLinks::Staged)?;
+            if !plan.links.is_empty() {
+                bail!(
+                    "NSIS installer export {} contains {} symbolic link(s), which Windows installers do not support",
+                    export_home.display(),
+                    plan.links.len()
+                );
+            }
+            let mut files: Vec<(String, PathBuf)> = Vec::with_capacity(plan.files.len());
+            for job in plan.files {
+                if job.path.rsplit('/').next() == Some(".DS_Store") || excluded_runtime.contains(&job.path) {
+                    continue;
+                }
+                let source = std::path::absolute(join_slash(&export_home, &job.path))
+                    .with_context(|| format!("cannot resolve path for {}", job.path))?;
+                files.push((job.path, source));
+            }
+            let product_info = export_home.join("product-info.json");
+            Ok(CollectedNsisFiles {
+                files,
+                product_info: product_info.is_file().then_some(product_info),
+            })
         }
-        let source =
-            std::path::absolute(join_slash(&export_home, &job.path)).with_context(|| format!("cannot resolve path for {}", job.path))?;
-        files.push((job.path, source));
+        NsisInput::Directories(dirs) => {
+            if dirs.is_empty() {
+                bail!("at least one --dir is required");
+            }
+            let mut by_rel: BTreeMap<String, PathBuf> = BTreeMap::new();
+            for dir in *dirs {
+                if !dir.is_dir() {
+                    bail!("{} is not a directory", dir.display());
+                }
+                for item in WalkDir::new(dir).min_depth(1).follow_links(true).sort_by_file_name() {
+                    let item = item.with_context(|| format!("cannot walk {}", dir.display()))?;
+                    let file_type = item.file_type();
+                    if file_type.is_dir() {
+                        continue;
+                    }
+                    let path = item.path();
+                    if !file_type.is_file() {
+                        bail!("unsupported file type at {}", path.display());
+                    }
+                    let relative = path
+                        .strip_prefix(dir)
+                        .with_context(|| format!("cannot relativize {}", path.display()))?;
+                    let rel_slash = relative_slash(relative)?;
+                    if rel_slash.rsplit('/').next() == Some(".DS_Store") || excluded_runtime.contains(&rel_slash) {
+                        continue;
+                    }
+                    let abs_path = std::path::absolute(path).with_context(|| format!("cannot resolve path for {}", path.display()))?;
+                    by_rel.insert(rel_slash, abs_path);
+                }
+            }
+            let product_info = by_rel.get("product-info.json").cloned();
+            let files: Vec<(String, PathBuf)> = by_rel.into_iter().collect();
+            Ok(CollectedNsisFiles { files, product_info })
+        }
     }
+}
+
+fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path) -> Result<()> {
+    let build_number = match options.build_number {
+        NsisBuildNumber::File(path) => read_build_number(path)?,
+        NsisBuildNumber::Value(value) => {
+            let trimmed = value.trim();
+            if trimmed.is_empty() {
+                bail!("--build-number must not be empty");
+            }
+            trimmed.to_owned()
+        }
+    };
+    check_build_number(&build_number)?;
+
+    let CollectedNsisFiles {
+        files,
+        product_info: product_info_path,
+    } = collect_nsis_files(&options.input, options.excluded_runtime_paths)?;
 
     let system_selector = match options.system_selector_override {
         Some(value) if !value.is_empty() => value.to_owned(),
-        _ => read_data_directory_name(&export_home.join("product-info.json"))?,
+        _ => {
+            let path = product_info_path
+                .as_deref()
+                .context("--system-selector is required when product-info.json is absent")?;
+            read_data_directory_name(path)?
+        }
     };
-    let app = ApplicationInfo::load(options.application_info, &[], None, i64::try_from(options.mtime).unwrap_or(0))?;
+    let app = match options.app_info {
+        NsisAppInfo::XmlFile(path) => {
+            let loaded = ApplicationInfo::load(path, &[], None, i64::try_from(options.mtime).unwrap_or(0))?;
+            ResolvedAppMeta {
+                short_company_name: loaded.short_company_name,
+                full_product_name: loaded.full_product_name,
+                major_version: loaded.major_version,
+                minor_version: loaded.minor_version,
+                version: loaded.version,
+                is_eap: loaded.is_eap,
+            }
+        }
+        NsisAppInfo::Explicit {
+            short_company_name,
+            full_product_name,
+            major_version,
+            minor_version,
+            version,
+            is_eap,
+        } => ResolvedAppMeta {
+            short_company_name: short_company_name.to_owned(),
+            full_product_name: full_product_name.to_owned(),
+            major_version: major_version.to_owned(),
+            minor_version: minor_version.to_owned(),
+            version: version.to_owned(),
+            is_eap,
+        },
+    };
 
     let work = WorkDir::create("homearchive-nsis")?;
     let nsi_conf_dir = work.path.join("nsi-conf");
@@ -180,16 +327,16 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
     fs::write(nsi_conf_dir.join("idea_win.nsh"), installer_nsh)?;
     fs::write(nsi_conf_dir.join("un_idea_win.nsh"), uninstaller_nsh)?;
 
-    let parsed_signing = match options.signing {
-        Some(signing) => Some((
+    let parsed_full_signing = match &options.signing {
+        Some(NsisSigningMode::Full(signing)) => Some((
             std::path::absolute(signing.client).with_context(|| signing.client.display().to_string())?,
             std::path::absolute(signing.options).with_context(|| signing.options.display().to_string())?,
             std::path::absolute(signing.credentials).with_context(|| signing.credentials.display().to_string())?,
             ClientOptions::read_windows(signing.options)?,
             Credentials::read(signing.credentials)?,
-            signing,
+            *signing,
         )),
-        None => None,
+        Some(NsisSigningMode::UninstallerOnly { .. }) | None => None,
     };
 
     let uninstaller_abs = match options.uninstaller_out {
@@ -204,9 +351,9 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
         None => None,
     };
 
-    let uninstaller_sign_cmd = match (&uninstaller_abs, &parsed_signing) {
-        (None, _) => "echo uninstaller not published".to_owned(),
-        (Some(uninstaller_copy), Some((client, sign_options_path, credentials_path, _, _, _))) => {
+    let uninstaller_sign_cmd = match (&uninstaller_abs, &parsed_full_signing, &options.signing) {
+        (None, _, _) => "echo uninstaller not published".to_owned(),
+        (Some(uninstaller_copy), Some((client, sign_options_path, credentials_path, _, _, _)), _) => {
             let abs_self_exe = std::path::absolute(self_exe).with_context(|| self_exe.display().to_string())?;
             let uninstaller_work_dir = work.path.join("sign-uninstaller");
             format_uninstaller_sign_cmd(
@@ -214,12 +361,48 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
                 uninstaller_copy,
                 &uninstaller_work_dir,
                 client,
-                sign_options_path,
-                credentials_path,
+                &WindowsSignOptions::File(sign_options_path),
+                Some(credentials_path.as_path()),
                 cfg!(windows),
             )
         }
-        (Some(uninstaller_copy), None) => format_uninstaller_copy_cmd(uninstaller_copy, cfg!(windows)),
+        (
+            Some(uninstaller_copy),
+            None,
+            Some(NsisSigningMode::UninstallerOnly {
+                client,
+                options: sign_opts,
+                credentials,
+            }),
+        ) => {
+            let abs_self_exe = std::path::absolute(self_exe).with_context(|| self_exe.display().to_string())?;
+            let abs_client = std::path::absolute(client).with_context(|| client.display().to_string())?;
+            let abs_opts_file = match sign_opts {
+                WindowsSignOptions::File(path) => Some(std::path::absolute(path).with_context(|| path.display().to_string())?),
+                WindowsSignOptions::Inline(_) => None,
+            };
+            let resolved_opts = match (&abs_opts_file, sign_opts) {
+                (Some(abs), _) => WindowsSignOptions::File(abs.as_path()),
+                (None, WindowsSignOptions::Inline(inline)) => WindowsSignOptions::Inline(inline.clone()),
+                (None, WindowsSignOptions::File(path)) => WindowsSignOptions::File(path),
+            };
+            let abs_creds = credentials
+                .map(|path| std::path::absolute(path).with_context(|| path.display().to_string()))
+                .transpose()?;
+            let uninstaller_work_dir = work.path.join("sign-uninstaller");
+            format_uninstaller_sign_cmd(
+                &abs_self_exe,
+                uninstaller_copy,
+                &uninstaller_work_dir,
+                &abs_client,
+                &resolved_opts,
+                abs_creds.as_deref(),
+                cfg!(windows),
+            )
+        }
+        (Some(uninstaller_copy), None, None | Some(NsisSigningMode::Full(_))) => {
+            format_uninstaller_copy_cmd(uninstaller_copy, cfg!(windows))
+        }
     };
 
     let mut config_nsi = render_config_nsi(&ConfigNsiParams {
@@ -256,18 +439,34 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
             .with_context(|| format!("cannot set mtime on {}", destination.display()))?;
     }
 
+    if let Some(log_dir) = options.log_dir {
+        if log_dir.exists() {
+            fs::remove_dir_all(log_dir).with_context(|| format!("cannot clear log directory {}", log_dir.display()))?;
+        }
+        fs::create_dir_all(log_dir).with_context(|| format!("cannot create log directory {}", log_dir.display()))?;
+        copy_tree_files(&nsi_conf_dir, log_dir)?;
+    }
+
     let makensis = resolve_makensis_binary(&abs_nsis_dir, &work.path)?;
     let out_stem = "installer";
     let mut command = Command::new(&makensis);
     if cfg!(windows) {
+        command.arg("/V2");
+        if let Some(community_dir) = options.community_dir {
+            let abs_community = std::path::absolute(community_dir).with_context(|| community_dir.display().to_string())?;
+            command.arg(format!("/DCOMMUNITY_DIR={}", abs_community.display()));
+        }
         command
-            .arg("/V2")
             .arg(format!("/DIPR={}", options.associate_ipr))
             .arg(format!("/DOUT_DIR={}", out_dir.display()))
             .arg(format!("/DOUT_FILE={out_stem}"));
     } else {
+        command.arg("-V2");
+        if let Some(community_dir) = options.community_dir {
+            let abs_community = std::path::absolute(community_dir).with_context(|| community_dir.display().to_string())?;
+            command.arg(format!("-DCOMMUNITY_DIR={}", abs_community.display()));
+        }
         command
-            .arg("-V2")
             .arg(format!("-DIPR={}", options.associate_ipr))
             .arg(format!("-DOUT_DIR={}", out_dir.display()))
             .arg(format!("-DOUT_FILE={out_stem}"))
@@ -313,7 +512,7 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
         fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
     }
 
-    if let Some((client, _, _, client_options, credentials, signing)) = &parsed_signing {
+    if let Some((client, _, _, client_options, credentials, signing)) = &parsed_full_signing {
         let sign_dir = work.path.join("sign-exe");
         let signed_exe = codesign::sign_file(&SignFileRequest {
             client,
@@ -322,7 +521,7 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
             work_dir: &sign_dir,
             file: &final_unsigned_exe,
         })?;
-        copy_replace(&signed_exe, options.out)?;
+        move_or_copy_replace(&signed_exe, options.out)?;
         if let Some(list_path) = signing.signed_files_out {
             write_single_signed_name(list_path, options.out)?;
         }
@@ -330,7 +529,7 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
             write_single_signed_name(list_path, uninstaller_path)?;
         }
     } else {
-        copy_replace(&final_unsigned_exe, options.out)?;
+        move_or_copy_replace(&final_unsigned_exe, options.out)?;
     }
     Ok(())
 }
@@ -608,7 +807,7 @@ fn guess_max_path_length(relative_path: Option<&str>, files: &[&str]) -> usize {
 pub(crate) struct ConfigNsiParams<'a> {
     pub arch: WindowsArch,
     pub images_dir: &'a Path,
-    pub app: &'a ApplicationInfo,
+    pub app: &'a ResolvedAppMeta,
     pub build_number: &'a str,
     pub base_file_name: &'a str,
     pub product_code: &'a str,
@@ -861,41 +1060,43 @@ fn format_uninstaller_sign_cmd(
     copy_out: &Path,
     work_dir: &Path,
     client: &Path,
-    options: &Path,
-    credentials: &Path,
+    options: &WindowsSignOptions<'_>,
+    credentials: Option<&Path>,
     windows: bool,
 ) -> String {
-    let copy_arg = format!("--copy-out={}", copy_out.display());
-    let work_arg = format!("--work-dir={}", work_dir.display());
-    let client_arg = format!("--sign-client={}", client.display());
-    let options_arg = format!("--sign-options={}", options.display());
-    let credentials_arg = format!("--sign-credentials={}", credentials.display());
+    let mut args = vec![
+        "--target=%1".to_owned(),
+        format!("--copy-out={}", copy_out.display()),
+        format!("--work-dir={}", work_dir.display()),
+        format!("--sign-client={}", client.display()),
+    ];
+    match options {
+        WindowsSignOptions::File(path) => args.push(format!("--sign-options={}", path.display())),
+        WindowsSignOptions::Inline(inline) => {
+            args.push(format!("--content-type={}", inline.content_type));
+            for (key, value) in &inline.extensions {
+                args.push(format!("--extension={key}={value}"));
+            }
+        }
+    }
+    if let Some(creds) = credentials {
+        args.push(format!("--sign-credentials={}", creds.display()));
+    }
     if windows {
         // NSIS runs `!uninstfinalize` via `cmd.exe /C`, which strips the first and last quote when
         // multiple quoted arguments are present; wrapping the entire command in extra outer quotes
         // preserves all inner argument quotes.
+        let quoted_args = args.iter().map(|arg| nsis_windows_quote(arg)).collect::<Vec<_>>().join(" ");
         format!(
-            "$\\\"{} sign-uninstaller {} {} {} {} {} {}$\\\"",
+            "$\\\"{} sign-uninstaller {quoted_args}$\\\"",
             nsis_windows_quote(&tool.display().to_string()),
-            nsis_windows_quote("--target=%1"),
-            nsis_windows_quote(&copy_arg),
-            nsis_windows_quote(&work_arg),
-            nsis_windows_quote(&client_arg),
-            nsis_windows_quote(&options_arg),
-            nsis_windows_quote(&credentials_arg),
         )
     } else {
-        let args = [
-            tool.display().to_string(),
-            "sign-uninstaller".to_owned(),
-            "--target=%1".to_owned(),
-            copy_arg,
-            work_arg,
-            client_arg,
-            options_arg,
-            credentials_arg,
-        ];
-        args.iter().map(|arg| nsis_posix_single_quote(arg)).collect::<Vec<_>>().join(" ")
+        let mut full = Vec::with_capacity(args.len() + 2);
+        full.push(tool.display().to_string());
+        full.push("sign-uninstaller".to_owned());
+        full.extend(args);
+        full.iter().map(|arg| nsis_posix_single_quote(arg)).collect::<Vec<_>>().join(" ")
     }
 }
 
@@ -910,9 +1111,12 @@ fn format_uninstaller_copy_cmd(uninstaller_copy: &Path, windows: bool) -> String
     }
 }
 
-fn copy_replace(source: &Path, destination: &Path) -> Result<()> {
+fn move_or_copy_replace(source: &Path, destination: &Path) -> Result<()> {
     if destination.exists() {
         let _ = fs::remove_file(destination);
+    }
+    if fs::rename(source, destination).is_ok() {
+        return Ok(());
     }
     fs::copy(source, destination).with_context(|| format!("cannot copy {} to {}", source.display(), destination.display()))?;
     Ok(())

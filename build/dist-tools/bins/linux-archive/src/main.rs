@@ -12,7 +12,9 @@ use anyhow::{Context as _, Result, anyhow, bail};
 use codesign::{ClientOptions, SignUninstallerRequest, WindowsSignOptions};
 use homearchive::installer::{BUILD_NUMBER_PLACEHOLDER, read_build_number};
 use homearchive::launch_model::read_launch_model;
-use nsis::{NsisOptions, NsisSigning, WindowsArch, build_nsis_installer, check_nsis_zip};
+use nsis::{
+    NsisAppInfo, NsisBuildNumber, NsisInput, NsisOptions, NsisSigning, NsisSigningMode, WindowsArch, build_nsis_installer, check_nsis_zip,
+};
 use tararchive::{LinuxArchive, check_linux_archive, write_linux_archive};
 use ziparchive::{ZipArchiveOptions, check_zip_archive, mac_zip_root, write_zip_archive};
 
@@ -290,25 +292,28 @@ fn run_nsis(arguments: Vec<OsString>) -> Result<()> {
 
     let signing = match (&sign_client, &sign_options, &sign_credentials) {
         (None, None, None) => None,
-        (Some(client), Some(opts), Some(creds)) => Some(NsisSigning {
+        (Some(client), Some(opts), Some(creds)) => Some(NsisSigningMode::Full(NsisSigning {
             client,
             options: opts,
             credentials: creds,
             signed_files_out: signed_files_out.as_deref(),
             uninstaller_signed_files_out: uninstaller_signed_files_out.as_deref(),
-        }),
+        })),
         _ => bail!("--sign-client, --sign-options, and --sign-credentials must be provided together\n{NSIS_USAGE}"),
     };
 
     build_nsis_installer(&NsisOptions {
-        export: &export,
-        layout: &layout,
+        input: NsisInput::BazelExport {
+            export: &export,
+            layout: &layout,
+        },
         nsis_dir: &nsis_dir,
         nsis_conf_dir: &nsis_conf_dir,
+        community_dir: None,
         images: &images,
         custom_nsi_files: &custom_nsi_files,
-        application_info: &application_info,
-        build_number_file: &build_number_file,
+        app_info: NsisAppInfo::XmlFile(&application_info),
+        build_number: NsisBuildNumber::File(&build_number_file),
         mtime,
         arch,
         base_file_name: &base_file_name,
@@ -321,6 +326,7 @@ fn run_nsis(arguments: Vec<OsString>) -> Result<()> {
         install_dir_name_override: install_dir_name_override.as_deref(),
         system_selector_override: system_selector_override.as_deref(),
         excluded_runtime_paths: &excluded_runtime_paths,
+        log_dir: None,
         out: &out,
         uninstaller_out: uninstaller_out.as_deref(),
         signing,

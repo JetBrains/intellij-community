@@ -4,11 +4,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use appinfo::ApplicationInfo;
+use codesign::{ClientOptions, WindowsSignOptions};
 use component::layout::LocalLayout;
 use ziparchive::{ZipArchiveOptions, write_zip_archive};
 
 use super::{
-    ConfigNsiParams, WindowsArch, amend_version_number, check_build_number, check_nsis_zip, escape_nsis_oname, format_uninstaller_copy_cmd,
+    ConfigNsiParams, NsisAppInfo, NsisBuildNumber, NsisInput, NsisOptions, NsisSigning, NsisSigningMode, ResolvedAppMeta, WindowsArch,
+    amend_version_number, check_build_number, check_nsis_zip, collect_nsis_files, escape_nsis_oname, format_uninstaller_copy_cmd,
     format_uninstaller_sign_cmd, generate_nsis_file_lists, render_config_nsi, stage_placeholder_installer_list,
 };
 use crate::nsis_reader::NsisCompression;
@@ -92,7 +94,15 @@ fn renders_config_nsi_for_eap_and_release() {
         </component>"#,
     )
     .unwrap();
-    let app = ApplicationInfo::load(&app_info_path, &[], None, i64::try_from(PINNED_MTIME).unwrap()).unwrap();
+    let loaded = ApplicationInfo::load(&app_info_path, &[], None, i64::try_from(PINNED_MTIME).unwrap()).unwrap();
+    let app = ResolvedAppMeta {
+        short_company_name: loaded.short_company_name,
+        full_product_name: loaded.full_product_name,
+        major_version: loaded.major_version,
+        minor_version: loaded.minor_version,
+        version: loaded.version,
+        is_eap: loaded.is_eap,
+    };
     let config = render_config_nsi(&ConfigNsiParams {
         arch: WindowsArch::Aarch64,
         images_dir: temp.path(),
@@ -253,7 +263,7 @@ fn build_nsis_installer_invokes_fake_makensis_and_signs_outputs() {
     use std::io::Read as _;
     use std::os::unix::fs::PermissionsExt as _;
 
-    use super::{NsisOptions, NsisSigning, build_nsis_installer_with_self_exe};
+    use super::build_nsis_installer_with_self_exe;
     use crate::nsis_reader::NsisArchive;
 
     let temp = testkit::TempDir::new();
@@ -452,14 +462,17 @@ cp -f '{}' "$out_dir/$out_file.exe"
 
     build_nsis_installer_with_self_exe(
         &NsisOptions {
-            export: &export,
-            layout: &layout,
+            input: NsisInput::BazelExport {
+                export: &export,
+                layout: &layout,
+            },
             nsis_dir: &nsis_dir,
             nsis_conf_dir: &nsis_conf_dir,
+            community_dir: None,
             images: &[images_dir],
             custom_nsi_files: &[custom_nsi],
-            application_info: &app_info,
-            build_number_file: &build_number,
+            app_info: NsisAppInfo::XmlFile(&app_info),
+            build_number: NsisBuildNumber::File(&build_number),
             mtime: PINNED_MTIME,
             arch: WindowsArch::X64,
             base_file_name: "goland",
@@ -472,15 +485,16 @@ cp -f '{}' "$out_dir/$out_file.exe"
             install_dir_name_override: None,
             system_selector_override: None,
             excluded_runtime_paths: &[],
+            log_dir: None,
             out: &out_exe,
             uninstaller_out: Some(&out_uninst),
-            signing: Some(NsisSigning {
+            signing: Some(NsisSigningMode::Full(NsisSigning {
                 client: &fake_signer,
                 options: &sign_options,
                 credentials: &credentials,
                 signed_files_out: Some(&exe_signed_list),
                 uninstaller_signed_files_out: Some(&uninst_signed_list),
-            }),
+            })),
         },
         &fake_self,
     )
@@ -611,8 +625,8 @@ fn uninstfinalize_command_invokes_sign_uninstaller_with_windows_cmd_quotes_and_u
         Path::new(r"C:\out dir\Uninstall.exe"),
         Path::new(r"C:\work dir\sign-uninstaller\"),
         Path::new(r"C:\tools\codesign-client.exe"),
-        Path::new(r"C:\cfg\sign-options.txt"),
-        Path::new(r"C:\cfg\creds.txt"),
+        &WindowsSignOptions::File(Path::new(r"C:\cfg\sign-options.txt")),
+        Some(Path::new(r"C:\cfg\creds.txt")),
         true,
     );
     assert_eq!(
@@ -625,13 +639,30 @@ fn uninstfinalize_command_invokes_sign_uninstaller_with_windows_cmd_quotes_and_u
         Path::new("/tmp/o'ut $dir/Uninstall.exe"),
         Path::new("/tmp/work dir/sign-uninstaller"),
         Path::new("/tmp/client 'bin'/codesign-client"),
-        Path::new("/tmp/cfg/sign-options.txt"),
-        Path::new("/tmp/cfg/creds.txt"),
+        &WindowsSignOptions::File(Path::new("/tmp/cfg/sign-options.txt")),
+        Some(Path::new("/tmp/cfg/creds.txt")),
         false,
     );
     assert_eq!(
         unix_cmd,
         "'/tmp/it'\\''s $dir/linux-archive' 'sign-uninstaller' '--target=%1' '--copy-out=/tmp/o'\\''ut $dir/Uninstall.exe' '--work-dir=/tmp/work dir/sign-uninstaller' '--sign-client=/tmp/client '\\''bin'\\''/codesign-client' '--sign-options=/tmp/cfg/sign-options.txt' '--sign-credentials=/tmp/cfg/creds.txt'",
+    );
+
+    let inline_cmd = format_uninstaller_sign_cmd(
+        Path::new("/tmp/dist-installer"),
+        Path::new("/tmp/Uninstall.exe"),
+        Path::new("/tmp/work"),
+        Path::new("/tmp/client"),
+        &WindowsSignOptions::Inline(ClientOptions {
+            content_type: "application/x-exe".to_owned(),
+            extensions: vec![("jsign_replace".to_owned(), "true".to_owned())],
+        }),
+        None,
+        false,
+    );
+    assert_eq!(
+        inline_cmd,
+        "'/tmp/dist-installer' 'sign-uninstaller' '--target=%1' '--copy-out=/tmp/Uninstall.exe' '--work-dir=/tmp/work' '--sign-client=/tmp/client' '--content-type=application/x-exe' '--extension=jsign_replace=true'",
     );
 
     let win_copy = Path::new(r"C:\out dir\Uninstall.exe");
@@ -672,7 +703,15 @@ fn unix_uninstfinalize_sign_uninstaller_command_preserves_special_characters_thr
     let options = tricky_dir.join("sign-options.txt");
     let credentials = tricky_dir.join("creds.txt");
 
-    let raw_cmd = format_uninstaller_sign_cmd(&fake_tool, &copy_out, &work_dir, &client, &options, &credentials, false);
+    let raw_cmd = format_uninstaller_sign_cmd(
+        &fake_tool,
+        &copy_out,
+        &work_dir,
+        &client,
+        &WindowsSignOptions::File(&options),
+        Some(&credentials),
+        false,
+    );
     let target = temp.path().join("tmp uninst $1.exe");
     let resolved_cmd = raw_cmd.replace("%1", &target.display().to_string());
 
@@ -692,5 +731,28 @@ fn unix_uninstfinalize_sign_uninstaller_command_preserves_special_characters_thr
             &format!("--sign-options={}", options.display()),
             &format!("--sign-credentials={}", credentials.display()),
         ]
+    );
+}
+
+#[test]
+fn multi_directory_input_orders_deterministically_and_later_dir_overrides_earlier() {
+    let temp = testkit::TempDir::new();
+    let dir_a = temp.path().join("a");
+    let dir_b = temp.path().join("b");
+    fs::create_dir_all(dir_a.join("bin")).unwrap();
+    fs::create_dir_all(dir_b.join("bin")).unwrap();
+    fs::write(dir_a.join("bin/idea64.exe"), b"old").unwrap();
+    fs::write(dir_a.join("README.txt"), b"readme").unwrap();
+    fs::write(dir_a.join(".DS_Store"), b"junk").unwrap();
+    fs::write(dir_b.join("bin/idea64.exe"), b"new").unwrap();
+    fs::write(dir_b.join("product-info.json"), br#"{"dataDirectoryName":"IdeaIC2027.1"}"#).unwrap();
+
+    let collected = collect_nsis_files(&NsisInput::Directories(&[dir_a, dir_b.clone()]), &[]).unwrap();
+    let rels: Vec<&str> = collected.files.iter().map(|(rel, _)| rel.as_str()).collect();
+    assert_eq!(rels, vec!["README.txt", "bin/idea64.exe", "product-info.json"]);
+    assert_eq!(collected.files[1].1, std::path::absolute(dir_b.join("bin/idea64.exe")).unwrap());
+    assert_eq!(
+        collected.product_info,
+        Some(std::path::absolute(dir_b.join("product-info.json")).unwrap())
     );
 }

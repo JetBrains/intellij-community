@@ -9,4 +9,6 @@ pub mod nsis_repack;
 #[cfg(test)]
 mod test_support;
 
-pub use nsis::{NsisOptions, NsisSigning, WindowsArch, build_nsis_installer, check_nsis_zip};
+pub use nsis::{
+    NsisAppInfo, NsisBuildNumber, NsisInput, NsisOptions, NsisSigning, NsisSigningMode, WindowsArch, build_nsis_installer, check_nsis_zip,
+};
