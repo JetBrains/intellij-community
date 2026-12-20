@@ -39,6 +39,15 @@ private class CodeContextImpl(override val parentContext: GeneratorContext) : Co
     stringBuilder.appendLine("}")
   }
 
+  override fun sectionWithLambdaArgument(head: String, argumentName: String, body: CodeContext.() -> Unit) {
+    stringBuilder.append(head)
+    stringBuilder.append("{")
+    stringBuilder.append(argumentName)
+    stringBuilder.appendLine("->")
+    body()
+    stringBuilder.appendLine("}")
+  }
+
   override fun sectionNoBrackets(head: String, block: CodeContext.() -> Unit) {
     stringBuilder.appendLine(head)
     block()

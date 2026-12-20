@@ -8,12 +8,10 @@ import com.intellij.workspaceModel.codegen.impl.dsl.CodeContext
 import com.intellij.workspaceModel.codegen.impl.dsl.annotation
 import com.intellij.workspaceModel.codegen.impl.dsl.notReferenceError
 import com.intellij.workspaceModel.codegen.impl.dsl.unsupportedTypeError
-import com.intellij.workspaceModel.codegen.impl.metadata.withDoubleQuotes
 import com.intellij.workspaceModel.codegen.impl.writer.LibraryRoot
 import com.intellij.workspaceModel.codegen.impl.writer.MutableWorkspaceList
 import com.intellij.workspaceModel.codegen.impl.writer.MutableWorkspaceSet
 import com.intellij.workspaceModel.codegen.impl.writer.VfuProperties
-import com.intellij.workspaceModel.codegen.impl.writer.VfuProperty
 import com.intellij.workspaceModel.codegen.impl.writer.WorkspaceEntityBaseMembers
 import com.intellij.workspaceModel.codegen.impl.writer.extensions.isReferenceType
 import com.intellij.workspaceModel.codegen.impl.writer.extensions.javaName
@@ -41,8 +39,13 @@ private fun CodeContext.unexpectedReference(objProperty: ObjProperty<*, *>) {
   reportPropertyError("Unexpected reference while building regular property code", objProperty)
 }
 
-private fun CodeContext.changedProperty(name: String) {
-  +"${WorkspaceEntityBaseMembers.addChangedPropertyFun}(${name.withDoubleQuotes()})"
+private fun CodeContext.changedProperty(withVfu: Boolean = false) {
+  if (withVfu) {
+    +"${WorkspaceEntityBaseMembers.propertyChangedFun}(true)"
+  }
+  else {
+    +"${WorkspaceEntityBaseMembers.propertyChangedFun}()"
+  }
 }
 
 private fun CodeContext.builderProperty(
@@ -59,7 +62,7 @@ private fun CodeContext.builderProperty(
       section("set(value)") {
         +"checkModificationAllowed()"
         +"getEntityData(true).${objProperty.javaName} = value"
-        changedProperty(objProperty.javaName)
+        changedProperty()
       }
     }
 
@@ -70,7 +73,7 @@ private fun CodeContext.builderProperty(
       section("set(value)") {
         +"checkModificationAllowed()"
         +"getEntityData(true).${objProperty.javaName} = value"
-        changedProperty(objProperty.javaName)
+        changedProperty()
       }
     }
 
@@ -85,11 +88,11 @@ private fun CodeContext.builderProperty(
         unexpectedReference(objProperty)
         return
       }
-      +"private val ${objProperty.javaName}Updater: (value: List<${getJavaType(objProperty, elementType)}>) -> Unit = { value ->"
-      val vfuList = vfuProperties[objProperty.name]
-      if (vfuList != null) virtualFileIndexUpdater(objProperty)
-      changedProperty(objProperty.javaName)
-      +"}"
+      sectionWithLambdaArgument("private val ${objProperty.javaName}Updater: (value: List<${
+        getJavaType(objProperty, elementType)
+      }>) -> Unit =", "value") {
+        changedProperty(objProperty.name in vfuProperties)
+      }
       +"override var ${objProperty.javaName}: MutableList<${getJavaType(objProperty, elementType)}>"
       section("get()") {
         +"val collection_${objProperty.javaName} = getEntityData().${objProperty.javaName}"
@@ -117,11 +120,11 @@ private fun CodeContext.builderProperty(
         return
       }
       else {
-        +"private val ${objProperty.javaName}Updater: (value: Set<${getJavaType(objProperty, elementType)}>) -> Unit = { value ->"
-        val vfuList = vfuProperties[objProperty.name]
-        if (vfuList != null) virtualFileIndexUpdater(objProperty)
-        changedProperty(objProperty.javaName)
-        +"}"
+        sectionWithLambdaArgument("private val ${objProperty.javaName}Updater: (value: Set<${
+          getJavaType(objProperty, elementType)
+        }>) -> Unit =", "value") {
+          changedProperty(objProperty.name in vfuProperties)
+        }
         +"override var ${objProperty.javaName}: MutableSet<${getJavaType(objProperty, elementType)}>"
         section("get()") {
           +"val collection_${objProperty.javaName} = getEntityData().${objProperty.javaName}"
@@ -147,7 +150,7 @@ private fun CodeContext.builderProperty(
       section("set(value)") {
         +"checkModificationAllowed()"
         +"getEntityData(true).${objProperty.javaName} = value"
-        changedProperty(objProperty.javaName)
+        changedProperty()
       }
     }
 
@@ -159,13 +162,7 @@ private fun CodeContext.builderProperty(
       section("set(value)") {
         +"checkModificationAllowed()"
         +"getEntityData(true).${objProperty.javaName} = value"
-        changedProperty(objProperty.javaName)
-        val vfuList = vfuProperties[objProperty.name]
-        if (vfuList != null) {
-          `if`("${WorkspaceEntityBaseMembers.inDiffFun}()") {
-            +"index(this, collectVirtualFileUrls())"
-          }
-        }
+        changedProperty(objProperty.name in vfuProperties)
       }
     }
 
@@ -286,14 +283,14 @@ private fun CodeContext.builderReferenceProperty(
         +"get() = getParent($connectionName) as? $referenceBuilderType ?: error(\"${property.name} is null for $receiverName\")"
         section("set(value)") {
           +"changeParent(value, $connectionName)"
-          changedProperty(property.name)
+          changedProperty()
         }
       }
       ReferenceType.ParentOfMany -> {
         +"get() = getParent($connectionName) as? $referenceBuilderType ?: error(\"${property.name} is null for $receiverName\")"
         section("set(value)") {
           +"changeParentOfMany(value, $connectionName)"
-          changedProperty(property.name)
+          changedProperty()
         }
       }
       ReferenceType.Children -> {
@@ -301,14 +298,14 @@ private fun CodeContext.builderReferenceProperty(
         +"get() = getChildren($connectionName) as $referenceBuilderType"
         section("set(value)") {
           +"changeChildren(value, $connectionName)"
-          changedProperty(property.name)
+          changedProperty()
         }
       }
       ReferenceType.Child -> {
         +"get() = getChild($connectionName) as? $referenceBuilderType"
         section("set(value)") {
           +"changeChild(value, $connectionName)"
-          changedProperty(property.name)
+          changedProperty()
         }
       }
     }

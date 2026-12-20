@@ -14,6 +14,8 @@ interface CodeContext : GeneratorContext {
   fun lineNoNl(string: String)
 
   fun section(head: String, body: CodeContext.() -> Unit)
+  
+  fun sectionWithLambdaArgument(head: String, argumentName: String, body: CodeContext.() -> Unit)
 
   fun sectionNoBrackets(head: String, block: CodeContext.() -> Unit)
 }

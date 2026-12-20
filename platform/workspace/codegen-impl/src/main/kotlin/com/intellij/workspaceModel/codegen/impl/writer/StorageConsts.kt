@@ -120,7 +120,7 @@ internal object WorkspaceEntityBaseMembers {
   internal const val getParentFun = "getParent"
   internal const val getChildFun = "getChild"
   internal const val getChildrenFun = "getChildren"
-  internal const val addChangedPropertyFun = "addChangedProperty"
+  internal const val propertyChangedFun = "propertyChanged"
   internal const val outOfDiffOrModifiableFun = "outOfDiffOrModifiable"
   internal const val inDiffFun = "inDiff"
 }

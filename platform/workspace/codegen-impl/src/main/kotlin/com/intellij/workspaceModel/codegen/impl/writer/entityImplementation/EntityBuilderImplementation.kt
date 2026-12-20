@@ -45,6 +45,7 @@ fun CodeContext.entityBuilderImplementationCode(objClass: ObjClass<*>, hasConnec
     val collectionFields = collectionProperties(objClass)
     if (collectionFields.isNotEmpty()) {
       section("override fun afterModification()") {
+        +"super.afterModification()"
         collectionFields.forEach { field ->
           line("val collection_${field.javaName} = getEntityData().${field.javaName}")
           if (field.valueType is ValueType.List<*>) {
