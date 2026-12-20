@@ -41,6 +41,7 @@ import git4idea.config.GitConfigUtil;
 import git4idea.config.GitEelExecutableDetectionHelper;
 import git4idea.config.GitExecutable;
 import git4idea.config.GitExecutableManager;
+import git4idea.config.GitVersion;
 import git4idea.config.GitVersionSpecialty;
 import git4idea.i18n.GitBundle;
 import git4idea.push.GitPushParams;
@@ -732,7 +733,8 @@ public class GitImpl extends GitImplBase {
     Project project = repository.getProject();
     VirtualFile root = repository.getRoot();
     GitLineHandler handler = new GitLineHandler(project, root, GitCommand.REBASE, REBASE_CONFIG_PARAMS);
-    handler.addParameters(parameters.asCommandLineArguments());
+    GitVersion version = GitExecutableManager.getInstance().tryGetVersion(project, handler.getExecutable());
+    handler.addParameters(version != null ? parameters.asCommandLineArguments(version) : parameters.asCommandLineArguments());
     addListeners(handler, listeners);
 
     if (parameters.isInteractive()) {

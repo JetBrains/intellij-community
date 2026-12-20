@@ -106,10 +106,16 @@ class GitRebaseParams internal constructor(
   ) : this(version, branch, newBase, RebaseUpstream.Reference(upstream),
            collectOptions(interactive, preserveMerges, noAutoSquash = false))
 
-  fun asCommandLineArguments(): List<String> = mutableListOf<String>().apply {
+  fun asCommandLineArguments(): List<String> = asCommandLineArguments(version)
+
+  /**
+   * Builds the arguments for the Git of [version]. The version of the constructor can differ from the Git that runs the command.
+   */
+  @ApiStatus.Internal
+  fun asCommandLineArguments(version: GitVersion): List<String> = mutableListOf<String>().apply {
     selectedOptions.mapNotNull { option ->
       when (option) {
-        GitRebaseOption.REBASE_MERGES -> handleRebaseMergesOption()
+        GitRebaseOption.REBASE_MERGES -> handleRebaseMergesOption(version)
         GitRebaseOption.ROOT -> null // this option is converted to RebaseUpstream.Root
         GitRebaseOption.SWITCH_BRANCH,
         GitRebaseOption.ONTO,
@@ -141,8 +147,8 @@ class GitRebaseParams internal constructor(
 
   override fun toString(): String = asCommandLineArguments().joinToString(" ")
 
-  private fun handleRebaseMergesOption(): String? {
-    return if (!rebaseMergesAvailable() && isInteractive()) {
+  private fun handleRebaseMergesOption(version: GitVersion): String? {
+    return if (!rebaseMergesAvailable(version) && isInteractive()) {
       LOG.error("Git rebase --preserve-merges option is incompatible with --interactive and will be omitted")
       null
     }
@@ -150,5 +156,5 @@ class GitRebaseParams internal constructor(
       GitRebaseOption.REBASE_MERGES.getOption(version)
   }
 
-  private fun rebaseMergesAvailable() = GitVersionSpecialty.REBASE_MERGES_REPLACES_PRESERVE_MERGES.existsIn(version)
+  private fun rebaseMergesAvailable(version: GitVersion) = GitVersionSpecialty.REBASE_MERGES_REPLACES_PRESERVE_MERGES.existsIn(version)
 }

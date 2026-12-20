@@ -46,6 +46,7 @@ import git4idea.GitVcs
 import git4idea.branch.GitBranchUtil
 import git4idea.branch.GitRebaseParams
 import git4idea.config.GitRebaseSettings
+import git4idea.config.GitVersion
 import git4idea.config.GitVersionSpecialty.REBASE_MERGES_REPLACES_PRESERVE_MERGES
 import git4idea.i18n.GitBundle
 import git4idea.merge.GIT_REF_PROTOTYPE_VALUE
@@ -58,6 +59,7 @@ import git4idea.merge.dialog.GitOptionsPopupBuilder
 import git4idea.merge.dialog.OptionInfo
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryManager
+import git4idea.repo.gitVersionOfRoot
 import git4idea.ui.ComboBoxWithAutoCompletion
 import java.awt.Insets
 import java.awt.event.ActionEvent
@@ -108,9 +110,6 @@ internal class GitRebaseDialog(private val project: Project,
 
   private var upstreamValidator = RevValidator(upstreamField)
   private var ontoValidator = RevValidator(ontoField)
-
-  private val gitVersion = GitVcs.getInstance(project).version
-  private val rebaseMergesAvailable = REBASE_MERGES_REPLACES_PRESERVE_MERGES.existsIn(gitVersion)
 
   init {
     title = GitBundle.message("rebase.dialog.title")
@@ -181,7 +180,7 @@ internal class GitRebaseDialog(private val project: Project,
       GitRebaseParams.RebaseUpstream.fromRefString(upstreamField.getText().orEmpty())
     }
 
-    return GitRebaseParams(gitVersion, branch, newBase, upstream, selectedOptions intersect REBASE_FLAGS)
+    return GitRebaseParams(getGitVersion(), branch, newBase, upstream, selectedOptions intersect REBASE_FLAGS)
   }
 
   fun getSelectedRepo(): GitRepository = rootField.item
@@ -464,6 +463,7 @@ internal class GitRebaseDialog(private val project: Project,
     val listener = ActionListener {
       loadRefs()
       updateBranches()
+      refreshOptionsOfRoot()
     }
     addActionListener(listener)
   }
@@ -495,8 +495,8 @@ internal class GitRebaseDialog(private val project: Project,
     return when (option) {
       GitRebaseOption.AUTOSQUASH -> GitRebaseOption.NO_AUTOSQUASH !in selectedOptions
       GitRebaseOption.NO_AUTOSQUASH -> GitRebaseOption.AUTOSQUASH !in selectedOptions
-      GitRebaseOption.REBASE_MERGES -> rebaseMergesAvailable || GitRebaseOption.INTERACTIVE !in selectedOptions
-      GitRebaseOption.INTERACTIVE -> rebaseMergesAvailable || GitRebaseOption.REBASE_MERGES !in selectedOptions
+      GitRebaseOption.REBASE_MERGES -> rebaseMergesAvailable() || GitRebaseOption.INTERACTIVE !in selectedOptions
+      GitRebaseOption.INTERACTIVE -> rebaseMergesAvailable() || GitRebaseOption.REBASE_MERGES !in selectedOptions
       GitRebaseOption.SWITCH_BRANCH,
       GitRebaseOption.ONTO,
       GitRebaseOption.KEEP_EMPTY,
@@ -507,8 +507,22 @@ internal class GitRebaseDialog(private val project: Project,
 
   private fun hasSeparatorAbove(option: GitRebaseOption): Boolean = option == GitRebaseOption.INTERACTIVE
 
+  private fun getGitVersion(): GitVersion =
+    rootField.item?.gitVersionOfRoot ?: GitVcs.getInstance(project).version
+
+  private fun rebaseMergesAvailable() = REBASE_MERGES_REPLACES_PRESERVE_MERGES.existsIn(getGitVersion())
+
+  private fun refreshOptionsOfRoot() {
+    optionInfos.clear()
+    optionsPanel.removeAll()
+    if (!rebaseMergesAvailable() && GitRebaseOption.INTERACTIVE in selectedOptions) {
+      selectedOptions -= GitRebaseOption.REBASE_MERGES
+    }
+    updateUi()
+  }
+
   private fun getOptionInfo(option: GitRebaseOption) = optionInfos.computeIfAbsent(option) {
-    OptionInfo(option, option.getOption(gitVersion), option.description)
+    OptionInfo(option, option.getOption(getGitVersion()), option.description)
   }
 
   private fun optionChosen(option: GitRebaseOption) {
