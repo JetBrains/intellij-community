@@ -8114,17 +8114,17 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_intellij_deps_jcef-jcef-150_0_14-g7c1aa68-chromium-150_0_7871_129-api-1_21-263-b21_http",
-    downloaded_file_path = "jcef-150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b21.jar",
-    sha256 = "864f67221aadb02f33c445fae1db8669020e26ff788c93c104eacdeaca8cff18",
-    url = "https://cache-redirector.jetbrains.com/packages.jetbrains.team/maven/p/ij/intellij-dependencies/org/jetbrains/intellij/deps/jcef/jcef/150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b21/jcef-150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b21.jar",
+    name = "org_jetbrains_intellij_deps_jcef-jcef-150_0_14-g7c1aa68-chromium-150_0_7871_129-api-1_21-263-b26_http",
+    downloaded_file_path = "jcef-150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b26.jar",
+    sha256 = "c4acae5a661f6ed201832ea7a46e67a27d7460ddb32de1f208f5472ebd19b595",
+    url = "https://cache-redirector.jetbrains.com/packages.jetbrains.team/maven/p/ij/intellij-dependencies/org/jetbrains/intellij/deps/jcef/jcef/150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b26/jcef-150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b26.jar",
 )
 
 http_file(
-    name = "org_jetbrains_intellij_deps_jcef-jcef-150_0_14-g7c1aa68-chromium-150_0_7871_129-api-1_21-263-b21-sources_http",
-    downloaded_file_path = "jcef-150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b21-sources.jar",
-    sha256 = "1b34f10f0ae7ccb492ca9a69fa2789c9ff05d52d815414b0c7cc38fe79ae7c37",
-    url = "https://cache-redirector.jetbrains.com/packages.jetbrains.team/maven/p/ij/intellij-dependencies/org/jetbrains/intellij/deps/jcef/jcef/150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b21/jcef-150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b21-sources.jar",
+    name = "org_jetbrains_intellij_deps_jcef-jcef-150_0_14-g7c1aa68-chromium-150_0_7871_129-api-1_21-263-b26-sources_http",
+    downloaded_file_path = "jcef-150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b26-sources.jar",
+    sha256 = "aeb1971a628e4985dcd2f18a2e9dfea27f9da67ffec7fbc1d104f61200c34261",
+    url = "https://cache-redirector.jetbrains.com/packages.jetbrains.team/maven/p/ij/intellij-dependencies/org/jetbrains/intellij/deps/jcef/jcef/150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b26/jcef-150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b26-sources.jar",
 )
 
 http_file(

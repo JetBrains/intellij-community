@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="jcef" type="repository">
-        <properties maven-id="org.jetbrains.intellij.deps.jcef:jcef:150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b21">
+        <properties maven-id="org.jetbrains.intellij.deps.jcef:jcef:150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b26">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/jcef/jcef/150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b21/jcef-150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b21.jar">
-              <sha256sum>864f67221aadb02f33c445fae1db8669020e26ff788c93c104eacdeaca8cff18</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/jcef/jcef/150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b26/jcef-150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b26.jar">
+              <sha256sum>c4acae5a661f6ed201832ea7a46e67a27d7460ddb32de1f208f5472ebd19b595</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/jcef/jcef/150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b21/jcef-150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b21.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/jcef/jcef/150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b26/jcef-150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b26.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/jcef/jcef/150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b21/jcef-150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b21-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/jcef/jcef/150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b26/jcef-150.0.14-g7c1aa68-chromium-150.0.7871.129-api-1.21-263-b26-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
