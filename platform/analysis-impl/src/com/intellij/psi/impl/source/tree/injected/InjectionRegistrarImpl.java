@@ -73,6 +73,8 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import java.lang.ref.Reference;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -330,6 +332,8 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
     if (refreshShreds(place, documentWindow, decodedChars, fileName, forcedLanguage)) return;
 
     ASTNode[] parsedNodes = parseFile(forcedLanguage, documentWindow, decodedChars, fileName);
+    // The base root goes last: registerDocument publishes the window, and the window must have every root by then.
+    Arrays.sort(parsedNodes, Comparator.comparing(InjectionRegistrarImpl::isBaseRoot));
     for (ASTNode node : parsedNodes) {
       PsiFile psiFile = (PsiFile)node.getPsi();
       InjectedFileViewProvider viewProvider = (InjectedFileViewProvider)psiFile.getViewProvider();
@@ -347,6 +351,11 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
         assertEverythingIsAllright(myDocumentManagerBase, retrieved, psiFile);
       }
     }
+  }
+
+  private static boolean isBaseRoot(@NotNull ASTNode node) {
+    PsiFile psiFile = (PsiFile)node.getPsi();
+    return psiFile.getLanguage() == psiFile.getViewProvider().getBaseLanguage();
   }
 
   private ASTNode @NotNull [] parseFile(@Nullable Language forcedLanguage,
