@@ -42,11 +42,9 @@ com.intellij.lang.javascript.ProjectFileIndexSupport
 com.intellij.lang.javascript.StubIndexSupport
 com.intellij.lang.javascript.ecmascript6.TypeScriptServiceResolveFacade
 com.intellij.lang.javascript.findUsages.JSFindUsagesFusService
-com.intellij.lang.javascript.flex.ActionScriptPsiExtensions
 com.intellij.lang.javascript.flow.flowconfig.FlowJSConfigService
 com.intellij.lang.javascript.index.JSIndexContentSupport
 com.intellij.lang.javascript.index.JSIndexedRootProviderSupport
-com.intellij.lang.javascript.index.JSPackageIndexSupport
 com.intellij.lang.javascript.index.JavaScriptIndexSupport
 com.intellij.lang.javascript.index.gist.JSStubElementGistSupport
 com.intellij.lang.javascript.library.JSCorePredefinedLibrariesProviderSupport
@@ -54,7 +52,6 @@ com.intellij.lang.javascript.library.JSPredefinedLibraryManagerSupport
 com.intellij.lang.javascript.performance.JSFindUsagesPerformanceCollector
 com.intellij.lang.javascript.psi.JSIndexingDataHolderSupport
 com.intellij.lang.javascript.psi.ecma6.JSTypeDeclarationProvider
-com.intellij.lang.javascript.psi.ecmal4.XmlBackedJSClassFactory
 com.intellij.lang.javascript.psi.resolve.JSModuleReferenceContributorSupport
 com.intellij.lang.javascript.psi.resolve.JSResolveService
 com.intellij.lang.javascript.psi.stubs.JSBaseTypesIndexSupport
