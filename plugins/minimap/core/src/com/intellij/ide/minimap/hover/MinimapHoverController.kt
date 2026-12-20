@@ -5,6 +5,7 @@ import com.intellij.ide.minimap.MinimapPanel
 import com.intellij.ide.minimap.interaction.MinimapInteractionPolicy
 import com.intellij.ide.minimap.scene.MinimapSnapshot
 import com.intellij.ide.minimap.settings.MinimapSettings
+import com.intellij.ide.structureView.StructureViewElementWithRange
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
@@ -60,6 +61,7 @@ class MinimapHoverController(
     if (!hoverEnabled) {
       hideBalloon()
     }
+    val previousEntries = lastSnapshot?.structureEntries.orEmpty()
     lastSnapshot = snapshot
     presenter.setContext(snapshot.context)
     if (hoverEnabled) {
@@ -69,7 +71,16 @@ class MinimapHoverController(
       }
       val point = lastMousePoint
       if (point != null) {
-        updateActiveTargetForPoint(snapshot, point)
+        val outlineChanged = snapshot.structureEntries.indices.any { index ->
+          val entry = snapshot.structureEntries[index]
+          entry.elementReference !== previousEntries.getOrNull(index)?.elementReference && entry.element is StructureViewElementWithRange
+        }
+        if (outlineChanged) {
+          updateTargetForPoint(snapshot, point)
+        }
+        else {
+          updateActiveTargetForPoint(snapshot, point)
+        }
         return
       }
       updateActiveTargetForSnapshot(snapshot)

@@ -2,6 +2,7 @@
 package com.intellij.ide.minimap.model
 
 import com.intellij.ide.minimap.interaction.MinimapInteractionPolicy
+import com.intellij.ide.structureView.StructureViewElementWithRange
 import com.intellij.ide.structureView.StructureViewTreeElement
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.editor.Document
@@ -98,7 +99,7 @@ internal class MinimapStructureMarkerCollector(
       }
       is PsiElement -> MinimapStructureMarkerSource(value, value.textRange)
       is TextRange -> MinimapStructureMarkerSource(null, value)
-      else -> MinimapStructureMarkerSource(null, null)
+      else -> MinimapStructureMarkerSource(null, (element as? StructureViewElementWithRange)?.getSourceRange(document))
     }
   }
 

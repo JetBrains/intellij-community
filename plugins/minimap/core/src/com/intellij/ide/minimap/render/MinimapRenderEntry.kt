@@ -2,6 +2,7 @@
 package com.intellij.ide.minimap.render
 
 import com.intellij.ide.structureView.StructureViewTreeElement
+import com.intellij.openapi.util.TextRange
 import java.awt.Color
 import java.awt.geom.Rectangle2D
 import java.lang.ref.SoftReference
@@ -11,6 +12,7 @@ class MinimapRenderEntry private constructor(
   val rect2d: Rectangle2D.Double,
   val color: Color? = null,
   val sampleOffset: Int = NO_SAMPLE_OFFSET,
+  internal val structureRange: TextRange? = null,
 ) {
   constructor(
     element: StructureViewTreeElement?,
@@ -36,6 +38,7 @@ class MinimapRenderEntry private constructor(
       elementReference: SoftReference<StructureViewTreeElement>,
       rect2d: Rectangle2D.Double,
       sampleOffset: Int,
-    ): MinimapRenderEntry = MinimapRenderEntry(elementReference, rect2d, sampleOffset = sampleOffset)
+      range: TextRange,
+    ): MinimapRenderEntry = MinimapRenderEntry(elementReference, rect2d, sampleOffset = sampleOffset, structureRange = range)
   }
 }

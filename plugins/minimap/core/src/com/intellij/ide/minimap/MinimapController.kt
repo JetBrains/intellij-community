@@ -55,7 +55,7 @@ class MinimapController(
 
   private val scope = coroutineScope.childScope("MinimapController")
   private val snapshotUpdates = MutableSharedFlow<SnapshotRequest>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-  private val structureUpdates = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+  private val structureUpdates = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
   private val diagnosticsUpdates = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
   private val settings = MinimapSettings.getInstance()
   private val editor: Editor = panel.editor
@@ -70,7 +70,7 @@ class MinimapController(
     withContext(edtContext) {
       if (disposed || editor.isDisposed) return@withContext
       writeIntentReadAction {
-        model.initStructureModel(builder)
+        model.initStructureModel(builder) { scheduleStructureMarkersUpdate() }
       }
     }
   }

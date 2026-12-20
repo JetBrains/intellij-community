@@ -79,7 +79,7 @@ class MinimapHoverHitCheck(private val editor: Editor) {
     val range = when (value) {
       is PsiElement -> if (isInDocument(value, editor.document)) value.textRange else null
       is TextRange -> value
-      else -> null
+      else -> entry.structureRange
     }
     return range?.takeIf { it.endOffset <= editor.document.textLength }
   }

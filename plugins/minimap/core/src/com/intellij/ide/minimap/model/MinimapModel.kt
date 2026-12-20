@@ -4,6 +4,7 @@ package com.intellij.ide.minimap.model
 import com.intellij.ide.minimap.MinimapStructureProvider
 import com.intellij.ide.minimap.interaction.MinimapInteractionPolicy
 import com.intellij.ide.minimap.layout.MinimapLayoutPolicy
+import com.intellij.ide.structureView.ModelListener
 import com.intellij.ide.structureView.StructureViewModel
 import com.intellij.ide.structureView.StructureViewTreeElement
 import com.intellij.ide.structureView.TreeBasedStructureViewBuilder
@@ -12,6 +13,7 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.ex.FoldingModelEx
 import com.intellij.openapi.project.IndexNotReadyException
+import com.intellij.openapi.util.Disposer
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.SmartPointerManager
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
@@ -41,8 +43,18 @@ class MinimapModel(private val editor: Editor): Disposable {
 
   @RequiresEdt
   fun initStructureModel(builder: TreeBasedStructureViewBuilder) {
+    initStructureModel(builder, null)
+  }
+
+  @RequiresEdt
+  internal fun initStructureModel(builder: TreeBasedStructureViewBuilder, listener: ModelListener?) {
     if (structureModel != null) return
-    structureModel = structureProvider.createModel(editor, builder)
+    val model = structureProvider.createModel(editor, builder) ?: return
+    if (listener != null) {
+      model.addModelListener(listener)
+      Disposer.register(model) { model.removeModelListener(listener) }
+    }
+    structureModel = model
   }
 
   fun isDocumentCommitted(): Boolean {

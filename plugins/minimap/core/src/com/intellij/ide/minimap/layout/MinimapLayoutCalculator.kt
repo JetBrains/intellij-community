@@ -259,7 +259,7 @@ class MinimapLayoutCalculator(private val editor: Editor) {
       val startColumn = (startOffset - lineStartOffset).coerceAtLeast(0)
       val endColumn = (endOffsetInLine - lineStartOffset).coerceAtLeast(startColumn + 1)
       val rect2d = rectForColumns(startColumn, endColumn, band, context, pxPerColumn)
-      result.add(MinimapRenderEntry.forStructureElement(elementReference, rect2d, startOffset))
+      result.add(MinimapRenderEntry.forStructureElement(elementReference, rect2d, startOffset, range))
     }
   }
 
