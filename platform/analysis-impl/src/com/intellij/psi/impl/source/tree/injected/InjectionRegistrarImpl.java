@@ -863,12 +863,19 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
     ASTNode[] parsedNodes = PsiVersioningService.createVersionedPsiElements(oldNode, () -> parseFile(language, language, oldDocumentWindow,
                                                                                                      hostVirtualFile, hostDocument, hostPsiFile, project, newDocumentText, placeInfos, chars,
                                                                                                      fileName, documentManager));
-    List<PsiFile> oldFiles = ((AbstractFileViewProvider)oldInjectedPsiViewProvider).getCachedPsiFiles();
+    AbstractFileViewProvider oldProvider = (AbstractFileViewProvider)oldInjectedPsiViewProvider;
+    if (oldProvider.getCachedPsiFiles().size() != parsedNodes.length) return null;
+    PsiFile[] oldFiles = new PsiFile[parsedNodes.length];
+    for (int i = 0; i < parsedNodes.length; i++) {
+      // The order of the parsed roots and the order of the cached roots can differ, so pair the roots by language.
+      oldFiles[i] = oldProvider.getCachedPsi(parsedNodes[i].getPsi().getLanguage());
+      if (oldFiles[i] == null) return null;
+    }
     synchronized (InjectedLanguageManagerImpl.ourInjectionPsiLock) {
       DiffLog[] diffLogs = new DiffLog[parsedNodes.length];
       for (int i = 0; i < parsedNodes.length; i++) {
         ASTNode parsedNode = parsedNodes[i];
-        PsiFile oldFile = oldFiles.get(i);
+        PsiFile oldFile = oldFiles[i];
         diffLogs[i] = BlockSupportImpl.mergeTrees((PsiFileImpl)oldFile, oldFile.getNode(), parsedNode, indicator, oldPsiText);
       }
 
@@ -878,7 +885,7 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
             DebugUtil.performPsiModification("injected tree diff", () -> {
               for (int i = 0; i < diffLogs.length; i++) {
                 DiffLog diffLog = diffLogs[i];
-                diffLog.doActualPsiChange(oldFiles.get(i));
+                diffLog.doActualPsiChange(oldFiles[i]);
 
                 // create new shreds after commit is complete because otherwise the range markers will be changed in MarkerCache.updateMarkers
                 List<ShredImpl> newShreds =
@@ -898,7 +905,7 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
                   });
                 Place newPlace = new Place(newShreds);
                 cacheEverything(newPlace, oldDocumentWindow, oldInjectedPsiViewProvider,
-                                oldFiles.get(i));
+                                oldFiles[i]);
                 String docText = oldDocumentWindow.getText();
                 assert docText.equals(newText) : "=\n" + docText + "\n==\n" + newDocumentText + "\n===\n";
               }
