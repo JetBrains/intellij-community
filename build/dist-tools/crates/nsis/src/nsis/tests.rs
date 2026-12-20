@@ -8,9 +8,9 @@ use codesign::{ClientOptions, WindowsSignOptions};
 use ziparchive::{DirectoryZipOptions, write_directory_zip};
 
 use super::{
-    ConfigNsiParams, NsisAppInfo, NsisBuildNumber, NsisInput, NsisOptions, NsisSigning, NsisSigningMode, ResolvedAppMeta, WindowsArch,
-    amend_version_number, check_build_number, check_nsis_zip, collect_nsis_files, escape_nsis_oname, format_uninstaller_copy_cmd,
-    format_uninstaller_sign_cmd, generate_nsis_file_lists, render_config_nsi, stage_placeholder_installer_list,
+    ConfigNsiParams, NsisInput, ResolvedAppMeta, WindowsArch, amend_version_number, check_build_number, check_nsis_zip, collect_nsis_files,
+    escape_nsis_oname, format_uninstaller_copy_cmd, format_uninstaller_sign_cmd, generate_nsis_file_lists, render_config_nsi,
+    stage_placeholder_installer_list,
 };
 use crate::nsis_reader::NsisCompression;
 use crate::nsis_reader::tests::write_synthetic_nsis_exe;
@@ -245,7 +245,7 @@ fn build_nsis_installer_invokes_fake_makensis_and_signs_outputs() {
     use std::io::Read as _;
     use std::os::unix::fs::PermissionsExt as _;
 
-    use super::build_nsis_installer_with_self_exe;
+    use super::{NsisAppInfo, NsisBuildNumber, NsisOptions, NsisSigning, NsisSigningMode, build_nsis_installer_with_self_exe};
     use crate::nsis_reader::NsisArchive;
 
     let temp = testkit::TempDir::new();
