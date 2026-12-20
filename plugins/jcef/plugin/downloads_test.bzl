@@ -9,14 +9,13 @@ load(":downloads.bzl", "jcef_url")
 
 _JBR = "https://cache-redirector.jetbrains.com/intellij-jbr"
 
-# JcefNativeBundle.downloadUrl, for `jcefBuild=263-b10`
 _JCEF_URLS = {
-    "darwin_aarch64": _JBR + "/jcef-osx-aarch64-263-b10.tar.gz",
-    "darwin_x64": _JBR + "/jcef-osx-x64-263-b10.tar.gz",
-    "linux_aarch64": _JBR + "/jcef-linux-aarch64-263-b10.tar.gz",
-    "linux_x64": _JBR + "/jcef-linux-x64-263-b10.tar.gz",
-    "windows_aarch64": _JBR + "/jcef-windows-aarch64-263-b10.tar.gz",
-    "windows_x64": _JBR + "/jcef-windows-x64-263-b10.tar.gz",
+    "darwin_aarch64": _JBR + "/jcef-osx-aarch64-263-b26.tar.gz",
+    "darwin_x64": _JBR + "/jcef-osx-x64-263-b26.tar.gz",
+    "linux_aarch64": _JBR + "/jcef-linux-aarch64-263-b26.tar.gz",
+    "linux_x64": _JBR + "/jcef-linux-x64-263-b26.tar.gz",
+    "windows_aarch64": _JBR + "/jcef-windows-aarch64-263-b26.tar.gz",
+    "windows_x64": _JBR + "/jcef-windows-x64-263-b26.tar.gz",
 }
 
 def _jcef_url_test_impl(ctx):
