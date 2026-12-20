@@ -585,5 +585,7 @@ intellij.python.community.services.internal.impl.tests.junit5Win
 intellij.python.docker.tests.junit5
 intellij.python.junit5Tests
 intellij.python.junit5Tests.junit5Win
+intellij.python.junit5Tests.performance
 intellij.python.pixi.tests
 intellij.python.pyproject.tests.junit5
+intellij.python.pyproject.tests.performance

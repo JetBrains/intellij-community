@@ -1,7 +1,21 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@community//build:tests-options.bzl", "jps_test")
+load("@community//build:tests-options.bzl", "MULTI_ROUTING_FILE_SYSTEM_JVM_FLAGS", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
+
+jps_test(
+    name = "performance_test",
+    timeout = "eternal",
+    jvm_flags = MULTI_ROUTING_FILE_SYSTEM_JVM_FLAGS + [
+        "-Didea.performance.tests=true",
+        "-Xmx7g",
+        "-Xms7g",
+        "-XX:+AlwaysPreTouch",
+    ],
+    tags = ["python-performance-tests"],
+    runtime_deps = [":performance_test_lib"],
+)
+### skip generation section `test intellij.python.pyproject.tests.performance`
 
 ### auto-generated section `build intellij.python.pyproject.tests.performance` start
 create_kotlinc_options(
@@ -87,10 +101,3 @@ jps_module(
     target = "performance_test_lib",
 )
 ### auto-generated section `iml intellij.python.pyproject.tests.performance` end
-
-### auto-generated section `test intellij.python.pyproject.tests.performance` start
-jps_test(
-    name = "performance_test",
-    runtime_deps = [":performance_test_lib"],
-)
-### auto-generated section `test intellij.python.pyproject.tests.performance` end
