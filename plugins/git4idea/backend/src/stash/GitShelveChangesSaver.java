@@ -84,37 +84,30 @@ public final class GitShelveChangesSaver extends GitChangesSaver {
 
   private void rollbackChanges(@NotNull Collection<? extends VirtualFile> rootsToSave,
                                @NotNull Collection<Change> shelvedChanges) {
-    if (GitVersionSpecialty.RESTORE_SUPPORTED.existsIn(myProject)) {
-      List<FilePath> filePaths = ChangesUtil.getPaths(shelvedChanges);
-      Map<VirtualFile, List<FilePath>> filesByRoot = GitUtil.sortFilePathsByGitRootIgnoringMissing(myProject, filePaths);
+    List<FilePath> filePaths = ChangesUtil.getPaths(shelvedChanges);
+    Map<VirtualFile, List<FilePath>> filesByRoot = GitUtil.sortFilePathsByGitRootIgnoringMissing(myProject, filePaths);
 
-      for (VirtualFile root : rootsToSave) {
-        List<FilePath> rootPaths = ContainerUtil.notNullize(filesByRoot.get(root));
-
-        GitRepository repository = GitRepositoryManager.getInstance(myProject).getRepositoryForRoot(root);
-        if (repository == null || repository.getCurrentRevision() == null) {
-          resetHardLocal(myProject, root);
-        }
-        else {
-          Set<FilePath> rootPathsSet = new HashSet<>(rootPaths);
-
-          // Workaround changes hidden by git4idea.status.GitChangesCollector.collectStagedUnstagedModifications,
-          // that will not be in 'shelvedChanges'
-          List<FilePath> pathsToUnstage = new ArrayList<>();
-          for (GitFileStatus record : repository.getStagingAreaHolder().getAllRecords()) {
-            if (record.isTracked() && record.getStagedStatus() != null && !rootPathsSet.contains(record.getPath())) {
-              pathsToUnstage.add(record.getPath());
-            }
-          }
-
-          restoreStagedAndWorktree(myProject, root, rootPaths);
-          restoreStaged(myProject, root, pathsToUnstage);
-        }
-      }
-    }
-    else {
-      for (VirtualFile root : rootsToSave) {
+    for (VirtualFile root : rootsToSave) {
+      GitRepository repository = GitRepositoryManager.getInstance(myProject).getRepositoryForRoot(root);
+      if (repository == null || repository.getCurrentRevision() == null ||
+          !GitVersionSpecialty.RESTORE_SUPPORTED.existsIn(myProject, root)) {
         resetHardLocal(myProject, root);
+      }
+      else {
+        List<FilePath> rootPaths = ContainerUtil.notNullize(filesByRoot.get(root));
+        Set<FilePath> rootPathsSet = new HashSet<>(rootPaths);
+
+        // Workaround changes hidden by git4idea.status.GitChangesCollector.collectStagedUnstagedModifications,
+        // that will not be in 'shelvedChanges'
+        List<FilePath> pathsToUnstage = new ArrayList<>();
+        for (GitFileStatus record : repository.getStagingAreaHolder().getAllRecords()) {
+          if (record.isTracked() && record.getStagedStatus() != null && !rootPathsSet.contains(record.getPath())) {
+            pathsToUnstage.add(record.getPath());
+          }
+        }
+
+        restoreStagedAndWorktree(myProject, root, rootPaths);
+        restoreStaged(myProject, root, pathsToUnstage);
       }
     }
 
