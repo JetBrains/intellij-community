@@ -255,7 +255,7 @@ inline fun ideaCommunityWindowsCustomizer(
   fileAssociations = listOf("java", "gradle", "groovy", "kt", "kts", "pom")
 
   fullName { "IntelliJ IDEA Open Source" }
-  installDirNameHandler { "IntelliJ IDEA OSS" }
+  installDirName = "IntelliJ IDEA OSS"
 
   uninstallFeedbackUrl { appInfo ->
     "https://www.jetbrains.com/idea/uninstall/?edition=IC-${appInfo.majorVersion}.${appInfo.minorVersion}"

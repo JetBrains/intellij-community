@@ -149,6 +149,30 @@
       {
         "extension": "dockerfile"
       }
-    ]
+    ],
+    "rootDirectoryName": "PyCharm OSS.app"
+  },
+  "windowsInstaller": {
+    "fileAssociations": [
+      "py",
+      "ipynb",
+      "yaml",
+      "yml",
+      "md",
+      "txt",
+      "json",
+      "html",
+      "sql",
+      "env",
+      "csv",
+      "tsv",
+      "xml",
+      "toml",
+      "sh",
+      "dockerfile"
+    ],
+    "uninstallFeedbackUrl": "https://www.jetbrains.com/pycharm/uninstall/?version={productCode}-{majorVersion}.{minorVersion}",
+    "fullName": "PyCharm Open Source",
+    "installDirName": "PyCharm OSS"
   }
 }

@@ -124,7 +124,7 @@ class PyCharmCommunityProperties(private val communityHome: Path) : PyCharmPrope
     fileAssociations = SUPPORTED_FILE_EXTENSIONS
 
     fullName { "PyCharm Open Source" }
-    installDirNameHandler { "PyCharm OSS" }
+    installDirName = "PyCharm OSS"
 
     uninstallFeedbackUrl { appInfo ->
       "https://www.jetbrains.com/pycharm/uninstall/?version=${appInfo.productCode}-${appInfo.majorVersion}.${appInfo.minorVersion}"

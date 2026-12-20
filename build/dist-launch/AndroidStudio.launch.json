@@ -114,7 +114,21 @@
       {
         "extension": "kts"
       }
-    ]
+    ],
+    "rootDirectoryName": "IntelliJ IDEA OSS.app"
   },
-  "customPluginRepository": false
+  "customPluginRepository": false,
+  "windowsInstaller": {
+    "fileAssociations": [
+      "java",
+      "gradle",
+      "groovy",
+      "kt",
+      "kts",
+      "pom"
+    ],
+    "uninstallFeedbackUrl": "https://www.jetbrains.com/idea/uninstall/?edition=IC-{majorVersion}.{minorVersion}",
+    "fullName": "IntelliJ IDEA Open Source",
+    "installDirName": "IntelliJ IDEA OSS"
+  }
 }

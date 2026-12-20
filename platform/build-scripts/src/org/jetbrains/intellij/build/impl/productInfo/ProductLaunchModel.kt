@@ -118,6 +118,22 @@ data class ProductLaunchModel(
    * installer build the vmoptions file of the frontend names the repository of this code, as the frontend context does.
    */
   @JvmField val frontendPluginRepositoryProductCode: String? = null,
+  /** Scalar Windows NSIS installer facts from [WindowsDistributionCustomizer], or `null` without a Windows installer. */
+  @JvmField val windowsInstaller: ProductWindowsInstaller? = null,
+)
+
+/** Scalar Windows NSIS installer facts from [WindowsDistributionCustomizer]. */
+@ApiStatus.Internal
+@Serializable
+data class ProductWindowsInstaller(
+  @JvmField val fileAssociations: List<String> = emptyList(),
+  @JvmField val associateIpr: Boolean = true,
+  @JvmField val uninstallFeedbackUrl: String? = null,
+  @JvmField val fullName: String? = null,
+  @JvmField val alternativeFullName: String? = null,
+  @JvmField val installDirName: String? = null,
+  @JvmField val publishUninstaller: Boolean = true,
+  @JvmField val useBigNsis: Boolean = false,
 )
 
 /**
@@ -155,6 +171,8 @@ data class ProductMacBundle(
   @JvmField val associateIpr: Boolean = false,
   @JvmField val fileAssociations: List<ProductMacFileAssociation> = emptyList(),
   @JvmField val additionalDocTypes: String = "",
+  /** Constant macOS `.app` root directory override from [MacDistributionCustomizer.getRootDirectoryName], or `null` for the default. */
+  @JvmField val rootDirectoryName: String? = null,
 )
 
 /** One file association of the macOS app. [iconFileName] is `null` for an association that shows the icon of the app. */
@@ -358,8 +376,9 @@ fun computeProductLaunchModel(
   pluginRepositoryVmOptions: List<String> = emptyList(),
   frontendPluginRepositoryVmOptions: List<String> = emptyList(),
   macCustomizer: MacDistributionCustomizer? = null,
+  windowsCustomizer: WindowsDistributionCustomizer? = null,
   templateFiles: List<ProductTemplateFile> = emptyList(),
-  windowsBatchLaunchers: Boolean = true,
+  windowsBatchLaunchers: Boolean = windowsCustomizer?.includeBatchLaunchers ?: true,
 ): ProductLaunchModel {
   val properties = product.properties
   val applicationInfo = product.applicationInfo
@@ -490,7 +509,7 @@ fun computeProductLaunchModel(
       macAdditions = macCustomizer?.getCustomIdeaProperties(applicationInfo).orEmpty().map { (key, value) -> "$key=$value" },
     ),
     // `MacDistributionBuilder.layoutMacCli` writes no `Info.plist` for a language server.
-    macBundle = macCustomizer?.takeUnless { product.isLanguageServer }?.let(::productMacBundle),
+    macBundle = macCustomizer?.takeUnless { product.isLanguageServer }?.let { productMacBundle(it, applicationInfo) },
     inspectCommandName = properties.inspectCommandName,
     windowsBatchLaunchers = windowsBatchLaunchers,
     templateFiles = templateFiles,
@@ -498,6 +517,7 @@ fun computeProductLaunchModel(
     frontendPluginRepositoryProductCode = embeddedFrontend
       ?.takeIf { it.properties.productLayout.prepareCustomPluginRepositoryForPublishedPlugins }
       ?.applicationInfo?.productCode,
+    windowsInstaller = windowsCustomizer?.takeUnless { product.isLanguageServer }?.let { productWindowsInstaller(it, applicationInfo) },
   )
 }
 
@@ -535,8 +555,10 @@ fun productTemplateFiles(
   return result.map { (entry, os) -> entry.copy(os = os) }
 }
 
-/** The facts of `Info.plist` that [customizer] states. */
-private fun productMacBundle(customizer: MacDistributionCustomizer): ProductMacBundle {
+/** The facts of `Info.plist` and bundle naming that [customizer] states. */
+private fun productMacBundle(customizer: MacDistributionCustomizer, applicationInfo: ApplicationInfoProperties): ProductMacBundle {
+  val releaseRoot = customizer.getRootDirectoryName(probeApplicationInfo(applicationInfo, isEAP = false), "@BUILD_NUMBER@")
+  val eapRoot = customizer.getRootDirectoryName(probeApplicationInfo(applicationInfo, isEAP = true), "@BUILD_NUMBER@")
   return ProductMacBundle(
     bundleIdentifier = customizer.bundleIdentifier,
     minOSXVersion = customizer.minOSXVersion,
@@ -547,7 +569,46 @@ private fun productMacBundle(customizer: MacDistributionCustomizer): ProductMacB
       ProductMacFileAssociation(extension = it.extension, iconFileName = iconFileName)
     },
     additionalDocTypes = customizer.additionalDocTypes,
+    rootDirectoryName = releaseRoot.takeIf { it == eapRoot && it.isNotEmpty() },
   )
+}
+
+/** The scalar Windows NSIS installer facts that [customizer] states. */
+private fun productWindowsInstaller(
+  customizer: WindowsDistributionCustomizer,
+  applicationInfo: ApplicationInfoProperties,
+): ProductWindowsInstaller {
+  val feedbackUrlProbe = probeApplicationInfo(
+    base = applicationInfo,
+    isEAP = false,
+    productCode = "{productCode}",
+    majorVersion = "{majorVersion}",
+    minorVersion = "{minorVersion}",
+  )
+  return ProductWindowsInstaller(
+    fileAssociations = customizer.fileAssociations.map { it.removePrefix(".") },
+    associateIpr = customizer.associateIpr,
+    uninstallFeedbackUrl = customizer.getUninstallFeedbackPageUrl(feedbackUrlProbe),
+    fullName = customizer.getFullNameIncludingEdition(applicationInfo).takeIf { it != applicationInfo.fullProductName },
+    alternativeFullName = customizer.getAlternativeFullNameIncludingEdition(applicationInfo),
+    installDirName = customizer.customInstallDirName,
+    publishUninstaller = customizer.publishUninstaller,
+    useBigNsis = customizer.useBigNsisInstaller,
+  )
+}
+
+private fun probeApplicationInfo(
+  base: ApplicationInfoProperties,
+  isEAP: Boolean = base.isEAP,
+  productCode: String = base.productCode,
+  majorVersion: String = base.majorVersion,
+  minorVersion: String = base.minorVersion,
+): ApplicationInfoProperties = object : ApplicationInfoProperties by base {
+  override val isEAP: Boolean = isEAP
+  override val productCode: String = productCode
+  override val majorVersion: String = majorVersion
+  override val minorVersion: String = minorVersion
+  override val minorVersionMainPart: String = minorVersion.takeWhile { it != '.' }
 }
 
 /**
@@ -651,6 +712,7 @@ fun computeDevProductLaunchModel(
     // product with no icon path and no images directory has none. The ultimate half creates `AndroidStudioProperties`
     // with the ultimate root, where its images directory does not exist.
     macCustomizer = macCustomizer?.takeIf { hasMacAppIcons(it, properties) },
+    windowsCustomizer = windowsCustomizer,
     templateFiles = templateFiles,
     windowsBatchLaunchers = windowsCustomizer?.includeBatchLaunchers ?: true,
   )

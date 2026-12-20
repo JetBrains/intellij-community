@@ -106,6 +106,11 @@ class WindowsCustomizerBuilder @PublishedApi internal constructor(private val pr
   var customNsiConfigurationFiles: List<String> = emptyList()
 
   /**
+   * Constant override for the Windows installation directory and Desktop shortcut name.
+   */
+  var installDirName: String? = null
+
+  /**
    * When `true`, builds the installer with NSISBI instead of stock NSIS, lifting the ~2 GB size limit.
    */
   var useBigNsisInstaller: Boolean = false
@@ -234,8 +239,13 @@ class WindowsCustomizerBuilder @PublishedApi internal constructor(private val pr
       return builder.binariesToSignHandler?.invoke(context) ?: super.getBinariesToSign(context)
     }
 
+    override val customInstallDirName: String?
+      get() = builder.installDirName
+
     override fun getNameForInstallDirAndDesktopShortcut(context: BuildContext): String {
-      return builder.installDirNameHandler?.invoke(context) ?: super.getNameForInstallDirAndDesktopShortcut(context)
+      return builder.installDirNameHandler?.invoke(context)
+             ?: builder.installDirName
+             ?: super.getNameForInstallDirAndDesktopShortcut(context)
     }
   }
 }
@@ -333,6 +343,12 @@ abstract class WindowsDistributionCustomizer {
    * (the method is overridden in [AndroidStudioProperties.groovy](https://bit.ly/3heXKlQ)).
    */
   open fun getRootDirectoryName(appInfo: ApplicationInfoProperties, buildNumber: String): String = ""
+
+  /**
+   * Constant override for the Windows installation directory and Desktop shortcut name, or `null` to use the default.
+   */
+  open val customInstallDirName: String?
+    get() = null
 
   /**
    * Name of the Windows installation directory and Desktop shortcut.

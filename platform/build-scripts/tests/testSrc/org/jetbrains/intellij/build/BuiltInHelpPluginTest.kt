@@ -6,10 +6,12 @@ import org.jetbrains.intellij.build.impl.PLATFORM_FIXED_JAR_MODULES
 import org.jetbrains.intellij.build.impl.runHelpPluginTool
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
 class BuiltInHelpPluginTest {
@@ -34,6 +36,25 @@ class BuiltInHelpPluginTest {
     val descriptor = JDOMUtil.load(renderHelpPluginXml(tmpDir, "263.7307.150.1", "263.7307.150", "IntelliJ IDEA"))
     val declared = descriptor.getChild("dependencies").getChildren("module").map { it.getAttributeValue("name") }.toSet()
     assertEquals(dependencies, declared)
+  }
+
+  @Test
+  fun `bazel help plugin lib jars match module libraries of intellij builtInHelp`() {
+    val helpPluginBzl = BuildPaths.COMMUNITY_ROOT.communityRoot.parent.resolve("build/ide_help_plugin.bzl")
+    assumeTrue(Files.isRegularFile(helpPluginBzl), "Ultimate build/ide_help_plugin.bzl is absent in a community-only checkout")
+
+    val module = JDOMUtil.load(BuildPaths.COMMUNITY_ROOT.communityRoot.resolve("plugins/built-in-help/intellij.builtInHelp.iml"))
+    val expectedLabels = module.getChildren("component").flatMap { it.getChildren("orderEntry") }
+      .filter { it.getAttributeValue("type") == "module-library" && it.getAttributeValue("scope") !in setOf("TEST", "PROVIDED") }
+      .mapNotNull { it.getChild("library")?.getAttributeValue("name") }
+      .map { "@lib//:built_in_help-$it" }
+      .sorted()
+
+    val block = Regex("""_HELP_PLUGIN_LIB_JARS\s*=\s*\[([^\]]*)]""").find(helpPluginBzl.readText())
+      ?: error("_HELP_PLUGIN_LIB_JARS list not found in $helpPluginBzl")
+    val actualLabels = Regex(""""([^"]+)"""").findAll(block.groupValues[1]).map { it.groupValues[1] }.sorted().toList()
+
+    assertEquals(expectedLabels, actualLabels)
   }
 
   private fun renderHelpPluginXml(tmpDir: Path, version: String, buildNumber: String, productName: String): String {
