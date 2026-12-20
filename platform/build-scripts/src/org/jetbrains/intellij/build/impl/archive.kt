@@ -183,7 +183,7 @@ internal fun ZipArchiveOutputStream.entry(name: String, data: ByteArray) {
   closeArchiveEntry()
 }
 
-private fun assertRelativePathIsCorrectForPackaging(relativeName: String) {
+internal fun assertRelativePathIsCorrectForPackaging(relativeName: String) {
   if (relativeName.isEmpty()) {
     throw IllegalArgumentException("relativeName must not be empty")
   }

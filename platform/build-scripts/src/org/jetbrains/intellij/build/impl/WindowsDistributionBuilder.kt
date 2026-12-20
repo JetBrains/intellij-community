@@ -1,13 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl
 
-import com.intellij.openapi.util.SystemInfoRt
-import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.buildData.productInfo.ProductInfoLaunchData
+import com.intellij.util.io.Decompressor
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.trace.Span
-import org.apache.commons.compress.archivers.zip.ZipFile
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.FileSet
@@ -35,32 +33,25 @@ import org.jetbrains.intellij.build.impl.support.generateInstallationIntegrityMa
 import org.jetbrains.intellij.build.io.AddDirEntriesMode
 import org.jetbrains.intellij.build.io.copyFile
 import org.jetbrains.intellij.build.io.runJava
-import org.jetbrains.intellij.build.io.runProcess
 import org.jetbrains.intellij.build.io.substituteTemplatePlaceholders
 import org.jetbrains.intellij.build.io.transformFile
 import org.jetbrains.intellij.build.io.zip
 import org.jetbrains.intellij.build.io.zipWithCompression
 import org.jetbrains.intellij.build.isLanguageServer
-import org.jetbrains.intellij.build.mapConcurrent
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
 import org.jetbrains.intellij.build.withPermit
-import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.time.LocalDate
-import java.util.Arrays
 import java.util.concurrent.Semaphore
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createTempFile
 import kotlin.io.path.exists
 import kotlin.io.path.extension
-import kotlin.io.path.fileSize
-import kotlin.io.path.inputStream
 import kotlin.io.path.name
-import kotlin.io.path.readBytes
 import kotlin.io.path.readText
 import kotlin.io.path.writeLines
 
@@ -412,9 +403,6 @@ internal class WindowsDistributionBuilder(
       if (context.options.isInDevelopmentMode) {
         Span.current().addEvent("comparing .zip and .exe skipped in development mode")
       }
-      else if (!SystemInfoRt.isLinux) {
-        Span.current().addEvent("comparing .zip and .exe is not supported on ${SystemInfoRt.OS_NAME}")
-      }
       else {
         checkThatExeInstallerAndZipWithJbrAreTheSame(zipWithJbrPath, exePath, arch, context.paths.tempDir, context)
       }
@@ -629,101 +617,25 @@ internal class WindowsDistributionBuilder(
     tempDir: Path,
     context: BuildContext,
   ) = CompareDistributionsSemaphore.withPermit {
-    fun compareStreams(stream1: InputStream, stream2: InputStream): Boolean {
-      val b1 = ByteArray(DEFAULT_BUFFER_SIZE)
-      val b2 = ByteArray(DEFAULT_BUFFER_SIZE)
-      stream1.use { s1 ->
-        stream2.use { s2 ->
-          while (true) {
-            val l1 = s1.readNBytes(b1, 0, b1.size)
-            val l2 = s2.readNBytes(b2, 0, b2.size)
-            if (l1 != l2) return false
-            if (l1 <= 0) return true
-            if (!Arrays.equals(b1, 0, l1, b2, 0, l2)) return false
-          }
-        }
+    spanBuilder("compare zip and exe contents")
+      .setAttribute("zipPath", zipPath.toString())
+      .setAttribute("exePath", exePath.toString())
+      .use {
+        checkNsisZipWithDistInstaller(
+          tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
+          exe = exePath,
+          zip = zipPath,
+        )
       }
-    }
-
-    val tempExe = Files.createTempDirectory(tempDir, "exe-${arch.dirName}")
-    try {
-      spanBuilder("compare zip and exe contents")
-        .setAttribute("zipPath", zipPath.toString())
-        .setAttribute("exePath", exePath.toString())
-        .use {
-          runProcess(args = listOf("7z", "x", "-bd", exePath.toString()), workingDir = tempExe)
-          // deleting NSIS-related files that appear after manual unpacking of .exe installer and do not belong to its contents
-          @Suppress("SpellCheckingInspection")
-          NioFiles.deleteRecursively(tempExe.resolve($$"$PLUGINSDIR"))
-          Files.deleteIfExists(tempExe.resolve("bin/Uninstall.exe.nsis"))
-          Files.deleteIfExists(tempExe.resolve("bin/Uninstall.exe"))
-
-          val differences = ZipFile.Builder().setSeekableByteChannel(Files.newByteChannel(zipPath)).get().use { zipFile ->
-            zipFile.entries.asSequence()
-              .filter { !it.isDirectory }
-              .toList()
-              .mapConcurrent { entry ->
-                val entryPath = Path.of(entry.name)
-                val fileInExe = tempExe.resolve(entryPath)
-                if (Files.notExists(fileInExe)) {
-                  entryPath.toString() to true
-                }
-                else {
-                  val isDifferent = if (fileInExe.fileSize() != entry.size) {
-                    true
-                  }
-                  else if (entry.size < 2 * FileUtilRt.MEGABYTE) {
-                    !fileInExe.readBytes().contentEquals(zipFile.getInputStream(entry).readAllBytes())
-                  }
-                  else {
-                    !compareStreams(fileInExe.inputStream().buffered(FileUtilRt.MEGABYTE), zipFile.getInputStream(entry).buffered(FileUtilRt.MEGABYTE))
-                  }
-                  NioFiles.deleteRecursively(fileInExe)
-                  if (isDifferent) entryPath.toString() to false else null
-                }
-              }
-              .filterNotNull()
-          }
-
-          val extraInZip = ArrayList<String>()
-          val differ = ArrayList<String>()
-          for ((entryPath, isOnlyInZip) in differences) {
-            if (isOnlyInZip) {
-              extraInZip.add(entryPath)
-            }
-            else {
-              differ.add(entryPath)
-            }
-          }
-
-          val extraInExe = Files.walk(tempExe)
-            .filter { Files.isRegularFile(it) }
-            .map { tempExe.relativize(it).toString() }
-            .toList()
-
-          if (extraInExe.isNotEmpty() || extraInZip.isNotEmpty() || differ.isNotEmpty()) {
-            error(buildString {
-              if (extraInZip.isNotEmpty()) {
-                append("Files present only in ZIP:\n")
-                extraInZip.forEach { append("  ").append(it).append('\n') }
-              }
-              if (extraInExe.isNotEmpty()) {
-                append("Files present only in EXE:\n")
-                extraInExe.forEach { append("  ").append(it).append('\n') }
-              }
-              if (differ.isNotEmpty()) {
-                append("Files with different content:\n")
-                differ.forEach { append("  ").append(it).append('\n') }
-              }
-            })
-          }
-        }
-      if (!context.options.buildStepsToSkip.contains(BuildOptions.REPAIR_UTILITY_BUNDLE_STEP)) {
-        generateInstallationIntegrityManifest(unpackedDistribution = tempExe, os = OsFamily.WINDOWS, arch = arch, context = context)
+    if (!context.options.buildStepsToSkip.contains(BuildOptions.REPAIR_UTILITY_BUNDLE_STEP) && canBuildRepairUtilityBinaries(context)) {
+      val tempUnpacked = Files.createTempDirectory(tempDir, "win-manifest-${arch.dirName}")
+      try {
+        Decompressor.Zip(zipPath).extract(tempUnpacked)
+        generateInstallationIntegrityManifest(unpackedDistribution = tempUnpacked, os = OsFamily.WINDOWS, arch = arch, context = context)
       }
-    }
-    finally {
-      NioFiles.deleteRecursively(tempExe)
+      finally {
+        NioFiles.deleteRecursively(tempUnpacked)
+      }
     }
   }
 

@@ -8,8 +8,6 @@ import com.intellij.platform.buildScripts.concurrency.taskScope
 import com.intellij.util.io.Decompressor
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.trace.Span
-import org.apache.commons.compress.archivers.zip.Zip64Mode
-import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.BuildPaths
@@ -39,14 +37,18 @@ import org.jetbrains.intellij.build.io.copyDir
 import org.jetbrains.intellij.build.io.copyFile
 import org.jetbrains.intellij.build.io.runProcess
 import org.jetbrains.intellij.build.io.substituteTemplatePlaceholders
-import org.jetbrains.intellij.build.io.writeNewFile
 import org.jetbrains.intellij.build.isLanguageServer
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
+import java.nio.file.PathMatcher
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.BasicFileAttributes
 import java.time.LocalDate
+import java.util.ArrayDeque
 import java.util.zip.Deflater
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createDirectories
@@ -494,78 +496,180 @@ class MacDistributionBuilder(
       .setAttribute(AttributeKey.stringArrayKey("directories"), directories.map { it.toString() })
       .setAttribute(AttributeKey.stringArrayKey("executableFilePatterns"), executableFileMatchers.values.toList())
       .use {
-        val entryCustomizer: (ZipArchiveEntry, Path, String) -> Unit = { entry, file, relativePathString ->
-          val relativePath = Path.of(relativePathString)
-          if (executableFileMatchers.any { it.key.matches(relativePath) } || (SystemInfoRt.isUnix && Files.isExecutable(file))) {
-            entry.unixMode = executableFileUnixMode
+        val entries = ArrayList<ZipSpecEntry>()
+        val existingNames = HashSet<String>()
+        fun addEntry(entry: ZipSpecEntry) {
+          assertRelativePathIsCorrectForPackaging(entry.archiveName)
+          if (!existingNames.add(entry.archiveName)) {
+            throw IllegalStateException("File ${entry.archiveName} already exists")
+          }
+          entries.add(entry)
+        }
+
+        val excludedRuntimePaths = context.productProperties.excludedRuntimePaths.mapTo(HashSet()) {
+          "$HOME_RUNTIME_DIR_NAME/$MAC_RUNTIME_HOME_PATH/$it"
+        }
+        val fileFilter: (Path, String) -> Boolean = { sourceFile, relativePath ->
+          val isContentDir = !relativePath.contains('/')
+          when {
+            // a language server home holds `product-info.json` and `build.txt` at the root
+            isContentDir && fromHome && productInfoPathPrefix.isEmpty() &&
+            (relativePath == PRODUCT_INFO_FILE_NAME || relativePath.endsWith(".txt")) -> true
+            isContentDir && !fromHome && relativePath.endsWith(".txt") -> {
+              addEntry(ZipSpecEntry(archiveName = "${zipRoot}/${productInfoPathPrefix}${relativePath}", sourceFile = sourceFile.toString()))
+              false
+            }
+            sourceFile.fileName.toString() == ".DS_Store" -> false
+            relativePath in excludedRuntimePaths -> false
+            isContentDir && context.isLanguageServer && sourceFile.extension == "sh" -> true
+            isContentDir && sourceFile.fileName.toString() != "Info.plist" -> {
+              error("Only the Info.plist file is allowed in ${zipRoot} directory but found ${zipRoot}/${relativePath}")
+            }
+            !isContentDir && relativePath.startsWith("bin/") && sourceFile.extension == "jnilib" -> {
+              val dylib = "${sourceFile.nameWithoutExtension}.dylib"
+              check(Files.exists(sourceFile.resolveSibling(dylib))) {
+                "$dylib->${sourceFile.fileName} symlink is expected in ${zipRoot}/bin"
+              }
+              true
+            }
+            else -> true
           }
         }
 
-        writeNewFile(targetFile) { targetFileChannel ->
-          NoDuplicateZipArchiveOutputStream(targetFileChannel, macDistributionBuilder.context.options.compressZipFiles).use { zipOutStream ->
-            zipOutStream.setLevel(compressionLevel)
-            if (compressionLevel == Deflater.BEST_SPEED) {
-              zipOutStream.setUseZip64(Zip64Mode.Never)
-            }
+        withDistInstallerTempDirectory { stagingDir ->
+          if (!fromHome) {
+            val productInfoTemp = stagingDir.resolve(PRODUCT_INFO_FILE_NAME)
+            Files.write(productInfoTemp, productJson.encodeToByteArray())
+            addEntry(
+              ZipSpecEntry(
+                archiveName = "${zipRoot}/${productInfoPathPrefix}${PRODUCT_INFO_FILE_NAME}",
+                sourceFile = productInfoTemp.toString(),
+              ),
+            )
+          }
 
-            if (!fromHome) {
-              zipOutStream.entry("${zipRoot}/${productInfoPathPrefix}${PRODUCT_INFO_FILE_NAME}", productJson.encodeToByteArray())
+          val prefix = "${zipRoot}/"
+          for ((index, dir) in directories.withIndex()) {
+            try {
+              collectMacZipEntries(
+                startDir = dir,
+                prefix = prefix,
+                fileFilter = fileFilter,
+                executableFileMatchers = executableFileMatchers,
+                addEntry = ::addEntry,
+              )
             }
+            catch (e: Exception) {
+              // provide more context to error - dir
+              throw RuntimeException("Cannot pack $dir to $targetFile (already packed: ${directories.subList(0, index)})", e)
+            }
+          }
 
-            val excludedRuntimePaths = context.productProperties.excludedRuntimePaths.mapTo(HashSet()) {
-              "$HOME_RUNTIME_DIR_NAME/$MAC_RUNTIME_HOME_PATH/$it"
-            }
-            val fileFilter: (Path, String) -> Boolean = { sourceFile, relativePath ->
-              val isContentDir = !relativePath.contains('/')
-              when {
-                // a language server home holds `product-info.json` and `build.txt` at the root
-                isContentDir && fromHome && productInfoPathPrefix.isEmpty() &&
-                (relativePath == PRODUCT_INFO_FILE_NAME || relativePath.endsWith(".txt")) -> true
-                isContentDir && !fromHome && relativePath.endsWith(".txt") -> {
-                  zipOutStream.entry("${zipRoot}/${productInfoPathPrefix}${relativePath}", sourceFile)
-                  false
-                }
-                sourceFile.fileName.toString() == ".DS_Store" -> false
-                relativePath in excludedRuntimePaths -> false
-                isContentDir && context.isLanguageServer && sourceFile.extension == "sh" -> true
-                isContentDir && sourceFile.fileName.toString() != "Info.plist" -> {
-                  error("Only the Info.plist file is allowed in ${zipRoot} directory but found ${zipRoot}/${relativePath}")
-                }
-                !isContentDir && relativePath.startsWith("bin/") && sourceFile.extension == "jnilib" -> {
-                  val dylib = "${sourceFile.nameWithoutExtension}.dylib"
-                  check(Files.exists(sourceFile.resolveSibling(dylib))) {
-                    "$dylib->${sourceFile.fileName} symlink is expected in ${zipRoot}/bin"
-                  }
-                  true
-                }
-                else -> true
+          for ((extraIndex, distFile) in extraFiles.withIndex()) {
+            val archiveName = "${zipRoot}/${distFile.relativePath}"
+            when (val content = distFile.content) {
+              is LocalDistFileContent -> {
+                addEntry(
+                  ZipSpecEntry(
+                    archiveName = archiveName,
+                    sourceFile = content.file.toString(),
+                    unixMode = if (content.isExecutable) executableFileUnixMode else null,
+                  ),
+                )
               }
-            }
-            for ((index, dir) in directories.withIndex()) {
-              try {
-                zipOutStream.dir(dir, prefix = "${zipRoot}/", fileFilter, entryCustomizer)
-              }
-              catch (e: Exception) {
-                // provide more context to error - dir
-                throw RuntimeException("Cannot pack $dir to $targetFile (already packed: ${directories.subList(0, index)})", e)
-              }
-            }
-
-            for ((content, relativePath) in extraFiles) {
-              when (content) {
-                is LocalDistFileContent -> {
-                  zipOutStream.entry("${zipRoot}/${relativePath}", content.file, if (content.isExecutable) executableFileUnixMode else -1)
-                }
-                is InMemoryDistFileContent -> {
-                  zipOutStream.entry("${zipRoot}/${relativePath}", content.readAllBytes())
-                }
+              is InMemoryDistFileContent -> {
+                val extraTemp = stagingDir.resolve("extra-${extraIndex}")
+                Files.write(extraTemp, content.readAllBytes())
+                addEntry(ZipSpecEntry(archiveName = archiveName, sourceFile = extraTemp.toString()))
               }
             }
           }
+
+          val zipCompressionLevel = when {
+            !macDistributionBuilder.context.options.compressZipFiles -> 0
+            compressionLevel == Deflater.DEFAULT_COMPRESSION -> null
+            else -> compressionLevel
+          }
+          Files.createDirectories(targetFile.parent)
+          zipSpecWithDistInstaller(
+            tool = NativeBinaryDownloader.getDistTool(macDistributionBuilder.context, "dist-installer"),
+            archive = targetFile,
+            entries = entries,
+            compressionLevel = zipCompressionLevel,
+            buildDateInSeconds = macDistributionBuilder.context.options.buildDateInSeconds,
+          )
         }
 
         validateProductJson(targetFile, pathInArchive = "${zipRoot}/${productInfoPathPrefix}", macDistributionBuilder.context)
       }
+  }
+
+  private fun collectMacZipEntries(
+    startDir: Path,
+    prefix: String,
+    fileFilter: (sourceFile: Path, relativePath: String) -> Boolean,
+    executableFileMatchers: Map<PathMatcher, String>,
+    addEntry: (ZipSpecEntry) -> Unit,
+  ) {
+    val dirCandidates = ArrayDeque<Path>()
+    dirCandidates.add(startDir)
+    val tempList = ArrayList<Path>()
+    while (true) {
+      val dir = dirCandidates.pollFirst() ?: break
+      tempList.clear()
+
+      val dirStream = try {
+        Files.newDirectoryStream(dir)
+      }
+      catch (_: NoSuchFileException) {
+        continue
+      }
+
+      dirStream.use {
+        tempList.addAll(it)
+      }
+
+      tempList.sort()
+      for (file in tempList) {
+        val attributes = Files.readAttributes(file, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+        if (attributes.isDirectory) {
+          dirCandidates.add(file)
+        }
+        else {
+          val relativePathString = startDir.relativize(file).toString().replace('\\', '/')
+          if (!fileFilter(file, relativePathString)) {
+            continue
+          }
+
+          val archiveName = prefix + relativePathString
+          if (attributes.isSymbolicLink) {
+            val unixMode = if (SystemInfoRt.isUnix) {
+              Files.readAttributes(file, "unix:mode", LinkOption.NOFOLLOW_LINKS).get("mode") as Int
+            }
+            else {
+              null
+            }
+            val linkTarget = Files.readSymbolicLink(file).let {
+              if (it.isAbsolute) prefix + startDir.relativize(it).toString().replace('\\', '/') else it.toString()
+            }
+            addEntry(ZipSpecEntry(archiveName = archiveName, symlinkTarget = linkTarget, unixMode = unixMode))
+          }
+          else {
+            assert(attributes.isRegularFile)
+            val relativePath = Path.of(relativePathString)
+            val isExecutable = executableFileMatchers.any { it.key.matches(relativePath) } ||
+                               (SystemInfoRt.isUnix && Files.isExecutable(file))
+            addEntry(
+              ZipSpecEntry(
+                archiveName = archiveName,
+                sourceFile = file.toString(),
+                unixMode = if (isExecutable) executableFileUnixMode else null,
+              ),
+            )
+          }
+        }
+      }
+    }
   }
 
   private fun writeMacOsVmOptions(distBinDir: Path, context: BuildContext): Path {

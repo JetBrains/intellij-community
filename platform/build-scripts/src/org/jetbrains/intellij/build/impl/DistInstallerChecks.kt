@@ -200,6 +200,186 @@ fun zipDirWithDistInstaller(
   }
 }
 
+/**
+ * One entry in the JSON manifest of `dist-installer zip-dir --spec`.
+ * Set either [sourceFile] or [symlinkTarget].
+ */
+@ApiStatus.Internal
+@Serializable
+data class ZipSpecEntry(
+  @JvmField val archiveName: String,
+  @JvmField val sourceFile: String? = null,
+  @JvmField val symlinkTarget: String? = null,
+  @JvmField val unixMode: Int? = null,
+)
+
+/**
+ * Packs [entries] into a deterministic `.zip` archive at [archive] with `dist-installer zip-dir --spec`.
+ * Pass `null` for [compressionLevel] to use the default deflate level (`6`), or `0..9` (`0` stores uncompressed).
+ */
+@ApiStatus.Internal
+fun zipSpecWithDistInstaller(
+  tool: Path,
+  archive: Path,
+  entries: List<ZipSpecEntry>,
+  compressionLevel: Int?,
+  buildDateInSeconds: Long,
+) {
+  if (compressionLevel != null) {
+    require(compressionLevel in 0..9) { "compressionLevel must be between 0 and 9, got $compressionLevel" }
+  }
+  withDistInstallerTempDirectory { directory ->
+    val specFile = directory.resolve("zip-spec.json")
+    specFile.writeText(Json.encodeToString(entries))
+    val arguments = buildList {
+      add("--out=$archive")
+      add("--spec=$specFile")
+      when (compressionLevel) {
+        null -> {}
+        0 -> add("--store")
+        else -> add("--compression-level=$compressionLevel")
+      }
+      add("--mtime=$buildDateInSeconds")
+    }
+    runDistInstallerPrimitive(tool = tool, command = "zip-dir", arguments = arguments, directory = directory)
+  }
+}
+
+/**
+ * Parameters for building a Windows NSIS `.exe` installer with `dist-installer nsis`.
+ */
+@ApiStatus.Internal
+class NsisInstallerRequest(
+  @JvmField val directories: List<Path>,
+  @JvmField val nsisDir: Path,
+  @JvmField val nsisConfDir: Path,
+  @JvmField val communityDir: Path? = null,
+  @JvmField val images: List<Path>,
+  @JvmField val customNsiFiles: List<Path> = emptyList(),
+  @JvmField val manufacturer: String,
+  @JvmField val fullName: String,
+  @JvmField val majorVersion: String,
+  @JvmField val minorVersion: String,
+  @JvmField val productVersion: String? = null,
+  @JvmField val isEap: Boolean = false,
+  @JvmField val buildNumber: String,
+  @JvmField val buildDateInSeconds: Long,
+  @JvmField val arch: String,
+  @JvmField val baseFileName: String,
+  @JvmField val productCode: String,
+  @JvmField val associateIpr: Boolean = false,
+  @JvmField val fileAssociations: List<String> = emptyList(),
+  @JvmField val alternativeFullName: String? = null,
+  @JvmField val uninstallFeedbackUrl: String? = null,
+  @JvmField val installDirName: String? = null,
+  @JvmField val systemSelector: String? = null,
+  @JvmField val logDir: Path? = null,
+  @JvmField val out: Path,
+  @JvmField val uninstallerOut: Path? = null,
+  @JvmField val uninstallerSignClient: Path? = null,
+  @JvmField val uninstallerSignContentType: String? = null,
+  @JvmField val uninstallerSignExtensions: Map<String, String> = emptyMap(),
+)
+
+/**
+ * Builds a Windows NSIS `.exe` installer (and optional standalone `Uninstall.exe`) with `dist-installer nsis`.
+ * The output `.exe` is unsigned so the caller can sign it in `WIN_SIGN_STEP`.
+ */
+@ApiStatus.Internal
+fun buildNsisInstallerWithDistInstaller(
+  tool: Path,
+  request: NsisInstallerRequest,
+) {
+  withDistInstallerTempDirectory { directory ->
+    val arguments = buildList {
+      for (dir in request.directories) {
+        add("--dir=$dir")
+      }
+      add("--nsis-dir=${request.nsisDir}")
+      add("--nsis-conf-dir=${request.nsisConfDir}")
+      if (request.communityDir != null) {
+        add("--community-dir=${request.communityDir}")
+      }
+      for (image in request.images) {
+        add("--image=$image")
+      }
+      for (customNsi in request.customNsiFiles) {
+        add("--custom-nsi=$customNsi")
+      }
+      add("--manufacturer=${request.manufacturer}")
+      add("--full-name=${request.fullName}")
+      add("--major-version=${request.majorVersion}")
+      add("--minor-version=${request.minorVersion}")
+      if (!request.productVersion.isNullOrEmpty()) {
+        add("--product-version=${request.productVersion}")
+      }
+      if (request.isEap) {
+        add("--is-eap")
+      }
+      add("--build-number=${request.buildNumber}")
+      add("--mtime=${request.buildDateInSeconds}")
+      add("--arch=${request.arch}")
+      add("--base-file-name=${request.baseFileName}")
+      add("--product-code=${request.productCode}")
+      if (request.associateIpr) {
+        add("--associate-ipr")
+      }
+      for (association in request.fileAssociations) {
+        add("--file-association=$association")
+      }
+      if (!request.alternativeFullName.isNullOrEmpty()) {
+        add("--alternative-full-name=${request.alternativeFullName}")
+      }
+      if (!request.uninstallFeedbackUrl.isNullOrEmpty()) {
+        add("--uninstall-feedback-url=${request.uninstallFeedbackUrl}")
+      }
+      if (!request.installDirName.isNullOrEmpty()) {
+        add("--install-dir-name=${request.installDirName}")
+      }
+      if (!request.systemSelector.isNullOrEmpty()) {
+        add("--system-selector=${request.systemSelector}")
+      }
+      if (request.logDir != null) {
+        add("--log-dir=${request.logDir}")
+      }
+      add("--out=${request.out}")
+      if (request.uninstallerOut != null) {
+        add("--uninstaller-out=${request.uninstallerOut}")
+      }
+      if (request.uninstallerSignClient != null) {
+        add("--uninstaller-sign-client=${request.uninstallerSignClient}")
+        if (!request.uninstallerSignContentType.isNullOrEmpty()) {
+          add("--content-type=${request.uninstallerSignContentType}")
+        }
+        for ((key, value) in request.uninstallerSignExtensions) {
+          add("--extension=$key=$value")
+        }
+      }
+    }
+    runDistInstallerPrimitive(tool = tool, command = "nsis", arguments = arguments, directory = directory)
+  }
+}
+
+/**
+ * Verifies that the files embedded in the NSIS [exe] installer are byte-identical to [zip]
+ * with `dist-installer check-nsis-zip`.
+ */
+@ApiStatus.Internal
+fun checkNsisZipWithDistInstaller(
+  tool: Path,
+  exe: Path,
+  zip: Path,
+) {
+  withDistInstallerTempDirectory { directory ->
+    runDistInstallerPrimitive(
+      tool = tool,
+      command = "check-nsis-zip",
+      arguments = listOf("--exe=$exe", "--zip=$zip"),
+      directory = directory,
+    )
+  }
+}
+
 @ApiStatus.Internal
 data class SearchableOptionsEntry(val entryName: String, val file: Path)
 

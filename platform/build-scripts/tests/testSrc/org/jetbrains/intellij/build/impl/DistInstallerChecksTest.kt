@@ -325,6 +325,193 @@ class DistInstallerChecksTest {
     }
   }
 
+  @Test
+  fun `zipSpec wrapper packs files, symlinks, unix modes, and compression levels with dist-installer`(@TempDir tempDir: Path) {
+    val binFile = tempDir.resolve("idea.sh")
+    binFile.writeText("#!/bin/sh\necho hello\n")
+    val infoFile = tempDir.resolve("Info.plist")
+    infoFile.writeText("<plist/>")
+
+    val tool = NativeBinaryDownloader.getDistTool("dist-installer")
+    val entries = listOf(
+      ZipSpecEntry(archiveName = "Demo.app/Contents/Info.plist", sourceFile = infoFile.toString()),
+      ZipSpecEntry(archiveName = "Demo.app/Contents/bin/idea.sh", sourceFile = binFile.toString(), unixMode = executableFileUnixMode),
+      ZipSpecEntry(archiveName = "Demo.app/Contents/bin/libdemo.dylib", symlinkTarget = "libdemo.jnilib"),
+    )
+
+    val compressedZip = tempDir.resolve("demo-mac.zip")
+    zipSpecWithDistInstaller(
+      tool = tool,
+      archive = compressedZip,
+      entries = entries,
+      compressionLevel = 1,
+      buildDateInSeconds = 1_700_000_000L,
+    )
+    assertThat(compressedZip).isRegularFile()
+
+    org.apache.commons.compress.archivers.zip.ZipFile(Files.newByteChannel(compressedZip)).use { zip ->
+      val plistEntry = zip.getEntry("Demo.app/Contents/Info.plist")
+      assertThat(plistEntry).isNotNull()
+      assertThat(zip.getInputStream(plistEntry).readAllBytes().decodeToString()).isEqualTo("<plist/>")
+
+      val scriptEntry = zip.getEntry("Demo.app/Contents/bin/idea.sh")
+      assertThat(scriptEntry).isNotNull()
+      assertThat(scriptEntry.unixMode and 0x1FF).isEqualTo(0b111_101_101)
+      assertThat(zip.getInputStream(scriptEntry).readAllBytes().decodeToString()).isEqualTo("#!/bin/sh\necho hello\n")
+
+      val symlinkEntry = zip.getEntry("Demo.app/Contents/bin/libdemo.dylib")
+      assertThat(symlinkEntry).isNotNull()
+      assertThat(symlinkEntry.isUnixSymlink).isTrue()
+      assertThat(zip.getUnixSymlink(symlinkEntry)).isEqualTo("libdemo.jnilib")
+    }
+
+    val storedZip = tempDir.resolve("demo-mac-stored.zip")
+    zipSpecWithDistInstaller(
+      tool = tool,
+      archive = storedZip,
+      entries = entries,
+      compressionLevel = 0,
+      buildDateInSeconds = 1_700_000_000L,
+    )
+    java.util.zip.ZipFile(storedZip.toFile()).use { zip ->
+      assertThat(zip.getEntry("Demo.app/Contents/Info.plist").method).isEqualTo(java.util.zip.ZipEntry.STORED)
+    }
+
+    assertThatThrownBy {
+      zipSpecWithDistInstaller(
+        tool = tool,
+        archive = tempDir.resolve("invalid.zip"),
+        entries = entries,
+        compressionLevel = -1,
+        buildDateInSeconds = 1_700_000_000L,
+      )
+    }.isInstanceOf(IllegalArgumentException::class.java)
+  }
+
+  @Test
+  fun `nsis wrapper passes expected arguments and omits empty optional flags`(@TempDir tempDir: Path) {
+    assumeTrue(File.separatorChar == '/')
+    val argsLog = tempDir.resolve("args.txt")
+    val dirA = tempDir.resolve("dir-a")
+    val dirB = tempDir.resolve("dir-b")
+    val nsisDir = tempDir.resolve("NSIS")
+    val nsisConfDir = tempDir.resolve("nsis-conf")
+    val communityDir = tempDir.resolve("community")
+    val imagesDir = tempDir.resolve("images")
+    val customNsi = tempDir.resolve("custom.nsi")
+    val logDir = tempDir.resolve("log")
+    val outExe = tempDir.resolve("idea.exe")
+    val uninstallerOut = tempDir.resolve("Uninstall-IC-amd64.exe")
+    val signClient = tempDir.resolve("jetsign")
+    val tool = writeFakeDistInstaller(
+      file = tempDir.resolve("fake-nsis.sh"),
+      argsLog = argsLog,
+      stdout = """{"ok":true,"command":"nsis","out":"$outExe","uninstallerOut":"$uninstallerOut"}""",
+      exitCode = 0,
+    )
+
+    buildNsisInstallerWithDistInstaller(
+      tool = tool,
+      request = NsisInstallerRequest(
+        directories = listOf(dirA, dirB),
+        nsisDir = nsisDir,
+        nsisConfDir = nsisConfDir,
+        communityDir = communityDir,
+        images = listOf(imagesDir),
+        customNsiFiles = listOf(customNsi),
+        manufacturer = "JetBrains",
+        fullName = "IntelliJ IDEA",
+        majorVersion = "2026",
+        minorVersion = "1",
+        productVersion = "",
+        isEap = true,
+        buildNumber = "261.100",
+        buildDateInSeconds = 1_700_000_000L,
+        arch = "x64",
+        baseFileName = "idea",
+        productCode = "IC",
+        associateIpr = true,
+        fileAssociations = listOf(".java", ".kt"),
+        alternativeFullName = "",
+        uninstallFeedbackUrl = null,
+        installDirName = "IntelliJ IDEA 261.100",
+        systemSelector = "IdeaIC2026.1",
+        logDir = logDir,
+        out = outExe,
+        uninstallerOut = uninstallerOut,
+        uninstallerSignClient = signClient,
+        uninstallerSignContentType = "application/x-exe",
+        uninstallerSignExtensions = linkedMapOf("sign_sha1" to "true", "sign_sha256" to "true"),
+      ),
+    )
+
+    assertThat(argsLog.readLines()).containsExactly(
+      "nsis",
+      "--dir=$dirA",
+      "--dir=$dirB",
+      "--nsis-dir=$nsisDir",
+      "--nsis-conf-dir=$nsisConfDir",
+      "--community-dir=$communityDir",
+      "--image=$imagesDir",
+      "--custom-nsi=$customNsi",
+      "--manufacturer=JetBrains",
+      "--full-name=IntelliJ IDEA",
+      "--major-version=2026",
+      "--minor-version=1",
+      "--is-eap",
+      "--build-number=261.100",
+      "--mtime=1700000000",
+      "--arch=x64",
+      "--base-file-name=idea",
+      "--product-code=IC",
+      "--associate-ipr",
+      "--file-association=.java",
+      "--file-association=.kt",
+      "--install-dir-name=IntelliJ IDEA 261.100",
+      "--system-selector=IdeaIC2026.1",
+      "--log-dir=$logDir",
+      "--out=$outExe",
+      "--uninstaller-out=$uninstallerOut",
+      "--uninstaller-sign-client=$signClient",
+      "--content-type=application/x-exe",
+      "--extension=sign_sha1=true",
+      "--extension=sign_sha256=true",
+      "--format=json",
+    )
+  }
+
+  @Test
+  fun `checkNsisZip wrapper passes expected arguments and reports failures`(@TempDir tempDir: Path) {
+    assumeTrue(File.separatorChar == '/')
+    val argsLog = tempDir.resolve("args.txt")
+    val exe = tempDir.resolve("installer.exe")
+    val zip = tempDir.resolve("installer.win.zip")
+    val fakeTool = writeFakeDistInstaller(
+      file = tempDir.resolve("fake-check-nsis-zip.sh"),
+      argsLog = argsLog,
+      stdout = """{"ok":true,"command":"check-nsis-zip","checkedFiles":42}""",
+      exitCode = 0,
+    )
+
+    checkNsisZipWithDistInstaller(tool = fakeTool, exe = exe, zip = zip)
+    assertThat(argsLog.readLines()).containsExactly(
+      "check-nsis-zip",
+      "--exe=$exe",
+      "--zip=$zip",
+      "--format=json",
+    )
+
+    exe.writeText("not-an-nsis-installer")
+    zip.writeText("not-a-zip")
+    assertThatThrownBy {
+      checkNsisZipWithDistInstaller(
+        tool = NativeBinaryDownloader.getDistTool("dist-installer"),
+        exe = exe,
+        zip = zip,
+      )
+    }.isInstanceOf(IllegalStateException::class.java)
+  }
+
   private fun writeFakeDistInstaller(file: Path, argsLog: Path, stdout: String, exitCode: Int): Path {
     file.writeText(
       """
