@@ -117,7 +117,12 @@ internal class GitRepositoryReader(private val project: Project, private val git
 
   fun readHooksInfo(config: GitConfig): GitHooksInfo {
     // older git ignores the `hook.*` config entries, so their presence doesn't mean that anything is going to be run
-    val configuredHookEvents = if (GitVersionSpecialty.CONFIG_BASED_HOOKS.existsIn(project)) config.configuredHookEvents else emptySet()
+    val configuredHookEvents = if (GitVersionSpecialty.CONFIG_BASED_HOOKS.existsIn(project, gitFiles.rootDir)) {
+      config.configuredHookEvents
+    }
+    else {
+      emptySet()
+    }
     val hasCommitHook = hasHook(GitRepositoryFiles.PRE_COMMIT_HOOK, gitFiles.preCommitHookFile, configuredHookEvents) ||
                         hasHook(GitRepositoryFiles.COMMIT_MSG_HOOK, gitFiles.commitMsgHookFile, configuredHookEvents)
     val hasPushHook = hasHook(GitRepositoryFiles.PRE_PUSH_HOOK, gitFiles.prePushHookFile, configuredHookEvents)
