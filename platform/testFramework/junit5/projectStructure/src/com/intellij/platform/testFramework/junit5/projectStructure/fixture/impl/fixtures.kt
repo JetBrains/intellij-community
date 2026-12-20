@@ -7,6 +7,7 @@ import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.util.io.NioFiles
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
@@ -77,6 +78,7 @@ internal suspend fun createDirectory(dir: Path): Path {
   withContext(Dispatchers.IO) {
     if (!dir.exists()) {
       dir.createDirectories()
+      refreshVfs(dir)
     }
   }
   return dir
@@ -96,8 +98,16 @@ private suspend fun Path.writeFile(fileName: String, content: (file: Path) -> Un
   createDirectory(file.parent)
   withContext(Dispatchers.IO) {
     content(file)
+    refreshVfs(file)
   }
   return file
+}
+
+/**
+ * Makes the VFS know [path] after a write with NIO.
+ */
+private fun refreshVfs(path: Path) {
+  LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path) ?: error("Failed to find VFS file for path: $path")
 }
 
 @TestOnly

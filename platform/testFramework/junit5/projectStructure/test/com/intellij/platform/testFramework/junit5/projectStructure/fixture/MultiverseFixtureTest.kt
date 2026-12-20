@@ -6,10 +6,15 @@ import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.rootManager
 import com.intellij.openapi.projectRoots.impl.UnknownSdkType
 import com.intellij.openapi.roots.ModuleRootManager
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.newvfs.NewVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
+import kotlin.io.path.Path
 
 @TestApplication
 internal class MultiverseFixtureTest {
@@ -19,6 +24,7 @@ internal class MultiverseFixtureTest {
         contentRoot("root") {
           sourceRoot("src", "shared") {
             file("A.java", "class A {}")
+            dir("empty") {}
           }
         }
       }
@@ -40,6 +46,14 @@ internal class MultiverseFixtureTest {
 
       assertEquals(1, sourceRoots.size) { sourceRoots.toString() }
     }
+  }
+
+  @Test
+  fun `VFS caches a written file and directory without a refresh`() {
+    val project = projectFixture.get()
+    val sourceRoot = assertInstanceOf(NewVirtualFile::class.java, LocalFileSystem.getInstance().findFileByNioFile(Path(project.basePath!!, "a/root/src")))
+    assertNotNull(sourceRoot.findChildIfCached("A.java")) { "the VFS does not know A.java, and a later refresh can start a dumb mode" }
+    assertNotNull(sourceRoot.findChildIfCached("empty")) { "the VFS does not know the directory 'empty', and a later refresh can start a dumb mode" }
   }
 }
 
