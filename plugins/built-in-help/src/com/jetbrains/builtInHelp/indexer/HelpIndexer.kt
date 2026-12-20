@@ -1,7 +1,6 @@
 // Copyright 2000-2025 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.builtInHelp.indexer
 
-import com.intellij.diagnostic.rethrowControlFlowException
 import org.apache.lucene.analysis.standard.StandardAnalyzer
 import org.apache.lucene.document.Document
 import org.apache.lucene.document.Field
@@ -89,8 +88,7 @@ internal constructor(indexDir: String) {
             writer.addDocument(docIndex)
             println("Added: $file")
           }
-          catch (e: Throwable) {
-            rethrowControlFlowException(e)
+          catch (e: Exception) {
             System.err.println("Could not add: $file because ${e.message}")
           }
         }

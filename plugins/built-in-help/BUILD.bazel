@@ -9,6 +9,19 @@ jps_test(
 )
 ### skip generation section `test intellij.builtInHelp.tests`
 
+# Minimal library for `//build:help_indexer` so exec-configuration builds skip platform modules.
+jvm_library(
+    name = "help-indexer-lib",
+    srcs = ["src/com/jetbrains/builtInHelp/indexer/HelpIndexer.kt"],
+    visibility = ["//visibility:public"],
+    runtime_deps = ["@lib//:built_in_help-lucene-codecs"],
+    deps = [
+        "//libraries/jsoup",
+        "//libraries/lucene.common",
+        "@lib//:kotlin-stdlib",
+    ],
+)
+
 ### auto-generated section `build intellij.builtInHelp` start
 jvm_library(
     name = "built-in-help",
