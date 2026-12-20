@@ -11,10 +11,15 @@ import com.intellij.ide.minimap.scene.MinimapSceneBuilder
 import com.intellij.ide.minimap.scene.MinimapSnapshot
 import com.intellij.ide.minimap.settings.MinimapScaleMode
 import com.intellij.ide.structureView.StructureViewTreeElement
+import com.intellij.lang.LanguageStructureViewBuilder
+import com.intellij.lang.PsiStructureViewFactory
 import com.intellij.openapi.application.WriteIntentReadAction
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.impl.editorModelFixture
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
+import com.intellij.psi.PsiFile
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -47,6 +52,22 @@ class MinimapSnapshotSmokeTest {
         scaleMode = MinimapScaleMode.FILL,
       )
     }
+  }
+
+  @Test
+  fun testMinimapSkipsNavigationOnlyFactory(): Unit = timeoutRunBlocking {
+    fixture.runTest { initText("example") }
+    val model = MinimapModel(fixture.editor)
+    Disposer.register(fixture.testRootDisposable, model)
+    val factory = object : PsiStructureViewFactory {
+      override fun isSuitableForFileStructure(): Boolean = false
+
+      override fun getStructureViewBuilder(psiFile: PsiFile): Nothing =
+        error("The minimap requested a navigation-only structure view")
+    }
+    val language = readAction { fixture.file.language }
+    LanguageStructureViewBuilder.getInstance().addExplicitExtension(language, factory, fixture.testRootDisposable)
+    readAction { model.findStructureViewBuilder() }
   }
 
   @Test

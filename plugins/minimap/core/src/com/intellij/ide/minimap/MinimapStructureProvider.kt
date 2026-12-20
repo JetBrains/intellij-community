@@ -24,7 +24,7 @@ internal class MinimapStructureProvider(private val project: Project?, private v
     project ?: return null
 
     val psiFile = PsiDocumentManager.getInstance(project).getPsiFile(editor.document) ?: return null
-    return LanguageStructureViewBuilder.getInstance().getStructureViewBuilder(psiFile) as? TreeBasedStructureViewBuilder
+    return LanguageStructureViewBuilder.getInstance().getStructureViewBuilder(psiFile, true) as? TreeBasedStructureViewBuilder
   }
 
   /**
