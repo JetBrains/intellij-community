@@ -43,8 +43,17 @@ impl DevBuildComponent {
     }
 }
 
-/// The optional arguments of [`compose_components`]. A `None` `source_runfiles` requests a full distribution, and a
-/// map requests launch metadata only. The keys of both maps are absolute paths, as [`absolute_keys`] gives them.
+/// Parameters for writing `resolved-layout.json` instead of copying a `.dist` directory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ResolvedLayoutOutput {
+    pub(crate) file: PathBuf,
+    pub(crate) home_prefix: String,
+    pub(crate) home_exec_path: String,
+}
+
+/// The optional arguments of [`compose_components`]. A `None` `source_runfiles` requests a full distribution or a
+/// resolved layout, and a map requests launch metadata only. The keys of both maps are absolute paths, as
+/// [`absolute_keys`] gives them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct ComposeOptions {
     /// The product of the composition, from the composition spec.
@@ -58,6 +67,8 @@ pub(crate) struct ComposeOptions {
     pub(crate) source_directory_runfiles: Option<BTreeMap<PathBuf, String>>,
     /// The files that take the place of component files, as [`crate::spec::read_replacements`] gives them.
     pub(crate) replacements: Vec<Replacement>,
+    /// When set, writes `resolved-layout.json` without copying component files into the output directory.
+    pub(crate) resolved_layout: Option<ResolvedLayoutOutput>,
 }
 
 /// A component file whose bytes come from a replacement file.
@@ -65,6 +76,8 @@ pub(crate) struct ComposeOptions {
 pub(crate) struct ReplacedFile<'a> {
     /// The physical path of the replacement file.
     pub(crate) source: &'a Path,
+    /// The execroot-relative slash path of the replacement file.
+    pub(crate) exec_path: &'a str,
     /// The content hash of the replacement file, as `hash` of a component file.
     pub(crate) hash: i64,
 }
@@ -221,7 +234,14 @@ pub(crate) fn validate_replacements<'a>(manifests: &[&ComponentManifest], replac
                 source.display()
             );
         }
-        replaced.insert(destination, ReplacedFile { source, hash });
+        replaced.insert(
+            destination,
+            ReplacedFile {
+                source,
+                exec_path: replacement.exec_path.as_str(),
+                hash,
+            },
+        );
     }
     Ok(replaced)
 }
@@ -280,7 +300,7 @@ where
         Err(error) => return Err(error).with_context(|| target.display().to_string()),
     }
     filemeta::create_dir_all_0755(target)?;
-    if options.source_runfiles.is_none() {
+    if options.source_runfiles.is_none() && options.resolved_layout.is_none() {
         merge(components, target, &replaced)?;
     }
 
@@ -292,7 +312,7 @@ where
         .collect();
     let core_class_path = classpath::order_core_classpath_entries(&core_class_path);
     if options.source_runfiles.is_none() {
-        check_launch_class_path(&manifests, target, &core_class_path)?;
+        check_launch_class_path(components, target, &replaced, options.resolved_layout.is_some(), &core_class_path)?;
     }
     if let Some(source_runfiles) = &options.source_runfiles {
         local_layout::write_local_layout(
@@ -301,6 +321,16 @@ where
             source_runfiles,
             plugin_classpath.is_some(),
             options.source_directory_runfiles.as_ref(),
+        )?;
+    }
+    if let Some(resolved) = &options.resolved_layout {
+        local_layout::write_resolved_layout(
+            &manifests,
+            &replaced,
+            &resolved.home_prefix,
+            &resolved.home_exec_path,
+            plugin_classpath.is_some(),
+            &resolved.file,
         )?;
     }
     let fingerprint = fingerprint::compute_ide_fingerprint_from_components(
@@ -374,17 +404,34 @@ struct Launch {
 /// So a classic-loader launch must name each jar of `core_class_path`, compared as sets. The check drops `nio-fs.jar`
 /// when an additional JVM argument puts it on `-Xbootclasspath/a:`. A modular-loader launch names `platform-loader.jar`
 /// alone. A distribution without `product-info.json` at a production place has no launch to check.
-fn check_launch_class_path(manifests: &[&ComponentManifest], target: &Path, core_class_path: &[String]) -> Result<()> {
-    let Some(relative_path) = manifests
-        .iter()
-        .flat_map(|manifest| &manifest.entries)
-        .filter(|entry| matches!(entry, ComponentEntry::ComponentFile { .. }))
-        .map(ComponentEntry::relative_path)
-        .find(|relative_path| PRODUCT_INFO_FILES.contains(relative_path))
-    else {
+fn check_launch_class_path(
+    components: &[DevBuildComponent],
+    target: &Path,
+    replaced: &ReplacedFiles<'_>,
+    layout_only: bool,
+    core_class_path: &[String],
+) -> Result<()> {
+    let Some((relative_path, component, source)) = components.iter().find_map(|component| {
+        component.manifest.entries.iter().find_map(|entry| match entry {
+            ComponentEntry::ComponentFile { relative_path, source, .. } if PRODUCT_INFO_FILES.contains(&relative_path.as_str()) => {
+                Some((relative_path.as_str(), component, source.as_str()))
+            }
+            _ => None,
+        })
+    }) else {
         return Ok(());
     };
-    let file = target.join(paths::from_slash(relative_path).as_ref());
+    let file = if layout_only {
+        if let Some(rep) = replaced.get(relative_path) {
+            rep.source.to_path_buf()
+        } else if let Some(bindings) = &component.source_bindings {
+            bindings.resolve(source)?.0
+        } else {
+            PathBuf::from(source)
+        }
+    } else {
+        target.join(paths::from_slash(relative_path).as_ref())
+    };
     let info: ProductInfo = json::read(&file)?;
     let Some(launch) = info.launch.first() else {
         bail!("{relative_path} states no launch");

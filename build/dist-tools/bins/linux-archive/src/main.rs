@@ -22,21 +22,20 @@ use nsis::{
     NsisAppInfo, NsisBuildNumber, NsisInput, NsisOptions, NsisSigning, NsisSigningMode, WindowsArch, build_nsis_installer, check_nsis_zip,
 };
 use nsis_export::collect_bazel_export_nsis_input;
-use tar_export::{LinuxArchive, check_linux_archive, write_linux_archive};
+use tar_export::{ArchiveSource, LinuxArchive, check_linux_archive, write_linux_archive};
 use zip_export::{ZipArchiveOptions, check_zip_archive, mac_zip_root, write_zip_archive};
 
 const BUILD_NUMBER_PLACEHOLDER: &str = "@BUILD_NUMBER@";
 
-const WRITE_USAGE: &str =
-    "usage: linux-archive --export=<dir> --layout=<file> --root-directory=<name> --build-number=<file> --mtime=<seconds> --out=<file>";
+const WRITE_USAGE: &str = "usage: linux-archive (--resolved-layout=<file> | --export=<dir> --layout=<file>) --root-directory=<name> --build-number=<file> --mtime=<seconds> --out=<file>";
 
-const CHECK_USAGE: &str = "usage: linux-archive check --archive=<file> --export=<dir> --layout=<file> --root-directory=<name> --build-number=<file> [--stamp=<file>]";
+const CHECK_USAGE: &str = "usage: linux-archive check --archive=<file> (--resolved-layout=<file> | --export=<dir> --layout=<file>) --root-directory=<name> --build-number=<file> [--stamp=<file>]";
 
-const ZIP_USAGE: &str = "usage: linux-archive zip --export=<dir> --layout=<file> [--root-directory=<name> | --mac-application-info=<file> | --launch-model=<file>] [--build-number=<file>] --mtime=<seconds> [--without-runtime=<product-info>] [--exclude-runtime=<path>]... [--compression-level=<0-9>] --out=<file>";
+const ZIP_USAGE: &str = "usage: linux-archive zip (--resolved-layout=<file> | --export=<dir> --layout=<file>) [--root-directory=<name> | --mac-application-info=<file> | --launch-model=<file>] [--build-number=<file>] --mtime=<seconds> [--without-runtime=<product-info>] [--exclude-runtime=<path>]... [--compression-level=<0-9>] --out=<file>";
 
-const CHECK_ZIP_USAGE: &str = "usage: linux-archive check-zip --archive=<file> --export=<dir> --layout=<file> [--root-directory=<name> | --mac-application-info=<file> | --launch-model=<file>] [--build-number=<file>] --mtime=<seconds> [--without-runtime=<product-info>] [--exclude-runtime=<path>]... [--stamp=<file>]";
+const CHECK_ZIP_USAGE: &str = "usage: linux-archive check-zip --archive=<file> (--resolved-layout=<file> | --export=<dir> --layout=<file>) [--root-directory=<name> | --mac-application-info=<file> | --launch-model=<file>] [--build-number=<file>] --mtime=<seconds> [--without-runtime=<product-info>] [--exclude-runtime=<path>]... [--stamp=<file>]";
 
-const NSIS_USAGE: &str = "usage: linux-archive nsis --export=<dir> --layout=<file> --nsis-dir=<dir> --nsis-conf-dir=<dir> --image=<file-or-dir>... [--custom-nsi=<file>]... --application-info=<file> --build-number=<file> --mtime=<seconds> --arch=<x64|aarch64> [--launch-model=<file>] [--base-file-name=<name>] [--product-code=<code>] [--associate-ipr] [--file-association=<ext>]... [--full-name=<name>] [--alternative-full-name=<name>] [--uninstall-feedback-url=<url>] [--install-dir-name=<name>] [--system-selector=<name>] [--exclude-runtime=<path>]... [--uninstaller-out=<file>] [--sign-client=<file> --sign-options=<file> --sign-credentials=<file> [--signed-files=<file>] [--uninstaller-signed-files=<file>]] --out=<file>";
+const NSIS_USAGE: &str = "usage: linux-archive nsis (--resolved-layout=<file> | --export=<dir> --layout=<file>) --nsis-dir=<dir> --nsis-conf-dir=<dir> --image=<file-or-dir>... [--custom-nsi=<file>]... --application-info=<file> --build-number=<file> --mtime=<seconds> --arch=<x64|aarch64> [--launch-model=<file>] [--base-file-name=<name>] [--product-code=<code>] [--associate-ipr] [--file-association=<ext>]... [--full-name=<name>] [--alternative-full-name=<name>] [--uninstall-feedback-url=<url>] [--install-dir-name=<name>] [--system-selector=<name>] [--exclude-runtime=<path>]... [--uninstaller-out=<file>] [--sign-client=<file> --sign-options=<file> --sign-credentials=<file> [--signed-files=<file>] [--uninstaller-signed-files=<file>]] --out=<file>";
 
 const CHECK_NSIS_ZIP_USAGE: &str = "usage: linux-archive check-nsis-zip --exe=<file> --zip=<file> [--stamp=<file>]";
 
@@ -84,14 +83,39 @@ fn execute(args: impl IntoIterator<Item = OsString>) -> Result<()> {
     run_write(arguments)
 }
 
+enum OwnedArchiveSource {
+    Export { export: PathBuf, layout: PathBuf },
+    ResolvedLayout(PathBuf),
+}
+
+impl OwnedArchiveSource {
+    fn as_ref(&self) -> ArchiveSource<'_> {
+        match self {
+            Self::Export { export, layout } => ArchiveSource::Export { export, layout },
+            Self::ResolvedLayout(path) => ArchiveSource::ResolvedLayout(path),
+        }
+    }
+}
+
+fn parse_archive_source(options: &mut cli::Options, usage: &str) -> Result<OwnedArchiveSource> {
+    let resolved = optional_non_empty_path(options, "--resolved-layout", usage)?;
+    let export = optional_non_empty_path(options, "--export", usage)?;
+    let layout = optional_non_empty_path(options, "--layout", usage)?;
+    match (resolved, export, layout) {
+        (Some(path), None, None) => Ok(OwnedArchiveSource::ResolvedLayout(path)),
+        (None, Some(export), Some(layout)) => Ok(OwnedArchiveSource::Export { export, layout }),
+        (Some(_), _, _) => bail!("--resolved-layout cannot be combined with --export or --layout\n{usage}"),
+        (None, _, _) => bail!("either --resolved-layout or both --export and --layout are required\n{usage}"),
+    }
+}
+
 fn run_write(arguments: Vec<OsString>) -> Result<()> {
     let mut options = cli::parse(arguments)?;
     if options.flag("--help")? {
         println!("{WRITE_USAGE}\n{CHECK_USAGE}");
         return Ok(());
     }
-    let export = required(&mut options, "--export", WRITE_USAGE)?;
-    let layout = required(&mut options, "--layout", WRITE_USAGE)?;
+    let source = parse_archive_source(&mut options, WRITE_USAGE)?;
     let root_directory = options
         .require("--root-directory")
         .map_err(|error| anyhow!("{error:#}\n{WRITE_USAGE}"))?;
@@ -104,8 +128,7 @@ fn run_write(arguments: Vec<OsString>) -> Result<()> {
         .with_context(|| format!("--mtime={mtime} is not a number of seconds\n{WRITE_USAGE}"))?;
     let root = archive_root(&root_directory, &build_number_file)?;
     write_linux_archive(&LinuxArchive {
-        export: &export,
-        layout: &layout,
+        source: source.as_ref(),
         root: &root,
         mtime,
         out: &out,
@@ -119,8 +142,7 @@ fn run_check(arguments: Vec<OsString>) -> Result<()> {
         return Ok(());
     }
     let archive = required(&mut options, "--archive", CHECK_USAGE)?;
-    let export = required(&mut options, "--export", CHECK_USAGE)?;
-    let layout = required(&mut options, "--layout", CHECK_USAGE)?;
+    let source = parse_archive_source(&mut options, CHECK_USAGE)?;
     let root_directory = options
         .require("--root-directory")
         .map_err(|error| anyhow!("{error:#}\n{CHECK_USAGE}"))?;
@@ -131,7 +153,7 @@ fn run_check(arguments: Vec<OsString>) -> Result<()> {
     };
     finish(options, CHECK_USAGE)?;
     let root = archive_root(&root_directory, &build_number_file)?;
-    check_linux_archive(&archive, &export, &layout, &root)?;
+    check_linux_archive(&archive, source.as_ref(), &root)?;
     if let Some(stamp) = stamp {
         fs::write(&stamp, b"").with_context(|| stamp.display().to_string())?;
     }
@@ -150,8 +172,7 @@ fn run_zip(arguments: Vec<OsString>, check_mode: bool) -> Result<()> {
     } else {
         required(&mut options, "--out", usage)?
     };
-    let export = required(&mut options, "--export", usage)?;
-    let layout = required(&mut options, "--layout", usage)?;
+    let source = parse_archive_source(&mut options, usage)?;
     let root_directory = options.take("--root-directory")?;
     let mac_app_info = options.take("--mac-application-info")?.map(PathBuf::from);
     let launch_model = options.take("--launch-model")?.map(PathBuf::from);
@@ -215,8 +236,7 @@ fn run_zip(arguments: Vec<OsString>, check_mode: bool) -> Result<()> {
     };
 
     let request = ZipArchiveOptions {
-        export: &export,
-        layout: &layout,
+        source: source.as_ref(),
         root: &root,
         mtime,
         without_runtime: without_runtime.as_deref(),
@@ -241,8 +261,7 @@ fn run_nsis(arguments: Vec<OsString>) -> Result<()> {
         println!("{NSIS_USAGE}");
         return Ok(());
     }
-    let export = required(&mut options, "--export", NSIS_USAGE)?;
-    let layout = required(&mut options, "--layout", NSIS_USAGE)?;
+    let source = parse_archive_source(&mut options, NSIS_USAGE)?;
     let nsis_dir = required(&mut options, "--nsis-dir", NSIS_USAGE)?;
     let nsis_conf_dir = required(&mut options, "--nsis-conf-dir", NSIS_USAGE)?;
     let images: Vec<PathBuf> = options.take_all("--image")?.into_iter().map(PathBuf::from).collect();
@@ -311,7 +330,7 @@ fn run_nsis(arguments: Vec<OsString>) -> Result<()> {
         _ => bail!("--sign-client, --sign-options, and --sign-credentials must be provided together\n{NSIS_USAGE}"),
     };
 
-    let nsis_input = collect_bazel_export_nsis_input(&export, &layout)?;
+    let nsis_input = collect_bazel_export_nsis_input(source.as_ref())?;
     build_nsis_installer(&NsisOptions {
         input: NsisInput::FileList {
             files: &nsis_input.files,

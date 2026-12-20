@@ -9,23 +9,29 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use anyhow::{Context as _, Result, bail};
-use component::layout::read_layout;
-use homestage::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home};
+use component::layout::{read_layout, read_resolved_layout};
+use homestage::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home, plan_resolved_home};
 use homestage::join_slash;
 use tararchive::{ROOT_MODE, TarEntry, TarEntryKind, visit_tar_gz_entries, write_tar_gz};
+
+/// Where an archive reads its layout and file bytes from: either a `.dist` export + `local-layout.json` or a zero-copy
+/// `resolved-layout.json`.
+#[derive(Clone, Copy)]
+pub(crate) enum ArchiveSource<'a> {
+    Export { export: &'a Path, layout: &'a Path },
+    ResolvedLayout(&'a Path),
+}
 
 /// The number of differences that a failed check names.
 const SHOWN_DIFFERENCES: usize = 20;
 
 /// The inputs of one Linux archive.
 pub(crate) struct LinuxArchive<'a> {
-    /// The export root `<name>.dist` of a Linux distribution target.
-    pub(crate) export: &'a Path,
-    /// `local-layout.json` of the local launch of the same distribution.
-    pub(crate) layout: &'a Path,
+    /// The export + local layout, or a zero-copy `resolved-layout.json`.
+    pub(crate) source: ArchiveSource<'a>,
     /// The name of the root directory of the archive.
     pub(crate) root: &'a str,
     /// The modification time of each entry, in seconds since the epoch.
@@ -34,7 +40,7 @@ pub(crate) struct LinuxArchive<'a> {
     pub(crate) out: &'a Path,
 }
 
-/// Writes the archive of `archive.export` into `archive.out`. The function refuses a macOS layout and a root name that is
+/// Writes the archive of `archive.source` into `archive.out`. The function refuses a macOS layout and a root name that is
 /// not one path element.
 ///
 /// A sandbox stages each file of an export as a link to the file, so the plan reads a link at a file path of the layout as
@@ -44,47 +50,71 @@ pub(crate) fn write_linux_archive(archive: &LinuxArchive<'_>) -> Result<()> {
     if root.is_empty() || root == "." || root == ".." || root.contains(['/', '\\']) {
         bail!("the root directory '{root}' of the archive is not one path element");
     }
-    let (export_home, planned) = planned_entries(archive.export, archive.layout)?;
-    let entries: Vec<(String, TarEntry)> = planned
-        .into_iter()
-        .map(|(path, kind)| {
-            let entry = match kind {
-                TarEntryKind::Directory(mode) => TarEntry::Directory { mode },
-                TarEntryKind::Link(target) => TarEntry::Link { target },
-                TarEntryKind::File(mode) => TarEntry::File {
-                    source: join_slash(&export_home, &path),
-                    mode,
-                },
-            };
-            (path, entry)
-        })
-        .collect();
+    let entries = planned_entries(archive.source)?;
     write_tar_gz(archive.out, root, archive.mtime, &entries)
 }
 
-/// The home in the export root `export` and the entries of its archive below the root, in archive order. The function
-/// refuses a macOS layout.
-fn planned_entries(export: &Path, layout_file: &Path) -> Result<(PathBuf, Vec<(String, TarEntryKind)>)> {
-    if !layout_home_prefix(layout_file).is_empty() {
-        bail!(
-            "the layout {} is a macOS layout, and a Linux archive needs the layout of a Linux export",
-            layout_file.display()
-        );
-    }
-    let layout = read_layout(layout_file)?;
-    let export_home = export_home(export, "")?;
-    let plan = plan_home(&export_home, &layout, Metadata::LeaveOutDev, ExportLinks::Staged)?;
-    let mut entries: Vec<(String, TarEntryKind)> = Vec::with_capacity(plan.directories.len() + plan.files.len() + plan.links.len());
-    entries.extend(
-        plan.directories
-            .into_iter()
-            .map(|(path, mode)| (path, TarEntryKind::Directory(mode))),
-    );
-    entries.extend(plan.files.into_iter().map(|job| (job.path, TarEntryKind::File(job.mode))));
-    entries.extend(plan.links.into_iter().map(|(path, target)| (path, TarEntryKind::Link(target))));
+/// The entries of the archive below the root, in archive order. The function refuses a macOS layout.
+fn planned_entries(source: ArchiveSource<'_>) -> Result<Vec<(String, TarEntry)>> {
+    let mut entries: Vec<(String, TarEntry)> = match source {
+        ArchiveSource::Export {
+            export,
+            layout: layout_file,
+        } => {
+            if !layout_home_prefix(layout_file).is_empty() {
+                bail!(
+                    "the layout {} is a macOS layout, and a Linux archive needs the layout of a Linux export",
+                    layout_file.display()
+                );
+            }
+            let layout = read_layout(layout_file)?;
+            let export_home = export_home(export, "")?;
+            let plan = plan_home(&export_home, &layout, Metadata::LeaveOutDev, ExportLinks::Staged)?;
+            let mut entries = Vec::with_capacity(plan.directories.len() + plan.files.len() + plan.links.len());
+            entries.extend(
+                plan.directories
+                    .into_iter()
+                    .map(|(path, mode)| (path, TarEntry::Directory { mode })),
+            );
+            entries.extend(plan.files.into_iter().map(|job| {
+                let source = join_slash(&export_home, &job.path);
+                (job.path, TarEntry::File { source, mode: job.mode })
+            }));
+            entries.extend(plan.links.into_iter().map(|(path, target)| (path, TarEntry::Link { target })));
+            entries
+        }
+        ArchiveSource::ResolvedLayout(layout_file) => {
+            let layout = read_resolved_layout(layout_file)?;
+            if !layout.home_prefix.is_empty() {
+                bail!(
+                    "the resolved layout {} has home prefix {:?}, and a Linux archive needs a root home",
+                    layout_file.display(),
+                    layout.home_prefix
+                );
+            }
+            let plan = plan_resolved_home(&layout, Metadata::LeaveOutDev)?;
+            let mut entries = Vec::with_capacity(plan.directories.len() + plan.files.len() + plan.links.len());
+            entries.extend(
+                plan.directories
+                    .into_iter()
+                    .map(|(path, mode)| (path, TarEntry::Directory { mode })),
+            );
+            entries.extend(plan.files.into_iter().map(|job| {
+                (
+                    job.path,
+                    TarEntry::File {
+                        source: job.source,
+                        mode: job.mode,
+                    },
+                )
+            }));
+            entries.extend(plan.links.into_iter().map(|(path, target)| (path, TarEntry::Link { target })));
+            entries
+        }
+    };
     // A parent is a prefix of its children, so the path order puts each directory before its content.
     entries.sort_by(|left, right| left.0.cmp(&right.0));
-    Ok((export_home, entries))
+    Ok(entries)
 }
 
 /// One entry of an archive below its root: what it is and the size of its data.
@@ -94,13 +124,13 @@ struct Found {
     size: u64,
 }
 
-/// Checks the archive `archive` of the export root `export` with the layout file `layout`.
+/// Checks the archive `archive` against `source`.
 ///
 /// Each entry must be below the root directory `root_directory`, in the order, with the kind, the mode, the link target and the size of the
 /// plan of [`write_linux_archive`]. The check refuses an archive with another entry. Then it checks the paths that
 /// `product-info.json` of the archive names, see [`check_launch_files`].
-pub(crate) fn check_linux_archive(archive: &Path, export: &Path, layout: &Path, root_directory: &str) -> Result<()> {
-    let (export_home, planned) = planned_entries(export, layout)?;
+pub(crate) fn check_linux_archive(archive: &Path, source: ArchiveSource<'_>, root_directory: &str) -> Result<()> {
+    let planned = planned_entries(source)?;
     let mut expected = vec![(
         String::new(),
         Found {
@@ -109,16 +139,17 @@ pub(crate) fn check_linux_archive(archive: &Path, export: &Path, layout: &Path, 
         },
     )];
     for (path, entry) in planned {
-        let size = match entry {
-            TarEntryKind::File(_) => {
-                let source = join_slash(&export_home, &path);
-                fs::metadata(&source)
+        let (kind, size) = match entry {
+            TarEntry::File { source, mode } => {
+                let size = fs::metadata(&source)
                     .with_context(|| format!("cannot read {}", source.display()))?
-                    .len()
+                    .len();
+                (TarEntryKind::File(mode), size)
             }
-            TarEntryKind::Directory(_) | TarEntryKind::Link(_) => 0,
+            TarEntry::Directory { mode } => (TarEntryKind::Directory(mode), 0),
+            TarEntry::Link { target } => (TarEntryKind::Link(target), 0),
         };
-        expected.push((path, Found { entry, size }));
+        expected.push((path, Found { entry: kind, size }));
     }
 
     let mut root: Option<String> = None;

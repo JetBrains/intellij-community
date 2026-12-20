@@ -8,6 +8,7 @@ use testkit::{TempDir, write_file};
 use ziparchive::read_central_directory;
 
 use super::{ZipArchiveOptions, check_zip_archive, mac_zip_root, write_zip_archive};
+use crate::tar_export::ArchiveSource;
 
 const PINNED_MTIME: u64 = 1_704_067_200; // 2024-01-01T00:00:00Z
 
@@ -78,8 +79,10 @@ fn windows_zip_with_and_without_runtime_is_deterministic_and_validated() {
 
     let out_with_jbr = temp.path().join("goland.win.zip");
     let opts_with_jbr = ZipArchiveOptions {
-        export: &export,
-        layout: &layout,
+        source: ArchiveSource::Export {
+            export: &export,
+            layout: &layout,
+        },
         root: "",
         mtime: PINNED_MTIME,
         without_runtime: None,
@@ -107,8 +110,10 @@ fn windows_zip_with_and_without_runtime_is_deterministic_and_validated() {
     );
     let out_no_jbr = temp.path().join("goland-no-jbr.win.zip");
     let opts_no_jbr = ZipArchiveOptions {
-        export: &export,
-        layout: &layout,
+        source: ArchiveSource::Export {
+            export: &export,
+            layout: &layout,
+        },
         root: "",
         mtime: PINNED_MTIME,
         without_runtime: Some(&pi_no_jbr),
@@ -169,8 +174,10 @@ fn macos_zip_preserves_app_root_modes_symlinks_and_without_runtime() {
 
     let out = temp.path().join("goland.mac.zip");
     let opts = ZipArchiveOptions {
-        export: &export,
-        layout: &layout,
+        source: ArchiveSource::Export {
+            export: &export,
+            layout: &layout,
+        },
         root: &root,
         mtime: PINNED_MTIME,
         without_runtime: None,
@@ -186,4 +193,91 @@ fn macos_zip_preserves_app_root_modes_symlinks_and_without_runtime() {
     assert_eq!(cd.get("GoLand 2027.1 EAP.app/Contents/Info.plist"), Some(&(0o100_644)));
     #[cfg(unix)]
     assert_eq!(cd.get("GoLand 2027.1 EAP.app/Contents/MacOS/goland-link"), Some(&(0o120_777)));
+}
+
+#[test]
+fn resolved_layout_zip_matches_windows_and_macos_archives() {
+    let temp = TempDir::new();
+    let src = temp.path().join("src");
+    write_file(src.join("goland64.exe"), "MZ-launcher");
+    write_file(src.join("goland64.exe.vmoptions"), "-Xmx2g\r\n");
+    write_file(src.join("java.exe"), "MZ-java");
+    write_file(
+        src.join("product-info.json"),
+        r#"{"launch":[{"launcherPath":"bin/goland64.exe","javaExecutablePath":"jbr/bin/java.exe","vmOptionsFilePath":"bin/goland64.exe.vmoptions"}]}"#,
+    );
+    write_file(src.join("fingerprint.txt"), "v5:dev-only");
+
+    let resolved = component::layout::ResolvedLayout {
+        version: component::layout::RESOLVED_LAYOUT_VERSION,
+        home_prefix: String::new(),
+        entries: vec![
+            component::layout::ResolvedLayoutEntry::File {
+                path: "bin/goland64.exe".to_owned(),
+                source: src.join("goland64.exe").to_string_lossy().into_owned(),
+                mode: 0o644,
+                executable: false,
+                hash: None,
+                metadata: false,
+            },
+            component::layout::ResolvedLayoutEntry::File {
+                path: "bin/goland64.exe.vmoptions".to_owned(),
+                source: src.join("goland64.exe.vmoptions").to_string_lossy().into_owned(),
+                mode: 0o644,
+                executable: false,
+                hash: None,
+                metadata: false,
+            },
+            component::layout::ResolvedLayoutEntry::File {
+                path: "jbr/bin/java.exe".to_owned(),
+                source: src.join("java.exe").to_string_lossy().into_owned(),
+                mode: 0o644,
+                executable: false,
+                hash: None,
+                metadata: false,
+            },
+            component::layout::ResolvedLayoutEntry::File {
+                path: "product-info.json".to_owned(),
+                source: src.join("product-info.json").to_string_lossy().into_owned(),
+                mode: 0o644,
+                executable: false,
+                hash: None,
+                metadata: false,
+            },
+            component::layout::ResolvedLayoutEntry::File {
+                path: FINGERPRINT_FILE.to_owned(),
+                source: src.join("fingerprint.txt").to_string_lossy().into_owned(),
+                mode: 0o644,
+                executable: false,
+                hash: None,
+                metadata: true,
+            },
+        ],
+    };
+    let resolved_path = temp.path().join("win.resolved-layout.json");
+    write_file(&resolved_path, serde_json::to_string(&resolved).unwrap());
+
+    let out = temp.path().join("goland.win.zip");
+    let opts = ZipArchiveOptions {
+        source: ArchiveSource::ResolvedLayout(&resolved_path),
+        root: "",
+        mtime: PINNED_MTIME,
+        without_runtime: None,
+        excluded_runtime_paths: &[],
+        compression_level: 6,
+        out: &out,
+    };
+    write_zip_archive(&opts).unwrap();
+    check_zip_archive(&opts).unwrap();
+    let cd = read_central_directory(&out).unwrap();
+    let names: Vec<&str> = cd.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(
+        names,
+        vec![
+            "bin/goland64.exe",
+            "bin/goland64.exe.vmoptions",
+            "jbr/bin/java.exe",
+            "product-info.json"
+        ]
+    );
 }

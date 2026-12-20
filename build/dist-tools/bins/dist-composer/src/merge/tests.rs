@@ -151,6 +151,7 @@ fn composer_copies_a_replacement_with_the_mode_of_the_replaced_entry() {
         set_mode(&source, 0o700);
         Replacement {
             destination: destination.to_owned(),
+            exec_path: source.to_string_lossy().replace('\\', "/"),
             source,
         }
     };

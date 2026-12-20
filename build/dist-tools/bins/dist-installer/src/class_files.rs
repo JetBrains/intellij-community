@@ -20,6 +20,8 @@ use serde::Deserialize;
 use walkdir::WalkDir;
 use zip::ZipArchive;
 
+use crate::resolved_layout::{self, ResolvedLayoutEntry};
+
 /// The form of one rule file. Each key is optional, and another key is an error. `API.md` of this tool documents the
 /// keys.
 #[derive(Deserialize)]
@@ -113,7 +115,6 @@ struct VersionRule {
 /// fails when it finds no class, when a class breaks a rule, and when a version rule matches no class, in this order. The
 /// error for a class that breaks a rule or has a forbidden sub-path is [`Problems`].
 pub(crate) fn check(rules: &Rules, root: &Path) -> Result<()> {
-    let version_rules = version_rules(&rules.versions)?;
     if !root.is_dir() {
         bail!("{} is not a directory", root.display());
     }
@@ -121,21 +122,47 @@ pub(crate) fn check(rules: &Rules, root: &Path) -> Result<()> {
     for entry in WalkDir::new(root).follow_links(true).sort_by_file_name() {
         let entry = entry.with_context(|| format!("cannot walk {}", root.display()))?;
         if !entry.file_type().is_dir() {
-            files.push(entry.into_path());
+            let path = entry.into_path();
+            let relative = path
+                .strip_prefix(root)
+                .expect("the walk stays below the root")
+                .to_string_lossy()
+                .replace('\\', "/");
+            files.push((relative, path));
         }
     }
+    check_files(rules, root, &files)
+}
 
+/// Checks the `.class` files named in `layout_file`, including in `.jar` and `.zip` files and nested jars, against `rules`.
+pub(crate) fn check_layout(rules: &Rules, layout_file: &Path) -> Result<()> {
+    let layout = resolved_layout::read(layout_file)?;
+    let files: Vec<(String, PathBuf)> = layout
+        .entries
+        .into_iter()
+        .filter_map(|entry| match entry {
+            ResolvedLayoutEntry::File {
+                path,
+                source,
+                metadata: false,
+            } => Some((path, source)),
+            _ => None,
+        })
+        .collect();
+    check_files(rules, layout_file, &files)
+}
+
+fn check_files(rules: &Rules, root: &Path, files: &[(String, PathBuf)]) -> Result<()> {
+    let version_rules = version_rules(&rules.versions)?;
     let checker = Checker {
         rules,
         version_rules: &version_rules,
     };
     let visits = files
         .par_iter()
-        .map(|file| {
-            let relative = file.strip_prefix(root).expect("the walk stays below the root");
-            let relative = relative.to_string_lossy().replace('\\', "/");
+        .map(|(relative, file)| {
             let mut visit = Visit::new(version_rules.len());
-            checker.visit_file(file, &relative, &mut visit)?;
+            checker.visit_file(file, relative, &mut visit)?;
             Ok(visit)
         })
         .collect::<Result<Vec<_>>>()?;

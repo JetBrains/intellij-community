@@ -155,3 +155,49 @@ fn the_command_needs_a_rule_file() {
     let error = run_command("check-class-files", arguments.iter().map(Into::into).collect()).unwrap_err();
     assert!(format!("{error:#}").starts_with("--rules is required"), "{error:#}");
 }
+
+#[test]
+fn layout_check_validates_class_files_from_resolved_sources() {
+    let directory = TempDir::new();
+    let rules = directory.path().join("rules.json");
+    write_file(&rules, r#"{"versions": {"": "1.8"}}"#);
+    let ok_jar = directory.path().join("src/ok.jar");
+    write_file(&ok_jar, file_bytes(&serde_json::json!({"jar": {"a/Ok.class": {"class": 52}}})));
+    let bad_jar = directory.path().join("src/bad.jar");
+    write_file(&bad_jar, file_bytes(&serde_json::json!({"jar": {"b/Bad.class": {"class": 65}}})));
+    let ok_layout = directory.path().join("ok.resolved-layout.json");
+    write_file(
+        &ok_layout,
+        serde_json::json!({
+            "version": 1,
+            "entries": [{"kind": "file", "path": "lib/ok.jar", "source": ok_jar.to_string_lossy(), "mode": 420}]
+        })
+        .to_string(),
+    );
+    let out = directory.path().join("checked");
+    let args = [
+        format!("--layout={}", ok_layout.display()),
+        format!("--rules={}", rules.display()),
+        format!("--out={}", out.display()),
+    ];
+    run_command("check-class-files", args.iter().map(Into::into).collect()).unwrap();
+    assert_eq!(fs::read(&out).unwrap(), b"");
+
+    let bad_layout = directory.path().join("bad.resolved-layout.json");
+    write_file(
+        &bad_layout,
+        serde_json::json!({
+            "version": 1,
+            "entries": [{"kind": "file", "path": "lib/bad.jar", "source": bad_jar.to_string_lossy(), "mode": 420}]
+        })
+        .to_string(),
+    );
+    let error = format!(
+        "{:#}",
+        super::check_layout(&read_rules(&[rules]).unwrap(), &bad_layout).unwrap_err()
+    );
+    assert!(
+        error.contains("lib/bad.jar!/b/Bad.class: .class file version 65 exceeds expected 52"),
+        "{error}"
+    );
+}

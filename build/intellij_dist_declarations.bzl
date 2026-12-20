@@ -1027,7 +1027,9 @@ def _declare_components_dist(
         create_local_launch,
         catalogue,
         export_attrs = {},
-        export_visibility = None):
+        export_visibility = None,
+        layout_only = False,
+        local_launch_only = False):
     """Declares the distribution `name` and, with `create_local_launch`, `<name>_launch` over `catalogue`.
 
     `catalogue` is `_plugin_component_catalogue(tables, product)`. A caller that declares several distributions of one
@@ -1060,21 +1062,26 @@ def _declare_components_dist(
 
     # The plugin components are declared apart from the platform components: the dist rule configures them for the
     # product, and the platform components keep their configuration. Every plugin of the distribution is a component.
-    components = list(platform_components)
+    components = platform_components
     plugin_components = bundled_components.labels + additional_components.labels
 
     # The component name of a plugin component is its main module (`component_name` in `dev_plugin_component`).
     expect_components = (
-        list(platform_component_names) +
-        bundled_components.modules +
-        additional_components.modules
+        platform_component_names +
+        (bundled_components.modules + additional_components.modules)
     )
 
     # The export and the local launch share the home prefix, so the runfiles home of a row has the layout of the
     # export.
     prefix = _home_prefix(_plan(tables, product), target_platform)
     export_attrs = export_attrs | _class_file_check_attrs(tables, product)
-    for local_launch in [False, True] if create_local_launch else [False]:
+    if local_launch_only:
+        modes = [True]
+    elif create_local_launch:
+        modes = [False, True]
+    else:
+        modes = [False]
+    for local_launch in modes:
         intellij_components_dist(
             name = name + ("_launch" if local_launch else ""),
             visibility = visibility if local_launch or export_visibility == None else export_visibility,
@@ -1089,6 +1096,7 @@ def _declare_components_dist(
             additional_modules = additional_modules,
             bundled_modules = bundled_components.modules,
             local_launch = local_launch,
+            layout_only = layout_only and not local_launch,
             home_prefix = prefix,
             **({} if local_launch else export_attrs)
         )
@@ -1517,7 +1525,9 @@ def intellij_dist_declarations(tables):
             target_platform,
             create_local_launch,
             catalogue,
-            export_attrs = {}):
+            export_attrs = {},
+            layout_only = False,
+            local_launch_only = False):
         """Declares the distribution `name` and, with `create_local_launch`, `<name>_launch` over `catalogue`."""
         _declare_components_dist(
             tables = tables,
@@ -1531,6 +1541,8 @@ def intellij_dist_declarations(tables):
             create_local_launch = create_local_launch,
             catalogue = catalogue,
             export_attrs = export_attrs,
+            layout_only = layout_only,
+            local_launch_only = local_launch_only,
         )
 
     def check_plan(name, product):

@@ -59,3 +59,26 @@ fn the_command_writes_its_output_only_when_the_check_passes() {
     run_command("junk-files", arguments(&args)).unwrap_err();
     require_absent(&out);
 }
+
+#[test]
+fn layout_check_passes_clean_and_catches_junk_segments() {
+    let temporary = TempDir::new();
+    let clean = temporary.path().join("clean.resolved-layout.json");
+    write_file(
+        &clean,
+        r#"{"version":1,"entries":[{"kind":"file","path":"lib/app.jar","source":"s/app.jar","mode":420}]}"#,
+    );
+    let out = temporary.path().join("junk-layout.txt");
+    let args = [format!("--layout={}", clean.display()), format!("--out={}", out.display())];
+    run_command("junk-files", arguments(&args)).unwrap();
+    assert_eq!(read_text(&out), "");
+
+    let dirty = temporary.path().join("dirty.resolved-layout.json");
+    write_file(
+        &dirty,
+        r#"{"version":1,"entries":[{"kind":"file","path":"plugins/y/__MACOSX/file","source":"s/f","mode":420},{"kind":"file","path":"lib/.ds_store","source":"s/d","mode":420}]}"#,
+    );
+    let error = format!("{:#}", super::check_layout(&dirty).unwrap_err());
+    assert!(error.contains("lib/.ds_store"), "{error}");
+    assert!(error.contains("plugins/y/__MACOSX"), "{error}");
+}

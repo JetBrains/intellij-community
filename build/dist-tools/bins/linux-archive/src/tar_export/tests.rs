@@ -8,7 +8,7 @@ use component::layout::LocalLayout;
 use tararchive::{TarEntryKind, visit_tar_gz_entries};
 use testkit::{TempDir, read_bytes, require_error, write_file};
 
-use crate::tar_export::{LinuxArchive, check_linux_archive, write_linux_archive};
+use crate::tar_export::{ArchiveSource, LinuxArchive, check_linux_archive, write_linux_archive};
 use crate::test_support::{runfile, write_export};
 use crate::{BUILD_NUMBER_PLACEHOLDER, read_build_number};
 
@@ -35,8 +35,7 @@ const ROOT: &str = "light-1.2";
 
 fn archive(export: &Path, layout: &Path, out: &Path) -> anyhow::Result<()> {
     write_linux_archive(&LinuxArchive {
-        export,
-        layout,
+        source: ArchiveSource::Export { export, layout },
         root: ROOT,
         mtime: 1_767_225_600,
         out,
@@ -162,8 +161,10 @@ fn the_archive_refuses_a_macos_layout_and_a_bad_root() {
     require_error(archive(&dist, &macos_layout, &out), "is a macOS layout");
     for root in ["", ".", "..", "a/b"] {
         let result = write_linux_archive(&LinuxArchive {
-            export: &dist,
-            layout: &layout_file,
+            source: ArchiveSource::Export {
+                export: &dist,
+                layout: &layout_file,
+            },
             root,
             mtime: 0,
             out: &out,
@@ -183,8 +184,10 @@ fn the_root_takes_the_build_number() {
     let out = temporary.path().join("light.tar.gz");
     let root = "unified-ide-@BUILD_NUMBER@".replace(BUILD_NUMBER_PLACEHOLDER, &read_build_number(&build_number).unwrap());
     write_linux_archive(&LinuxArchive {
-        export: &dist,
-        layout: &layout_file,
+        source: ArchiveSource::Export {
+            export: &dist,
+            layout: &layout_file,
+        },
         root: &root,
         mtime: 1_767_225_600,
         out: &out,
@@ -231,7 +234,15 @@ fn the_check_passes_the_archive_of_the_export() {
     let (dist, layout_file) = write_launch_dist(temporary.path(), PRODUCT_INFO, |_| {});
     let out = temporary.path().join("light.tar.gz");
     archive(&dist, &layout_file, &out).unwrap();
-    check_linux_archive(&out, &dist, &layout_file, ROOT).unwrap();
+    check_linux_archive(
+        &out,
+        ArchiveSource::Export {
+            export: &dist,
+            layout: &layout_file,
+        },
+        ROOT,
+    )
+    .unwrap();
 }
 
 /// An archive below another root directory than the build expects fails, and the error names both roots.
@@ -241,7 +252,17 @@ fn the_check_refuses_another_root_directory() {
     let (dist, layout_file) = write_launch_dist(temporary.path(), PRODUCT_INFO, |_| {});
     let out = temporary.path().join("light.tar.gz");
     archive(&dist, &layout_file, &out).unwrap();
-    require_error(check_linux_archive(&out, &dist, &layout_file, "light-1.3"), "the root directory of");
+    require_error(
+        check_linux_archive(
+            &out,
+            ArchiveSource::Export {
+                export: &dist,
+                layout: &layout_file,
+            },
+            "light-1.3",
+        ),
+        "the root directory of",
+    );
 }
 
 /// An archive with another mode or another set of paths than the plan fails, and the error names the path.
@@ -260,7 +281,14 @@ fn the_check_names_an_entry_that_differs_from_the_plan() {
             .for_each(|file| file.executable = true);
     });
     require_error(
-        check_linux_archive(&out, &dist, &executable_jar, ROOT),
+        check_linux_archive(
+            &out,
+            ArchiveSource::Export {
+                export: &dist,
+                layout: &executable_jar,
+            },
+            ROOT,
+        ),
         "/lib/app.jar: Found { entry: File(420)",
     );
 
@@ -268,7 +296,17 @@ fn the_check_names_an_entry_that_differs_from_the_plan() {
     let (_, more) = write_launch_dist(&temporary.path().join("more"), PRODUCT_INFO, |layout| {
         layout.files.push(runfile("lib/new.jar", false, None));
     });
-    require_error(check_linux_archive(&out, &dist, &more, ROOT), "/lib/new.jar: missing");
+    require_error(
+        check_linux_archive(
+            &out,
+            ArchiveSource::Export {
+                export: &dist,
+                layout: &more,
+            },
+            ROOT,
+        ),
+        "/lib/new.jar: missing",
+    );
 }
 
 /// A launcher without the executable bit fails, also when the archive follows the layout.
@@ -285,7 +323,14 @@ fn the_check_refuses_a_launcher_that_is_not_executable() {
     let out = temporary.path().join("light.tar.gz");
     archive(&dist, &layout_file, &out).unwrap();
     require_error(
-        check_linux_archive(&out, &dist, &layout_file, ROOT),
+        check_linux_archive(
+            &out,
+            ArchiveSource::Export {
+                export: &dist,
+                layout: &layout_file,
+            },
+            ROOT,
+        ),
         "launcherPath bin/idea has the mode 644, and it must be executable",
     );
 }
@@ -315,6 +360,80 @@ fn the_check_refuses_a_path_of_product_info_that_is_not_in_the_archive() {
         let (dist, layout_file) = write_launch_dist(temporary.path(), &PRODUCT_INFO.replace(from, to), |_| {});
         let out = temporary.path().join("light.tar.gz");
         archive(&dist, &layout_file, &out).unwrap();
-        require_error(check_linux_archive(&out, &dist, &layout_file, ROOT), error);
+        require_error(
+            check_linux_archive(
+                &out,
+                ArchiveSource::Export {
+                    export: &dist,
+                    layout: &layout_file,
+                },
+                ROOT,
+            ),
+            error,
+        );
     }
+}
+
+#[test]
+fn resolved_layout_produces_byte_identical_tar_gz() {
+    let temporary = TempDir::new();
+    let (dist, layout_file) = write_launch_dist(temporary.path(), PRODUCT_INFO, |_| {});
+    let export_out = temporary.path().join("export.tar.gz");
+    archive(&dist, &layout_file, &export_out).unwrap();
+
+    let local = component::layout::read_layout(&layout_file).unwrap();
+    let mut entries = Vec::new();
+    for file in &local.files {
+        if file.is_directory() {
+            entries.push(component::layout::ResolvedLayoutEntry::Directory {
+                path: file.path.clone(),
+                mode: file.mode.unwrap_or(0o755),
+            });
+        } else if let Some(target) = &file.symlink_target {
+            entries.push(component::layout::ResolvedLayoutEntry::Symlink {
+                path: file.path.clone(),
+                symlink_target: target.clone(),
+            });
+        } else {
+            entries.push(component::layout::ResolvedLayoutEntry::File {
+                path: file.path.clone(),
+                source: dist.join(&file.path).to_string_lossy().into_owned(),
+                mode: file.mode.unwrap_or(if file.executable { 0o755 } else { 0o644 }),
+                executable: file.executable,
+                hash: file.hash,
+                metadata: false,
+            });
+        }
+    }
+    for meta in &local.metadata {
+        entries.push(component::layout::ResolvedLayoutEntry::File {
+            path: meta.clone(),
+            source: dist.join(meta).to_string_lossy().into_owned(),
+            mode: 0o644,
+            executable: false,
+            hash: None,
+            metadata: true,
+        });
+    }
+    let resolved_file = temporary.path().join("light.resolved-layout.json");
+    write_file(
+        &resolved_file,
+        serde_json::to_string(&component::layout::ResolvedLayout {
+            version: component::layout::RESOLVED_LAYOUT_VERSION,
+            home_prefix: String::new(),
+            entries,
+        })
+        .unwrap(),
+    );
+
+    let resolved_out = temporary.path().join("resolved.tar.gz");
+    write_linux_archive(&LinuxArchive {
+        source: ArchiveSource::ResolvedLayout(&resolved_file),
+        root: ROOT,
+        mtime: 1_767_225_600,
+        out: &resolved_out,
+    })
+    .unwrap();
+    check_linux_archive(&resolved_out, ArchiveSource::ResolvedLayout(&resolved_file), ROOT).unwrap();
+    assert_eq!(read_bytes(&export_out), read_bytes(&resolved_out));
 }

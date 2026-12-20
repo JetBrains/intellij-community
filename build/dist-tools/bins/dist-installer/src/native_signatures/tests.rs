@@ -110,3 +110,38 @@ fn the_command_writes_its_output_only_when_the_check_passes() {
     testkit::require_error(run_command("native-signatures", args), "lib/unsigned.jar!/a.dll");
     require_absent(&out);
 }
+
+#[test]
+fn layout_check_validates_signed_and_catches_unsigned_native_files() {
+    let temporary = TempDir::new();
+    let signed_exe = temporary.path().join("src/signed.exe");
+    write_file(&signed_exe, pe(Some(&windows_signature())));
+    let unsigned_jar = temporary.path().join("src/unsigned.jar");
+    write_jar(&unsigned_jar, &[("win/a.dll", &pe(None))]);
+
+    let ok_layout = temporary.path().join("ok.resolved-layout.json");
+    write_file(
+        &ok_layout,
+        serde_json::json!({
+            "version": 1,
+            "entries": [{"kind": "file", "path": "bin/app64.exe", "source": signed_exe.to_string_lossy(), "mode": 420}]
+        })
+        .to_string(),
+    );
+    super::check_layout(&ok_layout).unwrap();
+
+    let bad_layout = temporary.path().join("bad.resolved-layout.json");
+    write_file(
+        &bad_layout,
+        serde_json::json!({
+            "version": 1,
+            "entries": [
+                {"kind": "file", "path": "bin/app64.exe", "source": signed_exe.to_string_lossy(), "mode": 420},
+                {"kind": "file", "path": "lib/unsigned.jar", "source": unsigned_jar.to_string_lossy(), "mode": 420}
+            ]
+        })
+        .to_string(),
+    );
+    let error = format!("{:#}", super::check_layout(&bad_layout).unwrap_err());
+    assert!(error.contains("lib/unsigned.jar!/win/a.dll"), "{error}");
+}

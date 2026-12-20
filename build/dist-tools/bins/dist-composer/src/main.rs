@@ -33,7 +33,7 @@ use std::process::ExitCode;
 use anyhow::{Context as _, Result, bail};
 use component::{classpath, manifest, paths};
 
-use crate::compose::{ComposeOptions, DevBuildComponent};
+use crate::compose::{ComposeOptions, DevBuildComponent, ResolvedLayoutOutput};
 
 mod compose;
 mod context_plugin_tree;
@@ -129,15 +129,30 @@ fn required_path(options: &mut cli::Options, name: &str) -> Result<PathBuf> {
 fn compose_distribution(mut options: cli::Options, root: &trace::Span) -> Result<()> {
     let spec_file = required_path(&mut options, "--composition-spec")?;
     let spec = spec::read_composition_spec(&spec_file)?;
-    let output_dir = required_path(&mut options, "--output-dir")?;
+    let output_dir_raw = options.require("--output-dir")?;
+    let output_dir = paths::absolute_path(&output_dir_raw)?;
     let ide_config = required_path(&mut options, "--ide-config")?;
     let fingerprint_file = required_path(&mut options, "--fingerprint")?;
     let mac_binaries_file = optional_path(&mut options, "--mac-binaries")?;
+    let resolved_layout_file = optional_path(&mut options, "--resolved-layout")?;
     let core_classpath_file = optional_path(&mut options, "--core-classpath-file")?;
     let plugin_classpath_file = optional_path(&mut options, "--plugin-classpath-file")?;
-    let home = home_directory(&output_dir, options.take("--home-prefix")?.as_deref())?;
+    let home_prefix = options.take("--home-prefix")?.unwrap_or_default();
+    let home = home_directory(&output_dir, (!home_prefix.is_empty()).then_some(home_prefix.as_str()))?;
     options.finish()?;
     root.tag("componentCount", spec.components.len());
+
+    if resolved_layout_file.is_some() && spec.source_runfiles.is_some() {
+        bail!("Local launch metadata must not name --resolved-layout");
+    }
+    let home_exec_path = {
+        let dir = output_dir_raw.replace('\\', "/");
+        if home_prefix.is_empty() {
+            dir
+        } else {
+            format!("{dir}/{home_prefix}")
+        }
+    };
 
     let mut bindings = match (&spec.source_runfiles, &spec.source_bindings) {
         (Some(_), Some(_)) => bail!("Local launch metadata must not expand source bindings"),
@@ -195,6 +210,11 @@ fn compose_distribution(mut options: cli::Options, root: &trace::Span) -> Result
         },
         source_directory_runfiles: Some(compose::absolute_keys(&spec.source_directory_runfiles)?),
         replacements,
+        resolved_layout: resolved_layout_file.map(|file| ResolvedLayoutOutput {
+            file,
+            home_prefix: home_prefix.clone(),
+            home_exec_path,
+        }),
     };
     let home = home.as_path();
     let result = compose::compose_components(&components, home, &compose_options, root)?;

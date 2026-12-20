@@ -9,21 +9,21 @@ use std::path::Path;
 
 use anyhow::{Context as _, Result, bail};
 use appinfo::ApplicationInfo;
-use component::layout::read_layout;
-use homestage::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home};
+use component::layout::{read_layout, read_resolved_layout};
+use homestage::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home, plan_resolved_home};
 use homestage::join_slash;
 use ziparchive::{
     LINK_MODE, PlannedZipEntry, S_IFLNK, S_IFREG, ZipEntryContent, qualify_name, read_central_directory, validate_root, write_planned_zip,
 };
 
+use crate::tar_export::ArchiveSource;
+
 const SHOWN_DIFFERENCES: usize = 20;
 
 /// Options for [`write_zip_archive`] and [`check_zip_archive`].
 pub(crate) struct ZipArchiveOptions<'a> {
-    /// Export root `<name>.dist` of a Windows or macOS distribution target.
-    pub(crate) export: &'a Path,
-    /// `local-layout.json` of the local launch of the same distribution.
-    pub(crate) layout: &'a Path,
+    /// Export + local layout, or a zero-copy `resolved-layout.json`.
+    pub(crate) source: ArchiveSource<'a>,
     /// Optional root prefix inside the archive (empty for Windows, `<App>.app/Contents` for macOS).
     pub(crate) root: &'a str,
     /// Modification time of every entry, in seconds since the Unix epoch.
@@ -62,7 +62,8 @@ pub(crate) fn write_zip_archive(options: &ZipArchiveOptions<'_>) -> Result<()> {
     if options.compression_level > 9 {
         bail!("--compression-level={} must be between 0 and 9", options.compression_level);
     }
-    let planned: Vec<PlannedZipEntry> = plan_zip_entries(options)?.into_iter().map(|item| item.entry).collect();
+    let (_, planned) = plan_zip_entries(options)?;
+    let planned: Vec<PlannedZipEntry> = planned.into_iter().map(|item| item.entry).collect();
     write_planned_zip(&planned, options.mtime, options.compression_level, options.out)
 }
 
@@ -70,7 +71,7 @@ pub(crate) fn write_zip_archive(options: &ZipArchiveOptions<'_>) -> Result<()> {
 /// `product-info.json` paths).
 pub(crate) fn check_zip_archive(options: &ZipArchiveOptions<'_>) -> Result<()> {
     validate_root(options.root)?;
-    let planned = plan_zip_entries(options)?;
+    let (prefix, planned) = plan_zip_entries(options)?;
     let expected: BTreeMap<&str, &PlannedZipEntry> = planned.iter().map(|item| (item.entry.archive_name.as_str(), &item.entry)).collect();
 
     let actual = read_central_directory(options.out)?;
@@ -112,7 +113,6 @@ pub(crate) fn check_zip_archive(options: &ZipArchiveOptions<'_>) -> Result<()> {
     }
 
     // Verify `product-info.json` exists in the archive and is valid JSON with matching launch paths.
-    let prefix = layout_home_prefix(options.layout);
     let product_info_rel = if prefix == "Contents" {
         "Resources/product-info.json"
     } else {
@@ -133,7 +133,7 @@ pub(crate) fn check_zip_archive(options: &ZipArchiveOptions<'_>) -> Result<()> {
         for launch in launches {
             for field in ["launcherPath", "javaExecutablePath", "vmOptionsFilePath"] {
                 if let Some(raw_path) = launch.get(field).and_then(serde_json::Value::as_str) {
-                    let normalized = normalize_launch_path(prefix, raw_path);
+                    let normalized = normalize_launch_path(&prefix, raw_path);
                     if !home_entries.contains(normalized.as_str()) {
                         bail!(
                             "product-info.json references {field}={raw_path:?} ({normalized}), which is absent from {}",
@@ -156,11 +156,33 @@ fn normalize_launch_path(prefix: &str, raw_path: &str) -> String {
     }
 }
 
-fn plan_zip_entries(options: &ZipArchiveOptions<'_>) -> Result<Vec<PlannedExportEntry>> {
-    let prefix = layout_home_prefix(options.layout);
-    let layout = read_layout(options.layout)?;
-    let export_home = export_home(options.export, prefix)?;
-    let plan = plan_home(&export_home, &layout, Metadata::LeaveOutDev, ExportLinks::Staged)?;
+fn plan_zip_entries(options: &ZipArchiveOptions<'_>) -> Result<(String, Vec<PlannedExportEntry>)> {
+    let (prefix, source_label, planned_files, planned_links) = match options.source {
+        ArchiveSource::Export { export, layout } => {
+            let prefix = layout_home_prefix(layout).to_owned();
+            let parsed_layout = read_layout(layout)?;
+            let export_home = export_home(export, &prefix)?;
+            let plan = plan_home(&export_home, &parsed_layout, Metadata::LeaveOutDev, ExportLinks::Staged)?;
+            let label = export_home.display().to_string();
+            let files: Vec<(String, std::path::PathBuf, u32)> = plan
+                .files
+                .into_iter()
+                .map(|job| {
+                    let source = join_slash(&export_home, &job.path);
+                    (job.path, source, job.mode)
+                })
+                .collect();
+            (prefix, label, files, plan.links)
+        }
+        ArchiveSource::ResolvedLayout(layout_file) => {
+            let layout = read_resolved_layout(layout_file)?;
+            let prefix = layout.home_prefix.clone();
+            let plan = plan_resolved_home(&layout, Metadata::LeaveOutDev)?;
+            let files: Vec<(String, std::path::PathBuf, u32)> =
+                plan.files.into_iter().map(|job| (job.path, job.source, job.mode)).collect();
+            (prefix, layout_file.display().to_string(), files, plan.links)
+        }
+    };
     let is_macos = prefix == "Contents";
     let product_info_rel = if is_macos {
         "Resources/product-info.json"
@@ -175,32 +197,32 @@ fn plan_zip_entries(options: &ZipArchiveOptions<'_>) -> Result<Vec<PlannedExport
         .map(|item| format!("{runtime_exclude_prefix}{}", item.trim_start_matches('/')))
         .collect();
 
-    let mut entries = Vec::with_capacity(plan.files.len() + plan.links.len());
-    for job in plan.files {
-        if is_skipped_path(&job.path, options.without_runtime.is_some(), &excluded_runtime) {
+    let mut entries = Vec::with_capacity(planned_files.len() + planned_links.len());
+    for (path, file_source, file_mode) in planned_files {
+        if is_skipped_path(&path, options.without_runtime.is_some(), &excluded_runtime) {
             continue;
         }
         let source = if let Some(replacement) = options.without_runtime
-            && job.path == product_info_rel
+            && path == product_info_rel
         {
             replacement.to_path_buf()
         } else {
-            join_slash(&export_home, &job.path)
+            file_source
         };
         let size_hint = fs::metadata(&source).map_or(0, |meta| meta.len());
-        let mode = if is_macos { job.mode & 0o777 } else { 0o644 };
+        let mode = if is_macos { file_mode & 0o777 } else { 0o644 };
         entries.push(PlannedExportEntry {
             entry: PlannedZipEntry {
-                archive_name: qualify_name(options.root, &job.path),
+                archive_name: qualify_name(options.root, &path),
                 content: ZipEntryContent::File(source),
                 unix_mode: S_IFREG | mode,
                 size_hint,
             },
-            home_relative: job.path,
+            home_relative: path,
         });
     }
     let mut unsupported_links = Vec::new();
-    for (path, target) in plan.links {
+    for (path, target) in planned_links {
         if is_skipped_path(&path, options.without_runtime.is_some(), &excluded_runtime) {
             continue;
         }
@@ -223,15 +245,14 @@ fn plan_zip_entries(options: &ZipArchiveOptions<'_>) -> Result<Vec<PlannedExport
         unsupported_links.sort();
         let shown: Vec<&str> = unsupported_links.iter().take(SHOWN_DIFFERENCES).map(String::as_str).collect();
         bail!(
-            "Windows ZIP archive export {} contains {} symbolic link(s), which Windows archives do not support: {}",
-            export_home.display(),
+            "Windows ZIP archive export {source_label} contains {} symbolic link(s), which Windows archives do not support: {}",
             unsupported_links.len(),
             shown.join(", ")
         );
     }
 
     entries.sort_by(|first, second| first.entry.archive_name.cmp(&second.entry.archive_name));
-    Ok(entries)
+    Ok((prefix, entries))
 }
 
 fn is_skipped_path(relative: &str, without_runtime: bool, excluded_runtime: &HashSet<String>) -> bool {

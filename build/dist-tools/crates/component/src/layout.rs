@@ -11,6 +11,10 @@ use serde::{Deserialize, Serialize};
 pub const LOCAL_LAYOUT_FILE: &str = "local-layout.json";
 /// The only layout version.
 pub const LOCAL_LAYOUT_VERSION: u32 = 1;
+/// The name of the resolved layout file.
+pub const RESOLVED_LAYOUT_FILE: &str = "resolved-layout.json";
+/// The only resolved layout version.
+pub const RESOLVED_LAYOUT_VERSION: u32 = 1;
 /// The core classpath file that the composer writes beside the layout.
 pub const CORE_CLASSPATH_FILE: &str = "core-classpath.txt";
 /// The fingerprint file that the composer writes beside the layout.
@@ -64,6 +68,69 @@ pub fn read_layout(path: &Path) -> Result<LocalLayout> {
     let layout: LocalLayout = serde_json::from_str(&text).with_context(|| format!("{} is not a local layout", path.display()))?;
     if layout.version != LOCAL_LAYOUT_VERSION {
         bail!("{} has the version {}, not {LOCAL_LAYOUT_VERSION}", path.display(), layout.version);
+    }
+    Ok(layout)
+}
+
+const fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+/// A resolved distribution layout with replacements applied directly to the manifest without copying a `.dist` tree.
+///
+/// Every file entry names its execroot-relative source path, Unix mode, executable bit, and content hash.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ResolvedLayout {
+    pub version: u32,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub home_prefix: String,
+    pub entries: Vec<ResolvedLayoutEntry>,
+}
+
+/// One entry of a resolved layout relative to the IDE home.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase", rename_all_fields = "camelCase", deny_unknown_fields)]
+pub enum ResolvedLayoutEntry {
+    File {
+        path: String,
+        source: String,
+        mode: u32,
+        #[serde(default, skip_serializing_if = "is_false")]
+        executable: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        hash: Option<i64>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        metadata: bool,
+    },
+    Directory {
+        path: String,
+        mode: u32,
+    },
+    Symlink {
+        path: String,
+        symlink_target: String,
+    },
+}
+
+impl ResolvedLayoutEntry {
+    pub fn path(&self) -> &str {
+        match self {
+            Self::File { path, .. } | Self::Directory { path, .. } | Self::Symlink { path, .. } => path,
+        }
+    }
+}
+
+/// Reads a resolved layout file. A layout of another version fails with its version.
+pub fn read_resolved_layout(path: &Path) -> Result<ResolvedLayout> {
+    let text = fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
+    let layout: ResolvedLayout = serde_json::from_str(&text).with_context(|| format!("{} is not a resolved layout", path.display()))?;
+    if layout.version != RESOLVED_LAYOUT_VERSION {
+        bail!(
+            "{} has the version {}, not {RESOLVED_LAYOUT_VERSION}",
+            path.display(),
+            layout.version
+        );
     }
     Ok(layout)
 }

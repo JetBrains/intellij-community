@@ -192,6 +192,7 @@ fn a_replaced_file_enters_with_the_hash_of_its_replacement() {
     };
     let replacement = ReplacedFile {
         source: std::path::Path::new("unused"),
+        exec_path: "unused",
         hash: 2,
     };
     let replaced = ReplacedFiles::from([("plugins/air/lib/air.jar", replacement)]);

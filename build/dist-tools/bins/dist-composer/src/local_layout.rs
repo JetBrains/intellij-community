@@ -6,10 +6,13 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context as _, Result, bail};
 use component::layout::{
     CORE_CLASSPATH_FILE, FINGERPRINT_FILE, LOCAL_LAYOUT_FILE, LOCAL_LAYOUT_VERSION, LocalFileKind, LocalLayout, LocalLayoutFile,
+    RESOLVED_LAYOUT_VERSION, ResolvedLayout, ResolvedLayoutEntry,
 };
 use component::manifest::{self, ComponentEntry, ComponentManifest};
 use component::paths;
 use component::plugin_classpath::PLUGIN_CLASSPATH;
+
+use crate::compose::ReplacedFiles;
 
 /// The bytes of the local layout. The caller checked the destinations with `compose::validate_destinations`.
 ///
@@ -75,6 +78,85 @@ pub(crate) fn write_local_layout(
     let content = encode_local_layout(components, source_runfiles, has_plugin_classpath, source_directory_runfiles)?;
     let file = target.join(LOCAL_LAYOUT_FILE);
     std::fs::write(&file, content).with_context(|| file.display().to_string())
+}
+
+/// Encodes `resolved-layout.json` from the component manifests, replacements, and composer metadata paths.
+pub(crate) fn encode_resolved_layout(
+    components: &[&ComponentManifest],
+    replaced: &ReplacedFiles<'_>,
+    home_prefix: &str,
+    home_exec_path: &str,
+    has_plugin_classpath: bool,
+) -> Vec<u8> {
+    let mut entries = Vec::new();
+    for entry in components.iter().flat_map(|component| &component.entries) {
+        let path = entry.relative_path().to_owned();
+        entries.push(match entry {
+            ComponentEntry::Directory { mode, .. } => ResolvedLayoutEntry::Directory { path, mode: *mode },
+            ComponentEntry::Symlink { symlink_target, .. } => ResolvedLayoutEntry::Symlink {
+                path,
+                symlink_target: symlink_target.clone(),
+            },
+            ComponentEntry::ComponentFile {
+                source,
+                executable,
+                mode,
+                hash,
+                ..
+            } => {
+                let effective_mode = mode.unwrap_or_else(|| manifest::conventional_mode(*executable));
+                let (resolved_source, resolved_hash) = match replaced.get(path.as_str()) {
+                    Some(rep) => (rep.exec_path.to_owned(), rep.hash),
+                    None => (source.replace('\\', "/"), *hash),
+                };
+                ResolvedLayoutEntry::File {
+                    path,
+                    source: resolved_source,
+                    mode: effective_mode,
+                    executable: *executable,
+                    hash: Some(resolved_hash),
+                    metadata: false,
+                }
+            }
+        });
+    }
+    let metadata_mode = manifest::conventional_mode(false);
+    let mut metadata_paths = vec![CORE_CLASSPATH_FILE, FINGERPRINT_FILE];
+    if has_plugin_classpath {
+        metadata_paths.push(PLUGIN_CLASSPATH);
+    }
+    for meta_path in metadata_paths {
+        entries.push(ResolvedLayoutEntry::File {
+            path: meta_path.to_owned(),
+            source: format!("{home_exec_path}/{meta_path}"),
+            mode: metadata_mode,
+            executable: false,
+            hash: None,
+            metadata: true,
+        });
+    }
+    let layout = ResolvedLayout {
+        version: RESOLVED_LAYOUT_VERSION,
+        home_prefix: home_prefix.to_owned(),
+        entries,
+    };
+    serde_json::to_vec(&layout).expect("a resolved layout always encodes")
+}
+
+/// Writes `resolved-layout.json` to `output`.
+pub(crate) fn write_resolved_layout(
+    components: &[&ComponentManifest],
+    replaced: &ReplacedFiles<'_>,
+    home_prefix: &str,
+    home_exec_path: &str,
+    has_plugin_classpath: bool,
+    output: &Path,
+) -> Result<()> {
+    let content = encode_resolved_layout(components, replaced, home_prefix, home_exec_path, has_plugin_classpath);
+    if let Some(parent) = output.parent() {
+        filemeta::create_dir_all_0755(parent)?;
+    }
+    std::fs::write(output, content).with_context(|| output.display().to_string())
 }
 
 /// The runfile of a source: an exact file declaration, or a file inside the deepest declared directory. The keys of

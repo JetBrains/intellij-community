@@ -13,7 +13,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use component::layout::{CORE_CLASSPATH_FILE, FINGERPRINT_FILE, LocalLayout, LocalLayoutFile, read_layout};
+use component::layout::{
+    CORE_CLASSPATH_FILE, FINGERPRINT_FILE, LocalLayout, LocalLayoutFile, ResolvedLayout, ResolvedLayoutEntry, read_layout,
+};
 use walkdir::WalkDir;
 
 use crate::join_slash;
@@ -63,6 +65,24 @@ pub enum ExportLinks {
 pub struct CopyJob {
     pub path: String,
     pub mode: u32,
+}
+
+/// One file of a resolved layout with its source path on disk and its Unix mode.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedFileJob {
+    pub path: String,
+    pub source: PathBuf,
+    pub mode: u32,
+}
+
+/// What a home built from a resolved layout holds: explicit and implicit directories, source-backed files, and links.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ResolvedHomePlan {
+    /// Each directory with its mode, in path order (parents first).
+    pub directories: Vec<(String, u32)>,
+    pub files: Vec<ResolvedFileJob>,
+    /// Each link with its target, in path order.
+    pub links: Vec<(String, String)>,
 }
 
 /// What the copy of the home holds, from the walk of the export and the layout.
@@ -200,6 +220,65 @@ pub fn plan_home(export_home: &Path, layout: &LocalLayout, metadata: Metadata, l
         }
     }
     Ok(plan)
+}
+
+/// Plans a home directly from a [`ResolvedLayout`] without walking an export directory.
+///
+/// Explicit directory modes win over the default `0755` for parent directories inferred from files and links.
+/// Metadata entries respect `metadata` (for example, [`Metadata::LeaveOutDev`] omits `core-classpath.txt` and
+/// `fingerprint.txt` while keeping `plugins/plugin-classpath.txt`).
+pub fn plan_resolved_home(layout: &ResolvedLayout, metadata: Metadata) -> Result<ResolvedHomePlan> {
+    let mut explicit_dirs: BTreeMap<String, u32> = BTreeMap::new();
+    let mut implicit_dirs: BTreeSet<String> = BTreeSet::new();
+    let mut seen_paths: BTreeSet<&str> = BTreeSet::new();
+    let mut files = Vec::new();
+    let mut links = Vec::new();
+
+    for entry in &layout.entries {
+        let path = entry.path();
+        if !seen_paths.insert(path) {
+            bail!("the resolved layout lists {path} more than once");
+        }
+        for (index, _) in path.match_indices('/') {
+            implicit_dirs.insert(path[..index].to_owned());
+        }
+        match entry {
+            ResolvedLayoutEntry::Directory { path, mode } => {
+                explicit_dirs.insert(path.clone(), mode & 0o777);
+            }
+            ResolvedLayoutEntry::File {
+                path,
+                source,
+                mode,
+                metadata: is_metadata,
+                ..
+            } => {
+                if *is_metadata && !metadata.copies(path) {
+                    continue;
+                }
+                files.push(ResolvedFileJob {
+                    path: path.clone(),
+                    source: PathBuf::from(source),
+                    mode: mode & 0o777,
+                });
+            }
+            ResolvedLayoutEntry::Symlink { path, symlink_target } => {
+                links.push((path.clone(), symlink_target.clone()));
+            }
+        }
+    }
+
+    for dir in implicit_dirs {
+        explicit_dirs.entry(dir).or_insert(DIRECTORY_MODE);
+    }
+    files.sort_by(|left, right| left.path.cmp(&right.path));
+    links.sort_by(|left, right| left.0.cmp(&right.0));
+
+    Ok(ResolvedHomePlan {
+        directories: explicit_dirs.into_iter().collect(),
+        files,
+        links,
+    })
 }
 
 /// Copies the export home into `home`, which exists, by the plan.

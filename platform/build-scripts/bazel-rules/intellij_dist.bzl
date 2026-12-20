@@ -54,6 +54,8 @@ IntellijDistInfo = provider(
         "core_classpath": "The `core-classpath.txt` of a local launch as a file of its own, or None.",
         "plugin_classpath": "The `plugins/plugin-classpath.txt` of a local launch as a file of its own, or None.",
         "sibling_vm_options": "The sibling vmoptions file `<name>.dist.vmoptions` of an export, or None.",
+        "resolved_layout": "The `<name>.resolved-layout.json` of a layout-only distribution, or None.",
+        "resolved_files": "depset of all component, replacement, and metadata files referenced by `resolved_layout`, or empty depset.",
     },
 )
 
@@ -689,11 +691,12 @@ def _replacements(ctx):
         fail("%s: a local launch copies no component file, so it takes no replacement" % ctx.label, attr = "replacement_files" if files else "replacement_trees")
     return struct(files = files, trees = trees)
 
-def _check_class_files(ctx, home):
-    """The validation outputs of the class file check of the export `home`: one file, or none without rule files.
+def _check_class_files(ctx, home, resolved_layout = None, resolved_files = None):
+    """The validation outputs of the class file check of the export `home` or `resolved_layout`: one file, or none without rule files.
 
-    The check runs `check-class-files` of the community installer tool over the home below `home_prefix`, with the rule
-    files of `class_file_rules`. `community/build/dist-tools/bins/dist-installer/API.md` documents the rule files.
+    The check runs `check-class-files` of the community installer tool over the home below `home_prefix` (or over
+    `resolved_layout` without copying a `.dist` tree), with the rule files of `class_file_rules`.
+    `community/build/dist-tools/bins/dist-installer/API.md` documents the rule files.
     """
     rules = ctx.files.class_file_rules
     if not rules:
@@ -707,13 +710,18 @@ def _check_class_files(ctx, home):
     checked = ctx.actions.declare_file(ctx.label.name + ".class-files")
     args = ctx.actions.args()
     args.add("check-class-files")
-    args.add("--dir=" + home.path + ("/" + ctx.attr.home_prefix if ctx.attr.home_prefix else ""))
+    if resolved_layout != None:
+        args.add("--layout=" + resolved_layout.path)
+        inputs = depset([resolved_layout] + rules, transitive = [resolved_files])
+    else:
+        args.add("--dir=" + home.path + ("/" + ctx.attr.home_prefix if ctx.attr.home_prefix else ""))
+        inputs = [home] + rules
     args.add_all(rules, format_each = "--rules=%s")
     args.add("--out=" + checked.path)
     ctx.actions.run(
         executable = ctx.executable.class_file_checker,
         arguments = [args],
-        inputs = [home] + rules,
+        inputs = inputs,
         outputs = [checked],
         mnemonic = "DistCheckClassFiles",
         progress_message = "Checking the class files of %{label}",
@@ -724,15 +732,25 @@ def _check_class_files(ctx, home):
 
 def _compose(ctx, component_views):
     local_launch = ctx.attr.local_launch
+    layout_only = ctx.attr.layout_only
+    if local_launch and layout_only:
+        fail("%s: local_launch and layout_only are mutually exclusive" % ctx.label, attr = "layout_only")
+    if layout_only and ctx.attr.sibling_vm_options:
+        fail("%s: a layout-only distribution has no export, so it takes no sibling_vm_options" % ctx.label, attr = "sibling_vm_options")
     replacements = _replacements(ctx)
-    home = ctx.actions.declare_directory(ctx.label.name + (".metadata" if local_launch else ".dist"))
+    home = ctx.actions.declare_directory(ctx.label.name + (".metadata" if local_launch else ".layout" if layout_only else ".dist"))
     sibling_vm_options = _sibling_vm_options(ctx, home)
     ide_config = ctx.actions.declare_file(ctx.label.name + ".ide.config")
     fingerprint = ctx.actions.declare_file(ctx.label.name + ".fingerprint")
     mac_binaries = None if local_launch else ctx.actions.declare_file(ctx.label.name + ".mac-binaries.json")
+    resolved_layout = ctx.actions.declare_file(ctx.label.name + ".resolved-layout.json") if layout_only else None
     components = [view.info for view in component_views]
     component_files = depset(transitive = [component.payload for component in components if component.payload])
     runtime_files = component_files if local_launch else depset()
+    resolved_files = depset(
+        direct = [home] + [file for _, file in replacements.files] + replacements.trees,
+        transitive = [component_files],
+    ) if layout_only else depset()
 
     prefixes = [component.plugin_classpath_prefix for component in components if component.plugin_classpath_prefix]
     parts = [component.plugin_classpath_part for component in components if component.plugin_classpath_part]
@@ -787,9 +805,11 @@ def _compose(ctx, component_views):
     args.add("--fingerprint=" + fingerprint.path)
     if mac_binaries:
         args.add("--mac-binaries=" + mac_binaries.path)
+    if resolved_layout:
+        args.add("--resolved-layout=" + resolved_layout.path)
     if ctx.attr.home_prefix:
         args.add("--home-prefix=" + ctx.attr.home_prefix)
-    metadata_files = [file for file in [core_classpath, plugin_classpath, mac_binaries] if file]
+    metadata_files = [file for file in [core_classpath, plugin_classpath, mac_binaries, resolved_layout] if file]
     if core_classpath:
         args.add("--core-classpath-file=" + core_classpath.path)
     if plugin_classpath:
@@ -810,12 +830,12 @@ def _compose(ctx, component_views):
         execution_requirements = {"no-remote-cache": "1"},
         resource_set = _composer_resources,
         mnemonic = "IntellijDevLaunchMetadata" if local_launch else "IntellijDistCompose",
-        progress_message = "Composing dev launch metadata %s" % ctx.label if local_launch else "Composing distribution %s" % ctx.label,
+        progress_message = "Composing dev launch metadata %s" % ctx.label if local_launch else "Composing resolved layout %s" % ctx.label if layout_only else "Composing distribution %s" % ctx.label,
     )
     return [
         DefaultInfo(
             # The sibling vmoptions file is no runfile: a consumer of the export reads the export, not the local file.
-            files = depset([home, ide_config, fingerprint] + [file for file in [mac_binaries, sibling_vm_options] if file]),
+            files = depset([home, ide_config, fingerprint] + [file for file in [mac_binaries, resolved_layout, sibling_vm_options] if file]),
             runfiles = ctx.runfiles(files = [home, ide_config, fingerprint], transitive_files = runtime_files),
         ),
         IntellijDistInfo(
@@ -829,6 +849,8 @@ def _compose(ctx, component_views):
             core_classpath = core_classpath,
             plugin_classpath = plugin_classpath,
             sibling_vm_options = sibling_vm_options,
+            resolved_layout = resolved_layout,
+            resolved_files = resolved_files,
         ),
         # Read by `intellij_dist_config`, which needs the single-file label `$(rlocationpath ...)` takes - which a
         # dist target, with three outputs, is not. Not reachable through `IntellijDistInfo`: the consumers are
@@ -840,9 +862,12 @@ def _compose(ctx, component_views):
             # Every span file of this distribution in one request: the composition's own and each component's. This is the
             # group a measuring run asks for.
             trace_spans = _spans_output_group([spans], component_views),
-            # Each build of the export runs the class file check, and the checks of the signed native entries of the
-            # `ij_plugin` components, which an aspect cannot state as its own validation.
-            _validation = depset(_check_class_files(ctx, home), transitive = [_side_output_group([], component_views, "native_files_signatures")]),
+            # Each build of the export or layout-only distribution runs the class file check, and the checks of the
+            # signed native entries of the `ij_plugin` components, which an aspect cannot state as its own validation.
+            _validation = depset(
+                _check_class_files(ctx, home, resolved_layout = resolved_layout, resolved_files = resolved_files),
+                transitive = [_side_output_group([], component_views, "native_files_signatures")],
+            ),
         ),
     ]
 
@@ -883,6 +908,7 @@ every product of one stamp class.""",
         ),
         "_allowlist_function_transition": attr.label(default = Label("@bazel_tools//tools/allowlists/function_transition_allowlist")),
         "local_launch": attr.bool(default = False, doc = "Compose metadata that refers to component runfiles instead of copying their contents."),
+        "layout_only": attr.bool(default = False, doc = "Compose resolved-layout.json with replacements applied directly without copying component files into a .dist export directory."),
         "expect_components": attr.string_list(
             doc = "The component names of this distribution, stated independently of `components`. A component missing from that list then fails composition and does not thin the IDE.",
         ),

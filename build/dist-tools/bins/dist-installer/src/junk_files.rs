@@ -2,11 +2,14 @@
 
 //! The check of junk paths in an installer home.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result};
 use walkdir::WalkDir;
+
+use crate::resolved_layout;
 
 /// The names of the files and directories that an installer must not hold, in any case.
 const JUNK_NAMES: [&str; 2] = ["__MACOSX", ".DS_Store"];
@@ -53,6 +56,42 @@ pub(crate) fn check(dir: &Path) -> Result<()> {
         return Err(Problems {
             root: dir.to_path_buf(),
             paths: junk,
+        }
+        .into());
+    }
+    Ok(())
+}
+
+/// Refuses `layout_file` when any entry path segment (or `home_prefix` segment) has a junk name, such as `.DS_Store`
+/// or `__MACOSX`, in any case.
+pub(crate) fn check_layout(layout_file: &Path) -> Result<()> {
+    let layout = resolved_layout::read(layout_file)?;
+    let mut junk = BTreeSet::new();
+    if !layout.home_prefix.is_empty() {
+        for segment in layout.home_prefix.split('/') {
+            if JUNK_NAMES.iter().any(|junk_name| segment.eq_ignore_ascii_case(junk_name)) {
+                junk.insert(layout.home_prefix.clone());
+                break;
+            }
+        }
+    }
+    for entry in &layout.entries {
+        let path = entry.path();
+        let mut prefix = String::new();
+        for segment in path.split('/') {
+            if !prefix.is_empty() {
+                prefix.push('/');
+            }
+            prefix.push_str(segment);
+            if JUNK_NAMES.iter().any(|junk_name| segment.eq_ignore_ascii_case(junk_name)) {
+                junk.insert(prefix.clone());
+            }
+        }
+    }
+    if !junk.is_empty() {
+        return Err(Problems {
+            root: layout_file.to_path_buf(),
+            paths: junk.into_iter().collect(),
         }
         .into());
     }

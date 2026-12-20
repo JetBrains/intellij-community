@@ -446,6 +446,7 @@ fn replacement(directory: &TempDir, destination: &str, content: impl AsRef<[u8]>
     write_file(&source, content);
     Replacement {
         destination: destination.to_owned(),
+        exec_path: source.to_string_lossy().replace('\\', "/"),
         source,
     }
 }
@@ -710,4 +711,78 @@ fn only_the_production_places_of_product_info_are_checked() {
         compose_with_product_info("product-info.json", &serde_json::json!({"launch": []}), &ComposeOptions::default()),
         "product-info.json states no launch",
     );
+}
+
+#[test]
+fn resolved_layout_applies_replacements_without_copying_payload() {
+    let directory = TempDir::new();
+    let app_jar = directory.path().join("src/app.jar");
+    let tool_bin = directory.path().join("src/tool");
+    write_file(&app_jar, "original-jar");
+    write_file(&tool_bin, "tool-bytes");
+    let manifest = with_entries(
+        test_manifest("platform"),
+        vec![
+            sourced_entry("lib/app.jar", &app_jar.to_string_lossy()),
+            file_with_mode("bin/tool", &tool_bin.to_string_lossy(), true, Some(0o750)),
+            directory_entry("plugins/empty", 0o700),
+            link_entry("bin/app.jar", "../lib/app.jar"),
+        ],
+    );
+    let patched = replacement(&directory, "lib/app.jar", "patched-jar");
+    let patched_exec = patched.exec_path.clone();
+    let layout_file = directory.path().join("dist.resolved-layout.json");
+    let target = directory.path().join("dist.layout");
+    let options = ComposeOptions {
+        replacements: vec![patched],
+        resolved_layout: Some(ResolvedLayoutOutput {
+            file: layout_file.clone(),
+            home_prefix: "Contents".to_owned(),
+            home_exec_path: "bazel-out/dist.layout/Contents".to_owned(),
+        }),
+        ..ComposeOptions::default()
+    };
+    compose_with_merge(&[DevBuildComponent::new(manifest)], &target, &options, no_merge).unwrap();
+
+    // No payload files were copied into target (only metadata).
+    require_absent(target.join("lib/app.jar"));
+    require_absent(target.join("bin/tool"));
+
+    let resolved = component::layout::read_resolved_layout(&layout_file).unwrap();
+    assert_eq!(resolved.home_prefix, "Contents");
+    let app_entry = resolved.entries.iter().find(|entry| entry.path() == "lib/app.jar").unwrap();
+    match app_entry {
+        component::layout::ResolvedLayoutEntry::File {
+            source,
+            mode,
+            executable,
+            metadata,
+            ..
+        } => {
+            assert_eq!(source, &patched_exec);
+            assert_eq!(*mode, 0o644);
+            assert!(!executable);
+            assert!(!metadata);
+        }
+        other => panic!("expected file entry, got {other:?}"),
+    }
+    let tool_entry = resolved.entries.iter().find(|entry| entry.path() == "bin/tool").unwrap();
+    assert!(matches!(
+        tool_entry,
+        component::layout::ResolvedLayoutEntry::File {
+            mode: 0o750,
+            executable: true,
+            ..
+        }
+    ));
+    let dir_entry = resolved.entries.iter().find(|entry| entry.path() == "plugins/empty").unwrap();
+    assert!(matches!(
+        dir_entry,
+        component::layout::ResolvedLayoutEntry::Directory { mode: 0o700, .. }
+    ));
+    let link_entry = resolved.entries.iter().find(|entry| entry.path() == "bin/app.jar").unwrap();
+    assert!(matches!(
+        link_entry,
+        component::layout::ResolvedLayoutEntry::Symlink { symlink_target, .. } if symlink_target == "../lib/app.jar"
+    ));
 }

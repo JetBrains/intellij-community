@@ -69,6 +69,8 @@ pub(crate) struct Replacement {
     pub(crate) destination: String,
     /// The physical path of a regular file.
     pub(crate) source: PathBuf,
+    /// The execroot-relative slash path of the replacement file (for `resolved-layout.json`).
+    pub(crate) exec_path: String,
 }
 
 /// Reads a spec, then checks that it has components. The rule and the composer run in one build, so a spec has no
@@ -109,6 +111,7 @@ pub(crate) fn read_replacements(spec: &CompositionSpec, spec_file: &Path) -> Res
         result.push(Replacement {
             destination: file.destination.clone(),
             source,
+            exec_path: file.source.replace('\\', "/"),
         });
     }
     if spec.replacement_trees.is_empty() {
@@ -121,7 +124,8 @@ pub(crate) fn read_replacements(spec: &CompositionSpec, spec_file: &Path) -> Res
         if !fs::symlink_metadata(&root).is_ok_and(|metadata| metadata.is_dir()) {
             bail!("Replacement tree is not a directory: {tree}");
         }
-        add_tree_files(tree, &root, "", &mut result)?;
+        let tree_slash = tree.replace('\\', "/");
+        add_tree_files(&tree_slash, &root, "", &mut result)?;
     }
     Ok(result)
 }
@@ -171,7 +175,12 @@ fn add_tree_files(tree: &str, directory: &Path, prefix: &str, result: &mut Vec<R
         if metadata.is_dir() {
             add_tree_files(tree, &path, &destination, result)?;
         } else if metadata.is_file() {
-            result.push(Replacement { destination, source: path });
+            let exec_path = format!("{tree}/{destination}");
+            result.push(Replacement {
+                destination,
+                source: path,
+                exec_path,
+            });
         } else {
             bail!("Replacement tree {tree} holds '{destination}', which is not a regular file or a directory");
         }

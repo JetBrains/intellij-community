@@ -156,6 +156,7 @@ fn replaced(replacement: &Path) -> ReplacedFiles<'_> {
         "lib/commercial.jar",
         ReplacedFile {
             source: replacement,
+            exec_path: "zkm/lib/commercial.jar",
             hash: 1,
         },
     )])
@@ -304,6 +305,7 @@ fn a_replaced_jar_of_a_plugin_directory_gives_its_plugin_descriptor_change() {
         "plugins/p/lib/p.jar",
         ReplacedFile {
             source: &replacement,
+            exec_path: "zkm/plugins/p/lib/p.jar",
             hash: 1,
         },
     )]);
