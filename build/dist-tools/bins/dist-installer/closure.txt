@@ -1,4 +1,3 @@
-adler2
 aho_corasick
 anyhow
 appinfo
@@ -33,10 +32,8 @@ indexmap
 itoa
 jarpack
 javaglob
-lzma_rust2
 memchr
 memmap2
-miniz_oxide
 nativesig
 nativesign
 platform
@@ -52,8 +49,8 @@ serde
 serde_core
 serde_json
 sha2
-simd_adler32
 tar
+tararchive
 typed_path
 typenum
 walkdir
@@ -61,4 +58,6 @@ xxh3
 xxhash_rust
 zeroize
 zip
+ziparchive
+zlib_rs
 zmij

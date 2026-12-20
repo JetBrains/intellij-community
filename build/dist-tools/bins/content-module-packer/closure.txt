@@ -1,4 +1,3 @@
-adler2
 anyhow
 cfg_if
 cli
@@ -16,16 +15,15 @@ itoa
 jarpack
 memchr
 memmap2
-miniz_oxide
 platform
 pluginlayout
 same_file
 serde
 serde_core
 serde_json
-simd_adler32
 trace
 walkdir
 xxh3
 xxhash_rust
+zlib_rs
 zmij

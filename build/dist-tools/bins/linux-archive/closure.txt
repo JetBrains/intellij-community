@@ -1,4 +1,3 @@
-adler2
 anyhow
 appinfo
 block_buffer
@@ -29,7 +28,7 @@ indexmap
 itoa
 lzma_rust2
 memchr
-miniz_oxide
+nsis
 quick_xml
 rayon
 rayon_core
@@ -38,10 +37,12 @@ serde
 serde_core
 serde_json
 sha2
-simd_adler32
 tar
+tararchive
 typenum
 walkdir
 xxh3
 xxhash_rust
+ziparchive
+zlib_rs
 zmij

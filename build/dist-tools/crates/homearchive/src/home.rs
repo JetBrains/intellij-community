@@ -9,10 +9,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::thread;
 
-use anyhow::{Context as _, Result, bail};
+use anyhow::{Context as _, Result, anyhow, bail};
 use component::layout::{CORE_CLASSPATH_FILE, FINGERPRINT_FILE, LocalLayout, LocalLayoutFile, read_layout};
-use rayon::prelude::*;
 use walkdir::WalkDir;
 
 use crate::join_slash;
@@ -207,11 +208,7 @@ pub fn copy_plan(export_home: &Path, plan: &HomePlan, home: &Path) -> Result<()>
         let directory = join_slash(home, path);
         fs::create_dir_all(&directory).with_context(|| format!("cannot create {}", directory.display()))?;
     }
-    plan.files.par_iter().try_for_each(|job| {
-        let source = join_slash(export_home, &job.path);
-        let destination = join_slash(home, &job.path);
-        fscopy::copy_with_mode(&source, &destination, false, Some(job.mode)).with_context(|| format!("cannot stage {}", job.path))
-    })?;
+    copy_files_parallel(export_home, &plan.files, home)?;
     for (path, target) in &plan.links {
         let link = join_slash(home, path);
         let target_is_directory = fs::metadata(join_slash(export_home, path)).is_ok_and(|metadata| metadata.is_dir());
@@ -222,6 +219,52 @@ pub fn copy_plan(export_home: &Path, plan: &HomePlan, home: &Path) -> Result<()>
     for (path, mode) in plan.directories.iter().rev() {
         let directory = join_slash(home, path);
         fscopy::set_mode(&directory, *mode).with_context(|| format!("cannot set the mode of {}", directory.display()))?;
+    }
+    Ok(())
+}
+
+fn copy_files_parallel(export_home: &Path, files: &[CopyJob], home: &Path) -> Result<()> {
+    let workers = thread::available_parallelism().map_or(4, usize::from).min(files.len());
+    if workers <= 1 {
+        for job in files {
+            let source = join_slash(export_home, &job.path);
+            let destination = join_slash(home, &job.path);
+            fscopy::copy_with_mode(&source, &destination, false, Some(job.mode)).with_context(|| format!("cannot stage {}", job.path))?;
+        }
+        return Ok(());
+    }
+    let next = AtomicUsize::new(0);
+    let failed = AtomicBool::new(false);
+    let results: Vec<Result<()>> = thread::scope(|scope| {
+        let mut handles = Vec::with_capacity(workers);
+        for _ in 0..workers {
+            let next = &next;
+            let failed = &failed;
+            handles.push(scope.spawn(move || {
+                while !failed.load(Ordering::Relaxed) {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(job) = files.get(index) else {
+                        break;
+                    };
+                    let source = join_slash(export_home, &job.path);
+                    let destination = join_slash(home, &job.path);
+                    if let Err(error) = fscopy::copy_with_mode(&source, &destination, false, Some(job.mode))
+                        .with_context(|| format!("cannot stage {}", job.path))
+                    {
+                        failed.store(true, Ordering::Relaxed);
+                        return Err(error);
+                    }
+                }
+                Ok(())
+            }));
+        }
+        handles
+            .into_iter()
+            .map(|handle| handle.join().unwrap_or_else(|_| Err(anyhow!("file staging worker panicked"))))
+            .collect()
+    });
+    for result in results {
+        result?;
     }
     Ok(())
 }

@@ -10,8 +10,6 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context as _, Result, bail, ensure};
 use codesign::{ClientOptions, SignUninstallerRequest, WindowsSignOptions};
 use helpplugin::{HelpPluginForProduct, read_product_name, write_help_plugin_for_product};
-use homearchive::linux_archive::{DirectoryTarGz, write_directory_tar_gz};
-use homearchive::zip_archive::{DirectoryZipOptions, write_directory_zip};
 use javaglob::JavaGlob;
 use nativesign::overlay::{self, Input};
 use nativesign::signing::{KindFilter, SignPolicy, Signing};
@@ -20,8 +18,10 @@ use pluginrepo::plugin_repository::bundles::{self, BundleInput};
 use pluginrepo::plugin_repository::{self, PLUGINS_XML};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
+use tararchive::{DirectoryTarGz, write_directory_tar_gz};
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
+use ziparchive::{DirectoryZipOptions, write_directory_zip};
 
 use crate::overlay_cache;
 

@@ -127,7 +127,7 @@ anyhow = "1.0.105"
 cliclack = "0.5.8"
 console = "0.16.8"
 crc32fast = "1.5.6"
-flate2 = "1.1.11"
+flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
 getrandom = "0.4.4"
 httpdate = "1.0.4"
 libc = "0.2.191"
@@ -163,17 +163,20 @@ jarpack = { path = "crates/jarpack" }
 javaglob = { path = "crates/javaglob" }
 nativesig = { path = "crates/nativesig" }
 nativesign = { path = "crates/nativesign" }
+nsis = { path = "crates/nsis" }
 planfile = { path = "crates/planfile" }
 platform = { path = "crates/platform" }
 pluginlayout = { path = "crates/pluginlayout" }
 pluginpack = { path = "crates/pluginpack" }
 pluginrepo = { path = "crates/pluginrepo" }
 prompt = { path = "crates/prompt" }
+tararchive = { path = "crates/tararchive" }
 test-plan = { path = "crates/test-plan" }
 # Dev-only: only `[dev-dependencies]` name it.
 testkit = { path = "crates/testkit" }
 trace = { path = "crates/trace" }
 xxh3 = { path = "crates/xxh3" }
+ziparchive = { path = "crates/ziparchive" }
 
 [profile.release]
 opt-level = 3

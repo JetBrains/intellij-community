@@ -9,10 +9,10 @@ use std::path::{Path, PathBuf};
 
 use component::layout::LocalLayout;
 use flate2::read::GzDecoder;
+use homearchive::installer::{BUILD_NUMBER_PLACEHOLDER, read_build_number};
 use tar::{Archive, EntryType};
 use testkit::{TempDir, read_bytes, require_error, write_file};
 
-use crate::installer::{BUILD_NUMBER_PLACEHOLDER, read_build_number};
 use crate::linux_archive::{DirectoryTarGz, LinuxArchive, check_linux_archive, pax_record, write_directory_tar_gz, write_linux_archive};
 use crate::test_support::{runfile, write_export};
 

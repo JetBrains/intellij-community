@@ -18,7 +18,6 @@ crc32fast.workspace = true
 # The ZIP reader uses flate2 without default features, so this enables its compression backend.
 flate2.workspace = true
 helpplugin.workspace = true
-homearchive.workspace = true
 jarpack.workspace = true
 javaglob.workspace = true
 # The kind and the signature state of a native file in a jar.
@@ -29,8 +28,10 @@ rayon.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+tararchive.workspace = true
 walkdir.workspace = true
 zip.workspace = true
+ziparchive.workspace = true
 
 [dev-dependencies]
 testkit.workspace = true

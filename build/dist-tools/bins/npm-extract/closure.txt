@@ -1,8 +1,6 @@
-adler2
 anyhow
 cfg_if
 cli
-crc32fast
 crossbeam_deque
 crossbeam_epoch
 crossbeam_utils
@@ -16,12 +14,11 @@ hashbrown
 indexmap
 itoa
 memchr
-miniz_oxide
 rayon
 rayon_core
 serde
 serde_core
 serde_json
-simd_adler32
 tar
+zlib_rs
 zmij

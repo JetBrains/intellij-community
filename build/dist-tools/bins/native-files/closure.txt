@@ -1,4 +1,3 @@
-adler2
 anyhow
 block_buffer
 cfg_if
@@ -23,7 +22,6 @@ itoa
 jarpack
 memchr
 memmap2
-miniz_oxide
 nativesig
 nativesign
 platform
@@ -32,10 +30,10 @@ serde
 serde_core
 serde_json
 sha2
-simd_adler32
 tar
 typenum
 walkdir
 xxh3
 xxhash_rust
+zlib_rs
 zmij

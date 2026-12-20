@@ -1,4 +1,3 @@
-adler2
 anyhow
 cfg_if
 cli
@@ -10,9 +9,8 @@ getrandom
 hashbrown
 indexmap
 memchr
-miniz_oxide
-simd_adler32
 test_plan
 typed_path
 zeroize
 zip
+zlib_rs

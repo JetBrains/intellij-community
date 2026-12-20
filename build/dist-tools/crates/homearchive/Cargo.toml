@@ -12,16 +12,10 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 appinfo.workspace = true
-codesign.workspace = true
 component.workspace = true
-crc32fast.workspace = true
 distpath.workspace = true
-flate2.workspace = true
 fscopy.workspace = true
-lzma-rust2.workspace = true
-rayon.workspace = true
 serde_json.workspace = true
-tar.workspace = true
 walkdir.workspace = true
 
 [dev-dependencies]

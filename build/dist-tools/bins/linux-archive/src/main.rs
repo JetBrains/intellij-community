@@ -12,9 +12,9 @@ use anyhow::{Context as _, Result, anyhow, bail};
 use codesign::{ClientOptions, SignUninstallerRequest, WindowsSignOptions};
 use homearchive::installer::{BUILD_NUMBER_PLACEHOLDER, read_build_number};
 use homearchive::launch_model::read_launch_model;
-use homearchive::linux_archive::{LinuxArchive, check_linux_archive, write_linux_archive};
-use homearchive::nsis::{NsisOptions, NsisSigning, WindowsArch, build_nsis_installer, check_nsis_zip};
-use homearchive::zip_archive::{ZipArchiveOptions, check_zip_archive, mac_zip_root, write_zip_archive};
+use nsis::{NsisOptions, NsisSigning, WindowsArch, build_nsis_installer, check_nsis_zip};
+use tararchive::{LinuxArchive, check_linux_archive, write_linux_archive};
+use ziparchive::{ZipArchiveOptions, check_zip_archive, mac_zip_root, write_zip_archive};
 
 const WRITE_USAGE: &str =
     "usage: linux-archive --export=<dir> --layout=<file> --root-directory=<name> --build-number=<file> --mtime=<seconds> --out=<file>";

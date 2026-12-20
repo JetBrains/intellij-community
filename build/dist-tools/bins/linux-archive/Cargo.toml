@@ -14,6 +14,9 @@ anyhow.workspace = true
 cli.workspace = true
 codesign.workspace = true
 homearchive.workspace = true
+nsis.workspace = true
+tararchive.workspace = true
+ziparchive.workspace = true
 
 [dev-dependencies]
 testkit.workspace = true

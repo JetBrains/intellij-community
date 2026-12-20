@@ -18,11 +18,10 @@ use component::layout::read_layout;
 use flate2::Compression;
 use flate2::read::DeflateDecoder;
 use flate2::write::DeflateEncoder;
+use homearchive::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home};
+use homearchive::{join_slash, relative_slash};
 use rayon::prelude::*;
 use walkdir::WalkDir;
-
-use crate::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home};
-use crate::{join_slash, relative_slash};
 
 const LOCAL_FILE_HEADER_SIG: u32 = 0x0403_4b50;
 const CENTRAL_DIR_HEADER_SIG: u32 = 0x0201_4b50;
@@ -711,7 +710,7 @@ pub(crate) fn unix_to_dos_datetime(mtime: u64) -> (u16, u16) {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct ZipEntryLocation {
+pub struct ZipEntryLocation {
     pub name: String,
     pub unix_mode: u32,
     pub method: u16,
@@ -727,7 +726,7 @@ fn read_central_directory(archive: &Path) -> Result<Vec<(String, u32)>> {
         .collect())
 }
 
-pub(crate) fn list_zip_entries(archive: &Path) -> Result<Vec<ZipEntryLocation>> {
+pub fn list_zip_entries(archive: &Path) -> Result<Vec<ZipEntryLocation>> {
     let mut file = File::open(archive).with_context(|| format!("cannot open {}", archive.display()))?;
     let file_len = file.metadata().with_context(|| format!("cannot stat {}", archive.display()))?.len();
     if file_len < 22 {
@@ -853,12 +852,7 @@ fn parse_zip64_extra(extra: &[u8], uncompressed_size: &mut u64, compressed_size:
 }
 
 /// Returns `true` if `reader` yields byte-identical contents to `entry` inside an already-open ZIP `zip_file`.
-pub(crate) fn zip_entry_matches_reader(
-    zip_file: &mut File,
-    archive: &Path,
-    entry: &ZipEntryLocation,
-    reader: impl std::io::Read,
-) -> Result<bool> {
+pub fn zip_entry_matches_reader(zip_file: &mut File, archive: &Path, entry: &ZipEntryLocation, reader: impl std::io::Read) -> Result<bool> {
     zip_file.seek(SeekFrom::Start(entry.local_header_offset))?;
     let mut lfh = [0u8; 30];
     zip_file.read_exact(&mut lfh)?;

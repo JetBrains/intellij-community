@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use appinfo::ApplicationInfo;
 use component::layout::LocalLayout;
+use ziparchive::{ZipArchiveOptions, write_zip_archive};
 
 use super::{
     ConfigNsiParams, WindowsArch, amend_version_number, check_build_number, check_nsis_zip, escape_nsis_oname, format_uninstaller_copy_cmd,
@@ -14,7 +15,6 @@ use crate::nsis_reader::NsisCompression;
 use crate::nsis_reader::tests::write_synthetic_nsis_exe;
 use crate::nsis_repack::encode_placeholder;
 use crate::test_support::runfile;
-use crate::zip_archive::{ZipArchiveOptions, write_zip_archive};
 
 const PINNED_MTIME: u64 = 1_700_000_000;
 

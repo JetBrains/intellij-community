@@ -19,15 +19,15 @@ use anyhow::{Context as _, Result, bail};
 use appinfo::ApplicationInfo;
 use codesign::{ClientOptions, Credentials, SignFileRequest};
 use component::layout::read_layout;
+use homearchive::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home};
+use homearchive::installer::read_build_number;
+use homearchive::join_slash;
 use rayon::prelude::*;
 use walkdir::WalkDir;
+use ziparchive::{ZipEntryLocation, list_zip_entries, zip_entry_matches_reader};
 
-use crate::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home};
-use crate::installer::read_build_number;
-use crate::join_slash;
 use crate::nsis_reader::{NsisArchive, NsisFileEntry};
 use crate::nsis_repack::{encode_placeholder, repack_nsis_lzma_with_replacements};
-use crate::zip_archive::{ZipEntryLocation, list_zip_entries, zip_entry_matches_reader};
 
 const MAX_PATH: usize = 260;
 const INST_DIR_GUESSED_LENGTH: usize =

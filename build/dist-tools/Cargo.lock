@@ -3,12 +3,6 @@
 version = 4
 
 [[package]]
-name = "adler2"
-version = "2.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
-
-[[package]]
 name = "aho-corasick"
 version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -367,7 +361,6 @@ dependencies = [
  "crc32fast",
  "flate2",
  "helpplugin",
- "homearchive",
  "jarpack",
  "javaglob",
  "nativesig",
@@ -377,9 +370,11 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tararchive",
  "testkit",
  "walkdir 3.1.1",
  "zip",
+ "ziparchive",
 ]
 
 [[package]]
@@ -467,8 +462,6 @@ version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
 dependencies = [
- "crc32fast",
- "miniz_oxide",
  "zlib-rs",
 ]
 
@@ -573,16 +566,10 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "appinfo",
- "codesign",
  "component",
- "crc32fast",
  "distpath",
- "flate2",
  "fscopy",
- "lzma-rust2",
- "rayon",
  "serde_json",
- "tar",
  "testkit",
  "walkdir 3.1.1",
 ]
@@ -786,7 +773,10 @@ dependencies = [
  "cli",
  "codesign",
  "homearchive",
+ "nsis",
+ "tararchive",
  "testkit",
+ "ziparchive",
 ]
 
 [[package]]
@@ -829,16 +819,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
 dependencies = [
  "libc",
-]
-
-[[package]]
-name = "miniz_oxide"
-version = "0.9.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
-dependencies = [
- "adler2",
- "simd-adler32",
 ]
 
 [[package]]
@@ -915,6 +895,25 @@ dependencies = [
  "serde_json",
  "tar",
  "testkit",
+]
+
+[[package]]
+name = "nsis"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "appinfo",
+ "codesign",
+ "component",
+ "crc32fast",
+ "flate2",
+ "homearchive",
+ "lzma-rust2",
+ "rayon",
+ "serde_json",
+ "testkit",
+ "walkdir 3.1.1",
+ "ziparchive",
 ]
 
 [[package]]
@@ -1311,12 +1310,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
-name = "simd-adler32"
-version = "0.3.10"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
-
-[[package]]
 name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1398,6 +1391,21 @@ dependencies = [
  "filetime",
  "libc",
  "xattr",
+]
+
+[[package]]
+name = "tararchive"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "component",
+ "flate2",
+ "homearchive",
+ "rayon",
+ "serde_json",
+ "tar",
+ "testkit",
+ "walkdir 3.1.1",
 ]
 
 [[package]]
@@ -1798,6 +1806,21 @@ dependencies = [
  "typed-path",
  "windows-sys 0.101.0",
  "zeroize",
+]
+
+[[package]]
+name = "ziparchive"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "appinfo",
+ "component",
+ "flate2",
+ "homearchive",
+ "rayon",
+ "serde_json",
+ "testkit",
+ "walkdir 3.1.1",
 ]
 
 [[package]]

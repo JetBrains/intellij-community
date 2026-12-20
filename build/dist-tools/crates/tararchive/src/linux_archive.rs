@@ -3,9 +3,9 @@
 //! The `.tar.gz` of a Linux installer: the export home below one root directory, with the modes and the links of its local
 //! layout.
 //!
-//! The archive holds the paths that [`stage_home`](crate::home::stage_home) copies, with the same plan. The entries come in
+//! The archive holds the paths that [`stage_home`](homearchive::home::stage_home) copies, with the same plan. The entries come in
 //! path order, and each entry has one time, the owner 0 and no owner name. A path or a link target that does not fit its
-//! ustar field gets a pax record, as `tar --format=posix` writes it. [`gzip`] compresses the tar stream on
+//! ustar field gets a pax record, as `tar --format=posix` writes it. [`crate::gzip`] compresses the tar stream on
 //! [`COMPRESSION_THREADS`] threads. So the same export gives the same bytes on each host.
 //!
 //! [`check_linux_archive`] reads an archive back and compares it with the plan, and it checks the paths that its
@@ -19,14 +19,12 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context as _, Result, bail};
 use component::layout::read_layout;
 use flate2::read::GzDecoder;
+use homearchive::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home};
+use homearchive::{join_slash, relative_slash};
 use tar::{Archive, Builder, EntryType, Header};
 use walkdir::WalkDir;
 
-use crate::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home};
-use crate::{join_slash, relative_slash};
-use gzip::ParallelGzWriter;
-
-mod gzip;
+use crate::gzip::ParallelGzWriter;
 
 /// The thread count of the compression. The Bazel rule books as many CPUs for the action.
 const COMPRESSION_THREADS: usize = 8;

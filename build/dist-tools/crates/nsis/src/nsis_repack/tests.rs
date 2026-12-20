@@ -7,6 +7,7 @@ use std::path::Path;
 use component::layout::LocalLayout;
 use crc32fast::Hasher as Crc32Hasher;
 use lzma_rust2::LzmaReader;
+use ziparchive::{ZipArchiveOptions, write_zip_archive};
 
 use super::{
     CRC_START_OFFSET, EW_WRITEREG, EW_WRITEUNINSTALLER, FH_FLAGS_NO_CRC, REG_BINARY, check_nsis3_archive_len, check_nsis3_datablock_offset,
@@ -19,7 +20,6 @@ use crate::nsis_reader::{
     NsisCompression, decompress_common_header, find_first_header, read_block_header, read_i32, read_u32,
 };
 use crate::test_support::runfile;
-use crate::zip_archive::{ZipArchiveOptions, write_zip_archive};
 
 const PINNED_MTIME: u64 = 1_700_000_000;
 
