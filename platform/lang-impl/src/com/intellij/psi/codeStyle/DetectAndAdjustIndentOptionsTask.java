@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.psi.codeStyle;
 
 import com.intellij.openapi.application.ApplicationManager;
@@ -21,17 +21,19 @@ import com.intellij.psi.codeStyle.autodetect.IndentOptionsAdjuster;
 import com.intellij.psi.codeStyle.autodetect.IndentOptionsDetectorImpl;
 import com.intellij.util.Time;
 import com.intellij.util.concurrency.SequentialTaskExecutor;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 
 
-final class DetectAndAdjustIndentOptionsTask {
+@ApiStatus.Internal
+public final class DetectAndAdjustIndentOptionsTask {
   private static final ExecutorService BOUNDED_EXECUTOR = SequentialTaskExecutor.createSequentialApplicationPoolExecutor(
     "DetectableIndentOptionsProvider Pool");
   private static final Logger LOG = Logger.getInstance(DetectAndAdjustIndentOptionsTask.class);
-  private static final int INDENT_COMPUTATION_TIMEOUT = 5 * Time.SECOND;
+  public static final int INDENT_COMPUTATION_TIMEOUT = 5 * Time.SECOND;
 
   private final Document myDocument;
   private final Project myProject;
