@@ -33,6 +33,8 @@ struct PluginRepositorySpec {
     plugins: Vec<PluginSpec>,
     #[serde(default)]
     bundles: Vec<BundleSpec>,
+    bundles_file: Option<PathBuf>,
+    bundle_assets_dir: Option<PathBuf>,
 }
 
 #[derive(Deserialize)]
@@ -210,22 +212,29 @@ pub(crate) fn plugin_repository_xml(spec_path: &Path, dir: &Path) -> Result<Plug
         )?);
     }
 
-    let bundles = bundles::from_inputs(
-        spec.bundles
-            .into_iter()
-            .map(|bundle| BundleInput {
-                id: bundle.id,
-                name: bundle.name,
-                vendor: bundle.vendor,
-                description: bundle.description,
-                included: bundle.included,
-                recommended: bundle.recommended,
-                icon_svg: bundle.icon_svg,
-                product_code: bundle.product_code,
-                replaces: bundle.replaces,
-            })
-            .collect(),
-    )?;
+    let bundles = match (spec.bundles_file, spec.bundle_assets_dir) {
+        (Some(file), Some(assets)) => {
+            ensure!(spec.bundles.is_empty(), "cannot set both bundles and bundlesFile");
+            bundles::read_bundles(&file, &assets)?
+        }
+        (None, None) => bundles::from_inputs(
+            spec.bundles
+                .into_iter()
+                .map(|bundle| BundleInput {
+                    id: bundle.id,
+                    name: bundle.name,
+                    vendor: bundle.vendor,
+                    description: bundle.description,
+                    included: bundle.included,
+                    recommended: bundle.recommended,
+                    icon_svg: bundle.icon_svg,
+                    product_code: bundle.product_code,
+                    replaces: bundle.replaces,
+                })
+                .collect(),
+        )?,
+        _ => bail!("bundlesFile and bundleAssetsDir must be set together"),
+    };
 
     fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
     for bundle in &bundles {

@@ -660,4 +660,101 @@ fn an_extra_plugin_zip_is_copied_and_listed_in_both_plugins_xml() {
         ),
         "a zip of the plugin index or a keymap plugin is at auto-uploading/tool-271.4694.0.zip already",
     );
+
+    // `--extra-plugin-dir` discovers `.zip` files in a directory and places them under `<prefix>/<name>.zip`.
+    let help_dir = temporary.path().join("help-dir");
+    fs::create_dir_all(&help_dir).unwrap();
+    fs::copy(&help, help_dir.join("ProductHelp.zip")).unwrap();
+    let out_from_dir = temporary.path().join("published-from-dir");
+    assert_eq!(
+        published_plugins(
+            &inputs,
+            &out_from_dir,
+            &[format!("--extra-plugin-dir=auto-uploading={}", help_dir.display())],
+        )
+        .unwrap(),
+        0
+    );
+    assert_eq!(
+        fs::read(out_from_dir.join("auto-uploading/ProductHelp.zip")).unwrap(),
+        fs::read(&help).unwrap()
+    );
+    assert!(read_text(out_from_dir.join("auto-uploading/plugins.xml")).contains("<download-url>ProductHelp.zip</download-url>"));
+
+    // Empty `--extra-plugin-dir` fails cleanly.
+    let empty_dir = temporary.path().join("empty-help-dir");
+    fs::create_dir_all(&empty_dir).unwrap();
+    require_error(
+        published_plugins(
+            &inputs,
+            &temporary.path().join("empty-dir-out"),
+            &[format!("--extra-plugin-dir=auto-uploading={}", empty_dir.display())],
+        ),
+        "contains no .zip files",
+    );
+}
+
+#[test]
+fn check_bundles_validates_manifest_properties_and_mapped_icons() {
+    let temporary = TempDir::new();
+    let manifest = temporary.path().join("bundles.json");
+    let properties = temporary.path().join("bundles.properties");
+    let root_icon = temporary.path().join("repo/goland/icon.svg");
+    let community_icon = temporary.path().join("external/community+/python/icon.svg");
+    write_file(&root_icon, "<svg>go</svg>");
+    write_file(&community_icon, "<svg>py</svg>");
+    write_file(
+        &manifest,
+        r#"{"bundles":[
+            {"id":"goland","iconSvg":"goland/icon.svg","included":["org.jetbrains.plugins.go"]},
+            {"id":"pycharm","iconSvg":"community/python/icon.svg","included":["Pythonid"]}
+        ]}"#,
+    );
+    write_file(
+        &properties,
+        "vendor=JetBrains\ngoland.name=GoLand\ngoland.description=Go\npycharm.name=PyCharm\npycharm.description=Python\n",
+    );
+
+    // Passes with explicit `--bundle-icon` mappings (including `@community` exec paths).
+    execute(
+        [
+            "--check-bundles".to_owned(),
+            format!("--bundles={}", manifest.display()),
+            format!("--bundle-icon=goland/icon.svg={}", root_icon.display()),
+            format!("--bundle-icon=community/python/icon.svg={}", community_icon.display()),
+        ]
+        .into_iter()
+        .map(OsString::from),
+    )
+    .unwrap();
+
+    // Fails cleanly when an icon is missing from the mappings and no `--bundle-assets` is provided.
+    require_error(
+        execute(
+            [
+                "--check-bundles".to_owned(),
+                format!("--bundles={}", manifest.display()),
+                format!("--bundle-icon=goland/icon.svg={}", root_icon.display()),
+            ]
+            .into_iter()
+            .map(OsString::from),
+        ),
+        "missing bundle icon \"community/python/icon.svg\"",
+    );
+
+    // Fails cleanly when a required property is missing.
+    write_file(&properties, "vendor=JetBrains\ngoland.name=GoLand\n");
+    require_error(
+        execute(
+            [
+                "--check-bundles".to_owned(),
+                format!("--bundles={}", manifest.display()),
+                format!("--bundle-icon=goland/icon.svg={}", root_icon.display()),
+                format!("--bundle-icon=community/python/icon.svg={}", community_icon.display()),
+            ]
+            .into_iter()
+            .map(OsString::from),
+        ),
+        "missing bundle property \"goland.description\"",
+    );
 }

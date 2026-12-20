@@ -9,11 +9,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use helpplugin::{HelpPlugin, write_help_plugin};
+use helpplugin::{HelpPlugin, write_help_plugin, write_help_plugin_to_dir};
 
 const USAGE: &str = "usage: help-plugin --application-info=<file> --build-number=<file> --main-jar=<file> [--lib-jar=<file>]...
     --topics=<dir> [--images=<dir>] --search=<dir> [--zh-cn-topics=<dir> --zh-cn-search=<dir>]
-    [--expected-directory=<name>] --out=<file>";
+    [--expected-directory=<name>] (--out=<file> | --out-dir=<dir>)";
 
 fn main() -> ExitCode {
     cli::main(run)
@@ -39,22 +39,44 @@ fn execute(args: impl IntoIterator<Item = OsString>) -> Result<()> {
     let zh_cn_topics = value(&mut options, "--zh-cn-topics")?.map(PathBuf::from);
     let zh_cn_search = value(&mut options, "--zh-cn-search")?.map(PathBuf::from);
     let expected_directory = value(&mut options, "--expected-directory")?;
-    let out = required(&mut options, "--out")?;
+    let out = value(&mut options, "--out")?.map(PathBuf::from);
+    let out_dir = value(&mut options, "--out-dir")?.map(PathBuf::from);
     finish(options)?;
     let build_number = read_build_number(&build_number_file)?;
-    write_help_plugin(&HelpPlugin {
-        application_info: &application_info,
-        build_number: &build_number,
-        expected_directory: expected_directory.as_deref(),
-        main_jar: &main_jar,
-        lib_jars: &lib_jars,
-        topics: &topics,
-        images: images.as_deref(),
-        search: &search,
-        zh_cn_topics: zh_cn_topics.as_deref(),
-        zh_cn_search: zh_cn_search.as_deref(),
-        out: &out,
-    })
+    match (out, out_dir) {
+        (Some(out), None) => write_help_plugin(&HelpPlugin {
+            application_info: &application_info,
+            build_number: &build_number,
+            expected_directory: expected_directory.as_deref(),
+            main_jar: &main_jar,
+            lib_jars: &lib_jars,
+            topics: &topics,
+            images: images.as_deref(),
+            search: &search,
+            zh_cn_topics: zh_cn_topics.as_deref(),
+            zh_cn_search: zh_cn_search.as_deref(),
+            out: &out,
+        }),
+        (None, Some(out_dir)) => write_help_plugin_to_dir(
+            &HelpPlugin {
+                application_info: &application_info,
+                build_number: &build_number,
+                expected_directory: expected_directory.as_deref(),
+                main_jar: &main_jar,
+                lib_jars: &lib_jars,
+                topics: &topics,
+                images: images.as_deref(),
+                search: &search,
+                zh_cn_topics: zh_cn_topics.as_deref(),
+                zh_cn_search: zh_cn_search.as_deref(),
+                out: &out_dir,
+            },
+            &out_dir,
+        )
+        .map(|_| ()),
+        (Some(_), Some(_)) => bail!("--out and --out-dir are mutually exclusive\n{USAGE}"),
+        (None, None) => bail!("--out or --out-dir is required\n{USAGE}"),
+    }
 }
 
 fn value(options: &mut cli::Options, name: &str) -> Result<Option<String>> {

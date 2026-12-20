@@ -238,3 +238,151 @@ fn sign_uninstaller_round_trips_with_options_file_and_inline_flags() {
     assert_eq!(std::fs::read(&target_inline).unwrap(), b"SIGNED:RAW-2");
     assert_eq!(std::fs::read(&copy_inline).unwrap(), b"SIGNED:RAW-2");
 }
+
+#[test]
+fn zip_and_check_zip_resolve_mac_root_directory_from_launch_model() {
+    let temporary = TempDir::new();
+    let (export, layout, _build_number) = write_export(temporary.path());
+    let app_info = temporary.path().join("ApplicationInfo.xml");
+    write_file(
+        &app_info,
+        r#"<component xmlns="http://jetbrains.org/intellij/schema/application-info">
+  <version major="2027" minor="1" eap="false"/>
+  <company name="JetBrains s.r.o."/>
+  <build number="IC-__BUILD__" date="__BUILD_DATE__"/>
+  <names product="IDEA" fullname="IntelliJ IDEA" script="idea"/>
+</component>"#,
+    );
+
+    let custom_model = temporary.path().join("custom-launch.json");
+    write_file(
+        &custom_model,
+        r#"{"productCode":"IC","baseFileName":"idea","macBundle":{"rootDirectoryName":"IntelliJ IDEA OSS.app"}}"#,
+    );
+    let custom_zip = temporary.path().join("custom.mac.zip");
+    run_tool(
+        run,
+        &[
+            "zip".to_owned(),
+            format!("--export={}", export.display()),
+            format!("--layout={}", layout.display()),
+            format!("--launch-model={}", custom_model.display()),
+            format!("--mac-application-info={}", app_info.display()),
+            "--mtime=1700000000".to_owned(),
+            format!("--out={}", custom_zip.display()),
+        ],
+    )
+    .assert_success();
+    run_tool(
+        run,
+        &[
+            "check-zip".to_owned(),
+            format!("--archive={}", custom_zip.display()),
+            format!("--export={}", export.display()),
+            format!("--layout={}", layout.display()),
+            "--root-directory=IntelliJ IDEA OSS.app/Contents".to_owned(),
+            "--mtime=1700000000".to_owned(),
+        ],
+    )
+    .assert_success();
+    run_tool(
+        run,
+        &[
+            "check-zip".to_owned(),
+            format!("--archive={}", custom_zip.display()),
+            format!("--export={}", export.display()),
+            format!("--layout={}", layout.display()),
+            format!("--launch-model={}", custom_model.display()),
+            format!("--mac-application-info={}", app_info.display()),
+            "--mtime=1700000000".to_owned(),
+        ],
+    )
+    .assert_success();
+
+    // When `macBundle.rootDirectoryName` is absent, falls back to `--mac-application-info`.
+    let default_model = temporary.path().join("default-launch.json");
+    write_file(&default_model, r#"{"productCode":"IC","baseFileName":"idea","macBundle":{}}"#);
+    let default_zip = temporary.path().join("default.mac.zip");
+    run_tool(
+        run,
+        &[
+            "zip".to_owned(),
+            format!("--export={}", export.display()),
+            format!("--layout={}", layout.display()),
+            format!("--launch-model={}", default_model.display()),
+            format!("--mac-application-info={}", app_info.display()),
+            "--mtime=1700000000".to_owned(),
+            format!("--out={}", default_zip.display()),
+        ],
+    )
+    .assert_success();
+    run_tool(
+        run,
+        &[
+            "check-zip".to_owned(),
+            format!("--archive={}", default_zip.display()),
+            format!("--export={}", export.display()),
+            format!("--layout={}", layout.display()),
+            "--root-directory=IntelliJ IDEA.app/Contents".to_owned(),
+            "--mtime=1700000000".to_owned(),
+        ],
+    )
+    .assert_success();
+
+    // Without `--mac-application-info`, a launch model without `rootDirectoryName` fails cleanly.
+    run_tool(
+        run,
+        &[
+            "zip".to_owned(),
+            format!("--export={}", export.display()),
+            format!("--layout={}", layout.display()),
+            format!("--launch-model={}", default_model.display()),
+            "--mtime=1700000000".to_owned(),
+            format!("--out={}", temporary.path().join("missing-app-info.zip").display()),
+        ],
+    )
+    .assert_error("--mac-application-info is required");
+
+    // `--root-directory` cannot be combined with `--launch-model`.
+    run_tool(
+        run,
+        &[
+            "zip".to_owned(),
+            format!("--export={}", export.display()),
+            format!("--layout={}", layout.display()),
+            "--root-directory=Custom.app/Contents".to_owned(),
+            format!("--launch-model={}", custom_model.display()),
+            "--mtime=1700000000".to_owned(),
+            format!("--out={}", temporary.path().join("conflict.zip").display()),
+        ],
+    )
+    .assert_error("--root-directory cannot be combined");
+}
+
+#[test]
+fn nsis_requires_base_file_name_and_product_code_from_cli_or_launch_model() {
+    let temporary = TempDir::new();
+    let (export, layout, build_number) = write_export(temporary.path());
+    let app_info = temporary.path().join("ApplicationInfo.xml");
+    write_file(&app_info, "");
+    let empty_model = temporary.path().join("empty-launch.json");
+    write_file(&empty_model, r"{}");
+
+    run_tool(
+        run,
+        &[
+            "nsis".to_owned(),
+            format!("--export={}", export.display()),
+            format!("--layout={}", layout.display()),
+            format!("--nsis-dir={}", temporary.path().display()),
+            format!("--nsis-conf-dir={}", temporary.path().display()),
+            format!("--application-info={}", app_info.display()),
+            format!("--build-number={}", build_number.display()),
+            "--mtime=1700000000".to_owned(),
+            "--arch=x64".to_owned(),
+            format!("--launch-model={}", empty_model.display()),
+            format!("--out={}", temporary.path().join("out.exe").display()),
+        ],
+    )
+    .assert_error("--base-file-name is required");
+}

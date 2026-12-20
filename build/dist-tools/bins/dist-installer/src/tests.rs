@@ -1408,3 +1408,66 @@ fn filter_builtin_modules_filters_aliases_and_clears_file_extensions() {
     assert_eq!(code, 1);
     assert!(report["error"].as_str().unwrap().contains("was not found"));
 }
+
+#[test]
+fn plugin_repository_xml_reads_bundles_file_and_assets_dir() {
+    let temporary = TempDir::new();
+    let repo_dir = temporary.path().join("repo");
+    fs::create_dir_all(&repo_dir).unwrap();
+    let assets_dir = temporary.path().join("assets");
+    write_file(assets_dir.join("icons/go.svg"), "<svg/>");
+    let bundles_file = temporary.path().join("bundles.json");
+    write_file(
+        &bundles_file,
+        r#"{"bundles":[{"id":"goland","productCode":"GO","iconSvg":"icons/go.svg","included":["org.jetbrains.plugins.go"]}]}"#,
+    );
+    write_file(
+        temporary.path().join("bundles.properties"),
+        "vendor=JetBrains\ngoland.name=GoLand\ngoland.description=Go bundle\n",
+    );
+
+    let spec = temporary.path().join("spec.json");
+    write_file(
+        &spec,
+        serde_json::json!({
+            "buildNumber": "271.100",
+            "plugins": [],
+            "bundlesFile": bundles_file,
+            "bundleAssetsDir": assets_dir,
+        })
+        .to_string(),
+    );
+
+    let (code, report, stderr) = run_json(&[
+        "plugin-repository-xml".to_owned(),
+        format!("--spec={}", spec.display()),
+        format!("--dir={}", repo_dir.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 0, "stderr={stderr}, report={report}");
+    assert_eq!(report["bundleCount"], serde_json::json!(1));
+    assert!(fs::read_to_string(repo_dir.join("plugins.xml")).unwrap().contains("id=\"goland\""));
+    let descriptor: Value = serde_json::from_str(&fs::read_to_string(repo_dir.join("bundles/goland.json")).unwrap()).unwrap();
+    assert_eq!(descriptor["name"], "GoLand");
+    assert_eq!(descriptor["productCode"], "GO");
+    assert!(descriptor["icon"].as_str().unwrap().starts_with("data:image/svg+xml;base64,"));
+
+    let unpaired_spec = temporary.path().join("unpaired.json");
+    write_file(
+        &unpaired_spec,
+        serde_json::json!({"buildNumber": "271.100", "bundlesFile": bundles_file}).to_string(),
+    );
+    let (code, report, _) = run_json(&[
+        "plugin-repository-xml".to_owned(),
+        format!("--spec={}", unpaired_spec.display()),
+        format!("--dir={}", repo_dir.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 1);
+    assert!(
+        report["error"]
+            .as_str()
+            .unwrap()
+            .contains("bundlesFile and bundleAssetsDir must be set together")
+    );
+}

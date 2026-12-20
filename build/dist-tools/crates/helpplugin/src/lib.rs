@@ -165,16 +165,44 @@ pub fn write_help_plugin(request: &HelpPlugin<'_>) -> Result<()> {
     .map(|_| ())
 }
 
+/// Computes the top-level directory and zip base name `<ProductWithoutSpaces>Help` for `product_name`.
+pub fn directory_name_for_product(product_name: &str) -> Result<String> {
+    if product_name.trim().is_empty() {
+        bail!("product name must not be empty");
+    }
+    Ok(format!("{}Help", product_name.replace(' ', "")))
+}
+
+/// Writes the offline help plugin zip `<ProductWithoutSpaces>Help.zip` into `out_dir` with deterministic bytes.
+pub fn write_help_plugin_to_dir(request: &HelpPlugin<'_>, out_dir: &Path) -> Result<PathBuf> {
+    let product_name = read_product_name(request.application_info)?;
+    let directory_name = directory_name_for_product(&product_name)?;
+    fs::create_dir_all(out_dir).with_context(|| format!("cannot create {}", out_dir.display()))?;
+    let out = out_dir.join(format!("{directory_name}.zip"));
+    write_help_plugin_for_product(&HelpPluginForProduct {
+        product_name: &product_name,
+        build_number: request.build_number,
+        plugin_version: None,
+        expected_directory: request.expected_directory,
+        main_jar: request.main_jar,
+        lib_jars: request.lib_jars,
+        topics: request.topics,
+        images: request.images,
+        search: request.search,
+        zh_cn_topics: request.zh_cn_topics,
+        zh_cn_search: request.zh_cn_search,
+        out: &out,
+    })?;
+    Ok(out)
+}
+
 /// Writes the offline help plugin zip `<ProductWithoutSpaces>Help.zip` and returns its directory name and `plugin.xml`.
 pub fn write_help_plugin_for_product(request: &HelpPluginForProduct<'_>) -> Result<HelpPluginOutput> {
     if request.zh_cn_topics.is_some() != request.zh_cn_search.is_some() {
         bail!("--zh-cn-topics and --zh-cn-search must be passed together");
     }
     let product_name = request.product_name;
-    if product_name.trim().is_empty() {
-        bail!("product name must not be empty");
-    }
-    let directory_name = format!("{}Help", product_name.replace(' ', ""));
+    let directory_name = directory_name_for_product(product_name)?;
     if let Some(expected) = request.expected_directory
         && expected != directory_name
     {

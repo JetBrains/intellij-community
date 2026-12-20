@@ -22,9 +22,10 @@ use pluginrepo::published_plugins::{self, PluginAddition, PublishedPlugins};
 const USAGE: &str = "usage: plugin-repository --index=<file> --root=<dir> --build-number=<file>
     --compatible-build-range=EXACT|NEWER_WITH_SAME_BASELINE --product-code=<code> --autoupload=<file> --keymaps=<dir>
     --out=<dir> --manifest=<file>
-    [--bundles=<file> --bundle-assets=<dir>] [--native-overlays=<file>]
+    [--bundles=<file> [--bundle-assets=<dir>] [--bundle-icon=<repo-path>=<file>]...] [--native-overlays=<file>]
     [--add=<module>[@<platform>][:<subdir>]=<dir>]... [--add-executables=<dir>=<file>]...
-    [--extra-plugin=<path>=<zip>]...";
+    [--extra-plugin=<path>=<zip>]... [--extra-plugin-dir=<prefix>=<dir>]...
+   or: plugin-repository --check-bundles --bundles=<file> [--bundle-assets=<dir>] [--bundle-icon=<repo-path>=<file>]...";
 
 fn main() -> ExitCode {
     cli::main(run)
@@ -40,6 +41,14 @@ fn execute(args: impl IntoIterator<Item = OsString>) -> Result<()> {
         println!("{USAGE}");
         return Ok(());
     }
+    if options.flag("--check-bundles")? {
+        let bundle_manifest = required(&mut options, "--bundles")?;
+        let bundle_assets = options.take("--bundle-assets")?.map(PathBuf::from);
+        let bundle_icons = bundle_icon_options(&mut options)?;
+        finish(options)?;
+        bundles::read_bundles_with_icons(&bundle_manifest, bundle_assets.as_deref(), &bundle_icons)?;
+        return Ok(());
+    }
     let index = required(&mut options, "--index")?;
     let root = required(&mut options, "--root")?;
     let build_number_file = required(&mut options, "--build-number")?;
@@ -52,11 +61,13 @@ fn execute(args: impl IntoIterator<Item = OsString>) -> Result<()> {
     let keymaps = required(&mut options, "--keymaps")?;
     let out = required(&mut options, "--out")?;
     let manifest = required(&mut options, "--manifest")?;
-    let bundle_manifest = options.take("--bundles")?;
-    let bundle_assets = options.take("--bundle-assets")?;
+    let bundle_manifest = options.take("--bundles")?.map(PathBuf::from);
+    let bundle_assets = options.take("--bundle-assets")?.map(PathBuf::from);
+    let bundle_icons = bundle_icon_options(&mut options)?;
     let native_overlays = options.take("--native-overlays")?;
     let additions = addition_options(&mut options)?;
-    let extras = zip_options(&mut options, "--extra-plugin")?;
+    let mut extras = zip_options(&mut options, "--extra-plugin")?;
+    collect_extra_plugin_dirs(&mut options, &mut extras)?;
     finish(options)?;
     check_out_directory(&out)?;
     let build_number = read_build_number(&build_number_file)?;
@@ -67,9 +78,14 @@ fn execute(args: impl IntoIterator<Item = OsString>) -> Result<()> {
     let autoupload =
         fs::read_to_string(&autoupload).with_context(|| format!("cannot read the auto-upload list {}", autoupload.display()))?;
     let bundles = match (bundle_manifest, bundle_assets) {
-        (Some(file), Some(assets)) => bundles::read_bundles(Path::new(&file), Path::new(&assets))?,
-        (None, None) => Vec::new(),
-        _ => bail!("--bundles and --bundle-assets must be set together"),
+        (Some(file), assets) => {
+            if assets.is_none() && bundle_icons.is_empty() {
+                bail!("--bundles requires --bundle-assets or --bundle-icon");
+            }
+            bundles::read_bundles_with_icons(&file, assets.as_deref(), &bundle_icons)?
+        }
+        (None, None) if bundle_icons.is_empty() => Vec::new(),
+        (None, _) => bail!("--bundle-assets and --bundle-icon require --bundles"),
     };
     published_plugins::write_published_plugins(&PublishedPlugins {
         index: &index,
@@ -159,6 +175,19 @@ fn addition_options(options: &mut cli::Options) -> Result<Vec<PluginAddition>> {
     Ok(additions)
 }
 
+fn bundle_icon_options(options: &mut cli::Options) -> Result<BTreeMap<String, PathBuf>> {
+    let mut result = BTreeMap::new();
+    for value in options.take_all("--bundle-icon")? {
+        let Some((repo_path, file)) = value.split_once('=').filter(|(key, file)| !key.is_empty() && !file.is_empty()) else {
+            bail!("--bundle-icon={value} is not <repo-path>=<file>\n{USAGE}");
+        };
+        if result.insert(repo_path.to_owned(), PathBuf::from(file)).is_some() {
+            bail!("--bundle-icon names the icon {repo_path} twice\n{USAGE}");
+        }
+    }
+    Ok(result)
+}
+
 fn zip_options(options: &mut cli::Options, name: &str) -> Result<BTreeMap<String, PathBuf>> {
     let mut result = BTreeMap::new();
     for value in options.take_all(name)? {
@@ -170,4 +199,37 @@ fn zip_options(options: &mut cli::Options, name: &str) -> Result<BTreeMap<String
         }
     }
     Ok(result)
+}
+
+fn collect_extra_plugin_dirs(options: &mut cli::Options, extras: &mut BTreeMap<String, PathBuf>) -> Result<()> {
+    for value in options.take_all("--extra-plugin-dir")? {
+        let Some((prefix, dir)) = value.split_once('=').filter(|(_, dir)| !dir.is_empty()) else {
+            bail!("--extra-plugin-dir={value} is not <prefix>=<dir>\n{USAGE}");
+        };
+        let prefix = prefix.trim_end_matches('/');
+        let dir_path = Path::new(dir);
+        let entries = fs::read_dir(dir_path).with_context(|| format!("cannot read extra plugin directory {}", dir_path.display()))?;
+        let mut zips: Vec<(String, PathBuf)> = Vec::new();
+        for entry in entries {
+            let entry = entry.with_context(|| format!("cannot read an entry of {}", dir_path.display()))?;
+            let path = entry.path();
+            if path.is_file()
+                && let Some(name) = entry.file_name().to_str()
+                && name.ends_with(".zip")
+            {
+                zips.push((name.to_owned(), path));
+            }
+        }
+        zips.sort_by(|first, second| first.0.cmp(&second.0));
+        if zips.is_empty() {
+            bail!("--extra-plugin-dir directory {} contains no .zip files", dir_path.display());
+        }
+        for (name, path) in zips {
+            let rel_path = if prefix.is_empty() { name } else { format!("{prefix}/{name}") };
+            if extras.insert(rel_path.clone(), path).is_some() {
+                bail!("--extra-plugin-dir names the zip {rel_path} twice\n{USAGE}");
+            }
+        }
+    }
+    Ok(())
 }

@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Context as _, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 
 use super::escape;
@@ -128,15 +128,29 @@ fn read_icon_file(file: &Path) -> Result<String> {
 
 /// Reads the bundle definitions, display text and icons before the repository writes artifacts.
 pub fn read_bundles(file: &Path, assets: &Path) -> Result<Vec<Bundle>> {
+    read_bundles_with_icons(file, Some(assets), &BTreeMap::new())
+}
+
+/// Reads the bundle definitions, display text and icons before the repository writes artifacts.
+/// Each `iconSvg` is resolved from `icon_map` first, then relative to `assets` when provided.
+pub fn read_bundles_with_icons(file: &Path, assets: Option<&Path>, icon_map: &BTreeMap<String, PathBuf>) -> Result<Vec<Bundle>> {
+    for repo_path in icon_map.keys() {
+        distpath::validate_relative_path(repo_path).with_context(|| format!("invalid bundle icon path {repo_path:?}"))?;
+    }
     let bytes = fs::read(file).with_context(|| format!("cannot read {}", file.display()))?;
     let manifest = serde_json::from_slice(&bytes).with_context(|| format!("cannot parse {}", file.display()))?;
     let properties_file = file.with_extension("properties");
     let text = fs::read_to_string(&properties_file).with_context(|| format!("cannot read {}", properties_file.display()))?;
     let properties = parse_properties(&text).into_iter().collect();
-    prepare_bundles(manifest, &properties, assets).with_context(|| format!("cannot read plugin bundles from {}", file.display()))
+    prepare_bundles(manifest, &properties, assets, icon_map).with_context(|| format!("cannot read plugin bundles from {}", file.display()))
 }
 
-fn prepare_bundles(manifest: Manifest, properties: &BTreeMap<String, String>, assets: &Path) -> Result<Vec<Bundle>> {
+fn prepare_bundles(
+    manifest: Manifest,
+    properties: &BTreeMap<String, String>,
+    assets: Option<&Path>,
+    icon_map: &BTreeMap<String, PathBuf>,
+) -> Result<Vec<Bundle>> {
     let required = |key: &str| {
         properties
             .get(key)
@@ -162,7 +176,7 @@ fn prepare_bundles(manifest: Manifest, properties: &BTreeMap<String, String>, as
             description: required(&format!("{id}.description"))?.clone(),
             included,
             recommended,
-            icon: icon_svg.as_deref().map(|path| read_icon(assets, path)).transpose()?,
+            icon: icon_svg.as_deref().map(|path| read_icon(assets, icon_map, path)).transpose()?,
             product_code,
             replaces: properties.get(&format!("{id}.replaces")).cloned(),
             id,
@@ -172,8 +186,14 @@ fn prepare_bundles(manifest: Manifest, properties: &BTreeMap<String, String>, as
     Ok(bundles)
 }
 
-fn read_icon(assets: &Path, path: &str) -> Result<String> {
+fn read_icon(assets: Option<&Path>, icon_map: &BTreeMap<String, PathBuf>, path: &str) -> Result<String> {
     distpath::validate_relative_path(path)?;
+    if let Some(mapped) = icon_map.get(path) {
+        return read_icon_file(mapped);
+    }
+    let Some(assets) = assets else {
+        bail!("missing bundle icon {path:?}");
+    };
     read_icon_file(&join_slash(assets, path))
 }
 

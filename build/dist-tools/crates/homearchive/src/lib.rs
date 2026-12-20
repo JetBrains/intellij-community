@@ -4,6 +4,7 @@
 
 pub mod home;
 pub mod installer;
+pub mod launch_model;
 pub mod linux_archive;
 pub mod nsis;
 pub mod nsis_reader;

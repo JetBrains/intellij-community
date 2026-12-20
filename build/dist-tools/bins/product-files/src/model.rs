@@ -60,6 +60,33 @@ pub(crate) struct LaunchModel {
     /// The product code of the embedded frontend when it prepares the custom plugin repository, see
     /// `custom_plugin_repository`. The vmoptions file of the frontend names the repository of this code.
     pub frontend_plugin_repository_product_code: Option<String>,
+    /// Optional Windows NSIS installer facts from `WindowsDistributionCustomizer` (consumed by `linux-archive nsis`).
+    #[serde(default)]
+    #[expect(dead_code, reason = "deserialized for strict schema compatibility; consumed by linux-archive")]
+    pub windows_installer: Option<WindowsInstaller>,
+}
+
+/// `ProductWindowsInstaller`: scalar Windows NSIS installer facts from `WindowsDistributionCustomizer`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[expect(dead_code, reason = "deserialized for strict schema compatibility; consumed by linux-archive")]
+pub(crate) struct WindowsInstaller {
+    #[serde(default)]
+    pub file_associations: Vec<String>,
+    #[serde(default = "default_true")]
+    pub associate_ipr: bool,
+    #[serde(default)]
+    pub uninstall_feedback_url: Option<String>,
+    #[serde(default)]
+    pub full_name: Option<String>,
+    #[serde(default)]
+    pub alternative_full_name: Option<String>,
+    #[serde(default)]
+    pub install_dir_name: Option<String>,
+    #[serde(default = "default_true")]
+    pub publish_uninstaller: bool,
+    #[serde(default)]
+    pub use_big_nsis: bool,
 }
 
 fn default_inspect_command_name() -> String {
@@ -116,6 +143,10 @@ pub(crate) struct MacBundle {
     /// The XML text after the other document types, as the customizer states it.
     #[serde(default)]
     pub additional_doc_types: String,
+    /// Optional macOS `.app` root directory name overriding `ApplicationInfo.xml` (consumed by `linux-archive zip`).
+    #[serde(default)]
+    #[expect(dead_code, reason = "deserialized for strict schema compatibility; consumed by linux-archive")]
+    pub root_directory_name: Option<String>,
 }
 
 /// One file association of the macOS app. An association without an icon file shows the icon of the app.

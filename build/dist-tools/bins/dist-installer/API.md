@@ -23,7 +23,7 @@ This tool runs installer validation checks and self-contained distribution primi
 - `forbiddenSubPaths` lists class-path substrings to refuse. `forbiddenSubPathExceptions` lists path prefixes that
   exempt class files.
 - `plugin-repository-xml` reads a JSON specification (`--spec=<file>`) with `buildNumber`, `plugins`, and optional
-  `bundles`, and writes `plugins.xml` and `bundles/<id>.json` into `--dir=<dir>`.
+  `bundles` or `bundlesFile` + `bundleAssetsDir`, and writes `plugins.xml` and `bundles/<id>.json` into `--dir=<dir>`.
 - `blockmap` writes `<zip>.blockmap.zip` and `<zip>.hash.json` beside each `--file=<zip>`.
 - `help-plugin` writes the offline help plugin archive `--out=<file>` from `--product-name` or `--application-info`,
   `--build-number` or `--build-number-file`, `--main-jar` (jar or classes directory), optional `--lib-jar`, and help
