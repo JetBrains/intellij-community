@@ -85,7 +85,11 @@ public class GroovyHighlighting60Test implements HighlightingTest {
                        }
                        
                        class trait {
-                           trait(var i) {}
+                           trait(var i) {
+                               if (i instanceof String trait) {
+                                   println trait
+                               }
+                           }
                        }
                        class <error descr="'val' is a restricted type name and cannot be used as the identifier of a type declaration">val</error> {
                            val() {}
@@ -96,6 +100,7 @@ public class GroovyHighlighting60Test implements HighlightingTest {
                        class yield {
                            yield() {}
                        }
+                       record in(int x, int y) {}
                        """);
   }
 
