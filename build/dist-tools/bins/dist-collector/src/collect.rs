@@ -32,8 +32,13 @@ struct Record {
     archive_path: Option<String>,
 }
 
+pub(crate) fn read_json<T: serde::de::DeserializeOwned>(file: &Path) -> anyhow::Result<T> {
+    let bytes = std::fs::read(file).with_context(|| file.display().to_string())?;
+    serde_json::from_slice(&bytes).with_context(|| file.display().to_string())
+}
+
 fn read_records(file: &str) -> anyhow::Result<Vec<Record>> {
-    planfile::json::read(Path::new(file))
+    read_json(Path::new(file))
 }
 
 /// The executable list of an extracted repository: the paths in the archive with an executable mode bit, and the links
@@ -119,7 +124,7 @@ pub(crate) fn explicit_files(file: &str, os: &str) -> anyhow::Result<Vec<Sourced
             (Some(list), Some(archive_path)) if !list.trim().is_empty() && !archive_path.trim().is_empty() => {
                 let archive = match lists.entry(list.clone()) {
                     Entry::Occupied(entry) => entry.into_mut(),
-                    Entry::Vacant(entry) => entry.insert(planfile::json::read::<ExecutableList>(Path::new(list))?),
+                    Entry::Vacant(entry) => entry.insert(read_json::<ExecutableList>(Path::new(list))?),
                 };
                 if os != "windows" {
                     link_target = archive.links.as_ref().and_then(|links| links.get(archive_path)).cloned();

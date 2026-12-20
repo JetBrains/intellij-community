@@ -91,17 +91,6 @@ fn packed_component_refuses_a_layout_that_is_no_input() {
     run_collector(&plugin_component_args()).assert_error("overlaps payload");
 }
 
-#[cfg(unix)]
-#[test]
-fn prepared_component_refuses_a_layout() {
-    let _directory = WorkingDirectory::enter();
-    let fixture = Prepared::new();
-    let mut spec = fixture.spec;
-    spec["layout"] = json!("metadata/layout.json");
-    write_json("component-spec.json", &spec);
-    run_collector(&plugin_component_args()).assert_error("names no layout");
-}
-
 /// The layout fixture with the members of each jar, as the bridge of an `ij_plugin` target states them.
 fn member_spec() -> Value {
     let mut spec = layout_spec();

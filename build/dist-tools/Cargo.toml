@@ -165,10 +165,8 @@ nativeoverlay = { path = "crates/nativeoverlay" }
 nativesig = { path = "crates/nativesig" }
 nativesign = { path = "crates/nativesign" }
 nsis = { path = "crates/nsis" }
-planfile = { path = "crates/planfile" }
 platform = { path = "crates/platform" }
 pluginlayout = { path = "crates/pluginlayout" }
-pluginpack = { path = "crates/pluginpack" }
 pluginrepo = { path = "crates/pluginrepo" }
 prompt = { path = "crates/prompt" }
 tararchive = { path = "crates/tararchive" }

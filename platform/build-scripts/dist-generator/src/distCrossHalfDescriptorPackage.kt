@@ -349,20 +349,27 @@ private fun renderCrossHalfPackage(
     append("# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.\n")
   }
   append("\n")
-  val loads = ArrayList<Pair<String, String>>()
+  val loads = ArrayList<Pair<String, List<String>>>()
   if (descriptorTargets.isNotEmpty()) {
-    loads.add(planLabel(DIST_PLUGIN_DESCRIPTOR_RULE) to "dist_plugin_descriptor")
+    loads.add(planLabel(DIST_PLUGIN_DESCRIPTOR_RULE) to listOf("dist_plugin_descriptor"))
   }
-  if (pluginTarget != null) {
-    loads.add(planLabel(DEV_PLUGIN_RULE) to "dev_plugin")
+  val devPluginSymbols = buildList {
+    if (pluginTarget != null || (complexPluginCalls != null && "dev_plugin(" in complexPluginCalls)) {
+      add("dev_plugin")
+    }
+    if (complexPluginCalls != null && "dev_plugin_platforms(" in complexPluginCalls) {
+      add("dev_plugin_platforms")
+    }
   }
-  if (complexPluginCalls != null) {
-    loads.add(planLabel(DEV_PLUGIN_REMAINDER_RULE) to "dist_complex_plugin")
+  if (devPluginSymbols.isNotEmpty()) {
+    loads.add(planLabel(DEV_PLUGIN_RULE) to devPluginSymbols)
   }
   // The load lines in the order buildifier sorts them: a file of an explicit repository before a file of this one.
   val loadOrder = BazelLabelComparator(forLoadStatements = true)
-  for ((file, symbol) in loads.sortedWith { a, b -> loadOrder.compare(a.first, b.first) }) {
-    append("load(\"").append(file).append("\", \"").append(symbol).append("\")\n")
+  for ((file, symbols) in loads.sortedWith { a, b -> loadOrder.compare(a.first, b.first) }) {
+    append("load(\"").append(file).append("\", ")
+    append(symbols.joinToString(separator = ", ") { "\"$it\"" })
+    append(")\n")
   }
   for (target in descriptorTargets) {
     append("\n")

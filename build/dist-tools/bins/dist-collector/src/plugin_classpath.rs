@@ -1,6 +1,6 @@
 //! The plugin classpath record of a plugin component.
 //!
-//! [`planfile::classpath::record`] writes a record. This module gives the record of a component. The composer joins the
+//! [`component::plugin_classpath::record`] writes a record. This module gives the record of a component. The composer joins the
 //! records into `plugins/plugin-classpath.txt`.
 
 use anyhow::Result;
@@ -10,7 +10,7 @@ use crate::inventory::{Classpath, SourcedFile};
 /// The record of a component's classpath files. A file's name in the record is relative to the plugin directory.
 pub(crate) fn component_record(plugin_directory: &str, descriptor: &[u8], files: &[SourcedFile]) -> Result<Vec<u8>> {
     let names: Vec<&str> = class_path_names(plugin_directory, files).collect();
-    planfile::classpath::record(directory_name(plugin_directory), descriptor, &names)
+    component::plugin_classpath::record(directory_name(plugin_directory), descriptor, &names)
 }
 
 /// The last name of the plugin directory, a relative path in slash form.

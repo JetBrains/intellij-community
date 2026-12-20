@@ -1,7 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
-load("//platform/build-scripts/bazel-rules:dev_plugin_remainder.bzl", "dist_complex_plugin")
+load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin_platforms")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 load("//platform/build-scripts/bazel-rules:native_files.bzl", "native_files_select")
 
@@ -21,16 +21,14 @@ dist_plugin(
     ],
 )
 
-dist_complex_plugin(
-    artifact_inputs = {
-        "//plugins/jna/plugin:plugin.jar": "intellij.jna.plugin",
-    },
+dev_plugin_platforms(
+    name = "intellij.jna.plugin",
+    content_module_jars = ["//libraries/jna:jna_content_module_jar"],
     descriptor = "//plugins/jna/plugin:intellij.jna.plugin_{platform}_dev_descriptor",
-    independent_artifacts = ["//libraries/jna:jna_content_module_jar"],
-    independent_destinations = {
-        "native-tree:intellij.libraries.jna": "lib/jna",
-    },
+    jars = {"lib/jna-plugin.jar": ["intellij.jna.plugin"]},
     main_module = "intellij.jna.plugin",
+    modules = {"//plugins/jna/plugin": "intellij.jna.plugin"},
+    native_tree_paths = {"intellij.libraries.jna": "lib/jna"},
     platforms = [
         "windows_x64",
         "windows_aarch64",
@@ -39,9 +37,7 @@ dist_complex_plugin(
         "linux_x64",
         "linux_aarch64",
     ],
-    remainder_files = {
-        "lib/jna-plugin.jar": ["intellij.jna.plugin"],
-    },
+    plugin_directory = "plugins/jna",
 )
 ### auto-generated section `dev intellij.jna.plugin` end
 

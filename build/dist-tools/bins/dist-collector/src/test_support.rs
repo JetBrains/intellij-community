@@ -26,34 +26,6 @@ pub(crate) fn write_inventory(name: &str, entries: &[Entry]) {
     filemeta::write(Path::new(name), entries).unwrap();
 }
 
-/// Writes an inventory as the entries state it, without the checks of the writer.
-#[cfg(unix)]
-pub(crate) fn write_raw_inventory(name: &str, entries: &[Entry]) {
-    let entries: Vec<Value> = entries.iter().map(entry_json).collect();
-    write_json(name, &json!({"entries": entries}));
-}
-
-#[cfg(unix)]
-fn entry_json(entry: &Entry) -> Value {
-    let entry_type = match entry.entry_type {
-        EntryType::File => "file",
-        EntryType::Directory => "directory",
-        EntryType::Symlink => "symlink",
-    };
-    let mut value = json!({"relativePath": entry.relative_path, "type": entry_type});
-    let object = value.as_object_mut().unwrap();
-    if entry.entry_type != EntryType::Directory {
-        object.insert("hash".into(), json!(entry.hash));
-    }
-    object.insert("size".into(), json!(entry.size));
-    object.insert("mode".into(), json!(entry.mode));
-    object.insert("executable".into(), json!(entry.executable));
-    if !entry.symlink_target.is_empty() {
-        object.insert("symlinkTarget".into(), json!(entry.symlink_target));
-    }
-    value
-}
-
 pub(crate) fn file_entry(relative_path: &str, hash: i64, size: u64, mode: u32) -> Entry {
     Entry {
         relative_path: relative_path.into(),
@@ -67,13 +39,29 @@ pub(crate) fn file_entry(relative_path: &str, hash: i64, size: u64, mode: u32) -
     }
 }
 
-#[cfg(unix)]
 pub(crate) fn directory_entry(relative_path: &str, mode: u32) -> Entry {
     Entry {
         relative_path: relative_path.into(),
         entry_type: EntryType::Directory,
+        hash: 0,
+        size: 0,
         mode,
-        ..Entry::default()
+        executable: false,
+        symlink_target: String::new(),
+        mac_binary: None,
+    }
+}
+
+pub(crate) fn symlink_entry(relative_path: &str, target: &str) -> Entry {
+    Entry {
+        relative_path: relative_path.into(),
+        entry_type: EntryType::Symlink,
+        hash: filemeta::hash_symlink_target(target),
+        size: 0,
+        mode: 0,
+        executable: false,
+        symlink_target: target.into(),
+        mac_binary: None,
     }
 }
 

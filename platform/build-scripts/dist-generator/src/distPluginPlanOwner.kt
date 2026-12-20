@@ -3,6 +3,7 @@
 package com.intellij.platform.buildScripts.distGenerator
 
 import com.intellij.platform.buildScripts.pluginModelTool.PluginSymbolicVariant
+import kotlinx.serialization.json.Json
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.PluginBundlingRestrictions
 import org.jetbrains.intellij.build.dev.DevPluginPreparationRecipe
@@ -48,8 +49,7 @@ internal class DistPluginPlanRecord(
 ) {
   private val retainedRecipe = preparationRecipe?.let(::snapshotDevPluginPreparationRecipe)
 
-  /** The operations as the plan file holds them. Two recipes compare equal through this text. */
-  private val retainedRecipeText = retainedRecipe?.let { PLAN_JSON.encodeToString(DevPluginPreparationRecipe.serializer(), it) }
+  private val retainedRecipeText = retainedRecipe?.let { RECIPE_JSON.encodeToString(DevPluginPreparationRecipe.serializer(), it) }
 
   /** The ordered raw inputs the remainder action reads. Empty for an inert record without a recipe. */
   @JvmField val remainderInputs: List<String> = retainedRecipe?.let { deriveRemainderInputs(plan, it) }.orEmpty()
@@ -57,28 +57,6 @@ internal class DistPluginPlanRecord(
   /** Each read owns its byte arrays. The shared helper also freezes every nested collection. */
   val preparationRecipe: DevPluginPreparationRecipe?
     get() = retainedRecipe?.let(::snapshotDevPluginPreparationRecipe)
-
-  /** The direct plain-copy files of [plan] for the operations of the recipe, see [extractDirectPlainCopyFiles]. */
-  val directPlainCopyExtraction: DirectPlainCopyExtraction by lazy {
-    extractDirectPlainCopyFiles(plan, retainedRecipe?.operations.orEmpty())
-  }
-
-  /**
-   * The projection as the plan file holds it: [DistPluginBuildPlan.projection] without the direct plain-copy file
-   * assets and pure plain-copy `layout-assets` tree operations (which go straight to `dist_complex_plugin(files = ...)`),
-   * and with the remaining operations in the order of the recipe.
-   */
-  val fileProjection: PluginPackingProjection
-    get() {
-      val ops = preparationRecipe?.operations.orEmpty()
-      val extraction = directPlainCopyExtraction
-      if (extraction.liftedAssetIndexes.isEmpty()) {
-        return plan.projection.copy(operations = ops)
-      }
-      val assets = plan.projection.assets.filterIndexed { index, _ -> index !in extraction.liftedAssetIndexes }
-      val remainingOps = if (extraction.liftedOperationIds.isEmpty()) ops else ops.filter { it.id !in extraction.liftedOperationIds }
-      return plan.projection.copy(assets = assets, operations = remainingOps)
-    }
 
   /**
    * This record for [variant]: the same graph, with the plan stamped for [variant].
@@ -293,6 +271,8 @@ internal fun snapshotDistBazelIndex(index: DistBazelIndex): DistBazelIndex {
     planPackageIsCommunity = index.planPackageIsCommunity,
   )
 }
+
+private val RECIPE_JSON = Json { encodeDefaults = false }
 
 private fun snapshotLibrary(library: BazelTargetsInfo.LibraryDescription): BazelTargetsInfo.LibraryDescription {
   return library.copy(

@@ -34,10 +34,7 @@ class DistPluginPlanHomeTest {
     assertThat(home.directory).isEqualTo("plugins/ultimate")
     assertThat(home.packageLabel).isEqualTo("//plugins/ultimate")
     assertThat(home.callIsCrossHalf).isFalse()
-    assertThat(home.exportsPlanFiles).isFalse()
     assertThat(home.isModulePackage).isTrue()
-    assertThat(home.path("intellij.ultimate.dev-plan.json")).isEqualTo("plugins/ultimate/intellij.ultimate.dev-plan.json")
-    assertThat(home.label("intellij.ultimate.dev-plan.json")).isEqualTo("//plugins/ultimate:intellij.ultimate.dev-plan.json")
   }
 
   @Test
@@ -46,8 +43,6 @@ class DistPluginPlanHomeTest {
 
     assertThat(home.directory).isEmpty()
     assertThat(home.packageLabel).isEqualTo("//")
-    assertThat(home.path("intellij.root.dev-plan.json")).isEqualTo("intellij.root.dev-plan.json")
-    assertThat(home.label("intellij.root.dev-plan.json")).isEqualTo("//:intellij.root.dev-plan.json")
   }
 
   @Test
@@ -57,9 +52,7 @@ class DistPluginPlanHomeTest {
     assertThat(home.directory).isEqualTo("build/dist-descriptors/intellij.community")
     assertThat(home.packageLabel).isEqualTo("//build/dist-descriptors/intellij.community")
     assertThat(home.callIsCrossHalf).isTrue()
-    assertThat(home.exportsPlanFiles).isFalse()
     assertThat(home.isModulePackage).isFalse()
-    assertThat(home.path("intellij.community.dev-plan.json")).isEqualTo("build/dist-descriptors/intellij.community/intellij.community.dev-plan.json")
   }
 
   @Test
@@ -71,7 +64,6 @@ class DistPluginPlanHomeTest {
     assertThat(home.directory).isEqualTo("plugins/community")
     assertThat(home.packageLabel).isEqualTo("@community//plugins/community")
     assertThat(home.callIsCrossHalf).isFalse()
-    assertThat(home.exportsPlanFiles).isFalse()
     assertThat(home.isModulePackage).isTrue()
   }
 
@@ -109,18 +101,15 @@ class DistPluginPlanHomeTest {
   }
 
   @Test
-  fun `a home refuses a target label, an export without a cross-half call, and an unsafe directory`() {
-    assertThatThrownBy { DistPluginPlanHome("plugins/x", "//plugins/x:x", callIsCrossHalf = false, exportsPlanFiles = false) }
+  fun `a home refuses a target label and an unsafe directory`() {
+    assertThatThrownBy { DistPluginPlanHome("plugins/x", "//plugins/x:x", callIsCrossHalf = false) }
       .isInstanceOf(IllegalArgumentException::class.java)
       .hasMessageContaining("is a package, not a target")
-    assertThatThrownBy { DistPluginPlanHome("plugins/x", "@ultimate_lib//", callIsCrossHalf = false, exportsPlanFiles = false) }
+    assertThatThrownBy { DistPluginPlanHome("plugins/x", "@ultimate_lib//", callIsCrossHalf = false) }
       .isInstanceOf(IllegalArgumentException::class.java)
       .hasMessageContaining("is a package of the main repository or of the community half")
-    assertThatThrownBy { DistPluginPlanHome("plugins/x", "//plugins/x", callIsCrossHalf = false, exportsPlanFiles = true) }
-      .isInstanceOf(IllegalArgumentException::class.java)
-      .hasMessageContaining("only when the call lives cross-half")
     for (directory in listOf("plugins/../x", "plugins//x", "plugins/x.", "plugins/nul", "plugins/x y")) {
-      assertThatThrownBy { DistPluginPlanHome(directory, "//plugins/x", callIsCrossHalf = false, exportsPlanFiles = false) }
+      assertThatThrownBy { DistPluginPlanHome(directory, "//plugins/x", callIsCrossHalf = false) }
         .isInstanceOf(IllegalArgumentException::class.java)
         .hasMessage("Unsafe plan home directory: '$directory'")
     }

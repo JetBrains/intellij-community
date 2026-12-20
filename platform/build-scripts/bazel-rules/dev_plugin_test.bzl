@@ -4,7 +4,7 @@ load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts", "unittest")
 load("@rules_java//java:defs.bzl", "JavaInfo", "java_common", "java_import")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load(":content_module_jar.bzl", "ContentModuleJarInfo", "content_module_jar", "content_module_jar_target_name")
-load(":dev_plugin.bzl", "DistRuntimeLayoutInfo", "dev_plugin")
+load(":dev_plugin.bzl", "DistRuntimeLayoutInfo", "dev_plugin", "dev_plugin_platforms")
 load(":dist_content.bzl", "DistContentInfo")
 load(":dist_plugin.bzl", "dist_plugin", "dist_plugin_component_target_name")
 load(
@@ -453,7 +453,7 @@ def _mode_test_impl(ctx):
     """Under a frontend product the distribution places no jar of a module the leaf refuses for that mode.
 
     A jar whose every module is refused is not packed, and a reused jar of a refused module is not placed. A jar that
-    merges a refused module with a kept one is packed whole.
+    merges a refused module with a kept one is packed whole. A jar that merges only libraries is packed.
     """
     env = analysistest.begin(ctx)
     target = analysistest.target_under_test(env)
@@ -656,6 +656,51 @@ def _copies_macro_test(name, helper_token, resources_token, resources_prefix, tr
         expected = json.encode([files, file_prefixes, executables, tree_files]),
     )
     return test
+
+def _extended_descriptor_jars_test_impl(ctx):
+    """Checks `jar_files` and `jar_keep_manifest` on `_descriptor_jars` and `_inputs` packing actions of `dev_plugin`."""
+    env = analysistest.begin(ctx)
+    packs = [action for action in analysistest.target_actions(env) if action.mnemonic == "PackPluginJar"]
+    kept = _pack_action(packs, "extra.jar")
+    asserts.true(env, "keep-manifest=true" in kept.argv, "expected keep-manifest=true in %s" % (kept.argv,))
+    extra_files = [arg for arg in kept.argv if arg.startswith("file=META-INF/extra.txt=")]
+    asserts.equals(env, 1, len(extra_files))
+    return analysistest.end(env)
+
+_extended_descriptor_jars_test = analysistest.make(_extended_descriptor_jars_test_impl)
+
+def _extended_component_test_impl(ctx):
+    """Checks `file_modes`, `archive_trees`, and `native_tree_paths` on `dev_plugin`."""
+    env = analysistest.begin(ctx)
+    actions = analysistest.target_actions(env)
+    extracts = [action for action in actions if action.mnemonic == "ExtractPluginArchiveTree"]
+    asserts.equals(env, 1, len(extracts))
+    spec_actions = [action for action in actions if [file for file in action.outputs.to_list() if file.basename.endswith(".packed.json")]]
+    asserts.equals(env, 1, len(spec_actions))
+    spec = json.decode(spec_actions[0].content)
+    files_by_dest = {entry["destination"]: entry for entry in spec["files"]}
+    asserts.equals(env, "0755", files_by_dest["bin/run.sh"].get("mode"))
+    placement = analysistest.target_under_test(env)[DistPlacementInfo]
+    asserts.true(env, "plugins/dev-plugin/bin/run.sh" in placement.executables, "expected bin/run.sh in %s" % (placement.executables,))
+    trees_by_dest = {entry["destination"]: entry for entry in spec["metadataTrees"]}
+    asserts.equals(env, "tree", trees_by_dest["unpacked"]["root"])
+    asserts.equals(env, False, trees_by_dest["unpacked"]["skipIfEmpty"])
+    asserts.equals(env, "native", trees_by_dest["lib/native"]["root"])
+    asserts.equals(env, True, trees_by_dest["lib/native"]["skipIfEmpty"])
+    return analysistest.end(env)
+
+_extended_component_test = analysistest.make(_extended_component_test_impl)
+
+def _platforms_test_impl(ctx):
+    """Checks that `dev_plugin_platforms` passes `--platform=<platform>` to the collector."""
+    env = analysistest.begin(ctx)
+    actions = analysistest.target_actions(env)
+    collect = [action for action in actions if action.mnemonic == "CollectDevPluginComponent"]
+    asserts.equals(env, 1, len(collect))
+    asserts.true(env, "--platform=linux_x64" in collect[0].argv, "expected --platform=linux_x64 in %s" % (collect[0].argv,))
+    return analysistest.end(env)
+
+_platforms_test = analysistest.make(_platforms_test_impl)
 
 def dev_plugin_test_suite(name):
     """Declares the packed plugin component tests.
@@ -985,7 +1030,8 @@ def dev_plugin_test_suite(name):
     tests.append(_copies_macro_test(name, helper_token, resources_token, resources_prefix, tree_token))
 
     # One leaf serves a frontend product: it names the split module and the member as refused there. The distribution
-    # places the mixed `lib/mode.jar` whole, places no `lib/split.jar`, and places no reused member jar.
+    # places the mixed `lib/mode.jar` whole and the library-only `lib/library.jar`. It places no `lib/split.jar` and no
+    # reused member jar.
     mode_owner = name + "_mode_owner"
     _fixture_module(name = mode_owner, module_name = _MODE_MODULE)
     dist_plugin_descriptor(
@@ -1005,6 +1051,7 @@ def dev_plugin_test_suite(name):
         jars = {
             "lib/mode.jar": [_MODE_MODULE, _SPLIT_MODULE],
             "lib/split.jar": [_SPLIT_MODULE, library_token],
+            "lib/library.jar": [library_token],
         },
         stamp_class_modes = ["frontend"],
     )
@@ -1012,7 +1059,7 @@ def dev_plugin_test_suite(name):
     _mode_test(
         name = tests[-1],
         target_under_test = ":" + mode_component,
-        expected_destinations = ["lib/mode.jar"],
+        expected_destinations = ["lib/library.jar", "lib/mode.jar"],
     )
 
     # A component must state the stamp class of its descriptor. Without the mode, the component would build under no
@@ -1032,5 +1079,91 @@ def dev_plugin_test_suite(name):
         )
         tests.append(mismatch + "_test")
         _failure_test(name = tests[-1], target_under_test = ":" + mismatch, expected_message = message)
+
+    # Extended `dev_plugin` features: `jar_files`, `jar_keep_manifest`, `file_modes`, `archive_trees`, `native_tree_paths`.
+    native_module = name + "_native_module"
+    _fixture_module(name = native_module, module_name = "test.dev.native")
+    _fixture_jar(name = "jna-1.0")
+    native_lib_target = name + "_jna_lib"
+    java_import(name = native_lib_target, jars = [":jna-1.0.jar"], tags = ["manual"])
+    content_module_jar(
+        module = ":" + native_module,
+        libraries = [":" + native_lib_target],
+        native_lib = "jna",
+        native_lib_dir = "native",
+    )
+    native_jar_name = content_module_jar_target_name(native_module)
+    extended = name + "_extended"
+    dev_plugin(
+        name = extended,
+        main_module = _MAIN_MODULE,
+        descriptor = descriptor,
+        plugin_directory = "plugins/dev-plugin",
+        modules = modules,
+        content_module_jars = [":" + native_jar_name],
+        jars = {
+            "lib/main.jar": [_MAIN_MODULE],
+            "lib/extra.jar": [_SPLIT_MODULE],
+        },
+        jar_files = {
+            "lib/extra.jar": json.encode([{"entry": "META-INF/extra.txt", "target": helper_token}]),
+        },
+        jar_keep_manifest = ["lib/extra.jar"],
+        jar_resource_targets = {helper_token: helper_token},
+        native_tree_paths = {"test.dev.native": "lib/native"},
+        target_platform = "linux_x64",
+        files = {"bin/run.sh": helper_token},
+        file_modes = {"bin/run.sh": "0755"},
+        archive_trees = [json.encode({"destination": "unpacked", "items": [{"target": _PACKAGE + ":foo-1.2.3.jar"}]})],
+        extra_file_targets = {_PACKAGE + ":foo-1.2.3.jar": _PACKAGE + ":foo-1.2.3.jar"},
+    )
+    tests.append(extended + "_descriptor_jars_test")
+    _extended_descriptor_jars_test(name = tests[-1], target_under_test = ":" + extended + "_descriptor_jars")
+    tests.append(extended + "_component_test")
+    _extended_component_test(name = tests[-1], target_under_test = ":" + extended)
+
+    invalid_mode = name + "_invalid_file_mode"
+    dev_plugin(
+        name = invalid_mode,
+        main_module = _MAIN_MODULE,
+        descriptor = descriptor,
+        plugin_directory = "plugins/dev-plugin",
+        modules = modules,
+        jars = {"lib/main.jar": [_MAIN_MODULE]},
+        files = {"bin/run.sh": helper_token},
+        file_modes = {"bin/run.sh": "executable"},
+    )
+    tests.append(invalid_mode + "_test")
+    _failure_test(name = tests[-1], target_under_test = ":" + invalid_mode, expected_message = "must be '0644' or '0755'")
+
+    duplicate_tree = name + "_duplicate_tree"
+    dev_plugin(
+        name = duplicate_tree,
+        main_module = _MAIN_MODULE,
+        descriptor = descriptor,
+        plugin_directory = "plugins/dev-plugin",
+        modules = modules,
+        jars = {"lib/main.jar": [_MAIN_MODULE]},
+        archive_trees = [
+            json.encode({"destination": "unpacked", "items": [{"target": _PACKAGE + ":foo-1.2.3.jar"}]}),
+            json.encode({"destination": "unpacked", "items": [{"target": _PACKAGE + ":foo-1.2.3.jar"}]}),
+        ],
+        extra_file_targets = {_PACKAGE + ":foo-1.2.3.jar": _PACKAGE + ":foo-1.2.3.jar"},
+    )
+    tests.append(duplicate_tree + "_test")
+    _failure_test(name = tests[-1], target_under_test = ":" + duplicate_tree, expected_message = "duplicate tree placement destination")
+
+    platforms = name + "_platforms"
+    dev_plugin_platforms(
+        name = platforms,
+        platforms = ["linux_x64"],
+        main_module = _MAIN_MODULE,
+        descriptor = descriptor,
+        plugin_directory = "plugins/dev-plugin",
+        modules = modules,
+        jars = {"lib/main.jar": [_MAIN_MODULE]},
+    )
+    tests.append(platforms + "_linux_x64_test")
+    _platforms_test(name = tests[-1], target_under_test = ":" + platforms + "_linux_x64_component")
 
     native.test_suite(name = name, tests = tests)

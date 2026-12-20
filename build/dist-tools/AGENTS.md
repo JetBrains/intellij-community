@@ -3,7 +3,7 @@
 Read [`README.md`](README.md) first. Read [Rust Code Style](../../.agents/skills/code-style/references/rust/rust.md) for the
 idioms: the error model, the command line, the crate rule, the subset rule, the test layout, the lints and the banned
 methods. These rules apply to this workspace and to the Bazel-only targets under `build/dist-tools` in the ultimate
-root (`zkm-scramble` and `plan-corpus`).
+root (`zkm-scramble`).
 
 - **Name no implementation language in a spec or in the guide.** Write "the packer", "the composer", "the collector"
   and "the descriptor writer". The language belongs in the ADRs only.

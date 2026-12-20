@@ -2,79 +2,87 @@
 
 package com.intellij.platform.buildScripts.distGenerator
 
-import java.util.TreeSet
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
+import org.jetbrains.intellij.build.dev.LayoutAssetMapping
 import org.jetbrains.intellij.build.dev.devBuildPathIdentity
-import org.jetbrains.intellij.build.dist.NATIVE_TREE_INPUT_PREFIX
-import org.jetbrains.intellij.build.dist.PluginPackingPlan
 import org.jetbrains.intellij.build.dist.isNativeTreeAsset
 import org.jetbrains.intellij.build.impl.SUPPORTED_DISTRIBUTIONS
+import java.util.TreeMap
+import java.util.TreeSet
 
 /**
- * The plan file label of one record, and the value of each `{platform:<name>}` slot of a folded plan file for the
- * record's platform. [folded] is true when the record reads a folded plan file. A folded plan file can have no slot.
- * [platformValues] is empty for a neutral record and for a platform record whose fold was refused.
- * [planClass] names the plan text in the plan file name, or is empty for the baseline text.
- */
-internal data class DistPluginExecutionGraphLabels(
-  @JvmField val projection: String,
-  @JvmField val platformValues: Map<String, String> = emptyMap(),
-  @JvmField val planClass: String = "",
-  @JvmField val folded: Boolean = false,
-)
-
-/**
- * Label configuration for one plan record. The owner record supplies the original layout binding.
- * A null [targetPlatform] is a neutral record that serves every platform. [packageLabel] is the package of the call,
- * which is always a package of the main repository. [planPackage] is the package of the plan file when it differs
- * from [packageLabel], and empty otherwise. See [DistPluginPlanHome] for the rule. [chainClass] names a call that
- * differs from the baseline call of the plugin, or is empty for the baseline call. [name] is the chain stem the macro
- * derives from the main module, [chainClass] and the platform.
+ * Label configuration for one plugin component variant.
+ * A null [targetPlatform] is a neutral component that serves every platform.
+ * [packageLabel] is the package of the call. [chainClass] names a call that differs from the baseline call of the
+ * plugin, or is empty for the baseline call. [name] is the target stem `<main module>[.<chain class>][_<platform>]`.
  */
 internal class DistPluginExecutionConfiguration(
   @JvmField val key: DistPluginPlanKey,
   @JvmField val packageLabel: String,
-  @JvmField val planPackage: String,
   @JvmField val chainClass: String,
   @JvmField val name: String,
   @JvmField val componentName: String,
   @JvmField val targetPlatform: String?,
-  @JvmField val graph: DistPluginExecutionGraphLabels,
   @JvmField val descriptorLabel: String,
   @JvmField val descriptorVariant: String,
-  /** The stamp class modes of the descriptor, see [PluginDescriptorEntry.stampClassModes]. */
   @JvmField val stampClassModes: List<String> = emptyList(),
-  /**
-   * Whether the descriptor embeds every content module, see [PluginDescriptorEntry.embedsContentModules]. Then the
-   * descriptor part of a split remainder packs once for every mode.
-   */
   @JvmField val embedContentModules: Boolean = true,
 )
 
+private data class DevPluginFileCopy(
+  val destination: String,
+  val target: String,
+  val tree: Boolean,
+  val mode: String?,
+  val condition: String?,
+)
+
+private data class DevPluginSourceTree(
+  val destination: String,
+  val target: String,
+  val prefix: String,
+  val optional: Boolean,
+  val mode: String?,
+  val condition: String?,
+)
+
+private data class DevPluginArchiveTree(
+  val destination: String,
+  val json: String,
+  val targets: List<String>,
+  val condition: String?,
+)
+
 /**
- * The `dist_complex_plugin` arguments of one chain, rendered as Starlark, the label of its component, and the slot
- * values of its folded plan file. [platform] is null for a chain that serves every platform. [folded] is true for a
- * chain with a folded plan file. [platformValues] is empty for a chain without a folded plan file, and for a folded
- * plan file without a slot. The fold over the platforms happens in [renderDistPluginExecutionCalls].
- *
- * [executables] are the `java.nio` globs, relative to the plugin directory, of the files that the chain ships with the
- * executable bit, see [pluginExecutables]. The call states them per platform, so they take no part in the fold.
+ * The rendered `dev_plugin` / `dev_plugin_platforms` specification of one variant (neutral or one platform).
  */
 internal class DistPluginExecutionVariant(
   @JvmField val platform: String?,
-  @JvmField val arguments: List<Pair<String, String>>,
+  @JvmField val stem: String,
   @JvmField val componentLabel: String,
-  @JvmField val platformValues: Map<String, String>,
-  @JvmField val folded: Boolean = false,
-  @JvmField val executables: List<String> = emptyList(),
-  @JvmField val files: Map<String, String> = emptyMap(),
+  @JvmField val neutralArgs: List<Pair<String, String>>,
+  @JvmField val descriptor: String,
+  @JvmField val filesExpr: String,
+  @JvmField val fileModesExpr: String,
+  @JvmField val treeFilesExpr: String,
+  @JvmField val sourceTreesExpr: String,
+  @JvmField val archiveTreesExpr: String,
+  @JvmField val extraFileTargetsExpr: String,
+  @JvmField val executablesExpr: String,
+  @JvmField val nativeTreePathsExpr: String,
 )
+
+private const val PLATFORM_TOKEN = "{platform}"
 
 internal fun renderDistPluginExecutionTargets(
   owner: DistBuildSections,
   entry: DistPluginPlanEntry,
   record: DistPluginPlanRecord,
-  files: DistPluginPlanFiles,
   configuration: DistPluginExecutionConfiguration,
+  callRepositories: Set<String> = emptySet(),
 ): DistPluginExecutionVariant {
   val key = configuration.key
   require(key.product == entry.product && key.plugin == entry.mainModule && entry.records.get(key.variant) === record) {
@@ -104,434 +112,559 @@ internal fun renderDistPluginExecutionTargets(
   val inCommunity = configuration.packageLabel.startsWith(COMMUNITY_REPOSITORY_PREFIX)
   require(configuration.packageLabel.startsWith("//") || inCommunity) { "Execution declarations must sit in a package of either half" }
   checkExecutionLabel("${configuration.packageLabel}:probe")
-  val planPackage = configuration.planPackage
-  require(planPackage != configuration.packageLabel) { "The plan package of ${configuration.name} is stated although it is the package of the call" }
-  if (planPackage.isNotEmpty()) {
-    checkExecutionLabel("$planPackage:probe")
-  }
+
   val plan = record.plan
-  requireNotNull(record.preparationRecipe) { "The execution record is incomplete: no preparation recipe" }
   val selected = plan.selectedPlan()
-  val directFiles = record.directPlainCopyExtraction.files
-  val remainderSelected = record.fileProjection.plan(plan.reusableArtifacts)
-  val remainderRequiredInputs = remainderSelected.requiredInputs.toHashSet()
-  val executablePatterns = TreeSet<String>(pluginExecutables(entry.layout(key.variant), distribution, selected.assets.map { it.asset }))
-  for (directFile in directFiles) {
-    if (directFile.executable && executablePatterns.none { matchesExecutableGlob(it, directFile.destination) }) {
-      executablePatterns.add(directFile.destination)
-    }
-  }
-  val executables = executablePatterns.toList()
-  files.checkExecutionGraph(key, record, configuration.graph)
+  val raw = plan.requiredRawInputs.associateBy { it.id }
+  val requiredLibraries = plan.requiredLibraries.toHashSet()
+  val operationsByOutput = plan.projection.operations.associateBy { it.output }
+  val testModules = plan.catalogue.testModules
 
-  val raw = LinkedHashMap<String, DistPluginRawInput>()
-  val labels = HashSet<String>()
-  val directLabels = HashSet<String>()
-  val identities = HashSet<String>()
-  val artifacts = plan.catalogue.artifacts.associateBy { it.id }
-  require(artifacts.size == plan.catalogue.artifacts.size) { "Duplicate catalogue artifact IDs" }
-  for (input in plan.requiredRawInputs) {
-    checkExecutionId(input.id)
-    checkExecutionLabel(input.label)
-    checkExecutionPathComponent(input.fileName)
-    require(raw.put(input.id, input) == null && identities.add(devBuildPathIdentity(input.id))) { "Duplicate or aliased input ID: ${input.id}" }
-    val labelIdentity = devBuildPathIdentity(input.label)
-    labels.add(labelIdentity)
-    require(input.sourceTreePrefix != null || directLabels.add(labelIdentity)) {
-      "Duplicate or aliased input label: ${input.label}"
-    }
-    val artifact = artifacts.get(input.id)
-    require(input.kind in setOf("archive", "file", "directory") && artifact?.kind == input.kind && artifact.fileName == input.fileName) {
-      "The input metadata differs from its owner: ${input.id}"
-    }
-  }
-  val libraries = plan.catalogue.libraries.filter { it.id != null }.associateBy { requireNotNull(it.id) }
-  require(libraries.size == plan.catalogue.libraries.count { it.id != null }) { "Duplicate catalogue library IDs" }
-  val (requiredLibraries, requiredRaw) = selected.requiredInputs.partition { it in libraries }
-  require(requiredRaw == raw.keys.toList()) { "The execution record has stale ordered input ownership" }
-  require(requiredLibraries == plan.requiredLibraries) { "The execution record has stale ordered library ownership" }
-  // The remainder action reads every catalogue artifact, so the derivation must name each raw input and library once.
-  val remainderIds = record.remainderInputs
-  require(remainderIds.distinct().size == remainderIds.size && remainderIds.toSet() == raw.keys + requiredLibraries) {
-    "The execution record has unowned raw inputs"
-  }
-
-  val compiled = plan.catalogue.moduleRoots.values.flatten().toHashSet()
-  val resources = raw.keys.filterNotTo(LinkedHashSet()) { it in compiled }
-  val descriptorLabel = configuration.descriptorLabel
-  require(
-    configuration.descriptorVariant.isEmpty() || platform != null && (
-      configuration.descriptorVariant == platform ||
-      configuration.descriptorVariant == platform.substringBeforeLast('_') ||
-      configuration.descriptorVariant == platform.substringAfterLast('_'))
-  ) {
-    "The descriptor variant does not serve ${platform ?: "every platform"}"
-  }
-  checkExecutionLabel(descriptorLabel)
-  val descriptorInput = raw.values.singleOrNull { it.label == descriptorLabel }
-  require(descriptorInput?.kind == "file" && descriptorInput.id !in compiled) {
-    "The descriptor target must be one owned generated file"
-  }
-  resources.add(descriptorInput.id)
-  require(resources.all { it in raw && it !in compiled }) { "Resource inputs must name owned source inputs, not compiled modules or libraries" }
-  // A library reaches the catalogue as its container label, which is also its ID. The catalogue rule expands it to
-  // the member jars, so no member is a raw input of the same chain.
-  for (library in requiredLibraries) {
-    checkExecutionId(library)
-    checkExecutionLabel(library)
-    require(identities.add(devBuildPathIdentity(library))) { "Library and artifact IDs collide: $library" }
-    require(directLabels.add(devBuildPathIdentity(library))) { "Duplicate or aliased library label: $library" }
-    labels.add(devBuildPathIdentity(library))
-    val member = libraries.getValue(library).files.firstOrNull { it in raw }
-    require(member == null) { "Library '$library' is required as a whole, and its member '$member' is a raw input too" }
-  }
-
-  // A reused jar is keyed by its module. The chain names the `content_module_jar` target; both rules read the module
-  // name from its provider. The recipe of the matched asset must equal the recipe the target packs: the verdict of the
-  // section owner is the one place that states it, and this check is the generation-time guard of that equality.
-  val canonical = owner.verdicts.contentModuleJarLabels
-  val reused = plan.reusedModules
-  require(reused.distinct().size == reused.size) { "The execution record has a duplicate reused module" }
-  val independent = LinkedHashMap<String, String>()
-  for (artifact in plan.reusableArtifacts) {
-    val binding = requireNotNull(canonical.get(artifact.module)) { "The reused module has no content_module_jar target: ${artifact.module}" }
-    require(binding.canonicalArtifact == artifact) {
-      "The reused jar of '${artifact.module}' does not match the recipe its content_module_jar target packs"
-    }
-    checkExecutionLabel(binding.label)
-    require(independent.put(binding.label, artifact.module) == null) { "Duplicate independent provider: ${binding.label}" }
-    val excluded = devBuildPathIdentity(binding.label)
-    require(excluded !in labels && devBuildPathIdentity(descriptorLabel) != excluded) {
-      "An independent artifact overlaps a raw input or descriptor: ${binding.label}"
-    }
-  }
-  val names = listOf("graph", "catalogue", "remainder", "component").associateWith { "${configuration.name}_$it" }
-  val sourceTrees = raw.values.filter { it.sourceTreePrefix != null }
-  val declarations = names.values.map { "${configuration.packageLabel}:$it" }
-  val graphLabels = listOf(configuration.graph.projection)
-  graphLabels.forEach(::checkExecutionLabel)
-  val inputs = buildList {
-    raw.values.mapTo(this) { it.label }
-    addAll(requiredLibraries)
-    addAll(independent.keys)
-    add(descriptorLabel)
-  }
-  val inputIdentities = inputs.mapTo(HashSet(), ::devBuildPathIdentity)
-  val graphIdentities = graphLabels.map(::devBuildPathIdentity)
-  require(graphIdentities.distinct().size == graphIdentities.size && graphIdentities.none { it in inputIdentities }) {
-    "A graph file collides with an input label"
-  }
-  val dependencies = inputs + graphLabels
-  require(declarations.map(::devBuildPathIdentity).none { it in dependencies.map(::devBuildPathIdentity) }) { "An execution target collides with an input label" }
-  // The macro derives the chain stem, the component name, the plan file label and the descriptor's catalogue ID. Its
-  // inputs are the main module, the chain class, the plan class, the plan package, the platform and `platform_plans`.
-  // The checked-in values must be what it derives, or a chain would read another plugin's plan.
-  val chainClass = configuration.chainClass
-  if (chainClass.isNotEmpty()) checkExecutionName(chainClass)
-  require(configuration.name == distChainStem(entry.mainModule, chainClass, platform)) {
-    "The chain stem of ${configuration.name} does not follow `<main module>[.<chain class>][_<platform>]`"
-  }
-  require(configuration.componentName == entry.mainModule) { "The component name of ${configuration.name} is not its main module" }
-  val platformValues = configuration.graph.platformValues
-  val folded = configuration.graph.folded
-  require(platform != null || !folded) { "The chain ${configuration.name} serves every platform but reads a folded plan file" }
-  require(folded || platformValues.isEmpty()) { "The chain ${configuration.name} states platform values without a folded plan file" }
-  val planClass = configuration.graph.planClass
-  if (planClass.isNotEmpty()) checkExecutionName(planClass)
-  val planClassSuffix = if (planClass.isEmpty()) "" else ".$planClass"
-  val planPackageLabel = planPackage.ifEmpty { configuration.packageLabel }
-  val stem = "$planPackageLabel:${entry.mainModule}$planClassSuffix${if (platform != null && !folded) ".$platform" else ""}"
-  require(configuration.graph.projection == "$stem$PLAN_FILE_SUFFIX") {
-    "The plan file of ${configuration.name} does not follow `<plan package>:<main module>[.<plan class>]$PLAN_FILE_SUFFIX` for a folded or neutral plan " +
-    "and `<plan package>:<main module>[.<plan class>].<platform>$PLAN_FILE_SUFFIX` for a refused fold"
-  }
-  require(descriptorInput.id == distDescriptorInputId(entry.mainModule)) {
-    "The descriptor of ${configuration.name} has the catalogue ID ${descriptorInput.id}"
-  }
-  val directoryName = if (originalDirectoryName == derivedPluginDirectoryName(entry.mainModule)) "" else originalDirectoryName
-  val destinations = files.assetDestinations(key, record)
-  val outputs = distRemainderOutputs(remainderSelected, destinations)
-  // An input with a condition reaches the chain only when its `config_setting` matches. Otherwise the chain omits each
-  // asset that copies the input, by its destination. Such an asset reads no other input.
-  val conditionalInputs = raw.values.filter { it.condition != null }
-  for (input in conditionalInputs) {
-    checkExecutionLabel(requireNotNull(input.condition))
-  }
-  val conditionalAssets = remainderSelected.assets.zip(destinations).mapNotNull { (planned, destination) ->
-    val conditions = planned.asset.inputs.mapNotNull { raw.get(it)?.condition }
-    if (conditions.isEmpty()) {
-      return@mapNotNull null
-    }
-    require(conditions.size == planned.asset.inputs.size && conditions.distinct().size == 1 && planned.artifact == null) {
-      "The asset '$destination' of ${configuration.name} reads an input with a condition, so it reads no other input"
-    }
-    destination to conditions.first()
-  }
-  require(plan.projection.preparationRoots.isEmpty()) { "The plan of ${configuration.name} states a preparation root, which has no destination" }
-  // The macro reads the jar of each reused artifact from its owner label, so the owner labels are stated once. A source tree is keyed by its artifact ID, so one target can serve two IDs with different prefixes.
-  // A call in a community package names a label as a community package spells it. An ID keeps its spelling, because
-  // the plan file keeps it. A chain that reads a plan file of a community package spells a label-shaped ID as that
-  // package does, because the ultimate half reuses such a plan file as the community half wrote it.
   val communityPass = owner.index.planPackageIsCommunity
-  // The community calls state a repository of one chain with the platform token, and this chain names its platform.
-  val callRepositories = files.homes.get(entry.mainModule)?.callRepositories.orEmpty()
-    .mapTo(HashSet()) { if (platform == null) it else it.replace(PLATFORM_TOKEN, platform) }
-  if (inCommunity) {
-    require(isCommunityCallLabel(descriptorLabel, communityPass) && planPackage.isEmpty()) {
-      "A community call names an ultimate descriptor or plan package: ${configuration.name}"
+  val resolvedCallRepos = callRepositories.mapTo(HashSet()) { if (platform == null) it else it.replace(PLATFORM_TOKEN, platform) }
+  val label: (String) -> String = { if (inCommunity) communityCallLabel(it, communityPass, resolvedCallRepos) else it }
+
+  val descriptorLabel = configuration.descriptorLabel
+  checkExecutionLabel(descriptorLabel)
+  val descriptorInput = requireNotNull(raw.values.singleOrNull { it.label == descriptorLabel }) {
+    "The descriptor target must be one owned generated file: $descriptorLabel"
+  }
+
+  val canonical = owner.verdicts.contentModuleJarLabels
+  val reusedModules = ArrayList<String>()
+  val contentModuleJarLabels = ArrayList<String>()
+  val moduleJarPaths = LinkedHashMap<String, String>()
+  val nativeTreePaths = LinkedHashMap<String, String>()
+
+  val jars = LinkedHashMap<String, List<String>>()
+  val moduleTokens = LinkedHashSet<String>()
+  val libraryTokens = LinkedHashSet<String>()
+  val jarPatches = LinkedHashMap<String, String>()
+  val jarFiles = LinkedHashMap<String, String>()
+  val jarKeepManifest = ArrayList<String>()
+  val jarResourceTargets = LinkedHashSet<String>()
+
+  val fileCopies = ArrayList<DevPluginFileCopy>()
+  val sourceTrees = ArrayList<DevPluginSourceTree>()
+  val archiveTrees = ArrayList<DevPluginArchiveTree>()
+
+  for (planned in selected.assets) {
+    val asset = planned.asset
+    val artifact = planned.artifact
+    if (artifact != null) {
+      val binding = requireNotNull(canonical.get(artifact.module)) { "The reused module has no content_module_jar target: ${artifact.module}" }
+      if (isNativeTreeAsset(asset)) {
+        nativeTreePaths.put(artifact.module, asset.destination)
+      }
+      else {
+        reusedModules.add(artifact.module)
+        contentModuleJarLabels.add(binding.label)
+        if (asset.destination != "lib/modules/${artifact.module}.jar") {
+          moduleJarPaths.put(artifact.module, asset.destination)
+        }
+      }
+      continue
+    }
+
+    val recipe = asset.recipe
+    if (recipe != null) {
+      val tokens = ArrayList<String>()
+      val patchesForJar = ArrayList<Pair<String, String>>()
+      var patchedModule: String? = null
+      val filesForJar = ArrayList<JsonObject>()
+      for ((position, source) in recipe.sources.withIndex()) {
+        when (source.kind) {
+          "module" -> {
+            tokens.add(source.input)
+            moduleTokens.add(source.input)
+          }
+          "library", "archive" -> {
+            val tok = label(source.input)
+            tokens.add(tok)
+            libraryTokens.add(tok)
+          }
+          "file" -> {
+            require(source.options == listOf("patch")) { "Unsupported jar file source options: ${source.options}" }
+            if (source.input == descriptorInput.id && source.entry == PLUGIN_XML_RELATIVE_PATH) {
+              // Handled by dev_plugin's descriptor attribute.
+            }
+            else {
+              val rawIn = requireNotNull(raw.get(source.input)) { "Missing jar patch input: ${source.input}" }
+              val targetLbl = label(rawIn.label)
+              patchesForJar.add(source.entry to targetLbl)
+              jarResourceTargets.add(targetLbl)
+              if (patchedModule == null) {
+                patchedModule = recipe.sources.drop(position + 1).firstOrNull { it.kind == "module" }?.input
+                  ?: error("Jar patch '${source.entry}' in '${asset.destination}' has no following module source")
+              }
+            }
+          }
+          "prepared" -> {
+            val op = requireNotNull(operationsByOutput.get(source.input)) { "Missing prepared operation '${source.input}' for '${asset.destination}'" }
+            val la = requireNotNull(op.layoutAssets) { "Unsupported prepared operation kind '${op.kind}'" }
+            require(la.format == "entries") { "Expected entries layout-assets for jar '${asset.destination}', got '${la.format}'" }
+            for (laAsset in la.assets) {
+              require(laAsset.transform == null && laAsset.sources.size == 1) { "Unsupported jar entries layout asset in '${asset.destination}'" }
+              val ref = op.inputs.get(laAsset.sources.single())
+              val rawIn = requireNotNull(raw.get(ref.artifact)) { "Missing jar entry input '${ref.artifact}'" }
+              val targetLbl = label(rawIn.label)
+              jarResourceTargets.add(targetLbl)
+              filesForJar.add(JsonObject(buildMap {
+                put("entry", JsonPrimitive(laAsset.destination))
+                put("target", JsonPrimitive(targetLbl))
+                if (ref.path.isNotEmpty()) put("path", JsonPrimitive(ref.path))
+                if (!rawIn.sourceTreePrefix.isNullOrEmpty()) put("prefix", JsonPrimitive(rawIn.sourceTreePrefix))
+              }))
+            }
+          }
+          else -> error("Unsupported jar source kind '${source.kind}' in '${asset.destination}'")
+        }
+      }
+      if (patchesForJar.isNotEmpty()) {
+        jarPatches.put(
+          asset.destination,
+          JsonObject(mapOf(
+            "module" to JsonPrimitive(requireNotNull(patchedModule)),
+            "patches" to JsonArray(patchesForJar.map { (entryPath, targetLbl) ->
+              JsonObject(mapOf("entry" to JsonPrimitive(entryPath), "target" to JsonPrimitive(targetLbl)))
+            }),
+          )).toString(),
+        )
+      }
+      if (filesForJar.isNotEmpty()) {
+        jarFiles.put(asset.destination, JsonArray(filesForJar).toString())
+      }
+      if (recipe.writer.manifest == "keep") {
+        jarKeepManifest.add(asset.destination)
+      }
+      jars.put(asset.destination, tokens)
+      continue
+    }
+
+    // Non-jar asset: file or tree.
+    require(asset.symlinkTarget == null && asset.kind in setOf("file", "tree")) {
+      "Unsupported asset kind '${asset.kind}' at '${asset.destination}' in '${entry.mainModule}'"
+    }
+    val inputId = asset.inputs.single()
+    val op = operationsByOutput.get(inputId)
+    if (op != null) {
+      val la = requireNotNull(op.layoutAssets) { "Unsupported operation kind '${op.kind}' in '${entry.mainModule}'" }
+      require(la.format == "tree") { "Expected tree layout-assets for '${asset.destination}', got '${la.format}'" }
+      val archiveItems = ArrayList<JsonObject>()
+      val archiveTargets = ArrayList<String>()
+      var archiveCondition: String? = null
+      for (laAsset in la.assets) {
+        val ref = op.inputs.get(laAsset.sources.single())
+        val tr = laAsset.transform
+        if (tr == null) {
+          val rawIn = requireNotNull(raw.get(ref.artifact)) { "Missing layout-assets input '${ref.artifact}'" }
+          val fullDest = when {
+            asset.destination.isEmpty() -> laAsset.destination
+            laAsset.destination.isEmpty() -> asset.destination
+            else -> "${asset.destination}/${laAsset.destination}"
+          }
+          val mode = if ((laAsset.mode and 0b001_001_001) != 0) "0755" else null
+          val cond = rawIn.condition?.let(label)
+          val targetLbl = label(rawIn.label)
+          if (rawIn.sourceTreePrefix != null) {
+            sourceTrees.add(DevPluginSourceTree(
+              destination = fullDest,
+              target = targetLbl,
+              prefix = rawIn.sourceTreePrefix,
+              optional = rawIn.optionalSourceTree,
+              mode = mode,
+              condition = cond,
+            ))
+          }
+          else {
+            fileCopies.add(DevPluginFileCopy(
+              destination = fullDest,
+              target = targetLbl,
+              tree = rawIn.kind == "directory",
+              mode = mode,
+              condition = cond,
+            ))
+          }
+        }
+        else {
+          require(tr.kind == "archive-tree") { "Unsupported transform kind '${tr.kind}'" }
+          val targetLbl: String
+          val cond: String?
+          if (ref.artifact in requiredLibraries) {
+            targetLbl = label(ref.artifact)
+            libraryTokens.add(targetLbl)
+            cond = null
+          }
+          else {
+            val rawIn = requireNotNull(raw.get(ref.artifact)) { "Missing archive-tree input '${ref.artifact}'" }
+            targetLbl = label(rawIn.label)
+            archiveTargets.add(targetLbl)
+            cond = rawIn.condition?.let(label)
+          }
+          if (cond != null) {
+            require(archiveCondition == null || archiveCondition == cond) { "Mixed conditions in archive-tree '${asset.destination}'" }
+            archiveCondition = cond
+          }
+          archiveItems.add(JsonObject(buildMap {
+            put("target", JsonPrimitive(targetLbl))
+            if (laAsset.destination.isNotEmpty()) put("destination", JsonPrimitive(laAsset.destination))
+            if (laAsset.mode != 0) put("mode", JsonPrimitive(laAsset.mode))
+            if (tr.stripComponents != 0) put("stripComponents", JsonPrimitive(tr.stripComponents))
+            if (tr.includes.isNotEmpty()) put("includes", JsonArray(tr.includes.map(::JsonPrimitive)))
+            if (tr.executables.isNotEmpty()) put("executables", JsonArray(tr.executables.map(::JsonPrimitive)))
+            if (tr.mappings.isNotEmpty()) {
+              put("mappings", JsonArray(tr.mappings.map { m: LayoutAssetMapping ->
+                JsonObject(buildMap {
+                  if (m.pattern != "**" && m.pattern.isNotEmpty()) put("pattern", JsonPrimitive(m.pattern))
+                  if (m.stripComponents != 0) put("stripComponents", JsonPrimitive(m.stripComponents))
+                  if (m.destination.isNotEmpty()) put("destination", JsonPrimitive(m.destination))
+                })
+              }))
+            }
+          }))
+        }
+      }
+      if (archiveItems.isNotEmpty()) {
+        val json = JsonObject(buildMap {
+          if (asset.destination.isNotEmpty()) put("destination", JsonPrimitive(asset.destination))
+          put("items", JsonArray(archiveItems))
+        }).toString()
+        archiveTrees.add(DevPluginArchiveTree(
+          destination = asset.destination,
+          json = json,
+          targets = archiveTargets,
+          condition = archiveCondition,
+        ))
+      }
+      continue
+    }
+
+    // Direct raw file or directory/source-tree copy.
+    val rawIn = requireNotNull(raw.get(inputId)) { "Missing raw input '$inputId' for '${asset.destination}'" }
+    val targetLbl = label(rawIn.label)
+    val cond = rawIn.condition?.let(label)
+    if (asset.kind == "file") {
+      val mode = if ((asset.mode and 0b001_001_001) != 0) "0755" else null
+      fileCopies.add(DevPluginFileCopy(destination = asset.destination, target = targetLbl, tree = false, mode = mode, condition = cond))
+    }
+    else if (rawIn.sourceTreePrefix != null) {
+      sourceTrees.add(DevPluginSourceTree(
+        destination = asset.destination,
+        target = targetLbl,
+        prefix = rawIn.sourceTreePrefix,
+        optional = rawIn.optionalSourceTree,
+        mode = null,
+        condition = cond,
+      ))
+    }
+    else {
+      fileCopies.add(DevPluginFileCopy(destination = asset.destination, target = targetLbl, tree = true, mode = null, condition = cond))
     }
   }
-  val label: (String) -> String = { if (inCommunity) communityCallLabel(it, communityPass, callRepositories) else it }
-  val planInCommunity = planPackage.ifEmpty { configuration.packageLabel }.startsWith(COMMUNITY_REPOSITORY_PREFIX)
-  val id: (String) -> String = { if (planInCommunity && "//" in it) communityCallLabel(it, communityPass, callRepositories) else it }
-  val arguments = listOf(
-    "main_module" to executionQuote(entry.mainModule),
-    "descriptor" to executionQuote(label(descriptorLabel)),
-    "directory_name" to executionQuote(directoryName),
-    "plan_class" to executionQuote(planClass),
-    "chain_class" to executionQuote(chainClass),
-    "plan_package" to executionQuote(planPackage),
-    "source_tree_targets" to executionDictionary(sourceTrees.map { input -> input.id to executionQuote(label(input.label)) }),
-    "source_tree_prefixes" to executionDictionary(sourceTrees.map { input -> input.id to executionQuote(requireNotNull(input.sourceTreePrefix)) }),
-    "optional_source_trees" to executionStrings(sourceTrees.filter { it.optionalSourceTree }.map(DistPluginRawInput::id)),
-    "artifact_inputs" to executionDictionary(raw.values.filter { it.id !in resources }.map { label(it.label) to executionQuote(it.id) }),
-    "resource_inputs" to executionDictionary(
-      raw.values.filter { it.id in resources && it.sourceTreePrefix == null && it.id != descriptorInput.id && it.id in remainderRequiredInputs }
-        .map { label(it.label) to executionQuote(it.id) }
-    ),
-    "libraries" to executionDictionary(requiredLibraries.map { label(it) to executionQuote(id(it)) }),
-    "independent_artifacts" to executionStrings(independent.keys.map(label)),
-    "remainder_files" to executionDictionary(outputs.files.map { (destination, modules) -> destination to executionStrings(modules, indent = 8) }),
-    "remainder_trees" to executionStrings(outputs.trees),
-    "remainder_executables" to executionStrings(outputs.executables),
-    "conditional_inputs" to executionDictionary(conditionalInputs.map { it.id to executionQuote(label(requireNotNull(it.condition))) }),
-    "conditional_assets" to executionDictionary(conditionalAssets.map { (destination, condition) -> destination to executionQuote(label(condition)) }),
-    "independent_destinations" to executionDictionary(outputs.independentDestinations.map { (key, destination) -> key to executionQuote(destination) }),
-    "stamp_class_modes" to executionStrings(configuration.stampClassModes),
-  ) + (if (configuration.embedContentModules) emptyList() else listOf("embed_content_modules" to "False"))
+
+  // If a reused content module is also merged into another jar (e.g. gateway-standalone/gateway.core.jar), state its
+  // destination explicitly in module_jar_paths so dev_plugin places both jars.
+  for (module in reusedModules) {
+    if (module in moduleTokens && module !in moduleJarPaths) {
+      moduleJarPaths.put(module, "lib/modules/$module.jar")
+    }
+  }
+
+  // Sort reused content_module_jars by recorded label for deterministic cross-half ordering.
+  val sortedReusedPairs = reusedModules.zip(contentModuleJarLabels).sortedBy { (_, lbl) -> owner.index.recordedLabel(lbl) }
+  val sortedReusedModules = sortedReusedPairs.map { it.first }
+  val sortedContentModuleJarLabels = sortedReusedPairs.map { label(it.second) }
+
+  fun reusedDest(module: String): String = moduleJarPaths.get(module) ?: "lib/modules/$module.jar"
+  val planDestinations = plan.projection.assets.filter { it.classPath }.map { it.destination }
+  val planOrder = orderedClasspath(originalDirectoryName, planDestinations)
+  val defaultOrder = orderedClasspath(originalDirectoryName, jars.keys.toList() + sortedReusedModules.map(::reusedDest))
+  val classpathJars = if (planOrder == defaultOrder) emptyList() else planDestinations
+
+  val modulesMap = LinkedHashMap<String, String>()
+  val testModuleJarsMap = LinkedHashMap<String, String>()
+  for (module in moduleTokens) {
+    if (module in testModules) {
+      val testJar = requireNotNull(testModuleJarTarget(module = module, targets = owner.index.targets)) {
+        "Test-only module '$module' of '${entry.mainModule}' has no test jar"
+      }
+      testModuleJarsMap.put(label(testJar), module)
+    }
+    else {
+      val modLabel = requireNotNull(owner.index.dependencyLabel(module = module, dependentIsCommunity = inCommunity)) {
+        "Module '$module' of '${entry.mainModule}' has no Bazel target"
+      }
+      modulesMap.put(modLabel, module)
+    }
+  }
+
+  val executables = TreeSet<String>(pluginExecutables(entry.layout(key.variant), distribution, selected.assets.map { it.asset })).toList()
+
+  // Build expressions for files, file_modes, tree_files, source_trees, archive_trees, extra_file_targets.
+  val allConditions = buildSet {
+    fileCopies.mapNotNullTo(this) { it.condition }
+    sourceTrees.mapNotNullTo(this) { it.condition }
+    archiveTrees.mapNotNullTo(this) { it.condition }
+  }
+  require(allConditions.size <= 1) { "Multiple distinct conditions in '${entry.mainModule}' are not supported: $allConditions" }
+  val singleCondition = allConditions.singleOrNull()
+
+  fun renderCondDict(entries: List<Pair<String, Pair<String, String?>>>): String {
+    val uncond = entries.filter { it.second.second == null }.map { it.first to it.second.first }
+    val cond = entries.filter { it.second.second != null }.map { it.first to it.second.first }
+    if (cond.isEmpty()) {
+      return executionDictionary(uncond)
+    }
+    val condLbl = requireNotNull(singleCondition)
+    val allRows = (uncond + cond).sortedBy { it.first }
+    return buildString {
+      append("select({\n")
+      append("        ").append(executionQuote(condLbl)).append(": ").append(executionDictionary(allRows, indent = 8)).append(",\n")
+      append("        \"//conditions:default\": ").append(executionDictionary(uncond, indent = 8)).append(",\n")
+      append("    })")
+    }
+  }
+
+  fun renderCondList(entries: List<Pair<String, String?>>): String {
+    val uncond = entries.filter { it.second == null }.map { it.first }
+    val cond = entries.filter { it.second != null }.map { it.first }
+    if (cond.isEmpty()) {
+      return executionStrings(uncond)
+    }
+    val condLbl = requireNotNull(singleCondition)
+    val selectPart = buildString {
+      append("select({\n")
+      append("        ").append(executionQuote(condLbl)).append(": ").append(executionStrings(cond, indent = 8)).append(",\n")
+      append("        \"//conditions:default\": [],\n")
+      append("    })")
+    }
+    return if (uncond.isEmpty()) selectPart else "${executionStrings(uncond)} + $selectPart"
+  }
+
+  val filesExpr = renderCondDict(
+    fileCopies.sortedBy { it.destination }.map { it.destination to (executionQuote(it.target) to it.condition) },
+  )
+  val fileModesExpr = renderCondDict(
+    fileCopies.filter { it.mode != null }.sortedBy { it.destination }.map { it.destination to (executionQuote(it.mode!!) to it.condition) },
+  )
+  val treeFilesExpr = renderCondList(
+    fileCopies.filter { it.tree }.sortedBy { it.destination }.map { it.destination to it.condition },
+  )
+  val sourceTreesExpr = renderCondList(
+    sourceTrees.map { st ->
+      val json = JsonObject(buildMap {
+        if (st.destination.isNotEmpty()) put("destination", JsonPrimitive(st.destination))
+        put("target", JsonPrimitive(st.target))
+        if (st.prefix.isNotEmpty()) put("prefix", JsonPrimitive(st.prefix))
+        if (st.optional) put("optional", JsonPrimitive(true))
+        if (st.mode != null) put("mode", JsonPrimitive(st.mode))
+      }).toString()
+      json to st.condition
+    },
+  )
+  val archiveTreesExpr = renderCondList(
+    archiveTrees.map { it.json to it.condition },
+  )
+
+  val uncondTargets = TreeSet<String>()
+  val condTargets = TreeSet<String>()
+  for (fc in fileCopies) {
+    (if (fc.condition == null) uncondTargets else condTargets).add(fc.target)
+  }
+  for (st in sourceTrees) {
+    (if (st.condition == null) uncondTargets else condTargets).add(st.target)
+  }
+  for (at in archiveTrees) {
+    for (t in at.targets) {
+      (if (at.condition == null) uncondTargets else condTargets).add(t)
+    }
+  }
+  condTargets.removeAll(uncondTargets)
+  val extraFileTargetsExpr = renderCondDict(
+    uncondTargets.map { it to (executionQuote(it) to null) } + condTargets.map { it to (executionQuote(it) to singleCondition) },
+  )
+
+  val jarsExpr = executionDictionary(jars.map { (dest, toks) -> dest to executionStrings(toks, indent = 8) })
+
+  val neutralArgs = buildList {
+    add("classpath_jars" to executionStrings(classpathJars))
+    add("content_module_jars" to executionStrings(sortedContentModuleJarLabels))
+    if (!configuration.embedContentModules) {
+      add("embed_content_modules" to "False")
+    }
+    add("jar_files" to executionDictionary(jarFiles.toSortedMap().map { (k, v) -> k to executionQuote(v) }))
+    add("jar_keep_manifest" to executionStrings(jarKeepManifest.sorted()))
+    add("jar_patches" to executionDictionary(jarPatches.toSortedMap().map { (k, v) -> k to executionQuote(v) }))
+    add("jar_resource_targets" to executionStrings(jarResourceTargets.sorted()))
+    add("jars" to jarsExpr)
+    add("libraries" to executionStrings(libraryTokens.sorted()))
+    add("main_module" to executionQuote(entry.mainModule))
+    add("module_jar_paths" to executionDictionary(moduleJarPaths.toSortedMap().map { (k, v) -> k to executionQuote(v) }))
+    add("modules" to executionDictionary(modulesMap.toSortedMap().map { (k, v) -> k to executionQuote(v) }))
+    add("plugin_directory" to executionQuote("plugins/$originalDirectoryName"))
+    add("stamp_class_modes" to executionStrings(configuration.stampClassModes))
+    add("test_module_jars" to executionDictionary(testModuleJarsMap.toSortedMap().map { (k, v) -> k to executionQuote(v) }))
+  }
+
+  val stem = distChainStem(entry.mainModule, configuration.chainClass, platform = null)
+  val componentTargetName = "${configuration.name}_component"
   return DistPluginExecutionVariant(
     platform = platform,
-    arguments = arguments,
-    componentLabel = "${configuration.packageLabel}:${names.getValue("component")}",
-    platformValues = platformValues,
-    folded = folded,
-    executables = executables,
-    files = directFiles.associateTo(LinkedHashMap()) { it.destination to label(it.label) },
+    stem = stem,
+    componentLabel = "${configuration.packageLabel}:$componentTargetName",
+    neutralArgs = neutralArgs,
+    descriptor = label(descriptorLabel),
+    filesExpr = filesExpr,
+    fileModesExpr = fileModesExpr,
+    treeFilesExpr = treeFilesExpr,
+    sourceTreesExpr = sourceTreesExpr,
+    archiveTreesExpr = archiveTreesExpr,
+    extraFileTargetsExpr = extraFileTargetsExpr,
+    executablesExpr = executionStrings(executables),
+    nativeTreePathsExpr = executionDictionary(nativeTreePaths.toSortedMap().map { (k, v) -> k to executionQuote(v) }),
   )
 }
 
-private const val PLATFORM_TOKEN = "{platform}"
-
 /**
- * The outputs of one remainder, in plan order. [files] maps the destination of each file asset that the packer writes to
- * the modules of the asset. [trees] holds the destination of each tree asset that it writes. [executables] holds the
- * files with the executable mode. [independentDestinations] maps a reused module to the destination of its jar outside
- * `lib/modules/<module>.jar`, and `native-tree:<module>` to the destination of each native tree.
+ * Renders `dev_plugin` (for neutral or single-platform variants) or `dev_plugin_platforms` (for multi-platform
+ * variants that share neutral jar/module/library inputs).
  */
-internal class DistRemainderOutputs(
-  @JvmField val files: List<Pair<String, List<String>>>,
-  @JvmField val trees: List<String>,
-  @JvmField val executables: List<String>,
-  @JvmField val independentDestinations: List<Pair<String, String>>,
-)
-
-/**
- * The outputs of [plan], so the remainder declares each one at analysis. [destinations] holds the destination of each
- * asset as the plan file states it, so a `{platform:<name>}` slot stays a slot. A link asset and a directory asset are
- * refused, because the packer writes neither.
- */
-internal fun distRemainderOutputs(plan: PluginPackingPlan, destinations: List<String>): DistRemainderOutputs {
-  require(destinations.size == plan.assets.size) { "Plugin '${plan.plugin}' states ${destinations.size} destinations for ${plan.assets.size} assets" }
-  val files = ArrayList<Pair<String, List<String>>>()
-  val trees = ArrayList<String>()
-  val executables = ArrayList<String>()
-  val independent = ArrayList<Pair<String, String>>()
-  for ((index, planned) in plan.assets.withIndex()) {
-    val asset = planned.asset
-    val destination = destinations.get(index)
-    require(asset.symlinkTarget == null && asset.kind in setOf("file", "tree")) {
-      "Plugin '${plan.plugin}' has the ${asset.kind} asset '${asset.destination}', and the packer writes only files and trees"
-    }
-    val owner = planned.artifact
-    if (owner != null) {
-      if (isNativeTreeAsset(asset)) {
-        independent.add("$NATIVE_TREE_INPUT_PREFIX${owner.module}" to destination)
-      }
-      else if (destination != "lib/modules/${owner.module}.jar") {
-        independent.add(owner.module to destination)
-      }
-      continue
-    }
-    if (asset.kind == "tree") {
-      trees.add(destination)
-      continue
-    }
-    files.add(destination to asset.recipe?.sources.orEmpty().filter { it.kind == "module" }.map { it.input }.distinct())
-    if ((asset.mode and 0b001_001_001) != 0) {
-      executables.add(destination)
-    }
+internal fun renderDistPluginExecutionCalls(mainModule: String, variants: List<DistPluginExecutionVariant>): String {
+  require(variants.isNotEmpty()) { "Plugin '$mainModule' has no execution variant" }
+  if (variants.size == 1 && variants.single().platform == null) {
+    val v = variants.single()
+    val args = v.neutralArgs + listOf(
+      "name" to executionQuote("${v.stem}_component"),
+      "descriptor" to executionQuote(v.descriptor),
+      "archive_trees" to v.archiveTreesExpr,
+      "executables" to v.executablesExpr,
+      "extra_file_targets" to v.extraFileTargetsExpr,
+      "file_modes" to v.fileModesExpr,
+      "files" to v.filesExpr,
+      "native_tree_paths" to v.nativeTreePathsExpr,
+      "source_trees" to v.sourceTreesExpr,
+      "tree_files" to v.treeFilesExpr,
+    )
+    return buildString { executionCall("dev_plugin", args) }.removePrefix("\n")
   }
-  return DistRemainderOutputs(files = files, trees = trees, executables = executables, independentDestinations = independent)
+
+  for (v in variants) {
+    requireNotNull(v.platform) { "Plugin '$mainModule' mixes neutral and platform variants" }
+  }
+
+  // Check if all platform variants share neutralArgs and descriptor (modulo {platform}).
+  val maskedDescriptors = variants.map { v -> v.descriptor.replace(requireNotNull(v.platform), PLATFORM_TOKEN) }
+  val canShare = variants.size > 1 &&
+                 variants.map { it.neutralArgs }.distinct().size == 1 &&
+                 maskedDescriptors.distinct().size == 1
+
+  if (canShare) {
+    val first = variants.first()
+    val platforms = variants.map { requireNotNull(it.platform) }
+    val sharedDescriptor = maskedDescriptors.first()
+
+    fun addSharedOrPlatform(
+      args: MutableList<Pair<String, String>>,
+      sharedName: String,
+      platformName: String,
+      emptyValue: String,
+      getter: (DistPluginExecutionVariant) -> String,
+    ) {
+      val byPlatform = variants.associate { requireNotNull(it.platform) to getter(it) }
+      val distinct = byPlatform.values.distinct()
+      if (distinct.size == 1) {
+        args.add(sharedName to distinct.single())
+      }
+      else {
+        val nonEmpty = platforms.sorted().mapNotNull { p ->
+          byPlatform.getValue(p).takeIf { it != emptyValue }?.let { p to indentBlock(it, 4) }
+        }
+        args.add(platformName to executionDictionary(nonEmpty))
+      }
+    }
+
+    val args = ArrayList<Pair<String, String>>()
+    args.add("name" to executionQuote(first.stem))
+    args.add("platforms" to executionStrings(platforms))
+    args.add("descriptor" to executionQuote(sharedDescriptor))
+    args.addAll(first.neutralArgs)
+    addSharedOrPlatform(args, "archive_trees", "platform_archive_trees", "[]") { it.archiveTreesExpr }
+    addSharedOrPlatform(args, "executables", "platform_executables", "[]") { it.executablesExpr }
+    addSharedOrPlatform(args, "extra_file_targets", "platform_extra_file_targets", "{}") { it.extraFileTargetsExpr }
+    addSharedOrPlatform(args, "file_modes", "platform_file_modes", "{}") { it.fileModesExpr }
+    addSharedOrPlatform(args, "files", "platform_files", "{}") { it.filesExpr }
+    addSharedOrPlatform(args, "native_tree_paths", "platform_native_tree_paths", "{}") { it.nativeTreePathsExpr }
+    addSharedOrPlatform(args, "source_trees", "platform_source_trees", "[]") { it.sourceTreesExpr }
+    addSharedOrPlatform(args, "tree_files", "platform_tree_files", "[]") { it.treeFilesExpr }
+    return buildString { executionCall("dev_plugin_platforms", args) }.removePrefix("\n")
+  }
+
+  // Variants differ in neutral jars/modules/libraries: emit one `dev_plugin` per platform.
+  return buildString {
+    for (v in variants) {
+      val platform = requireNotNull(v.platform)
+      val args = v.neutralArgs + listOf(
+        "name" to executionQuote("${v.stem}_${platform}_component"),
+        "descriptor" to executionQuote(v.descriptor),
+        "target_platform" to executionQuote(platform),
+        "archive_trees" to v.archiveTreesExpr,
+        "executables" to v.executablesExpr,
+        "extra_file_targets" to v.extraFileTargetsExpr,
+        "file_modes" to v.fileModesExpr,
+        "files" to v.filesExpr,
+        "native_tree_paths" to v.nativeTreePathsExpr,
+        "source_trees" to v.sourceTreesExpr,
+        "tree_files" to v.treeFilesExpr,
+      )
+      executionCall("dev_plugin", args)
+    }
+  }.removePrefix("\n")
 }
 
-/**
- * Whether a community package can name [label] in its community spelling: a label of `@community`, of `@lib`, or of a
- * repository in [callRepositories]. An ultimate label is spelled `//` here, so a community call cannot state it.
- * In the [communityPass], a `//` label is a label of the community checkout, so a community call can state it too.
- *
- * [callRepositories] are the repositories that the community calls of one plugin name, such as a `dev_launch_*`
- * download repository. Bazel loads these calls in the community module, so the community module can see each of these
- * repositories. The generator reads them from the calls and not from `community/MODULE.bazel`.
- */
+private fun indentBlock(text: String, spaces: Int): String {
+  if ('\n' !in text) return text
+  val pad = " ".repeat(spaces)
+  val lines = text.split('\n')
+  return buildString {
+    append(lines.first())
+    for (line in lines.drop(1)) {
+      append('\n').append(pad).append(line)
+    }
+  }
+}
+
 internal fun isCommunityCallLabel(label: String, communityPass: Boolean = false, callRepositories: Set<String> = emptySet()): Boolean {
   return label.startsWith(COMMUNITY_REPOSITORY_PREFIX) || label.startsWith("@lib//") || communityPass && label.startsWith("//") ||
          labelRepository(label)?.let { it in callRepositories } == true
 }
 
-/** The repository that [label] names as `@<repository>//`, or `null` for a label without a repository. */
 internal fun labelRepository(label: String): String? {
   if (!label.startsWith("@")) return null
   return label.substring(1).substringBefore("//", missingDelimiterValue = "").ifEmpty { null }
 }
 
-/**
- * [label] as a community package spells it: `@community//x:y` is `//x:y`, and every other label keeps its spelling. In
- * the [communityPass], every label comes from the community model, so a call can name it. Another pass can name only a
- * community call label, see [isCommunityCallLabel].
- */
 private fun communityCallLabel(label: String, communityPass: Boolean, callRepositories: Set<String>): String {
   require(communityPass || isCommunityCallLabel(label, callRepositories = callRepositories)) { "A community call cannot name '$label'" }
   return if (label.startsWith(COMMUNITY_REPOSITORY_PREFIX)) "//" + label.removePrefix(COMMUNITY_REPOSITORY_PREFIX) else label
 }
 
-/**
- * The chain stem `dist_complex_plugin` derives: `<main module>[.<chain class>][_<platform>]`. The component, the
- * graph, the catalogue and the remainder of one chain add their suffix to it.
- */
 internal fun distChainStem(mainModule: String, chainClass: String, platform: String?): String {
   val classSuffix = if (chainClass.isEmpty()) "" else ".$chainClass"
   return "$mainModule$classSuffix${if (platform == null) "" else "_$platform"}"
 }
 
-/** The arguments the macro substitutes the platform token in. Every other argument must not vary with the platform. */
-private val PLATFORM_ARGUMENTS = java.util.Set.of(
-  "descriptor", "artifact_inputs", "resource_inputs", "libraries", "source_tree_targets", "source_tree_prefixes", "optional_source_trees", "independent_artifacts",
-)
-
 /**
- * Renders the `dist_complex_plugin` calls of one plugin. The chains with a folded plan file and the chains with a plan
- * file per platform render apart, because a partial fold leaves some platforms with a file of their own. In each of the
- * two sets, one call declares every chain when the chains differ only in the platform token. Otherwise each chain
- * keeps a call of its own, so the difference stays visible in the generated file instead of hidden behind a fallback.
- * A call whose chains keep a plan file per platform states `platform_plans = True`. A call whose chains have a folded
- * plan file with slots states the slot values of each of its platforms in `platform_values`. A folded plan file
- * without a slot states neither. The calls follow the order of the first chain of each set.
- *
- * The calls are top-level statements of a `BUILD.bazel`: each ends with one newline, one blank line separates two
- * calls, and the text has no leading blank line.
- */
-internal fun renderDistPluginExecutionCalls(mainModule: String, variants: List<DistPluginExecutionVariant>): String {
-  require(variants.isNotEmpty()) { "Plugin '$mainModule' has no execution chain" }
-  for (variant in variants) {
-    for ((name, value) in variant.arguments) {
-      require(PLATFORM_TOKEN !in value) { "Plugin '$mainModule' states the platform token in $name: $value" }
-    }
-  }
-  // Every chain with a folded plan file states the same slots. A chain with a plan file per platform states none.
-  require(variants.filter { it.folded }.map { it.platformValues.keys }.distinct().size <= 1) {
-    "Plugin '$mainModule' states different plan slots across its chains"
-  }
-  require(variants.none { !it.folded && it.platformValues.isNotEmpty() }) { "Plugin '$mainModule' states plan slot values without a folded plan file" }
-  val calls: List<RenderedCall> = if (variants.size == 1 && variants.single().platform == null) {
-    require(variants.single().platformValues.isEmpty()) { "Plugin '$mainModule' states plan slot values on a chain that serves every platform" }
-    listOf(RenderedCall(emptyList(), variants.single().arguments, variants.single().folded))
-  }
-  else {
-    for (variant in variants) {
-      requireNotNull(variant.platform) { "Plugin '$mainModule' mixes a neutral chain with platform chains" }
-    }
-    variants.groupBy { it.folded }.flatMap { (folded, set) ->
-      val masked = set.map { variant ->
-        variant.arguments.map { (name, value) ->
-          name to (if (name in PLATFORM_ARGUMENTS) value.replace(requireNotNull(variant.platform), PLATFORM_TOKEN) else value)
-        }
-      }
-      if (masked.distinct().size == 1) {
-        listOf(RenderedCall(set.map { requireNotNull(it.platform) }, masked.first(), folded))
-      }
-      else {
-        set.map { RenderedCall(listOf(requireNotNull(it.platform)), it.arguments, folded) }
-      }
-    }
-  }
-  val valuesByPlatform = variants.filter { it.platform != null }.associate { requireNotNull(it.platform) to it.platformValues }
-  val executablesByPlatform = variants.associate { it.platform.orEmpty() to it.executables }
-  val filesByPlatform = variants.associate { it.platform.orEmpty() to it.files }
-  return buildString {
-    for ((platforms, arguments, folded) in calls) {
-      val platformValues = executionPlatformValues(platforms.associateWith { valuesByPlatform.getValue(it) })
-      val platformPlans = if (platforms.isNotEmpty() && !folded) listOf("platform_plans" to "True") else emptyList()
-      val executables = if (platforms.isEmpty()) {
-        executionStrings(executablesByPlatform.getValue(""))
-      }
-      else {
-        executionDictionary(platforms.sorted().mapNotNull { platform ->
-          executablesByPlatform.getValue(platform).takeIf { it.isNotEmpty() }?.let { platform to executionStrings(it, indent = 8) }
-        })
-      }
-      val renderedFiles = renderExecutionFiles(platforms, filesByPlatform)
-      executionCall(
-        "dist_complex_plugin",
-        arguments + ("platforms" to executionStrings(platforms)) + ("platform_values" to platformValues) + platformPlans + ("files" to renderedFiles) + ("executables" to executables),
-      )
-    }
-  }.removePrefix("\n")
-}
-
-/**
- * Renders `files` for a `dist_complex_plugin` call: `{dest: label}` when neutral or when all platforms of the call
- * share one map (after replacing each platform with `{platform}`), otherwise `{platform: {dest: label}}` without empty
- * platforms.
- */
-private fun renderExecutionFiles(platforms: List<String>, filesByPlatform: Map<String, Map<String, String>>): String {
-  if (platforms.isEmpty()) {
-    return executionDictionary(filesByPlatform.getValue("").toSortedMap().map { (dest, lbl) -> dest to executionQuote(lbl) })
-  }
-  val present = platforms.sorted().mapNotNull { platform ->
-    filesByPlatform.getValue(platform).takeIf { it.isNotEmpty() }?.let { platform to it }
-  }
-  if (present.isEmpty()) return "{}"
-  if (present.size == platforms.size && present.all { (_, map) -> map.entries.none { PLATFORM_TOKEN in it.key || PLATFORM_TOKEN in it.value } }) {
-    val masked = present.map { (platform, map) ->
-      map.entries.associateTo(LinkedHashMap()) { (dest, lbl) -> dest.replace(platform, PLATFORM_TOKEN) to lbl.replace(platform, PLATFORM_TOKEN) }
-    }
-    if (masked.distinct().size == 1) {
-      return executionDictionary(masked.first().toSortedMap().map { (dest, lbl) -> dest to executionQuote(lbl) })
-    }
-  }
-  return executionDictionary(present.map { (platform, map) ->
-    platform to executionDictionary(map.toSortedMap().map { (dest, lbl) -> dest to executionQuote(lbl) }, indent = 8)
-  })
-}
-
-/**
- * The `dist_complex_plugin` calls of [calls] with each multi-line argument value that two or more calls state alike
- * written once, as a private constant before the first call.
- *
- * The constant is `_<ARGUMENT>` when the calls share one value of the argument, and `_<ARGUMENT>_<n>` otherwise, with
- * `n` counting the shared values of the argument from 1 in the order of their first call. A value that only one call
- * states stays inline, so a call states inline only what differs from the other calls. Every other statement of
- * [calls] stays as it is. [calls] is the text of [renderDistPluginExecutionCalls], and it must hold no such constant.
+ * Extracts multi-line argument values shared by two or more `dev_plugin` / `dev_plugin_platforms` calls into private
+ * constants before the first call.
  */
 internal fun shareComplexPluginArguments(calls: String): String {
   val lines = calls.split('\n')
-  // Each call as the index of its line `dist_complex_plugin(`, and each of its arguments as the name, the value and its line range.
   class Argument(val name: String, val value: String, val first: Int, val last: Int)
 
   val parsedCalls = ArrayList<List<Argument>>()
   var index = 0
   while (index < lines.size) {
-    if (lines.get(index) != "dist_complex_plugin(") {
+    if (lines.get(index) !in setOf("dev_plugin(", "dev_plugin_platforms(")) {
       index++
       continue
     }
@@ -547,17 +680,18 @@ internal fun shareComplexPluginArguments(calls: String): String {
         index++
         continue
       }
-      val closing = if (head.endsWith("[")) "    ]," else if (head.endsWith("{")) "    }," else error("Not an argument line of a call: '$line'")
       val first = index
-      while (lines.get(index) != closing) index++
-      val value = (listOf(head) + lines.subList(first + 1, index + 1).map { it.removePrefix("    ") }).joinToString("\n").removeSuffix(",")
-      arguments.add(Argument(name, value, first, index))
       index++
+      while (index < lines.size && lines.get(index) != ")" && !Regex("^ {4}[a-z_]+ = ").containsMatchIn(lines.get(index))) {
+        index++
+      }
+      val last = index - 1
+      val value = (listOf(head) + lines.subList(first + 1, last + 1).map { it.removePrefix("    ") }).joinToString("\n").removeSuffix(",")
+      arguments.add(Argument(name, value, first, last))
     }
     parsedCalls.add(arguments)
     index++
   }
-  // The shared values of each argument in the order of their first call, with the calls that state each one.
   val owners = LinkedHashMap<String, LinkedHashMap<String, Int>>()
   for (arguments in parsedCalls) {
     for (argument in arguments) {
@@ -601,25 +735,6 @@ internal fun shareComplexPluginArguments(calls: String): String {
   }
 }
 
-/** One `dist_complex_plugin` call: its platforms, empty for a neutral chain, its arguments and whether its plan file is folded. */
-private data class RenderedCall(
-  val platforms: List<String>,
-  val arguments: List<Pair<String, String>>,
-  val folded: Boolean,
-)
-
-/**
- * `{platform: {slot: value}}` in `HOST_PLATFORMS` order, which is the alphabetical order of the ids, with the slots
- * sorted by name. `{}` when the platforms of the call state no slot: a folded plan file without a slot, or a plan file
- * per platform.
- */
-private fun executionPlatformValues(valuesByPlatform: Map<String, Map<String, String>>): String {
-  if (valuesByPlatform.values.all { it.isEmpty() }) return "{}"
-  return executionDictionary(valuesByPlatform.keys.sorted().map { platform ->
-    platform to executionDictionary(valuesByPlatform.getValue(platform).toSortedMap().map { (slot, value) -> slot to executionQuote(value) }, indent = 8)
-  })
-}
-
 private fun checkExecutionName(value: String) {
   require(
     value.isNotBlank() && value !in setOf(".", "..") && !value.endsWith('.') &&
@@ -628,53 +743,53 @@ private fun checkExecutionName(value: String) {
 }
 
 private fun checkExecutionPathComponent(value: String) {
-  require(
-    value.isNotBlank() && value == value.trim() && value !in setOf(".", "..") && !value.endsWith('.') &&
-          value.none { it.isISOControl() || it.isWhitespace() && it != ' ' || it in "/\\:\"'<>|?*" } &&
-          !Regex("(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\\..*)?").matches(value)) { "Unsafe execution path component: '$value'" }
-}
-
-private fun checkExecutionId(value: String) {
-  require(value.isNotBlank() && value == value.trim() && value.none { it.isISOControl() }) { "Unsafe input ID: '$value'" }
+  require(value.isNotEmpty() && value !in setOf(".", "..") && value.none { it in "/\\:\u0000\r\n" }) {
+    "Unsafe execution path component: '$value'"
+  }
 }
 
 private fun checkExecutionLabel(value: String) {
-  val match = Regex("(?:@[A-Za-z0-9._+-]+)?//([^:]*):([^:]+)").matchEntire(value)
   require(
-    match != null && value.none { it.isWhitespace() || it.isISOControl() || it in "\\\"'" } &&
-          (match.groupValues.get(1).isEmpty() || match.groupValues.get(1).split('/').none { it in setOf("", ".", "..") }) &&
-          match.groupValues.get(2).split('/').none { it in setOf("", ".", "..") }) { "Unsafe execution label: '$value'" }
+    value.isNotBlank() && value.trim() == value && value.none { it in "\u0000\r\n" } &&
+          (value.startsWith("//") || value.startsWith("@")) && ":" in value) { "Invalid execution label: '$value'" }
+}
+
+private fun StringBuilder.executionCall(rule: String, arguments: List<Pair<String, String>>) {
+  append("\n").append(rule).append("(\n")
+  val sorted = arguments.filter { (_, value) -> value != "\"\"" && value != "[]" && value != "{}" }
+    .sortedWith(compareBy({ it.first != "name" }, { it.first }))
+  for ((name, value) in sorted) {
+    append("    ").append(name).append(" = ").append(value).append(",\n")
+  }
+  append(")\n")
 }
 
 private fun executionQuote(value: String): String = quoteStarlarkString(value)
 
 private fun executionStrings(values: List<String>, indent: Int = 4): String {
-  if (values.size <= 1) return values.joinToString(", ", "[", "]", transform = ::executionQuote)
-  val prefix = " ".repeat(indent)
-  return values.joinToString("\n", "[\n", "\n$prefix]") { "$prefix    ${executionQuote(it)}," }
+  if (values.isEmpty()) return "[]"
+  if (values.size == 1) return "[${executionQuote(values.single())}]"
+  val pad = " ".repeat(indent)
+  return buildString {
+    append("[\n")
+    for (value in values) {
+      append(pad).append("    ").append(executionQuote(value)).append(",\n")
+    }
+    append(pad).append("]")
+  }
 }
 
-/** The entries stand [indent] plus four spaces deep, and the closing brace stands [indent] spaces deep. */
-private fun executionDictionary(values: List<Pair<String, String>>, indent: Int = 4): String {
-  if (values.isEmpty()) return "{}"
-  val prefix = " ".repeat(indent)
-  return values.joinToString("\n", "{\n", "\n$prefix}") { "$prefix    ${executionQuote(it.first)}: ${it.second}," }
-}
-
-/** An argument at its macro default is not stated. An empty input-id list is one such argument. */
-private val DEFAULT_ARGUMENT_VALUES = java.util.Set.of("[]", "{}", "\"\"")
-
-/**
- * The argument order of a call in a `BUILD.bazel` is the buildifier order: `name` first, and every other argument in
- * name order. So `main_module` stands among the others, and `platform_plans` and `platform_values` precede `platforms`.
- */
-private const val LEADING_ARGUMENT = "name"
-
-private fun StringBuilder.executionCall(rule: String, attributes: List<Pair<String, String>>) {
-  if (!endsWith("\n\n")) append('\n')
-  append("$rule(\n")
-  val ordered = attributes.filterNot { it.second in DEFAULT_ARGUMENT_VALUES }
-    .sortedWith(compareBy<Pair<String, String>> { it.first != LEADING_ARGUMENT }.thenBy { it.first })
-  for ((name, value) in ordered) append("    $name = $value,\n")
-  append(")\n")
+private fun executionDictionary(entries: List<Pair<String, String>>, indent: Int = 4): String {
+  if (entries.isEmpty()) return "{}"
+  if (entries.size == 1 && '\n' !in entries.single().second) {
+    return "{${executionQuote(entries.single().first)}: ${entries.single().second}}"
+  }
+  val pad = " ".repeat(indent)
+  return buildString {
+    append("{\n")
+    for ((key, value) in entries) {
+      append(pad).append("    ").append(executionQuote(key)).append(": ").append(value).append(",\n")
+    }
+    append(pad).append("}")
+  }
 }

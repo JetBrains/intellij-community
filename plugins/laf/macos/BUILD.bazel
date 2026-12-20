@@ -1,7 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dev_plugin_remainder.bzl", "dist_complex_plugin")
+load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin_platforms")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 ### auto-generated section `dev intellij.laf.macos` start
@@ -12,19 +12,17 @@ dist_plugin(
     variants = ["darwin"],
 )
 
-dist_complex_plugin(
-    artifact_inputs = {
-        "//plugins/laf/macos:macos.jar": "intellij.laf.macos",
-    },
+dev_plugin_platforms(
+    name = "intellij.laf.macos",
     descriptor = "//plugins/laf/macos:intellij.laf.macos_darwin_dev_descriptor",
+    jars = {"lib/laf-macos.jar": ["intellij.laf.macos"]},
     main_module = "intellij.laf.macos",
+    modules = {"//plugins/laf/macos": "intellij.laf.macos"},
     platforms = [
         "darwin_x64",
         "darwin_aarch64",
     ],
-    remainder_files = {
-        "lib/laf-macos.jar": ["intellij.laf.macos"],
-    },
+    plugin_directory = "plugins/laf-macos",
 )
 ### auto-generated section `dev intellij.laf.macos` end
 

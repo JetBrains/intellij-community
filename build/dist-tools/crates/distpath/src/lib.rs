@@ -99,6 +99,80 @@ pub fn validate_links(links: &BTreeMap<String, String>) -> Result<()> {
     Ok(())
 }
 
+/// Checks the link graph of one directory tree. `directories` names every node and marks each directory true, and
+/// `links` names each link with its target. Refuses a link through a non-directory, a link that escapes the root,
+/// a target absent from the tree, two names that differ only in case, a parent that is not a directory, and a
+/// directory cycle through links.
+///
+/// The caller must run [`validate_links`] first, because that function refuses a target that resolves through
+/// another link.
+pub fn validate_link_graph(directories: &BTreeMap<String, bool>, links: &BTreeMap<String, String>) -> Result<()> {
+    let mut casing: HashMap<String, &str> = HashMap::with_capacity(directories.len());
+    for name in directories.keys() {
+        if let Some(previous) = casing.insert(name.to_lowercase(), name)
+            && previous != name
+        {
+            bail!("ambiguous path casing in link graph: {previous:?} and {name:?}");
+        }
+    }
+    let is_directory = |name: &str| directories.get(name).copied().unwrap_or(false);
+    let mut edges: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (name, directory) in directories {
+        if name == "." {
+            continue;
+        }
+        let parent = dir(name);
+        if !is_directory(&parent) {
+            bail!("missing directory {parent:?} in link graph");
+        }
+        if *directory {
+            edges.entry(parent).or_default().push(name.clone());
+        }
+    }
+    for (link, target_text) in links {
+        let mut current = dir(link);
+        for component in target_text.split('/') {
+            if !is_directory(&current) {
+                bail!("symlink {link:?} traverses a non-directory {current:?}");
+            }
+            match component {
+                "" | "." => continue,
+                ".." => {
+                    if current == "." {
+                        bail!("symlink {link:?} escapes the plugin through {target_text:?}");
+                    }
+                    current = dir(&current);
+                    continue;
+                }
+                _ => {}
+            }
+            current = join(&current, component);
+            if !directories.contains_key(&current) {
+                bail!("unresolved symlink target {target_text:?} at {current:?}");
+            }
+        }
+        if is_directory(&current) {
+            edges.entry(dir(link)).or_default().push(current);
+        }
+    }
+    let mut states: HashMap<&str, u8> = HashMap::new();
+    visit_directory(".", &edges, &mut states)
+}
+
+fn visit_directory<'e>(directory: &'e str, edges: &'e BTreeMap<String, Vec<String>>, states: &mut HashMap<&'e str, u8>) -> Result<()> {
+    match states.get(directory) {
+        Some(1) => bail!("symlink directory cycle at {directory:?}"),
+        Some(_) => return Ok(()),
+        None => {}
+    }
+    states.insert(directory, 1);
+    for child in edges.get(directory).into_iter().flatten() {
+        visit_directory(child, edges, states)?;
+    }
+    states.insert(directory, 2);
+    Ok(())
+}
+
 /// Checks the target of the link `name`.
 ///
 /// The function refuses a target with an empty segment, for example `payload/` or `lib//payload`. Java `Path` removes

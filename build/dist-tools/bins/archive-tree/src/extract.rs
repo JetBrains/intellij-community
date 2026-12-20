@@ -1,0 +1,450 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+
+//! Extracts one or more archives into a directory tree and writes its `filemeta` inventory.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fs;
+use std::io::{BufReader, Read as _, Write as _};
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context as _, Result, anyhow, bail};
+use javaglob::JavaGlob;
+use serde::Deserialize;
+use zip::ZipArchive;
+
+use crate::archive::{EntryKind, LayoutArchive};
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub(crate) struct Spec {
+    pub(crate) items: Vec<ArchiveItem>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub(crate) struct ArchiveItem {
+    pub(crate) archive: String,
+    #[serde(default)]
+    pub(crate) destination: String,
+    #[serde(default)]
+    pub(crate) mode: u32,
+    #[serde(default)]
+    pub(crate) strip_components: u32,
+    #[serde(default)]
+    pub(crate) includes: Vec<String>,
+    #[serde(default)]
+    pub(crate) executables: Vec<String>,
+    #[serde(default)]
+    pub(crate) mappings: Vec<Mapping>,
+    #[serde(default)]
+    pub(crate) overlay: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub(crate) struct Mapping {
+    #[serde(default)]
+    pub(crate) pattern: String,
+    #[serde(default)]
+    pub(crate) strip_components: u32,
+    #[serde(default)]
+    pub(crate) destination: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum TreeNode {
+    Directory,
+    File { executable: bool },
+    Symlink(String),
+}
+
+impl TreeNode {
+    const fn kind(&self) -> &'static str {
+        match self {
+            Self::Directory => "directory",
+            Self::File { .. } => "file",
+            Self::Symlink(_) => "symlink",
+        }
+    }
+}
+
+struct IncludeRule {
+    matcher: JavaGlob,
+    exclude: bool,
+}
+
+const fn has_executable_bit(mode: u32) -> bool {
+    mode & 0o111 != 0
+}
+
+fn strip_layout_path(name: &str, components: u32) -> Option<String> {
+    let parts: Vec<&str> = name.split('/').collect();
+    let components = components as usize;
+    (components < parts.len()).then(|| parts[components..].join("/"))
+}
+
+fn mapping_pattern(mapping: &Mapping) -> &str {
+    if mapping.pattern.is_empty() { "**" } else { &mapping.pattern }
+}
+
+fn compile_includes(patterns: &[String]) -> Result<Vec<IncludeRule>> {
+    let mut rules = Vec::with_capacity(patterns.len());
+    for pattern in patterns {
+        let glob = pattern.strip_prefix('!');
+        let exclude = glob.is_some();
+        let glob = glob.unwrap_or(pattern);
+        if glob.is_empty() {
+            bail!("invalid include: empty pattern {pattern:?}");
+        }
+        let matcher = JavaGlob::compile(glob).context("invalid include")?;
+        rules.push(IncludeRule { matcher, exclude });
+    }
+    Ok(rules)
+}
+
+fn includes_entry(rules: &[IncludeRule], name: &str) -> bool {
+    let mut included = rules.iter().all(|rule| rule.exclude);
+    for rule in rules {
+        if rule.matcher.matches(name) {
+            included = !rule.exclude;
+        }
+    }
+    included
+}
+
+fn compile_globs(patterns: &[String], context: &str) -> Result<Vec<JavaGlob>> {
+    patterns
+        .iter()
+        .map(|pattern| JavaGlob::compile(pattern).with_context(|| context.to_owned()))
+        .collect()
+}
+
+fn normalize_layout_link_target(target: &str) -> String {
+    if !target.contains("//") && !target.ends_with('/') {
+        return target.to_owned();
+    }
+    let trimmed = target.trim_end_matches('/');
+    if trimmed.is_empty() {
+        return "/".to_owned();
+    }
+    let mut normalized = String::with_capacity(trimmed.len());
+    let mut previous = '\0';
+    for character in trimmed.chars() {
+        if character == '/' && previous == '/' {
+            continue;
+        }
+        normalized.push(character);
+        previous = character;
+    }
+    normalized
+}
+
+fn validate_layout_link(name: &str, target: &str) -> Result<()> {
+    if target.is_empty() || target.starts_with('/') || target.contains(['\\', ':', '\0', '\r', '\n']) {
+        bail!("layout asset link {name:?} escapes its tree: {target}");
+    }
+    let resolved = distpath::join(&distpath::dir(name), target);
+    if resolved == ".." || resolved.starts_with("../") {
+        bail!("layout asset link {name:?} escapes its tree: {target}");
+    }
+    Ok(())
+}
+
+fn host_path(root: &Path, relative: &str) -> PathBuf {
+    let mut path = root.to_path_buf();
+    for part in relative.split('/').filter(|part| !part.is_empty() && *part != ".") {
+        path.push(part);
+    }
+    path
+}
+
+fn create_symlink(target: &str, link: &Path) -> std::io::Result<()> {
+    let target_is_directory =
+        cfg!(windows) && fs::metadata(link.parent().unwrap_or(Path::new(".")).join(target)).is_ok_and(|metadata| metadata.is_dir());
+    fscopy::symlink(Path::new(target), link, target_is_directory)
+}
+
+fn read_overlay(path: &Path) -> Result<HashMap<String, Vec<u8>>> {
+    let input = fs::File::open(path).with_context(|| path.display().to_string())?;
+    let mut archive = ZipArchive::new(BufReader::new(input)).map_err(|error| anyhow!("{}: {error}", path.display()))?;
+    let mut entries = HashMap::with_capacity(archive.len());
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index).map_err(|error| anyhow!("{}: {error}", path.display()))?;
+        if entry.is_dir() {
+            continue;
+        }
+        let name = entry.name().map_err(|error| anyhow!("{}: {error}", path.display()))?.into_owned();
+        let mut data = Vec::with_capacity(usize::try_from(entry.size()).unwrap_or(0));
+        entry
+            .read_to_end(&mut data)
+            .with_context(|| format!("{}: {name}", path.display()))?;
+        entries.insert(name, data);
+    }
+    Ok(entries)
+}
+
+#[derive(Default)]
+struct TreePlanner {
+    claimed: HashMap<String, TreeNode>,
+}
+
+impl TreePlanner {
+    fn claim(&mut self, name: &str, node: TreeNode) -> Result<bool> {
+        distpath::validate_relative_path(name)?;
+        match self.claimed.get(name) {
+            None => {
+                self.claim_parents(name)?;
+                self.claimed.insert(name.to_owned(), node);
+                Ok(true)
+            }
+            Some(previous) if std::mem::discriminant(previous) != std::mem::discriminant(&node) => {
+                bail!("layout asset {name:?} conflicts with a {}", previous.kind())
+            }
+            Some(_) => Ok(false),
+        }
+    }
+
+    fn claim_parents(&mut self, name: &str) -> Result<()> {
+        let mut parent = distpath::dir(name);
+        while parent != "." {
+            match self.claimed.get(&parent) {
+                Some(TreeNode::Directory) => break,
+                Some(_) => bail!("layout asset parent {parent:?} is not a directory"),
+                None => {
+                    let next = distpath::dir(&parent);
+                    self.claimed.insert(parent, TreeNode::Directory);
+                    parent = next;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn into_entries(self) -> Vec<(String, TreeNode)> {
+        let mut entries: Vec<(String, TreeNode)> = self.claimed.into_iter().collect();
+        entries.sort_by(|(first, _), (second, _)| first.split('/').cmp(second.split('/')));
+        entries
+    }
+}
+
+pub(crate) fn run(spec: &Spec, output_dir: &Path, metadata_file: &Path) -> Result<()> {
+    let root_name = output_dir
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| anyhow!("output directory requires a UTF-8 directory name: {}", output_dir.display()))?;
+
+    let mut archives: HashMap<PathBuf, LayoutArchive> = HashMap::new();
+    let mut overlays: HashMap<PathBuf, HashMap<String, Vec<u8>>> = HashMap::new();
+
+    // Pass 1: plan all entries and validate link graph before writing.
+    let mut planner = TreePlanner::default();
+    let mut selected_mappings: Vec<Option<(usize, JavaGlob)>> = Vec::with_capacity(spec.items.len());
+    let mut compiled_includes: Vec<Vec<IncludeRule>> = Vec::with_capacity(spec.items.len());
+    let mut compiled_executables: Vec<Vec<JavaGlob>> = Vec::with_capacity(spec.items.len());
+
+    for item in &spec.items {
+        if item.mode > 0o777 {
+            bail!("invalid mode {:o}", item.mode);
+        }
+        if !item.destination.is_empty() {
+            distpath::validate_relative_path(&item.destination)?;
+        }
+        let includes = compile_includes(&item.includes)?;
+        let executables = compile_globs(&item.executables, "invalid executable pattern")?;
+        for mapping in &item.mappings {
+            if !mapping.destination.is_empty() {
+                distpath::validate_relative_path(&mapping.destination)?;
+            }
+            JavaGlob::compile(mapping_pattern(mapping)).context("invalid mapping pattern")?;
+        }
+        let file = PathBuf::from(&item.archive);
+        let archive = match archives.entry(file.clone()) {
+            std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::hash_map::Entry::Vacant(entry) => entry.insert(LayoutArchive::open(&file)?),
+        };
+        let mut selected = None;
+        if !item.mappings.is_empty() {
+            let mut names = Vec::new();
+            archive.visit(&mut |entry| {
+                if let Some(stripped) = strip_layout_path(&entry.name, item.strip_components)
+                    && includes_entry(&includes, &stripped)
+                {
+                    names.push(stripped);
+                }
+                Ok(())
+            })?;
+            for (index, mapping) in item.mappings.iter().enumerate() {
+                let candidate = JavaGlob::compile(mapping_pattern(mapping))?;
+                if names.iter().any(|name| candidate.matches(name)) {
+                    selected = Some((index, candidate));
+                    break;
+                }
+            }
+        }
+        let rejects_duplicates = archive.rejects_duplicates();
+        let mut seen = HashSet::new();
+        archive.visit(&mut |entry| {
+            let Some(stripped) = strip_layout_path(&entry.name, item.strip_components) else {
+                return Ok(());
+            };
+            if !includes_entry(&includes, &stripped) {
+                return Ok(());
+            }
+            let mapped = if item.mappings.is_empty() {
+                stripped.clone()
+            } else {
+                let Some((index, matcher)) = &selected else {
+                    return Ok(());
+                };
+                if !matcher.matches(&stripped) {
+                    return Ok(());
+                }
+                let mapping = &item.mappings[*index];
+                let Some(remainder) = strip_layout_path(&stripped, mapping.strip_components) else {
+                    return Ok(());
+                };
+                distpath::join(&mapping.destination, &remainder)
+            };
+            let target = distpath::join(&item.destination, &mapped);
+            if rejects_duplicates && !seen.insert(target.clone()) {
+                bail!("duplicate archive destination {target:?} in {}", file.display());
+            }
+            let mode = if item.mode == 0 { entry.mode } else { item.mode };
+            match entry.kind {
+                EntryKind::Directory => {
+                    if !target.is_empty() {
+                        planner.claim(&target, TreeNode::Directory)?;
+                    }
+                }
+                EntryKind::File => {
+                    let executable = has_executable_bit(mode) || executables.iter().any(|matcher| matcher.matches(&stripped));
+                    planner.claim(&target, TreeNode::File { executable })?;
+                }
+                EntryKind::Symlink => {
+                    let link_target = normalize_layout_link_target(&entry.target);
+                    validate_layout_link(&target, &link_target)?;
+                    planner.claim(&target, TreeNode::Symlink(link_target))?;
+                }
+            }
+            Ok(())
+        })?;
+        selected_mappings.push(selected);
+        compiled_includes.push(includes);
+        compiled_executables.push(executables);
+    }
+
+    let entries = planner.into_entries();
+    let mut directories_map: BTreeMap<String, bool> = BTreeMap::from([(".".to_owned(), true)]);
+    let mut links_map: BTreeMap<String, String> = BTreeMap::new();
+    for (name, node) in &entries {
+        directories_map.insert(name.clone(), matches!(node, TreeNode::Directory));
+        if let TreeNode::Symlink(target) = node {
+            links_map.insert(name.clone(), target.clone());
+        }
+    }
+    distpath::validate_links(&links_map)?;
+    distpath::validate_link_graph(&directories_map, &links_map)?;
+
+    // Pass 2: create directories, write files, create symlinks, write inventory.
+    fs::create_dir_all(output_dir).with_context(|| output_dir.display().to_string())?;
+    for (name, node) in &entries {
+        if matches!(node, TreeNode::Directory) {
+            let dir_path = host_path(output_dir, name);
+            fs::create_dir_all(&dir_path).with_context(|| dir_path.display().to_string())?;
+        }
+    }
+
+    let mut written_files: HashSet<String> = HashSet::new();
+    for (item_index, item) in spec.items.iter().enumerate() {
+        let file = PathBuf::from(&item.archive);
+        let overlay = match &item.overlay {
+            Some(path) => {
+                let overlay_path = PathBuf::from(path);
+                let data = match overlays.entry(overlay_path.clone()) {
+                    std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                    std::collections::hash_map::Entry::Vacant(entry) => entry.insert(read_overlay(&overlay_path)?),
+                };
+                Some(&*data)
+            }
+            None => None,
+        };
+        let archive = archives.get_mut(&file).expect("archive opened in pass 1");
+        let includes = &compiled_includes[item_index];
+        let executables = &compiled_executables[item_index];
+        let selected = &selected_mappings[item_index];
+        archive.visit(&mut |entry| {
+            if entry.kind != EntryKind::File {
+                return Ok(());
+            }
+            let Some(stripped) = strip_layout_path(&entry.name, item.strip_components) else {
+                return Ok(());
+            };
+            if !includes_entry(includes, &stripped) {
+                return Ok(());
+            }
+            let mapped = if item.mappings.is_empty() {
+                stripped.clone()
+            } else {
+                let Some((index, matcher)) = selected else {
+                    return Ok(());
+                };
+                if !matcher.matches(&stripped) {
+                    return Ok(());
+                }
+                let mapping = &item.mappings[*index];
+                let Some(remainder) = strip_layout_path(&stripped, mapping.strip_components) else {
+                    return Ok(());
+                };
+                distpath::join(&mapping.destination, &remainder)
+            };
+            let target = distpath::join(&item.destination, &mapped);
+            if !written_files.insert(target.clone()) {
+                return Ok(());
+            }
+            let mode = if item.mode == 0 { entry.mode } else { item.mode };
+            let executable = has_executable_bit(mode) || executables.iter().any(|matcher| matcher.matches(&stripped));
+            let destination = host_path(output_dir, &target);
+            let bytes = match overlay.and_then(|map| map.get(&entry.name)) {
+                Some(signed) => signed.as_slice().to_vec(),
+                None => entry.content().with_context(|| format!("{}: {}", file.display(), entry.name))?,
+            };
+            let mut out = fs::File::create_new(&destination).with_context(|| destination.display().to_string())?;
+            out.write_all(&bytes).with_context(|| destination.display().to_string())?;
+            fscopy::set_mode(&destination, filemeta::file_mode(executable))?;
+            Ok(())
+        })?;
+    }
+
+    let mut inventory = Vec::with_capacity(entries.len() + 1);
+    let mut root_entry = filemeta::inspect(output_dir, root_name)?;
+    root_entry.mode = filemeta::DIRECTORY_MODE;
+    inventory.push(root_entry);
+
+    for (name, node) in &entries {
+        let relative = format!("{root_name}/{name}");
+        let destination = host_path(output_dir, name);
+        match node {
+            TreeNode::Directory => {
+                fscopy::set_mode(&destination, filemeta::DIRECTORY_MODE)?;
+                let mut entry = filemeta::inspect(&destination, &relative)?;
+                entry.mode = filemeta::DIRECTORY_MODE;
+                inventory.push(entry);
+            }
+            TreeNode::File { executable } => {
+                let mut entry = filemeta::inspect(&destination, &relative)?;
+                entry.mode = filemeta::file_mode(*executable);
+                entry.executable = *executable;
+                inventory.push(entry);
+            }
+            TreeNode::Symlink(target) => {
+                create_symlink(target, &destination).with_context(|| destination.display().to_string())?;
+                inventory.push(filemeta::inspect(&destination, &relative)?);
+            }
+        }
+    }
+
+    filemeta::write(metadata_file, &inventory)?;
+    fscopy::set_mode(metadata_file, 0o644)?;
+    Ok(())
+}

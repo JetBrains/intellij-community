@@ -1,6 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
-load("//platform/build-scripts/bazel-rules:dev_plugin_remainder.bzl", "dist_complex_plugin")
+load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin_platforms")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 load(":downloads_test.bzl", "downloads_test_suite")
 
@@ -31,55 +31,57 @@ dist_plugin(
     module_labels = {"intellij.terminal": "//plugins/terminal"},
 )
 
-dist_complex_plugin(
-    artifact_inputs = {
-        "//plugins/terminal/completion:completion.jar": "intellij.terminal.completion",
-        "//libraries/completion-ranking-sh:completion-ranking-sh.jar": "intellij.libraries.completion.ranking.sh",
-        "//plugins/terminal/libraries:libraries-completionDbWithExtensions.jar": "intellij.terminal.libraries.completionDbWithExtensions",
-        "//plugins/terminal:terminal.jar": "intellij.terminal",
-    },
-    descriptor = "//build/dist-descriptors/intellij.terminal:intellij.terminal_dev_descriptor",
-    independent_artifacts = [
+dev_plugin_platforms(
+    name = "intellij.terminal",
+    content_module_jars = [
+        "//plugins/terminal/backend/vcs:vcs_content_module_jar",
         "//plugins/terminal/backend:backend_content_module_jar",
+        "//plugins/terminal/cloud:cloud_content_module_jar",
+        "//plugins/terminal/completion-ml:completion-ml_content_module_jar",
         "//plugins/terminal/emulator:emulator_content_module_jar",
         "//plugins/terminal/execution:execution_content_module_jar",
         "//plugins/terminal/frontend:frontend_content_module_jar",
-        "//plugins/terminal/cloud:cloud_content_module_jar",
         "//plugins/terminal/sh:sh_content_module_jar",
-        "//plugins/terminal/completion-ml:completion-ml_content_module_jar",
-        "//plugins/terminal/backend/vcs:vcs_content_module_jar",
     ],
-    libraries = {
-        "@lib//:terminal-completion-terminal-completion-spec": "@lib//:terminal-completion-terminal-completion-spec",
-        "@lib//:libraries-completion-ranking-sh-completion-ranking-sh": "@lib//:libraries-completion-ranking-sh-completion-ranking-sh",
-        "@lib//:terminal-libraries-completion_db_with_extensions-terminal-completion-db-with-extensions": "@lib//:terminal-libraries-completion_db_with_extensions-terminal-completion-db-with-extensions",
+    descriptor = "//build/dist-descriptors/intellij.terminal:intellij.terminal_dev_descriptor",
+    extra_file_targets = {
+        "//plugins/terminal:dist_resources": "//plugins/terminal:dist_resources",
+        "@libghostty_vt//:files": "@libghostty_vt//:files",
     },
+    jars = {
+        "lib/intellij.terminal.completion.jar": [
+            "intellij.terminal.completion",
+            "@lib//:terminal-completion-terminal-completion-spec",
+        ],
+        "lib/modules/intellij.libraries.completion.ranking.sh.jar": [
+            "intellij.libraries.completion.ranking.sh",
+            "@lib//:libraries-completion-ranking-sh-completion-ranking-sh",
+        ],
+        "lib/intellij.terminal.libraries.completionDbWithExtensions.jar": [
+            "intellij.terminal.libraries.completionDbWithExtensions",
+            "@lib//:terminal-libraries-completion_db_with_extensions-terminal-completion-db-with-extensions",
+        ],
+        "lib/terminal.jar": ["intellij.terminal"],
+    },
+    libraries = [
+        "@lib//:libraries-completion-ranking-sh-completion-ranking-sh",
+        "@lib//:terminal-completion-terminal-completion-spec",
+        "@lib//:terminal-libraries-completion_db_with_extensions-terminal-completion-db-with-extensions",
+    ],
     main_module = "intellij.terminal",
-    platform_values = {
-        "darwin_aarch64": {
-            "destination": "libghostty-vt/macos-aarch64",
-            "pattern": "macos-aarch64/libghostty-vt.dylib",
-        },
-        "darwin_x64": {
-            "destination": "libghostty-vt/macos-x86_64",
-            "pattern": "macos-x86_64/libghostty-vt.dylib",
-        },
-        "linux_aarch64": {
-            "destination": "libghostty-vt/linux-aarch64",
-            "pattern": "linux-aarch64/libghostty-vt.so",
-        },
-        "linux_x64": {
-            "destination": "libghostty-vt/linux-x86_64",
-            "pattern": "linux-x86_64/libghostty-vt.so",
-        },
-        "windows_aarch64": {
-            "destination": "libghostty-vt/windows-aarch64",
-            "pattern": "windows-aarch64/ghostty-vt.dll",
-        },
-        "windows_x64": {
-            "destination": "libghostty-vt/windows-x86_64",
-            "pattern": "windows-x86_64/ghostty-vt.dll",
-        },
+    modules = {
+        "//libraries/completion-ranking-sh": "intellij.libraries.completion.ranking.sh",
+        "//plugins/terminal": "intellij.terminal",
+        "//plugins/terminal/completion": "intellij.terminal.completion",
+        "//plugins/terminal/libraries:libraries-completionDbWithExtensions": "intellij.terminal.libraries.completionDbWithExtensions",
+    },
+    platform_archive_trees = {
+        "darwin_aarch64": ["{\"destination\":\"libghostty-vt/macos-aarch64\",\"items\":[{\"target\":\"@libghostty_vt//:files\",\"mappings\":[{\"pattern\":\"macos-aarch64/libghostty-vt.dylib\",\"stripComponents\":1}]}]}"],
+        "darwin_x64": ["{\"destination\":\"libghostty-vt/macos-x86_64\",\"items\":[{\"target\":\"@libghostty_vt//:files\",\"mappings\":[{\"pattern\":\"macos-x86_64/libghostty-vt.dylib\",\"stripComponents\":1}]}]}"],
+        "linux_aarch64": ["{\"destination\":\"libghostty-vt/linux-aarch64\",\"items\":[{\"target\":\"@libghostty_vt//:files\",\"mappings\":[{\"pattern\":\"linux-aarch64/libghostty-vt.so\",\"stripComponents\":1}]}]}"],
+        "linux_x64": ["{\"destination\":\"libghostty-vt/linux-x86_64\",\"items\":[{\"target\":\"@libghostty_vt//:files\",\"mappings\":[{\"pattern\":\"linux-x86_64/libghostty-vt.so\",\"stripComponents\":1}]}]}"],
+        "windows_aarch64": ["{\"destination\":\"libghostty-vt/windows-aarch64\",\"items\":[{\"target\":\"@libghostty_vt//:files\",\"mappings\":[{\"pattern\":\"windows-aarch64/ghostty-vt.dll\",\"stripComponents\":1}]}]}"],
+        "windows_x64": ["{\"destination\":\"libghostty-vt/windows-x86_64\",\"items\":[{\"target\":\"@libghostty_vt//:files\",\"mappings\":[{\"pattern\":\"windows-x86_64/ghostty-vt.dll\",\"stripComponents\":1}]}]}"],
     },
     platforms = [
         "windows_x64",
@@ -89,25 +91,8 @@ dist_complex_plugin(
         "linux_x64",
         "linux_aarch64",
     ],
-    remainder_files = {
-        "lib/intellij.terminal.completion.jar": ["intellij.terminal.completion"],
-        "lib/modules/intellij.libraries.completion.ranking.sh.jar": ["intellij.libraries.completion.ranking.sh"],
-        "lib/intellij.terminal.libraries.completionDbWithExtensions.jar": ["intellij.terminal.libraries.completionDbWithExtensions"],
-        "lib/terminal.jar": ["intellij.terminal"],
-    },
-    remainder_trees = [
-        "{platform:destination}",
-        "shell-integrations",
-    ],
-    resource_inputs = {
-        "@libghostty_vt//:files": "layout-source:platform-resource-generator:0:0",
-    },
-    source_tree_prefixes = {
-        "module-resource:0:source": "plugins/terminal/resources/shell-integrations",
-    },
-    source_tree_targets = {
-        "module-resource:0:source": "//plugins/terminal:dist_resources",
-    },
+    plugin_directory = "plugins/terminal",
+    source_trees = ["{\"destination\":\"shell-integrations\",\"target\":\"//plugins/terminal:dist_resources\",\"prefix\":\"plugins/terminal/resources/shell-integrations\"}"],
     stamp_class_modes = ["frontend"],
 )
 ### auto-generated section `dev intellij.terminal` end

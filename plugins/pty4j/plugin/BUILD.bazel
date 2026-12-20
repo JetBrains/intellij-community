@@ -1,7 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
-load("//platform/build-scripts/bazel-rules:dev_plugin_remainder.bzl", "dist_complex_plugin")
+load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin_platforms")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 load("//platform/build-scripts/bazel-rules:native_files.bzl", "native_files_select")
 
@@ -21,16 +21,14 @@ dist_plugin(
     ],
 )
 
-dist_complex_plugin(
-    artifact_inputs = {
-        "//plugins/pty4j/plugin:plugin.jar": "intellij.pty4j.plugin",
-    },
+dev_plugin_platforms(
+    name = "intellij.pty4j.plugin",
+    content_module_jars = ["//libraries/pty4j:pty4j_content_module_jar"],
     descriptor = "//plugins/pty4j/plugin:intellij.pty4j.plugin_{platform}_dev_descriptor",
-    independent_artifacts = ["//libraries/pty4j:pty4j_content_module_jar"],
-    independent_destinations = {
-        "native-tree:intellij.libraries.pty4j": "lib/pty4j",
-    },
+    jars = {"lib/pty4j-plugin.jar": ["intellij.pty4j.plugin"]},
     main_module = "intellij.pty4j.plugin",
+    modules = {"//plugins/pty4j/plugin": "intellij.pty4j.plugin"},
+    native_tree_paths = {"intellij.libraries.pty4j": "lib/pty4j"},
     platforms = [
         "windows_x64",
         "windows_aarch64",
@@ -39,9 +37,7 @@ dist_complex_plugin(
         "linux_x64",
         "linux_aarch64",
     ],
-    remainder_files = {
-        "lib/pty4j-plugin.jar": ["intellij.pty4j.plugin"],
-    },
+    plugin_directory = "plugins/pty4j",
 )
 ### auto-generated section `dev intellij.pty4j.plugin` end
 

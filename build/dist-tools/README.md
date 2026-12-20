@@ -5,7 +5,7 @@ tool. A crate under `crates/` exists when two tools share it, or when it is the 
 own goldens. Code that one tool uses lives in that tool. Bazel builds every binary through `rules_rs`, and `cargo`
 serves the edit-test loop and rust-analyzer.
 
-The ultimate root holds only Bazel-only targets under `build/dist-tools` (`bins/zkm-scramble`, `plan-corpus`, and
+The ultimate root holds only Bazel-only targets under `build/dist-tools` (`bins/zkm-scramble` and
 `update_from_sources_config_test`). They have no `Cargo.toml` and build over `@dt` and the crates of this workspace.
 
 The contracts are in the specs under `build/openspec/specs/` of the ultimate root. The explainer
@@ -30,7 +30,7 @@ states no package of such a crate.
 | `crates/checkout-files` | Shared, not a distribution tool. The files of a git checkout, as `git ls-files --cached --others --exclude-standard` lists them, without the `git` executable: the index reader and the walk. BT links it. Its `Cargo.toml` spells the `[package]` values inline, so a crate of another workspace can link it by path. | `@community//build/dist-tools/crates/checkout-files:checkout-files_test` |
 | `crates/cli` | The command line of every tool: the options `--key=value` and `--flag`, the positional arguments, the refusal of every other form, and the `ERROR:` line of a failure. | `@community//build/dist-tools/crates/cli:cli_test` |
 | `crates/codesign` | The code signing client: the credentials, the retry logic, the transient error classifier, and the uninstaller signing. `crates/nativesign`, `crates/nsis`, `bins/linux-archive`, and `bins/dist-installer` link it. | `@community//build/dist-tools/crates/codesign:codesign_test` |
-| `crates/component` | The component contract of the collector and the composer: the manifest, the types and the reader of the local layout, the core classpath order, and the host paths. | `@community//build/dist-tools/crates/component:component_test` |
+| `crates/component` | The component contract of the collector and the composer: the manifest, the types and the reader of the local layout, the core classpath order, the plugin classpath record, and the host paths. | `@community//build/dist-tools/crates/component:component_test` |
 | `crates/distpath` | The slash-path rules: the path inside a distribution, the jar entry name, the link target, and the lexical path functions `clean`, `dir` and `join`. | `@community//build/dist-tools/crates/distpath:distpath_test` |
 | `crates/docs-gate` | Shared, not a distribution tool. The docs gate of a docs site on the declared bun and OpenSpec CLI: the declared runtime, the run with a deadline, and the meaning of the sentinel and the exit code. The Rust tests of the docs sites link it. | `@community//build/dist-tools/crates/docs-gate:docs-gate_test` |
 | `crates/filemeta` | The inventory JSON, the hash of a link target, and the directory creation with the mode 0755. | `@community//build/dist-tools/crates/filemeta:filemeta_test` |
@@ -42,12 +42,10 @@ states no package of such a crate.
 | `crates/nativesig` | The code signature of a native file: the Mach-O and PE readers, the signature state, and the fingerprint of the signer certificate. The native files tool and the installer checks link it. See [API.md](crates/nativesig/API.md). | `@community//build/dist-tools/crates/nativesig:nativesig_test` |
 | `crates/nativesign` | The native file signing client, options, candidate pool and home selection, signed overlay writer, and home overlay materializer. `bins/native-files` and `bins/dist-installer` link it. | `@community//build/dist-tools/crates/nativesign:nativesign_test` |
 | `crates/nsis` | The Windows NSIS installer builder, NSISBI 3.12.2 single-exe streaming reader (rejecting external `.bin` archives), and parallel `CLZMAMT` / LZMA repacker. `bins/linux-archive` and `bins/dist-installer` link it. | `@community//build/dist-tools/crates/nsis:nsis_test` |
-| `crates/javaglob` | The `java.nio` glob subset that the plan files use. | `@community//build/dist-tools/crates/javaglob:javaglob_test` |
+| `crates/javaglob` | The `java.nio` glob subset that `archive-tree` and `dev_plugin` use. | `@community//build/dist-tools/crates/javaglob:javaglob_test` |
 | `crates/prompt` | Shared, not a distribution tool. The terminal menus, questions and messages of `./build/dist.cmd update-ide`, over `cliclack`. Only `bins/dist` links it. | `@community//build/dist-tools/crates/prompt:prompt_test` |
-| `crates/planfile` | The plan file, the remainder contract, the plugin classpath record, and the asset and link-graph rules that the remainder packer and the collector share. | `@community//build/dist-tools/crates/planfile:planfile_test` |
 | `crates/platform` | The platforms of a distribution, the `HOST_PLATFORMS` tokens, and every spelling of an OS and an architecture that the tools write. | `@community//build/dist-tools/crates/platform:platform_test` |
 | `crates/pluginlayout` | The layout file of an `ij_plugin` target: where each content module goes, and the conventions of the `ij_plugin` rule. The descriptor writer writes it, and the packer and the collector read it. | `@community//build/dist-tools/crates/pluginlayout:pluginlayout_test` |
-| `crates/pluginpack` | The remainder engine: the plan and the execution of a plugin remainder. Only the remainder packer links it. | `@community//build/dist-tools/crates/pluginpack:pluginpack_test` |
 | `crates/pluginrepo` | The plugin repository writer: `plugins.xml`, bundle JSON, published plugin zips, block maps, keymaps, auto-upload lists, and signed native overlays. `bins/plugin-repository`, `bins/dist`, and `bins/dist-installer` link it. | `@community//build/dist-tools/crates/pluginrepo:pluginrepo_test` |
 | `crates/tararchive` | The deterministic `.tar.gz` archive writer and reader with parallel gzip compression. `bins/linux-archive` and `bins/dist-installer` link it. | `@community//build/dist-tools/crates/tararchive:tararchive_test` |
 | `crates/test-plan` | Shared, not a distribution tool. The test plan of a test target: the class file reader, the test units, their weights, and the shard of each unit. The binary `bins/test-plan` links it, and BT can link it. Its `Cargo.toml` spells the `[package]` values inline, so a crate of another workspace can link it by path. | `@community//build/dist-tools/crates/test-plan:test-plan_test` |
@@ -55,6 +53,7 @@ states no package of such a crate.
 | `crates/trace` | The span API of the traced tools and the Jaeger span file of `--trace-file`. The API is written by hand, so no tool links the `tracing` crates. | `@community//build/dist-tools/crates/trace:trace_test` |
 | `crates/xxh3` | The hash4j xxh3 hashes: the two hashes of the `__index__` keys, and the content hash of a file or a stream in blocks of 256 KiB. | `@community//build/dist-tools/crates/xxh3:xxh3_test` |
 | `crates/ziparchive` | The parallel `.zip` archive writer, central-directory reader (with `crc32`), and entry comparison helpers. `bins/linux-archive`, `bins/dist-installer`, and `crates/nsis` link it. | `@community//build/dist-tools/crates/ziparchive:ziparchive_test` |
+| `bins/archive-tree` | Extracts `.zip`, `.jar`, `.zip.zst`, and `.tar.gz` archives into a directory artifact with `filemeta` metadata for `dev_plugin`. | `@community//build/dist-tools/bins/archive-tree:archive-tree_test` |
 | `bins/artifact-directory` | The installer artifact directory tool: writes built-in modules, third-party reports, and ZKM outputs under their published names. | `@community//build/dist-tools/bins/artifact-directory:artifact-directory_test` |
 | `bins/checkout-files` | The command line of `crates/checkout-files`: it writes the files under the roots to stdout, each followed by a NUL byte. A test that reads the checkout runs it. | `@community//build/dist-tools/bins/checkout-files:checkout-files_test` and `:checkout-files_cli_test` |
 | `bins/content-module-packer` | The packer and the inventory of each packed jar. | `@community//build/dist-tools/bins/content-module-packer:content-module-packer_test` |
@@ -68,7 +67,6 @@ states no package of such a crate.
 | `bins/native-files` | The native files tool: the native files of one library jar for one platform, as a tree with its inventory for `content_module_jar`, or as an uncompressed ustar archive for `ij_plugin`, and the check of the skip rules of an `ij_plugin` library. With the signing options, it signs the macOS and the Windows files with the signing client first. Other forms sign the native entries of a library jar or of a set of candidates into an overlay, select the unsigned native files of a published plugin pool, and check the signer certificates of signed outputs against their pins. | `@community//build/dist-tools/bins/native-files:native-files_test` and `:native-files_cli_test` |
 | `bins/npm-extract` | Shared, not a distribution tool. The extraction of npm package tarballs into the package store directories of rules_js, with the strip and the exclude patterns of bsdtar, and with no change of the current directory. The rule of the GenUI renderer archive of Air runs it. | `@community//build/dist-tools/bins/npm-extract:npm-extract_test` |
 | `bins/plugin-descriptor-writer` | The descriptor writer. | `@community//build/dist-tools/bins/plugin-descriptor-writer:plugin-descriptor-writer_test` and `:descriptor_rule_tests` |
-| `bins/plugin-remainder-packer` | The remainder packer. | `@community//build/dist-tools/bins/plugin-remainder-packer:plugin-remainder-packer_test` and `:plugin-remainder-packer_cli_test` |
 | `bins/plugin-repository` | The published plugin repository action tool. | `@community//build/dist-tools/bins/plugin-repository:plugin-repository_test` |
 | `bins/product-files` | The tool of `dist_product_files`. | `@community//build/dist-tools/bins/product-files:product-files_test` |
 | `bins/runtime-layout` | The runtime layout tool. | `@community//build/dist-tools/bins/runtime-layout:runtime-layout_test` |
@@ -99,8 +97,7 @@ cd community && ./bazel.cmd test //build/dist-tools/...
 ```
 
 - The tests include the frozen jar digests in `crates/jarpack/src/tests/golden.rs`, the crate closure test of each action
-  tool, and the `<crate>-clippy` test of every crate. `//build/dist-tools/plan-corpus:plan-corpus_test` of the ultimate
-  root reads every checked-in plan file.
+  tool, and the `<crate>-clippy` test of every crate.
 - The clippy tests of the community crates run only from `community/`. The clippy aspect of rules_rust skips a target
   of an external repository, and from the ultimate root this module is one. There the tests are incompatible, and
   `bazel test` reports them as skipped. The clippy tests of the ultimate tools run from the ultimate root.
@@ -165,12 +162,6 @@ cp out/bazel-bin/build/dist-tools/bins/<bin>/<bin>_closure.txt build/dist-tools/
 A tool supports only the input that the repository produces. It refuses all other input with an error that names the
 input. So a shape that no producer writes has no code here, and it cannot pass in silence.
 
-The plan corpus test, `build/dist-tools/plan-corpus` of the ultimate root, reads the checked-in plan files of both
-halves. The generator lists them in `build/dist-tools/plan_files.bzl` of each half. The test derives and plans every file,
-and it requires every accepted source kind and operation kind to occur. It also requires a recorded JDK answer for
-every glob of the files. Most plan files belong to closed products, so the test and its record live in the ultimate
-root. A plan author who needs a new shape changes the contract, the record and the `API.md` of the crate together.
-
 ## Cargo beside Bazel
 
 - Run `cargo test`, `cargo clippy` and `cargo fmt` in this directory. Cargo finds `.cargo/config.toml` from the
@@ -218,8 +209,8 @@ old split until the workspace `Cargo.toml` changes. Touch it (a comment line is 
 
 ### Bazel-only targets in the ultimate root
 
-- `build/dist-tools` has no `Cargo.toml` or `Cargo.lock`. Bazel builds its targets (`bins/zkm-scramble`, `plan-corpus`,
-  and `update_from_sources_config_test`) over `@dt` and `@community//build/dist-tools:lints`, so each crate has one copy.
+- `build/dist-tools` has no `Cargo.toml` or `Cargo.lock`. Bazel builds its targets (`bins/zkm-scramble` and
+  `update_from_sources_config_test`) over `@dt` and `@community//build/dist-tools:lints`, so each crate has one copy.
 - List a dependency in `deps` of `BUILD.bazel`, and a dev-dependency in `test_deps`.
 - Name a community crate by its label, such as `@community//build/dist-tools/crates/jarpack`.
 - Name a third-party crate with `dt_crate()` of `@community//build/dist-tools:defs.bzl`. A community crate must

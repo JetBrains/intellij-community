@@ -12,7 +12,6 @@ workspace = true
 [dependencies]
 component.workspace = true
 distpath.workspace = true
-planfile.workspace = true
 platform.workspace = true
 # The layout file of an `ij_plugin` target gives the destination of each content module jar.
 pluginlayout.workspace = true

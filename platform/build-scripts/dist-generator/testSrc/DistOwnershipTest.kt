@@ -98,32 +98,30 @@ class DistOwnershipTest {
   }
 
   @Test
-  fun `the ultimate half reuses the plan files and the calls of an equal complex community plugin`() {
-    val plans = communityPlans(planText = "{\"library\": \"//libraries/x\"}\n", call = "dist_complex_plugin(descriptor = \"//plugins/c:intellij.c_dev_descriptor\")\n")
-    val ultimateText = mapOf("intellij.c.dev-plan.json" to "{\"library\": \"@community//libraries/x\"}\n")
-    val ultimateCall = "dist_complex_plugin(descriptor = \"@community//plugins/c:intellij.c_dev_descriptor\")\n"
+  fun `the ultimate half reuses the calls of an equal community plugin`() {
+    val plans = communityPlans(call = "dev_plugin(descriptor = \"//plugins/c:intellij.c_dev_descriptor\")\n")
+    val ultimateCall = "dev_plugin(descriptor = \"@community//plugins/c:intellij.c_dev_descriptor\")\n"
 
-    assertThat(plans.acceptsUpstreamPlans(communityPlugin, ultimateText, ultimateCall)).isTrue()
+    assertThat(plans.acceptsUpstreamPlans(communityPlugin, ultimateCall)).isTrue()
     val home = plans.upstreamHome(communityPlugin)
     assertThat(home.directory).isEqualTo("community/plugins/c")
     assertThat(home.packageLabel).isEqualTo("@community//plugins/c")
     assertThat(home.callIsCrossHalf).isFalse()
 
-    assertThat(plans.acceptsUpstreamPlans(communityPlugin, mapOf("intellij.c.dev-plan.json" to "{}\n"), ultimateCall)).isFalse()
-    assertThat(plans.acceptsUpstreamPlans(communityPlugin, ultimateText, ultimateCall.replace("_dev_descriptor", "_other"))).isFalse()
-    assertThat(plans.acceptsUpstreamPlans(communityPlugin, ultimateText, crossHalfCalls = null)).isFalse()
-    assertThat(plans.acceptsUpstreamPlans("intellij.unknown", ultimateText, ultimateCall)).isFalse()
+    assertThat(plans.acceptsUpstreamPlans(communityPlugin, ultimateCall.replace("_dev_descriptor", "_other"))).isFalse()
+    assertThat(plans.acceptsUpstreamPlans(communityPlugin, crossHalfCalls = null)).isFalse()
+    assertThat(plans.acceptsUpstreamPlans("intellij.unknown", ultimateCall)).isFalse()
   }
 
   @Test
-  fun `the ultimate half keeps a complex plugin whose equal texts name a label outside the community call labels`() {
-    val call = "dist_complex_plugin(libraries = {\"@jcef_{platform}//:files\": \"x\"})\n"
-    val planText = "{\"input\": \"@ultimate_lib//:profiler\"}\n"
-    val plans = communityPlans(planText = planText, call = call)
+  fun `the ultimate half keeps a plugin whose calls name a label outside the community call labels`() {
+    val call = "dev_plugin(libraries = {\"@jcef_{platform}//:files\": \"x\"})\n"
+    val ultimateCall = "dev_plugin(libraries = {\"//ultimate/pkg:profiler\": \"x\"})\n"
+    val plans = communityPlans(call = ultimateCall)
 
-    assertThat(plans.acceptsUpstreamPlans(communityPlugin, mapOf("intellij.c.dev-plan.json" to planText), call)).isFalse()
+    assertThat(plans.acceptsUpstreamPlans(communityPlugin, ultimateCall)).isFalse()
     // A download repository that the community calls name is a community call label.
-    assertThat(communityPlans(planText = "{}\n", call = call).acceptsUpstreamPlans(communityPlugin, mapOf("intellij.c.dev-plan.json" to "{}\n"), call)).isTrue()
+    assertThat(communityPlans(call = call).acceptsUpstreamPlans(communityPlugin, call)).isTrue()
   }
 
   @Test
@@ -278,11 +276,10 @@ class DistOwnershipTest {
       .hasMessage("The second computation of the ultimate half changes the foreign community plugins. It adds [intellij.c] and removes [intellij.b].")
   }
 
-  /** The plans of a community half whose own package of [communityPlugin] holds one plan file and one call. */
-  private fun communityPlans(planText: String, call: String): DistOwnPackagePlans {
+  /** The plans of a community half whose own package of [communityPlugin] holds one call. */
+  private fun communityPlans(call: String): DistOwnPackagePlans {
     return DistOwnPackagePlans(
-      homes = mapOf(communityPlugin to DistPluginPlanHome("plugins/c", "@community//plugins/c", callIsCrossHalf = false, exportsPlanFiles = false)),
-      planFiles = mapOf(communityPlugin to mapOf("intellij.c.dev-plan.json" to planText)),
+      homes = mapOf(communityPlugin to DistPluginPlanHome("plugins/c", "@community//plugins/c", callIsCrossHalf = false)),
       sectionCalls = mapOf(communityPlugin to call),
       rootDirectory = "community",
     )

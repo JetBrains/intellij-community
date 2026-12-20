@@ -67,10 +67,6 @@ jvm_library(
         allow_empty = True,
     ),
     associates = ["//platform/build-scripts/dist-generator"],
-    resource_strip_prefix = "testResources",
-    resources = glob(
-        ["testResources/**/*"],
-    ),
     visibility = ["//visibility:public"],
     deps = [
         # do not sort,
@@ -92,6 +88,7 @@ jvm_library(
 ### auto-generated section `iml intellij.platform.buildScripts.distGenerator.tests` start
 jps_module(
     name = "intellij.platform.buildScripts.distGenerator.tests",
+    resources = False,
     target = "buildScripts-distGenerator-tests_test_lib",
 )
 ### auto-generated section `iml intellij.platform.buildScripts.distGenerator.tests` end

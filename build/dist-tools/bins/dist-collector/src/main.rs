@@ -122,8 +122,8 @@ fn collect(options: &Options, root: &trace::Span) -> anyhow::Result<()> {
         } => {
             let (files, record) = spec.collect(root)?;
             let mut extra = vec![(classpath.as_str(), record)];
-            if let (Some(part), PluginComponentSpec::Packed(packed)) = (runtime_layout_part, spec.as_ref()) {
-                extra.push((part.as_str(), packed.runtime_layout_part(&options.kind)?));
+            if let Some(part) = runtime_layout_part {
+                extra.push((part.as_str(), spec.runtime_layout_part(&options.kind)?));
             }
             (files, Some(extra))
         }

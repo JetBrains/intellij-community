@@ -11,8 +11,8 @@ writer reads the declared library jars with `reader::Jar`.
 ## Supported subset
 
 The crate takes only the inputs that a producer writes. The producers are `pack_jar` in `content_module_jar.bzl`, which
-`content_module_jar`, `dist_platform_jar` and `dev_plugin` call, the source trees of `dev_plugin_remainder.bzl`, and the
-plan files through pluginpack. Each other input fails with an error that names it.
+`content_module_jar`, `dist_platform_jar` and `dev_plugin` call, and the source trees of `dev_plugin_preparers.bzl`.
+Each other input fails with an error that names it.
 
 | Input | Accepted | Refused |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ plan files through pluginpack. Each other input fails with an error that names i
 | `jar-name=` | no value. Every producer writes a jar under its distribution name. | every value, as an unknown option |
 | A flag-file path | a path without a `.` or `..` component | a path with one. The recipe checks compare the paths as they are written. |
 | `output=` | one line, before every other line | a second line. One action packs one jar. |
-| `file=<entry name>=<path>` | a nonempty name and path. A source tree of `dev_plugin_remainder.bzl` writes one per file. | no `=` after the name, or an empty part |
+| `file=<entry name>=<path>` | a nonempty name and path. `dev_plugin` and `dev_plugin_preparers.bzl` write one per file. | no `=` after the name, or an empty part |
 | `trace-file=` | one path that no other output and no input of the recipe names | a second line, or a path that collides |
 | A source path | a nonempty path | an empty path |
 | The module manifests of one jar | one. A manifest with only the attributes the build rules write does not count. | a second one. The refusal names the jar and both sources. |

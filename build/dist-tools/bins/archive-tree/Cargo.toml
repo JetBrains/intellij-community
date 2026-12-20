@@ -1,0 +1,30 @@
+[package]
+name = "archive-tree"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# The binary is an input of every archive-tree action, so it depends on nothing it does not use.
+[dependencies]
+anyhow.workspace = true
+cli.workspace = true
+distpath.workspace = true
+filemeta.workspace = true
+flate2.workspace = true
+fscopy.workspace = true
+javaglob.workspace = true
+ruzstd.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tar.workspace = true
+tempfile.workspace = true
+trace.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+testkit.workspace = true

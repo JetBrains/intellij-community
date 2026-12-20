@@ -201,7 +201,6 @@ private const val DIST_COMPONENT_INPUTS_RELATIVE_PATH: String = "build/dist_comp
 private const val DIST_MODULE_SETS_RELATIVE_PATH: String = "build/dist_module_sets.bzl"
 
 /** The label of every plan file of the half. The corpus test of the plan readers reads each listed file. */
-internal const val DIST_PLAN_FILES_RELATIVE_PATH: String = "build/dist-tools/plan_files.bzl"
 /**
  * The file of `DIST_PLUGIN_COMPONENTS`, the component label of every plugin. A component of its own packs each
  * plugin, so the platform payload tables name no plugin jar. The `dist_complex_plugin` call of a complex plugin
@@ -233,7 +232,6 @@ internal class DistPlanResult(
 internal class DistPlanCompute(
   private val updater: DeferredFileUpdater,
   private val files: List<DistPlanFileResult>,
-  private val pluginPlans: DistPluginPlanUpdates? = null,
   /** The class of the product properties of every planned split product, keyed by the `dev-build.json` key. Empty for the dev sections. */
   @JvmField val productClasses: Map<String, String> = emptyMap(),
   /** What the distribution index states of every planned split product, keyed by the `dev-build.json` key. Empty for the dev sections. */
@@ -241,19 +239,12 @@ internal class DistPlanCompute(
   /** The module-set table that the plan writes, with each label in the recorded form, see [recordedModuleSets]. Empty for the dev sections. */
   @JvmField val moduleSets: List<ModuleSetData> = emptyList(),
 ) {
-  /**
-   * Writes the rendered files when [commitChanges], and otherwise reports them as diffs.
-   *
-   * A validating run returns the diffs, so the caller can fold them into the generation result and let the
-   * `model-generation` validation report staleness like any other generated artifact.
-   */
   fun finish(commitChanges: Boolean): DistPlanResult {
     if (commitChanges) {
-      pluginPlans?.commit()
       updater.commit()
       return DistPlanResult(files = files, diffs = emptyList())
     }
-    return DistPlanResult(files = files, diffs = updater.getDiffs() + pluginPlans?.getDiffs().orEmpty())
+    return DistPlanResult(files = files, diffs = updater.getDiffs())
   }
 }
 
@@ -275,79 +266,50 @@ internal fun distPlanInputExists(projectRoot: Path): Boolean {
  * module, and the two maps of `dist_content_sets.bzl`.
  */
 internal class DistPluginExecutions(
-  @JvmField val files: DistPluginPlanFiles,
+  @JvmField val homes: Map<String, DistPluginPlanHome>,
   @JvmField val rendering: DistPluginExecutionRendering,
 )
 
-/**
- * Collects the plan files of every complex plugin, renders its `dist_complex_plugin` calls, and binds both to
- * [sections].
- *
- * The `dev` section of an ultimate complex plugin holds the calls, and the `dev` section of a community complex plugin
- * exports its plan files. So this runs after [DistBuildSections.fold] and before [writeDistBuildSectionFiles],
- * and [computeDistPlan] reads the result to write the cross-half calls and the two maps.
- *
- * [upstreamPackagePlans] are the plans of the community half, which the ultimate half passes. The first collection
- * homes every community plugin in its product package. A plugin whose plan files and calls equal the community ones there reuses the community targets, see
- * [DistOwnPackagePlans.acceptsUpstreamPlans]. The run then collects and renders once more with the community home.
- * [communityProducts] are the community products of the half, see [distCommunityProducts].
- */
 internal fun computeDistPluginExecutions(
   sections: DistBuildSections,
   upstreamPackagePlans: DistOwnPackagePlans? = null,
   communityProducts: Set<String> = emptySet(),
 ): DistPluginExecutions {
   sections.requireDescriptorDeclarationsUnchanged()
-  // A simple plugin has no plan file: its own section or its product package declares the packaging.
-  val planFileRecords = sections.pluginPlanRecords.filterKeys { sections.simplePackaging(it.plugin) == null }
-  val half = sections.half
-  // Both collections read one set of texts, so the run encodes and folds every record once.
-  val planTexts = buildSpan("plugin executions: encode and fold plan texts") {
-    DistPluginPlanTexts.prepare(planFileRecords, half.splitProducts)
+  val nonSimplePlugins = sections.pluginPlanEntries
+    .filter { it.published || sections.simplePackaging(it.mainModule, it.product) == null }
+    .mapTo(TreeSet()) { it.mainModule }
+  fun resolveHomes(reusedUpstream: Set<String> = emptySet()): Map<String, DistPluginPlanHome> {
+    return nonSimplePlugins.associateWithTo(TreeMap()) { plugin ->
+      if (plugin in reusedUpstream) checkNotNull(upstreamPackagePlans).upstreamHome(plugin)
+      else distPluginPlanHome(plugin, sections.index)
+    }
   }
-  fun collect(reusedUpstream: Set<String> = emptySet()): DistPluginPlanFiles {
-    return collectDistPluginPlanFiles(
-      projectRoot = sections.index.projectRoot,
-      records = planFileRecords,
-      index = sections.index,
-      half = half,
-      productOrder = half.splitProducts,
-      ownHome = { plugin, _ -> if (plugin in reusedUpstream) checkNotNull(upstreamPackagePlans).upstreamHome(plugin) else null },
-      planTexts = planTexts,
-    )
+  var homes = resolveHomes()
+  var rendering = buildSpan("plugin executions: render calls") {
+    renderGeneratedDistPluginExecutions(sections, homes, communityProducts = communityProducts)
   }
-  val firstFiles = buildSpan("plugin executions: collect plan files") { collect() }
-  val firstRendering = buildSpan("plugin executions: render calls") { renderGeneratedDistPluginExecutions(sections, firstFiles, communityProducts = communityProducts) }
-  var files = firstFiles
-  var rendering = firstRendering
   if (upstreamPackagePlans != null) {
     val reused = buildSpan("plugin executions: decide upstream reuse") {
-      // The plan files keyed by directory, then by file name, in path order.
-      val filesByDirectory = HashMap<String, LinkedHashMap<String, String>>()
-      // A published variant is no file of the community half, so the reuse decision leaves it out.
-      for ((path, text) in firstFiles.files) {
-        if (path in firstFiles.publishedPaths) continue
-        filesByDirectory.computeIfAbsent(path.substringBeforeLast('/', missingDelimiterValue = "")) { LinkedHashMap() }.put(path.substringAfterLast('/'), text)
-      }
-      firstFiles.homes.keys.filterTo(TreeSet()) { plugin ->
-        val home = firstFiles.home(plugin)
+      homes.keys.filterTo(TreeSet()) { plugin ->
+        val home = homes.getValue(plugin)
         home.callIsCrossHalf && upstreamPackagePlans.acceptsUpstreamPlans(
           plugin,
-          LinkedHashMap(filesByDirectory.get(home.directory).orEmpty()),
-          firstRendering.calls.get(plugin)?.crossHalfText,
+          rendering.calls.get(plugin)?.crossHalfText,
         )
       }
     }
-    for (plugin in firstFiles.homes.keys) {
+    for (plugin in homes.keys) {
       when {
-        plugin in reused -> println("reused the plan files and the calls of $plugin in its community package")
-        upstreamPackagePlans.hasHome(plugin) -> println("kept the plan files of $plugin in its product package: the community half states other plan texts or calls")
+        plugin in reused -> println("reused the dev_plugin calls of $plugin in its community package")
+        upstreamPackagePlans.hasHome(plugin) -> println("kept the dev_plugin calls of $plugin in its product package: the community half states other calls")
       }
     }
     if (reused.isNotEmpty()) {
-      val reusedFiles = buildSpan("plugin executions: collect reused plan files") { collect(reusedUpstream = reused) }
-      files = reusedFiles
-      rendering = buildSpan("plugin executions: render reused calls") { renderGeneratedDistPluginExecutions(sections, reusedFiles, communityProducts = communityProducts) }
+      homes = resolveHomes(reusedUpstream = reused)
+      rendering = buildSpan("plugin executions: render reused calls") {
+        renderGeneratedDistPluginExecutions(sections, homes, communityProducts = communityProducts)
+      }
       for (plugin in reused) {
         val calls = rendering.calls.getValue(plugin)
         check(calls.sectionText != null && upstreamPackagePlans.acceptsCalls(plugin, calls)) {
@@ -357,10 +319,10 @@ internal fun computeDistPluginExecutions(
       }
     }
   }
-  val boundFiles = files
+  val boundHomes = homes
   val boundRendering = rendering
-  buildSpan("plugin executions: bind") { sections.bindPluginExecutions(boundRendering, boundFiles) }
-  return DistPluginExecutions(files = boundFiles, rendering = boundRendering)
+  buildSpan("plugin executions: bind") { sections.bindPluginExecutions(boundRendering) }
+  return DistPluginExecutions(homes = boundHomes, rendering = boundRendering)
 }
 
 /**
@@ -399,7 +361,6 @@ internal fun computeDistPlan(
   upstreamModuleSets: List<ModuleSetData>? = null,
 ): DistPlanCompute {
   sections.requireDescriptorDeclarationsUnchanged()
-  val pluginPlans = executions.files
   val pluginExecutions = executions.rendering
   val crossHalfPluginTargets = renderCrossHalfDevPluginTargets(sections)
   val crossHalfPluginCalls = TreeMap<String, String>()
@@ -491,7 +452,6 @@ internal fun computeDistPlan(
       add(DIST_PLAN_RELATIVE_PATH to renderPartition(sortedProducts, half, communityProducts))
       add(DIST_COMPONENT_INPUTS_RELATIVE_PATH to renderComponentInputs(sortedProducts, half))
       add(DIST_MODULE_SETS_RELATIVE_PATH to renderModuleSets(moduleSets, upstreamModuleSets, half))
-      add(DIST_PLAN_FILES_RELATIVE_PATH to renderDistPlanFiles(pluginPlans.updates.results.map { it.relativePath }, half.generatedByHeader))
       add(DIST_CONTENT_SETS_RELATIVE_PATH to renderContentSets(pluginExecutions, half, sections.updatePluginModules))
       add(DEV_SERVER_RUN_CONFIGURATIONS_RELATIVE_PATH to renderDevServerRunConfigurations(
         rows = runConfigurations,
@@ -526,7 +486,6 @@ internal fun computeDistPlan(
       )
     }
   }
-  pluginPlans.updates.results.forEach { half.requireWritable(it.relativePath) }
   buildSpan("distribution plan: sweep stale files") {
     // The run deletes every descriptor package on disk that it does not write, see `CrossHalfDescriptorPackages.stale`.
     val stalePackages = crossHalfDescriptorPackages.stale(projectRoot, crossHalfPluginTargets, crossHalfPluginCalls, sections.ijPluginComponentModules)
@@ -561,8 +520,7 @@ internal fun computeDistPlan(
   }
   return DistPlanCompute(
     updater = updater,
-    files = files + pluginPlans.updates.results,
-    pluginPlans = pluginPlans.updates,
+    files = files,
     productClasses = plannedProductClasses,
     indexProducts = indexProducts,
     moduleSets = moduleSets,

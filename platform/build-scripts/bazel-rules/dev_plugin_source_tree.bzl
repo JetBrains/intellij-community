@@ -1,8 +1,8 @@
 """The files of a source tree, listed at analysis time.
 
-A source tree is one target whose files sit below a repository-relative prefix. The chain of `dev_plugin_remainder.bzl`
-normalizes such a tree into a directory artifact, and `dev_plugin.bzl` copies each file of it to the plugin. Both name the
-entries the same way: the file's path relative to the prefix, with the external workspace prefix stripped first.
+A source tree is one target whose files sit below a repository-relative prefix. `dev_plugin.bzl` copies each file of it
+to the plugin, naming each entry by the file's path relative to the prefix, with the external workspace prefix stripped
+first.
 """
 
 def strip_external_workspace_prefix(path):

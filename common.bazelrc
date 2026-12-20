@@ -334,11 +334,11 @@ common --repo_env=BAZEL_MSVC_RUNTIME_VISUAL_STUDIO_EULA=1
 # A local build keeps a packed jar or tree of the dev distribution in the local disk cache and out of the remote cache.
 # These outputs are large, and on a developer link their download takes longer than a local pack.
 # `build/openspec/specs/cache/spec.md` states the policy.
-common --modify_execution_info=PackContentModuleJar=+no-remote-cache,PackPluginJar=+no-remote-cache,PackPluginRemainder=+no-remote-cache,DevPluginSourceTreeArchive=+no-remote-cache,DevPluginSourceTreeExtract=+no-remote-cache
+common --modify_execution_info=PackContentModuleJar=+no-remote-cache,PackPluginJar=+no-remote-cache,ExtractPluginArchiveTree=+no-remote-cache,DevPluginSourceTreeArchive=+no-remote-cache,DevPluginSourceTreeExtract=+no-remote-cache
 
 # A CI build writes and reads the packed outputs in the remote cache. Their keys are equal across commits and agents,
 # so a cold agent gets the packs and does not pack again.
-common:ci --modify_execution_info=PackContentModuleJar=-no-remote-cache,PackPluginJar=-no-remote-cache,PackPluginRemainder=-no-remote-cache,DevPluginSourceTreeArchive=-no-remote-cache,DevPluginSourceTreeExtract=-no-remote-cache
+common:ci --modify_execution_info=PackContentModuleJar=-no-remote-cache,PackPluginJar=-no-remote-cache,ExtractPluginArchiveTree=-no-remote-cache,DevPluginSourceTreeArchive=-no-remote-cache,DevPluginSourceTreeExtract=-no-remote-cache
 
 # A CI build packs each jar in the sandbox, so a pack that reads an undeclared input fails there. A local build packs
 # without the sandbox, see decision 2026-11-19-ci-packs-use-the-remote-cache. The sandbox does not

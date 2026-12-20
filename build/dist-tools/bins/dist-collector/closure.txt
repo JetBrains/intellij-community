@@ -14,7 +14,6 @@ indexmap
 itoa
 javaglob
 memchr
-planfile
 platform
 pluginlayout
 regex

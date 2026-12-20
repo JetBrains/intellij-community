@@ -1,7 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
-load("//platform/build-scripts/bazel-rules:dev_plugin_remainder.bzl", "dist_complex_plugin")
+load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin_platforms")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 load("//platform/build-scripts/bazel-rules:native_files.bzl", "native_files_select")
 
@@ -29,33 +29,31 @@ dist_plugin(
     module_labels = {"intellij.platform.vcs.plugin": "//platform/vcs/plugin"},
 )
 
-dist_complex_plugin(
-    artifact_inputs = {
-        "//platform/vcs/plugin:plugin.jar": "intellij.platform.vcs.plugin",
-    },
-    descriptor = "//build/dist-descriptors/intellij.platform.vcs.plugin:intellij.platform.vcs.plugin_{platform}_dev_descriptor",
-    independent_artifacts = [
-        "//platform/vcs-api:vcs_content_module_jar",
-        "//platform/vcs-impl:vcs-impl_content_module_jar",
-        "//platform/vcs-impl/exec:exec_content_module_jar",
-        "//platform/vcs-impl/debugger:debugger_content_module_jar",
-        "//platform/vcs-impl/lang:lang_content_module_jar",
-        "//platform/vcs-impl/lang/actions:actions_content_module_jar",
-        "//platform/vcs-log/api:vcs-log_content_module_jar",
-        "//platform/vcs-log/impl:impl_content_module_jar",
-        "//platform/sqlite:sqlite_content_module_jar",
-        "//platform/vcs-log/graph-api:vcs-log-graph_content_module_jar",
-        "//platform/vcs-log/graph:vcs-log-graph-impl_content_module_jar",
+dev_plugin_platforms(
+    name = "intellij.platform.vcs.plugin",
+    content_module_jars = [
+        "//libraries/sqlite-native:sqlite-native_content_module_jar",
         "//platform/dvcs-api:vcs-dvcs_content_module_jar",
         "//platform/dvcs-impl:vcs-dvcs-impl_content_module_jar",
+        "//platform/sqlite:sqlite_content_module_jar",
+        "//platform/vcs-api:vcs_content_module_jar",
         "//platform/vcs-impl/backend:backend_content_module_jar",
+        "//platform/vcs-impl/debugger:debugger_content_module_jar",
+        "//platform/vcs-impl/exec:exec_content_module_jar",
         "//platform/vcs-impl/frontend:frontend_content_module_jar",
-        "//libraries/sqlite-native:sqlite-native_content_module_jar",
+        "//platform/vcs-impl/lang/actions:actions_content_module_jar",
+        "//platform/vcs-impl/lang:lang_content_module_jar",
+        "//platform/vcs-impl:vcs-impl_content_module_jar",
+        "//platform/vcs-log/api:vcs-log_content_module_jar",
+        "//platform/vcs-log/graph-api:vcs-log-graph_content_module_jar",
+        "//platform/vcs-log/graph:vcs-log-graph-impl_content_module_jar",
+        "//platform/vcs-log/impl:impl_content_module_jar",
     ],
-    independent_destinations = {
-        "native-tree:intellij.libraries.sqlite.native": "lib/native",
-    },
+    descriptor = "//build/dist-descriptors/intellij.platform.vcs.plugin:intellij.platform.vcs.plugin_{platform}_dev_descriptor",
+    jars = {"lib/platform-vcs-plugin.jar": ["intellij.platform.vcs.plugin"]},
     main_module = "intellij.platform.vcs.plugin",
+    modules = {"//platform/vcs/plugin": "intellij.platform.vcs.plugin"},
+    native_tree_paths = {"intellij.libraries.sqlite.native": "lib/native"},
     platforms = [
         "windows_x64",
         "windows_aarch64",
@@ -64,9 +62,7 @@ dist_complex_plugin(
         "linux_x64",
         "linux_aarch64",
     ],
-    remainder_files = {
-        "lib/platform-vcs-plugin.jar": ["intellij.platform.vcs.plugin"],
-    },
+    plugin_directory = "plugins/platform-vcs",
     stamp_class_modes = ["frontend"],
 )
 ### auto-generated section `dev intellij.platform.vcs.plugin` end

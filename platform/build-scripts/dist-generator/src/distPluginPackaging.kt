@@ -564,7 +564,7 @@ private fun plainCopy(asset: PluginPackingAsset, rawInputs: Map<String, DistPlug
  * The plugin classpath the collector writes for [destinations] given in that input order.
  * Only a `lib/<name>.jar` enters the classpath, so only such jars take part in the order.
  */
-private fun orderedClasspath(pluginDirectory: String, destinations: List<String>): List<String> {
+internal fun orderedClasspath(pluginDirectory: String, destinations: List<String>): List<String> {
   val pluginDir = Path.of("plugins", pluginDirectory)
   val files = destinations.distinct()
     .filter { it.startsWith("lib/") && it.endsWith(".jar") && it.count { character -> character == '/' } == 1 }

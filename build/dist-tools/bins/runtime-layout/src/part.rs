@@ -14,7 +14,7 @@ pub(crate) const LAYOUT_ORDER: &str = "layout";
 
 /// The layout of one plugin as its producer states it: the jars that it packs, and what each jar merges.
 ///
-/// Three producers write a part: `dev_plugin`, `plan-part` and the platform part of the runtime module repository rule.
+/// Two producers write a part: `dev_plugin` and the platform part of the runtime module repository rule.
 /// Each writes every field that has no default here.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -57,8 +57,13 @@ pub(crate) struct Member {
     pub jars: Vec<String>,
 }
 
+pub(crate) fn read_json<T: serde::de::DeserializeOwned>(file: &Path) -> anyhow::Result<T> {
+    let bytes = std::fs::read(file).with_context(|| file.display().to_string())?;
+    serde_json::from_slice(&bytes).with_context(|| file.display().to_string())
+}
+
 pub(crate) fn read_part(file: &Path) -> anyhow::Result<Part> {
-    let part: Part = planfile::json::read(file)?;
+    let part: Part = read_json(file)?;
     part.validate().with_context(|| file.display().to_string())?;
     Ok(part)
 }

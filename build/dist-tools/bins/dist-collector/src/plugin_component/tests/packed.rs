@@ -140,12 +140,12 @@ fn packed_component_refuses_stale_inputs() {
         (
             "mixed shape",
             |spec| spec["assets"] = json!("metadata/assets.json"),
-            "names only its descriptor, jars and files",
+            "unknown field `assets`",
         ),
         (
             "mixed remainder",
             |spec| spec["remainder"] = json!({"directory": "payload/remainder", "metadata": "metadata/remainder.json"}),
-            "names only its descriptor, jars and files",
+            "unknown field `remainder`",
         ),
         ("no jars", |spec| spec["jars"] = json!([]), "at least one jar"),
         (
@@ -153,7 +153,7 @@ fn packed_component_refuses_stale_inputs() {
             |spec| {
                 spec.as_object_mut().unwrap().remove("jars");
             },
-            "invalid declared artifact path",
+            "requires jars",
         ),
         (
             "plugin escape",
@@ -269,21 +269,14 @@ fn packed_component_refuses_stale_inputs() {
     run_collector(&plugin_component_args()).assert_error("overlaps payload");
 }
 
-/// A prepared spec with a key of the packed shape, or the other way round, matches no rule and is refused.
+/// A spec refuses unknown keys and `refusedModules` without a layout.
 #[test]
 fn a_spec_takes_only_the_keys_of_its_shape() {
     let _directory = WorkingDirectory::enter();
-    write_json(
-        "component-spec.json",
-        &json!({"version": 1, "pluginDirectory": "plugins/demo", "descriptor": "metadata/plugin.xml",
-                "remainder": {"directory": "payload/remainder", "metadata": "metadata/remainder.json"},
-                "assets": "metadata/assets.json", "layout": "metadata/layout.json", "independent": []}),
-    );
-    run_collector(&plugin_component_args()).assert_error("names no layout");
     let mut spec = packed_spec(false);
     spec["independent"] = json!([]);
     write_json("component-spec.json", &spec);
-    run_collector(&plugin_component_args()).assert_error("names only its descriptor, jars and files");
+    run_collector(&plugin_component_args()).assert_error("unknown field `independent`");
     let mut spec = packed_spec(false);
     spec["refusedModules"] = json!([]);
     write_json("component-spec.json", &spec);
@@ -317,7 +310,7 @@ fn copied_lib_jars_with_class_path_populate_the_plugin_classpath_record() {
     run_collector(&plugin_component_args()).assert_success();
     let classpath = std::fs::read("component.plugin-classpath-part").unwrap();
     let expected =
-        planfile::classpath::record("external", b"<idea-plugin><id>external</id></idea-plugin>\n", &["lib/external.jar"]).unwrap();
+        component::plugin_classpath::record("external", b"<idea-plugin><id>external</id></idea-plugin>\n", &["lib/external.jar"]).unwrap();
     assert_eq!(classpath, expected);
 }
 
@@ -339,4 +332,146 @@ fn copied_tree_refuses_class_path() {
         }),
     );
     run_collector(&plugin_component_args()).assert_error("must not set classPath");
+}
+
+#[test]
+fn metadata_trees_collect_entries_and_respect_root_and_skip_if_empty() {
+    let _directory = WorkingDirectory::enter();
+    write_packed_fixture(&packed_spec(false));
+    write_inventory(
+        "metadata/archive-tree.json",
+        &[
+            directory_entry("tree", 0o755),
+            directory_entry("tree/bin", 0o755),
+            file_entry("tree/bin/tool", 41, 8, 0o755),
+            symlink_entry("tree/bin/tool-link", "tool"),
+        ],
+    );
+    write_inventory("metadata/empty-native.json", &[directory_entry("native", 0o755)]);
+    write_inventory("metadata/empty-kept.json", &[directory_entry("tree", 0o755)]);
+    write_inventory(
+        "metadata/native.json",
+        &[directory_entry("native", 0o755), file_entry("native/libjna.so", 52, 16, 0o644)],
+    );
+    let mut spec = packed_spec(false);
+    spec["metadataTrees"] = json!([
+        {
+            "destination": "unpacked",
+            "source": "trees/archive/tree",
+            "metadata": "metadata/archive-tree.json",
+            "root": "tree",
+            "skipIfEmpty": false,
+        },
+        {
+            "destination": "kept-empty",
+            "source": "trees/empty-kept/tree",
+            "metadata": "metadata/empty-kept.json",
+            "root": "tree",
+            "skipIfEmpty": false,
+        },
+        {
+            "destination": "lib/empty-native",
+            "source": "trees/empty-native/native",
+            "metadata": "metadata/empty-native.json",
+            "root": "native",
+            "skipIfEmpty": true,
+        },
+        {
+            "destination": "lib/native",
+            "source": "trees/native/native",
+            "metadata": "metadata/native.json",
+            "root": "native",
+            "skipIfEmpty": true,
+        },
+    ]);
+    spec["emptyDirs"] = json!(["optional-dir"]);
+    write_json("component-spec.json", &spec);
+
+    run_collector(&plugin_component_args()).assert_success();
+    let entries = manifest_entries("component.json");
+    assert_eq!(
+        entries.get("plugins/json/unpacked/bin"),
+        Some(&json!({"relativePath": "plugins/json/unpacked/bin", "type": "directory", "mode": 0o755})),
+    );
+    assert_eq!(
+        entries.get("plugins/json/unpacked/bin/tool"),
+        Some(&json!({
+            "relativePath": "plugins/json/unpacked/bin/tool",
+            "type": "component-file",
+            "hash": 41,
+            "executable": true,
+            "source": "trees/archive/tree/bin/tool",
+        })),
+    );
+    assert_eq!(
+        entries.get("plugins/json/unpacked/bin/tool-link"),
+        Some(&json!({
+            "relativePath": "plugins/json/unpacked/bin/tool-link",
+            "type": "symlink",
+            "hash": filemeta::hash_symlink_target("tool"),
+            "symlinkTarget": "tool",
+        })),
+    );
+    assert_eq!(
+        entries.get("plugins/json/kept-empty"),
+        Some(&json!({"relativePath": "plugins/json/kept-empty", "type": "directory", "mode": 0o755})),
+    );
+    assert_eq!(
+        entries.get("plugins/json/lib/native/libjna.so"),
+        Some(&json!({
+            "relativePath": "plugins/json/lib/native/libjna.so",
+            "type": "component-file",
+            "hash": 52,
+            "source": "trees/native/native/libjna.so",
+        })),
+    );
+    assert!(!entries.contains_key("plugins/json/lib/empty-native"));
+    assert_eq!(
+        entries.get("plugins/json/optional-dir"),
+        Some(&json!({"relativePath": "plugins/json/optional-dir", "type": "directory", "mode": 0o755})),
+    );
+}
+
+#[test]
+fn metadata_tree_refuses_missing_root_directory_entry() {
+    let _directory = WorkingDirectory::enter();
+    write_packed_fixture(&packed_spec(false));
+    write_inventory("metadata/no-root.json", &[file_entry("tree/a.txt", 1, 1, 0o644)]);
+    let mut spec = packed_spec(false);
+    spec["metadataTrees"] = json!([
+        {
+            "destination": "unpacked",
+            "source": "trees/no-root/tree",
+            "metadata": "metadata/no-root.json",
+            "root": "tree",
+            "skipIfEmpty": false,
+        },
+    ]);
+    write_json("component-spec.json", &spec);
+    run_collector(&plugin_component_args()).assert_error("requires root directory metadata");
+}
+
+#[test]
+fn metadata_tree_refuses_a_collision_with_another_destination() {
+    let _directory = WorkingDirectory::enter();
+    write_packed_fixture(&packed_spec(false));
+    let root = directory_entry("tree", 0o755);
+    for (name, file) in [("same", "json.jar"), ("casing", "JSON.jar"), ("below", "json.jar/a.txt")] {
+        let mut inventory = vec![root.clone()];
+        if let Some((parent, _)) = file.split_once('/') {
+            inventory.push(directory_entry(&format!("tree/{parent}"), 0o755));
+        }
+        inventory.push(file_entry(&format!("tree/{file}"), 1, 1, 0o644));
+        write_inventory("metadata/tree.json", &inventory);
+        let mut spec = packed_spec(false);
+        spec["metadataTrees"] = json!([{
+            "destination": "lib",
+            "source": "trees/tree",
+            "metadata": "metadata/tree.json",
+            "root": "tree",
+            "skipIfEmpty": false,
+        }]);
+        write_json("component-spec.json", &spec);
+        require_refused(name, &["conflicting plugin destinations"]);
+    }
 }

@@ -38,7 +38,7 @@ target for the modules in `GZIP_RESOURCE_MODULES` over their provided module lib
             doc = "The library jars in the order of the module libraries. The first jar that holds a name wins.",
         ),
         "_packer": attr.label(
-            default = "//platform/build-scripts/bazel-rules:plugin_remainder_packer",
+            default = "//platform/build-scripts/bazel-rules:archive_tree",
             executable = True,
             cfg = "exec",
         ),

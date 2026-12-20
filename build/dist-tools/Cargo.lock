@@ -26,6 +26,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "archive-tree"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cli",
+ "distpath",
+ "filemeta",
+ "flate2",
+ "fscopy",
+ "javaglob",
+ "ruzstd",
+ "serde",
+ "serde_json",
+ "tar",
+ "tempfile",
+ "testkit",
+ "trace",
+ "zip",
+]
+
+[[package]]
 name = "artifact-directory"
 version = "0.1.0"
 dependencies = [
@@ -321,7 +342,6 @@ dependencies = [
  "distpath",
  "filemeta",
  "javaglob",
- "planfile",
  "platform",
  "pluginlayout",
  "serde",
@@ -948,18 +968,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
-name = "planfile"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "distpath",
- "serde",
- "serde_json",
- "tempfile",
- "testkit",
-]
-
-[[package]]
 name = "platform"
 version = "0.1.0"
 dependencies = [
@@ -976,23 +984,6 @@ dependencies = [
  "jarpack",
  "pluginlayout",
  "testkit",
- "zip",
-]
-
-[[package]]
-name = "plugin-remainder-packer"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "cli",
- "filemeta",
- "fscopy",
- "planfile",
- "pluginpack",
- "serde_json",
- "tempfile",
- "testkit",
- "walkdir 3.1.1",
  "zip",
 ]
 
@@ -1020,30 +1011,6 @@ dependencies = [
  "serde",
  "serde_json",
  "testkit",
-]
-
-[[package]]
-name = "pluginpack"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "distpath",
- "filemeta",
- "flate2",
- "fscopy",
- "jarpack",
- "javaglob",
- "planfile",
- "ruzstd",
- "same-file",
- "serde",
- "serde_json",
- "sha2",
- "tar",
- "tempfile",
- "testkit",
- "walkdir 3.1.1",
- "zip",
 ]
 
 [[package]]
@@ -1210,7 +1177,6 @@ dependencies = [
  "anyhow",
  "appinfo",
  "cli",
- "planfile",
  "serde",
  "serde_json",
  "tempfile",

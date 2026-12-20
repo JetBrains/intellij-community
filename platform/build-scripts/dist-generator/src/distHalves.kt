@@ -298,7 +298,7 @@ internal fun computeDistBazelFiles(
     plan = plan,
     upstream = sections.upstreamSummary(
       productClasses = plan.productClasses,
-      ownPackagePlans = DistOwnPackagePlans.of(executions.files, executions.rendering, half),
+      ownPackagePlans = DistOwnPackagePlans.of(executions.homes, executions.rendering, half),
       indexProducts = plan.indexProducts,
       moduleSets = plan.moduleSets,
     ),

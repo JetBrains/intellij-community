@@ -62,7 +62,7 @@ const fn is_false(value: &bool) -> bool {
 pub(crate) fn read_facts(files: &[String]) -> anyhow::Result<RuntimeFacts> {
     let mut result = RuntimeFacts::default();
     for file in files {
-        let facts: RuntimeFacts = planfile::json::read(Path::new(file))?;
+        let facts: RuntimeFacts = crate::part::read_json(Path::new(file))?;
         for (module, module_facts) in facts.modules {
             if let Some(known) = result.modules.get(&module)
                 && *known != module_facts

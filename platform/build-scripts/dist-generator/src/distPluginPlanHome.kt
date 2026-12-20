@@ -9,12 +9,11 @@ import kotlin.io.path.invariantSeparatorsPathString
 private val RESERVED_PATH_COMPONENT = Regex("(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\\..*)?")
 
 /**
- * The plan home of one complex plugin: the package that holds its plan files.
+ * The package home of one plugin's `dev_plugin` / `dev_plugin_platforms` calls.
  *
- * A plugin of the half of the run keeps its plan files in its own package, beside its `BUILD.bazel`, and its `dev`
- * section holds the call. The ultimate half cannot write a community package, so it homes a community plugin in the
- * product package with the call. When the plan files and the calls equal the ones of the community half, the
- * ultimate half reads them in the own package and writes no copy, see [DistOwnPackagePlans].
+ * A plugin of the half of the run keeps its calls in its own package, in its `dev` section. The ultimate half cannot
+ * write a community package, so it homes a community plugin in the product package. When the calls equal the ones of
+ * the community half, the ultimate half reuses them from the own package and writes no copy, see [DistOwnPackagePlans].
  */
 internal class DistPluginPlanHome(
   /** The project-relative directory: `community/plugins/kotlin/plugin`, `plugins/tailwindcss`, or `build/dist-descriptors/intellij.java.plugin`. */
@@ -23,12 +22,9 @@ internal class DistPluginPlanHome(
   @JvmField val packageLabel: String,
   /** Whether the call lives in the product package, and not in the own `dev` section. */
   @JvmField val callIsCrossHalf: Boolean,
-  /** Whether the plan files live in a community package while the call lives in the product package, so the `dev` section exports them. */
-  @JvmField val exportsPlanFiles: Boolean,
   /**
-   * The repositories that the community calls in this home name, with the platform token of a folded call. The ultimate
-   * half renders a reused call into this home, and that call can name them, see [isCommunityCallLabel]. Empty for
-   * every other home.
+   * The repositories that the community calls in this home name. The ultimate half renders a reused call into this
+   * home, and that call can name them, see [isCommunityCallLabel]. Empty for every other home.
    */
   @JvmField val callRepositories: Set<String> = emptySet(),
 ) {
@@ -37,19 +33,12 @@ internal class DistPluginPlanHome(
       "A plan home is a package of the main repository or of the community half: '$packageLabel'"
     }
     require(':' !in packageLabel) { "A plan home is a package, not a target: '$packageLabel'" }
-    require(callIsCrossHalf || !exportsPlanFiles) { "A section exports its plan files only when the call lives cross-half" }
     validatePlanPath(directory)
   }
 
   /** Whether [directory] is the package of the plugin's main module. A product package is a generated package instead. */
   val isModulePackage: Boolean
-    get() = !callIsCrossHalf || exportsPlanFiles
-
-  /** The project-relative path of the plan file [fileName]. */
-  fun path(fileName: String): String = if (directory.isEmpty()) fileName else "$directory/$fileName"
-
-  /** The absolute label of the plan file [fileName]. */
-  fun label(fileName: String): String = "$packageLabel:$fileName"
+    get() = !callIsCrossHalf
 }
 
 /**
@@ -65,14 +54,14 @@ internal fun distPluginPlanHome(mainModule: String, index: DistBazelIndex): Dist
   val location = requireNotNull(index.location(mainModule)) { "Plugin '$mainModule' has no Bazel package, so its plan files have no home" }
   if (index.planPackageIsCommunity) {
     val directory = index.communityRoot.relativize(requireNotNull(index.packageDir(mainModule))).invariantSeparatorsPathString
-    return DistPluginPlanHome(directory = directory, packageLabel = location.absolutePackage, callIsCrossHalf = false, exportsPlanFiles = false)
+    return DistPluginPlanHome(directory = directory, packageLabel = location.absolutePackage, callIsCrossHalf = false)
   }
   if (location.half == RepositoryHalf.COMMUNITY) {
     val directory = crossHalfPackageDirectory(mainModule, product = null)
-    return DistPluginPlanHome(directory = directory, packageLabel = "//$directory", callIsCrossHalf = true, exportsPlanFiles = false)
+    return DistPluginPlanHome(directory = directory, packageLabel = "//$directory", callIsCrossHalf = true)
   }
   val packageDir = index.projectRoot.relativize(requireNotNull(index.packageDir(mainModule))).invariantSeparatorsPathString
-  return DistPluginPlanHome(directory = packageDir, packageLabel = location.absolutePackage, callIsCrossHalf = false, exportsPlanFiles = false)
+  return DistPluginPlanHome(directory = packageDir, packageLabel = location.absolutePackage, callIsCrossHalf = false)
 }
 
 /** Fails for a path with an empty, relative, or reserved component, or with a character outside `[A-Za-z0-9._+-]`. */

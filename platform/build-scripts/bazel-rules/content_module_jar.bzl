@@ -200,7 +200,7 @@ def _packer_resources(os, _inputs_size):
     """One single-threaded packer process."""
     return {"cpu": 1, "memory": 192 if os == "windows" else 96}
 
-def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names, mnemonic, progress_message, extra_flags = [], descriptor = None, descriptor_module = None, descriptor_path = "META-INF/plugin.xml", patches = [], metadata = None, library_rules = {}, library_overlays = {}, main_jar_merge = None):
+def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names, mnemonic, progress_message, extra_flags = [], descriptor = None, descriptor_module = None, descriptor_path = "META-INF/plugin.xml", patches = [], extra_files = [], keep_manifest = False, metadata = None, library_rules = {}, library_overlays = {}, main_jar_merge = None):
     """Runs the packer over one jar, for either of this file's two rules and for `dev_plugin.bzl`.
 
     The rules differ in the jar's identity - its path, its mnemonic and its provider - and in nothing the packer
@@ -261,9 +261,12 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
         merge_inputs = [main_jar_merge.layout] + [candidate.jar for candidate in main_jar_merge.candidates]
         outputs.append(main_jar_merge.unused_inputs_list)
 
-    if descriptor == None and _keep_manifest(library_jars, merged_module_names):
+    if keep_manifest or (descriptor == None and _keep_manifest(library_jars, merged_module_names)):
         args.add("keep-manifest=true")
     args.add_all(extra_flags)
+
+    for extra_file in extra_files:
+        args.add(extra_file.file, format = "file=" + extra_file.path + "=%s")
 
     # Files, not `.path` strings, so path mapping can rewrite them. The module outputs come first and the libraries
     # after them, as `JarPackager` orders the same jar, so the module descriptor is the first entry.
@@ -294,7 +297,7 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
         # `PackPluginJar` out of the remote cache in a local build, and CI reads and writes them there.
         # `build/openspec/specs/cache/spec.md` states the policy.
         mnemonic = mnemonic,
-        inputs = depset(library_jars + overlay_files + module_jars + [patch.file for patch in patch_files] + merge_inputs),
+        inputs = depset(library_jars + overlay_files + module_jars + [patch.file for patch in patch_files] + [extra_file.file for extra_file in extra_files] + merge_inputs),
         outputs = outputs,
         unused_inputs_list = main_jar_merge.unused_inputs_list if main_jar_merge != None else None,
         executable = ctx.executable._packer,

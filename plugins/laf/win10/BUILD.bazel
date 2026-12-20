@@ -1,7 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:dev_plugin_remainder.bzl", "dist_complex_plugin")
+load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin_platforms")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 ### auto-generated section `dev intellij.laf.win10` start
@@ -12,19 +12,17 @@ dist_plugin(
     variants = ["windows"],
 )
 
-dist_complex_plugin(
-    artifact_inputs = {
-        "//plugins/laf/win10:win10.jar": "intellij.laf.win10",
-    },
+dev_plugin_platforms(
+    name = "intellij.laf.win10",
     descriptor = "//plugins/laf/win10:intellij.laf.win10_windows_dev_descriptor",
+    jars = {"lib/laf-win10.jar": ["intellij.laf.win10"]},
     main_module = "intellij.laf.win10",
+    modules = {"//plugins/laf/win10": "intellij.laf.win10"},
     platforms = [
         "windows_x64",
         "windows_aarch64",
     ],
-    remainder_files = {
-        "lib/laf-win10.jar": ["intellij.laf.win10"],
-    },
+    plugin_directory = "plugins/laf-win10",
 )
 ### auto-generated section `dev intellij.laf.win10` end
 

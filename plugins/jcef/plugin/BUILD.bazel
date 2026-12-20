@@ -2,7 +2,7 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_non_classpath_data.bzl", "ij_plugin_archive_data")
-load("//platform/build-scripts/bazel-rules:dev_plugin_remainder.bzl", "dist_complex_plugin")
+load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin_platforms")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 load("//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl", "IJ_TARGET_PLATFORMS", "select_for_target_platform")
 load(":downloads_test.bzl", "downloads_test_suite")
@@ -30,20 +30,36 @@ dist_plugin(
     ],
 )
 
-dist_complex_plugin(
-    artifact_inputs = {
-        "//plugins/jcef/plugin:plugin.jar": "intellij.jcef.plugin",
-    },
-    descriptor = "//plugins/jcef/plugin:intellij.jcef.plugin_{platform}_dev_descriptor",
-    independent_artifacts = [
+dev_plugin_platforms(
+    name = "intellij.jcef.plugin",
+    content_module_jars = [
         "//libraries/jcef:jcef_content_module_jar",
-        "//platform/ui.jcef:ui.jcef_content_module_jar",
-        "//platform/platform-impl/jcef:jcef_content_module_jar",
         "//platform/new-ui-onboarding/jcef:jcef_content_module_jar",
-        "//plugins/jcef/frontend:frontend_content_module_jar",
         "//platform/platform-impl/internal/jcef:jcef_content_module_jar",
+        "//platform/platform-impl/jcef:jcef_content_module_jar",
+        "//platform/ui.jcef:ui.jcef_content_module_jar",
+        "//plugins/jcef/frontend:frontend_content_module_jar",
     ],
+    descriptor = "//plugins/jcef/plugin:intellij.jcef.plugin_{platform}_dev_descriptor",
+    jars = {"lib/jcef-plugin.jar": ["intellij.jcef.plugin"]},
     main_module = "intellij.jcef.plugin",
+    modules = {"//plugins/jcef/plugin": "intellij.jcef.plugin"},
+    platform_archive_trees = {
+        "darwin_aarch64": ["{\"destination\":\"jcef\",\"items\":[{\"target\":\"@jcef_darwin_aarch64//:files\",\"stripComponents\":1,\"mappings\":[{\"pattern\":\"jcef/**\",\"stripComponents\":1},{}]}]}"],
+        "darwin_x64": ["{\"destination\":\"jcef\",\"items\":[{\"target\":\"@jcef_darwin_x64//:files\",\"stripComponents\":1,\"mappings\":[{\"pattern\":\"jcef/**\",\"stripComponents\":1},{}]}]}"],
+        "linux_aarch64": ["{\"destination\":\"jcef\",\"items\":[{\"target\":\"@jcef_linux_aarch64//:files\",\"stripComponents\":1,\"mappings\":[{\"pattern\":\"jcef/**\",\"stripComponents\":1},{}]}]}"],
+        "linux_x64": ["{\"destination\":\"jcef\",\"items\":[{\"target\":\"@jcef_linux_x64//:files\",\"stripComponents\":1,\"mappings\":[{\"pattern\":\"jcef/**\",\"stripComponents\":1},{}]}]}"],
+        "windows_aarch64": ["{\"destination\":\"jcef\",\"items\":[{\"target\":\"@jcef_windows_aarch64//:files\",\"stripComponents\":1,\"mappings\":[{\"pattern\":\"jcef/**\",\"stripComponents\":1},{}]}]}"],
+        "windows_x64": ["{\"destination\":\"jcef\",\"items\":[{\"target\":\"@jcef_windows_x64//:files\",\"stripComponents\":1,\"mappings\":[{\"pattern\":\"jcef/**\",\"stripComponents\":1},{}]}]}"],
+    },
+    platform_extra_file_targets = {
+        "darwin_aarch64": {"@jcef_darwin_aarch64//:files": "@jcef_darwin_aarch64//:files"},
+        "darwin_x64": {"@jcef_darwin_x64//:files": "@jcef_darwin_x64//:files"},
+        "linux_aarch64": {"@jcef_linux_aarch64//:files": "@jcef_linux_aarch64//:files"},
+        "linux_x64": {"@jcef_linux_x64//:files": "@jcef_linux_x64//:files"},
+        "windows_aarch64": {"@jcef_windows_aarch64//:files": "@jcef_windows_aarch64//:files"},
+        "windows_x64": {"@jcef_windows_x64//:files": "@jcef_windows_x64//:files"},
+    },
     platforms = [
         "windows_x64",
         "windows_aarch64",
@@ -52,13 +68,7 @@ dist_complex_plugin(
         "linux_x64",
         "linux_aarch64",
     ],
-    remainder_files = {
-        "lib/jcef-plugin.jar": ["intellij.jcef.plugin"],
-    },
-    remainder_trees = ["jcef"],
-    resource_inputs = {
-        "@jcef_{platform}//:files": "layout-source:resource-generator:0:0",
-    },
+    plugin_directory = "plugins/jcef",
 )
 ### auto-generated section `dev intellij.jcef.plugin` end
 

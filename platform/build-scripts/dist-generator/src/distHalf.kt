@@ -155,8 +155,7 @@ enum class DistCapability {
 data class SplitDistribution(
   /**
    * The case-safe name of a product whose `dev-build.json` key collides with another key on a case-insensitive file
-   * system: the case-folded key, an underscore and a suffix, the shape `product_name_error` of
-   * `dev_plugin_remainder.bzl` accepts. It names the divergent plugin-plan file and the chain stem of the product, so
+   * system: the case-folded key, an underscore and a suffix. It names the divergent plugin target stem of the product, so
    * no output path of the product folds to a path of the other product. An empty value uses the key.
    */
   @JvmField val caseSafeName: String = "",

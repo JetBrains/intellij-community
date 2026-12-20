@@ -1,7 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
-load("//platform/build-scripts/bazel-rules:dev_plugin_remainder.bzl", "dist_complex_plugin")
+load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin_platforms")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 load("//platform/build-scripts/bazel-rules:native_files.bzl", "native_files_select")
 
@@ -38,33 +38,31 @@ dist_plugin(
     ],
 )
 
-dist_complex_plugin(
-    artifact_inputs = {
-        "//platform/compose/plugin:plugin.jar": "intellij.platform.compose.plugin",
-    },
-    descriptor = "//platform/compose/plugin:intellij.platform.compose.plugin_{platform}_dev_descriptor",
-    independent_artifacts = [
-        "//libraries/skiko:skiko_content_module_jar",
-        "//libraries/compose-foundation-desktop:compose-foundation-desktop_content_module_jar",
+dev_plugin_platforms(
+    name = "intellij.platform.compose.plugin",
+    content_module_jars = [
         "//libraries/coil:coil_content_module_jar",
-        "//platform/jewel/foundation:foundation_content_module_jar",
-        "//platform/jewel/ui:ui_content_module_jar",
-        "//platform/jewel/ide-laf-bridge:ide-laf-bridge_content_module_jar",
-        "//platform/compose:compose_content_module_jar",
-        "//platform/jewel/markdown/core:core_content_module_jar",
-        "//platform/jewel/markdown/ide-laf-bridge-styling:ide-laf-bridge-styling_content_module_jar",
-        "//platform/jewel/markdown/extensions/autolink:autolink_content_module_jar",
-        "//platform/jewel/markdown/extensions/gfm-alerts:gfm-alerts_content_module_jar",
-        "//platform/jewel/markdown/extensions/gfm-tables:gfm-tables_content_module_jar",
-        "//platform/jewel/markdown/extensions/gfm-strikethrough:gfm-strikethrough_content_module_jar",
-        "//platform/jewel/markdown/extensions/front-matter:front-matter_content_module_jar",
-        "//platform/jewel/markdown/extensions/images:images_content_module_jar",
+        "//libraries/compose-foundation-desktop:compose-foundation-desktop_content_module_jar",
+        "//libraries/skiko:skiko_content_module_jar",
         "//platform/compose/markdown:markdown_content_module_jar",
+        "//platform/compose:compose_content_module_jar",
+        "//platform/jewel/foundation:foundation_content_module_jar",
+        "//platform/jewel/ide-laf-bridge:ide-laf-bridge_content_module_jar",
+        "//platform/jewel/markdown/core:core_content_module_jar",
+        "//platform/jewel/markdown/extensions/autolink:autolink_content_module_jar",
+        "//platform/jewel/markdown/extensions/front-matter:front-matter_content_module_jar",
+        "//platform/jewel/markdown/extensions/gfm-alerts:gfm-alerts_content_module_jar",
+        "//platform/jewel/markdown/extensions/gfm-strikethrough:gfm-strikethrough_content_module_jar",
+        "//platform/jewel/markdown/extensions/gfm-tables:gfm-tables_content_module_jar",
+        "//platform/jewel/markdown/extensions/images:images_content_module_jar",
+        "//platform/jewel/markdown/ide-laf-bridge-styling:ide-laf-bridge-styling_content_module_jar",
+        "//platform/jewel/ui:ui_content_module_jar",
     ],
-    independent_destinations = {
-        "native-tree:intellij.libraries.skiko": "lib/skiko-awt-runtime-all",
-    },
+    descriptor = "//platform/compose/plugin:intellij.platform.compose.plugin_{platform}_dev_descriptor",
+    jars = {"lib/platform-compose-plugin.jar": ["intellij.platform.compose.plugin"]},
     main_module = "intellij.platform.compose.plugin",
+    modules = {"//platform/compose/plugin": "intellij.platform.compose.plugin"},
+    native_tree_paths = {"intellij.libraries.skiko": "lib/skiko-awt-runtime-all"},
     platforms = [
         "windows_x64",
         "windows_aarch64",
@@ -73,9 +71,7 @@ dist_complex_plugin(
         "linux_x64",
         "linux_aarch64",
     ],
-    remainder_files = {
-        "lib/platform-compose-plugin.jar": ["intellij.platform.compose.plugin"],
-    },
+    plugin_directory = "plugins/platform-compose",
 )
 ### auto-generated section `dev intellij.platform.compose.plugin` end
 

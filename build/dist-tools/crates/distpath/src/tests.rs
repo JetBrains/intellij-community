@@ -355,3 +355,72 @@ fn slash_path_joins_the_components_of_a_relative_host_path() {
         assert_eq!(slash_path(&Path::new("lib").join(OsStr::from_bytes(b"\xff"))), None);
     }
 }
+
+fn graph(directories: &[(&str, bool)], pairs: &[(&str, &str)]) -> Result<()> {
+    let directories = directories
+        .iter()
+        .map(|(name, directory)| ((*name).to_owned(), *directory))
+        .collect();
+    validate_link_graph(&directories, &links(pairs))
+}
+
+#[test]
+fn link_graph_refuses_a_link_chain_and_a_missing_parent() {
+    let directories = BTreeMap::from([
+        (".".to_owned(), true),
+        ("a".to_owned(), false),
+        ("b".to_owned(), false),
+        ("file".to_owned(), false),
+    ]);
+    let link_map = links(&[("a", "b"), ("b", "file")]);
+    let error = validate_links(&link_map).unwrap_err();
+    assert!(error.to_string().contains("the target of a resolves through the link b"), "{error}");
+    validate_link_graph(&directories, &link_map).unwrap();
+    let orphan = BTreeMap::from([(".".to_owned(), true), ("dir/file".to_owned(), false)]);
+    let error = validate_link_graph(&orphan, &BTreeMap::new()).unwrap_err();
+    assert!(format!("{error:#}").contains(r#"missing directory "dir""#), "{error}");
+}
+
+#[test]
+fn link_graph_refuses_each_broken_rule() {
+    graph(
+        &[(".", true), ("Versions", true), ("Versions/A", true), ("Versions/Current", false)],
+        &[("Versions/Current", "A")],
+    )
+    .unwrap();
+    for (name, directories, pairs, message) in [
+        (
+            "a case alias",
+            &[(".", true), ("A", true), ("a", true)][..],
+            &[][..],
+            r#"ambiguous path casing in link graph: "A" and "a""#,
+        ),
+        (
+            "a link through a file",
+            &[(".", true), ("file", false), ("link", false)],
+            &[("link", "file/x")],
+            r#"symlink "link" traverses a non-directory "file""#,
+        ),
+        (
+            "an escaping link",
+            &[(".", true), ("link", false)],
+            &[("link", "../x")],
+            r#"symlink "link" escapes the plugin through "../x""#,
+        ),
+        (
+            "a missing target",
+            &[(".", true), ("link", false)],
+            &[("link", "missing")],
+            r#"unresolved symlink target "missing" at "missing""#,
+        ),
+        (
+            "a directory cycle",
+            &[(".", true), ("a", true), ("a/up", false)],
+            &[("a/up", "..")],
+            r#"symlink directory cycle at ".""#,
+        ),
+    ] {
+        let error = graph(directories, pairs).unwrap_err();
+        assert_eq!(format!("{error:#}"), message, "{name}");
+    }
+}

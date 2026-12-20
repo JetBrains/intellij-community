@@ -2,8 +2,6 @@
 
 use std::path::Path;
 
-#[cfg(unix)]
-use filemeta::Entry;
 use serde_json::{Value, json};
 use testkit::{WorkingDirectory, write_file};
 
@@ -11,110 +9,7 @@ use crate::test_support::*;
 
 mod layout;
 mod packed;
-#[cfg(unix)]
-mod prepared;
 mod trees;
-
-#[cfg(unix)]
-fn asset(destination: &str, producer: &str) -> Value {
-    json!({"destination": destination, "producer": producer})
-}
-
-#[cfg(unix)]
-fn independent_asset(destination: &str, artifact: &str) -> Value {
-    json!({"destination": destination, "producer": "independent", "artifact": artifact})
-}
-
-/// A remainder asset of the kind `kind` that joins no classpath.
-#[cfg(unix)]
-fn excluded_asset(destination: &str, kind: &str) -> Value {
-    json!({"destination": destination, "producer": "remainder", "kind": kind, "classPath": false})
-}
-
-/// The entry of a symbolic link with the target `target`, as the packer inventories it.
-#[cfg(unix)]
-fn inspected_link(relative_path: &str, target: &str) -> Entry {
-    let directory = tempfile::tempdir().unwrap();
-    let link = directory.path().join("link");
-    std::os::unix::fs::symlink(target, &link).unwrap();
-    filemeta::inspect(&link, relative_path).unwrap()
-}
-
-/// The prepared shape of `dev_plugin_component`: a remainder with a jar, a program and a link, and one reused jar
-/// that two assets place.
-#[cfg(unix)]
-struct Prepared {
-    spec: Value,
-    assets: Vec<Value>,
-    remainder: Vec<Entry>,
-}
-
-#[cfg(unix)]
-impl Prepared {
-    fn new() -> Self {
-        let fixture = Self {
-            spec: json!({
-                "version": 1,
-                "pluginDirectory": "plugins/demo",
-                "remainder": {"directory": "payload/remainder", "metadata": "metadata/remainder.json"},
-                "assets": "metadata/assets.json",
-                "descriptor": "metadata/plugin.xml",
-                "independent": [{
-                    "artifact": "shared",
-                    "source": "payload/shared.jar",
-                    "metadata": "metadata/shared.json",
-                    "relativePath": "shared.jar",
-                }],
-            }),
-            assets: vec![
-                independent_asset("lib/member.jar", "shared"),
-                asset("lib/demo.jar", "remainder"),
-                asset("bin/tool", "remainder"),
-                asset("bin/current", "remainder"),
-                independent_asset("lib/nested/shared.jar", "shared"),
-            ],
-            remainder: vec![
-                file_entry("lib/demo.jar", 10, 12, 0o644),
-                file_entry("bin/tool", 11, 13, 0o750),
-                inspected_link("bin/current", "./tool"),
-            ],
-        };
-        write_inventory("metadata/shared.json", &[file_entry("shared.jar", 12, 14, 0o600)]);
-        write_file("metadata/plugin.xml", "<idea-plugin/>\n");
-        fixture.write();
-        fixture
-    }
-
-    /// The tree fixture: the owned trees `kotlinc` and `lib/resources.jar`.
-    fn with_trees() -> Self {
-        let mut fixture = Self::new();
-        fixture
-            .assets
-            .extend([excluded_asset("kotlinc", "tree"), excluded_asset("lib/resources.jar", "tree")]);
-        fixture.remainder.extend([
-            directory_entry("kotlinc", 0o750),
-            directory_entry("kotlinc/lib", 0o755),
-            file_entry("kotlinc/lib/compiler.jar", 23, 13, 0o751),
-            directory_entry("kotlinc/empty", 0o710),
-            directory_entry("kotlinc/empty/nested", 0o700),
-            directory_entry("lib/resources.jar", 0o710),
-            inspected_link("kotlinc/current", "./lib/compiler.jar"),
-            inspected_link("kotlinc/empty-link", "empty/nested"),
-        ]);
-        fixture.write();
-        fixture
-    }
-
-    fn write(&self) {
-        write_json("component-spec.json", &self.spec);
-        write_json(self.spec["assets"].as_str().unwrap(), &Value::Array(self.assets.clone()));
-        write_raw_inventory(self.spec["remainder"]["metadata"].as_str().unwrap(), &self.remainder);
-    }
-
-    fn descriptor(&self) -> String {
-        self.spec["descriptor"].as_str().unwrap().to_owned()
-    }
-}
 
 fn plugin_component_args() -> Vec<String> {
     let mut args = base_args("--plugin-component=component-spec.json");

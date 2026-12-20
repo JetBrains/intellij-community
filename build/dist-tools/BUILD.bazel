@@ -17,6 +17,7 @@ rust_lints_as_errors(
 # The tests run from the community root only.
 windows_clippy_tests(
     targets = [
+        "//build/dist-tools/bins/archive-tree",
         "//build/dist-tools/bins/artifact-directory",
         "//build/dist-tools/bins/checkout-files",
         "//build/dist-tools/bins/content-module-packer",
@@ -29,7 +30,6 @@ windows_clippy_tests(
         "//build/dist-tools/bins/native-files",
         "//build/dist-tools/bins/npm-extract",
         "//build/dist-tools/bins/plugin-descriptor-writer",
-        "//build/dist-tools/bins/plugin-remainder-packer",
         "//build/dist-tools/bins/plugin-repository",
         "//build/dist-tools/bins/product-files",
         "//build/dist-tools/bins/runtime-layout",
