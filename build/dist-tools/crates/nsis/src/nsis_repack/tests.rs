@@ -4,10 +4,9 @@ use std::fs::{self, File};
 use std::io::{Read as _, Seek as _, SeekFrom};
 use std::path::Path;
 
-use component::layout::LocalLayout;
 use crc32fast::Hasher as Crc32Hasher;
 use lzma_rust2::LzmaReader;
-use ziparchive::{ZipArchiveOptions, write_zip_archive};
+use ziparchive::{DirectoryZipOptions, write_directory_zip};
 
 use super::{
     CRC_START_OFFSET, EW_WRITEREG, EW_WRITEUNINSTALLER, FH_FLAGS_NO_CRC, REG_BINARY, check_nsis3_archive_len, check_nsis3_datablock_offset,
@@ -20,7 +19,6 @@ use crate::nsis_reader::{
     CHUNK_LEN_MASK, COMPRESSED_CHUNK_FLAG, ENTRY_SIZE_NSIS, EW_EXTRACTFILE, FIRST_HEADER_MAGIC, FIRST_HEADER_SIZE_NSIS, NsisArchive,
     NsisCompression, decompress_common_header, find_first_header, read_block_header, read_i32, read_u32,
 };
-use crate::test_support::runfile;
 
 const PINNED_MTIME: u64 = 1_700_000_000;
 
@@ -271,7 +269,6 @@ fn repacks_uncompressed_nsis_exe_preserving_all_chunks_opcodes_and_crc() {
 
     // Build matching `.win.zip` and verify full equivalence through `check_nsis_zip`.
     let export_dir = temp.path().join("export");
-    let layout_path = temp.path().join("local-layout.json");
     let zip_files: &[(&str, &[u8])] = &[
         ("hello.txt", &text_payload),
         ("dup.txt", &text_payload),
@@ -279,31 +276,16 @@ fn repacks_uncompressed_nsis_exe_preserving_all_chunks_opcodes_and_crc() {
         ("large.dat", &large_payload),
         ("random.bin", &random_payload),
     ];
-    let mut layout_files = Vec::new();
     for &(rel, content) in zip_files {
         let dest = export_dir.join(rel);
         fs::create_dir_all(dest.parent().unwrap()).unwrap();
         fs::write(&dest, content).unwrap();
-        layout_files.push(runfile(rel, false, None));
     }
-    fs::write(
-        &layout_path,
-        serde_json::to_string(&LocalLayout {
-            version: 1,
-            files: layout_files,
-            metadata: Vec::new(),
-        })
-        .unwrap(),
-    )
-    .unwrap();
     let zip_path = temp.path().join("app.win.zip");
-    write_zip_archive(&ZipArchiveOptions {
-        export: &export_dir,
-        layout: &layout_path,
+    write_directory_zip(&DirectoryZipOptions {
+        dirs: &[export_dir],
         root: "",
         mtime: PINNED_MTIME,
-        without_runtime: None,
-        excluded_runtime_paths: &[],
         compression_level: 6,
         out: &zip_path,
     })

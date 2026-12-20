@@ -1,28 +1,22 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-use std::collections::BTreeMap;
 #[cfg(unix)]
 use std::fs;
-use std::fs::File;
-use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
 
 use component::layout::LocalLayout;
-use flate2::read::GzDecoder;
-use homearchive::installer::{BUILD_NUMBER_PLACEHOLDER, read_build_number};
-use tar::{Archive, EntryType};
+use tararchive::{TarEntryKind, visit_tar_gz_entries};
 use testkit::{TempDir, read_bytes, require_error, write_file};
 
-use crate::linux_archive::{DirectoryTarGz, LinuxArchive, check_linux_archive, pax_record, write_directory_tar_gz, write_linux_archive};
+use crate::tar_export::{LinuxArchive, check_linux_archive, write_linux_archive};
 use crate::test_support::{runfile, write_export};
+use crate::{BUILD_NUMBER_PLACEHOLDER, read_build_number};
 
 /// One entry of an archive as a reader sees it.
 #[derive(Debug, PartialEq, Eq)]
 struct ArchiveEntry {
     path: String,
-    kind: &'static str,
-    mode: u32,
-    link: Option<String>,
+    kind: TarEntryKind,
     content: Vec<u8>,
 }
 
@@ -49,44 +43,27 @@ fn archive(export: &Path, layout: &Path, out: &Path) -> anyhow::Result<()> {
     })
 }
 
-/// Each entry of the `.tar.gz` file `file`, in archive order. Each entry must have the time of [`archive`] and the owner 0.
+/// Each entry of the `.tar.gz` file `file`, in archive order.
 fn read_entries(file: &Path) -> Vec<ArchiveEntry> {
-    let mut reader = Archive::new(GzDecoder::new(File::open(file).unwrap()));
     let mut result = Vec::new();
-    for entry in reader.entries().unwrap() {
-        let mut entry = entry.unwrap();
-        let header = entry.header();
-        assert_eq!(header.mtime().unwrap(), 1_767_225_600);
-        assert_eq!((header.uid().unwrap(), header.gid().unwrap()), (0, 0));
-        assert_eq!(header.username().unwrap(), Some(""));
-        let kind = match header.entry_type() {
-            EntryType::Directory => "directory",
-            EntryType::Symlink => "link",
-            EntryType::Regular => "file",
-            other => panic!("unexpected entry type {other:?}"),
-        };
-        let mode = header.mode().unwrap();
-        let path = entry.path().unwrap().to_string_lossy().into_owned();
-        let link = entry.link_name().unwrap().map(|link| link.to_string_lossy().into_owned());
+    visit_tar_gz_entries(file, |item, reader| {
         let mut content = Vec::new();
-        entry.read_to_end(&mut content).unwrap();
+        reader.read_to_end(&mut content)?;
         result.push(ArchiveEntry {
-            path,
-            kind,
-            mode,
-            link,
+            path: item.path,
+            kind: item.kind,
             content,
         });
-    }
+        Ok(())
+    })
+    .unwrap();
     result
 }
 
-fn entry(path: &str, kind: &'static str, mode: u32, link: Option<&str>, content: &str) -> ArchiveEntry {
+fn entry(path: &str, kind: TarEntryKind, content: &str) -> ArchiveEntry {
     ArchiveEntry {
         path: path.to_owned(),
         kind,
-        mode,
-        link: link.map(str::to_owned),
         content: content.as_bytes().to_vec(),
     }
 }
@@ -102,18 +79,18 @@ fn the_archive_holds_the_installer_home_below_its_root() {
     assert_eq!(
         read_entries(&out),
         [
-            entry("light-1.2/", "directory", 0o755, None, ""),
-            entry("light-1.2/bin/", "directory", 0o755, None, ""),
-            entry("light-1.2/bin/app.jar", "link", 0o777, Some("../lib/app.jar"), ""),
-            entry("light-1.2/bin/idea", "file", 0o755, None, "launcher"),
-            entry("light-1.2/bin/idea.vmoptions", "file", 0o644, None, "-Xmx1g\n"),
-            entry("light-1.2/lib/", "directory", 0o755, None, ""),
-            entry("light-1.2/lib/app.jar", "file", 0o644, None, "jar"),
-            entry("light-1.2/plugins/", "directory", 0o755, None, ""),
-            entry("light-1.2/plugins/x/", "directory", 0o755, None, ""),
-            entry("light-1.2/plugins/x/bin/", "directory", 0o755, None, ""),
-            entry("light-1.2/plugins/x/bin/tool", "file", 0o750, None, "tool"),
-            entry("light-1.2/plugins/x/empty/", "directory", 0o700, None, ""),
+            entry("light-1.2", TarEntryKind::Directory(0o755), ""),
+            entry("light-1.2/bin", TarEntryKind::Directory(0o755), ""),
+            entry("light-1.2/bin/app.jar", TarEntryKind::Link("../lib/app.jar".to_owned()), ""),
+            entry("light-1.2/bin/idea", TarEntryKind::File(0o755), "launcher"),
+            entry("light-1.2/bin/idea.vmoptions", TarEntryKind::File(0o644), "-Xmx1g\n"),
+            entry("light-1.2/lib", TarEntryKind::Directory(0o755), ""),
+            entry("light-1.2/lib/app.jar", TarEntryKind::File(0o644), "jar"),
+            entry("light-1.2/plugins", TarEntryKind::Directory(0o755), ""),
+            entry("light-1.2/plugins/x", TarEntryKind::Directory(0o755), ""),
+            entry("light-1.2/plugins/x/bin", TarEntryKind::Directory(0o755), ""),
+            entry("light-1.2/plugins/x/bin/tool", TarEntryKind::File(0o750), "tool"),
+            entry("light-1.2/plugins/x/empty", TarEntryKind::Directory(0o700), ""),
         ]
     );
 }
@@ -171,19 +148,7 @@ fn a_long_path_and_a_long_link_target_get_a_pax_record() {
     let file = entries.iter().find(|item| item.path == format!("light-1.2/{long}")).unwrap();
     assert_eq!(file.content, b"long");
     let link = entries.iter().find(|item| item.path == "light-1.2/bin/long.jar").unwrap();
-    assert_eq!(link.link.as_deref(), Some(target.as_str()));
-}
-
-/// The length of a pax record counts the record with its own digits, also where the digits grow.
-#[test]
-fn a_pax_record_states_its_own_length() {
-    for size in [1, 80, 89, 90, 91, 94, 95, 96, 990, 994, 995, 996] {
-        let mut records = Vec::new();
-        pax_record(&mut records, "path", &"p".repeat(size));
-        let text = String::from_utf8(records).unwrap();
-        let (length, _) = text.split_once(' ').unwrap();
-        assert_eq!(length.parse::<usize>().unwrap(), text.len(), "{text}");
-    }
+    assert_eq!(link.kind, TarEntryKind::Link(target));
 }
 
 /// A macOS layout and a root that is not one path element fail.
@@ -225,7 +190,7 @@ fn the_root_takes_the_build_number() {
         out: &out,
     })
     .unwrap();
-    assert_eq!(read_entries(&out)[0].path, "unified-ide-271.1/");
+    assert_eq!(read_entries(&out)[0].path, "unified-ide-271.1");
 }
 
 /// The product information of a Linux launch with the icon, the launcher, the Java executable and the vmoptions file of
@@ -352,45 +317,4 @@ fn the_check_refuses_a_path_of_product_info_that_is_not_in_the_archive() {
         archive(&dist, &layout_file, &out).unwrap();
         require_error(check_linux_archive(&out, &dist, &layout_file, ROOT), error);
     }
-}
-
-#[test]
-fn write_directory_tar_gz_packs_multiple_dirs_exec_globs_and_symlinks() {
-    let temporary = TempDir::new();
-    let dir_a = temporary.path().join("a");
-    let dir_b = temporary.path().join("b");
-    write_file(dir_a.join("bin/idea.sh"), "#!/bin/sh\n");
-    write_file(dir_a.join("lib/data.txt"), "data");
-    write_file(dir_b.join("product-info.json"), "{}");
-    #[cfg(unix)]
-    std::os::unix::fs::symlink("idea.sh", dir_a.join("bin/idea-link")).unwrap();
-
-    let out = temporary.path().join("nested/demo.tar.gz");
-    let count = write_directory_tar_gz(&DirectoryTarGz {
-        dirs: &[dir_a, dir_b],
-        root: "demo-271/",
-        is_executable: &|path| path.starts_with("bin/") && path.ends_with(".sh"),
-        mtime: 1_700_000_000,
-        out: &out,
-    })
-    .unwrap();
-    #[cfg(unix)]
-    assert_eq!(count, 6);
-    #[cfg(not(unix))]
-    assert_eq!(count, 5);
-
-    let file = File::open(&out).unwrap();
-    let mut reader = Archive::new(GzDecoder::new(BufReader::new(file)));
-    let mut found: BTreeMap<String, (EntryType, u32)> = BTreeMap::new();
-    for entry in reader.entries().unwrap() {
-        let entry = entry.unwrap();
-        let path = entry.path().unwrap().to_string_lossy().into_owned();
-        let header = entry.header();
-        found.insert(path, (header.entry_type(), header.mode().unwrap() & 0o777));
-    }
-    assert_eq!(found.get("demo-271/bin/idea.sh"), Some(&(EntryType::Regular, 0o755)));
-    assert_eq!(found.get("demo-271/lib/data.txt"), Some(&(EntryType::Regular, 0o644)));
-    assert_eq!(found.get("demo-271/product-info.json"), Some(&(EntryType::Regular, 0o644)));
-    #[cfg(unix)]
-    assert_eq!(found.get("demo-271/bin/idea-link"), Some(&(EntryType::Symlink, 0o777)));
 }

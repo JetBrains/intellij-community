@@ -30,9 +30,12 @@ name = "artifact-directory"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "appinfo",
  "cli",
- "homearchive",
+ "distpath",
+ "fscopy",
  "testkit",
+ "walkdir 3.1.1",
 ]
 
 [[package]]
@@ -293,7 +296,7 @@ dependencies = [
  "distpath",
  "flate2",
  "fscopy",
- "homearchive",
+ "homestage",
  "libc",
  "pluginrepo",
  "prompt",
@@ -562,11 +565,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "homearchive"
+name = "homestage"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "appinfo",
  "component",
  "distpath",
  "fscopy",
@@ -771,12 +773,16 @@ name = "linux-archive"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "appinfo",
  "cli",
  "codesign",
- "homearchive",
+ "component",
+ "homestage",
  "nsis",
+ "serde_json",
  "tararchive",
  "testkit",
+ "walkdir 3.1.1",
  "ziparchive",
 ]
 
@@ -905,10 +911,8 @@ dependencies = [
  "anyhow",
  "appinfo",
  "codesign",
- "component",
  "crc32fast",
  "flate2",
- "homearchive",
  "lzma-rust2",
  "rayon",
  "serde_json",
@@ -1340,7 +1344,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "cli",
- "homearchive",
+ "homestage",
  "testkit",
 ]
 
@@ -1399,11 +1403,8 @@ name = "tararchive"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "component",
  "flate2",
- "homearchive",
  "rayon",
- "serde_json",
  "tar",
  "testkit",
  "walkdir 3.1.1",
@@ -1814,10 +1815,7 @@ name = "ziparchive"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "appinfo",
- "component",
  "flate2",
- "homearchive",
  "rayon",
  "serde",
  "serde_json",

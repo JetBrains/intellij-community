@@ -1,5 +1,5 @@
 [package]
-name = "homearchive"
+name = "homestage"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,12 +11,11 @@ workspace = true
 
 [dependencies]
 anyhow.workspace = true
-appinfo.workspace = true
 component.workspace = true
 distpath.workspace = true
 fscopy.workspace = true
-serde_json.workspace = true
 walkdir.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
 testkit.workspace = true

@@ -1,10 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! Export staging (`stage-home`), installer artifact directories, and launch model reader.
+//! Export staging (`stage-home`) and layout-checked home planning.
 
 pub mod home;
-pub mod installer;
-pub mod launch_model;
 
 #[cfg(test)]
 mod test_support;

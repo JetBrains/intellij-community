@@ -1,5 +1,4 @@
 anyhow
-appinfo
 cli
 component
 distpath
@@ -8,11 +7,10 @@ filemeta
 foldhash
 fscopy
 hashbrown
-homearchive
+homestage
 indexmap
 itoa
 memchr
-quick_xml
 same_file
 serde
 serde_core

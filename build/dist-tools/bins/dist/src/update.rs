@@ -30,7 +30,7 @@ use crate::update::ide_paths::{Env, IdePaths};
 use crate::update::interactive::menu::Tone;
 use crate::update::repository::{check_old_repository, write_repository};
 use crate::update::user_plugins::{StagedPlugins, Target, choose_target, installed_plugin_dirs};
-use homearchive::home::{self, ExportLinks, HomePlan, Metadata};
+use homestage::home::{self, ExportLinks, HomePlan, Metadata};
 use pluginrepo::plugin_repository::{self, EXECUTABLES_SUFFIX, MANIFEST_SUFFIX, PoolFiles, STAMPS_SUFFIX, uri_path};
 pub(crate) use pluginrepo::plugin_repository::{IndexRow, read_plugin_index};
 

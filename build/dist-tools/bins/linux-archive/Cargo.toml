@@ -11,12 +11,16 @@ workspace = true
 
 [dependencies]
 anyhow.workspace = true
+appinfo.workspace = true
 cli.workspace = true
 codesign.workspace = true
-homearchive.workspace = true
+component.workspace = true
+homestage.workspace = true
 nsis.workspace = true
+serde_json.workspace = true
 tararchive.workspace = true
 ziparchive.workspace = true
 
 [dev-dependencies]
 testkit.workspace = true
+walkdir.workspace = true

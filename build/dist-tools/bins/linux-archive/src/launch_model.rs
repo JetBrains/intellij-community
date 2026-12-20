@@ -10,28 +10,30 @@ use serde_json::Value;
 
 /// Installer-relevant fields extracted from a `ProductLaunchModel` JSON file.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LaunchModel {
-    pub base_file_name: Option<String>,
-    pub product_code: Option<String>,
-    pub mac_root_directory_name: Option<String>,
-    pub windows_installer: Option<WindowsInstallerModel>,
+pub(crate) struct LaunchModel {
+    pub(crate) base_file_name: Option<String>,
+    pub(crate) product_code: Option<String>,
+    pub(crate) mac_root_directory_name: Option<String>,
+    pub(crate) windows_installer: Option<WindowsInstallerModel>,
 }
 
 /// `ProductWindowsInstaller`: scalar settings from `WindowsDistributionCustomizer`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WindowsInstallerModel {
-    pub file_associations: Vec<String>,
-    pub associate_ipr: bool,
-    pub uninstall_feedback_url: Option<String>,
-    pub full_name: Option<String>,
-    pub alternative_full_name: Option<String>,
-    pub install_dir_name: Option<String>,
-    pub publish_uninstaller: bool,
-    pub use_big_nsis: bool,
+pub(crate) struct WindowsInstallerModel {
+    pub(crate) file_associations: Vec<String>,
+    pub(crate) associate_ipr: bool,
+    pub(crate) uninstall_feedback_url: Option<String>,
+    pub(crate) full_name: Option<String>,
+    pub(crate) alternative_full_name: Option<String>,
+    pub(crate) install_dir_name: Option<String>,
+    #[allow(dead_code, reason = "parsed and validated from ProductLaunchModel JSON; asserted in unit tests")]
+    pub(crate) publish_uninstaller: bool,
+    #[allow(dead_code, reason = "parsed and validated from ProductLaunchModel JSON; asserted in unit tests")]
+    pub(crate) use_big_nsis: bool,
 }
 
 /// Reads the installer-relevant fields of a `ProductLaunchModel` JSON file.
-pub fn read_launch_model(path: &Path) -> Result<LaunchModel> {
+pub(crate) fn read_launch_model(path: &Path) -> Result<LaunchModel> {
     let text = fs::read_to_string(path).with_context(|| format!("cannot read launch model {}", path.display()))?;
     let value: Value = serde_json::from_str(&text).with_context(|| format!("cannot parse launch model {}", path.display()))?;
     parse_launch_model(&value).with_context(|| format!("invalid launch model {}", path.display()))

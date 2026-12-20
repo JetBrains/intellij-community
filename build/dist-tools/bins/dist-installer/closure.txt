@@ -5,7 +5,6 @@ block_buffer
 cfg_if
 cli
 codesign
-component
 const_oid
 constant_time_eq
 cpufeatures
@@ -18,7 +17,6 @@ digest
 distpath
 either
 equivalent
-filemeta
 filetime
 flate2
 foldhash
@@ -26,7 +24,6 @@ fscopy
 getrandom
 hashbrown
 helpplugin
-homearchive
 hybrid_array
 indexmap
 itoa

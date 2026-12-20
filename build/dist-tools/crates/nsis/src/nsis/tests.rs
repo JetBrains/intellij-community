@@ -5,8 +5,7 @@ use std::path::{Path, PathBuf};
 
 use appinfo::ApplicationInfo;
 use codesign::{ClientOptions, WindowsSignOptions};
-use component::layout::LocalLayout;
-use ziparchive::{ZipArchiveOptions, write_zip_archive};
+use ziparchive::{DirectoryZipOptions, write_directory_zip};
 
 use super::{
     ConfigNsiParams, NsisAppInfo, NsisBuildNumber, NsisInput, NsisOptions, NsisSigning, NsisSigningMode, ResolvedAppMeta, WindowsArch,
@@ -16,24 +15,18 @@ use super::{
 use crate::nsis_reader::NsisCompression;
 use crate::nsis_reader::tests::write_synthetic_nsis_exe;
 use crate::nsis_repack::encode_placeholder;
-use crate::test_support::runfile;
 
 const PINNED_MTIME: u64 = 1_700_000_000;
 
-fn write_win_export(export: &Path, layout_path: &Path, files: &[(&str, &[u8], bool)]) {
-    let mut layout_files = Vec::with_capacity(files.len());
-    for &(rel, bytes, executable) in files {
-        let dest = export.join(rel);
+fn write_win_files(dir: &Path, files: &[(&str, &[u8])]) -> Vec<(String, PathBuf)> {
+    let mut entries = Vec::with_capacity(files.len());
+    for &(rel, bytes) in files {
+        let dest = dir.join(rel);
         fs::create_dir_all(dest.parent().unwrap()).unwrap();
         fs::write(&dest, bytes).unwrap();
-        layout_files.push(runfile(rel, executable, None));
+        entries.push((rel.to_owned(), dest));
     }
-    let layout = LocalLayout {
-        version: 1,
-        files: layout_files,
-        metadata: Vec::new(),
-    };
-    fs::write(layout_path, serde_json::to_string(&layout).unwrap()).unwrap();
+    entries
 }
 
 #[test]
@@ -145,25 +138,20 @@ fn build_number_and_version_amendment() {
 fn check_nsis_zip_detects_matches_and_differences() {
     let temp = testkit::TempDir::new();
     let export = temp.path().join("export");
-    let layout = temp.path().join("local-layout.json");
-    let files: &[(&str, &[u8], bool)] = &[
-        ("bin/goland64.exe", b"launcher-bytes", true),
-        ("lib/app.jar", b"jar-payload-0123456789", false),
+    let files: &[(&str, &[u8])] = &[
+        ("bin/goland64.exe", b"launcher-bytes"),
+        ("lib/app.jar", b"jar-payload-0123456789"),
         (
             "product-info.json",
             br#"{"dataDirectoryName":"GoLand2027.1","launch":[{"launcherPath":"bin/goland64.exe"}]}"#,
-            false,
         ),
     ];
-    write_win_export(&export, &layout, files);
+    write_win_files(&export, files);
     let zip = temp.path().join("goland.win.zip");
-    write_zip_archive(&ZipArchiveOptions {
-        export: &export,
-        layout: &layout,
+    write_directory_zip(&DirectoryZipOptions {
+        dirs: &[export],
         root: "",
         mtime: PINNED_MTIME,
-        without_runtime: None,
-        excluded_runtime_paths: &[],
         compression_level: 6,
         out: &zip,
     })
@@ -222,29 +210,23 @@ fn check_nsis_zip_detects_matches_and_differences() {
 
     // Real makensis LZMA installer matches matching ZIP archive.
     let lzma_export = temp.path().join("lzma-export");
-    let lzma_layout = temp.path().join("lzma-layout.json");
     let hello_bytes = b"Hello NSIS world!\n".repeat(10);
     let nested_bytes: Vec<u8> = (0u8..=255).cycle().take(1024).collect();
-    write_win_export(
+    write_win_files(
         &lzma_export,
-        &lzma_layout,
         &[
-            ("hello.txt", &hello_bytes, false),
-            ("empty.bin", b"", false),
-            ("sub/$dir/nested.dat", &nested_bytes, false),
-            ("product-info.json", br#"{"launch":[]}"#, false),
+            ("hello.txt", &hello_bytes),
+            ("empty.bin", b""),
+            ("sub/$dir/nested.dat", &nested_bytes),
+            ("product-info.json", br#"{"launch":[]}"#),
         ],
     );
-    // Drop product-info.json from ZIP check by writing a minimal ZIP matching the fixture directly via write_zip_archive
-    // is tested above; verify mismatch reporting on the real LZMA fixture too.
+    // Verify mismatch reporting on the real LZMA fixture too.
     let lzma_zip = temp.path().join("lzma.win.zip");
-    write_zip_archive(&ZipArchiveOptions {
-        export: &lzma_export,
-        layout: &lzma_layout,
+    write_directory_zip(&DirectoryZipOptions {
+        dirs: &[lzma_export],
         root: "",
         mtime: PINNED_MTIME,
-        without_runtime: None,
-        excluded_runtime_paths: &[],
         compression_level: 6,
         out: &lzma_zip,
     })
@@ -268,17 +250,13 @@ fn build_nsis_installer_invokes_fake_makensis_and_signs_outputs() {
 
     let temp = testkit::TempDir::new();
     let export = temp.path().join("export");
-    let layout = temp.path().join("local-layout.json");
     let launcher_bytes = b"launcher-payload-".repeat(80);
     let product_info_bytes = br#"{"dataDirectoryName":"GoLand2027.1","launch":[{"launcherPath":"bin/goland64.exe"}]}"#;
-    write_win_export(
+    let file_list = write_win_files(
         &export,
-        &layout,
-        &[
-            ("bin/goland64.exe", &launcher_bytes, true),
-            ("product-info.json", product_info_bytes, false),
-        ],
+        &[("bin/goland64.exe", &launcher_bytes), ("product-info.json", product_info_bytes)],
     );
+    let product_info_path = export.join("product-info.json");
 
     let nsis_conf_dir = temp.path().join("nsis-conf");
     fs::create_dir_all(&nsis_conf_dir).unwrap();
@@ -462,9 +440,9 @@ cp -f '{}' "$out_dir/$out_file.exe"
 
     build_nsis_installer_with_self_exe(
         &NsisOptions {
-            input: NsisInput::BazelExport {
-                export: &export,
-                layout: &layout,
+            input: NsisInput::FileList {
+                files: &file_list,
+                product_info: Some(&product_info_path),
             },
             nsis_dir: &nsis_dir,
             nsis_conf_dir: &nsis_conf_dir,

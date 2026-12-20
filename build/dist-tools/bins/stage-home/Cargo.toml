@@ -12,7 +12,7 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 cli.workspace = true
-homearchive.workspace = true
+homestage.workspace = true
 
 [dev-dependencies]
 testkit.workspace = true

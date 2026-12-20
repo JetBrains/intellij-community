@@ -22,7 +22,7 @@ flate2
 foldhash
 fscopy
 hashbrown
-homearchive
+homestage
 hybrid_array
 indexmap
 itoa

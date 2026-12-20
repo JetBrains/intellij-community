@@ -1,193 +1,59 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 use std::fs;
-use std::path::Path;
 
-use component::layout::{CORE_CLASSPATH_FILE, FINGERPRINT_FILE, LOCAL_LAYOUT_VERSION, LocalLayout, LocalLayoutFile};
 use testkit::{TempDir, write_file};
 
 use super::{
-    DirectoryZipOptions, SpecZipOptions, ZipArchiveOptions, check_zip_archive, is_already_compressed_extension, mac_zip_root,
-    unix_to_dos_datetime, write_directory_zip, write_spec_zip, write_zip_archive,
+    DirectoryZipOptions, LINK_MODE, PlannedZipEntry, S_IFLNK, S_IFREG, SpecZipOptions, ZipEntryContent, is_already_compressed_extension,
+    read_central_directory, unix_to_dos_datetime, write_directory_zip, write_planned_zip, write_spec_zip,
 };
 
 const PINNED_MTIME: u64 = 1_704_067_200; // 2024-01-01T00:00:00Z
 
-fn file_entry(path: &str, executable: bool, mode: Option<u32>) -> LocalLayoutFile {
-    LocalLayoutFile {
-        path: path.to_owned(),
-        runfile: Some(format!("_main/{path}")),
-        symlink_target: None,
-        executable,
-        mode,
-        hash: None,
-        kind: None,
-    }
-}
-
-#[cfg(unix)]
-fn link_entry(path: &str, target: &str) -> LocalLayoutFile {
-    LocalLayoutFile {
-        path: path.to_owned(),
-        runfile: None,
-        symlink_target: Some(target.to_owned()),
-        executable: false,
-        mode: None,
-        hash: None,
-        kind: None,
-    }
-}
-
-fn write_layout(path: &Path, files: Vec<LocalLayoutFile>, metadata: Vec<String>) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    let layout = LocalLayout {
-        version: LOCAL_LAYOUT_VERSION,
-        files,
-        metadata,
-    };
-    fs::write(path, serde_json::to_string_pretty(&layout).unwrap()).unwrap();
-}
-
 #[test]
-fn windows_zip_with_and_without_runtime_is_deterministic_and_validated() {
+fn write_planned_zip_is_deterministic_and_roundtrips_modes_and_symlinks() {
     let temp = TempDir::new();
-    let export = temp.path().join("win.dist");
-    write_file(export.join("bin/goland64.exe"), "MZ-launcher-bytes-repeated-repeated-repeated");
-    write_file(export.join("bin/goland64.exe.vmoptions"), "-Xmx2g\r\n");
-    write_file(export.join("jbr/bin/java.exe"), "MZ-java-bytes");
-    write_file(export.join("jbr/lib/extra.txt"), "exclude-me");
-    write_file(export.join("lib/app.jar"), "PK-jar-content");
-    write_file(
-        export.join("product-info.json"),
-        r#"{"launch":[{"launcherPath":"bin/goland64.exe","javaExecutablePath":"jbr/bin/java.exe","vmOptionsFilePath":"bin/goland64.exe.vmoptions"}]}"#,
-    );
-    write_file(export.join(CORE_CLASSPATH_FILE), "dev-only");
-    write_file(export.join(FINGERPRINT_FILE), "dev-only");
+    let launcher = temp.path().join("goland");
+    let plist = temp.path().join("Info.plist");
+    write_file(&launcher, "macho-launcher-bytes-repeated-repeated");
+    write_file(&plist, "<plist/>");
 
-    let layout = temp.path().join("launch/local-layout.json");
-    write_layout(
-        &layout,
-        vec![
-            file_entry("bin/goland64.exe", false, None),
-            file_entry("bin/goland64.exe.vmoptions", false, None),
-            file_entry("jbr/bin/java.exe", false, None),
-            file_entry("jbr/lib/extra.txt", false, None),
-            file_entry("lib/app.jar", false, None),
-            file_entry("product-info.json", false, None),
-        ],
-        vec![CORE_CLASSPATH_FILE.to_owned(), FINGERPRINT_FILE.to_owned()],
-    );
-
-    let out_with_jbr = temp.path().join("goland.win.zip");
-    let opts_with_jbr = ZipArchiveOptions {
-        export: &export,
-        layout: &layout,
-        root: "",
-        mtime: PINNED_MTIME,
-        without_runtime: None,
-        excluded_runtime_paths: &["lib/extra.txt".to_owned()],
-        compression_level: 6,
-        out: &out_with_jbr,
-    };
-    write_zip_archive(&opts_with_jbr).unwrap();
-    check_zip_archive(&opts_with_jbr).unwrap();
-
-    // Deterministic output on a second run.
-    let out_second = temp.path().join("goland.win.second.zip");
-    write_zip_archive(&ZipArchiveOptions {
-        out: &out_second,
-        ..opts_with_jbr
-    })
-    .unwrap();
-    assert_eq!(fs::read(&out_with_jbr).unwrap(), fs::read(&out_second).unwrap());
-
-    // Without runtime: omits jbr/** and swaps product-info.json.
-    let pi_no_jbr = temp.path().join("product-info-no-jbr.json");
-    write_file(
-        &pi_no_jbr,
-        r#"{"launch":[{"launcherPath":"bin/goland64.exe","vmOptionsFilePath":"bin/goland64.exe.vmoptions"}]}"#,
-    );
-    let out_no_jbr = temp.path().join("goland-no-jbr.win.zip");
-    let opts_no_jbr = ZipArchiveOptions {
-        export: &export,
-        layout: &layout,
-        root: "",
-        mtime: PINNED_MTIME,
-        without_runtime: Some(&pi_no_jbr),
-        excluded_runtime_paths: &[],
-        compression_level: 6,
-        out: &out_no_jbr,
-    };
-    write_zip_archive(&opts_no_jbr).unwrap();
-    check_zip_archive(&opts_no_jbr).unwrap();
-    let cd = super::read_central_directory(&out_no_jbr).unwrap();
-    let names: Vec<&str> = cd.iter().map(|(name, _)| name.as_str()).collect();
-    assert!(!names.iter().any(|name| name.starts_with("jbr/")));
-    assert!(!names.contains(&CORE_CLASSPATH_FILE));
-    assert!(names.contains(&"product-info.json"));
-}
-
-#[test]
-fn macos_zip_preserves_app_root_modes_symlinks_and_without_runtime() {
-    let temp = TempDir::new();
-    let app_info = temp.path().join("GoLandApplicationInfo.xml");
-    write_file(
-        &app_info,
-        r#"<component xmlns="http://jetbrains.org/intellij/schema/application-info">
-  <version major="2027" minor="1" eap="true"/>
-  <company name="JetBrains s.r.o."/>
-  <build number="GO-__BUILD__" date="__BUILD_DATE__"/>
-  <names product="GoLand" script="goland"/>
-</component>"#,
-    );
-    let root = mac_zip_root(&app_info, PINNED_MTIME.cast_signed()).unwrap();
-    assert_eq!(root, "GoLand 2027.1 EAP.app/Contents");
-
-    let export = temp.path().join("mac.dist");
-    let contents = export.join("Contents");
-    write_file(contents.join("Info.plist"), "<plist/>");
-    write_file(contents.join("MacOS/goland"), "macho-launcher");
-    write_file(contents.join("bin/goland.vmoptions"), "-Xmx2g\n");
-    write_file(contents.join("jbr/Contents/Home/bin/java"), "macho-java");
-    write_file(
-        contents.join("Resources/product-info.json"),
-        r#"{"launch":[{"launcherPath":"../MacOS/goland","javaExecutablePath":"../jbr/Contents/Home/bin/java","vmOptionsFilePath":"../bin/goland.vmoptions"}]}"#,
-    );
-    #[cfg(unix)]
-    std::os::unix::fs::symlink("goland", contents.join("MacOS/goland-link")).unwrap();
-
-    let layout_files = vec![
-        file_entry("Info.plist", false, Some(0o644)),
-        file_entry("MacOS/goland", true, Some(0o755)),
-        file_entry("bin/goland.vmoptions", false, Some(0o644)),
-        file_entry("jbr/Contents/Home/bin/java", true, Some(0o755)),
-        file_entry("Resources/product-info.json", false, Some(0o644)),
-        #[cfg(unix)]
-        link_entry("MacOS/goland-link", "goland"),
+    let planned = vec![
+        PlannedZipEntry {
+            archive_name: "App.app/Contents/Info.plist".to_owned(),
+            content: ZipEntryContent::File(plist),
+            unix_mode: S_IFREG | 0o644,
+            size_hint: 8,
+        },
+        PlannedZipEntry {
+            archive_name: "App.app/Contents/MacOS/goland".to_owned(),
+            content: ZipEntryContent::File(launcher),
+            unix_mode: S_IFREG | 0o755,
+            size_hint: 38,
+        },
+        PlannedZipEntry {
+            archive_name: "App.app/Contents/MacOS/goland-link".to_owned(),
+            content: ZipEntryContent::Symlink("goland".to_owned()),
+            unix_mode: S_IFLNK | LINK_MODE,
+            size_hint: 6,
+        },
     ];
 
-    let layout = temp.path().join("launch/Contents/local-layout.json");
-    write_layout(&layout, layout_files, vec![]);
+    let first = temp.path().join("first.zip");
+    let second = temp.path().join("second.zip");
+    write_planned_zip(&planned, PINNED_MTIME, 6, &first).unwrap();
+    write_planned_zip(&planned, PINNED_MTIME, 6, &second).unwrap();
+    assert_eq!(fs::read(&first).unwrap(), fs::read(&second).unwrap());
 
-    let out = temp.path().join("goland.mac.zip");
-    let opts = ZipArchiveOptions {
-        export: &export,
-        layout: &layout,
-        root: &root,
-        mtime: PINNED_MTIME,
-        without_runtime: None,
-        excluded_runtime_paths: &[],
-        compression_level: 6,
-        out: &out,
-    };
-    write_zip_archive(&opts).unwrap();
-    check_zip_archive(&opts).unwrap();
-
-    let cd: std::collections::BTreeMap<String, u32> = super::read_central_directory(&out).unwrap().into_iter().collect();
-    assert_eq!(cd.get("GoLand 2027.1 EAP.app/Contents/MacOS/goland"), Some(&(0o100_755)));
-    assert_eq!(cd.get("GoLand 2027.1 EAP.app/Contents/Info.plist"), Some(&(0o100_644)));
-    #[cfg(unix)]
-    assert_eq!(cd.get("GoLand 2027.1 EAP.app/Contents/MacOS/goland-link"), Some(&(0o120_777)));
+    assert_eq!(
+        read_central_directory(&first).unwrap(),
+        vec![
+            ("App.app/Contents/Info.plist".to_owned(), S_IFREG | 0o644),
+            ("App.app/Contents/MacOS/goland".to_owned(), S_IFREG | 0o755),
+            ("App.app/Contents/MacOS/goland-link".to_owned(), S_IFLNK | LINK_MODE),
+        ]
+    );
 }
 
 #[test]
@@ -287,37 +153,33 @@ fn write_directory_zip_materializes_framework_file_and_directory_symlinks() {
 
     let entries = super::list_zip_entries(&out).unwrap();
     let expected: [(&str, u32, &[u8]); 6] = [
-        ("bin/Bridge.framework/Bridge", super::S_IFREG | 0o755, b"macho-bridge-binary"),
+        ("bin/Bridge.framework/Bridge", S_IFREG | 0o755, b"macho-bridge-binary"),
         (
             "bin/Bridge.framework/Resources/Info.plist",
-            super::S_IFREG | 0o644,
+            S_IFREG | 0o644,
             b"<plist><key>CFBundleName</key><string>Bridge</string></plist>",
         ),
-        (
-            "bin/Bridge.framework/Versions/A/Bridge",
-            super::S_IFREG | 0o755,
-            b"macho-bridge-binary",
-        ),
+        ("bin/Bridge.framework/Versions/A/Bridge", S_IFREG | 0o755, b"macho-bridge-binary"),
         (
             "bin/Bridge.framework/Versions/A/Resources/Info.plist",
-            super::S_IFREG | 0o644,
+            S_IFREG | 0o644,
             b"<plist><key>CFBundleName</key><string>Bridge</string></plist>",
         ),
         (
             "bin/Bridge.framework/Versions/Current/Bridge",
-            super::S_IFREG | 0o755,
+            S_IFREG | 0o755,
             b"macho-bridge-binary",
         ),
         (
             "bin/Bridge.framework/Versions/Current/Resources/Info.plist",
-            super::S_IFREG | 0o644,
+            S_IFREG | 0o644,
             b"<plist><key>CFBundleName</key><string>Bridge</string></plist>",
         ),
     ];
 
     assert_eq!(entries.len(), expected.len());
     assert!(
-        entries.iter().all(|entry| entry.unix_mode & 0o170_000 == super::S_IFREG),
+        entries.iter().all(|entry| entry.unix_mode & 0o170_000 == S_IFREG),
         "must not write S_IFLNK entries: {entries:?}"
     );
 
@@ -372,90 +234,6 @@ fn write_directory_zip_rejects_broken_and_cyclic_symlinks() {
     assert!(cyclic_msg.contains("cannot walk"), "unexpected cyclic error: {cyclic_msg}");
     assert!(cyclic_msg.contains("loop"), "expected loop detail: {cyclic_msg}");
     assert!(!cyclic_out.exists());
-}
-
-#[cfg(unix)]
-#[test]
-fn windows_zip_archive_rejects_unfiltered_symlinks_and_allows_excluded_runtime_symlinks() {
-    use std::os::unix::fs::symlink;
-
-    let temp = TempDir::new();
-    let export = temp.path().join("win.dist");
-    write_file(export.join("bin/app64.exe"), "MZ-launcher");
-    write_file(export.join("product-info.json"), r#"{"launch":[{"launcherPath":"bin/app64.exe"}]}"#);
-    symlink("app64.exe", export.join("bin/app-link.exe")).unwrap();
-    write_file(export.join("jbr/bin/java.exe"), "MZ-java");
-    symlink("java.exe", export.join("jbr/bin/java-link.exe")).unwrap();
-
-    let layout = temp.path().join("launch/local-layout.json");
-    write_layout(
-        &layout,
-        vec![
-            file_entry("bin/app64.exe", false, None),
-            link_entry("bin/app-link.exe", "app64.exe"),
-            file_entry("jbr/bin/java.exe", false, None),
-            link_entry("jbr/bin/java-link.exe", "java.exe"),
-            file_entry("product-info.json", false, None),
-        ],
-        vec![],
-    );
-
-    let out = temp.path().join("app.win.zip");
-    let opts = ZipArchiveOptions {
-        export: &export,
-        layout: &layout,
-        root: "",
-        mtime: PINNED_MTIME,
-        without_runtime: None,
-        excluded_runtime_paths: &[],
-        compression_level: 6,
-        out: &out,
-    };
-
-    let write_err = format!("{:#}", write_zip_archive(&opts).unwrap_err());
-    assert!(write_err.contains("symbolic link"), "unexpected write error: {write_err}");
-    assert!(write_err.contains("bin/app-link.exe"), "write error should name link: {write_err}");
-    assert!(!out.exists());
-
-    let check_err = format!("{:#}", check_zip_archive(&opts).unwrap_err());
-    assert!(check_err.contains("symbolic link"), "unexpected check error: {check_err}");
-    assert!(check_err.contains("bin/app-link.exe"), "check error should name link: {check_err}");
-
-    // When the only symlink is under jbr/ and excluded by without_runtime, Windows zip succeeds.
-    let export_jbr_only = temp.path().join("win-jbr-link.dist");
-    write_file(export_jbr_only.join("bin/app64.exe"), "MZ-launcher");
-    write_file(export_jbr_only.join("jbr/bin/java.exe"), "MZ-java");
-    symlink("java.exe", export_jbr_only.join("jbr/bin/java-link.exe")).unwrap();
-    write_file(
-        export_jbr_only.join("product-info.json"),
-        r#"{"launch":[{"launcherPath":"bin/app64.exe"}]}"#,
-    );
-    let layout_jbr_only = temp.path().join("launch-jbr-only/local-layout.json");
-    write_layout(
-        &layout_jbr_only,
-        vec![
-            file_entry("bin/app64.exe", false, None),
-            file_entry("jbr/bin/java.exe", false, None),
-            link_entry("jbr/bin/java-link.exe", "java.exe"),
-            file_entry("product-info.json", false, None),
-        ],
-        vec![],
-    );
-    let pi_no_jbr = temp.path().join("product-info-no-jbr.json");
-    write_file(&pi_no_jbr, r#"{"launch":[{"launcherPath":"bin/app64.exe"}]}"#);
-    let out_no_jbr = temp.path().join("app-no-jbr.win.zip");
-    let opts_no_jbr = ZipArchiveOptions {
-        export: &export_jbr_only,
-        layout: &layout_jbr_only,
-        root: "",
-        mtime: PINNED_MTIME,
-        without_runtime: Some(&pi_no_jbr),
-        excluded_runtime_paths: &[],
-        compression_level: 6,
-        out: &out_no_jbr,
-    };
-    write_zip_archive(&opts_no_jbr).unwrap();
-    check_zip_archive(&opts_no_jbr).unwrap();
 }
 
 #[test]
@@ -560,11 +338,11 @@ fn write_spec_zip_preserves_symlinks_unix_modes_and_determinism() {
             "App.app/Contents/bin/lib.jnilib",
         ]
     );
-    assert_eq!(entries[0].unix_mode, super::S_IFREG | 0o644);
-    assert_eq!(entries[1].unix_mode, super::S_IFREG | 0o755);
-    assert_eq!(entries[2].unix_mode, super::S_IFLNK | 0o777);
+    assert_eq!(entries[0].unix_mode, S_IFREG | 0o644);
+    assert_eq!(entries[1].unix_mode, S_IFREG | 0o755);
+    assert_eq!(entries[2].unix_mode, S_IFLNK | 0o777);
     assert_eq!(entries[2].method, super::METHOD_STORED);
-    assert_eq!(entries[3].unix_mode, super::S_IFREG | 0o644);
+    assert_eq!(entries[3].unix_mode, S_IFREG | 0o644);
 
     let mut zip_file = fs::File::open(&out_first).unwrap();
     assert!(super::zip_entry_matches_reader(&mut zip_file, &out_first, &entries[2], Cursor::new(b"lib.jnilib")).unwrap());

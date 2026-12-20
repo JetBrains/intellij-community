@@ -1,26 +1,21 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! Parallel `.win.zip` and `.mac.zip` installer archives (with and without bundled runtime).
+//! Parallel `.zip` archive writer, central-directory reader, and entry comparison helpers.
 //!
-//! Packs the export home with the modes and symbolic links of `local-layout.json`, leaving out dev metadata
-//! (`core-classpath.txt` and `fingerprint.txt`) and any `.DS_Store` files. Entries are compressed in a bounded-memory
-//! sliding window via `rayon` and `flate2`, written in deterministic path order with a pinned MS-DOS timestamp,
-//! UTF-8 filenames, Unix mode/symlink external attributes, and ZIP64 support when limits are exceeded.
+//! Entries are compressed in a bounded-memory sliding window via `rayon` and `flate2`, written in deterministic path
+//! order with a pinned MS-DOS timestamp, UTF-8 filenames, Unix mode/symlink external attributes, and ZIP64 support
+//! when limits are exceeded.
 
-use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 use std::fs::{self, File};
 use std::io::{BufWriter, Read as _, Seek as _, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 
 use anyhow::{Context as _, Result, bail};
-use appinfo::ApplicationInfo;
-use component::layout::read_layout;
 use flate2::Compression;
 use flate2::read::DeflateDecoder;
 use flate2::write::DeflateEncoder;
-use homearchive::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home};
-use homearchive::{join_slash, relative_slash};
 use serde::Deserialize;
 use walkdir::WalkDir;
 
@@ -39,50 +34,31 @@ const VERSION_UNIX_45: u16 = 0x032d;
 const VERSION_NEEDED_20: u16 = 20;
 const VERSION_NEEDED_45: u16 = 45;
 
-const S_IFREG: u32 = 0o100_000;
-const S_IFLNK: u32 = 0o120_000;
-const LINK_MODE: u32 = 0o777;
+pub const S_IFREG: u32 = 0o100_000;
+pub const S_IFLNK: u32 = 0o120_000;
+pub const LINK_MODE: u32 = 0o777;
 
 const MAX_INFLIGHT_BYTES: u64 = 128 * 1024 * 1024;
 const MAX_INFLIGHT_ENTRIES: usize = 256;
-const SHOWN_DIFFERENCES: usize = 20;
 
-/// Options for [`write_zip_archive`] and [`check_zip_archive`].
-pub struct ZipArchiveOptions<'a> {
-    /// Export root `<name>.dist` of a Windows or macOS distribution target.
-    pub export: &'a Path,
-    /// `local-layout.json` of the local launch of the same distribution.
-    pub layout: &'a Path,
-    /// Optional root prefix inside the archive (empty for Windows, `<App>.app/Contents` for macOS).
-    pub root: &'a str,
-    /// Modification time of every entry, in seconds since the Unix epoch.
-    pub mtime: u64,
-    /// When set, excludes `jbr/**` and replaces `product-info.json` (`Resources/product-info.json` on macOS) with this file.
-    pub without_runtime: Option<&'a Path>,
-    /// Optional runtime paths to exclude (relative to `jbr/` on Windows or `jbr/Contents/Home/` on macOS).
-    pub excluded_runtime_paths: &'a [String],
-    /// Deflate compression level (`0..=9`; `6` is default).
-    pub compression_level: u32,
-    /// Output `.zip` archive path.
-    pub out: &'a Path,
-}
-
+/// Payload source of a planned ZIP entry.
 #[derive(Debug, Clone)]
-enum EntrySource {
+pub enum ZipEntryContent {
     File(PathBuf),
     Symlink(String),
 }
 
+/// One entry to pack with [`write_planned_zip`].
 #[derive(Debug, Clone)]
-struct PlannedZipEntry {
-    /// Path inside the zip archive (including `root/` prefix if non-empty).
-    archive_name: String,
-    /// Path relative to the IDE home (`Contents` on macOS, root on Windows).
-    home_relative: String,
-    source: EntrySource,
+pub struct PlannedZipEntry {
+    /// Path inside the zip archive (including any root prefix).
+    pub archive_name: String,
+    /// Payload source (file on disk or symlink target string).
+    pub content: ZipEntryContent,
     /// Unix file type + permission bits (`S_IFREG | mode` or `S_IFLNK | 0o777`).
-    unix_mode: u32,
-    size_hint: u64,
+    pub unix_mode: u32,
+    /// Uncompressed byte-size estimate used to bound in-flight memory during parallel compression.
+    pub size_hint: u64,
 }
 
 struct CompressedEntry {
@@ -102,28 +78,6 @@ struct CentralDirRecord {
     compressed_size: u64,
     uncompressed_size: u64,
     local_header_offset: u64,
-}
-
-/// Computes the macOS zip root directory `<FullProductName>[ <Major>.<MinorMain> EAP].app/Contents` from
-/// `ApplicationInfo.xml`, matching `MacDistributionCustomizer.getRootDirectoryName` and `MacDistributionBuilder.getMacZipRoot`.
-pub fn mac_zip_root(application_info: &Path, mtime: i64) -> Result<String> {
-    let app = ApplicationInfo::load(application_info, &[], None, mtime)?;
-    let suffix = if app.is_eap {
-        format!(" {}.{} EAP", app.major_version, app.minor_version_main_part)
-    } else {
-        String::new()
-    };
-    Ok(format!("{}{suffix}.app/Contents", app.full_product_name))
-}
-
-/// Writes a `.win.zip` or `.mac.zip` archive in parallel batches with deterministic entries.
-pub fn write_zip_archive(options: &ZipArchiveOptions<'_>) -> Result<()> {
-    validate_root(options.root)?;
-    if options.compression_level > 9 {
-        bail!("--compression-level={} must be between 0 and 9", options.compression_level);
-    }
-    let planned = plan_zip_entries(options)?;
-    write_planned_zip(&planned, options.mtime, options.compression_level, options.out)
 }
 
 /// Options for packing one or more directories into a deterministic `.zip` archive without `local-layout.json`.
@@ -178,8 +132,7 @@ pub fn write_directory_zip(options: &DirectoryZipOptions<'_>) -> Result<usize> {
                 let mode = directory_file_mode(&meta);
                 PlannedZipEntry {
                     archive_name: archive_name.clone(),
-                    home_relative: rel_slash,
-                    source: EntrySource::File(path.to_path_buf()),
+                    content: ZipEntryContent::File(path.to_path_buf()),
                     unix_mode: S_IFREG | mode,
                     size_hint: meta.len(),
                 }
@@ -246,8 +199,7 @@ pub fn write_spec_zip(options: &SpecZipOptions<'_>) -> Result<usize> {
                 let unix_mode = resolve_spec_file_mode(item.unix_mode, &meta, &item.archive_name)?;
                 PlannedZipEntry {
                     archive_name: item.archive_name.clone(),
-                    home_relative: item.archive_name.clone(),
-                    source: EntrySource::File(source_file),
+                    content: ZipEntryContent::File(source_file),
                     unix_mode,
                     size_hint: meta.len(),
                 }
@@ -260,8 +212,7 @@ pub fn write_spec_zip(options: &SpecZipOptions<'_>) -> Result<usize> {
                 let size_hint = symlink_target.len() as u64;
                 PlannedZipEntry {
                     archive_name: item.archive_name.clone(),
-                    home_relative: item.archive_name.clone(),
-                    source: EntrySource::Symlink(symlink_target),
+                    content: ZipEntryContent::Symlink(symlink_target),
                     unix_mode,
                     size_hint,
                 }
@@ -345,7 +296,11 @@ const fn fs_file_mode(_meta: &fs::Metadata) -> u32 {
     0o644
 }
 
-fn write_planned_zip(planned: &[PlannedZipEntry], mtime: u64, level: u32, out: &Path) -> Result<()> {
+/// Writes `planned` entries to `out` in parallel batches with deterministic headers and a pinned MS-DOS timestamp.
+pub fn write_planned_zip(planned: &[PlannedZipEntry], mtime: u64, level: u32, out: &Path) -> Result<()> {
+    if level > 9 {
+        bail!("--compression-level={level} must be between 0 and 9");
+    }
     let (dos_time, dos_date) = unix_to_dos_datetime(mtime);
 
     if let Some(parent) = out.parent()
@@ -418,97 +373,8 @@ fn write_planned_zip(planned: &[PlannedZipEntry], mtime: u64, level: u32, out: &
     writer.flush().with_context(|| format!("cannot finish {}", out.display()))
 }
 
-/// Validates that the archive at `options.out` matches the planned entries (names, symlink types, executable bits, and
-/// `product-info.json` paths).
-pub fn check_zip_archive(options: &ZipArchiveOptions<'_>) -> Result<()> {
-    validate_root(options.root)?;
-    let planned = plan_zip_entries(options)?;
-    let expected: BTreeMap<&str, &PlannedZipEntry> = planned.iter().map(|entry| (entry.archive_name.as_str(), entry)).collect();
-
-    let actual = read_central_directory(options.out)?;
-    let mut differences = Vec::new();
-    let mut actual_map: BTreeMap<&str, u32> = BTreeMap::new();
-    for (name, unix_mode) in &actual {
-        if actual_map.insert(name.as_str(), *unix_mode).is_some() {
-            differences.push(format!("duplicate entry {name}"));
-        }
-    }
-
-    for (name, entry) in &expected {
-        match actual_map.get(name) {
-            None => differences.push(format!("missing entry {name}")),
-            Some(&actual_mode) => {
-                if actual_mode != entry.unix_mode {
-                    differences.push(format!(
-                        "mode mismatch for {name}: expected {:#o}, got {:#o}",
-                        entry.unix_mode, actual_mode
-                    ));
-                }
-            }
-        }
-    }
-    for name in actual_map.keys() {
-        if !expected.contains_key(name) {
-            differences.push(format!("unexpected entry {name}"));
-        }
-    }
-
-    if !differences.is_empty() {
-        let shown: Vec<&str> = differences.iter().take(SHOWN_DIFFERENCES).map(String::as_str).collect();
-        bail!(
-            "{} differs from the export in {} way(s):\n  {}",
-            options.out.display(),
-            differences.len(),
-            shown.join("\n  ")
-        );
-    }
-
-    // Verify `product-info.json` exists in the archive and is valid JSON with matching launch paths.
-    let prefix = layout_home_prefix(options.layout);
-    let product_info_rel = if prefix == "Contents" {
-        "Resources/product-info.json"
-    } else {
-        "product-info.json"
-    };
-    let product_info_archive_name = qualify_name(options.root, product_info_rel);
-    let Some(product_info_entry) = expected.get(product_info_archive_name.as_str()) else {
-        bail!("{} does not contain {product_info_archive_name}", options.out.display());
-    };
-    let EntrySource::File(product_info_source) = &product_info_entry.source else {
-        bail!("{product_info_archive_name} must be a regular file");
-    };
-    let text = fs::read_to_string(product_info_source).with_context(|| format!("cannot read {}", product_info_source.display()))?;
-    let json: serde_json::Value =
-        serde_json::from_str(&text).with_context(|| format!("{} is not valid JSON", product_info_source.display()))?;
-    if let Some(launches) = json.get("launch").and_then(serde_json::Value::as_array) {
-        let home_entries: HashSet<&str> = planned.iter().map(|entry| entry.home_relative.as_str()).collect();
-        for launch in launches {
-            for field in ["launcherPath", "javaExecutablePath", "vmOptionsFilePath"] {
-                if let Some(raw_path) = launch.get(field).and_then(serde_json::Value::as_str) {
-                    let normalized = normalize_launch_path(prefix, raw_path);
-                    if !home_entries.contains(normalized.as_str()) {
-                        bail!(
-                            "product-info.json references {field}={raw_path:?} ({normalized}), which is absent from {}",
-                            options.out.display()
-                        );
-                    }
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
-fn normalize_launch_path(prefix: &str, raw_path: &str) -> String {
-    if prefix == "Contents" {
-        // On macOS, `product-info.json` sits in `Contents/Resources/` and launch paths start with `../`.
-        raw_path.strip_prefix("../").unwrap_or(raw_path).to_owned()
-    } else {
-        raw_path.to_owned()
-    }
-}
-
-fn validate_root(root: &str) -> Result<()> {
+/// Validates that `root` is either empty or a clean relative slash path without empty or dot segments.
+pub fn validate_root(root: &str) -> Result<()> {
     if root.is_empty() {
         return Ok(());
     }
@@ -523,7 +389,9 @@ fn validate_root(root: &str) -> Result<()> {
     Ok(())
 }
 
-fn qualify_name(root: &str, relative: &str) -> String {
+/// Joins an optional `root` prefix onto `relative` with `/`.
+#[must_use]
+pub fn qualify_name(root: &str, relative: &str) -> String {
     if root.is_empty() {
         relative.to_owned()
     } else {
@@ -531,91 +399,17 @@ fn qualify_name(root: &str, relative: &str) -> String {
     }
 }
 
-fn plan_zip_entries(options: &ZipArchiveOptions<'_>) -> Result<Vec<PlannedZipEntry>> {
-    let prefix = layout_home_prefix(options.layout);
-    let layout = read_layout(options.layout)?;
-    let export_home = export_home(options.export, prefix)?;
-    let plan = plan_home(&export_home, &layout, Metadata::LeaveOutDev, ExportLinks::Staged)?;
-    let is_macos = prefix == "Contents";
-    let product_info_rel = if is_macos {
-        "Resources/product-info.json"
-    } else {
-        "product-info.json"
-    };
-
-    let runtime_exclude_prefix = if is_macos { "jbr/Contents/Home/" } else { "jbr/" };
-    let excluded_runtime: HashSet<String> = options
-        .excluded_runtime_paths
-        .iter()
-        .map(|item| format!("{runtime_exclude_prefix}{}", item.trim_start_matches('/')))
-        .collect();
-
-    let mut entries = Vec::with_capacity(plan.files.len() + plan.links.len());
-    for job in plan.files {
-        if is_skipped_path(&job.path, options.without_runtime.is_some(), &excluded_runtime) {
-            continue;
-        }
-        let source = if let Some(replacement) = options.without_runtime
-            && job.path == product_info_rel
-        {
-            replacement.to_path_buf()
-        } else {
-            join_slash(&export_home, &job.path)
-        };
-        let size_hint = fs::metadata(&source).map_or(0, |meta| meta.len());
-        let mode = if is_macos { job.mode & 0o777 } else { 0o644 };
-        entries.push(PlannedZipEntry {
-            archive_name: qualify_name(options.root, &job.path),
-            home_relative: job.path,
-            source: EntrySource::File(source),
-            unix_mode: S_IFREG | mode,
-            size_hint,
-        });
+/// Converts a relative host path into a slash-separated UTF-8 path.
+fn relative_slash(relative: &Path) -> Result<String> {
+    let mut parts = Vec::new();
+    for component in relative.components() {
+        let part = component
+            .as_os_str()
+            .to_str()
+            .with_context(|| format!("non-UTF-8 path {}", relative.display()))?;
+        parts.push(part);
     }
-    let mut unsupported_links = Vec::new();
-    for (path, target) in plan.links {
-        if is_skipped_path(&path, options.without_runtime.is_some(), &excluded_runtime) {
-            continue;
-        }
-        if !is_macos {
-            unsupported_links.push(path);
-            continue;
-        }
-        let size_hint = target.len() as u64;
-        entries.push(PlannedZipEntry {
-            archive_name: qualify_name(options.root, &path),
-            home_relative: path,
-            source: EntrySource::Symlink(target),
-            unix_mode: S_IFLNK | LINK_MODE,
-            size_hint,
-        });
-    }
-    if !unsupported_links.is_empty() {
-        unsupported_links.sort();
-        let shown: Vec<&str> = unsupported_links.iter().take(SHOWN_DIFFERENCES).map(String::as_str).collect();
-        bail!(
-            "Windows ZIP archive export {} contains {} symbolic link(s), which Windows archives do not support: {}",
-            export_home.display(),
-            unsupported_links.len(),
-            shown.join(", ")
-        );
-    }
-
-    entries.sort_by(|first, second| first.archive_name.cmp(&second.archive_name));
-    Ok(entries)
-}
-
-fn is_skipped_path(relative: &str, without_runtime: bool, excluded_runtime: &HashSet<String>) -> bool {
-    if relative.rsplit('/').next() == Some(".DS_Store") {
-        return true;
-    }
-    if without_runtime && (relative == "jbr" || relative.starts_with("jbr/")) {
-        return true;
-    }
-    if excluded_runtime.contains(relative) {
-        return true;
-    }
-    false
+    Ok(parts.join("/"))
 }
 
 fn is_already_compressed_extension(name: &str) -> bool {
@@ -629,8 +423,8 @@ fn is_already_compressed_extension(name: &str) -> bool {
 }
 
 fn compress_entry(entry: &PlannedZipEntry, level: u32) -> Result<CompressedEntry> {
-    match &entry.source {
-        EntrySource::Symlink(target) => {
+    match &entry.content {
+        ZipEntryContent::Symlink(target) => {
             let bytes = target.as_bytes().to_vec();
             let crc = crc32(&bytes);
             let uncompressed_size = bytes.len() as u64;
@@ -643,7 +437,7 @@ fn compress_entry(entry: &PlannedZipEntry, level: u32) -> Result<CompressedEntry
                 compressed_data: bytes,
             })
         }
-        EntrySource::File(path) => {
+        ZipEntryContent::File(path) => {
             let data = fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
             let crc = crc32(&data);
             let uncompressed_size = data.len() as u64;
@@ -882,7 +676,8 @@ pub struct ZipEntryLocation {
     pub local_header_offset: u64,
 }
 
-fn read_central_directory(archive: &Path) -> Result<Vec<(String, u32)>> {
+/// Reads the central directory of `archive`, returning `(entry_name, unix_mode)` pairs in archive order.
+pub fn read_central_directory(archive: &Path) -> Result<Vec<(String, u32)>> {
     Ok(list_zip_entries(archive)?
         .into_iter()
         .map(|entry| (entry.name, entry.unix_mode))

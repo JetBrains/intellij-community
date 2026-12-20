@@ -158,7 +158,7 @@ distpath = { path = "crates/distpath" }
 filemeta = { path = "crates/filemeta" }
 fscopy = { path = "crates/fscopy" }
 helpplugin = { path = "crates/helpplugin" }
-homearchive = { path = "crates/homearchive" }
+homestage = { path = "crates/homestage" }
 jarpack = { path = "crates/jarpack" }
 javaglob = { path = "crates/javaglob" }
 nativesig = { path = "crates/nativesig" }

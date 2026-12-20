@@ -5,6 +5,6 @@
 pub mod zip_archive;
 
 pub use zip_archive::{
-    DirectoryZipOptions, SpecZipOptions, ZipArchiveOptions, ZipEntryLocation, check_zip_archive, list_zip_entries, mac_zip_root,
-    write_directory_zip, write_spec_zip, write_zip_archive, zip_entry_matches_reader,
+    DirectoryZipOptions, LINK_MODE, PlannedZipEntry, S_IFLNK, S_IFREG, SpecZipOptions, ZipEntryContent, ZipEntryLocation, list_zip_entries,
+    qualify_name, read_central_directory, validate_root, write_directory_zip, write_planned_zip, write_spec_zip, zip_entry_matches_reader,
 };

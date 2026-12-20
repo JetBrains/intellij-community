@@ -20,7 +20,7 @@ use anyhow::{Context as _, Result, bail};
 use crate::bazel::join_slash;
 use crate::update::Progress;
 use crate::update::repository::{remove_leftovers, suffixed};
-use homearchive::home::{HomePlan, copy_plan};
+use homestage::home::{HomePlan, copy_plan};
 
 /// The suffix of the staged home. Only the updater writes a directory with this name, so it removes one of an earlier run.
 pub(crate) const NEW_SUFFIX: &str = ".update-ide-new";

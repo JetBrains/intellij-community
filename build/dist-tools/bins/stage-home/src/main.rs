@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use homearchive::home;
+use homestage::home;
 
 const USAGE: &str = "usage: stage-home --export=<dir> --layout=<file> --out=<dir>";
 

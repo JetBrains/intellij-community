@@ -18,10 +18,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use anyhow::{Context as _, Result, bail};
 use appinfo::ApplicationInfo;
 use codesign::{ClientOptions, Credentials, SignFileRequest, WindowsSignOptions};
-use component::layout::read_layout;
-use homearchive::home::{ExportLinks, Metadata, export_home, layout_home_prefix, plan_home};
-use homearchive::installer::read_build_number;
-use homearchive::{join_slash, relative_slash};
 use rayon::prelude::*;
 use walkdir::WalkDir;
 use ziparchive::{ZipEntryLocation, list_zip_entries, zip_entry_matches_reader};
@@ -62,8 +58,11 @@ impl WindowsArch {
 
 /// Source files for the NSIS installer.
 pub enum NsisInput<'a> {
-    /// Bazel distribution export with its `local-layout.json`.
-    BazelExport { export: &'a Path, layout: &'a Path },
+    /// Pre-collected `(relative_slash_path, source_path)` file list and optional `product-info.json` path.
+    FileList {
+        files: &'a [(String, PathBuf)],
+        product_info: Option<&'a Path>,
+    },
     /// One or more JPS distribution directories, packed in order (later directories override earlier ones).
     Directories(&'a [PathBuf]),
 }
@@ -168,34 +167,18 @@ fn collect_nsis_files(input: &NsisInput<'_>, excluded_runtime_paths: &[String]) 
         .collect();
 
     match input {
-        NsisInput::BazelExport { export, layout } => {
-            let prefix = layout_home_prefix(layout);
-            if !prefix.is_empty() {
-                bail!("NSIS installer requires a Windows export at the root, not prefix {prefix:?}");
-            }
-            let parsed_layout = read_layout(layout)?;
-            let export_home = export_home(export, prefix)?;
-            let plan = plan_home(&export_home, &parsed_layout, Metadata::LeaveOutDev, ExportLinks::Staged)?;
-            if !plan.links.is_empty() {
-                bail!(
-                    "NSIS installer export {} contains {} symbolic link(s), which Windows installers do not support",
-                    export_home.display(),
-                    plan.links.len()
-                );
-            }
-            let mut files: Vec<(String, PathBuf)> = Vec::with_capacity(plan.files.len());
-            for job in plan.files {
-                if job.path.rsplit('/').next() == Some(".DS_Store") || excluded_runtime.contains(&job.path) {
+        NsisInput::FileList { files, product_info } => {
+            let mut collected: Vec<(String, PathBuf)> = Vec::with_capacity(files.len());
+            for (rel, source) in *files {
+                if rel.rsplit('/').next() == Some(".DS_Store") || excluded_runtime.contains(rel) {
                     continue;
                 }
-                let source = std::path::absolute(join_slash(&export_home, &job.path))
-                    .with_context(|| format!("cannot resolve path for {}", job.path))?;
-                files.push((job.path, source));
+                let abs_path = std::path::absolute(source).with_context(|| format!("cannot resolve path for {rel}"))?;
+                collected.push((rel.clone(), abs_path));
             }
-            let product_info = export_home.join("product-info.json");
             Ok(CollectedNsisFiles {
-                files,
-                product_info: product_info.is_file().then_some(product_info),
+                files: collected,
+                product_info: product_info.filter(|path| path.is_file()).map(Path::to_path_buf),
             })
         }
         NsisInput::Directories(dirs) => {
@@ -291,7 +274,7 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
         },
     };
 
-    let work = WorkDir::create("homearchive-nsis")?;
+    let work = WorkDir::create("nsis")?;
     let nsi_conf_dir = work.path.join("nsi-conf");
     let images_dir = work.path.join("images");
     let out_dir = work.path.join("out");
@@ -1154,6 +1137,29 @@ impl Drop for WorkDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.path);
     }
+}
+
+/// Reads the build number file, such as `ide_build_number_file`, and trims surrounding whitespace.
+fn read_build_number(path: &Path) -> Result<String> {
+    let text = fs::read_to_string(path).with_context(|| format!("cannot read the build number of {}", path.display()))?;
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        bail!("the build number file {} is empty", path.display());
+    }
+    Ok(trimmed.to_owned())
+}
+
+/// Converts a relative host path into a slash-separated UTF-8 path.
+fn relative_slash(relative: &Path) -> Result<String> {
+    let mut parts = Vec::new();
+    for component in relative.components() {
+        let part = component
+            .as_os_str()
+            .to_str()
+            .with_context(|| format!("non-UTF-8 path {}", relative.display()))?;
+        parts.push(part);
+    }
+    Ok(parts.join("/"))
 }
 
 #[cfg(test)]

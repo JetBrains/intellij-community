@@ -13,7 +13,7 @@ use crate::update::stage::{
     Choice, Identity, PRODUCT_INFO_IN_BASE, Signing, StagedHome, apply_with, check_existing_home, check_orphan_old_home, choose_identity,
     copy_home, parse_identities, publish, remove_staged_leftovers, sign_with, staged_binary,
 };
-use homearchive::home::{ExportLinks, Metadata, plan_home};
+use homestage::home::{ExportLinks, Metadata, plan_home};
 
 #[test]
 fn the_staged_home_has_the_modes_of_the_layout() {

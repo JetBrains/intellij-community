@@ -2,6 +2,8 @@
 
 //! Writes installer artifact directories and `platform-build.txt` for the marketplace plugin.
 
+mod installer;
+
 use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Write};
@@ -9,7 +11,6 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use homearchive::installer;
 
 const ARTIFACT_DIRECTORY_USAGE: &str =
     "usage: artifact-directory [--build-number=<file>] --out=<dir> [--file=<destination>=<file>]... [--tree=<dir>]...";

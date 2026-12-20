@@ -18,7 +18,7 @@ distpath.workspace = true
 # and it also reads a profile compressed with gzip.
 flate2.workspace = true
 fscopy.workspace = true
-homearchive.workspace = true
+homestage.workspace = true
 # The dialog of `update-ide` lists the processes of macOS with `proc_listallpids`.
 libc.workspace = true
 pluginrepo.workspace = true

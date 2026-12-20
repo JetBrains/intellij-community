@@ -11,8 +11,11 @@ workspace = true
 
 [dependencies]
 anyhow.workspace = true
+appinfo.workspace = true
 cli.workspace = true
-homearchive.workspace = true
+distpath.workspace = true
+fscopy.workspace = true
+walkdir.workspace = true
 
 [dev-dependencies]
 testkit.workspace = true

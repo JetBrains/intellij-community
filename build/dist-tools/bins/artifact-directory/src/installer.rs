@@ -13,15 +13,19 @@ use anyhow::{Context as _, Result, bail};
 use appinfo::plugin_stamps::{CompatibleBuildRange, compatible_platform_version_range};
 use walkdir::WalkDir;
 
-use crate::join_slash;
+/// The text of an artifact name that the build number takes the place of in a destination of [`write_artifact_directory`].
+const BUILD_NUMBER_PLACEHOLDER: &str = "@BUILD_NUMBER@";
 
-/// The text of an artifact name that the build number takes the place of: a destination of [`write_artifact_directory`]
-/// and the root directory of a Linux archive.
-pub const BUILD_NUMBER_PLACEHOLDER: &str = "@BUILD_NUMBER@";
+/// Joins a path with `/` separators onto a directory, one element at a time, so the result has native separators.
+fn join_slash(base: &Path, relative: &str) -> PathBuf {
+    let mut path = base.to_path_buf();
+    path.extend(relative.split('/').filter(|element| !element.is_empty()));
+    path
+}
 
 /// Reads the build number file, such as `ide_build_number_file`, and trims surrounding whitespace. Fails when the
 /// file cannot be read or is empty.
-pub fn read_build_number(path: &Path) -> Result<String> {
+pub(crate) fn read_build_number(path: &Path) -> Result<String> {
     let text = fs::read_to_string(path).with_context(|| format!("cannot read the build number of {}", path.display()))?;
     let trimmed = text.trim();
     if trimmed.is_empty() {
@@ -37,7 +41,12 @@ pub fn read_build_number(path: &Path) -> Result<String> {
 /// `build_number` is absent. The function refuses a destination that two inputs write, and an entry of a tree that is
 /// no regular file or directory. A link in a tree is the file that it points to, because a sandbox stages each file of
 /// a tree artifact as a link. A link to a directory and a dangling link fail.
-pub fn write_artifact_directory(out: &Path, build_number: Option<&str>, files: &[(String, PathBuf)], trees: &[PathBuf]) -> Result<()> {
+pub(crate) fn write_artifact_directory(
+    out: &Path,
+    build_number: Option<&str>,
+    files: &[(String, PathBuf)],
+    trees: &[PathBuf],
+) -> Result<()> {
     let mut sources: BTreeMap<String, PathBuf> = BTreeMap::new();
     let mut add = |destination: String, source: PathBuf| -> Result<()> {
         distpath::validate_path(&destination).with_context(|| format!("the artifact destination {destination}"))?;
@@ -96,7 +105,7 @@ pub fn write_artifact_directory(out: &Path, build_number: Option<&str>, files: &
 
 /// Writes `platform-build.txt` of `intellij.marketplace` into `out`, as `marketplacePlugin()` of
 /// `UltimateRepositoryModules.kt` writes it: `<since>\n<until>` without a trailing line end.
-pub fn write_marketplace_platform_build(out: &Path, build_number: &str, eap: bool) -> Result<()> {
+pub(crate) fn write_marketplace_platform_build(out: &Path, build_number: &str, eap: bool) -> Result<()> {
     let range = if eap {
         CompatibleBuildRange::RestrictedToSameRelease
     } else {

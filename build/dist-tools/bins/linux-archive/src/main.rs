@@ -2,6 +2,13 @@
 
 //! Writes and checks `.tar.gz` archives of Linux installers.
 
+mod launch_model;
+mod nsis_export;
+mod tar_export;
+#[cfg(test)]
+mod test_support;
+mod zip_export;
+
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
@@ -10,13 +17,15 @@ use std::process::ExitCode;
 
 use anyhow::{Context as _, Result, anyhow, bail};
 use codesign::{ClientOptions, SignUninstallerRequest, WindowsSignOptions};
-use homearchive::installer::{BUILD_NUMBER_PLACEHOLDER, read_build_number};
-use homearchive::launch_model::read_launch_model;
+use launch_model::read_launch_model;
 use nsis::{
     NsisAppInfo, NsisBuildNumber, NsisInput, NsisOptions, NsisSigning, NsisSigningMode, WindowsArch, build_nsis_installer, check_nsis_zip,
 };
-use tararchive::{LinuxArchive, check_linux_archive, write_linux_archive};
-use ziparchive::{ZipArchiveOptions, check_zip_archive, mac_zip_root, write_zip_archive};
+use nsis_export::collect_bazel_export_nsis_input;
+use tar_export::{LinuxArchive, check_linux_archive, write_linux_archive};
+use zip_export::{ZipArchiveOptions, check_zip_archive, mac_zip_root, write_zip_archive};
+
+const BUILD_NUMBER_PLACEHOLDER: &str = "@BUILD_NUMBER@";
 
 const WRITE_USAGE: &str =
     "usage: linux-archive --export=<dir> --layout=<file> --root-directory=<name> --build-number=<file> --mtime=<seconds> --out=<file>";
@@ -302,10 +311,11 @@ fn run_nsis(arguments: Vec<OsString>) -> Result<()> {
         _ => bail!("--sign-client, --sign-options, and --sign-credentials must be provided together\n{NSIS_USAGE}"),
     };
 
+    let nsis_input = collect_bazel_export_nsis_input(&export, &layout)?;
     build_nsis_installer(&NsisOptions {
-        input: NsisInput::BazelExport {
-            export: &export,
-            layout: &layout,
+        input: NsisInput::FileList {
+            files: &nsis_input.files,
+            product_info: nsis_input.product_info.as_deref(),
         },
         nsis_dir: &nsis_dir,
         nsis_conf_dir: &nsis_conf_dir,
@@ -428,6 +438,15 @@ fn finish(mut options: cli::Options, usage: &str) -> Result<()> {
         bail!("{usage}");
     }
     Ok(())
+}
+
+fn read_build_number(path: &Path) -> Result<String> {
+    let text = fs::read_to_string(path).with_context(|| format!("cannot read the build number of {}", path.display()))?;
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        bail!("the build number file {} is empty", path.display());
+    }
+    Ok(trimmed.to_owned())
 }
 
 fn archive_root(root_directory: &str, build_number_file: &Path) -> Result<String> {
