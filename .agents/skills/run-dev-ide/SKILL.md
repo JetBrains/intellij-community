@@ -1,6 +1,6 @@
 ---
 name: run-dev-ide
-description: Launch IntelliJ IDEA or another IDE from sources with bazel run, open a project, read its log, debug it.
+description: Launch an IDE from sources with bazel run, open a project, read logs, debug.
 ---
 
 # Run an IDE from sources

@@ -862,6 +862,32 @@ describe('render-guides skills', () => {
     }
   })
 
+  it('rejects unquoted YAML mapping colons but allows them inside quoted descriptions', async () => {
+    for (const description of ['Space MRs: status, comments.', 'Tab:\tseparated.', 'Trailing colon:']) {
+      const invalidFixture = createFixture()
+      try {
+        writeSkill(join(invalidFixture.communitySourceDir, 'testing'), 'testing', '# Testing\n', undefined, description)
+
+        await rejects(
+          renderSkills({...invalidFixture, edition: 'COMMUNITY'}),
+          /description must be a non-empty single-line YAML value/,
+        )
+      } finally {
+        rmSync(invalidFixture.rootDir, {recursive: true, force: true})
+      }
+    }
+
+    for (const description of ['"Space MRs: status, comments."', "'Trailing colon:'", 'Use https://example.com or foo:bar.']) {
+      const validFixture = createFixture()
+      try {
+        writeSkill(join(validFixture.communitySourceDir, 'testing'), 'testing', '# Testing\n', undefined, description)
+        await renderSkills({...validFixture, edition: 'COMMUNITY'})
+      } finally {
+        rmSync(validFixture.rootDir, {recursive: true, force: true})
+      }
+    }
+  })
+
   it('accepts CRLF frontmatter in community source skills', async () => {
     const {rootDir, communitySourceDir, agentsDir} = createFixture()
 

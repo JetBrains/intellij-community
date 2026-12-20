@@ -1,6 +1,7 @@
 ---
 name: markdown-library-update
 description: Update markdown-jvm and regenerate Bazel/Fleet metadata.
+disable-model-invocation: true
 ---
 
 # Update the Markdown library

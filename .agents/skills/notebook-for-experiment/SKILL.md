@@ -1,6 +1,7 @@
 ---
 name: notebook-for-experiment
 description: Create reproducible Jupyter notebooks for performance experiments.
+disable-model-invocation: true
 ---
 
 # Notebook for experiment

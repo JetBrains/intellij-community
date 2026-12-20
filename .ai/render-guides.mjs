@@ -898,7 +898,7 @@ function extractSingleLineDescription(frontmatter) {
   const isQuoted = quote === "\"" || quote === "'";
   if (
     (isQuoted && (rawDescription.length < 2 || !rawDescription.endsWith(quote))) ||
-    (!isQuoted && /(^|[ \t])#/.test(rawDescription))
+    (!isQuoted && (/(^|[ \t])#/.test(rawDescription) || /:(?:[ \t]|$)/.test(rawDescription)))
   ) {
     return null;
   }
