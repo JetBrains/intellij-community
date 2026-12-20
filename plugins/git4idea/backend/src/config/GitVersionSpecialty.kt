@@ -186,6 +186,7 @@ enum class GitVersionSpecialty(val version: GitVersion) {
    * This method should not be called from [com.intellij.openapi.actionSystem.AnAction.update],
    * use [existsIn] and [GitExecutableManager.getVersion] instead
    * (it will not execute an external process).
+   * A caller that has a repository can use `GitRepository.gitVersionOfRoot` for the version of the Git of its root.
    *
    * The answer is for the Git executable of the project. The host project of a workspace has no repository of its own.
    * For a command in a repository root, use the overload with a root or with a repository.

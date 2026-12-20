@@ -21,6 +21,8 @@ import git4idea.GitLocalBranch
 import git4idea.GitUtil
 import git4idea.GitVcs
 import git4idea.branch.GitBranchesCollection
+import git4idea.config.GitExecutableManager
+import git4idea.config.GitVersion
 import git4idea.ignore.GitRepositoryIgnoredFilesHolder
 import git4idea.merge.GitResolvedMergeConflictsFilesHolder
 import git4idea.remoteApi.GitRepositoryFrontendSynchronizer
@@ -61,6 +63,13 @@ class GitRepositoryImpl private constructor(
 
   @Volatile
   private var recentCheckoutBranches = emptyList<GitLocalBranch>()
+
+  /**
+   * The version of the Git that runs the commands in the root. [readRepoInfo] sets it on a background thread.
+   */
+  @Volatile
+  internal var gitVersionOfRoot: GitVersion = GitVersion.NULL
+    private set
 
   private val coroutineScope = GitDisposable.getInstance(project).childScope("GitRepositoryImpl")
 
@@ -215,6 +224,7 @@ class GitRepositoryImpl private constructor(
       span.setAttribute("repository", DvcsUtil.getShortRepositoryName(this))
 
       repositoryFiles.updateCustomPaths(config.core)
+      readGitVersionOfRoot()?.let { gitVersionOfRoot = it }
 
       val remotes = config.parseRemotes()
       val state = repositoryReader.readState(remotes)
@@ -239,6 +249,15 @@ class GitRepositoryImpl private constructor(
                   hooksInfo = hooksInfo,
                   isShallow = isShallow)
     }
+  }
+
+  /**
+   * Gives `null` when the identification of the version did not finish. The repository then keeps the version that it has.
+   */
+  private fun readGitVersionOfRoot(): GitVersion? {
+    val executableManager = GitExecutableManager.getInstance()
+    val executable = executableManager.getExecutableForDirectory(project, root.toNioPath())
+    return executableManager.tryGetVersion(project, executable)
   }
 
   override fun dispose() {
@@ -302,3 +321,10 @@ class GitRepositoryImpl private constructor(
     }
   }
 }
+
+/**
+ * The version of the Git that runs the commands in the root of this repository. It starts no process and is safe on the EDT.
+ * For a repository that is not a [GitRepositoryImpl], it is the version of the Git of the project.
+ */
+internal val GitRepository.gitVersionOfRoot: GitVersion
+  get() = (this as? GitRepositoryImpl)?.gitVersionOfRoot ?: GitExecutableManager.getInstance().getVersion(project)

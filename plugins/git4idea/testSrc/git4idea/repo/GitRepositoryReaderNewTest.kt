@@ -2,18 +2,14 @@
 package git4idea.repo
 
 import com.intellij.dvcs.repo.Repository.State
-import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.registry.Registry
-import com.intellij.platform.eel.EelDescriptor
-import com.intellij.platform.eel.channels.EelDelicateApi
-import com.intellij.platform.eel.provider.LocalEelDescriptor
-import com.intellij.platform.eel.provider.setEelDescriptor
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import git4idea.GitLocalBranch
 import git4idea.branch.GitBranchUtil
-import git4idea.config.GitVcsSettings
+import git4idea.config.GitExecutableManager
+import git4idea.config.GitVersion
 import git4idea.config.GitVersionSpecialty
 import git4idea.test.GitPlatformTestContext
 import git4idea.test.GitScenarios.conflict
@@ -272,31 +268,18 @@ abstract class GitRepositoryReaderNewTest(private val usingReftable: Boolean) {
     }
   }
 
-  /**
-   * Gives the project an environment that does not contain the repository root.
-   * Sets the Git path of the project to a file that is not a Git executable.
-   * Disables the registry keys for Eel, so that the project uses this path.
-   */
-  @OptIn(EelDelicateApi::class)
-  private fun GitPlatformTestContext.withProjectOfAnotherGit(action: () -> Unit) {
-    val disposable = Disposer.newDisposable()
-    val settings = GitVcsSettings.getInstance(project)
-    val oldPathToGit = settings.pathToGit
-    try {
-      for (key in listOf("git.use.eel.for.local.projects", "git.use.eel.for.wsl.projects", "git.use.eel.for.container.projects")) {
-        Registry.get(key).setValue(false, disposable)
-      }
-      project.setEelDescriptor(object : EelDescriptor {
-        override val name: String = "git-test-environment-of-the-project"
-        override val osFamily = LocalEelDescriptor.osFamily
-      })
-      settings.pathToGit = File(projectPath, "no-git-here").path
-      action()
-    }
-    finally {
-      settings.pathToGit = oldPathToGit
-      project.setEelDescriptor(LocalEelDescriptor)
-      Disposer.dispose(disposable)
+  @Test
+  fun `test the version of the Git of the root is known when the project has another Git`(): Unit = with(context) {
+    val version = GitExecutableManager.getInstance().getVersion(project)
+    assumeFalse(version.isNull, "The Git of the test has no cached version")
+
+    withProjectOfAnotherGit {
+      assertThat(GitExecutableManager.getInstance().getVersion(project))
+        .describedAs("The Git of the project is not a Git").isEqualTo(GitVersion.NULL)
+
+      repo.update()
+
+      assertThat(repo.gitVersionOfRoot).describedAs("The Git of the root").isEqualTo(version)
     }
   }
 
