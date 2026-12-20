@@ -74,7 +74,7 @@ internal class LocalBazelDevDistRunner(private val projectHome: Path) : DevBuild
     val reason = legacyEngineReason(ideInfo) ?: run {
       val product = devDistProductKey(ideInfo.platformPrefix, ideInfo.baseIdePlatformPrefixForFrontend)
       val runtimeModuleRepository = ConfigurationStorage.includeRuntimeModuleRepositoryInIde()
-      val index = readDevDistIndex(projectHome)
+      val index = readOrBuildDevDistIndex(projectHome)
       val hostPlatform = hostPlatformKey(System.getProperty("os.name"), System.getProperty("os.arch"))
       val distribution = selectDevDist(index.distributions, product, ideInfo.additionalModules, runtimeModuleRepository, hostPlatform)
       if (distribution != null) {
@@ -113,6 +113,46 @@ internal fun legacyEngineReason(scrambling: Boolean, docker: Boolean, platformPr
     platformPrefix in LEGACY_ENGINE_PRODUCTS || baseIdePlatformPrefixForFrontend in LEGACY_ENGINE_PRODUCTS ->
       "the Bazel dev distribution of '${devDistProductKey(platformPrefix, baseIdePlatformPrefixForFrontend)}' has known gaps"
     else -> null
+  }
+}
+
+/**
+ * Reads the distribution index under [projectHome]. When `bazel.cmd` is present, always builds [DEV_DIST_INDEX_TARGET]
+ * via Bazel so a stale file in `bazel-bin/` cannot mask current declarations.
+ */
+private fun readOrBuildDevDistIndex(projectHome: Path): DevDistIndex {
+  if (!Files.isRegularFile(projectHome.resolve("bazel.cmd"))) {
+    return readDevDistIndex(projectHome)
+  }
+  val monorepo = Files.isDirectory(projectHome.resolve("community"))
+  val labels = if (monorepo) listOf(DEV_DIST_INDEX_TARGET, "@community$DEV_DIST_INDEX_TARGET") else listOf(DEV_DIST_INDEX_TARGET)
+  val builtFiles = devDistBuildLock.withLockInterruptibly { buildBazelTargets(projectHome, labels) }
+  val ownFile = builtFiles.firstOrNull { !isCommunityExternalPath(it) && it.name == "dist-distributions.json" }
+  val communityFile = builtFiles.firstOrNull { isCommunityExternalPath(it) && it.name == "dist-distributions.json" }
+  return readDevDistIndexFiles(projectHome = projectHome, ownFile = ownFile, communityFile = communityFile, monorepo = monorepo)
+}
+
+private fun buildBazelTargets(projectHome: Path, labels: List<String>): List<Path> {
+  val directory = Files.createDirectories(projectHome.resolve("out/dev-dist-builds"))
+  val eventFile = Files.createTempFile(directory, "dist-distributions-index-", ".build-events.json")
+  try {
+    val command = buildList {
+      add(projectHome.resolve("bazel.cmd").pathString)
+      add("build")
+      addAll(labels)
+      add("--build_event_json_file=$eventFile")
+      add("--nobuild_event_json_file_path_conversion")
+    }
+    logOutput("Dev build server: running ${command.joinToString(" ")} in $projectHome")
+    val exitCode = runStreamingOutput(projectHome, command)
+    if (exitCode != 0) {
+      logOutput("Dev build server: `bazel build ${labels.joinToString(" ")}` exited with code $exitCode")
+      return emptyList()
+    }
+    return readBuiltFiles(eventFile)
+  }
+  finally {
+    Files.deleteIfExists(eventFile)
   }
 }
 

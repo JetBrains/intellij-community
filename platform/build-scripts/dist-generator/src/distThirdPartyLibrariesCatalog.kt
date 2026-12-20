@@ -22,6 +22,7 @@ import java.util.TreeMap
 internal class ThirdPartyLibrariesCatalog(
   @JvmField val catalog: String,
   @JvmField val tables: Map<String, String>,
+  @JvmField val keysByKey: Map<String, List<String>>,
 )
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -48,19 +49,24 @@ internal fun thirdPartyLibraryKey(entry: JsonObject): String {
 internal fun thirdPartyLibrariesCatalog(tables: Map<String, String>): ThirdPartyLibrariesCatalog {
   val entries = TreeMap<String, JsonObject>()
   val keyTables = LinkedHashMap<String, String>()
+  val keysByKey = LinkedHashMap<String, List<String>>()
   for ((relativePath, table) in tables) {
     val keys = ArrayList<JsonPrimitive>()
+    val keyStrings = ArrayList<String>()
     for (element in Json.parseToJsonElement(table).jsonArray) {
       val entry = element.jsonObject
       val key = thirdPartyLibraryKey(entry)
       val known = entries.putIfAbsent(key, entry)
       check(known == null || known == entry) { "The third-party libraries have two entries with the key '$key': $known and $entry" }
       keys.add(JsonPrimitive(key))
+      keyStrings.add(key)
     }
     keyTables.put(relativePath, catalogJson.encodeToString(JsonArray.serializer(), JsonArray(keys)) + "\n")
+    keysByKey.put(relativePath, keyStrings)
   }
   return ThirdPartyLibrariesCatalog(
     catalog = catalogJson.encodeToString(JsonObject.serializer(), JsonObject(entries)) + "\n",
     tables = keyTables,
+    keysByKey = keysByKey,
   )
 }

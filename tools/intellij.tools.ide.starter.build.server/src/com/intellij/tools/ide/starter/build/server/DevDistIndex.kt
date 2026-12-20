@@ -14,6 +14,9 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 
+/** The Bazel target that writes the distribution index of one half. */
+internal const val DEV_DIST_INDEX_TARGET: String = "//build:dist_distributions_index"
+
 /** The path of the distribution index, relative to the root of one half of the repository. */
 internal const val DEV_DIST_INDEX_PATH: String = "build/dist-distributions.json"
 
@@ -107,14 +110,65 @@ internal fun readDevDistIndex(projectHome: Path): DevDistIndex {
   val missingFiles = ArrayList<Path>()
   val communityRoot = projectHome.resolve("community")
   val monorepo = Files.isDirectory(communityRoot)
-  val own = readDevDistIndexFile(projectHome.resolve(DEV_DIST_INDEX_PATH), labelPrefix = "", ultimate = monorepo, missingFiles)
+  val ownFile = resolveDevDistIndexFile(projectHome, community = false)
+  val own = readDevDistIndexFile(ownFile, labelPrefix = "", ultimate = monorepo, missingFiles)
   if (!monorepo) {
     return DevDistIndex(own, missingFiles)
   }
 
-  val community = readDevDistIndexFile(communityRoot.resolve(DEV_DIST_INDEX_PATH), labelPrefix = COMMUNITY_REPOSITORY, ultimate = false, missingFiles)
+  val communityFile = resolveDevDistIndexFile(projectHome, community = true)
+  val community = readDevDistIndexFile(communityFile, labelPrefix = COMMUNITY_REPOSITORY, ultimate = false, missingFiles)
   val ownProducts = own.mapTo(HashSet()) { it.product }
   return DevDistIndex(own + community.filter { it.product !in ownProducts }, missingFiles)
+}
+
+internal fun readDevDistIndexFiles(projectHome: Path, ownFile: Path?, communityFile: Path?, monorepo: Boolean): DevDistIndex {
+  val missingFiles = ArrayList<Path>()
+  val own = if (ownFile != null) {
+    readDevDistIndexFile(ownFile, labelPrefix = "", ultimate = monorepo, missingFiles)
+  }
+  else {
+    missingFiles.add(projectHome.resolve(DEV_DIST_INDEX_PATH))
+    emptyList()
+  }
+  if (!monorepo) {
+    return DevDistIndex(own, missingFiles)
+  }
+  val community = if (communityFile != null) {
+    readDevDistIndexFile(communityFile, labelPrefix = COMMUNITY_REPOSITORY, ultimate = false, missingFiles)
+  }
+  else {
+    missingFiles.add(projectHome.resolve("community").resolve(DEV_DIST_INDEX_PATH))
+    emptyList()
+  }
+  val ownProducts = own.mapTo(HashSet()) { it.product }
+  return DevDistIndex(own + community.filter { it.product !in ownProducts }, missingFiles)
+}
+
+internal fun isCommunityExternalPath(path: Path): Boolean {
+  val normalized = path.toString().replace('\\', '/')
+  return normalized.contains("/external/community+/")
+}
+
+private fun resolveDevDistIndexFile(projectHome: Path, community: Boolean): Path {
+  val direct = if (community) projectHome.resolve("community").resolve(DEV_DIST_INDEX_PATH) else projectHome.resolve(DEV_DIST_INDEX_PATH)
+  if (Files.isRegularFile(direct)) {
+    return direct
+  }
+  val candidates = if (community) {
+    listOf(
+      projectHome.resolve("bazel-bin/external/community+/$DEV_DIST_INDEX_PATH"),
+      projectHome.resolve("out/bazel-bin/external/community+/$DEV_DIST_INDEX_PATH"),
+      projectHome.resolve("community/bazel-bin/$DEV_DIST_INDEX_PATH"),
+    )
+  }
+  else {
+    listOf(
+      projectHome.resolve("bazel-bin/$DEV_DIST_INDEX_PATH"),
+      projectHome.resolve("out/bazel-bin/$DEV_DIST_INDEX_PATH"),
+    )
+  }
+  return candidates.firstOrNull { Files.isRegularFile(it) } ?: direct
 }
 
 private fun readDevDistIndexFile(file: Path, labelPrefix: String, ultimate: Boolean, missingFiles: MutableList<Path>): List<DevDistCandidate> {

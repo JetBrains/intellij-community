@@ -13,6 +13,14 @@ import com.intellij.platform.pluginSystem.parser.impl.ContentParseResult
 import com.intellij.platform.pluginSystem.parser.impl.LoadPathUtil
 import com.intellij.platform.pluginSystem.parser.impl.parseContentAndXIncludes
 import com.intellij.platform.productMode.ProductMode
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.BuildContext
@@ -208,8 +216,6 @@ private const val DIST_MODULE_SETS_RELATIVE_PATH: String = "build/dist_module_se
  */
 private const val DIST_CONTENT_SETS_RELATIVE_PATH: String = "build/dist-content/dist_content_sets.bzl"
 private const val DEV_SERVER_RUN_CONFIGURATIONS_RELATIVE_PATH: String = "build/dev_server_run_configurations.bzl"
-/** The distribution index of the rows of [DEV_SERVER_RUN_CONFIGURATIONS_RELATIVE_PATH], see [renderDistDistributionIndex]. */
-private const val DIST_DISTRIBUTION_INDEX_RELATIVE_PATH: String = "build/dist-distributions.json"
 
 /**
  * The distribution plan files, and what the run did to each one.
@@ -234,8 +240,6 @@ internal class DistPlanCompute(
   private val files: List<DistPlanFileResult>,
   /** The class of the product properties of every planned split product, keyed by the `dev-build.json` key. Empty for the dev sections. */
   @JvmField val productClasses: Map<String, String> = emptyMap(),
-  /** What the distribution index states of every planned split product, keyed by the `dev-build.json` key. Empty for the dev sections. */
-  @JvmField val indexProducts: Map<String, DistIndexProduct> = emptyMap(),
   /** The module-set table that the plan writes, with each label in the recorded form, see [recordedModuleSets]. Empty for the dev sections. */
   @JvmField val moduleSets: List<ModuleSetData> = emptyList(),
 ) {
@@ -357,7 +361,6 @@ internal fun computeDistPlan(
   targets: BazelTargetsInfo.TargetsFile,
   runConfigurationRows: List<DevRunConfigurationRow>,
   communityProducts: Set<String> = emptySet(),
-  upstreamIndexProducts: Map<String, DistIndexProduct> = emptyMap(),
   upstreamModuleSets: List<ModuleSetData>? = null,
 ): DistPlanCompute {
   sections.requireDescriptorDeclarationsUnchanged()
@@ -424,17 +427,6 @@ internal fun computeDistPlan(
   // [checkSplitDistributionsExtend].
   val productClasses = distProductClasses(products)
   val plannedProductClasses = sortedProducts.associateTo(TreeMap()) { it.platformPrefix to productClasses.get(it.platformPrefix).orEmpty() }
-  val plannedIndexProducts = HashMap<String, DistIndexProduct>()
-  for (product in sortedProducts) {
-    val bundled = checkNotNull(pluginExecutions.bundledModules.get(product.platformPrefix)) {
-      "The plugin executions state no bundled tier of the planned product '${product.platformPrefix}'"
-    }
-    plannedIndexProducts.put(product.platformPrefix, DistIndexProduct(
-      bundledModules = bundled.modules,
-      platformBundledModules = bundled.platformModules,
-      modularLoader = product.modularLoader,
-    ))
-  }
   checkUpdatePluginsRows(
     splitDistributions = half.splitDistributions,
     rows = runConfigurations,
@@ -444,12 +436,12 @@ internal fun computeDistPlan(
       bundled?.modules.orEmpty() + bundled?.platformModules?.keys.orEmpty()
     },
   )
-  val indexProducts = distIndexProducts(plannedIndexProducts, communityProducts, upstreamIndexProducts)
   val moduleSets = recordedModuleSets(collected.moduleSets, index)
+  val librariesCatalog = librariesCatalog(sortedProducts)
   val fileContents = buildSpan("distribution plan: render files") { renderSpan ->
     val contents = buildList {
       add(DIST_PRODUCT_INFO_RELATIVE_PATH to renderProductInfo(collected.pluginDescriptorPlans.filter { it.platformPrefix !in communityProducts }, half))
-      add(DIST_PLAN_RELATIVE_PATH to renderPartition(sortedProducts, half, communityProducts))
+      add(DIST_PLAN_RELATIVE_PATH to renderPartition(sortedProducts, half, communityProducts, librariesCatalog))
       add(DIST_COMPONENT_INPUTS_RELATIVE_PATH to renderComponentInputs(sortedProducts, half))
       add(DIST_MODULE_SETS_RELATIVE_PATH to renderModuleSets(moduleSets, upstreamModuleSets, half))
       add(DIST_CONTENT_SETS_RELATIVE_PATH to renderContentSets(pluginExecutions, half, sections.updatePluginModules))
@@ -461,16 +453,10 @@ internal fun computeDistPlan(
         header = half.generatedByHeader,
         sharedDistributions = !half.writesCommunityPackages,
       ))
-      add(DIST_DISTRIBUTION_INDEX_RELATIVE_PATH to renderDistDistributionIndex(runConfigurations, indexProducts, half.generatorCommand))
       addAll(crossHalfDescriptorPackages.files(crossHalfPluginTargets, crossHalfPluginCalls, sections.ijPluginComponentModules).toList())
       productDescriptorFiles.entries.mapTo(this) { it.key to it.value }
       collected.platformPatches?.renderPackage()?.entries?.mapTo(this) { it.key to it.value }
       relocatedContentModuleJarPackage?.let { add(relocatedContentModuleJarPackagePath to it) }
-      val librariesCatalog = librariesCatalog(sortedProducts)
-      for (product in sortedProducts) {
-        add(product.launchModelRelativePath to encodeProductLaunchModel(product.launchModel))
-        librariesCatalog?.tables?.get(product.thirdPartyLibrariesRelativePath)?.let { add(product.thirdPartyLibrariesRelativePath to it) }
-      }
       librariesCatalog?.let { add(THIRD_PARTY_LIBRARIES_CATALOG_RELATIVE_PATH to it.catalog) }
     }
     renderSpan.setAttribute("files", contents.size.toLong())
@@ -497,9 +483,8 @@ internal fun computeDistPlan(
       updater.delete(projectRoot.resolve(relocatedContentModuleJarPackagePath))
     }
     // A product that leaves the split path, or that the community half now plans, leaves its launch model behind.
-    val launchModelPaths = sortedProducts.mapTo(HashSet()) { it.launchModelRelativePath }
-    sortedProducts.filter { it.thirdPartyLibraries != null }.mapTo(launchModelPaths) { it.thirdPartyLibrariesRelativePath }
-    if (launchModelPaths.any { it.endsWith(THIRD_PARTY_LIBRARIES_SUFFIX) }) {
+    val launchModelPaths = HashSet<String>()
+    if (librariesCatalog != null) {
       launchModelPaths.add(THIRD_PARTY_LIBRARIES_CATALOG_RELATIVE_PATH)
     }
     for (relativePath in listLaunchModels(projectRoot)) {
@@ -522,7 +507,6 @@ internal fun computeDistPlan(
     updater = updater,
     files = files,
     productClasses = plannedProductClasses,
-    indexProducts = indexProducts,
     moduleSets = moduleSets,
   )
 }
@@ -3418,7 +3402,12 @@ internal class DescriptorCollector(
  * [communityProducts] are the community products of [half], see [distCommunityProducts]. The half that renders second
  * names them in `DIST_COMMUNITY_PRODUCTS`, so its binder composes the community rows for a distribution of one.
  */
-private fun renderPartition(products: List<ProductComponentPlan>, half: DistHalf, communityProducts: Set<String>): String = buildString {
+private fun renderPartition(
+  products: List<ProductComponentPlan>,
+  half: DistHalf,
+  communityProducts: Set<String>,
+  librariesCatalog: ThirdPartyLibrariesCatalog? = null,
+): String = buildString {
   append(half.generatedByHeader)
   append("#\n")
   append("# The plan of every split product: the facts that its distribution reads. Bazel consumes this plan directly\n")
@@ -3441,7 +3430,37 @@ private fun renderPartition(products: List<ProductComponentPlan>, half: DistHalf
     append("# `${THIRD_PARTY_LIBRARIES_BASE}` holds the library declarations that all products with shared declarations\n")
     append("# state. Such a product states that list and its own declarations. The readers sort the list.\n")
   }
-  val sharedFields = sharePlanFieldBodies(products)
+  val sharedLaunchParts = computeSharedLaunchModelParts(products)
+  for ((name, rendered) in sharedLaunchParts.definitions) {
+    append(name).append(" = ").append(rendered).append("\n\n")
+  }
+  val platformAssetsBase = computePlatformAssetsBase(products)
+  if (platformAssetsBase.isNotEmpty()) {
+    append("def _platform_assets(base, add = {}, remove = {}):\n")
+    append("    result = {}\n")
+    append("    for platform, items in base.items():\n")
+    append("        excluded = {p: True for p in remove.get(platform, [])}\n")
+    append("        result[platform] = [item for item in items if item.path not in excluded] + add.get(platform, [])\n")
+    append("    for platform, items in add.items():\n")
+    append("        if platform not in result:\n")
+    append("            result[platform] = items\n")
+    append("    return result\n\n")
+    append(PLATFORM_ASSETS_BASE).append(" = ").append(renderPlatformAssetsMap(platformAssetsBase)).append("\n\n")
+  }
+  val platformArchivesBase = computePlatformArchivesBase(products)
+  if (platformArchivesBase.isNotEmpty()) {
+    append("def _platform_archives(base, add = {}, remove = {}):\n")
+    append("    result = {}\n")
+    append("    for platform, items in base.items():\n")
+    append("        excluded = {d: True for d in remove.get(platform, [])}\n")
+    append("        result[platform] = [item for item in items if item.directory not in excluded] + add.get(platform, [])\n")
+    append("    for platform, items in add.items():\n")
+    append("        if platform not in result:\n")
+    append("            result[platform] = items\n")
+    append("    return result\n\n")
+    append(PLATFORM_ARCHIVES_BASE).append(" = ").append(renderPlatformArchivesMap(platformArchivesBase)).append("\n\n")
+  }
+  val sharedFields = sharePlanFieldBodies(products, sharedLaunchParts, platformAssetsBase, platformArchivesBase)
   for ((field, name) in sharedFields) {
     append(name).append(" = ").append(field.body).append("\n\n")
   }
@@ -3452,10 +3471,25 @@ private fun renderPartition(products: List<ProductComponentPlan>, half: DistHalf
     }
     append("]\n\n")
   }
+  val libraryKeysByProduct = products.mapNotNull { product ->
+    val keys = librariesCatalog?.keysByKey?.get(product.thirdPartyLibrariesRelativePath) ?: return@mapNotNull null
+    product.platformPrefix to keys
+  }.toMap(LinkedHashMap())
+  val libraryKeysBase = computeThirdPartyLibraryKeysBase(libraryKeysByProduct)
+  if (libraryKeysBase.isNotEmpty()) {
+    append("def _third_party_keys(base, add = [], remove = []):\n")
+    append("    excluded = {k: True for k in remove}\n")
+    append("    return sorted([k for k in base if k not in excluded] + add, key = lambda k: k.split(\" | \")[0])\n\n")
+    append(THIRD_PARTY_LIBRARY_KEYS_BASE).append(" = [\n")
+    for (key in libraryKeysBase) {
+      append("    ").append(quoteStarlarkJsonString(key)).append(",\n")
+    }
+    append("]\n\n")
+  }
   // The body of every product at the top-level indent, and the products that render each body.
   val bodyOwners = LinkedHashMap<String, MutableList<ProductComponentPlan>>()
   for (product in products) {
-    bodyOwners.computeIfAbsent(renderPlanFields(product, indent = "    ", sharedFields, librariesBase)) { ArrayList() }.add(product)
+    bodyOwners.computeIfAbsent(renderPlanFields(product, indent = "    ", sharedFields, sharedLaunchParts, platformAssetsBase, platformArchivesBase, librariesBase, libraryKeysByProduct, libraryKeysBase)) { ArrayList() }.add(product)
   }
   val sharedBodyNames = HashMap<String, String>()
   for ((body, owners) in bodyOwners) {
@@ -3488,7 +3522,7 @@ private fun renderPartition(products: List<ProductComponentPlan>, half: DistHalf
     append("    \"").append(product.platformPrefix).append("\": ")
     val sharedName = sharedBodyNames.get(product.platformPrefix)
     if (sharedName == null) {
-      append("struct(\n").append(renderPlanFields(product, indent = "        ", sharedFields, librariesBase)).append("    ),\n")
+      append("struct(\n").append(renderPlanFields(product, indent = "        ", sharedFields, sharedLaunchParts, platformAssetsBase, platformArchivesBase, librariesBase, libraryKeysByProduct, libraryKeysBase)).append("    ),\n")
     }
     else {
       append(sharedName).append(",\n")
@@ -3496,9 +3530,8 @@ private fun renderPartition(products: List<ProductComponentPlan>, half: DistHalf
   }
   append("}\n")
   append("\n")
-  append("# The case-safe name of each product whose name differs from its key. The launch model of a product, which its\n")
-  append("# `platform_resources` component renders, is `build/dist-launch/<case-safe name>.launch.json`. So two products\n")
-  append("# never share one file on a case-insensitive disk. Every other product names its model by its key.\n")
+  append("# The case-safe name of each product whose name differs from its key. Generated output files for a product use\n")
+  append("# this name so two products never share one file on a case-insensitive disk. Every other product uses its key.\n")
   val caseSafeNames = products.mapNotNull { product ->
     val name = product.launchModelRelativePath.substringAfterLast('/').removeSuffix(LAUNCH_MODEL_SUFFIX)
     if (name == product.platformPrefix) null else product.platformPrefix to name
@@ -3596,45 +3629,337 @@ private fun starlarkStrings(values: List<String>): String {
 /** One field value of a product plan as [planFieldBodies] renders it at the top level, keyed with its field. */
 private data class PlanFieldBody(@JvmField val field: String, @JvmField val body: String)
 
+private val SHARED_LAUNCH_MODEL_FIELDS = listOf(
+  "vmOptions" to "VM_OPTIONS",
+  "frontendVmOptions" to "FRONTEND_VM_OPTIONS",
+  "frontendJvmArguments" to "FRONTEND_JVM_ARGS",
+  "ideaProperties" to "IDEA_PROPERTIES",
+  "macBundle" to "MAC_BUNDLE",
+  "windowsInstaller" to "WINDOWS_INSTALLER",
+)
+
+private class SharedLaunchModelParts(
+  @JvmField val definitions: List<Pair<String, String>>,
+  @JvmField val sharedCommands: Map<JsonElement, String>,
+  @JvmField val sharedFields: Map<Pair<String, JsonElement>, String>,
+  @JvmField val parsedModels: Map<String, JsonObject>,
+)
+
+private fun computeSharedLaunchModelParts(products: List<ProductComponentPlan>): SharedLaunchModelParts {
+  val parsed = LinkedHashMap<String, JsonObject>(products.size)
+  val commandUsers = LinkedHashMap<JsonElement, Int>()
+  val fieldUsers = LinkedHashMap<Pair<String, JsonElement>, MutableList<String>>()
+  for (product in products) {
+    val obj = Json.parseToJsonElement(encodeProductLaunchModel(product.launchModel)).jsonObject
+    parsed.put(product.platformPrefix, obj)
+    obj.get("customCommands")?.jsonArray?.forEach { cmd ->
+      commandUsers.merge(cmd, 1, Int::plus)
+    }
+    for ((field, _) in SHARED_LAUNCH_MODEL_FIELDS) {
+      val value = obj.get(field) ?: continue
+      fieldUsers.computeIfAbsent(field to value) { ArrayList() }.add(product.platformPrefix)
+    }
+  }
+
+  val definitions = ArrayList<Pair<String, String>>()
+  val sharedCommands = LinkedHashMap<JsonElement, String>()
+  var cmdIndex = 1
+  for ((cmd, count) in commandUsers) {
+    if (count < 2) continue
+    val name = "_LAUNCH_CMD_${cmdIndex++}"
+    sharedCommands.put(cmd, name)
+    definitions.add(name to renderStarlarkJson(cmd, indent = ""))
+  }
+
+  val sharedFields = LinkedHashMap<Pair<String, JsonElement>, String>()
+  for ((field, token) in SHARED_LAUNCH_MODEL_FIELDS) {
+    val entries = fieldUsers.entries.filter { it.key.first == field }
+    for ((key, owners) in entries) {
+      if (owners.size < 2) continue
+      val name = if (entries.size == 1) "_LAUNCH_$token" else "_LAUNCH_${token}_${owners.first()}"
+      sharedFields.put(key, name)
+      definitions.add(name to renderStarlarkJson(key.second, indent = ""))
+    }
+  }
+  return SharedLaunchModelParts(definitions, sharedCommands, sharedFields, parsed)
+}
+
+private fun quoteStarlarkJsonString(value: String): String = buildString(value.length + 2) {
+  append('"')
+  for (ch in value) {
+    when (ch) {
+      '\\' -> append("\\\\")
+      '"' -> append("\\\"")
+      '\n' -> append("\\n")
+      '\r' -> append("\\r")
+      '\t' -> append("\\t")
+      else -> append(ch)
+    }
+  }
+  append('"')
+}
+
+private fun renderStarlarkJson(element: JsonElement, indent: String): String = when (element) {
+  is JsonNull -> "None"
+  is JsonPrimitive -> when {
+    element.isString -> quoteStarlarkJsonString(element.content)
+    element.content == "true" -> "True"
+    element.content == "false" -> "False"
+    else -> element.content
+  }
+  is JsonArray -> {
+    if (element.isEmpty()) {
+      "[]"
+    }
+    else {
+      val inline = if (element.all { it is JsonPrimitive }) {
+        element.joinToString(separator = ", ", prefix = "[", postfix = "]") { renderStarlarkJson(it, indent) }
+      }
+      else {
+        null
+      }
+      if (inline != null && indent.length + inline.length <= 100) {
+        inline
+      }
+      else {
+        val childIndent = indent + INDENT
+        buildString {
+          append("[\n")
+          for (item in element) {
+            append(childIndent).append(renderStarlarkJson(item, childIndent)).append(",\n")
+          }
+          append(indent).append("]")
+        }
+      }
+    }
+  }
+  is JsonObject -> {
+    if (element.isEmpty()) {
+      "{}"
+    }
+    else {
+      val childIndent = indent + INDENT
+      buildString {
+        append("{\n")
+        for ((k, v) in element) {
+          append(childIndent).append(quoteStarlarkString(k)).append(": ").append(renderStarlarkJson(v, childIndent)).append(",\n")
+        }
+        append(indent).append("}")
+      }
+    }
+  }
+}
+
+private fun renderLaunchModelDict(
+  modelObj: JsonObject,
+  shared: SharedLaunchModelParts,
+  indent: String,
+): String {
+  val childIndent = indent + INDENT
+  return buildString {
+    append("{\n")
+    for ((k, v) in modelObj) {
+      append(childIndent).append(quoteStarlarkString(k)).append(": ")
+      val sharedField = shared.sharedFields.get(k to v)
+      if (sharedField != null) {
+        append(sharedField)
+      }
+      else if (k == "customCommands" && v is JsonArray && v.isNotEmpty()) {
+        val itemIndent = childIndent + INDENT
+        append("[\n")
+        for (item in v) {
+          val sharedCmd = shared.sharedCommands.get(item)
+          append(itemIndent).append(sharedCmd ?: renderStarlarkJson(item, itemIndent)).append(",\n")
+        }
+        append(childIndent).append("]")
+      }
+      else {
+        append(renderStarlarkJson(v, childIndent))
+      }
+      append(",\n")
+    }
+    append(indent).append("}")
+  }
+}
+
+private const val PLATFORM_ASSETS_BASE = "_PLATFORM_ASSETS_BASE"
+private const val PLATFORM_ARCHIVES_BASE = "_PLATFORM_ARCHIVES_BASE"
+
+private fun computePlatformAssetsBase(products: List<ProductComponentPlan>): Map<String, List<PlatformAssetFile>> {
+  val nonEmpty = products.filter { it.platformAssets.files.isNotEmpty() }
+  if (nonEmpty.size < 2) return emptyMap()
+  val threshold = (nonEmpty.size + 1) / 2
+  val platforms = nonEmpty.flatMapTo(TreeSet()) { it.platformAssets.files.keys }
+  val result = LinkedHashMap<String, List<PlatformAssetFile>>()
+  for (platform in platforms) {
+    val counts = LinkedHashMap<PlatformAssetFile, Int>()
+    for (product in nonEmpty) {
+      for (file in product.platformAssets.files.get(platform).orEmpty()) {
+        counts.merge(file, 1, Int::plus)
+      }
+    }
+    val chosen = counts.entries.filter { it.value >= threshold }.map { it.key }
+    // Ensure paths in base are unique on this platform.
+    val uniqueByPath = LinkedHashMap<String, PlatformAssetFile>()
+    for (file in chosen) {
+      uniqueByPath.putIfAbsent(file.path, file)
+    }
+    if (uniqueByPath.isNotEmpty()) {
+      result.put(platform, uniqueByPath.values.toList())
+    }
+  }
+  return result
+}
+
+private fun computePlatformArchivesBase(products: List<ProductComponentPlan>): Map<String, List<PlatformArchiveTree>> {
+  val nonEmpty = products.filter { it.platformAssets.archiveTrees.isNotEmpty() }
+  if (nonEmpty.size < 2) return emptyMap()
+  val threshold = (nonEmpty.size + 1) / 2
+  val platforms = nonEmpty.flatMapTo(TreeSet()) { it.platformAssets.archiveTrees.keys }
+  val result = LinkedHashMap<String, List<PlatformArchiveTree>>()
+  for (platform in platforms) {
+    val counts = LinkedHashMap<PlatformArchiveTree, Int>()
+    for (product in nonEmpty) {
+      for (tree in product.platformAssets.archiveTrees.get(platform).orEmpty()) {
+        counts.merge(tree, 1, Int::plus)
+      }
+    }
+    val chosen = counts.entries.filter { it.value >= threshold }.map { it.key }
+    val uniqueByDir = LinkedHashMap<String, PlatformArchiveTree>()
+    for (tree in chosen) {
+      uniqueByDir.putIfAbsent(tree.directory, tree)
+    }
+    if (uniqueByDir.isNotEmpty()) {
+      result.put(platform, uniqueByDir.values.toList())
+    }
+  }
+  return result
+}
+
+private fun renderPlatformAssetsMap(filesByPlatform: Map<String, List<PlatformAssetFile>>, indent: String = ""): String = buildString {
+  append("{\n")
+  for ((platform, files) in filesByPlatform) {
+    append(indent).append("    \"").append(platform).append("\": [\n")
+    for (file in files) {
+      append(indent).append("        struct(source = \"").append(file.source).append("\", path = \"").append(file.path)
+        .append("\", executable = ").append(if (file.executable) "True" else "False").append("),\n")
+    }
+    append(indent).append("    ],\n")
+  }
+  append(indent).append("}")
+}
+
+private fun renderPlatformArchivesMap(treesByPlatform: Map<String, List<PlatformArchiveTree>>, indent: String = ""): String = buildString {
+  append("{\n")
+  for ((platform, trees) in treesByPlatform) {
+    append(indent).append("    \"").append(platform).append("\": [\n")
+    for (tree in trees) {
+      append(indent).append("        struct(repository = \"").append(tree.repository).append("\", directory = \"").append(tree.directory)
+        .append("\", includes = ").append(starlarkStrings(tree.includes))
+        .append(", executables = ").append(starlarkStrings(tree.executables))
+      if (tree.allowEmpty) {
+        append(", allow_empty = True")
+      }
+      append("),\n")
+    }
+    append(indent).append("    ],\n")
+  }
+  append(indent).append("}")
+}
+
+private fun renderPlatformAssetsBody(
+  filesByPlatform: Map<String, List<PlatformAssetFile>>,
+  base: Map<String, List<PlatformAssetFile>>,
+): String {
+  if (base.isEmpty() || !filesByPlatform.keys.containsAll(base.keys)) {
+    return renderPlatformAssetsMap(filesByPlatform)
+  }
+  val add = LinkedHashMap<String, List<PlatformAssetFile>>()
+  val remove = LinkedHashMap<String, List<String>>()
+  for ((platform, files) in filesByPlatform) {
+    val baseFiles = base.get(platform).orEmpty()
+    val baseByPath = baseFiles.associateBy { it.path }
+    val actualByPath = files.associateBy { it.path }
+    val removedPaths = baseFiles.filter { actualByPath.get(it.path) != it }.map { it.path }
+    val addedFiles = files.filter { baseByPath.get(it.path) != it }
+    if (removedPaths.isNotEmpty()) remove.put(platform, removedPaths)
+    if (addedFiles.isNotEmpty()) add.put(platform, addedFiles)
+  }
+  if (add.isEmpty() && remove.isEmpty()) {
+    return PLATFORM_ASSETS_BASE
+  }
+  return buildString {
+    append("_platform_assets(\n")
+    append("    ").append(PLATFORM_ASSETS_BASE).append(",\n")
+    if (add.isNotEmpty()) {
+      append("    add = ").append(renderPlatformAssetsMap(add, indent = "    ")).append(",\n")
+    }
+    if (remove.isNotEmpty()) {
+      append("    remove = {\n")
+      for ((platform, paths) in remove) {
+        append("        \"").append(platform).append("\": ").append(starlarkStrings(paths)).append(",\n")
+      }
+      append("    },\n")
+    }
+    append(")")
+  }
+}
+
+private fun renderPlatformArchivesBody(
+  treesByPlatform: Map<String, List<PlatformArchiveTree>>,
+  base: Map<String, List<PlatformArchiveTree>>,
+): String {
+  if (base.isEmpty() || !treesByPlatform.keys.containsAll(base.keys)) {
+    return renderPlatformArchivesMap(treesByPlatform)
+  }
+  val add = LinkedHashMap<String, List<PlatformArchiveTree>>()
+  val remove = LinkedHashMap<String, List<String>>()
+  for ((platform, trees) in treesByPlatform) {
+    val baseTrees = base.get(platform).orEmpty()
+    val baseByDir = baseTrees.associateBy { it.directory }
+    val actualByDir = trees.associateBy { it.directory }
+    val removedDirs = baseTrees.filter { actualByDir.get(it.directory) != it }.map { it.directory }
+    val addedTrees = trees.filter { baseByDir.get(it.directory) != it }
+    if (removedDirs.isNotEmpty()) remove.put(platform, removedDirs)
+    if (addedTrees.isNotEmpty()) add.put(platform, addedTrees)
+  }
+  if (add.isEmpty() && remove.isEmpty()) {
+    return PLATFORM_ARCHIVES_BASE
+  }
+  return buildString {
+    append("_platform_archives(\n")
+    append("    ").append(PLATFORM_ARCHIVES_BASE).append(",\n")
+    if (add.isNotEmpty()) {
+      append("    add = ").append(renderPlatformArchivesMap(add, indent = "    ")).append(",\n")
+    }
+    if (remove.isNotEmpty()) {
+      append("    remove = {\n")
+      for ((platform, dirs) in remove) {
+        append("        \"").append(platform).append("\": ").append(starlarkStrings(dirs)).append(",\n")
+      }
+      append("    },\n")
+    }
+    append(")")
+  }
+}
+
 /**
  * The field values of one product plan that products can share, as top-level bodies with no trailing newline.
  *
  * An empty collection is left out: it states no fact worth a name.
  */
-private fun planFieldBodies(product: ProductComponentPlan): List<PlanFieldBody> {
+private fun planFieldBodies(
+  product: ProductComponentPlan,
+  sharedLaunchParts: SharedLaunchModelParts,
+  platformAssetsBase: Map<String, List<PlatformAssetFile>>,
+  platformArchivesBase: Map<String, List<PlatformArchiveTree>>,
+): List<PlanFieldBody> {
   val result = ArrayList<PlanFieldBody>()
   if (product.platformAssets.files.isNotEmpty()) {
-    result.add(PlanFieldBody("platform_assets", buildString {
-      append("{\n")
-      for ((platform, files) in product.platformAssets.files) {
-        append("    \"").append(platform).append("\": [\n")
-        for (file in files) {
-          append("        struct(source = \"").append(file.source).append("\", path = \"").append(file.path)
-            .append("\", executable = ").append(if (file.executable) "True" else "False").append("),\n")
-        }
-        append("    ],\n")
-      }
-      append("}")
-    }))
+    result.add(PlanFieldBody("platform_assets", renderPlatformAssetsBody(product.platformAssets.files, platformAssetsBase)))
   }
   if (product.platformAssets.archiveTrees.isNotEmpty()) {
-    result.add(PlanFieldBody("platform_archives", buildString {
-      append("{\n")
-      for ((platform, trees) in product.platformAssets.archiveTrees) {
-        append("    \"").append(platform).append("\": [\n")
-        for (tree in trees) {
-          append("        struct(repository = \"").append(tree.repository).append("\", directory = \"").append(tree.directory)
-            .append("\", includes = ").append(starlarkStrings(tree.includes))
-            .append(", executables = ").append(starlarkStrings(tree.executables))
-          if (tree.allowEmpty) {
-            append(", allow_empty = True")
-          }
-          append("),\n")
-        }
-        append("    ],\n")
-      }
-      append("}")
-    }))
+    result.add(PlanFieldBody("platform_archives", renderPlatformArchivesBody(product.platformAssets.archiveTrees, platformArchivesBase)))
   }
   // The facts of the launch model that Bazel reads at analysis time. The declarations name the model by the case-safe
   // name of the product, see `DIST_CASE_SAFE_NAMES`, and derive the main vmoptions file name from `launcher`, see
@@ -3717,6 +4042,8 @@ private fun planFieldBodies(product: ProductComponentPlan): List<PlanFieldBody> 
       commandEnvVarBaseNames.joinTo(this, separator = ", ") { (command, base) -> "\"$command\": \"$base\"" }
       append("},\n")
     }
+    val modelObj = sharedLaunchParts.parsedModels.getValue(product.platformPrefix)
+    append("    model = ").append(renderLaunchModelDict(modelObj, sharedLaunchParts, indent = "    ")).append(",\n")
     append(")")
   }))
   return result
@@ -3728,10 +4055,16 @@ private fun planFieldBodies(product: ProductComponentPlan): List<PlanFieldBody> 
  * A value that every product with the field states is `_<FIELD>`. Any other shared value is `_<FIELD>_<product>`, after
  * the first product that states it in file order. The order is the field order, then the order of first use.
  */
-private fun sharePlanFieldBodies(products: List<ProductComponentPlan>): Map<PlanFieldBody, String> {
+private fun sharePlanFieldBodies(
+  products: List<ProductComponentPlan>,
+  sharedLaunchParts: SharedLaunchModelParts,
+  platformAssetsBase: Map<String, List<PlatformAssetFile>>,
+  platformArchivesBase: Map<String, List<PlatformArchiveTree>>,
+): Map<PlanFieldBody, String> {
   val users = LinkedHashMap<PlanFieldBody, MutableList<String>>()
   for (product in products) {
-    for (body in planFieldBodies(product)) {
+    for (body in planFieldBodies(product, sharedLaunchParts, platformAssetsBase, platformArchivesBase)) {
+      if (body.body == PLATFORM_ASSETS_BASE || body.body == PLATFORM_ARCHIVES_BASE) continue
       users.computeIfAbsent(body) { ArrayList() }.add(product.platformPrefix)
     }
   }
@@ -3806,6 +4139,100 @@ internal fun renderThirdPartyLibraries(declarations: List<String>, base: List<St
   append(",\n")
 }
 
+private const val THIRD_PARTY_LIBRARY_KEYS_BASE = "_THIRD_PARTY_LIBRARY_KEYS_BASE"
+
+internal fun computeThirdPartyLibraryKeysBase(keysByProduct: Map<String, List<String>>): List<String> {
+  if (keysByProduct.size < 2) {
+    return emptyList()
+  }
+  val counts = LinkedHashMap<String, Int>()
+  for (keys in keysByProduct.values) {
+    for (key in keys.toSet()) {
+      counts.merge(key, 1, Int::plus)
+    }
+  }
+  val threshold = (keysByProduct.size + 1) / 2
+  return counts.entries
+    .filter { it.value >= threshold }
+    .map { it.key }
+    .sortedBy { it.substringBefore(" | ") }
+}
+
+internal fun renderThirdPartyLibraryKeys(keys: List<String>, base: List<String>, indent: String): String = buildString {
+  fun appendStringList(items: List<String>, listIndent: String) {
+    append("[\n")
+    for (item in items) {
+      append(listIndent).append("    ").append(quoteStarlarkJsonString(item)).append(",\n")
+    }
+    append(listIndent).append("]")
+  }
+
+  append(indent).append("third_party_library_keys = ")
+  if (base.isEmpty()) {
+    appendStringList(keys, indent)
+    append(",\n")
+    return@buildString
+  }
+  val keySet = keys.toHashSet()
+  val removeSet = base.filterTo(HashSet()) { it !in keySet }
+  fun buildAdd(excluded: Set<String>): List<String> {
+    val keptBase = base.filterNotTo(HashSet()) { it in excluded }
+    val seenInBase = HashSet<String>()
+    val result = ArrayList<String>()
+    for (k in keys) {
+      if (k in keptBase && seenInBase.add(k)) {
+        continue
+      }
+      result.add(k)
+    }
+    return result
+  }
+
+  var add = buildAdd(removeSet)
+  val initialEmitted = (base.filterNot(removeSet::contains) + add).sortedBy { it.substringBefore(" | ") }
+  if (initialEmitted != keys) {
+    // `_third_party_keys` uses a stable sort on the name prefix before `" | "`, which keeps base entries ahead of `add`
+    // entries with the same name. Move any base entries belonging to a mismatched name group into `remove` so the whole
+    // group is emitted in exact product order via `add`.
+    val expectedByName = keys.groupBy { it.substringBefore(" | ") }
+    val emittedByName = initialEmitted.groupBy { it.substringBefore(" | ") }
+    val mismatchedNames = expectedByName.keys.filterTo(HashSet()) { name -> expectedByName[name] != emittedByName[name] }
+    if (mismatchedNames.isNotEmpty()) {
+      for (k in base) {
+        if (k.substringBefore(" | ") in mismatchedNames) {
+          removeSet.add(k)
+        }
+      }
+      add = buildAdd(removeSet)
+    }
+  }
+  val remove = base.filter(removeSet::contains)
+  val finalEmitted = (base.filterNot(removeSet::contains) + add).sortedBy { it.substringBefore(" | ") }
+  if (finalEmitted != keys) {
+    appendStringList(keys, indent)
+    append(",\n")
+    return@buildString
+  }
+  if (add.isEmpty() && remove.isEmpty()) {
+    append(THIRD_PARTY_LIBRARY_KEYS_BASE).append(",\n")
+  }
+  else {
+    append("_third_party_keys(\n")
+    append(indent).append("    ").append(THIRD_PARTY_LIBRARY_KEYS_BASE).append(",\n")
+    if (add.isNotEmpty()) {
+      append(indent).append("    add = ")
+      appendStringList(add, indent + "    ")
+      append(",\n")
+    }
+    if (remove.isNotEmpty()) {
+      append(indent).append("    remove = ")
+      appendStringList(remove, indent + "    ")
+      append(",\n")
+    }
+    append(indent).append("),\n")
+  }
+}
+
 /**
  * The fields of one product plan with [indent] before every field, a shared value written as its name. [librariesBase]
  * is the result of [thirdPartyLibrariesBase].
@@ -3814,9 +4241,14 @@ private fun renderPlanFields(
   product: ProductComponentPlan,
   indent: String,
   sharedFields: Map<PlanFieldBody, String>,
+  sharedLaunchParts: SharedLaunchModelParts,
+  platformAssetsBase: Map<String, List<PlatformAssetFile>>,
+  platformArchivesBase: Map<String, List<PlatformArchiveTree>>,
   librariesBase: List<String>,
+  libraryKeysByProduct: Map<String, List<String>>,
+  libraryKeysBase: List<String>,
 ): String = buildString {
-  val bodies = planFieldBodies(product).associateBy { it.field }
+  val bodies = planFieldBodies(product, sharedLaunchParts, platformAssetsBase, platformArchivesBase).associateBy { it.field }
   fun appendField(field: String) {
     val body = bodies.get(field) ?: return
     append(indent).append(field).append(" = ").append(sharedFields.get(body) ?: body.body.replace("\n", "\n$indent")).append(",\n")
@@ -3838,6 +4270,9 @@ private fun renderPlanFields(
   // The product files action writes the license files from the table beside the launch model and these declarations.
   product.thirdPartyLibraries?.let { table ->
     append(renderThirdPartyLibraries(declarations = table.declarations, base = librariesBase, indent = indent))
+    libraryKeysByProduct.get(product.platformPrefix)?.let { keys ->
+      append(renderThirdPartyLibraryKeys(keys = keys, base = libraryKeysBase, indent = indent))
+    }
     // Only a product that bundles a source with license entries states them.
     if (table.licenseEntries.isNotEmpty()) {
       append(indent).append("third_party_license_entries = [\n")
@@ -4056,10 +4491,72 @@ private fun renderComponentInputs(products: List<ProductComponentPlan>, half: Di
   for ((body, name) in sharedResidualJars) {
     append(name).append(" = ").append(body.body).append("\n\n")
   }
+  val residualJarsBase = computeResidualJarsBase(products, sharedResidualJars)
+  if (residualJarsBase.isNotEmpty()) {
+    append("_RESIDUAL_JARS_BASE = {\n")
+    for ((destination, ref) in residualJarsBase) {
+      append("    \"").append(destination).append("\": ").append(ref).append(",\n")
+    }
+    append("}\n\n")
+  }
+  val sharedModuleSets = sharePayloadStringLists(products, "_MODULE_SETS_") { it.moduleSets }
+  for ((items, name) in sharedModuleSets) {
+    append(name).append(" = [\n")
+    for (item in items) {
+      append("    \"").append(item).append("\",\n")
+    }
+    append("]\n\n")
+  }
+  val sharedPackedJars = sharePayloadStringLists(products, "_PACKED_JARS_") { it.packedContentModuleJars }
+  for ((items, name) in sharedPackedJars) {
+    append(name).append(" = [\n")
+    for (item in items) {
+      append("    \"").append(item).append("\",\n")
+    }
+    append("]\n\n")
+  }
+  append(
+    """
+    |def _payload(
+    |        module_sets = None,
+    |        packed_content_module_jars = None,
+    |        module_system_loaded = None,
+    |        core_classpath = None,
+    |        residual_jars = None,
+    |        add_residual_jars = None,
+    |        remove_residual_jars = None,
+    |        plugin_classpath_prefix = None):
+    |    fields = {}
+    |    if module_sets != None:
+    |        fields["module_sets"] = module_sets
+    |    if packed_content_module_jars != None:
+    |        fields["packed_content_module_jars"] = packed_content_module_jars
+    |    if module_system_loaded != None:
+    |        fields["module_system_loaded"] = module_system_loaded
+    |    elif core_classpath != None:
+    |        excluded = {jar: True for jar in core_classpath}
+    |        fields["module_system_loaded"] = [jar for jar in (packed_content_module_jars or []) if jar not in excluded]
+    |    elif packed_content_module_jars != None:
+    |        fields["module_system_loaded"] = packed_content_module_jars
+    |    if residual_jars != None:
+    |        fields["residual_jars"] = residual_jars
+    |    elif add_residual_jars != None or remove_residual_jars != None:
+    |        excluded = {k: True for k in (remove_residual_jars or [])}
+    |        merged = {k: v for k, v in _RESIDUAL_JARS_BASE.items() if k not in excluded}
+    |        if add_residual_jars != None:
+    |            merged.update(add_residual_jars)
+    |        fields["residual_jars"] = merged
+    |    if plugin_classpath_prefix != None:
+    |        fields["plugin_classpath_prefix"] = plugin_classpath_prefix
+    |    return struct(**fields)
+    |
+    |
+    """.trimMargin(),
+  )
   // The body of every product at the top-level indent, and the products that render each body.
   val bodyOwners = LinkedHashMap<String, MutableList<ProductComponentPlan>>()
   for (product in products) {
-    bodyOwners.computeIfAbsent(renderComponentPayloads(product, indent = "    ", sharedResidualJars)) { ArrayList() }.add(product)
+    bodyOwners.computeIfAbsent(renderComponentPayloads(product, indent = "    ", sharedResidualJars, residualJarsBase, sharedModuleSets, sharedPackedJars)) { ArrayList() }.add(product)
   }
   val sharedBodyNames = HashMap<String, String>()
   for ((body, owners) in bodyOwners) {
@@ -4075,13 +4572,60 @@ private fun renderComponentInputs(products: List<ProductComponentPlan>, half: Di
     append("    \"").append(product.platformPrefix).append("\": ")
     val sharedName = sharedBodyNames.get(product.platformPrefix)
     if (sharedName == null) {
-      append("{\n").append(renderComponentPayloads(product, indent = "        ", sharedResidualJars)).append("    },\n")
+      append("{\n").append(renderComponentPayloads(product, indent = "        ", sharedResidualJars, residualJarsBase, sharedModuleSets, sharedPackedJars)).append("    },\n")
     }
     else {
       append(sharedName).append(",\n")
     }
   }
   append("}\n")
+}
+
+private fun computeResidualJarsBase(
+  products: List<ProductComponentPlan>,
+  sharedResidualJars: Map<ResidualJarBody, String>,
+): Map<String, String> {
+  val payloads = products.flatMap { it.payloads }.filter { it.residualJars.isNotEmpty() }
+  if (payloads.size < 2) return emptyMap()
+  val threshold = (payloads.size + 1) / 2
+  val counts = LinkedHashMap<Pair<String, String>, Int>()
+  for (payload in payloads) {
+    for ((destination, jar) in payload.residualJars.toSortedMap()) {
+      val ref = sharedResidualJars.get(ResidualJarBody(destination = destination, body = residualJarBody(jar))) ?: continue
+      counts.merge(destination to ref, 1, Int::plus)
+    }
+  }
+  val result = TreeMap<String, String>()
+  for ((pair, count) in counts) {
+    if (count >= threshold) {
+      result.putIfAbsent(pair.first, pair.second)
+    }
+  }
+  return result
+}
+
+private fun sharePayloadStringLists(
+  products: List<ProductComponentPlan>,
+  prefix: String,
+  selector: (ComponentPayload) -> List<String>,
+): Map<List<String>, String> {
+  val counts = LinkedHashMap<List<String>, Int>()
+  for (product in products) {
+    for (payload in product.payloads.sortedBy(ComponentPayload::name)) {
+      val items = selector(payload)
+      if (items.size >= 2) {
+        counts.merge(items, 1, Int::plus)
+      }
+    }
+  }
+  val result = LinkedHashMap<List<String>, String>()
+  var index = 1
+  for ((items, count) in counts) {
+    if (count >= 2) {
+      result.put(items, "$prefix${index++}")
+    }
+  }
+  return result
 }
 
 /** One residual jar struct as [residualJarBody] renders it at the top level, keyed with its destination. */
@@ -4124,24 +4668,115 @@ private fun renderComponentPayloads(
   product: ProductComponentPlan,
   indent: String,
   sharedResidualJars: Map<ResidualJarBody, String> = emptyMap(),
+  residualJarsBase: Map<String, String> = emptyMap(),
+  sharedModuleSets: Map<List<String>, String> = emptyMap(),
+  sharedPackedJars: Map<List<String>, String> = emptyMap(),
 ): String = buildString {
   for (payload in product.payloads.sortedBy(ComponentPayload::name)) {
-    appendPayload(key = payload.name, payload = payload, indent = indent, sharedResidualJars = sharedResidualJars)
+    appendPayload(
+      key = payload.name,
+      payload = payload,
+      indent = indent,
+      sharedResidualJars = sharedResidualJars,
+      residualJarsBase = residualJarsBase,
+      sharedModuleSets = sharedModuleSets,
+      sharedPackedJars = sharedPackedJars,
+    )
   }
 }
 
-private fun StringBuilder.appendPayload(key: String, payload: ComponentPayload, indent: String, sharedResidualJars: Map<ResidualJarBody, String>) {
+private fun StringBuilder.appendPayload(
+  key: String,
+  payload: ComponentPayload,
+  indent: String,
+  sharedResidualJars: Map<ResidualJarBody, String>,
+  residualJarsBase: Map<String, String>,
+  sharedModuleSets: Map<List<String>, String>,
+  sharedPackedJars: Map<List<String>, String>,
+) {
   val fieldIndent = "$indent    "
   val fields = buildString {
-    appendNonEmptyNameList("module_sets", payload.moduleSets, indent = fieldIndent)
-    appendNonEmptyNameList("packed_content_module_jars", payload.packedContentModuleJars, indent = fieldIndent)
-    appendNonEmptyNameList("module_system_loaded", payload.moduleSystemLoaded, indent = fieldIndent)
-    appendResidualJars(payload.residualJars, indent = fieldIndent, shared = sharedResidualJars)
+    val sharedSetsName = sharedModuleSets.get(payload.moduleSets)
+    if (sharedSetsName != null) {
+      append(fieldIndent).append("module_sets = ").append(sharedSetsName).append(",\n")
+    }
+    else {
+      appendNonEmptyNameList("module_sets", payload.moduleSets, indent = fieldIndent)
+    }
+    val sharedPackedName = sharedPackedJars.get(payload.packedContentModuleJars)
+    if (sharedPackedName != null) {
+      append(fieldIndent).append("packed_content_module_jars = ").append(sharedPackedName).append(",\n")
+    }
+    else {
+      appendNonEmptyNameList("packed_content_module_jars", payload.packedContentModuleJars, indent = fieldIndent)
+    }
+    if (payload.packedContentModuleJars.isEmpty()) {
+      appendNonEmptyNameList("module_system_loaded", payload.moduleSystemLoaded, indent = fieldIndent)
+    }
+    else {
+      val mslSet = payload.moduleSystemLoaded.toHashSet()
+      val coreClasspath = payload.packedContentModuleJars.filter { it !in mslSet }
+      val reconstructed = payload.packedContentModuleJars.filter { it in mslSet }
+      if (reconstructed == payload.moduleSystemLoaded) {
+        if (payload.moduleSystemLoaded.isEmpty()) {
+          append(fieldIndent).append("module_system_loaded = [],\n")
+        }
+        else if (coreClasspath.isNotEmpty()) {
+          appendNonEmptyNameList("core_classpath", coreClasspath, indent = fieldIndent)
+        }
+      }
+      else {
+        appendNonEmptyNameList("module_system_loaded", payload.moduleSystemLoaded, indent = fieldIndent)
+      }
+    }
+    if (payload.residualJars.isNotEmpty()) {
+      if (residualJarsBase.isNotEmpty()) {
+        val add = TreeMap<String, ResidualPlatformJar>()
+        val remove = ArrayList<String>()
+        for ((dest, baseRef) in residualJarsBase) {
+          val jar = payload.residualJars.get(dest)
+          if (jar == null) {
+            remove.add(dest)
+          }
+          else {
+            val actualRef = sharedResidualJars.get(ResidualJarBody(destination = dest, body = residualJarBody(jar)))
+            if (actualRef != baseRef) {
+              add.put(dest, jar)
+            }
+          }
+        }
+        for ((dest, jar) in payload.residualJars) {
+          if (dest !in residualJarsBase) {
+            add.put(dest, jar)
+          }
+        }
+        val deltaCost = add.size + remove.size
+        if (deltaCost < payload.residualJars.size) {
+          if (add.isEmpty() && remove.isEmpty()) {
+            append(fieldIndent).append("residual_jars = _RESIDUAL_JARS_BASE,\n")
+          }
+          else {
+            if (add.isNotEmpty()) {
+              appendResidualJars(add, indent = fieldIndent, shared = sharedResidualJars, fieldName = "add_residual_jars")
+            }
+            if (remove.isNotEmpty()) {
+              appendNonEmptyNameList("remove_residual_jars", remove, indent = fieldIndent)
+            }
+          }
+        }
+        else {
+          appendResidualJars(payload.residualJars, indent = fieldIndent, shared = sharedResidualJars)
+        }
+      }
+      else {
+        appendResidualJars(payload.residualJars, indent = fieldIndent, shared = sharedResidualJars)
+      }
+    }
     payload.pluginClasspathPrefix?.let { label ->
       append(fieldIndent).append("plugin_classpath_prefix = \"").append(label).append("\",\n")
     }
   }
-  append(indent).append("\"").append(key).append("\": struct(")
+  append(indent).append("\"").append(key).append("\": _payload(")
   if (fields.isNotEmpty()) {
     append('\n').append(fields).append(indent)
   }
@@ -4355,11 +4990,12 @@ fun StringBuilder.appendResidualJars(
   residualJars: Map<String, ResidualPlatformJar>,
   indent: String,
   shared: Map<ResidualJarBody, String> = emptyMap(),
+  fieldName: String = "residual_jars",
 ) {
   if (residualJars.isEmpty()) {
     return
   }
-  append(indent).append("residual_jars = {\n")
+  append(indent).append(fieldName).append(" = {\n")
   for ((destination, jar) in residualJars.toSortedMap()) {
     val body = residualJarBody(jar)
     append(indent).append("    \"").append(destination).append("\": ")

@@ -114,4 +114,40 @@ class ThirdPartyLibrariesCatalogTest {
       |""".trimMargin()
     )
   }
+
+  @Test
+  fun `third party library keys preserve same-name tie order and duplicate keys`() {
+    val keysByProduct = linkedMapOf(
+      "a" to listOf("Alpha | 1", "Gopher | custom", "Koog | rag", "Zeta | 1"),
+      "b" to listOf("Alpha | 1", "Gopher | custom", "Gopher | custom", "Koog | agents", "Koog | rag", "Zeta | 1"),
+      "c" to listOf("Alpha | 1", "Gopher | custom", "Koog | rag", "Zeta | 1"),
+    )
+    val base = computeThirdPartyLibraryKeysBase(keysByProduct)
+    assertThat(base).containsExactly("Alpha | 1", "Gopher | custom", "Koog | rag", "Zeta | 1")
+
+    // Product "b" places "Koog | agents" before "Koog | rag", which is in base, and duplicates "Gopher | custom".
+    // Moving "Koog | rag" into remove and emitting both Koog entries in add preserves the exact product order.
+    val rendered = renderThirdPartyLibraryKeys(keys = keysByProduct.getValue("b"), base = base, indent = "  ")
+    assertThat(rendered).isEqualTo(
+      """
+      |  third_party_library_keys = _third_party_keys(
+      |      _THIRD_PARTY_LIBRARY_KEYS_BASE,
+      |      add = [
+      |          "Gopher | custom",
+      |          "Koog | agents",
+      |          "Koog | rag",
+      |      ],
+      |      remove = [
+      |          "Koog | rag",
+      |      ],
+      |  ),
+      |""".trimMargin()
+    )
+
+    // Evaluating `_third_party_keys` on the rendered delta reproduces the exact product key list.
+    val remove = setOf("Koog | rag")
+    val add = listOf("Gopher | custom", "Koog | agents", "Koog | rag")
+    val evaluated = (base.filterNot(remove::contains) + add).sortedBy { it.substringBefore(" | ") }
+    assertThat(evaluated).containsExactly("Alpha | 1", "Gopher | custom", "Gopher | custom", "Koog | agents", "Koog | rag", "Zeta | 1")
+  }
 }

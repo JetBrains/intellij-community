@@ -1495,16 +1495,119 @@ internal fun renderPluginComponents(
     }
     append("}\n\n")
   }
+  // Greedily extract repeated contiguous plugin blocks (preserving exact composition order).
+  val tokenSeqs = LinkedHashMap<Pair<String, DistPluginTier>, MutableList<String>>()
+  for ((product, tiers) in tiersByProduct) {
+    for ((tier, components) in tiers) {
+      tokenSeqs.put(product to tier, components.mapTo(ArrayList()) { it.first })
+    }
+  }
+  val blockDefs = ArrayList<Pair<String, List<String>>>()
+  val blockNames = HashSet<String>()
+  val candidateSizes = intArrayOf(40, 25, 16, 10, 6, 4)
+  while (true) {
+    var bestSub: List<String>? = null
+    var bestScore = 0
+    for (n in candidateSizes) {
+      val counts = LinkedHashMap<List<String>, Int>()
+      for (seq in tokenSeqs.values) {
+        if (seq.size < n) continue
+        val seen = HashSet<List<String>>()
+        for (i in 0..seq.size - n) {
+          val sub = seq.subList(i, i + n).toList()
+          if (seen.add(sub)) {
+            counts.merge(sub, 1, Int::plus)
+          }
+        }
+      }
+      for ((sub, count) in counts) {
+        if (count < 2) continue
+        val score = (count - 1) * (n - 1) - 3
+        if (score > bestScore) {
+          bestScore = score
+          bestSub = sub
+        }
+      }
+      if (bestScore >= 15) break
+    }
+    val chosen = bestSub
+    if (chosen == null || bestScore < 6) break
+    val blockName = "_PLUGINS_${blockDefs.size + 1}"
+    blockDefs.add(blockName to chosen)
+    blockNames.add(blockName)
+    val n = chosen.size
+    for (seq in tokenSeqs.values) {
+      if (seq.size < n) continue
+      val out = ArrayList<String>(seq.size)
+      var i = 0
+      while (i < seq.size) {
+        if (i + n <= seq.size && seq.subList(i, i + n) == chosen) {
+          out.add(blockName)
+          i += n
+        }
+        else {
+          out.add(seq[i])
+          i++
+        }
+      }
+      seq.clear()
+      seq.addAll(out)
+    }
+  }
+
+  fun StringBuilder.appendTokenExpr(tokens: List<String>, indent: String) {
+    if (tokens.isEmpty()) {
+      append("[]")
+      return
+    }
+    // Group consecutive non-block tokens into list literals, separated by ` + `.
+    val parts = ArrayList<Any>() // String (block name) or List<String> (literal items)
+    var currentLiteral: MutableList<String>? = null
+    for (token in tokens) {
+      if (token in blockNames) {
+        currentLiteral = null
+        parts.add(token)
+      }
+      else {
+        if (currentLiteral == null) {
+          currentLiteral = ArrayList()
+          parts.add(currentLiteral)
+        }
+        currentLiteral.add(token)
+      }
+    }
+    for ((index, part) in parts.withIndex()) {
+      if (index > 0) append(" + ")
+      if (part is String) {
+        append(part)
+      }
+      else {
+        @Suppress("UNCHECKED_CAST")
+        val items = part as List<String>
+        append("[\n")
+        for (item in items) {
+          append(indent).append("    \"").append(item).append("\",\n")
+        }
+        append(indent).append("]")
+      }
+    }
+  }
+
+  for ((blockName, tokens) in blockDefs) {
+    append(blockName).append(" = ")
+    appendTokenExpr(tokens, indent = "")
+    append("\n\n")
+  }
+
   append("# The main modules of each tier, by product key. The bundled tier is in composition order.\n")
   append("_PRODUCTS = {\n")
   for ((product, tiers) in tiersByProduct) {
     append("    \"").append(product).append("\": {\n")
-    for ((tier, components) in tiers) {
-      append("        \"").append(tier.key).append("\": [\n")
-      for ((mainModule, _) in components) {
-        append("            \"").append(mainModule).append("\",\n")
-      }
-      append("        ],\n")
+    for ((tier, _) in tiers) {
+      val tokens = tokenSeqs.getValue(product to tier)
+      append("        \"").append(tier.key).append("\": ")
+      appendTokenExpr(tokens, indent = "        ")
+      append(",\n")
     }
     append("    },\n")
   }

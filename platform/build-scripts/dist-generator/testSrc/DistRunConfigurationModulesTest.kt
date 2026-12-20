@@ -556,84 +556,6 @@ class DistRunConfigurationModulesTest {
   }
 
   @Test
-  fun `the distribution index states each named product once and lists each distribution`() {
-    val rows = listOf(
-      row("idea_backend"),
-      row("idea"),
-      row("idea_air", additionalModules = listOf("intellij.air", "intellij.ml")),
-      row("client", product = "ideaJetBrainsClient", runtimeModuleRepository = true),
-    )
-    val products = mapOf(
-      "idea" to DistIndexProduct(
-        bundledModules = listOf("intellij.kotlin", "intellij.java"),
-        platformBundledModules = mapOf("intellij.wsl" to listOf("windows_x64", "windows_aarch64"), "intellij.mac" to listOf("darwin_x64")),
-        modularLoader = false,
-      ),
-      "ideaJetBrainsClient" to DistIndexProduct(bundledModules = emptyList(), platformBundledModules = emptyMap(), modularLoader = true),
-      "unused" to DistIndexProduct(bundledModules = listOf("intellij.x"), platformBundledModules = emptyMap(), modularLoader = false),
-    )
-
-    assertThat(renderDistDistributionIndex(rows, products, generatorCommand = "bazel run //tool")).isEqualTo(
-      """
-      |{
-      |    "generatedBy": "bazel run //tool",
-      |    "products": {
-      |        "idea": {
-      |            "bundledModules": [
-      |                "intellij.java",
-      |                "intellij.kotlin"
-      |            ],
-      |            "platformBundledModules": {
-      |                "intellij.mac": [
-      |                    "darwin_x64"
-      |                ],
-      |                "intellij.wsl": [
-      |                    "windows_aarch64",
-      |                    "windows_x64"
-      |                ]
-      |            },
-      |            "modularLoader": false,
-      |            "shared": "idea"
-      |        },
-      |        "ideaJetBrainsClient": {
-      |            "bundledModules": [],
-      |            "platformBundledModules": {},
-      |            "modularLoader": true,
-      |            "shared": "client"
-      |        }
-      |    },
-      |    "distributions": [
-      |        {
-      |            "name": "client",
-      |            "label": "//build:client_dist",
-      |            "product": "ideaJetBrainsClient",
-      |            "additionalModules": [],
-      |            "runtimeModuleRepository": true
-      |        },
-      |        {
-      |            "name": "idea",
-      |            "label": "//build:idea_dist",
-      |            "product": "idea",
-      |            "additionalModules": [],
-      |            "runtimeModuleRepository": false
-      |        },
-      |        {
-      |            "name": "idea_air",
-      |            "label": "//build:idea_air_dist",
-      |            "product": "idea",
-      |            "additionalModules": [
-      |                "intellij.air",
-      |                "intellij.ml"
-      |            ],
-      |            "runtimeModuleRepository": false
-      |        }
-      |    ]
-      |}
-      |""".trimMargin()
-    )
-  }
-
-  @Test
   fun `the shared distribution of a product has the fewest modules, then no repository, then the first name`() {
     val rows = listOf(
       row("idea_air", additionalModules = listOf("intellij.air")),
@@ -681,27 +603,6 @@ class DistRunConfigurationModulesTest {
 
     assertThat(bundled.modules).containsExactly("intellij.a", "intellij.all", "intellij.b")
     assertThat(bundled.platformModules).containsExactly(entry("intellij.wsl", listOf("windows_aarch64", "windows_x64")))
-  }
-
-  @Test
-  fun `a community product takes the index facts of the community half`() {
-    val planned = DistIndexProduct(bundledModules = listOf("intellij.u"), platformBundledModules = emptyMap(), modularLoader = false)
-    val community = DistIndexProduct(bundledModules = listOf("intellij.c"), platformBundledModules = emptyMap(), modularLoader = true)
-
-    val products = distIndexProducts(mapOf("idea" to planned), communityProducts = setOf("Idea"), upstream = mapOf("Idea" to community, "Other" to planned))
-
-    assertThat(products).containsExactly(entry("Idea", community), entry("idea", planned))
-    assertThatThrownBy { distIndexProducts(emptyMap(), communityProducts = setOf("Idea"), upstream = emptyMap()) }
-      .isInstanceOf(IllegalStateException::class.java)
-      .hasMessageContaining("'Idea'")
-  }
-
-  @Test
-  fun `a distribution of a product without index facts fails the index`() {
-    assertThatThrownBy { renderDistDistributionIndex(listOf(row("g", product = "Other")), emptyMap(), generatorCommand = "test") }
-      .isInstanceOf(IllegalStateException::class.java)
-      .hasMessageContaining("'g'")
-      .hasMessageContaining("'Other'")
   }
 
   @Test

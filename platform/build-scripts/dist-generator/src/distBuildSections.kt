@@ -501,7 +501,6 @@ internal class DistBuildSections private constructor(
   fun upstreamSummary(
     productClasses: Map<String, String>,
     ownPackagePlans: DistOwnPackagePlans,
-    indexProducts: Map<String, DistIndexProduct>,
     moduleSets: List<ModuleSetData>,
   ): DistUpstreamHalf {
     return DistUpstreamHalf(
@@ -511,7 +510,6 @@ internal class DistBuildSections private constructor(
       resourceStatements = renderedResourceStatements,
       productClasses = productClasses,
       ownPackagePlans = ownPackagePlans,
-      indexProducts = indexProducts,
       moduleSets = moduleSets,
     )
   }

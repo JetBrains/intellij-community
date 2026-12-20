@@ -170,8 +170,7 @@ class DistOwnershipTest {
               "bundled": [
                   "intellij.java.plugin",
               ],
-              "additional": [
-              ],
+              "additional": [],
           },
       }
 

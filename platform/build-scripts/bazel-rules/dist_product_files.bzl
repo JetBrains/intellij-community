@@ -540,3 +540,26 @@ dist_product_files = rule(
         ),
     } | INSTALLER_STAMPS_ATTRS,
 )
+
+def _dist_launch_model_impl(ctx):
+    out = ctx.actions.declare_file(ctx.attr.out)
+    ctx.actions.write(output = out, content = ctx.attr.content)
+    return [DefaultInfo(files = depset([out]), runfiles = ctx.runfiles(files = [out]))]
+
+dist_launch_model = rule(
+    implementation = _dist_launch_model_impl,
+    doc = "Writes a product launch model JSON file synthesized from `DIST_PLANS[product].launch.model`.",
+    attrs = {
+        "out": attr.string(mandatory = True),
+        "content": attr.string(mandatory = True),
+    },
+)
+
+dist_third_party_libraries_table = rule(
+    implementation = _dist_launch_model_impl,
+    doc = "Writes a product third-party libraries key table JSON file synthesized from `DIST_PLANS[product].third_party_library_keys`.",
+    attrs = {
+        "out": attr.string(mandatory = True),
+        "content": attr.string(mandatory = True),
+    },
+)

@@ -126,15 +126,65 @@ _RESIDUAL_JAR_util_rt = struct(
     ],
 )
 
+_RESIDUAL_JARS_BASE = {
+    "external-system-rt.jar": _RESIDUAL_JAR_external_system_rt,
+    "externalProcess-rt.jar": _RESIDUAL_JAR_externalProcess_rt,
+    "forms_rt.jar": _RESIDUAL_JAR_forms_rt,
+    "intellij.platform.starter.jar": _RESIDUAL_JAR_intellij_platform_starter,
+    "jetbrains.intellij.deps.java.atk.wrapper.linux.jar": _RESIDUAL_JAR_jetbrains_intellij_deps_java_atk_wrapper_linux,
+    "jps-model.jar": _RESIDUAL_JAR_jps_model,
+    "nio-fs.jar": _RESIDUAL_JAR_nio_fs,
+    "platform-loader.jar": _RESIDUAL_JAR_platform_loader,
+    "trove.jar": _RESIDUAL_JAR_trove,
+    "util-8.jar": _RESIDUAL_JAR_util_8,
+    "util.jar": _RESIDUAL_JAR_util,
+    "util_rt.jar": _RESIDUAL_JAR_util_rt,
+}
+
+_MODULE_SETS_1 = [
+    "intellij.moduleSets.compose.runtime",
+    "intellij.moduleSets.ide.common",
+    "intellij.moduleSets.platform.resources.defaults",
+    "intellij.moduleSets.popups",
+]
+
+def _payload(
+        module_sets = None,
+        packed_content_module_jars = None,
+        module_system_loaded = None,
+        core_classpath = None,
+        residual_jars = None,
+        add_residual_jars = None,
+        remove_residual_jars = None,
+        plugin_classpath_prefix = None):
+    fields = {}
+    if module_sets != None:
+        fields["module_sets"] = module_sets
+    if packed_content_module_jars != None:
+        fields["packed_content_module_jars"] = packed_content_module_jars
+    if module_system_loaded != None:
+        fields["module_system_loaded"] = module_system_loaded
+    elif core_classpath != None:
+        excluded = {jar: True for jar in core_classpath}
+        fields["module_system_loaded"] = [jar for jar in (packed_content_module_jars or []) if jar not in excluded]
+    elif packed_content_module_jars != None:
+        fields["module_system_loaded"] = packed_content_module_jars
+    if residual_jars != None:
+        fields["residual_jars"] = residual_jars
+    elif add_residual_jars != None or remove_residual_jars != None:
+        excluded = {k: True for k in (remove_residual_jars or [])}
+        merged = {k: v for k, v in _RESIDUAL_JARS_BASE.items() if k not in excluded}
+        if add_residual_jars != None:
+            merged.update(add_residual_jars)
+        fields["residual_jars"] = merged
+    if plugin_classpath_prefix != None:
+        fields["plugin_classpath_prefix"] = plugin_classpath_prefix
+    return struct(**fields)
+
 DIST_COMPONENT_INPUTS = {
     "AndroidStudio": {
-        "platform_lib": struct(
-            module_sets = [
-                "intellij.moduleSets.compose.runtime",
-                "intellij.moduleSets.ide.common",
-                "intellij.moduleSets.platform.resources.defaults",
-                "intellij.moduleSets.popups",
-            ],
+        "platform_lib": _payload(
+            module_sets = _MODULE_SETS_1,
             packed_content_module_jars = [
                 "//community-resources/ide-customization:ide-customization_content_module_jar",
                 "//idea/customization/backend:backend_content_module_jar",
@@ -154,28 +204,10 @@ DIST_COMPONENT_INPUTS = {
                 "//plugins/ide-startup/importSettings:importSettings_content_module_jar",
                 "//xml/xmlbeans:xmlbeans_content_module_jar",
             ],
-            module_system_loaded = [
-                "//idea/customization/backend:backend_content_module_jar",
-                "//idea/customization/base:base_content_module_jar",
-                "//idea/customization/min:min_content_module_jar",
-                "//java/ide-resources/newUiOnboarding:newUiOnboarding_content_module_jar",
-                "//java/ide-resources:ide-resources_content_module_jar",
-                "//libraries/log4j-to-slf4j:log4j-to-slf4j_content_module_jar",
-                "//libraries/sqlite:sqlite_content_module_jar",
-                "//libraries/xmlbeans:xmlbeans_content_module_jar",
-                "//platform/new-ui-onboarding:new-ui-onboarding_content_module_jar",
-                "//platform/new-users-onboarding:new-users-onboarding_content_module_jar",
-                "//platform/non-modal-welcome-screen/backend:backend_content_module_jar",
-                "//platform/non-modal-welcome-screen/frontend:frontend_content_module_jar",
-                "//platform/non-modal-welcome-screen:non-modal-welcome-screen_content_module_jar",
-                "//platform/remote-servers/impl:impl_content_module_jar",
-                "//plugins/ide-startup/importSettings:importSettings_content_module_jar",
-                "//xml/xmlbeans:xmlbeans_content_module_jar",
+            core_classpath = [
+                "//community-resources/ide-customization:ide-customization_content_module_jar",
             ],
-            residual_jars = {
-                "external-system-rt.jar": _RESIDUAL_JAR_external_system_rt,
-                "externalProcess-rt.jar": _RESIDUAL_JAR_externalProcess_rt,
-                "forms_rt.jar": _RESIDUAL_JAR_forms_rt,
+            add_residual_jars = {
                 "intellij.idea.android.customization.jar": struct(
                     modules = [
                         "//android-customization:idea-android-customization",
@@ -191,27 +223,13 @@ DIST_COMPONENT_INPUTS = {
                         "//community-resources:customization",
                     ],
                 ),
-                "intellij.platform.starter.jar": _RESIDUAL_JAR_intellij_platform_starter,
-                "jetbrains.intellij.deps.java.atk.wrapper.linux.jar": _RESIDUAL_JAR_jetbrains_intellij_deps_java_atk_wrapper_linux,
-                "jps-model.jar": _RESIDUAL_JAR_jps_model,
-                "nio-fs.jar": _RESIDUAL_JAR_nio_fs,
-                "platform-loader.jar": _RESIDUAL_JAR_platform_loader,
-                "trove.jar": _RESIDUAL_JAR_trove,
-                "util-8.jar": _RESIDUAL_JAR_util_8,
-                "util.jar": _RESIDUAL_JAR_util,
-                "util_rt.jar": _RESIDUAL_JAR_util_rt,
             },
             plugin_classpath_prefix = "//build/dist-product-descriptors:AndroidStudio_product_descriptor.plugin-classpath-prefix",
         ),
     },
     "Idea": {
-        "platform_lib": struct(
-            module_sets = [
-                "intellij.moduleSets.compose.runtime",
-                "intellij.moduleSets.ide.common",
-                "intellij.moduleSets.platform.resources.defaults",
-                "intellij.moduleSets.popups",
-            ],
+        "platform_lib": _payload(
+            module_sets = _MODULE_SETS_1,
             packed_content_module_jars = [
                 "//community-resources/ide-customization:ide-customization_content_module_jar",
                 "//idea/customization/min:min_content_module_jar",
@@ -226,23 +244,10 @@ DIST_COMPONENT_INPUTS = {
                 "//plugins/ide-startup/importSettings:importSettings_content_module_jar",
                 "//xml/xmlbeans:xmlbeans_content_module_jar",
             ],
-            module_system_loaded = [
-                "//idea/customization/min:min_content_module_jar",
-                "//java/ide-resources/newUiOnboarding:newUiOnboarding_content_module_jar",
-                "//java/ide-resources:ide-resources_content_module_jar",
-                "//libraries/log4j-to-slf4j:log4j-to-slf4j_content_module_jar",
-                "//libraries/sqlite:sqlite_content_module_jar",
-                "//libraries/xmlbeans:xmlbeans_content_module_jar",
-                "//platform/new-ui-onboarding:new-ui-onboarding_content_module_jar",
-                "//platform/new-users-onboarding:new-users-onboarding_content_module_jar",
-                "//platform/remote-servers/impl:impl_content_module_jar",
-                "//plugins/ide-startup/importSettings:importSettings_content_module_jar",
-                "//xml/xmlbeans:xmlbeans_content_module_jar",
+            core_classpath = [
+                "//community-resources/ide-customization:ide-customization_content_module_jar",
             ],
-            residual_jars = {
-                "external-system-rt.jar": _RESIDUAL_JAR_external_system_rt,
-                "externalProcess-rt.jar": _RESIDUAL_JAR_externalProcess_rt,
-                "forms_rt.jar": _RESIDUAL_JAR_forms_rt,
+            add_residual_jars = {
                 "intellij.idea.community.customization.jar": struct(
                     modules = [
                         "//community-resources:customization",
@@ -253,27 +258,13 @@ DIST_COMPONENT_INPUTS = {
                     },
                     patched_module = "intellij.idea.community.customization",
                 ),
-                "intellij.platform.starter.jar": _RESIDUAL_JAR_intellij_platform_starter,
-                "jetbrains.intellij.deps.java.atk.wrapper.linux.jar": _RESIDUAL_JAR_jetbrains_intellij_deps_java_atk_wrapper_linux,
-                "jps-model.jar": _RESIDUAL_JAR_jps_model,
-                "nio-fs.jar": _RESIDUAL_JAR_nio_fs,
-                "platform-loader.jar": _RESIDUAL_JAR_platform_loader,
-                "trove.jar": _RESIDUAL_JAR_trove,
-                "util-8.jar": _RESIDUAL_JAR_util_8,
-                "util.jar": _RESIDUAL_JAR_util,
-                "util_rt.jar": _RESIDUAL_JAR_util_rt,
             },
             plugin_classpath_prefix = "//build/dist-product-descriptors:idea_community_product_descriptor.plugin-classpath-prefix",
         ),
     },
     "PyCharmCore": {
-        "platform_lib": struct(
-            module_sets = [
-                "intellij.moduleSets.compose.runtime",
-                "intellij.moduleSets.ide.common",
-                "intellij.moduleSets.platform.resources.defaults",
-                "intellij.moduleSets.popups",
-            ],
+        "platform_lib": _payload(
+            module_sets = _MODULE_SETS_1,
             packed_content_module_jars = [
                 "//libraries/sqlite:sqlite_content_module_jar",
                 "//platform/new-ui-onboarding:new-ui-onboarding_content_module_jar",
@@ -281,17 +272,10 @@ DIST_COMPONENT_INPUTS = {
                 "//plugins/ide-startup/importSettings:importSettings_content_module_jar",
                 "//python/ide-common/ide-customization:pycharm-community-ide-customization_content_module_jar",
             ],
-            module_system_loaded = [
-                "//libraries/sqlite:sqlite_content_module_jar",
-                "//platform/new-ui-onboarding:new-ui-onboarding_content_module_jar",
-                "//platform/remote-servers/impl:impl_content_module_jar",
-                "//plugins/ide-startup/importSettings:importSettings_content_module_jar",
+            core_classpath = [
+                "//python/ide-common/ide-customization:pycharm-community-ide-customization_content_module_jar",
             ],
-            residual_jars = {
-                "external-system-rt.jar": _RESIDUAL_JAR_external_system_rt,
-                "externalProcess-rt.jar": _RESIDUAL_JAR_externalProcess_rt,
-                "forms_rt.jar": _RESIDUAL_JAR_forms_rt,
-                "intellij.platform.starter.jar": _RESIDUAL_JAR_intellij_platform_starter,
+            add_residual_jars = {
                 "intellij.pycharm.community.jar": struct(
                     modules = [
                         "//python:pycharm-community",
@@ -302,14 +286,6 @@ DIST_COMPONENT_INPUTS = {
                     },
                     patched_module = "intellij.pycharm.community",
                 ),
-                "jetbrains.intellij.deps.java.atk.wrapper.linux.jar": _RESIDUAL_JAR_jetbrains_intellij_deps_java_atk_wrapper_linux,
-                "jps-model.jar": _RESIDUAL_JAR_jps_model,
-                "nio-fs.jar": _RESIDUAL_JAR_nio_fs,
-                "platform-loader.jar": _RESIDUAL_JAR_platform_loader,
-                "trove.jar": _RESIDUAL_JAR_trove,
-                "util-8.jar": _RESIDUAL_JAR_util_8,
-                "util.jar": _RESIDUAL_JAR_util,
-                "util_rt.jar": _RESIDUAL_JAR_util_rt,
             },
             plugin_classpath_prefix = "//build/dist-product-descriptors:PyCharmCore_product_descriptor.plugin-classpath-prefix",
         ),

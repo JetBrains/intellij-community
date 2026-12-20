@@ -207,6 +207,61 @@ internal class DevDistSelectionTest {
   }
 
   @Test
+  fun `resolves index from bazel-bin and out bazel-bin including external community`() {
+    writeIndex("out/bazel-bin/$DEV_DIST_INDEX_PATH", mapOf("idea" to product()), entry("idea", "//build:idea_dist", "idea"))
+    Files.createDirectories(projectHome.resolve("community"))
+    writeIndex(
+      "out/bazel-bin/external/community+/$DEV_DIST_INDEX_PATH",
+      mapOf("Idea" to product()),
+      entry("idea_community", "//build:idea_community_dist", "Idea"),
+    )
+    val fromOut = readDevDistIndex(projectHome)
+    assertEquals(emptyList<Path>(), fromOut.missingFiles)
+    assertEquals(listOf("//build:idea_dist", "@community//build:idea_community_dist"), fromOut.distributions.map { it.label })
+
+    writeIndex("bazel-bin/$DEV_DIST_INDEX_PATH", mapOf("pycharm" to product()), entry("pycharm", "//build:pycharm_dist", "pycharm"))
+    writeIndex(
+      "bazel-bin/external/community+/$DEV_DIST_INDEX_PATH",
+      mapOf("PyCharmCommunity" to product()),
+      entry("pycharm_community", "//build:pycharm_community_dist", "PyCharmCommunity"),
+    )
+    val fromBazelBin = readDevDistIndex(projectHome)
+    assertEquals(emptyList<Path>(), fromBazelBin.missingFiles)
+    assertEquals(listOf("//build:pycharm_dist", "@community//build:pycharm_community_dist"), fromBazelBin.distributions.map { it.label })
+  }
+
+  @Test
+  fun `readDevDistIndexFiles reports missing files and matches community external path`() {
+    val ownFile = projectHome.resolve("out/own/dist-distributions.json")
+    writeIndex("out/own/dist-distributions.json", mapOf("idea" to product()), entry("idea", "//build:idea_dist", "idea"))
+    val communityFile = projectHome.resolve("out/external/community+/build/dist-distributions.json")
+    writeIndex(
+      "out/external/community+/build/dist-distributions.json",
+      mapOf("Idea" to product()),
+      entry("idea_community", "//build:idea_community_dist", "Idea"),
+    )
+
+    val both = readDevDistIndexFiles(projectHome, ownFile = ownFile, communityFile = communityFile, monorepo = true)
+    assertEquals(emptyList<Path>(), both.missingFiles)
+    assertEquals(listOf("//build:idea_dist", "@community//build:idea_community_dist"), both.distributions.map { it.label })
+
+    val missingCommunity = readDevDistIndexFiles(projectHome, ownFile = ownFile, communityFile = null, monorepo = true)
+    assertEquals(listOf(projectHome.resolve("community/$DEV_DIST_INDEX_PATH")), missingCommunity.missingFiles)
+    assertEquals(listOf("//build:idea_dist"), missingCommunity.distributions.map { it.label })
+
+    val missingOwn = readDevDistIndexFiles(projectHome, ownFile = null, communityFile = communityFile, monorepo = true)
+    assertEquals(listOf(projectHome.resolve(DEV_DIST_INDEX_PATH)), missingOwn.missingFiles)
+    assertEquals(listOf("@community//build:idea_community_dist"), missingOwn.distributions.map { it.label })
+
+    val missingStandalone = readDevDistIndexFiles(projectHome, ownFile = null, communityFile = null, monorepo = false)
+    assertEquals(listOf(projectHome.resolve(DEV_DIST_INDEX_PATH)), missingStandalone.missingFiles)
+    assertEquals(emptyList<DevDistCandidate>(), missingStandalone.distributions)
+
+    assertEquals(true, isCommunityExternalPath(communityFile))
+    assertEquals(false, isCommunityExternalPath(projectHome.resolve("community+extra/build/dist-distributions.json")))
+  }
+
+  @Test
   fun `build event file names the built files`() {
     val home = projectHome.resolve("out/bin/build")
     val eventFile = projectHome.resolve("events.json")

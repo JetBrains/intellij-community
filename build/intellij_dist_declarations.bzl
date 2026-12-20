@@ -12,7 +12,7 @@ tables name the community products and the community tables in `community`, see 
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "dist_platform_jar")
 load("//platform/build-scripts/bazel-rules:dist_archive_tree.bzl", "dist_archive_tree")
 load("//platform/build-scripts/bazel-rules:dist_content.bzl", "dist_platform_content", "dist_platform_payload", "dist_plugin_content", "dist_runtime_content")
-load("//platform/build-scripts/bazel-rules:dist_product_files.bzl", "MAC_APP_FILES", "build_txt_destination", "dist_product_files", "home_file_output", "home_prefix", "mac_app_icon_roles", "product_info_destination", "vm_options_file_name")
+load("//platform/build-scripts/bazel-rules:dist_product_files.bzl", "MAC_APP_FILES", "build_txt_destination", "dist_launch_model", "dist_product_files", "dist_third_party_libraries_table", "home_file_output", "home_prefix", "mac_app_icon_roles", "product_info_destination", "vm_options_file_name")
 load("//platform/build-scripts/bazel-rules:dist_runtime_module_repository.bzl", "dist_runtime_layout_parts", "dist_runtime_module_repository")
 load("//platform/build-scripts/bazel-rules:intellij_dist.bzl", "intellij_components_dist", "intellij_packed_jars_component")
 load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "ide_build_marker")
@@ -399,17 +399,6 @@ def _vm_options_file_name(launch, os):
     """
     return vm_options_file_name(os, launch.launcher.base_file_name, launch.launcher.language_server)
 
-def _launch_model(tables, product):
-    """The label of the launch model of `product`: `<build package>/dist-launch:<case-safe name>.launch.json`.
-
-    `tables.case_safe_names` maps a product to its case-safe name when the name differs from the product key.
-    """
-    community = _community_product(tables, product)
-    case_safe_names = community.case_safe_names if community != None else tables.case_safe_names
-    build_package = community.build_package if community != None else tables.build_package
-    name = case_safe_names.get(product, product)
-    return "%s/dist-launch:%s.launch.json" % (build_package, name)
-
 def _launch_destinations(plan, os):
     """The destinations of the launch files, as `struct(vm_options, product_info, build_txt, frontend_vm_options)`.
 
@@ -795,12 +784,30 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             for icon_name, labels in mac_bundle.icons.items()
         } if mac_bundle else {}
 
+        launch_model_target = name + "_launch_model"
+        dist_launch_model(
+            name = launch_model_target,
+            out = name + ".launch.json",
+            content = json.encode_indent(plan.launch.model, indent = "  ") + "\n",
+            tags = ["manual"],
+        )
+
+        third_party_libraries_target = None
+        if installer:
+            third_party_libraries_target = name + "_third_party_libraries"
+            dist_third_party_libraries_table(
+                name = third_party_libraries_target,
+                out = name + ".third-party-libraries.json",
+                content = json.encode_indent(plan.third_party_library_keys, indent = "  ") + "\n",
+                tags = ["manual"],
+            )
+
         # The attributes of the product files target whose outputs are below `files`.
         def product_files_attrs(files):
             host_app_info = getattr(application_info, "host", None)
             return dict(
                 tags = ["manual"],
-                model = _launch_model(tables, product),
+                model = ":" + launch_model_target,
                 application_info = from_half(application_info.source),
                 host_application_info = from_half(host_app_info) if host_app_info else None,
                 replacements = [from_half(r) for r in getattr(application_info, "replacements", [])],
@@ -814,7 +821,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
                 frontend_vmoptions = files + "/frontend.vmoptions" if frontend_vmoptions else None,
                 platform_payload = None if _modular_loader(tables, product) else ":" + name + "_platform_payload",
                 runtime_module_repository = installer,
-                third_party_libraries = "%s/dist-launch:%s.third-party-libraries.json" % (half_build_package, half_case_safe_names.get(product, product)) if installer else None,
+                third_party_libraries = ":" + third_party_libraries_target if third_party_libraries_target else None,
                 third_party_libraries_catalog = "%s/dist-launch:third-party-libraries.catalog.json" % half_build_package if installer else None,
                 # The plan states a shared base list plus the own declarations of the product, so the list is sorted here.
                 library_declarations = sorted([from_half(d) for d in plan.third_party_libraries]) if installer else [],
@@ -1346,10 +1353,71 @@ def _launch_assembles_test(name, rows, tags):
         targets = rows,
     )
 
+def _dist_distributions_index_impl(ctx):
+    out = ctx.actions.declare_file(ctx.attr.out)
+    ctx.actions.write(output = out, content = ctx.attr.content)
+    return [DefaultInfo(files = depset([out]), runfiles = ctx.runfiles(files = [out]))]
+
+_dist_distributions_index = rule(
+    implementation = _dist_distributions_index_impl,
+    doc = "Writes the dev distribution index (`dist-distributions.json`) from generated Starlark tables.",
+    attrs = {
+        "out": attr.string(mandatory = True),
+        "content": attr.string(mandatory = True),
+    },
+)
+
+def _dist_distributions_index_json(tables, groups, catalogues):
+    """Synthesizes `dist-distributions.json` from `DEV_RUN_CONFIGURATIONS`, `DIST_PLUGIN_COMPONENTS`, and `DIST_PLANS`."""
+    distributions = []
+    shared_by_product = {}
+    for name in sorted(groups.keys()):
+        group = groups[name]
+        additional = list(group.additional_modules)
+        rmr = group.runtime_module_repository
+        product = group.product
+        key = (len(additional), 1 if rmr else 0, name)
+        if product not in shared_by_product or key < shared_by_product[product][0]:
+            shared_by_product[product] = (key, name)
+        distributions.append({
+            "name": name,
+            "label": "//%s:%s_dist" % (native.package_name(), name),
+            "product": product,
+            "additionalModules": additional,
+            "runtimeModuleRepository": rmr,
+        })
+
+    products = {}
+    for product in sorted(shared_by_product.keys()):
+        catalogue = catalogues[product]
+        bundled_modules = []
+        platform_bundled = {}
+        for entry in catalogue.bundled:
+            if entry.labels == None or len(entry.labels) == len(HOST_PLATFORMS):
+                bundled_modules.append(entry.main_module)
+            else:
+                platform_bundled[entry.main_module] = sorted(entry.labels.keys())
+        products[product] = {
+            "bundledModules": sorted(bundled_modules),
+            "platformBundledModules": {m: platform_bundled[m] for m in sorted(platform_bundled.keys())},
+            "modularLoader": _modular_loader(tables, product),
+            "shared": shared_by_product[product][1],
+        }
+
+    return json.encode_indent(
+        {
+            "generatedBy": "//%s:dist_distributions_index" % native.package_name(),
+            "products": products,
+            "distributions": distributions,
+        },
+        indent = "    ",
+    ) + "\n"
+
 def _run_configurations(tables, rows):
     """The launchers of `DEV_RUN_CONFIGURATIONS`. The factory result documents it as `run_configurations`."""
+    groups = _distribution_groups(rows)
     catalogues = {}
-    for distribution, group in _distribution_groups(rows).items():
+    for distribution, group in groups.items():
         product = group.product
         additional_modules = group.additional_modules
         runtime_module_repository = group.runtime_module_repository
@@ -1382,6 +1450,12 @@ def _run_configurations(tables, rows):
                 compile_clion_backend_before_run = getattr(row, "compile_clion_backend_before_run", False),
                 visibility = None,
             )
+    _dist_distributions_index(
+        name = "dist_distributions_index",
+        out = "dist-distributions.json",
+        content = _dist_distributions_index_json(tables, groups, catalogues),
+        visibility = ["//visibility:public"],
+    )
 
 def _run_configuration(
         tables,

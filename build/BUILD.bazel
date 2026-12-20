@@ -71,12 +71,6 @@ exports_files(
     visibility = ["//visibility:public"],
 )
 
-# The distribution index, for the tests of the IDE Starter build server.
-exports_files(
-    ["dist-distributions.json"],
-    visibility = ["//tools/intellij.tools.ide.starter.build.server:__pkg__"],
-)
-
 # The IDEA Community branding images, read from the checkout while a distribution is laid out (`imagesDirectoryPath`
 # of `IdeaCommunityProperties`). Android Studio inherits them, so the ultimate `//build` package reads the group too.
 filegroup(

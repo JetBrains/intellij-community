@@ -194,7 +194,6 @@ internal class DistUpstreamHalf(
   @JvmField val resourceStatements: DistResourceStatements,
   @JvmField val productClasses: Map<String, String>,
   @JvmField val ownPackagePlans: DistOwnPackagePlans,
-  @JvmField val indexProducts: Map<String, DistIndexProduct>,
   @JvmField val moduleSets: List<ModuleSetData>,
 )
 
@@ -289,7 +288,6 @@ internal fun computeDistBazelFiles(
       targets = index.targets,
       runConfigurationRows = derivation.runConfigurations.rows,
       communityProducts = communityProducts,
-      upstreamIndexProducts = upstream?.indexProducts.orEmpty(),
       upstreamModuleSets = upstream?.moduleSets,
     )
   }
@@ -299,7 +297,6 @@ internal fun computeDistBazelFiles(
     upstream = sections.upstreamSummary(
       productClasses = plan.productClasses,
       ownPackagePlans = DistOwnPackagePlans.of(executions.homes, executions.rendering, half),
-      indexProducts = plan.indexProducts,
       moduleSets = plan.moduleSets,
     ),
   )
