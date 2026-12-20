@@ -20,7 +20,10 @@ import git4idea.config.GitVersionSpecialty
 import git4idea.i18n.GitBundle
 import git4idea.index.GitStageTracker
 import git4idea.index.ui.GitFileStatusNode
+import git4idea.index.ui.GitStageDataKeys
 import git4idea.index.ui.NodeKind
+import git4idea.repo.GitRepositoryManager
+import git4idea.repo.gitVersionOfRoot
 import git4idea.stash.GitStashOperations
 import git4idea.stash.createStashHandler
 import git4idea.stash.refreshStash
@@ -98,12 +101,25 @@ object GitStashOperation : StagingAreaOperation {
 class GitStageStashFilesAction : StagingAreaOperationAction(GitStashOperation) {
   override fun update(e: AnActionEvent) {
     val project = e.project
-    if (project != null &&
-        !GitVersionSpecialty.STASH_PUSH_PATHSPEC_SUPPORTED.existsIn(GitExecutableManager.getInstance().getVersion(project))) {
+    val nodes = e.getData(GitStageDataKeys.GIT_FILE_STATUS_NODES)
+    if (project != null && nodes != null && !isStashPushPathspecSupportedInRoots(project, nodes)) {
       e.presentation.isEnabledAndVisible = false
     }
     else {
       super.update(e)
     }
+  }
+
+  private fun isStashPushPathspecSupportedInRoots(project: Project, nodes: Iterable<GitFileStatusNode>): Boolean {
+    val repositoryManager = GitRepositoryManager.getInstance(project)
+    val projectVersion = GitExecutableManager.getInstance().getVersion(project)
+    return nodes.asSequence()
+      .filter(::matches)
+      .map { it.root }
+      .distinct()
+      .all { root ->
+        val version = repositoryManager.getRepositoryForRootQuick(root)?.gitVersionOfRoot ?: projectVersion
+        GitVersionSpecialty.STASH_PUSH_PATHSPEC_SUPPORTED.existsIn(version)
+      }
   }
 }
