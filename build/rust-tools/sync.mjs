@@ -57,7 +57,7 @@ export const clippyAdditions = {
 export const clippyCrateCopies = {
   "plugins/air/native/Cargo.toml": {
     // The sans-IO core crates. The rule `sans-io` of `plugins/air/code-rules.toml` names the same crates, and also the
-    // module `fold` of `host/air-session-rows-claude`, whose crate does IO.
+    // modules `fold` of `host/air-session-rows-claude` and `host/air-session-rows-pi`, whose crates do IO.
     additions: ["clippy-sans-io.toml"],
     crates: [
       "host/air-acp-load-replay",
