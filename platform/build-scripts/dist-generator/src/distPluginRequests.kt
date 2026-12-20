@@ -74,10 +74,10 @@ data class DistPluginRequest(
  * Enumerates the requests of one split product. This phase neither registers plans nor reads plugin payloads.
  * [extraPluginModules] are the configured extra modules of the product, see [DistHalf.extraPluginModules].
  * [additionalModules] are the modules the run configurations of the product name, see [distRunConfigurationModules].
- * [testPlugins] are the Product DSL test plugins that such a module can be. [registryModules] are the registry layouts
- * that the product plans in the registry tier. [updateModules] are the update plugins of the product, and
- * [refuseUpdate] takes the refusal of each one that only the update set names. [plansPublishedVariants] says that the
- * product publishes its update plugins from installers, see [DistPluginRequest.published].
+ * [testPlugins] are the Product DSL test plugins that such a module can be. [updateModules] are the update plugins of
+ * the product, and [refuseUpdate] takes the refusal of each one that only the update set names.
+ * [plansPublishedVariants] says that the product publishes its update plugins from installers, see
+ * [DistPluginRequest.published].
  */
 internal fun enumerateDistPluginRequests(
   product: DiscoveredProduct,
@@ -88,7 +88,6 @@ internal fun enumerateDistPluginRequests(
   testPlugins: List<TestPluginSpec>,
   additionalModules: List<String> = emptyList(),
   bundledPluginDirectoriesToSkip: Collection<String> = emptyList(),
-  registryModules: Collection<String> = emptyList(),
   updateModules: Collection<String> = emptyList(),
   refuseUpdate: (mainModule: String, reason: String) -> Unit = ::throwUpdateRefusal,
   plansPublishedVariants: Boolean = false,
@@ -106,7 +105,6 @@ internal fun enumerateDistPluginRequests(
     extraPluginModules = extraPluginModules,
     bundledPluginDirectoriesToSkip = bundledPluginDirectoriesToSkip,
     testPluginsByMainModule = resolveDistTestPlugins(configuredAdditionalModules, testPlugins, outputProvider),
-    registryModules = registryModules,
     updateModules = updateModules,
     refuseUpdate = refuseUpdate,
     plansPublishedVariants = plansPublishedVariants,
@@ -122,16 +120,11 @@ private fun throwUpdateRefusal(@Suppress("UNUSED_PARAMETER") mainModule: String,
  * module of [extraPluginModules] or [additionalModules] must have a plugin layout, and a variant must select it. A
  * module that breaks this rule stops the run, like a bundled plugin the plan cannot state.
  *
- * [registryModules] are the plugins that the product plans in the registry tier. Such a module must be neither bundled
- * nor additional. A module without an explicit layout gets an automatic layout, as a bundled module does. A variant
- * selects it where its restrictions admit it. A registry module that no variant selects gets no request and does not
- * stop the run.
- *
  * [updateModules] are the update plugins of the product, see [DistHalf.updatePluginModules]. Such a module is in the
- * `additional` tier, and it must be neither bundled nor a registry module. It takes the layouts that the product
- * publishes, so a marketplace layout is selectable, see [devModePluginCandidates]. A run configuration or the hand list
- * can name it too, and then its refusal stops the run. [refuseUpdate] takes the refusal of each module that only the
- * update set names, and the module gets no request.
+ * `additional` tier, and it must not be bundled. It takes the layouts that the product publishes, so a marketplace
+ * layout is selectable, see [devModePluginCandidates]. A run configuration or the hand list can name it too, and then
+ * its refusal stops the run. [refuseUpdate] takes the refusal of each module that only the update set names, and the
+ * module gets no request.
  *
  * With [plansPublishedVariants], an update plugin whose request takes a per-platform layout and that has a marketplace
  * layout gets a second request on each platform: the published variant, see [DistPluginRequest.published]. The
@@ -149,7 +142,6 @@ fun enumerateDistPluginRequests(
   extraPluginModules: List<String>,
   bundledPluginDirectoriesToSkip: Collection<String> = emptyList(),
   testPluginsByMainModule: Map<String, TestPluginSpec> = emptyMap(),
-  registryModules: Collection<String> = emptyList(),
   updateModules: Collection<String> = emptyList(),
   refuseUpdate: (mainModule: String, reason: String) -> Unit = ::throwUpdateRefusal,
   plansPublishedVariants: Boolean = false,
@@ -174,21 +166,13 @@ fun enumerateDistPluginRequests(
   val updateOnly = update.filterNotTo(LinkedHashSet(), additional::contains)
   val additionalOnly = additional.filterNotTo(LinkedHashSet(), bundledNames::contains)
   additionalOnly.addAll(update)
-  val registry = LinkedHashSet(registryModules)
-  for (mainModule in registry) {
-    val tier = if (mainModule in bundledNames) DistPluginTier.BUNDLED else if (mainModule in additionalOnly) DistPluginTier.ADDITIONAL else continue
-    throw IllegalArgumentException("Plugin '$mainModule' of '$product' is in the tiers [${tier.key}, ${DistPluginTier.REGISTRY.key}]")
-  }
   for (mainModule in update) {
     require(mainModule !in bundledNames) {
       "Plugin '$mainModule' of '$product' is in the tiers [${DistPluginTier.BUNDLED.key}, ${DistPluginTier.ADDITIONAL.key}]"
     }
   }
-  // A registry module joins the names, so its layouts are found and a variant is selected. It is not demanded, so a
-  // variant that its restrictions keep out is no failure.
   val allNames = LinkedHashSet(bundledNames)
   allNames.addAll(configured)
-  allNames.addAll(registry)
   val originalLayouts = getPluginLayoutsByJpsModuleNames(allNames, properties.productLayout).toList()
   val layoutNames = originalLayouts.mapTo(HashSet()) { it.mainModule }
   val withoutLayout = additionalOnly.filter { it !in layoutNames && it !in update }
@@ -211,7 +195,6 @@ fun enumerateDistPluginRequests(
   // only the update set names comes last.
   val nameOrder = LinkedHashSet(bundledNames)
   nameOrder.addAll(additional)
-  nameOrder.addAll(registry)
   nameOrder.addAll(update)
   val rank = nameOrder.withIndex().associate { (index, mainModule) -> mainModule to index }
   val result = ArrayList<DistPluginRequest>()
@@ -259,7 +242,7 @@ fun enumerateDistPluginRequests(
 
     val tiers = LinkedHashMap<String, DistPluginTier>()
     for (layout in selected) {
-      val tier = distPluginTier(layout.mainModule, bundledNames, additionalOnly, registry, product)
+      val tier = distPluginTier(layout.mainModule, bundledNames, additionalOnly, product)
       check(tiers.put(layout.mainModule, tier) == null) { "Plugin '${layout.mainModule}' is selected twice for '${variant.id}'" }
     }
     val requests = selected.map { layout ->
@@ -333,13 +316,11 @@ private fun distPluginTier(
   mainModule: String,
   bundledNames: Set<String>,
   additionalOnly: Set<String>,
-  registry: Set<String>,
   product: String,
 ): DistPluginTier {
   val tiers = ArrayList<DistPluginTier>(1)
   if (mainModule in bundledNames) tiers.add(DistPluginTier.BUNDLED)
   if (mainModule in additionalOnly) tiers.add(DistPluginTier.ADDITIONAL)
-  if (mainModule in registry) tiers.add(DistPluginTier.REGISTRY)
   check(tiers.size == 1) { "Plugin '$mainModule' of '$product' is in the tiers ${tiers.map { it.key }}" }
   return tiers.single()
 }

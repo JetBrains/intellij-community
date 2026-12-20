@@ -955,7 +955,7 @@ internal class DistSectionInputs private constructor(
      *
      * Every descriptor entry states the refusals of every stated mode. The community half plans every plugin of its
      * population and every layout of its registry that no split product composes, in the registry tier, see
-     * [assignRegistryLayoutsToProducts]. A plugin without an explicit layout gets an automatic layout. A registry
+     * [enumerateRegistryDistPluginRequests]. A plugin without an explicit layout gets an automatic layout. A registry
      * layout that the layout bindings reject prints one census line and renders no section. [upstream] is the upstream
      * summary of the community half, which the ultimate half reads. A `content_module_jar` call of a community module
      * that differs from the one of [upstream] goes to the product package, see
@@ -985,22 +985,18 @@ internal class DistSectionInputs private constructor(
       val additionalModulesByProduct = derivation.runConfigurations.modulesByProduct
       val refusals = DistUpdateRefusals()
       val allPluginRequests = buildSpan("dev sections: plugin requests") { span ->
-        fun enumerate(registryLayoutsByProduct: Map<String, List<String>>): List<DistPluginRequest> {
-          return enumerateGeneratedDistPluginRequests(
-            products = products,
-            outputProvider = outputProvider,
-            bundledPluginModulesResolver = bundledPluginModulesResolver,
-            additionalModulesByProduct = additionalModulesByProduct,
-            half = half,
-            testPlugins = testPlugins,
-            registryLayoutsByProduct = registryLayoutsByProduct,
-            contextPluginModules = derivation.contextPluginModules,
-            updatePluginModules = derivation.updatePluginModules,
-            refusals = refusals,
-          )
-        }
         // Only the community half has registry plugins. A plugin that a split product bundles or names keeps that tier.
-        val composedRequests = enumerate(emptyMap())
+        val composedRequests = enumerateGeneratedDistPluginRequests(
+          products = products,
+          outputProvider = outputProvider,
+          bundledPluginModulesResolver = bundledPluginModulesResolver,
+          additionalModulesByProduct = additionalModulesByProduct,
+          half = half,
+          testPlugins = testPlugins,
+          contextPluginModules = derivation.contextPluginModules,
+          updatePluginModules = derivation.updatePluginModules,
+          refusals = refusals,
+        )
         val registryPlugins = if (half.writesCommunityPackages) {
           val testPluginModules = if (testPlugins.isEmpty()) {
             emptySet()
@@ -1020,15 +1016,22 @@ internal class DistSectionInputs private constructor(
         else {
           emptyList()
         }
-        val registryLayoutsByProduct = assignRegistryLayoutsToProducts(
-          registryPlugins = registryPlugins,
-          productOrder = half.splitProducts,
-          layoutsByProduct = products.associate { product ->
-            val layouts = (product.properties as? ProductProperties)?.productLayout?.pluginLayouts?.value.orEmpty()
-            product.name to layouts.mapTo(HashSet()) { it.mainModule }
-          },
-        )
-        (if (registryLayoutsByProduct.isEmpty()) composedRequests else enumerate(registryLayoutsByProduct))
+        val registryRequests = if (registryPlugins.isEmpty()) {
+          emptyList()
+        }
+        else {
+          val productsByName = LinkedHashMap<String, ProductProperties>(products.size)
+          for (product in products) {
+            val properties = product.properties as? ProductProperties ?: continue
+            productsByName.put(product.name, properties)
+          }
+          enumerateRegistryDistPluginRequests(
+            registryPlugins = registryPlugins,
+            productOrder = half.splitProducts,
+            productsByName = productsByName,
+          )
+        }
+        (if (registryRequests.isEmpty()) composedRequests else composedRequests + registryRequests)
           .also { span.setAttribute("count", it.size.toLong()) }
       }
       printUpdateCensus(half = half, products = products, derivation = derivation, refusals = refusals)

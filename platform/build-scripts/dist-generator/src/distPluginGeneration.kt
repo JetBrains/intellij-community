@@ -27,12 +27,14 @@ import org.jetbrains.intellij.build.dev.LayoutAssetOwner
 import org.jetbrains.intellij.build.dev.LayoutAssetPreparation
 import org.jetbrains.intellij.build.dev.LayoutAssetTransform
 import org.jetbrains.intellij.build.dev.devBuildPathIdentity
+import org.jetbrains.intellij.build.dev.devModePluginCandidates
 import org.jetbrains.intellij.build.dist.JarSourceRecipe
 import org.jetbrains.intellij.build.impl.BundledPluginModulesResolver
 import org.jetbrains.intellij.build.impl.LibraryEntriesLayoutPatcher
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.SUPPORTED_DISTRIBUTIONS
 import org.jetbrains.intellij.build.impl.getLibNameBySourceFile
+import org.jetbrains.intellij.build.impl.getPluginLayoutsByJpsModuleNames
 import org.jetbrains.intellij.build.isTestModule
 import org.jetbrains.intellij.build.mapConcurrent
 import org.jetbrains.intellij.build.productLayout.TestPluginSpec
@@ -830,15 +832,20 @@ private fun requireNoModuleExcludes(layout: PluginLayout) {
   )
 }
 
+private fun distPluginVariants(): List<PluginSymbolicVariant> {
+  return SUPPORTED_DISTRIBUTIONS.map { distribution ->
+    PluginSymbolicVariant(id = distHostPlatform(distribution), distribution = distribution)
+  }
+}
+
 /**
  * Enumerates every supported target for each split product of [half]. [additionalModulesByProduct] holds the modules the
  * dev-server run configurations of a product name, see [distRunConfigurationModules]. A module of it without a
  * request stops the run. [testPlugins] are the Product DSL test plugins that such a module can be.
- * [registryLayoutsByProduct] holds the registry plugins that each product plans in the registry tier, see
- * [assignRegistryLayoutsToProducts]. [contextPluginModules] holds the context plugins of each product, which join its
- * extra plugin modules, see [DistHalf.extraPluginModules]. [updatePluginModules] holds the update plugins of each
- * updater product, see [DistHalf.updatePluginModules]. [refusals] collects the refusal of each one that only the
- * update set names. Without [refusals], such a refusal stops the run.
+ * [contextPluginModules] holds the context plugins of each product, which join its extra plugin modules, see
+ * [DistHalf.extraPluginModules]. [updatePluginModules] holds the update plugins of each updater product, see
+ * [DistHalf.updatePluginModules]. [refusals] collects the refusal of each one that only the update set names. Without
+ * [refusals], such a refusal stops the run.
  */
 internal fun enumerateGeneratedDistPluginRequests(
   products: List<DiscoveredProduct>,
@@ -847,14 +854,11 @@ internal fun enumerateGeneratedDistPluginRequests(
   additionalModulesByProduct: Map<String, List<String>>,
   half: DistHalf,
   testPlugins: List<TestPluginSpec>,
-  registryLayoutsByProduct: Map<String, List<String>>,
   contextPluginModules: Map<String, List<String>> = emptyMap(),
   updatePluginModules: Map<String, List<String>> = emptyMap(),
   refusals: DistUpdateRefusals? = null,
 ): List<DistPluginRequest> {
-  val variants = SUPPORTED_DISTRIBUTIONS.map { distribution ->
-    PluginSymbolicVariant(id = distHostPlatform(distribution), distribution = distribution)
-  }
+  val variants = distPluginVariants()
   return products.flatMap { product ->
     enumerateDistPluginRequests(
       product = product,
@@ -864,7 +868,6 @@ internal fun enumerateGeneratedDistPluginRequests(
       extraPluginModules = half.extraPluginModules(product.name, contextPluginModules) ?: return@flatMap emptyList(),
       testPlugins = testPlugins,
       additionalModules = additionalModulesByProduct.get(product.name).orEmpty(),
-      registryModules = registryLayoutsByProduct.get(product.name).orEmpty(),
       updateModules = updatePluginModules.get(product.name).orEmpty(),
       refuseUpdate = { mainModule, reason ->
         checkNotNull(refusals) { reason }.add(product.name, mainModule, DistUpdateRefusalStage.ENUMERATION, reason)
@@ -903,30 +906,63 @@ internal fun distRegistryPlugins(
 }
 
 /**
- * The registry plugins that each product plans in the registry tier, keyed by product in [productOrder].
+ * Enumerates registry-tier requests for [registryPlugins] across [productsByName] in [productOrder].
  *
- * A plugin of [registryPlugins] goes to the first product of [productOrder] whose explicit layouts in [layoutsByProduct]
- * hold its main module. A plugin that no product holds goes to the first product of [productOrder] in
- * [layoutsByProduct], which gives it an automatic layout. A product outside [layoutsByProduct] gets no plugin. A product
- * without a plugin has no key. [productOrder] is the split product order of the half, see [DistHalf.splitDistributions].
+ * Each plugin goes to the first product of [productOrder] whose explicit layouts hold its main module. A plugin that no
+ * product holds goes to the first product of [productOrder] in [productsByName], which gives it an automatic layout. A
+ * product outside [productsByName] gets no plugin. A variant selects a layout where its restrictions admit it. A module
+ * that no variant selects gets no request and does not stop the run.
  */
-internal fun assignRegistryLayoutsToProducts(
+internal fun enumerateRegistryDistPluginRequests(
   registryPlugins: Collection<String>,
   productOrder: Collection<String>,
-  layoutsByProduct: Map<String, Set<String>>,
-): Map<String, List<String>> {
-  val fallback = productOrder.firstOrNull { it in layoutsByProduct }
-  val result = LinkedHashMap<String, MutableList<String>>()
-  for (mainModule in registryPlugins) {
-    val product = productOrder.firstOrNull { layoutsByProduct.get(it)?.contains(mainModule) == true } ?: fallback ?: continue
-    result.computeIfAbsent(product) { ArrayList() }.add(mainModule)
+  productsByName: Map<String, ProductProperties>,
+  variants: List<PluginSymbolicVariant> = distPluginVariants(),
+): List<DistPluginRequest> {
+  if (registryPlugins.isEmpty()) {
+    return emptyList()
   }
-  // The map order follows the product order, and not the order of the layouts.
-  val ordered = LinkedHashMap<String, List<String>>()
+  val layoutsByProduct = LinkedHashMap<String, Set<String>>(productsByName.size)
   for (product in productOrder) {
-    result.get(product)?.let { ordered.put(product, java.util.List.copyOf(it)) }
+    val properties = productsByName.get(product) ?: continue
+    layoutsByProduct.put(product, properties.productLayout.pluginLayouts.value.mapTo(HashSet()) { it.mainModule })
   }
-  return ordered
+  val fallback = layoutsByProduct.keys.firstOrNull() ?: return emptyList()
+  val assignedByProduct = LinkedHashMap<String, MutableList<String>>()
+  for (mainModule in registryPlugins) {
+    val owner = layoutsByProduct.entries.firstOrNull { mainModule in it.value }?.key ?: fallback
+    assignedByProduct.computeIfAbsent(owner) { ArrayList() }.add(mainModule)
+  }
+  val result = ArrayList<DistPluginRequest>()
+  for (product in layoutsByProduct.keys) {
+    val modules = assignedByProduct.get(product) ?: continue
+    val properties = productsByName.getValue(product)
+    val moduleSet = LinkedHashSet(modules)
+    val layouts = getPluginLayoutsByJpsModuleNames(moduleSet, properties.productLayout).toList()
+    for (variant in variants) {
+      val distribution = checkNotNull(variant.distribution)
+      val selected = devModePluginCandidates(
+        owned = layouts,
+        bundledMainModuleNames = moduleSet,
+        demanded = emptySet(),
+        fragmentName = "all",
+        platformPrefix = product,
+        os = distribution.os,
+        arch = distribution.arch,
+        bundledPluginDirectoriesToSkip = emptyList(),
+      )
+      for (layout in selected) {
+        result.add(DistPluginRequest(
+          product = product,
+          properties = properties,
+          tier = DistPluginTier.REGISTRY,
+          variant = variant,
+          layout = layout,
+        ))
+      }
+    }
+  }
+  return result
 }
 
 /**

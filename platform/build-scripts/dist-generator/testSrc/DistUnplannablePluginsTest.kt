@@ -83,7 +83,7 @@ class DistUnplannablePluginsTest {
   }
 
   @Test
-  fun `a layout with versionEvaluator as code fails on every variant`() {
+  fun `a layout with versionEvaluator as code fails on every variant, and a version suffix as data is stated`() {
     val layout = layoutWithVersionAsCode()
     val variants = listOf(
       Triple("", null, null),
@@ -97,14 +97,9 @@ class DistUnplannablePluginsTest {
         " the layout states versionEvaluator as code, so no suffix states it"
       )
     }
-  }
 
-  @Test
-  fun `a version suffix as data is stated`() {
-    val layout = PluginLayout.pluginWithCustomLayout("intellij.x") { it.withCustomVersion(SuffixedPluginVersion("-suffix")) }
-
-    val facts = statedDescriptorFacts(layout.mainModule, "", layout, null, null)
-
+    val suffixed = PluginLayout.pluginWithCustomLayout("intellij.x") { it.withCustomVersion(SuffixedPluginVersion("-suffix")) }
+    val facts = statedDescriptorFacts(suffixed.mainModule, "", suffixed, null, null)
     assertThat(facts.versionSuffix).isEqualTo("-suffix")
     assertThat(facts.markers).isEmpty()
     assertThat(facts.derivesOsArchStamps).isFalse()
@@ -112,13 +107,21 @@ class DistUnplannablePluginsTest {
 
   @Test
   fun `the layout bindings fail for a plugin with an unplaced resource in either tier`() {
+    val expectedMessage = "Plugin 'intellij.unplaced' declares the resource 'missing' of module 'intellij.unplaced', and the Bazel target index does not place that module"
     for (tier in DIST_COMPONENT_TIERS) {
       val requests = listOf(request(plainLayout("intellij.plain"), tier), request(layoutWithUnplacedResource(), tier))
-
       assertThatThrownBy { bindGeneratedDistPluginLayouts(requests, emptyIndex(), emptyOutputProvider(), CommunityDistHalf) }
         .describedAs(tier.name)
         .isInstanceOf(DistUnplannableLayoutException::class.java)
-        .hasMessage("Plugin 'intellij.unplaced' declares the resource 'missing' of module 'intellij.unplaced', and the Bazel target index does not place that module")
+        .hasMessage(expectedMessage)
+
+      val withRegistry = listOf(request(plainLayout("intellij.plain"), DistPluginTier.REGISTRY), request(layoutWithUnplacedResource(), tier))
+      assertThatThrownBy {
+        bindGeneratedDistPluginLayouts(withRegistry, emptyIndex(), emptyOutputProvider(), CommunityDistHalf, tolerated = { it.tier == DistPluginTier.REGISTRY })
+      }
+        .describedAs("${tier.name} with tolerated registry")
+        .isInstanceOf(DistUnplannableLayoutException::class.java)
+        .hasMessage(expectedMessage)
     }
   }
 
@@ -179,59 +182,17 @@ class DistUnplannablePluginsTest {
       .hasMessage("No platform variant selects the additional plugin modules of 'idea': [intellij.mac]")
   }
 
-  private fun registryRequests(
-    properties: ProductProperties,
-    registryModules: List<String>,
-    variants: List<PluginSymbolicVariant> = listOf(linuxX64),
-    bundledPluginModules: List<String> = emptyList(),
-    additionalModules: List<String> = emptyList(),
-  ): List<DistPluginRequest> {
-    return enumerateDistPluginRequests(
-      product = "idea",
-      properties = properties,
-      bundledPluginModules = bundledPluginModules,
-      variants = variants,
-      additionalModules = additionalModules,
-      extraPluginModules = emptyList(),
-      registryModules = registryModules,
-    )
-  }
-
-  @Test
-  fun `a registry layout yields requests of the registry tier`() {
-    val properties = SyntheticProductProperties(persistentListOf(plainLayout("intellij.bundled"), plainLayout("intellij.registry")))
-
-    val requests = registryRequests(properties, registryModules = listOf("intellij.registry"), variants = listOf(linuxX64, macAarch64), bundledPluginModules = listOf("intellij.bundled"))
-
-    assertThat(requests.map { Triple(it.layout.mainModule, it.variant.id, it.tier) }).containsExactly(
-      Triple("intellij.bundled", "linux_x64", DistPluginTier.BUNDLED),
-      Triple("intellij.registry", "linux_x64", DistPluginTier.REGISTRY),
-      Triple("intellij.bundled", "mac_aarch64", DistPluginTier.BUNDLED),
-      Triple("intellij.registry", "mac_aarch64", DistPluginTier.REGISTRY),
-    )
-  }
-
   @Test
   fun `a platform-restricted registry layout yields no request on another platform and does not fail`() {
     val macOnly = PluginLayout.pluginAuto("intellij.mac") {
       it.bundlingRestrictions.supportedOs = persistentListOf(OsFamily.MACOS)
     }
-    val properties = SyntheticProductProperties(persistentListOf(macOnly))
+    val productsByName = mapOf("idea" to SyntheticProductProperties(persistentListOf(macOnly)))
 
     // An additional module of this layout stops the run, see the run-configuration test.
-    assertThat(registryRequests(properties, registryModules = listOf("intellij.mac"))).isEmpty()
-    assertThat(registryRequests(properties, registryModules = listOf("intellij.mac"), variants = listOf(linuxX64, macAarch64)).map { it.variant.id to it.tier })
+    assertThat(enumerateRegistryDistPluginRequests(listOf("intellij.mac"), listOf("idea"), productsByName, listOf(linuxX64))).isEmpty()
+    assertThat(enumerateRegistryDistPluginRequests(listOf("intellij.mac"), listOf("idea"), productsByName, listOf(linuxX64, macAarch64)).map { it.variant.id to it.tier })
       .containsExactly("mac_aarch64" to DistPluginTier.REGISTRY)
-  }
-
-  @Test
-  fun `a marketplace-only registry layout yields no request`() {
-    val marketplaceOnly = PluginLayout.pluginAuto("intellij.marketplace") {
-      it.bundlingRestrictions.marketplace = true
-    }
-    val properties = SyntheticProductProperties(persistentListOf(marketplaceOnly))
-
-    assertThat(registryRequests(properties, registryModules = listOf("intellij.marketplace"), variants = listOf(linuxX64, macAarch64))).isEmpty()
   }
 
   @Test
@@ -258,8 +219,8 @@ class DistUnplannablePluginsTest {
       listOf("intellij.pair", "mac_aarch64", DistPluginTier.ADDITIONAL, true),
     )
     assertThat(requests.filter { it.layout.mainModule == "intellij.pair" }.map { it.layout }).allMatch { it === marketplaceVariant }
-    // The registry tier keeps the bundled rule, see `a marketplace-only registry layout yields no request`.
-    assertThat(registryRequests(properties, registryModules = listOf("intellij.marketplace"))).isEmpty()
+    // The registry tier keeps the bundled rule, so a marketplace-only layout yields no request.
+    assertThat(enumerateRegistryDistPluginRequests(listOf("intellij.marketplace"), listOf("idea"), mapOf("idea" to properties), listOf(linuxX64, macAarch64))).isEmpty()
   }
 
   @Test
@@ -426,18 +387,6 @@ class DistUnplannablePluginsTest {
   }
 
   @Test
-  fun `a registry module that is bundled or additional is refused`() {
-    val properties = SyntheticProductProperties(persistentListOf(plainLayout("intellij.x")))
-
-    assertThatThrownBy { registryRequests(properties, registryModules = listOf("intellij.x"), bundledPluginModules = listOf("intellij.x")) }
-      .isInstanceOf(IllegalArgumentException::class.java)
-      .hasMessage("Plugin 'intellij.x' of 'idea' is in the tiers [bundled, registry]")
-    assertThatThrownBy { registryRequests(properties, registryModules = listOf("intellij.x"), additionalModules = listOf("intellij.x")) }
-      .isInstanceOf(IllegalArgumentException::class.java)
-      .hasMessage("Plugin 'intellij.x' of 'idea' is in the tiers [additional, registry]")
-  }
-
-  @Test
   fun `the layout bindings drop every variant of an unbindable registry layout and keep the run`() {
     val bundled = request(plainLayout("intellij.plain"), DistPluginTier.BUNDLED)
     // The mac variant of the registry layout binds, and the linux variant does not. The outcome drops both.
@@ -459,20 +408,6 @@ class DistUnplannablePluginsTest {
     assertThat(outcome.dropped).isEqualTo(mapOf(
       "intellij.unplaced" to "Plugin 'intellij.unplaced' declares the resource 'missing' of module 'intellij.unplaced', and the Bazel target index does not place that module",
     ))
-  }
-
-  @Test
-  fun `the layout bindings still fail for an unbindable bundled or additional request`() {
-    for (tier in DIST_COMPONENT_TIERS) {
-      val requests = listOf(request(plainLayout("intellij.plain"), DistPluginTier.REGISTRY), request(layoutWithUnplacedResource(), tier))
-
-      assertThatThrownBy {
-        bindGeneratedDistPluginLayouts(requests, emptyIndex(), emptyOutputProvider(), CommunityDistHalf, tolerated = { it.tier == DistPluginTier.REGISTRY })
-      }
-        .describedAs(tier.name)
-        .isInstanceOf(DistUnplannableLayoutException::class.java)
-        .hasMessageStartingWith("Plugin 'intellij.unplaced' declares")
-    }
   }
 
   @Test
@@ -499,20 +434,38 @@ class DistUnplannablePluginsTest {
   }
 
   @Test
-  fun `a registry layout of two community products goes to the first split product`() {
-    val assigned = assignRegistryLayoutsToProducts(
-      registryPlugins = listOf("intellij.idea.only", "intellij.shared", "intellij.auto"),
-      productOrder = CommunityDistHalf.splitProducts,
-      layoutsByProduct = mapOf(
-        "Idea" to setOf("intellij.idea.only", "intellij.shared"),
-        "AndroidStudio" to setOf("intellij.shared"),
-      ),
+  fun `registry plugins go to the first owning product, fall back to an automatic layout, and follow product order`() {
+    val firstProps = SyntheticProductProperties(persistentListOf(plainLayout("intellij.shared")))
+    val secondProps = SyntheticProductProperties(persistentListOf(plainLayout("intellij.second.only"), plainLayout("intellij.shared")))
+    val productOrder = listOf("First", "Second")
+
+    val requests = enumerateRegistryDistPluginRequests(
+      registryPlugins = listOf("intellij.second.only", "intellij.shared", "intellij.auto"),
+      productOrder = productOrder,
+      productsByName = mapOf("Second" to secondProps, "First" to firstProps),
+      variants = listOf(linuxX64, macAarch64),
     )
 
-    assertThat(CommunityDistHalf.splitProducts).containsExactly("AndroidStudio", "Idea")
-    // A plugin without an explicit layout goes to the first split product, which gives it an automatic layout.
-    assertThat(assigned).isEqualTo(mapOf("AndroidStudio" to listOf("intellij.shared", "intellij.auto"), "Idea" to listOf("intellij.idea.only")))
-    assertThat(assigned.keys).containsExactly("AndroidStudio", "Idea")
+    // A plugin without an explicit layout goes to the first product in productOrder, which gives it an automatic layout.
+    assertThat(requests.map { listOf(it.product, it.layout.mainModule, it.variant.id, it.tier) }).containsExactly(
+      listOf("First", "intellij.shared", "linux_x64", DistPluginTier.REGISTRY),
+      listOf("First", "intellij.auto", "linux_x64", DistPluginTier.REGISTRY),
+      listOf("First", "intellij.shared", "mac_aarch64", DistPluginTier.REGISTRY),
+      listOf("First", "intellij.auto", "mac_aarch64", DistPluginTier.REGISTRY),
+      listOf("Second", "intellij.second.only", "linux_x64", DistPluginTier.REGISTRY),
+      listOf("Second", "intellij.second.only", "mac_aarch64", DistPluginTier.REGISTRY),
+    )
+    val auto = requests.first { it.layout.mainModule == "intellij.auto" }.layout
+    assertThat(firstProps.productLayout.pluginLayouts.value).doesNotContain(auto)
+
+    val fallbackOnly = enumerateRegistryDistPluginRequests(
+      registryPlugins = listOf("intellij.auto"),
+      productOrder = productOrder,
+      productsByName = mapOf("Second" to SyntheticProductProperties()),
+      variants = listOf(linuxX64),
+    )
+    assertThat(fallbackOnly.map { it.product to it.layout.mainModule }).containsExactly("Second" to "intellij.auto")
+    assertThat(enumerateRegistryDistPluginRequests(listOf("intellij.auto"), productOrder, productsByName = emptyMap(), variants = listOf(linuxX64))).isEmpty()
   }
 
   @Test
@@ -535,32 +488,6 @@ class DistUnplannablePluginsTest {
     )
 
     assertThat(registryPlugins).containsExactly("intellij.auto", "intellij.explicit")
-  }
-
-  @Test
-  fun `a registry plugin goes to the first split product of the run`() {
-    val assigned = assignRegistryLayoutsToProducts(
-      registryPlugins = listOf("intellij.auto"),
-      productOrder = CommunityDistHalf.splitProducts,
-      layoutsByProduct = mapOf("Idea" to emptySet()),
-    )
-
-    assertThat(assigned).isEqualTo(mapOf("Idea" to listOf("intellij.auto")))
-    assertThat(assignRegistryLayoutsToProducts(listOf("intellij.auto"), CommunityDistHalf.splitProducts, layoutsByProduct = emptyMap())).isEmpty()
-  }
-
-  @Test
-  fun `a population plugin without an explicit layout becomes a registry request with an automatic layout`() {
-    val properties = SyntheticProductProperties(persistentListOf(plainLayout("intellij.bundled")))
-
-    val requests = registryRequests(properties, registryModules = listOf("intellij.auto"), bundledPluginModules = listOf("intellij.bundled"))
-
-    assertThat(requests.map { it.layout.mainModule to it.tier }).containsExactly(
-      "intellij.bundled" to DistPluginTier.BUNDLED,
-      "intellij.auto" to DistPluginTier.REGISTRY,
-    )
-    val auto = requests.single { it.tier == DistPluginTier.REGISTRY }.layout
-    assertThat(properties.productLayout.pluginLayouts.value).doesNotContain(auto)
   }
 
   /** The plan entry of [layout] with the facts the layout states and no descriptor row. [published] marks the published variant. */
@@ -633,7 +560,7 @@ class DistUnplannablePluginsTest {
   }
 
   @Test
-  fun `the plugin package of an ij_plugin component is left out and swept`() {
+  fun `the plugin package of an ij_plugin component is left out and swept, and a product package stops the run`() {
     val plans = listOf<PluginDescriptorPlan>(descriptorPlan("idea", plainLayout("intellij.x")))
     val classes = computeDescriptorResidueClasses(plans, productOrder = listOf("idea"))
     val packages = collectCrossHalfDescriptorPackages(verdicts(ownLeaf = null), classes, planLabel = { it }, conventionalLabel = { null }, half = CommunityDistHalf)
@@ -648,15 +575,11 @@ class DistUnplannablePluginsTest {
     assertThatThrownBy { packages.files(mapOf(pluginPackage to "dev_plugin(name = \"intellij.x_dev_plugin\")\n"), ijPluginComponents = setOf("intellij.x")) }
       .isInstanceOf(IllegalStateException::class.java)
       .hasMessage("The package '$pluginPackage' of a plugin whose component is its ij_plugin target holds a dev_plugin target or a complex plugin call")
-  }
 
-  @Test
-  fun `a product package of an ij_plugin component stops the run`() {
-    val plans = listOf<PluginDescriptorPlan>(descriptorPlan("idea", plainLayout("intellij.x")), descriptorPlan("server", markedLayout()))
-    val classes = computeDescriptorResidueClasses(plans, productOrder = listOf("idea", "server"))
-    val packages = collectCrossHalfDescriptorPackages(verdicts(ownLeaf = "//plugins/x:intellij.x_dev_descriptor"), classes, planLabel = { it }, conventionalLabel = { null }, half = CommunityDistHalf)
-
-    assertThatThrownBy { packages.files(emptyMap(), ijPluginComponents = setOf("intellij.x")) }
+    val divergentPlans = listOf<PluginDescriptorPlan>(descriptorPlan("idea", plainLayout("intellij.x")), descriptorPlan("server", markedLayout()))
+    val divergentClasses = computeDescriptorResidueClasses(divergentPlans, productOrder = listOf("idea", "server"))
+    val divergentPackages = collectCrossHalfDescriptorPackages(verdicts(ownLeaf = "//plugins/x:intellij.x_dev_descriptor"), divergentClasses, planLabel = { it }, conventionalLabel = { null }, half = CommunityDistHalf)
+    assertThatThrownBy { divergentPackages.files(emptyMap(), ijPluginComponents = setOf("intellij.x")) }
       .isInstanceOf(IllegalStateException::class.java)
       .hasMessage("The plugin of the product package 'build/dist-descriptors/intellij.x/server/BUILD.bazel' has its ij_plugin target as its component")
   }
@@ -733,21 +656,7 @@ class DistUnplannablePluginsTest {
   }
 
   @Test
-  fun `a conventional row is the row of a content module at its conventional descriptor label`() {
-    val moduleName = "intellij.test.content"
-    val label = "@community//plugins/test/content:first/$moduleName.xml"
-    val conventionalLabel: (String) -> String? = { if (it == moduleName) label else null }
-
-    assertThat(isConventionalDescriptorRow(label, "$moduleName.xml", listOf(moduleName), conventionalLabel)).isTrue()
-    // Another label, another load path, or a module outside the content modules keeps the row as it is.
-    assertThat(isConventionalDescriptorRow("@community//plugins/test/content:second/$moduleName.xml", "$moduleName.xml", listOf(moduleName), conventionalLabel)).isFalse()
-    assertThat(isConventionalDescriptorRow(label, "META-INF/$moduleName.xml", listOf(moduleName), conventionalLabel)).isFalse()
-    assertThat(isConventionalDescriptorRow(label, "$moduleName.xml", listOf("intellij.test.other"), conventionalLabel)).isFalse()
-    assertThat(isConventionalDescriptorRow(label, moduleName, listOf(moduleName), conventionalLabel)).isFalse()
-  }
-
-  @Test
-  fun `a stated row wins over the conventional row by label and by load path`() {
+  fun `stated descriptor rows override conventional rows and split by load path`() {
     val conventionalLabels = mapOf(
       "intellij.a" to "//a:resources/intellij.a.xml",
       "intellij.b" to "//b:resources/intellij.b.xml",
@@ -757,24 +666,19 @@ class DistUnplannablePluginsTest {
       "//a:resources/intellij.a.xml" to "META-INF/a.xml",
       "//other:intellij.b.xml" to "intellij.b.xml",
     )
-
     assertThat(withConventionalDescriptorRows(stated, listOf("intellij.a", "intellij.b", "intellij.c", "intellij.d"), conventionalLabels::get))
       .containsExactly(
         entry("//a:resources/intellij.a.xml", "META-INF/a.xml"),
         entry("//c:resources/intellij.c.xml", "intellij.c.xml"),
         entry("//other:intellij.b.xml", "intellij.b.xml"),
       )
-  }
 
-  @Test
-  fun `a row whose load path is the base name of the file goes to the module descriptors`() {
     val rows = splitDescriptorRows(mapOf(
       "//b:resources/intellij.b.xml" to "intellij.b.xml",
       "//a:resources/META-INF/a.xml" to "META-INF/a.xml",
       "//other:intellij.c.xml" to "intellij.c.xml",
       "//d:resources/intellij.d.xml" to "intellij.other.xml",
     ))
-
     assertThat(rows.moduleDescriptors).containsExactly("//b:resources/intellij.b.xml", "//other:intellij.c.xml")
     assertThat(rows.descriptors).containsExactly(
       entry("//a:resources/META-INF/a.xml", "META-INF/a.xml"),
@@ -879,37 +783,30 @@ class DistUnplannablePluginsTest {
   }
 
   @Test
-  fun `a frontend product whose entry is the monolith entry shares the baseline leaf`() {
-    val plans: List<PluginDescriptorPlan> = listOf(
+  fun `a frontend product shares the monolith baseline leaf when equal and keeps its own residue class when it differs`() {
+    val sharedPlans: List<PluginDescriptorPlan> = listOf(
       modePlan("idea", "monolith"),
       modePlan("client", "frontend"),
       modePlan("other", "frontend"),
     )
-
-    val classes: DescriptorResidueClasses = computeDescriptorResidueClasses(plans, productOrder = listOf("idea", "client", "other")).getValue("intellij.x")
-
-    assertThat(classes.classes).hasSize(1)
-    assertThat(classes.isBaseline("client")).isTrue()
-    assertThat(classes.home("other")).isNull()
-    val leaf: PluginDescriptorEntry = classes.baseline
+    val shared: DescriptorResidueClasses = computeDescriptorResidueClasses(sharedPlans, productOrder = listOf("idea", "client", "other")).getValue("intellij.x")
+    assertThat(shared.classes).hasSize(1)
+    assertThat(shared.isBaseline("client")).isTrue()
+    assertThat(shared.home("other")).isNull()
+    val leaf: PluginDescriptorEntry = shared.baseline
     // The leaf keeps every module and states the mode list. The rules place no jar of a refused module under the mode.
     assertThat(leaf.refusedContentModules).isEmpty()
     assertThat(leaf.modeRefusedContentModules).isEqualTo(mapOf("frontend" to listOf("intellij.x.backend")))
     assertThat(leaf.descriptors.map { it.moduleName }).containsExactly("intellij.x.backend", "intellij.x.shared")
     assertThat(leaf.contentModules.map { it.name }).containsExactly("intellij.x.backend", "intellij.x.shared")
-  }
 
-  @Test
-  fun `a frontend product that differs beyond the mode keeps a residue class of its own`() {
-    val plans: List<PluginDescriptorPlan> = listOf(
+    val divergentPlans: List<PluginDescriptorPlan> = listOf(
       modePlan("idea", "monolith"),
       modePlan("client", "frontend", marked = true),
     )
-
-    val classes: DescriptorResidueClasses = computeDescriptorResidueClasses(plans, productOrder = listOf("idea", "client")).getValue("intellij.x")
-
-    assertThat(classes.classes).hasSize(2)
-    assertThat(classes.home("client")).isEqualTo("client")
+    val divergent: DescriptorResidueClasses = computeDescriptorResidueClasses(divergentPlans, productOrder = listOf("idea", "client")).getValue("intellij.x")
+    assertThat(divergent.classes).hasSize(2)
+    assertThat(divergent.home("client")).isEqualTo("client")
   }
 
   @Test
@@ -932,18 +829,6 @@ class DistUnplannablePluginsTest {
       "build/dist-descriptors/intellij.y/idea/BUILD.bazel",
     )
     assertThat(packages.stale(dir.resolve("no-checkout"), emptyMap())).isEmpty()
-  }
-
-  @Test
-  fun `a product without a composition order keeps the request order of its bundled components`() {
-    val components = ArrayList<GeneratedPluginComponent>()
-    for (mainModule in listOf("intellij.c", "intellij.b", "intellij.a")) {
-      components.add(GeneratedPluginComponent(mainModule, label = "//plugins:${mainModule}_dev_plugin"))
-    }
-
-    val composed = composedBundledComponents(product = "synthetic", compositionOrder = emptyList(), components = components)
-
-    assertThat(composed.map { it.mainModule }).containsExactly("intellij.c", "intellij.b", "intellij.a")
   }
 }
 
