@@ -1,6 +1,6 @@
 ---
 name: commits
-description: "Read before each commit, amend or reword: the subject SafePush accepts and the body."
+description: "Before commit, amend, or reword: SafePush subject and body rules."
 ---
 
 # Commits

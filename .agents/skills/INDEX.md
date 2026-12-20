@@ -10,10 +10,10 @@ One row per skill in this directory. `SKILL.md` holds the full instructions.
 | [actions](actions/SKILL.md) | Implement or change IntelliJ `AnAction` actions and registrations. |
 | [bazel-test-migration](bazel-test-migration/SKILL.md) | Migrate IntelliJ JPS module tests to Bazel; debug Bazel-only failures. |
 | [code-style](code-style/SKILL.md) | Apply IntelliJ code style for Kotlin, Java and Rust when writing or reviewing. |
-| [commits](commits/SKILL.md) | Read before each commit, amend or reword: the subject SafePush accepts and the body. |
+| [commits](commits/SKILL.md) | Before commit, amend, or reword: SafePush subject and body rules. |
 | [compare-python-typecheckers](compare-python-typecheckers/SKILL.md) | Compare Python type inference with ty, pyrefly, and basedpyright. |
 | [compose-ui](compose-ui/SKILL.md) | Write or audit Compose Desktop UI state, effects, and boundaries. |
-| [conda-env-tests](conda-env-tests/SKILL.md) | Bump the Miniconda version of the Python conda env tests. |
+| [conda-env-tests](conda-env-tests/SKILL.md) | Bump the Miniconda version of the Python conda env tests. Explicit invocation only. |
 | [content-module](content-module/SKILL.md) | Create, convert or extract an IntelliJ plugin content module. |
 | [debugging](debugging/SKILL.md) | Debug IntelliJ IDE failures. |
 | [driver-ui-tests](driver-ui-tests/SKILL.md) | Write UI tests with Starter or UI Driver; run one off-screen to check a change. |
@@ -26,15 +26,15 @@ One row per skill in this directory. `SKILL.md` holds the full instructions.
 | [jna](jna/SKILL.md) | Implement or debug JNA bindings and ABI layouts in Kotlin or Java. |
 | [kotlin-ui-dsl](kotlin-ui-dsl/SKILL.md) | Write IntelliJ dialogs and settings with Kotlin UI DSL v2 panels. |
 | [kotlin-ui-swing-component-architecture](kotlin-ui-swing-component-architecture/SKILL.md) | Design IntelliJ Swing UI components, state flow, and EDT work. |
-| [markdown-library-update](markdown-library-update/SKILL.md) | Update markdown-jvm and regenerate Bazel/Fleet metadata. |
+| [markdown-library-update](markdown-library-update/SKILL.md) | Update markdown-jvm and regenerate Bazel/Fleet metadata. Explicit invocation only. |
 | [migrate-settings-to-compose-swing](migrate-settings-to-compose-swing/SKILL.md) | Move a Swing settings page to Compose Swing, with previews and tests. Explicit invocation only. |
 | [modcommand-migration](modcommand-migration/SKILL.md) | Convert LocalQuickFix or IntentionAction to the ModCommand API. |
 | [module-dependencies](module-dependencies/SKILL.md) | Add or modify IntelliJ module dependencies in `.iml` files. |
 | [module-set-pluginization](module-set-pluginization/SKILL.md) | Convert Product DSL module sets into bundled wrapper plugins. Explicit invocation only. |
-| [notebook-for-experiment](notebook-for-experiment/SKILL.md) | Create reproducible Jupyter notebooks for performance experiments. |
+| [notebook-for-experiment](notebook-for-experiment/SKILL.md) | Create reproducible Jupyter notebooks for performance experiments. Explicit invocation only. |
 | [platform-coroutines-structured-concurrency](platform-coroutines-structured-concurrency/SKILL.md) | Coroutine scopes, cancellation, failures, promises, EDT, modality, Disposer. |
 | [plugin-model-analyzer](plugin-model-analyzer/SKILL.md) | Query IntelliJ Product DSL modules, products, and plugin graphs. |
-| [poly-symbols](poly-symbols/SKILL.md) | Implement PolySymbols completion, references, rename, and PolyContext feature gating. |
+| [poly-symbols](poly-symbols/SKILL.md) | PolySymbols completion, references, rename, and PolyContext gating. |
 | [pseudo-kmp](pseudo-kmp/SKILL.md) | Create or modify IntelliJ pseudo-KMP expect/actual modules. |
 | [py-code-insight-counters](py-code-insight-counters/SKILL.md) | Count Python code insight work in tests with PyCodeInsightCounters. |
 | [registry](registry/SKILL.md) | Use the IntelliJ Registry API for registry keys and feature flags. |

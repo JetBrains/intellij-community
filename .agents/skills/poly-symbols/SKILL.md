@@ -1,6 +1,6 @@
 ---
 name: poly-symbols
-description: Implement PolySymbols completion, references, rename, and PolyContext feature gating.
+description: PolySymbols completion, references, rename, and PolyContext gating.
 ---
 
 # PolySymbols

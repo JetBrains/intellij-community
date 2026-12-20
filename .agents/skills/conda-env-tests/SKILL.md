@@ -1,6 +1,6 @@
 ---
 name: conda-env-tests
-description: Bump the Miniconda version of the Python conda env tests.
+description: Bump the Miniconda version of the Python conda env tests. Explicit invocation only.
 disable-model-invocation: true
 ---
 
