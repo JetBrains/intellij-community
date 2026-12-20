@@ -64,6 +64,7 @@ export const clippyCrateCopies = {
       "host/air-builtin-skills",
       "host/air-mcp",
       "host/air-session-rows",
+      "host/air-session-rows-claude",
       "host/air-skills",
       "host/air-transport-mask",
       "ide/air-app-flight",
