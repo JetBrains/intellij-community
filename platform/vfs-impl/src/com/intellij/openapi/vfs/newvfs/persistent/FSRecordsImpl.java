@@ -79,7 +79,6 @@ import java.util.function.Function;
 import java.util.function.IntPredicate;
 import java.util.function.ObjIntConsumer;
 import java.util.function.Supplier;
-import java.util.zip.ZipException;
 
 import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
 import static com.intellij.openapi.vfs.newvfs.persistent.InvertedNameIndex.NULL_NAME_ID;
@@ -87,6 +86,7 @@ import static com.intellij.openapi.vfs.newvfs.persistent.PersistentFSRecordAcces
 import static com.intellij.util.SystemProperties.getBooleanProperty;
 import static com.intellij.util.SystemProperties.getLongProperty;
 import static com.intellij.util.io.DataEnumerator.NULL_ID;
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.NANOSECONDS;
 
 /**
@@ -116,6 +116,9 @@ public final class FSRecordsImpl implements Closeable {
   //          of OS crash, and it is still quite a good chance either VFS or other IDE-critical on-disk structures get corrupted.
   //          So, maybe drop background VFS flush entirely?
   private static final boolean BACKGROUND_VFS_FLUSH = getBooleanProperty("vfs.flushing.use-background-flush", true);
+
+  /** The flusher starts with a delay: VFS opens on the startup path, and the first flush is not urgent */
+  private static final long BACKGROUND_VFS_FLUSH_START_DELAY_MS = 15_000;
 
 
   /** Supported values: 'none', 'slru', 'mru' */
@@ -401,8 +404,35 @@ public final class FSRecordsImpl implements Closeable {
     }
 
     if (BACKGROUND_VFS_FLUSH) {
-      ScheduledExecutorService scheduler = AppExecutorUtil.getAppScheduledExecutorService();
-      flushingTask = PersistentFSConnection.startFlusher(scheduler, connection);
+      //The initialization of AppScheduledExecutorService is costly, and it is on the startup path if done here.
+      // delayedExecutor() uses the JDK common pool instead, which needs no IDE infrastructure:
+      CompletableFuture<Closeable> flusherStart = CompletableFuture.supplyAsync(
+        () -> {
+          //Under the same lock as close(), which closes the connection: so the flusher never starts on a closed connection
+          synchronized (this) {
+            if (connection.isClosed()) {
+              return null;
+            }
+            ScheduledExecutorService scheduler = AppExecutorUtil.getAppScheduledExecutorService();
+            return PersistentFSConnection.startFlusher(scheduler, connection);
+          }
+        },
+        CompletableFuture.delayedExecutor(BACKGROUND_VFS_FLUSH_START_DELAY_MS, MILLISECONDS)
+      );
+      flusherStart.whenComplete((flusher, error) -> {
+        if (error != null && !(error instanceof CancellationException)) {
+          LOG.warn("Can't start VFS flushing task", error);
+        }
+      });
+      flushingTask = () -> {
+        //cancel() is true also if the start waits for the lock now: it then finds the connection closed, and does nothing
+        if (!flusherStart.cancel(false)) {//already started (or failed to start: then join() throws)
+          Closeable flusher = flusherStart.join();
+          if (flusher != null) {
+            flusher.close();
+          }
+        }
+      };
     }
     else {
       flushingTask = null;
