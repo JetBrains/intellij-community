@@ -47,8 +47,11 @@ const LZMA_PRESET: u32 = 4;
 const CLZMAMT_BLOCK_SIZE: usize = 4 * 1024 * 1024;
 /// Input compressed buffer size per block in NSISBI `Stubs/lzma-x86-unicode` (`0x466a66`).
 const CLZMAMT_MAX_COMPRESSED_BLOCK: usize = 0x46_6a66;
-/// Maximum number of 4 MiB blocks kept in flight for a large file to bound RAM on 8-vCPU / 15.7 GiB agents.
-const CLZMAMT_MAX_INFLIGHT_BLOCKS: usize = 8;
+/// Minimum file size routed to per-file parallel block compression (`32 MiB`).
+/// Smaller multi-block files run concurrently across files in the global rayon pool.
+const CLZMAMT_LARGE_FILE_THRESHOLD: u64 = (CLZMAMT_BLOCK_SIZE as u64) * 8;
+/// Upper cap on 4 MiB blocks kept in flight for one large file; actual count is bounded by `rayon::current_num_threads()`.
+const CLZMAMT_MAX_INFLIGHT_BLOCKS: usize = 64;
 
 /// Fixed 24-byte marker written into placeholder files (`PLACEHOLDER_MAGIC` + little-endian `u64` index).
 pub(crate) const PLACEHOLDER_MAGIC: &[u8; 16] = b"JB_NSIS_PLACEHLD";
@@ -769,7 +772,7 @@ fn compress_chunks_to_scratch(
             }
             continue;
         }
-        if format == InstallerFormat::Nsisbi && chunk_raw_size(chunk) > CLZMAMT_BLOCK_SIZE as u64 {
+        if format == InstallerFormat::Nsisbi && chunk_raw_size(chunk) > CLZMAMT_LARGE_FILE_THRESHOLD {
             large_clzmamt_indices.push(index);
         } else {
             work_items.push(ChunkWork::Compress(index));
@@ -781,7 +784,7 @@ fn compress_chunks_to_scratch(
     let mut scratch_offset = 0u64;
     let mut compressed_count = 0usize;
 
-    // Phase A (NSISBI only): compress multi-block (> 4 MiB) files across all cores with a bounded sliding window.
+    // Phase A (NSISBI only): compress very large (> 32 MiB) files across cores with a bounded sliding window.
     if !large_clzmamt_indices.is_empty() {
         large_clzmamt_indices.sort_by(|&first, &second| {
             chunk_raw_size(chunks[second])
