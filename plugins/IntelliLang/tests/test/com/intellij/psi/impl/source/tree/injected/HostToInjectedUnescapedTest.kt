@@ -79,6 +79,17 @@ class HostToInjectedUnescapedTest {
       10 to 3,
       12 to 4,
     )
+    // Leading spaces put the host at a non-zero file offset. The host offset is a file offset.
+    assertHostToInjected("  PRFXabc",
+      6 to 0,
+      7 to 1,
+      9 to 3,
+    )
+    assertHostToInjected("  ${ESCAPE_AWARE_MARKER}\\n\\n",
+      6 to 0,
+      8 to 1,
+      10 to 2,
+    )
   }
 
   private fun setUpFixedPrefixLanguage() {
@@ -135,6 +146,7 @@ private class FixedPrefixFile(viewProvider: FileViewProvider) : PsiFileBase(view
 }
 
 private object FixedPrefixFileElementType : IFileElementType("FixedPrefixFile", FixedPrefixLanguage)
+private val FIXED_PREFIX_PADDING = IElementType("FIXED_PREFIX_PADDING", FixedPrefixLanguage)
 private val FIXED_PREFIX_TOKEN = IElementType("FIXED_PREFIX_TOKEN", FixedPrefixLanguage)
 private val FIXED_PREFIX_CONTENT = IElementType("FIXED_PREFIX_CONTENT", FixedPrefixLanguage)
 
@@ -142,18 +154,34 @@ private class FixedPrefixLexer : LexerBase() {
   private var buffer: CharSequence = ""
   private var end = 0
   private var position = 0
+  private var tokenEnd = 0
 
   override fun start(buffer: CharSequence, startOffset: Int, endOffset: Int, initialState: Int) {
     this.buffer = buffer
     this.end = endOffset
     this.position = startOffset
+    locateTokenEnd()
+  }
+
+  // The leading spaces are one padding token, and the rest of the text is one token.
+  private fun locateTokenEnd() {
+    var spacesEnd = position
+    while (spacesEnd < end && buffer[spacesEnd] == ' ') spacesEnd++
+    tokenEnd = if (spacesEnd > position) spacesEnd else end
   }
 
   override fun getState() = 0
-  override fun getTokenType() = if (position < end) FIXED_PREFIX_TOKEN else null
+  override fun getTokenType(): IElementType? = when {
+    position >= end -> null
+    buffer[position] == ' ' -> FIXED_PREFIX_PADDING
+    else -> FIXED_PREFIX_TOKEN
+  }
   override fun getTokenStart() = position
-  override fun getTokenEnd() = end
-  override fun advance() { position = end }
+  override fun getTokenEnd() = tokenEnd
+  override fun advance() {
+    position = tokenEnd
+    locateTokenEnd()
+  }
   override fun getBufferSequence() = buffer
   override fun getBufferEnd() = end
 }
@@ -161,6 +189,7 @@ private class FixedPrefixLexer : LexerBase() {
 private class FixedPrefixParser : PsiParser {
   override fun parse(root: IElementType, builder: PsiBuilder): ASTNode {
     val fileMarker = builder.mark()
+    if (builder.tokenType == FIXED_PREFIX_PADDING) builder.advanceLexer()
     if (!builder.eof()) {
       val contentMarker = builder.mark()
       builder.advanceLexer()
