@@ -16,8 +16,12 @@ import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.impl.BlockSupportImpl
 import com.intellij.psi.impl.ChangedPsiRangeUtil
 import com.intellij.psi.impl.DebugUtil
+import com.intellij.psi.impl.NodeReparse
+import com.intellij.psi.impl.RangeReparseVerifier
 import com.intellij.psi.impl.source.PsiFileImpl
 import com.intellij.psi.impl.source.tree.LeafElement
+import com.intellij.psi.impl.source.tree.TreeUtil
+import com.intellij.psi.tree.IReparseableChildrenElementType
 import com.intellij.util.LocalTimeCounter
 import org.jetbrains.annotations.TestOnly
 import org.jetbrains.jetCheck.Generator
@@ -32,10 +36,14 @@ import org.jetbrains.jetCheck.PropertyChecker
  * Before the commit of a change, the support asks the platform which reparse it takes, see [reparseKind].
  * After the commit, it compares the tree with a new parse of the text, checks the file structure,
  * and checks that the tree change event of the commit gives the old text, see [TreeChangeEventChecker].
+ * Then it checks the safe points of each container of the new parse against the parser, see [RangeReparseVerifier.checkSafePoints].
  * [dumpStep] gives the events of a step as text for a gold file.
  * [bruteForce] makes each one-char insertion and deletion of a char set in a few samples, and collects the wrong trees.
  * [randomReplacements] makes random scenarios of replacements of many chars and commits, and shrinks the first failing one.
  * [checkReplacements] replays one such scenario in a regression test.
+ *
+ * In unit tests, the platform also compares each accepted range reparse of [IReparseableChildrenElementType] with a full parse,
+ * and logs an error on a difference.
  *
  * Call the checks on the EDT.
  */
@@ -55,6 +63,8 @@ class ChildrenReparseTestSupport(
    * A language can give another char for a node type.
    */
   private val nodeKind: (ASTNode) -> Char = { if (it is LeafElement) LEAF else NODE },
+  /** The kind of a range reparse of [IReparseableChildrenElementType], [RANGE] by default. A language can give another char for a node type. */
+  private val rangeKind: (ASTNode) -> Char = { RANGE },
 ) {
   /**
    * The tree after a change differs from a new parse of the text, or the tree change event of the commit does not give the old text.
@@ -62,17 +72,35 @@ class ChildrenReparseTestSupport(
    */
   class WrongTreeException(val kind: Char, message: String) : AssertionError(message)
 
-  /** The result of [bruteForce] and [randomReplacements]. [kinds] has the reparse kind of each step, and [wrongTrees] lists the steps with a wrong tree. */
-  class BruteForce(val kinds: String, val wrongTrees: List<String>) {
+  /** A container of a new parse fails the safe-point check, see [RangeReparseVerifier.checkSafePoints]. */
+  class SafePointException(message: String) : AssertionError(message)
+
+  /**
+   * The result of [bruteForce] and [randomReplacements]. [kinds] has the reparse kind of each step.
+   * [wrongRangeTrees] lists the steps whose tree differs from a new parse after a range reparse.
+   * [wrongOtherTrees] lists the steps whose tree differs from a new parse after another reparse.
+   * [safePointProblems] lists the steps whose new parse fails the safe-point check.
+   */
+  class BruteForce(val kinds: String, val wrongRangeTrees: List<String>, val wrongOtherTrees: List<String>, val safePointProblems: List<String>) {
     val total: Int get() = kinds.length
+
+    /** All steps with a wrong tree. */
+    val wrongTrees: List<String> get() = wrongRangeTrees + wrongOtherTrees
 
     /** The number of steps whose reparse kind is [kind]. */
     fun count(kind: Char): Int = kinds.count { it == kind }
 
-    /** Fails with the first wrong trees. */
+    /** The number of steps with a range reparse: each kind except [LEAF], [NODE] and [OTHER]. */
+    val ranges: Int get() = kinds.count { !isOtherKind(it) }
+
+    /** Fails with the first problems of each list. */
     fun assertNoProblem() {
-      if (wrongTrees.isEmpty()) return
-      throw AssertionError("${wrongTrees.size} wrong trees of $total steps:\n" + wrongTrees.take(10).joinToString("\n\n"))
+      if (wrongRangeTrees.isEmpty() && wrongOtherTrees.isEmpty() && safePointProblems.isEmpty()) return
+      throw AssertionError(
+        "${wrongRangeTrees.size} wrong trees after a range reparse, ${wrongOtherTrees.size} after another reparse, " +
+        "${safePointProblems.size} safe-point problems of $total steps:\n" +
+        (wrongRangeTrees.take(10) + wrongOtherTrees.take(5) + safePointProblems.take(5)).joinToString("\n\n")
+      )
     }
   }
 
@@ -111,10 +139,12 @@ class ChildrenReparseTestSupport(
 
   /**
    * Applies [change] to the document of [file] and commits it.
-   * After the commit, it compares the tree with a new parse, checks the file structure, and checks the tree change event of the commit.
+   * After the commit, it compares the tree with a new parse, checks the file structure, checks the tree change event of the commit,
+   * and checks the safe points of the new parse.
    *
    * @return the kind of the reparse that the platform took, see [reparseKind]
    * @throws WrongTreeException when the tree differs from a new parse, or the event does not give the old text
+   * @throws SafePointException when a container of the new parse fails the safe-point check
    */
   fun checkStep(file: PsiFile, name: String = "the change", change: (Document) -> Unit): Char {
     val document = PsiDocumentManager.getInstance(project).getDocument(file)!!
@@ -141,7 +171,8 @@ class ChildrenReparseTestSupport(
       Disposer.dispose(disposable)
     }
     ReadAction.run<Throwable> {
-      val freshTree = treeText(freshParse(file))
+      val fresh = freshParse(file)
+      val freshTree = treeText(fresh)
       val committedTree = treeText(file)
       if (freshTree != committedTree) {
         throw WrongTreeException(kind, "the tree after $name, reparse: $kind\n--- a new parse\n$freshTree--- after the commit\n$committedTree")
@@ -150,6 +181,12 @@ class ChildrenReparseTestSupport(
       val eventProblems = eventChecker.check()
       if (eventProblems != null) {
         throw WrongTreeException(kind, "the tree change event after $name, reparse: $kind\n$eventProblems")
+      }
+      try {
+        checkSafePoints(fresh)
+      }
+      catch (e: SafePointException) {
+        throw SafePointException("the safe points after $name: ${e.message}")
       }
     }
     return kind
@@ -174,23 +211,41 @@ class ChildrenReparseTestSupport(
 
   /**
    * Returns the kind of the reparse that the platform takes for the uncommitted [newText] of [file], as [checkStep] returns it:
-   * [nodeKind] of the replaced node, or [OTHER] for a full reparse.
+   * [rangeKind] of the node of a range reparse, [nodeKind] of the replaced node, or [OTHER] for a full reparse.
    */
   fun reparseKind(file: PsiFile, newText: CharSequence): Char {
     val fileImpl = file as PsiFileImpl
     val changedRange = ChangedPsiRangeUtil.getChangedPsiRange(file, fileImpl.treeElement!!, newText) ?: return OTHER
-    val reparsed = BlockSupportImpl.reparseIncrementally(fileImpl, file.node, changedRange, newText) ?: return OTHER
-    return nodeKind(reparsed.oldNode)
+    return when (val reparsed = BlockSupportImpl.reparseIncrementally(fileImpl, file.node, changedRange, newText)) {
+      is NodeReparse.RangeReplaced -> rangeKind(reparsed.oldNode)
+      null -> OTHER
+      else -> nodeKind(reparsed.oldNode)
+    }
+  }
+
+  /** The texts of the children of [node] that its type calls safe points, as the platform asks them: no whitespace, no comment, no empty child. */
+  fun oldSafePoints(node: ASTNode): List<String> {
+    val type = node.elementType as IReparseableChildrenElementType
+    return node.getChildren(null)
+      .filter { it.textLength > 0 && !TreeUtil.isWhitespaceOrComment(it) && type.isSafePoint(node, it) }
+      .map { it.text }
+  }
+
+  /** Checks the safe points of each container of [file] against the parser, see [RangeReparseVerifier.checkSafePoints]. */
+  fun checkSafePoints(file: PsiFile) {
+    ParsingTestUtil.findSafePointProblem(file)?.let { throw SafePointException(it) }
   }
 
   /**
    * Makes each one-char insertion and deletion of [chars] at each offset of [samples], each in a new file, with a commit after each.
    * A sample is a text and a file name, or a text with [defaultFileName].
-   * A wrong tree does not stop the loop. The result lists them and the reparse kind of each step.
+   * A wrong tree or a safe-point problem does not stop the loop. The result lists them and the reparse kind of each step.
    */
   fun bruteForce(samples: List<Pair<String, String>>, chars: String): BruteForce {
     val kinds = StringBuilder()
-    val wrongTrees = mutableListOf<String>()
+    val wrongRangeTrees = mutableListOf<String>()
+    val wrongOtherTrees = mutableListOf<String>()
+    val safePointProblems = mutableListOf<String>()
     fun step(sample: String, fileName: String, name: String, change: (Document) -> Unit) {
       val file = configure(sample, fileName)
       try {
@@ -198,7 +253,11 @@ class ChildrenReparseTestSupport(
       }
       catch (e: WrongTreeException) {
         kinds.append(e.kind)
-        wrongTrees.add(e.message!!)
+        (if (isOtherKind(e.kind)) wrongOtherTrees else wrongRangeTrees).add(e.message!!)
+      }
+      catch (e: SafePointException) {
+        kinds.append(OTHER)
+        safePointProblems.add(e.message!!)
       }
     }
     for ((sample, fileName) in samples) {
@@ -211,7 +270,7 @@ class ChildrenReparseTestSupport(
         }
       }
     }
-    return BruteForce(kinds.toString(), wrongTrees)
+    return BruteForce(kinds.toString(), wrongRangeTrees, wrongOtherTrees, safePointProblems)
   }
 
   /** [bruteForce] of [samples] with [defaultFileName]. */
@@ -228,7 +287,7 @@ class ChildrenReparseTestSupport(
    *
    * The default [seed] is [FIXED_SEED], so a test in the safe push makes the same scenarios on each run.
    * An exploratory test gives a random seed and more [iterations].
-   * On the first wrong tree, jetCheck shrinks the scenario and fails with its log.
+   * On the first wrong tree or safe-point problem, jetCheck shrinks the scenario and fails with its log.
    * The log has the sample and each commit as a list of [Replacement]s, so a regression test can give them to [checkReplacements].
    *
    * @return the reparse kind of each commit, with no problem
@@ -256,7 +315,7 @@ class ChildrenReparseTestSupport(
         commit.performCommand(env)
       }
     }
-    return BruteForce(kinds.toString(), emptyList())
+    return BruteForce(kinds.toString(), emptyList(), emptyList(), emptyList())
   }
 
   /** [randomReplacements] of [samples] with [defaultFileName]. */
@@ -307,6 +366,9 @@ class ChildrenReparseTestSupport(
   }
 
   companion object {
+    /** A range reparse of [IReparseableChildrenElementType]. */
+    const val RANGE: Char = 'R'
+
     /** A leaf reparse of `IReparseableLeafElementType`, for example of a new char in a string. */
     const val LEAF: Char = 'L'
 
@@ -321,6 +383,8 @@ class ChildrenReparseTestSupport(
 
     /** The seed of [randomReplacements] in the tests of the safe push. */
     const val FIXED_SEED: Long = 262649L
+
+    private fun isOtherKind(kind: Char): Boolean = kind == LEAF || kind == NODE || kind == OTHER
 
     /** A new light file of the language and the extension of [file] with the text of [file]. */
     fun freshFile(project: Project, file: PsiFile): PsiFile {

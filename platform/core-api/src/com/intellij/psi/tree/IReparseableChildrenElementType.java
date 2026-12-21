@@ -37,7 +37,12 @@ import org.jetbrains.annotations.Nullable;
  * Otherwise, a change after the safe point can change that item, and the range reparse keeps the old item.
  * A wrong yes gives a wrong tree. A wrong no only makes the parse run further.
  * The lexer must give the same tokens from a safe point in its initial state as the full lexer gives there.
+ * <p>
+ * The IDE guards the tree against a wrong implementation.
+ * An exception from {@link #isSafePoint} or {@link #reparseChildren} is logged as an error of the plugin, and the node reparse runs instead.
  * In unit tests, the IDE compares each accepted range reparse with a full parse and logs an error on a difference.
+ * It also checks that the parser declares a safe point at each child where {@link #isSafePoint} says yes.
+ * The test framework class {@code ChildrenReparseTestSupport} gives a language the typing checks and the brute force of these guards.
  * <p>
  * The incremental reparse has three layers.
  * {@link IReparseableLeafElementType} replaces one leaf.
