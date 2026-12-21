@@ -270,6 +270,8 @@ open class KotlinFirIntroduceParameterHandler(private val helper: KotlinIntroduc
                     "cannot.introduce.parameter.of.0.type",
                     KaRenderer.withShortNames.renderToString(expressionType),
                 )
+            } else if (usesLocalDeclarationOfNestedFunction(physicalExpression, targetParent)) {
+                KotlinBundle.message("cannot.refactor.no.container")
             } else null
 
             if (message != null) {
@@ -277,11 +279,6 @@ open class KotlinFirIntroduceParameterHandler(private val helper: KotlinIntroduc
             }
             require(expressionType != null)
             suggestedNames = nameSuggester.invoke(useSiteSession, expressionType)
-
-            if (usesLocalDeclarationOfNestedFunction(physicalExpression, targetParent)) {
-                message = KotlinBundle.message("cannot.refactor.no.container")
-                return@analyzeInModalWindow null
-            }
 
             val parametersUsages = findInternalUsagesOfParametersAndReceiver(targetParent)
 
