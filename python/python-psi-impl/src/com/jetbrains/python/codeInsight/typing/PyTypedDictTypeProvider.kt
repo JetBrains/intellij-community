@@ -50,11 +50,19 @@ import com.jetbrains.python.psi.types.PyTypedDictType.Companion.TYPED_DICT_CLOSE
 import com.jetbrains.python.psi.types.PyTypedDictType.Companion.TYPED_DICT_EXTRA_ITEMS_PARAMETER
 import com.jetbrains.python.psi.types.PyTypedDictType.Companion.TYPED_DICT_TOTAL_PARAMETER
 import com.jetbrains.python.psi.types.PyUnionType
+import com.jetbrains.python.psi.types.TaintTrackingCache
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.jetbrains.annotations.ApiStatus
 import java.util.stream.Collectors
 
 typealias TDFields = LinkedHashMap<String, PyTypedDictType.FieldTypeAndTotality>
+
+private val TYPED_DICT_RESOLVED_TYPE_CACHE_KEY =
+  TaintTrackingCache.CacheKey.scoped<PyTypedDictType?>("typedDictResolvedType", TaintTrackingCache.ElementRetention.WEAK)
+private val TYPED_DICT_CLASS_FORMS_CACHE_KEY =
+  TaintTrackingCache.CacheKey.scoped<Pair<PyTypedDictType, PyTypedDictType>?>("typedDictClassForms", TaintTrackingCache.ElementRetention.WEAK)
+private val TYPED_DICT_ANCESTORS_CACHE_KEY =
+  TaintTrackingCache.CacheKey.scoped<List<PyClassLikeType?>>("typedDictAncestors", TaintTrackingCache.ElementRetention.WEAK)
 
 @ApiStatus.Internal
 class PyTypedDictTypeProvider : PyTypeProviderBase() {
@@ -128,7 +136,7 @@ class PyTypedDictTypeProvider : PyTypeProviderBase() {
     }
 
     fun getTypedDictTypeForResolvedElement(resolved: PsiElement, context: TypeEvalContext): PyTypedDictType? {
-      return context.query(resolved) {
+      return context.cacheReturn(TYPED_DICT_RESOLVED_TYPE_CACHE_KEY, resolved, null) {
         if (resolved is PyClass) getTypedDictTypeForClass(resolved, false, context) else null
       }
     }
@@ -288,10 +296,9 @@ private fun getTypedDictTypeForClass(
 ): PyTypedDictType? {
   if (!cls.isTypingTypedDictInheritor(context)) return null
 
-  val forms = Ref.deref(PyUtil.getParameterizedCachedValue(cls, context) { evalContext ->
-    val definition = createTypedDictTypeForClass(cls, evalContext)
-    Ref.create(definition?.let { it to it.toInstance() })
-  }) ?: return null
+  val forms = context.cacheReturn(TYPED_DICT_CLASS_FORMS_CACHE_KEY, cls, null) {
+    createTypedDictTypeForClass(cls, context)?.let { it to it.toInstance() }
+  } ?: return null
   return if (isDefinition) forms.first else forms.second
 }
 
@@ -338,11 +345,11 @@ private fun createTypedDictTypeForClass(cls: PyClass, context: TypeEvalContext):
  * see the same slice, and the arguments dropped along with the expressions are put back by [specializeTypedDictAncestors].
  */
 private fun typedDictAncestors(cls: PyClass, context: TypeEvalContext): List<PyClassLikeType?> =
-  PyUtil.getParameterizedCachedValue(cls, context) { evalContext ->
-    val ancestors = cls.getAncestorTypes(evalContext)
+  context.cacheReturn(TYPED_DICT_ANCESTORS_CACHE_KEY, cls, emptyList()) {
+    val ancestors = cls.getAncestorTypes(context)
     val boundary = ancestors.indexOfFirst { nameIsTypedDict(it?.classQName) }
     val inheritedAsTypedDict = if (boundary >= 0) ancestors.take(boundary) else ancestors
-    specializeTypedDictAncestors(cls, inheritedAsTypedDict, evalContext)
+    specializeTypedDictAncestors(cls, inheritedAsTypedDict, context)
   }
 
 /**

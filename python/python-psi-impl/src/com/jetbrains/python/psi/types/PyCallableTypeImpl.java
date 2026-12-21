@@ -98,7 +98,7 @@ public class PyCallableTypeImpl implements PyCallableType {
     final var substitutions = PyTypeChecker.unifyGenericCall(mappedParameters, context);
     final var substitutionsWithUnresolvedReturnGenerics =
       PyTypeChecker.getSubstitutionsWithUnresolvedReturnGenerics(this, myReturnType, substitutions, context);
-    PyType typeAfterSubstitution = PyTypeChecker.substitute(myReturnType, substitutionsWithUnresolvedReturnGenerics, context);
+    PyType typeAfterSubstitution = PyTypeChecker.substituteCallResult(myReturnType, substitutionsWithUnresolvedReturnGenerics, context);
     return PyNarrowedType.Companion.bindIfNeeded(typeAfterSubstitution, callSite);
   }
 

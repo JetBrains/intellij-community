@@ -8,11 +8,14 @@ import com.jetbrains.python.psi.PyCaseClause
 import com.jetbrains.python.psi.PyElementVisitor
 import com.jetbrains.python.psi.PyMatchStatement
 import com.jetbrains.python.psi.PyPattern
-import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.types.PyNeverType
 import com.jetbrains.python.psi.types.PyType
+import com.jetbrains.python.psi.types.TaintTrackingCache
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.jetbrains.annotations.ApiStatus
+
+private val SUBJECT_TYPE_AFTER_CACHE_KEY =
+  TaintTrackingCache.CacheKey.scoped<PyType?>("subjectTypeAfter", TaintTrackingCache.ElementRetention.WEAK)
 
 @ApiStatus.Internal
 class PyCaseClauseImpl(astNode: ASTNode?) : PyElementImpl(astNode), PyCaseClause, PyCaptureContext {
@@ -56,6 +59,6 @@ class PyCaseClauseImpl(astNode: ASTNode?) : PyElementImpl(astNode), PyCaseClause
       return beforeType
     }
 
-    return context.query(this) { getSubjectTypeAfterNoCache() }
+    return context.cacheReturn(SUBJECT_TYPE_AFTER_CACHE_KEY, this, null) { getSubjectTypeAfterNoCache() }
   }
 }

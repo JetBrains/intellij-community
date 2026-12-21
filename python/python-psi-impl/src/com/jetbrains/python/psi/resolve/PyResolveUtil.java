@@ -3,7 +3,6 @@ package com.jetbrains.python.psi.resolve;
 
 import com.google.common.collect.Iterables;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDirectory;
@@ -68,6 +67,7 @@ import com.jetbrains.python.psi.types.PyOverloadType;
 import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.PyTypeMember;
 import com.jetbrains.python.psi.types.PyTypeUtil;
+import com.jetbrains.python.psi.types.TaintTrackingCache;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.pyi.PyiFile;
 import com.jetbrains.python.pyi.PyiUtil;
@@ -88,6 +88,19 @@ import java.util.stream.Stream;
  * TODO: Merge it with {@link ScopeUtil}
  */
 public final class PyResolveUtil {
+  private static final TaintTrackingCache.CacheKey<List<RatedResolveResult>> RESOLVE_QUALIFIED_NAME_IN_SCOPE_CACHE_KEY =
+    TaintTrackingCache.CacheKey.scoped("resolveQualifiedNameInScope", TaintTrackingCache.ElementRetention.STRONG);
+  private static final TaintTrackingCache.CacheKey<List<RatedResolveResult>> RESOLVE_QUALIFIED_NAME_IN_SCOPE_NEW_CACHE_KEY =
+    TaintTrackingCache.CacheKey.scoped("resolveQualifiedNameInScopeNew", TaintTrackingCache.ElementRetention.STRONG);
+
+  private record ResolveQualifiedNameCacheElement(ScopeOwner scopeOwner, QualifiedName qualifiedName)
+    implements TaintTrackingCache.Anchored {
+    @Override
+    public ScopeOwner getAnchor() {
+      return scopeOwner;
+    }
+  }
+
   private PyResolveUtil() {
   }
 
@@ -288,9 +301,11 @@ public final class PyResolveUtil {
   public static @NotNull List<PsiElement> resolveQualifiedNameInScope(@NotNull QualifiedName qualifiedName,
                                                                       @NotNull ScopeOwner scopeOwner,
                                                                       @NotNull TypeEvalContext context) {
-    final List<RatedResolveResult> results = PyUtil.getParameterizedCachedValue(
-      scopeOwner, Pair.create(qualifiedName, context),
-      param -> doResolveQualifiedNameInScope(param.getFirst(), scopeOwner, param.getSecond(), false)
+    final List<RatedResolveResult> results = context.cacheReturn(
+      RESOLVE_QUALIFIED_NAME_IN_SCOPE_CACHE_KEY,
+      new ResolveQualifiedNameCacheElement(scopeOwner, qualifiedName),
+      Collections.emptyList(),
+      () -> doResolveQualifiedNameInScope(qualifiedName, scopeOwner, context, false)
     );
     return ContainerUtil.mapNotNull(results, RatedResolveResult::getElement);
   }
@@ -320,9 +335,12 @@ public final class PyResolveUtil {
   public static @NotNull List<RatedResolveResult> resolveQualifiedNameInScopeNew(@NotNull QualifiedName qualifiedName,
                                                                                  @NotNull ScopeOwner scopeOwner,
                                                                                  @NotNull TypeEvalContext context) {
-    return PyUtil.getParameterizedCachedValue(scopeOwner, Pair.create(qualifiedName, context), param -> {
-      return doResolveQualifiedNameInScope(param.getFirst(), scopeOwner, param.getSecond(), true);
-    });
+    return context.cacheReturn(
+      RESOLVE_QUALIFIED_NAME_IN_SCOPE_NEW_CACHE_KEY,
+      new ResolveQualifiedNameCacheElement(scopeOwner, qualifiedName),
+      Collections.emptyList(),
+      () -> doResolveQualifiedNameInScope(qualifiedName, scopeOwner, context, true)
+    );
   }
 
   /**

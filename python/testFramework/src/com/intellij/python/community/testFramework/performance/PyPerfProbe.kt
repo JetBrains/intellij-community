@@ -29,9 +29,9 @@ import com.jetbrains.python.codeInsight.PyCodeInsightCounters
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters.Counter
 import com.jetbrains.python.psi.PyFunction
 import com.jetbrains.python.psi.PyTypedElement
+import com.jetbrains.python.psi.types.TypeEvalContext
 import com.jetbrains.python.psi.types.TypeEvalContextCache
 import com.jetbrains.python.psi.types.TypeEvalContextCacheImpl
-import com.jetbrains.python.psi.types.TypeEvalContext
 import java.lang.management.ManagementFactory
 import java.nio.file.Files
 import java.nio.file.Path
@@ -107,7 +107,7 @@ class PyPerfProbe(private val project: Project, private val editor: Editor, priv
     /** The values that [measure] publishes next to the time: the median counters, allocations and AST loads. */
     fun metrics(): List<PerformanceMetrics.Metric> {
       val values = LinkedHashMap<String, Long>()
-      for (counter in Counter.entries) values["counter.${counter.id}"] = this[counter]
+      for ((id, value) in medianCounters.counters) values["counter.$id"] = value
       values["alloc.callingThread.kb"] = median(allocatedBytes).toLong() / 1024
       values["alloc.allThreads.kb"] = median(allThreadsAllocatedBytes).toLong() / 1024
       values["astLoads.firstAttempt.project"] = firstAttemptAstLoads.projectFiles
@@ -364,10 +364,11 @@ class PyPerfProbe(private val project: Project, private val editor: Editor, priv
     lines += "$prefix alloc_mb_allThreads median=${fmt(median(result.allThreadsAllocatedBytes) / 1e6)} min=${fmt(allThreadsMb.first())} max=${fmt(allThreadsMb.last())}"
     lines += "$prefix ast_loads_first_attempt ${result.firstAttemptAstLoads}"
     val median = result.medianCounters
-    for (counter in Counter.entries) {
-      val values = result.counters.map { it[counter] }
+    val counterIds = result.counters.flatMap { it.counters.keys }.distinct()
+    for (id in counterIds) {
+      val values = result.counters.map { it.counters[id] ?: 0L }
       val spread = if (values.min() == values.max()) "" else " range=${values.min()}..${values.max()}"
-      lines += "$prefix counter ${counter.id}=${median[counter]}$spread first=${result.firstAttemptCounters[counter]}"
+      lines += "$prefix counter $id=${median.counters[id] ?: 0L}$spread first=${result.firstAttemptCounters.counters[id] ?: 0L}"
     }
     emit(lines)
   }

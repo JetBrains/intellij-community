@@ -12,6 +12,7 @@ import com.jetbrains.python.inspections.PyTypeCheckerInspection
 import com.jetbrains.python.inspections.PyTypeHintsInspection
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.types.PyFunctionTypeImpl
+import com.jetbrains.python.psi.types.PyTypeInferenceCspFactory
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 
@@ -1620,12 +1621,7 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
 
     @Test
     @TestFor(issues = ["PY-71674"])
-    @TestCaseOptions(assertRecursionPrevention = false)
     fun `context manager decorator on method`() = test(
-      // Matching `Iterator[str]` against the recursive `Generator` protocol (whose `__iter__`
-      // returns `Generator[...]`, while `Iterator.__iter__` returns `Self`) is mutually
-      // recursive, so recursion prevention legitimately engages while inferring the type of the
-      // `@contextmanager`-decorated method.
       """
       from contextlib import contextmanager
       from typing import Iterator
@@ -3685,7 +3681,7 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
       res = func(accepts_str, accepts_int)
       assert_type(res, "str & int")
       #           │         └ WARNING Class 'type' does not define '__and__', so the '&' operator cannot be used on its instances
-      #           ^^^ WARNING Expected type 'str & int', got 'int | str' instead
+      #           ^^^ WARNING Expected type 'str & int', got 'str | int' instead
       """.trimIndent())
 
     @Test
@@ -4907,5 +4903,110 @@ class PyCallableTypeTest : PyCodeInsightTestCase() {
     holder = Holder()
     holder.box.apply(lambda e: e)
     #                       └ TYPE int
+    """.trimIndent())
+
+  @Test
+  @TestFor(classes = [PyTypeInferenceCspFactory::class])
+  fun `callable parameter retains an enclosing class type variable`() = test("""
+    from typing import Callable
+
+    class Box[T]:
+        _t: type[T]
+        def __init__(self, t: type[T]):
+            self._t = t
+        def call(self, delegate: Callable[[T], T]) -> T:
+            result = delegate(self._t())
+            #└ TYPE T
+            return result
+    """.trimIndent())
+
+  @Test
+  @TestFor(classes = [PyTypeInferenceCspFactory::class])
+  fun `recursive generic call still infers its function type variable`() = test("""
+    def recursive[T](value: T) -> T:
+        result = recursive(value)
+        #└ TYPE T
+        return result
+    """.trimIndent())
+
+  @Test
+  @TestFor(classes = [PyTypeInferenceCspFactory::class])
+  fun `constructor call still infers the current class type variable`() = test("""
+    class Box[T]:
+        def __init__(self, value: type[T]): ...
+        def make(self):
+            result = Box(int)
+            #└ TYPE Box[int]
+    """.trimIndent())
+
+  @Test
+  @TestFor(classes = [PyTypeInferenceCspFactory::class])
+  fun `class method call on cls still infers its class type variable`() = test("""
+    class Box[T]:
+        @classmethod
+        def from_type(cls, value: type[T]) -> Box[T]: ...
+        @classmethod
+        def make(cls):
+            from_cls = cls.from_type(int)
+            #└ TYPE Box[int]
+    """.trimIndent())
+
+  @Test
+  @TestFor(classes = [PyTypeInferenceCspFactory::class])
+  fun `method type variable is inferred while enclosing class type variable is retained`() = test("""
+    from typing import Callable
+
+    class Box[T]:
+        value: T
+        def apply[U](self, value: U, callback: Callable[[T, U], tuple[T, U]]) -> tuple[T, U]:
+            return callback(self.value, value)
+        def invoke(self, value: str) -> tuple[T, str]:
+            result = self.apply(value, lambda item, extra: (item, extra))
+            #└ TYPE tuple[T, str]
+            return result
+    """.trimIndent())
+
+  @Test
+  @TestFor(classes = [PyTypeInferenceCspFactory::class])
+  fun `generic function type variable is retained by an instance method call`() = test("""
+    from typing import Callable
+
+    class Box[T]:
+        def apply(self, callback: Callable[[T], T]) -> T: ...
+
+    def apply_to_box[T](box: Box[T]) -> T:
+        result = box.apply(lambda item: item)
+        #└ TYPE T
+        return result
+    """.trimIndent())
+
+  @Test
+  @TestFor(classes = [PyTypeInferenceCspFactory::class])
+  fun `subclass type variable is retained by an inherited method call`() = test("""
+    from typing import Callable
+
+    class Box[T]:
+        value: T
+        def apply(self, callback: Callable[[T], T]) -> T:
+            return callback(self.value)
+
+    class Sub[T](Box[T]):
+        def apply_to_self(self) -> T:
+            result = self.apply(lambda item: item)
+            #└ TYPE T
+            return result
+    """.trimIndent())
+
+  @Test
+  @TestFor(classes = [PyTypeInferenceCspFactory::class])
+  fun `a different receiver specialization does not retain the enclosing class variable`() = test("""
+    from typing import Callable
+
+    class Box[T]:
+        def apply(self, callback: Callable[[T], T]) -> T: ...
+        def apply_to_other(self, other: Box[int]) -> int:
+            result = other.apply(lambda item: item)
+            #└ TYPE int
+            return result
     """.trimIndent())
 }

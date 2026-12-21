@@ -6,8 +6,6 @@ import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.LowMemoryWatcher;
 import com.intellij.openapi.util.SimpleModificationTracker;
-import com.intellij.openapi.util.registry.Registry;
-import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiTreeChangeAdapter;
@@ -16,12 +14,9 @@ import com.intellij.psi.impl.PsiTreeChangeEventImpl;
 import com.intellij.psi.util.CachedValue;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
-import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters;
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters.Counter;
-import com.jetbrains.python.psi.PyFile;
-import com.jetbrains.python.psi.PyFunction;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -32,21 +27,20 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentMap;
 
 /**
- * Caches context by their constraints (to prevent context cache loss). Class is thread safe.
+ * Caches contexts by their constraints. This class is thread-safe.
  * <p>
- * Contexts for user code are flushed on every PSI change that can affect code outside its function, on dumb mode changes
- * and on low memory conditions. A change in the body of a body-local function (see {@link PyBodyLocalFunctions}) keeps
- * the contexts and drops only the types cached for that function. Contexts for library code are kept in a separate map
- * that deliberately outlives PSI changes — that is the point of the split — and is flushed only by
- * {@link PyLibraryModificationTracker} (roots change, dumb mode, forced reparse, or an edit inside a library file) or low
- * memory conditions.
+ * User contexts are flushed for PSI changes that can affect code outside a function, for dumb mode changes, and under low memory.
+ * A body-local change (see {@link PyBodyLocalFunctions}) keeps physical contexts and removes non-physical contexts. It drops
+ * values in the changed scope and values under static keys.
+ * Library contexts use a separate map that can outlive PSI changes to user code. The library tracker and low memory invalidate it.
+ * {@link PyLibraryModificationTracker} reacts to root changes, dumb mode changes, forced reparses, edits to library or .pyi
+ * files, and external changes to those files.
  * See {@link #getContext(TypeEvalContext)}
  *
  * @author Ilya.Kazakevich
  */
 @ApiStatus.Internal
 public final class TypeEvalContextCacheImpl implements TypeEvalContextCache, Disposable {
-  private static final String BODY_LOCAL_FUNCTION_REUSE_REGISTRY_KEY = "python.type.eval.context.reuse.for.body.local.function.changes";
 
   private final @NotNull CachedValue<ConcurrentMap<TypeEvalConstraints, TypeEvalContext>> myCachedMapStorage;
   private final @NotNull CachedValue<ConcurrentMap<TypeEvalConstraints, TypeEvalContext>> myLibrariesCachedMapStorage;
@@ -89,15 +83,6 @@ public final class TypeEvalContextCacheImpl implements TypeEvalContextCache, Dis
     PsiManager.getInstance(project).addPsiTreeChangeListenerBackgroundable(new MyPsiTreeChangeListener(), this);
   }
 
-  /**
-   * Checks the parent of a PSI change before the change and again after it. The change itself can add a static side effect,
-   * for example a {@code global} statement or a new attribute of {@code self}. Then the function is no longer body-local
-   * after the change.
-   * <p>
-   * A change through the PSI API sends a generic before-event with the scope of the change and no specific before-event, so
-   * the generic before-event counts. A commit of a document sends a generic before-event with the file as the scope, and then
-   * specific events, so that generic event does not count. The generic after-event always has the file as its scope.
-   */
   private void processPsiChange(@NotNull PsiTreeChangeEvent event, boolean before) {
     if (event instanceof PsiTreeChangeEventImpl eventImpl && eventImpl.isGenericChange() &&
         (!before || event.getParent() instanceof PsiFile)) {
@@ -105,24 +90,12 @@ public final class TypeEvalContextCacheImpl implements TypeEvalContextCache, Dis
     }
 
     // An exception, also a control flow exception, must not leave the contexts in place.
-    boolean consumed = false;
+    boolean reused = false;
     try {
-      PyFunction function = findFunctionWithChangedBody(event);
-      if (function == null || !PyBodyLocalFunctions.isBodyLocal(function)) return;
-
-      ConcurrentMap<TypeEvalConstraints, TypeEvalContext> contexts = myCachedMapStorage.getValue();
-      PyCodeInsightCounters.inc(Counter.CONTEXT_SCOPED_INVALIDATIONS);
-      // A completion context has a copy of the file as its origin, so each completion adds one. They are not reused.
-      contexts.keySet().removeIf(constraints -> constraints.myOrigin != null && !constraints.myOrigin.isPhysical());
-      for (TypeEvalContext context : contexts.values()) {
-        TypeEvalContextImpl contextImpl = (TypeEvalContextImpl)context;
-        PyCodeInsightCounters.add(Counter.CONTEXT_DROPPED_ENTRIES, contextImpl.dropCachedValuesInside(function.getStatementList()) +
-                                                                   contextImpl.dropRevisionCaches());
-      }
-      consumed = true;
+      reused = PyBodyLocalFunctions.dropValuesOfChangedBody(event, myCachedMapStorage::getValue);
     }
     finally {
-      if (!consumed) {
+      if (!reused) {
         invalidateAllContexts();
       }
     }
@@ -131,25 +104,6 @@ public final class TypeEvalContextCacheImpl implements TypeEvalContextCache, Dis
   private void invalidateAllContexts() {
     PyCodeInsightCounters.inc(Counter.CONTEXT_FULL_INVALIDATIONS);
     myOutOfCodeBlockModificationTracker.incModificationCount();
-  }
-
-  /**
-   * @return the topmost function whose body holds the parent of the change, or null if there is none or the reuse is off
-   */
-  private static @Nullable PyFunction findFunctionWithChangedBody(@NotNull PsiTreeChangeEvent event) {
-    if (!Registry.is(BODY_LOCAL_FUNCTION_REUSE_REGISTRY_KEY)) return null;
-
-    PsiElement changedParent = event.getParent();
-    if (changedParent == null || !(changedParent.getContainingFile() instanceof PyFile)) return null;
-
-    PyFunction function = PsiTreeUtil.getParentOfType(changedParent, PyFunction.class, false);
-    if (function == null) return null;
-
-    PyFunction topmostFunction = PsiTreeUtil.getTopmostParentOfType(function, PyFunction.class);
-    if (topmostFunction != null) {
-      function = topmostFunction;
-    }
-    return PsiTreeUtil.isAncestor(function.getStatementList(), changedParent, false) ? function : null;
   }
 
   private final class MyPsiTreeChangeListener extends PsiTreeChangeAdapter {
@@ -245,14 +199,7 @@ public final class TypeEvalContextCacheImpl implements TypeEvalContextCache, Dis
   @Override
   public @NotNull TypeEvalContext getLibraryContext(@NotNull TypeEvalConstraints constraints) {
     // code completion will always have a new PsiFile, use the original file instead
-    final PsiFile origin = constraints.myOrigin == null ? null : constraints.myOrigin.getOriginalFile();
-    // A file that is not a copy is its own original, and then the constraints are already the key
-    final TypeEvalConstraints key = origin == constraints.myOrigin
-                                    ? constraints
-                                    : new TypeEvalConstraints(constraints.myAllowDataFlow,
-                                                              constraints.myAllowStubToAST,
-                                                              constraints.myAllowCallContext,
-                                                              origin);
+    final TypeEvalConstraints key = getTypeEvalConstraints(constraints);
     final ConcurrentMap<TypeEvalConstraints, TypeEvalContext> map = myLibrariesCachedMapStorage.getValue();
     final TypeEvalContext cachedContext = map.get(key);
     if (cachedContext != null) {
@@ -262,6 +209,18 @@ public final class TypeEvalContextCacheImpl implements TypeEvalContextCache, Dis
     final TypeEvalContext fresh = new TypeEvalContextImpl.LibraryTypeEvalContext(key);
     final TypeEvalContext oldValue = map.putIfAbsent(key, fresh);
     return oldValue == null ? fresh : oldValue;
+  }
+
+  private static @NotNull TypeEvalConstraints getTypeEvalConstraints(@NotNull TypeEvalConstraints constraints) {
+    final PsiFile origin = constraints.myOrigin == null ? null : constraints.myOrigin.getOriginalFile();
+    // A file that is not a copy is its own original, and then the constraints are already the key
+    final TypeEvalConstraints key = origin == constraints.myOrigin
+                                    ? constraints
+                                    : new TypeEvalConstraints(constraints.myAllowDataFlow,
+                                                              constraints.myAllowStubToAST,
+                                                              constraints.myAllowCallContext,
+                                                              origin);
+    return key;
   }
 
   @Override

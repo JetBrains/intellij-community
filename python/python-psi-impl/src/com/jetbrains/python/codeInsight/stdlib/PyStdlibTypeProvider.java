@@ -63,6 +63,7 @@ import com.jetbrains.python.psi.types.PyTypeChecker;
 import com.jetbrains.python.psi.types.PyTypeProviderBase;
 import com.jetbrains.python.psi.types.PyTypeUtil;
 import com.jetbrains.python.psi.types.PyUnionType;
+import com.jetbrains.python.psi.types.TaintTrackingCache;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.pyi.PyiFile;
 import org.jetbrains.annotations.ApiStatus;
@@ -87,6 +88,9 @@ import static com.jetbrains.python.psi.PyUtil.as;
 
 @ApiStatus.Internal
 public final class PyStdlibTypeProvider extends PyTypeProviderBase {
+  private static final TaintTrackingCache.CacheKey<Set<String>> IGNORED_ENUM_NAMES_CACHE_KEY =
+    TaintTrackingCache.CacheKey.scoped("ignoredEnumNames", TaintTrackingCache.ElementRetention.WEAK);
+
 
   public static @Nullable PyStdlibTypeProvider getInstance() {
     for (PyTypeProvider typeProvider : EP_NAME.getExtensionList()) {
@@ -409,8 +413,8 @@ public final class PyStdlibTypeProvider extends PyTypeProviderBase {
    */
   @ApiStatus.Internal
   public static @NotNull Set<String> getIgnoredNames(@NotNull PyClass enumClass, @NotNull TypeEvalContext context) {
-    return PyUtil.getParameterizedCachedValue(enumClass, context,
-                                              ctx -> getListedNames(enumClass.findClassAttribute("_ignore_", false, ctx), ctx));
+    return context.cacheReturn(IGNORED_ENUM_NAMES_CACHE_KEY, enumClass, Collections.emptySet(),
+                               () -> getListedNames(enumClass.findClassAttribute("_ignore_", false, context), context));
   }
 
   /**

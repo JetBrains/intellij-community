@@ -2489,7 +2489,6 @@ f:com.jetbrains.python.psi.types.PyTypeChecker
 - sf:isUnknown(com.jetbrains.python.psi.types.PyType,Z,com.jetbrains.python.psi.types.TypeEvalContext):Z
 - sf:match(com.jetbrains.python.psi.types.PyType,com.jetbrains.python.psi.types.PyType,com.jetbrains.python.psi.types.TypeEvalContext):Z
 - sf:match(com.jetbrains.python.psi.types.PyType,com.jetbrains.python.psi.types.PyType,com.jetbrains.python.psi.types.TypeEvalContext,com.jetbrains.python.psi.types.PyTypeChecker$GenericSubstitutions):Z
-- f:match(com.jetbrains.python.psi.types.PyType,com.jetbrains.python.psi.types.PyType,com.jetbrains.python.psi.types.TypeEvalContext,java.util.Map):Z
 - sf:overridesGetAttr(com.jetbrains.python.psi.types.PyClassType,com.jetbrains.python.psi.types.TypeEvalContext):Z
 - sf:overridesGetAttr(com.jetbrains.python.psi.types.PyClassType,com.jetbrains.python.psi.types.TypeEvalContext,java.lang.String):Z
 - bs:overridesGetAttr$default(com.jetbrains.python.psi.types.PyClassType,com.jetbrains.python.psi.types.TypeEvalContext,java.lang.String,I,java.lang.Object):Z

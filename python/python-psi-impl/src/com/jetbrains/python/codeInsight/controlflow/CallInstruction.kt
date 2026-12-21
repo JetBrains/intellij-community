@@ -6,14 +6,17 @@ import com.intellij.codeInsight.controlflow.impl.InstructionImpl
 import com.jetbrains.python.psi.PyCallExpression
 import com.jetbrains.python.psi.PyFunction
 import com.jetbrains.python.psi.PyKnownDecoratorUtil
-import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.impl.PyCallExpressionHelper
 import com.jetbrains.python.psi.impl.PyFunctionImpl
 import com.jetbrains.python.psi.resolve.PyResolveContext
 import com.jetbrains.python.psi.types.PyNeverType
 import com.jetbrains.python.psi.types.PyTypeUtil
+import com.jetbrains.python.psi.types.TaintTrackingCache
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.jetbrains.annotations.ApiStatus
+
+private val HAS_NO_RETURN_POINTS_CACHE_KEY =
+  TaintTrackingCache.CacheKey.scoped<Boolean>("hasNoReturnPoints", TaintTrackingCache.ElementRetention.WEAK)
 
 @ApiStatus.Internal
 class CallInstruction(builder: ControlFlowBuilder, call: PyCallExpression) : InstructionImpl(builder, call) {
@@ -71,5 +74,7 @@ private fun hasNoReturnPoints(function: PyFunction, context: TypeEvalContext): B
          !function.onlyRaisesNotImplementedError() &&
          !PyKnownDecoratorUtil.hasUnknownDecorator(function, context) &&
          !PyKnownDecoratorUtil.hasAbstractDecorator(function, context) &&
-         PyUtil.getParameterizedCachedValue(function, context) { PyFunctionImpl.collectReturnPoints(function, it, false).isEmpty() }
+         context.cacheReturn(HAS_NO_RETURN_POINTS_CACHE_KEY, function, false) {
+           PyFunctionImpl.collectReturnPoints(function, context, false).isEmpty()
+         }
 }

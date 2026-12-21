@@ -3,7 +3,6 @@ package com.jetbrains.python.psi.types
 
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.util.Computable
-import com.intellij.openapi.util.RecursionGuard
 import com.intellij.openapi.util.RecursionManager
 import com.intellij.openapi.util.Ref
 import com.intellij.openapi.util.component1
@@ -11,6 +10,7 @@ import com.intellij.openapi.util.component2
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiNamedElement
+import com.intellij.python.sdk.backend.languageLevel
 import com.intellij.util.ArrayUtil
 import com.intellij.util.containers.ContainerUtil
 import com.intellij.xml.util.XmlStringUtil
@@ -43,7 +43,6 @@ import com.jetbrains.python.psi.PySequenceExpression
 import com.jetbrains.python.psi.PyStarExpression
 import com.jetbrains.python.psi.PyTargetExpression
 import com.jetbrains.python.psi.PyTupleExpression
-import com.jetbrains.python.psi.PyTypedElement
 import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.impl.ParamHelper
 import com.jetbrains.python.psi.impl.PyBuiltinCache
@@ -54,15 +53,18 @@ import com.jetbrains.python.psi.impl.PyTargetExpressionImpl
 import com.jetbrains.python.psi.impl.PyTypeProvider
 import com.jetbrains.python.psi.resolve.PyResolveContext
 import com.jetbrains.python.psi.resolve.pythonInterpreterIfReady
-import com.intellij.python.sdk.backend.languageLevel
 import com.jetbrains.python.psi.types.PyCallableParameterMapping.mapCallableParameters
 import com.jetbrains.python.psi.types.PyInferredVarianceJudgment.getDeclaredOrInferredVariance
 import com.jetbrains.python.psi.types.PyLiteralStringType.Companion.match
 import com.jetbrains.python.psi.types.PyLiteralType.Companion.match
 import com.jetbrains.python.psi.types.PyRecursiveTypeVisitor.PyTypeTraverser
+import com.jetbrains.python.psi.types.PyTypeChecker.MAX_OVERLOAD_PARAMETER_COMBINATIONS
 import com.jetbrains.python.psi.types.PyTypeChecker.convertToType
 import com.jetbrains.python.psi.types.PyTypeChecker.expandTupleTypeParameters
-import com.jetbrains.python.psi.types.PyTypeChecker.match
+import com.jetbrains.python.psi.types.PyTypeChecker.matchAnyMember
+import com.jetbrains.python.psi.types.PyTypeChecker.matchImpl
+import com.jetbrains.python.psi.types.PyTypeChecker.matchRigidTypeVar
+import com.jetbrains.python.psi.types.PyTypeChecker.matchSingleCallableAgainstOverloads
 import com.jetbrains.python.psi.types.PyTypeChecker.recordFrame
 import com.jetbrains.python.psi.types.PyTypeChecker.recordFrameBool
 import com.jetbrains.python.psi.types.PyTypeChecker.recordLeaf
@@ -89,28 +91,8 @@ import kotlin.jvm.optionals.getOrElse
  * [PyTypeInferenceCspFactory] falls back to it when the constraint solver does not apply or fails, and PY-89565 removes that fallback.
  */
 object PyTypeChecker {
-  /**
-   * The guard that holds a frame per [match] on the current stack.
-   *
-   * [matchesInProgress] detects a cycle, so the guard never prevents recursion here. The frames stay
-   * because [RecursionGuard.prohibitResultCaching] needs them.
-   */
-  private val matchGuard: RecursionGuard<Pair<PyType?, PyType?>> = RecursionManager.createGuard("PyTypeChecker.match")
 
-  /**
-   * The (expected, actual) pair of every [match] on the current stack, mapped to the instance that
-   * [matchGuard] holds a frame for.
-   *
-   * A recursive type or a self-referential protocol repeats a pair. The match is coinductive. The cycle
-   * holds if nothing along it contradicts it, so a repeat answers `true`. [RecursionManager] answered the
-   * same, but it also throws in a test that asserts on recursion prevention. That assertion cancels the
-   * daemon and fails the highlighting test. See PY-87896.
-   *
-   * The map keeps the instance instead of only the pair, because [RecursionGuard.prohibitResultCaching]
-   * finds the frame of a computation by identity.
-   */
-  private val matchesInProgress: ThreadLocal<MutableMap<Pair<PyType?, PyType?>, Pair<PyType?, PyType?>>> =
-    ThreadLocal.withInitial { HashMap() }
+  private val MATCH_CACHE_KEY = TaintTrackingCache.CacheKey<CachedMatchResult>("typeMatch", TaintTrackingCache.ElementRetention.STRONG)
 
   /**
    * The largest number of parameter combinations that [matchSingleCallableAgainstOverloads] checks.
@@ -127,12 +109,19 @@ object PyTypeChecker {
   fun maxBreakdownMembers(): Int = Registry.intValue("python.typing.composite.breakdown.max.members", 5)
 
   /**
-   * See [match] for description.
+   * See [matchUncached] for description.
    */
   @JvmStatic
-  fun match(expected: PyType?, actual: PyType?, context: TypeEvalContext): Boolean {
+  fun matchUncached(expected: PyType?, actual: PyType?, context: TypeEvalContext): Boolean {
     val substitutions = GenericSubstitutions()
     return match(expected, actual, MatchContext(context, substitutions, false)).getOrDefault(true)
+  }
+
+  /** Checks whether [actual] matches [expected] and caches the result when no other match is active. */
+  @JvmStatic
+  fun match(expected: PyType?, actual: PyType?, context: TypeEvalContext): Boolean {
+    ProgressManager.checkCanceled()
+    return match(expected, actual, MatchContext(context, GenericSubstitutions(), false, true)).getOrDefault(true)
   }
 
   /**
@@ -152,18 +141,8 @@ object PyTypeChecker {
    * @return `false` if `expected` and `actual` don't match, true otherwise
    * @implNote This behavior may be changed in future by replacing `boolean` with `Optional<Boolean>` and updating the clients.
    */
-  fun match(
-    expected: PyType?,
-    actual: PyType?,
-    context: TypeEvalContext,
-    typeVars: Map<PyTypeParameterType, PyType?>,
-  ): Boolean {
-    val substitutions = GenericSubstitutions(typeVars)
-    return match(expected, actual, MatchContext(context, substitutions, false)).getOrDefault(true)
-  }
-
   @JvmStatic
-  fun match(
+  fun matchUncached(
     expected: PyType?,
     actual: PyType?,
     context: TypeEvalContext,
@@ -173,13 +152,24 @@ object PyTypeChecker {
       .getOrDefault(true)
   }
 
+  @JvmStatic
+  fun match(
+    expected: PyType?,
+    actual: PyType?,
+    context: TypeEvalContext,
+    substitutions: GenericSubstitutions,
+  ): Boolean {
+    return match(expected, actual, MatchContext(context, substitutions, false, true))
+      .getOrDefault(true)
+  }
+
   /**
    * Re-runs the match between [expected] and [actual], collecting a structured breakdown of *why*
    * they do not match (see [PyTypeMismatchExplanation]).
    *
    * Returns `null` when the types actually match, or when the failing category has not been
    * instrumented (in which case the caller should fall back to a flat message). Collecting the
-   * breakdown is comparatively expensive, so this is intentionally separate from [match]: callers
+   * breakdown is comparatively expensive, so this is intentionally separate from [matchUncached]: callers
    * run it only once a type error is about to be reported.
    *
    * [substitutions], when provided, is copied so the re-run starts from the same pre-bound state as
@@ -464,29 +454,40 @@ object PyTypeChecker {
 
   private fun match(expected: PyType?, actual: PyType?, context: MatchContext): Optional<Boolean> {
     PyCodeInsightCounters.inc(Counter.MATCH_STEPS)
+    val substitutions = context.mySubstitutions.cacheSnapshot(KeyImpl)
+    val question = MatchQuestion(expected, actual, substitutions, context.reversedSubstitutions, context.tracksBoundSides)
+    val recursionFallback = CachedMatchResult(Optional.of(true), substitutions)
     ProgressManager.checkCanceled()
     PyAnyType.validate(expected)
     PyAnyType.validate(actual)
-    val key = expected to actual
-    val inProgress = matchesInProgress.get()
-    val enclosing = inProgress.putIfAbsent(key, key)
-    if (enclosing != null) {
-      // Answer the cycle, and keep the caching contract of the guard. An enclosing CachedValue must not
-      // store a result that depends on the assumption.
-      matchGuard.prohibitResultCaching(enclosing)
-      return Optional.of(true)
-    }
-    try {
-      val result = matchGuard.doPreventingRecursion(key, false) {
-        matchImpl(expected, actual, context)
-      }
 
-      return result ?: Optional.of(true)
+    val computation = Computable {
+      val result = matchImpl(expected, actual, context)
+      CachedMatchResult(result, context.mySubstitutions.cacheSnapshot(KeyImpl))
     }
-    finally {
-      inProgress.remove(key)
+    val cachedResult = if (context.doCache) {
+      context.context.cacheReturn(MATCH_CACHE_KEY, question, recursionFallback, computation)
     }
+    else {
+      context.context.guardRecursion(MATCH_CACHE_KEY, question, recursionFallback, computation)
+    }
+
+    context.mySubstitutions.restoreCacheSnapshot(cachedResult.substitutions, KeyImpl)
+    return cachedResult.result
   }
+
+  private data class MatchQuestion(
+    val expected: PyType?,
+    val actual: PyType?,
+    val substitutions: GenericSubstitutions.CacheSnapshot,
+    val reversedSubstitutions: Boolean,
+    val tracksBoundSides: Boolean,
+  )
+
+  private data class CachedMatchResult(
+    val result: Optional<Boolean>,
+    val substitutions: GenericSubstitutions.CacheSnapshot,
+  )
 
   /**
    * Perform type matching.
@@ -930,7 +931,7 @@ object PyTypeChecker {
         newBoundSide = null
       }
       if (!matchHelper.match(safeActual, substitution)) {
-        safeActual = PyUnionType.unionOrUnknown(safeActual, substitution)
+        safeActual = PyUnionType.unionOrUnknown(substitution, safeActual)
       }
     }
 
@@ -1812,7 +1813,7 @@ object PyTypeChecker {
   private fun protocolMatchContext(actual: PyClassType, matchContext: MatchContext): MatchContext {
     val protocolSubstitutions = GenericSubstitutions()
     protocolSubstitutions.selfType = actual.toInstance()
-    val protocolContext = MatchContext(matchContext.context, protocolSubstitutions, matchContext.reversedSubstitutions)
+    val protocolContext = MatchContext(matchContext.context, protocolSubstitutions, matchContext.reversedSubstitutions, matchContext.doCache)
     protocolContext.diagnostics = matchContext.diagnostics
     protocolContext.anchor = matchContext.anchor
     protocolContext.tracksBoundSides = false
@@ -2917,9 +2918,6 @@ object PyTypeChecker {
     substitutions: GenericSubstitutions?,
     context: TypeEvalContext,
   ): GenericSubstitutions {
-    if (context is TypeEvalContextImpl.TemporaryContext && context.keepUncapturedTypeParameters)
-      return substitutions ?: GenericSubstitutions()
-
     val substitutions = substitutions ?: GenericSubstitutions()
 
     val typeParameters = callableType.getTypeParameters(context).orEmpty()
@@ -2959,9 +2957,6 @@ object PyTypeChecker {
     substitutions: GenericSubstitutions?,
     context: TypeEvalContext,
   ): GenericSubstitutions {
-    if (context is TypeEvalContextImpl.TemporaryContext && context.keepUncapturedTypeParameters)
-      return substitutions ?: GenericSubstitutions()
-
     val existingSubstitutions = substitutions ?: GenericSubstitutions()
     val requiredTypeParams = targetType.collectGenerics(context)
     // TODO Handle unmatched TypeVarTuples here as well
@@ -3069,6 +3064,31 @@ object PyTypeChecker {
     type: PyType?,
     substitutions: GenericSubstitutions,
     context: TypeEvalContext,
+  ): PyType? = substituteImpl(type, substitutions, context, false)
+
+  /**
+   * Does the same as [substitute], but replaces a type variable with `Unknown` when the substitutions for it are cyclic,
+   * for example `{T: U, U: T}` from `class C[T = U, U = T]`. [substitute] keeps the type variable in that case.
+   *
+   * Call it for the return type of a call, where each type variable must have a final type.
+   * Use [substitute] where a type variable can stay in the result, for example in the type of a declaration.
+   *
+   * [PyCloningTypeVisitor] finds some of these cycles first and returns `Unknown` for them.
+   * With [substitute], the type of a call then depends on which cycle guard finds the cycle.
+   */
+  @JvmStatic
+  @ApiStatus.Internal
+  fun substituteCallResult(
+    type: PyType?,
+    substitutions: GenericSubstitutions,
+    context: TypeEvalContext,
+  ): PyType? = substituteImpl(type, substitutions, context, true)
+
+  private fun substituteImpl(
+    type: PyType?,
+    substitutions: GenericSubstitutions,
+    context: TypeEvalContext,
+    unknownOnTypeParameterCycle: Boolean,
   ): PyType? {
     ProgressManager.checkCanceled()
     return PyCloningTypeVisitor.clone(type, object : PyCloningTypeVisitor(context) {
@@ -3125,9 +3145,8 @@ object PyTypeChecker {
         val cycleKey = if (typeVarType.isDefinition) typeVarType.toInstance() else typeVarType
         if (!typeVarsBeingSubstituted.add(cycleKey)) {
           // Reached this type variable again while still expanding it: the substitution map is cyclic.
-          // Stop here and leave it unsubstituted instead of recursing forever (PyCloningTypeVisitor's
-          // identity-based guard can't catch this because each step is a fresh-but-equal instance).
-          return typeVarType
+          // Call-result substitution uses Unknown, as PyCloningTypeVisitor does for identity-based cycles.
+          return if (unknownOnTypeParameterCycle) PyAnyType.unknown else typeVarType
         }
         try {
           // Both mappings of kind {T: T2} (and no mapping for T2) and {T: T} mean the substitution process should stop for T.
@@ -3922,6 +3941,18 @@ object PyTypeChecker {
 
     private val myTypeVarBoundSides: MutableMap<PyTypeVarType, TypeVarBoundSide> = HashMap()
 
+    internal data class CacheSnapshot(
+      val typeVars: Map<PyTypeVarType, TypeVarSnapshot>,
+      val typeVarTuples: Map<PyTypeVarTupleType, PyPositionalVariadicType?>,
+      val paramSpecs: Map<PyParamSpecType, PyCallableParameterVariadicType?>,
+      val selfType: PyInstantiableType<*>?,
+      val frozenTypeVars: Set<PyTypeVarType>,
+      val rigidTypeVars: Set<PyTypeVarType>,
+      val boundSides: Map<PyTypeVarType, TypeVarBoundSide>,
+    )
+
+    internal data class TypeVarSnapshot(val hasReference: Boolean, val value: PyType?)
+
     constructor(typeParameters: Map<PyTypeParameterType, PyType?>) : this() {
       for ((key, value) in typeParameters) {
         when (key) {
@@ -3998,6 +4029,57 @@ object PyTypeChecker {
     /** An exact copy, with the frozen type variables. */
     @ApiStatus.Internal
     fun copy(key: Key): GenericSubstitutions = GenericSubstitutions().also { it.replaceWith(this, key) }
+
+    private val EMPTY_CACHE_SNAPSHOT = CacheSnapshot(
+      typeVars = emptyMap(),
+      typeVarTuples = emptyMap(),
+      paramSpecs = emptyMap(),
+      selfType = null,
+      frozenTypeVars = emptySet(),
+      rigidTypeVars = emptySet(),
+      boundSides = emptyMap(),
+    )
+
+    internal fun cacheSnapshot(@Suppress("unused") key: Key): CacheSnapshot {
+      if (myTypeVars.isEmpty() &&
+          myTypeVarTuples.isEmpty() &&
+          myParamSpecs.isEmpty() &&
+          selfType == null &&
+          frozenTypeVars.isEmpty() &&
+          rigidTypeVars.isEmpty() &&
+          myTypeVarBoundSides.isEmpty()) {
+        return EMPTY_CACHE_SNAPSHOT
+      }
+      val typeVars = LinkedHashMap<PyTypeVarType, TypeVarSnapshot>(myTypeVars.size)
+      for ((typeVar, reference) in myTypeVars) {
+        typeVars[typeVar] = TypeVarSnapshot(reference != null, reference?.get())
+      }
+      return CacheSnapshot(
+        Collections.unmodifiableMap(typeVars),
+        Collections.unmodifiableMap(LinkedHashMap(myTypeVarTuples)),
+        Collections.unmodifiableMap(LinkedHashMap(myParamSpecs)),
+        selfType,
+        Collections.unmodifiableSet(LinkedHashSet(frozenTypeVars)),
+        Collections.unmodifiableSet(LinkedHashSet(rigidTypeVars)),
+        Collections.unmodifiableMap(LinkedHashMap(myTypeVarBoundSides)),
+      )
+    }
+
+    internal fun restoreCacheSnapshot(snapshot: CacheSnapshot, @Suppress("unused") key: Key) {
+      myTypeVars.clear()
+      for ((typeVar, value) in snapshot.typeVars) {
+        myTypeVars[typeVar] = if (value.hasReference) Ref(value.value) else null
+      }
+      myTypeVarTuples.clear()
+      myTypeVarTuples.putAll(snapshot.typeVarTuples)
+      myParamSpecs.clear()
+      myParamSpecs.putAll(snapshot.paramSpecs)
+      selfType = snapshot.selfType
+      frozenTypeVars = snapshot.frozenTypeVars
+      rigidTypeVars = snapshot.rigidTypeVars
+      myTypeVarBoundSides.clear()
+      myTypeVarBoundSides.putAll(snapshot.boundSides)
+    }
 
     /** Replaces all substitutions and the frozen type variables with the ones of [other]. */
     @ApiStatus.Internal
@@ -4095,6 +4177,7 @@ object PyTypeChecker {
     val context: TypeEvalContext,
     val mySubstitutions: GenericSubstitutions,
     val reversedSubstitutions: Boolean,
+    val doCache: Boolean = false,
   ) {
     /**
      * `null` during normal (cheap) matching, so it adds no overhead. Non-null only while
@@ -4132,23 +4215,23 @@ object PyTypeChecker {
       }
 
     fun reverseSubstitutions(): MatchContext {
-      return MatchContext(context, mySubstitutions, !reversedSubstitutions)
+      return MatchContext(context, mySubstitutions, !reversedSubstitutions, doCache)
         .also { it.diagnostics = diagnostics; it.anchor = anchor; it.tracksBoundSides = tracksBoundSides }
     }
 
     fun resetSubstitutions(): MatchContext {
-      return MatchContext(context, mySubstitutions, false)
+      return MatchContext(context, mySubstitutions, false, doCache)
         .also { it.diagnostics = diagnostics; it.anchor = anchor; it.tracksBoundSides = tracksBoundSides }
     }
 
     fun withoutBoundSides(): MatchContext {
-      return MatchContext(context, mySubstitutions, reversedSubstitutions)
+      return MatchContext(context, mySubstitutions, reversedSubstitutions, doCache)
         .also { it.diagnostics = diagnostics; it.anchor = anchor; it.tracksBoundSides = false }
     }
 
     /** A context on [substitutions] that records no breakdown. */
     fun withSubstitutions(substitutions: GenericSubstitutions): MatchContext {
-      return MatchContext(context, substitutions, reversedSubstitutions).also { it.tracksBoundSides = tracksBoundSides }
+      return MatchContext(context, substitutions, reversedSubstitutions, doCache).also { it.tracksBoundSides = tracksBoundSides }
     }
   }
 

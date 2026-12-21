@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
- * Measures [PyTypeChecker.match] and [PyTypeChecker.substitute] on constructed types: callables nested as a directed
+ * Measures [PyTypeChecker.matchUncached] and [PyTypeChecker.substitute] on constructed types: callables nested as a directed
  * acyclic graph, tuples nested the same way, and a union of literal types.
  *
  * Each subtype of a nested type is shared by two parents. The type has few distinct nodes and many paths. A structural
@@ -95,7 +95,7 @@ class PyTypeMatchPerformanceTest : PyCodeInsightTestCase() {
     perf.probe.report(perf.probe.measure(scenario, setup = {}) {
       runReadActionBlocking {
         val context = TypeEvalContext.codeInsightFallback(file.project)
-        repeat(REPEATS) { assertTrue(PyTypeChecker.match(expected, actual, context)) }
+        repeat(REPEATS) { assertTrue(PyTypeChecker.matchUncached(expected, actual, context)) }
       }
     })
   }

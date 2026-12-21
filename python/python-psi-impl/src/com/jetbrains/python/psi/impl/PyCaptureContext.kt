@@ -4,9 +4,9 @@ package com.jetbrains.python.psi.impl
 import com.intellij.psi.util.findParentOfType
 import com.jetbrains.python.psi.PyElement
 import com.jetbrains.python.psi.PyPattern
-import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.types.PyAnyType
 import com.jetbrains.python.psi.types.PyType
+import com.jetbrains.python.psi.types.TaintTrackingCache
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.jetbrains.annotations.ApiStatus
 
@@ -15,6 +15,8 @@ interface PyCaptureContext : PyElement {
   fun getCaptureTypeForChild(pattern: PyPattern, context: TypeEvalContext): PyType?
 
   companion object {
+    private val CAPTURE_TYPE_CACHE_KEY = TaintTrackingCache.CacheKey.scoped<PyType?>("captureType", TaintTrackingCache.ElementRetention.WEAK)
+
     /**
      * Determines what type this pattern would have if it was a capture pattern (like a bare name or _).
      *
@@ -41,7 +43,7 @@ interface PyCaptureContext : PyElement {
      */
     @JvmStatic
     fun getCaptureType(pattern: PyPattern, context: TypeEvalContext): PyType? {
-      return context.query(pattern) {
+      return context.cacheReturn(CAPTURE_TYPE_CACHE_KEY, pattern, null) {
         pattern.findParentOfType<PyCaptureContext>()?.getCaptureTypeForChild(pattern, context)
       } ?: PyAnyType.unknown
     }

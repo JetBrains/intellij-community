@@ -10,7 +10,6 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.impl.CoreProgressManager
 import com.intellij.openapi.progress.impl.ProgressManagerImpl
 import com.intellij.openapi.progress.util.ProgressIndicatorBase
-import com.intellij.python.community.testFramework.fixme
 import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.PythonDocumentationHighlightingServiceImpl
 import com.jetbrains.python.allure.Layers
@@ -66,9 +65,9 @@ class PyCancellationCheckpointTest : PyCodeInsightTestCase() {
     val (expected, actual) = runReadActionBlocking {
       context.getType(file.findTopLevelAttribute("expected")!!) to context.getType(file.findTopLevelAttribute("actual")!!)
     }
-    assertTrue(runReadActionBlocking { PyTypeChecker.match(expected, actual, context) })
+    assertTrue(runReadActionBlocking { PyTypeChecker.matchUncached(expected, actual, context) })
 
-    assertEquals(PY_TYPE_CHECKER_MATCH, firstCheckpoint { PyTypeChecker.match(expected, actual, context) })
+    assertEquals(PY_TYPE_CHECKER_MATCH, firstCheckpoint { PyTypeChecker.matchUncached(expected, actual, context) })
   }
 
   @TestFor(issues = ["PY-92728"])
@@ -194,7 +193,7 @@ class PyCancellationCheckpointTest : PyCodeInsightTestCase() {
     const val PROGRESS_PACKAGE = "com.intellij.openapi.progress."
     const val WIDTH = 40
     val PY_TYPE_CHECKER_MATCH = PyTypeChecker::class.java.name + ".match"
-    val PY_TYPE_CHECKER_SUBSTITUTE = PyTypeChecker::class.java.name + ".substitute"
+    val PY_TYPE_CHECKER_SUBSTITUTE = PyTypeChecker::class.java.name + ".substituteImpl"
     val PY_CLASS_MRO_MERGE = PyClassImpl::class.java.name + ".mroMerge"
 
     fun wideUnions(): String = buildString {

@@ -9,6 +9,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.ResolveResult
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.ThreeState
+import com.intellij.util.containers.addIfNotNull
 import com.jetbrains.python.ProtectionLevel
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.ast.PyAstBinaryExpression
@@ -86,6 +87,7 @@ import com.jetbrains.python.psi.types.PyTypeUtil.compositeMap
 import com.jetbrains.python.psi.types.PyTypeUtil.toStream
 import com.jetbrains.python.psi.types.PyUnionType
 import com.jetbrains.python.psi.types.PyUnsafeUnionType
+import com.jetbrains.python.psi.types.TaintTrackingCache
 import com.jetbrains.python.psi.types.TypeEvalContext
 import com.jetbrains.python.psi.types.isAny
 import com.jetbrains.python.psi.types.isAnyOrUnknown
@@ -101,6 +103,16 @@ import com.intellij.openapi.util.Pair as JBPair
  */
 object PyCallExpressionHelper {
   private const val NOT_IMPLEMENTED_TYPE = "types.NotImplementedType"
+  private val CALLEE_TYPE_CACHE_KEY =
+    TaintTrackingCache.CacheKey.scoped<PyType?>("calleeType", TaintTrackingCache.ElementRetention.STRONG)
+
+  private data class CalleeTypeCacheElement(
+    /** callee */
+    override val anchor: PyExpression,
+    val allowImplicits: Boolean,
+    val allowProperties: Boolean,
+    val allowRemote: Boolean,
+  ) : TaintTrackingCache.Anchored
 
   /**
    * Tries to interpret a call as a call to built-in `classmethod` or `staticmethod`.
@@ -156,34 +168,17 @@ object PyCallExpressionHelper {
    */
   @JvmStatic
   fun getCalleeType(callee: PyExpression, resolveContext: PyResolveContext): PyType? {
-    return PyUtil.getNullableParameterizedCachedValue(callee, resolveContext) { cachedResolveContext ->
-      val explicitType = getExplicitCalleeType(callee, cachedResolveContext)
-      val implicitCallables: List<PyCallableType> = run implicit@{
-        if (!cachedResolveContext.allowImplicits() || callee !is PyQualifiedExpression) return@implicit emptyList()
-        val referencedName = callee.referencedName ?: return@implicit emptyList()
-        val qualifier = callee.qualifier
-        if (qualifier == null || !canQualifyAnImplicitName(qualifier)) return@implicit emptyList()
-
-        val context = cachedResolveContext.typeEvalContext
-        val qualifierType = context.getType(qualifier)
-        val qualifierAllowsImplicits = PyTypeChecker.isUnknown(qualifierType, context) ||
-                                       qualifierType is PyStructuralType && qualifierType.isInferredFromUsages
-        if (!qualifierAllowsImplicits) return@implicit emptyList()
-
-        val resolveResults = ResolveResultList()
-        PyResolveUtil.addImplicitResolveResults(referencedName, resolveResults, callee)
-        PyUtil.filterTopPriorityElements(forEveryScopeTakeOverloadsOtherwiseImplementations(resolveResults, context) { it.element })
-          .asSequence()
-          .filterIsInstance<PyTypedElement>()
-          .map { context.getType(it) }
-          .flatMap { it.toStream() }
-          .filterIsInstance<PyCallableType>()
-          .toList()
-      }
+    val cacheElement = CalleeTypeCacheElement(
+      callee,
+      resolveContext.allowImplicits(),
+      resolveContext.allowProperties(),
+      resolveContext.allowRemote(),
+    )
+    return resolveContext.typeEvalContext.cacheReturn(CALLEE_TYPE_CACHE_KEY, cacheElement, PyAnyType.unknown) {
       PyUnionType.unionOrUnknown(
         buildList {
-          add(explicitType)
-          if (implicitCallables.isNotEmpty()) add(PyUnionType.unionOrUnknown(implicitCallables))
+          add(getExplicitCalleeType(callee, resolveContext))
+          addIfNotNull(getImplicitCalleeType(callee, resolveContext))
         }
       )
     }
@@ -249,6 +244,39 @@ object PyCallExpressionHelper {
         type
       }
     }
+  }
+
+  private fun getImplicitCalleeType(callee: PyExpression, resolveContext: PyResolveContext): PyType? {
+    if (!resolveContext.allowImplicits()) return null
+
+    val context = resolveContext.typeEvalContext
+    if (callee is PyQualifiedExpression) {
+      val referencedName = callee.referencedName
+      if (referencedName == null) return null
+
+      val qualifier = callee.qualifier
+      if (qualifier == null || !canQualifyAnImplicitName(qualifier)) return null
+
+      val qualifierType = context.getType(qualifier)
+      if (PyTypeChecker.isUnknown(qualifierType, context) ||
+          qualifierType is PyStructuralType && qualifierType.isInferredFromUsages
+      ) {
+        val resolveResults = ResolveResultList()
+        PyResolveUtil.addImplicitResolveResults(referencedName, resolveResults, callee)
+
+        val callables =
+          PyUtil.filterTopPriorityElements(forEveryScopeTakeOverloadsOtherwiseImplementations(resolveResults, context) { it.element })
+            .asSequence()
+            .filterIsInstance<PyTypedElement>()
+            .map { context.getType(it) }
+            .flatMap { it.toStream() }
+            .filterIsInstance<PyCallableType>()
+            .toList()
+        return if (callables.isEmpty()) null else PyUnionType.unionOrUnknown(callables)
+      }
+    }
+
+    return null
   }
 
   /**

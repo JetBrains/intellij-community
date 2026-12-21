@@ -498,7 +498,6 @@ class PyProtocolTypeTest : PyCodeInsightTestCase() {
 
     @Test
     @TestFor(issues = ["PY-26628"])
-    @TestCaseOptions(assertRecursionPrevention = false)
     fun `against recursive typing protocol`() = test("""
       from typing import Generic, Iterable, List, Protocol, TypeVar
 
@@ -2726,11 +2725,22 @@ class PyProtocolTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
+    @TestFor(issues = ["PY-94317"])
+    fun `self parameter annotated with the protocol`() = test("""
+      from typing import Protocol
+
+      class MyProtocol(Protocol):
+          def foo(self) -> int: ...
+
+      class MyClass:
+          def foo(self: MyProtocol) -> int: ...
+
+      xs: MyProtocol = MyClass()
+      """.trimIndent())
+
+    @Test
     @TestFor(issues = ["PY-85997"])
-    @TestCaseOptions(assertRecursionPrevention = false)
     fun `recursive iterator protocol matches Iterator`() = test(
-      // Matching `() -> Iterator` against `() -> Self` is mutually recursive, so recursion prevention
-      // legitimately engages while checking the assignment below.
       """
       from typing import Iterator, Self
 

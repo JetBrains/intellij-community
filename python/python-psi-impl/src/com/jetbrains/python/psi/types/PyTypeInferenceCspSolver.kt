@@ -1,9 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.psi.types
 
-import com.google.common.collect.HashMultimap
 import com.google.common.collect.LinkedHashMultimap
 import com.google.common.collect.SetMultimap
+import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.RecursionManager
 import com.intellij.openapi.util.Ref
 import com.intellij.openapi.util.StackOverflowPreventedException
@@ -22,7 +22,6 @@ import com.jetbrains.python.psi.resolve.RatedResolveResult
 import com.jetbrains.python.psi.types.ConstraintReducer.reduce
 import com.jetbrains.python.psi.types.PyRecursiveTypeVisitor.PyTypeTraverser
 import com.jetbrains.python.psi.types.PyTypeChecker.hasGenerics
-import com.jetbrains.python.psi.types.PyTypeUtil.derefOrUnknown
 import com.jetbrains.python.psi.types.SubtypeJudgement.getReversibleSubstitutionData
 import com.jetbrains.python.psi.types.SubtypeJudgement.isRawSubtype
 import com.jetbrains.python.psi.types.SubtypeJudgement.isSubtype
@@ -34,7 +33,7 @@ import java.util.TreeMap
 
 @ApiStatus.Experimental
 class CspBuilder(val context: TypeEvalContext) {
-  private val nestedCsps = HashMap<SubstitutionsIdentifier, NestedCsp>()
+  private val nestedCsps = LinkedHashMap<SubstitutionsIdentifier, NestedCsp>()
   private val initialConstraints = LinkedHashSet<TypeConstraint>()
   private val inferenceVars = InferenceVariablePool()
   private lateinit var cp: ConstraintProblem
@@ -151,15 +150,15 @@ class CspBuilder(val context: TypeEvalContext) {
   }
 
   private fun discardUnboundConstraints(constraints: Set<TypeConstraint>) : Pair<List<TypeConstraint>, Set<PyInferenceVariable>> {
-    val unboundIVs = HashSet<PyInferenceVariable>()
-    val ivToConstraintMap = HashMultimap.create<PyInferenceVariable, TypeConstraint>()
+    val unboundIVs = LinkedHashSet<PyInferenceVariable>()
+    val ivToConstraintMap = LinkedHashMultimap.create<PyInferenceVariable, TypeConstraint>()
     val poolSize = inferenceVars.values().size
     if (poolSize == 0) return Pair(constraints.toList(), emptySet())
     for (constraint in constraints) {
       val found = collectInferenceVariables(constraint.left, context, poolSize)
       found.forEach { ivToConstraintMap.put(it, constraint) }
     }
-    val discardedConstraints = HashSet<TypeConstraint>()
+    val discardedConstraints = LinkedHashSet<TypeConstraint>()
     for (iv in inferenceVars.values()) {
       val ivConstraints = ivToConstraintMap.get(iv)
       val boundIV = ivConstraints.any { c -> c.isBinding == true }
@@ -217,7 +216,8 @@ class CspBuilder(val context: TypeEvalContext) {
     val typeVars2TypeRefs: MutableMap<SubstitutionsIdentifier, MutableMap<PyTypeParameterType, Ref<PyType?>>> = LinkedHashMap()
     for ((iv, instantiatedType) in instantiations) {
       val nestedCspMap = typeVars2TypeRefs.getOrPut(iv.substitutionsIdentifier) { LinkedHashMap() }
-      nestedCspMap[iv.typeVariable] = Ref(instantiatedType)
+      val instantiatedTypeFinal = instantiateDeferredInferenceVariables(instantiatedType, context)
+      nestedCspMap[iv.typeVariable] = Ref(instantiatedTypeFinal)
     }
     val complete = instantiations.keys.containsAll(cp.inferenceVars.values())
     return PyCspSolution(cp.failed, complete, typeVars2TypeRefs)
@@ -317,6 +317,29 @@ class PyInferenceVariable(
   }
 }
 
+private class PyDeferredInferenceVariable(val iv: PyInferenceVariable) : PyType {
+  override val name: @NlsSafe String = "<unconstrained>"
+  override val isBuiltin: Boolean = false
+
+  override fun resolveMember(
+    name: String,
+    location: PyExpression?,
+    direction: AccessDirection,
+    resolveContext: PyResolveContext,
+  ): List<RatedResolveResult> = emptyList()
+
+  override fun getCompletionVariants(
+    completionPrefix: String?,
+    location: PsiElement,
+    context: ProcessingContext,
+  ): Array<out Any> = emptyArray()
+
+  override fun assertValid(message: String?) {}
+
+  override fun toString(): String = name
+
+  fun defaultOrUnknown(): PyType? = iv.typeVariable.defaultType?.get() ?: PyAnyType.unknown
+}
 
 private class InferenceVariablePool {
   private val nameGenerator = InferenceVariableNameGenerator()
@@ -420,12 +443,12 @@ private class ConstraintProblem(
   val pendingInstantiations: LinkedHashSet<PyInferenceVariable> = LinkedHashSet()
 
   /** IDs for structurally equal bounds so we can memoize processed pairs cheaply */
-  private val boundIds = HashMap<TypeBound, Int>()
+  private val boundIds = LinkedHashMap<TypeBound, Int>()
 
   private var nextBoundId: Int = 1
 
   /** Memoization: each pair combined at most once */
-  val seenBoundPairs: MutableSet<Long> = HashSet()
+  val seenBoundPairs: MutableSet<Long> = LinkedHashSet()
 
   /** True iff the argument appears on the left-hand side of one or more bounds */
   fun isBounded(infVar: PyInferenceVariable?): Boolean {
@@ -472,6 +495,11 @@ private class ConstraintProblem(
     val newBound = TypeBound(left, right, variance, context)
     val boundWasAdded = bounds.add(newBound)
     if (!boundWasAdded) return
+    val deferred = instantiations[left]
+    if (deferred is PyDeferredInferenceVariable) {
+      instantiations.remove(left)
+      bounds.remove(TypeBound(left, deferred, PyVariance.INVARIANT, context))
+    }
 
     boundsPerInfVar.put(left, newBound)
     for (ref in newBound.referencedInfVars) {
@@ -485,6 +513,12 @@ private class ConstraintProblem(
       }
       pendingInstantiations.addLast(left)
     }
+  }
+
+  fun markUnconstrained(variable: PyInferenceVariable, choice: PyDeferredInferenceVariable) {
+    check(!instantiations.containsKey(variable))
+    bounds.add(TypeBound(variable, choice, PyVariance.INVARIANT, context))
+    instantiations[variable] = choice
   }
 
   fun savePreResolutionTypeBounds() {
@@ -1311,6 +1345,7 @@ private object TypeBoundIncorporator {
         var newRight = bound.right
         for (ref in bound.referencedInfVars) {
           val refInst = cp.instantiations[ref] ?: continue
+          if (refInst is PyDeferredInferenceVariable) continue
           val refInstWidened = widenOrKeepBounds(ref.typeVariable, refInst, context)
           newRight = substituteInferenceVariable(newRight, ref, refInstWidened, context)
         }
@@ -1402,13 +1437,17 @@ private object TypeBoundResolver {
     while (true) {
       val currVariableSet = getSmallestVariableSet(cp, context) ?: break
 
-      for (currVariable in currVariableSet) {
-        val instantiation = chooseInstantiation(cp, currVariable, context)
-        instantiate(cp, currVariable, instantiation, context)
-        TypeBoundIncorporator.incorporate(cp, context)
-        if (cp.failed) {
-          return
+      for (variable in currVariableSet) {
+        if (cp.isInstantiated(variable)) continue
+        val choice = chooseInstantiation(cp, variable, context)
+        if (cp.failed) return
+        if (choice is PyDeferredInferenceVariable) {
+          cp.markUnconstrained(variable, choice)
+          continue
         }
+        instantiate(cp, variable, choice, context)
+        TypeBoundIncorporator.incorporate(cp, context)
+        if (cp.failed) return
       }
     }
     cp.saveSolution()
@@ -1431,7 +1470,7 @@ private object TypeBoundResolver {
    */
   private fun getSmallestVariableSet(cp: ConstraintProblem, context: TypeEvalContext): MutableSet<PyInferenceVariable>? {
     var result: MutableSet<PyInferenceVariable>? = null
-    val deferred = HashSet<PyInferenceVariable>()
+    val deferred = LinkedHashSet<PyInferenceVariable>()
     var min = Int.MAX_VALUE
     val infVars = cp.inferenceVars.values()
     for (currentVariable in infVars) {
@@ -1584,7 +1623,7 @@ private object TypeBoundResolver {
       // neither lower nor upper bounds found -> typeVar is unconstrained
       val defaultType = infVar.typeVariable.defaultType
       if (defaultType != null) return defaultType.get()
-      return PyAnyType.unknown
+      return PyDeferredInferenceVariable(infVar)
     }
     else if (lowerBounds.isNotEmpty() && upperBounds.isEmpty()) {
       val lowerBoundsWidened = widenOrKeepBounds(infVar.typeVariable, lowerBounds, cp.context)
@@ -1659,7 +1698,7 @@ private object TypeBoundResolver {
       val boundType = bound.right
       // It may happen that inference variables depend on each other, hence create a cycle
       // In this case it is necessary to substitute these inference variables by Any type
-      val substitutedBoundType = substituteInferenceVariablesBy(boundType, context)
+      val substitutedBoundType = deferInferenceVariables(boundType, context)
       result.add(substitutedBoundType)
     }
     return result.toTypedArray()
@@ -1678,7 +1717,7 @@ private object TypeBoundResolver {
     if (types.isEmpty()) return null
     if (types.size == 1) return Ref.create(types.first())
 
-    val nonAnyTypes = types.filter { it !is PyAnyType }
+    val nonAnyTypes = types.filter { it !is PyAnyType && it !is PyDeferredInferenceVariable }
     if (nonAnyTypes.isEmpty()) return Ref.create(types.first())
     val it = nonAnyTypes.iterator()
     var candidate = it.next()
@@ -1715,7 +1754,7 @@ private object SubtypeJudgement {
   fun isRawSubtype(left: PyType?, right: PyType?, context: TypeEvalContext): Boolean {
     // Replace [InferenceVariable]s by their type variables
     val rawLRS = getReversibleSubstitutionData(left, right, context)
-    return PyTypeChecker.match(rawLRS.rightNoIVs, rawLRS.leftNoIVs, context, PyTypeChecker.GenericSubstitutions())
+    return PyTypeChecker.match(rawLRS.rightNoIVs, rawLRS.leftNoIVs, context)
   }
 
   class ReversibleSubstitutionData(
@@ -1725,8 +1764,8 @@ private object SubtypeJudgement {
     val rightBackSubstitutions: PyTypeChecker.GenericSubstitutions)
 
   fun getReversibleSubstitutionData(left: PyType?, right: PyType?, context: TypeEvalContext): ReversibleSubstitutionData {
-    val leftBackSubstitutions = HashMap<PyTypeParameterType, PyType?>()
-    val rightBackSubstitutions = HashMap<PyTypeParameterType, PyType?>()
+    val leftBackSubstitutions = LinkedHashMap<PyTypeParameterType, PyType?>()
+    val rightBackSubstitutions = LinkedHashMap<PyTypeParameterType, PyType?>()
     val leftNoIVs = toRawType(left, leftBackSubstitutions, context)
     val rightNoIVs = toRawType(right, rightBackSubstitutions, context)
 
@@ -1805,19 +1844,7 @@ private object SubtypeJudgement {
  */
 private fun substituteInferenceVariable(typeRef: PyType?, infVar: PyInferenceVariable, typeArg: PyType?, context: TypeEvalContext): PyType? {
   if (typeRef == null || typeRef == typeArg) return typeRef
-
-  // Fast path: if the type doesn't reference the inference variable, return as is
-  var referencesInfVar = false
-  PyRecursiveTypeVisitor.traverse(typeRef, context, object : PyTypeTraverser() {
-    override fun visitPyType(type: PyType): PyRecursiveTypeVisitor.Traversal {
-      if (type == infVar) {
-        referencesInfVar = true
-        return PyRecursiveTypeVisitor.Traversal.TERMINATE
-      }
-      return PyRecursiveTypeVisitor.Traversal.CONTINUE
-    }
-  })
-  if (!referencesInfVar) return typeRef
+  if (isProper(typeRef, context)) return typeRef
 
   return PyCloningTypeVisitor.clone(typeRef, object : PyCloningTypeVisitor(context) {
     override fun visitPyType(type: PyType): PyType? {
@@ -1829,26 +1856,39 @@ private fun substituteInferenceVariable(typeRef: PyType?, infVar: PyInferenceVar
   })
 }
 
-private fun substituteInferenceVariablesBy(typeRef: PyType?, context: TypeEvalContext): PyType? {
-  if (typeRef.isUnknown) return typeRef
+private fun deferInferenceVariables(typeRef: PyType?, context: TypeEvalContext): PyType? {
+  if (isProper(typeRef, context)) return typeRef
+
+  return PyCloningTypeVisitor.clone(typeRef, object : PyCloningTypeVisitor(context) {
+    override fun visitPyType(type: PyType): PyType? {
+      if (type is PyInferenceVariable) {
+        return PyDeferredInferenceVariable(type)
+      }
+      return super.visitPyType(type)
+    }
+  })
+}
+
+private fun instantiateDeferredInferenceVariables(typeRef: PyType?, context: TypeEvalContext): PyType? {
+  if (typeRef is PyDeferredInferenceVariable) return typeRef.defaultOrUnknown()
 
   // Fast path: if the type doesn't reference the inference variable, return as is
-  var referencesInfVar = false
+  var referencesDeferredInfVar = false
   PyRecursiveTypeVisitor.traverse(typeRef, context, object : PyTypeTraverser() {
     override fun visitPyType(type: PyType): PyRecursiveTypeVisitor.Traversal {
-      if (type is PyInferenceVariable) {
-        referencesInfVar = true
+      if (type is PyDeferredInferenceVariable) {
+        referencesDeferredInfVar = true
         return PyRecursiveTypeVisitor.Traversal.TERMINATE
       }
       return PyRecursiveTypeVisitor.Traversal.CONTINUE
     }
   })
-  if (!referencesInfVar) return typeRef
+  if (!referencesDeferredInfVar) return typeRef
 
   return PyCloningTypeVisitor.clone(typeRef, object : PyCloningTypeVisitor(context) {
     override fun visitPyType(type: PyType): PyType? {
-      if (type is PyInferenceVariable) {
-        return type.typeVariable.defaultType.derefOrUnknown()
+      if (type is PyDeferredInferenceVariable) {
+        return type.defaultOrUnknown()
       }
       return super.visitPyType(type)
     }
@@ -1856,7 +1896,7 @@ private fun substituteInferenceVariablesBy(typeRef: PyType?, context: TypeEvalCo
 }
 
 private fun isProper(type: PyType?, context: TypeEvalContext): Boolean {
-  return collectInferenceVariables(type, context).isEmpty()
+  return collectInferenceVariables(type, context, 1).isEmpty()
 }
 
 private fun isStructural(type: PyType?, context: TypeEvalContext): Boolean {
@@ -1867,7 +1907,7 @@ private fun isStructural(type: PyType?, context: TypeEvalContext): Boolean {
  * Collects all inference variables in [root] up to [maxSize]. Use [maxSize] for early termination and performance optimization.
  */
 private fun collectInferenceVariables(root: PyType?, context: TypeEvalContext, maxSize: Int = Int.MAX_VALUE): Set<PyInferenceVariable> {
-  val result = HashSet<PyInferenceVariable>()
+  val result = LinkedHashSet<PyInferenceVariable>()
   if (root is PyInferenceVariable) {
     result.add(root)
   }

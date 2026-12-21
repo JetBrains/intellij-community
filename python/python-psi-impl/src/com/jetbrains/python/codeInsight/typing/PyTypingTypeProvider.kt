@@ -139,7 +139,9 @@ import com.jetbrains.python.psi.types.PyUnionType
 import com.jetbrains.python.psi.types.PyUnpackedTupleTypeImpl
 import com.jetbrains.python.psi.types.PyVariadicType
 import com.jetbrains.python.psi.types.PyVariance
+import com.jetbrains.python.psi.types.TaintTrackingCache
 import com.jetbrains.python.psi.types.TypeEvalContext
+import com.jetbrains.python.psi.types.TypeEvalContextImpl
 import com.jetbrains.python.psi.types.isAnyOrUnknown
 import com.jetbrains.python.psi.types.isObject
 import com.jetbrains.python.psi.types.isUnknown
@@ -524,7 +526,13 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
   }
 
   override fun getGenericSubstitutions(cls: PyClass, context: Context): Map<PyType?, PyType?> {
-    return PyUtil.getParameterizedCachedValue(cls, context.typeContext to context.isComputeLegacyTypeParameterBoundsEnabled) {
+    val cacheKey = if (context.isComputeLegacyTypeParameterBoundsEnabled) {
+      GENERIC_SUBSTITUTIONS_CACHE_KEY
+    }
+    else {
+      GENERIC_SUBSTITUTIONS_NO_LEGACY_BOUNDS_CACHE_KEY
+    }
+    return context.typeContext.cacheReturn(cacheKey, cls, emptyMap()) {
       calculateGenericSubstitutions(cls, context)
     }
   }
@@ -723,12 +731,21 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
       }
     }
 
+    private data class ContextTypeCacheElement(
+      override val anchor: PyExpression,
+      val contextHash: HashValue128,
+    ) : TaintTrackingCache.Anchored
+
     fun getKnownType(expression: PyExpression): PyType? {
-      return typeContext.getContextTypeCache()[expression to contextStrongHashValue]
+      val element = ContextTypeCacheElement(expression, contextStrongHashValue)
+      return when (val cached = typeContext.get(TypeEvalContextImpl.CONTEXT_TYPE, element)) {
+        is TaintTrackingCache.CachedValue.Hit -> cached.value
+        TaintTrackingCache.CachedValue.Miss -> null
+      }
     }
 
     fun assumeType(expression: PyExpression, type: PyType) {
-      typeContext.getContextTypeCache()[expression to contextStrongHashValue] = type
+      typeContext.cacheValue(TypeEvalContextImpl.CONTEXT_TYPE, ContextTypeCacheElement(expression, contextStrongHashValue), type)
     }
 
     private var myContextStrongHashValue: HashValue128? = null
@@ -758,6 +775,23 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
   }
 
   companion object {
+    private val GENERIC_TYPE_PARAMETERS_CACHE_KEY = TaintTrackingCache.CacheKey.scoped<List<PyTypeParameterType>>(
+      "typingTypeParameters", TaintTrackingCache.ElementRetention.WEAK
+    )
+    private val GENERIC_TYPE_PARAMETERS_NO_LEGACY_BOUNDS_CACHE_KEY = TaintTrackingCache.CacheKey.scoped<List<PyTypeParameterType>>(
+      "typingTypeParametersNoLegacyBounds", TaintTrackingCache.ElementRetention.WEAK
+    )
+    private val GENERIC_SUBSTITUTIONS_CACHE_KEY =
+      TaintTrackingCache.CacheKey.scoped<Map<PyType?, PyType?>>("typingGenericSubstitutions", TaintTrackingCache.ElementRetention.WEAK)
+    private val GENERIC_SUBSTITUTIONS_NO_LEGACY_BOUNDS_CACHE_KEY = TaintTrackingCache.CacheKey.scoped<Map<PyType?, PyType?>>(
+      "typingGenericSubstitutionsNoLegacyBounds", TaintTrackingCache.ElementRetention.WEAK
+    )
+    private val IS_FINAL_CLASS_CACHE_KEY =
+      TaintTrackingCache.CacheKey.scoped<Boolean>("typingIsFinalClass", TaintTrackingCache.ElementRetention.WEAK)
+    private val IS_FINAL_CACHE_KEY = TaintTrackingCache.CacheKey.scoped<Boolean>("typingIsFinal", TaintTrackingCache.ElementRetention.WEAK)
+    private val IS_READ_ONLY_CACHE_KEY = TaintTrackingCache.CacheKey.scoped<Boolean>("typingIsReadOnly", TaintTrackingCache.ElementRetention.WEAK)
+    private val IS_CLASS_VAR_CACHE_KEY = TaintTrackingCache.CacheKey.scoped<Boolean>("typingIsClassVar", TaintTrackingCache.ElementRetention.WEAK)
+
     @NlsSafe
     const val TYPING: @NlsSafe String = "typing"
 
@@ -1157,8 +1191,13 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
         PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.TYPE_PARAMETER_BYPASSES)
         return computeTypeParameters(cls, context)
       }
-      val cacheKey = context.typeContext to context.isComputeLegacyTypeParameterBoundsEnabled
-      return PyUtil.getParameterizedCachedValueOutsideRecursion(cls, cacheKey) {
+      val cacheKey = if (context.isComputeLegacyTypeParameterBoundsEnabled) {
+        GENERIC_TYPE_PARAMETERS_CACHE_KEY
+      }
+      else {
+        GENERIC_TYPE_PARAMETERS_NO_LEGACY_BOUNDS_CACHE_KEY
+      }
+      return context.typeContext.cacheReturn(cacheKey, cls, emptyList()) {
         Collections.unmodifiableList(computeTypeParameters(cls, context))
       }
     }
@@ -1890,28 +1929,28 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
      */
     @JvmStatic
     fun isFinalClass(cls: PyClass, context: TypeEvalContext): Boolean {
-      return PyUtil.getParameterizedCachedValue(cls, context) {
+      return context.cacheReturn(IS_FINAL_CLASS_CACHE_KEY, cls, false) {
         isFinal(cls, context) || PyStdlibTypeProvider.isFinalEnum(cls, context)
       }
     }
 
     @JvmStatic
     fun <T> isFinal(owner: T, context: TypeEvalContext): Boolean where T : PyTypeCommentOwner, T : PyAnnotationOwner {
-      return context.query(owner) {
+      return context.cacheReturn(IS_FINAL_CACHE_KEY, owner, false) {
         typeHintedWithName(owner, context, FINAL, FINAL_EXT)
       }
     }
 
     @JvmStatic
     fun <T> isReadOnly(owner: T, context: TypeEvalContext): Boolean where T : PyTypeCommentOwner, T : PyAnnotationOwner {
-      return context.query(owner) {
+      return context.cacheReturn(IS_READ_ONLY_CACHE_KEY, owner, false) {
         typeHintedWithName(owner, context, READONLY, READONLY_EXT)
       }
     }
 
     @JvmStatic
     fun <T> isClassVar(owner: T, context: TypeEvalContext): Boolean where T : PyAnnotationOwner, T : PyTypeCommentOwner {
-      return context.query(owner) {
+      return context.cacheReturn(IS_CLASS_VAR_CACHE_KEY, owner, false) {
         typeHintedWithName(owner, context, CLASS_VAR)
       }
     }

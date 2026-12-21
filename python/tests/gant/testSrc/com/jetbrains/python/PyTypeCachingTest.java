@@ -6,6 +6,7 @@ import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Computable;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -41,13 +42,12 @@ import com.jetbrains.python.psi.PyUtil;
 import com.jetbrains.python.psi.impl.PyBuiltinCache;
 import com.jetbrains.python.psi.types.PyBodyLocalFunctions;
 import com.jetbrains.python.psi.types.PyTypeChecker;
+import com.jetbrains.python.psi.types.TaintTrackingCache;
 import com.jetbrains.python.psi.types.TypeEvalConstraints;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.psi.types.TypeEvalContextCache;
 import com.jetbrains.python.psi.types.TypeEvalContextCacheImpl;
 import kotlin.Unit;
-import kotlin.jvm.functions.Function0;
-import kotlin.jvm.functions.Function1;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
@@ -75,6 +75,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class PyTypeCachingTest {
   private static final TestFixture<Project> projectFixture = pyTestProjectFixture();
   private static final TestFixture<Module> moduleFixture = pyTestModuleFixture(projectFixture);
+  private static final TaintTrackingCache.CacheKey<String> TEST_CACHE_KEY =
+    TaintTrackingCache.CacheKey.scoped("test", TaintTrackingCache.ElementRetention.WEAK);
+  private static final TaintTrackingCache.CacheKey<String> OTHER_TEST_CACHE_KEY =
+    new TaintTrackingCache.CacheKey<>("other test", TaintTrackingCache.ElementRetention.WEAK);
+  private static final TaintTrackingCache.CacheKey<String> STATIC_TEST_CACHE_KEY =
+    new TaintTrackingCache.CacheKey<>("static test", TaintTrackingCache.ElementRetention.WEAK);
   private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture, PythonTestUtil.getTestDataPath() + "/caching/");
 
   @Test
@@ -643,7 +649,7 @@ public final class PyTypeCachingTest {
 
   @TestFor(issues = "PY-80103")
   @Test
-  public void testQueryCachedValueSurvivesEditToUnrelatedFunctionButInvalidatesOnOwnAndGlobalEdits() {
+  public void testCachedValueSurvivesEditToUnrelatedFunctionButInvalidatesOnOwnAndGlobalEdits() {
     CodeInsightTestFixture myFixture = py.get().getFixture();
     // findElementByText finds the first match in the file, so the literals have one digit and are all different.
     PsiFile file = myFixture.configureByText(PythonFileType.INSTANCE, """
@@ -660,38 +666,66 @@ public final class PyTypeCachingTest {
     PyStatementList body = ReadAction.computeBlocking(() -> myFixture.findElementByText("f", PyFunction.class).getStatementList());
     TypeEvalContext context = TypeEvalContext.userInitiated(myFixture.getProject(), file);
     int[] callCount = {0};
-    Function0<String> computation = () -> {
+    Computable<String> computation = () -> {
       callCount[0]++;
       return "result";
     };
 
-    assertEquals("result", query(context, body, computation));
+    assertEquals("result", cacheReturn(context, TEST_CACHE_KEY, body, computation));
     assertEquals(1, callCount[0]);
-    assertEquals("result", query(context, body, computation));
+    assertEquals("result", cacheReturn(context, TEST_CACHE_KEY, body, computation));
     assertEquals(1, callCount[0]);
 
     // An edit in the body of g keeps the result of f.
     replaceExpression(file, ReadAction.computeBlocking(() -> myFixture.findElementByText("9", PyExpression.class)), "90");
     assertSame(context, TypeEvalContext.userInitiated(myFixture.getProject(), file));
-    assertEquals("result", query(context, body, computation));
+    assertEquals("result", cacheReturn(context, TEST_CACHE_KEY, body, computation));
     assertEquals(1, callCount[0]);
 
     // An edit in the body of f drops the result of f.
     replaceExpression(file, ReadAction.computeBlocking(() -> myFixture.findElementByText("7", PyExpression.class)), "8");
-    assertEquals("result", query(context, body, computation));
+    assertEquals("result", cacheReturn(context, TEST_CACHE_KEY, body, computation));
     assertEquals(2, callCount[0]);
 
     // An edit at the top level drops the context, and the new context computes the result again.
     replaceExpression(file, ReadAction.computeBlocking(() -> myFixture.findElementByText("5", PyExpression.class)), "6");
     TypeEvalContext newContext = TypeEvalContext.userInitiated(myFixture.getProject(), file);
     assertNotSame(context, newContext);
-    assertEquals("result", query(newContext, body, computation));
+    assertEquals("result", cacheReturn(newContext, TEST_CACHE_KEY, body, computation));
     assertEquals(3, callCount[0]);
   }
 
   @TestFor(issues = "PY-80103")
   @Test
-  public void testQueryResultOfLibraryAnchorGoesWithItsContext() {
+  public void testStaticCacheKeyIsDroppedOnBodyLocalFunctionChange() {
+    CodeInsightTestFixture myFixture = py.get().getFixture();
+    PsiFile file = myFixture.configureByText(PythonFileType.INSTANCE, """
+      def function() -> int:
+          value = 1
+          return value
+      """);
+    PyStatementList body = ReadAction.computeBlocking(() -> myFixture.findElementByText("function", PyFunction.class).getStatementList());
+    PyExpression literal = ReadAction.computeBlocking(() -> myFixture.findElementByText("1", PyExpression.class));
+    TypeEvalContext context = TypeEvalContext.userInitiated(myFixture.getProject(), file);
+    int[] callCount = {0};
+    Computable<String> computation = () -> {
+      callCount[0]++;
+      return "result";
+    };
+
+    assertEquals("result", cacheReturn(context, STATIC_TEST_CACHE_KEY, body, computation));
+    assertEquals(1, callCount[0]);
+
+    replaceExpression(file, literal, "2");
+
+    assertSame(context, TypeEvalContext.userInitiated(myFixture.getProject(), file));
+    assertEquals("result", cacheReturn(context, STATIC_TEST_CACHE_KEY, body, computation));
+    assertEquals(2, callCount[0]);
+  }
+
+  @TestFor(issues = "PY-80103")
+  @Test
+  public void testCachedValueOfLibraryAnchorGoesWithItsContext() {
     CodeInsightTestFixture myFixture = py.get().getFixture();
     PsiFile file = myFixture.configureByText(PythonFileType.INSTANCE, """
       top_level = 5
@@ -700,44 +734,53 @@ public final class PyTypeCachingTest {
     assertNotNull(intClass);
     TypeEvalContext context = TypeEvalContext.userInitiated(myFixture.getProject(), file);
     int[] callCount = {0};
-    Function0<String> computation = () -> {
+    Computable<String> computation = () -> {
       callCount[0]++;
       return "result";
     };
 
-    assertEquals("result", query(context, intClass, computation));
+    assertEquals("result", cacheReturn(context, TEST_CACHE_KEY, intClass, computation));
     assertEquals(1, callCount[0]);
 
     // The new context is equal to the old one, but it must not see the result of the old one.
     replaceExpression(file, ReadAction.computeBlocking(() -> myFixture.findElementByText("5", PyExpression.class)), "6");
     TypeEvalContext newContext = TypeEvalContext.userInitiated(myFixture.getProject(), file);
     assertNotSame(context, newContext);
-    assertEquals("result", query(newContext, intClass, computation));
+    assertEquals("result", cacheReturn(newContext, TEST_CACHE_KEY, intClass, computation));
     assertEquals(2, callCount[0]);
   }
 
   @TestFor(issues = "PY-80103")
   @Test
-  public void testQueryCachedValueDoesNotCollideAcrossDifferentParameters() {
+  public void testCachedValuesDoNotCollideAcrossDifferentKeys() {
     CodeInsightTestFixture myFixture = py.get().getFixture();
     PsiFile file = myFixture.configureByText(PythonFileType.INSTANCE, """
       def f():
           pass
       """);
     TypeEvalContext context = TypeEvalContext.userInitiated(myFixture.getProject(), file);
-    Function1<String, String> compute = p -> "computed-" + p;
+    PyFunction f = ReadAction.computeBlocking(() -> myFixture.findElementByText("f", PyFunction.class));
+    int[] firstCallCount = {0};
+    int[] secondCallCount = {0};
+    Computable<String> firstComputation = () -> {
+      firstCallCount[0]++;
+      return "computed-A";
+    };
+    Computable<String> secondComputation = () -> {
+      secondCallCount[0]++;
+      return "computed-B";
+    };
 
-    ReadAction.runBlocking(() -> {
-      PyFunction f = myFixture.findElementByText("f", PyFunction.class);
-      assertEquals("computed-A", context.query(f, "A", compute));
-      assertEquals("computed-B", context.query(f, "B", compute));
-      assertEquals("computed-A", context.query(f, "A", compute));
-    });
+    assertEquals("computed-A", cacheReturn(context, TEST_CACHE_KEY, f, firstComputation));
+    assertEquals("computed-B", cacheReturn(context, OTHER_TEST_CACHE_KEY, f, secondComputation));
+    assertEquals("computed-A", cacheReturn(context, TEST_CACHE_KEY, f, firstComputation));
+    assertEquals(1, firstCallCount[0]);
+    assertEquals(1, secondCallCount[0]);
   }
 
   @TestFor(issues = "PY-80103")
   @Test
-  public void testQueryAnchoredOnBodyLocalFunctionInvalidatesOnItsBodyEdit() {
+  public void testCachedValueAnchoredOnBodyLocalFunctionInvalidatesOnItsBodyEdit() {
     CodeInsightTestFixture myFixture = py.get().getFixture();
     PsiFile file = myFixture.configureByText(PythonFileType.INSTANCE, """
       def f() -> int:
@@ -747,22 +790,25 @@ public final class PyTypeCachingTest {
     PyFunction f = ReadAction.computeBlocking(() -> myFixture.findElementByText("f", PyFunction.class));
     TypeEvalContext context = TypeEvalContext.userInitiated(myFixture.getProject(), file);
     int[] callCount = {0};
-    Function0<String> computation = () -> {
+    Computable<String> computation = () -> {
       callCount[0]++;
       return "result";
     };
 
-    assertEquals("result", query(context, f, computation));
+    assertEquals("result", cacheReturn(context, TEST_CACHE_KEY, f, computation));
     assertEquals(1, callCount[0]);
 
     replaceExpression(file, ReadAction.computeBlocking(() -> myFixture.findElementByText("7", PyExpression.class)), "8");
     assertSame(context, TypeEvalContext.userInitiated(myFixture.getProject(), file));
-    assertEquals("result", query(context, f, computation));
+    assertEquals("result", cacheReturn(context, TEST_CACHE_KEY, f, computation));
     assertEquals(2, callCount[0]);
   }
 
-  private static <T> T query(@NotNull TypeEvalContext context, @NotNull PsiElement anchor, @NotNull Function0<T> computation) {
-    return ReadAction.computeBlocking(() -> context.query(anchor, computation));
+  private static String cacheReturn(@NotNull TypeEvalContext context,
+                                    @NotNull TaintTrackingCache.CacheKey<String> key,
+                                    @NotNull PsiElement anchor,
+                                    @NotNull Computable<String> computation) {
+    return ReadAction.computeBlocking(() -> context.cacheReturn(key, anchor, "fallback", computation));
   }
 
   /**

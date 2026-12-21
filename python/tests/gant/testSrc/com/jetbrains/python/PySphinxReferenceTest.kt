@@ -22,6 +22,8 @@ import com.jetbrains.python.fixtures.pyTestProjectFixture
 import com.jetbrains.python.psi.PyClass
 import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.psi.PyFunction
+import com.jetbrains.python.psi.PyStringLiteralExpression
+import com.jetbrains.python.psi.types.TaintTrackingCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
@@ -76,6 +78,37 @@ class PySphinxReferenceTest {
       """
     )
     assertResolvesTo("my_function`", PyFunction::class.java, "my_function")
+  }
+
+  @Test // junit5-skill
+  fun testResolveCacheHitAcrossNewReferenceInstances(): Unit = timeoutRunBlocking {
+    configure(
+      """
+      class MyClass:
+          pass
+
+      def f():
+          $TQ:py:class:`MyClass`$TQ
+      """
+    )
+    val references = readAction {
+      val host = PsiTreeUtil.findChildOfType(py.fixture.file, PyStringLiteralExpression::class.java)!!
+      List(2) { SphinxReferences.findReferences(host).single() }
+    }
+    val outcomes = mutableListOf<TaintTrackingCache.Outcome>()
+    val previousProbe = TaintTrackingCache.probe
+    try {
+      TaintTrackingCache.probe = TaintTrackingCache.Probe { key, outcome ->
+        if (key.toString() == "sphinxReferenceResolve") outcomes.add(outcome)
+      }
+      val resolved = readAction { references.map { it.resolve() } }
+      assertInstanceOf(PyClass::class.java, resolved[0])
+      assertThat(resolved[1]).isSameAs(resolved[0])
+    }
+    finally {
+      TaintTrackingCache.probe = previousProbe
+    }
+    assertThat(outcomes).containsExactly(TaintTrackingCache.Outcome.COMPUTATION, TaintTrackingCache.Outcome.HIT)
   }
 
   @Test

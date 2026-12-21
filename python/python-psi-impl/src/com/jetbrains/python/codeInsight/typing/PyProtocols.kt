@@ -12,7 +12,6 @@ import com.jetbrains.python.psi.PyKnownDecoratorUtil
 import com.jetbrains.python.psi.PyPossibleClassMember
 import com.jetbrains.python.psi.PyPsiFacade
 import com.jetbrains.python.psi.PyTypeParameter
-import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.impl.PyCallExpressionHelper
 import com.jetbrains.python.psi.resolve.PyResolveContext
 import com.jetbrains.python.psi.types.PyClassLikeType
@@ -20,8 +19,9 @@ import com.jetbrains.python.psi.types.PyClassType
 import com.jetbrains.python.psi.types.PyClassTypeImpl
 import com.jetbrains.python.psi.types.PyType
 import com.jetbrains.python.psi.types.PyTypeMember
-import com.jetbrains.python.psi.types.PyTypedDictType
 import com.jetbrains.python.psi.types.PyTypeUtil
+import com.jetbrains.python.psi.types.PyTypedDictType
+import com.jetbrains.python.psi.types.TaintTrackingCache
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.jetbrains.annotations.ApiStatus
 import java.util.Collections
@@ -68,12 +68,13 @@ fun matchingProtocolDefinitions(expected: PyType?, actual: PyType?, context: Typ
 typealias ProtocolAndSubclassElements = Pair<PyTypeMember, List<PyTypeMember>>
 
 /** The question that [inspectProtocolSubclass] answers for a protocol, and the key of its answer. */
-private data class SubclassQuestion(val context: TypeEvalContext, val protocol: PyClassType, val subclass: PyClassType)
+internal val PROTOCOL_SUBCLASS_CACHE_KEY =
+  TaintTrackingCache.CacheKey<List<ProtocolAndSubclassElements>>("protocolSubclass", TaintTrackingCache.ElementRetention.STRONG)
 
 @ApiStatus.Internal
 fun inspectProtocolSubclass(protocol: PyClassType, subclass: PyClassType, context: TypeEvalContext): List<ProtocolAndSubclassElements> =
-  PyUtil.getParameterizedCachedValueOutsideRecursion(protocol.pyClass, SubclassQuestion(context, protocol, subclass)) {
-    computeProtocolSubclass(it.protocol, it.subclass, it.context)
+  context.cacheReturn(PROTOCOL_SUBCLASS_CACHE_KEY, protocol to subclass, emptyList()) {
+    computeProtocolSubclass(protocol, subclass, context)
   }
 
 private fun computeProtocolSubclass(

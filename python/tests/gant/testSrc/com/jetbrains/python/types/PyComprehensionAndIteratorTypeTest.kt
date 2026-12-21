@@ -463,7 +463,6 @@ class PyComprehensionAndIteratorTypeTest : PyCodeInsightTestCase() {
 
     @TestFor(issues = ["PY-85997"])
     @Test
-    @TestCaseOptions(assertRecursionPrevention = false)
     fun `recursive iterator protocol assignability`() = test(
       // It simulates how the `builtins.map` type is declared using Self.
       """
@@ -478,7 +477,6 @@ class PyComprehensionAndIteratorTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
-    @TestCaseOptions(assertRecursionPrevention = false)
     fun `builtin map type is iterator`() = test("""
       from typing import Iterator
 
@@ -718,7 +716,6 @@ class PyComprehensionAndIteratorTypeTest : PyCodeInsightTestCase() {
 
     @TestFor(issues = ["PY-90570"])
     @Test
-    @TestCaseOptions(assertRecursionPrevention = false)
     fun `dict from enumerate`() = test("""
       from string import ascii_lowercase
       expr = dict(enumerate(ascii_lowercase))
@@ -727,7 +724,6 @@ class PyComprehensionAndIteratorTypeTest : PyCodeInsightTestCase() {
 
     @TestFor(issues = ["PY-90570"])
     @Test
-    @TestCaseOptions(assertRecursionPrevention = false)
     fun `list from enumerate`() = test("""
       from string import ascii_lowercase
       expr = list(enumerate(ascii_lowercase))
@@ -736,7 +732,6 @@ class PyComprehensionAndIteratorTypeTest : PyCodeInsightTestCase() {
 
     @TestFor(issues = ["PY-90570"])
     @Test
-    @TestCaseOptions(assertRecursionPrevention = false)
     fun `dict from zip`() = test("""
       def f(a: list[int], b: list[str]):
           expr = dict(zip(a, b))
@@ -745,7 +740,6 @@ class PyComprehensionAndIteratorTypeTest : PyCodeInsightTestCase() {
 
     @TestFor(issues = ["PY-90570"])
     @Test
-    @TestCaseOptions(assertRecursionPrevention = false)
     fun `list from user-defined structural iterator`() = test("""
       from typing import Self
 
@@ -760,7 +754,6 @@ class PyComprehensionAndIteratorTypeTest : PyCodeInsightTestCase() {
 
     @TestFor(issues = ["PY-90570"])
     @Test
-    @TestCaseOptions(assertRecursionPrevention = false)
     fun `list from structural iterator with inherited Self`() = test("""
       from typing import Self
 

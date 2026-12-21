@@ -13,6 +13,8 @@ import com.jetbrains.python.codeInsight.PyCodeInsightCounters.Counter
 import com.jetbrains.python.documentation.PythonDocumentationProvider
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.psi.PyReferenceExpression
+import com.jetbrains.python.psi.types.TaintTrackingCache
+import com.jetbrains.python.psi.types.TaintTrackingCache.Outcome
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -48,7 +50,7 @@ class PyCodeInsightCountersTest : PyCodeInsightTestCase() {
       }
       val delta = PyCodeInsightCounters.snapshot() - before
       assertTrue(delta[Counter.GET_TYPE_EVALUATIONS] > 0, "evaluations: $delta")
-      assertTrue(delta[Counter.GET_TYPE_CACHE_HITS] >= 1, "cache hits: $delta")
+      assertTrue(delta["type", Outcome.HIT] >= 1, "type cache hits: $delta")
       assertTrue(delta[Counter.CFG_BUILDS] >= 1, "control flow builds: $delta")
       assertTrue(delta[Counter.CFG_INSTRUCTIONS] > delta[Counter.CFG_BUILDS], "control flow instructions: $delta")
     }
@@ -62,6 +64,43 @@ class PyCodeInsightCountersTest : PyCodeInsightTestCase() {
       val context = TypeEvalContext.codeAnalysis(myFixture.project, file)
       PsiTreeUtil.findChildrenOfType(file, PyReferenceExpression::class.java).forEach { context.getType(it) }
     }
+    assertEquals(idle, PyCodeInsightCounters.snapshot())
+  }
+
+  @Test
+  @TestFor(classes = [PyCodeInsightCounters::class, TaintTrackingCache::class])
+  fun `cache counters count hits, recursion and computations per key`() {
+    val cache = TaintTrackingCache()
+    val key = TaintTrackingCache.CacheKey<String>("testCounters", TaintTrackingCache.ElementRetention.STRONG)
+    val element = Any()
+    val disposable = Disposer.newDisposable()
+    try {
+      PyCodeInsightCounters.enable(disposable)
+      val before = PyCodeInsightCounters.snapshot()
+      val counts = PyCodeInsightCounters.countOnCurrentThread {
+        assertEquals("computed", cache.cacheReturn(key, element, "fallback") {
+          assertEquals("fallback", cache.cacheReturn(key, element, "fallback") {
+            error("A recursive request must use its fallback")
+          })
+          "computed"
+        })
+        assertEquals("computed", cache.cacheReturn(key, element, "fallback") {
+          error("A cached request must not compute again")
+        })
+      }
+      val delta = PyCodeInsightCounters.snapshot() - before
+      for (outcome in Outcome.entries) {
+        assertEquals(1L, delta[key, outcome], "Snapshot count for ${outcome.id}")
+        assertEquals(1L, counts[key, outcome], "Thread count for ${outcome.id}")
+      }
+    }
+    finally {
+      Disposer.dispose(disposable)
+    }
+    assertFalse(PyCodeInsightCounters.isEnabled)
+
+    val idle = PyCodeInsightCounters.snapshot()
+    assertEquals("computed", cache.cacheReturn(key, element, "fallback") { error("A cached value must remain available") })
     assertEquals(idle, PyCodeInsightCounters.snapshot())
   }
 

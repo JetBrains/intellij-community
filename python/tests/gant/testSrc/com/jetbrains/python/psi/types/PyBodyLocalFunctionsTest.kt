@@ -213,6 +213,102 @@ class PyBodyLocalFunctionsTest : PyCodeInsightTestCase() {
             x = 2
   """)
 
+  @Test
+  fun `dropping one function cache keeps another function cache`() {
+    myFixture.configureByText("test.py", """
+      def first() -> int:
+          return 1
+
+      def second() -> int:
+          return 2
+    """.trimIndent())
+    runReadActionBlocking {
+      val functions = PsiTreeUtil.findChildrenOfType(myFixture.file, PyFunction::class.java).associateBy { it.name }
+      val first = functions.getValue("first")
+      val second = functions.getValue("second")
+      val context = TypeEvalContext.codeInsightFallback(myFixture.project) as TypeEvalContextImpl
+      val key = TaintTrackingCache.CacheKey.scoped<String>("scopeTest", TaintTrackingCache.ElementRetention.WEAK)
+      var firstComputations = 0
+      var secondComputations = 0
+
+      fun compute(function: PyFunction, value: String): String = context.cacheReturn(key, function, "fallback") {
+        if (function === first) firstComputations++ else secondComputations++
+        value
+      }
+
+      assertEquals("first", compute(first, "first"))
+      assertEquals("second", compute(second, "second"))
+      context.dropCachedValues(PyBodyLocalFunctions.getCacheScopeOwner(first))
+
+      assertEquals("second", compute(second, "new second"))
+      assertEquals("new first", compute(first, "new first"))
+      assertEquals(1, secondComputations)
+      assertEquals(2, firstComputations)
+    }
+  }
+
+  @Test
+  fun `dropping one anchored function cache keeps another`() {
+    myFixture.configureByText("test.py", """
+      def first() -> int:
+          return 1
+
+      def second() -> int:
+          return 2
+    """.trimIndent())
+    runReadActionBlocking {
+      val functions = PsiTreeUtil.findChildrenOfType(myFixture.file, PyFunction::class.java).associateBy { it.name }
+      val first = functions.getValue("first")
+      val second = functions.getValue("second")
+      val context = TypeEvalContext.codeInsightFallback(myFixture.project) as TypeEvalContextImpl
+      val key = TaintTrackingCache.CacheKey.scoped<String>("anchoredScopeTest", TaintTrackingCache.ElementRetention.STRONG)
+      var firstComputations = 0
+      var secondComputations = 0
+
+      fun compute(function: PyFunction, value: String): String =
+        context.cacheReturn(key, AnchoredFunctionElement(function), "fallback") {
+          if (function === first) firstComputations++ else secondComputations++
+          value
+        }
+
+      assertEquals("first", compute(first, "first"))
+      assertEquals("second", compute(second, "second"))
+      context.dropCachedValues(PyBodyLocalFunctions.getCacheScopeOwner(first))
+
+      assertEquals("second", compute(second, "new second"))
+      assertEquals("new first", compute(first, "new first"))
+      assertEquals(1, secondComputations)
+      assertEquals(2, firstComputations)
+    }
+  }
+
+  @Test
+  fun `cacheValue scopes anchored values`() {
+    myFixture.configureByText("test.py", """
+      def first() -> int:
+          return 1
+
+      def second() -> int:
+          return 2
+    """.trimIndent())
+    runReadActionBlocking {
+      val functions = PsiTreeUtil.findChildrenOfType(myFixture.file, PyFunction::class.java).associateBy { it.name }
+      val first = functions.getValue("first")
+      val second = functions.getValue("second")
+      val context = TypeEvalContext.codeInsightFallback(myFixture.project) as TypeEvalContextImpl
+      val key = TaintTrackingCache.CacheKey.scoped<String>("anchoredCacheValueTest", TaintTrackingCache.ElementRetention.STRONG)
+
+      context.cacheValue(key, AnchoredFunctionElement(first), "first")
+      context.cacheValue(key, AnchoredFunctionElement(second), "second")
+      context.dropCachedValues(PyBodyLocalFunctions.getCacheScopeOwner(first))
+
+      assertEquals(TaintTrackingCache.CachedValue.Miss, context.get(key, AnchoredFunctionElement(first)))
+      assertEquals(TaintTrackingCache.CachedValue.Hit("second"), context.get(key, AnchoredFunctionElement(second)))
+    }
+  }
+
+  private data class AnchoredFunctionElement(override val anchor: PyFunction) : TaintTrackingCache.Anchored
+
   private fun assertBodyLocal(expected: Boolean, text: String, functionName: String = "foo") {
     myFixture.configureByText("test.py", text.trimIndent())
     runReadActionBlocking {

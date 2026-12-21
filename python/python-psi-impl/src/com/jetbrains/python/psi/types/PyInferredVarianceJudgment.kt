@@ -1,8 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.psi.types
 
-import com.intellij.openapi.util.RecursionManager
-import com.intellij.openapi.util.StackOverflowPreventedException
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.childrenOfType
@@ -42,9 +40,6 @@ import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Experimental
 object PyInferredVarianceJudgment {
-  private val recursionGuard = RecursionManager.createGuard<TypeVariableId>("PyInferredVarianceJudgment")
-
-
   /**
    * Returns true for references to non-invariant type parameter at locations where variance is ignored
    * and is supposed to be treated as invariant, e.g., for type parameters of static methods in classes.
@@ -166,28 +161,12 @@ object PyInferredVarianceJudgment {
     if (inferenceKind == DECLARED_AND_INFERRED && typeParameterType.variance != INFER_VARIANCE) return typeParameterType.variance
     if (scopeOwner == null) return INVARIANT
 
-    val cachedVariance = context.getVarianceCache()[typeParameterType]
-    if (cachedVariance != null) {
-      return cachedVariance
-    }
-
     // Notes on recursive situations: Returning BIVARIANT is most permitting and avoids incorrect results.
     // Also, returning BIVARIANT guarantees stable variance inferences independent of the entry point.
-    try {
-      val tvId = TypeVariableId(typeParameterType.name, scopeOwner)
-      val result = recursionGuard.doPreventingRecursion(tvId, true) {
-        val actualResult = doGetInferredVariance(tvId, inferenceKind, context)
-        context.getVarianceCache()[typeParameterType] = actualResult
-        actualResult
-      } ?: RECURSIVE
-
-      return result
+    val tvId = TypeVariableId(typeParameterType.name, scopeOwner)
+    return context.cacheReturn(TypeEvalContextImpl.VARIANCE, tvId, RECURSIVE) {
+      doGetInferredVariance(tvId, inferenceKind, context)
     }
-    catch (_: StackOverflowPreventedException) {
-      // this is supposed to happen in recursive situations and a safe exit. No need to bother tests.
-      return RECURSIVE
-    }
-
   }
 
   private fun doGetInferredVariance(tvId: TypeVariableId, inferenceKind: VarianceInferenceKind, context: TypeEvalContext): PyVariance {
@@ -374,7 +353,12 @@ object PyInferredVarianceJudgment {
     }
   }
 
-  private data class TypeVariableId(val name: String, val scopeOwner: PyQualifiedNameOwner)
+  private data class TypeVariableId(
+    val name: String,
+    val scopeOwner: PyQualifiedNameOwner,
+  ) : TaintTrackingCache.Anchored {
+    override val anchor: PyQualifiedNameOwner get() = scopeOwner
+  }
 
   /**
    * Returns true iff

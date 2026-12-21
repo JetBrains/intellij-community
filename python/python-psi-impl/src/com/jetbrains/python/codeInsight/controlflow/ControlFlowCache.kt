@@ -50,6 +50,7 @@ object ControlFlowCache {
 
   @JvmStatic
   fun getDataFlow(element: ScopeOwner, context: FlowContext): PyDataFlow {
+    // TODO: migrate to TaintTrackingCache to avoid unsound caching
     // Cache will reset on psi modification, same as TypeEvalContext
     return PyUtil.getParameterizedCachedValue(element, context) { ctx ->
       PyDataFlow(getControlFlow(element), ctx)

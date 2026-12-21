@@ -5,7 +5,6 @@ import com.intellij.psi.PsiElement
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.codeInsight.PyCustomMember
 import com.jetbrains.python.codeInsight.parseDataclassParameters
-import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.impl.PyBuiltinCache
 import com.jetbrains.python.psi.resolve.PyResolveContext
 import com.jetbrains.python.psi.types.PyCallableParameterImpl
@@ -14,9 +13,9 @@ import com.jetbrains.python.psi.types.PyClassMembersProviderBase
 import com.jetbrains.python.psi.types.PyClassType
 import com.jetbrains.python.psi.types.PyTupleType
 import com.jetbrains.python.psi.types.PyTypeUtil
+import com.jetbrains.python.psi.types.TaintTrackingCache
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.jetbrains.annotations.ApiStatus
-import java.util.Optional
 
 private enum class ProvidedDataclassMember(val memberName: String) {
   DUNDER_SLOTS(PyDataclassNames.Dataclasses.DUNDER_SLOTS),
@@ -35,7 +34,8 @@ private enum class ProvidedDataclassMember(val memberName: String) {
 }
 
 /** The question that [PyDataclassClassMembersProvider] answers for a class, and the key of its answer. */
-private data class MemberQuestion(val context: TypeEvalContext, val type: PyClassType, val member: ProvidedDataclassMember)
+internal val CUSTOM_MEMBER_CACHE_KEY =
+  TaintTrackingCache.CacheKey<PyCustomMember?>("dataclassCustomMember", TaintTrackingCache.ElementRetention.STRONG)
 
 /**
  * Adds members for dataclass-like classes.
@@ -56,9 +56,9 @@ class PyDataclassClassMembersProvider : PyClassMembersProviderBase() {
     }
 
   private fun getCachedCustomMember(type: PyClassType, member: ProvidedDataclassMember, context: TypeEvalContext): PyCustomMember? =
-    PyUtil.getParameterizedCachedValueOutsideRecursion(type.pyClass, MemberQuestion(context, type, member)) {
-      Optional.ofNullable(getCustomMember(it.type, it.member, it.context))
-    }.orElse(null)
+    context.cacheReturn(CUSTOM_MEMBER_CACHE_KEY, type to member, null) {
+      getCustomMember(type, member, context)
+    }
 
   private fun getCustomMember(type: PyClassType, member: ProvidedDataclassMember, context: TypeEvalContext): PyCustomMember? {
     val pyClass = type.pyClass

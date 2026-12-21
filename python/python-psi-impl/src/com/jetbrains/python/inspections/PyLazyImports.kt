@@ -34,9 +34,9 @@ import com.jetbrains.python.psi.PyStatementPart
 import com.jetbrains.python.psi.PyTryExceptStatement
 import com.jetbrains.python.psi.PyTryPart
 import com.jetbrains.python.psi.PyTupleExpression
-import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.impl.PyPsiUtils
 import com.jetbrains.python.psi.resolve.QualifiedNameFinder
+import com.jetbrains.python.psi.types.TaintTrackingCache
 import com.jetbrains.python.psi.types.TypeEvalContext
 import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentHashMap
@@ -52,8 +52,12 @@ internal fun supportsLazyImports(element: PsiElement): Boolean =
  */
 internal class PyLazyImports private constructor(private val file: PyFile, private val context: TypeEvalContext) {
   companion object {
+    private val LAZY_IMPORTS_CACHE_KEY =
+      TaintTrackingCache.CacheKey<PyLazyImports?>("lazyImports", TaintTrackingCache.ElementRetention.WEAK)
+
     fun of(file: PyFile, context: TypeEvalContext): PyLazyImports =
-      PyUtil.getParameterizedCachedValue(file, context) { PyLazyImports(file, it) }
+      context.cacheReturn(LAZY_IMPORTS_CACHE_KEY, file, null) { PyLazyImports(file, context) }
+      ?: PyLazyImports(file, context)
 
     private val IMPORT_ERROR_CATCHERS = setOf("ImportError", "ModuleNotFoundError", "Exception", "BaseException")
   }

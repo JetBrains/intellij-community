@@ -1,10 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.psi.types
 
-import com.intellij.openapi.util.RecursionManager
 import com.intellij.openapi.util.Ref
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.PsiElement
+import com.intellij.psi.util.PsiTreeUtil
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters.Counter
 import com.jetbrains.python.psi.PyArgumentList
@@ -16,6 +16,7 @@ import com.jetbrains.python.psi.PyExpression
 import com.jetbrains.python.psi.PyKeywordArgument
 import com.jetbrains.python.psi.PyListLiteralExpression
 import com.jetbrains.python.psi.PyParenthesizedExpression
+import com.jetbrains.python.psi.PyReferenceExpression
 import com.jetbrains.python.psi.PySequenceExpression
 import com.jetbrains.python.psi.PySetLiteralExpression
 import com.jetbrains.python.psi.PyStarExpression
@@ -30,12 +31,12 @@ import com.jetbrains.python.psi.types.PyTypeChecker.GenericSubstitutions
 import com.jetbrains.python.psi.types.PyTypeChecker.collectGenerics
 import com.jetbrains.python.psi.types.PyTypeChecker.hasGenerics
 import com.jetbrains.python.psi.types.PyTypeInferenceCspFactory.enterCsp
+import com.jetbrains.python.psi.types.TypeEvalContextImpl.Companion.CSP
 import org.jetbrains.annotations.ApiStatus
 
 
 @ApiStatus.Experimental
 object PyTypeInferenceCspFactory {
-  private val recursionGuard = RecursionManager.createGuard<PyExpression>("PyTypeInferenceCsp")
 
   /**
    * Whether the registry key `python.disable.legacy.type.var.solver` is true.
@@ -111,54 +112,48 @@ object PyTypeInferenceCspFactory {
       return null // use old approach
     }
 
-    val topCsp = getTopCsp(si, context)
+    val topCsp = getTopCsp(si)
     if (topCsp == null) {
       return null // use old approach
     }
 
-    val cachedSubstitutions = context.getKnownSubstitutions(si)
-    if (cachedSubstitutions != null) {
-      return cachedSubstitutions // return cached solution
+    val substitutions = context.cacheReturn(CSP, topCsp.expression, emptyMap()) {
+      val builder = buildAndSolveCsp(topCsp, context)
+
+      if (builder == null) {
+        return@cacheReturn null  // fallback to old approach
+      }
+
+      val solution = builder.getSolution()
+      if (solution.failed) {
+        return@cacheReturn null // TODO: return instead a partly solution
+      }
+
+      val result : MutableMap<SubstitutionsIdentifier, GenericSubstitutions> = LinkedHashMap()
+      for ((nestedSi, substitutions) in builder.getAllSubstitutions()) {
+        val nestedInstantiations = solution.instantiations[nestedSi] ?: emptyMap()
+        val solvedSubstitutions = substitutions.addToCopy(nestedInstantiations)
+        val simplifiedSubstitutions = solvedSubstitutions.simplify(context)
+        result[nestedSi] = simplifiedSubstitutions
+      }
+
+      result
     }
 
-    val cachedSubstitutionsTopCsp = context.getKnownSubstitutions(topCsp)
-    if (cachedSubstitutionsTopCsp != null) {
-      // suspicious: ensure that `findParentCsp()` and `findChildCsp()` are round-tripable
-      return null // fallback to old approach
+    if (substitutions == null) {
+      return null  // CSP failed for some reason -> fallback to old approach
     }
 
-    val temporarySubstitutions = GenericSubstitutions()
-
-    val onRecursionStack = recursionGuard.currentStack().contains(topCsp.expression)
-    if (onRecursionStack) {
-      return temporarySubstitutions // early exit in case of recursion
+    if (substitutions.isEmpty()) {
+      return GenericSubstitutions()  // recursion
     }
 
-    // Use a CSP-shared TemporaryContext to avoid pollution of original context with intermediate results
-    val tmpContext = context as? TypeEvalContextImpl.TemporaryContext ?: TypeEvalContextImpl.TemporaryContext(context, true)
-    val nonTmpContext = if (context is TypeEvalContextImpl.TemporaryContext) context.myParent else context
-
-    val builder =
-      recursionGuard.computePreventingRecursion<CspBuilder?, Throwable>(topCsp.expression, false) {
-        buildAndSolveCsp(topCsp, tmpContext)
-      } // returns also null in case of recursion
-
-    val solution = builder?.getSolution()
-    if (solution == null) {
-      return null
-    }
-    if (solution.failed) {
-      return null // TODO: return instead a partly solution
+    val substitution = substitutions[si]
+    if (substitution == null) {
+      return GenericSubstitutions()  // should not happen
     }
 
-    for ((nestedSi, substitutions) in builder.getAllSubstitutions()) {
-      val nestedInstantiations = solution.instantiations[nestedSi] ?: emptyMap()
-      val solvedSubstitutions = substitutions.addToCopy(nestedInstantiations)
-      val simplifiedSubstitutions = solvedSubstitutions.simplify(context)
-      nonTmpContext.putSubstitutions(nestedSi, simplifiedSubstitutions)
-    }
-
-    return nonTmpContext.getKnownSubstitutions(si)
+    return substitution
   }
 
   // TODO: wrong parameter mapping passed by testExplicitlyParameterizedGenericConstructorCall: self missing?
@@ -168,7 +163,7 @@ object PyTypeInferenceCspFactory {
     try {
       PyCodeInsightCounters.inc(Counter.CSP_PROBLEMS_BUILT)
       val builder = CspBuilder(tmpContext)
-      val returnType = buildNestedCsp(si, builder, tmpContext)
+      val returnType = buildNestedCsp(si.expression, builder, tmpContext)
 
       val expectedType = getExpectedType(si.expression, tmpContext)
       if (expectedType != null && !expectedType.isAnyOrUnknown && !returnType.isAnyOrUnknown) {
@@ -221,8 +216,9 @@ object PyTypeInferenceCspFactory {
 
     val elementsPerTypeVar = mapElementsToTypeVars(seqExpr, sequenceType, cspSubstitutions)
     val typeArgumentIVs = mutableListOf<PyType?>()
+    val inferenceVariables = addInferenceVariables(elementsPerTypeVar.map { it.first }, si, builder, context)
     for ((typeVar, elements) in elementsPerTypeVar) {
-      val iv = builder.addInferenceVariable(typeVar, si)
+      val iv = inferenceVariables[typeVar] ?: typeVar
       typeArgumentIVs.add(iv)
       val elementTypes = elements.map { element -> buildNestedCspAndUnpack(seqExpr, element, builder, context) }
       builder.addConstraint(iv, PyUnionType.unionOrUnknown(elementTypes), PyVariance.CONTRAVARIANT, ConstraintPriority.MEDIUM)
@@ -292,8 +288,12 @@ object PyTypeInferenceCspFactory {
     val calleeType = PyCallExpressionHelper.getCalleeType(callee, PyResolveContext.defaultContext(context))
     val arguments = callSite.arguments.map { PyCallableArgument(it) }
     val callableTypes = selectCallableTypes(calleeType, arguments, context)
+    if (callableTypes.isEmpty()) {
+      if (isTopCsp(callSite)) throw NotSupportedException()
+      return PyAnyType.unknown
+    }
     val returnTypes = mutableListOf<PyType?>()
-    var allNotSupported = callableTypes.isNotEmpty()
+    var allNotSupported = true
     for (callableType in callableTypes) {
       try {
         val si = SubstitutionsIdentifier(callSite, callableType)
@@ -329,11 +329,11 @@ object PyTypeInferenceCspFactory {
     val declaredReturn = callableType.getReturnType(context)
 
     // find type variables
-    val ivSubstitutionMap = HashMap<PyTypeVarType, Ref<PyType?>>()
+    val ivSubstitutionMap = LinkedHashMap<PyTypeVarType, Ref<PyType?>>()
     val generics = callableType.collectGenerics(context)
     if (generics.paramSpecs.isNotEmpty() || generics.typeVarTuples.isNotEmpty()) throw NotSupportedException()
-    for (typeVarEntry in generics.typeVars) {
-      val iv = builder.addInferenceVariable(typeVarEntry, si)
+    val inferenceVariables = addInferenceVariables(generics.typeVars, si, builder, context)
+    for ((typeVarEntry, iv) in inferenceVariables) {
       ivSubstitutionMap[typeVarEntry] = Ref.create(iv)
       ensureBoundsAndConstraints(builder, typeVarEntry, iv, cspSubstitutions, context)
     }
@@ -370,6 +370,52 @@ object PyTypeInferenceCspFactory {
 
     // return type
     return NestedCsp(cspSubstitutions, PyTypeChecker.substitute(declaredReturn, ivSubstitutions, context))
+  }
+
+  /** Adds inference variables only when no enclosing scope already binds a type parameter. */
+  private fun <T : PyTypeVarType> addInferenceVariables(
+    typeVars: Iterable<T>,
+    si: SubstitutionsIdentifier,
+    builder: CspBuilder,
+    context: TypeEvalContext
+  ): Map<T, PyInferenceVariable> {
+    val result = LinkedHashMap<T, PyInferenceVariable>()
+    for (typeVar in typeVars) {
+      if (!isBound(typeVar, si, context)) {
+        result[typeVar] = builder.addInferenceVariable(typeVar, si)
+      }
+    }
+    return result
+  }
+
+  private fun isBound(typeVar: PyTypeParameterType, si: SubstitutionsIdentifier, context: TypeEvalContext): Boolean {
+    val scopeOwner = typeVar.scopeOwner ?: return false
+    if (!PsiTreeUtil.isAncestor(scopeOwner, si.expression, false)) return false
+    return !opensScope(typeVar, si, scopeOwner, context)
+  }
+
+  private fun opensScope(
+    typeVar: PyTypeParameterType,
+    si: SubstitutionsIdentifier,
+    scopeOwner: PsiElement,
+    context: TypeEvalContext,
+  ): Boolean {
+    val callSite = si.expression as? PyCallExpression ?: return true
+    val callableType = si.callableType ?: return false
+    if (scopeOwner == callableType.callable) return true
+
+    val callee = callSite.callee ?: return false
+    val calleeType = context.getType(callee)
+    if ((calleeType as? PyInstantiableType<*>)?.isDefinition == true) return true
+
+    val qualifier = (callee as? PyReferenceExpression)?.qualifier
+    if (qualifier == null) return false
+    val receiverType = context.getType(qualifier)
+    val receiverClassType = (receiverType as? PySelfType)?.scopeClassType ?: receiverType
+    if ((receiverClassType as? PyInstantiableType<*>)?.isDefinition == true) return true
+
+    if (receiverType is PySelfType && receiverType.scopeOwner == scopeOwner) return false
+    return receiverClassType?.collectGenerics(context)?.typeVars?.contains(typeVar) != true
   }
 
   fun hasGenericsOrIVs(type: PyType?, context: TypeEvalContext): Boolean {
@@ -465,7 +511,11 @@ object PyTypeInferenceCspFactory {
     }
   }
 
-  fun getTopCsp(si: SubstitutionsIdentifier, context: TypeEvalContext) : SubstitutionsIdentifier? {
+  fun isTopCsp(expression: PyExpression) : Boolean {
+    return expression == getTopCsp(SubstitutionsIdentifier(expression))?.expression
+  }
+
+  fun getTopCsp(si: SubstitutionsIdentifier) : SubstitutionsIdentifier? {
     var top: PyExpression? = null
     var cursor: PyExpression = si.expression
     while (isCsp(cursor)) {
@@ -476,13 +526,8 @@ object PyTypeInferenceCspFactory {
     if (top == null) {
       return null
     }
-    if (top == si.expression) {
+    if (top == si.expression && top !is PyCallExpression) {
       return si
-    }
-    if (top is PyCallExpression) {
-      val resolveContext = PyResolveContext.defaultContext(context)
-      val callableType = top.multiResolveCallee(resolveContext).firstOrNull() ?: return null
-      return SubstitutionsIdentifier(top, callableType)
     }
     return SubstitutionsIdentifier(top)
   }

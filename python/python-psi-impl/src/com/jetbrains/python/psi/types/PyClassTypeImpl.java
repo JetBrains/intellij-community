@@ -4,11 +4,11 @@ package com.jetbrains.python.psi.types;
 import com.intellij.codeInsight.completion.CompletionUtilCoreImpl;
 import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementBuilder;
+import com.intellij.openapi.util.Computable;
 import com.intellij.openapi.util.Condition;
 import com.intellij.openapi.util.EmptyRunnable;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.NlsSafe;
-import com.intellij.openapi.util.RecursionManager;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.UserDataHolderBase;
 import com.intellij.openapi.util.text.StringUtil;
@@ -72,6 +72,7 @@ import com.jetbrains.python.toolbox.Maybe;
 import kotlin.sequences.SequencesKt;
 import one.util.streamex.EntryStream;
 import one.util.streamex.StreamEx;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -209,19 +210,40 @@ public class PyClassTypeImpl extends UserDataHolderBase implements PyClassType {
     return resolveMember(name, location, direction, resolveContext, true);
   }
 
+
+  @ApiStatus.Internal
+  public static final TaintTrackingCache.CacheKey<List<? extends RatedResolveResult>> RESOLVE_MEMBER_CACHE_KEY =
+    TaintTrackingCache.CacheKey.scoped("resolveMember", TaintTrackingCache.ElementRetention.STRONG);
+
+  private record ResolveMemberCacheElement(
+    PyClassTypeImpl classType,
+    String name,
+    @Nullable PyExpression location,
+    @Nullable AccessDirection direction,
+    boolean inherited
+  ) implements TaintTrackingCache.Anchored {
+    @Override
+    public @Nullable PyExpression getAnchor() {
+      return location;
+    }
+  }
+
+
   @Override
   public @Nullable List<? extends RatedResolveResult> resolveMember(final @NotNull String name,
                                                                     @Nullable PyExpression location,
                                                                     @NotNull AccessDirection direction,
                                                                     @NotNull PyResolveContext resolveContext,
                                                                     boolean inherited) {
-    return RecursionManager.doPreventingRecursion(
-      resolveContext.allowProperties()
-      ? Arrays.asList(this, name, location, direction, resolveContext)
-      : Arrays.asList(this, name, location, resolveContext),
-      false,
-      () -> doResolveMember(name, location, direction, resolveContext, inherited)
-    );
+    final Object element = new ResolveMemberCacheElement(
+      this, name, location, resolveContext.allowProperties() ? direction : null, inherited);
+    return resolveContext.getTypeEvalContext().cacheReturn(RESOLVE_MEMBER_CACHE_KEY, element, null,
+                                                           new Computable<>() {
+                                                             @Override
+                                                             public List<? extends RatedResolveResult> compute() {
+                                                               return doResolveMember(name, location, direction, resolveContext, inherited);
+                                                             }
+                                                           });
   }
 
   private @Nullable List<? extends RatedResolveResult> doResolveMember(@NotNull String name,

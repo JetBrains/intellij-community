@@ -8,11 +8,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * A pack of constraints that limit behavior of {@link TypeEvalContext}.
- * Any two  {@link TypeEvalContext}s may share their cache if their constraints are equal and no PSI changes
- * happened between their creation.
+ * A set of constraints that limits the behavior of {@link TypeEvalContext}.
+ * The context cache controls when contexts with equal constraints can share a cache.
  * <p/>
- * This class created to support hash/equals for context.
+ * This class supports equality and hash codes for contexts.
  *
  * @author Ilya.Kazakevich
  */

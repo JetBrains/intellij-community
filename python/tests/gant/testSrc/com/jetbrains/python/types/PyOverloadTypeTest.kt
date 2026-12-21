@@ -1367,10 +1367,8 @@ class PyOverloadTypeTest : PyCodeInsightTestCase() {
           print(a)
       """.trimIndent())
 
-    // Iterator is matched against zip through __iter__ returning itself, so the recursion guard is expected to stop it.
     @Test
     @TestFor(issues = ["PY-93590"])
-    @TestCaseOptions(assertRecursionPrevention = false)
     fun `matching a protocol against zip of overloaded functions terminates`() = test("""
       import operator
 

@@ -160,14 +160,20 @@ object PyABCUtil {
   }
 
   /** The question that [hasMethod] answers for a class, and the key of its answer. */
-  private data class MethodQuestion(val context: TypeEvalContext, val name: String, val inherited: Boolean)
+  internal val HAS_METHOD_CACHE_KEY = TaintTrackingCache.CacheKey.scoped<Boolean>("hasMethod", TaintTrackingCache.ElementRetention.STRONG)
+
+  private data class MethodQuestion(
+    override val anchor: PyClass,
+    val name: String,
+    val inherited: Boolean,
+  ) : TaintTrackingCache.Anchored
 
   private fun hasMethod(cls: PyClass, name: String, inherited: Boolean, context: TypeEvalContext?): Boolean {
     if (context == null) {
       return computeHasMethod(cls, name, inherited, null)
     }
-    return PyUtil.getParameterizedCachedValueOutsideRecursion(cls, MethodQuestion(context, name, inherited)) {
-      computeHasMethod(cls, it.name, it.inherited, it.context)
+    return context.cacheReturn(HAS_METHOD_CACHE_KEY, MethodQuestion(cls, name, inherited), false) {
+      computeHasMethod(cls, name, inherited, context)
     }
   }
 

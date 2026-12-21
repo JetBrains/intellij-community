@@ -13,6 +13,7 @@ import com.jetbrains.python.codeInsight.PyCodeInsightCounters.Counter
 import com.jetbrains.python.documentation.PythonDocumentationProvider
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.psi.PyTargetExpression
+import com.jetbrains.python.psi.types.PyTypeInferenceCspFactory
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -54,6 +55,27 @@ class PyNestedCallCspTest : PyCodeInsightTestCase() {
     // variables one level adds follow the solver. On PyNumpyNestedCallPerformanceTest the two readings are 48 and
     // 27,096, so the shape of the difference is what this pins, not its size.
     assertTrue(deep < 20, "inference variables: shallow=$shallow deep=$deep")
+  }
+
+  @Test
+  @TestFor(classes = [PyTypeInferenceCspFactory::class])
+  fun `the top level generic call includes every callable type in one problem`() {
+    val file = myFixture.configureByText("a.py", """
+      def identity[T](value: T) -> T: ...
+      def as_list[T](value: T) -> list[T]: ...
+
+      condition: bool
+      number: int = 1
+      result = (identity if condition else as_list)(number)
+    """.trimIndent())
+    val counts = PyCodeInsightCounters.countOnCurrentThread {
+      runReadActionBlocking {
+        val context = TypeEvalContext.codeAnalysis(myFixture.project, file)
+        assertEquals("int | list[int]", typeOfTarget(file, "result", context))
+      }
+    }
+
+    assertEquals(1L, counts[Counter.CSP_PROBLEMS_BUILT])
   }
 
   @Test

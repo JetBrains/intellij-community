@@ -14,12 +14,11 @@ measures a scenario with these counters, the wall time, the allocations and the 
 | Counter | Counts | Hook |
 | --- | --- | --- |
 | `GET_TYPE_CALLS` | each `getType` call | `TypeEvalContextImpl.getType` |
-| `GET_TYPE_CACHE_HITS` | the calls that the context cache answers | `TypeEvalContextImpl.getType` |
 | `GET_TYPE_EVALUATIONS` | the calls that evaluate a type | `TypeEvalContextImpl.getType` |
 | `CONTEXTS_CONSTRUCTED` | each type context, also the library and assumption contexts | `TypeEvalContextImpl` constructor |
 | `CONTEXT_LOOKUP_MISSES` | the context lookups that store a new context | `TypeEvalContextCacheImpl` |
 | `ASSUME_TYPE_CALLS` | the narrowing assumptions that create a context | `TypeEvalContextImpl.assumeType` |
-| `MATCH_STEPS` | the steps of the type match | `PyTypeChecker.match` |
+| `MATCH_STEPS` | the steps of the type match | `PyTypeChecker.matchUncached` |
 | `TYPE_TRAVERSAL_VISITS` | the types that a recursive type walk visits | `PyRecursiveTypeVisitor.visitPyType` |
 | `OVERLOAD_CANDIDATES_CHECKED` | the overload candidates that the argument types check | `PyCallExpressionHelper.matchesByArgumentTypes` |
 | `CFG_BUILDS`, `CFG_INSTRUCTIONS` | the control flow builds and their instructions | `PyControlFlowBuilder.buildControlFlow` |
@@ -28,9 +27,11 @@ measures a scenario with these counters, the wall time, the allocations and the 
 | `PATH_CACHE_CLEARS` | the clears of a non-empty resolve path cache | `PythonPathCache.clearCache` |
 | `DJANGO_TAG_LIBRARY_SCANS` | the scans of a Django tag library for its registered tags and filters | `DjangoTagLibrary.getRegistrations` |
 | `DJANGO_TEMPLATE_LOAD_SCANS` | the scans of a Django template for the tags and filters that it loads | `DjangoTagLibrary.getLoadedTags` |
+| Cache counters | each hit, recursion fallback and computation by cache key | `TaintTrackingCache.cacheReturn` |
 
-A cache hit and an evaluation do not add up to the calls. The rest are library delegations and the requests that the
-recursion guard stops.
+Cache counter IDs use `cache.<key>.<outcome>`. The outcomes are `hits`, `recursions` and `computations`.
+
+Type cache hits and type evaluations do not add up to type calls. Library delegation and recursion guards account for the difference.
 
 ## Count in a test
 
@@ -39,6 +40,7 @@ The counting is off by default. For the work of the calling thread only:
 ```kotlin
 val counts = PyCodeInsightCounters.countOnCurrentThread { context.getType(expression) }
 assertEquals(1L, counts.getValue(Counter.GET_TYPE_EVALUATIONS))
+assertEquals(1L, counts["type", TaintTrackingCache.Outcome.HIT])
 ```
 
 The highlighting passes run on other threads, so `countOnCurrentThread` does not see their work. For all threads, take

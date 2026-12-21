@@ -193,8 +193,9 @@ f:com.jetbrains.python.psi.types.PyOverloadTypeKt
 - sf:INSTANCE:com.jetbrains.python.psi.types.PyTypeInferenceCspFactory
 - f:findChildCsp(com.jetbrains.python.psi.PyExpression):com.jetbrains.python.psi.PyExpression
 - f:findParentCsp(com.intellij.psi.PsiElement):com.intellij.psi.PsiElement
-- f:getTopCsp(com.jetbrains.python.psi.types.SubstitutionsIdentifier,com.jetbrains.python.psi.types.TypeEvalContext):com.jetbrains.python.psi.types.SubstitutionsIdentifier
+- f:getTopCsp(com.jetbrains.python.psi.types.SubstitutionsIdentifier):com.jetbrains.python.psi.types.SubstitutionsIdentifier
 - f:hasGenericsOrIVs(com.jetbrains.python.psi.types.PyType,com.jetbrains.python.psi.types.TypeEvalContext):Z
+- f:isTopCsp(com.jetbrains.python.psi.PyExpression):Z
 - sf:unifyGenericCall(com.jetbrains.python.psi.PyElement,com.jetbrains.python.psi.types.PyCallableType,java.util.Map,com.jetbrains.python.psi.types.TypeEvalContext):com.jetbrains.python.psi.types.PyTypeChecker$GenericSubstitutions
 - sf:unifyReceiver(com.jetbrains.python.psi.PyCallExpression$PyArgumentsMapping,com.jetbrains.python.psi.types.TypeEvalContext):com.jetbrains.python.psi.types.PyTypeChecker$GenericSubstitutions
 - sf:unifySequenceExpression(com.jetbrains.python.psi.PySequenceExpression,com.jetbrains.python.psi.types.TypeEvalContext):com.jetbrains.python.psi.types.PyTypeChecker$GenericSubstitutions

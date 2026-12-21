@@ -13,6 +13,8 @@ import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.psi.PyFile
+import com.jetbrains.python.psi.PyTypedElement
+import com.jetbrains.python.psi.impl.PyBuiltinCache
 import com.jetbrains.python.psi.types.PyClassTypeImpl
 import com.jetbrains.python.psi.types.PyIntersectionType
 import com.jetbrains.python.psi.types.PyMismatchStep
@@ -25,6 +27,7 @@ import com.jetbrains.python.psi.types.TypeEvalContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.util.Optional
@@ -43,7 +46,7 @@ class PyCompositeBreakdownTest : PyCodeInsightTestCase() {
   @EnumSource(Shape::class)
   fun `a composite past the bound has only a summary and costs no extra matches`(shape: Shape) {
     withComposite(shape, 2) { expected, actual, context, steps ->
-      assertFalse(PyTypeChecker.match(expected, actual, context))
+      assertFalse(PyTypeChecker.matchUncached(expected, actual, context))
       val verdictCost = steps.getAndSet(0)
       val explanation = PyTypeChecker.explainMismatch(expected, actual, context)!!
       val breakdownCost = steps.get()
@@ -70,6 +73,32 @@ class PyCompositeBreakdownTest : PyCodeInsightTestCase() {
     withComposite(shape, 3) { expected, actual, context, _ ->
       val explanation = PyTypeChecker.explainMismatch(expected, actual, context)!!
       assertEquals(3, explanation.children.size, "Each incompatible member must keep its reason")
+    }
+  }
+
+  /** A generic member is tried on a copy of the substitutions. The failed try must record no reason of its own. */
+  @Test
+  fun `a generic union member has its reason once`() {
+    val file = myFixture.configureByText(
+      "a.py",
+      """
+        from typing import TypeVar
+
+        T = TypeVar("T")
+
+        def f(x: list[T] | set[T]):
+            pass
+      """.trimIndent(),
+    ) as PyFile
+
+    runReadActionBlocking {
+      val context = TypeEvalContext.codeAnalysis(file.project, file)
+      val expected = context.getType(file.topLevelFunctions.single().parameterList.parameters.single() as PyTypedElement)
+      val int = PyBuiltinCache.getInstance(file).intType!!
+
+      val explanation = PyTypeChecker.explainMismatch(expected, int, context)!!
+      val reasons = explanation.children.map { it.message.description }
+      assertEquals(2, reasons.size, "Each of the two members must have one reason, but the reasons are $reasons")
     }
   }
 

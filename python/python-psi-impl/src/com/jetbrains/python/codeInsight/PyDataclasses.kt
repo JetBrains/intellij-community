@@ -31,8 +31,12 @@ import com.jetbrains.python.psi.types.PyCallableParameterImpl
 import com.jetbrains.python.psi.types.PyCallableTypeImpl
 import com.jetbrains.python.psi.types.PyClassType
 import com.jetbrains.python.psi.types.PyType
+import com.jetbrains.python.psi.types.TaintTrackingCache
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.jetbrains.annotations.ApiStatus
+
+private val DATACLASS_PARAMETERS_CACHE_KEY =
+  TaintTrackingCache.CacheKey.scoped<PyDataclassParameters?>("dataclassParameters", TaintTrackingCache.ElementRetention.WEAK)
 
 /**
  * It should be used only to map arguments to parameters and
@@ -81,7 +85,7 @@ fun parseStdOrDataclassTransformDataclassParameters(cls: PyClass, context: TypeE
 
 @ApiStatus.Internal
 fun parseDataclassParameters(cls: PyClass, context: TypeEvalContext): PyDataclassParameters? =
-  context.query(cls) {
+  context.cacheReturn(DATACLASS_PARAMETERS_CACHE_KEY, cls, null) {
     StubAwareComputation.on(cls)
       .withCustomStub { stub -> stub.getCustomStub(PyDataclassStub::class.java) }
       .overStub { dataclassStub ->

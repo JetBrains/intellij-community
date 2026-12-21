@@ -2,9 +2,7 @@
 package com.jetbrains.python.psi.types
 
 import com.intellij.openapi.util.Key
-import com.intellij.openapi.util.RecursionManager
 import com.intellij.openapi.util.Ref
-import com.intellij.openapi.util.StackOverflowPreventedException
 import com.intellij.psi.PsiElement
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.util.PsiTreeUtil
@@ -60,7 +58,6 @@ import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
 object PyExpectedTypeJudgement {
-  private val recursionGuard = RecursionManager.createGuard<Pair<PsiElement, TypeEvalContext>>("PyExpectedTypeJudgement")
   private val SYNTHETIC_PROTOCOL: Key<Boolean> = Key.create("PyExpectedTypeJudgement.SYNTHETIC_PROTOCOL")
 
   /**
@@ -89,13 +86,8 @@ object PyExpectedTypeJudgement {
    */
   @JvmStatic
   fun getExpectedType(expr: PyExpression, ctx: TypeEvalContext): PyType? {
-    try {
-      return recursionGuard.computePreventingRecursion<PyType?, Throwable>(Pair(expr.parent, ctx), false) {
-        doGetExpectedType(expr, ctx)
-      }
-    }
-    catch (_: StackOverflowPreventedException) {
-      return PyAnyType.unknown
+    return ctx.cacheReturn(TypeEvalContextImpl.EXPECTED_TYPE, expr, PyAnyType.unknown) {
+      doGetExpectedType(expr, ctx)
     }
   }
 

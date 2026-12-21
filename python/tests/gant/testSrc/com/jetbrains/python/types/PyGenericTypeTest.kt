@@ -456,7 +456,6 @@ class PyGenericTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
-    @TestCaseOptions(assertRecursionPrevention = false)
     fun `literal against type var without bound`() = test("""
       from typing import Dict, Literal
 

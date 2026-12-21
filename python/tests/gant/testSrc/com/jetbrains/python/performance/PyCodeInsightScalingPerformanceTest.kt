@@ -1,11 +1,15 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.performance
 
+import com.intellij.codeInspection.InspectionManager
 import com.intellij.codeInspection.LocalInspectionTool
+import com.intellij.codeInspection.LocalInspectionToolSession
+import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.idea.TestFor
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.psi.PsiDocumentManager
+import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.python.community.testFramework.performance.PyPerfProbe
 import com.intellij.testFramework.PerformanceUnitTest
@@ -28,9 +32,13 @@ import com.jetbrains.python.inspections.unusedLocal.PyUnusedLocalVariableInspect
 import com.jetbrains.python.psi.AccessDirection
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.PyArgumentList
+import com.jetbrains.python.psi.PyAugAssignmentStatement
+import com.jetbrains.python.psi.PyBinaryExpression
+import com.jetbrains.python.psi.PyCallExpression
 import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.psi.PyFunction
 import com.jetbrains.python.psi.PyReferenceExpression
+import com.jetbrains.python.psi.PySubscriptionExpression
 import com.jetbrains.python.psi.PyTargetExpression
 import com.jetbrains.python.psi.PyTypedElement
 import com.jetbrains.python.psi.impl.PyClassImpl
@@ -294,9 +302,9 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
       var matches = true
       val steps = perf.probe.work {
         matches = runReadActionBlocking {
-          PyTypeChecker.match(PyClassTypeImpl(file.findTopLevelClass("P")!!, false),
-                              PyClassTypeImpl(file.findTopLevelClass("C")!!, false),
-                              TypeEvalContext.codeAnalysis(file.project, file))
+          PyTypeChecker.matchUncached(PyClassTypeImpl(file.findTopLevelClass("P")!!, false),
+                                      PyClassTypeImpl(file.findTopLevelClass("C")!!, false),
+                                      TypeEvalContext.codeAnalysis(file.project, file))
         }
       }[Counter.MATCH_STEPS]
       assertFalse(matches, "C has no method missing")
@@ -581,6 +589,34 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
     for (i in 0 until methods) appendLine("    def m$i(self): ...")
   }
 
+  @PerformanceUnitTest
+  @Test
+  @TestFor(issues = ["PY-94003"], classes = [PyTypeCheckerInspection::class])
+  fun `argument matching benchmark`() {
+    val inspection = PyTypeCheckerInspection()
+    val largeFile = configureCalls(150)
+    perf.probe.inferAll(largeFile)
+    myFixture.enableInspections(inspection)
+    try {
+      perf.probe.report(perf.probe.measureScaled("argument_matching/cold_highlighting/n=150") { perf.probe.highlight() })
+    }
+    finally {
+      myFixture.disableInspections(inspection)
+    }
+
+    val smallFile = configureCalls(20)
+    var problems = emptyList<String>()
+    perf.probe.report(
+      perf.probe.measureScaled(
+        "argument_matching/inspection_after_inference/n=20",
+        setup = { perf.probe.cold(); perf.probe.inferAll(smallFile) },
+      ) {
+        problems = checkCallSitesOnCallingThread(smallFile, inspection)
+      }
+    )
+    assertEquals(emptyList<String>(), problems)
+  }
+
   private fun narrowingWork(blocks: Int) = configureNarrowing(blocks).let { file ->
     val references = narrowedReads(file)
     perf.probe.work { inferAll(file, references) }
@@ -718,6 +754,66 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
     """.trimIndent()
     val file = myFixture.configureByText("generic_call_$typeParameters.py", code) as PyFile
     return file to runReadActionBlocking { file.findTopLevelAttribute("r")!! }
+  }
+
+  /** `N` functions with matching generic, overloaded and standard library calls, operators and subscriptions. */
+  private fun configureCalls(functions: Int): PyFile {
+    val code = buildString {
+      appendLine("""
+        import os
+        import re
+        from typing import Iterable
+
+        def ident[T](x: T) -> T: ...
+        def first[T](xs: Iterable[T], default: T) -> T: ...
+        def f(a: int, b: str, *args: float, **kwargs: bytes) -> list[int]: ...
+
+        class Base:
+            def __init__(self, x: int) -> None: ...
+      """.trimIndent())
+      for (i in 0 until functions) {
+        appendLine()
+        appendLine("""
+          def g$i(d: dict[str, int], xs: list[str], t: tuple[int, str]) -> None:
+              max(1, 2)
+              d.get('a', 0)
+              re.sub(r'a', 'b', 'c')
+              ident([1, 2, 3])
+              f(1, 's', 1.0, k=b'')
+              sum([1, 2])
+              sorted(xs, key=lambda x: len(x))
+              os.path.join('a', 'b')
+              ','.join(xs)
+              first(xs, 'x').upper()
+              dict(zip(xs, range(len(xs))))
+              len(xs) + 1
+              'a' in xs
+              xs[0]
+              t[0]
+              n = len(xs)
+              n += 1
+
+          class C$i(Base):
+              def __init__(self) -> None:
+                  super().__init__(1)
+        """.trimIndent())
+      }
+    }
+    return myFixture.configureByText("argument_matching_$functions.py", code) as PyFile
+  }
+
+  private fun checkCallSitesOnCallingThread(file: PsiFile, inspection: LocalInspectionTool): List<String> = runReadActionBlocking {
+    val holder = ProblemsHolder(InspectionManager.getInstance(file.project), file, false)
+    val session = LocalInspectionToolSession(file, file.textRange, file.textRange, null)
+    val visitor = inspection.buildVisitor(holder, false, session)
+    PsiTreeUtil.processElements(file) { element ->
+      if (element is PyCallExpression || element is PyBinaryExpression || element is PySubscriptionExpression ||
+          element is PyAugAssignmentStatement) {
+        element.accept(visitor)
+      }
+      true
+    }
+    holder.results.map { it.descriptionTemplate }
   }
 
   private fun inferAll(file: PyFile, elements: List<PyTypedElement>) {

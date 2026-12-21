@@ -23,6 +23,9 @@ c:com.jetbrains.python.psi.impl.stubs.PyFunctionElementType
 f:com.jetbrains.python.psi.types.PyConcatenateType
 - equals(java.lang.Object):Z
 - hashCode():I
+f:com.jetbrains.python.psi.types.PyTypeChecker
+- sf:matchUncached(com.jetbrains.python.psi.types.PyType,com.jetbrains.python.psi.types.PyType,com.jetbrains.python.psi.types.TypeEvalContext):Z
+- sf:matchUncached(com.jetbrains.python.psi.types.PyType,com.jetbrains.python.psi.types.PyType,com.jetbrains.python.psi.types.TypeEvalContext,com.jetbrains.python.psi.types.PyTypeChecker$GenericSubstitutions):Z
 f:com.jetbrains.python.validation.PyNewMethodHighlightingAnnotator
 - com.intellij.lang.annotation.Annotator
 - <init>():V

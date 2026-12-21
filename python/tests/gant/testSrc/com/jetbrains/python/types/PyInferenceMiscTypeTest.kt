@@ -442,11 +442,10 @@ class PyInferenceMiscTypeTest : PyCodeInsightTestCase() {
       def f():
           return [f()]
       expr = f()
-      #└ TYPE list[list[Unknown]]
+      #└ TYPE list[Unknown]
       """.trimIndent())
 
     @Test
-    @TestCaseOptions(assertRecursionPrevention = false)
     fun `stack overflow prevented on recursive call`() = test("""
       def foo(x): return foo(x)
       expr = foo(1)

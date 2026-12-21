@@ -510,10 +510,6 @@ class PyTypedDictTypeTest : PyCodeInsightTestCase() {
 
     @Test
     @TestFor(issues = ["PY-85440", "PY-91571"])
-    // Structural matching of two recursive TypedDicts relies on the recursion guard in PyTypeChecker.match,
-    // which treats a repeated (expected, actual) pair as a match, so the assertion on recursion prevention has
-    // to be off here.
-    @TestCaseOptions(assertRecursionPrevention = false)
     fun `assignability between recursive TypedDicts`() = test("""
       from typing import TypedDict
 
@@ -1513,7 +1509,6 @@ class PyTypedDictTypeTest : PyCodeInsightTestCase() {
 
     @Test
     @TestFor(issues = ["PY-36008"])
-    @TestCaseOptions(assertRecursionPrevention = false)
     fun `typed dict alternative syntax assignment`() = test("""
       from typing import TypedDict, cast
       Movie = TypedDict('Movie', {'name': str, 'year': int})

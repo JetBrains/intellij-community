@@ -5,34 +5,33 @@ import com.intellij.idea.TestFor
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.registry.Registry
-import com.intellij.testFramework.ExtensionTestUtil
 import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.codeInsight.PyCodeInsightCounters
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.inspections.PyTypeCheckerInspection
 import com.jetbrains.python.psi.PyFile
+import com.jetbrains.python.psi.PyTypedElement
 import com.jetbrains.python.psi.impl.PyBuiltinCache
 import com.jetbrains.python.psi.types.PyClassTypeImpl
 import com.jetbrains.python.psi.types.PyIntersectionType
 import com.jetbrains.python.psi.types.PyType
 import com.jetbrains.python.psi.types.PyTypeChecker
-import com.jetbrains.python.psi.types.PyTypeCheckerExtension
+import com.jetbrains.python.psi.types.PyTypeVarType
 import com.jetbrains.python.psi.types.PyUnionType
+import com.jetbrains.python.psi.types.TaintTrackingCache.Outcome
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.util.Optional
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Guards what a composite type costs to match and to explain (PY-91327).
  *
- * The counter is a [PyTypeCheckerExtension] masked in alongside the real ones. [PyTypeChecker] consults every
- * extension at the top of each non-trivial match, before any composite branch runs, so tallying there counts
- * the recursive match steps without instrumenting production code. An empty [Optional] leaves the verdict to
- * the normal implementation.
+ * [PyCodeInsightCounters.Counter.MATCH_STEPS] counts each uncached matching step. Direct calls use a thread-local
+ * count, while highlighting uses a snapshot delta because it can run on other threads.
  *
  * The expected counts are closed forms, not magic numbers. See each test.
  */
@@ -41,20 +40,6 @@ import java.util.concurrent.atomic.AtomicLong
 @Layers.Functional
 @TestFor(issues = ["PY-91327"], classes = [PyTypeChecker::class])
 class PyCompositeMatchCostTest : PyCodeInsightTestCase() {
-
-  private val steps = AtomicLong()
-
-  private inner class CountingExtension : PyTypeCheckerExtension {
-    override fun match(
-      expected: PyType?,
-      actual: PyType?,
-      context: TypeEvalContext,
-      substitutions: PyTypeChecker.GenericSubstitutions,
-    ): Optional<Boolean> {
-      steps.incrementAndGet()
-      return Optional.empty()
-    }
-  }
 
   /** `n+1`, because the walk records as it goes. It was `2n+1`: each failing member was matched twice. */
   @Test
@@ -77,7 +62,7 @@ class PyCompositeMatchCostTest : PyCodeInsightTestCase() {
     withCounter { fixture ->
       for (width in WIDTHS) {
         val intersection = PyIntersectionType.intersectionOrTop(fixture.actualMembers(width))!!
-        val verdict = count { PyTypeChecker.match(fixture.int, intersection, fixture.context) }
+        val verdict = count { PyTypeChecker.matchUncached(fixture.int, intersection, fixture.context) }
         val breakdown = count { PyTypeChecker.explainMismatch(fixture.int, intersection, fixture.context) }
         assertEquals(verdict, breakdown, "Recording an intersection breakdown of $width members must be free")
       }
@@ -108,12 +93,12 @@ class PyCompositeMatchCostTest : PyCodeInsightTestCase() {
     withBound(bound) {
       withCounter { fixture ->
         val wide = PyUnionType.unionOrUnknown(fixture.actualMembers(bound + 1))!!
-        assertEquals(count { PyTypeChecker.match(fixture.int, wide, fixture.context) },
+        assertEquals(count { PyTypeChecker.matchUncached(fixture.int, wide, fixture.context) },
                      count { PyTypeChecker.explainMismatch(fixture.int, wide, fixture.context) },
                      "A union past the bound must not be broken down member by member")
 
         val atBound = PyUnionType.unionOrUnknown(fixture.actualMembers(bound))!!
-        val verdict = count { PyTypeChecker.match(fixture.int, atBound, fixture.context) }
+        val verdict = count { PyTypeChecker.matchUncached(fixture.int, atBound, fixture.context) }
         val breakdown = count { PyTypeChecker.explainMismatch(fixture.int, atBound, fixture.context) }
         assertTrue(breakdown > verdict, "A union at the bound must keep its per-member breakdown")
       }
@@ -126,10 +111,93 @@ class PyCompositeMatchCostTest : PyCodeInsightTestCase() {
     withBound(0) {
       withCounter { fixture ->
         val union = PyUnionType.unionOrUnknown(fixture.actualMembers(WIDTHS.max()))!!
-        val verdict = count { PyTypeChecker.match(fixture.int, union, fixture.context) }
+        val verdict = count { PyTypeChecker.matchUncached(fixture.int, union, fixture.context) }
         val breakdown = count { PyTypeChecker.explainMismatch(fixture.int, union, fixture.context) }
         assertTrue(breakdown > verdict, "Without a bound a wide union must still be explained member by member")
       }
+    }
+  }
+
+  @Test
+  fun `cached matching reuses nested pairs`() = withCounter { fixture ->
+    val expectedMembers = fixture.expectedMembers(2)
+    val actualMembers = fixture.actualMembers(2)
+    val expected = PyUnionType.unionOrUnknown(expectedMembers)!!
+    val actual = PyUnionType.unionOrUnknown(actualMembers)!!
+
+    val coldCost = count { assertFalse(PyTypeChecker.match(expected, actual, fixture.context)) }
+    assertTrue(coldCost > 0, "The first match must visit the matcher")
+    val nestedCounts = PyCodeInsightCounters.countOnCurrentThread {
+      assertFalse(PyTypeChecker.match(expectedMembers.first(), actualMembers.first(), fixture.context))
+    }
+
+    assertEquals(1L, nestedCounts.getValue(PyCodeInsightCounters.Counter.MATCH_STEPS), "The cached request still enters the matcher")
+    assertEquals(1L, nestedCounts["typeMatch", Outcome.HIT], "The nested pair must come from the context cache")
+  }
+
+  @Test
+  fun `cached generic matching replays substitutions`() {
+    val file = myFixture.configureByText(
+      "a.py",
+      """
+        from typing import Callable, TypeVar
+
+        T = TypeVar("T")
+
+        def callable_expected(value: Callable[[T], int]):
+            pass
+
+        def callable_actual(value: Callable[[int], int]):
+            pass
+
+        def pair_expected(value: tuple[Callable[[T], int], T]):
+            pass
+
+        def pair_actual(value: tuple[Callable[[int], int], str]):
+            pass
+      """.trimIndent(),
+    ) as PyFile
+
+    runReadActionBlocking {
+      val context = TypeEvalContext.codeAnalysis(file.project, file)
+      fun parameterType(functionName: String): PyType {
+        val parameter = file.topLevelFunctions.single { it.name == functionName }.parameterList.parameters.single() as PyTypedElement
+        return context.getType(parameter)!!
+      }
+
+      val expectedCallable = parameterType("callable_expected")
+      val actualCallable = parameterType("callable_actual")
+      val expectedPair = parameterType("pair_expected")
+      val actualPair = parameterType("pair_actual")
+
+      assertFalse(PyTypeChecker.matchUncached(expectedPair, actualPair, context))
+      assertTrue(PyTypeChecker.match(expectedCallable, actualCallable, context))
+      assertFalse(PyTypeChecker.match(expectedPair, actualPair, context))
+    }
+  }
+
+  /** A rigid type variable accepts no other known type, so the cached result of the free match must not answer the rigid one. */
+  @Test
+  fun `cached matching separates rigid and free type variables`() {
+    val file = myFixture.configureByText(
+      "a.py",
+      """
+        from typing import TypeVar
+
+        T = TypeVar("T")
+
+        def f(x: T) -> T:
+            return x
+      """.trimIndent(),
+    ) as PyFile
+
+    runReadActionBlocking {
+      val context = TypeEvalContext.codeAnalysis(file.project, file)
+      val typeVar = context.getType(file.topLevelFunctions.single().parameterList.parameters.single() as PyTypedElement) as PyTypeVarType
+      val int = PyBuiltinCache.getInstance(file).intType!!
+
+      assertTrue(PyTypeChecker.match(typeVar, int, context))
+      assertFalse(PyTypeChecker.match(typeVar, int, context, PyTypeChecker.rigidSubstitutions(setOf(typeVar))))
     }
   }
 
@@ -144,23 +212,23 @@ class PyCompositeMatchCostTest : PyCodeInsightTestCase() {
     }
   }
 
-  /** A PEP 604 annotation is a union form, not a chain of `__or__` calls, so declaring one costs no match. */
+  /**
+   * Highlighting `def f(u: C1 | ... | Cn) -> None` costs at most one match, whatever the width of the union.
+   * That match belongs to `-> None`: [PyTypeCheckerInspection] compares the return type `None` with `None`.
+   * The union annotation of `u` adds no match, because it is a union form, not a chain of `__or__` calls.
+   */
   @Test
-  fun `declaring a pep604 union annotation costs no match`() {
+  fun `declaring a pep604 union annotation adds no match`() {
     val width = WIDTHS.max()
     val classes = (1..width).joinToString("\n") { "class C$it: pass" }
     val pipe = (1..width).joinToString(" | ") { "C$it" }
     val disposable = Disposer.newDisposable("PY-91327 match counter")
     try {
-      ExtensionTestUtil.maskExtensions(
-        PyTypeCheckerExtension.EP_NAME,
-        PyTypeCheckerExtension.EP_NAME.extensionList + CountingExtension(),
-        disposable,
-      )
+      PyCodeInsightCounters.enable(disposable)
       myFixture.enableInspections(PyTypeCheckerInspection())
       myFixture.configureByText("a.py", "$classes\ndef f(u: $pipe) -> None:\n    pass")
-      val cost = count { myFixture.doHighlighting() }
-      assertEquals(0L, cost, "A PEP 604 annotation of $width members must not be type-checked as `__or__` calls")
+      val cost = countAllThreads { myFixture.doHighlighting() }
+      assertTrue(cost <= 1L, "A PEP 604 annotation of $width members must not be type-checked as a chain of `__or__` calls")
     }
     finally {
       Disposer.dispose(disposable)
@@ -168,10 +236,13 @@ class PyCompositeMatchCostTest : PyCodeInsightTestCase() {
   }
 
   /** Runs [body] and returns how many match steps it took. */
-  private fun count(body: () -> Unit): Long {
-    steps.set(0)
+  private fun count(body: () -> Unit): Long =
+    PyCodeInsightCounters.countOnCurrentThread(body).getValue(PyCodeInsightCounters.Counter.MATCH_STEPS)
+
+  private fun countAllThreads(body: () -> Unit): Long {
+    val before = PyCodeInsightCounters.snapshot()
     body()
-    return steps.get()
+    return (PyCodeInsightCounters.snapshot() - before)[PyCodeInsightCounters.Counter.MATCH_STEPS]
   }
 
   private class Fixture(val context: TypeEvalContext, val int: PyType, private val byPrefix: Map<Char, List<PyType>>) {
@@ -188,11 +259,7 @@ class PyCompositeMatchCostTest : PyCodeInsightTestCase() {
     myFixture.configureByText("a.py", classes)
     val disposable = Disposer.newDisposable("PY-91327 match counter")
     try {
-      ExtensionTestUtil.maskExtensions(
-        PyTypeCheckerExtension.EP_NAME,
-        PyTypeCheckerExtension.EP_NAME.extensionList + CountingExtension(),
-        disposable,
-      )
+      PyCodeInsightCounters.enable(disposable)
       runReadActionBlocking {
         val file = myFixture.file as PyFile
         val byPrefix = file.topLevelClasses

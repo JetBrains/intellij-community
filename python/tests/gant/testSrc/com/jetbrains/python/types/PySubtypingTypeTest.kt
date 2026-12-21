@@ -928,7 +928,7 @@ class PySubtypingTypeTest : PyCodeInsightTestCase() {
 
       # PY-25989
       assert_type(max(1, 2.6), Literal[1] | float | int)
-      assert_type(max(2.6, 1), Literal[1] | float | int)
+      assert_type(max(2.6, 1), float | int | Literal[1])
       max(1, object()) # WARNING No overload of 'max' matches the arguments. Argument types: (Literal[1], object). Expected one of: (arg1: SupportsRichComparisonT, arg2: SupportsRichComparisonT, *_args: SupportsRichComparisonT, key: None), (arg1: _T, arg2: _T, *_args: _T, key: (_T) -> SupportsDunderLT[Any] | SupportsDunderGT[Any]), (iterable: Iterable[SupportsRichComparisonT], key: None), (iterable: Iterable[_T], key: (_T) -> SupportsDunderLT[Any] | SupportsDunderGT[Any]), (iterable: Iterable[SupportsRichComparisonT], key: None, default: _T), (iterable: Iterable[_T1], key: (_T1) -> SupportsDunderLT[Any] | SupportsDunderGT[Any], default: _T2)
 
 

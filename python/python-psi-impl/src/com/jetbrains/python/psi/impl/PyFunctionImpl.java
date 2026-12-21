@@ -17,10 +17,8 @@ import com.intellij.psi.search.SearchScope;
 import com.intellij.psi.stubs.IStubElementType;
 import com.intellij.psi.stubs.StubElement;
 import com.intellij.psi.tree.IElementType;
-import com.intellij.psi.util.CachedValue;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
-import com.intellij.psi.util.PsiModificationTracker;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.QualifiedName;
 import com.intellij.ui.IconManager;
@@ -87,6 +85,7 @@ import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.PyTypedDictType;
 import com.jetbrains.python.psi.types.PyUnionType;
 import com.jetbrains.python.psi.types.PyUnpackedTypedDictTypeImpl;
+import com.jetbrains.python.psi.types.TaintTrackingCache;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.sdk.legacy.PythonSdkUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -112,9 +111,13 @@ import static com.jetbrains.python.psi.impl.PyCallExpressionHelper.interpretAsMo
 import static com.jetbrains.python.psi.impl.PyDeprecationUtilKt.extractDeprecationMessageFromDecorator;
 
 public class PyFunctionImpl extends PyBaseElementImpl<PyFunctionStub> implements PyFunction {
+  private static final TaintTrackingCache.CacheKey<PyType> RETURN_STATEMENT_TYPE_CACHE_KEY =
+    TaintTrackingCache.CacheKey.scoped("returnStatementType", TaintTrackingCache.ElementRetention.WEAK);
+  private static final TaintTrackingCache.CacheKey<Map<PyFunction, Modifier>> WRAPPING_MODIFIERS_CACHE_KEY =
+    TaintTrackingCache.CacheKey.scoped("wrappingModifiersOfChildren", TaintTrackingCache.ElementRetention.WEAK);
+  private static final TaintTrackingCache.CacheKey<List<PyAssignmentStatement>> ATTRIBUTES_CACHE_KEY =
+    TaintTrackingCache.CacheKey.scoped("functionAttributes", TaintTrackingCache.ElementRetention.WEAK);
 
-  private static final Key<CachedValue<List<PyAssignmentStatement>>>
-    ATTRIBUTES_KEY = Key.create("attributes");
   private static final Key<Map<PyFunctionStub, Modifier>>
     WRAPPING_MODIFIERS_OF_STUB_CHILDREN = Key.create("wrappingModifiersOfStubChildren");
 
@@ -307,7 +310,8 @@ public class PyFunctionImpl extends PyBaseElementImpl<PyFunctionStub> implements
 
   @Override
   public @Nullable PyType getReturnStatementType(@NotNull TypeEvalContext context) {
-    return context.query(this, () -> getReturnStatementTypeNoCache(context));
+    return context.cacheReturn(RETURN_STATEMENT_TYPE_CACHE_KEY, this, null,
+                               () -> getReturnStatementTypeNoCache(context));
   }
 
   private @Nullable PyType getReturnStatementTypeNoCache(@NotNull TypeEvalContext context) {
@@ -578,7 +582,9 @@ public class PyFunctionImpl extends PyBaseElementImpl<PyFunctionStub> implements
   private static @NotNull Map<PyFunctionStub, Modifier> getWrappingModifiersOfStubChildren(@NotNull StubElement<?> parent) {
     if (!(parent instanceof UserDataHolderEx holder)) return findWrappingModifiersOfStubChildren(parent);
     Map<PyFunctionStub, Modifier> cached = holder.getUserData(WRAPPING_MODIFIERS_OF_STUB_CHILDREN);
-    return cached != null ? cached : holder.putUserDataIfAbsent(WRAPPING_MODIFIERS_OF_STUB_CHILDREN, findWrappingModifiersOfStubChildren(parent));
+    return cached != null
+           ? cached
+           : holder.putUserDataIfAbsent(WRAPPING_MODIFIERS_OF_STUB_CHILDREN, findWrappingModifiersOfStubChildren(parent));
   }
 
   private static @NotNull Map<PyFunctionStub, Modifier> findWrappingModifiersOfStubChildren(@NotNull StubElement<?> parent) {
@@ -611,8 +617,9 @@ public class PyFunctionImpl extends PyBaseElementImpl<PyFunctionStub> implements
 
   /** The AST variant. It resolves the wrapper, so any PSI change drops the answer. */
   private static @NotNull Map<PyFunction, Modifier> getWrappingModifiersOfChildren(@NotNull PsiElement parent) {
-    return CachedValuesManager.getCachedValue(parent, () ->
-      CachedValueProvider.Result.create(findWrappingModifiersOfChildren(parent), PsiModificationTracker.MODIFICATION_COUNT));
+    final TypeEvalContext context = TypeEvalContext.codeAnalysis(parent.getProject(), parent.getContainingFile());
+    return context.cacheReturn(WRAPPING_MODIFIERS_CACHE_KEY, parent, Collections.emptyMap(),
+                               () -> findWrappingModifiersOfChildren(parent));
   }
 
   private static @NotNull Map<PyFunction, Modifier> findWrappingModifiersOfChildren(@NotNull PsiElement parent) {
@@ -639,8 +646,8 @@ public class PyFunctionImpl extends PyBaseElementImpl<PyFunctionStub> implements
 
   /** The earlier function that a target and its value such as {@code f = staticmethod(f)} wrap, with its modifier. */
   private static @Nullable Pair<PyFunction, Modifier> getWrappedEarlierFunction(@NotNull Pair<PyExpression, PyExpression> targetToValue,
-                                                                               @NotNull Set<String> earlierNames,
-                                                                               @NotNull Set<PyFunction> earlierFunctions) {
+                                                                                @NotNull Set<String> earlierNames,
+                                                                                @NotNull Set<PyFunction> earlierFunctions) {
     if (!(targetToValue.getFirst() instanceof PyTargetExpression target)) return null;
     if (!(targetToValue.getSecond() instanceof PyCallExpression call)) return null;
     String name = target.getName();
@@ -755,10 +762,8 @@ public class PyFunctionImpl extends PyBaseElementImpl<PyFunctionStub> implements
      * Need to save stubs and use them somehow.
      *
      */
-    return CachedValuesManager.getManager(getProject()).getCachedValue(this, ATTRIBUTES_KEY, () -> {
-      final List<PyAssignmentStatement> result = findAttributesStatic(this);
-      return CachedValueProvider.Result.create(result, PsiModificationTracker.MODIFICATION_COUNT);
-    }, false);
+    final TypeEvalContext context = TypeEvalContext.codeAnalysis(getProject(), getContainingFile());
+    return context.cacheReturn(ATTRIBUTES_CACHE_KEY, this, Collections.emptyList(), () -> findAttributesStatic(this));
   }
 
   @Override

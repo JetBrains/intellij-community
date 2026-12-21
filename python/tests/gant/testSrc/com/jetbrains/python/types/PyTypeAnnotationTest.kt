@@ -379,8 +379,52 @@ class PyTypeAnnotationTest : PyCodeInsightTestCase() {
     """.trimIndent())
 
   @Test
+  @TestFor(issues = ["PY-94856"])
+  @TestCaseOptions(testFileName = "suite.pyi")
+  // The alias in the base refers to a subclass, so the walk of the base reaches the subclass.
+  fun `base class parameterized with an alias of a union with its subclass`() = test(
+    """
+    from collections.abc import Iterable, Iterator
+    from typing import TypeAlias
+
+    class TestCase: ...
+
+    _TestType: TypeAlias = TestCase | TestSuite
+
+    class BaseTestSuite(Iterable[_TestType]):
+        def __iter__(self) -> Iterator[_TestType]: ...
+
+    class TestSuite(BaseTestSuite): ...
+    """.trimIndent(),
+  )
+
+  @Test
+  @TestFor(issues = ["PY-94137"])
+  fun `bare reference to a class with a defaulted type parameter keeps its default after a base walk`() = test(
+    """
+    from walk import Base, _A
+
+    def f(b: Base[str], z: _A):
+        expr = (b, z)
+    #    └ TYPE tuple[Base[str], int | Bar[int]]
+    """.trimIndent(),
+    "walk.py" to """
+      from typing import Generic, Mapping, TypeAlias, TypeVar
+
+      T = TypeVar("T", default=int)
+
+      class Bar(Generic[T]): ...
+
+      _A: TypeAlias = int | Bar
+
+      V = TypeVar("V")
+
+      class Base(Mapping[V, _A]): ...
+      """.trimIndent(),
+  )
+
+  @Test
   @TestFor(issues = ["PY-78767"])
-  @TestCaseOptions(assertRecursionPrevention = false)
   fun `Generic metaclasses are not supported`() = test(
     """
     from typing import Any, Generic, TypeVar
@@ -3277,7 +3321,6 @@ class PyTypeAnnotationTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(issues = ["PY-76820"])
-  @TestCaseOptions(assertRecursionPrevention = false)
   fun `explicit TypeAlias invalid values conformance tests`() = test(
     """
     from typing import TypeAlias as TA
@@ -3357,7 +3400,6 @@ class PyTypeAnnotationTest : PyCodeInsightTestCase() {
   @Test
   @TestFor(issues = ["PY-76820"])
   // Duplicates the test from conformance test suite but in multi-file context
-  @TestCaseOptions(assertRecursionPrevention = false)
   fun `explicit type aliases multi-file`() = test(
     """
     from util import *
@@ -3615,7 +3657,6 @@ class PyTypeAnnotationTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(issues = ["PY-76834"])
-  @TestCaseOptions(assertRecursionPrevention = false)
   fun `TypeExpr invalid annotations conformance tests suite`() = test(
     """
     import types
@@ -4285,7 +4326,6 @@ class PyTypeAnnotationTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(issues = ["PY-76851"])
-  @TestCaseOptions(assertRecursionPrevention = false)
   fun `invalid type alias statement`() = test(
     """
     var1 = 1
@@ -6343,7 +6383,6 @@ class PyTypeAnnotationTest : PyCodeInsightTestCase() {
 
   @Test
   @TestFor(issues = ["PY-87570"])
-  @TestCaseOptions(assertRecursionPrevention = false)
   fun `name assigned to itself in type expressions`() = test(
     """
     import shim as cython

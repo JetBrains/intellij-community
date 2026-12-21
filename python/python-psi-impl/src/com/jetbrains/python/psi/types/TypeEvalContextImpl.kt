@@ -7,7 +7,7 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.ProjectRootManager
-import com.intellij.openapi.util.RecursionManager
+import com.intellij.openapi.util.Computable
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
@@ -15,35 +15,27 @@ import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
-import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.util.ArrayUtil
 import com.intellij.util.ProcessingContext
-import com.intellij.util.containers.CollectionFactory
-import com.intellij.util.containers.HashingStrategy
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters.Counter
-import com.jetbrains.python.psi.AccessDirection
 import com.jetbrains.python.psi.PyCallable
 import com.jetbrains.python.psi.PyExpression
 import com.jetbrains.python.psi.PyExpressionCodeFragment
 import com.jetbrains.python.psi.PyFile
-import com.jetbrains.python.psi.PyFunction
 import com.jetbrains.python.psi.PyInstantTypeProvider
 import com.jetbrains.python.psi.PyTypedElement
-import com.jetbrains.python.psi.resolve.PyResolveContext
-import com.jetbrains.python.psi.resolve.RatedResolveResult
+import com.jetbrains.python.psi.types.PyTypeChecker.GenericSubstitutions
+import com.jetbrains.python.psi.types.TaintTrackingCache.CacheKey
+import com.jetbrains.python.psi.types.TaintTrackingCache.Outcome
 import com.jetbrains.python.pyi.PyiLanguageDialect
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ConcurrentMap
 import kotlin.concurrent.Volatile
 
 @ApiStatus.Internal
 open class TypeEvalContextImpl internal constructor(
-  /**
-   * @return context constraints (see [TypeEvalConstraints]
-   */
+  /** The constraints for this context. See [TypeEvalConstraints]. */
   @get:ApiStatus.Internal val constraints: TypeEvalConstraints,
 ) : TypeEvalContext() {
 
@@ -53,36 +45,26 @@ open class TypeEvalContextImpl internal constructor(
 
   private val myProcessingContext = ThreadLocal.withInitial { ProcessingContext() }
 
-  protected val myEvaluated: ConcurrentMap<PsiElement, MutableMap<PyTypedElement, PyType>> = getConcurrentMapForCaching()
-  protected val myEvaluatedReturn: ConcurrentMap<PsiElement, MutableMap<PyTypedElement, PyType>> = getConcurrentMapForCaching()
-  private val myQueries: ConcurrentMap<PsiElement, MutableMap<QueryKey, Any>> = getConcurrentMapForCaching()
-  protected val contextTypeCache: ConcurrentMap<Pair<PyExpression?, Any?>, PyType> = getConcurrentMapForCachingTypes()
-  protected val myVarianceCache: MutableMap<PyTypeParameterType, PyVariance> = getConcurrentMapForCaching()
-  protected val mySubstitutionsCache: MutableMap<SubstitutionsIdentifier, PyTypeChecker.GenericSubstitutions> = getConcurrentMapForCaching()
+  final override val taintTrackingCache: TaintTrackingCache = TaintTrackingCache()
 
   init {
     PyCodeInsightCounters.inc(Counter.CONTEXTS_CONSTRUCTED)
   }
 
-  /** The number of entries in each cache of this context. */
+  /** Returns the counts for the six cache keys in shared storage. */
   @TestOnly
   fun cacheSizes(): Map<String, Int> = mapOf(
-    "types" to myEvaluated.values.sumOf { it.size },
-    "returnTypes" to myEvaluatedReturn.values.sumOf { it.size },
-    "queries" to myQueries.values.sumOf { it.size },
-    "contextTypes" to contextTypeCache.size,
-    "substitutions" to mySubstitutionsCache.size,
-    "variances" to myVarianceCache.size,
+    "types" to taintTrackingCache.size(TYPE),
+    "returnTypes" to taintTrackingCache.size(RETURN_TYPE),
+    "contextTypes" to taintTrackingCache.size(CONTEXT_TYPE),
+    "substitutions" to taintTrackingCache.size(CSP),
+    "variances" to taintTrackingCache.size(VARIANCE),
+    "expectedTypes" to taintTrackingCache.size(EXPECTED_TYPE),
   )
 
   @TestOnly
   fun clearCaches() {
-    myEvaluated.clear()
-    myEvaluatedReturn.clear()
-    myQueries.clear()
-    contextTypeCache.clear()
-    mySubstitutionsCache.clear()
-    myVarianceCache.clear()
+    taintTrackingCache.clear()
   }
 
   internal constructor(
@@ -192,28 +174,19 @@ open class TypeEvalContextImpl internal constructor(
     if (element is PyInstantTypeProvider) {
       return element.getType(this, KeyImpl)
     }
-    return getCachedType(myEvaluated, element)?.also {
-      assertValid(it, element)
-    }
+    return known(TYPE, element)?.also { assertValid(it, element) }
   }
 
   override fun getKnownReturnType(callable: PyCallable): PyType? {
-    return getCachedType(myEvaluatedReturn, callable)?.also {
-      assertValid(it, callable)
+    return known(RETURN_TYPE, callable)?.also { assertValid(it, callable) }
+  }
+
+  /** Returns the cached value, or null without one. A cached null also gives null. */
+  private fun known(key: CacheKey<PyType?>, element: Any): PyType? =
+    when (val cached = taintTrackingCache.get(scoped(key, element), element)) {
+      is TaintTrackingCache.CachedValue.Hit -> cached.value
+      TaintTrackingCache.CachedValue.Miss -> null
     }
-  }
-
-  fun putSubstitutions(si: SubstitutionsIdentifier, substitutions: PyTypeChecker.GenericSubstitutions) {
-    mySubstitutionsCache.putIfAbsent(si, substitutions)
-  }
-
-  fun removeSubstitutions(si: SubstitutionsIdentifier) {
-    mySubstitutionsCache.remove(si)
-  }
-
-  open fun getKnownSubstitutions(si: SubstitutionsIdentifier): PyTypeChecker.GenericSubstitutions? {
-    return mySubstitutionsCache[si]
-  }
 
   private fun getLibraryContext(project: Project): TypeEvalContext {
     return project.service<TypeEvalContextCache>().getLibraryContext(constraints)
@@ -238,6 +211,32 @@ open class TypeEvalContextImpl internal constructor(
     }
   }
 
+  /**
+   * Returns [key] unchanged unless the caller opted into scope qualification.
+   * A scoped key must obey the body-dependency rule in [PyBodyLocalFunctions].
+   */
+  protected open fun <T> scoped(key: CacheKey<T>, element: Any): CacheKey<T> {
+    if (!key.isScoped) return key
+    val anchor = element as? PsiElement ?: (element as? TaintTrackingCache.Anchored)?.anchor ?: return key
+    return key.qualifiedBy(PyBodyLocalFunctions.getCacheScopeOwner(anchor))
+  }
+
+  @ApiStatus.Internal
+  override fun <T> cacheReturn(key: CacheKey<T>, element: Any, recursionFallback: T, computation: Computable<out T>): T =
+    taintTrackingCache.cacheReturn(scoped(key, element), element, recursionFallback, computation)
+
+  @ApiStatus.Internal
+  override fun <T> cacheValue(key: CacheKey<T>, element: Any, value: T) {
+    taintTrackingCache.cacheValue(scoped(key, element), element, value)
+  }
+
+  @ApiStatus.Internal
+  override fun <T> guardRecursion(key: CacheKey<T>, element: Any, recursionFallback: T, computation: Computable<out T>): T =
+    taintTrackingCache.guardRecursion(scoped(key, element), element, recursionFallback, computation)
+
+  override fun <T> get(key: CacheKey<T>, element: Any
+  ): TaintTrackingCache.CachedValue<T> = taintTrackingCache.get(scoped(key, element), element)
+
   override fun getType(element: PyTypedElement): PyType? {
     PyCodeInsightCounters.inc(Counter.GET_TYPE_CALLS)
     if (canDelegateToLibraryContext(element)) {
@@ -245,21 +244,15 @@ open class TypeEvalContextImpl internal constructor(
       return context.getType(element)
     }
 
-    val knownType = getKnownType(element)
-    if (knownType != null) {
-      PyCodeInsightCounters.inc(Counter.GET_TYPE_CACHE_HITS)
-      return if (knownType === PyNullType) PyAnyType.unknown else knownType
-    }
-
-    return RecursionManager.doPreventingRecursion(element to this, false) {
+    return cacheReturn(TYPE, element, PyAnyType.unknown) {
       PyCodeInsightCounters.inc(Counter.GET_TYPE_EVALUATIONS)
       val type = PyTypeEvaluationAggregatesCollector.recordPyCharmTypeEngineTime {
         element.getType(this, KeyImpl)
       }
       assertValid(type, element)
       PyAnyType.validate(type, element)
-      publish(myEvaluated, element, type ?: PyAnyType.unknown)
-    } ?: PyAnyType.unknown
+      type ?: PyAnyType.unknown
+    }
   }
 
   override fun getReturnType(callable: PyCallable): PyType? {
@@ -267,81 +260,31 @@ open class TypeEvalContextImpl internal constructor(
       val context = getLibraryContext(callable.project)
       return context.getReturnType(callable)
     }
-
-    val knownReturnType = getKnownReturnType(callable)
-    if (knownReturnType != null) {
-      return if (knownReturnType is PyNullType) PyAnyType.unknown else knownReturnType
-    }
-    return RecursionManager.doPreventingRecursion(callable to this, false) {
+    return cacheReturn(RETURN_TYPE, callable, PyAnyType.unknown) {
       val type = callable.getReturnType(this, KeyImpl)
       assertValid(type, callable)
       PyAnyType.validate(type, callable)
-      publish(myEvaluatedReturn, callable, type)
+      type
     } ?: PyAnyType.unknown
   }
 
   /**
-   * Stores [type] for [key] unless another thread stored a type first, and returns the stored type.
-   * All threads that share this context then see the same type for [key].
+   * Drops the shared cached values for [scopeOwner] and for the static keys. Returns the number removed.
+   * Get [scopeOwner] from [PyBodyLocalFunctions.getCacheScopeOwner].
+   *
+   * A static key is each key that [CacheKey.scoped] did not create. A scoped key also stores a value without a scope owner
+   * if the element is not a [PsiElement] and has no [TaintTrackingCache.Anchored.anchor].
+   * Each call drops these values, for any [scopeOwner]. The values of the other scope owners stay.
+   *
+   * Call this function only when no thread computes a value in this context, for example in a write action.
    */
-  private fun publish(cache: ConcurrentMap<PsiElement, MutableMap<PyTypedElement, PyType>>, key: PyTypedElement, type: PyType?): PyType? {
-    val scopeOwner = getCacheScopeOwner(key)
-    val scopeCache = getOrCreateScopeCache(cache, scopeOwner) { getConcurrentMapForCachingTypes<PyTypedElement>() }
-    val stored = scopeCache.putIfAbsent(key, type ?: PyNullType) ?: return type
-    return if (stored === PyNullType) PyAnyType.unknown else stored
-  }
-
   @ApiStatus.Internal
-  fun dropCachedValuesInside(element: PsiElement): Int {
-    val scopeOwner = getCacheScopeOwner(element)
-    return (myEvaluated.remove(scopeOwner)?.size ?: 0) +
-           (myEvaluatedReturn.remove(scopeOwner)?.size ?: 0) +
-           (myQueries.remove(scopeOwner)?.size ?: 0)
-  }
-
-  @ApiStatus.Internal
-  fun dropRevisionCaches(): Int {
-    val droppedEntries = contextTypeCache.size + myVarianceCache.size + mySubstitutionsCache.size
-    contextTypeCache.clear()
-    myVarianceCache.clear()
-    mySubstitutionsCache.clear()
-    return droppedEntries
-  }
-
-  @ApiStatus.Internal
-  override fun <T> query(anchor: PsiElement, computation: () -> T): T {
-    return query(anchor, Unit, computation.javaClass) { computation() }
-  }
-
-  @ApiStatus.Internal
-  override fun <P, T> query(anchor: PsiElement, parameter: P, computation: (P) -> T): T {
-    return query(anchor, parameter, computation.javaClass) { computation(parameter) }
-  }
-
-  /**
-   * The results of [query] live in this context, in the groups of its cached types. An anchor that is a topmost function has
-   * the group of that function, so a change in its body drops the result.
-   */
-  private fun <T> query(anchor: PsiElement, parameter: Any?, computationClass: Class<*>, computation: () -> T): T {
-    val scopeOwner = if (anchor is PyFunction && getTopmostFunction(anchor) == null) anchor else getCacheScopeOwner(anchor)
-    val queries = getOrCreateScopeCache(myQueries, scopeOwner) { ConcurrentHashMap() }
-    val key = QueryKey(anchor, computationClass, parameter)
-    val cached = queries[key]
-    if (cached != null) {
-      return cached.unwrapQueryResult()
-    }
-
-    // The outer computation overwrites the result of a nested one for the same key, as PyUtil.getParameterizedCachedValue did.
-    // A recursion guard can cut the nested result short.
-    val computed = computation() ?: NullQueryResult
-    queries[key] = computed
-    return computed.unwrapQueryResult()
-  }
+  fun dropCachedValues(scopeOwner: PsiElement): Int = taintTrackingCache.clear(scopeOwner)
 
   @get:ApiStatus.Experimental
   override val processingContext: ProcessingContext
     /**
-     * Normally, each [PyTypeProvider] is supposed to perform all the necessary analysis independently
+     * Normally, each [com.jetbrains.python.psi.impl.PyTypeProvider] is supposed to perform all the necessary analysis independently
      * and hence should completely isolate its state. However, on rare occasions when several type providers have to
      * recursively call each other, it might be necessary to preserve some state for subsequent calls to the same provider with
      * the same instance of [TypeEvalContext]. Each [TypeEvalContext] instance contains an associated thread-local
@@ -352,16 +295,6 @@ open class TypeEvalContextImpl internal constructor(
     get() = myProcessingContext.get()
 
   override val origin: PsiFile? = constraints.myOrigin
-
-  @ApiStatus.Internal
-  override fun getContextTypeCache(): MutableMap<Pair<PyExpression?, Any?>, PyType?> {
-    return contextTypeCache
-  }
-
-  @ApiStatus.Internal
-  override fun getVarianceCache(): MutableMap<PyTypeParameterType, PyVariance> {
-    return myVarianceCache
-  }
 
   override fun equals(other: Any?): Boolean {
     if (this === other) return true
@@ -381,57 +314,8 @@ open class TypeEvalContextImpl internal constructor(
            isSameVirtualFile(constraints.myOrigin, element.getContextFile())
   }
 
-  private object PyNullType : PyType {
-    override fun resolveMember(
-      name: String,
-      location: PyExpression?,
-      direction: AccessDirection,
-      resolveContext: PyResolveContext,
-    ): List<RatedResolveResult> {
-      return emptyList()
-    }
-
-    override fun getCompletionVariants(
-      completionPrefix: String?,
-      location: PsiElement,
-      context: ProcessingContext,
-    ): Array<Any> {
-      return ArrayUtil.EMPTY_OBJECT_ARRAY
-    }
-
-    override val name: String = "null"
-
-    override val isBuiltin: Boolean = false
-
-    override fun assertValid(message: String?) {
-    }
-  }
-
-  /**
-   * Use a temporary context to avoid that during computations, intermediate type results pollute the parent context's cache.
-   * A temporary context is stacked on top of the parent context and will first check its own cache and then delegate to the parent
-   * context's cache. New results will be stored in the temporary context's cache but eventually will be dropped when the temporary
-   * context is disposed.
-   */
-  @ApiStatus.Experimental
-  open class TemporaryContext(val myParent: TypeEvalContextImpl, val keepUncapturedTypeParameters: Boolean = false) :
+  class AssumptionContext(val myParent: TypeEvalContextImpl, element: PyTypedElement, type: PyType?) :
     TypeEvalContextImpl(myParent.constraints) {
-
-    override fun getKnownType(element: PyTypedElement): PyType? {
-      return super.getKnownType(element) ?: myParent.getKnownType(element)
-    }
-
-    override fun getKnownReturnType(callable: PyCallable): PyType? {
-      return super.getKnownReturnType(callable) ?: myParent.getKnownReturnType(callable)
-    }
-
-    override fun getKnownSubstitutions(si: SubstitutionsIdentifier): PyTypeChecker.GenericSubstitutions? {
-      return super.getKnownSubstitutions(si) ?: myParent.getKnownSubstitutions(si)
-    }
-  }
-
-  class AssumptionContext(myParent: TypeEvalContextImpl, element: PyTypedElement, type: PyType?) :
-    TemporaryContext(myParent) {
 
     val myInstructionCache: MutableMap<List<Any>, PyType> = ConcurrentHashMap()
 
@@ -447,7 +331,32 @@ open class TypeEvalContextImpl internal constructor(
 
     init {
       PyAnyType.validate(type, element)
-      putCachedType(myEvaluated, element, type ?: PyNullType)
+      taintTrackingCache.cacheValue(scoped(TYPE, element), element, type)
+    }
+
+    /** Stores [value] outside the assumption chain. */
+    override fun <T> cacheValue(key: CacheKey<T>, element: Any, value: T) {
+      topAssumption.myParent.cacheValue(key, element, value)
+    }
+
+    override fun <T> cacheReturn(key: CacheKey<T>, element: Any, recursionFallback: T, computation: Computable<out T>): T {
+      when (val cached = get(key, element)) {
+        is TaintTrackingCache.CachedValue.Hit -> {
+          TaintTrackingCache.probe?.record(key, Outcome.HIT)
+          return cached.value
+        }
+        TaintTrackingCache.CachedValue.Miss -> Unit
+      }
+      return super.cacheReturn(key, element, recursionFallback, computation)
+    }
+
+    override fun <T> get(key: CacheKey<T>, element: Any
+    ): TaintTrackingCache.CachedValue<T> {
+      when (val cached = super.get(key, element)) {
+        is TaintTrackingCache.CachedValue.Hit -> return cached
+        TaintTrackingCache.CachedValue.Miss -> Unit
+      }
+      return myParent.get(key, element)
     }
 
     /** Whether the same `(element, type)` assumption is already in effect somewhere in this assumption chain. */
@@ -517,11 +426,6 @@ open class TypeEvalContextImpl internal constructor(
     fun setKnownTypeForInstruction(anchor: PyExpression, deducedType: PyType, num: Int, type: PyType) {
       topAssumption.myInstructionCache[listOf(anchor, deducedType, num)] = type
     }
-
-    @ApiStatus.Internal
-    override fun getContextTypeCache(): MutableMap<Pair<PyExpression?, Any?>, PyType?> {
-      return topAssumption.myParent.getContextTypeCache()
-    }
   }
 
   internal class LibraryTypeEvalContext(constraints: TypeEvalConstraints) : TypeEvalContextImpl(constraints) {
@@ -529,6 +433,8 @@ open class TypeEvalContextImpl internal constructor(
       // It's already the library-context.
       return false
     }
+
+    override fun <T> scoped(key: CacheKey<T>, element: Any): CacheKey<T> = key
   }
 
   class OptimizedTypeEvalContext(allowDataFlow: Boolean, allowStubToAST: Boolean, allowCallContext: Boolean, origin: PsiFile?) :
@@ -589,92 +495,17 @@ open class TypeEvalContextImpl internal constructor(
 
   @ApiStatus.Internal
   companion object {
-    internal data class QueryKey(val anchor: PsiElement, val computationClass: Class<*>, val parameter: Any?)
-
-    internal object NullQueryResult
-
-    /**
-     * The scope of the cached types of [element]: the topmost function that holds it, else its file. A change in the body of
-     * a body-local function drops the types of that scope only. An element of a code fragment, such as a debugger watch,
-     * takes the scope of the context of the fragment.
-     */
-    private fun getCacheScopeOwner(element: PsiElement): PsiElement {
-      val file = element.containingFile
-      val host = (file as? PyExpressionCodeFragment)?.context
-      if (host != null) return getCacheScopeOwner(host)
-      return getTopmostFunction(element) ?: file ?: element
-    }
-
-    /**
-     * The topmost function that holds [element]. The search goes through the stubs where they exist, so it does not load the
-     * AST of a file with a stub, such as a library stub.
-     */
-    private fun getTopmostFunction(element: PsiElement): PyFunction? {
-      var topmost: PyFunction? = null
-      var current: PsiElement = element
-      while (true) {
-        val function = PsiTreeUtil.getStubOrPsiParentOfType(current, PyFunction::class.java) ?: return topmost
-        topmost = function
-        current = function
-      }
-    }
-
-    private fun getCachedType(
-      cache: Map<PsiElement, Map<PyTypedElement, PyType>>,
-      element: PyTypedElement,
-    ): PyType? {
-      val scopeOwner = getCacheScopeOwner(element)
-      return cache[scopeOwner]?.get(element)
-    }
-
-    private fun putCachedType(
-      cache: ConcurrentMap<PsiElement, MutableMap<PyTypedElement, PyType>>,
-      element: PyTypedElement,
-      type: PyType,
-    ) {
-      val scopeOwner = getCacheScopeOwner(element)
-      getOrCreateScopeCache(cache, scopeOwner) { getConcurrentMapForCachingTypes<PyTypedElement>() }[element] = type
-    }
-
-    private fun <K : Any, V> getOrCreateScopeCache(
-      cache: ConcurrentMap<PsiElement, MutableMap<K, V>>,
-      scopeOwner: PsiElement,
-      create: () -> MutableMap<K, V>,
-    ): MutableMap<K, V> {
-      return cache[scopeOwner] ?: create().let { newCache -> cache.putIfAbsent(scopeOwner, newCache) ?: newCache }
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    internal fun <T> Any.unwrapQueryResult(): T {
-      return if (this === NullQueryResult) null as T else this as T
-    }
-
-    private fun <T> getConcurrentMapForCachingTypes(): ConcurrentMap<T & Any, PyType> {
-      return getConcurrentMapForCaching()
-    }
-
-    private fun <T, V> getConcurrentMapForCaching(): ConcurrentMap<T & Any, V & Any> {
-      // In the current implementation, this value is only used to initialize the map and is basically ignored
-      // Just in case, set it to a reasonable value
-      // `Runtime.availableProcessors` shouldn't be called here, as that is a potentially expensive operation
-      val concurrencyLevel = 4
-      if (Registry.`is`("python.typing.weak.keys.type.eval.context")) {
-        return CollectionFactory.createConcurrentWeakKeySoftValueMap(
-          10,
-          0.75f,
-          concurrencyLevel,
-          HashingStrategy.canonical<T>()
-        )
-      }
-      else if (Registry.`is`("python.typing.soft.keys.type.eval.context")) {
-        return CollectionFactory.createConcurrentSoftKeySoftValueMap(10, 0.75f, concurrencyLevel)
-      }
-      else {
-        return CollectionFactory.createConcurrentSoftValueMap()
-      }
-    }
 
     protected val logger: Logger = logger<TypeEvalContextImpl>()
+
+    internal val TYPE = CacheKey.scoped<PyType?>("type", TaintTrackingCache.ElementRetention.WEAK)
+    internal val RETURN_TYPE = CacheKey.scoped<PyType?>("returnType", TaintTrackingCache.ElementRetention.WEAK)
+    internal val EXPECTED_TYPE = CacheKey.scoped<PyType?>("expectedType", TaintTrackingCache.ElementRetention.WEAK)
+    internal val VARIANCE = CacheKey.scoped<PyVarianceIntermediateResult>("variance", TaintTrackingCache.ElementRetention.STRONG)
+    internal val CONTEXT_TYPE = CacheKey.scoped<PyType?>("contextType", TaintTrackingCache.ElementRetention.STRONG)
+    internal val CSP = CacheKey.scoped<Map<SubstitutionsIdentifier, GenericSubstitutions>?>(
+      "PyTypeInferenceCsp", TaintTrackingCache.ElementRetention.WEAK
+    )
 
     private val IS_LIBRARY_ELEMENT_KEY = com.intellij.openapi.util.Key.create<CachedValue<Boolean>>("Python.isLibraryElement")
 
@@ -709,4 +540,3 @@ open class TypeEvalContextImpl internal constructor(
 }
 
 data class SubstitutionsIdentifier(val expression: PyExpression, val callableType: PyCallableType? = null)
-

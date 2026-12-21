@@ -4,12 +4,14 @@ package com.jetbrains.python.psi.types
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Computable
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.util.ProcessingContext
 import com.jetbrains.python.psi.PyCallable
-import com.jetbrains.python.psi.PyExpression
 import com.jetbrains.python.psi.PyTypedElement
+import com.jetbrains.python.psi.types.TaintTrackingCache.CacheKey
+import com.jetbrains.python.psi.types.TaintTrackingCache.CachedValue
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.NonExtendable
@@ -45,31 +47,43 @@ abstract class TypeEvalContext protected constructor() {
   abstract fun getReturnType(callable: PyCallable): PyType?
 
   /**
-   * Caches the result of [computation], which depends on this context and [anchor].
-   *
-   * The context keeps the result as long as its cached types. A change in the body of a body-local function drops the
-   * result only if [anchor] is in that function or is that function. The default implementation does not cache and runs
-   * [computation].
+   * Stores [value] under [key] and [element]. The value must not depend on type assumptions.
+   * A scoped key must obey the body-dependency rule in `PyBodyLocalFunctions`.
    */
   @ApiStatus.Internal
-  open fun <T> query(anchor: PsiElement, computation: () -> T): T = computation()
+  abstract fun <T> cacheValue(key: CacheKey<T>, element: Any, value: T)
 
-  /** Like the other [query], for a computation that also depends on [parameter]. */
-  @ApiStatus.Internal
-  open fun <P, T> query(anchor: PsiElement, parameter: P, computation: (P) -> T): T = computation(parameter)
+  /** The cache of this context for the results of computations that can be recursive. */
+  @get:ApiStatus.Internal
+  abstract val taintTrackingCache: TaintTrackingCache
 
+  /**
+   * Runs a recursive computation through this context's cache.
+   * A scoped key must obey the body-dependency rule in `PyBodyLocalFunctions`.
+   */
   @ApiStatus.Internal
-  abstract fun getContextTypeCache(): MutableMap<Pair<PyExpression?, Any?>, PyType?>
+  abstract fun <T> cacheReturn(key: CacheKey<T>, element: Any, recursionFallback: T, computation: Computable<out T>): T
 
+  /**
+   * Runs a recursive computation in a frame of this context's cache. It reads no stored value and stores no result.
+   * Use the same key and element as related cache calls. A scoped key must obey the body-dependency rule in `PyBodyLocalFunctions`.
+   */
   @ApiStatus.Internal
-  abstract fun getVarianceCache(): MutableMap<PyTypeParameterType, PyVariance>
+  abstract fun <T> guardRecursion(key: CacheKey<T>, element: Any, recursionFallback: T, computation: Computable<out T>): T
+
+  /**
+   * Returns a cached value under [key] and [element]. A scoped key must obey the body-dependency rule in `PyBodyLocalFunctions`.
+   */
+  @ApiStatus.Internal
+  abstract fun <T> get(key: CacheKey<T>, element: Any): CachedValue<T>
+
   abstract fun getKnownType(element: PyTypedElement): PyType?
   abstract fun getKnownReturnType(callable: PyCallable): PyType?
 
   /**
    * This class ensures that only [TypeEvalContext] instances can directly invoke
    * [PyTypedElement.getType] and everybody else has to
-   * access its result though [.getType] or [.getReturnType].
+   * access its result through [TypeEvalContext.getType] or [TypeEvalContext.getReturnType].
    * Hence, the inferred type information cannot bypass caching in [TypeEvalContext].
    */
   sealed class Key

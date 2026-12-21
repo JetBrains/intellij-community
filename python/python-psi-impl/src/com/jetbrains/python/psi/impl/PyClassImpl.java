@@ -6,7 +6,6 @@ import com.intellij.lang.ASTNode;
 import com.intellij.navigation.ItemPresentation;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.Comparing;
-import com.intellij.openapi.util.NotNullLazyValue;
 import com.intellij.openapi.util.Ref;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -23,8 +22,6 @@ import com.intellij.psi.stubs.StubElement;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.tree.TokenSet;
 import com.intellij.psi.util.CachedValueProvider.Result;
-import com.intellij.psi.util.CachedValuesManager;
-import com.intellij.psi.util.ParameterizedCachedValue;
 import com.intellij.psi.util.PsiModificationTracker;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.QualifiedName;
@@ -101,6 +98,7 @@ import com.jetbrains.python.psi.types.PyClassType;
 import com.jetbrains.python.psi.types.PyClassTypeImpl;
 import com.jetbrains.python.psi.types.PyType;
 import com.jetbrains.python.psi.types.PyTypeUtil;
+import com.jetbrains.python.psi.types.TaintTrackingCache;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import com.jetbrains.python.pyi.PyiUtil;
 import com.jetbrains.python.toolbox.Maybe;
@@ -137,6 +135,15 @@ import static java.util.Collections.emptySet;
 
 
 public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyClass {
+  private static final TaintTrackingCache.CacheKey<Boolean> NEW_STYLE_CLASS_CACHE_KEY =
+    TaintTrackingCache.CacheKey.scoped("newStyleClass", TaintTrackingCache.ElementRetention.WEAK);
+  private static final TaintTrackingCache.CacheKey<List<PyClassLikeType>> SUPER_CLASS_TYPES_CACHE_KEY =
+    TaintTrackingCache.CacheKey.scoped("superClassTypes", TaintTrackingCache.ElementRetention.WEAK);
+  private static final TaintTrackingCache.CacheKey<List<PyClassLikeType>> ANCESTOR_TYPES_CACHE_KEY =
+    TaintTrackingCache.CacheKey.scoped("ancestorTypes", TaintTrackingCache.ElementRetention.WEAK);
+  private static final TaintTrackingCache.CacheKey<PyClassLikeType> PROTOCOL_META_CLASS_TYPE_CACHE_KEY =
+    TaintTrackingCache.CacheKey.scoped("protocolMetaClassType", TaintTrackingCache.ElementRetention.WEAK);
+
   public static class MROException extends Exception {
     public MROException(String s) {
       super(s);
@@ -1427,11 +1434,10 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
 
   @Override
   public boolean isNewStyleClass(@Nullable TypeEvalContext context) {
-    return NotNullLazyValue.<ParameterizedCachedValue<Boolean, TypeEvalContext>>lazy(() -> {
-      return CachedValuesManager.getManager(getProject())
-        .createParameterizedCachedValue(param -> new Result<>(calculateNewStyleClass(param), PsiModificationTracker.MODIFICATION_COUNT),
-                                        false);
-    }).getValue().getValue(context);
+    if (context == null) {
+      return calculateNewStyleClass(null);
+    }
+    return context.cacheReturn(NEW_STYLE_CLASS_CACHE_KEY, this, true, () -> calculateNewStyleClass(context));
   }
 
   private boolean calculateNewStyleClass(@Nullable TypeEvalContext context) {
@@ -1615,7 +1621,9 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
 
   @Override
   public @NotNull List<PyClassLikeType> getSuperClassTypes(final @NotNull TypeEvalContext context) {
-    return context.query(this, () -> doGetSuperClassTypes(context));
+    return context.cacheReturn(
+      SUPER_CLASS_TYPES_CACHE_KEY, this, Collections.singletonList(null), () -> doGetSuperClassTypes(context)
+    );
   }
 
   private @NotNull List<@Nullable PyClassLikeType> doGetSuperClassTypes(@NotNull TypeEvalContext context) {
@@ -1706,10 +1714,12 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
   }
 
   private @NotNull List<PyClassLikeType> getAncestorTypesWithMetaClassInstances(@NotNull TypeEvalContext context) {
-    return context.query(this, () -> getAncestorTypesWithMetaClassInstancesNoCache(context));
+    return context.cacheReturn(
+      ANCESTOR_TYPES_CACHE_KEY, this, Collections.singletonList(null), () -> computeAncestorTypesWithMetaClassInstances(context)
+    );
   }
 
-  private @NotNull List<PyClassLikeType> getAncestorTypesWithMetaClassInstancesNoCache(@NotNull TypeEvalContext context) {
+  private @NotNull List<PyClassLikeType> computeAncestorTypesWithMetaClassInstances(@NotNull TypeEvalContext context) {
     List<PyClassLikeType> ancestorTypes;
     if (isNewStyleClass(context)) {
       try {
@@ -1803,13 +1813,13 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
    * {@code str}, {@code list} and other built-in classes inherit protocols that the runtime classes do not inherit.
    */
   private @Nullable PyClassLikeType getProtocolMetaClassType(@NotNull TypeEvalContext context) {
-    return PyUtil.getNullableParameterizedCachedValue(this, context, contextArgument -> {
-      if (!inheritsProtocolOutsideBuiltins(contextArgument)) {
+    return context.cacheReturn(PROTOCOL_META_CLASS_TYPE_CACHE_KEY, this, null, () -> {
+      if (!inheritsProtocolOutsideBuiltins(context)) {
         return null;
       }
       final PyClass protocolMetaClass =
         PyPsiFacade.getInstance(getProject()).createClassByQName(PyTypingTypeProvider.PROTOCOL_META, this);
-      return protocolMetaClass != null ? protocolMetaClass.getType(contextArgument) : null;
+      return protocolMetaClass != null ? protocolMetaClass.getType(context) : null;
     });
   }
 

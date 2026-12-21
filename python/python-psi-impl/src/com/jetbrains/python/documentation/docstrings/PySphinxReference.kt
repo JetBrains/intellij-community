@@ -8,7 +8,6 @@ import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiReference
 import com.intellij.psi.ResolveResult
-import com.intellij.psi.impl.source.resolve.ResolveCache
 import com.intellij.psi.util.QualifiedName
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.PyPsiBundle
@@ -24,6 +23,7 @@ import com.jetbrains.python.psi.impl.references.PyQualifiedNameTextReferenceBase
 import com.jetbrains.python.psi.resolve.PyResolveUtil
 import com.jetbrains.python.psi.resolve.QualifiedNameFinder
 import com.jetbrains.python.psi.resolve.RatedResolveResult
+import com.jetbrains.python.psi.types.TaintTrackingCache
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.jetbrains.annotations.ApiStatus
 
@@ -53,13 +53,22 @@ internal class PySphinxReference(
    */
   internal var head: PySphinxReference? = null
 
-  override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> =
-    ResolveCache.getInstance(element.project).resolveWithCaching(this, Resolver, true, incompleteCode)
+  private data class ResolveCacheElement(
+    override val anchor: PsiElement,
+    val qualifiedName: QualifiedName,
+  ) : TaintTrackingCache.Anchored
 
-  private fun resolveInner(): Array<ResolveResult> {
+  override fun multiResolve(incompleteCode: Boolean): Array<ResolveResult> {
     val host = element
     val file = host.containingFile ?: return ResolveResult.EMPTY_ARRAY
     val context = TypeEvalContext.codeAnalysis(host.project, file)
+    return context.cacheReturn(RESOLVE_CACHE_KEY, ResolveCacheElement(host, qualifiedName), ResolveResult.EMPTY_ARRAY) {
+      resolveInner(context)
+    }
+  }
+
+  private fun resolveInner(context: TypeEvalContext): Array<ResolveResult> {
+    val host = element
 
     val resolved = LinkedHashSet<PsiElement>()
     val scopeOwner = ScopeUtil.getScopeOwner(host)
@@ -117,8 +126,10 @@ internal class PySphinxReference(
 
   override fun getVariants(): Array<Any> = emptyArray()
 
-  private object Resolver : ResolveCache.PolyVariantResolver<PySphinxReference> {
-    override fun resolve(ref: PySphinxReference, incompleteCode: Boolean): Array<ResolveResult> = ref.resolveInner()
+  companion object {
+    private val RESOLVE_CACHE_KEY = TaintTrackingCache.CacheKey.scoped<Array<ResolveResult>>(
+      "sphinxReferenceResolve", TaintTrackingCache.ElementRetention.STRONG,
+    )
   }
 }
 

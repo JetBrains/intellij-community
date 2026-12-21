@@ -7,16 +7,31 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.junit5.RegistryKey
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.codeInsight.PyCodeInsightCounters
+import com.jetbrains.python.codeInsight.PyCodeInsightCounters.Counter
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import com.jetbrains.python.psi.PyCallExpression
+import com.jetbrains.python.psi.PyClass
 import com.jetbrains.python.psi.PyFile
+import com.jetbrains.python.psi.PyFunction
+import com.jetbrains.python.psi.PyTargetExpression
 import com.jetbrains.python.psi.PyTupleExpression
 import com.jetbrains.python.psi.resolve.PyResolveContext
+import com.jetbrains.python.psi.types.ConstraintPriority
 import com.jetbrains.python.psi.types.CspBuilder
+import com.jetbrains.python.psi.types.PyAnyType
+import com.jetbrains.python.psi.types.PyCallableType
 import com.jetbrains.python.psi.types.PyCallableTypeImpl
+import com.jetbrains.python.psi.types.PyTypeChecker
 import com.jetbrains.python.psi.types.PyTypeInferenceCspFactory
+import com.jetbrains.python.psi.types.PyTypeVarType
+import com.jetbrains.python.psi.types.PyVariance
+import com.jetbrains.python.psi.types.SubstitutionsIdentifier
+import com.jetbrains.python.psi.types.TaintTrackingCache.Outcome
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 
@@ -45,6 +60,38 @@ class PyTypeInferenceCspTest : PyCodeInsightTestCase() {
   }
 
   @Test
+  @TestFor(classes = [PyTypeChecker::class])
+  fun `csp type comparisons cache ordered type pairs`() {
+    val file = myFixture.configureByText("a.py", """
+      class A: ...
+      class B(A): ...
+    """.trimIndent()) as PyFile
+    val (first, repeated) = runReadActionBlocking {
+      val typeContext = TypeEvalContext.codeAnalysis(file.project, file)
+      val classes = PsiTreeUtil.findChildrenOfType(file, PyClass::class.java).associateBy { it.name }
+      val base = typeContext.getType(classes["A"]!!)!!
+      val derived = typeContext.getType(classes["B"]!!)!!
+      val context = TypeEvalContext.codeAnalysis(file.project, file)
+
+      fun solve(): Triple<Boolean, Long, Long> {
+        val builder = CspBuilder(context)
+        builder.addConstraint(derived, base, PyVariance.INVARIANT, ConstraintPriority.MEDIUM)
+        val counts = PyCodeInsightCounters.countOnCurrentThread { builder.solve() }
+        return Triple(builder.getSolution().failed, counts[Counter.MATCH_STEPS] ?: 0L, counts["typeMatch", Outcome.HIT])
+      }
+
+      solve() to solve()
+    }
+
+    assertTrue(first.first)
+    assertTrue(repeated.first)
+    assertTrue(first.second > 0L)
+    assertTrue(first.third < first.second, "The first solve must compute a match")
+    assertTrue(repeated.second > 0L)
+    assertEquals(repeated.second, repeated.third, "The context cache must answer every repeated request")
+  }
+
+  @Test
   @TestFor(issues = ["PY-94328"])
   fun `Callable parameter with an Any bound and the bound of a nested generic call`() = test("""
     from typing import Any, Callable
@@ -56,6 +103,49 @@ class PyTypeInferenceCspTest : PyCodeInsightTestCase() {
     r1 = outer(f, mkf())
     #└ TYPE Any
     """.trimIndent())
+
+  @Test
+  fun `unconstrained variables resolve after concrete sibling constraints`() {
+    val file = myFixture.configureByText("a.py", """
+      def generic[T](value: T) -> T: ...
+      first = generic(1)
+      second = generic(2)
+      number: int = 1
+    """.trimIndent()) as PyFile
+    runReadActionBlocking {
+      val context = TypeEvalContext.codeAnalysis(file.project, file)
+      val genericFunction = PsiTreeUtil.findChildrenOfType(file, PyFunction::class.java).single()
+      val typeParameter = (context.getType(genericFunction) as PyCallableType)
+        .getTypeParameters(context)!!.single() as PyTypeVarType
+      val calls = PsiTreeUtil.findChildrenOfType(file, PyCallExpression::class.java).toList()
+      val firstIdentifier = SubstitutionsIdentifier(calls[0])
+      val secondIdentifier = SubstitutionsIdentifier(calls[1])
+      val number = PsiTreeUtil.findChildrenOfType(file, PyTargetExpression::class.java).single { it.name == "number" }
+      val intType = context.getType(number)!!
+
+      fun solve(withConcreteSibling: Boolean) = CspBuilder(context).let { builder ->
+        val first = builder.addInferenceVariable(typeParameter, firstIdentifier)
+        val second = builder.addInferenceVariable(typeParameter, secondIdentifier)
+        builder.addConstraint(first, second, PyVariance.INVARIANT, ConstraintPriority.MEDIUM)
+        builder.addConstraint(second, first, PyVariance.INVARIANT, ConstraintPriority.MEDIUM)
+        if (withConcreteSibling) {
+          builder.addConstraint(second, intType, PyVariance.INVARIANT, ConstraintPriority.HIGH)
+        }
+        builder.solve()
+        builder.getSolution()
+      }
+
+      val unconstrained = solve(withConcreteSibling = false)
+      assertFalse(unconstrained.failed)
+      assertEquals(PyAnyType.unknown?.name, unconstrained.instantiations[firstIdentifier]!![typeParameter]!!.get()?.name)
+      assertEquals(PyAnyType.unknown?.name, unconstrained.instantiations[secondIdentifier]!![typeParameter]!!.get()?.name)
+
+      val constrained = solve(withConcreteSibling = true)
+      assertFalse(constrained.failed)
+      assertEquals("int", constrained.instantiations[firstIdentifier]!![typeParameter]!!.get()?.name)
+      assertEquals("int", constrained.instantiations[secondIdentifier]!![typeParameter]!!.get()?.name)
+    }
+  }
 
   @Test
   fun `Simple union via arguments`() = test("""
@@ -566,6 +656,77 @@ class PyTypeInferenceCspTest : PyCodeInsightTestCase() {
     #   └ TYPE T
     """.trimIndent())
 
+  @Test
+  fun `outer type parameters stay bound in nested csps`() = test("""
+    def identity[V](value: V) -> V: ...
+
+    def outer[T](value: T) -> None:
+        def inner[U](other: U) -> tuple[T, U]:
+            direct = identity(value)
+        #   └ TYPE T
+            values = [identity(value)]
+        #   └ TYPE list[T]
+            pair = (identity(value), other)
+        #   └ TYPE tuple[T, U]
+            return pair
+        result = inner(1)
+    #   └ TYPE tuple[T, Literal[1]]
+    """.trimIndent())
+
+  @Test
+  fun `class type parameters stay bound while method parameters are inferred`() = test("""
+    from typing import Generic, TypeVar
+
+    def identity[V](value: V) -> V: ...
+    LegacyT = TypeVar("LegacyT")
+
+    class LegacyBox(Generic[LegacyT]):
+        def get(self) -> LegacyT: ...
+        def use(self):
+            value = self.get()
+        #   └ TYPE LegacyT
+
+    class Box[T]:
+        def get(self) -> T: ...
+        def combine[U](self, value: U) -> tuple[T, U]: ...
+
+        def use[U](self, other: Box[int], value: U) -> None:
+            direct = self.get()
+        #   └ TYPE T
+            values = [self.get()]
+        #   └ TYPE list[T]
+            pair = (self.get(), 1)
+        #   └ TYPE tuple[T, Literal[1]]
+            nested = identity([self.get()])
+        #   └ TYPE list[T]
+            combined = self.combine(self.get())
+        #   └ TYPE tuple[T, T]
+            method_parameter = self.combine(value)
+        #   └ TYPE tuple[T, U]
+            specialized_receiver = other.get()
+        #   └ TYPE int
+
+    def read[U](box: Box[list[U]]) -> list[U]:
+        result = box.get()
+    #   └ TYPE list[U]
+        return result
+    """.trimIndent())
+
+  @Test
+  fun `recursive calls and constructors reopen their type parameter scope`() = test("""
+    class Box[T]:
+        def __init__(self, value: T): ...
+
+        def create_int(self):
+            result = Box(1)
+        #   └ TYPE Box[int]
+
+    def recursive[T](value: T) -> T:
+        result = recursive(1)
+    #   └ TYPE Literal[1]
+        return value
+    """.trimIndent())
+
   @TestFor(issues = ["PY-88696"])
   @Test
   fun `Error when incorrect type in generic function`() = test("""
@@ -843,7 +1004,7 @@ class PyTypeInferenceCspTest : PyCodeInsightTestCase() {
   fun `Tuple in generic function`() = test("""
     def f[X](t: tuple[int, X], x: X) -> X: ...
     res : str = f((1, 2), "s")
-    #           ^^^^^^^^^^^^^^ WARNING Expected type 'str', got 'Literal["s", 2]' instead
+    #           ^^^^^^^^^^^^^^ WARNING Expected type 'str', got 'Literal[2, "s"]' instead
     """.trimIndent())
 
   @Test
@@ -1176,6 +1337,50 @@ class PyTypeInferenceCspTest : PyCodeInsightTestCase() {
         def __init__(self, steps: list[AbstractStep] | None = None): ...
 
     Sequence([MyStep(t=EnumType(1))]) # no issues here
+    """.trimIndent())
+
+  @Test
+  @TestFor(issues = ["PY-94230"])
+  fun `a literal in a generator passed to a generic call keeps its element types`() = test("""
+    from typing import Iterable
+
+    def g[T](x: Iterable[T]) -> list[T]: ...
+    def ident[T](x: T) -> T: ...
+    def make_query() -> list[tuple[str, int]]: ...
+
+    in_tuple = g(((k, v) for k, v in make_query()))
+    #└ TYPE list[tuple[str, int]]
+    in_list = g(([k] for k, v in make_query()))
+    #└ TYPE list[list[str]]
+    with_nested_call = g(((ident(k), v) for k, v in make_query()))
+    #└ TYPE list[tuple[str, int]]
+    nested_generators = g(g(((k, v) for k, v in make_query())) for _ in "ab")
+    #└ TYPE list[list[tuple[str, int]]]
+    """.trimIndent())
+
+  @Test
+  @TestFor(issues = ["PY-94230"])
+  fun `a tuple in a generator that refers to its own result in a loop does not recurse endlessly`() = test("""
+    from typing import Iterable
+
+    def g[T](x: Iterable[T]) -> list[T]: ...
+
+    def loop(xs: list[int]):
+        acc = []
+        for x in xs:
+            acc = g((acc, x) for _ in xs)
+        return acc
+    """.trimIndent())
+
+  @Test
+  @TestFor(issues = ["PY-94230"])
+  fun `a tuple in a generator passed to list and sorted keeps its element types`() = test("""
+    def make_query() -> list[tuple[str, int]]: ...
+
+    as_list = list(((k, v) for k, v in make_query()))
+    #└ TYPE list[tuple[str, int]]
+    as_sorted = sorted(((k, v) for k, v in make_query()), key=lambda item: item[0])
+    #└ TYPE list[tuple[str, int]]
     """.trimIndent())
 
   @Test
