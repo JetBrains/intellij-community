@@ -44,10 +44,6 @@ dev_plugin_platforms(
         "//plugins/terminal/sh",
     ],
     descriptor = "//build/dist-descriptors/intellij.terminal:intellij.terminal_dev_descriptor",
-    extra_file_targets = {
-        "//plugins/terminal:dist_resources": "//plugins/terminal:dist_resources",
-        "@libghostty_vt//:files": "@libghostty_vt//:files",
-    },
     jars = {
         "lib/intellij.terminal.completion.jar": [
             "intellij.terminal.completion",
@@ -63,11 +59,6 @@ dev_plugin_platforms(
         ],
         "lib/terminal.jar": ["intellij.terminal"],
     },
-    libraries = [
-        "@lib//:libraries-completion-ranking-sh-completion-ranking-sh",
-        "@lib//:terminal-completion-terminal-completion-spec",
-        "@lib//:terminal-libraries-completion_db_with_extensions-terminal-completion-db-with-extensions",
-    ],
     main_module = "intellij.terminal",
     modules = {
         "//libraries/completion-ranking-sh": "intellij.libraries.completion.ranking.sh",
@@ -83,14 +74,6 @@ dev_plugin_platforms(
         "windows_aarch64": ["{\"destination\":\"libghostty-vt/windows-aarch64\",\"items\":[{\"target\":\"@libghostty_vt//:files\",\"mappings\":[{\"pattern\":\"windows-aarch64/ghostty-vt.dll\",\"stripComponents\":1}]}]}"],
         "windows_x64": ["{\"destination\":\"libghostty-vt/windows-x86_64\",\"items\":[{\"target\":\"@libghostty_vt//:files\",\"mappings\":[{\"pattern\":\"windows-x86_64/ghostty-vt.dll\",\"stripComponents\":1}]}]}"],
     },
-    platforms = [
-        "windows_x64",
-        "windows_aarch64",
-        "darwin_x64",
-        "darwin_aarch64",
-        "linux_x64",
-        "linux_aarch64",
-    ],
     plugin_directory = "plugins/terminal",
     source_trees = ["{\"destination\":\"shell-integrations\",\"target\":\"//plugins/terminal:dist_resources\",\"prefix\":\"plugins/terminal/resources/shell-integrations\"}"],
     stamp_class_modes = ["frontend"],

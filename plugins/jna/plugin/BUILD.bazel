@@ -29,14 +29,6 @@ dev_plugin_platforms(
     main_module = "intellij.jna.plugin",
     modules = {"//plugins/jna/plugin": "intellij.jna.plugin"},
     native_tree_paths = {"intellij.libraries.jna": "lib/jna"},
-    platforms = [
-        "windows_x64",
-        "windows_aarch64",
-        "darwin_x64",
-        "darwin_aarch64",
-        "linux_x64",
-        "linux_aarch64",
-    ],
     plugin_directory = "plugins/jna",
 )
 ### auto-generated section `dev intellij.jna.plugin` end

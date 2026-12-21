@@ -56,9 +56,6 @@ dev_plugin(
             "intellij.editorconfig.plugin",
         ],
     },
-    libraries = [
-        "@lib//:libraries-ec4j-core-ec4j-core",
-    ],
     main_module = "intellij.editorconfig.plugin",
     modules = {
         "//libraries/ec4j/core": "intellij.libraries.ec4j.core",

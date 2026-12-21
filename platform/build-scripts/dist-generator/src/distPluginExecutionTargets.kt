@@ -70,6 +70,12 @@ internal class DistPluginExecutionVariant(
   @JvmField val stem: String,
   @JvmField val componentLabel: String,
   @JvmField val neutralArgs: List<Pair<String, String>>,
+  @JvmField val jars: Map<String, List<String>>,
+  @JvmField val explicitLibraries: List<String>,
+  @JvmField val classpathJars: List<String>,
+  @JvmField val planOrder: List<String>,
+  @JvmField val reusedDestinations: List<String>,
+  @JvmField val originalDirectoryName: String,
   @JvmField val descriptor: String,
   @JvmField val filesExpr: String,
   @JvmField val fileModesExpr: String,
@@ -144,7 +150,8 @@ internal fun renderDistPluginExecutionTargets(
 
   val jars = LinkedHashMap<String, List<String>>()
   val moduleTokens = LinkedHashSet<String>()
-  val libraryTokens = LinkedHashSet<String>()
+  val jarLibraryTokens = LinkedHashSet<String>()
+  val archiveTreeLibraryTokens = LinkedHashSet<String>()
 
   val fileCopies = ArrayList<DevPluginFileCopy>()
   val sourceTrees = ArrayList<DevPluginSourceTree>()
@@ -180,7 +187,7 @@ internal fun renderDistPluginExecutionTargets(
           "library", "archive" -> {
             val tok = label(source.input)
             tokens.add(tok)
-            libraryTokens.add(tok)
+            jarLibraryTokens.add(tok)
           }
           "file" -> {
             require(source.options == listOf("patch")) { "Unsupported jar file source options: ${source.options}" }
@@ -254,7 +261,7 @@ internal fun renderDistPluginExecutionTargets(
           val cond: String?
           if (ref.artifact in requiredLibraries) {
             targetLbl = label(ref.artifact)
-            libraryTokens.add(targetLbl)
+            archiveTreeLibraryTokens.add(targetLbl)
             cond = null
           }
           else {
@@ -361,7 +368,11 @@ internal fun renderDistPluginExecutionTargets(
     }
   }
 
-  val executables = TreeSet<String>(pluginExecutables(entry.layout(key.variant), distribution, selected.assets.map { it.asset })).toList()
+  val executableFileCopyDestinations = fileCopies
+    .filter { !it.tree && it.mode == "0755" && it.condition == null }
+    .mapTo(HashSet()) { it.destination }
+  val executables = TreeSet<String>(pluginExecutables(entry.layout(key.variant), distribution, selected.assets.map { it.asset }))
+    .filterNot { it in executableFileCopyDestinations }
 
   // Build expressions for files, file_modes, tree_files, source_trees, archive_trees, extra_file_targets.
   val allConditions = buildSet {
@@ -429,34 +440,37 @@ internal fun renderDistPluginExecutionTargets(
     archiveTrees.map { it.json to it.condition },
   )
 
-  val uncondTargets = TreeSet<String>()
-  val condTargets = TreeSet<String>()
-  for (fc in fileCopies) {
-    (if (fc.condition == null) uncondTargets else condTargets).add(fc.target)
+  val extraFileTargetsExpr = if (singleCondition == null) {
+    "{}"
   }
-  for (st in sourceTrees) {
-    (if (st.condition == null) uncondTargets else condTargets).add(st.target)
-  }
-  for (at in archiveTrees) {
-    for (t in at.targets) {
-      (if (at.condition == null) uncondTargets else condTargets).add(t)
+  else {
+    val uncondTargets = TreeSet<String>()
+    val condTargets = TreeSet<String>()
+    for (fc in fileCopies) {
+      (if (fc.condition == null) uncondTargets else condTargets).add(fc.target)
     }
+    for (st in sourceTrees) {
+      (if (st.condition == null) uncondTargets else condTargets).add(st.target)
+    }
+    for (at in archiveTrees) {
+      for (t in at.targets) {
+        (if (at.condition == null) uncondTargets else condTargets).add(t)
+      }
+    }
+    condTargets.removeAll(uncondTargets)
+    renderCondDict(
+      uncondTargets.map { it to (executionQuote(it) to null) } + condTargets.map { it to (executionQuote(it) to singleCondition) },
+    )
   }
-  condTargets.removeAll(uncondTargets)
-  val extraFileTargetsExpr = renderCondDict(
-    uncondTargets.map { it to (executionQuote(it) to null) } + condTargets.map { it to (executionQuote(it) to singleCondition) },
-  )
 
-  val jarsExpr = executionDictionary(jars.map { (dest, toks) -> dest to executionStrings(toks, indent = 8) })
+  val explicitLibraries = (archiveTreeLibraryTokens - jarLibraryTokens).sorted()
+  val reusedDestinations = sortedReusedModules.map(::reusedDest)
 
   val neutralArgs = buildList {
-    add("classpath_jars" to executionStrings(classpathJars))
     add("content_module_jars" to executionStrings(sortedContentModuleJarLabels))
     if (!configuration.embedContentModules) {
       add("embed_content_modules" to "False")
     }
-    add("jars" to jarsExpr)
-    add("libraries" to executionStrings(libraryTokens.sorted()))
     add("main_module" to executionQuote(entry.mainModule))
     add("module_jar_paths" to executionDictionary(moduleJarPaths.toSortedMap().map { (k, v) -> k to executionQuote(v) }))
     add("modules" to executionDictionary(modulesMap.toSortedMap().map { (k, v) -> k to executionQuote(v) }))
@@ -472,6 +486,12 @@ internal fun renderDistPluginExecutionTargets(
     stem = stem,
     componentLabel = "${configuration.packageLabel}:$componentTargetName",
     neutralArgs = neutralArgs,
+    jars = jars,
+    explicitLibraries = explicitLibraries,
+    classpathJars = classpathJars,
+    planOrder = planOrder,
+    reusedDestinations = reusedDestinations,
+    originalDirectoryName = originalDirectoryName,
     descriptor = label(descriptorLabel),
     filesExpr = filesExpr,
     fileModesExpr = fileModesExpr,
@@ -484,9 +504,13 @@ internal fun renderDistPluginExecutionTargets(
   )
 }
 
+private fun renderJarsExpr(jars: Map<String, List<String>>): String {
+  return executionDictionary(jars.map { (dest, toks) -> dest to executionStrings(toks, indent = 8) })
+}
+
 /**
  * Renders `dev_plugin` (for neutral or single-platform variants) or `dev_plugin_platforms` (for multi-platform
- * variants that share neutral jar/module/library inputs).
+ * variants that share neutral module/content inputs).
  */
 internal fun renderDistPluginExecutionCalls(mainModule: String, variants: List<DistPluginExecutionVariant>): String {
   require(variants.isNotEmpty()) { "Plugin '$mainModule' has no execution variant" }
@@ -494,7 +518,10 @@ internal fun renderDistPluginExecutionCalls(mainModule: String, variants: List<D
     val v = variants.single()
     val args = v.neutralArgs + listOf(
       "name" to executionQuote("${v.stem}_component"),
+      "classpath_jars" to executionStrings(v.classpathJars),
       "descriptor" to executionQuote(v.descriptor),
+      "jars" to renderJarsExpr(v.jars),
+      "libraries" to executionStrings(v.explicitLibraries),
       "archive_trees" to v.archiveTreesExpr,
       "executables" to v.executablesExpr,
       "extra_file_targets" to v.extraFileTargetsExpr,
@@ -511,16 +538,39 @@ internal fun renderDistPluginExecutionCalls(mainModule: String, variants: List<D
     requireNotNull(v.platform) { "Plugin '$mainModule' mixes neutral and platform variants" }
   }
 
-  // Check if all platform variants share neutralArgs and descriptor (modulo {platform}).
-  val maskedDescriptors = variants.map { v -> v.descriptor.replace(requireNotNull(v.platform), PLATFORM_TOKEN) }
+  val first = variants.first()
+  val sharedJars = LinkedHashMap<String, List<String>>()
+  for ((dest, tokens) in first.jars) {
+    if (variants.all { it.jars.get(dest) == tokens }) {
+      sharedJars.put(dest, tokens)
+    }
+  }
+  val perPlatformJars = variants.associate { v ->
+    val p = requireNotNull(v.platform)
+    p to v.jars.filterKeys { it !in sharedJars }
+  }
+  val classpathMatches = variants.all { v ->
+    v.classpathJars.isNotEmpty() || run {
+      val p = requireNotNull(v.platform)
+      val mergedKeys = sharedJars.keys.toList() + perPlatformJars.getValue(p).keys.toList()
+      orderedClasspath(v.originalDirectoryName, mergedKeys + v.reusedDestinations) == v.planOrder
+    }
+  }
+
+  // Check if all platform variants share neutralArgs and classpath_jars.
   val canShare = variants.size > 1 &&
                  variants.map { it.neutralArgs }.distinct().size == 1 &&
-                 maskedDescriptors.distinct().size == 1
+                 variants.map { it.classpathJars }.distinct().size == 1 &&
+                 classpathMatches
 
   if (canShare) {
-    val first = variants.first()
     val platforms = variants.map { requireNotNull(it.platform) }
-    val sharedDescriptor = maskedDescriptors.first()
+    val maskedDescriptors = variants.map { v -> v.descriptor.replace(requireNotNull(v.platform), PLATFORM_TOKEN) }
+    val sharedLibraries = first.explicitLibraries.filter { lib -> variants.all { lib in it.explicitLibraries } }
+    val perPlatformLibraries = variants.associate { v ->
+      val p = requireNotNull(v.platform)
+      p to v.explicitLibraries.filterNot { it in sharedLibraries }
+    }
 
     fun addSharedOrPlatform(
       args: MutableList<Pair<String, String>>,
@@ -544,9 +594,32 @@ internal fun renderDistPluginExecutionCalls(mainModule: String, variants: List<D
 
     val args = ArrayList<Pair<String, String>>()
     args.add("name" to executionQuote(first.stem))
-    args.add("platforms" to executionStrings(platforms))
-    args.add("descriptor" to executionQuote(sharedDescriptor))
+    if (platforms.toSet() != HOST_PLATFORMS.toSet()) {
+      args.add("platforms" to executionStrings(platforms))
+    }
+    if (maskedDescriptors.distinct().size == 1) {
+      args.add("descriptor" to executionQuote(maskedDescriptors.first()))
+    }
+    else {
+      val descByPlatform = variants.associate { requireNotNull(it.platform) to it.descriptor }
+      args.add("platform_descriptors" to executionDictionary(platforms.sorted().map { p -> p to executionQuote(descByPlatform.getValue(p)) }))
+    }
     args.addAll(first.neutralArgs)
+    args.add("classpath_jars" to executionStrings(first.classpathJars))
+    args.add("jars" to renderJarsExpr(sharedJars))
+    val nonEmptyPlatformJars = platforms.sorted().mapNotNull { p ->
+      perPlatformJars.getValue(p).takeIf { it.isNotEmpty() }?.let { p to indentBlock(renderJarsExpr(it), 4) }
+    }
+    if (nonEmptyPlatformJars.isNotEmpty()) {
+      args.add("platform_jars" to executionDictionary(nonEmptyPlatformJars))
+    }
+    args.add("libraries" to executionStrings(sharedLibraries))
+    val nonEmptyPlatformLibraries = platforms.sorted().mapNotNull { p ->
+      perPlatformLibraries.getValue(p).takeIf { it.isNotEmpty() }?.let { p to indentBlock(executionStrings(it), 4) }
+    }
+    if (nonEmptyPlatformLibraries.isNotEmpty()) {
+      args.add("platform_libraries" to executionDictionary(nonEmptyPlatformLibraries))
+    }
     addSharedOrPlatform(args, "archive_trees", "platform_archive_trees", "[]") { it.archiveTreesExpr }
     addSharedOrPlatform(args, "executables", "platform_executables", "[]") { it.executablesExpr }
     addSharedOrPlatform(args, "extra_file_targets", "platform_extra_file_targets", "{}") { it.extraFileTargetsExpr }
@@ -558,13 +631,16 @@ internal fun renderDistPluginExecutionCalls(mainModule: String, variants: List<D
     return buildString { executionCall("dev_plugin_platforms", args) }.removePrefix("\n")
   }
 
-  // Variants differ in neutral jars/modules/libraries: emit one `dev_plugin` per platform.
+  // Variants differ in neutral modules/content: emit one `dev_plugin` per platform.
   return buildString {
     for (v in variants) {
       val platform = requireNotNull(v.platform)
       val args = v.neutralArgs + listOf(
         "name" to executionQuote("${v.stem}_${platform}_component"),
+        "classpath_jars" to executionStrings(v.classpathJars),
         "descriptor" to executionQuote(v.descriptor),
+        "jars" to renderJarsExpr(v.jars),
+        "libraries" to executionStrings(v.explicitLibraries),
         "target_platform" to executionQuote(platform),
         "archive_trees" to v.archiveTreesExpr,
         "executables" to v.executablesExpr,
@@ -616,7 +692,7 @@ internal fun distChainStem(mainModule: String, chainClass: String, platform: Str
  * Extracts multi-line argument values shared by two or more `dev_plugin` / `dev_plugin_platforms` calls into private
  * constants before the first call.
  */
-internal fun shareComplexPluginArguments(calls: String): String {
+internal fun shareComplexPluginArguments(calls: String, constantPrefix: String = ""): String {
   val lines = calls.split('\n')
   class Argument(val name: String, val value: String, val first: Int, val last: Int)
 
@@ -659,11 +735,12 @@ internal fun shareComplexPluginArguments(calls: String): String {
       }
     }
   }
+  val prefix = if (constantPrefix.isEmpty()) "_" else "_${constantPrefix}_"
   val constants = LinkedHashMap<Pair<String, String>, String>()
   for ((name, values) in owners) {
     val shared = values.filterValues { it > 1 }.keys.toList()
     for ((ordinal, value) in shared.withIndex()) {
-      constants.put(name to value, "_" + name.uppercase() + if (shared.size == 1) "" else "_${ordinal + 1}")
+      constants.put(name to value, prefix + name.uppercase() + if (shared.size == 1) "" else "_${ordinal + 1}")
     }
   }
   if (constants.isEmpty()) {

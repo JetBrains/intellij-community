@@ -22,15 +22,15 @@ dist_plugin(
     ],
 )
 
+_INTELLIJ_WEBP_JARS = {
+    "lib/webp.jar": ["intellij.webp"],
+    "lib/libwebp.jar": ["//plugins/webp/lib:webp-libwebp"],
+}
+
 dev_plugin_platforms(
     name = "intellij.webp",
     descriptor = "//plugins/webp:intellij.webp_{platform}_dev_descriptor",
-    extra_file_targets = {"@libwebp_natives//:files": "@libwebp_natives//:files"},
-    jars = {
-        "lib/webp.jar": ["intellij.webp"],
-        "lib/libwebp.jar": ["//plugins/webp/lib:webp-libwebp"],
-    },
-    libraries = ["//plugins/webp/lib:webp-libwebp"],
+    jars = _INTELLIJ_WEBP_JARS,
     main_module = "intellij.webp",
     modules = {"//plugins/webp": "intellij.webp"},
     platform_archive_trees = {
@@ -41,14 +41,6 @@ dev_plugin_platforms(
         "windows_aarch64": ["{\"destination\":\"lib/libwebp/win/aarch64\",\"items\":[{\"target\":\"@libwebp_natives//:files\",\"mappings\":[{\"pattern\":\"Windows-AArch64/webp_jni.dll\",\"stripComponents\":1}]}]}"],
         "windows_x64": ["{\"destination\":\"lib/libwebp/win/amd64\",\"items\":[{\"target\":\"@libwebp_natives//:files\",\"mappings\":[{\"pattern\":\"Windows-X86_64/webp_jni.dll\",\"stripComponents\":1}]}]}"],
     },
-    platforms = [
-        "windows_x64",
-        "windows_aarch64",
-        "darwin_x64",
-        "darwin_aarch64",
-        "linux_x64",
-        "linux_aarch64",
-    ],
     plugin_directory = "plugins/webp",
 )
 
@@ -56,12 +48,7 @@ dev_plugin(
     name = "intellij.webp.PyCharmCore-published_component",
     archive_trees = ["{\"destination\":\"lib/libwebp\",\"items\":[{\"target\":\"@libwebp_natives//:files\",\"destination\":\"win/amd64\",\"mappings\":[{\"pattern\":\"Windows-X86_64/webp_jni.dll\",\"stripComponents\":1}]},{\"target\":\"@libwebp_natives//:files\",\"destination\":\"win/aarch64\",\"mappings\":[{\"pattern\":\"Windows-AArch64/webp_jni.dll\",\"stripComponents\":1}]},{\"target\":\"@libwebp_natives//:files\",\"destination\":\"mac/amd64\",\"mappings\":[{\"pattern\":\"macOS-X86_64/libwebp_jni.dylib\",\"stripComponents\":1}]},{\"target\":\"@libwebp_natives//:files\",\"destination\":\"mac/aarch64\",\"mappings\":[{\"pattern\":\"macOS-AArch64/libwebp_jni.dylib\",\"stripComponents\":1}]},{\"target\":\"@libwebp_natives//:files\",\"destination\":\"linux/amd64\",\"mappings\":[{\"pattern\":\"Linux-X86_64/libwebp_jni.so\",\"stripComponents\":1}]},{\"target\":\"@libwebp_natives//:files\",\"destination\":\"linux/aarch64\",\"mappings\":[{\"pattern\":\"Linux-AArch64/libwebp_jni.so\",\"stripComponents\":1}]}]}"],
     descriptor = "//build/dist-descriptors/intellij.webp/PyCharmCore:intellij.webp_dev_descriptor",
-    extra_file_targets = {"@libwebp_natives//:files": "@libwebp_natives//:files"},
-    jars = {
-        "lib/webp.jar": ["intellij.webp"],
-        "lib/libwebp.jar": ["//plugins/webp/lib:webp-libwebp"],
-    },
-    libraries = ["//plugins/webp/lib:webp-libwebp"],
+    jars = _INTELLIJ_WEBP_JARS,
     main_module = "intellij.webp",
     modules = {"//plugins/webp": "intellij.webp"},
     plugin_directory = "plugins/webp",

@@ -52,22 +52,6 @@ dev_plugin_platforms(
         "windows_aarch64": ["{\"destination\":\"jcef\",\"items\":[{\"target\":\"@jcef_windows_aarch64//:files\",\"stripComponents\":1,\"mappings\":[{\"pattern\":\"jcef/**\",\"stripComponents\":1},{}]}]}"],
         "windows_x64": ["{\"destination\":\"jcef\",\"items\":[{\"target\":\"@jcef_windows_x64//:files\",\"stripComponents\":1,\"mappings\":[{\"pattern\":\"jcef/**\",\"stripComponents\":1},{}]}]}"],
     },
-    platform_extra_file_targets = {
-        "darwin_aarch64": {"@jcef_darwin_aarch64//:files": "@jcef_darwin_aarch64//:files"},
-        "darwin_x64": {"@jcef_darwin_x64//:files": "@jcef_darwin_x64//:files"},
-        "linux_aarch64": {"@jcef_linux_aarch64//:files": "@jcef_linux_aarch64//:files"},
-        "linux_x64": {"@jcef_linux_x64//:files": "@jcef_linux_x64//:files"},
-        "windows_aarch64": {"@jcef_windows_aarch64//:files": "@jcef_windows_aarch64//:files"},
-        "windows_x64": {"@jcef_windows_x64//:files": "@jcef_windows_x64//:files"},
-    },
-    platforms = [
-        "windows_x64",
-        "windows_aarch64",
-        "darwin_x64",
-        "darwin_aarch64",
-        "linux_x64",
-        "linux_aarch64",
-    ],
     plugin_directory = "plugins/jcef",
 )
 ### auto-generated section `dev intellij.jcef.plugin` end

@@ -58,9 +58,6 @@ dev_plugin(
             "intellij.textmate.plugin",
         ],
     },
-    libraries = [
-        "@lib//:libraries-joni-joni",
-    ],
     main_module = "intellij.textmate.plugin",
     modules = {
         "//libraries/joni": "intellij.libraries.joni",

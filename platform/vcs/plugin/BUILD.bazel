@@ -54,14 +54,6 @@ dev_plugin_platforms(
     main_module = "intellij.platform.vcs.plugin",
     modules = {"//platform/vcs/plugin": "intellij.platform.vcs.plugin"},
     native_tree_paths = {"intellij.libraries.sqlite.native": "lib/native"},
-    platforms = [
-        "windows_x64",
-        "windows_aarch64",
-        "darwin_x64",
-        "darwin_aarch64",
-        "linux_x64",
-        "linux_aarch64",
-    ],
     plugin_directory = "plugins/platform-vcs",
     stamp_class_modes = ["frontend"],
 )

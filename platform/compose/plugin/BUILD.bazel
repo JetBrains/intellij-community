@@ -63,14 +63,6 @@ dev_plugin_platforms(
     main_module = "intellij.platform.compose.plugin",
     modules = {"//platform/compose/plugin": "intellij.platform.compose.plugin"},
     native_tree_paths = {"intellij.libraries.skiko": "lib/skiko-awt-runtime-all"},
-    platforms = [
-        "windows_x64",
-        "windows_aarch64",
-        "darwin_x64",
-        "darwin_aarch64",
-        "linux_x64",
-        "linux_aarch64",
-    ],
     plugin_directory = "plugins/platform-compose",
 )
 ### auto-generated section `dev intellij.platform.compose.plugin` end

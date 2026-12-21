@@ -21,6 +21,7 @@ load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_java//java:defs.bzl", "JavaInfo")
 load("@rules_jvm//:jvm.bzl", _jvm_platform_transition = "jvm_platform_transition")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
+load("//build:host_platforms.bzl", "HOST_PLATFORMS")
 load(":content_module_jar.bzl", "ContentModuleJarInfo", "content_module_jar_aspect", "declare_spans", "library_entries", "merge_order_jars", "module_output_jar", "pack_jar")
 load(":dev_plugin_source_tree.bzl", "source_tree_entries", "source_tree_prefix")
 load(":dist_content.bzl", "DistContentInfo")
@@ -918,6 +919,37 @@ directory with 0755. A link is refused.""",
     } | DIST_STAMP_CLASS_ATTRS | DIST_STAMP_CLASS_FLAG_ATTR,
 )
 
+def _extract_jar_libraries(jars):
+    libs = {}
+    for tokens in jars.values():
+        for token in tokens:
+            if is_library_token(token):
+                libs[token] = token
+    return libs
+
+def _resolve_libraries(jars, libraries):
+    resolved = _extract_jar_libraries(jars)
+    for library in libraries:
+        resolved[library] = library
+    return resolved
+
+def _collect_file_targets(files, source_trees, archive_trees, libraries_map):
+    targets = {}
+    if type(files) == "dict":
+        for label in files.values():
+            targets[label] = label
+    if type(source_trees) == "list":
+        for raw in source_trees:
+            target = json.decode(raw)["target"]
+            targets[target] = target
+    if type(archive_trees) == "list":
+        for raw in archive_trees:
+            for item in json.decode(raw)["items"]:
+                target = item["target"]
+                if target not in libraries_map:
+                    targets[target] = target
+    return targets
+
 def dev_plugin(
         name,
         main_module,
@@ -947,7 +979,8 @@ def dev_plugin(
     """Declares one plugin component, its compiled inputs and its descriptor jars, all `manual`."""
     inputs = name + "_inputs"
     inputs_attrs = {"testonly": kwargs["testonly"]} if "testonly" in kwargs else {}
-    file_target_map = {label: label for label in files.values()} if type(files) == "dict" else {}
+    resolved_libraries = _resolve_libraries(jars, libraries)
+    file_target_map = _collect_file_targets(files, source_trees, archive_trees, resolved_libraries)
     _dev_plugin_inputs(
         name = inputs,
         jars = jars,
@@ -955,7 +988,7 @@ def dev_plugin(
         output_stem = name,
         modules = modules,
         test_module_jars = test_module_jars,
-        libraries = {library: library for library in libraries},
+        libraries = resolved_libraries,
         content_module_jars = content_module_jars,
         file_targets = file_target_map,
         tags = ["manual"],
@@ -1003,10 +1036,10 @@ def dev_plugin(
 
 def dev_plugin_platforms(
         name,
-        platforms,
         main_module,
-        descriptor,
         plugin_directory,
+        descriptor = "",
+        platforms = HOST_PLATFORMS,
         modules = {},
         test_module_jars = {},
         libraries = [],
@@ -1023,6 +1056,9 @@ def dev_plugin_platforms(
         extra_file_targets = {},
         executables = [],
         tree_files = [],
+        platform_descriptors = {},
+        platform_jars = {},
+        platform_libraries = {},
         platform_files = {},
         platform_file_prefixes = {},
         platform_file_modes = {},
@@ -1036,30 +1072,36 @@ def dev_plugin_platforms(
         tags = [],
         visibility = ["//visibility:public"],
         **kwargs):
-    """Declares per-platform plugin components (`<name>_<platform>_component`) sharing one neutral `_dev_plugin_inputs`."""
-    inputs = name + "_inputs"
+    """Declares per-platform plugin components (`<name>_<platform>_component`) sharing neutral `_dev_plugin_inputs` where possible."""
     inputs_attrs = {"testonly": kwargs["testonly"]} if "testonly" in kwargs else {}
-    file_target_map = {label: label for label in files.values()} if type(files) == "dict" else {}
-    _dev_plugin_inputs(
-        name = inputs,
-        jars = jars,
-        main_module = main_module,
-        output_stem = name,
-        modules = modules,
-        test_module_jars = test_module_jars,
-        libraries = {library: library for library in libraries},
-        content_module_jars = content_module_jars,
-        file_targets = file_target_map,
-        tags = ["manual"],
-        visibility = ["//visibility:private"],
-        **inputs_attrs
-    )
+    shared_libraries = _resolve_libraries(jars, libraries)
+    shared_file_target_map = _collect_file_targets(files, source_trees, archive_trees, shared_libraries)
+
+    needs_shared_inputs = any([platform not in platform_jars and platform not in platform_libraries for platform in platforms])
+    shared_inputs = None
+    if needs_shared_inputs:
+        shared_inputs = name + "_inputs"
+        _dev_plugin_inputs(
+            name = shared_inputs,
+            jars = jars,
+            main_module = main_module,
+            output_stem = name,
+            modules = modules,
+            test_module_jars = test_module_jars,
+            libraries = shared_libraries,
+            content_module_jars = content_module_jars,
+            file_targets = shared_file_target_map,
+            tags = ["manual"],
+            visibility = ["//visibility:private"],
+            **inputs_attrs
+        )
+
     shared_descriptor_jars = None
-    if "{platform}" not in descriptor:
+    if not platform_descriptors and not platform_jars and not platform_libraries and "{platform}" not in descriptor:
         shared_descriptor_jars = name + "_descriptor_jars"
         _dev_plugin_descriptor_jars(
             name = shared_descriptor_jars,
-            inputs = ":" + inputs,
+            inputs = ":" + shared_inputs,
             descriptor = descriptor,
             jars = jars,
             main_module = main_module,
@@ -1070,19 +1112,46 @@ def dev_plugin_platforms(
             visibility = ["//visibility:private"],
             **inputs_attrs
         )
+
     for platform in platforms:
-        plat_descriptor = descriptor.replace("{platform}", platform)
+        plat_descriptor = platform_descriptors.get(platform, descriptor.replace("{platform}", platform))
+        if not plat_descriptor:
+            fail("dev_plugin_platforms requires descriptor or platform_descriptors for '%s'" % platform)
+        if platform in platform_jars or platform in platform_libraries:
+            p_jars = dict(jars)
+            p_jars.update(platform_jars.get(platform, {}))
+            p_libraries = _resolve_libraries(p_jars, list(libraries) + list(platform_libraries.get(platform, [])))
+            p_inputs = "%s_%s_inputs" % (name, platform)
+            _dev_plugin_inputs(
+                name = p_inputs,
+                jars = p_jars,
+                main_module = main_module,
+                output_stem = "%s_%s_component" % (name, platform),
+                modules = modules,
+                test_module_jars = test_module_jars,
+                libraries = p_libraries,
+                content_module_jars = content_module_jars,
+                file_targets = shared_file_target_map,
+                tags = ["manual"],
+                visibility = ["//visibility:private"],
+                **inputs_attrs
+            )
+        else:
+            p_jars = jars
+            p_libraries = shared_libraries
+            p_inputs = shared_inputs
+
         if shared_descriptor_jars != None:
             desc_jars = shared_descriptor_jars
         else:
             desc_jars = "%s_%s_descriptor_jars" % (name, platform)
             _dev_plugin_descriptor_jars(
                 name = desc_jars,
-                inputs = ":" + inputs,
+                inputs = ":" + p_inputs,
                 descriptor = plat_descriptor,
-                jars = jars,
+                jars = p_jars,
                 main_module = main_module,
-                output_stem = "%s_%s" % (name, platform),
+                output_stem = "%s_%s_component" % (name, platform),
                 embed_content_modules = embed_content_modules,
                 stamp_class_modes = kwargs.get("stamp_class_modes", []),
                 tags = ["manual"],
@@ -1095,18 +1164,23 @@ def dev_plugin_platforms(
         p_source_trees = platform_source_trees.get(platform, source_trees)
         p_archive_trees = platform_archive_trees.get(platform, archive_trees)
         p_extra_file_targets = platform_extra_file_targets.get(platform, extra_file_targets)
+        if type(p_extra_file_targets) == "dict":
+            derived = _collect_file_targets(p_files, p_source_trees, p_archive_trees, p_libraries)
+            merged = {k: v for k, v in derived.items() if k not in shared_file_target_map}
+            merged.update(p_extra_file_targets)
+            p_extra_file_targets = merged
         p_executables = platform_executables.get(platform, executables)
         p_tree_files = platform_tree_files.get(platform, tree_files)
         p_native_tree_paths = platform_native_tree_paths.get(platform, native_tree_paths)
         _dev_plugin(
             name = "%s_%s_component" % (name, platform),
             visibility = visibility,
-            inputs = ":" + inputs,
+            inputs = ":" + p_inputs,
             descriptor_jars = ":" + desc_jars,
             descriptor = plat_descriptor,
             main_module = main_module,
             plugin_directory = plugin_directory,
-            jars = jars,
+            jars = p_jars,
             module_jar_paths = module_jar_paths,
             native_tree_paths = p_native_tree_paths,
             classpath_jars = classpath_jars,

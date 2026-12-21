@@ -49,11 +49,6 @@ dev_plugin(
         "//plugins/maven/proofreading",
     ],
     descriptor = "//build/dist-descriptors/intellij.maven.plugin:intellij.maven.plugin_dev_descriptor",
-    extra_file_targets = {
-        "@bundled_maven//:files": "@bundled_maven//:files",
-        "@bundled_maven3_libraries//:files": "@bundled_maven3_libraries//:files",
-        "@bundled_maven_telemetry_libraries//:files": "@bundled_maven_telemetry_libraries//:files",
-    },
     jars = {
         "lib/intellij.maven.jar": [
             "intellij.maven",
@@ -82,14 +77,6 @@ dev_plugin(
         "lib/intellij.maven.server.indexer/apache.maven.archetype.common-no-trans-3.2.1.jar": ["@lib//:maven-server-indexer-apache-maven-archetype-common-no-trans-3-2-1"],
         "lib/intellij.maven.server.indexer/apache.maven.archetype.catalog-no-trans-321.jar": ["@lib//:maven-server-indexer-apache-maven-archetype-catalog-no-trans-321"],
     },
-    libraries = [
-        "@lib//:maven-jetbrains-idea-maven-indexer-api-rt",
-        "@lib//:maven-plexus-archiver",
-        "@lib//:maven-server-indexer-apache-maven-archetype-catalog-no-trans-321",
-        "@lib//:maven-server-indexer-apache-maven-archetype-common-no-trans-3-2-1",
-        "@lib//:maven-server-indexer-apache-maven-core-3-8-3",
-        "@lib//:maven-server-indexer-apache-maven-wagon-provider-api-3-5-2",
-    ],
     main_module = "intellij.maven.plugin",
     module_jar_paths = {
         "intellij.maven.dom.schema": "lib/intellij.maven.dom.schema.jar",

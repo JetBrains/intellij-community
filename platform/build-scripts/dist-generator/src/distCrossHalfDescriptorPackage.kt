@@ -434,7 +434,6 @@ internal fun renderCrossHalfDevPluginTarget(
     append("        ],\n")
   }
   append("    },\n")
-  appendStarlarkStringList(name = "libraries", values = packaging.labelTokens.sorted().map(index::planLabel))
   appendStarlarkString(name = "main_module", value = mainModule)
   appendStarlarkStringDict(name = "module_jar_paths", rows = packaging.moduleJarPaths)
   val testModules = packaging.testModules.toSet()

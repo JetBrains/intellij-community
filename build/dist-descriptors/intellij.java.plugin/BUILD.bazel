@@ -328,13 +328,6 @@ dev_plugin(
             "@lib//:java-debugger-impl-sa-jdwp",
         ],
     },
-    libraries = [
-        "@lib//:java-debugger-impl-sa-jdwp",
-        "@lib//:java-debugger-libraries-jb-jdi-jb-jdi",
-        "@lib//:java-debugger-memory-agent-debugger-memory-agent",
-        "@lib//:libraries-completion-ranking-java-completion-ranking-java",
-        "@lib//:libraries-test-discovery-intellij-test-discovery",
-    ],
     main_module = "intellij.java.plugin",
     module_jar_paths = {
         "intellij.java.compiler.antTasks": "lib/intellij.java.compiler.antTasks.jar",

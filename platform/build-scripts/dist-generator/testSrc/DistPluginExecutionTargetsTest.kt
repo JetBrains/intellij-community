@@ -72,10 +72,7 @@ class DistPluginExecutionTargetsTest {
       "        \"{\\\"destination\\\":\\\"lib/opengrep-native/rules-pqc\\\",\\\"items\\\":[{\\\"target\\\":\\\"@opengrep_rules_pqc//:files\\\"}]}\",\n" +
       "    ]",
     )
-    assertThat(variant.extraFileTargetsExpr)
-      .contains("\"@opengrep_linux//:files\": \"@opengrep_linux//:files\"")
-      .contains("\"@opengrep_rules_clint//:files\": \"@opengrep_rules_clint//:files\"")
-      .contains("\"@opengrep_rules_pqc//:files\": \"@opengrep_rules_pqc//:files\"")
+    assertThat(variant.extraFileTargetsExpr).isEqualTo("{}")
   }
 
   @Test

@@ -69,10 +69,6 @@ dev_plugin(
             "intellij.json.plugin",
         ],
     },
-    libraries = [
-        "@lib//:libraries-joni-joni",
-        "@lib//:libraries-json_schema_validator-json-schema-validator-jetbrains",
-    ],
     main_module = "intellij.json.plugin",
     module_jar_paths = {
         "intellij.json": "lib/intellij.json.jar",

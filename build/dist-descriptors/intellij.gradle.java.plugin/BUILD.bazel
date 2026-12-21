@@ -80,9 +80,6 @@ dev_plugin(
             "intellij.gradle.java.plugin",
         ],
     },
-    libraries = [
-        "@lib//:gradle-jps-ant",
-    ],
     main_module = "intellij.gradle.java.plugin",
     module_jar_paths = {
         "intellij.gradle.java": "lib/intellij.gradle.java.jar",

@@ -1084,8 +1084,11 @@ private fun renderPluginCalls(
       complexComponents.put(entry.product to mainModule, component)
     }
   }
+  val sectionPrefix = mainModule.replace('.', '_').replace('-', '_').uppercase()
   val call = DistPluginCallRendering(
-    sectionText = sectionTexts.takeIf { it.isNotEmpty() }?.joinToString(separator = "\n"),
+    sectionText = sectionTexts.takeIf { it.isNotEmpty() }?.joinToString(separator = "\n")?.let {
+      if (sectionTexts.size > 1) shareComplexPluginArguments(it, constantPrefix = sectionPrefix) else it
+    },
     crossHalfPath = crossHalfPackagePath(mainModule, product = null),
     crossHalfText = crossHalfTexts.takeIf { it.isNotEmpty() }?.joinToString(separator = "\n"),
     publishedText = publishedTexts.takeIf { it.isNotEmpty() }?.joinToString(separator = "\n"),

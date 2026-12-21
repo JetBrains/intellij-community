@@ -29,14 +29,6 @@ dev_plugin_platforms(
     main_module = "intellij.pty4j.plugin",
     modules = {"//plugins/pty4j/plugin": "intellij.pty4j.plugin"},
     native_tree_paths = {"intellij.libraries.pty4j": "lib/pty4j"},
-    platforms = [
-        "windows_x64",
-        "windows_aarch64",
-        "darwin_x64",
-        "darwin_aarch64",
-        "linux_x64",
-        "linux_aarch64",
-    ],
     plugin_directory = "plugins/pty4j",
 )
 ### auto-generated section `dev intellij.pty4j.plugin` end

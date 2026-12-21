@@ -101,11 +101,6 @@ dev_plugin(
             "intellij.performanceTesting",
         ],
     },
-    libraries = [
-        "@lib//:libraries-assertj-core-assert_j",
-        "@lib//:libraries-assertj-swing-assertj-swing",
-        "@lib//:libraries-oshi-core-github-oshi-core",
-    ],
     main_module = "intellij.performanceTesting",
     module_jar_paths = {
         "intellij.driver.client": "lib/intellij.driver.client.jar",

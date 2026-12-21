@@ -685,10 +685,22 @@ def _platforms_test_impl(ctx):
     actions = analysistest.target_actions(env)
     collect = [action for action in actions if action.mnemonic == "CollectDevPluginComponent"]
     asserts.equals(env, 1, len(collect))
-    asserts.true(env, "--platform=linux_x64" in collect[0].argv, "expected --platform=linux_x64 in %s" % (collect[0].argv,))
+    asserts.true(env, "--platform=" + ctx.attr.expected_platform in collect[0].argv, "expected --platform=%s in %s" % (ctx.attr.expected_platform, collect[0].argv))
+    if ctx.attr.expected_jars:
+        spec_actions = [action for action in actions if [file for file in action.outputs.to_list() if file.basename.endswith(".packed.json")]]
+        asserts.equals(env, 1, len(spec_actions))
+        spec = json.decode(spec_actions[0].content)
+        jar_dests = sorted([entry["destination"] for entry in spec["jars"]])
+        asserts.equals(env, sorted(ctx.attr.expected_jars), jar_dests)
     return analysistest.end(env)
 
-_platforms_test = analysistest.make(_platforms_test_impl)
+_platforms_test = analysistest.make(
+    _platforms_test_impl,
+    attrs = {
+        "expected_platform": attr.string(default = "linux_x64"),
+        "expected_jars": attr.string_list(default = []),
+    },
+)
 
 def _aspect_content_module_test_impl(ctx):
     env = analysistest.begin(ctx)
@@ -922,7 +934,6 @@ def dev_plugin_test_suite(name):
     for case, jars, classpath_jars, message, test_rule in [
         ("no_main", {"lib/x.jar": [_SPLIT_MODULE]}, [], "is merged into no jar", _failure_test),
         ("unknown_module", {"lib/x.jar": [_MAIN_MODULE, "test.dev.unknown"]}, [], "which `modules` does not declare", _failure_test),
-        ("unknown_library", {"lib/x.jar": [_MAIN_MODULE, "//nowhere:lib"]}, [], "which `libraries` does not declare", _failure_test),
         ("twice", {"lib/x.jar": [_MAIN_MODULE, _MAIN_MODULE]}, [], "names module 'test.dev.plugin' twice", _failure_test),
         ("classpath", {"lib/x.jar": [_MAIN_MODULE], "lib/y.jar": [_SPLIT_MODULE]}, ["lib/y.jar"], "must name every jar once", _failure_test),
     ]:
@@ -1111,7 +1122,6 @@ def dev_plugin_test_suite(name):
         files = {"bin/run.sh": helper_token},
         file_modes = {"bin/run.sh": "0755"},
         archive_trees = [json.encode({"destination": "unpacked", "items": [{"target": _PACKAGE + ":foo-1.2.3.jar"}]})],
-        extra_file_targets = {_PACKAGE + ":foo-1.2.3.jar": _PACKAGE + ":foo-1.2.3.jar"},
     )
     tests.append(extended + "_component_test")
     _extended_component_test(name = tests[-1], target_under_test = ":" + extended)
@@ -1142,7 +1152,6 @@ def dev_plugin_test_suite(name):
             json.encode({"destination": "unpacked", "items": [{"target": _PACKAGE + ":foo-1.2.3.jar"}]}),
             json.encode({"destination": "unpacked", "items": [{"target": _PACKAGE + ":foo-1.2.3.jar"}]}),
         ],
-        extra_file_targets = {_PACKAGE + ":foo-1.2.3.jar": _PACKAGE + ":foo-1.2.3.jar"},
     )
     tests.append(duplicate_tree + "_test")
     _failure_test(name = tests[-1], target_under_test = ":" + duplicate_tree, expected_message = "duplicate tree placement destination")
@@ -1150,15 +1159,32 @@ def dev_plugin_test_suite(name):
     platforms = name + "_platforms"
     dev_plugin_platforms(
         name = platforms,
-        platforms = ["linux_x64"],
         main_module = _MAIN_MODULE,
         descriptor = descriptor,
         plugin_directory = "plugins/dev-plugin",
         modules = modules,
         jars = {"lib/main.jar": [_MAIN_MODULE]},
+        platform_jars = {
+            "linux_x64": {"lib/linux-only.jar": [single_token]},
+        },
+        platform_descriptors = {
+            "darwin_aarch64": descriptor,
+        },
     )
     tests.append(platforms + "_linux_x64_test")
-    _platforms_test(name = tests[-1], target_under_test = ":" + platforms + "_linux_x64_component")
+    _platforms_test(
+        name = tests[-1],
+        target_under_test = ":" + platforms + "_linux_x64_component",
+        expected_platform = "linux_x64",
+        expected_jars = ["lib/main.jar", "lib/linux-only.jar"],
+    )
+    tests.append(platforms + "_darwin_aarch64_test")
+    _platforms_test(
+        name = tests[-1],
+        target_under_test = ":" + platforms + "_darwin_aarch64_component",
+        expected_platform = "darwin_aarch64",
+        expected_jars = ["lib/main.jar"],
+    )
 
     # A bare module target in `content_module_jars` is packed by `content_module_jar_aspect` without an explicit
     # `content_module_jar` target.
