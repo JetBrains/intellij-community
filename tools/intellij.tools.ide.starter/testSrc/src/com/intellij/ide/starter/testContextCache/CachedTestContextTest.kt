@@ -171,6 +171,20 @@ class CachedTestContextTest {
       assertFalse(sharedIndexFile.exists(), "wipeSystemDir must discard the shared state")
     }
   }
+
+  @Test
+  fun `createCurrentTestContext preserves cleanUpDescendantsOnExit`() {
+    withTestHomes("descendant-cleanup") { cachedTestHome, currentTestHomeA, _ ->
+      val cachedContext = createDummyTestContext("CachedTestContextTest-cached-descendant-cleanup", cachedTestHome).apply {
+        cleanUpDescendantsOnExit = false
+      }
+      val cachedTestContext = CachedTestContext(cachedContext)
+
+      val currentContext = cachedTestContext.createCurrentTestContext(currentTestHomeA.fileName.toString())
+
+      assertFalse(currentContext.cleanUpDescendantsOnExit)
+    }
+  }
 }
 
 private val JDK_TABLE_OF_CACHE = """

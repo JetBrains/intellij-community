@@ -121,11 +121,20 @@ open class IDETestContext(
    */
   var syncProjectFilesOnStart: Boolean = false
 
+  /**
+   * Whether local IDE runs terminate leftover Windows descendants after a normal IDE exit.
+   * Set this flag to `false` when a test verifies a descendant that outlives the IDE.
+   */
+  var cleanUpDescendantsOnExit: Boolean = true
+
   open fun copy(ide: InstalledIde? = null, resolvedProjectHome: Path? = null, sdk: SdkObject? = testCase.sdk): IDETestContext {
     require(sdk == null || testCase.projectInfo != NoProject) { "project must be specified to setup project SDK" }
     return IDETestContext(paths, ide ?: this.ide, testCase.copy(sdk = sdk), testName, resolvedProjectHome ?: this._resolvedProjectHome, profilerType,
                           publishers, isReportPublishingEnabled, preserveSystemDir)
-      .also { it.syncProjectFilesOnStart = syncProjectFilesOnStart }
+      .also {
+        it.syncProjectFilesOnStart = syncProjectFilesOnStart
+        it.cleanUpDescendantsOnExit = cleanUpDescendantsOnExit
+      }
   }
 
   val resolvedProjectHome: Path

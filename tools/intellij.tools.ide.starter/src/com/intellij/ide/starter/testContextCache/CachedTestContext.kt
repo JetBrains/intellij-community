@@ -201,7 +201,9 @@ private fun IDETestContext.copyIntoCurrentTestContext(contextDirName: String): I
     publishers = publishers,
     isReportPublishingEnabled = isReportPublishingEnabled,
     preserveSystemDir = preserveSystemDir,
-  )
+  ).also {
+    it.cleanUpDescendantsOnExit = cleanUpDescendantsOnExit
+  }
   // the system directory is shared, so the context owns only its config and its plugins
   listOf(
     paths.configDir to newContext.paths.configDir,

@@ -138,7 +138,7 @@ class LocalIDEProcess : IDEProcess {
             },
             expectedExitCode = expectedExitCode,
             analyzeProcessExit = analyzeProcessExit,
-            cleanUpDescendantsOnExit = true,
+            cleanUpDescendantsOnExit = testContext.cleanUpDescendantsOnExit,
           ).apply {
             // Preserve the restarter and the newly launched IDE when the IDE restarts itself.
             shouldPreserveDescendantsOnExit = {

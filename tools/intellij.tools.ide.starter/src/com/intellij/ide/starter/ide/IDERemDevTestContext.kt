@@ -65,7 +65,10 @@ class IDERemDevTestContext private constructor(
       isReportPublishingEnabled,
       preserveSystemDir,
       frontendIDEContext
-    ).also { it.syncProjectFilesOnStart = syncProjectFilesOnStart }
+    ).also {
+      it.syncProjectFilesOnStart = syncProjectFilesOnStart
+      it.cleanUpDescendantsOnExit = cleanUpDescendantsOnExit
+    }
   }
 
   override fun setProfiler(profilerType: ProfilerType): IDETestContext {
@@ -117,7 +120,10 @@ class IDERemDevTestContext private constructor(
         isReportPublishingEnabled = backendContext.isReportPublishingEnabled,
         preserveSystemDir = backendContext.preserveSystemDir,
         frontendIDEContext = frontendCtx,
-      )
+      ).also {
+        it.syncProjectFilesOnStart = backendContext.syncProjectFilesOnStart
+        it.cleanUpDescendantsOnExit = backendContext.cleanUpDescendantsOnExit
+      }
     }
   }
 }
