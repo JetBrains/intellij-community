@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="memoryfilesystem" type="repository">
-        <properties maven-id="com.github.marschall:memoryfilesystem:2.8.2">
+        <properties maven-id="com.github.marschall:memoryfilesystem:2.8.5">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/github/marschall/memoryfilesystem/2.8.2/memoryfilesystem-2.8.2.jar">
-              <sha256sum>8b94840d71ad0caa36b3309425b2d23084bc8788ce84d71f2d805b0fc84d1f5a</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/github/marschall/memoryfilesystem/2.8.5/memoryfilesystem-2.8.5.jar">
+              <sha256sum>6f9ebfa4b059922ed58e9468c90a9b80ffd0510796989320b6e8ac5a2f926462</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/marschall/memoryfilesystem/2.8.2/memoryfilesystem-2.8.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/marschall/memoryfilesystem/2.8.5/memoryfilesystem-2.8.5.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/marschall/memoryfilesystem/2.8.2/memoryfilesystem-2.8.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/marschall/memoryfilesystem/2.8.5/memoryfilesystem-2.8.5-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="xerial.snappy.java" type="repository">
-        <properties maven-id="org.xerial.snappy:snappy-java:1.1.10.8">
+        <properties maven-id="org.xerial.snappy:snappy-java:1.1.10.12">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/xerial/snappy/snappy-java/1.1.10.8/snappy-java-1.1.10.8.jar">
-              <sha256sum>50485d06037fea3d6e40c968386feeca6338cc9872e25549593ff3eb352cefcc</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/xerial/snappy/snappy-java/1.1.10.12/snappy-java-1.1.10.12.jar">
+              <sha256sum>1c03ce77b3f2e926c25a952612e372404d80bc88c6c8052bede964804fabd732</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/xerial/snappy/snappy-java/1.1.10.8/snappy-java-1.1.10.8.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/xerial/snappy/snappy-java/1.1.10.12/snappy-java-1.1.10.12.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/xerial/snappy/snappy-java/1.1.10.8/snappy-java-1.1.10.8-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/xerial/snappy/snappy-java/1.1.10.12/snappy-java-1.1.10.12-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

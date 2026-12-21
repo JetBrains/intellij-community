@@ -1,9 +1,9 @@
 <component name="libraryTable">
   <library name="mockito-junit-jupiter" type="repository">
-    <properties maven-id="org.mockito:mockito-junit-jupiter:5.23.0">
+    <properties maven-id="org.mockito:mockito-junit-jupiter:5.25.0">
       <verification>
-        <artifact url="file://$MAVEN_REPOSITORY$/org/mockito/mockito-junit-jupiter/5.23.0/mockito-junit-jupiter-5.23.0.jar">
-          <sha256sum>65938526fdc311bb3a1c0015eb1c8a0be81515aa998f22b9f4e92f1b668e4f63</sha256sum>
+        <artifact url="file://$MAVEN_REPOSITORY$/org/mockito/mockito-junit-jupiter/5.25.0/mockito-junit-jupiter-5.25.0.jar">
+          <sha256sum>982127a07ae942058e22c16e92e4f2476c42f5e1c88794b97d2de067238dae91</sha256sum>
         </artifact>
       </verification>
       <exclude>
@@ -12,11 +12,11 @@
       </exclude>
     </properties>
     <CLASSES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/mockito/mockito-junit-jupiter/5.23.0/mockito-junit-jupiter-5.23.0.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/mockito/mockito-junit-jupiter/5.25.0/mockito-junit-jupiter-5.25.0.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/mockito/mockito-junit-jupiter/5.23.0/mockito-junit-jupiter-5.23.0-sources.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/mockito/mockito-junit-jupiter/5.25.0/mockito-junit-jupiter-5.25.0-sources.jar!/" />
     </SOURCES>
   </library>
 </component>

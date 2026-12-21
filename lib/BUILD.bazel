@@ -4082,17 +4082,17 @@ java_library(
 )
 
 copy_file(
-    name = "com.google.guava/guava-testlib-33.7.1-jre.jar_copy",
-    src = "@com_google_guava-guava-testlib-33_7_1-jre_http//file",
-    out = "com.google.guava/guava-testlib-33.7.1-jre.jar",
+    name = "com.google.guava/guava-testlib-33.8.0-jre.jar_copy",
+    src = "@com_google_guava-guava-testlib-33_8_0-jre_http//file",
+    out = "com.google.guava/guava-testlib-33.8.0-jre.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "guava-testlib",
-    jar = "@com_google_guava-guava-testlib-33_7_1-jre_http//file",
-    source_jar = "@com_google_guava-guava-testlib-33_7_1-jre-sources_http//file",
+    jar = "@com_google_guava-guava-testlib-33_8_0-jre_http//file",
+    source_jar = "@com_google_guava-guava-testlib-33_8_0-jre-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -6101,9 +6101,25 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.ow2.asm/asm-analysis-9.10.1.jar_copy",
-    src = "@org_ow2_asm-asm-analysis-9_10_1_http//file",
-    out = "org.ow2.asm/asm-analysis-9.10.1.jar",
+    name = "org.ow2.asm/asm-analysis-9.11.1.jar_copy",
+    src = "@org_ow2_asm-asm-analysis-9_11_1_http//file",
+    out = "org.ow2.asm/asm-analysis-9.11.1.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "org.ow2.asm/asm-tree-9.11.1.jar_copy",
+    src = "@org_ow2_asm-asm-tree-9_11_1_http//file",
+    out = "org.ow2.asm/asm-tree-9.11.1.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "org.ow2.asm/asm-9.11.1.jar_copy",
+    src = "@org_ow2_asm-asm-9_11_1_http//file",
+    out = "org.ow2.asm/asm-9.11.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -6113,16 +6129,28 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":org_ow2_asm-asm-analysis-9_10_1_http_import",
-        ":org_ow2_asm-asm-tree-9_10_1_http_import",
-        ":org_ow2_asm-asm-9_10_1_http_import",
+        ":org_ow2_asm-asm-analysis-9_11_1_http_import",
+        ":org_ow2_asm-asm-tree-9_11_1_http_import",
+        ":org_ow2_asm-asm-9_11_1_http_import",
     ],
 )
 
 jvm_import(
-    name = "org_ow2_asm-asm-analysis-9_10_1_http_import",
-    jar = "@org_ow2_asm-asm-analysis-9_10_1_http//file",
-    source_jar = "@org_ow2_asm-asm-analysis-9_10_1-sources_http//file",
+    name = "org_ow2_asm-asm-analysis-9_11_1_http_import",
+    jar = "@org_ow2_asm-asm-analysis-9_11_1_http//file",
+    source_jar = "@org_ow2_asm-asm-analysis-9_11_1-sources_http//file",
+)
+
+jvm_import(
+    name = "org_ow2_asm-asm-tree-9_11_1_http_import",
+    jar = "@org_ow2_asm-asm-tree-9_11_1_http//file",
+    source_jar = "@org_ow2_asm-asm-tree-9_11_1-sources_http//file",
+)
+
+jvm_import(
+    name = "org_ow2_asm-asm-9_11_1_http_import",
+    jar = "@org_ow2_asm-asm-9_11_1_http//file",
+    source_jar = "@org_ow2_asm-asm-9_11_1-sources_http//file",
 )
 
 copy_file(
@@ -6156,24 +6184,24 @@ jvm_import(
 )
 
 copy_file(
-    name = "dk.brics/automaton-1.12-4.jar_copy",
-    src = "@dk_brics-automaton-1_12-4_http//file",
-    out = "dk.brics/automaton-1.12-4.jar",
+    name = "dk.brics/automaton-1.13-1.jar_copy",
+    src = "@dk_brics-automaton-1_13-1_http//file",
+    out = "dk.brics/automaton-1.13-1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-automaton-automaton",
-    jar = "@dk_brics-automaton-1_12-4_http//file",
-    source_jar = "@dk_brics-automaton-1_12-4-sources_http//file",
+    jar = "@dk_brics-automaton-1_13-1_http//file",
+    source_jar = "@dk_brics-automaton-1_13-1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.awaitility/awaitility-4.3.0.jar_copy",
-    src = "@org_awaitility-awaitility-4_3_0_http//file",
-    out = "org.awaitility/awaitility-4.3.0.jar",
+    name = "org.awaitility/awaitility-4.4.1.jar_copy",
+    src = "@org_awaitility-awaitility-4_4_1_http//file",
+    out = "org.awaitility/awaitility-4.4.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -6183,15 +6211,15 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":org_awaitility-awaitility-4_3_0_http_import",
+        ":org_awaitility-awaitility-4_4_1_http_import",
         ":org_hamcrest-hamcrest-2_1_http_import",
     ],
 )
 
 jvm_import(
-    name = "org_awaitility-awaitility-4_3_0_http_import",
-    jar = "@org_awaitility-awaitility-4_3_0_http//file",
-    source_jar = "@org_awaitility-awaitility-4_3_0-sources_http//file",
+    name = "org_awaitility-awaitility-4_4_1_http_import",
+    jar = "@org_awaitility-awaitility-4_4_1_http//file",
+    source_jar = "@org_awaitility-awaitility-4_4_1-sources_http//file",
 )
 
 copy_file(
@@ -6457,40 +6485,40 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.bouncycastle/bcpg-jdk18on-1.86.jar_copy",
-    src = "@org_bouncycastle-bcpg-jdk18on-1_86_http//file",
-    out = "org.bouncycastle/bcpg-jdk18on-1.86.jar",
+    name = "org.bouncycastle/bcpg-jdk18on-1.87.jar_copy",
+    src = "@org_bouncycastle-bcpg-jdk18on-1_87_http//file",
+    out = "org.bouncycastle/bcpg-jdk18on-1.87.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-bouncy-castle-pgp-bouncy-castle-pgp",
-    jar = "@org_bouncycastle-bcpg-jdk18on-1_86_http//file",
-    source_jar = "@org_bouncycastle-bcpg-jdk18on-1_86-sources_http//file",
+    jar = "@org_bouncycastle-bcpg-jdk18on-1_87_http//file",
+    source_jar = "@org_bouncycastle-bcpg-jdk18on-1_87-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.bouncycastle/bcpkix-jdk18on-1.86.jar_copy",
-    src = "@org_bouncycastle-bcpkix-jdk18on-1_86_http//file",
-    out = "org.bouncycastle/bcpkix-jdk18on-1.86.jar",
+    name = "org.bouncycastle/bcpkix-jdk18on-1.87.jar_copy",
+    src = "@org_bouncycastle-bcpkix-jdk18on-1_87_http//file",
+    out = "org.bouncycastle/bcpkix-jdk18on-1.87.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.bouncycastle/bcutil-jdk18on-1.86.jar_copy",
-    src = "@org_bouncycastle-bcutil-jdk18on-1_86_http//file",
-    out = "org.bouncycastle/bcutil-jdk18on-1.86.jar",
+    name = "org.bouncycastle/bcutil-jdk18on-1.87.jar_copy",
+    src = "@org_bouncycastle-bcutil-jdk18on-1_87_http//file",
+    out = "org.bouncycastle/bcutil-jdk18on-1.87.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.bouncycastle/bcprov-jdk18on-1.86.jar_copy",
-    src = "@org_bouncycastle-bcprov-jdk18on-1_86_http//file",
-    out = "org.bouncycastle/bcprov-jdk18on-1.86.jar",
+    name = "org.bouncycastle/bcprov-jdk18on-1.87.jar_copy",
+    src = "@org_bouncycastle-bcprov-jdk18on-1_87_http//file",
+    out = "org.bouncycastle/bcprov-jdk18on-1.87.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -6500,64 +6528,64 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":org_bouncycastle-bcpkix-jdk18on-1_86_http_import",
-        ":org_bouncycastle-bcutil-jdk18on-1_86_http_import",
-        ":org_bouncycastle-bcprov-jdk18on-1_86_http_import",
+        ":org_bouncycastle-bcpkix-jdk18on-1_87_http_import",
+        ":org_bouncycastle-bcutil-jdk18on-1_87_http_import",
+        ":org_bouncycastle-bcprov-jdk18on-1_87_http_import",
     ],
 )
 
 jvm_import(
-    name = "org_bouncycastle-bcpkix-jdk18on-1_86_http_import",
-    jar = "@org_bouncycastle-bcpkix-jdk18on-1_86_http//file",
-    source_jar = "@org_bouncycastle-bcpkix-jdk18on-1_86-sources_http//file",
+    name = "org_bouncycastle-bcpkix-jdk18on-1_87_http_import",
+    jar = "@org_bouncycastle-bcpkix-jdk18on-1_87_http//file",
+    source_jar = "@org_bouncycastle-bcpkix-jdk18on-1_87-sources_http//file",
 )
 
 jvm_import(
-    name = "org_bouncycastle-bcutil-jdk18on-1_86_http_import",
-    jar = "@org_bouncycastle-bcutil-jdk18on-1_86_http//file",
-    source_jar = "@org_bouncycastle-bcutil-jdk18on-1_86-sources_http//file",
+    name = "org_bouncycastle-bcutil-jdk18on-1_87_http_import",
+    jar = "@org_bouncycastle-bcutil-jdk18on-1_87_http//file",
+    source_jar = "@org_bouncycastle-bcutil-jdk18on-1_87-sources_http//file",
 )
 
 jvm_import(
-    name = "org_bouncycastle-bcprov-jdk18on-1_86_http_import",
-    jar = "@org_bouncycastle-bcprov-jdk18on-1_86_http//file",
-    source_jar = "@org_bouncycastle-bcprov-jdk18on-1_86-sources_http//file",
+    name = "org_bouncycastle-bcprov-jdk18on-1_87_http_import",
+    jar = "@org_bouncycastle-bcprov-jdk18on-1_87_http//file",
+    source_jar = "@org_bouncycastle-bcprov-jdk18on-1_87-sources_http//file",
 )
 
 copy_file(
-    name = "net.bytebuddy/byte-buddy-agent-1.18.14.jar_copy",
-    src = "@net_bytebuddy-byte-buddy-agent-1_18_14_http//file",
-    out = "net.bytebuddy/byte-buddy-agent-1.18.14.jar",
+    name = "net.bytebuddy/byte-buddy-agent-1.18.17.jar_copy",
+    src = "@net_bytebuddy-byte-buddy-agent-1_18_17_http//file",
+    out = "net.bytebuddy/byte-buddy-agent-1.18.17.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-byte-buddy-agent-byte-buddy-agent",
-    jar = "@net_bytebuddy-byte-buddy-agent-1_18_14_http//file",
-    source_jar = "@net_bytebuddy-byte-buddy-agent-1_18_14-sources_http//file",
+    jar = "@net_bytebuddy-byte-buddy-agent-1_18_17_http//file",
+    source_jar = "@net_bytebuddy-byte-buddy-agent-1_18_17-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "net.bytebuddy/byte-buddy-1.18.14.jar_copy",
-    src = "@net_bytebuddy-byte-buddy-1_18_14_http//file",
-    out = "net.bytebuddy/byte-buddy-1.18.14.jar",
+    name = "net.bytebuddy/byte-buddy-1.18.17.jar_copy",
+    src = "@net_bytebuddy-byte-buddy-1_18_17_http//file",
+    out = "net.bytebuddy/byte-buddy-1.18.17.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-byte-buddy-byte-buddy",
-    jar = "@net_bytebuddy-byte-buddy-1_18_14_http//file",
-    source_jar = "@net_bytebuddy-byte-buddy-1_18_14-sources_http//file",
+    jar = "@net_bytebuddy-byte-buddy-1_18_17_http//file",
+    source_jar = "@net_bytebuddy-byte-buddy-1_18_17-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.github.ben-manes.caffeine/caffeine-3.3.0.jar_copy",
-    src = "@com_github_ben-manes_caffeine-caffeine-3_3_0_http//file",
-    out = "com.github.ben-manes.caffeine/caffeine-3.3.0.jar",
+    name = "com.github.ben-manes.caffeine/caffeine-3.3.1.jar_copy",
+    src = "@com_github_ben-manes_caffeine-caffeine-3_3_1_http//file",
+    out = "com.github.ben-manes.caffeine/caffeine-3.3.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -6575,15 +6603,15 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":com_github_ben-manes_caffeine-caffeine-3_3_0_http_import",
+        ":com_github_ben-manes_caffeine-caffeine-3_3_1_http_import",
         ":com_google_errorprone-error_prone_annotations-2_50_0_http_import",
     ],
 )
 
 jvm_import(
-    name = "com_github_ben-manes_caffeine-caffeine-3_3_0_http_import",
-    jar = "@com_github_ben-manes_caffeine-caffeine-3_3_0_http//file",
-    source_jar = "@com_github_ben-manes_caffeine-caffeine-3_3_0-sources_http//file",
+    name = "com_github_ben-manes_caffeine-caffeine-3_3_1_http_import",
+    jar = "@com_github_ben-manes_caffeine-caffeine-3_3_1_http//file",
+    source_jar = "@com_github_ben-manes_caffeine-caffeine-3_3_1-sources_http//file",
 )
 
 jvm_import(
@@ -6873,17 +6901,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "commons-codec/commons-codec-1.22.1.jar_copy",
-    src = "@commons-codec-commons-codec-1_22_1_http//file",
-    out = "commons-codec/commons-codec-1.22.1.jar",
+    name = "commons-codec/commons-codec-1.23.0.jar_copy",
+    src = "@commons-codec-commons-codec-1_23_0_http//file",
+    out = "commons-codec/commons-codec-1.23.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-commons-codec-commons-codec",
-    jar = "@commons-codec-commons-codec-1_22_1_http//file",
-    source_jar = "@commons-codec-commons-codec-1_22_1-sources_http//file",
+    jar = "@commons-codec-commons-codec-1_23_0_http//file",
+    source_jar = "@commons-codec-commons-codec-1_23_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -6933,17 +6961,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.apache.commons/commons-lang3-3.20.0.jar_copy",
-    src = "@org_apache_commons-commons-lang3-3_20_0_http//file",
-    out = "org.apache.commons/commons-lang3-3.20.0.jar",
+    name = "org.apache.commons/commons-lang3-3.22.0.jar_copy",
+    src = "@org_apache_commons-commons-lang3-3_22_0_http//file",
+    out = "org.apache.commons/commons-lang3-3.22.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-commons-lang3-commons-lang3",
-    jar = "@org_apache_commons-commons-lang3-3_20_0_http//file",
-    source_jar = "@org_apache_commons-commons-lang3-3_20_0-sources_http//file",
+    jar = "@org_apache_commons-commons-lang3-3_22_0_http//file",
+    source_jar = "@org_apache_commons-commons-lang3-3_22_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -9482,24 +9510,24 @@ jvm_import(
 )
 
 copy_file(
-    name = "com.google.code.gson/gson-2.14.0.jar_copy",
-    src = "@com_google_code_gson-gson-2_14_0_http//file",
-    out = "com.google.code.gson/gson-2.14.0.jar",
+    name = "com.google.code.gson/gson-2.15.0.jar_copy",
+    src = "@com_google_code_gson-gson-2_15_0_http//file",
+    out = "com.google.code.gson/gson-2.15.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-gson-gson",
-    jar = "@com_google_code_gson-gson-2_14_0_http//file",
-    source_jar = "@com_google_code_gson-gson-2_14_0-sources_http//file",
+    jar = "@com_google_code_gson-gson-2_15_0_http//file",
+    source_jar = "@com_google_code_gson-gson-2_15_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.google.guava/guava-33.7.1-jre.jar_copy",
-    src = "@com_google_guava-guava-33_7_1-jre_http//file",
-    out = "com.google.guava/guava-33.7.1-jre.jar",
+    name = "com.google.guava/guava-33.8.0-jre.jar_copy",
+    src = "@com_google_guava-guava-33_8_0-jre_http//file",
+    out = "com.google.guava/guava-33.8.0-jre.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -9517,15 +9545,15 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":com_google_guava-guava-33_7_1-jre_http_import",
+        ":com_google_guava-guava-33_8_0-jre_http_import",
         ":com_google_guava-failureaccess-1_0_3_http_import",
     ],
 )
 
 jvm_import(
-    name = "com_google_guava-guava-33_7_1-jre_http_import",
-    jar = "@com_google_guava-guava-33_7_1-jre_http//file",
-    source_jar = "@com_google_guava-guava-33_7_1-jre-sources_http//file",
+    name = "com_google_guava-guava-33_8_0-jre_http_import",
+    jar = "@com_google_guava-guava-33_8_0-jre_http//file",
+    source_jar = "@com_google_guava-guava-33_8_0-jre-sources_http//file",
 )
 
 jvm_import(
@@ -9678,17 +9706,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "com.amazon.ion/ion-java-1.12.1.jar_copy",
-    src = "@com_amazon_ion-ion-java-1_12_1_http//file",
-    out = "com.amazon.ion/ion-java-1.12.1.jar",
+    name = "com.amazon.ion/ion-java-1.12.3.jar_copy",
+    src = "@com_amazon_ion-ion-java-1_12_3_http//file",
+    out = "com.amazon.ion/ion-java-1.12.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-ion-ion",
-    jar = "@com_amazon_ion-ion-java-1_12_1_http//file",
-    source_jar = "@com_amazon_ion-ion-java-1_12_1-sources_http//file",
+    jar = "@com_amazon_ion-ion-java-1_12_3_http//file",
+    source_jar = "@com_amazon_ion-ion-java-1_12_3-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -10113,17 +10141,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "io.github.java-diff-utils/java-diff-utils-4.17.jar_copy",
-    src = "@io_github_java-diff-utils-java-diff-utils-4_17_http//file",
-    out = "io.github.java-diff-utils/java-diff-utils-4.17.jar",
+    name = "io.github.java-diff-utils/java-diff-utils-4.18.jar_copy",
+    src = "@io_github_java-diff-utils-java-diff-utils-4_18_http//file",
+    out = "io.github.java-diff-utils/java-diff-utils-4.18.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-java-diff-utils-java-diff-utils",
-    jar = "@io_github_java-diff-utils-java-diff-utils-4_17_http//file",
-    source_jar = "@io_github_java-diff-utils-java-diff-utils-4_17-sources_http//file",
+    jar = "@io_github_java-diff-utils-java-diff-utils-4_18_http//file",
+    source_jar = "@io_github_java-diff-utils-java-diff-utils-4_18-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -10376,17 +10404,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.codehaus.jettison/jettison-1.5.7.jar_copy",
-    src = "@org_codehaus_jettison-jettison-1_5_7_http//file",
-    out = "org.codehaus.jettison/jettison-1.5.7.jar",
+    name = "org.codehaus.jettison/jettison-1.5.8.jar_copy",
+    src = "@org_codehaus_jettison-jettison-1_5_8_http//file",
+    out = "org.codehaus.jettison/jettison-1.5.8.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jettison-jettison",
-    jar = "@org_codehaus_jettison-jettison-1_5_7_http//file",
-    source_jar = "@org_codehaus_jettison-jettison-1_5_7-sources_http//file",
+    jar = "@org_codehaus_jettison-jettison-1_5_8_http//file",
+    source_jar = "@org_codehaus_jettison-jettison-1_5_8-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -10556,17 +10584,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.jruby.joni/joni-2.2.7.jar_copy",
-    src = "@org_jruby_joni-joni-2_2_7_http//file",
-    out = "org.jruby.joni/joni-2.2.7.jar",
+    name = "org.jruby.joni/joni-2.2.12.jar_copy",
+    src = "@org_jruby_joni-joni-2_2_12_http//file",
+    out = "org.jruby.joni/joni-2.2.12.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jruby.jcodings/jcodings-1.0.64.jar_copy",
-    src = "@org_jruby_jcodings-jcodings-1_0_64_http//file",
-    out = "org.jruby.jcodings/jcodings-1.0.64.jar",
+    name = "org.jruby.jcodings/jcodings-1.0.67.jar_copy",
+    src = "@org_jruby_jcodings-jcodings-1_0_67_http//file",
+    out = "org.jruby.jcodings/jcodings-1.0.67.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -10576,21 +10604,21 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":org_jruby_joni-joni-2_2_7_http_import",
-        ":org_jruby_jcodings-jcodings-1_0_64_http_import",
+        ":org_jruby_joni-joni-2_2_12_http_import",
+        ":org_jruby_jcodings-jcodings-1_0_67_http_import",
     ],
 )
 
 jvm_import(
-    name = "org_jruby_joni-joni-2_2_7_http_import",
-    jar = "@org_jruby_joni-joni-2_2_7_http//file",
-    source_jar = "@org_jruby_joni-joni-2_2_7-sources_http//file",
+    name = "org_jruby_joni-joni-2_2_12_http_import",
+    jar = "@org_jruby_joni-joni-2_2_12_http//file",
+    source_jar = "@org_jruby_joni-joni-2_2_12-sources_http//file",
 )
 
 jvm_import(
-    name = "org_jruby_jcodings-jcodings-1_0_64_http_import",
-    jar = "@org_jruby_jcodings-jcodings-1_0_64_http//file",
-    source_jar = "@org_jruby_jcodings-jcodings-1_0_64-sources_http//file",
+    name = "org_jruby_jcodings-jcodings-1_0_67_http_import",
+    jar = "@org_jruby_jcodings-jcodings-1_0_67_http//file",
+    source_jar = "@org_jruby_jcodings-jcodings-1_0_67-sources_http//file",
 )
 
 copy_file(
@@ -10714,17 +10742,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.jsoup/jsoup-1.23.2.jar_copy",
-    src = "@org_jsoup-jsoup-1_23_2_http//file",
-    out = "org.jsoup/jsoup-1.23.2.jar",
+    name = "org.jsoup/jsoup-1.24.1.jar_copy",
+    src = "@org_jsoup-jsoup-1_24_1_http//file",
+    out = "org.jsoup/jsoup-1.24.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jsoup-jsoup",
-    jar = "@org_jsoup-jsoup-1_23_2_http//file",
-    source_jar = "@org_jsoup-jsoup-1_23_2-sources_http//file",
+    jar = "@org_jsoup-jsoup-1_24_1_http//file",
+    source_jar = "@org_jsoup-jsoup-1_24_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -11241,17 +11269,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "io.github.oshai/kotlin-logging-jvm-8.0.4.jar_copy",
-    src = "@io_github_oshai-kotlin-logging-jvm-8_0_4_http//file",
-    out = "io.github.oshai/kotlin-logging-jvm-8.0.4.jar",
+    name = "io.github.oshai/kotlin-logging-jvm-8.0.7.jar_copy",
+    src = "@io_github_oshai-kotlin-logging-jvm-8_0_7_http//file",
+    out = "io.github.oshai/kotlin-logging-jvm-8.0.7.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlin-logging-io-github-oshai-kotlin-logging-jvm",
-    jar = "@io_github_oshai-kotlin-logging-jvm-8_0_4_http//file",
-    source_jar = "@io_github_oshai-kotlin-logging-jvm-8_0_4-sources_http//file",
+    jar = "@io_github_oshai-kotlin-logging-jvm-8_0_7_http//file",
+    source_jar = "@io_github_oshai-kotlin-logging-jvm-8_0_7-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -12642,17 +12670,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "at.yawk.lz4/lz4-java-1.11.3.jar_copy",
-    src = "@at_yawk_lz4-lz4-java-1_11_3_http//file",
-    out = "at.yawk.lz4/lz4-java-1.11.3.jar",
+    name = "at.yawk.lz4/lz4-java-1.16.0.jar_copy",
+    src = "@at_yawk_lz4-lz4-java-1_16_0_http//file",
+    out = "at.yawk.lz4/lz4-java-1.16.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-lz4-lz4-java",
-    jar = "@at_yawk_lz4-lz4-java-1_11_3_http//file",
-    source_jar = "@at_yawk_lz4-lz4-java-1_11_3-sources_http//file",
+    jar = "@at_yawk_lz4-lz4-java-1_16_0_http//file",
+    source_jar = "@at_yawk_lz4-lz4-java-1_16_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -12988,32 +13016,32 @@ jvm_import(
 )
 
 copy_file(
-    name = "com.github.marschall/memoryfilesystem-2.8.2.jar_copy",
-    src = "@com_github_marschall-memoryfilesystem-2_8_2_http//file",
-    out = "com.github.marschall/memoryfilesystem-2.8.2.jar",
+    name = "com.github.marschall/memoryfilesystem-2.8.5.jar_copy",
+    src = "@com_github_marschall-memoryfilesystem-2_8_5_http//file",
+    out = "com.github.marschall/memoryfilesystem-2.8.5.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-memoryfilesystem-memoryfilesystem",
-    jar = "@com_github_marschall-memoryfilesystem-2_8_2_http//file",
-    source_jar = "@com_github_marschall-memoryfilesystem-2_8_2-sources_http//file",
+    jar = "@com_github_marschall-memoryfilesystem-2_8_5_http//file",
+    source_jar = "@com_github_marschall-memoryfilesystem-2_8_5-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.miglayout/miglayout-swing-11.4.3.jar_copy",
-    src = "@com_miglayout-miglayout-swing-11_4_3_http//file",
-    out = "com.miglayout/miglayout-swing-11.4.3.jar",
+    name = "com.miglayout/miglayout-swing-11.5.2.jar_copy",
+    src = "@com_miglayout-miglayout-swing-11_5_2_http//file",
+    out = "com.miglayout/miglayout-swing-11.5.2.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.miglayout/miglayout-core-11.4.3.jar_copy",
-    src = "@com_miglayout-miglayout-core-11_4_3_http//file",
-    out = "com.miglayout/miglayout-core-11.4.3.jar",
+    name = "com.miglayout/miglayout-core-11.5.2.jar_copy",
+    src = "@com_miglayout-miglayout-core-11_5_2_http//file",
+    out = "com.miglayout/miglayout-core-11.5.2.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -13023,21 +13051,21 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":com_miglayout-miglayout-swing-11_4_3_http_import",
-        ":com_miglayout-miglayout-core-11_4_3_http_import",
+        ":com_miglayout-miglayout-swing-11_5_2_http_import",
+        ":com_miglayout-miglayout-core-11_5_2_http_import",
     ],
 )
 
 jvm_import(
-    name = "com_miglayout-miglayout-swing-11_4_3_http_import",
-    jar = "@com_miglayout-miglayout-swing-11_4_3_http//file",
-    source_jar = "@com_miglayout-miglayout-swing-11_4_3-sources_http//file",
+    name = "com_miglayout-miglayout-swing-11_5_2_http_import",
+    jar = "@com_miglayout-miglayout-swing-11_5_2_http//file",
+    source_jar = "@com_miglayout-miglayout-swing-11_5_2-sources_http//file",
 )
 
 jvm_import(
-    name = "com_miglayout-miglayout-core-11_4_3_http_import",
-    jar = "@com_miglayout-miglayout-core-11_4_3_http//file",
-    source_jar = "@com_miglayout-miglayout-core-11_4_3-sources_http//file",
+    name = "com_miglayout-miglayout-core-11_5_2_http_import",
+    jar = "@com_miglayout-miglayout-core-11_5_2_http//file",
+    source_jar = "@com_miglayout-miglayout-core-11_5_2-sources_http//file",
 )
 
 copy_file(
@@ -13085,24 +13113,24 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.mockito.kotlin/mockito-kotlin-6.3.0.jar_copy",
-    src = "@org_mockito_kotlin-mockito-kotlin-6_3_0_http//file",
-    out = "org.mockito.kotlin/mockito-kotlin-6.3.0.jar",
+    name = "org.mockito.kotlin/mockito-kotlin-6.4.0.jar_copy",
+    src = "@org_mockito_kotlin-mockito-kotlin-6_4_0_http//file",
+    out = "org.mockito.kotlin/mockito-kotlin-6.4.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-mockito-kotlin-mockito-kotlin",
-    jar = "@org_mockito_kotlin-mockito-kotlin-6_3_0_http//file",
-    source_jar = "@org_mockito_kotlin-mockito-kotlin-6_3_0-sources_http//file",
+    jar = "@org_mockito_kotlin-mockito-kotlin-6_4_0_http//file",
+    source_jar = "@org_mockito_kotlin-mockito-kotlin-6_4_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.mockito/mockito-core-5.23.0.jar_copy",
-    src = "@org_mockito-mockito-core-5_23_0_http//file",
-    out = "org.mockito/mockito-core-5.23.0.jar",
+    name = "org.mockito/mockito-core-5.25.0.jar_copy",
+    src = "@org_mockito-mockito-core-5_25_0_http//file",
+    out = "org.mockito/mockito-core-5.25.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -13120,15 +13148,15 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":org_mockito-mockito-core-5_23_0_http_import",
+        ":org_mockito-mockito-core-5_25_0_http_import",
         ":org_objenesis-objenesis-3_3_http_import",
     ],
 )
 
 jvm_import(
-    name = "org_mockito-mockito-core-5_23_0_http_import",
-    jar = "@org_mockito-mockito-core-5_23_0_http//file",
-    source_jar = "@org_mockito-mockito-core-5_23_0-sources_http//file",
+    name = "org_mockito-mockito-core-5_25_0_http_import",
+    jar = "@org_mockito-mockito-core-5_25_0_http//file",
+    source_jar = "@org_mockito-mockito-core-5_25_0-sources_http//file",
 )
 
 jvm_import(
@@ -13138,41 +13166,41 @@ jvm_import(
 )
 
 copy_file(
-    name = "io.mockk/mockk-1.14.11.jar_copy",
-    src = "@io_mockk-mockk-1_14_11_http//file",
-    out = "io.mockk/mockk-1.14.11.jar",
+    name = "io.mockk/mockk-1.14.13.jar_copy",
+    src = "@io_mockk-mockk-1_14_13_http//file",
+    out = "io.mockk/mockk-1.14.13.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-dsl-1.14.11.jar_copy",
-    src = "@io_mockk-mockk-dsl-1_14_11_http//file",
-    out = "io.mockk/mockk-dsl-1.14.11.jar",
+    name = "io.mockk/mockk-dsl-1.14.13.jar_copy",
+    src = "@io_mockk-mockk-dsl-1_14_13_http//file",
+    out = "io.mockk/mockk-dsl-1.14.13.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-agent-1.14.11.jar_copy",
-    src = "@io_mockk-mockk-agent-1_14_11_http//file",
-    out = "io.mockk/mockk-agent-1.14.11.jar",
+    name = "io.mockk/mockk-agent-1.14.13.jar_copy",
+    src = "@io_mockk-mockk-agent-1_14_13_http//file",
+    out = "io.mockk/mockk-agent-1.14.13.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-agent-api-1.14.11.jar_copy",
-    src = "@io_mockk-mockk-agent-api-1_14_11_http//file",
-    out = "io.mockk/mockk-agent-api-1.14.11.jar",
+    name = "io.mockk/mockk-agent-api-1.14.13.jar_copy",
+    src = "@io_mockk-mockk-agent-api-1_14_13_http//file",
+    out = "io.mockk/mockk-agent-api-1.14.13.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-core-1.14.11.jar_copy",
-    src = "@io_mockk-mockk-core-1_14_11_http//file",
-    out = "io.mockk/mockk-core-1.14.11.jar",
+    name = "io.mockk/mockk-core-1.14.13.jar_copy",
+    src = "@io_mockk-mockk-core-1_14_13_http//file",
+    out = "io.mockk/mockk-core-1.14.13.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -13182,80 +13210,80 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_mockk-mockk-1_14_11_http_import",
-        ":io_mockk-mockk-dsl-1_14_11_http_import",
-        ":io_mockk-mockk-agent-1_14_11_http_import",
-        ":io_mockk-mockk-agent-api-1_14_11_http_import",
-        ":io_mockk-mockk-core-1_14_11_http_import",
+        ":io_mockk-mockk-1_14_13_http_import",
+        ":io_mockk-mockk-dsl-1_14_13_http_import",
+        ":io_mockk-mockk-agent-1_14_13_http_import",
+        ":io_mockk-mockk-agent-api-1_14_13_http_import",
+        ":io_mockk-mockk-core-1_14_13_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_mockk-mockk-1_14_11_http_import",
-    jar = "@io_mockk-mockk-1_14_11_http//file",
-    source_jar = "@io_mockk-mockk-1_14_11-sources_http//file",
+    name = "io_mockk-mockk-1_14_13_http_import",
+    jar = "@io_mockk-mockk-1_14_13_http//file",
+    source_jar = "@io_mockk-mockk-1_14_13-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-dsl-1_14_11_http_import",
-    jar = "@io_mockk-mockk-dsl-1_14_11_http//file",
-    source_jar = "@io_mockk-mockk-dsl-1_14_11-sources_http//file",
+    name = "io_mockk-mockk-dsl-1_14_13_http_import",
+    jar = "@io_mockk-mockk-dsl-1_14_13_http//file",
+    source_jar = "@io_mockk-mockk-dsl-1_14_13-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-agent-1_14_11_http_import",
-    jar = "@io_mockk-mockk-agent-1_14_11_http//file",
-    source_jar = "@io_mockk-mockk-agent-1_14_11-sources_http//file",
+    name = "io_mockk-mockk-agent-1_14_13_http_import",
+    jar = "@io_mockk-mockk-agent-1_14_13_http//file",
+    source_jar = "@io_mockk-mockk-agent-1_14_13-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-agent-api-1_14_11_http_import",
-    jar = "@io_mockk-mockk-agent-api-1_14_11_http//file",
-    source_jar = "@io_mockk-mockk-agent-api-1_14_11-sources_http//file",
+    name = "io_mockk-mockk-agent-api-1_14_13_http_import",
+    jar = "@io_mockk-mockk-agent-api-1_14_13_http//file",
+    source_jar = "@io_mockk-mockk-agent-api-1_14_13-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-core-1_14_11_http_import",
-    jar = "@io_mockk-mockk-core-1_14_11_http//file",
-    source_jar = "@io_mockk-mockk-core-1_14_11-sources_http//file",
+    name = "io_mockk-mockk-core-1_14_13_http_import",
+    jar = "@io_mockk-mockk-core-1_14_13_http//file",
+    source_jar = "@io_mockk-mockk-core-1_14_13-sources_http//file",
 )
 
 copy_file(
-    name = "io.mockk/mockk-jvm-1.14.11.jar_copy",
-    src = "@io_mockk-mockk-jvm-1_14_11_http//file",
-    out = "io.mockk/mockk-jvm-1.14.11.jar",
+    name = "io.mockk/mockk-jvm-1.14.13.jar_copy",
+    src = "@io_mockk-mockk-jvm-1_14_13_http//file",
+    out = "io.mockk/mockk-jvm-1.14.13.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-dsl-jvm-1.14.11.jar_copy",
-    src = "@io_mockk-mockk-dsl-jvm-1_14_11_http//file",
-    out = "io.mockk/mockk-dsl-jvm-1.14.11.jar",
+    name = "io.mockk/mockk-dsl-jvm-1.14.13.jar_copy",
+    src = "@io_mockk-mockk-dsl-jvm-1_14_13_http//file",
+    out = "io.mockk/mockk-dsl-jvm-1.14.13.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-agent-jvm-1.14.11.jar_copy",
-    src = "@io_mockk-mockk-agent-jvm-1_14_11_http//file",
-    out = "io.mockk/mockk-agent-jvm-1.14.11.jar",
+    name = "io.mockk/mockk-agent-jvm-1.14.13.jar_copy",
+    src = "@io_mockk-mockk-agent-jvm-1_14_13_http//file",
+    out = "io.mockk/mockk-agent-jvm-1.14.13.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-agent-api-jvm-1.14.11.jar_copy",
-    src = "@io_mockk-mockk-agent-api-jvm-1_14_11_http//file",
-    out = "io.mockk/mockk-agent-api-jvm-1.14.11.jar",
+    name = "io.mockk/mockk-agent-api-jvm-1.14.13.jar_copy",
+    src = "@io_mockk-mockk-agent-api-jvm-1_14_13_http//file",
+    out = "io.mockk/mockk-agent-api-jvm-1.14.13.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-core-jvm-1.14.11.jar_copy",
-    src = "@io_mockk-mockk-core-jvm-1_14_11_http//file",
-    out = "io.mockk/mockk-core-jvm-1.14.11.jar",
+    name = "io.mockk/mockk-core-jvm-1.14.13.jar_copy",
+    src = "@io_mockk-mockk-core-jvm-1_14_13_http//file",
+    out = "io.mockk/mockk-core-jvm-1.14.13.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -13265,42 +13293,42 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_mockk-mockk-jvm-1_14_11_http_import",
-        ":io_mockk-mockk-dsl-jvm-1_14_11_http_import",
-        ":io_mockk-mockk-agent-jvm-1_14_11_http_import",
-        ":io_mockk-mockk-agent-api-jvm-1_14_11_http_import",
-        ":io_mockk-mockk-core-jvm-1_14_11_http_import",
+        ":io_mockk-mockk-jvm-1_14_13_http_import",
+        ":io_mockk-mockk-dsl-jvm-1_14_13_http_import",
+        ":io_mockk-mockk-agent-jvm-1_14_13_http_import",
+        ":io_mockk-mockk-agent-api-jvm-1_14_13_http_import",
+        ":io_mockk-mockk-core-jvm-1_14_13_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_mockk-mockk-jvm-1_14_11_http_import",
-    jar = "@io_mockk-mockk-jvm-1_14_11_http//file",
-    source_jar = "@io_mockk-mockk-jvm-1_14_11-sources_http//file",
+    name = "io_mockk-mockk-jvm-1_14_13_http_import",
+    jar = "@io_mockk-mockk-jvm-1_14_13_http//file",
+    source_jar = "@io_mockk-mockk-jvm-1_14_13-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-dsl-jvm-1_14_11_http_import",
-    jar = "@io_mockk-mockk-dsl-jvm-1_14_11_http//file",
-    source_jar = "@io_mockk-mockk-dsl-jvm-1_14_11-sources_http//file",
+    name = "io_mockk-mockk-dsl-jvm-1_14_13_http_import",
+    jar = "@io_mockk-mockk-dsl-jvm-1_14_13_http//file",
+    source_jar = "@io_mockk-mockk-dsl-jvm-1_14_13-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-agent-jvm-1_14_11_http_import",
-    jar = "@io_mockk-mockk-agent-jvm-1_14_11_http//file",
-    source_jar = "@io_mockk-mockk-agent-jvm-1_14_11-sources_http//file",
+    name = "io_mockk-mockk-agent-jvm-1_14_13_http_import",
+    jar = "@io_mockk-mockk-agent-jvm-1_14_13_http//file",
+    source_jar = "@io_mockk-mockk-agent-jvm-1_14_13-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-agent-api-jvm-1_14_11_http_import",
-    jar = "@io_mockk-mockk-agent-api-jvm-1_14_11_http//file",
-    source_jar = "@io_mockk-mockk-agent-api-jvm-1_14_11-sources_http//file",
+    name = "io_mockk-mockk-agent-api-jvm-1_14_13_http_import",
+    jar = "@io_mockk-mockk-agent-api-jvm-1_14_13_http//file",
+    source_jar = "@io_mockk-mockk-agent-api-jvm-1_14_13-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-core-jvm-1_14_11_http_import",
-    jar = "@io_mockk-mockk-core-jvm-1_14_11_http//file",
-    source_jar = "@io_mockk-mockk-core-jvm-1_14_11-sources_http//file",
+    name = "io_mockk-mockk-core-jvm-1_14_13_http_import",
+    jar = "@io_mockk-mockk-core-jvm-1_14_13_http//file",
+    source_jar = "@io_mockk-mockk-core-jvm-1_14_13-sources_http//file",
 )
 
 copy_file(
@@ -14860,17 +14888,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.xerial.snappy/snappy-java-1.1.10.8.jar_copy",
-    src = "@org_xerial_snappy-snappy-java-1_1_10_8_http//file",
-    out = "org.xerial.snappy/snappy-java-1.1.10.8.jar",
+    name = "org.xerial.snappy/snappy-java-1.1.10.12.jar_copy",
+    src = "@org_xerial_snappy-snappy-java-1_1_10_12_http//file",
+    out = "org.xerial.snappy/snappy-java-1.1.10.12.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-xerial-snappy-java-xerial-snappy-java",
-    jar = "@org_xerial_snappy-snappy-java-1_1_10_8_http//file",
-    source_jar = "@org_xerial_snappy-snappy-java-1_1_10_8-sources_http//file",
+    jar = "@org_xerial_snappy-snappy-java-1_1_10_12_http//file",
+    source_jar = "@org_xerial_snappy-snappy-java-1_1_10_12-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -14905,32 +14933,32 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.apache.xmlbeans/xmlbeans-5.4.0.jar_copy",
-    src = "@org_apache_xmlbeans-xmlbeans-5_4_0_http//file",
-    out = "org.apache.xmlbeans/xmlbeans-5.4.0.jar",
+    name = "org.apache.xmlbeans/xmlbeans-5.4.1.jar_copy",
+    src = "@org_apache_xmlbeans-xmlbeans-5_4_1_http//file",
+    out = "org.apache.xmlbeans/xmlbeans-5.4.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-xmlbeans-_xml_beans",
-    jar = "@org_apache_xmlbeans-xmlbeans-5_4_0_http//file",
-    source_jar = "@org_apache_xmlbeans-xmlbeans-5_4_0-sources_http//file",
+    jar = "@org_apache_xmlbeans-xmlbeans-5_4_1_http//file",
+    source_jar = "@org_apache_xmlbeans-xmlbeans-5_4_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.xmlunit/xmlunit-core-2.14.0.jar_copy",
-    src = "@org_xmlunit-xmlunit-core-2_14_0_http//file",
-    out = "org.xmlunit/xmlunit-core-2.14.0.jar",
+    name = "org.xmlunit/xmlunit-core-2.14.1.jar_copy",
+    src = "@org_xmlunit-xmlunit-core-2_14_1_http//file",
+    out = "org.xmlunit/xmlunit-core-2.14.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-xmlunit-core-_x_m_l_unit_core",
-    jar = "@org_xmlunit-xmlunit-core-2_14_0_http//file",
-    source_jar = "@org_xmlunit-xmlunit-core-2_14_0-sources_http//file",
+    jar = "@org_xmlunit-xmlunit-core-2_14_1_http//file",
+    source_jar = "@org_xmlunit-xmlunit-core-2_14_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -15047,17 +15075,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "com.google.zxing/core-3.5.4.jar_copy",
-    src = "@com_google_zxing-core-3_5_4_http//file",
-    out = "com.google.zxing/core-3.5.4.jar",
+    name = "com.google.zxing/core-3.6.0.jar_copy",
+    src = "@com_google_zxing-core-3_6_0_http//file",
+    out = "com.google.zxing/core-3.6.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-zxing-core-zxing-core",
-    jar = "@com_google_zxing-core-3_5_4_http//file",
-    source_jar = "@com_google_zxing-core-3_5_4-sources_http//file",
+    jar = "@com_google_zxing-core-3_6_0_http//file",
+    source_jar = "@com_google_zxing-core-3_6_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -17479,6 +17507,14 @@ copy_file(
 )
 
 copy_file(
+    name = "commons-codec/commons-codec-1.22.1.jar_copy",
+    src = "@commons-codec-commons-codec-1_22_1_http//file",
+    out = "commons-codec/commons-codec-1.22.1.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
     name = "org.slf4j/jcl-over-slf4j-2.0.19.jar_copy",
     src = "@org_slf4j-jcl-over-slf4j-2_0_19_http//file",
     out = "org.slf4j/jcl-over-slf4j-2.0.19.jar",
@@ -17730,6 +17766,14 @@ copy_file(
     name = "org.apache.maven.resolver/maven-resolver-spi-2.0.23.jar_copy",
     src = "@org_apache_maven_resolver-maven-resolver-spi-2_0_23_http//file",
     out = "org.apache.maven.resolver/maven-resolver-spi-2.0.23.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "com.google.code.gson/gson-2.14.0.jar_copy",
+    src = "@com_google_code_gson-gson-2_14_0_http//file",
+    out = "com.google.code.gson/gson-2.14.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -18281,17 +18325,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.mockito/mockito-junit-jupiter-5.23.0.jar_copy",
-    src = "@org_mockito-mockito-junit-jupiter-5_23_0_http//file",
-    out = "org.mockito/mockito-junit-jupiter-5.23.0.jar",
+    name = "org.mockito/mockito-junit-jupiter-5.25.0.jar_copy",
+    src = "@org_mockito-mockito-junit-jupiter-5_25_0_http//file",
+    out = "org.mockito/mockito-junit-jupiter-5.25.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "mockito-junit-jupiter",
-    jar = "@org_mockito-mockito-junit-jupiter-5_23_0_http//file",
-    source_jar = "@org_mockito-mockito-junit-jupiter-5_23_0-sources_http//file",
+    jar = "@org_mockito-mockito-junit-jupiter-5_25_0_http//file",
+    source_jar = "@org_mockito-mockito-junit-jupiter-5_25_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -19354,25 +19398,33 @@ jvm_import(
     visibility = ["//visibility:public"],
 )
 
+copy_file(
+    name = "org.slf4j/slf4j-api-2.0.20.jar_copy",
+    src = "@org_slf4j-slf4j-api-2_0_20_http//file",
+    out = "org.slf4j/slf4j-api-2.0.20.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
 jvm_import(
     name = "slf4j-api",
-    jar = "@org_slf4j-slf4j-api-2_0_19_http//file",
-    source_jar = "@org_slf4j-slf4j-api-2_0_19-sources_http//file",
+    jar = "@org_slf4j-slf4j-api-2_0_20_http//file",
+    source_jar = "@org_slf4j-slf4j-api-2_0_20-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.slf4j/slf4j-jdk14-2.0.19.jar_copy",
-    src = "@org_slf4j-slf4j-jdk14-2_0_19_http//file",
-    out = "org.slf4j/slf4j-jdk14-2.0.19.jar",
+    name = "org.slf4j/slf4j-jdk14-2.0.20.jar_copy",
+    src = "@org_slf4j-slf4j-jdk14-2_0_20_http//file",
+    out = "org.slf4j/slf4j-jdk14-2.0.20.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "slf4j-jdk14",
-    jar = "@org_slf4j-slf4j-jdk14-2_0_19_http//file",
-    source_jar = "@org_slf4j-slf4j-jdk14-2_0_19-sources_http//file",
+    jar = "@org_slf4j-slf4j-jdk14-2_0_20_http//file",
+    source_jar = "@org_slf4j-slf4j-jdk14-2_0_20-sources_http//file",
     visibility = ["//visibility:public"],
 )
 

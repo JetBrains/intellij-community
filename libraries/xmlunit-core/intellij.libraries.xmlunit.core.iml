@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="XMLUnit Core" type="repository">
-        <properties maven-id="org.xmlunit:xmlunit-core:2.14.0">
+        <properties maven-id="org.xmlunit:xmlunit-core:2.14.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/xmlunit/xmlunit-core/2.14.0/xmlunit-core-2.14.0.jar">
-              <sha256sum>93f975e2bb1e35db5a88c687e7899fd850e7c6d883a2afa011adcd7a671eb724</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/xmlunit/xmlunit-core/2.14.1/xmlunit-core-2.14.1.jar">
+              <sha256sum>e3721d2524602fdb6e8a95f9dceaf058ddf0e3a672036f47e194bfa8cd7ba26a</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/xmlunit/xmlunit-core/2.14.0/xmlunit-core-2.14.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/xmlunit/xmlunit-core/2.14.1/xmlunit-core-2.14.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/xmlunit/xmlunit-core/2.14.0/xmlunit-core-2.14.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/xmlunit/xmlunit-core/2.14.1/xmlunit-core-2.14.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

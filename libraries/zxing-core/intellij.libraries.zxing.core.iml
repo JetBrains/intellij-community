@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="zxing-core" type="repository">
-        <properties maven-id="com.google.zxing:core:3.5.4">
+        <properties maven-id="com.google.zxing:core:3.6.0">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/google/zxing/core/3.5.4/core-3.5.4.jar">
-              <sha256sum>71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/google/zxing/core/3.6.0/core-3.6.0.jar">
+              <sha256sum>79f35eddfe9d72b3a0c84324a712d6fd4c14263e34cff15cb2ab1f3fad6e5392</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/google/zxing/core/3.5.4/core-3.5.4.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/google/zxing/core/3.6.0/core-3.6.0.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/google/zxing/core/3.5.4/core-3.5.4-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/google/zxing/core/3.6.0/core-3.6.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

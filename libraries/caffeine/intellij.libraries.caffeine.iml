@@ -9,10 +9,10 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="caffeine" type="repository">
-        <properties maven-id="com.github.ben-manes.caffeine:caffeine:3.3.0">
+        <properties maven-id="com.github.ben-manes.caffeine:caffeine:3.3.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/github/ben-manes/caffeine/caffeine/3.3.0/caffeine-3.3.0.jar">
-              <sha256sum>5d015adc655191c8f9a152c4cc871170a04d28040ed281d0e74ade87d6ae8aff</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/github/ben-manes/caffeine/caffeine/3.3.1/caffeine-3.3.1.jar">
+              <sha256sum>1f916d052a3f8c0c10951f343f043f176ff2d3c2f9e380e15f0be673c5e67c48</sha256sum>
             </artifact>
             <artifact url="file://$MAVEN_REPOSITORY$/com/google/errorprone/error_prone_annotations/2.50.0/error_prone_annotations-2.50.0.jar">
               <sha256sum>4667724877f1d37a689202da191e23efa7657c62eef93ccdac406eccfe5cdd0a</sha256sum>
@@ -23,12 +23,12 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/ben-manes/caffeine/caffeine/3.3.0/caffeine-3.3.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/ben-manes/caffeine/caffeine/3.3.1/caffeine-3.3.1.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/com/google/errorprone/error_prone_annotations/2.50.0/error_prone_annotations-2.50.0.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/ben-manes/caffeine/caffeine/3.3.0/caffeine-3.3.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/ben-manes/caffeine/caffeine/3.3.1/caffeine-3.3.1-sources.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/com/google/errorprone/error_prone_annotations/2.50.0/error_prone_annotations-2.50.0-sources.jar!/" />
         </SOURCES>
       </library>

@@ -3186,17 +3186,17 @@ http_file(
 )
 
 http_file(
-    name = "com_google_guava-guava-testlib-33_7_1-jre_http",
-    downloaded_file_path = "guava-testlib-33.7.1-jre.jar",
-    sha256 = "eaee6892e3ae43eced37ef4401fd8989dc4b0f0b47f21b01c0913159a787bb4e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/guava/guava-testlib/33.7.1-jre/guava-testlib-33.7.1-jre.jar",
+    name = "com_google_guava-guava-testlib-33_8_0-jre_http",
+    downloaded_file_path = "guava-testlib-33.8.0-jre.jar",
+    sha256 = "000e5ed77a98960f3a4d09d46ee81eae97a910f5d1ee581de7c75ac693c4f488",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/guava/guava-testlib/33.8.0-jre/guava-testlib-33.8.0-jre.jar",
 )
 
 http_file(
-    name = "com_google_guava-guava-testlib-33_7_1-jre-sources_http",
-    downloaded_file_path = "guava-testlib-33.7.1-jre-sources.jar",
-    sha256 = "93e553a3d404743b51b52481e55aa3c9ccb1f80e9a93f0eb3de71da2369183e9",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/guava/guava-testlib/33.7.1-jre/guava-testlib-33.7.1-jre-sources.jar",
+    name = "com_google_guava-guava-testlib-33_8_0-jre-sources_http",
+    downloaded_file_path = "guava-testlib-33.8.0-jre-sources.jar",
+    sha256 = "ac33201d640297c9ca59930254ad219130231591a1c325ea0aa0dab6729c6122",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/guava/guava-testlib/33.8.0-jre/guava-testlib-33.8.0-jre-sources.jar",
 )
 
 http_file(
@@ -4712,17 +4712,45 @@ http_file(
 )
 
 http_file(
-    name = "org_ow2_asm-asm-analysis-9_10_1_http",
-    downloaded_file_path = "asm-analysis-9.10.1.jar",
-    sha256 = "dede75a21306b65974ecd8f87114ff6970f09fb794157a4ca09ab25c888c2bfc",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/ow2/asm/asm-analysis/9.10.1/asm-analysis-9.10.1.jar",
+    name = "org_ow2_asm-asm-analysis-9_11_1_http",
+    downloaded_file_path = "asm-analysis-9.11.1.jar",
+    sha256 = "3a91769287d0a186333d6e384e5d4eec37e4b8f705dcf920ff4aea4cc452fac2",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/ow2/asm/asm-analysis/9.11.1/asm-analysis-9.11.1.jar",
 )
 
 http_file(
-    name = "org_ow2_asm-asm-analysis-9_10_1-sources_http",
-    downloaded_file_path = "asm-analysis-9.10.1-sources.jar",
-    sha256 = "a85db3987f46505bba104ab1d267692aaa1937792007dcdffad34f54c76193ef",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/ow2/asm/asm-analysis/9.10.1/asm-analysis-9.10.1-sources.jar",
+    name = "org_ow2_asm-asm-tree-9_11_1_http",
+    downloaded_file_path = "asm-tree-9.11.1.jar",
+    sha256 = "2b15c3c1b288a9fad3bb2cd6d988ba9521554914ed1f2a2029141fa3f483154a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/ow2/asm/asm-tree/9.11.1/asm-tree-9.11.1.jar",
+)
+
+http_file(
+    name = "org_ow2_asm-asm-9_11_1_http",
+    downloaded_file_path = "asm-9.11.1.jar",
+    sha256 = "ae4e6e10d59d0a1500317764b21881ad883f8550e33c66e6142f7032c6fb566c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/ow2/asm/asm/9.11.1/asm-9.11.1.jar",
+)
+
+http_file(
+    name = "org_ow2_asm-asm-analysis-9_11_1-sources_http",
+    downloaded_file_path = "asm-analysis-9.11.1-sources.jar",
+    sha256 = "44341d32582772e438aea69c4a5a3b060fda1d5004e93e4f09857bc548ab7c14",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/ow2/asm/asm-analysis/9.11.1/asm-analysis-9.11.1-sources.jar",
+)
+
+http_file(
+    name = "org_ow2_asm-asm-tree-9_11_1-sources_http",
+    downloaded_file_path = "asm-tree-9.11.1-sources.jar",
+    sha256 = "203604136ea5f116a261aa10a415d25a8e74897749c128e532853ec4a748c572",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/ow2/asm/asm-tree/9.11.1/asm-tree-9.11.1-sources.jar",
+)
+
+http_file(
+    name = "org_ow2_asm-asm-9_11_1-sources_http",
+    downloaded_file_path = "asm-9.11.1-sources.jar",
+    sha256 = "3cfc56ad047260d8ccff50cd55af8922a9c9e2b0439c6eba801dbfaf0870a3ae",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/ow2/asm/asm/9.11.1/asm-9.11.1-sources.jar",
 )
 
 http_file(
@@ -4754,31 +4782,31 @@ http_file(
 )
 
 http_file(
-    name = "dk_brics-automaton-1_12-4_http",
-    downloaded_file_path = "automaton-1.12-4.jar",
-    sha256 = "3941b48f2e9281aab7234395c549cbb399b3dc80fed2e13999a80db47f94b041",
-    url = "https://cache-redirector.jetbrains.com/maven-central/dk/brics/automaton/1.12-4/automaton-1.12-4.jar",
+    name = "dk_brics-automaton-1_13-1_http",
+    downloaded_file_path = "automaton-1.13-1.jar",
+    sha256 = "aab8810db206bf2e26f3760c705be82a031aebc1089ebb274b7c674d628fd90d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/dk/brics/automaton/1.13-1/automaton-1.13-1.jar",
 )
 
 http_file(
-    name = "dk_brics-automaton-1_12-4-sources_http",
-    downloaded_file_path = "automaton-1.12-4-sources.jar",
-    sha256 = "11337f78fdb061d7209d346b30e0da16c6b5e8806a5fc9a3481d13cf834cfd23",
-    url = "https://cache-redirector.jetbrains.com/maven-central/dk/brics/automaton/1.12-4/automaton-1.12-4-sources.jar",
+    name = "dk_brics-automaton-1_13-1-sources_http",
+    downloaded_file_path = "automaton-1.13-1-sources.jar",
+    sha256 = "fc1e7b9483f236d34495ec05b951520a755868a0cc4da5d537eb13527ddaea3c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/dk/brics/automaton/1.13-1/automaton-1.13-1-sources.jar",
 )
 
 http_file(
-    name = "org_awaitility-awaitility-4_3_0_http",
-    downloaded_file_path = "awaitility-4.3.0.jar",
-    sha256 = "ee58568ea5945dcf988551501655183dc184e23e45a8e013fdfd9036194e6f7b",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/awaitility/awaitility/4.3.0/awaitility-4.3.0.jar",
+    name = "org_awaitility-awaitility-4_4_1_http",
+    downloaded_file_path = "awaitility-4.4.1.jar",
+    sha256 = "bc1ebbad1db7a15931c5db8a385de7a678f8a15273b39e3504f5449a1e915fcb",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/awaitility/awaitility/4.4.1/awaitility-4.4.1.jar",
 )
 
 http_file(
-    name = "org_awaitility-awaitility-4_3_0-sources_http",
-    downloaded_file_path = "awaitility-4.3.0-sources.jar",
-    sha256 = "92d209bd0135b04ca6bb7689c6b921819896ec2d517a5357760f598faafee46c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/awaitility/awaitility/4.3.0/awaitility-4.3.0-sources.jar",
+    name = "org_awaitility-awaitility-4_4_1-sources_http",
+    downloaded_file_path = "awaitility-4.4.1-sources.jar",
+    sha256 = "eb405c3ff0c00b254e529cb799f0e890893639ccb36ee4edd51f0f101d8beda1",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/awaitility/awaitility/4.4.1/awaitility-4.4.1-sources.jar",
 )
 
 http_file(
@@ -5013,94 +5041,94 @@ http_file(
 )
 
 http_file(
-    name = "org_bouncycastle-bcpg-jdk18on-1_86_http",
-    downloaded_file_path = "bcpg-jdk18on-1.86.jar",
-    sha256 = "8a52ea45b2063f6d41b8ca94409f255a1f4604922f7451c18a7cfd3a3c5b85ab",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcpg-jdk18on/1.86/bcpg-jdk18on-1.86.jar",
+    name = "org_bouncycastle-bcpg-jdk18on-1_87_http",
+    downloaded_file_path = "bcpg-jdk18on-1.87.jar",
+    sha256 = "e947b0a18f4f5fc62c925b65f0eaf5987ed3605c6f8b42147d8ac72f11351234",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcpg-jdk18on/1.87/bcpg-jdk18on-1.87.jar",
 )
 
 http_file(
-    name = "org_bouncycastle-bcpg-jdk18on-1_86-sources_http",
-    downloaded_file_path = "bcpg-jdk18on-1.86-sources.jar",
-    sha256 = "02c36d0c102abbae4ce5c81449cf66338f6befcec2844fc07d685c412e20f1d6",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcpg-jdk18on/1.86/bcpg-jdk18on-1.86-sources.jar",
+    name = "org_bouncycastle-bcpg-jdk18on-1_87-sources_http",
+    downloaded_file_path = "bcpg-jdk18on-1.87-sources.jar",
+    sha256 = "3179bf1b193dbb530aac90d2c04ef65369d1034ba2e3e961ba148f4cdf24c42d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcpg-jdk18on/1.87/bcpg-jdk18on-1.87-sources.jar",
 )
 
 http_file(
-    name = "org_bouncycastle-bcpkix-jdk18on-1_86_http",
-    downloaded_file_path = "bcpkix-jdk18on-1.86.jar",
-    sha256 = "8d8b41a4b149bdae8d331f059a578870954d1e3ff29f8269a9eb3ee19a7e4ef7",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcpkix-jdk18on/1.86/bcpkix-jdk18on-1.86.jar",
+    name = "org_bouncycastle-bcpkix-jdk18on-1_87_http",
+    downloaded_file_path = "bcpkix-jdk18on-1.87.jar",
+    sha256 = "a44be2660d72ed88673372b8cc2d53a25a5aaf27122fb803ed93f07147536aa1",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcpkix-jdk18on/1.87/bcpkix-jdk18on-1.87.jar",
 )
 
 http_file(
-    name = "org_bouncycastle-bcutil-jdk18on-1_86_http",
-    downloaded_file_path = "bcutil-jdk18on-1.86.jar",
-    sha256 = "1c268e15f785aafb1e4670d8d6e5f856f69475e96c162dadcd1ff9b350e9139f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcutil-jdk18on/1.86/bcutil-jdk18on-1.86.jar",
+    name = "org_bouncycastle-bcutil-jdk18on-1_87_http",
+    downloaded_file_path = "bcutil-jdk18on-1.87.jar",
+    sha256 = "af46dd381553fdc466cd0c18f8bf2144c7dbcb7337eee3e16cab15e96613ddf0",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcutil-jdk18on/1.87/bcutil-jdk18on-1.87.jar",
 )
 
 http_file(
-    name = "org_bouncycastle-bcprov-jdk18on-1_86_http",
-    downloaded_file_path = "bcprov-jdk18on-1.86.jar",
-    sha256 = "2af190b300cbb0b35e248ccf5f4a06b6072030aeb3da7a98ec73abe5b4cb371f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcprov-jdk18on/1.86/bcprov-jdk18on-1.86.jar",
+    name = "org_bouncycastle-bcprov-jdk18on-1_87_http",
+    downloaded_file_path = "bcprov-jdk18on-1.87.jar",
+    sha256 = "12d2d3dd82a9ec15e92ec7c7943ee64f6097c6dc12c07e984f1693b77565b9aa",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcprov-jdk18on/1.87/bcprov-jdk18on-1.87.jar",
 )
 
 http_file(
-    name = "org_bouncycastle-bcpkix-jdk18on-1_86-sources_http",
-    downloaded_file_path = "bcpkix-jdk18on-1.86-sources.jar",
-    sha256 = "0bb00b50a80404e40c6465cb8012d3835d2a9100d94d16eaa9efed4587d7e34d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcpkix-jdk18on/1.86/bcpkix-jdk18on-1.86-sources.jar",
+    name = "org_bouncycastle-bcpkix-jdk18on-1_87-sources_http",
+    downloaded_file_path = "bcpkix-jdk18on-1.87-sources.jar",
+    sha256 = "7fc110673a24b6b43565d723bc42f5b03a31049555493158e8a308b632a69477",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcpkix-jdk18on/1.87/bcpkix-jdk18on-1.87-sources.jar",
 )
 
 http_file(
-    name = "org_bouncycastle-bcutil-jdk18on-1_86-sources_http",
-    downloaded_file_path = "bcutil-jdk18on-1.86-sources.jar",
-    sha256 = "a79e8cdbc04a24aecf64503eda9a4aa61019132484c64f7ce32a68ac30ef6df7",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcutil-jdk18on/1.86/bcutil-jdk18on-1.86-sources.jar",
+    name = "org_bouncycastle-bcutil-jdk18on-1_87-sources_http",
+    downloaded_file_path = "bcutil-jdk18on-1.87-sources.jar",
+    sha256 = "764043f9d808b5504abef712b252cd0edb27439a84a1372ffbca5cea6adfb563",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcutil-jdk18on/1.87/bcutil-jdk18on-1.87-sources.jar",
 )
 
 http_file(
-    name = "org_bouncycastle-bcprov-jdk18on-1_86-sources_http",
-    downloaded_file_path = "bcprov-jdk18on-1.86-sources.jar",
-    sha256 = "34a8b7dcb030a08ddd5356d3d5be962f9299ca5275e1460273186f8fdbe44c34",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcprov-jdk18on/1.86/bcprov-jdk18on-1.86-sources.jar",
+    name = "org_bouncycastle-bcprov-jdk18on-1_87-sources_http",
+    downloaded_file_path = "bcprov-jdk18on-1.87-sources.jar",
+    sha256 = "80f01e81d834fef90f50d1c63d5f5cb9b0fc9d5a71b6e8b105e47c88349a15db",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/bouncycastle/bcprov-jdk18on/1.87/bcprov-jdk18on-1.87-sources.jar",
 )
 
 http_file(
-    name = "net_bytebuddy-byte-buddy-agent-1_18_14_http",
-    downloaded_file_path = "byte-buddy-agent-1.18.14.jar",
-    sha256 = "6f9159206c4c7950c7ce571b534dcc6457cc27b960146724fbe70c552dd55b97",
-    url = "https://cache-redirector.jetbrains.com/maven-central/net/bytebuddy/byte-buddy-agent/1.18.14/byte-buddy-agent-1.18.14.jar",
+    name = "net_bytebuddy-byte-buddy-agent-1_18_17_http",
+    downloaded_file_path = "byte-buddy-agent-1.18.17.jar",
+    sha256 = "4d72f491b272f461d9476018aada019fa366ddb07a6feece9340bb5b5ab64bdd",
+    url = "https://cache-redirector.jetbrains.com/maven-central/net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17.jar",
 )
 
 http_file(
-    name = "net_bytebuddy-byte-buddy-agent-1_18_14-sources_http",
-    downloaded_file_path = "byte-buddy-agent-1.18.14-sources.jar",
-    sha256 = "9f52d0860ad2a867af1183f9fc7a4bd41a84a1a8f4b7e69fd4f09aa61968fe95",
-    url = "https://cache-redirector.jetbrains.com/maven-central/net/bytebuddy/byte-buddy-agent/1.18.14/byte-buddy-agent-1.18.14-sources.jar",
+    name = "net_bytebuddy-byte-buddy-agent-1_18_17-sources_http",
+    downloaded_file_path = "byte-buddy-agent-1.18.17-sources.jar",
+    sha256 = "475e638da086365e9bfc0c2a29e1d6346f360b132df391651afd2708900dec13",
+    url = "https://cache-redirector.jetbrains.com/maven-central/net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17-sources.jar",
 )
 
 http_file(
-    name = "net_bytebuddy-byte-buddy-1_18_14_http",
-    downloaded_file_path = "byte-buddy-1.18.14.jar",
-    sha256 = "b7f2b2f111c6ddc09d3d9718ca5895dde16217bb4e5f2d2a6eb571f274909a82",
-    url = "https://cache-redirector.jetbrains.com/maven-central/net/bytebuddy/byte-buddy/1.18.14/byte-buddy-1.18.14.jar",
+    name = "net_bytebuddy-byte-buddy-1_18_17_http",
+    downloaded_file_path = "byte-buddy-1.18.17.jar",
+    sha256 = "bb78cc9d290d13e27e86fe89fb171521516a33c9822a528c0f151bece5790276",
+    url = "https://cache-redirector.jetbrains.com/maven-central/net/bytebuddy/byte-buddy/1.18.17/byte-buddy-1.18.17.jar",
 )
 
 http_file(
-    name = "net_bytebuddy-byte-buddy-1_18_14-sources_http",
-    downloaded_file_path = "byte-buddy-1.18.14-sources.jar",
-    sha256 = "00560ac03d67ad6278741a87fc9046c39972daea9ab5ff3378e1b6df3fce7d40",
-    url = "https://cache-redirector.jetbrains.com/maven-central/net/bytebuddy/byte-buddy/1.18.14/byte-buddy-1.18.14-sources.jar",
+    name = "net_bytebuddy-byte-buddy-1_18_17-sources_http",
+    downloaded_file_path = "byte-buddy-1.18.17-sources.jar",
+    sha256 = "cd96515eb629f57b665a4df3783bbd4bab992b6ef67bf89a9fa63ea28000d8a8",
+    url = "https://cache-redirector.jetbrains.com/maven-central/net/bytebuddy/byte-buddy/1.18.17/byte-buddy-1.18.17-sources.jar",
 )
 
 http_file(
-    name = "com_github_ben-manes_caffeine-caffeine-3_3_0_http",
-    downloaded_file_path = "caffeine-3.3.0.jar",
-    sha256 = "5d015adc655191c8f9a152c4cc871170a04d28040ed281d0e74ade87d6ae8aff",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/ben-manes/caffeine/caffeine/3.3.0/caffeine-3.3.0.jar",
+    name = "com_github_ben-manes_caffeine-caffeine-3_3_1_http",
+    downloaded_file_path = "caffeine-3.3.1.jar",
+    sha256 = "1f916d052a3f8c0c10951f343f043f176ff2d3c2f9e380e15f0be673c5e67c48",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/ben-manes/caffeine/caffeine/3.3.1/caffeine-3.3.1.jar",
 )
 
 http_file(
@@ -5111,10 +5139,10 @@ http_file(
 )
 
 http_file(
-    name = "com_github_ben-manes_caffeine-caffeine-3_3_0-sources_http",
-    downloaded_file_path = "caffeine-3.3.0-sources.jar",
-    sha256 = "b3d73b6460ac46bbeda72372579356d2f47d6bda3d6fb94239fc1e24a1e07879",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/ben-manes/caffeine/caffeine/3.3.0/caffeine-3.3.0-sources.jar",
+    name = "com_github_ben-manes_caffeine-caffeine-3_3_1-sources_http",
+    downloaded_file_path = "caffeine-3.3.1-sources.jar",
+    sha256 = "b1c9e864d31e0faf8fdc9a7b846a4c931969fd7dec64d141286e5ee84ff514b1",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/ben-manes/caffeine/caffeine/3.3.1/caffeine-3.3.1-sources.jar",
 )
 
 http_file(
@@ -5363,17 +5391,17 @@ http_file(
 )
 
 http_file(
-    name = "commons-codec-commons-codec-1_22_1_http",
-    downloaded_file_path = "commons-codec-1.22.1.jar",
-    sha256 = "78a5d732fbd715e2d10bd7150d2f8030bae57267f8aacc5c88f642cb6c2e5d3f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/commons-codec/commons-codec/1.22.1/commons-codec-1.22.1.jar",
+    name = "commons-codec-commons-codec-1_23_0_http",
+    downloaded_file_path = "commons-codec-1.23.0.jar",
+    sha256 = "47504a3ce71d73a1b0af07675546b8d8c5af87f82ef12b6381f9eb3c17dd5a5b",
+    url = "https://cache-redirector.jetbrains.com/maven-central/commons-codec/commons-codec/1.23.0/commons-codec-1.23.0.jar",
 )
 
 http_file(
-    name = "commons-codec-commons-codec-1_22_1-sources_http",
-    downloaded_file_path = "commons-codec-1.22.1-sources.jar",
-    sha256 = "96444ee2fa5a41dc4d3b7b95f46b67495795d458e2050fc08bb88ab7f87ac021",
-    url = "https://cache-redirector.jetbrains.com/maven-central/commons-codec/commons-codec/1.22.1/commons-codec-1.22.1-sources.jar",
+    name = "commons-codec-commons-codec-1_23_0-sources_http",
+    downloaded_file_path = "commons-codec-1.23.0-sources.jar",
+    sha256 = "7d54a06a0b7b24cf5e91eff068f0b5fd16fcbdeee1e8db49475468d842a54704",
+    url = "https://cache-redirector.jetbrains.com/maven-central/commons-codec/commons-codec/1.23.0/commons-codec-1.23.0-sources.jar",
 )
 
 http_file(
@@ -5419,17 +5447,17 @@ http_file(
 )
 
 http_file(
-    name = "org_apache_commons-commons-lang3-3_20_0_http",
-    downloaded_file_path = "commons-lang3-3.20.0.jar",
-    sha256 = "69e5c9fa35da7a51a5fd2099dfe56a2d8d32cf233e2f6d770e796146440263f4",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/commons/commons-lang3/3.20.0/commons-lang3-3.20.0.jar",
+    name = "org_apache_commons-commons-lang3-3_22_0_http",
+    downloaded_file_path = "commons-lang3-3.22.0.jar",
+    sha256 = "2ea88052c8662bf51874f4159467ba24b040b22dfd54d2596e11936896c76192",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0.jar",
 )
 
 http_file(
-    name = "org_apache_commons-commons-lang3-3_20_0-sources_http",
-    downloaded_file_path = "commons-lang3-3.20.0-sources.jar",
-    sha256 = "eec245e820ec2800a1780cf756aefb427c1c6170e06902e67ac15b6910ce6335",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/commons/commons-lang3/3.20.0/commons-lang3-3.20.0-sources.jar",
+    name = "org_apache_commons-commons-lang3-3_22_0-sources_http",
+    downloaded_file_path = "commons-lang3-3.22.0-sources.jar",
+    sha256 = "29c4bf0ff125a0d02364527a7f8580137d582fa2e0751395c08e193822057dc6",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0-sources.jar",
 )
 
 http_file(
@@ -7589,24 +7617,24 @@ http_file(
 )
 
 http_file(
-    name = "com_google_code_gson-gson-2_14_0_http",
-    downloaded_file_path = "gson-2.14.0.jar",
-    sha256 = "2cbd119bf1961c28788310963dc80ba65f58cdeec1dd139c8bdb1240faa2c36f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/code/gson/gson/2.14.0/gson-2.14.0.jar",
+    name = "com_google_code_gson-gson-2_15_0_http",
+    downloaded_file_path = "gson-2.15.0.jar",
+    sha256 = "96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/code/gson/gson/2.15.0/gson-2.15.0.jar",
 )
 
 http_file(
-    name = "com_google_code_gson-gson-2_14_0-sources_http",
-    downloaded_file_path = "gson-2.14.0-sources.jar",
-    sha256 = "a4873f0ef88981cab520c3d7449cd89a68e605f15e9fe46e1aa2c77d5f87eb6f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/code/gson/gson/2.14.0/gson-2.14.0-sources.jar",
+    name = "com_google_code_gson-gson-2_15_0-sources_http",
+    downloaded_file_path = "gson-2.15.0-sources.jar",
+    sha256 = "e689856e33f12904741d481825ee582fa160f751c741836601bc16666dbc7249",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/code/gson/gson/2.15.0/gson-2.15.0-sources.jar",
 )
 
 http_file(
-    name = "com_google_guava-guava-33_7_1-jre_http",
-    downloaded_file_path = "guava-33.7.1-jre.jar",
-    sha256 = "796d8e28ac64e83a47c4c5935a8fecc4682650a04bbdead738ef0f5a3a0e6c46",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/guava/guava/33.7.1-jre/guava-33.7.1-jre.jar",
+    name = "com_google_guava-guava-33_8_0-jre_http",
+    downloaded_file_path = "guava-33.8.0-jre.jar",
+    sha256 = "97b79ec3f2c0a6313a0c2df51ce1abdf8907e6531803467b81efcaaf99b35161",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/guava/guava/33.8.0-jre/guava-33.8.0-jre.jar",
 )
 
 http_file(
@@ -7617,10 +7645,10 @@ http_file(
 )
 
 http_file(
-    name = "com_google_guava-guava-33_7_1-jre-sources_http",
-    downloaded_file_path = "guava-33.7.1-jre-sources.jar",
-    sha256 = "9d60f1613f9252d1f1bc89847466915cfe711af33b0847b885c9184a8602d166",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/guava/guava/33.7.1-jre/guava-33.7.1-jre-sources.jar",
+    name = "com_google_guava-guava-33_8_0-jre-sources_http",
+    downloaded_file_path = "guava-33.8.0-jre-sources.jar",
+    sha256 = "4f183ff540044f5ce4f9c1084888510632dfac2953ced0da45760bc74d99f4ca",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/guava/guava/33.8.0-jre/guava-33.8.0-jre-sources.jar",
 )
 
 http_file(
@@ -7757,17 +7785,17 @@ http_file(
 )
 
 http_file(
-    name = "com_amazon_ion-ion-java-1_12_1_http",
-    downloaded_file_path = "ion-java-1.12.1.jar",
-    sha256 = "47f5d5b90690eb6fbff2b5946c1e20e22ba02b0dd9444a7e08de46f19c5b000e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/amazon/ion/ion-java/1.12.1/ion-java-1.12.1.jar",
+    name = "com_amazon_ion-ion-java-1_12_3_http",
+    downloaded_file_path = "ion-java-1.12.3.jar",
+    sha256 = "38bab4cf48db4f676d1ffe586f587e83e098c389ac6dc2bb6ba276f4b72b9285",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/amazon/ion/ion-java/1.12.3/ion-java-1.12.3.jar",
 )
 
 http_file(
-    name = "com_amazon_ion-ion-java-1_12_1-sources_http",
-    downloaded_file_path = "ion-java-1.12.1-sources.jar",
-    sha256 = "43edc0d80c27c980229524aa33f26a42e3026a847b9b650b89bd5e2b046658b0",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/amazon/ion/ion-java/1.12.1/ion-java-1.12.1-sources.jar",
+    name = "com_amazon_ion-ion-java-1_12_3-sources_http",
+    downloaded_file_path = "ion-java-1.12.3-sources.jar",
+    sha256 = "9b167275db597dbc07eb3c6f49524ea8e273b345c44c04187dee0d77af641a5b",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/amazon/ion/ion-java/1.12.3/ion-java-1.12.3-sources.jar",
 )
 
 http_file(
@@ -8142,17 +8170,17 @@ http_file(
 )
 
 http_file(
-    name = "io_github_java-diff-utils-java-diff-utils-4_17_http",
-    downloaded_file_path = "java-diff-utils-4.17.jar",
-    sha256 = "3e3b6e149bf5d091422689ad6fcc22baad503a52b1139a9baf250fb6de633024",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/java-diff-utils/java-diff-utils/4.17/java-diff-utils-4.17.jar",
+    name = "io_github_java-diff-utils-java-diff-utils-4_18_http",
+    downloaded_file_path = "java-diff-utils-4.18.jar",
+    sha256 = "a20d8f538a1254dde49370cc06466aff7df7e8cbc75d1077e14f5c951d2f8bfa",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/java-diff-utils/java-diff-utils/4.18/java-diff-utils-4.18.jar",
 )
 
 http_file(
-    name = "io_github_java-diff-utils-java-diff-utils-4_17-sources_http",
-    downloaded_file_path = "java-diff-utils-4.17-sources.jar",
-    sha256 = "a510439dd5d4795e80eb671107a270c0f2c8e1b0741a7bc88c6decf0c3ab3bdf",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/java-diff-utils/java-diff-utils/4.17/java-diff-utils-4.17-sources.jar",
+    name = "io_github_java-diff-utils-java-diff-utils-4_18-sources_http",
+    downloaded_file_path = "java-diff-utils-4.18-sources.jar",
+    sha256 = "38ed1be24a8a90a5543bf645faa7358527b675e796f29ac487ea740719d470e6",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/java-diff-utils/java-diff-utils/4.18/java-diff-utils-4.18-sources.jar",
 )
 
 http_file(
@@ -8380,17 +8408,17 @@ http_file(
 )
 
 http_file(
-    name = "org_codehaus_jettison-jettison-1_5_7_http",
-    downloaded_file_path = "jettison-1.5.7.jar",
-    sha256 = "0fa0f1144fe37925e3568f8f5413ba5c0a551a243c47ec2d1885505e76a7b186",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/codehaus/jettison/jettison/1.5.7/jettison-1.5.7.jar",
+    name = "org_codehaus_jettison-jettison-1_5_8_http",
+    downloaded_file_path = "jettison-1.5.8.jar",
+    sha256 = "f1696fa38301d02c0f18d8e4de4fc9f429167d436dec3d6e2b378560541a2e24",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/codehaus/jettison/jettison/1.5.8/jettison-1.5.8.jar",
 )
 
 http_file(
-    name = "org_codehaus_jettison-jettison-1_5_7-sources_http",
-    downloaded_file_path = "jettison-1.5.7-sources.jar",
-    sha256 = "ecfce2b3915faf1d3e95c12a25227c47db623328452772de824db24dd66b2e18",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/codehaus/jettison/jettison/1.5.7/jettison-1.5.7-sources.jar",
+    name = "org_codehaus_jettison-jettison-1_5_8-sources_http",
+    downloaded_file_path = "jettison-1.5.8-sources.jar",
+    sha256 = "13d7f30fe71f375b5063698715dec11ce7c19d67d64585dfe5b41a351207ba43",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/codehaus/jettison/jettison/1.5.8/jettison-1.5.8-sources.jar",
 )
 
 http_file(
@@ -8527,31 +8555,31 @@ http_file(
 )
 
 http_file(
-    name = "org_jruby_joni-joni-2_2_7_http",
-    downloaded_file_path = "joni-2.2.7.jar",
-    sha256 = "6054ab5bbf2dcc633fe62a359f1b39518e591fa76c90f9d50c7abb987d1f6774",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jruby/joni/joni/2.2.7/joni-2.2.7.jar",
+    name = "org_jruby_joni-joni-2_2_12_http",
+    downloaded_file_path = "joni-2.2.12.jar",
+    sha256 = "dcda4a2851799b1bd9dd87b3dc6479679f8671c9be6a471a644edd8773409e4b",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jruby/joni/joni/2.2.12/joni-2.2.12.jar",
 )
 
 http_file(
-    name = "org_jruby_jcodings-jcodings-1_0_64_http",
-    downloaded_file_path = "jcodings-1.0.64.jar",
-    sha256 = "0b4d0b0c1e2f1bdf17f4c30ecf5261bf62763af6f18b0fd1e743226c994ccf96",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jruby/jcodings/jcodings/1.0.64/jcodings-1.0.64.jar",
+    name = "org_jruby_jcodings-jcodings-1_0_67_http",
+    downloaded_file_path = "jcodings-1.0.67.jar",
+    sha256 = "8b6d782acab076e3d0b35b2ad7d68d3cc10e879f0e64f1148c084ecceb258db2",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jruby/jcodings/jcodings/1.0.67/jcodings-1.0.67.jar",
 )
 
 http_file(
-    name = "org_jruby_joni-joni-2_2_7-sources_http",
-    downloaded_file_path = "joni-2.2.7-sources.jar",
-    sha256 = "b6e681a3ba0a71f5484f1a20e9acb08a32510ac3b12f851a30cb2be4d235269f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jruby/joni/joni/2.2.7/joni-2.2.7-sources.jar",
+    name = "org_jruby_joni-joni-2_2_12-sources_http",
+    downloaded_file_path = "joni-2.2.12-sources.jar",
+    sha256 = "3ff56e6142be5625cbed6c9fc78272f7184f8987a3f54e31cbf82b1507e14ec6",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jruby/joni/joni/2.2.12/joni-2.2.12-sources.jar",
 )
 
 http_file(
-    name = "org_jruby_jcodings-jcodings-1_0_64-sources_http",
-    downloaded_file_path = "jcodings-1.0.64-sources.jar",
-    sha256 = "67aeddc35800a1ae92f1d9bc3300af0ab7daa8c52bd2302d5d673836a0edafaf",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jruby/jcodings/jcodings/1.0.64/jcodings-1.0.64-sources.jar",
+    name = "org_jruby_jcodings-jcodings-1_0_67-sources_http",
+    downloaded_file_path = "jcodings-1.0.67-sources.jar",
+    sha256 = "6398f931ff4a0ca884d10a475babdd1b6948d9a2095d3709b949adf559769637",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jruby/jcodings/jcodings/1.0.67/jcodings-1.0.67-sources.jar",
 )
 
 http_file(
@@ -8646,17 +8674,17 @@ http_file(
 )
 
 http_file(
-    name = "org_jsoup-jsoup-1_23_2_http",
-    downloaded_file_path = "jsoup-1.23.2.jar",
-    sha256 = "e9d8c856856680427f096d156f02a414289985c930998fcb519ce5be39b42003",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jsoup/jsoup/1.23.2/jsoup-1.23.2.jar",
+    name = "org_jsoup-jsoup-1_24_1_http",
+    downloaded_file_path = "jsoup-1.24.1.jar",
+    sha256 = "fabbb4aaf7fb5340aed0613826ecd110427999d765d8e0367cedde2950d7097c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jsoup/jsoup/1.24.1/jsoup-1.24.1.jar",
 )
 
 http_file(
-    name = "org_jsoup-jsoup-1_23_2-sources_http",
-    downloaded_file_path = "jsoup-1.23.2-sources.jar",
-    sha256 = "f0ed21735857df93c3e461d1aecf89d28c3eda552f2e043d68959d341376aa17",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jsoup/jsoup/1.23.2/jsoup-1.23.2-sources.jar",
+    name = "org_jsoup-jsoup-1_24_1-sources_http",
+    downloaded_file_path = "jsoup-1.24.1-sources.jar",
+    sha256 = "c3fb396a945371e62dd3749e18e8cf235532353d5c98ff67681914a36a61e92e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jsoup/jsoup/1.24.1/jsoup-1.24.1-sources.jar",
 )
 
 http_file(
@@ -9080,17 +9108,17 @@ http_file(
 )
 
 http_file(
-    name = "io_github_oshai-kotlin-logging-jvm-8_0_4_http",
-    downloaded_file_path = "kotlin-logging-jvm-8.0.4.jar",
-    sha256 = "0bbac3f9dac5067b40d02fe461a053782bc8d3ef5162a923581b369adef7e02d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/oshai/kotlin-logging-jvm/8.0.4/kotlin-logging-jvm-8.0.4.jar",
+    name = "io_github_oshai-kotlin-logging-jvm-8_0_7_http",
+    downloaded_file_path = "kotlin-logging-jvm-8.0.7.jar",
+    sha256 = "12e83ea244c8a6974f045e0591abf37ce30c735d0f9919f1d24045eedcf8fef4",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/oshai/kotlin-logging-jvm/8.0.7/kotlin-logging-jvm-8.0.7.jar",
 )
 
 http_file(
-    name = "io_github_oshai-kotlin-logging-jvm-8_0_4-sources_http",
-    downloaded_file_path = "kotlin-logging-jvm-8.0.4-sources.jar",
-    sha256 = "25c844cc9d1d8133c28c81669f98944a58b9040530deb114f31a3cd3c3937396",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/oshai/kotlin-logging-jvm/8.0.4/kotlin-logging-jvm-8.0.4-sources.jar",
+    name = "io_github_oshai-kotlin-logging-jvm-8_0_7-sources_http",
+    downloaded_file_path = "kotlin-logging-jvm-8.0.7-sources.jar",
+    sha256 = "30fcdb937b9dfbf5e6862b94ebd7fa1ca67b1d8cdded7633de46a63c855c0f58",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/oshai/kotlin-logging-jvm/8.0.7/kotlin-logging-jvm-8.0.7-sources.jar",
 )
 
 http_file(
@@ -10235,17 +10263,17 @@ http_file(
 )
 
 http_file(
-    name = "at_yawk_lz4-lz4-java-1_11_3_http",
-    downloaded_file_path = "lz4-java-1.11.3.jar",
-    sha256 = "ffdfceacabf20fef15547ab2113374cb2c2b42634f5ac14be72c296a77fd49f8",
-    url = "https://cache-redirector.jetbrains.com/maven-central/at/yawk/lz4/lz4-java/1.11.3/lz4-java-1.11.3.jar",
+    name = "at_yawk_lz4-lz4-java-1_16_0_http",
+    downloaded_file_path = "lz4-java-1.16.0.jar",
+    sha256 = "512cb85a9a0bc75c3b59ae469dd31506505924b48531a0ed3e1ba271cb2aee1e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/at/yawk/lz4/lz4-java/1.16.0/lz4-java-1.16.0.jar",
 )
 
 http_file(
-    name = "at_yawk_lz4-lz4-java-1_11_3-sources_http",
-    downloaded_file_path = "lz4-java-1.11.3-sources.jar",
-    sha256 = "3f4134f6d4cccf1c801faa58a18f28488a34fcc754dba7b0d79848464b88ed61",
-    url = "https://cache-redirector.jetbrains.com/maven-central/at/yawk/lz4/lz4-java/1.11.3/lz4-java-1.11.3-sources.jar",
+    name = "at_yawk_lz4-lz4-java-1_16_0-sources_http",
+    downloaded_file_path = "lz4-java-1.16.0-sources.jar",
+    sha256 = "400be8245a5fb033ed912ee1451873956c016efa56758cf2d9f43a31e929cb09",
+    url = "https://cache-redirector.jetbrains.com/maven-central/at/yawk/lz4/lz4-java/1.16.0/lz4-java-1.16.0-sources.jar",
 )
 
 http_file(
@@ -10543,45 +10571,45 @@ http_file(
 )
 
 http_file(
-    name = "com_github_marschall-memoryfilesystem-2_8_2_http",
-    downloaded_file_path = "memoryfilesystem-2.8.2.jar",
-    sha256 = "8b94840d71ad0caa36b3309425b2d23084bc8788ce84d71f2d805b0fc84d1f5a",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/marschall/memoryfilesystem/2.8.2/memoryfilesystem-2.8.2.jar",
+    name = "com_github_marschall-memoryfilesystem-2_8_5_http",
+    downloaded_file_path = "memoryfilesystem-2.8.5.jar",
+    sha256 = "6f9ebfa4b059922ed58e9468c90a9b80ffd0510796989320b6e8ac5a2f926462",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/marschall/memoryfilesystem/2.8.5/memoryfilesystem-2.8.5.jar",
 )
 
 http_file(
-    name = "com_github_marschall-memoryfilesystem-2_8_2-sources_http",
-    downloaded_file_path = "memoryfilesystem-2.8.2-sources.jar",
-    sha256 = "112a99bacb1f3740515dadc9d52a4cdcf260c100e3cc915644183900b2f4a7e5",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/marschall/memoryfilesystem/2.8.2/memoryfilesystem-2.8.2-sources.jar",
+    name = "com_github_marschall-memoryfilesystem-2_8_5-sources_http",
+    downloaded_file_path = "memoryfilesystem-2.8.5-sources.jar",
+    sha256 = "345a37dfc17e326fd30df8ce26c8dd457673e1dfaa0a259b10c8ad4e5d87d2b7",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/marschall/memoryfilesystem/2.8.5/memoryfilesystem-2.8.5-sources.jar",
 )
 
 http_file(
-    name = "com_miglayout-miglayout-swing-11_4_3_http",
-    downloaded_file_path = "miglayout-swing-11.4.3.jar",
-    sha256 = "7ccbda5d8475995f7e9c403e2b7339e912d70e118d164cd15926d0530c069125",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-swing/11.4.3/miglayout-swing-11.4.3.jar",
+    name = "com_miglayout-miglayout-swing-11_5_2_http",
+    downloaded_file_path = "miglayout-swing-11.5.2.jar",
+    sha256 = "f7e1f78da60b5a2abc4f7d00cdb5eaaa7a7425cf46a4c5d6ad7922d298f626db",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-swing/11.5.2/miglayout-swing-11.5.2.jar",
 )
 
 http_file(
-    name = "com_miglayout-miglayout-core-11_4_3_http",
-    downloaded_file_path = "miglayout-core-11.4.3.jar",
-    sha256 = "760bc0ca994603ea436b24612977d367b837374676779dc8e6ec441d38727936",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-core/11.4.3/miglayout-core-11.4.3.jar",
+    name = "com_miglayout-miglayout-core-11_5_2_http",
+    downloaded_file_path = "miglayout-core-11.5.2.jar",
+    sha256 = "c2cfbbd26d08de283183af4ebfbb1e629c284e72e8cd577014672ab8e6e43756",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-core/11.5.2/miglayout-core-11.5.2.jar",
 )
 
 http_file(
-    name = "com_miglayout-miglayout-swing-11_4_3-sources_http",
-    downloaded_file_path = "miglayout-swing-11.4.3-sources.jar",
-    sha256 = "100960cf806523a9904ddcad3b6da8d0cb5ad85aec2d721c69b61d3dc948404f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-swing/11.4.3/miglayout-swing-11.4.3-sources.jar",
+    name = "com_miglayout-miglayout-swing-11_5_2-sources_http",
+    downloaded_file_path = "miglayout-swing-11.5.2-sources.jar",
+    sha256 = "27e16ecc2697da44e5cfa230db5392c62f00f603db332c369c78a982848286ab",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-swing/11.5.2/miglayout-swing-11.5.2-sources.jar",
 )
 
 http_file(
-    name = "com_miglayout-miglayout-core-11_4_3-sources_http",
-    downloaded_file_path = "miglayout-core-11.4.3-sources.jar",
-    sha256 = "b60e6e8005ca3639636f9f181a663c335f725aea52c1347b740d708b4838472a",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-core/11.4.3/miglayout-core-11.4.3-sources.jar",
+    name = "com_miglayout-miglayout-core-11_5_2-sources_http",
+    downloaded_file_path = "miglayout-core-11.5.2-sources.jar",
+    sha256 = "f2283ff2b0ce55bb10eacd85aa8077cd648a2ef45368e753ca9dbe80e07f0dee",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-core/11.5.2/miglayout-core-11.5.2-sources.jar",
 )
 
 http_file(
@@ -10620,24 +10648,24 @@ http_file(
 )
 
 http_file(
-    name = "org_mockito_kotlin-mockito-kotlin-6_3_0_http",
-    downloaded_file_path = "mockito-kotlin-6.3.0.jar",
-    sha256 = "eb5784442906440151a2c675eb1bf0869047282bbe1c16580193e8a62baaf08e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/mockito/kotlin/mockito-kotlin/6.3.0/mockito-kotlin-6.3.0.jar",
+    name = "org_mockito_kotlin-mockito-kotlin-6_4_0_http",
+    downloaded_file_path = "mockito-kotlin-6.4.0.jar",
+    sha256 = "909e020d62f3c034f6f77055df7efa0d52ed1f6108ba8f57d92532d5cc312c28",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/mockito/kotlin/mockito-kotlin/6.4.0/mockito-kotlin-6.4.0.jar",
 )
 
 http_file(
-    name = "org_mockito_kotlin-mockito-kotlin-6_3_0-sources_http",
-    downloaded_file_path = "mockito-kotlin-6.3.0-sources.jar",
-    sha256 = "95104112b5c69f544a39ba87da896933c6c7396a9ae5b7878b90bbda7327855b",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/mockito/kotlin/mockito-kotlin/6.3.0/mockito-kotlin-6.3.0-sources.jar",
+    name = "org_mockito_kotlin-mockito-kotlin-6_4_0-sources_http",
+    downloaded_file_path = "mockito-kotlin-6.4.0-sources.jar",
+    sha256 = "5ab229d7aee1eb3fe4f367a28a96e7a176563f15310c261504a733fd8ad69cb8",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/mockito/kotlin/mockito-kotlin/6.4.0/mockito-kotlin-6.4.0-sources.jar",
 )
 
 http_file(
-    name = "org_mockito-mockito-core-5_23_0_http",
-    downloaded_file_path = "mockito-core-5.23.0.jar",
-    sha256 = "ae295bebd5d11fab97ab297815dc7617188b86003cbce3dfd5c0d5c3a6cc4a0c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/mockito/mockito-core/5.23.0/mockito-core-5.23.0.jar",
+    name = "org_mockito-mockito-core-5_25_0_http",
+    downloaded_file_path = "mockito-core-5.25.0.jar",
+    sha256 = "46a226f2a021720a8fef4cf72e2a2b4029303f6306797443b1c028951305514c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/mockito/mockito-core/5.25.0/mockito-core-5.25.0.jar",
 )
 
 http_file(
@@ -10648,10 +10676,10 @@ http_file(
 )
 
 http_file(
-    name = "org_mockito-mockito-core-5_23_0-sources_http",
-    downloaded_file_path = "mockito-core-5.23.0-sources.jar",
-    sha256 = "38f869a12a1168ca8dc2a4acd090d8129a7f81afc8f1fc61582701894755fefd",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/mockito/mockito-core/5.23.0/mockito-core-5.23.0-sources.jar",
+    name = "org_mockito-mockito-core-5_25_0-sources_http",
+    downloaded_file_path = "mockito-core-5.25.0-sources.jar",
+    sha256 = "497f53b2a28e45c10f5e415850e7ab4ed876e5074162e0433b68fb5315359338",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/mockito/mockito-core/5.25.0/mockito-core-5.25.0-sources.jar",
 )
 
 http_file(
@@ -10662,143 +10690,143 @@ http_file(
 )
 
 http_file(
-    name = "io_mockk-mockk-1_14_11_http",
-    downloaded_file_path = "mockk-1.14.11.jar",
+    name = "io_mockk-mockk-1_14_13_http",
+    downloaded_file_path = "mockk-1.14.13.jar",
     sha256 = "089e24417bf9f6c34eec5720eebb2cbcc82ea2855ecef90133eb17e1079d5868",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk/1.14.11/mockk-1.14.11.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk/1.14.13/mockk-1.14.13.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-dsl-1_14_11_http",
-    downloaded_file_path = "mockk-dsl-1.14.11.jar",
+    name = "io_mockk-mockk-dsl-1_14_13_http",
+    downloaded_file_path = "mockk-dsl-1.14.13.jar",
     sha256 = "089e24417bf9f6c34eec5720eebb2cbcc82ea2855ecef90133eb17e1079d5868",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-dsl/1.14.11/mockk-dsl-1.14.11.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-dsl/1.14.13/mockk-dsl-1.14.13.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-agent-1_14_11_http",
-    downloaded_file_path = "mockk-agent-1.14.11.jar",
+    name = "io_mockk-mockk-agent-1_14_13_http",
+    downloaded_file_path = "mockk-agent-1.14.13.jar",
     sha256 = "089e24417bf9f6c34eec5720eebb2cbcc82ea2855ecef90133eb17e1079d5868",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent/1.14.11/mockk-agent-1.14.11.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent/1.14.13/mockk-agent-1.14.13.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-agent-api-1_14_11_http",
-    downloaded_file_path = "mockk-agent-api-1.14.11.jar",
+    name = "io_mockk-mockk-agent-api-1_14_13_http",
+    downloaded_file_path = "mockk-agent-api-1.14.13.jar",
     sha256 = "089e24417bf9f6c34eec5720eebb2cbcc82ea2855ecef90133eb17e1079d5868",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent-api/1.14.11/mockk-agent-api-1.14.11.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent-api/1.14.13/mockk-agent-api-1.14.13.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-core-1_14_11_http",
-    downloaded_file_path = "mockk-core-1.14.11.jar",
+    name = "io_mockk-mockk-core-1_14_13_http",
+    downloaded_file_path = "mockk-core-1.14.13.jar",
     sha256 = "089e24417bf9f6c34eec5720eebb2cbcc82ea2855ecef90133eb17e1079d5868",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-core/1.14.11/mockk-core-1.14.11.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-core/1.14.13/mockk-core-1.14.13.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-1_14_11-sources_http",
-    downloaded_file_path = "mockk-1.14.11-sources.jar",
+    name = "io_mockk-mockk-1_14_13-sources_http",
+    downloaded_file_path = "mockk-1.14.13-sources.jar",
     sha256 = "c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk/1.14.11/mockk-1.14.11-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk/1.14.13/mockk-1.14.13-sources.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-dsl-1_14_11-sources_http",
-    downloaded_file_path = "mockk-dsl-1.14.11-sources.jar",
+    name = "io_mockk-mockk-dsl-1_14_13-sources_http",
+    downloaded_file_path = "mockk-dsl-1.14.13-sources.jar",
     sha256 = "c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-dsl/1.14.11/mockk-dsl-1.14.11-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-dsl/1.14.13/mockk-dsl-1.14.13-sources.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-agent-1_14_11-sources_http",
-    downloaded_file_path = "mockk-agent-1.14.11-sources.jar",
+    name = "io_mockk-mockk-agent-1_14_13-sources_http",
+    downloaded_file_path = "mockk-agent-1.14.13-sources.jar",
     sha256 = "c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent/1.14.11/mockk-agent-1.14.11-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent/1.14.13/mockk-agent-1.14.13-sources.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-agent-api-1_14_11-sources_http",
-    downloaded_file_path = "mockk-agent-api-1.14.11-sources.jar",
+    name = "io_mockk-mockk-agent-api-1_14_13-sources_http",
+    downloaded_file_path = "mockk-agent-api-1.14.13-sources.jar",
     sha256 = "c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent-api/1.14.11/mockk-agent-api-1.14.11-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent-api/1.14.13/mockk-agent-api-1.14.13-sources.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-core-1_14_11-sources_http",
-    downloaded_file_path = "mockk-core-1.14.11-sources.jar",
+    name = "io_mockk-mockk-core-1_14_13-sources_http",
+    downloaded_file_path = "mockk-core-1.14.13-sources.jar",
     sha256 = "c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-core/1.14.11/mockk-core-1.14.11-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-core/1.14.13/mockk-core-1.14.13-sources.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-jvm-1_14_11_http",
-    downloaded_file_path = "mockk-jvm-1.14.11.jar",
-    sha256 = "f16462fbfe0596d84af976c0d401e3ed252336c75e14b971ba8b08af2aa172a9",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-jvm/1.14.11/mockk-jvm-1.14.11.jar",
+    name = "io_mockk-mockk-jvm-1_14_13_http",
+    downloaded_file_path = "mockk-jvm-1.14.13.jar",
+    sha256 = "4941162e4e0e1d83953e30adcc5d29062a518099d10feec19dd365b7796da08c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-jvm/1.14.13/mockk-jvm-1.14.13.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-dsl-jvm-1_14_11_http",
-    downloaded_file_path = "mockk-dsl-jvm-1.14.11.jar",
-    sha256 = "486179b645632a041edc1ecd1913983cefbfce58e7eec3f43c5c62c7aa80c77c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-dsl-jvm/1.14.11/mockk-dsl-jvm-1.14.11.jar",
+    name = "io_mockk-mockk-dsl-jvm-1_14_13_http",
+    downloaded_file_path = "mockk-dsl-jvm-1.14.13.jar",
+    sha256 = "554064ca48634b7b8642ebfb7bdd7af5cd2c2e9c2e6f577cfe654506d9b86ea1",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-dsl-jvm/1.14.13/mockk-dsl-jvm-1.14.13.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-agent-jvm-1_14_11_http",
-    downloaded_file_path = "mockk-agent-jvm-1.14.11.jar",
-    sha256 = "bb3af4f281c8d5d50141cad9d1a1f8dde9d2bd695b68054777830957708ea0b4",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent-jvm/1.14.11/mockk-agent-jvm-1.14.11.jar",
+    name = "io_mockk-mockk-agent-jvm-1_14_13_http",
+    downloaded_file_path = "mockk-agent-jvm-1.14.13.jar",
+    sha256 = "781b8579efd1443aa37ca15176cd2532786e6905bcb5f3f8ab874f2bef010b90",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent-jvm/1.14.13/mockk-agent-jvm-1.14.13.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-agent-api-jvm-1_14_11_http",
-    downloaded_file_path = "mockk-agent-api-jvm-1.14.11.jar",
-    sha256 = "9459d7eb7694b6e0039e19f7d1a89dfc7ae1fa782ff8d38f2952bda1ffa39242",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent-api-jvm/1.14.11/mockk-agent-api-jvm-1.14.11.jar",
+    name = "io_mockk-mockk-agent-api-jvm-1_14_13_http",
+    downloaded_file_path = "mockk-agent-api-jvm-1.14.13.jar",
+    sha256 = "1439dbd577ece0081123536bbf807ef79fb78f168c50bac0c8823da299a5111f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent-api-jvm/1.14.13/mockk-agent-api-jvm-1.14.13.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-core-jvm-1_14_11_http",
-    downloaded_file_path = "mockk-core-jvm-1.14.11.jar",
-    sha256 = "53a0ab8742aac4d1a6538cc77c6067de7e1a9c1a35358a873faa9c5ed2d58e51",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-core-jvm/1.14.11/mockk-core-jvm-1.14.11.jar",
+    name = "io_mockk-mockk-core-jvm-1_14_13_http",
+    downloaded_file_path = "mockk-core-jvm-1.14.13.jar",
+    sha256 = "0f137834907720efc2f07392c2e520263603f8a5b7e4e5f525138b864c22b08e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-core-jvm/1.14.13/mockk-core-jvm-1.14.13.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-jvm-1_14_11-sources_http",
-    downloaded_file_path = "mockk-jvm-1.14.11-sources.jar",
-    sha256 = "07c080cc6ad0d7464e90dd7c2317cf497e6e95491e2288e70bab1e8d21de973a",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-jvm/1.14.11/mockk-jvm-1.14.11-sources.jar",
+    name = "io_mockk-mockk-jvm-1_14_13-sources_http",
+    downloaded_file_path = "mockk-jvm-1.14.13-sources.jar",
+    sha256 = "5981af18874b9dcd50cf53da9c3fac23fc40f3f18b5f791c39299e9f8dbc7f70",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-jvm/1.14.13/mockk-jvm-1.14.13-sources.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-dsl-jvm-1_14_11-sources_http",
-    downloaded_file_path = "mockk-dsl-jvm-1.14.11-sources.jar",
-    sha256 = "401e8c51c052ff548f4adaf4e2614664b574b2d3377c2a6016e313f8865fc8c8",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-dsl-jvm/1.14.11/mockk-dsl-jvm-1.14.11-sources.jar",
+    name = "io_mockk-mockk-dsl-jvm-1_14_13-sources_http",
+    downloaded_file_path = "mockk-dsl-jvm-1.14.13-sources.jar",
+    sha256 = "3d86ab04206d4b821a4f9e49663b543c43aee5e4bd7051d9c12e5c4cc3590e24",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-dsl-jvm/1.14.13/mockk-dsl-jvm-1.14.13-sources.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-agent-jvm-1_14_11-sources_http",
-    downloaded_file_path = "mockk-agent-jvm-1.14.11-sources.jar",
-    sha256 = "e7a024bcda2979f27d3d99b5b4de3463b340ff4f2517a91a470a8ea0ee3ef3e7",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent-jvm/1.14.11/mockk-agent-jvm-1.14.11-sources.jar",
+    name = "io_mockk-mockk-agent-jvm-1_14_13-sources_http",
+    downloaded_file_path = "mockk-agent-jvm-1.14.13-sources.jar",
+    sha256 = "668b36d9f1fd55fd244880afc4b1a01ef4726e58ab74b260d2c615f4a2bb3013",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent-jvm/1.14.13/mockk-agent-jvm-1.14.13-sources.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-agent-api-jvm-1_14_11-sources_http",
-    downloaded_file_path = "mockk-agent-api-jvm-1.14.11-sources.jar",
-    sha256 = "f4c6d8fe6b9da1051acfb2a0e5d4c06865c40fad3eaa535ca80b7d929d3800b4",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent-api-jvm/1.14.11/mockk-agent-api-jvm-1.14.11-sources.jar",
+    name = "io_mockk-mockk-agent-api-jvm-1_14_13-sources_http",
+    downloaded_file_path = "mockk-agent-api-jvm-1.14.13-sources.jar",
+    sha256 = "f995647b9f3edbf2bdbf8b570800dac652f5b6a15249d5537b5655a582772b2a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-agent-api-jvm/1.14.13/mockk-agent-api-jvm-1.14.13-sources.jar",
 )
 
 http_file(
-    name = "io_mockk-mockk-core-jvm-1_14_11-sources_http",
-    downloaded_file_path = "mockk-core-jvm-1.14.11-sources.jar",
-    sha256 = "ff00b38cd497ddb066de2c37695594d254301bdf4dd757e79e3a0c12efa1329d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-core-jvm/1.14.11/mockk-core-jvm-1.14.11-sources.jar",
+    name = "io_mockk-mockk-core-jvm-1_14_13-sources_http",
+    downloaded_file_path = "mockk-core-jvm-1.14.13-sources.jar",
+    sha256 = "a69c71d93d27a54e5591be99df4bac3fd1cc6746fd607aadfb54715e87b35818",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/mockk/mockk-core-jvm/1.14.13/mockk-core-jvm-1.14.13-sources.jar",
 )
 
 http_file(
@@ -12076,17 +12104,17 @@ http_file(
 )
 
 http_file(
-    name = "org_xerial_snappy-snappy-java-1_1_10_8_http",
-    downloaded_file_path = "snappy-java-1.1.10.8.jar",
-    sha256 = "50485d06037fea3d6e40c968386feeca6338cc9872e25549593ff3eb352cefcc",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/xerial/snappy/snappy-java/1.1.10.8/snappy-java-1.1.10.8.jar",
+    name = "org_xerial_snappy-snappy-java-1_1_10_12_http",
+    downloaded_file_path = "snappy-java-1.1.10.12.jar",
+    sha256 = "1c03ce77b3f2e926c25a952612e372404d80bc88c6c8052bede964804fabd732",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/xerial/snappy/snappy-java/1.1.10.12/snappy-java-1.1.10.12.jar",
 )
 
 http_file(
-    name = "org_xerial_snappy-snappy-java-1_1_10_8-sources_http",
-    downloaded_file_path = "snappy-java-1.1.10.8-sources.jar",
-    sha256 = "18aa92797ea1adce7d9ec2e9e8b91d09a670a5ed600775455435b848f27c80f2",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/xerial/snappy/snappy-java/1.1.10.8/snappy-java-1.1.10.8-sources.jar",
+    name = "org_xerial_snappy-snappy-java-1_1_10_12-sources_http",
+    downloaded_file_path = "snappy-java-1.1.10.12-sources.jar",
+    sha256 = "e1824abac0dd76c849b8b67291d6e465cd02306a211d562a34e73c83cc0b5ef2",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/xerial/snappy/snappy-java/1.1.10.12/snappy-java-1.1.10.12-sources.jar",
 )
 
 http_file(
@@ -12118,31 +12146,31 @@ http_file(
 )
 
 http_file(
-    name = "org_apache_xmlbeans-xmlbeans-5_4_0_http",
-    downloaded_file_path = "xmlbeans-5.4.0.jar",
-    sha256 = "2ba04bb62d81719ac980b6062d211e9c45b9cab109418cfb6bb90e9f3fc4fa03",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/xmlbeans/xmlbeans/5.4.0/xmlbeans-5.4.0.jar",
+    name = "org_apache_xmlbeans-xmlbeans-5_4_1_http",
+    downloaded_file_path = "xmlbeans-5.4.1.jar",
+    sha256 = "b8fe946b41983e86496a7a68508af82a41daafd0e2a2cc8c9302c53fcbd9802c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/xmlbeans/xmlbeans/5.4.1/xmlbeans-5.4.1.jar",
 )
 
 http_file(
-    name = "org_apache_xmlbeans-xmlbeans-5_4_0-sources_http",
-    downloaded_file_path = "xmlbeans-5.4.0-sources.jar",
-    sha256 = "cc00835f21bcfa5282658689711f55c333b91050b72c8efb792a007b427d50f6",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/xmlbeans/xmlbeans/5.4.0/xmlbeans-5.4.0-sources.jar",
+    name = "org_apache_xmlbeans-xmlbeans-5_4_1-sources_http",
+    downloaded_file_path = "xmlbeans-5.4.1-sources.jar",
+    sha256 = "d50cbd466adec89811bc5797325e09279e3894387db59434dd99322ff774ee70",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/xmlbeans/xmlbeans/5.4.1/xmlbeans-5.4.1-sources.jar",
 )
 
 http_file(
-    name = "org_xmlunit-xmlunit-core-2_14_0_http",
-    downloaded_file_path = "xmlunit-core-2.14.0.jar",
-    sha256 = "93f975e2bb1e35db5a88c687e7899fd850e7c6d883a2afa011adcd7a671eb724",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/xmlunit/xmlunit-core/2.14.0/xmlunit-core-2.14.0.jar",
+    name = "org_xmlunit-xmlunit-core-2_14_1_http",
+    downloaded_file_path = "xmlunit-core-2.14.1.jar",
+    sha256 = "e3721d2524602fdb6e8a95f9dceaf058ddf0e3a672036f47e194bfa8cd7ba26a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/xmlunit/xmlunit-core/2.14.1/xmlunit-core-2.14.1.jar",
 )
 
 http_file(
-    name = "org_xmlunit-xmlunit-core-2_14_0-sources_http",
-    downloaded_file_path = "xmlunit-core-2.14.0-sources.jar",
-    sha256 = "14d8ea0e88b0c872c0978bd50b744b8beb832ceb09b27ae10bdb8f79f3a3be2d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/xmlunit/xmlunit-core/2.14.0/xmlunit-core-2.14.0-sources.jar",
+    name = "org_xmlunit-xmlunit-core-2_14_1-sources_http",
+    downloaded_file_path = "xmlunit-core-2.14.1-sources.jar",
+    sha256 = "f84f816b1913e7a334d5e28fdfd29806052f77d26673e957a0a2cb1d2cc227fe",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/xmlunit/xmlunit-core/2.14.1/xmlunit-core-2.14.1-sources.jar",
 )
 
 http_file(
@@ -12237,17 +12265,17 @@ http_file(
 )
 
 http_file(
-    name = "com_google_zxing-core-3_5_4_http",
-    downloaded_file_path = "core-3.5.4.jar",
-    sha256 = "71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/zxing/core/3.5.4/core-3.5.4.jar",
+    name = "com_google_zxing-core-3_6_0_http",
+    downloaded_file_path = "core-3.6.0.jar",
+    sha256 = "79f35eddfe9d72b3a0c84324a712d6fd4c14263e34cff15cb2ab1f3fad6e5392",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/zxing/core/3.6.0/core-3.6.0.jar",
 )
 
 http_file(
-    name = "com_google_zxing-core-3_5_4-sources_http",
-    downloaded_file_path = "core-3.5.4-sources.jar",
-    sha256 = "a611e3b63b661aeb2a81b8b4f4bde2daace1e2976adbb37917a674a0019c8fac",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/zxing/core/3.5.4/core-3.5.4-sources.jar",
+    name = "com_google_zxing-core-3_6_0-sources_http",
+    downloaded_file_path = "core-3.6.0-sources.jar",
+    sha256 = "13ecdbc27cd2477f3f9d6eb99b9342c20b8fd4cc2a33be39af64b2004814b178",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/zxing/core/3.6.0/core-3.6.0-sources.jar",
 )
 
 http_file(
@@ -14169,6 +14197,13 @@ http_file(
 )
 
 http_file(
+    name = "commons-codec-commons-codec-1_22_1_http",
+    downloaded_file_path = "commons-codec-1.22.1.jar",
+    sha256 = "78a5d732fbd715e2d10bd7150d2f8030bae57267f8aacc5c88f642cb6c2e5d3f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/commons-codec/commons-codec/1.22.1/commons-codec-1.22.1.jar",
+)
+
+http_file(
     name = "org_slf4j-jcl-over-slf4j-2_0_19_http",
     downloaded_file_path = "jcl-over-slf4j-2.0.19.jar",
     sha256 = "efc3848f79638d9fa74ccbae3fd18c8735dcc0127b393ae53dce638827f8a2f3",
@@ -14393,6 +14428,13 @@ http_file(
 )
 
 http_file(
+    name = "com_google_code_gson-gson-2_14_0_http",
+    downloaded_file_path = "gson-2.14.0.jar",
+    sha256 = "2cbd119bf1961c28788310963dc80ba65f58cdeec1dd139c8bdb1240faa2c36f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/code/gson/gson/2.14.0/gson-2.14.0.jar",
+)
+
+http_file(
     name = "org_apache_maven_resolver-maven-resolver-util-2_0_23_http",
     downloaded_file_path = "maven-resolver-util-2.0.23.jar",
     sha256 = "636215370348fc6f895d33ac7f1b40f68385f9262a5bba46019ff9545c161642",
@@ -14586,6 +14628,13 @@ http_file(
     downloaded_file_path = "maven-resolver-transport-apache-2.0.23-sources.jar",
     sha256 = "e2a63eaa7ec2d88ec94cd8490873d8d0e62053240bd3334375e4d3efe5583f0f",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/maven/resolver/maven-resolver-transport-apache/2.0.23/maven-resolver-transport-apache-2.0.23-sources.jar",
+)
+
+http_file(
+    name = "commons-codec-commons-codec-1_22_1-sources_http",
+    downloaded_file_path = "commons-codec-1.22.1-sources.jar",
+    sha256 = "96444ee2fa5a41dc4d3b7b95f46b67495795d458e2050fc08bb88ab7f87ac021",
+    url = "https://cache-redirector.jetbrains.com/maven-central/commons-codec/commons-codec/1.22.1/commons-codec-1.22.1-sources.jar",
 )
 
 http_file(
@@ -14813,6 +14862,13 @@ http_file(
 )
 
 http_file(
+    name = "com_google_code_gson-gson-2_14_0-sources_http",
+    downloaded_file_path = "gson-2.14.0-sources.jar",
+    sha256 = "a4873f0ef88981cab520c3d7449cd89a68e605f15e9fe46e1aa2c77d5f87eb6f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/code/gson/gson/2.14.0/gson-2.14.0-sources.jar",
+)
+
+http_file(
     name = "org_apache_maven_resolver-maven-resolver-util-2_0_23-sources_http",
     downloaded_file_path = "maven-resolver-util-2.0.23-sources.jar",
     sha256 = "8d2f26daf2938bfe07b0771eab276e21260fcbf5b42dba50b12b5d8a4fc7e8d6",
@@ -14890,17 +14946,17 @@ http_file(
 )
 
 http_file(
-    name = "org_mockito-mockito-junit-jupiter-5_23_0_http",
-    downloaded_file_path = "mockito-junit-jupiter-5.23.0.jar",
-    sha256 = "65938526fdc311bb3a1c0015eb1c8a0be81515aa998f22b9f4e92f1b668e4f63",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/mockito/mockito-junit-jupiter/5.23.0/mockito-junit-jupiter-5.23.0.jar",
+    name = "org_mockito-mockito-junit-jupiter-5_25_0_http",
+    downloaded_file_path = "mockito-junit-jupiter-5.25.0.jar",
+    sha256 = "982127a07ae942058e22c16e92e4f2476c42f5e1c88794b97d2de067238dae91",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/mockito/mockito-junit-jupiter/5.25.0/mockito-junit-jupiter-5.25.0.jar",
 )
 
 http_file(
-    name = "org_mockito-mockito-junit-jupiter-5_23_0-sources_http",
-    downloaded_file_path = "mockito-junit-jupiter-5.23.0-sources.jar",
-    sha256 = "0c9e34937d567e0b784b5a335150c59d31604cceedc10440dba001770c033ed1",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/mockito/mockito-junit-jupiter/5.23.0/mockito-junit-jupiter-5.23.0-sources.jar",
+    name = "org_mockito-mockito-junit-jupiter-5_25_0-sources_http",
+    downloaded_file_path = "mockito-junit-jupiter-5.25.0-sources.jar",
+    sha256 = "e049532ff96532f9e206864ac3e9ac054c0b135477882368bee8b0d960131ff1",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/mockito/mockito-junit-jupiter/5.25.0/mockito-junit-jupiter-5.25.0-sources.jar",
 )
 
 http_file(
@@ -15625,17 +15681,31 @@ http_file(
 )
 
 http_file(
-    name = "org_slf4j-slf4j-jdk14-2_0_19_http",
-    downloaded_file_path = "slf4j-jdk14-2.0.19.jar",
-    sha256 = "36bfc3585d19456821e27be56c98d376b355b9fc6e305eb7a105a9b389b8144d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/slf4j/slf4j-jdk14/2.0.19/slf4j-jdk14-2.0.19.jar",
+    name = "org_slf4j-slf4j-api-2_0_20_http",
+    downloaded_file_path = "slf4j-api-2.0.20.jar",
+    sha256 = "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar",
 )
 
 http_file(
-    name = "org_slf4j-slf4j-jdk14-2_0_19-sources_http",
-    downloaded_file_path = "slf4j-jdk14-2.0.19-sources.jar",
-    sha256 = "5604f342f4b45e137cb6ef5cecb01ad7792f5a968a029b8e116067f41df66cc6",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/slf4j/slf4j-jdk14/2.0.19/slf4j-jdk14-2.0.19-sources.jar",
+    name = "org_slf4j-slf4j-api-2_0_20-sources_http",
+    downloaded_file_path = "slf4j-api-2.0.20-sources.jar",
+    sha256 = "565e509928d095e20c5d93ca5e3a528e98fc7410c3ca4e84b05ccfadf21b40ba",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20-sources.jar",
+)
+
+http_file(
+    name = "org_slf4j-slf4j-jdk14-2_0_20_http",
+    downloaded_file_path = "slf4j-jdk14-2.0.20.jar",
+    sha256 = "f02f2e6015daea6bac93ab68dfa1af0c6601b33f5a2bd934275626c55a0332c7",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/slf4j/slf4j-jdk14/2.0.20/slf4j-jdk14-2.0.20.jar",
+)
+
+http_file(
+    name = "org_slf4j-slf4j-jdk14-2_0_20-sources_http",
+    downloaded_file_path = "slf4j-jdk14-2.0.20-sources.jar",
+    sha256 = "42012e594c9224cea93d91fa53dff43381ffb1cc256bf89e98f421f628590a3f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/slf4j/slf4j-jdk14/2.0.20/slf4j-jdk14-2.0.20-sources.jar",
 )
 
 http_file(

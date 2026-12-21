@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="bouncy-castle-pgp" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.bouncycastle:bcpg-jdk18on:1.86">
+        <properties include-transitive-deps="false" maven-id="org.bouncycastle:bcpg-jdk18on:1.87">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/bouncycastle/bcpg-jdk18on/1.86/bcpg-jdk18on-1.86.jar">
-              <sha256sum>8a52ea45b2063f6d41b8ca94409f255a1f4604922f7451c18a7cfd3a3c5b85ab</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/bouncycastle/bcpg-jdk18on/1.87/bcpg-jdk18on-1.87.jar">
+              <sha256sum>e947b0a18f4f5fc62c925b65f0eaf5987ed3605c6f8b42147d8ac72f11351234</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/bouncycastle/bcpg-jdk18on/1.86/bcpg-jdk18on-1.86.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/bouncycastle/bcpg-jdk18on/1.87/bcpg-jdk18on-1.87.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/bouncycastle/bcpg-jdk18on/1.86/bcpg-jdk18on-1.86-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/bouncycastle/bcpg-jdk18on/1.87/bcpg-jdk18on-1.87-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

@@ -9,24 +9,24 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="joni" type="repository">
-        <properties maven-id="org.jruby.joni:joni:2.2.7">
+        <properties maven-id="org.jruby.joni:joni:2.2.12">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jruby/joni/joni/2.2.7/joni-2.2.7.jar">
-              <sha256sum>6054ab5bbf2dcc633fe62a359f1b39518e591fa76c90f9d50c7abb987d1f6774</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jruby/joni/joni/2.2.12/joni-2.2.12.jar">
+              <sha256sum>dcda4a2851799b1bd9dd87b3dc6479679f8671c9be6a471a644edd8773409e4b</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jruby/jcodings/jcodings/1.0.64/jcodings-1.0.64.jar">
-              <sha256sum>0b4d0b0c1e2f1bdf17f4c30ecf5261bf62763af6f18b0fd1e743226c994ccf96</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jruby/jcodings/jcodings/1.0.67/jcodings-1.0.67.jar">
+              <sha256sum>8b6d782acab076e3d0b35b2ad7d68d3cc10e879f0e64f1148c084ecceb258db2</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jruby/joni/joni/2.2.7/joni-2.2.7.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jruby/jcodings/jcodings/1.0.64/jcodings-1.0.64.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jruby/joni/joni/2.2.12/joni-2.2.12.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jruby/jcodings/jcodings/1.0.67/jcodings-1.0.67.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jruby/joni/joni/2.2.7/joni-2.2.7-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jruby/jcodings/jcodings/1.0.64/jcodings-1.0.64-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jruby/joni/joni/2.2.12/joni-2.2.12-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jruby/jcodings/jcodings/1.0.67/jcodings-1.0.67-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

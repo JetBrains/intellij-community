@@ -9,10 +9,10 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="awaitility" type="repository">
-        <properties maven-id="org.awaitility:awaitility:4.3.0">
+        <properties maven-id="org.awaitility:awaitility:4.4.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/awaitility/awaitility/4.3.0/awaitility-4.3.0.jar">
-              <sha256sum>ee58568ea5945dcf988551501655183dc184e23e45a8e013fdfd9036194e6f7b</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/awaitility/awaitility/4.4.1/awaitility-4.4.1.jar">
+              <sha256sum>bc1ebbad1db7a15931c5db8a385de7a678f8a15273b39e3504f5449a1e915fcb</sha256sum>
             </artifact>
             <artifact url="file://$MAVEN_REPOSITORY$/org/hamcrest/hamcrest/2.1/hamcrest-2.1.jar">
               <sha256sum>ba93b2e3a562322ba432f0a1b53addcc55cb188253319a020ed77f824e692050</sha256sum>
@@ -20,12 +20,12 @@
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/awaitility/awaitility/4.3.0/awaitility-4.3.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/awaitility/awaitility/4.4.1/awaitility-4.4.1.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/org/hamcrest/hamcrest/2.1/hamcrest-2.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/awaitility/awaitility/4.3.0/awaitility-4.3.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/awaitility/awaitility/4.4.1/awaitility-4.4.1-sources.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/org/hamcrest/hamcrest/2.1/hamcrest-2.1-sources.jar!/" />
         </SOURCES>
       </library>

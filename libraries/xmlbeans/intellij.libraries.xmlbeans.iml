@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="XmlBeans" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.apache.xmlbeans:xmlbeans:5.4.0">
+        <properties include-transitive-deps="false" maven-id="org.apache.xmlbeans:xmlbeans:5.4.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/apache/xmlbeans/xmlbeans/5.4.0/xmlbeans-5.4.0.jar">
-              <sha256sum>2ba04bb62d81719ac980b6062d211e9c45b9cab109418cfb6bb90e9f3fc4fa03</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/apache/xmlbeans/xmlbeans/5.4.1/xmlbeans-5.4.1.jar">
+              <sha256sum>b8fe946b41983e86496a7a68508af82a41daafd0e2a2cc8c9302c53fcbd9802c</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/apache/xmlbeans/xmlbeans/5.4.0/xmlbeans-5.4.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/apache/xmlbeans/xmlbeans/5.4.1/xmlbeans-5.4.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/apache/xmlbeans/xmlbeans/5.4.0/xmlbeans-5.4.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/apache/xmlbeans/xmlbeans/5.4.1/xmlbeans-5.4.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

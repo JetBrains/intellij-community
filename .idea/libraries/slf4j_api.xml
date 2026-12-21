@@ -1,9 +1,9 @@
 <component name="libraryTable">
   <library name="slf4j-api" type="repository">
-    <properties include-transitive-deps="false" maven-id="org.slf4j:slf4j-api:2.0.19">
+    <properties include-transitive-deps="false" maven-id="org.slf4j:slf4j-api:2.0.20">
       <verification>
-        <artifact url="file://$MAVEN_REPOSITORY$/org/slf4j/slf4j-api/2.0.19/slf4j-api-2.0.19.jar">
-          <sha256sum>e91ff6d720609e7a194ffe758c3ed5c84e798617ae07b0a0f6a4fe229741b4bb</sha256sum>
+        <artifact url="file://$MAVEN_REPOSITORY$/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar">
+          <sha256sum>7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439</sha256sum>
         </artifact>
       </verification>
       <exclude>
@@ -11,11 +11,11 @@
       </exclude>
     </properties>
     <CLASSES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/slf4j/slf4j-api/2.0.19/slf4j-api-2.0.19.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/slf4j/slf4j-api/2.0.19/slf4j-api-2.0.19-sources.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20-sources.jar!/" />
     </SOURCES>
   </library>
 </component>

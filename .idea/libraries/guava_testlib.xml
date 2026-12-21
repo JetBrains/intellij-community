@@ -1,18 +1,18 @@
 <component name="libraryTable">
   <library name="guava-testlib" type="repository">
-    <properties include-transitive-deps="false" maven-id="com.google.guava:guava-testlib:33.7.1-jre">
+    <properties include-transitive-deps="false" maven-id="com.google.guava:guava-testlib:33.8.0-jre">
       <verification>
-        <artifact url="file://$MAVEN_REPOSITORY$/com/google/guava/guava-testlib/33.7.1-jre/guava-testlib-33.7.1-jre.jar">
-          <sha256sum>eaee6892e3ae43eced37ef4401fd8989dc4b0f0b47f21b01c0913159a787bb4e</sha256sum>
+        <artifact url="file://$MAVEN_REPOSITORY$/com/google/guava/guava-testlib/33.8.0-jre/guava-testlib-33.8.0-jre.jar">
+          <sha256sum>000e5ed77a98960f3a4d09d46ee81eae97a910f5d1ee581de7c75ac693c4f488</sha256sum>
         </artifact>
       </verification>
     </properties>
     <CLASSES>
-      <root url="jar://$MAVEN_REPOSITORY$/com/google/guava/guava-testlib/33.7.1-jre/guava-testlib-33.7.1-jre.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/com/google/guava/guava-testlib/33.8.0-jre/guava-testlib-33.8.0-jre.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
-      <root url="jar://$MAVEN_REPOSITORY$/com/google/guava/guava-testlib/33.7.1-jre/guava-testlib-33.7.1-jre-sources.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/com/google/guava/guava-testlib/33.8.0-jre/guava-testlib-33.8.0-jre-sources.jar!/" />
     </SOURCES>
   </library>
 </component>

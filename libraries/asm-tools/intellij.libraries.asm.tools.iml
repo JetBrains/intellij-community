@@ -9,29 +9,29 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="asm-tools" type="repository">
-        <properties maven-id="org.ow2.asm:asm-analysis:9.10.1">
+        <properties maven-id="org.ow2.asm:asm-analysis:9.11.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/ow2/asm/asm-analysis/9.10.1/asm-analysis-9.10.1.jar">
-              <sha256sum>dede75a21306b65974ecd8f87114ff6970f09fb794157a4ca09ab25c888c2bfc</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/ow2/asm/asm-analysis/9.11.1/asm-analysis-9.11.1.jar">
+              <sha256sum>3a91769287d0a186333d6e384e5d4eec37e4b8f705dcf920ff4aea4cc452fac2</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/ow2/asm/asm-tree/9.10.1/asm-tree-9.10.1.jar">
-              <sha256sum>3dfb0d5b6a106cd40b5b250e39935fbf2f927f4477546a5369a3ac609cf0506b</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/ow2/asm/asm-tree/9.11.1/asm-tree-9.11.1.jar">
+              <sha256sum>2b15c3c1b288a9fad3bb2cd6d988ba9521554914ed1f2a2029141fa3f483154a</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar">
-              <sha256sum>ed825d10ab1399c8c0cb669e688cf0c8c82629b4c8399b58352b68e92ca10fcb</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/ow2/asm/asm/9.11.1/asm-9.11.1.jar">
+              <sha256sum>ae4e6e10d59d0a1500317764b21881ad883f8550e33c66e6142f7032c6fb566c</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/ow2/asm/asm-analysis/9.10.1/asm-analysis-9.10.1.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/ow2/asm/asm-tree/9.10.1/asm-tree-9.10.1.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/ow2/asm/asm-analysis/9.11.1/asm-analysis-9.11.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/ow2/asm/asm-tree/9.11.1/asm-tree-9.11.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/ow2/asm/asm/9.11.1/asm-9.11.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/ow2/asm/asm-analysis/9.10.1/asm-analysis-9.10.1-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/ow2/asm/asm-tree/9.10.1/asm-tree-9.10.1-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/ow2/asm/asm/9.10.1/asm-9.10.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/ow2/asm/asm-analysis/9.11.1/asm-analysis-9.11.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/ow2/asm/asm-tree/9.11.1/asm-tree-9.11.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/ow2/asm/asm/9.11.1/asm-9.11.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

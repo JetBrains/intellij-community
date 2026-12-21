@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="byte-buddy-agent" type="repository">
-        <properties maven-id="net.bytebuddy:byte-buddy-agent:1.18.14">
+        <properties maven-id="net.bytebuddy:byte-buddy-agent:1.18.17">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/net/bytebuddy/byte-buddy-agent/1.18.14/byte-buddy-agent-1.18.14.jar">
-              <sha256sum>6f9159206c4c7950c7ce571b534dcc6457cc27b960146724fbe70c552dd55b97</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17.jar">
+              <sha256sum>4d72f491b272f461d9476018aada019fa366ddb07a6feece9340bb5b5ab64bdd</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/net/bytebuddy/byte-buddy-agent/1.18.14/byte-buddy-agent-1.18.14.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/net/bytebuddy/byte-buddy-agent/1.18.14/byte-buddy-agent-1.18.14-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
