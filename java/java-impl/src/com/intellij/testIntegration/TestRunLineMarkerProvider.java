@@ -19,7 +19,6 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiIdentifier;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.util.ClassUtil;
-import com.intellij.psi.util.PsiMethodUtil;
 import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -44,7 +43,7 @@ public class TestRunLineMarkerProvider extends RunLineMarkerContributor implemen
         if (!isTestClass(psiClass)) return null;
         String url = URL_SUITE_PREFIX + ClassUtil.getJVMClassName(psiClass);
         TestStateStorage.Record state = TestStateStorage.getInstance(e.getProject()).getState(url);
-        return getInfo(state, true, PsiMethodUtil.hasMainInClass(psiClass) ? 1 : 0);
+        return getInfo(state, true);
       }
       if (element instanceof PsiMethod psiMethod) {
         PsiClass containingClass = PsiTreeUtil.getParentOfType(psiMethod, PsiClass.class);
@@ -63,7 +62,7 @@ public class TestRunLineMarkerProvider extends RunLineMarkerContributor implemen
           state = TestStateStorage.getInstance(e.getProject()).getState(url);
           if (state != null) break;
         }
-        return getInfo(state, false, 0);
+        return getInfo(state, false);
       }
     }
     return null;
@@ -112,9 +111,15 @@ public class TestRunLineMarkerProvider extends RunLineMarkerContributor implemen
     return framework != null && framework.isTestMethod(method, false);
   }
 
-  private static @NotNull Info getInfo(TestStateStorage.Record state, boolean isClass, int order) {
-    AnAction[] actions = ExecutorAction.getActions(order);
-    return new Info(getTestStateIcon(state, isClass), actions, element -> ExecutionBundle.message("run.text"));
+  private static @NotNull Info getInfo(TestStateStorage.Record state, boolean isClass) {
+    AnAction[] actions = ExecutorAction.getActions();
+    return new Info(getTestStateIcon(state, isClass), actions, _ -> ExecutionBundle.message("run.text")) {
+      @Override
+      public boolean shouldReplace(@NotNull Info other) {
+        // Replace ApplicationRunLineMarkerProvider in a test class with a main method to avoid duplicated entries
+        return other.getActions().equals(getActions());
+      }
+    };
   }
 
   protected boolean isIdentifier(PsiElement e) {

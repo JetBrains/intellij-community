@@ -62,7 +62,7 @@ public class ApplicationRunLineMarkerProvider extends RunLineMarkerContributor {
       return null;
     }
 
-    AnAction[] actions = ExecutorAction.getActions(Integer.MAX_VALUE);
+    AnAction[] actions = ExecutorAction.getActions(0);
     return new Info(AllIcons.RunConfigurations.TestState.Run, actions);
   }
 

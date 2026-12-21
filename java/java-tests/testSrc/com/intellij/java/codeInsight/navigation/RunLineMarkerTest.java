@@ -7,9 +7,11 @@ import com.intellij.codeInsight.daemon.GutterMark;
 import com.intellij.codeInsight.daemon.LineMarkerInfo;
 import com.intellij.execution.ExecutionBundle;
 import com.intellij.execution.Location;
+import com.intellij.execution.PsiLocation;
 import com.intellij.execution.RunManager;
 import com.intellij.execution.actions.ConfigurationContext;
 import com.intellij.execution.actions.ConfigurationFromContext;
+import com.intellij.execution.actions.MultipleRunLocationsProvider;
 import com.intellij.execution.actions.RunConfigurationProducer;
 import com.intellij.execution.application.ApplicationConfiguration;
 import com.intellij.execution.application.ApplicationConfigurationProducer;
@@ -19,9 +21,12 @@ import com.intellij.execution.lineMarker.LineMarkerActionWrapper;
 import com.intellij.execution.lineMarker.RunLineMarkerProvider;
 import com.intellij.ide.DataManager;
 import com.intellij.openapi.actionSystem.ActionGroup;
+import com.intellij.openapi.actionSystem.ActionPlaces;
+import com.intellij.openapi.actionSystem.ActionUiKind;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DataContext;
+import com.intellij.openapi.actionSystem.impl.PresentationFactory;
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
 import com.intellij.openapi.actionSystem.impl.Utils;
 import com.intellij.openapi.application.ReadAction;
@@ -31,6 +36,7 @@ import com.intellij.openapi.util.Ref;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiMethod;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IdeaTestUtil;
@@ -42,7 +48,9 @@ import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.ThreeState;
 import com.intellij.util.containers.ContainerUtil;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -424,6 +432,48 @@ public class RunLineMarkerTest {
     List<GutterMark> marks = myFixture.findGuttersAtCaret();
     assertEquals(1, marks.size());
     checkMark(marks.get(0), "A1");
+    });
+  }
+
+  @Test
+  public void testAllowsAlternativeLocations() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    PsiFile file = myFixture.configureByText("Main.java", """
+      public class Main1 {
+          public static void ma<caret>in(String[] args) {}
+      }
+      
+      public class Main2 {
+          public static void main(String[] args) {}
+      }
+      """);
+    int offset = myFixture.getDocument(file).getText().lastIndexOf("main");
+    PsiElement secondMain = file.findElementAt(offset);
+
+    MultipleRunLocationsProvider.EP_NAME.getPoint().registerExtension(new MultipleRunLocationsProvider() {
+      @Override
+      public @NotNull List<@NotNull Location<?>> getAlternativeLocations(@NotNull Location<?> originalLocation) {
+        return List.of(originalLocation, new PsiLocation<>(secondMain));
+      }
+
+      @Override
+      public @Nls @Nullable String getLocationDisplayName(@NotNull Location<?> locationCreatedFrom,
+                                                          @NotNull Location<?> originalLocation) {
+        return null;
+      }
+    }, myFixture.getTestRootDisposable());
+    List<GutterMark> marks = myFixture.findGuttersAtCaret();
+    assertEquals(1, marks.size());
+    EdtTestUtil.runInEdtAndWait(() -> {
+      GutterIconRenderer mark = (GutterIconRenderer)marks.get(0);
+      ActionGroup group = mark.getPopupMenuActions();
+      assertNotNull(group);
+      AnActionEvent event = TestActionEvent.createTestEvent();
+      PresentationFactory factory = new PresentationFactory();
+      List<AnAction> children = Utils.expandActionGroup(group, factory, DataContext.EMPTY_CONTEXT, ActionPlaces.UNKNOWN, ActionUiKind.NONE);
+      AnAction[] runAction = ((LineMarkerActionWrapper)children.getFirst()).getChildren(event);
+      List<String> runActionNames = ContainerUtil.map(runAction, action -> factory.getPresentation(action).getText());
+      assertEquals(List.of("Main1.main()", "Main2.main()", "Run All"), runActionNames);
     });
   }
 }

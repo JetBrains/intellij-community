@@ -20,7 +20,6 @@ import com.intellij.openapi.actionSystem.ActionGroup;
 import com.intellij.openapi.actionSystem.ActionPlaces;
 import com.intellij.openapi.actionSystem.ActionUiKind;
 import com.intellij.openapi.actionSystem.AnAction;
-import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.impl.PresentationFactory;
 import com.intellij.openapi.actionSystem.impl.Utils;
@@ -33,7 +32,6 @@ import com.intellij.psi.PsiJavaFile;
 import com.intellij.testFramework.DumbModeTestUtils;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.LightProjectDescriptor;
-import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -129,7 +127,7 @@ public class JUnitTestRunLineMarkerTest {
 
   @Test
   public void testTestClassWithMain() {
-    doTestClassWithMain(null);
+    doTestClassWithMain(null, List.of("MainTest.main()", "MainTest"));
   }
 
   @Test
@@ -142,7 +140,7 @@ public class JUnitTestRunLineMarkerTest {
       RunnerAndConfigurationSettingsImpl settings = new RunnerAndConfigurationSettingsImpl((RunManagerImpl)manager, test);
       manager.addConfiguration(settings);
       runConfigurations.get().getTempSettings().add(settings);
-    });
+    }, List.of("Run 'MainTest'"));
   }
 
   @Test
@@ -155,7 +153,7 @@ public class JUnitTestRunLineMarkerTest {
       RunnerAndConfigurationSettingsImpl settings = new RunnerAndConfigurationSettingsImpl((RunManagerImpl)manager, test);
       manager.addConfiguration(settings);
       runConfigurations.get().getTempSettings().add(settings);
-    });
+    }, List.of("MainTest.main()", "MainTest"));
   }
 
   @Test
@@ -337,7 +335,7 @@ public class JUnitTestRunLineMarkerTest {
                 AllIcons.RunConfigurations.TestState.Green2);
   }
 
-  private void doTestClassWithMain(Runnable setupExisting) {
+  private void doTestClassWithMain(Runnable setupExisting, List<String> expectedRunActions) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText("MainTest.java", """
       public class <caret>MainTest extends junit.framework.TestCase {
@@ -355,19 +353,14 @@ public class JUnitTestRunLineMarkerTest {
       GutterIconRenderer mark = (GutterIconRenderer)marks.get(0);
       ActionGroup group = mark.getPopupMenuActions();
       assertNotNull(group);
-      AnActionEvent event = TestActionEvent.createTestEvent();
       PresentationFactory factory = new PresentationFactory();
-      List<AnAction> list = ContainerUtil.findAll(Utils.expandActionGroup(
-        group, factory, DataContext.EMPTY_CONTEXT, ActionPlaces.UNKNOWN, ActionUiKind.NONE), action -> {
-        String text = factory.getPresentation(action).getText();
-        return text != null && text.startsWith("Run '") && text.endsWith("'");
-      });
-      assertEquals(2, list.size(), list.toString());
-      list.get(0).update(event);
-      assertEquals("Run 'MainTest.main()'", event.getPresentation().getText());
-      list.get(1).update(event);
-      assertEquals("Run 'MainTest'", event.getPresentation().getText());
-      myFixture.testAction(list.get(1));
+      List<AnAction> topLevel = Utils.expandActionGroup(group, factory, DataContext.EMPTY_CONTEXT, ActionPlaces.UNKNOWN, ActionUiKind.NONE);
+      assertEquals(3, topLevel.size());
+      ActionGroup runGroup = (ActionGroup)topLevel.getFirst();
+      List<AnAction> children = Utils.expandActionGroup(runGroup, factory, DataContext.EMPTY_CONTEXT, ActionPlaces.UNKNOWN, ActionUiKind.NONE);
+      List<AnAction> runActions = children.isEmpty() ? List.of(runGroup) : children;
+      assertEquals(expectedRunActions, ContainerUtil.map(runActions, action -> factory.getPresentation(action).getText()));
+      myFixture.testAction(runActions.getLast());
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
       RunnerAndConfigurationSettings selectedConfiguration = RunManager.getInstance(myFixture.getProject()).getSelectedConfiguration();
       runConfigurations.get().getTempSettings().add(selectedConfiguration);

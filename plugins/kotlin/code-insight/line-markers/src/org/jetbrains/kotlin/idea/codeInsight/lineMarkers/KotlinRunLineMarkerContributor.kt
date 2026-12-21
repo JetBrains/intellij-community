@@ -39,7 +39,7 @@ internal class KotlinRunLineMarkerContributor : RunLineMarkerContributor() {
 
 
         val icon = IconManager.getInstance().getPlatformIcon(PlatformIcons.TestStateRun)
-        return Info(icon, ExecutorAction.getActions(Int.MAX_VALUE), null)
+        return Info(icon, ExecutorAction.getActions(0), null)
     }
 
     private fun KotlinMainFunctionDetector.hasSingleMain(mainFunction: KtNamedFunction): Boolean {

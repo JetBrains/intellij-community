@@ -19,7 +19,7 @@ public final class JvmApplicationRunLineMarkerContributor extends JvmRunLineMark
   @Override
   protected @Nullable Info getInfo(@NotNull PsiElement psiElement, @NotNull JvmElement element) {
     if (!showMarker(element)) return null;
-    AnAction[] actions = ExecutorAction.getActions(Integer.MAX_VALUE);
+    AnAction[] actions = ExecutorAction.getActions(0);
     return new Info(AllIcons.RunConfigurations.TestState.Run, actions);
   }
 
