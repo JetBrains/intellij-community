@@ -229,6 +229,14 @@ public class InspectionProfileImpl extends NewInspectionProfile {
   }
 
   public void readExternal(@NotNull Element element) {
+    readExternal(element, null);
+  }
+
+  /**
+   * Reads the stored profile. A profile with no version names each tool by its display name, and {@code suppliedTools}
+   * gives the short names. The profile creates the tools itself when {@code suppliedTools} is null.
+   */
+  private void readExternal(@NotNull Element element, @Nullable List<InspectionToolWrapper<?, ?>> suppliedTools) {
     mySerializer.readExternal(this, element);
 
     Element highlightElement = element.getChild(USED_LEVELS);
@@ -239,7 +247,7 @@ public class InspectionProfileImpl extends NewInspectionProfile {
 
     String version = element.getAttributeValue(VERSION_TAG);
     if (!VALID_VERSION.equals(version)) {
-      List<InspectionToolWrapper<?, ?>> tools = getInspectionTools(null);
+      List<InspectionToolWrapper<?, ?>> tools = suppliedTools != null ? suppliedTools : getInspectionTools(null);
       for (Element toolElement : element.getChildren("inspection_tool")) {
         String toolClassName = toolElement.getAttributeValue(CLASS_TAG);
         String shortName = convertToShortName(toolClassName, tools);
@@ -589,26 +597,39 @@ public class InspectionProfileImpl extends NewInspectionProfile {
 
   private void initialize(@Nullable Project project) {
     SchemeDataHolder<? super InspectionProfileImpl> dataHolder = myDataHolder;
-    if (dataHolder != null) {
-      myDataHolder = null;
-      Element element = dataHolder.read();
-      if (element.getName().equals("component")) {
-        element = element.getChild("profile");
+    try {
+      doInitialize(project, dataHolder);
+    }
+    finally {
+      if (!myInitialized && dataHolder != null) {
+        // the next initialization reads the data again and updates the digest, for example after a cancellation
+        myDataHolder = dataHolder;
       }
-      assert element != null;
-      readExternal(element);
     }
+  }
 
-    if (myBaseProfile != null) {
-      myBaseProfile.initInspectionTools();
-    }
-
+  private void doInitialize(@Nullable Project project, @Nullable SchemeDataHolder<? super InspectionProfileImpl> dataHolder) {
     List<InspectionToolWrapper<?, ?>> tools;
     try {
       tools = createTools(project);
     }
     catch (ProcessCanceledException ignored) {
       return;
+    }
+
+    if (dataHolder != null) {
+      // the created tools give the names of an old profile, so the read starts no nested initialization
+      myDataHolder = null;
+      Element element = dataHolder.read();
+      if (element.getName().equals("component")) {
+        element = element.getChild("profile");
+      }
+      assert element != null;
+      readExternal(element, tools);
+    }
+
+    if (myBaseProfile != null) {
+      myBaseProfile.initInspectionTools();
     }
     // The inspections are application-level extensions, applicable to a project when the project has their techs enabled.
     // A profile of one project holds only the applicable tools. A shared profile holds every tool, see `getReadFilterProject`.
@@ -656,7 +677,7 @@ public class InspectionProfileImpl extends NewInspectionProfile {
 
     myInitialized = true;
     if (dataHolder != null) {
-      // should be only after set myInitialized
+      // the digest must cover what a save writes, so set myInitialized before the update
       dataHolder.updateDigest(this);
     }
   }
