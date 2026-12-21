@@ -20,6 +20,7 @@ flate2.workspace = true
 helpplugin.workspace = true
 jarpack.workspace = true
 javaglob.workspace = true
+nativeoverlay.workspace = true
 # The kind and the signature state of a native file in a jar.
 nativesig.workspace = true
 nativesign.workspace = true

@@ -15,6 +15,7 @@ appinfo.workspace = true
 distpath.workspace = true
 flate2.workspace = true
 jarpack.workspace = true
+nativeoverlay.workspace = true
 rayon.workspace = true
 serde.workspace = true
 serde_json.workspace = true

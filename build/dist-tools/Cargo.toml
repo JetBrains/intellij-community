@@ -161,6 +161,7 @@ helpplugin = { path = "crates/helpplugin" }
 homestage = { path = "crates/homestage" }
 jarpack = { path = "crates/jarpack" }
 javaglob = { path = "crates/javaglob" }
+nativeoverlay = { path = "crates/nativeoverlay" }
 nativesig = { path = "crates/nativesig" }
 nativesign = { path = "crates/nativesign" }
 nsis = { path = "crates/nsis" }

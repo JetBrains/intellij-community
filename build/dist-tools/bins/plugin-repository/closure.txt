@@ -25,6 +25,7 @@ itoa
 jarpack
 memchr
 memmap2
+nativeoverlay
 platform
 pluginrepo
 quick_xml

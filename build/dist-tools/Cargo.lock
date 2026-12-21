@@ -366,6 +366,7 @@ dependencies = [
  "helpplugin",
  "jarpack",
  "javaglob",
+ "nativeoverlay",
  "nativesig",
  "nativesign",
  "nsis",
@@ -851,6 +852,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "nativeoverlay"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "distpath",
+ "flate2",
+ "jarpack",
+ "testkit",
+ "zip",
+]
+
+[[package]]
 name = "nativesig"
 version = "0.1.0"
 dependencies = [
@@ -869,6 +882,7 @@ dependencies = [
  "flate2",
  "fscopy",
  "jarpack",
+ "nativeoverlay",
  "nativesig",
  "sha2",
  "tar",
@@ -1041,6 +1055,7 @@ dependencies = [
  "distpath",
  "flate2",
  "jarpack",
+ "nativeoverlay",
  "rayon",
  "serde",
  "serde_json",

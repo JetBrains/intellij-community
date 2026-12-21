@@ -2,9 +2,9 @@
 
 //! Self-contained distribution primitives exposed by the `dist-installer` facade.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::fs::{self, File};
-use std::io::{Read as _, Write as _};
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail, ensure};
@@ -20,8 +20,7 @@ use pluginrepo::plugin_repository::{self, PLUGINS_XML};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use tararchive::{DirectoryTarGz, write_directory_tar_gz};
-use zip::write::SimpleFileOptions;
-use zip::{ZipArchive, ZipWriter};
+use zip::ZipArchive;
 use ziparchive::{DirectoryZipOptions, SpecZipOptions, write_directory_zip, write_spec_zip};
 
 use crate::overlay_cache;
@@ -354,7 +353,10 @@ pub(crate) fn sign_native_jar(request: &SignNativeJarRequest) -> Result<SignNati
         }
         SignNativeJarTarget::SignedJar { library, out } => {
             let signed_map = overlay::sign_library_entries(library, &signing, policy, write_signed_files)?;
-            write_signed_jar(library, out, &signed_map)?;
+            let bytes = fs::read(library).with_context(|| format!("cannot read {}", library.display()))?;
+            let rewritten = nativeoverlay::rewrite_jar(&library.display().to_string(), bytes, &signed_map)
+                .with_context(|| format!("cannot write the signed entries into {}", library.display()))?;
+            write_atomic(out, &rewritten)?;
             Ok(SignNativeJarSummary {
                 output: out.display().to_string(),
                 signed_files: signed_map.into_keys().collect(),
@@ -385,54 +387,16 @@ pub(crate) fn sign_uninstaller(request: &SignUninstallerCommandRequest) -> Resul
     })
 }
 
-fn write_signed_jar(library: &Path, out: &Path, signed_map: &BTreeMap<String, Vec<u8>>) -> Result<()> {
+fn write_atomic(out: &Path, bytes: &[u8]) -> Result<()> {
     if let Some(parent) = out.parent()
         && !parent.as_os_str().is_empty()
     {
         fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
     }
     let temp = overlay::temp_sibling(out);
-    let write_result = (|| -> Result<()> {
-        {
-            let input = File::open(library).with_context(|| format!("cannot open {}", library.display()))?;
-            let mut archive = ZipArchive::new(input).with_context(|| format!("cannot read {}", library.display()))?;
-            let mut writer = ZipWriter::new(File::create(&temp).with_context(|| format!("cannot create {}", temp.display()))?);
-            for index in 0..archive.len() {
-                let file = archive
-                    .by_index(index)
-                    .with_context(|| format!("cannot read entry {index} of {}", library.display()))?;
-                let replacement = {
-                    let name = file
-                        .name()
-                        .with_context(|| format!("cannot read entry {index} name of {}", library.display()))?;
-                    signed_map.get(name.as_ref()).map(|signed_bytes| (name.into_owned(), signed_bytes))
-                };
-                if let Some((name, signed_bytes)) = replacement {
-                    let mut options = SimpleFileOptions::default().compression_method(file.compression());
-                    if let Some(modified) = file.last_modified() {
-                        options = options.last_modified_time(modified);
-                    }
-                    if let Some(mode) = file.unix_mode() {
-                        options = options.unix_permissions(mode);
-                    }
-                    drop(file);
-                    writer
-                        .start_file(name.as_str(), options)
-                        .with_context(|| format!("cannot write {name} to {}", temp.display()))?;
-                    writer
-                        .write_all(signed_bytes)
-                        .with_context(|| format!("cannot write {name} to {}", temp.display()))?;
-                } else {
-                    writer
-                        .raw_copy_file(file)
-                        .with_context(|| format!("cannot copy entry {index} to {}", temp.display()))?;
-                }
-            }
-            writer.finish().with_context(|| format!("cannot finish {}", temp.display()))?;
-        }
-        overlay::replace_file(&temp, out)?;
-        Ok(())
-    })();
+    let write_result = fs::write(&temp, bytes)
+        .with_context(|| format!("cannot write {}", temp.display()))
+        .and_then(|()| overlay::replace_file(&temp, out));
     if write_result.is_err() {
         let _ = fs::remove_file(&temp);
     }

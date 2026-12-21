@@ -4,14 +4,14 @@
 
 use std::fmt;
 use std::fs::{self, File};
-use std::io::{BufReader, Read as _};
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
+use nativeoverlay::{JAR_ENTRY_SEPARATOR, visit_jar_entries};
 use nativesig::State;
 use rayon::prelude::*;
 use walkdir::WalkDir;
-use zip::ZipArchive;
 
 use crate::resolved_layout::{self, ResolvedLayoutEntry};
 
@@ -146,41 +146,23 @@ fn unsigned_loose_file(relative: &str, file: &Path) -> Result<Option<String>> {
 
 /// The problem lines of the jar `jar`.
 fn unsigned_entries(relative: &str, jar: &Path) -> Result<Vec<String>> {
-    let file = File::open(jar).with_context(|| format!("cannot open {}", jar.display()))?;
-    let mut archive = ZipArchive::new(BufReader::new(file)).with_context(|| format!("cannot read {}", jar.display()))?;
     let mut problems = Vec::new();
-    for index in 0..archive.len() {
-        let mut entry = archive
-            .by_index(index)
-            .with_context(|| format!("cannot read the entry {index} of {}", jar.display()))?;
-        if entry.is_dir() {
-            continue;
+    visit_jar_entries(jar, nativesig::HEAD_LENGTH, |entry| {
+        let name = entry.file_name();
+        if !nativesig::may_have_kind(name, entry.head()) {
+            return Ok(());
         }
-        let path = entry
-            .name()
-            .with_context(|| format!("cannot read the entry {index} name of {}", jar.display()))?
-            .into_owned();
-        if path.ends_with(".class") {
-            continue;
-        }
-        let shown = format!("{relative}!/{path}");
-        let name = path.rsplit('/').next().unwrap_or(&path);
-        let mut data = Vec::new();
-        (&mut entry)
-            .take(nativesig::HEAD_LENGTH as u64)
-            .read_to_end(&mut data)
-            .with_context(|| format!("cannot read {shown}"))?;
-        if !nativesig::may_have_kind(name, &data) {
-            continue;
-        }
-        entry.read_to_end(&mut data).with_context(|| format!("cannot read {shown}"))?;
-        let state = nativesig::kind(name, &data).and_then(|kind| kind.map(|kind| nativesig::state(kind, &data)).transpose());
+        let shown = format!("{relative}{JAR_ENTRY_SEPARATOR}{}", entry.path());
+        let name = name.to_owned();
+        let data = entry.read_all().with_context(|| format!("cannot read {shown}"))?;
+        let state = nativesig::kind(&name, &data).and_then(|kind| kind.map(|kind| nativesig::state(kind, &data)).transpose());
         match state {
             Ok(Some(State::Unsigned)) => problems.push(shown),
             Ok(Some(State::Signed(_)) | None) => {}
             Err(error) => problems.push(format!("{shown}: {error:#}")),
         }
-    }
+        Ok(())
+    })?;
     Ok(problems)
 }
 

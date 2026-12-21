@@ -4,6 +4,7 @@ cfg_if
 cli
 codesign
 const_oid
+constant_time_eq
 cpufeatures
 crc32fast
 crypto_common
@@ -15,6 +16,7 @@ filetime
 flate2
 foldhash
 fscopy
+getrandom
 hashbrown
 hybrid_array
 indexmap
@@ -22,6 +24,7 @@ itoa
 jarpack
 memchr
 memmap2
+nativeoverlay
 nativesig
 nativesign
 platform
@@ -31,9 +34,12 @@ serde_core
 serde_json
 sha2
 tar
+typed_path
 typenum
 walkdir
 xxh3
 xxhash_rust
+zeroize
+zip
 zlib_rs
 zmij

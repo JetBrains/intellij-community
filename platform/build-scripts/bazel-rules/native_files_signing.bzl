@@ -17,9 +17,10 @@ A native entry that stays in a library jar gets the same signing through `librar
 library jar writes an overlay of the signed entries, and the packer writes the overlay entries in place of the jar
 entries. A published plugin pool also holds native files that no library target gives, such as the loose files of
 plugin assets and the jars of an unpacked archive. `sign_pool` signs them, and `dist plugin-repository` writes them in
-place of the pool files. Similarly, `sign_home` signs the loose native files of an installer home (split into `bin/` +
-`MacOS/` and stable plugin/runtime buckets so build-stamped launchers do not invalidate the cache of stable binaries)
-and materializes a replacement tree for `intellij_components_dist`.
+place of the pool files. Similarly, `sign_home` signs the native files of an installer home, both loose files and
+entries inside `.jar` files. It splits them into `bin/` + `MacOS/` and stable plugin/runtime buckets so build-stamped
+launchers do not invalidate the cache of stable binaries. Then it materializes a replacement tree for
+`intellij_components_dist`.
 
 The Bazel tool signs a file without a valid signature and keeps a file with a valid signature from any signer. The legacy
 build may replace third-party signatures with JetBrains signatures for pre-signed libraries and Windows plugin binaries.
@@ -385,19 +386,21 @@ def _runfile_path(ctx, file):
     return path[3:] if path.startswith("../") else ctx.workspace_name + "/" + path
 
 def sign_home(ctx, signing, home, home_path, prefix, runtime_files = None):
-    """Declares the signing of the loose native files of an installer home and materializes a replacement tree.
+    """Declares the signing of the native files of an installer home and materializes a replacement tree.
 
-    One local action selects the unsigned loose native files below `home_path` (Mach-O binaries, `.exe`, `.dll`, and
-    `bin/**/*.ps1`, without following links or opening jars) into two content-addressed candidate zips:
+    One local action selects the unsigned native files below `home_path`. It selects loose Mach-O binaries, `.exe`,
+    `.dll`, and `bin/**/*.ps1` files, and unsigned native entries inside `.jar` files, without following links or
+    opening nested jars. It writes two content-addressed candidate zips:
     - `bin` (`bin/` and `MacOS/`): holds launchers whose bytes change on each build number;
-    - `stable` (all other paths, such as `plugins/`, `lib/`, and `jbr/`): stable across build numbers so the remote
-      cache keeps its signed overlay.
+    - `stable` (all other paths, such as `plugins/`, `lib/`, and `jbr/`, including `.jar` entries): stays stable across
+      build numbers so the remote cache keeps its signed overlay.
 
-    When `runtime_files` is provided, `home` is a local launch metadata directory (`local-layout.json`) and candidates
-    are resolved directly from `runtime_files` without composing a full export.
+    When `runtime_files` is provided, `home` is a local launch metadata directory (`local-layout.json`). Both selection
+    and materialization resolve files directly from `runtime_files` without composing a full export.
 
-    Each bucket gets its own `SignNativeFiles` and `CheckNativeFilesSignatures` actions, and one local action
-    materializes both signed overlays into a replacement tree directory for `intellij_components_dist`.
+    Each bucket gets its own `SignNativeFiles` and `CheckNativeFilesSignatures` actions. One local action materializes
+    both signed overlays into a replacement tree directory for `intellij_components_dist`, rewriting each `.jar` that
+    received signed entries.
 
     Args:
         ctx: the context of a rule with `NATIVE_FILES_SIGNING_ATTRS` and the `_native_files` tool.
@@ -416,7 +419,10 @@ def sign_home(ctx, signing, home, home_path, prefix, runtime_files = None):
     stable_index = ctx.actions.declare_file(prefix + ".stable.candidates.tsv")
     bin_candidates = ctx.actions.declare_file(prefix + ".bin.candidates.zip")
     bin_index = ctx.actions.declare_file(prefix + ".bin.candidates.tsv")
+    tree = ctx.actions.declare_directory(prefix + ".overlay")
     select_args = ctx.actions.args()
+    materialize_args = ctx.actions.args()
+    materialize_args.add(tree.path, format = "--materialize-overlay=%s")
     if runtime_files != None:
         files = runtime_files.to_list()
         spec = ctx.actions.declare_file(prefix + ".home.json")
@@ -426,9 +432,11 @@ def sign_home(ctx, signing, home, home_path, prefix, runtime_files = None):
             "directoryRunfiles": {_runfile_path(ctx, file): file.path for file in files if file.is_directory},
         }))
         select_args.add(spec, format = "--home-spec=%s")
+        materialize_args.add(spec, format = "--home-spec=%s")
         select_inputs = depset([spec, home], transitive = [runtime_files])
     else:
         select_args.add(home_path, format = "--home=%s")
+        materialize_args.add(home_path, format = "--home=%s")
         select_inputs = depset([home])
     select_args.add(stable_candidates, format = "--candidates=%s")
     select_args.add(stable_index, format = "--candidate-index=%s")
@@ -442,7 +450,7 @@ def sign_home(ctx, signing, home, home_path, prefix, runtime_files = None):
         tools = tools,
         execution_requirements = _LOCAL_HOME_SIGNING_EXECUTION_REQUIREMENTS,
         arguments = [select_args],
-        progress_message = "Selecting the unsigned loose native files of %{label}",
+        progress_message = "Selecting the unsigned native files of %{label}",
     )
     stable = _sign_overlay(
         ctx,
@@ -450,7 +458,7 @@ def sign_home(ctx, signing, home, home_path, prefix, runtime_files = None):
         "--candidates",
         stable_candidates,
         prefix + ".stable.signed",
-        "Signing the stable loose native files of %{label}",
+        "Signing the stable native files of %{label}",
     )
     bin_signed = _sign_overlay(
         ctx,
@@ -460,16 +468,13 @@ def sign_home(ctx, signing, home, home_path, prefix, runtime_files = None):
         prefix + ".bin.signed",
         "Signing the launcher and bin native files of %{label}",
     )
-    tree = ctx.actions.declare_directory(prefix + ".overlay")
-    materialize_args = ctx.actions.args()
-    materialize_args.add(tree.path, format = "--materialize-overlay=%s")
     materialize_args.add(stable_index, format = "--candidate-index=%s")
     materialize_args.add(stable.overlay, format = "--overlay=%s")
     materialize_args.add(bin_index, format = "--candidate-index=%s")
     materialize_args.add(bin_signed.overlay, format = "--overlay=%s")
     ctx.actions.run(
         mnemonic = "MaterializeNativeFilesOverlay",
-        inputs = [stable_index, stable.overlay, bin_index, bin_signed.overlay],
+        inputs = depset([stable_index, stable.overlay, bin_index, bin_signed.overlay], transitive = [select_inputs]),
         outputs = [tree],
         executable = tool,
         tools = tools,
