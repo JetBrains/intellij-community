@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.structuralsearch.impl.matcher;
 
 import com.intellij.dupLocator.iterators.ArrayBackedNodeIterator;
@@ -297,28 +297,38 @@ public class JavaMatchingVisitor extends JavaElementVisitor {
     final boolean isTypedVar = pattern.isTypedVar(tag.getNameElement());
 
     if (!isTypedVar && !myMatchingVisitor.setResult(tag.getName().equals(other.getName()))) return;
-
-    PsiElement psiDocTagValue = Arrays.stream(tag.getDataElements()).findFirst().orElse(null);
-
-    if (psiDocTagValue != null) {
-      if (psiDocTagValue instanceof PsiDocTagValue) {
-        final PsiElement[] children = psiDocTagValue.getChildren();
-        if (children.length == 1) {
-          psiDocTagValue = children[0];
-        }
-      }
-
-      if (pattern.isTypedVar(psiDocTagValue) && other.getDataElements().length == 0) {
-        myMatchingVisitor.setResult(myMatchingVisitor.allowsAbsenceOfMatch(psiDocTagValue));
-        return;
-      }
-    }
-
+    if (!myMatchingVisitor.setResult(matchDocTagData(tag, other))) return;
     if (isTypedVar) {
       myMatchingVisitor.setResult(myMatchingVisitor.handleTypedElement(tag.getNameElement(), other.getNameElement()));
     }
+  }
 
-    myMatchingVisitor.setResult(myMatchingVisitor.matchOptionally(tag.getDataElements(), other.getDataElements()));
+  private boolean matchDocTagData(@NotNull PsiDocTag tag, @NotNull PsiDocTag other) {
+    final PsiElement[] patternData = getDocTagData(tag);
+    final PsiElement[] otherData = getDocTagData(other);
+    final int last = patternData.length - 1;
+    if (last < 0 || last > otherData.length ||
+        !(myMatchingVisitor.getMatchContext().getPattern().getHandler(patternData[last]) instanceof SubstitutionHandler handler)) {
+      return myMatchingVisitor.matchOptionally(patternData, otherData);
+    }
+    return (last == 0 || myMatchingVisitor.matchSequentially(Arrays.copyOf(patternData, last), Arrays.copyOf(otherData, last))) &&
+           matchDocTagText(handler, other, Arrays.copyOfRange(otherData, last, otherData.length));
+  }
+
+  private boolean matchDocTagText(@NotNull SubstitutionHandler handler, @NotNull PsiDocTag other, PsiElement @NotNull [] otherData) {
+    if (otherData.length == 0) return handler.getMinOccurs() == 0;
+    final String text = other.getText();
+    int start = otherData[0].getStartOffsetInParent();
+    int end = otherData[otherData.length - 1].getTextRangeInParent().getEndOffset();
+    while (start < end && Character.isWhitespace(text.charAt(start))) start++;
+    while (end > start && Character.isWhitespace(text.charAt(end - 1))) end--;
+    return handler.handle(other, start, end, myMatchingVisitor.getMatchContext());
+  }
+
+  private static PsiElement @NotNull [] getDocTagData(@NotNull PsiDocTag tag) {
+    return Arrays.stream(tag.getDataElements())
+      .filter(e -> !(e instanceof PsiDocToken) || !e.getText().isBlank())
+      .toArray(PsiElement[]::new);
   }
 
   @Override

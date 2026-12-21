@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.structuralsearch;
 
 import com.intellij.ide.highlighter.JavaFileType;
@@ -1438,6 +1438,148 @@ public class JavaStructuralSearchTest {
       /**
        * @'_tag{0,0}
        */"""), "match empty javadoc");
+  }
+
+  @Test
+  public void testSearchJavaDocXDocletMetadata() {
+    final String s83 = """
+      /**
+       * @hibernate.class
+       *  table="CATS"
+       */
+      public class Cat {
+          private Long id; // identifier
+          private Date birthdate;
+          private String favoriteToy;
+          /**
+           * @hibernate.id
+           *  generator-class="native"
+           *  column="CAT_ID"
+           */
+          public Long getId() {
+              return id;
+          }
+          private void setId(Long id) {
+              this.id=id;
+          }
+
+          /**
+           * @hibernate.property
+           *  column="BIRTH_DATE"
+           */
+          public Date getBirthdate() {
+              return birthdate;
+          }
+          void setBirthdate(Date date) {
+              birthdate = date;
+          }
+          /**
+           * @hibernate.property
+           *  column="FAVORITE_TOY"
+           *  not-null="true"
+           *  update="false"
+           */
+          public String getFavoriteToy() {
+              return favoriteToy;
+          }
+          void setFavoriteToy(String toy) {
+              this.favoriteToy=toy;
+          }
+      }""";
+    assertEquals(2, findMatchesCount(s83, """
+          /**
+           * @hibernate.property
+           *  'Property
+           */
+      """), "XDoclet metadata");
+    assertEquals(1, findMatchesCount(s83, """
+          /**
+           * @hibernate.property
+           *  '_Property:[regex( .*update="fa.se".* )]
+           */
+      """), "XDoclet metadata 2");
+  }
+
+  @Test
+  public void testSearchJavaDocMultipleTags() {
+    final String s75 = """
+      /** @class aClass
+       @author the author */ class A {}
+      /** */ class B {}
+      /** @class aClass */ class C {}""";
+    assertEquals(2, findMatchesCount(s75, " /** @'_tag+ '_value+ */"), "multiple tags match +");
+    assertEquals(3, findMatchesCount(s75, " /** @'_tag* '_value* */"), "multiple tags match *");
+    assertEquals(3, findMatchesCount(s75, " /** @'_tag? '_value? */ class 't {}"), "multiple tags match ?");
+  }
+
+  @Test
+  public void testSearchJavaDocTagValue() {
+    final String s84 = """
+      class X {
+        /**
+         * @return description for return
+         */
+        public int a() { return 1; }
+
+        /**
+         * @return something else
+         */
+        public int b() { return 2; }
+
+        /**
+         * @return
+         */
+        public int c() { return 3; }
+
+        /**
+         * @return a description
+         *         for the return value
+         */
+        public int d() { return 4; }
+      }""";
+    assertEquals(2, findMatchesCount(s84, """
+      /**
+       * @return '_x:[regex( .*for.* )]
+       */"""), "tag value with regex constraint");
+    assertEquals(1, findMatchesCount(s84, """
+      /**
+       * @return '_x:[!regex( .*for.* )]
+       */"""), "tag value with negated regex constraint");
+    assertEquals(3, findMatchesCount(s84, """
+      /**
+       * @return '_x
+       */"""), "tag value with any text");
+    assertEquals(3, findMatchesCount(s84, "/** @return 'x */"), "target tag value reported once for each tag");
+    assertEquals(4, findMatchesCount(s84, """
+      /**
+       * @return '_x?
+       */"""), "optional tag value");
+    assertEquals(1, findMatchesCount(s84, """
+      /**
+       * @return description for return
+       */"""), "tag value with plain text");
+    assertEquals(0, findMatchesCount(s84, """
+      /**
+       * @'_tag:[regex( param )] '_x
+       */"""), "regex constraint on tag name");
+  }
+
+  @Test
+  public void testSearchJavaDocTagWithReferenceAndDescription() {
+    final String in = """
+      class X {
+        /**
+         * @param a the first value
+         *          on two lines
+         * @param b
+         * @throws java.io.IOException when {@link X} fails
+         */
+        void m(int a, int b) throws java.io.IOException {}
+      }""";
+    assertEquals(1, findMatchesCount(in, "/** @param 'a '_b */"), "parameter with a description on two lines");
+    assertEquals(1, findMatchesCount(in, "/** @param 'a:b '_b? */"), "parameter without a description");
+    assertEquals(1, findMatchesCount(in, "/** @param '_a '_b:[regex( .*two.* )] */"), "regex constraint on a description on two lines");
+    assertEquals(1, findMatchesCount(in, "/** @throws '_E '_d:[regex( when .* fails )] */"), "description with an inline tag");
   }
 
   @Test
