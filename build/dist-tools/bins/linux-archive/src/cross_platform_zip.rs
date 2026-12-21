@@ -3,7 +3,7 @@
 //! Cross-platform portable `.zip` archive assembled directly from the six platform `resolved-layout.json` files
 //! without copying any `.dist` tree.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
@@ -579,12 +579,22 @@ fn resolve_dedup_file(
         return Ok((first_source.clone(), mode));
     };
 
+    if canonicalize_shared_native && rel_path.ends_with(".jar") {
+        if jar_differs_only_in_native_entries(candidates)? {
+            return Ok((first_source.clone(), mode));
+        }
+        if rel_path.starts_with("plugins/")
+            && let Some(repacked) = try_merge_os_stamped_plugin_jar(rel_path, candidates, temp_dir, mtime)?
+        {
+            return Ok((repacked, mode));
+        }
+    }
+
     if canonicalize_shared_native
-        && rel_path.starts_with("plugins/")
-        && rel_path.ends_with(".jar")
-        && let Some(repacked) = try_merge_os_stamped_plugin_jar(rel_path, candidates, temp_dir, mtime)?
+        && rel_path.ends_with("/digests.txt")
+        && let Some(superset) = try_pick_superset_manifest(candidates)
     {
-        return Ok((repacked, mode));
+        return Ok((superset, mode));
     }
 
     bail!(
@@ -594,6 +604,101 @@ fn resolve_dedup_file(
         conflict_platform.token(),
         conflict_source.display()
     );
+}
+
+/// Returns the candidate whose non-empty lines form a superset of every other candidate's lines.
+/// Used for per-platform `digests.txt` manifests where non-native platforms ship a remote-only subset
+/// (for example `plugins/air/linux-aarch64/remote-digests.txt`) while the native platform ships the full manifest.
+fn try_pick_superset_manifest(candidates: &[(PlatformKey, PathBuf, u32)]) -> Option<PathBuf> {
+    let mut sets: Vec<(&Path, BTreeSet<String>)> = Vec::with_capacity(candidates.len());
+    for (_, source, _) in candidates {
+        let text = fs::read_to_string(source).ok()?;
+        let lines: BTreeSet<String> = text.lines().filter(|line| !line.is_empty()).map(str::to_owned).collect();
+        sets.push((source.as_path(), lines));
+    }
+    let (best_source, best_lines) = sets.iter().max_by_key(|(_, lines)| lines.len())?;
+    if sets.iter().all(|(_, lines)| lines.is_subset(best_lines)) {
+        Some((*best_source).to_path_buf())
+    } else {
+        None
+    }
+}
+
+/// Returns `true` when every candidate `.jar` has the same non-`__index__` entry set and differs only in native binary
+/// entries (e.g. `.dll`/`.jnilib` re-signed separately per platform by `sign_home`). Compares central directory
+/// `(uncompressed_size, crc32)` metadata without decompressing matching entries.
+fn jar_differs_only_in_native_entries(candidates: &[(PlatformKey, PathBuf, u32)]) -> Result<bool> {
+    let first_entries = list_zip_entries(&candidates[0].1)?;
+    let first_map: BTreeMap<String, (u64, u32)> = first_entries
+        .into_iter()
+        .filter(|entry| entry.name != "__index__")
+        .map(|entry| (entry.name, (entry.uncompressed_size, entry.crc32)))
+        .collect();
+
+    for (_, source, _) in &candidates[1..] {
+        let other_entries = list_zip_entries(source)?;
+        let mut other_count = 0usize;
+        let mut other_file: Option<File> = None;
+        for entry in other_entries {
+            if entry.name == "__index__" {
+                continue;
+            }
+            other_count += 1;
+            let Some(&(first_size, first_crc)) = first_map.get(&entry.name) else {
+                return Ok(false);
+            };
+            if first_size == entry.uncompressed_size && first_crc == entry.crc32 {
+                continue;
+            }
+            if !is_native_jar_entry(&entry.name, source, &entry, &mut other_file) {
+                return Ok(false);
+            }
+        }
+        if other_count != first_map.len() {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn is_native_jar_entry(entry_name: &str, jar_path: &Path, entry: &ziparchive::ZipEntryLocation, jar_file: &mut Option<File>) -> bool {
+    let file_name = entry_name.rsplit('/').next().unwrap_or(entry_name);
+    let ext = file_name.rsplit_once('.').map_or("", |(_, ext)| ext).to_ascii_lowercase();
+    match ext.as_str() {
+        "dll" | "exe" | "dylib" | "jnilib" | "so" | "ps1" => true,
+        other if NON_NATIVE_EXTENSIONS.contains(&other) => false,
+        _ => {
+            let file = match jar_file {
+                Some(file) => file,
+                None => match File::open(jar_path) {
+                    Ok(file) => jar_file.insert(file),
+                    Err(_) => return false,
+                },
+            };
+            let Ok(bytes) = read_zip_entry(file, jar_path, entry) else {
+                return false;
+            };
+            is_macho_bytes(&bytes) || bytes.starts_with(b"MZ")
+        }
+    }
+}
+
+fn is_macho_bytes(header: &[u8]) -> bool {
+    if header.len() < 4 {
+        return false;
+    }
+    let magic = u32::from_be_bytes([header[0], header[1], header[2], header[3]]);
+    match magic {
+        0xFEED_FACE | 0xFEED_FACF | 0xCEFA_EDFE | 0xCFFA_EDFE => true,
+        0xCAFE_BABE | 0xCAFE_BABF => {
+            if header.len() < 8 {
+                return false;
+            }
+            let nfat_arch = u32::from_be_bytes([header[4], header[5], header[6], header[7]]);
+            (1..=20).contains(&nfat_arch)
+        }
+        _ => false,
+    }
 }
 
 /// Handles per-OS plugin descriptor jars (e.g. `jna`, `pty4j`, `platform-vcs`, `webp`, `jcef`, `compose`) whose only
@@ -737,21 +842,7 @@ fn is_macho_binary(file: &Path) -> bool {
             Err(_) => return false,
         }
     }
-    if total < 4 {
-        return false;
-    }
-    let magic = u32::from_be_bytes([header[0], header[1], header[2], header[3]]);
-    match magic {
-        0xFEED_FACE | 0xFEED_FACF | 0xCEFA_EDFE | 0xCFFA_EDFE => true,
-        0xCAFE_BABE | 0xCAFE_BABF => {
-            if total < 8 {
-                return false;
-            }
-            let nfat_arch = u32::from_be_bytes([header[4], header[5], header[6], header[7]]);
-            (1..=20).contains(&nfat_arch)
-        }
-        _ => false,
-    }
+    is_macho_bytes(&header[..total])
 }
 
 fn files_equal(a: &Path, b: &Path) -> Result<bool> {
@@ -1359,5 +1450,179 @@ mod tests {
         fs::create_dir_all(&work_dir).unwrap();
         let merged = super::try_merge_os_stamped_plugin_jar("plugins/foo/lib/foo.jar", &candidates, &work_dir, 1_700_000_000).unwrap();
         assert!(merged.is_none());
+    }
+
+    #[test]
+    fn dedups_shared_jar_differing_only_in_signed_native_entries() {
+        let temp = TempDir::new();
+        let linux_jar = write_test_jar(
+            temp.path(),
+            "linux-compiler.jar",
+            &[
+                ("org/jetbrains/kotlin/Main.class", b"same-bytecode"),
+                ("META-INF/native/libjansi.jnilib", b"signed-on-linux-run"),
+                ("META-INF/native/jansi.dll", b"signed-dll-on-linux-run"),
+                ("__index__", b"linux-idx"),
+            ],
+        );
+        let win_jar = write_test_jar(
+            temp.path(),
+            "win-compiler.jar",
+            &[
+                ("org/jetbrains/kotlin/Main.class", b"same-bytecode"),
+                ("META-INF/native/libjansi.jnilib", b"signed-on-windows-run"),
+                ("META-INF/native/jansi.dll", b"signed-dll-on-windows-run"),
+                ("__index__", b"win-idx"),
+            ],
+        );
+        let candidates = vec![
+            (
+                PlatformKey {
+                    os: TargetOs::Linux,
+                    arch: TargetArch::X64,
+                },
+                linux_jar.clone(),
+                0o644,
+            ),
+            (
+                PlatformKey {
+                    os: TargetOs::Windows,
+                    arch: TargetArch::X64,
+                },
+                win_jar,
+                0o644,
+            ),
+        ];
+        let work_dir = temp.path().join("work");
+        fs::create_dir_all(&work_dir).unwrap();
+        let (chosen, mode) = super::resolve_dedup_file(
+            "plugins/Kotlin/kotlinc/lib/kotlin-compiler.jar",
+            &candidates,
+            true,
+            &work_dir,
+            1_700_000_000,
+        )
+        .unwrap();
+        assert_eq!(chosen, linux_jar);
+        assert_eq!(mode, 0o644);
+    }
+
+    #[test]
+    fn rejects_shared_jar_when_non_native_entry_differs() {
+        let temp = TempDir::new();
+        let linux_jar = write_test_jar(
+            temp.path(),
+            "linux-conflict.jar",
+            &[
+                ("org/jetbrains/kotlin/Main.class", b"linux-bytecode"),
+                ("META-INF/native/libjansi.jnilib", b"signed-on-linux"),
+            ],
+        );
+        let win_jar = write_test_jar(
+            temp.path(),
+            "win-conflict.jar",
+            &[
+                ("org/jetbrains/kotlin/Main.class", b"win-bytecode"),
+                ("META-INF/native/libjansi.jnilib", b"signed-on-windows"),
+            ],
+        );
+        let candidates = vec![
+            (
+                PlatformKey {
+                    os: TargetOs::Linux,
+                    arch: TargetArch::X64,
+                },
+                linux_jar,
+                0o644,
+            ),
+            (
+                PlatformKey {
+                    os: TargetOs::Windows,
+                    arch: TargetArch::X64,
+                },
+                win_jar,
+                0o644,
+            ),
+        ];
+        let work_dir = temp.path().join("work");
+        fs::create_dir_all(&work_dir).unwrap();
+        let err = super::resolve_dedup_file(
+            "plugins/Kotlin/kotlinc/lib/kotlin-compiler.jar",
+            &candidates,
+            true,
+            &work_dir,
+            1_700_000_000,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("conflicting content"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn picks_superset_digests_manifest_across_platforms() {
+        let temp = TempDir::new();
+        let remote = temp.path().join("remote-digests.txt");
+        let full = temp.path().join("digests.txt");
+        fs::write(&remote, "air-agent-host 1111111111111111\nair-worktree 2222222222222222\n").unwrap();
+        fs::write(
+            &full,
+            "air-agent-host 1111111111111111\nair-ide 3333333333333333\nair-mux 4444444444444444\nair-worktree 2222222222222222\n",
+        )
+        .unwrap();
+        let candidates = vec![
+            (
+                PlatformKey {
+                    os: TargetOs::Windows,
+                    arch: TargetArch::X64,
+                },
+                remote,
+                0o644,
+            ),
+            (
+                PlatformKey {
+                    os: TargetOs::Linux,
+                    arch: TargetArch::Aarch64,
+                },
+                full.clone(),
+                0o644,
+            ),
+        ];
+        let work_dir = temp.path().join("work");
+        fs::create_dir_all(&work_dir).unwrap();
+        let (chosen, mode) =
+            super::resolve_dedup_file("plugins/air/linux-aarch64/digests.txt", &candidates, true, &work_dir, 1_700_000_000).unwrap();
+        assert_eq!(chosen, full);
+        assert_eq!(mode, 0o644);
+    }
+
+    #[test]
+    fn rejects_conflicting_digests_manifest_entries() {
+        let temp = TempDir::new();
+        let remote = temp.path().join("remote-digests.txt");
+        let full = temp.path().join("digests.txt");
+        fs::write(&remote, "air-agent-host aaaaaaaaaaaaaaaa\n").unwrap();
+        fs::write(&full, "air-agent-host bbbbbbbbbbbbbbbb\nair-ide 3333333333333333\n").unwrap();
+        let candidates = vec![
+            (
+                PlatformKey {
+                    os: TargetOs::Windows,
+                    arch: TargetArch::X64,
+                },
+                remote,
+                0o644,
+            ),
+            (
+                PlatformKey {
+                    os: TargetOs::Linux,
+                    arch: TargetArch::Aarch64,
+                },
+                full,
+                0o644,
+            ),
+        ];
+        let work_dir = temp.path().join("work");
+        fs::create_dir_all(&work_dir).unwrap();
+        let err =
+            super::resolve_dedup_file("plugins/air/linux-aarch64/digests.txt", &candidates, true, &work_dir, 1_700_000_000).unwrap_err();
+        assert!(err.to_string().contains("conflicting content"), "unexpected error: {err}");
     }
 }

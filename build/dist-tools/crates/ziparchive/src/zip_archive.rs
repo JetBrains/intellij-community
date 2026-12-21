@@ -671,6 +671,7 @@ pub struct ZipEntryLocation {
     pub name: String,
     pub unix_mode: u32,
     pub method: u16,
+    pub crc32: u32,
     pub compressed_size: u64,
     pub uncompressed_size: u64,
     pub local_header_offset: u64,
@@ -732,6 +733,7 @@ pub fn list_zip_entries(archive: &Path) -> Result<Vec<ZipEntryLocation>> {
             bail!("{} has a truncated or corrupt central directory", archive.display());
         }
         let method = read_u16(&cd, pos + 10);
+        let crc32 = read_u32(&cd, pos + 16);
         let mut compressed_size = u64::from(read_u32(&cd, pos + 20));
         let mut uncompressed_size = u64::from(read_u32(&cd, pos + 24));
         let name_len = usize::from(read_u16(&cd, pos + 28));
@@ -761,6 +763,7 @@ pub fn list_zip_entries(archive: &Path) -> Result<Vec<ZipEntryLocation>> {
             name,
             unix_mode: external_attrs >> 16,
             method,
+            crc32,
             compressed_size,
             uncompressed_size,
             local_header_offset,
