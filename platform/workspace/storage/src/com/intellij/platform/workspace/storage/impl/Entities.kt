@@ -633,27 +633,15 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
     if (entityOrEntities is List<*>) {
       if (entityLink.connectionId.isOneToOne) error("Unexpected list in one-to-one connection")
       val entityLink = EntityLink(true, entityLink.connectionId)
-      var detached: ArrayList<Any?>? = null
-      var toAdd: ArrayList<ModifiableWorkspaceEntityBase<*, *>>? = null
       // The list can change: we can reach a child of this parent through another property and it will remove itself
-      val resetAllowed = entityLinks[entityLink] === entityOrEntities
+      if (entityLinks[entityLink] === entityOrEntities) entityLinks[entityLink] = emptyList<Any>()
       for (entity in entityOrEntities) {
-        if (entity is ModifiableWorkspaceEntityBase<*, *>) {
-          val toAddNotNull = toAdd ?: ArrayList<ModifiableWorkspaceEntityBase<*, *>>().also { toAdd = it }
-          toAddNotNull.add(entity)
-        }
-        else if (resetAllowed) {
-          val detachedNotNull = detached ?: ArrayList<Any?>().also { detached = it }
-          detachedNotNull.add(entity)
-        }
-      }
-      if (resetAllowed) entityLinks[entityLink] = detached ?: emptyList<Any>()
-      for (entity in toAdd ?: emptyList()) {
+        if (entity !is ModifiableWorkspaceEntityBase<*, *>) error("Unexpected child in entity links: $entity. Should be ModifiableWorkspaceEntityBase<*, *>")
         builder.addEntity(entity)
       }
       @Suppress("UNCHECKED_CAST")
-      entityOrEntities as List<WorkspaceEntity.Builder<out WorkspaceEntity>>
-      val withBuilder_entity = entityOrEntities.filter { it is ModifiableWorkspaceEntityBase<*, *> && it.diff != null }
+      entityOrEntities as List<ModifiableWorkspaceEntityBase<*, *>>
+      val withBuilder_entity = entityOrEntities.filter { it.diff != null }
       builder.instrumentation.replaceChildren(entityLink.connectionId, this, withBuilder_entity)
     }
     else if (entityOrEntities is WorkspaceEntity.Builder<out WorkspaceEntity>) {
