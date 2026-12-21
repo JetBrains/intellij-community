@@ -27,3 +27,11 @@ def test_exit_follows_the_rules_of_sys_exit(exit_args, expected_status, expected
     status, stderr = _run_python(['-c', 'import pydevconsole; pydevconsole.do_exit(%s)' % exit_args], PYDEV_DIR)
     assert (status, stderr) == (expected_status, expected_stderr)
 
+
+@pytest.mark.skipif(sys.version_info < (3, 4), reason='The -I option of isolated mode came in Python 3.4')
+def test_starts_in_isolated_mode(tmpdir):
+    # PY-86589: an isolated or an embedded Python does not put the directory of the script on sys.path
+    status, stderr = _run_python(['-I', os.path.join(PYDEV_DIR, 'pydevconsole.py')], str(tmpdir))
+    # with no --mode, the console exits with -1 once its imports ran
+    expected_status, _ = _run_python(['-c', 'import sys; sys.exit(-1)'], str(tmpdir))
+    assert (status, stderr) == (expected_status, '')

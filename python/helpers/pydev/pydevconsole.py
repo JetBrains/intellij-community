@@ -4,6 +4,12 @@ Entry point module to start the interactive console.
 import os
 import sys
 
+# An isolated or an embedded Python (`-I`, a `._pth` file) does not put the directory of this script on sys.path,
+# and the imports below need it, as in pydevd.py. PY-86589
+_pydev_dir = os.path.dirname(os.path.abspath(__file__))
+if _pydev_dir not in sys.path:
+    sys.path.insert(0, _pydev_dir)
+
 # `_shaded_thriftpy` is bundled under helpers/third_party/thriftpy and imported (transitively) below.
 # The IDE only puts that directory on PYTHONPATH, which a wrapper interpreter (e.g. an OSGeo4W/QGIS
 # .bat) can reset, so add it from this file's location before the imports that need it. PY-90847
