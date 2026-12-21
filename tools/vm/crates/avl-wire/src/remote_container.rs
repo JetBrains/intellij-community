@@ -10,8 +10,9 @@
 //!
 //! A run with a remote container has every file of the project and of the agent in the remote container, below the
 //! home of the account ([`RemoteAccess::home`]): the project of each lane IDE ([`RemoteAccess::project_root`]), and
-//! what an agent process needs. The machine of the IDE holds no copy of them. The lane IDE names a path of the remote
-//! container as a path of the SSH Eel of the platform ([`RemoteContainer::ide_path`]).
+//! what an agent process needs. The machine of the IDE holds a copy of the fake agent only, which a session of the
+//! Scratch workspace runs there. The lane IDE names a path of the remote container as a path of the SSH Eel of the
+//! platform ([`RemoteContainer::ide_path`]).
 
 use std::fmt;
 

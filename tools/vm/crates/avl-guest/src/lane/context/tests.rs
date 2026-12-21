@@ -7,9 +7,12 @@ use std::process::Command;
 
 use avl_wire::ide::IdePrepared;
 use avl_wire::program::lane::{ControlOwner, Delivery, LaneAgent, LaneDocument, parse_lane_document};
+use avl_wire::remote_container::RemoteAccess;
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 
+use super::remote::Machine;
+use super::remote::testing::{LocalHome, access, has_program};
 use super::*;
 use crate::lane::identity::{KeyInputs, LaneIdentity};
 use crate::lane::services::testing::{FIXTURE_JAVA, fixture_agent, fixture_genui_jar};
@@ -667,4 +670,95 @@ fn a_changed_input_replaces_its_copy_and_a_running_process_keeps_the_old_file() 
         .filter(|name| name.ends_with(".staged"))
         .collect();
     assert_eq!(staged, Vec::<String>::new(), "no staged file stays");
+}
+
+/// The project `dir` of the remote container of `access` for the IDE of the context `paths`, with the launcher `ssh`.
+fn remote_project<'a>(paths: &IdePrepared, access: &'a RemoteAccess, ssh: &'a mut LocalHome, dir: &str) -> Project<'a> {
+    Project::Remote {
+        machine: Machine::of(paths, access, ssh),
+        dir: dir.to_owned(),
+    }
+}
+
+// The IDE of a run with a remote container runs the agent of a session on the machine of the workspace of that
+// session: the remote container for the project, and its own machine for the Scratch workspace. So `acp.json` names
+// the fake agent below `~`, each home holds a copy, and a refresh replaces both. `control.json` names the copy of the
+// remote container, because each agent that the IDE controls runs there.
+#[test]
+fn a_run_with_a_remote_container_names_the_fake_agent_below_the_home_and_keeps_a_copy_on_each_machine() {
+    let mut document = document();
+    // A declared CLI runtime goes into the remote container as its package, and the fixture has no package.
+    document.cli_runtimes.clear();
+    let identity = identity(&document, &[]);
+    let prepared = prepared();
+    let inputs = tempfile::tempdir().unwrap();
+    let (old_agent, new_agent) = (inputs.path().join("old-agent"), inputs.path().join("new-agent"));
+    fs::write(&old_agent, "the old fake agent").unwrap();
+    fs::write(&new_agent, "the new fake agent").unwrap();
+    let genui = fixture_genui_jar();
+    let context = |agent| LaneContext {
+        document: &document,
+        identity: &identity,
+        java: Path::new(FIXTURE_JAVA),
+        fake_agent: agent,
+        genui_fixture_jar: &genui,
+        runtimes: &[],
+        live: None,
+    };
+    let access = access("172.17.0.3");
+    let mut ssh = LocalHome::new(&access, &inputs.path().join("remote-home"));
+    let remote_path = format!("{}/{FAKE_AGENT}", access.home());
+    let home = Path::new(&prepared.paths.home_dir);
+    let copies = [home.join(FAKE_AGENT), ssh.local(&remote_path)];
+    let dir = format!("{}/plain-project", access.project_root("lane-key"));
+    let held = |copy: &Path| {
+        (
+            fs::read_to_string(copy).unwrap(),
+            fs::metadata(copy).unwrap().permissions().mode() & 0o777,
+        )
+    };
+
+    context(&old_agent)
+        .write(&prepared.paths, &mut remote_project(&prepared.paths, &access, &mut ssh, &dir))
+        .unwrap();
+    let acp: Value = serde_json::from_str(&fs::read_to_string(home.join(ACP_JSON)).unwrap()).unwrap();
+    let mut commands: Vec<&str> = acp["agent_servers"]
+        .as_object()
+        .unwrap()
+        .values()
+        .map(|entry| entry["command"].as_str().unwrap())
+        .collect();
+    commands.dedup();
+    assert_eq!(commands, ["~/.air-lane/acp-fake-agent"]);
+    let control = Path::new(&prepared.paths.config_dir).join(BRIDGE_DIR).join(CONTROL_FILE);
+    let control: Value = serde_json::from_slice(&fs::read(control).unwrap()).unwrap();
+    assert_eq!(control["agentBinary"], json!(remote_path));
+    for copy in &copies {
+        assert_eq!(held(copy), ("the old fake agent".to_owned(), 0o755), "{}", copy.display());
+    }
+
+    let refreshed = context(&new_agent)
+        .refresh_inputs(home, &mut remote_project(&prepared.paths, &access, &mut ssh, &dir))
+        .unwrap();
+    assert_eq!(
+        refreshed,
+        RefreshedInputs {
+            fake_agent: true,
+            genui_fixture_jar: false
+        }
+    );
+    for copy in &copies {
+        assert_eq!(held(copy), ("the new fake agent".to_owned(), 0o755), "{}", copy.display());
+    }
+    if has_program("sha256sum") {
+        assert_eq!(
+            context(&new_agent)
+                .refresh_inputs(home, &mut remote_project(&prepared.paths, &access, &mut ssh, &dir))
+                .unwrap(),
+            RefreshedInputs::default(),
+            "both copies hold the pushed bytes already"
+        );
+    } else {
+        eprintln!("skipped: this machine has no sha256sum, so each run replaces the copy of the remote container");
+    }
 }
