@@ -20,7 +20,7 @@ object EelFileSystemApiBlocking {
    */
   @JvmStatic
   @Throws(IOException::class)
-  @RequiresBackgroundThread(generateAssertion = false)
+  @RequiresBackgroundThread
   fun createTemporaryFile(eelApi: EelApi, prefix: String, suffix: String, deleteOnExit: Boolean): Path {
     return runBlockingMaybeCancellable {
       eelApi.fs.createTemporaryFile()
