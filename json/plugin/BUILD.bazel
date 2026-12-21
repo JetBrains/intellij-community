@@ -13,6 +13,7 @@ dist_plugin(
         "intellij.json.spellchecker": "//json/spellchecker",
         "intellij.json.structureView": "//json/structureView",
         "intellij.json.syntax": "//json/syntax",
+        "intellij.json.schema": "//json/schema",
         "intellij.libraries.jsonSchemaValidator": "//libraries/json-schema-validator",
         "intellij.libraries.joni": "//libraries/joni",
     },
@@ -50,6 +51,7 @@ ij_plugin(
         "//json/spellchecker",
         "//json/structureView",
         "//json/syntax",
+        "//json/schema",
         "//libraries/json-schema-validator:json-schema-validator_plugin_module",
         "//libraries/joni:joni_plugin_module",
     ] + select({

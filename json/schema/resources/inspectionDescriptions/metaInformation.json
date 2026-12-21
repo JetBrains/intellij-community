@@ -1,0 +1,16 @@
+{
+  "inspections": [
+    {
+      "id": "JsonSchemaCompliance",
+      "codeQualityCategory": "Reliability"
+    },
+    {
+      "id": "JsonSchemaDeprecation",
+      "codeQualityCategory": "Code Style"
+    },
+    {
+      "id": "JsonSchemaRefReference",
+      "codeQualityCategory": "Sanity"
+    }
+  ]
+}

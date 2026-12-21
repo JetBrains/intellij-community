@@ -26,6 +26,7 @@
     <module name="intellij.json.spellchecker" loading="optional"/>
     <module name="intellij.json.structureView" loading="optional"/>
     <module name="intellij.json.syntax" loading="embedded"/>
+    <module name="intellij.json.schema" required-if-available="intellij.platform.backend.baseline"/>
   </content>  
 
   <!-- `intellij.libraries.jsonSchemaValidator` resolves the joni regular expression engine by name, so both modules must

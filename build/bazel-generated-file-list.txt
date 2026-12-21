@@ -422,6 +422,7 @@ json/backend/tests/testFramework intellij.json.testFramework
 json/networknt.wrapper intellij.json.networknt.wrapper
 json/networknt.wrapper/tests intellij.json.networknt.wrapper.tests
 json/plugin intellij.json.plugin
+json/schema intellij.json.schema
 json/spellchecker intellij.json.spellchecker
 json/structureView intellij.json.structureView
 json/syntax intellij.json.syntax

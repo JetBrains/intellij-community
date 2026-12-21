@@ -82,6 +82,7 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
     myProject = project;
     myState = new MyState();
     JsonSchemaProviderFactory.EP_NAME.addChangeListener(this::reset, this);
+    ContentAwareJsonSchemaFileProvider.EP_NAME.addChangeListener(this::reset, this);
     JsonSchemaEnabler.EXTENSION_POINT_NAME.addChangeListener(this::reset, this);
     JsonSchemaCatalogExclusion.EP_NAME.addChangeListener(this::reset, this);
 
