@@ -102,6 +102,13 @@ public final class ShRunConfiguration extends LocatableConfigurationBase<ShRunCo
       if (Boolean.FALSE.equals(script.getExists())) {
         throw new RuntimeConfigurationError(message("sh.run.script.not.found"));
       }
+      if (ShBatchFile.isBatchRunOutsideWindows(getInterpreterPath(), getScriptPath(), computeEelDescriptor())) {
+        throw new RuntimeConfigurationError(message("sh.run.batch.environment"));
+      }
+      if (ShBatchFile.isBatchRunInUnsupportedWorkingDirectory(getInterpreterPath(), getScriptPath(), getScriptWorkingDirectory(),
+                                                              computeEelDescriptor())) {
+        throw new RuntimeConfigurationError(message("sh.run.batch.unc.working.directory"));
+      }
       if (StringUtil.isNotEmpty(getInterpreterPath()) || isInterpreterRequired()) {
         checkInterpreterConfiguration(computeEelDescriptor());
       }

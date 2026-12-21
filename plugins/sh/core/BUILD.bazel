@@ -138,6 +138,7 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",
+        "//libraries/junit6-params",
         "//platform/analysis-impl",
         "//platform/lang-api:lang",
         "//platform/lang-impl",
@@ -159,6 +160,7 @@ jvm_library(
         "//platform/project/shared:project",
         "//platform/kernel/rpc.lite",
         "//platform/pluginManager/testFramework",
+        "//platform/consoleView",
     ],
 )
 ### auto-generated section `build intellij.sh.tests` end

@@ -3,6 +3,8 @@
 
 package com.intellij.sh.terminal.frontend
 
+// @spec plugins/sh/spec/windows-batch-file-run-configuration.spec.md
+
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState

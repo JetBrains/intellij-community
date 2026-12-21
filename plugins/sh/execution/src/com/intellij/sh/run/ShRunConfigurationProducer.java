@@ -34,11 +34,18 @@ final class ShRunConfigurationProducer extends LazyRunConfigurationProducer<ShRu
                                                   @NotNull ConfigurationContext context,
                                                   @NotNull Ref<PsiElement> sourceElement) {
     PsiFile psiFile = sourceElement.get().getContainingFile();
-    if (!(psiFile instanceof ShFile) || !isRunnableScriptFile((ShFile)psiFile)) return false;
+    if (psiFile == null) return false;
+    boolean batchFile = ShBatchFile.isWindowsBatchFile(psiFile);
+    if (batchFile) {
+      if (!isRunnableBatchFile(psiFile)) return false;
+    }
+    else if (!(psiFile instanceof ShFile shFile) || !isRunnableScriptFile(shFile)) return false;
     VirtualFile virtualFile = psiFile.getVirtualFile();
 
-    Pair<String, String> interpreter =
-      getShellFileInterpreter(ShShebangParserUtil.getShebangExecutable((ShFile)psiFile), psiFile.getProject());
+    Pair<String, String> interpreter = batchFile
+                                       ? Pair.create(ShBatchFile.cmdInterpreter(), ShBatchFile.CMD_OPTIONS)
+                                       : getShellFileInterpreter(ShShebangParserUtil.getShebangExecutable((ShFile)psiFile),
+                                                                 psiFile.getProject());
     configuration.setInterpreterPath(interpreter.first);
     configuration.setInterpreterOptions(interpreter.second);
     configuration.setScriptWorkingDirectory(virtualFile.getParent().getPath());
@@ -60,9 +67,17 @@ final class ShRunConfigurationProducer extends LazyRunConfigurationProducer<ShRu
   }
 
   /**
-   * Tells if {@code configuration} runs the shell file of {@code context} in its parent directory.
-   * If the file has a shebang, the interpreter and options must also match.
+   * Tells if a configuration can run {@code file} as a Windows batch file.
+   * The file must be a trusted file on disk.
    */
+  static boolean isRunnableBatchFile(@NotNull PsiFile file) {
+    if (!ShBatchFile.isWindowsBatchFile(file)) return false;
+    VirtualFile virtualFile = file.getVirtualFile();
+    if (virtualFile == null || virtualFile instanceof LightVirtualFile) return false;
+    return TrustedFiles.isTrusted(virtualFile, file.getProject());
+  }
+
+  /** Checks the script path, its directory, and the interpreter for a batch file or a file with a shebang. */
   @Override
   public boolean isConfigurationFromContext(@NotNull ShRunConfiguration configuration, @NotNull ConfigurationContext context) {
     if (!configuration.isExecuteScriptFile()) return false;
@@ -70,13 +85,17 @@ final class ShRunConfigurationProducer extends LazyRunConfigurationProducer<ShRu
     PsiElement psiLocation = context.getPsiLocation();
     if (psiLocation == null) return false;
     PsiFile psiFile = psiLocation.getContainingFile();
-    if (!(psiFile instanceof ShFile shFile)) return false;
+    if (psiFile == null) return false;
+    boolean batchFile = ShBatchFile.isWindowsBatchFile(psiFile);
+    if (!(psiFile instanceof ShFile) && !batchFile) return false;
     FileViewProvider viewProvider = psiFile.getViewProvider();
     if (viewProvider instanceof MultiplePsiFilesPerDocumentFileViewProvider) return false;
     VirtualFile virtualFile = psiFile.getVirtualFile();
     if (virtualFile == null || !hasScriptFile(configuration, virtualFile)) return false;
 
-    var shebang = ShShebangParserUtil.getShebangExecutable(shFile);
+    if (batchFile) return hasInterpreter(configuration, ShBatchFile.cmdInterpreter(), ShBatchFile.CMD_OPTIONS);
+
+    var shebang = ShShebangParserUtil.getShebangExecutable((ShFile)psiFile);
     if (shebang == null) return true;
 
     var interpreter = parseInterpreterAndOptions(shebang);

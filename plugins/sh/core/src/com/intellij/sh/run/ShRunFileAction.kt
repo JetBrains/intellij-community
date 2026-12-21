@@ -3,6 +3,7 @@ package com.intellij.sh.run
 
 import com.intellij.codeWithMe.ClientId
 import com.intellij.codeWithMe.asContextElement
+import com.intellij.execution.ExecutionException
 import com.intellij.ide.TrustedFiles
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUpdateThread
@@ -45,7 +46,7 @@ import java.nio.file.Path
  *
  * Without the starter, or for a file without a Shell Script run configuration, the file runs directly. The command is built
  * by [ShTerminalCommandBuilder] and handed to [ShRunner], the same path the run configuration's "Execute in the terminal"
- * option takes.
+ * option takes. A Windows batch file runs as a process without a shell. See [ShRunner.runProcess].
  *
  * The action lives in the embedded core module, so it is registered in every product mode. In remote development it is
  * performed on the backend ([ActionRemoteBehaviorSpecification.BackendOnly]): the gutter click already runs there, and
@@ -79,6 +80,10 @@ class ShRunFileAction : DumbAwareAction(), ActionRemoteBehaviorSpecification.Bac
     // The ClientId travels along so that the runner reaches the client that asked for the run.
     ShRunFileScope.getInstance(project).coroutineScope.launch(Dispatchers.IO + ClientId.current.asContextElement()) {
       if (startRunConfiguration(project, psiFile)) return@launch
+      if (isWindowsBatchFile(project, virtualFile)) {
+        runBatchFile(project, runner, virtualFile)
+        return@launch
+      }
       val shebang = shellFile?.let { file -> readAction { if (file.isValid) ShShebangParserUtil.getShebangExecutable(file) else null } }
       val request = buildRequest(project, virtualFile, isShellFile = shellFile != null, shebang) ?: return@launch
       runner.run(project, request.command, request.workingDirectory, virtualFile.name, true)
@@ -105,13 +110,37 @@ class ShRunFileAction : DumbAwareAction(), ActionRemoteBehaviorSpecification.Bac
     val command = ShTerminalCommandBuilder.scriptFileCommand(
       interpreter, interpreterOptions, scriptPath.toString(), "", emptyMap(), scriptPath.descriptor.osFamily,
     )
-    // A directory inside the project's environment travels in that environment's spelling; a directory elsewhere
-    // (a WSL script open in a local project) keeps the nio spelling the terminal can route directly. See ShRunner.run.
-    val workingDirectory = when {
-      scriptPath.descriptor == projectDescriptor -> scriptPath.parent?.toString()
-      else -> nioPath?.parent?.toString()
-    } ?: return null
+    val workingDirectory = workingDirectory(scriptPath, nioPath, projectDescriptor) ?: return null
     return Request(command, workingDirectory)
+  }
+
+  /** Starts the batch file in a terminal tab without a shell, with cmd and its `/c` option. */
+  private fun runBatchFile(project: Project, runner: ShRunner, virtualFile: VirtualFile) {
+    val projectDescriptor = project.getEelDescriptor()
+    val nioPath = virtualFile.toNioPathOrNull()
+    val scriptPath = toEelPath(virtualFile, nioPath, projectDescriptor) ?: return
+    val workingDirectory = workingDirectory(scriptPath, nioPath, projectDescriptor) ?: return
+    val command = try {
+      // The working directory is the directory of the file, so a file on a network share gets a UNC path.
+      checkCmdWorkingDirectory(workingDirectory)
+      batchProcessCommand(cmdInterpreter(), CMD_OPTIONS, scriptPath.toString(), "")
+    }
+    catch (e: ExecutionException) {
+      LOG.warn("Cannot run ${virtualFile.path}: ${e.message}")
+      return
+    }
+    if (!runner.runProcess(project, command.first(), command.drop(1), emptyMap(), workingDirectory, virtualFile.name, true)) {
+      LOG.warn("${runner.javaClass.name} cannot start ${virtualFile.path} as a terminal process")
+    }
+  }
+
+  /**
+   * A directory inside the project's environment travels in that environment's spelling; a directory elsewhere
+   * (a WSL script open in a local project) keeps the nio spelling the terminal can route directly. See [ShRunner.run].
+   */
+  private fun workingDirectory(scriptPath: EelPath, nioPath: Path?, projectDescriptor: EelDescriptor): String? = when {
+    scriptPath.descriptor == projectDescriptor -> scriptPath.parent?.toString()
+    else -> nioPath?.parent?.toString()
   }
 
   companion object {
@@ -128,7 +157,7 @@ class ShRunFileAction : DumbAwareAction(), ActionRemoteBehaviorSpecification.Bac
       if (!TrustedFiles.isTrusted(virtualFile, file.project)) return false
       if (ApplicationManager.getApplication().getService(ShRunner::class.java) == null) return false
       if (ShRunnerAdditionalCondition.EP.extensionsIfPointIsRegistered.any { it.isRunningProhibitedForFile(file) }) return false
-      return file is ShFile || startsWithShebang(file)
+      return file is ShFile || isWindowsBatchFile(file) || startsWithShebang(file)
     }
 
     private fun gutterPopupText(fileName: @NlsSafe String): @NlsActions.ActionText String {

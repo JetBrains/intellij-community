@@ -65,6 +65,7 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
    * Finds or creates a run configuration for [file].
    *
    * A shell file runs by its shebang or by the default shell. A file of another language runs by its shebang.
+   * A Windows batch file runs by `cmd.exe`.
    * A configuration with another interpreter or other interpreter options does not match, so the call creates a configuration.
    * Newly created configurations are temporary.
    * The configuration is selected according to the run manager's context-selection policy.
@@ -148,15 +149,20 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
     if (virtualFile is LightVirtualFile) return null
     val directory = virtualFile.parent ?: return null
 
-    val shebang = when (file) {
-      is ShFile -> {
+    val isBatchFile = isWindowsBatchFile(file)
+    val shebang = when {
+      isBatchFile -> {
+        if (!ShRunConfigurationProducer.isRunnableBatchFile(file)) return null
+        null
+      }
+      file is ShFile -> {
         if (!ShRunConfigurationProducer.isRunnableScriptFile(file)) return null
         ShShebangParserUtil.getShebangExecutable(file)
       }
       else -> ShShebangParserUtil.readShebang(file) ?: return null
     }
 
-    return ScriptFileContext(virtualFile, directory.path, shebang, file is ShFile)
+    return ScriptFileContext(virtualFile, directory.path, shebang, file is ShFile, isBatchFile)
   }
 
   private suspend fun createScriptFileConfiguration(
@@ -180,8 +186,10 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
    * Without a shebang, the default shell comes from the suspend [getDefaultShellPath], not from the blocking lookup of the context menu.
    * A file of another language takes the first word of its shebang as the interpreter and the other words as the options.
    * So `#!/usr/bin/env -S uv run --script` gives `/usr/bin/env` with `-S uv run --script`.
+   * A Windows batch file gets `cmd.exe` with the `/c` option.
    */
   private suspend fun readInterpreter(script: ScriptFileContext): ScriptInterpreter {
+    if (script.isBatchFile) return ScriptInterpreter(cmdInterpreter(), CMD_OPTIONS)
     val shebang = script.shebang
     val interpreter = when {
       shebang == null -> getDefaultShellPath(project).asNioPath().toString() to ""
@@ -304,13 +312,14 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
 
 /**
  * What [ShRunConfigurationStarterImpl.prepare] reads from a script file under the read action.
- * The [shebang] is `null` for a shell file without a shebang.
+ * The [shebang] is `null` for a shell file without a shebang and for a Windows batch file.
  */
 private class ScriptFileContext(
   val file: VirtualFile,
   val directory: String,
   val shebang: String?,
   val isShellFile: Boolean,
+  val isBatchFile: Boolean,
 ) {
   val path: String = file.path
   val name: @NlsSafe String = file.presentableName

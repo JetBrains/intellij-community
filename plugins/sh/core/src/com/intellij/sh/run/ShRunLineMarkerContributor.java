@@ -38,7 +38,9 @@ public final class ShRunLineMarkerContributor implements RunLineMarkerContributo
     });
     if (contributionProhibited) return null;
     PsiFile psiFile = element.getContainingFile();
-    if (!(psiFile instanceof ShFile) && !StringUtil.startsWith(leaf.getChars(), "#!")) return null;
+    if (!(psiFile instanceof ShFile) && !ShBatchFile.isWindowsBatchFile(psiFile) && !StringUtil.startsWith(leaf.getChars(), "#!")) {
+      return null;
+    }
     // A run needs the path of a file on disk, and a file in memory has none. ShRunFileAction hides Run for the same file.
     VirtualFile virtualFile = psiFile.getVirtualFile();
     if (virtualFile == null || virtualFile instanceof LightVirtualFile) return null;

@@ -3,6 +3,7 @@ package com.intellij.sh.run
 
 // @spec plugins/sh/spec/shell-file-run-configuration-association.spec.md
 // @spec plugins/sh/spec/shebang-file-run-configuration-association.spec.md
+// @spec plugins/sh/spec/windows-batch-file-run-configuration.spec.md
 
 import com.intellij.execution.RunManager
 import com.intellij.execution.executors.DefaultRunExecutor
@@ -21,8 +22,12 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.eel.EelOsFamily
+import com.intellij.platform.eel.channels.EelDelicateApi
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.asEelPath
+import com.intellij.platform.eel.provider.setEelDescriptor
 import com.intellij.platform.productMode.ProductMode
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
@@ -47,6 +52,8 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledOnOs
+import org.junit.jupiter.api.condition.OS
 import java.util.concurrent.ConcurrentLinkedQueue
 
 @TestApplication
@@ -60,6 +67,7 @@ internal class ShRunFileActionTest {
     private val emptyShebangFixture = sourceRootFixture.psiFileFixture("empty-shebang.txt", "#!\n")
     private val untrustedShebangFixture = sourceRootFixture.psiFileFixture("untrusted.py", "#!/usr/bin/env python3\nprint(1)\n")
     private val claimedShebangFixture = sourceRootFixture.psiFileFixture("claimed.py", "#!/usr/bin/env python3\nprint(1)\n")
+    private val batchFixture = sourceRootFixture.psiFileFixture("action.bat", "@echo off\r\necho test\r\n")
   }
 
   @TestDisposable
@@ -99,6 +107,7 @@ internal class ShRunFileActionTest {
 
     assertThat(starter.files).containsExactly(scriptFixture.get())
     assertThat(runner.titles).containsExactly("action.sh")
+    assertThat(runner.processes).isEmpty()
   }
 
   @Test
@@ -117,7 +126,95 @@ internal class ShRunFileActionTest {
     assertThat(command).isEqualTo(ShTerminalCommandBuilder.quotePath(path.toString(), path.descriptor.osFamily))
     assertThat(workingDirectory).isEqualTo(path.parent.toString())
     assertThat(runner.titles).containsExactly("tool.py")
+    assertThat(runner.processes).isEmpty()
   }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  fun `a Windows batch file runs through the run configuration`(): Unit = timeoutRunBlocking {
+    val starter = installStarter(fits = true)
+    val file = batchFixture.get()
+
+    perform(file)
+    starter.job.await().join()
+
+    assertThat(starter.files).containsExactly(file)
+    assertThat(runner.titles).isEmpty()
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  fun `on the backend of remote development, the gutter actions of a Windows batch file are available`(): Unit = timeoutRunBlocking {
+    setProductMode(ProductMode.BACKEND, disposable)
+    installStarter(fits = true)
+    val context = dataContext(batchFixture.get())
+
+    assertThat(isEnabledAndVisible(ShRunFileAction(), context)).isTrue()
+    assertThat(isEnabledAndVisible(ShModifyRunConfigurationAction(), context)).isTrue()
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  @OptIn(EelDelicateApi::class)
+  @Suppress("VisibleToClassesUsage")
+  fun `in a project with a Linux environment, Run and Modify are hidden for a batch file and stay for a shell file`(): Unit = timeoutRunBlocking {
+    installStarter(fits = true)
+    val project = projectFixture.get()
+    project.setEelDescriptor(LINUX)
+    try {
+      val batch = dataContext(batchFixture.get())
+      val shell = dataContext(scriptFixture.get())
+
+      assertThat(isEnabledAndVisible(ShRunFileAction(), batch)).isFalse()
+      assertThat(isEnabledAndVisible(ShModifyRunConfigurationAction(), batch)).isFalse()
+      assertThat(isEnabledAndVisible(ShRunFileAction(), shell)).isTrue()
+      assertThat(isEnabledAndVisible(ShModifyRunConfigurationAction(), shell)).isTrue()
+    }
+    finally {
+      project.setEelDescriptor(LocalEelDescriptor)
+    }
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  fun `a Windows batch file without a run configuration runs as a cmd process`(): Unit = timeoutRunBlocking {
+    val starter = installStarter(fits = false)
+    val file = batchFixture.get()
+
+    perform(file)
+    val process = runner.startedProcess.await()
+
+    assertThat(starter.files).containsExactly(file)
+    assertThat(runner.titles).isEmpty()
+    assertThat(process.executable).isEqualTo(cmdInterpreter())
+    assertThat(process.arguments).containsExactly(CMD_OPTIONS, "call", file.virtualFile.toNioPath().toString())
+    assertThat(process.environment).isEmpty()
+    assertThat(process.workingDirectory).isEqualTo(file.virtualFile.toNioPath().parent.toString())
+    assertThat(process.title).isEqualTo("action.bat")
+  }
+
+  /**
+   * A batch file on a network share keeps Run and Modify Run Configuration, so the user can choose a working directory on a drive.
+   * Without a run configuration, the working directory is the UNC directory of the file. cmd does not support it, so no process starts.
+   */
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  fun `a batch file on a network share keeps Run and Modify, and without a run configuration starts no process`(): Unit =
+    timeoutRunBlocking {
+      val uncFile = withContext(Dispatchers.IO) { localhostUncFile(batchFixture.get().virtualFile, disposable) }
+      val file = readAction { PsiManager.getInstance(projectFixture.get()).findFile(uncFile)!! }
+      installStarter(fits = true)
+      assertThat(isEnabledAndVisible(ShRunFileAction(), dataContext(file))).isTrue()
+      assertThat(isEnabledAndVisible(ShModifyRunConfigurationAction(), dataContext(file))).isTrue()
+
+      val starter = installStarter(fits = false)
+      perform(file)
+      starter.job.await().join()
+
+      assertThat(starter.files).containsExactly(file)
+      assertThat(runner.processes).isEmpty()
+      assertThat(runner.titles).isEmpty()
+    }
 
   @Test
   fun `a shell file without a shebang and without a run configuration runs by the default shell`(): Unit = timeoutRunBlocking {
@@ -185,6 +282,7 @@ internal class ShRunFileActionTest {
     val memoryFiles = buildList {
       add(LightVirtualFile("memory.sh", ShFileType.INSTANCE, "echo test"))
       add(LightVirtualFile("memory.txt", "#!/usr/bin/env python3\n"))
+      if (OS.WINDOWS.isCurrentOs) add(LightVirtualFile("memory.bat", "@echo off\r\necho test\r\n"))
     }
 
     // The same file on disk has the gutter icon and Run, so the file in memory is the only cause below.
@@ -311,14 +409,45 @@ private class FakeStarter(private val fits: Boolean) : ShRunConfigurationStarter
   }
 }
 
+private class StartedProcess(
+  val executable: String,
+  val arguments: List<String>,
+  val environment: Map<String, String>,
+  val workingDirectory: String,
+  val title: String,
+)
+
 private class FakeRunner : ShRunner {
   val titles = ConcurrentLinkedQueue<String>()
   val ran = CompletableDeferred<Pair<String, String>>()
+  val processes = ConcurrentLinkedQueue<StartedProcess>()
+  val startedProcess = CompletableDeferred<StartedProcess>()
 
   override fun run(project: Project, command: String, workingDirectory: String, title: String, activateToolWindow: Boolean) {
     titles.add(title)
     ran.complete(command to workingDirectory)
   }
 
+  override fun runProcess(
+    project: Project,
+    executable: String,
+    arguments: List<String>,
+    environment: Map<String, String>,
+    workingDirectory: String,
+    title: String,
+    activateToolWindow: Boolean,
+  ): Boolean {
+    val process = StartedProcess(executable, arguments, environment, workingDirectory, title)
+    processes.add(process)
+    startedProcess.complete(process)
+    return true
+  }
+
   override fun isAvailable(project: Project): Boolean = true
+}
+
+/** A fake Linux environment, such as the environment of a WSL project. */
+private val LINUX = object : EelDescriptor {
+  override val name: String = "linux"
+  override val osFamily: EelOsFamily = EelOsFamily.Posix
 }

@@ -7,6 +7,7 @@ import com.intellij.execution.ExecutionResult;
 import com.intellij.execution.Executor;
 import com.intellij.execution.RunManager;
 import com.intellij.execution.RunnerAndConfigurationSettings;
+import com.intellij.execution.configuration.EnvironmentVariablesData;
 import com.intellij.execution.configurations.GeneralCommandLine;
 import com.intellij.execution.configurations.PtyCommandLine;
 import com.intellij.execution.configurations.RunProfileState;
@@ -34,6 +35,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import static com.intellij.platform.eel.provider.EelProviderUtil.getEelDescriptor;
@@ -50,16 +52,69 @@ final class ShRunConfigurationProfileState implements RunProfileState {
   @Override
   public @Nullable ExecutionResult execute(Executor executor, @NotNull ProgramRunner<?> runner) throws ExecutionException {
     final EelDescriptor eelDescriptor = myRunConfiguration.computeEelDescriptor();
+    if (myRunConfiguration.isExecuteScriptFile() &&
+        ShBatchFile.isBatchRunOutsideWindows(myRunConfiguration.getInterpreterPath(), myRunConfiguration.getScriptPath(), eelDescriptor)) {
+      throw new ExecutionException(ShBundle.message("sh.run.batch.environment"));
+    }
 
     if (myRunConfiguration.isExecuteInTerminal() && !isRunBeforeConfig()) {
       ShRunner shRunner = ApplicationManager.getApplication().getService(ShRunner.class);
       if (shRunner != null && shRunner.isAvailable(myProject)) {
+        List<String> batchProcess = batchProcessCommand(myRunConfiguration, eelDescriptor.getOsFamily(), interpreterPath(eelDescriptor),
+                                                        convertPathUsingEel(myRunConfiguration.getScriptPath(), eelDescriptor));
+        if (batchProcess != null) {
+          runBatchProcess(shRunner, batchProcess, eelDescriptor);
+          return null;
+        }
         shRunner.run(myProject, buildCommand(eelDescriptor), terminalWorkingDirectory(eelDescriptor), myRunConfiguration.getName(),
                      isActivateToolWindow(), scriptTextShell());
         return null;
       }
     }
     return buildExecutionResult(eelDescriptor);
+  }
+
+  /**
+   * The executable and the arguments of the Windows batch file of {@code configuration}, or {@code null} for another configuration.
+   * The terminal starts this process without a shell, and a run without the terminal starts the same process.
+   * See {@link ShBatchFile#batchProcessCommand}.
+   * A UNC working directory throws {@link ExecutionException}, because cmd would run the batch file in the Windows directory.
+   * See {@link ShBatchFile#checkCmdWorkingDirectory}.
+   * A configuration with another interpreter than cmd gives {@code null}, so it runs as a shell script configuration does:
+   * the terminal shell gets the command line, and the shell finds the interpreter, such as {@code /bin/bash} in Git Bash.
+   */
+  static @Nullable List<String> batchProcessCommand(@NotNull ShRunConfiguration configuration,
+                                                    @NotNull EelOsFamily osFamily,
+                                                    @NotNull String interpreterPath,
+                                                    @NotNull String scriptPath) throws ExecutionException {
+    if (!configuration.isExecuteScriptFile()) return null;
+    boolean windows = switch (osFamily) {
+      case Windows -> true;
+      case Posix -> false;
+    };
+    if (!windows || !ShBatchFile.isBatchFileName(scriptPath) || !ShBatchFile.isCmdInterpreter(configuration.getInterpreterPath())) {
+      return null;
+    }
+    ShBatchFile.checkCmdWorkingDirectory(configuration.getScriptWorkingDirectory());
+    return ShBatchFile.batchProcessCommand(interpreterPath, configuration.getInterpreterOptions(), scriptPath,
+                                           configuration.getScriptOptions());
+  }
+
+  /**
+   * Starts {@code command} in a terminal tab without a shell.
+   * The terminal adds the variables of the configuration to the parent environment, and it cannot remove the parent environment.
+   */
+  private void runBatchProcess(@NotNull ShRunner shRunner, @NotNull List<String> command, @NotNull EelDescriptor eelDescriptor)
+    throws ExecutionException {
+    EnvironmentVariablesData envData = myRunConfiguration.getEnvData();
+    if (!envData.isPassParentEnvs()) {
+      throw new ExecutionException(ShBundle.message("sh.run.batch.terminal.parent.environment"));
+    }
+    boolean started = shRunner.runProcess(myProject, command.get(0), command.subList(1, command.size()), envData.getEnvs(),
+                                          terminalWorkingDirectory(eelDescriptor), myRunConfiguration.getName(), isActivateToolWindow());
+    if (!started) {
+      throw new ExecutionException(ShBundle.message("sh.run.batch.terminal.unsupported"));
+    }
   }
 
   private boolean isActivateToolWindow() {
@@ -117,6 +172,14 @@ final class ShRunConfigurationProfileState implements RunProfileState {
     commandLine.withEnvironment(myRunConfiguration.getEnvData().getEnvs());
     commandLine.withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE);
     commandLine.withWorkingDirectory(Path.of(myRunConfiguration.getScriptWorkingDirectory()));
+
+    List<String> batchProcess = batchProcessCommand(myRunConfiguration, eelDescriptor.getOsFamily(), interpreterPath(eelDescriptor),
+                                                    convertPathUsingEel(myRunConfiguration.getScriptPath(), eelDescriptor));
+    if (batchProcess != null) {
+      commandLine.setExePath(batchProcess.get(0));
+      commandLine.addParameters(batchProcess.subList(1, batchProcess.size()));
+      return commandLine;
+    }
 
     commandLine.setExePath(interpreterPath(eelDescriptor));
     if (StringUtil.isNotEmpty(myRunConfiguration.getInterpreterOptions())) {

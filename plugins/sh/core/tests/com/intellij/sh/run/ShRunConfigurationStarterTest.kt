@@ -6,6 +6,7 @@ package com.intellij.sh.run
 // @spec plugins/sh/spec/shell-file-run-configuration-association.spec.md
 // @spec plugins/sh/spec/shebang-file-run-configuration-association.spec.md
 // @spec plugins/sh/spec/shared-run-configuration.spec.md
+// @spec plugins/sh/spec/windows-batch-file-run-configuration.spec.md
 
 import com.intellij.CommonBundle
 import com.intellij.execution.BeforeRunTask
@@ -47,7 +48,12 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.eel.EelOsFamily
+import com.intellij.platform.eel.channels.EelDelicateApi
+import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.getEelDescriptor
+import com.intellij.platform.eel.provider.setEelDescriptor
 import com.intellij.platform.project.projectId
 import com.intellij.psi.MultiplePsiFilesPerDocumentFileViewProvider
 import com.intellij.psi.PsiDocumentManager
@@ -55,6 +61,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.SingleRootFileViewProvider
 import com.intellij.psi.impl.source.PsiPlainTextFileImpl
+import com.intellij.sh.ShBundle
 import com.intellij.sh.ShFileType
 import com.intellij.sh.ShLanguage
 import com.intellij.sh.parser.ShShebangParserUtil
@@ -77,9 +84,12 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.completeWith
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledOnOs
+import org.junit.jupiter.api.condition.OS
 import java.nio.file.Files
 import java.nio.file.Path
 import java.awt.event.ActionEvent
@@ -105,6 +115,7 @@ internal class ShRunConfigurationStarterTest {
     private val eligibleScriptFixture = sourceRootFixture.psiFileFixture("eligible.sh", "#!/bin/bash\necho test\n")
     private val deletedScriptFixture = sourceRootFixture.psiFileFixture("deleted.sh", "echo test")
     private val textFixture = sourceRootFixture.psiFileFixture("starter.txt", "echo test")
+    private val batchFixture = sourceRootFixture.psiFileFixture("starter.bat", "@echo off\r\necho test\r\n")
     private val shebangFixture = sourceRootFixture.psiFileFixture("hello.py", "#!/usr/bin/env python3\nprint(1)\n")
     private val longShebangFixture = sourceRootFixture.psiFileFixture("tool.py", "#!/usr/bin/env -S uv run --script\nprint(1)\n")
     private val envShellFixture = sourceRootFixture.psiFileFixture("env.sh", "#!/usr/bin/env bash\necho 1\n")
@@ -1538,6 +1549,140 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
+  @EnabledOnOs(OS.WINDOWS)
+  fun `a Windows batch file gets a cmd configuration, and a second run reuses it`(): Unit = timeoutRunBlocking {
+    val file = batchFixture.get()
+    val runManager = RunManager.getInstanceAsync(project)
+    val settings = starter.prepare(file)!!
+    try {
+      val configuration = settings.configuration as ShRunConfiguration
+      assertThat(settings.isTemporary).isTrue()
+      assertThat(settings.name).isEqualTo("starter.bat")
+      assertThat(configuration.isExecuteScriptFile).isTrue()
+      assertThat(configuration.scriptPath).isEqualTo(file.virtualFile.path)
+      assertThat(configuration.scriptWorkingDirectory).isEqualTo(file.virtualFile.parent.path)
+      assertThat(configuration.interpreterPath).isEqualTo(cmdInterpreter())
+      assertThat(configuration.interpreterOptions).isEqualTo(CMD_OPTIONS)
+      configuration.checkConfiguration()
+
+      assertThat(starter.prepare(file)).isSameAs(settings)
+      assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactly(settings)
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        runManager.removeConfiguration(settings)
+      }
+    }
+  }
+
+  /**
+   * The gutter gives a batch file on a network share the directory of the file, a UNC path, as its working directory.
+   * cmd does not support it, so the check and the run reject the configuration. A working directory on a drive makes it run.
+   */
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  fun `the configuration of a batch file on a network share fails until it gets a working directory on a drive`(): Unit =
+    timeoutRunBlocking {
+      val local = batchFixture.get().virtualFile
+      val uncFile = withContext(Dispatchers.IO) { localhostUncFile(local, disposable) }
+      val file = readAction { PsiManager.getInstance(project).findFile(uncFile)!! }
+      assertThat(readAction { starter.canConfigure(file) }).isTrue()
+
+      val configuration = starter.prepare(file)!!.configuration as ShRunConfiguration
+
+      assertThat(configuration.scriptPath).isEqualTo(uncFile.path)
+      assertThat(configuration.scriptWorkingDirectory).isEqualTo(uncFile.parent.path)
+      assertThatThrownBy { configuration.checkConfiguration() }.hasMessage(ShBundle.message("sh.run.batch.unc.working.directory"))
+      assertThatThrownBy {
+        ShRunConfigurationProfileState(project, configuration).execute(DefaultRunExecutor.getRunExecutorInstance(), ShRunProgramRunner())
+      }.hasMessage(ShBundle.message("sh.run.batch.unc.working.directory"))
+
+      configuration.scriptWorkingDirectory = local.parent.path
+      configuration.checkConfiguration()
+    }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  fun `the file context menu offers a cmd configuration for a Windows batch file and finds the configuration of the gutter`(): Unit = timeoutRunBlocking {
+    val file = batchFixture.get()
+    val runManager = RunManager.getInstanceAsync(project)
+    val producer = RunConfigurationProducer.EP_NAME.extensionList.single { it.configurationType == ShConfigurationType.getInstance() }
+    // The template asks for the default shell, so the test creates it before the read action.
+    withContext(Dispatchers.IO) {
+      runManager.getConfigurationTemplate(ShConfigurationType.getInstance())
+    }
+
+    val offered = readAction {
+      assertThat(file).isNotInstanceOf(ShFile::class.java)
+      val context = ConfigurationContext.createEmptyContextForLocation(PsiLocation(file))
+      producer.createConfigurationFromContext(context)!!.configurationSettings
+    }
+
+    val configuration = offered.configuration as ShRunConfiguration
+    assertThat(offered.name).isEqualTo("starter.bat")
+    assertThat(configuration.isExecuteScriptFile).isTrue()
+    assertThat(configuration.scriptPath).isEqualTo(file.virtualFile.path)
+    assertThat(configuration.scriptWorkingDirectory).isEqualTo(file.virtualFile.parent.path)
+    assertThat(configuration.interpreterPath).isEqualTo(cmdInterpreter())
+    assertThat(configuration.interpreterOptions).isEqualTo(CMD_OPTIONS)
+
+    val settings = starter.prepare(file)!!
+    try {
+      readAction {
+        val context = ConfigurationContext.createEmptyContextForLocation(PsiLocation(file))
+        assertThat(producer.findExistingConfiguration(context)).isSameAs(settings)
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        runManager.removeConfiguration(settings)
+      }
+    }
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  @OptIn(EelDelicateApi::class)
+  @Suppress("VisibleToClassesUsage")
+  fun `in a project with a Linux environment, the gutter and the context menu create no configuration for a batch file`(): Unit = timeoutRunBlocking {
+    val file = batchFixture.get()
+    val producer = RunConfigurationProducer.EP_NAME.extensionList.single { it.configurationType == ShConfigurationType.getInstance() }
+    withContext(Dispatchers.IO) {
+      RunManager.getInstanceAsync(project).getConfigurationTemplate(ShConfigurationType.getInstance())
+    }
+    project.setEelDescriptor(LINUX)
+    try {
+      readAction {
+        assertThat(starter.canConfigure(file)).isFalse()
+        val context = ConfigurationContext.createEmptyContextForLocation(PsiLocation(file))
+        assertThat(producer.findOrCreateConfigurationFromContext(context)).isNull()
+      }
+      assertThat(starter.prepare(file)).isNull()
+      assertThat(RunManager.getInstanceAsync(project).getConfigurationSettingsList(ShConfigurationType.getInstance())).isEmpty()
+    }
+    finally {
+      project.setEelDescriptor(LocalEelDescriptor)
+    }
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  fun `the gutter runs a Windows batch file through its configuration as a terminal process`(): Unit = timeoutRunBlocking {
+    val file = batchFixture.get()
+    val started = CompletableDeferred<Triple<List<String>, String, String>>()
+    interceptTerminalRuns(onProcess = { command, workingDirectory, title -> started.complete(Triple(command, workingDirectory, title)) }) { command, _, _ ->
+      error("A batch file must not run as a shell command: $command")
+    }
+
+    performGutterAction(ShRunFileAction(), file)
+
+    val (command, workingDirectory, title) = started.await()
+    assertThat(command).containsExactly(cmdInterpreter(), CMD_OPTIONS, "call", file.virtualFile.toNioPath().toString())
+    assertThat(workingDirectory).isEqualTo(file.virtualFile.parent.path)
+    assertThat(title).isEqualTo("starter.bat")
+  }
+
+  @Test
   fun `a file of another language without a shebang gets no configuration`(): Unit = timeoutRunBlocking {
     assertThat(starter.prepare(textFixture.get())).isNull()
     assertThat(RunManager.getInstance(project).getConfigurationSettingsList(ShConfigurationType.getInstance())).isEmpty()
@@ -1811,12 +1956,31 @@ internal class ShRunConfigurationStarterTest {
     return shell.toString()
   }
 
-  private fun interceptTerminalRuns(onRun: (command: String, workingDirectory: String, title: String) -> Unit) {
+  /** Replaces the terminal. A shell or shebang run must not start a terminal process, so [onProcess] fails by default. */
+  private fun interceptTerminalRuns(
+    onProcess: (command: List<String>, workingDirectory: String, title: String) -> Unit = { command, _, _ ->
+      error("Unexpected terminal process $command")
+    },
+    onRun: (command: String, workingDirectory: String, title: String) -> Unit,
+  ) {
     ApplicationManager.getApplication().registerOrReplaceServiceInstance(ShRunner::class.java, object : ShRunner {
       override fun isAvailable(project: Project): Boolean = true
 
       override fun run(project: Project, command: String, workingDirectory: String, title: String, activateToolWindow: Boolean) {
         onRun(command, workingDirectory, title)
+      }
+
+      override fun runProcess(
+        project: Project,
+        executable: String,
+        arguments: List<String>,
+        environment: Map<String, String>,
+        workingDirectory: String,
+        title: String,
+        activateToolWindow: Boolean,
+      ): Boolean {
+        onProcess(listOf(executable) + arguments, workingDirectory, title)
+        return true
       }
     }, disposable)
   }
@@ -1865,4 +2029,10 @@ private class PlainTextAndShellViewProvider(manager: PsiManager, file: VirtualFi
 
   override fun cloneInner(fileCopy: VirtualFile): MultiplePsiFilesPerDocumentFileViewProvider =
     PlainTextAndShellViewProvider(manager, fileCopy, false)
+}
+
+/** A fake Linux environment, such as the environment of a WSL project. */
+private val LINUX = object : EelDescriptor {
+  override val name: String = "linux"
+  override val osFamily: EelOsFamily = EelOsFamily.Posix
 }
