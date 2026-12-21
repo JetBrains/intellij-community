@@ -8,14 +8,19 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.ijent.IjentExecFileProvider
+import com.intellij.platform.ijent.IjentLogger.CONN_MGR_LOG
 import com.intellij.platform.ijent.IjentSession
 import com.intellij.platform.ijent.ParentOfIjentScopes
 import com.intellij.platform.ijent.spi.IjentConnectionStrategy
 import com.intellij.platform.ijent.spi.IjentDeployingOverShellProcessStrategy
 import com.intellij.platform.ijent.spi.IjentSessionProvider
+import com.intellij.platform.ijent.spi.IjentThreadPool
+import com.intellij.platform.ijent.utils.guessVmIdOfWsl
 import com.intellij.util.io.computeDetached
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import java.nio.file.Path
 
@@ -50,14 +55,46 @@ class WslIjentDeployingStrategy(
   }
 
   override suspend fun createIjentSession(provider: IjentSessionProvider): IjentSession.Posix {
-    return super.createIjentSession(provider) as IjentSession.Posix
+    val ijentSession = super.createIjentSession(provider) as IjentSession.Posix
+
+    if (Registry.`is`("ijent.multiple.connections.mode")) {
+      if (System.getProperty("ijent.wait.for.transport.initialization") == "true") {
+        withContext(IjentThreadPool.coroutineContext) {
+          initMultipleTransports(ijentSession)
+        }
+      }
+      else {
+        @OptIn(DelicateCoroutinesApi::class)
+        ijentSession.sessionCoroutineScope.s.launch { initMultipleTransports(ijentSession) }
+      }
+    }
+
+    return ijentSession
   }
 
   override suspend fun getConnectionStrategy(): IjentConnectionStrategy {
     return object : IjentConnectionStrategy {
       override suspend fun canUseVirtualSockets(): Boolean {
-        return Registry.`is`("ijent.allow.hyperv.connection") && distribution.version == 2
+        return canUseHyperV()
       }
+    }
+  }
+
+  private fun canUseHyperV(): Boolean =
+    Registry.`is`("ijent.allow.hyperv.connection") && distribution.version == 2
+
+  @OptIn(DelicateCoroutinesApi::class)
+  private suspend fun initMultipleTransports(ijentSession: IjentSession.Posix) {
+    if (!canUseHyperV()) {
+      CONN_MGR_LOG.info("Skipping Hyper-V transports for WSL distribution ${distribution.id} because Hyper-V transports are disabled or unsupported")
+      return
+    }
+
+    val vmId = guessVmIdOfWsl() ?: return
+
+    if (!ijentSession.requestHyperVTransports(vmId)) {
+      CONN_MGR_LOG.warn("Failed to initialize Hyper-V transports for WSL distribution ${distribution.id}." +
+                        " It will work, but significantly slower than it could.")
     }
   }
 
