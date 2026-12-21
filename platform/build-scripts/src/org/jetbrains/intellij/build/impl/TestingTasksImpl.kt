@@ -851,8 +851,7 @@ internal class TestingTasksImpl(context: CompilationContext, private val options
 
   private fun loadTestsSkippedInHeadlessEnvironment(): List<Pair<String, String>> {
     val classpath = context.project.modules
-      .flatMap { context.getModuleRuntimeClasspath(module = it, forTests = true) }
-      .distinct()
+      .flatMapTo(LinkedHashSet()) { context.getModuleRuntimeClasspath(module = it, forTests = true) }.toList()
     val classloader = UrlClassLoader.build().files(classpath).get()
     val finder = HeadlessSkippedTestFinder(classloader)
 
