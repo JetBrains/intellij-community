@@ -172,3 +172,28 @@ http_file(
     sha256 = "d584a16cd87da5609af5e35428ed4f40b192681a2487dc59d02ecb62f6c417c2",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/junit/platform/junit-platform-reporting/6.1.3/junit-platform-reporting-6.1.3.jar",
 )
+
+# Metalava has no fat jar, so its runtime closure comes from a pinned Maven install. Keep the version equal to
+# `metalava` in `gradle/libs.versions.toml`. After a version change, regenerate the lock file on Linux or macOS with
+# `bazel run @@rules_jvm_external++maven+unpinned_jewel_metalava_maven//:pin`.
+jewel_maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
+jewel_maven.install(
+    name = "jewel_metalava_maven",
+    additional_coursier_options = [
+        "--retry-count",
+        "5",
+    ],
+    artifacts = [
+        "com.android.tools.metalava:metalava:1.0.0-alpha13",
+    ],
+    fail_if_repin_required = True,
+    lock_file = "@community//platform/jewel:metalava_maven_install.json",
+    repositories = [
+        "https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2",
+        "https://cache-redirector.jetbrains.com/maven-central",
+    ],
+    # Only the Metalava artifact is public. The jars that it needs stay private, so no other target can depend on
+    # the Kotlin stdlib or the Guava of Metalava.
+    strict_visibility = True,
+)
+use_repo(jewel_maven, "jewel_metalava_maven")
