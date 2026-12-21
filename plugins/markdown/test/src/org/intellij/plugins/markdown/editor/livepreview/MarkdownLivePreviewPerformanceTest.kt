@@ -20,7 +20,7 @@ import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TestDataPath
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.StressTestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.runInEdtAndGet
@@ -39,7 +39,7 @@ import java.lang.reflect.Method
 import kotlin.time.Duration.Companion.minutes
 
 @PerformanceUnitTest
-@TestApplication
+@StressTestApplication
 @TestDataPath($$"$PROJECT_ROOT/community/plugins/markdown/test/data/performance")
 internal class MarkdownLivePreviewPerformanceTest {
   private val myFixture by codeInsightModuleFixture(projectFixture)
@@ -190,7 +190,6 @@ internal class MarkdownLivePreviewPerformanceTest {
   private fun benchmark(name: String, setup: () -> Unit = {}, body: () -> Unit) {
     Benchmark.newBenchmark(name) { body() }
       .setup { setup() }
-      .runAsStressTest()
       .start(testMethod, name)
   }
 
