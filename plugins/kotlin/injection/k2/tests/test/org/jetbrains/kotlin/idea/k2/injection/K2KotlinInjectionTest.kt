@@ -46,6 +46,94 @@ class K2KotlinInjectionTest {
     private val injection by kotlinInjectionTester(codeInsightFixture)
 
     @Test
+    fun testMapKeyDoesNotInheritOuterInjection() {
+        checkNoOuterInjection("tables[\"<caret>users\"]")
+    }
+
+    @Test
+    fun testMapKeyWithElvisDoesNotInheritOuterInjection() {
+        checkNoOuterInjection("(tables[\"<caret>users\"] ?: \"tbl\")")
+    }
+
+    @Test
+    fun testIndexedReceiverDoesNotInheritOuterInjection() {
+        checkNoOuterInjection("\"<caret>users\"[0]")
+    }
+
+    @Test
+    fun testParenthesizedIndexedReceiverDoesNotInheritOuterInjection() {
+        checkNoOuterInjection("(\"<caret>users\")[0]")
+    }
+
+    @Test
+    fun testGetValueKeyDoesNotInheritOuterInjection() {
+        checkNoOuterInjection("tables.getValue(\"<caret>users\")")
+    }
+
+    private fun checkNoOuterInjection(expression: String) {
+        injection.assertNoInjection(
+            """
+                import org.intellij.lang.annotations.Language
+
+                fun html(@Language("HTML") text: String): String = text
+
+                val tables = mapOf("users" to "tbl")
+                val result = html("<div>" + $expression)
+            """
+        )
+    }
+
+    @Test
+    fun testAnnotatedGetInjection() {
+        checkAnnotatedGetInjection("tables[\"<caret><div></div>\"]")
+    }
+
+    @Test
+    fun testAnnotatedGetInjectionInsideOuterArgument() {
+        checkAnnotatedGetInjection("xml(\"<root>\" + tables[\"<caret><div></div>\"])")
+    }
+
+    private fun checkAnnotatedGetInjection(expression: String) {
+        injection.doInjectionPresentTest(
+            """
+                import org.intellij.lang.annotations.Language
+
+                class Tables {
+                    operator fun get(@Language("HTML") key: String): String = key
+                }
+
+                fun xml(@Language("XML") text: String): String = text
+
+                val tables = Tables()
+                val result = $expression
+            """,
+            languageId = HTMLLanguage.INSTANCE.id,
+            unInjectShouldBePresent = false,
+            injectedText = "<div></div>"
+        )
+    }
+
+    @Test
+    fun testAnnotatedSetKeyInjection() {
+        injection.doInjectionPresentTest(
+            """
+                import org.intellij.lang.annotations.Language
+
+                class Tables {
+                    operator fun set(@Language("HTML") key: String, value: String) {}
+                }
+
+                fun usage() {
+                    Tables()["<caret><div></div>"] = "tbl"
+                }
+            """,
+            languageId = HTMLLanguage.INSTANCE.id,
+            unInjectShouldBePresent = false,
+            injectedText = "<div></div>"
+        )
+    }
+
+    @Test
     fun testSplitPropertyDeclarationInJavaHost(): Unit = timeoutRunBlocking {
         myFixture.configureByText(
             "JavaHost.java",

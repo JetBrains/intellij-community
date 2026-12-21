@@ -373,14 +373,12 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
         val arrayAccessExpression = (deparenthesized.parent as? KtContainerNode)?.parent as? KtArrayAccessExpression
         val fixedHost = arrayAccessExpression ?: deparenthesized
         val binaryExpression = fixedHost.parent as? KtBinaryExpression
-            ?: return arrayAccessExpression?.let {
-                injectWithArrayReadAccess(
-                    deparenthesized,
-                    project,
-                    arrayAccessExpression,
-                    configuration
-                )
-            }
+        val isArrayAssignment = binaryExpression != null && binaryExpression.left == arrayAccessExpression &&
+                binaryExpression.operationTokenOrNull in KtTokens.ALL_ASSIGNMENTS
+        if (arrayAccessExpression != null && !isArrayAssignment) {
+            return injectWithArrayReadAccess(deparenthesized, project, arrayAccessExpression, configuration)
+        }
+        if (binaryExpression == null) return null
         val left = binaryExpression.left
         val right = binaryExpression.right
         if (fixedHost != left && fixedHost != right || binaryExpression.isStandardConcatenationExpression()) return null
@@ -474,7 +472,7 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
             /* element = */ host,
             /* aClass = */ KtValueArgument::class.java,
             /* strict = */ false,
-            /* ...stopAt = */ KtBlockExpression::class.java
+            /* ...stopAt = */ KtBlockExpression::class.java, KtArrayAccessExpression::class.java
         )
 
     private tailrec fun injectInAnnotationCall(host: KtElement, configuration: Configuration): InjectionInfo? {
