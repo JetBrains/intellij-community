@@ -27,7 +27,7 @@ import org.jetbrains.kotlin.importmodels.proto.Error as ImportError
 import org.jetbrains.kotlin.importmodels.internal.protobuf.com.google.protobuf.Any as ProtoAny
 import org.jetbrains.kotlin.importmodels.internal.protobuf.com.google.protobuf.Message as ProtoMessage
 
-internal const val KGP_VERSION_WITH_MODELS = "2.5.20-dev-7072"
+internal const val KGP_VERSION_WITH_MODELS = "2.5.20-dev-8861"
 
 internal fun modelResult(model: ProtoMessage): ByteArray =
     Result.newBuilder().setModel(ProtoAny.pack(model)).build().toByteArray()

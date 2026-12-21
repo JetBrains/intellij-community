@@ -85,7 +85,7 @@ data class KotlinImportTransportOptions(
 }
 
 object KotlinImportTransportSupport {
-    val MIN_KGP_VERSION: KotlinToolingVersion = KotlinToolingVersion("2.5.20-dev-7072")
+    val MIN_KGP_VERSION: KotlinToolingVersion = KotlinToolingVersion("2.5.20-dev-8861")
 
     private val COMPATIBILITY_ERROR_TYPES = setOf(
         ImportError.Type.ERROR_TYPE_UNKNOWN_MODEL_ID,

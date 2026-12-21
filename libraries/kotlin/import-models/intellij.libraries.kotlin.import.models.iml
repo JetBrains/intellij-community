@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="kotlin-import-models" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-import-models:2.5.20-dev-7072">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-import-models:2.5.20-dev-9039">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-import-models/2.5.20-dev-7072/kotlin-import-models-2.5.20-dev-7072.jar">
-              <sha256sum>689892f6dc50bdaca719d57ea608a5e1d1053f23f2bfbb48cf24220c37d0eee0</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-import-models/2.5.20-dev-9039/kotlin-import-models-2.5.20-dev-9039.jar">
+              <sha256sum>95b878d9a1497b7ab17e684b39b59a78b8cd47e91f7e596b131a00e14888d725</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-import-models/2.5.20-dev-7072/kotlin-import-models-2.5.20-dev-7072.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-import-models/2.5.20-dev-9039/kotlin-import-models-2.5.20-dev-9039.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-import-models/2.5.20-dev-7072/kotlin-import-models-2.5.20-dev-7072-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-import-models/2.5.20-dev-9039/kotlin-import-models-2.5.20-dev-9039-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
