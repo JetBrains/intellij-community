@@ -617,13 +617,14 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
     if (entity is List<*>) {
       error("Cannot have parent lists")
     }
-    else if (entity is WorkspaceEntity.Builder<out WorkspaceEntity>) {
-      if (entity is ModifiableWorkspaceEntityBase<*, *> && entity.diff == null) {
-        builder.addEntity(entity as ModifiableWorkspaceEntityBase<T, *>)
-      }
-      builder.instrumentation.addChild(entityLink.connectionId, entity, this)
-      parentKeysToRemove.add(entityLink)
+    if (entity !is ModifiableWorkspaceEntityBase<*, *>) {
+      error("Unexpected parent: $entity. Should be ModifiableWorkspaceEntityBase<*, *>")
     }
+    if (entity.diff == null) {
+      builder.addEntity(entity)
+    }
+    builder.instrumentation.addChild(entityLink.connectionId, entity, this)
+    parentKeysToRemove.add(entityLink)
   }
 
   private fun processLinkedChildrenEntities(entityOrEntities: Any?,
