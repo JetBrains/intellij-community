@@ -11,8 +11,10 @@ use std::path::Path;
 use anyhow::Context as _;
 use jarpack::Writer;
 use nativeoverlay::JAR_ENTRY_SEPARATOR;
-use nativesig::State;
+use nativesig::{Kind, State};
 use sha2::{Digest as _, Sha256};
+
+use crate::signing::KindFilter;
 
 /// A content-addressed bucket of unsigned native candidates and its `<path>\t<candidate>` TSV index.
 #[derive(Default)]
@@ -114,7 +116,130 @@ fn is_unsigned(name: &str, data: &[u8]) -> anyhow::Result<bool> {
     })
 }
 
-fn hex(bytes: &[u8]) -> String {
+/// One native entry selected from a `.jar` or `.zip` archive during home signing.
+pub(crate) struct ScannedArchiveEntry {
+    pub(crate) path: String,
+    pub(crate) kind: Kind,
+    pub(crate) data: Vec<u8>,
+}
+
+/// Inspects a loose file at `relative` for in-place home signing under `kinds`.
+///
+/// When `force` is true, already-signed files (and `.ps1` scripts outside `bin/` for Windows) are still selected.
+pub(crate) fn scan_loose_file(relative: &str, file: &Path, kinds: KindFilter, force: bool) -> anyhow::Result<Option<(Kind, Vec<u8>)>> {
+    let name = relative.rsplit('/').next().unwrap_or(relative);
+    if name.ends_with(".class") {
+        return Ok(None);
+    }
+    let at_file = || file.display().to_string();
+    let kind = match kinds {
+        KindFilter::Mac => {
+            let mut head = Vec::with_capacity(nativesig::HEAD_LENGTH);
+            File::open(file)
+                .with_context(at_file)?
+                .take(nativesig::HEAD_LENGTH as u64)
+                .read_to_end(&mut head)
+                .with_context(at_file)?;
+            if !nativesig::may_have_kind("", &head) {
+                return Ok(None);
+            }
+            let data = fs::read(file).with_context(at_file)?;
+            let Some(kind) = nativesig::kind(name, &data).with_context(|| relative.to_owned())? else {
+                return Ok(None);
+            };
+            if kind != Kind::Mac {
+                return Ok(None);
+            }
+            if !force && nativesig::state(kind, &data).with_context(|| relative.to_owned())? != State::Unsigned {
+                return Ok(None);
+            }
+            return Ok(Some((kind, data)));
+        }
+        KindFilter::Windows => {
+            if name.ends_with(".exe") || name.ends_with(".dll") {
+                Kind::Windows
+            } else if name.ends_with(".ps1") && (force || relative.starts_with("bin/")) {
+                Kind::PowerShell
+            } else {
+                return Ok(None);
+            }
+        }
+        KindFilter::All => {
+            let mut head = Vec::with_capacity(nativesig::HEAD_LENGTH);
+            File::open(file)
+                .with_context(at_file)?
+                .take(nativesig::HEAD_LENGTH as u64)
+                .read_to_end(&mut head)
+                .with_context(at_file)?;
+            if !(nativesig::may_have_home_kind(relative, &head) || (force && name.ends_with(".ps1"))) {
+                return Ok(None);
+            }
+            let data = fs::read(file).with_context(at_file)?;
+            let kind = if force && name.ends_with(".ps1") {
+                Some(Kind::PowerShell)
+            } else {
+                nativesig::home_kind(relative, &data).with_context(|| relative.to_owned())?
+            };
+            let Some(kind) = kind else {
+                return Ok(None);
+            };
+            if !force && nativesig::state(kind, &data).with_context(|| relative.to_owned())? != State::Unsigned {
+                return Ok(None);
+            }
+            return Ok(Some((kind, data)));
+        }
+    };
+    let data = fs::read(file).with_context(at_file)?;
+    if !force && nativesig::state(kind, &data).with_context(|| relative.to_owned())? != State::Unsigned {
+        return Ok(None);
+    }
+    Ok(Some((kind, data)))
+}
+
+/// Inspects a `.jar` or `.zip` archive at `destination` for entries matching `kinds`.
+///
+/// When `force` is true, already-signed matching entries are also selected.
+pub(crate) fn scan_archive_entries(
+    destination: &str,
+    file: &Path,
+    kinds: KindFilter,
+    force: bool,
+) -> anyhow::Result<Vec<ScannedArchiveEntry>> {
+    let mut selected = Vec::new();
+    nativeoverlay::visit_jar_entries(file, nativesig::HEAD_LENGTH, |entry| {
+        let name = entry.file_name();
+        let may_match = match kinds {
+            KindFilter::Mac => nativesig::may_have_kind("", entry.head()),
+            KindFilter::Windows => name.ends_with(".exe") || name.ends_with(".dll"),
+            KindFilter::All => nativesig::may_have_kind(name, entry.head()),
+        };
+        if !may_match {
+            return Ok(());
+        }
+        let entry_path = entry.path().to_owned();
+        let display = format!("{destination}{JAR_ENTRY_SEPARATOR}{entry_path}");
+        let name = name.to_owned();
+        let data = entry.read_all().with_context(|| display.clone())?;
+        let Some(kind) = nativesig::kind(&name, &data).with_context(|| display.clone())? else {
+            return Ok(());
+        };
+        if !kinds.matches(kind) {
+            return Ok(());
+        }
+        if force || nativesig::state(kind, &data).with_context(|| display.clone())? == State::Unsigned {
+            selected.push(ScannedArchiveEntry {
+                path: entry_path,
+                kind,
+                data,
+            });
+        }
+        Ok(())
+    })
+    .with_context(|| destination.to_owned())?;
+    Ok(selected)
+}
+
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut text, byte| {
         let _ = write!(text, "{byte:02x}");
         text

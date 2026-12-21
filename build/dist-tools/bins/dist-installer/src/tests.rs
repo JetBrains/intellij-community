@@ -18,6 +18,8 @@ use zip::{ZipArchive, ZipWriter};
 
 use crate::{run, run_with_output};
 
+mod archive;
+mod cross_platform_zip;
 mod signing;
 
 fn args(values: &[&str]) -> Vec<OsString> {

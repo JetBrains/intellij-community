@@ -59,6 +59,21 @@ This tool runs installer validation checks and self-contained distribution primi
   - In `--spec` mode, it reads a JSON array of `{ "archiveName": "...", "sourceFile": "..." | "symlinkTarget": "...", "unixMode": <optional int> }` entries, preserving symbolic links (`S_IFLNK | 0o777` by default) and explicit or inferred Unix permissions.
 - `nsis` builds a Windows NSIS `.exe` installer (`--out=<file>`) from one or more `--dir=<dir>` directories using parallel LZMA compression (`LZMA_PRESET = 4`, skipping already-compressed extensions and deflated `.zip` files while keeping `.jar` files compressed). Accepts `--nsis-dir`, `--nsis-conf-dir`, optional `--community-dir`, `--image`, optional `--custom-nsi`, `--application-info` or explicit `--manufacturer`/`--full-name`/`--major-version`/`--minor-version` (plus optional `--product-version`/`--is-eap`), `--build-number` or `--build-number-file`, `--mtime`, `--arch`, `--base-file-name`, `--product-code`, optional `--log-dir`, optional `--uninstaller-out`, and optional uninstaller signing (`--uninstaller-sign-client` with `--sign-options` or `--content-type`/`--extension` and optional `--sign-credentials`).
 - `check-nsis-zip` verifies that the files embedded in `--exe=<file>` are byte-identical to `--zip=<file>` (excluding NSIS-only `$PLUGINSDIR`, `bin/Uninstall.exe`, and `bin/Uninstall.exe.nsis`), writing an optional empty `--out=<file>` stamp when the check passes.
+- `check-archive` validates `--archive=<file>` (`.tar.gz`, `.tgz`, `.zip`, `.sit`, or `.jar`) in one pass.
+  - Optional `--root=<prefix>` strips a leading archive root before path checks.
+  - Optional `--product-info-path=<rel>` reads `product-info.json` and checks `svgIconPath`, `launcherPath`, `javaExecutablePath`, `vmOptionsFilePath`, and native library directories in `additionalJvmArguments`. Pass `--is-language-server` to allow an absent `svgIconPath`.
+  - Repeatable `--exec-glob=<glob>` checks that each matching file has the Unix owner-execute bit.
+  - The JSON report returns `entries`, `matchedExecFiles`, `unmatchedPatterns`, and optional `productInfoJson`. Unmatched globs do not fail the command.
+- `unzip` extracts a `.zip` or `.sit` archive (`--archive=<file>`) into `--out=<dir>` in parallel. Optional `--strip-prefix=<prefix>` removes a leading directory prefix. It restores symbolic links and POSIX permissions and refuses path traversal.
+- `untar` extracts a `.tar.gz` archive (`--archive=<file>`) into `--out=<dir>`. It accepts optional `--strip-prefix=<prefix>` or `--strip-components=<n>`, restores symbolic links and POSIX permissions, and refuses path traversal.
+- `sign-home` signs unsigned and forced native binaries in place across one or more `--dir=<dir>` roots.
+  - `--kinds=mac` scans loose Mach-O files and `.jar`/`.zip` archives. `--kinds=windows` scans loose `.exe`/`.dll` files and `bin/**/*.ps1`.
+  - Repeatable `--force-path=<path>` re-signs matching files or directories inside `--dir` even when already signed.
+  - Unique candidates are deduplicated by SHA-256 and signed in parallel with retries and optional `--cache-dir=<dir>`.
+  - Rewritten files are replaced atomically, preserve original Unix permissions, and apply optional `--mtime=<seconds>`. Signed outputs must pass `nativesig::state` unless `--allow-unsigned` is set.
+- `cross-platform-zip` reads a JSON specification (`--spec=<file>`) and writes a deterministic cross-platform portable `.zip` archive to `--out=<file>`.
+  - The spec names `platforms` (`os`, `arch`, `dir`), `executableName`, optional `executableName64`, `productCode`, `fullProductName`, `distAllDir`, `crossPlatformPluginsDir`, `crossPlatformPluginDirNames`, `extraFiles`, `productInfoJson`, `canonicalizeSharedNativeFiles`, `distExecutableGlobs`, `pluginExecutableGlobs`, `compressionLevel`, and `mtime`.
+  - It applies shared `bin/` and root filters, CLion non-conflicting `bin/` directories, Rider `tools/` filtering, shared native canonicalization, and byte or signed-jar deduplication.
 - `--out=<file>` is optional on the three check commands. When `--out` is given, the check writes an empty output file
   only after it passes.
 - `--format=text|json` is optional and defaults to `text`. With `--format=json`, the command writes one JSON object to
@@ -107,5 +122,9 @@ legacy Kotlin generator:
 | A broken or cyclic symbolic link inside `--dir`, or malformed/duplicate `--spec` entry | `zip-dir` | The error names the directory, link path, or offending spec entry. |
 | Missing/invalid NSIS inputs, invalid `--arch`, conflicting `--application-info`/`--build-number`/`--sign-options` flags, or `makensis` failure | `nsis` | The error names the offending option or `makensis` status. |
 | Missing, extra, or differing files between `--exe` and `--zip` | `check-nsis-zip` | The error lists files present only in ZIP, only in EXE, or with different content. |
+| Unsupported archive extension, missing `product-info.json` path, invalid `--exec-glob`, or missing owner-execute bit | `check-archive` | The error lists every missing path and non-executable match. |
+| Path traversal (`..` or absolute path), conflicting `--strip-prefix`/`--strip-components`, or damaged archive | `unzip`, `untar` | The error names the archive or offending entry path. |
+| Unsupported `--kinds`, missing signing flags, signing client failure, or unsigned output without `--allow-unsigned` | `sign-home` | The error names the offending option, file, or archive entry. |
+| Invalid JSON spec, missing required platform (`windows_x64`, `darwin_aarch64`, `linux_x64`), duplicate entry, or conflicting file content across platforms | `cross-platform-zip` | The error names the offending platform, option, or path. |
 
 The command does not create its output file when a check fails. Bazel also removes action outputs before it runs the command.

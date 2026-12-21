@@ -11,6 +11,7 @@ use anyhow::{Context as _, Result, bail, ensure};
 use codesign::{ClientOptions, SignUninstallerRequest, WindowsSignOptions};
 use helpplugin::{HelpPluginForProduct, read_product_name, write_help_plugin_for_product};
 use javaglob::JavaGlob;
+use nativesign::home::{self, SignHomeRequest};
 use nativesign::overlay::{self, Input};
 use nativesign::signing::{KindFilter, SignPolicy, Signing};
 use nsis::{NsisAppInfo, NsisBuildNumber, NsisInput, NsisOptions, NsisSigningMode, WindowsArch, build_nsis_installer};
@@ -19,9 +20,9 @@ use pluginrepo::plugin_repository::bundles::{self, BundleInput};
 use pluginrepo::plugin_repository::{self, PLUGINS_XML};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
-use tararchive::{DirectoryTarGz, write_directory_tar_gz};
+use tararchive::{DirectoryTarGz, ExtractTarGzOptions, StripPath, extract_tar_gz, write_directory_tar_gz};
 use zip::ZipArchive;
-use ziparchive::{DirectoryZipOptions, SpecZipOptions, write_directory_zip, write_spec_zip};
+use ziparchive::{DirectoryZipOptions, ExtractZipOptions, SpecZipOptions, extract_zip, write_directory_zip, write_spec_zip};
 
 use crate::overlay_cache;
 
@@ -156,6 +157,16 @@ pub(crate) struct SignNativeJarRequest {
 pub(crate) struct SignNativeJarSummary {
     pub(crate) output: String,
     pub(crate) signed_files: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SignHomeSummary {
+    pub(crate) signed_loose_files: Vec<String>,
+    pub(crate) signed_archive_entries: Vec<String>,
+    pub(crate) rewritten_archives: Vec<String>,
+    pub(crate) unique_candidates: usize,
+    pub(crate) cache_hits: usize,
 }
 
 pub(crate) enum SignUninstallerOptions {
@@ -365,6 +376,25 @@ pub(crate) fn sign_native_jar(request: &SignNativeJarRequest) -> Result<SignNati
     }
 }
 
+pub(crate) fn sign_home(request: &SignHomeRequest) -> Result<SignHomeSummary> {
+    let summary = home::sign_home(request)?;
+    Ok(SignHomeSummary {
+        signed_loose_files: summary
+            .signed_loose_files
+            .into_iter()
+            .map(|path| path.display().to_string())
+            .collect(),
+        signed_archive_entries: summary.signed_archive_entries,
+        rewritten_archives: summary
+            .rewritten_archives
+            .into_iter()
+            .map(|path| path.display().to_string())
+            .collect(),
+        unique_candidates: summary.unique_candidates,
+        cache_hits: summary.cache_hits,
+    })
+}
+
 pub(crate) fn sign_uninstaller(request: &SignUninstallerCommandRequest) -> Result<SignUninstallerSummary> {
     let options = match &request.options {
         SignUninstallerOptions::File(path) => WindowsSignOptions::File(path),
@@ -467,6 +497,26 @@ pub(crate) fn write_zip_spec(spec: &Path, compression_level: u32, mtime: u64, ou
         compression_level,
         out,
     })?;
+    Ok(ArchiveSummary {
+        out: out.display().to_string(),
+        entries,
+    })
+}
+
+pub(crate) fn extract_zip_archive(archive: &Path, out: &Path, strip_prefix: &str) -> Result<ArchiveSummary> {
+    let entries = extract_zip(&ExtractZipOptions {
+        archive,
+        out,
+        strip_prefix,
+    })?;
+    Ok(ArchiveSummary {
+        out: out.display().to_string(),
+        entries,
+    })
+}
+
+pub(crate) fn extract_tar_gz_archive(archive: &Path, out: &Path, strip: StripPath) -> Result<ArchiveSummary> {
+    let entries = extract_tar_gz(&ExtractTarGzOptions { archive, out, strip })?;
     Ok(ArchiveSummary {
         out: out.display().to_string(),
         entries,

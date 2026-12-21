@@ -6,9 +6,9 @@
 //! order with a pinned MS-DOS timestamp, UTF-8 filenames, Unix mode/symlink external attributes, and ZIP64 support
 //! when limits are exceeded.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 use std::fs::{self, File};
-use std::io::{BufWriter, Read as _, Seek as _, SeekFrom, Write};
+use std::io::{self, BufWriter, Read as _, Seek as _, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 
@@ -16,6 +16,7 @@ use anyhow::{Context as _, Result, bail};
 use flate2::Compression;
 use flate2::read::DeflateDecoder;
 use flate2::write::DeflateEncoder;
+use rayon::prelude::*;
 use serde::Deserialize;
 use walkdir::WalkDir;
 
@@ -34,6 +35,8 @@ const VERSION_UNIX_45: u16 = 0x032d;
 const VERSION_NEEDED_20: u16 = 20;
 const VERSION_NEEDED_45: u16 = 45;
 
+pub const S_IFMT: u32 = 0o170_000;
+pub const S_IFDIR: u32 = 0o040_000;
 pub const S_IFREG: u32 = 0o100_000;
 pub const S_IFLNK: u32 = 0o120_000;
 pub const LINK_MODE: u32 = 0o777;
@@ -842,7 +845,7 @@ pub fn read_zip_entry(zip_file: &mut File, archive: &Path, entry: &ZipEntryLocat
 }
 
 /// Returns `true` if `reader` yields byte-identical contents to `entry` inside an already-open ZIP `zip_file`.
-pub fn zip_entry_matches_reader(zip_file: &mut File, archive: &Path, entry: &ZipEntryLocation, reader: impl std::io::Read) -> Result<bool> {
+pub fn zip_entry_matches_reader(zip_file: &mut File, archive: &Path, entry: &ZipEntryLocation, reader: impl io::Read) -> Result<bool> {
     zip_file.seek(SeekFrom::Start(entry.local_header_offset))?;
     let mut lfh = [0u8; 30];
     zip_file.read_exact(&mut lfh)?;
@@ -862,7 +865,7 @@ pub fn zip_entry_matches_reader(zip_file: &mut File, archive: &Path, entry: &Zip
     }
 }
 
-fn compare_readers(mut first: impl std::io::Read, mut second: impl std::io::Read) -> Result<bool> {
+fn compare_readers(mut first: impl io::Read, mut second: impl io::Read) -> Result<bool> {
     let mut buf1 = vec![0u8; 64 * 1024];
     let mut buf2 = vec![0u8; 64 * 1024];
     loop {
@@ -877,7 +880,7 @@ fn compare_readers(mut first: impl std::io::Read, mut second: impl std::io::Read
     }
 }
 
-fn read_full(reader: &mut impl std::io::Read, buf: &mut [u8]) -> Result<usize> {
+fn read_full(reader: &mut impl io::Read, buf: &mut [u8]) -> Result<usize> {
     let mut total = 0usize;
     while total < buf.len() {
         let read = reader.read(&mut buf[total..])?;
@@ -914,6 +917,333 @@ fn crc32(data: &[u8]) -> u32 {
     let mut crc = flate2::Crc::new();
     crc.update(data);
     crc.sum()
+}
+
+/// Options for parallel `.zip`/`.sit` extraction with [`extract_zip`].
+pub struct ExtractZipOptions<'a> {
+    /// Path to the `.zip` or `.sit` archive.
+    pub archive: &'a Path,
+    /// Target directory to extract into (created if missing).
+    pub out: &'a Path,
+    /// Optional slash-separated prefix to strip from entry paths (empty for no stripping).
+    pub strip_prefix: &'a str,
+}
+
+/// Extracts a `.zip` or `.sit` archive into `options.out` in parallel using `rayon` and `flate2`.
+///
+/// Supports ZIP64, restores symbolic links and POSIX permissions on Unix, and rejects absolute paths, `..` traversal,
+/// and symbolic link targets that escape `options.out`. Returns the number of entries extracted.
+pub fn extract_zip(options: &ExtractZipOptions<'_>) -> Result<usize> {
+    let prefix_segments = parse_strip_prefix(options.strip_prefix)?;
+    let entries = list_zip_entries(options.archive)?;
+
+    fs::create_dir_all(options.out).with_context(|| format!("cannot create {}", options.out.display()))?;
+
+    let mut dirs_to_create: BTreeSet<Vec<String>> = BTreeSet::new();
+    #[cfg(unix)]
+    let mut explicit_dir_modes: BTreeMap<PathBuf, u32> = BTreeMap::new();
+    let mut files: BTreeMap<PathBuf, (ZipEntryLocation, u32)> = BTreeMap::new();
+    let mut symlinks: BTreeMap<PathBuf, (ZipEntryLocation, Vec<String>)> = BTreeMap::new();
+    let mut explicit_dir_count = 0usize;
+
+    for entry in entries {
+        let is_dir = entry.name.ends_with('/') || (entry.unix_mode & S_IFMT) == S_IFDIR;
+        let is_symlink = (entry.unix_mode & S_IFMT) == S_IFLNK;
+        let segments = parse_safe_relative_path(&entry.name, options.archive)?;
+        let Some(rel_segments) = strip_prefix_segments(&segments, &prefix_segments) else {
+            continue;
+        };
+        if rel_segments.is_empty() {
+            continue;
+        }
+
+        let mode = entry.unix_mode & 0o777;
+        let dest = join_segments(options.out, &rel_segments);
+
+        if is_dir {
+            dirs_to_create.insert(rel_segments);
+            #[cfg(unix)]
+            if mode != 0 {
+                explicit_dir_modes.insert(dest, mode);
+            }
+            explicit_dir_count += 1;
+        } else if is_symlink {
+            if rel_segments.len() > 1 {
+                dirs_to_create.insert(rel_segments[..rel_segments.len() - 1].to_vec());
+            }
+            files.remove(&dest);
+            symlinks.insert(dest, (entry, rel_segments));
+        } else {
+            if rel_segments.len() > 1 {
+                dirs_to_create.insert(rel_segments[..rel_segments.len() - 1].to_vec());
+            }
+            symlinks.remove(&dest);
+            files.insert(dest, (entry, mode));
+        }
+    }
+
+    let mut verified_dirs: HashSet<PathBuf> = HashSet::new();
+    for dir_segments in &dirs_to_create {
+        ensure_safe_dir_tree(options.out, dir_segments, &mut verified_dirs)?;
+    }
+
+    let file_items: Vec<(PathBuf, ZipEntryLocation, u32)> = files.into_iter().map(|(dest, (entry, mode))| (dest, entry, mode)).collect();
+    let file_count = file_items.len();
+
+    file_items.par_iter().try_for_each_init(
+        || File::open(options.archive).with_context(|| format!("cannot open {}", options.archive.display())),
+        |zip_file_res, (dest, entry, mode)| {
+            let zip_file = match zip_file_res {
+                Ok(file) => file,
+                Err(error) => bail!("{error:#}"),
+            };
+            extract_single_zip_file(zip_file, options.archive, entry, dest, *mode)
+        },
+    )?;
+
+    let symlink_count = symlinks.len();
+    if !symlinks.is_empty() {
+        let mut zip_file = File::open(options.archive).with_context(|| format!("cannot open {}", options.archive.display()))?;
+        for (dest, (entry, rel_segments)) in symlinks {
+            let target_bytes = read_zip_entry(&mut zip_file, options.archive, &entry)?;
+            let target = String::from_utf8(target_bytes)
+                .with_context(|| format!("non-UTF-8 symlink target for {} in {}", entry.name, options.archive.display()))?;
+            let resolved_segments = validate_symlink_target(&rel_segments, &target, &entry.name, options.archive)?;
+            let resolved_target = join_segments(options.out, &resolved_segments);
+            remove_existing_entry(&dest)?;
+            create_symlink(&target, &dest, resolved_target.is_dir())
+                .with_context(|| format!("cannot create symlink {} -> {target}", dest.display()))?;
+        }
+    }
+
+    #[cfg(unix)]
+    {
+        let mut dir_modes: Vec<(PathBuf, u32)> = explicit_dir_modes.into_iter().collect();
+        dir_modes.sort_by_key(|item| std::cmp::Reverse(item.0.components().count()));
+        for (dir, mode) in dir_modes {
+            set_file_mode(&dir, mode)?;
+        }
+    }
+
+    Ok(explicit_dir_count + file_count + symlink_count)
+}
+
+fn extract_single_zip_file(zip_file: &mut File, archive: &Path, entry: &ZipEntryLocation, dest: &Path, mode: u32) -> Result<()> {
+    zip_file.seek(SeekFrom::Start(entry.local_header_offset))?;
+    let mut lfh = [0u8; 30];
+    zip_file.read_exact(&mut lfh)?;
+    if read_u32(&lfh, 0) != LOCAL_FILE_HEADER_SIG {
+        bail!("invalid local file header for {} in {}", entry.name, archive.display());
+    }
+    let lfh_name_len = u64::from(read_u16(&lfh, 26));
+    let lfh_extra_len = u64::from(read_u16(&lfh, 28));
+    let data_offset = entry.local_header_offset + 30 + lfh_name_len + lfh_extra_len;
+    zip_file.seek(SeekFrom::Start(data_offset))?;
+
+    remove_existing_entry(dest)?;
+    let out_file = File::create(dest).with_context(|| format!("cannot create {}", dest.display()))?;
+    let mut writer = BufWriter::new(out_file);
+    let bounded = zip_file.take(entry.compressed_size);
+    let (written, checksum) = match entry.method {
+        METHOD_STORED => copy_and_crc(bounded, &mut writer)?,
+        METHOD_DEFLATED => copy_and_crc(DeflateDecoder::new(bounded), &mut writer)?,
+        other => bail!("unsupported ZIP compression method {other} for {}", entry.name),
+    };
+    writer.flush().with_context(|| format!("cannot flush {}", dest.display()))?;
+
+    if written != entry.uncompressed_size {
+        bail!(
+            "size mismatch extracting {} from {}: expected {} bytes, got {written}",
+            entry.name,
+            archive.display(),
+            entry.uncompressed_size
+        );
+    }
+    if checksum != entry.crc32 {
+        bail!(
+            "CRC32 mismatch extracting {} from {}: expected {:08x}, got {:08x}",
+            entry.name,
+            archive.display(),
+            entry.crc32,
+            checksum
+        );
+    }
+
+    set_file_mode(dest, mode)?;
+    Ok(())
+}
+
+fn copy_and_crc(mut reader: impl io::Read, writer: &mut impl Write) -> Result<(u64, u32)> {
+    let mut buf = vec![0u8; 64 * 1024];
+    let mut crc = flate2::Crc::new();
+    let mut total = 0u64;
+    loop {
+        let n = reader.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        writer.write_all(&buf[..n])?;
+        crc.update(&buf[..n]);
+        total += n as u64;
+    }
+    Ok((total, crc.sum()))
+}
+
+fn parse_strip_prefix(prefix: &str) -> Result<Vec<String>> {
+    if prefix.contains(['\\', '\0']) {
+        bail!("invalid --strip-prefix {prefix:?}");
+    }
+    let mut parts = Vec::new();
+    for segment in prefix.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => bail!("invalid --strip-prefix {prefix:?}: must not contain '..'"),
+            other => parts.push(other.to_owned()),
+        }
+    }
+    Ok(parts)
+}
+
+fn parse_safe_relative_path(raw: &str, archive: &Path) -> Result<Vec<String>> {
+    if raw.starts_with(['/', '\\']) || raw.contains(['\\', '\0']) {
+        bail!("unsafe entry path {raw:?} in {}", archive.display());
+    }
+    let mut segments = Vec::new();
+    for segment in raw.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => bail!("path traversal entry {raw:?} in {}", archive.display()),
+            other => {
+                if segments.is_empty() && has_windows_drive_prefix(other) {
+                    bail!("unsafe entry path {raw:?} in {}", archive.display());
+                }
+                segments.push(other.to_owned());
+            }
+        }
+    }
+    Ok(segments)
+}
+
+fn strip_prefix_segments(segments: &[String], prefix: &[String]) -> Option<Vec<String>> {
+    if prefix.is_empty() {
+        return Some(segments.to_vec());
+    }
+    if segments.len() <= prefix.len() || segments[..prefix.len()] != *prefix {
+        return None;
+    }
+    Some(segments[prefix.len()..].to_vec())
+}
+
+fn validate_symlink_target(link_segments: &[String], target: &str, raw_path: &str, archive: &Path) -> Result<Vec<String>> {
+    if target.is_empty() || target.starts_with(['/', '\\']) || target.contains(['\\', '\0']) {
+        bail!("unsafe symlink target {target:?} for {raw_path} in {}", archive.display());
+    }
+    let mut resolved = link_segments[..link_segments.len().saturating_sub(1)].to_vec();
+    for segment in target.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                if resolved.pop().is_none() {
+                    bail!(
+                        "symlink target {target:?} for {raw_path} in {} escapes the output directory",
+                        archive.display()
+                    );
+                }
+            }
+            other => {
+                if has_windows_drive_prefix(other) {
+                    bail!("unsafe symlink target {target:?} for {raw_path} in {}", archive.display());
+                }
+                resolved.push(other.to_owned());
+            }
+        }
+    }
+    Ok(resolved)
+}
+
+const fn has_windows_drive_prefix(segment: &str) -> bool {
+    let bytes = segment.as_bytes();
+    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+}
+
+fn join_segments(root: &Path, segments: &[String]) -> PathBuf {
+    let mut path = root.to_path_buf();
+    for segment in segments {
+        path.push(segment);
+    }
+    path
+}
+
+fn ensure_safe_dir_tree(root: &Path, segments: &[String], verified_dirs: &mut HashSet<PathBuf>) -> Result<()> {
+    let mut current = root.to_path_buf();
+    for segment in segments {
+        current.push(segment);
+        if verified_dirs.contains(&current) {
+            continue;
+        }
+        match fs::symlink_metadata(&current) {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() {
+                    bail!("refusing to extract through symbolic link {}", current.display());
+                }
+                if !meta.file_type().is_dir() {
+                    bail!("cannot create directory {}: a non-directory exists there", current.display());
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                fs::create_dir(&current).with_context(|| format!("cannot create {}", current.display()))?;
+            }
+            Err(error) => {
+                return Err(error).with_context(|| format!("cannot inspect {}", current.display()));
+            }
+        }
+        verified_dirs.insert(current.clone());
+    }
+    Ok(())
+}
+
+fn remove_existing_entry(path: &Path) -> Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) => {
+            if meta.file_type().is_dir() {
+                bail!("cannot overwrite directory {} with a file or symlink", path.display());
+            }
+            fs::remove_file(path).with_context(|| format!("cannot replace {}", path.display()))
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error).with_context(|| format!("cannot inspect {}", path.display())),
+    }
+}
+
+#[cfg(unix)]
+fn set_file_mode(path: &Path, mode: u32) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt as _;
+    if mode != 0 {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode))
+            .with_context(|| format!("cannot set permissions on {}", path.display()))?;
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+#[expect(clippy::unnecessary_wraps, reason = "Unix implementation returns Result<()>")]
+const fn set_file_mode(_path: &Path, _mode: u32) -> Result<()> {
+    Ok(())
+}
+
+#[cfg(unix)]
+fn create_symlink(target: &str, link: &Path, _target_is_dir: bool) -> io::Result<()> {
+    std::os::unix::fs::symlink(target, link)
+}
+
+#[cfg(windows)]
+fn create_symlink(target: &str, link: &Path, target_is_dir: bool) -> io::Result<()> {
+    let native = PathBuf::from(target.replace('/', "\\"));
+    if target_is_dir {
+        std::os::windows::fs::symlink_dir(&native, link)
+    } else {
+        std::os::windows::fs::symlink_file(&native, link)
+    }
 }
 
 #[cfg(test)]

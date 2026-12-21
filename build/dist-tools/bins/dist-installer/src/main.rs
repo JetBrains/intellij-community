@@ -2,8 +2,10 @@
 
 //! The installer validation checks for distribution exports and JPS homes.
 
+mod check_archive;
 mod class_files;
 mod commands;
+mod cross_platform_zip;
 mod jar_checksums;
 mod junk_files;
 mod native_signatures;

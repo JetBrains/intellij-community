@@ -9,16 +9,19 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, anyhow, bail};
 use codesign::ClientOptions;
+use nativesign::home::SignHomeRequest;
 use nativesign::overlay::Input as OverlayInput;
 use nativesign::signing::KindFilter;
 use nsis::WindowsArch;
 use serde::Serialize;
+use tararchive::StripPath;
 
+use crate::check_archive::CheckArchiveRequest;
 use crate::primitives::{
     BuildNumberSource, HelpPluginRequest, NsisAppInfoSource, NsisCommandRequest, NsisUninstallerSigningRequest, ProductSource,
     SignNativeJarRequest, SignNativeJarTarget, SignUninstallerCommandRequest, SignUninstallerOptions,
 };
-use crate::{class_files, jar_checksums, junk_files, native_signatures, primitives, searchable_options};
+use crate::{check_archive, class_files, cross_platform_zip, jar_checksums, junk_files, native_signatures, primitives, searchable_options};
 
 const USAGE: &str = "usage: dist-installer <command> [options]
 
@@ -74,7 +77,20 @@ const USAGE: &str = "usage: dist-installer <command> [options]
   filter-builtin-modules --in=<file> --out=<file> [--allow-plugin-alias=<alias>]... [--clear-file-extensions] [--format=text|json]
                                                   filter builtinModules.json plugin aliases and file extensions
   jar-checksums --layout=<file> --content=<file> --out=<file> [--format=text|json]
-                                                  write SHA-256 and SHA-1 checksums for every jar in runtime-module-repository-layout.json";
+                                                  write SHA-256 and SHA-1 checksums for every jar in runtime-module-repository-layout.json
+  check-archive --archive=<file> [--root=<prefix>] [--product-info-path=<rel>] [--is-language-server]
+                [--exec-glob=<glob>]... [--format=text|json]
+                                                  validate product-info.json paths and executable permissions in a .tar.gz, .zip, or .sit archive
+  unzip --archive=<file> --out=<dir> [--strip-prefix=<prefix>] [--format=text|json]
+                                                  extract a .zip or .sit archive into --out in parallel
+  untar --archive=<file> --out=<dir> [--strip-prefix=<prefix> | --strip-components=<n>] [--format=text|json]
+                                                  extract a .tar.gz archive into --out
+  sign-home --dir=<dir>... --kinds=mac|windows [--force-path=<path>]... [--mtime=<seconds>]
+            --sign-client=<exe> --sign-options=<file> --sign-credentials=<file>
+            [--cache-dir=<dir>] [--allow-unsigned] [--format=text|json]
+                                                  sign unsigned and forced native binaries in place across installer directories
+  cross-platform-zip --spec=<file> --out=<file> [--format=text|json]
+                                                  build a deterministic cross-platform portable .zip archive from a JSON spec";
 
 const JUNK_FILES_USAGE: &str = "usage: dist-installer junk-files (--dir=<dir> | --layout=<file>) [--out=<file>] [--format=text|json]
 
@@ -332,6 +348,63 @@ Computes SHA-256 and SHA-1 checksums for every jar listed in runtime-module-repo
   --layout=<file>       resolved-layout.json of the distribution
   --content=<file>      runtime-module-repository-layout.json of the distribution
   --out=<file>          destination jar-checksums JSON file
+  --format=text|json    optional: output format, default text";
+
+const CHECK_ARCHIVE_USAGE: &str = "usage: dist-installer check-archive --archive=<file> [--root=<prefix>] [--product-info-path=<rel>] [--is-language-server] [--exec-glob=<glob>]... [--format=text|json]
+
+Validates a .tar.gz, .zip, or .sit archive in one pass: checks product-info.json paths and owner-execute permissions for --exec-glob patterns.
+
+  --archive=<file>           archive to inspect (.tar.gz, .tgz, .zip, .sit, or .jar)
+  --root=<prefix>            optional: top-level path prefix inside the archive
+  --product-info-path=<rel>  optional: path to product-info.json relative to --root
+  --is-language-server       optional: language-server mode (skips svgIconPath, maps $APP_PACKAGE/Contents/ to root)
+  --exec-glob=<glob>         repeatable: Java glob relative to --root that must have the owner-execute bit set
+  --format=text|json         optional: output format, default text";
+
+const UNZIP_USAGE: &str = "usage: dist-installer unzip --archive=<file> --out=<dir> [--strip-prefix=<prefix>] [--format=text|json]
+
+Extracts a .zip or .sit archive into --out in parallel, restoring symbolic links and POSIX permissions.
+
+  --archive=<file>         source .zip or .sit archive
+  --out=<dir>              destination directory
+  --strip-prefix=<prefix>  optional: leading slash-separated directory prefix to strip
+  --format=text|json       optional: output format, default text";
+
+const UNTAR_USAGE: &str =
+    "usage: dist-installer untar --archive=<file> --out=<dir> [--strip-prefix=<prefix> | --strip-components=<n>] [--format=text|json]
+
+Extracts a .tar.gz archive into --out, restoring symbolic links and POSIX permissions.
+
+  --archive=<file>        source .tar.gz archive
+  --out=<dir>             destination directory
+  --strip-prefix=<prefix> optional: leading slash-separated directory prefix to strip
+  --strip-components=<n>  optional: number of leading path components to strip
+  --format=text|json      optional: output format, default text";
+
+const SIGN_HOME_USAGE: &str =
+    "usage: dist-installer sign-home --dir=<dir>... --kinds=mac|windows [--force-path=<path>]... [--mtime=<seconds>]
+    --sign-client=<exe> --sign-options=<file> --sign-credentials=<file>
+    [--cache-dir=<dir>] [--allow-unsigned] [--format=text|json]
+
+Signs unsigned (and forced) native binaries in place across one or more installer directories.
+
+  --dir=<dir>                 repeatable: directory to scan and sign in place
+  --kinds=mac|windows         native binary kinds to sign (mac: loose Mach-O and .jar/.zip; windows: loose .exe/.dll and bin/**/*.ps1)
+  --force-path=<path>         optional repeatable: file or directory inside --dir to re-sign even if already signed
+  --mtime=<seconds>           optional: modification time in seconds since the Unix epoch applied to rewritten files
+  --sign-client=<exe>         path to the JetBrains signing client executable
+  --sign-options=<file>       key=value signing options file
+  --sign-credentials=<file>   signing credentials file
+  --cache-dir=<dir>           optional: content-addressed single-flight disk cache directory
+  --allow-unsigned            optional: skip signature verification of signed outputs (development mode only)
+  --format=text|json          optional: output format, default text";
+
+const CROSS_PLATFORM_ZIP_USAGE: &str = "usage: dist-installer cross-platform-zip --spec=<file> --out=<file> [--format=text|json]
+
+Assembles a deterministic cross-platform portable .zip archive from JPS distribution directories described by --spec.
+
+  --spec=<file>         JSON specification of distAllDir, platform directories, plugins, extraFiles, and options
+  --out=<file>          destination .zip archive path
   --format=text|json    optional: output format, default text";
 
 /// The exit outcome of one command run.
@@ -1105,6 +1178,147 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
                 output,
             )
         }
+        "check-archive" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{CHECK_ARCHIVE_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let archive = required(&mut options, "--archive", CHECK_ARCHIVE_USAGE)?;
+            let root = options
+                .take("--root")
+                .map_err(|error| anyhow!("{error:#}\n{CHECK_ARCHIVE_USAGE}"))?
+                .unwrap_or_default();
+            let product_info_path = optional_string(&mut options, "--product-info-path", CHECK_ARCHIVE_USAGE)?;
+            let is_language_server = options.flag("--is-language-server")?;
+            let exec_globs = options
+                .take_all("--exec-glob")
+                .map_err(|error| anyhow!("{error:#}\n{CHECK_ARCHIVE_USAGE}"))?;
+            let format = output_format(&mut options, CHECK_ARCHIVE_USAGE)?;
+            finish(options, CHECK_ARCHIVE_USAGE)?;
+            let result = check_archive::check(&CheckArchiveRequest {
+                archive,
+                root,
+                product_info_path,
+                is_language_server,
+                exec_globs,
+            });
+            finish_primitive_with_problems(
+                "check-archive",
+                format,
+                result,
+                |error| {
+                    error
+                        .downcast_ref::<check_archive::Problems>()
+                        .map_or_default(|problems| problems.lines().to_vec())
+                },
+                output,
+            )
+        }
+        "unzip" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{UNZIP_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let archive = required(&mut options, "--archive", UNZIP_USAGE)?;
+            let out = required(&mut options, "--out", UNZIP_USAGE)?;
+            let strip_prefix = options
+                .take("--strip-prefix")
+                .map_err(|error| anyhow!("{error:#}\n{UNZIP_USAGE}"))?
+                .unwrap_or_default();
+            let format = output_format(&mut options, UNZIP_USAGE)?;
+            finish(options, UNZIP_USAGE)?;
+            finish_primitive(
+                "unzip",
+                format,
+                primitives::extract_zip_archive(&archive, &out, &strip_prefix),
+                output,
+            )
+        }
+        "untar" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{UNTAR_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let archive = required(&mut options, "--archive", UNTAR_USAGE)?;
+            let out = required(&mut options, "--out", UNTAR_USAGE)?;
+            let strip_prefix = optional_string(&mut options, "--strip-prefix", UNTAR_USAGE)?;
+            let strip_components = optional_u64(&mut options, "--strip-components", UNTAR_USAGE)?;
+            let format = output_format(&mut options, UNTAR_USAGE)?;
+            finish(options, UNTAR_USAGE)?;
+            let strip = match (strip_prefix, strip_components) {
+                (Some(_), Some(_)) => bail!("--strip-prefix and --strip-components are mutually exclusive\n{UNTAR_USAGE}"),
+                (Some(prefix), None) => StripPath::Prefix(prefix),
+                (None, Some(count)) => StripPath::Components(
+                    usize::try_from(count).with_context(|| format!("--strip-components={count} is too large\n{UNTAR_USAGE}"))?,
+                ),
+                (None, None) => StripPath::None,
+            };
+            finish_primitive("untar", format, primitives::extract_tar_gz_archive(&archive, &out, strip), output)
+        }
+        "sign-home" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{SIGN_HOME_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let dirs = required_paths(&mut options, "--dir", SIGN_HOME_USAGE)?;
+            let kinds = match required_string(&mut options, "--kinds", SIGN_HOME_USAGE)?.as_str() {
+                "mac" => KindFilter::Mac,
+                "windows" => KindFilter::Windows,
+                other => bail!("unsupported --kinds value {other:?}; expected \"mac\" or \"windows\"\n{SIGN_HOME_USAGE}"),
+            };
+            let raw_force_paths = options
+                .take_all("--force-path")
+                .map_err(|error| anyhow!("{error:#}\n{SIGN_HOME_USAGE}"))?;
+            let mut force_paths = Vec::with_capacity(raw_force_paths.len());
+            for value in raw_force_paths {
+                if value.is_empty() {
+                    bail!("--force-path must not be empty\n{SIGN_HOME_USAGE}");
+                }
+                force_paths.push(PathBuf::from(value));
+            }
+            let mtime = optional_u64(&mut options, "--mtime", SIGN_HOME_USAGE)?;
+            let client = required(&mut options, "--sign-client", SIGN_HOME_USAGE)?;
+            let sign_options = required(&mut options, "--sign-options", SIGN_HOME_USAGE)?;
+            let credentials = required(&mut options, "--sign-credentials", SIGN_HOME_USAGE)?;
+            let cache_dir = optional_path(&mut options, "--cache-dir", SIGN_HOME_USAGE)?;
+            let allow_unsigned = options.flag("--allow-unsigned")?;
+            let format = output_format(&mut options, SIGN_HOME_USAGE)?;
+            finish(options, SIGN_HOME_USAGE)?;
+
+            let request = SignHomeRequest {
+                dirs,
+                kinds,
+                force_paths,
+                mtime,
+                client,
+                options: sign_options,
+                credentials,
+                cache_dir,
+                verify_signed: !allow_unsigned,
+            };
+            finish_primitive("sign-home", format, primitives::sign_home(&request), output)
+        }
+        "cross-platform-zip" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{CROSS_PLATFORM_ZIP_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let spec = required(&mut options, "--spec", CROSS_PLATFORM_ZIP_USAGE)?;
+            let out = required(&mut options, "--out", CROSS_PLATFORM_ZIP_USAGE)?;
+            let format = output_format(&mut options, CROSS_PLATFORM_ZIP_USAGE)?;
+            finish(options, CROSS_PLATFORM_ZIP_USAGE)?;
+            finish_primitive(
+                "cross-platform-zip",
+                format,
+                cross_platform_zip::write_cross_platform_zip_from_spec(&spec, &out),
+                output,
+            )
+        }
         _ => bail!("unknown command '{command}'\n{USAGE}"),
     }
 }
@@ -1167,6 +1381,16 @@ fn write_report<T: Serialize>(output: &mut dyn Write, report: &T) -> Result<()> 
 }
 
 fn finish_primitive<T: Serialize>(command: &str, format: OutputFormat, result: Result<T>, output: &mut dyn Write) -> Result<Outcome> {
+    finish_primitive_with_problems(command, format, result, |_| Vec::new(), output)
+}
+
+fn finish_primitive_with_problems<T: Serialize>(
+    command: &str,
+    format: OutputFormat,
+    result: Result<T>,
+    problems: fn(&anyhow::Error) -> Vec<String>,
+    output: &mut dyn Write,
+) -> Result<Outcome> {
     match format {
         OutputFormat::Text => {
             result?;
@@ -1191,7 +1415,7 @@ fn finish_primitive<T: Serialize>(command: &str, format: OutputFormat, result: R
                         ok: false,
                         command,
                         error: Some(format!("{error:#}")),
-                        problems: Vec::new(),
+                        problems: problems(&error),
                     },
                 )?;
                 Ok(Outcome::Failed)

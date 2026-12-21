@@ -1,16 +1,19 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 use std::collections::BTreeMap;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{BufReader, Read};
 use std::path::Path;
 
+use flate2::Compression;
 use flate2::read::GzDecoder;
-use tar::{Archive, EntryType};
+use flate2::write::GzEncoder;
+use tar::{Archive, Builder, EntryType, Header};
 use testkit::{TempDir, require_error, write_file};
 
 use crate::archive::{
-    DirectoryTarGz, ROOT_MODE, ReadTarEntry, TarEntry, TarEntryKind, pax_record, visit_tar_gz_entries, write_directory_tar_gz, write_tar_gz,
+    DirectoryTarGz, ExtractTarGzOptions, ROOT_MODE, ReadTarEntry, StripPath, TarEntry, TarEntryKind, extract_tar_gz, pax_record,
+    visit_tar_gz_entries, write_directory_tar_gz, write_tar_gz,
 };
 
 const MTIME: u64 = 1_767_225_600;
@@ -219,4 +222,291 @@ fn write_directory_tar_gz_packs_multiple_dirs_exec_globs_and_symlinks() {
     assert_eq!(found.get("demo-271/product-info.json"), Some(&(EntryType::Regular, 0o644)));
     #[cfg(unix)]
     assert_eq!(found.get("demo-271/bin/idea-link"), Some(&(EntryType::Symlink, 0o777)));
+}
+
+struct RawTarEntry<'a> {
+    name: &'a str,
+    kind: EntryType,
+    mode: u32,
+    link: Option<&'a str>,
+    data: &'a [u8],
+}
+
+fn write_raw_tar_gz(path: &Path, entries: &[RawTarEntry<'_>]) {
+    let file = File::create(path).unwrap();
+    let encoder = GzEncoder::new(file, Compression::fast());
+    let mut builder = Builder::new(encoder);
+    for entry in entries {
+        let mut header = Header::new_ustar();
+        header.as_old_mut().name[..entry.name.len()].copy_from_slice(entry.name.as_bytes());
+        header.set_entry_type(entry.kind);
+        header.set_mode(entry.mode);
+        header.set_size(entry.data.len() as u64);
+        header.set_mtime(MTIME);
+        header.set_uid(0);
+        header.set_gid(0);
+        if let Some(target) = entry.link {
+            header.as_old_mut().linkname[..target.len()].copy_from_slice(target.as_bytes());
+        }
+        header.set_cksum();
+        builder.append(&header, entry.data).unwrap();
+    }
+    let encoder = builder.into_inner().unwrap();
+    encoder.finish().unwrap();
+}
+
+#[test]
+fn extract_tar_gz_restores_files_modes_symlinks_and_supports_stripping() {
+    let temporary = TempDir::new();
+    let script = temporary.path().join("idea.sh");
+    let info = temporary.path().join("product-info.json");
+    write_file(&script, "#!/bin/sh\necho hi\n");
+    write_file(&info, r#"{"name":"IDEA"}"#);
+
+    let archive = temporary.path().join("dist.tar.gz");
+    write_tar_gz(
+        &archive,
+        "idea-271",
+        MTIME,
+        &[
+            ("bin".to_owned(), TarEntry::Directory { mode: 0o755 }),
+            (
+                "bin/idea.sh".to_owned(),
+                TarEntry::File {
+                    source: script,
+                    mode: 0o755,
+                },
+            ),
+            (
+                "bin/idea-link".to_owned(),
+                TarEntry::Link {
+                    target: "idea.sh".to_owned(),
+                },
+            ),
+            ("product-info.json".to_owned(), TarEntry::File { source: info, mode: 0o644 }),
+        ],
+    )
+    .unwrap();
+
+    // Full extraction without stripping
+    let full_out = temporary.path().join("full");
+    let count = extract_tar_gz(&ExtractTarGzOptions {
+        archive: &archive,
+        out: &full_out,
+        strip: StripPath::None,
+    })
+    .unwrap();
+    assert_eq!(count, 5);
+    assert_eq!(
+        fs::read_to_string(full_out.join("idea-271/bin/idea.sh")).unwrap(),
+        "#!/bin/sh\necho hi\n"
+    );
+    assert_eq!(
+        fs::read_to_string(full_out.join("idea-271/product-info.json")).unwrap(),
+        r#"{"name":"IDEA"}"#
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        assert_eq!(
+            fs::metadata(full_out.join("idea-271/bin/idea.sh")).unwrap().permissions().mode() & 0o777,
+            0o755
+        );
+        assert_eq!(
+            fs::metadata(full_out.join("idea-271/product-info.json"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o644
+        );
+        assert_eq!(
+            fs::read_link(full_out.join("idea-271/bin/idea-link")).unwrap(),
+            Path::new("idea.sh")
+        );
+    }
+
+    // Extraction with --strip-components=1
+    let stripped_comp = temporary.path().join("stripped-comp");
+    let count = extract_tar_gz(&ExtractTarGzOptions {
+        archive: &archive,
+        out: &stripped_comp,
+        strip: StripPath::Components(1),
+    })
+    .unwrap();
+    assert_eq!(count, 4);
+    assert_eq!(
+        fs::read_to_string(stripped_comp.join("bin/idea.sh")).unwrap(),
+        "#!/bin/sh\necho hi\n"
+    );
+    assert_eq!(
+        fs::read_to_string(stripped_comp.join("product-info.json")).unwrap(),
+        r#"{"name":"IDEA"}"#
+    );
+
+    // Extraction with --strip-prefix=idea-271/bin
+    let stripped_prefix = temporary.path().join("stripped-prefix");
+    let count = extract_tar_gz(&ExtractTarGzOptions {
+        archive: &archive,
+        out: &stripped_prefix,
+        strip: StripPath::Prefix("idea-271/bin".to_owned()),
+    })
+    .unwrap();
+    assert_eq!(count, 2);
+    assert_eq!(fs::read_to_string(stripped_prefix.join("idea.sh")).unwrap(), "#!/bin/sh\necho hi\n");
+    assert!(!stripped_prefix.join("product-info.json").exists());
+}
+
+#[test]
+fn extract_tar_gz_rejects_path_traversal_and_escaping_symlinks() {
+    let temporary = TempDir::new();
+
+    let traversal_archive = temporary.path().join("traversal.tar.gz");
+    write_raw_tar_gz(
+        &traversal_archive,
+        &[RawTarEntry {
+            name: "../escape.txt",
+            kind: EntryType::Regular,
+            mode: 0o644,
+            link: None,
+            data: b"bad",
+        }],
+    );
+    require_error(
+        extract_tar_gz(&ExtractTarGzOptions {
+            archive: &traversal_archive,
+            out: &temporary.path().join("out-traversal"),
+            strip: StripPath::None,
+        }),
+        "path traversal",
+    );
+
+    let abs_archive = temporary.path().join("abs.tar.gz");
+    write_raw_tar_gz(
+        &abs_archive,
+        &[RawTarEntry {
+            name: "/etc/evil",
+            kind: EntryType::Regular,
+            mode: 0o644,
+            link: None,
+            data: b"bad",
+        }],
+    );
+    require_error(
+        extract_tar_gz(&ExtractTarGzOptions {
+            archive: &abs_archive,
+            out: &temporary.path().join("out-abs"),
+            strip: StripPath::None,
+        }),
+        "unsafe entry path",
+    );
+
+    let escape_link_archive = temporary.path().join("escape-link.tar.gz");
+    write_raw_tar_gz(
+        &escape_link_archive,
+        &[RawTarEntry {
+            name: "bin/bad",
+            kind: EntryType::Symlink,
+            mode: 0o777,
+            link: Some("../../outside"),
+            data: b"",
+        }],
+    );
+    require_error(
+        extract_tar_gz(&ExtractTarGzOptions {
+            archive: &escape_link_archive,
+            out: &temporary.path().join("out-link"),
+            strip: StripPath::None,
+        }),
+        "escapes the output directory",
+    );
+}
+
+#[test]
+fn extract_tar_gz_handles_hard_links_and_rejects_symlink_targets() {
+    let temporary = TempDir::new();
+
+    let valid_archive = temporary.path().join("hardlink.tar.gz");
+    write_raw_tar_gz(
+        &valid_archive,
+        &[
+            RawTarEntry {
+                name: "bin/original",
+                kind: EntryType::Regular,
+                mode: 0o644,
+                link: None,
+                data: b"shared-content",
+            },
+            RawTarEntry {
+                name: "bin/alias",
+                kind: EntryType::Link,
+                mode: 0o644,
+                link: Some("bin/original"),
+                data: b"",
+            },
+        ],
+    );
+    let valid_out = temporary.path().join("valid-out");
+    let count = extract_tar_gz(&ExtractTarGzOptions {
+        archive: &valid_archive,
+        out: &valid_out,
+        strip: StripPath::None,
+    })
+    .unwrap();
+    assert_eq!(count, 2);
+    assert_eq!(fs::read_to_string(valid_out.join("bin/alias")).unwrap(), "shared-content");
+
+    #[cfg(unix)]
+    {
+        let outside = temporary.path().join("outside");
+        write_file(outside.join("secret.txt"), "top-secret");
+
+        // Pre-existing symlink as a parent directory of the hard-link source path.
+        let symlink_parent_out = temporary.path().join("symlink-parent-out");
+        fs::create_dir_all(&symlink_parent_out).unwrap();
+        std::os::unix::fs::symlink(&outside, symlink_parent_out.join("sub")).unwrap();
+        let parent_escape_archive = temporary.path().join("hardlink-parent-escape.tar.gz");
+        write_raw_tar_gz(
+            &parent_escape_archive,
+            &[RawTarEntry {
+                name: "stolen.txt",
+                kind: EntryType::Link,
+                mode: 0o644,
+                link: Some("sub/secret.txt"),
+                data: b"",
+            }],
+        );
+        require_error(
+            extract_tar_gz(&ExtractTarGzOptions {
+                archive: &parent_escape_archive,
+                out: &symlink_parent_out,
+                strip: StripPath::None,
+            }),
+            "refusing to extract through symbolic link",
+        );
+
+        // Pre-existing symlink at the hard-link source path itself.
+        let symlink_target_out = temporary.path().join("symlink-target-out");
+        fs::create_dir_all(&symlink_target_out).unwrap();
+        std::os::unix::fs::symlink(outside.join("secret.txt"), symlink_target_out.join("link-target")).unwrap();
+        let target_escape_archive = temporary.path().join("hardlink-target-escape.tar.gz");
+        write_raw_tar_gz(
+            &target_escape_archive,
+            &[RawTarEntry {
+                name: "stolen.txt",
+                kind: EntryType::Link,
+                mode: 0o644,
+                link: Some("link-target"),
+                data: b"",
+            }],
+        );
+        require_error(
+            extract_tar_gz(&ExtractTarGzOptions {
+                archive: &target_escape_archive,
+                out: &symlink_target_out,
+                strip: StripPath::None,
+            }),
+            "refusing to hard link",
+        );
+    }
 }

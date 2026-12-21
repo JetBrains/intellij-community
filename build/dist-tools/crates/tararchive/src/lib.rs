@@ -6,5 +6,6 @@ pub mod archive;
 mod gzip;
 
 pub use archive::{
-    DirectoryTarGz, ROOT_MODE, ReadTarEntry, TarEntry, TarEntryKind, visit_tar_gz_entries, write_directory_tar_gz, write_tar_gz,
+    DirectoryTarGz, ExtractTarGzOptions, ROOT_MODE, ReadTarEntry, StripPath, TarEntry, TarEntryKind, extract_tar_gz, visit_tar_gz_entries,
+    write_directory_tar_gz, write_tar_gz,
 };

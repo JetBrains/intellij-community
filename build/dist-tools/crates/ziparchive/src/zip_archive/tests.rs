@@ -423,3 +423,240 @@ fn write_spec_zip_rejects_malformed_entries_and_paths() {
         assert!(!out_path.exists(), "{label}: output must not be created");
     }
 }
+
+#[test]
+fn extract_zip_parallel_restores_files_modes_symlinks_and_strips_prefix() {
+    let temp = TempDir::new();
+    let mut planned = Vec::new();
+    for index in 0..32 {
+        let src = temp.path().join(format!("src-{index}.txt"));
+        write_file(&src, format!("payload-{index}-{}", "x".repeat(index * 17)));
+        planned.push(PlannedZipEntry {
+            archive_name: format!("App.app/Contents/lib/file-{index:02}.txt"),
+            content: ZipEntryContent::File(src),
+            unix_mode: S_IFREG | 0o644,
+            size_hint: 64,
+        });
+    }
+    let launcher = temp.path().join("launcher");
+    write_file(&launcher, "#!/bin/sh\necho ok\n");
+    planned.push(PlannedZipEntry {
+        archive_name: "App.app/Contents/MacOS/idea".to_owned(),
+        content: ZipEntryContent::File(launcher),
+        unix_mode: S_IFREG | 0o755,
+        size_hint: 18,
+    });
+    planned.push(PlannedZipEntry {
+        archive_name: "App.app/Contents/MacOS/idea-link".to_owned(),
+        content: ZipEntryContent::Symlink("idea".to_owned()),
+        unix_mode: S_IFLNK | LINK_MODE,
+        size_hint: 4,
+    });
+
+    let archive = temp.path().join("dist.sit");
+    write_planned_zip(&planned, PINNED_MTIME, 6, &archive).unwrap();
+
+    let out = temp.path().join("extracted");
+    let count = super::extract_zip(&super::ExtractZipOptions {
+        archive: &archive,
+        out: &out,
+        strip_prefix: "App.app/Contents",
+    })
+    .unwrap();
+    assert_eq!(count, 34);
+
+    for index in 0..32 {
+        let text = fs::read_to_string(out.join(format!("lib/file-{index:02}.txt"))).unwrap();
+        assert_eq!(text, format!("payload-{index}-{}", "x".repeat(index * 17)));
+    }
+    assert_eq!(fs::read_to_string(out.join("MacOS/idea")).unwrap(), "#!/bin/sh\necho ok\n");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        assert_eq!(fs::metadata(out.join("MacOS/idea")).unwrap().permissions().mode() & 0o777, 0o755);
+        assert_eq!(
+            fs::metadata(out.join("lib/file-00.txt")).unwrap().permissions().mode() & 0o777,
+            0o644
+        );
+        assert_eq!(fs::read_link(out.join("MacOS/idea-link")).unwrap(), std::path::Path::new("idea"));
+    }
+}
+
+/// Builds a minimal ZIP archive with a single stored entry and optionally writes ZIP64 EOCD/extra structures.
+fn write_raw_single_entry_zip(path: &std::path::Path, name: &str, data: &[u8], unix_mode: u32, force_zip64: bool) {
+    let crc = super::crc32(data);
+    let mut bytes = Vec::new();
+
+    // Local file header at offset 0
+    bytes.extend_from_slice(&super::LOCAL_FILE_HEADER_SIG.to_le_bytes());
+    bytes.extend_from_slice(&super::VERSION_NEEDED_45.to_le_bytes());
+    bytes.extend_from_slice(&super::FLAG_UTF8.to_le_bytes());
+    bytes.extend_from_slice(&super::METHOD_STORED.to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    bytes.extend_from_slice(&crc.to_le_bytes());
+    bytes.extend_from_slice(&u32::try_from(data.len()).unwrap().to_le_bytes());
+    bytes.extend_from_slice(&u32::try_from(data.len()).unwrap().to_le_bytes());
+    bytes.extend_from_slice(&u16::try_from(name.len()).unwrap().to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    bytes.extend_from_slice(name.as_bytes());
+    bytes.extend_from_slice(data);
+
+    let cd_offset = bytes.len() as u64;
+    let mut extra = Vec::new();
+    let cd_local_offset = if force_zip64 {
+        extra.extend_from_slice(&super::ZIP64_EXTRA_ID.to_le_bytes());
+        extra.extend_from_slice(&8u16.to_le_bytes());
+        extra.extend_from_slice(&0u64.to_le_bytes());
+        u32::MAX
+    } else {
+        0
+    };
+
+    bytes.extend_from_slice(&super::CENTRAL_DIR_HEADER_SIG.to_le_bytes());
+    bytes.extend_from_slice(&super::VERSION_UNIX_45.to_le_bytes());
+    bytes.extend_from_slice(&super::VERSION_NEEDED_45.to_le_bytes());
+    bytes.extend_from_slice(&super::FLAG_UTF8.to_le_bytes());
+    bytes.extend_from_slice(&super::METHOD_STORED.to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    bytes.extend_from_slice(&crc.to_le_bytes());
+    bytes.extend_from_slice(&u32::try_from(data.len()).unwrap().to_le_bytes());
+    bytes.extend_from_slice(&u32::try_from(data.len()).unwrap().to_le_bytes());
+    bytes.extend_from_slice(&u16::try_from(name.len()).unwrap().to_le_bytes());
+    bytes.extend_from_slice(&u16::try_from(extra.len()).unwrap().to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    bytes.extend_from_slice(&(unix_mode << 16).to_le_bytes());
+    bytes.extend_from_slice(&cd_local_offset.to_le_bytes());
+    bytes.extend_from_slice(name.as_bytes());
+    bytes.extend_from_slice(&extra);
+
+    let cd_size = (bytes.len() as u64) - cd_offset;
+    if force_zip64 {
+        let z64_offset = bytes.len() as u64;
+        bytes.extend_from_slice(&super::ZIP64_EOCD_SIG.to_le_bytes());
+        bytes.extend_from_slice(&44u64.to_le_bytes());
+        bytes.extend_from_slice(&super::VERSION_UNIX_45.to_le_bytes());
+        bytes.extend_from_slice(&super::VERSION_NEEDED_45.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&1u64.to_le_bytes());
+        bytes.extend_from_slice(&1u64.to_le_bytes());
+        bytes.extend_from_slice(&cd_size.to_le_bytes());
+        bytes.extend_from_slice(&cd_offset.to_le_bytes());
+
+        bytes.extend_from_slice(&super::ZIP64_EOCD_LOCATOR_SIG.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&z64_offset.to_le_bytes());
+        bytes.extend_from_slice(&1u32.to_le_bytes());
+    }
+
+    bytes.extend_from_slice(&super::EOCD_SIG.to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    let entries16 = if force_zip64 { u16::MAX } else { 1 };
+    let cd_size32 = if force_zip64 { u32::MAX } else { u32::try_from(cd_size).unwrap() };
+    let cd_offset32 = if force_zip64 { u32::MAX } else { u32::try_from(cd_offset).unwrap() };
+    bytes.extend_from_slice(&entries16.to_le_bytes());
+    bytes.extend_from_slice(&entries16.to_le_bytes());
+    bytes.extend_from_slice(&cd_size32.to_le_bytes());
+    bytes.extend_from_slice(&cd_offset32.to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+
+    fs::write(path, bytes).unwrap();
+}
+
+#[test]
+fn extract_zip_supports_zip64_eocd_and_extra_fields() {
+    let temp = TempDir::new();
+    let archive = temp.path().join("zip64.zip");
+    write_raw_single_entry_zip(&archive, "bin/tool", b"zip64-payload", S_IFREG | 0o755, true);
+
+    let out = temp.path().join("out");
+    let count = super::extract_zip(&super::ExtractZipOptions {
+        archive: &archive,
+        out: &out,
+        strip_prefix: "",
+    })
+    .unwrap();
+    assert_eq!(count, 1);
+    assert_eq!(fs::read(out.join("bin/tool")).unwrap(), b"zip64-payload");
+}
+
+#[test]
+fn extract_zip_rejects_path_traversal_and_escaping_symlinks() {
+    let temp = TempDir::new();
+
+    let traversal_zip = temp.path().join("traversal.zip");
+    write_raw_single_entry_zip(&traversal_zip, "../escape.txt", b"bad", S_IFREG | 0o644, false);
+    let err = super::extract_zip(&super::ExtractZipOptions {
+        archive: &traversal_zip,
+        out: &temp.path().join("out-traversal"),
+        strip_prefix: "",
+    })
+    .unwrap_err();
+    assert!(format!("{err:#}").contains("path traversal"));
+
+    let abs_zip = temp.path().join("abs.zip");
+    write_raw_single_entry_zip(&abs_zip, "/etc/evil", b"bad", S_IFREG | 0o644, false);
+    let err = super::extract_zip(&super::ExtractZipOptions {
+        archive: &abs_zip,
+        out: &temp.path().join("out-abs"),
+        strip_prefix: "",
+    })
+    .unwrap_err();
+    assert!(format!("{err:#}").contains("unsafe entry path"));
+
+    let link_zip = temp.path().join("escape-link.zip");
+    write_raw_single_entry_zip(&link_zip, "bin/bad", b"../../outside", S_IFLNK | LINK_MODE, false);
+    let err = super::extract_zip(&super::ExtractZipOptions {
+        archive: &link_zip,
+        out: &temp.path().join("out-link"),
+        strip_prefix: "",
+    })
+    .unwrap_err();
+    assert!(format!("{err:#}").contains("escapes the output directory"));
+}
+
+#[test]
+fn extract_zip_rejects_corrupted_crc32_and_symlink_parent() {
+    let temp = TempDir::new();
+
+    // Corrupt a byte of stored payload after writing a valid ZIP so CRC32 check fails.
+    let bad_crc_zip = temp.path().join("bad-crc.zip");
+    write_raw_single_entry_zip(&bad_crc_zip, "bin/data.txt", b"original-payload", S_IFREG | 0o644, false);
+    let mut bytes = fs::read(&bad_crc_zip).unwrap();
+    let needle = b"original-payload";
+    let pos = bytes.windows(needle.len()).position(|window| window == needle).unwrap();
+    bytes[pos] = b'X';
+    fs::write(&bad_crc_zip, bytes).unwrap();
+    let err = super::extract_zip(&super::ExtractZipOptions {
+        archive: &bad_crc_zip,
+        out: &temp.path().join("out-crc"),
+        strip_prefix: "",
+    })
+    .unwrap_err();
+    assert!(format!("{err:#}").contains("CRC32 mismatch"));
+
+    #[cfg(unix)]
+    {
+        let outside = temp.path().join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        let out = temp.path().join("out-symlink-parent");
+        fs::create_dir_all(&out).unwrap();
+        std::os::unix::fs::symlink(&outside, out.join("bin")).unwrap();
+
+        let zip_path = temp.path().join("through-symlink.zip");
+        write_raw_single_entry_zip(&zip_path, "bin/escape.txt", b"nope", S_IFREG | 0o644, false);
+        let err = super::extract_zip(&super::ExtractZipOptions {
+            archive: &zip_path,
+            out: &out,
+            strip_prefix: "",
+        })
+        .unwrap_err();
+        assert!(format!("{err:#}").contains("refusing to extract through symbolic link"));
+        assert!(!outside.join("escape.txt").exists());
+    }
+}

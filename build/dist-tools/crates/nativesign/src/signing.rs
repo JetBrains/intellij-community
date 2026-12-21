@@ -62,7 +62,7 @@ pub struct SignPolicy {
     pub verify_signed: bool,
 }
 
-const MAX_CONCURRENT_SIGNINGS: usize = 8;
+pub(crate) const MAX_CONCURRENT_SIGNINGS: usize = 8;
 
 /// Signs each planned file that a signing client signs, in place, and returns the relative path of each file that it
 /// signed, in the plan order. A file is signed when it carries no signature: a Mach-O binary without a CMS signature, or a
@@ -202,7 +202,7 @@ fn sign_with_policy_with_sleep(
 }
 
 /// The client options of one kind: the content type and the extensions, with the entitlements file encoded.
-fn client_options(profile: &Profile, content_type: &str) -> anyhow::Result<ClientOptions> {
+pub(crate) fn client_options(profile: &Profile, content_type: &str) -> anyhow::Result<ClientOptions> {
     let mut extensions = profile.extensions.clone();
     if let Some(entitlements) = &profile.entitlements {
         extensions.push((ENTITLEMENTS_EXTENSION.to_owned(), encode_file_extension(entitlements)?));
@@ -244,7 +244,7 @@ pub fn base64(bytes: &[u8]) -> String {
 }
 
 /// Signs the bytes `data` of the file `relative_path` in `directory` and returns the signed bytes.
-fn sign_one_with_sleep(
+pub(crate) fn sign_one_with_sleep(
     client: &Path,
     credentials: &Credentials,
     options: &ClientOptions,
@@ -271,8 +271,8 @@ fn sign_one_with_sleep(
 }
 
 /// The directory of the unsigned and the signed copies. The drop deletes it.
-struct Staging {
-    path: PathBuf,
+pub(crate) struct Staging {
+    pub(crate) path: PathBuf,
 }
 
 impl Staging {
@@ -281,7 +281,7 @@ impl Staging {
     ///
     /// The name holds the process, the time and a counter of the process. The clock of macOS counts microseconds, so the
     /// counter keeps two directories of one process apart. The creation fails when the directory exists.
-    fn create() -> anyhow::Result<Self> {
+    pub(crate) fn create() -> anyhow::Result<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_nanos());
         let index = NEXT.fetch_add(1, Ordering::Relaxed);

@@ -1,8 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 use std::ffi::OsString;
+use std::fs;
 #[cfg(unix)]
-use std::fs::{self, File};
+use std::fs::File;
 #[cfg(unix)]
 use std::io::Read as _;
 #[cfg(unix)]
@@ -723,4 +724,247 @@ fn sign_native_jar_cache_dir_single_flight_runs_signing_client_once_under_concur
         assert_eq!(entries[0].0, "mac/libnative.dylib");
         assert!(matches!(nativesig::state(Kind::Mac, &entries[0].1).unwrap(), State::Signed(_)));
     }
+}
+
+#[test]
+fn sign_home_validates_cli_options() {
+    let temporary = TempDir::new();
+    let dir = temporary.path().join("home");
+    fs::create_dir_all(&dir).unwrap();
+    let client = temporary.path().join("client");
+    let options = temporary.path().join("options.txt");
+    let credentials = temporary.path().join("creds.txt");
+
+    // --help works in text mode.
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
+    let code = run_with_output([OsString::from("sign-home"), OsString::from("--help")], &mut stdout, &mut stderr);
+    assert_eq!(code, 0);
+    assert_eq!(stderr, b"");
+    assert!(String::from_utf8(stdout).unwrap().contains("dist-installer sign-home"));
+
+    // Missing --kinds.
+    let (code, report, stderr) = run_json(&[
+        "sign-home".to_owned(),
+        format!("--dir={}", dir.display()),
+        format!("--sign-client={}", client.display()),
+        format!("--sign-options={}", options.display()),
+        format!("--sign-credentials={}", credentials.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 1);
+    assert_eq!(stderr, "");
+    assert_eq!(report["ok"], Value::Bool(false));
+    assert!(report["error"].as_str().unwrap().contains("--kinds"));
+
+    // Invalid --kinds=all (sign-home only accepts mac|windows).
+    let (code, report, _) = run_json(&[
+        "sign-home".to_owned(),
+        format!("--dir={}", dir.display()),
+        "--kinds=all".to_owned(),
+        format!("--sign-client={}", client.display()),
+        format!("--sign-options={}", options.display()),
+        format!("--sign-credentials={}", credentials.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 1);
+    assert!(report["error"].as_str().unwrap().contains("unsupported --kinds value"));
+
+    // Empty --force-path.
+    let (code, report, _) = run_json(&[
+        "sign-home".to_owned(),
+        format!("--dir={}", dir.display()),
+        "--kinds=mac".to_owned(),
+        "--force-path=".to_owned(),
+        format!("--sign-client={}", client.display()),
+        format!("--sign-options={}", options.display()),
+        format!("--sign-credentials={}", credentials.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 1);
+    assert!(report["error"].as_str().unwrap().contains("--force-path must not be empty"));
+}
+
+#[cfg(unix)]
+#[test]
+fn sign_home_cli_signs_mac_and_windows_with_cache_force_path_and_allow_unsigned() {
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::time::{Duration, UNIX_EPOCH};
+    use testkit::native::{MH_EXECUTE, powershell_script, windows_other_signature};
+
+    let temporary = TempDir::new();
+    let unsigned_mac_lib = mach_o(MH_DYLIB, &MachOSignature::None);
+    let signed_mac_lib = mach_o(MH_DYLIB, &MachOSignature::Cms(&mac_signature()));
+    let unsigned_mac_exec = mach_o(MH_EXECUTE, &MachOSignature::AdHoc);
+    let signed_mac_exec = mach_o(MH_EXECUTE, &MachOSignature::Cms(&mac_signature()));
+    let unsigned_pe = pe(None);
+    let signed_pe = pe(Some(&windows_signature()));
+    let other_signed_pe = pe(Some(&windows_other_signature()));
+    let unsigned_ps1 = powershell_script("Write-Host 'hi'\n", None);
+    let signed_ps1 = powershell_script("Write-Host 'hi'\n", Some(&windows_signature()));
+
+    let fixture_dir = temporary.path().join("fixtures");
+    fs::create_dir_all(&fixture_dir).unwrap();
+    fs::write(fixture_dir.join("signed.dylib"), &signed_mac_lib).unwrap();
+    fs::write(fixture_dir.join("signed-exec"), &signed_mac_exec).unwrap();
+    fs::write(fixture_dir.join("signed.dll"), &signed_pe).unwrap();
+    fs::write(fixture_dir.join("signed.ps1"), &signed_ps1).unwrap();
+
+    let counter_log = temporary.path().join("calls.log");
+    let client = temporary.path().join("sign-client.sh");
+    write_executable(
+        &client,
+        &format!(
+            "#!/bin/sh\n\
+             set -eu\n\
+             printf 'call\\n' >> '{}'\n\
+             out_dir=\"\"\n\
+             file=\"\"\n\
+             for arg in \"$@\"; do\n\
+               case \"$arg\" in\n\
+                 -signed-files-dir=*) out_dir=\"${{arg#-signed-files-dir=}}\" ;;\n\
+                 -*) ;;\n\
+                 *) file=\"$arg\" ;;\n\
+               esac\n\
+             done\n\
+             mkdir -p \"$out_dir\"\n\
+             base=\"$(basename \"$file\")\"\n\
+             case \"$base\" in\n\
+               idea) cp '{}' \"$out_dir/$base\" ;;\n\
+               *.dylib) cp '{}' \"$out_dir/$base\" ;;\n\
+               *.exe|*.dll) cp '{}' \"$out_dir/$base\" ;;\n\
+               *.ps1) cp '{}' \"$out_dir/$base\" ;;\n\
+               *) cp \"$file\" \"$out_dir/$base\" ;;\n\
+             esac\n",
+            counter_log.display(),
+            fixture_dir.join("signed-exec").display(),
+            fixture_dir.join("signed.dylib").display(),
+            fixture_dir.join("signed.dll").display(),
+            fixture_dir.join("signed.ps1").display(),
+        ),
+    );
+
+    let entitlements = temporary.path().join("entitlements.plist");
+    write_file(&entitlements, "<plist/>");
+    let sign_options = temporary.path().join("sign-options.txt");
+    write_sign_options_file(&sign_options, &entitlements, "2026.12.12");
+    let credentials = temporary.path().join("creds.txt");
+    write_file(&credentials, "SERVICE_ACCOUNT_NAME=test\nSERVICE_ACCOUNT_TOKEN=secret\n");
+    let cache_dir = temporary.path().join("cache");
+
+    // 1. macOS home with loose executable + loose dylib + jar + zip across two --dir roots.
+    let mac_home = temporary.path().join("mac-home");
+    let mac_runtime = temporary.path().join("mac-runtime");
+    fs::create_dir_all(mac_home.join("MacOS")).unwrap();
+    fs::create_dir_all(mac_runtime.join("lib")).unwrap();
+    fs::write(mac_home.join("MacOS/idea"), &unsigned_mac_exec).unwrap();
+    fs::set_permissions(mac_home.join("MacOS/idea"), fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(mac_runtime.join("lib/libnative.dylib"), &unsigned_mac_lib).unwrap();
+    write_jar(&mac_home.join("lib/app.jar"), &[("mac/libnative.dylib", &unsigned_mac_lib)]);
+    write_jar(&mac_home.join("plugins/ext.zip"), &[("zip/libnative.dylib", &unsigned_mac_lib)]);
+
+    let mtime = 1_710_000_000_u64;
+    let (code, report, stderr) = run_json(&[
+        "sign-home".to_owned(),
+        format!("--dir={}", mac_home.display()),
+        format!("--dir={}", mac_runtime.display()),
+        "--kinds=mac".to_owned(),
+        format!("--mtime={mtime}"),
+        format!("--cache-dir={}", cache_dir.display()),
+        format!("--sign-client={}", client.display()),
+        format!("--sign-options={}", sign_options.display()),
+        format!("--sign-credentials={}", credentials.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 0, "stderr={stderr}, report={report}");
+    assert_eq!(report["ok"], Value::Bool(true));
+    assert_eq!(report["command"], Value::String("sign-home".to_owned()));
+    // Only 2 unique candidates: `idea` and `libnative.dylib` (deduped across runtime, jar, and zip).
+    assert_eq!(report["uniqueCandidates"], Value::from(2));
+    assert_eq!(report["cacheHits"], Value::from(0));
+    assert_eq!(report["signedLooseFiles"].as_array().unwrap().len(), 2);
+    assert_eq!(report["rewrittenArchives"].as_array().unwrap().len(), 2);
+    assert_eq!(report["signedArchiveEntries"].as_array().unwrap().len(), 2);
+    assert_eq!(count_lines(&counter_log), 2);
+    assert_eq!(
+        fs::metadata(mac_home.join("MacOS/idea")).unwrap().permissions().mode() & 0o777,
+        0o755
+    );
+    assert_eq!(
+        fs::metadata(mac_home.join("lib/app.jar")).unwrap().modified().unwrap(),
+        UNIX_EPOCH + Duration::from_secs(mtime)
+    );
+
+    // 2. Windows home with --force-path=bin and bin/tool.ps1.
+    let win_home = temporary.path().join("win-home");
+    fs::create_dir_all(win_home.join("bin")).unwrap();
+    fs::create_dir_all(win_home.join("lib")).unwrap();
+    fs::write(win_home.join("bin/idea64.exe"), &other_signed_pe).unwrap();
+    fs::write(win_home.join("bin/tool.ps1"), &unsigned_ps1).unwrap();
+    fs::write(win_home.join("lib/extra.dll"), &unsigned_pe).unwrap();
+
+    let (code, report, stderr) = run_json(&[
+        "sign-home".to_owned(),
+        format!("--dir={}", win_home.display()),
+        "--kinds=windows".to_owned(),
+        "--force-path=bin".to_owned(),
+        format!("--cache-dir={}", cache_dir.display()),
+        format!("--sign-client={}", client.display()),
+        format!("--sign-options={}", sign_options.display()),
+        format!("--sign-credentials={}", credentials.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 0, "stderr={stderr}, report={report}");
+    assert_eq!(report["ok"], Value::Bool(true));
+    assert_eq!(report["signedLooseFiles"].as_array().unwrap().len(), 3);
+    assert_eq!(fs::read(win_home.join("bin/idea64.exe")).unwrap(), signed_pe);
+    assert_eq!(fs::read(win_home.join("bin/tool.ps1")).unwrap(), signed_ps1);
+    assert_eq!(fs::read(win_home.join("lib/extra.dll")).unwrap(), signed_pe);
+
+    // 3. Unsigned output from client fails without --allow-unsigned, succeeds with --allow-unsigned.
+    let noop_client = temporary.path().join("noop-client.sh");
+    write_executable(
+        &noop_client,
+        "#!/bin/sh\n\
+         set -eu\n\
+         out_dir=\"\"\n\
+         file=\"\"\n\
+         for arg in \"$@\"; do\n\
+           case \"$arg\" in\n\
+             -signed-files-dir=*) out_dir=\"${arg#-signed-files-dir=}\" ;;\n\
+             -*) ;;\n\
+             *) file=\"$arg\" ;;\n\
+           esac\n\
+         done\n\
+         mkdir -p \"$out_dir\"\n\
+         cp \"$file\" \"$out_dir/$(basename \"$file\")\"\n",
+    );
+    let unsigned_home = temporary.path().join("unsigned-home");
+    fs::create_dir_all(unsigned_home.join("bin")).unwrap();
+    fs::write(unsigned_home.join("bin/app.dll"), &unsigned_pe).unwrap();
+
+    let (code, report, _) = run_json(&[
+        "sign-home".to_owned(),
+        format!("--dir={}", unsigned_home.display()),
+        "--kinds=windows".to_owned(),
+        format!("--sign-client={}", noop_client.display()),
+        format!("--sign-options={}", sign_options.display()),
+        format!("--sign-credentials={}", credentials.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 1);
+    assert!(report["error"].as_str().unwrap().contains("unsigned file"));
+
+    let (code, report, stderr) = run_json(&[
+        "sign-home".to_owned(),
+        format!("--dir={}", unsigned_home.display()),
+        "--kinds=windows".to_owned(),
+        "--allow-unsigned".to_owned(),
+        format!("--sign-client={}", noop_client.display()),
+        format!("--sign-options={}", sign_options.display()),
+        format!("--sign-credentials={}", credentials.display()),
+        "--format=json".to_owned(),
+    ]);
+    assert_eq!(code, 0, "stderr={stderr}, report={report}");
+    assert_eq!(report["ok"], Value::Bool(true));
 }
