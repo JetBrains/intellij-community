@@ -15401,297 +15401,171 @@ http_file(
 )
 
 http_file(
-    name = "io_netty-netty-all-4_2_18_Final_http",
-    downloaded_file_path = "netty-all-4.2.18.Final.jar",
-    sha256 = "e27d429527d65e6eff0c3f3ed8badbf8af25ec47db682b748bab256feda8fb65",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-all/4.2.18.Final/netty-all-4.2.18.Final.jar",
+    name = "io_netty-netty-all-4_2_22_Final_http",
+    downloaded_file_path = "netty-all-4.2.22.Final.jar",
+    sha256 = "8cb775a2659f107865475aa18e8c4c35738585a434ffa4e755a6d0710355f95e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-all/4.2.22.Final/netty-all-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-buffer-4_2_18_Final_http",
-    downloaded_file_path = "netty-buffer-4.2.18.Final.jar",
-    sha256 = "fdf236d2b76aa9710684401fdad7dff9dec56e43da5d39172c9a55ba5f14b360",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-buffer/4.2.18.Final/netty-buffer-4.2.18.Final.jar",
+    name = "io_netty-netty-codec-4_2_22_Final_http",
+    downloaded_file_path = "netty-codec-4.2.22.Final.jar",
+    sha256 = "0eff9694965526eb53afc5251902c1096599b45ad1faea54d93cc870bb39e134",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec/4.2.22.Final/netty-codec-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-base-4_2_18_Final_http",
-    downloaded_file_path = "netty-codec-base-4.2.18.Final.jar",
-    sha256 = "7e4612bead7ba88ac6f7908fa722f90ad6835ea96505c9e40b2f93686c1f61f3",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-base/4.2.18.Final/netty-codec-base-4.2.18.Final.jar",
+    name = "io_netty-netty-handler-ssl-ocsp-4_2_22_Final_http",
+    downloaded_file_path = "netty-handler-ssl-ocsp-4.2.22.Final.jar",
+    sha256 = "23c7e7838a13a75d4389c899f27fe3bcea5eed63de1bdf9dcaffb95ed7422af7",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler-ssl-ocsp/4.2.22.Final/netty-handler-ssl-ocsp-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-4_2_18_Final_http",
-    downloaded_file_path = "netty-codec-4.2.18.Final.jar",
-    sha256 = "439645eb5061f8f50fbf27afacce394e4cecc4d373e1f7a384837e4661d5f430",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec/4.2.18.Final/netty-codec-4.2.18.Final.jar",
+    name = "io_netty-netty-transport-classes-epoll-4_2_22_Final_http",
+    downloaded_file_path = "netty-transport-classes-epoll-4.2.22.Final.jar",
+    sha256 = "dd96173a1dae02f6fad0f5341ca76034b728a8eb5c868e817fe854e5a4d3f8b1",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-classes-epoll/4.2.22.Final/netty-transport-classes-epoll-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-http-4_2_18_Final_http",
-    downloaded_file_path = "netty-codec-http-4.2.18.Final.jar",
-    sha256 = "2d50765eb58591ce35146c54ca032a257808d2165d8985a8522c70ea1470e8d7",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http/4.2.18.Final/netty-codec-http-4.2.18.Final.jar",
+    name = "io_netty-netty-transport-classes-kqueue-4_2_22_Final_http",
+    downloaded_file_path = "netty-transport-classes-kqueue-4.2.22.Final.jar",
+    sha256 = "978d9cb8a7bc629e096c830d9edeb05af9607b18704ef1d08326037a457b6795",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-classes-kqueue/4.2.22.Final/netty-transport-classes-kqueue-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-http2-4_2_18_Final_http",
-    downloaded_file_path = "netty-codec-http2-4.2.18.Final.jar",
-    sha256 = "a45a2b06c377b9c87c21ae2b37f04c8d808192590a73d977e7a60fd59921f283",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http2/4.2.18.Final/netty-codec-http2-4.2.18.Final.jar",
+    name = "io_netty-netty-codec-classes-quic-4_2_22_Final_http",
+    downloaded_file_path = "netty-codec-classes-quic-4.2.22.Final.jar",
+    sha256 = "e735877f35129c0558e6e77c8bf95a0694c903cc7f24d38834a70eeddaaf25b5",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-classes-quic/4.2.22.Final/netty-codec-classes-quic-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-transport-native-unix-common-4_2_18_Final_http",
-    downloaded_file_path = "netty-transport-native-unix-common-4.2.18.Final.jar",
-    sha256 = "cada7023d09136af128511ca94421d69dc84d0f1f64c9e1f127a1271bb62932a",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-unix-common/4.2.18.Final/netty-transport-native-unix-common-4.2.18.Final.jar",
+    name = "io_netty-netty-transport-native-epoll-4_2_22_Final-linux-x86_64_http",
+    downloaded_file_path = "netty-transport-native-epoll-4.2.22.Final-linux-x86_64.jar",
+    sha256 = "c1af1f0b7db1c735269c4eaf9762c9b2b93c41aa99ab8906abdcb0f5b08ccab9",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-epoll/4.2.22.Final/netty-transport-native-epoll-4.2.22.Final-linux-x86_64.jar",
 )
 
 http_file(
-    name = "io_netty-netty-common-4_2_18_Final_http",
-    downloaded_file_path = "netty-common-4.2.18.Final.jar",
-    sha256 = "5d97cae5669685872339698efe13f74fe3cdb2dccdb36963b2352bd95acf7070",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-common/4.2.18.Final/netty-common-4.2.18.Final.jar",
+    name = "io_netty-netty-transport-native-epoll-4_2_22_Final-linux-aarch_64_http",
+    downloaded_file_path = "netty-transport-native-epoll-4.2.22.Final-linux-aarch_64.jar",
+    sha256 = "cc2a16ba6da35ece78a926fbf74970890bd4f95976efb2e6f08fb70255b50617",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-epoll/4.2.22.Final/netty-transport-native-epoll-4.2.22.Final-linux-aarch_64.jar",
 )
 
 http_file(
-    name = "io_netty-netty-handler-4_2_18_Final_http",
-    downloaded_file_path = "netty-handler-4.2.18.Final.jar",
-    sha256 = "6d5a08d9dd6d7d0211202e22dbb1629b23a62550335c7e80892da1d4cb115540",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler/4.2.18.Final/netty-handler-4.2.18.Final.jar",
+    name = "io_netty-netty-transport-native-epoll-4_2_22_Final-linux-riscv64_http",
+    downloaded_file_path = "netty-transport-native-epoll-4.2.22.Final-linux-riscv64.jar",
+    sha256 = "a91db06b6f9e4b71b34d9c143978b2748fb51a75b68c9244777656724691c435",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-epoll/4.2.22.Final/netty-transport-native-epoll-4.2.22.Final-linux-riscv64.jar",
 )
 
 http_file(
-    name = "io_netty-netty-handler-ssl-ocsp-4_2_18_Final_http",
-    downloaded_file_path = "netty-handler-ssl-ocsp-4.2.18.Final.jar",
-    sha256 = "df5b317e5333390a897945e6489f8662b3c47eec43631a84cd809348e1c1898c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler-ssl-ocsp/4.2.18.Final/netty-handler-ssl-ocsp-4.2.18.Final.jar",
+    name = "io_netty-netty-transport-native-kqueue-4_2_22_Final-osx-x86_64_http",
+    downloaded_file_path = "netty-transport-native-kqueue-4.2.22.Final-osx-x86_64.jar",
+    sha256 = "ead78a5344687052e570655ac661647662ad6541cce9c51d284794cc7138788f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-kqueue/4.2.22.Final/netty-transport-native-kqueue-4.2.22.Final-osx-x86_64.jar",
 )
 
 http_file(
-    name = "io_netty-netty-resolver-4_2_18_Final_http",
-    downloaded_file_path = "netty-resolver-4.2.18.Final.jar",
-    sha256 = "68373ec544cf769ba17bf2ef455166d98f2c260dff536edf35ef57067a9c155f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-resolver/4.2.18.Final/netty-resolver-4.2.18.Final.jar",
+    name = "io_netty-netty-transport-native-kqueue-4_2_22_Final-osx-aarch_64_http",
+    downloaded_file_path = "netty-transport-native-kqueue-4.2.22.Final-osx-aarch_64.jar",
+    sha256 = "a3d1f0230831776464e832afbcf3ce264c590283817b19ff91d82a2d032ab2cb",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-kqueue/4.2.22.Final/netty-transport-native-kqueue-4.2.22.Final-osx-aarch_64.jar",
 )
 
 http_file(
-    name = "io_netty-netty-transport-4_2_18_Final_http",
-    downloaded_file_path = "netty-transport-4.2.18.Final.jar",
-    sha256 = "eac4f12068db4489e60c6520fad663e5d872f0436a7c641aa9e08db649947863",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport/4.2.18.Final/netty-transport-4.2.18.Final.jar",
+    name = "io_netty-netty-codec-native-quic-4_2_22_Final-linux-x86_64_http",
+    downloaded_file_path = "netty-codec-native-quic-4.2.22.Final-linux-x86_64.jar",
+    sha256 = "d3e7862596ab2d40040975ce6f1d13483d73e88a678755dd8665825556f33b69",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-native-quic/4.2.22.Final/netty-codec-native-quic-4.2.22.Final-linux-x86_64.jar",
 )
 
 http_file(
-    name = "io_netty-netty-transport-classes-epoll-4_2_18_Final_http",
-    downloaded_file_path = "netty-transport-classes-epoll-4.2.18.Final.jar",
-    sha256 = "3677ca998f3db749d3fdb0fb1b1674f9809f4fbe8f819a346f4858dfb16c4d95",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-classes-epoll/4.2.18.Final/netty-transport-classes-epoll-4.2.18.Final.jar",
+    name = "io_netty-netty-codec-native-quic-4_2_22_Final-linux-aarch_64_http",
+    downloaded_file_path = "netty-codec-native-quic-4.2.22.Final-linux-aarch_64.jar",
+    sha256 = "2d7e2731652c74a1e4fbab36e96912e1d5186f4c2f95048db010078d26af6c81",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-native-quic/4.2.22.Final/netty-codec-native-quic-4.2.22.Final-linux-aarch_64.jar",
 )
 
 http_file(
-    name = "io_netty-netty-transport-classes-kqueue-4_2_18_Final_http",
-    downloaded_file_path = "netty-transport-classes-kqueue-4.2.18.Final.jar",
-    sha256 = "be48ee5b8a2328a1f4f2160270344175612dd9567787727de0dbaecb694beb51",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-classes-kqueue/4.2.18.Final/netty-transport-classes-kqueue-4.2.18.Final.jar",
+    name = "io_netty-netty-codec-native-quic-4_2_22_Final-osx-x86_64_http",
+    downloaded_file_path = "netty-codec-native-quic-4.2.22.Final-osx-x86_64.jar",
+    sha256 = "ef36d72e1d5cc6d616079019f364fac2cba75f8f8d9b15abfe89079291fe7a22",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-native-quic/4.2.22.Final/netty-codec-native-quic-4.2.22.Final-osx-x86_64.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-classes-quic-4_2_18_Final_http",
-    downloaded_file_path = "netty-codec-classes-quic-4.2.18.Final.jar",
-    sha256 = "d1c4c4327fde2bf6ec773b070344907a7a4844f1843528ae917905e2c3547478",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-classes-quic/4.2.18.Final/netty-codec-classes-quic-4.2.18.Final.jar",
+    name = "io_netty-netty-codec-native-quic-4_2_22_Final-osx-aarch_64_http",
+    downloaded_file_path = "netty-codec-native-quic-4.2.22.Final-osx-aarch_64.jar",
+    sha256 = "32dbe10223adf30a7b589340175ea78dfc77733fcb367385994498a6687f2ca9",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-native-quic/4.2.22.Final/netty-codec-native-quic-4.2.22.Final-osx-aarch_64.jar",
 )
 
 http_file(
-    name = "io_netty-netty-transport-native-epoll-4_2_18_Final-linux-x86_64_http",
-    downloaded_file_path = "netty-transport-native-epoll-4.2.18.Final-linux-x86_64.jar",
-    sha256 = "32a340971182d901cea513588549cfadc392bb7342f930379a6e34d853a331f0",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-epoll/4.2.18.Final/netty-transport-native-epoll-4.2.18.Final-linux-x86_64.jar",
+    name = "io_netty-netty-codec-native-quic-4_2_22_Final-windows-x86_64_http",
+    downloaded_file_path = "netty-codec-native-quic-4.2.22.Final-windows-x86_64.jar",
+    sha256 = "082076770d890793251b0296830e1e5569f43e3b07a51de369eddcf9e5e50677",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-native-quic/4.2.22.Final/netty-codec-native-quic-4.2.22.Final-windows-x86_64.jar",
 )
 
 http_file(
-    name = "io_netty-netty-transport-native-epoll-4_2_18_Final-linux-aarch_64_http",
-    downloaded_file_path = "netty-transport-native-epoll-4.2.18.Final-linux-aarch_64.jar",
-    sha256 = "542ec436b3bc5ed6eed946573ce0ad2c8776517badb949817d06c7294b9d023e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-epoll/4.2.18.Final/netty-transport-native-epoll-4.2.18.Final-linux-aarch_64.jar",
+    name = "io_netty-netty-codec-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-codec-4.2.22.Final-sources.jar",
+    sha256 = "b528cdcfc9e2698b82c2641aba2e65a4d09db2a179ed5e2a32d8efc79d5571ac",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec/4.2.22.Final/netty-codec-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-transport-native-epoll-4_2_18_Final-linux-riscv64_http",
-    downloaded_file_path = "netty-transport-native-epoll-4.2.18.Final-linux-riscv64.jar",
-    sha256 = "cecb20bc4a4429a9787903914f91c3719b6b6e209b2a366d39fba04ee41fae91",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-epoll/4.2.18.Final/netty-transport-native-epoll-4.2.18.Final-linux-riscv64.jar",
+    name = "io_netty-netty-handler-ssl-ocsp-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-handler-ssl-ocsp-4.2.22.Final-sources.jar",
+    sha256 = "393e52f1a3ed4de84857ccace1602b609d435dd42f8568b960c44a34cae5b1e7",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler-ssl-ocsp/4.2.22.Final/netty-handler-ssl-ocsp-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-transport-native-kqueue-4_2_18_Final-osx-x86_64_http",
-    downloaded_file_path = "netty-transport-native-kqueue-4.2.18.Final-osx-x86_64.jar",
-    sha256 = "ad0a842bc9f8064dec6ee3c264e0f24131ebe690e9757616c4700490956d7f1f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-kqueue/4.2.18.Final/netty-transport-native-kqueue-4.2.18.Final-osx-x86_64.jar",
+    name = "io_netty-netty-transport-classes-epoll-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-transport-classes-epoll-4.2.22.Final-sources.jar",
+    sha256 = "f1ef327769d49c16415ce774497f2ad77f95ae00d13d50e6871074f0527b53ab",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-classes-epoll/4.2.22.Final/netty-transport-classes-epoll-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-transport-native-kqueue-4_2_18_Final-osx-aarch_64_http",
-    downloaded_file_path = "netty-transport-native-kqueue-4.2.18.Final-osx-aarch_64.jar",
-    sha256 = "7e0ab76f3935ca036a7fb19d34821b8d22c69fbd75a22d4b344fd65668d23131",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-kqueue/4.2.18.Final/netty-transport-native-kqueue-4.2.18.Final-osx-aarch_64.jar",
+    name = "io_netty-netty-transport-classes-kqueue-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-transport-classes-kqueue-4.2.22.Final-sources.jar",
+    sha256 = "28a96695906e116496b18a7d09e5c0392a37948ee04eec85c8a9f5d71a791970",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-classes-kqueue/4.2.22.Final/netty-transport-classes-kqueue-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-native-quic-4_2_18_Final-linux-x86_64_http",
-    downloaded_file_path = "netty-codec-native-quic-4.2.18.Final-linux-x86_64.jar",
-    sha256 = "45952dcfa200317add275fbbedf32967cb3e5528fc84a5d2b7ccc4439e8d3f88",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-native-quic/4.2.18.Final/netty-codec-native-quic-4.2.18.Final-linux-x86_64.jar",
+    name = "io_netty-netty-codec-classes-quic-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-codec-classes-quic-4.2.22.Final-sources.jar",
+    sha256 = "2e3fde80013a87d540c30dd80bc6637adbcd3f2f23c160a1ba2dfdc52783a839",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-classes-quic/4.2.22.Final/netty-codec-classes-quic-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-native-quic-4_2_18_Final-linux-aarch_64_http",
-    downloaded_file_path = "netty-codec-native-quic-4.2.18.Final-linux-aarch_64.jar",
-    sha256 = "df4d14edc1f6e03b27ba63ed8a72687b23c021cae2979c5ab76ef46e9af9fa38",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-native-quic/4.2.18.Final/netty-codec-native-quic-4.2.18.Final-linux-aarch_64.jar",
+    name = "io_netty-netty-transport-native-epoll-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-transport-native-epoll-4.2.22.Final-sources.jar",
+    sha256 = "ec3f850e7011bf5605fd42e8d66104d249d1446d03b056c9b45d228e4cf608c4",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-epoll/4.2.22.Final/netty-transport-native-epoll-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-native-quic-4_2_18_Final-osx-x86_64_http",
-    downloaded_file_path = "netty-codec-native-quic-4.2.18.Final-osx-x86_64.jar",
-    sha256 = "827c871846eab219e222d24af19c3b713549a51ecbc6769c70ec118eea03eefc",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-native-quic/4.2.18.Final/netty-codec-native-quic-4.2.18.Final-osx-x86_64.jar",
+    name = "io_netty-netty-transport-native-kqueue-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-transport-native-kqueue-4.2.22.Final-sources.jar",
+    sha256 = "caca04f4e0b0c12bef2cee294c45ff77de3516b9e3e60dc2e45e3eed75ec81aa",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-kqueue/4.2.22.Final/netty-transport-native-kqueue-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-native-quic-4_2_18_Final-osx-aarch_64_http",
-    downloaded_file_path = "netty-codec-native-quic-4.2.18.Final-osx-aarch_64.jar",
-    sha256 = "f99bd674139c0e70d82aee64911047a7bd69e5a8fb7c28fc828e1076490a9471",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-native-quic/4.2.18.Final/netty-codec-native-quic-4.2.18.Final-osx-aarch_64.jar",
-)
-
-http_file(
-    name = "io_netty-netty-codec-native-quic-4_2_18_Final-windows-x86_64_http",
-    downloaded_file_path = "netty-codec-native-quic-4.2.18.Final-windows-x86_64.jar",
-    sha256 = "149bdc03262c145ab509a6464d27be4f32fa5a02723d178e1f2c445766f5102f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-native-quic/4.2.18.Final/netty-codec-native-quic-4.2.18.Final-windows-x86_64.jar",
-)
-
-http_file(
-    name = "io_netty-netty-buffer-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-buffer-4.2.18.Final-sources.jar",
-    sha256 = "cd237e973495c98e0d00adbd2a5f3d7778caccfec0fd0f6adaadd901929bc544",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-buffer/4.2.18.Final/netty-buffer-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-codec-base-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-codec-base-4.2.18.Final-sources.jar",
-    sha256 = "391ed14b772cbbbaa3dbd76298ecf37e13ad3b4c835a0560bcadd3379de43f60",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-base/4.2.18.Final/netty-codec-base-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-codec-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-codec-4.2.18.Final-sources.jar",
-    sha256 = "aa9e9e59c0129e4f0dd828f1118485bbe4fd5b29bdc24b51f587648726e000af",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec/4.2.18.Final/netty-codec-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-codec-http-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-codec-http-4.2.18.Final-sources.jar",
-    sha256 = "f4941daccf520d126828d28d287a8ef8c66bdcdedde927b4e61eeee8955f1df0",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http/4.2.18.Final/netty-codec-http-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-codec-http2-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-codec-http2-4.2.18.Final-sources.jar",
-    sha256 = "2cf81f9150a4e0fa5576a7493985815108f1c61b7fb7021543ea377965e387ba",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http2/4.2.18.Final/netty-codec-http2-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-transport-native-unix-common-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-transport-native-unix-common-4.2.18.Final-sources.jar",
-    sha256 = "c6f9b2fe566e5f2d8af3d600afbc56420836e42034e1328b572fbb78fbac9af8",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-unix-common/4.2.18.Final/netty-transport-native-unix-common-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-common-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-common-4.2.18.Final-sources.jar",
-    sha256 = "deb812ee7b07f380bfb7ce92c987b3488cd4ee5394c9dfe884ec46cac579be82",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-common/4.2.18.Final/netty-common-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-handler-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-handler-4.2.18.Final-sources.jar",
-    sha256 = "5561cec14a3b6db38391c3fd25b1ef9c2760dbb19625ea01bf463fc82c775159",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler/4.2.18.Final/netty-handler-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-handler-ssl-ocsp-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-handler-ssl-ocsp-4.2.18.Final-sources.jar",
-    sha256 = "bef9d1bd6d16167b2bb274429c7abaf4881ff935f10e1a1ed5bc4e830e3984da",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler-ssl-ocsp/4.2.18.Final/netty-handler-ssl-ocsp-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-resolver-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-resolver-4.2.18.Final-sources.jar",
-    sha256 = "dd98d8983cd4a972767cf06f751ff1d5841e99b78f8fd282c6b17744bde39a78",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-resolver/4.2.18.Final/netty-resolver-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-transport-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-transport-4.2.18.Final-sources.jar",
-    sha256 = "47f64b919c24d7c8a4c13330f7cad757e6cf4659a7d2ee324a272b334ddf88e7",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport/4.2.18.Final/netty-transport-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-transport-classes-epoll-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-transport-classes-epoll-4.2.18.Final-sources.jar",
-    sha256 = "d88707b240fd74272228727905266f52c335da63717530860d73a36e216c433e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-classes-epoll/4.2.18.Final/netty-transport-classes-epoll-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-transport-classes-kqueue-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-transport-classes-kqueue-4.2.18.Final-sources.jar",
-    sha256 = "df78e28a9ecc71c1d3eab2dc2a9f585cc65ba13d682680a888575bf7b847cc91",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-classes-kqueue/4.2.18.Final/netty-transport-classes-kqueue-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-codec-classes-quic-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-codec-classes-quic-4.2.18.Final-sources.jar",
-    sha256 = "895db2db2df2efac9ad0efca1228924ea5da26abf35cc0d470c75dc4c466668e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-classes-quic/4.2.18.Final/netty-codec-classes-quic-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-transport-native-epoll-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-transport-native-epoll-4.2.18.Final-sources.jar",
-    sha256 = "1895310f132fbd62b0f4da08f85c7b308207184cf4c4269fea91be4597830132",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-epoll/4.2.18.Final/netty-transport-native-epoll-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-transport-native-kqueue-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-transport-native-kqueue-4.2.18.Final-sources.jar",
-    sha256 = "8db59d12afad4aa122126f690783664422dc14e6aff5c0494498c868a72dca42",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-kqueue/4.2.18.Final/netty-transport-native-kqueue-4.2.18.Final-sources.jar",
-)
-
-http_file(
-    name = "io_netty-netty-codec-native-quic-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-codec-native-quic-4.2.18.Final-sources.jar",
-    sha256 = "c218b9b2beebbef570af58c8e204bf65930256764b3bbaf9169c737f08dc594d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-native-quic/4.2.18.Final/netty-codec-native-quic-4.2.18.Final-sources.jar",
+    name = "io_netty-netty-codec-native-quic-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-codec-native-quic-4.2.22.Final-sources.jar",
+    sha256 = "580dea1d7df0a9cf6b1fa1349dc395c083d43215aec7704b2409b0f0f7b29294",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-native-quic/4.2.22.Final/netty-codec-native-quic-4.2.22.Final-sources.jar",
 )
 
 http_file(
