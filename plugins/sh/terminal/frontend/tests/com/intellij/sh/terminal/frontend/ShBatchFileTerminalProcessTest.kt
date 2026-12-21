@@ -335,7 +335,7 @@ internal class ShBatchFileTerminalProcessTest {
       assertTrue(closeTree(first), "The first process ends")
       delay(500.milliseconds)
 
-      assertTrue(ProcessHandle.of(second.processInfo.processId).map { it.isAlive }.orElse(false), "The second process runs")
+      assertTrue(ProcessHandle.of(second.processInfo.processId).filter { it.isAlive }.isPresent, "The second process runs")
     }
     finally {
       closeTree(first)
@@ -357,12 +357,9 @@ internal class ShBatchFileTerminalProcessTest {
     assertEquals(expected.toList(), run.arguments(), scriptOptions)
   }
 
-  private fun injectedFiles(directory: Path): List<String> =
-    Files.list(directory).use { files -> files.map { it.fileName.toString() }.filter { it.startsWith("injected") }.toList() }
-
   /** Ends the process of [connector] and its child processes, because the end of cmd does not end them. */
   private suspend fun closeTree(connector: TerminalEelProcessConnector): Boolean {
-    val children = ProcessHandle.of(connector.processInfo.processId).map { it.descendants().toList() }.orElse(emptyList())
+    val children = ProcessHandle.of(connector.processInfo.processId).stream().flatMap { it.descendants() }.toList()
     val closed = closeAndAwait(connector)
     children.forEach { it.destroyForcibly() }
     return closed

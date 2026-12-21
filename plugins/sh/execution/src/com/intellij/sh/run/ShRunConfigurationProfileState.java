@@ -31,8 +31,10 @@ import com.intellij.sh.ShBundle;
 import com.intellij.terminal.TerminalExecutionConsole;
 import com.intellij.util.execution.ParametersListUtil;
 import com.intellij.util.io.BaseOutputReader;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -40,11 +42,13 @@ import java.util.Map;
 
 import static com.intellij.platform.eel.provider.EelProviderUtil.getEelDescriptor;
 
-final class ShRunConfigurationProfileState implements RunProfileState {
+@ApiStatus.Internal
+public final class ShRunConfigurationProfileState implements RunProfileState {
   private final Project myProject;
   private final ShRunConfiguration myRunConfiguration;
 
-  ShRunConfigurationProfileState(@NotNull Project project, @NotNull ShRunConfiguration runConfiguration) {
+  @VisibleForTesting
+  public ShRunConfigurationProfileState(@NotNull Project project, @NotNull ShRunConfiguration runConfiguration) {
     myProject = project;
     myRunConfiguration = runConfiguration;
   }
@@ -83,10 +87,11 @@ final class ShRunConfigurationProfileState implements RunProfileState {
    * A configuration with another interpreter than cmd gives {@code null}, so it runs as a shell script configuration does:
    * the terminal shell gets the command line, and the shell finds the interpreter, such as {@code /bin/bash} in Git Bash.
    */
-  static @Nullable List<String> batchProcessCommand(@NotNull ShRunConfiguration configuration,
-                                                    @NotNull EelOsFamily osFamily,
-                                                    @NotNull String interpreterPath,
-                                                    @NotNull String scriptPath) throws ExecutionException {
+  @VisibleForTesting
+  public static @Nullable List<String> batchProcessCommand(@NotNull ShRunConfiguration configuration,
+                                                           @NotNull EelOsFamily osFamily,
+                                                           @NotNull String interpreterPath,
+                                                           @NotNull String scriptPath) throws ExecutionException {
     if (!configuration.isExecuteScriptFile()) return null;
     boolean windows = switch (osFamily) {
       case Windows -> true;

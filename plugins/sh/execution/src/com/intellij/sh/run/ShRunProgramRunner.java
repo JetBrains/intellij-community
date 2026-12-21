@@ -11,13 +11,15 @@ import com.intellij.execution.runners.ProgramRunner;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.vfs.newvfs.ManagingFS;
 import com.intellij.openapi.wm.ToolWindowId;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import static com.intellij.execution.runners.DefaultProgramRunnerKt.showRunContent;
 
 // The module loads only where intellij.platform.backend.baseline exists: a monolith or a light monolith process.
 @SuppressWarnings("SplitModeApiUsage")
-final class ShRunProgramRunner implements ProgramRunner<RunnerSettings> {
+@ApiStatus.Internal
+public final class ShRunProgramRunner implements ProgramRunner<RunnerSettings> {
   @Override
   public @NotNull String getRunnerId() {
     return "shRunRunner";

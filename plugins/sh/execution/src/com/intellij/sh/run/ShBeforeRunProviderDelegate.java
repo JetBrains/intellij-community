@@ -6,12 +6,15 @@ import com.intellij.execution.configurations.RunConfiguration;
 import com.intellij.execution.impl.RunConfigurationBeforeRunProviderDelegate;
 import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.openapi.util.Key;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import java.util.HashMap;
 import java.util.Map;
 
-final class ShBeforeRunProviderDelegate implements RunConfigurationBeforeRunProviderDelegate {
+@ApiStatus.Internal
+public final class ShBeforeRunProviderDelegate implements RunConfigurationBeforeRunProviderDelegate {
   private static final String SH_BEFORE_KEY_PREFIX = "Sh.BeforeRunTask";
   private static final Map<String, Key<Boolean>> KEY_MAP = new HashMap<>();
 
@@ -28,7 +31,8 @@ final class ShBeforeRunProviderDelegate implements RunConfigurationBeforeRunProv
     }
   }
 
-  static Key<Boolean> getRunBeforeUserDataKey(@NotNull RunConfiguration runConfiguration) {
+  @VisibleForTesting
+  public static Key<Boolean> getRunBeforeUserDataKey(@NotNull RunConfiguration runConfiguration) {
     return KEY_MAP.computeIfAbsent(runConfiguration.getName(), key -> Key.create(SH_BEFORE_KEY_PREFIX + "_" + key));
   }
 }
