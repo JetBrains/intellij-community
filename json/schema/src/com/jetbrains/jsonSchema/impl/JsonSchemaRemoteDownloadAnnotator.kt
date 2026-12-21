@@ -63,7 +63,7 @@ class JsonSchemaRemoteDownloadAnnotator : Annotator, DumbAware {
   }
 }
 
-private class RetrySchemaDownloadFix(private val url: String) : IntentionAction {
+private class RetrySchemaDownloadFix(private val url: String) : IntentionAction, DumbAware {
   override fun getText(): String = JsonBundle.message("json.schema.remote.download.retry")
 
   override fun getFamilyName(): String = text

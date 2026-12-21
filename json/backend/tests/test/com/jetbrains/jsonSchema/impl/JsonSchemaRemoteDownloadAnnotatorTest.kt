@@ -11,8 +11,10 @@ import com.intellij.openapi.util.io.NioFiles
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
+import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.TrustedProjectsTestUtil
+import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
@@ -122,6 +124,22 @@ class JsonSchemaRemoteDownloadAnnotatorTest {
     myFixture.configureByText("a.json", """{"${'$'}schema": "<caret>$url"}""")
 
     myFixture.launchAction(myFixture.findSingleIntention("Retry downloading JSON schema"))
+
+    assertTrue(waitFor(5_000) { transport.calls.get() == 1 && !service.hasInFlight(url) })
+    assertFalse(service.isUnavailable(url))
+  }
+
+  @Test
+  fun testRetryIsAvailableAndDownloadsInDumbMode() {
+    val url = "https://example.test/annotator-dumb-mode-retry.json"
+    val transport = CountingTransport()
+    val service = installService(StatusCache(CachedSchema.Unavailable(503, "Service Unavailable")), transport)
+    myFixture.configureByText("a.json", """{"${'$'}schema": "<caret>$url"}""")
+
+    CodeInsightTestFixtureImpl.mustWaitForSmartMode(false, disposable)
+    DumbModeTestUtils.runInDumbModeSynchronously(project) {
+      myFixture.launchAction(myFixture.findSingleIntention("Retry downloading JSON schema"))
+    }
 
     assertTrue(waitFor(5_000) { transport.calls.get() == 1 && !service.hasInFlight(url) })
     assertFalse(service.isUnavailable(url))
