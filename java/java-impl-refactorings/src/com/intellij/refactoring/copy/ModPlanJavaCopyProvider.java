@@ -3,13 +3,10 @@ package com.intellij.refactoring.copy;
 
 import com.intellij.ide.highlighter.JavaFileType;
 import com.intellij.java.refactoring.JavaRefactoringBundle;
-import com.intellij.modcommand.FutureVirtualFile;
 import com.intellij.model.SymbolPointer;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.roots.JavaProjectRootsUtil;
-import com.intellij.openapi.roots.PackageIndex;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -33,11 +30,11 @@ import com.intellij.psi.PsiNameHelper;
 import com.intellij.psi.PsiNamedElement;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiReference;
-import com.intellij.psi.SyntheticElement;
 import com.intellij.psi.codeStyle.JavaCodeStyleManager;
 import com.intellij.psi.impl.file.JavaUpdateAddedFileProcessor;
 import com.intellij.psi.impl.source.PostprocessReformattingAspect;
 import com.intellij.psi.impl.source.SourceTreeToPsiMap;
+import com.intellij.psi.impl.source.resolve.ChangedClassView;
 import com.intellij.psi.impl.source.tree.ChangeUtil;
 import com.intellij.psi.impl.source.tree.TreeElement;
 import com.intellij.psi.templateLanguages.TemplateLanguageFileViewProvider;
@@ -59,6 +56,7 @@ import com.intellij.refactoring.modplan.copy.ModPlanCopyProvider;
 import com.intellij.refactoring.modplan.copy.ModPlanCopyRefactoring;
 import com.intellij.refactoring.modplan.copy.impl.ModPlanCopyFilesQuestion;
 import com.intellij.refactoring.move.moveClassesOrPackages.AutocreatingSingleSourceRootMoveDestination;
+import com.intellij.refactoring.move.moveClassesOrPackages.ModPlanJavaMoveUtil;
 import com.intellij.util.CommonJavaRefactoringUtil;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.concurrency.annotations.RequiresEdt;
@@ -67,7 +65,6 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
-import org.jetbrains.jps.model.java.JavaModuleSourceRootTypes;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -272,7 +269,7 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
       }
     }
     if (isCopiedAsFile) return;
-    Set<PsiElement> reboundReferences = rebindReferences(copy, original.getPackageName(), newQualifiedNames);
+    Set<PsiElement> reboundReferences = rebindReferences(copy, newQualifiedNames);
     removeUnusedImports(copy);
     // As CopyClassesHandler: only the rebound references are shortened, the other ones stay as they are written.
     JavaCodeStyleManager codeStyleManager = JavaCodeStyleManager.getInstance(copy.getProject());
@@ -290,26 +287,11 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
    * {@code Bar}: the copy keeps only {@code public class Bar {...}}.
    */
   private static void keepCopiedClasses(@NotNull PsiClassOwner original, @NotNull PsiClassOwner copy, @NotNull Copy copyInfo) {
-    Map<String, PsiClass> copiedClassByName = new HashMap<>();
-    for (PsiClass copiedClass : collectCopiedClasses(original, copyInfo)) {
-      copiedClassByName.put(copiedClass.getName(), copiedClass);
-    }
-    int keptCount = 0;
-    PsiClass keptOriginal = null;
-    PsiClass keptCopy = null;
-    for (PsiClass aClass : copy.getClasses()) {
-      PsiClass copiedClass = copiedClassByName.get(aClass.getName());
-      if (copiedClass != null) {
-        keptCount++;
-        keptOriginal = copiedClass;
-        keptCopy = aClass;
-      }
-      else {
-        aClass.delete();
-      }
-    }
-    if (copyInfo.newName() != null && keptCount == 1) {
-      keptCopy.replace(CopyClassesHandler.copy(keptOriginal, copyInfo.newName()));
+    Map<PsiClass, PsiClass> keptClasses =
+      CopyClassesHandler.keepClasses(copy, collectCopiedClasses(original, copyInfo).toArray(PsiClass.EMPTY_ARRAY));
+    if (copyInfo.newName() != null && keptClasses.size() == 1) {
+      Map.Entry<PsiClass, PsiClass> kept = keptClasses.entrySet().iterator().next();
+      kept.getValue().replace(CopyClassesHandler.copy(kept.getKey(), copyInfo.newName()));
     }
   }
 
@@ -334,7 +316,7 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
    * the file gets the new name, and no package.
    */
   private static boolean isCopiedAsFile(@NotNull PsiClassOwner original) {
-    return ContainerUtil.exists(original.getClasses(), aClass -> aClass instanceof SyntheticElement || aClass instanceof PsiImplicitClass);
+    return CopyClassesHandler.getTopLevelClasses(original) == null;
   }
 
   /**
@@ -345,23 +327,17 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
    * space between them, it is in no class, so both classes are copied. When it is {@code SomeCopyFile}, only that class is.
    */
   private static @NotNull List<PsiClass> collectCopiedClasses(@NotNull PsiClassOwner original, @NotNull Copy copyInfo) {
-    if (isCopiedAsFile(original)) return List.of();
-    List<PsiClass> classes = new ArrayList<>();
-    for (PsiClass aClass : original.getClasses()) {
-      if (!CopyClassesHandler.isSynthetic(aClass)) classes.add(aClass);
-    }
+    PsiClass[] fileClasses = CopyClassesHandler.getTopLevelClasses(original);
+    if (fileClasses == null) return List.of();
     List<SymbolPointer> declarations = copyInfo.declarations();
-    if (declarations.isEmpty()) return classes;
+    if (declarations.isEmpty()) return List.of(fileClasses);
     Set<PsiClass> copiedClasses = new HashSet<>();
     for (SymbolPointer declaration : declarations) {
       PsiElement element = declaration.element();
-      PsiClass topLevelClass = element == null ? null : PsiUtil.getTopLevelClass(element);
-      // As CopyClassesHandler.getTopLevelClasses: an element out of the classes, such as the white space at the caret, copies the whole file
-      if (element != null && topLevelClass == null) return classes;
-      if (topLevelClass != null) copiedClasses.add(topLevelClass);
+      PsiClass[] classes = element == null ? null : CopyClassesHandler.getTopLevelClasses(element);
+      if (classes != null) copiedClasses.addAll(List.of(classes));
     }
-    classes.retainAll(copiedClasses);
-    return classes;
+    return ContainerUtil.filter(fileClasses, copiedClasses::contains);
   }
 
   /**
@@ -375,22 +351,8 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
     if (PsiUtil.isModuleFile(original) || original.getClasses().length > 0 && original.getClasses()[0] instanceof PsiImplicitClass) {
       return original.getPackageName();
     }
-    String targetPackage = findPackageOfDirectory(original.getProject(), copyInfo.target().getParent());
+    String targetPackage = ModPlanJavaMoveUtil.futurePackageOf(original.getProject(), copyInfo.target().getParent());
     return targetPackage == null ? original.getPackageName() : targetPackage;
-  }
-
-  /**
-   * @return the package of {@code directory}, also of one that the copy creates; null out of a Java source root, such as in a resource
-   * root, as {@link JavaProjectRootsUtil#isOutsideJavaSourceRoot} tells for {@link JavaUpdateAddedFileProcessor}
-   */
-  private static @Nullable String findPackageOfDirectory(@NotNull Project project, @NotNull VirtualFile directory) {
-    if (directory instanceof FutureVirtualFile futureDirectory) {
-      String parentPackage = findPackageOfDirectory(project, futureDirectory.getParent());
-      return parentPackage == null ? null : StringUtil.getQualifiedName(parentPackage, futureDirectory.getName());
-    }
-    ProjectFileIndex fileIndex = ProjectFileIndex.getInstance(project);
-    if (!fileIndex.isUnderSourceRootOfType(directory, JavaModuleSourceRootTypes.SOURCES) && !fileIndex.isInLibrary(directory)) return null;
-    return PackageIndex.getInstance(project).getPackageNameByDirectory(directory);
   }
 
   /**
@@ -424,52 +386,39 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
   }
 
   private static @Nullable PsiClass findSingleClass(@NotNull PsiClassOwner file) {
-    PsiClass[] classes = file.getClasses();
-    if (classes.length != 1 || CopyClassesHandler.isSynthetic(classes[0]) || classes[0] instanceof PsiImplicitClass) return null;
-    return classes[0];
+    PsiClass[] classes = CopyClassesHandler.getTopLevelClasses(file);
+    return classes != null && classes.length == 1 ? classes[0] : null;
   }
 
   /**
    * Binds the references of {@code copy} to the copied classes to their copies with {@link CopyClassesHandler#decodeRefs}, as the legacy
    * copy does: it calls {@link PsiJavaCodeReferenceElement#bindToElement} on each Java reference, and
    * {@link PsiReference#bindToElement} on the other references of the copy, such as those of injections. The walk here
-   * only maps each class to its copy, which the legacy copy takes from the files it created. A class of the copy itself is in the new
-   * package already, so its original name has {@code originalPackage}. The copy of a class of another file is not created yet, so the
-   * references bind to {@link #createCopyOfClass}.
+   * only maps each class to its copy, which the legacy copy takes from the files it created. A top-level class of the copy itself maps to
+   * itself, so its references are shortened. A reference to another copied class resolves to the original class: the copy does not
+   * exist yet, or the reference does not see it. Such a reference binds to the {@link ChangedClassView#copied view} of the original.
    * <p>
-   * For example, {@code p1.Foo} is copied into {@code p2}. Its class {@code Foo} has the nested class {@code Inner} with the field
-   * {@code Foo outer;}, and the javadoc {@code See {@link Foo.Inner}}. The class of the copy is {@code p2.Foo} already, so its
-   * original name {@code p1.Foo} is made with {@code originalPackage}, and {@code newQualifiedNames} gives {@code p2.Foo}: the class of
-   * the copy itself. The references of the copy are rebound to it:
+   * For example, {@code p1.Foo} and {@code p1.User} are copied into {@code p2}, and {@code p1.Foo} into {@code p1} as {@code Bar}:
    * <pre>{@code
-   * See {@link Foo.Inner}.   ->   See {@link Inner}.
-   * Foo outer;               ->   Foo outer;   // p2.Foo
+   * // the copy of User: Foo resolves to p1.Foo  -> the view p2.Foo
+   * See {@link Foo.Inner}.   ->   See {@link Inner}.     // in the copy of Foo, Foo resolves to the copy itself
+   * Foo foo = new Foo();     ->   Bar foo = new Bar();   // in Bar, Foo resolves to p1.Foo: the view p1.Bar
    * }</pre>
    *
    * @return the rebound references
    */
-  private static @NotNull Set<PsiElement> rebindReferences(@NotNull PsiClassOwner copy, @NotNull String originalPackage,
-                                                           @NotNull Map<String, String> newQualifiedNames) {
-    Map<String, PsiClass> newClassByQualifiedName = new HashMap<>();
-    for (PsiClass aClass : copy.getClasses()) {
-      if (aClass.getQualifiedName() != null) newClassByQualifiedName.put(aClass.getQualifiedName(), aClass);
-    }
+  private static @NotNull Set<PsiElement> rebindReferences(@NotNull PsiClassOwner copy, @NotNull Map<String, String> newQualifiedNames) {
     Map<PsiClass, PsiClass> oldToNewMap = new HashMap<>();
     String copyPackage = copy.getPackageName();
     for (PsiClass aClass : collectReferencedClasses(copy)) {
-      if (aClass.getQualifiedName() == null) continue;
-      String qualifiedName = aClass.getQualifiedName();
-      // A class of the copy is in the new package already, but the map has it by its original name.
-      //   p1.Foo copied into p2: the class of the copy is p2.Foo  -> the key is p1.Foo
-      if (aClass.getContainingFile() == copy && !copyPackage.equals(originalPackage)) {
-        String nameInPackage = copyPackage.isEmpty() ? qualifiedName : qualifiedName.substring(copyPackage.length() + 1);
-        qualifiedName = StringUtil.getQualifiedName(originalPackage, nameInPackage);
+      if (aClass.getContainingFile() == copy) {
+        if (aClass.getContainingClass() == null) oldToNewMap.put(aClass, aClass);
+        continue;
       }
-      String newQualifiedName = newQualifiedNames.get(qualifiedName);
+      String newQualifiedName = aClass.getQualifiedName() == null ? null : newQualifiedNames.get(aClass.getQualifiedName());
       if (newQualifiedName == null) continue;
-      PsiClass newClass = newClassByQualifiedName.get(newQualifiedName);
-      if (newClass == null) newClass = createCopyOfClass(aClass, newQualifiedName);
-      if (newClass != null) oldToNewMap.put(aClass, newClass);
+      PsiClass changedCopy = ContainerUtil.find(copy.getClasses(), ownClass -> newQualifiedName.equals(ownClass.getQualifiedName()));
+      oldToNewMap.put(aClass, ChangedClassView.copied(aClass, newQualifiedName, changedCopy));
     }
     Set<PsiElement> reboundReferences = new HashSet<>();
     CopyClassesHandler.decodeRefs(copy, oldToNewMap, reboundReferences);

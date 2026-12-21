@@ -619,6 +619,8 @@ public class PsiJavaCodeReferenceElementImpl extends CompositePsiElement impleme
     if (element instanceof ChangedClassView) {
       ChangedClassView view = (ChangedClassView)element;
       String name = nameAfterChange(this, view);
+      // A copy replaces the whole reference, as the legacy copy does: it also corrects the indent of the line of the reference.
+      if (name == null && view.isCopy()) name = isQualified() ? view.getQualifiedName() : view.getName();
       if (name == null) return handleElementRename(view.getName());
       PsiJavaCodeReferenceElement shortened = replaceWithShortNameOfMovedClass(view, name);
       return shortened != null ? shortened : replaceWithClassName(name, view);
@@ -690,7 +692,7 @@ public class PsiJavaCodeReferenceElementImpl extends CompositePsiElement impleme
   }
 
   /**
-   * Binds to {@code aClass}. A class that the index does not know gets an import here, see
+   * Binds to {@code aClass}. A class of a ModCommand copy of a directory, which the index does not know, gets an import here, see
    * {@link #isUnindexedTopLevelClass}. A {@link ChangedClassView} does not come here: {@link #bindToElement} gives the reference the form
    * of {@link #formAfterChange}.
    */
@@ -788,23 +790,16 @@ public class PsiJavaCodeReferenceElementImpl extends CompositePsiElement impleme
   }
 
   /**
-   * A {@link com.intellij.modcommand.ModCommand} can create a class in a copy of a directory, and a copy of a class is in a non-physical
-   * copy of its file, which has no directory. The index does not know such a class, so {@link JavaPsiFacade#findClass} cannot find it.
+   * A {@link com.intellij.modcommand.ModCommand} can create a class in a copy of a directory. The index does not know such a
+   * class, so {@link JavaPsiFacade#findClass} cannot find it.
    *
-   * <p>
-   * For example:
-   * <pre>{@code
-   * c.Foo of a non-physical file without a directory  -> true, no search
-   * b.Foo that a ModCommand creates in the package b  -> true, the index does not find b.Foo
-   * a nested class, or a class that the index finds   -> false
-   * }</pre>
-   *
-   * @return true when the class is a top-level class that the index does not know: a class of a non-physical file, or a class whose
-   * qualified name the index does not know
+   * @return true when the class is a top-level class of another file, and the index does not know it
    */
   private static boolean isUnindexedTopLevelClass(@NotNull PsiClass aClass, @NotNull String qName, @NotNull PsiFile containingFile) {
-    if (!(aClass.getParent() instanceof PsiJavaFile)) return false;
-    if (!aClass.isPhysical()) return true;
+    PsiElement classFile = aClass.getParent();
+    if (!(classFile instanceof PsiJavaFile) || classFile == containingFile || ((PsiJavaFile)classFile).getContainingDirectory() == null) {
+      return false;
+    }
     Project project = containingFile.getProject();
     return JavaPsiFacade.getInstance(project).findClass(qName, GlobalSearchScope.allScope(project)) == null;
   }
@@ -815,24 +810,18 @@ public class PsiJavaCodeReferenceElementImpl extends CompositePsiElement impleme
    * For example, the type of the field {@code b.Existing foo;} of the file {@code package a;} is bound to a class of no index:
    * <pre>{@code
    * bind to c.Foo                     -> Foo foo; and import c.Foo;
-   * bind to Bar of the same file      -> Bar foo; no import
    * bind to c.Foo, with import b.Foo  -> c.Foo foo; no import
-   * import b.Existing, bind to c.Foo  -> import c.Foo;
    * }</pre>
    *
    * @return true when the short name of the class refers to the class after this call
    */
   private boolean importUnindexedClass(@NotNull PsiClass aClass, @NotNull String qName, @NotNull PsiFile containingFile) {
     String name = aClass.getName();
-    // An import keeps the qualified name
-    if (name == null || !(containingFile instanceof PsiJavaFile) || PsiTreeUtil.getParentOfType(this, PsiImportStatementBase.class) != null) {
-      return false;
-    }
+    if (name == null || !(containingFile instanceof PsiJavaFile)) return false;
     PsiJavaFile javaFile = (PsiJavaFile)containingFile;
     Project project = containingFile.getProject();
-    // A visible class with the same name hides the class, unless it is the class of the same file
-    PsiClass visibleClass = JavaPsiFacade.getInstance(project).getResolveHelper().resolveReferencedClass(name, this);
-    if (visibleClass != null) return getManager().areElementsEquivalent(visibleClass, aClass);
+    // A visible class with the same name hides the class
+    if (JavaPsiFacade.getInstance(project).getResolveHelper().resolveReferencedClass(name, this) != null) return false;
     return importClass(aClass, qName, javaFile);
   }
 
@@ -845,9 +834,6 @@ public class PsiJavaCodeReferenceElementImpl extends CompositePsiElement impleme
     String packageName = StringUtil.getPackageName(qName);
     if (packageName.equals(javaFile.getPackageName())) return true;
     if (packageName.isEmpty()) return false;
-    // An import that an earlier bind added does not resolve: the copy of a file sees neither the renamed class nor an unindexed one.
-    PsiImportList importList = javaFile.getImportList();
-    if (importList != null && importList.findSingleClassImportStatement(qName) != null) return true;
     return JavaCodeStyleManager.getInstance(javaFile.getProject()).addImport(javaFile, aClass);
   }
 
@@ -1000,8 +986,11 @@ public class PsiJavaCodeReferenceElementImpl extends CompositePsiElement impleme
       case IMPORTED:
         PsiFile file = reference.getContainingFile();
         if (!(file instanceof PsiJavaFile) || qualifiedName == null) return qualifiedName;
-        boolean imported = view.isMoved() ? importMovedClass(view, qualifiedName, (PsiJavaFile)file)
-                                          : importClass(view, qualifiedName, (PsiJavaFile)file);
+        PsiImportList importList = ((PsiJavaFile)file).getImportList();
+        // The copy of a file does not see the renamed class, so an import that an earlier bind added does not resolve.
+        boolean imported = importList != null && importList.findSingleClassImportStatement(qualifiedName) != null ||
+                           (view.isMoved() ? importMovedClass(view, qualifiedName, (PsiJavaFile)file)
+                                           : importClass(view, qualifiedName, (PsiJavaFile)file));
         return imported ? view.getName() : qualifiedName;
       default:
         return view.isMoved() && isQualifiedByPackage(reference) ? qualifiedName : null;

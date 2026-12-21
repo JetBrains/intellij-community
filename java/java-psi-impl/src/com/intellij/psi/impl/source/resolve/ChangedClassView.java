@@ -30,6 +30,7 @@ public final class ChangedClassView extends LightClass {
   private final @Nullable PsiClass myChangedCopy;
   private final @Nullable String myTargetPackage;
   private final @NotNull @Unmodifiable Collection<? extends PsiFile> myMovedFiles;
+  private final boolean myCopy;
 
   /**
    * @param originalClass  the class to change
@@ -40,7 +41,7 @@ public final class ChangedClassView extends LightClass {
                           @NotNull String newName,
                           @NotNull @Unmodifiable Collection<? extends PsiImportStatementBase> ignoredImports,
                           @Nullable PsiClass changedCopy) {
-    this(originalClass, newName, ignoredImports, changedCopy, null, Collections.emptyList());
+    this(originalClass, newName, ignoredImports, changedCopy, null, Collections.emptyList(), false);
   }
 
   private ChangedClassView(@NotNull PsiClass originalClass,
@@ -48,7 +49,8 @@ public final class ChangedClassView extends LightClass {
                            @NotNull @Unmodifiable Collection<? extends PsiImportStatementBase> ignoredImports,
                            @Nullable PsiClass changedCopy,
                            @Nullable String targetPackage,
-                           @NotNull @Unmodifiable Collection<? extends PsiFile> movedFiles) {
+                           @NotNull @Unmodifiable Collection<? extends PsiFile> movedFiles,
+                           boolean copy) {
     super(originalClass);
     myOriginalClass = originalClass;
     myNewName = newName;
@@ -56,6 +58,7 @@ public final class ChangedClassView extends LightClass {
     myChangedCopy = changedCopy;
     myTargetPackage = targetPackage;
     myMovedFiles = movedFiles;
+    myCopy = copy;
   }
 
   /**
@@ -68,7 +71,27 @@ public final class ChangedClassView extends LightClass {
                                                 @NotNull String targetPackage,
                                                 @NotNull Collection<? extends PsiFile> movedFiles) {
     return new ChangedClassView(originalClass, Objects.requireNonNull(originalClass.getName()), Collections.emptyList(), null,
-                                targetPackage, new ArrayList<>(movedFiles));
+                                targetPackage, new ArrayList<>(movedFiles), false);
+  }
+
+  /**
+   * The view of the top-level class {@code originalClass} as its copy {@code newQualifiedName}, for the references in the copies of files.
+   * The copy of a file has its new package already, so no file moves.
+   *
+   * @param changedCopy the copy of {@code originalClass} in the copy of a file where the reference is; null if there is none
+   */
+  public static @NotNull ChangedClassView copied(@NotNull PsiClass originalClass, @NotNull String newQualifiedName,
+                                                 @Nullable PsiClass changedCopy) {
+    return new ChangedClassView(originalClass, StringUtil.getShortName(newQualifiedName), Collections.emptyList(), changedCopy,
+                                StringUtil.getPackageName(newQualifiedName), Collections.emptyList(), true);
+  }
+
+  /**
+   * @return whether the view is the copy of the class. A reference that keeps its form gets the whole new reference, as the legacy copy
+   * binds it to the created class. The other views only rename the reference, as the legacy rename does.
+   */
+  public boolean isCopy() {
+    return myCopy;
   }
 
   /** @return whether the package of the class changes */

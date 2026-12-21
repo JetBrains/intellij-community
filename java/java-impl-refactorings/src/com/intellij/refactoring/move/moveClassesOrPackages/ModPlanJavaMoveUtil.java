@@ -43,7 +43,7 @@ public final class ModPlanJavaMoveUtil {
    *
    * @return the package; null if the directory is outside the Java sources or a name is not an identifier
    */
-  static @Nullable String futurePackageOf(@NotNull Project project, @NotNull VirtualFile directory) {
+  public static @Nullable String futurePackageOf(@NotNull Project project, @NotNull VirtualFile directory) {
     var missingNames = new ArrayDeque<String>();
     var existing = directory;
     while (existing instanceof FutureVirtualFile) {

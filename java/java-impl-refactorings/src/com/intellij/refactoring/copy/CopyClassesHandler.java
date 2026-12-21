@@ -427,19 +427,7 @@ public final class CopyClassesHandler extends CopyHandlerDelegateBase implements
         createdFiles.add(createdFile);
 
         if (createdFile instanceof PsiClassOwner && sources != null) {
-          Map<PsiClass, PsiClass> sourceToDestination = new LinkedHashMap<>();
-          for (final PsiClass destination : ((PsiClassOwner)createdFile).getClasses()) {
-            if (!isSynthetic(destination)) {
-              PsiClass source = findByName(sources, destination.getName());
-              if (source == null) {
-                destination.delete();
-              }
-              else {
-                sourceToDestination.put(source, destination);
-              }
-            }
-          }
-
+          Map<PsiClass, PsiClass> sourceToDestination = keepClasses((PsiClassOwner)createdFile, sources);
           for (final Map.Entry<PsiClass, PsiClass> classEntry : sourceToDestination.entrySet()) {
             if (copyClassName != null && sourceToDestination.size() == 1) {
               try {
@@ -499,6 +487,27 @@ public final class CopyClassesHandler extends CopyHandlerDelegateBase implements
 
     new OptimizeImportsProcessor(project, createdFiles.toArray(PsiFile.EMPTY_ARRAY), null).run();
     return createdFiles;
+  }
+
+  /**
+   * Deletes the classes of {@code createdFile} that are not in {@code sources}. The synthetic classes stay. In a non-physical copy of a file
+   * each class is not physical, so only a {@link SyntheticElement} stays there.
+   *
+   * @return each kept source class, with its class in {@code createdFile}
+   */
+  static @NotNull Map<PsiClass, PsiClass> keepClasses(@NotNull PsiClassOwner createdFile, PsiClass @NotNull [] sources) {
+    Map<PsiClass, PsiClass> sourceToDestination = new LinkedHashMap<>();
+    for (PsiClass destination : createdFile.getClasses()) {
+      if (destination instanceof SyntheticElement || createdFile.isPhysical() && !destination.isPhysical()) continue;
+      PsiClass source = findByName(sources, destination.getName());
+      if (source == null) {
+        destination.delete();
+      }
+      else {
+        sourceToDestination.put(source, destination);
+      }
+    }
+    return sourceToDestination;
   }
 
   static boolean isSynthetic(PsiClass aClass) {
@@ -606,7 +615,7 @@ public final class CopyClassesHandler extends CopyHandlerDelegateBase implements
     }
   }
 
-  private static PsiClass @Nullable [] getTopLevelClasses(PsiElement element) {
+  static PsiClass @Nullable [] getTopLevelClasses(PsiElement element) {
     while (true) {
       if (element == null || element instanceof PsiFile) break;
       if (element instanceof PsiClass &&
