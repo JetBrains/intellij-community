@@ -19,6 +19,8 @@ use_repo(
     "jbr_runtime_windows_x64_extracted",
     "jbr_windows_aarch64",
     "jbr_windows_x64",
+    # The native file watcher: the `platform_assets` component places its files from the unpacked archive.
+    "fsnotifier_extracted",
     # The native launcher: the `platform_assets` component of a split distribution places its files from the unpacked
     # archive.
     "launcher_extracted",

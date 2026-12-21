@@ -894,6 +894,29 @@ private fun restarterLayoutAssetSpec(os: OsFamily, arch: JvmArchitecture): Layou
   )),
 )
 
+/** Declares the native file watcher at `bin/[lib]fsnotifier.[dll|dylib|so]`. */
+fun PlatformLayout.withFileWatcher() {
+  for (os in OsFamily.ALL) {
+    for (arch in JvmArchitecture.entries) {
+      withOsSpecificFiles(os, arch, fileWatcherLayoutAssetSpec(os, arch)) { distributionDir, context ->
+        listOf(copyNativeBinFileToDir(NativeBinaryDownloader.getFileWatcher(context, os, arch), distributionDir.resolve("bin")))
+      }
+    }
+  }
+}
+
+private fun fileWatcherLayoutAssetSpec(os: OsFamily, arch: JvmArchitecture): LayoutAssetSpec = LayoutAssetSpec(
+  sources = listOf(downloadArchive("@fsnotifier//:files", "fsnotifier.tar.gz")),
+  assets = listOf(LayoutAsset(
+    destination = "bin",
+    sources = listOf(0),
+    transform = LayoutAssetTransform.archiveTree(
+      mappings = listOf(LayoutAssetMapping(pattern = NativeBinaryDownloader.fileWatcherArchivePath(os, arch), stripComponents = 1)),
+    ),
+    mode = 0b110_100_100, // octal 644, a regular file
+  )),
+)
+
 private fun devLaunchPlatform(os: OsFamily, arch: JvmArchitecture): String {
   val osName = if (os == OsFamily.MACOS) "darwin" else os.osId
   return "${osName}_${arch.name}"

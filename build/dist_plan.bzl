@@ -19,6 +19,7 @@
 # state. Such a product states that list and its own declarations. The readers sort the list.
 _PLATFORM_ASSETS_AndroidStudio = {
     "darwin_aarch64": [
+        struct(source = "@fsnotifier_extracted//:macOS-AArch64/libfsnotifier.dylib", path = "bin/libfsnotifier.dylib", executable = False),
         struct(source = "@restarter_extracted//:macOS-AArch64/restarter", path = "bin/restarter", executable = True),
         struct(source = "//bin:mac/fsnotifier", path = "bin/fsnotifier", executable = True),
         struct(source = "//bin:mac/libmacscreenmenu64.dylib", path = "bin/libmacscreenmenu64.dylib", executable = False),
@@ -32,6 +33,7 @@ _PLATFORM_ASSETS_AndroidStudio = {
         struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
     ],
     "darwin_x64": [
+        struct(source = "@fsnotifier_extracted//:macOS-X86_64/libfsnotifier.dylib", path = "bin/libfsnotifier.dylib", executable = False),
         struct(source = "@restarter_extracted//:macOS-X86_64/restarter", path = "bin/restarter", executable = True),
         struct(source = "//bin:mac/fsnotifier", path = "bin/fsnotifier", executable = True),
         struct(source = "//bin:mac/libmacscreenmenu64.dylib", path = "bin/libmacscreenmenu64.dylib", executable = False),
@@ -45,6 +47,7 @@ _PLATFORM_ASSETS_AndroidStudio = {
         struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
     ],
     "linux_aarch64": [
+        struct(source = "@fsnotifier_extracted//:Linux-AArch64/libfsnotifier.so", path = "bin/libfsnotifier.so", executable = False),
         struct(source = "@restarter_extracted//:Linux-AArch64/restarter", path = "bin/restarter", executable = True),
         struct(source = "//bin:linux/aarch64/fsnotifier", path = "bin/fsnotifier", executable = True),
         struct(source = "//:LICENSE.txt", path = "LICENSE.txt", executable = False),
@@ -55,6 +58,7 @@ _PLATFORM_ASSETS_AndroidStudio = {
         struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
     ],
     "linux_x64": [
+        struct(source = "@fsnotifier_extracted//:Linux-X86_64/libfsnotifier.so", path = "bin/libfsnotifier.so", executable = False),
         struct(source = "@restarter_extracted//:Linux-X86_64/restarter", path = "bin/restarter", executable = True),
         struct(source = "//bin:linux/amd64/fsnotifier", path = "bin/fsnotifier", executable = True),
         struct(source = "//:LICENSE.txt", path = "LICENSE.txt", executable = False),
@@ -65,6 +69,7 @@ _PLATFORM_ASSETS_AndroidStudio = {
         struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
     ],
     "windows_aarch64": [
+        struct(source = "@fsnotifier_extracted//:Windows-AArch64/fsnotifier.dll", path = "bin/fsnotifier.dll", executable = False),
         struct(source = "@restarter_extracted//:Windows-AArch64/restarter.exe", path = "bin/restarter.exe", executable = True),
         struct(source = "//bin:win/aarch64/WinProcessListHelper.exe", path = "bin/WinProcessListHelper.exe", executable = False),
         struct(source = "//bin:win/aarch64/WinShellIntegrationBridge.dll", path = "bin/WinShellIntegrationBridge.dll", executable = False),
@@ -83,6 +88,7 @@ _PLATFORM_ASSETS_AndroidStudio = {
         struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
     ],
     "windows_x64": [
+        struct(source = "@fsnotifier_extracted//:Windows-X86_64/fsnotifier.dll", path = "bin/fsnotifier.dll", executable = False),
         struct(source = "@restarter_extracted//:Windows-X86_64/restarter.exe", path = "bin/restarter.exe", executable = True),
         struct(source = "//bin:win/amd64/WinProcessListHelper.exe", path = "bin/WinProcessListHelper.exe", executable = False),
         struct(source = "//bin:win/amd64/WinShellIntegrationBridge.dll", path = "bin/WinShellIntegrationBridge.dll", executable = False),
@@ -381,6 +387,7 @@ DIST_PLANS = {
         },
         platform_assets = {
             "darwin_aarch64": [
+                struct(source = "@fsnotifier_extracted//:macOS-AArch64/libfsnotifier.dylib", path = "bin/libfsnotifier.dylib", executable = False),
                 struct(source = "@restarter_extracted//:macOS-AArch64/restarter", path = "bin/restarter", executable = True),
                 struct(source = "//bin:mac/fsnotifier", path = "bin/fsnotifier", executable = True),
                 struct(source = "//bin:mac/libmacscreenmenu64.dylib", path = "bin/libmacscreenmenu64.dylib", executable = False),
@@ -397,6 +404,7 @@ DIST_PLANS = {
                 struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
             ],
             "darwin_x64": [
+                struct(source = "@fsnotifier_extracted//:macOS-X86_64/libfsnotifier.dylib", path = "bin/libfsnotifier.dylib", executable = False),
                 struct(source = "@restarter_extracted//:macOS-X86_64/restarter", path = "bin/restarter", executable = True),
                 struct(source = "//bin:mac/fsnotifier", path = "bin/fsnotifier", executable = True),
                 struct(source = "//bin:mac/libmacscreenmenu64.dylib", path = "bin/libmacscreenmenu64.dylib", executable = False),
@@ -413,6 +421,7 @@ DIST_PLANS = {
                 struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
             ],
             "linux_aarch64": [
+                struct(source = "@fsnotifier_extracted//:Linux-AArch64/libfsnotifier.so", path = "bin/libfsnotifier.so", executable = False),
                 struct(source = "@restarter_extracted//:Linux-AArch64/restarter", path = "bin/restarter", executable = True),
                 struct(source = "//bin:linux/aarch64/fsnotifier", path = "bin/fsnotifier", executable = True),
                 struct(source = "//python:help/ReferenceCard.pdf", path = "help/ReferenceCard.pdf", executable = False),
@@ -426,6 +435,7 @@ DIST_PLANS = {
                 struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
             ],
             "linux_x64": [
+                struct(source = "@fsnotifier_extracted//:Linux-X86_64/libfsnotifier.so", path = "bin/libfsnotifier.so", executable = False),
                 struct(source = "@restarter_extracted//:Linux-X86_64/restarter", path = "bin/restarter", executable = True),
                 struct(source = "//bin:linux/amd64/fsnotifier", path = "bin/fsnotifier", executable = True),
                 struct(source = "//python:help/ReferenceCard.pdf", path = "help/ReferenceCard.pdf", executable = False),
@@ -439,6 +449,7 @@ DIST_PLANS = {
                 struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
             ],
             "windows_aarch64": [
+                struct(source = "@fsnotifier_extracted//:Windows-AArch64/fsnotifier.dll", path = "bin/fsnotifier.dll", executable = False),
                 struct(source = "@restarter_extracted//:Windows-AArch64/restarter.exe", path = "bin/restarter.exe", executable = True),
                 struct(source = "//bin:win/aarch64/WinProcessListHelper.exe", path = "bin/WinProcessListHelper.exe", executable = False),
                 struct(source = "//bin:win/aarch64/WinShellIntegrationBridge.dll", path = "bin/WinShellIntegrationBridge.dll", executable = False),
@@ -460,6 +471,7 @@ DIST_PLANS = {
                 struct(source = "//:license/yourkit-license-redist.txt", path = "license/yourkit-license-redist.txt", executable = False),
             ],
             "windows_x64": [
+                struct(source = "@fsnotifier_extracted//:Windows-X86_64/fsnotifier.dll", path = "bin/fsnotifier.dll", executable = False),
                 struct(source = "@restarter_extracted//:Windows-X86_64/restarter.exe", path = "bin/restarter.exe", executable = True),
                 struct(source = "//bin:win/amd64/WinProcessListHelper.exe", path = "bin/WinProcessListHelper.exe", executable = False),
                 struct(source = "//bin:win/amd64/WinShellIntegrationBridge.dll", path = "bin/WinShellIntegrationBridge.dll", executable = False),

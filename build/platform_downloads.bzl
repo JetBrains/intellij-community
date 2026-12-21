@@ -122,6 +122,20 @@ help_plugin_resources = repository_rule(
 def _platform_downloads_impl(module_ctx):
     dependencies = read_properties(module_ctx, _DEPENDENCIES)
 
+    # NativeBinaryDownloader.getFileWatcher - one archive with `<os>-<arch>/<library>` for all six platforms.
+    # The platform assets place each library in `bin`.
+    fsnotifier_url = maven_url(
+        INTELLIJ_DEPENDENCIES_URL,
+        "org.jetbrains.intellij.deps",
+        "fsnotifier",
+        pinned(dependencies, _DEPENDENCIES, "fsnotifierBuild"),
+        "tar.gz",
+    )
+    extracted_download_repo(
+        name = "fsnotifier_extracted",
+        url = fsnotifier_url,
+    )
+
     # NativeBinaryDownloader.getRestarter - one archive carrying `<os>-<arch>/restarter` for every platform,
     # so it is fetched once for all six. Every distribution's `bin` copies it, a dev one included.
     restarter_url = maven_url(

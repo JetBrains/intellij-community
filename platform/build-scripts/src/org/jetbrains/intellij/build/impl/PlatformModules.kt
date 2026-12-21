@@ -18,6 +18,7 @@ import org.jetbrains.intellij.build.UTIL_RT_JAR
 import org.jetbrains.intellij.build.classPath.descriptorResolveContext
 import org.jetbrains.intellij.build.classPath.getEmbeddedContentModulesOfPluginsWithUseIdeaClassloader
 import org.jetbrains.intellij.build.forEachConcurrent
+import org.jetbrains.intellij.build.withFileWatcher
 import org.jetbrains.intellij.build.withRestarter
 import org.jetbrains.intellij.build.impl.PlatformJarNames.TEST_FRAMEWORK_JAR
 import org.jetbrains.intellij.build.productLayout.ProductModulesLayout
@@ -145,6 +146,7 @@ private fun createPlatformLayout(
 ): PlatformLayout {
   val productLayout = productProperties.productLayout
   val layout = PlatformLayout()
+  layout.withFileWatcher()
   layout.withRestarter()
   for (customizer in productLayout.platformLayoutSpec) {
     customizer(layout)

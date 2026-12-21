@@ -71,6 +71,15 @@ object NativeBinaryDownloader {
   /** The path of the restart helper inside its archive, `<os>-<arch>/restarter[.exe]`, at the archive root. */
   fun restarterArchivePath(os: OsFamily, arch: JvmArchitecture): String = binName(os, arch, "restarter")
 
+  /** Downloads the file watcher archive and returns the library for [os] and [arch]. */
+  fun getFileWatcher(context: BuildContext, os: OsFamily, arch: JvmArchitecture): Path {
+    val (archiveFile, unpackedDir) = downloadAndUnpack(context, "fsnotifierBuild", "fsnotifier")
+    return findFile(archiveFile, unpackedDir, fileWatcherArchivePath(os, arch))
+  }
+
+  /** The file watcher path inside its archive, `<os>-<arch>/<library>`. */
+  fun fileWatcherArchivePath(os: OsFamily, arch: JvmArchitecture): String = libName(os, arch, "fsnotifier")
+
   /** Downloads and unpacks the WebP tarball and returns a path to a library for the given platform. */
   fun getLibWebp(context: BuildContext, os: OsFamily, arch: JvmArchitecture): Path {
     val (archiveFile, unpackedDir) = downloadAndUnpack(context, "libwebpVersion", "libwebp")
@@ -126,7 +135,6 @@ object NativeBinaryDownloader {
 
   private fun binName(os: OsFamily, arch: JvmArchitecture, baseName: String): String = "${os.osName}-${arch.archName}/${os.binaryName(baseName)}"
 
-  @Suppress("SameParameterValue")
   private fun libName(os: OsFamily, arch: JvmArchitecture, baseName: String): String = "${os.osName}-${arch.archName}/${os.libraryName(baseName)}"
 
   private fun findFile(archiveFile: Path, unpackedDir: Path, relativePath: String): Path {
