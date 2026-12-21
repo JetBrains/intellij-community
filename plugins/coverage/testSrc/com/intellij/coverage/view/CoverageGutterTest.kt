@@ -7,13 +7,18 @@ import com.intellij.coverage.coverageProjectFixture
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.editor.colors.CodeInsightColors
+import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.openapi.editor.colors.EditorColorsScheme
+import com.intellij.openapi.editor.colors.impl.EditorColorsManagerImpl
 import com.intellij.openapi.editor.markup.FillingLineMarkerRenderer
 import com.intellij.openapi.editor.markup.RangeHighlighter
+import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.rt.coverage.data.LineCoverage
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.concurrency.ThreadingAssertions
+import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -21,6 +26,7 @@ import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
+import java.awt.Color
 import java.util.concurrent.TimeUnit
 
 private const val TIMEOUT_MS = 20_000L
@@ -140,6 +146,86 @@ class CoverageGutterTest {
 
     coverage.closeSuite(suite)
     assertNoCoverage()
+  }
+
+  @Test
+  @Timeout(value = TIMEOUT_MS, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  fun `test gutter annotations update on color scheme change`(): Unit = runBlocking {
+    ThreadingAssertions.assertBackgroundThread()
+    openFiles()
+
+    val suite = coverage.loadIJSuite()
+    coverage.openSuiteAndWait(suite)
+    assertCoveredFiles()
+
+    val colorsManager = EditorColorsManager.getInstance() as EditorColorsManagerImpl
+    val originalScheme = colorsManager.globalScheme
+    val customBgColor = Color(0x12, 0x34, 0x56)
+    val customErrorStripeColor = Color(0xAB, 0xCD, 0xEF)
+    val customScheme = (originalScheme.clone() as EditorColorsScheme).apply {
+      name = "CoverageGutterTestCustomScheme"
+      val fullAttrs = (getAttributes(CodeInsightColors.LINE_FULL_COVERAGE)?.clone() ?: TextAttributes()).apply {
+        backgroundColor = customBgColor
+      }
+      setAttributes(CodeInsightColors.LINE_FULL_COVERAGE, fullAttrs)
+      val noneAttrs = (getAttributes(CodeInsightColors.LINE_NONE_COVERAGE)?.clone() ?: TextAttributes()).apply {
+        errorStripeColor = customErrorStripeColor
+      }
+      setAttributes(CodeInsightColors.LINE_NONE_COVERAGE, noneAttrs)
+    }
+    colorsManager.addColorScheme(customScheme)
+    try {
+      withContext(Dispatchers.EDT) {
+        colorsManager.setCurrentSchemeOnLafChange(customScheme)
+        UIUtil.dispatchAllInvocationEvents()
+      }
+      coverage.awaitGutterAnnotations()
+      withContext(Dispatchers.EDT) {
+        UIUtil.dispatchAllInvocationEvents()
+      }
+
+      val highlighters = getHighlighters("foo.bar.BarClass")!!
+      val gutterLines = highlighters
+        .filter { it.lineMarkerRenderer is FillingLineMarkerRenderer }
+        .associate { it.document.getLineNumber(it.startOffset) + 1 to getCoverage(it) }
+      Assertions.assertEquals(
+        mapOf(3 to LineCoverage.FULL, 5 to LineCoverage.FULL, 9 to LineCoverage.NONE, 13 to LineCoverage.NONE),
+        gutterLines,
+      )
+
+      val line3BgHighlighters = highlighters.filter {
+        it.lineMarkerRenderer == null && it.document.getLineNumber(it.startOffset) + 1 == 3
+      }
+      Assertions.assertEquals(1, line3BgHighlighters.size)
+      Assertions.assertEquals(customBgColor, line3BgHighlighters.single().getTextAttributes(customScheme)?.backgroundColor)
+
+      val line9GutterHighlighter = highlighters.single {
+        it.lineMarkerRenderer is FillingLineMarkerRenderer && it.document.getLineNumber(it.startOffset) + 1 == 9
+      }
+      Assertions.assertEquals(customErrorStripeColor, line9GutterHighlighter.getErrorStripeMarkColor(customScheme))
+
+      withContext(Dispatchers.EDT) {
+        colorsManager.setCurrentSchemeOnLafChange(originalScheme)
+        UIUtil.dispatchAllInvocationEvents()
+      }
+      coverage.awaitGutterAnnotations()
+      withContext(Dispatchers.EDT) {
+        UIUtil.dispatchAllInvocationEvents()
+      }
+
+      assertCoveredFiles()
+      val restoredBgHighlighters = getHighlighters("foo.bar.BarClass")!!.filter { it.lineMarkerRenderer == null }
+      Assertions.assertTrue(restoredBgHighlighters.isEmpty())
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        colorsManager.setCurrentSchemeOnLafChange(originalScheme)
+        colorsManager.schemeManager.removeScheme(customScheme)
+        UIUtil.dispatchAllInvocationEvents()
+      }
+      coverage.closeSuite(suite)
+      assertNoCoverage()
+    }
   }
 
   private suspend fun assertNoCoverage() {

@@ -3,6 +3,7 @@ package com.intellij.coverage.view
 
 import com.intellij.coverage.CoverageIntegrationFixture
 import com.intellij.coverage.CoverageRunner
+import com.intellij.coverage.CoverageSuiteListener
 import com.intellij.coverage.CoverageSuitesBundle
 import com.intellij.coverage.DefaultCoverageFileProvider
 import com.intellij.coverage.IDEACoverageRunner
@@ -12,19 +13,28 @@ import com.intellij.coverage.coverageProjectFixture
 import com.intellij.coverage.analysis.JavaCoverageAnnotator
 import com.intellij.coverage.analysis.PackageAnnotator.ClassCoverageInfo
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.openapi.editor.colors.EditorColorsScheme
+import com.intellij.openapi.editor.colors.impl.EditorColorsManagerImpl
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.replaceService
 import com.intellij.toolWindow.ToolWindowHeadlessManagerImpl
+import com.intellij.util.ui.UIUtil
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val TIMEOUT_MS = 20_000L
 
@@ -131,10 +141,116 @@ class CoverageViewTest {
     }
   }
 
+  @Test
+  @Timeout(value = TIMEOUT_MS, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  fun `test color scheme change does not reopen collapsed tool window`() = runBlocking {
+    val disposable = Disposer.newDisposable()
+    val trackingToolWindowManager = TrackingToolWindowManager(project)
+    project.replaceService(ToolWindowManager::class.java, trackingToolWindowManager, disposable)
+    val toolWindow = trackingToolWindowManager.doRegisterToolWindow(CoverageViewManager.TOOLWINDOW_ID) as TrackingMockToolWindow
+
+    val bundle = coverage.loadIJSuite()
+    val colorsManager = EditorColorsManager.getInstance() as EditorColorsManagerImpl
+    val originalScheme = colorsManager.globalScheme
+    val switchedScheme = (originalScheme.clone() as EditorColorsScheme).apply {
+      name = "CoverageViewTestSwitchedScheme"
+    }
+    colorsManager.addColorScheme(switchedScheme)
+    try {
+      coverage.openSuiteAndWait(bundle)
+      withContext(Dispatchers.EDT) {
+        UIUtil.dispatchAllInvocationEvents()
+      }
+
+      Assertions.assertTrue(toolWindow.isVisible)
+      Assertions.assertEquals(1, toolWindow.activateCount)
+      val initialView = findCoverageView(bundle)
+      Assertions.assertNotNull(initialView)
+
+      withContext(Dispatchers.EDT) {
+        toolWindow.hide(null)
+      }
+      Assertions.assertFalse(toolWindow.isVisible)
+
+      val suiteReloaded = AtomicBoolean(false)
+      val reloadFinished = CompletableDeferred<Unit>()
+      coverage.manager.addSuiteListener(object : CoverageSuiteListener {
+        override fun beforeSuiteChosen() {
+          suiteReloaded.set(true)
+        }
+
+        override fun coverageDataCalculated(suitesBundle: CoverageSuitesBundle) {
+          reloadFinished.complete(Unit)
+        }
+      }, disposable)
+
+      withContext(Dispatchers.EDT) {
+        colorsManager.setCurrentSchemeOnLafChange(switchedScheme)
+        UIUtil.dispatchAllInvocationEvents()
+      }
+      if (suiteReloaded.get()) {
+        withTimeout(10_000) {
+          reloadFinished.await()
+        }
+      }
+      coverage.awaitGutterAnnotations()
+      withContext(Dispatchers.EDT) {
+        UIUtil.dispatchAllInvocationEvents()
+      }
+
+      Assertions.assertFalse(toolWindow.isVisible, "Collapsed coverage tool window should stay hidden on color scheme change")
+      Assertions.assertEquals(1, toolWindow.activateCount)
+      Assertions.assertSame(initialView, findCoverageView(bundle))
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        colorsManager.setCurrentSchemeOnLafChange(originalScheme)
+        colorsManager.schemeManager.removeScheme(switchedScheme)
+        UIUtil.dispatchAllInvocationEvents()
+      }
+      coverage.closeSuite(bundle)
+      Disposer.dispose(disposable)
+    }
+  }
+
   private fun findCoverageView(bundle: CoverageSuitesBundle): CoverageView? = CoverageViewManager.getInstance(project).getView(bundle)
   private fun getCoverageToolWindow() = ToolWindowManager.getInstance(project).getToolWindow(CoverageViewManager.TOOLWINDOW_ID)
   private fun assertToolWindowExists() = Assertions.assertNotNull(getCoverageToolWindow())
   private fun assertToolWindowDoesNotExist() = Assertions.assertNull(getCoverageToolWindow())
+}
+
+private class TrackingToolWindowManager(private val project: Project) : ToolWindowHeadlessManagerImpl(project) {
+  private val registeredToolWindows = HashMap<String, TrackingMockToolWindow>()
+
+  override fun doRegisterToolWindow(id: String): ToolWindow {
+    return TrackingMockToolWindow(project).also { registeredToolWindows[id] = it }
+  }
+
+  override fun getToolWindow(id: String?): ToolWindow? = registeredToolWindows[id] ?: super.getToolWindow(id)
+}
+
+private class TrackingMockToolWindow(project: Project) : ToolWindowHeadlessManagerImpl.MockToolWindow(project) {
+  private var visible = false
+  var activateCount = 0
+    private set
+
+  override fun isVisible(): Boolean = visible
+
+  override fun show(runnable: Runnable?) {
+    visible = true
+    runnable?.run()
+  }
+
+  override fun hide(runnable: Runnable?) {
+    visible = false
+    runnable?.run()
+  }
+
+  override fun activate(runnable: Runnable?, autoFocusContents: Boolean, forced: Boolean) {
+    visible = true
+    activateCount++
+    super.activate(runnable, autoFocusContents, forced)
+  }
 }
 
 internal fun registerCoverageToolWindow(project: Project) {
