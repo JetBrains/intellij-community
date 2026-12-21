@@ -1,5 +1,6 @@
 package com.intellij.ide.starter.process.exec
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.starter.config.ConfigurationStorage
 import com.intellij.ide.starter.config.logEnvVariables
 import com.intellij.ide.starter.coroutine.CommonScope.scopeForProcesses
@@ -8,6 +9,7 @@ import com.intellij.ide.starter.utils.catchAll
 import com.intellij.ide.starter.utils.getThrowableText
 import com.intellij.tools.ide.util.common.logError
 import com.intellij.tools.ide.util.common.logOutput
+import com.intellij.util.system.OS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeout
+import java.io.Closeable
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -26,9 +29,12 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.io.path.exists
 import kotlin.io.path.readText
+import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 @Suppress("BlockingMethodInNonBlockingContext", "RAW_RUN_BLOCKING", "OPT_IN_USAGE")
 class ProcessExecutor(
@@ -47,23 +53,109 @@ class ProcessExecutor(
   val expectedExitCode: Int = 0,
   val analyzeProcessExit: Boolean = true,
   val silent: Boolean = false,
+  val cleanUpDescendantsOnExit: Boolean = false,
 ) {
+  internal var ioDrainTimeout: Duration = DEFAULT_IO_DRAIN_TIMEOUT
+  internal var descendantGraceTimeout: Duration = DEFAULT_DESCENDANT_GRACE_TIMEOUT
+  internal var shouldPreserveDescendantsOnExit: () -> Boolean = { false }
+
+  private class IoThreadHandle(
+    val name: String,
+    val stream: Closeable,
+  ) {
+    lateinit var thread: Thread
+
+    private val threadIdLock = Any()
+    private var windowsThreadId: Int = 0
+
+    @Volatile
+    var stopRequested: Boolean = false
+
+    @Volatile
+    var inBlockingIo: Boolean = false
+
+    val isAlive: Boolean
+      get() = thread.isAlive
+
+    fun registerWindowsThreadId() {
+      if (OS.CURRENT != OS.Windows) return
+      val threadId = WindowsProcessSupport.currentThreadId()
+      synchronized(threadIdLock) {
+        windowsThreadId = threadId
+      }
+    }
+
+    fun unregisterWindowsThreadId() {
+      if (OS.CURRENT != OS.Windows) return
+      synchronized(threadIdLock) {
+        windowsThreadId = 0
+      }
+    }
+
+    fun requestStop() {
+      stopRequested = true
+      try {
+        thread.interrupt()
+      }
+      catch (e: Throwable) {
+        rethrowControlFlowException(e)
+      }
+    }
+
+    fun cancelWindowsIoIfBlocked(): Boolean {
+      if (OS.CURRENT != OS.Windows || !inBlockingIo) return false
+      return synchronized(threadIdLock) {
+        val threadId = windowsThreadId
+        if (threadId != 0 && inBlockingIo) WindowsProcessSupport.cancelSynchronousIo(threadId) else false
+      }
+    }
+
+    fun joinUntil(deadline: ComparableTimeMark) {
+      if (!thread.isAlive) return
+      val remainingMillis = (deadline - TimeSource.Monotonic.markNow()).inWholeMilliseconds
+      if (remainingMillis <= 0L) return
+      thread.join(remainingMillis)
+    }
+  }
+
+  private fun startIoThread(name: String, stream: Closeable, block: (IoThreadHandle) -> Unit): IoThreadHandle {
+    val handle = IoThreadHandle(name, stream)
+    val ioThread = thread(start = false, isDaemon = true, name = name) {
+      handle.registerWindowsThreadId()
+      try {
+        block(handle)
+      }
+      finally {
+        handle.unregisterWindowsThreadId()
+      }
+    }
+    handle.thread = ioThread
+    ioThread.start()
+    return handle
+  }
+
   private fun redirectProcessOutput(
     process: Process,
     outOrErrStream: Boolean,
     redirectOutput: ExecOutputRedirect,
-  ): Thread {
+  ): IoThreadHandle {
     val inputStream = if (outOrErrStream) process.inputStream else process.errorStream
-    return thread(start = true, isDaemon = true, name = "Redirect ${if (outOrErrStream) "stdout" else "stderr"} '$presentableName'") {
+    val threadName = "Redirect ${if (outOrErrStream) "stdout" else "stderr"} '$presentableName'"
+    return startIoThread(threadName, inputStream) { handle ->
       val reader = inputStream.bufferedReader()
       redirectOutput.open()
       try {
-        while (true) {
+        while (!handle.stopRequested) {
+          handle.inBlockingIo = true
           val line = try {
+            if (handle.stopRequested) break
             reader.readLine() ?: break
           }
           catch (_: IOException) {
             break
+          }
+          finally {
+            handle.inBlockingIo = false
           }
           redirectOutput.redirectLine(line)
         }
@@ -74,16 +166,24 @@ class ProcessExecutor(
     }
   }
 
-  private fun redirectProcessInput(process: Process, inputBytes: ByteArray): Thread? {
+  private fun redirectProcessInput(process: Process, inputBytes: ByteArray): IoThreadHandle? {
     if (inputBytes.isEmpty()) {
       catchAll { process.outputStream.close() }
       return null
     }
 
-    return thread(start = true, isDaemon = true, name = "Redirect input `$presentableName`") {
+    return startIoThread("Redirect input `$presentableName`", process.outputStream) { handle ->
       catchAll {
-        process.outputStream.use {
-          it.write(inputBytes)
+        process.outputStream.use { stream ->
+          handle.inBlockingIo = true
+          try {
+            if (!handle.stopRequested) {
+              stream.write(inputBytes)
+            }
+          }
+          finally {
+            handle.inBlockingIo = false
+          }
         }
       }
     }
@@ -193,6 +293,7 @@ class ProcessExecutor(
 
     currentCoroutineContext().ensureActive()
     val process = processBuilder.start()
+    val windowsJob = if (cleanUpDescendantsOnExit) WindowsProcessJob.tryAttach(process) else null
 
     val processId = process.pid()
     val onProcessCreatedJob = scopeForProcesses.launch(Dispatchers.IO + CoroutineName("On process $presentableName created job")) {
@@ -200,22 +301,24 @@ class ProcessExecutor(
       onProcessCreated(process, processId)
     }
 
-    val inputThread = redirectProcessInput(process, stdInBytes)
-    val stdoutThread = redirectProcessOutput(process, true, stdoutRedirect)
-    val stderrThread = redirectProcessOutput(process, false, stderrRedirect)
-    val ioThreads = listOfNotNull(inputThread, stdoutThread, stderrThread)
+    val inputHandle = redirectProcessInput(process, stdInBytes)
+    val stdoutHandle = redirectProcessOutput(process, true, stdoutRedirect)
+    val stderrHandle = redirectProcessOutput(process, false, stderrRedirect)
+    val ioHandles = listOfNotNull(inputHandle, stdoutHandle, stderrHandle)
 
     // can't use process.isAlive: after killProcessTree sends a signal,
     // the OS may not reap the process immediately, so isAlive can briefly return true
     // — causing the finally block to redundantly re-run cleanup
     var processFinished = false
+    var normalExit = false
 
     fun killProcess(gracefully: Boolean) {
       if (processFinished) return
       catchAll { runBlocking(Dispatchers.IO) { onProcessCreatedJob.cancelAndJoin() } }
       catchAll { runBlocking(Dispatchers.IO) { withTimeout(1.minutes) { onBeforeKilled(process, processId) } } }
       catchAll { runBlocking(Dispatchers.IO) { ProcessKiller.killProcess(process, gracefullyAtFirst = gracefully) } }
-      catchAll { ioThreads.forEach { it.interrupt() } }
+      catchAll { windowsJob?.terminateAndClose() }
+      catchAll { ioHandles.forEach { it.requestStop() } }
       processFinished = true
     }
 
@@ -242,6 +345,7 @@ class ProcessExecutor(
       else {
         if (!silent) logOutput("   ... process `$presentableName` (pid=$processId) exited on its own with code ${process.exitValue()} before the ${timeout.inWholeSeconds}s timeout. ")
         processFinished = true
+        normalExit = true
       }
     }
     catch (e: CancellationException) {
@@ -249,48 +353,238 @@ class ProcessExecutor(
       throw e
     }
     finally {
-      if (!processFinished) {
-        logOutput("   ... terminating process `$presentableName` because of scope cancellation or failed attempt to do it in the timeout hook ...")
-        killProcess(gracefully = !currentCoroutineContext().isActive)
-      }
-
       try {
-        Runtime.getRuntime().removeShutdownHook(shutdownHookThread)
-      }
-      catch (ise: java.lang.IllegalStateException) {
-        // generate less noisy stacktraces on IDE shutdown
-        val message = ise.message ?: ""
-        if (message.startsWith("External process `jstack` failed with code ")
-            || message.startsWith("Shutdown in progress")) {
-          logOutput("... " + ise.message)
+        if (!processFinished) {
+          logOutput("   ... terminating process `$presentableName` because of scope cancellation or failed attempt to do it in the timeout hook ...")
+          killProcess(gracefully = !currentCoroutineContext().isActive)
         }
-        else {
-          logError("CatchAll swallowed error: ${ise.message}")
-          logError(getThrowableText(ise))
-        }
-      }
-      catch (t: Throwable) {
-        logError("CatchAll swallowed error: ${t.message}")
-        logError(getThrowableText(t))
-      }
 
-      if (onProcessCreatedJob.isActive) {
-        logOutput(" ... cancelling and waiting for process `$onProcessCreatedJob` job ... ")
-        onProcessCreatedJob.cancelAndJoin()
+        try {
+          Runtime.getRuntime().removeShutdownHook(shutdownHookThread)
+        }
+        catch (ise: java.lang.IllegalStateException) {
+          // generate less noisy stacktraces on IDE shutdown
+          val message = ise.message ?: ""
+          if (message.startsWith("External process `jstack` failed with code ")
+              || message.startsWith("Shutdown in progress")) {
+            logOutput("... " + ise.message)
+          }
+          else {
+            logError("CatchAll swallowed error: ${ise.message}")
+            logError(getThrowableText(ise))
+          }
+        }
+        catch (t: Throwable) {
+          rethrowControlFlowException(t)
+          logError("CatchAll swallowed error: ${t.message}")
+          logError(getThrowableText(t))
+        }
+
+        if (onProcessCreatedJob.isActive) {
+          logOutput(" ... cancelling and waiting for process `$onProcessCreatedJob` job ... ")
+          onProcessCreatedJob.cancelAndJoin()
+        }
+      }
+      finally {
+        if (!normalExit) {
+          catchAll { windowsJob?.terminateAndClose() }
+        }
       }
     }
 
-    // A reader loses the lines that it has not read yet when its stream closes, so let the readers finish first.
-    // A child process that keeps a pipe open blocks its reader, so the streams close after the timeout.
-    ioThreads.forEach { catchAll { it.join(30.seconds.inWholeMilliseconds) } }
-    catchAll { process.inputStream.close() }
-    catchAll { process.errorStream.close() }
-    ioThreads.forEach { catchAll { it.join(5.seconds.inWholeMilliseconds) } }
+    drainAndCloseStreams(process, ioHandles, windowsJob)
 
     if (analyzeProcessExit) {
       analyzeProcessExit(process)
     }
 
     return process.exitValue()
+  }
+
+  private suspend fun drainAndCloseStreams(
+    process: Process,
+    ioHandles: List<IoThreadHandle>,
+    windowsJob: WindowsProcessJob?,
+  ) {
+    val exitMark = TimeSource.Monotonic.markNow()
+    try {
+      runInterruptible(Dispatchers.IO) {
+        if (windowsJob != null) {
+          val graceDeadline = exitMark + descendantGraceTimeout
+          joinAllUntil(ioHandles, graceDeadline)
+          waitForJobToEmptyUntil(windowsJob, graceDeadline)
+          val terminatedRemaining = windowsJob.cleanUpRemainingAndClose(
+            presentableName = presentableName,
+            preserveProcessNames = RESTARTER_PROCESS_NAMES,
+            shouldPreserve = shouldPreserveDescendantsOnExit,
+          )
+          // Give readers time to drain buffered bytes to EOF after orphaned descendants exit.
+          val postCleanupDeadline = if (terminatedRemaining) {
+            maxOf(exitMark + ioDrainTimeout, TimeSource.Monotonic.markNow() + POST_KILL_DRAIN_TIMEOUT)
+          }
+          else {
+            exitMark + ioDrainTimeout
+          }
+          joinAllUntil(ioHandles, postCleanupDeadline)
+        }
+        else {
+          // A reader loses unread lines when its stream closes, so let readers finish under one shared deadline first (AT-5131).
+          joinAllUntil(ioHandles, exitMark + ioDrainTimeout)
+        }
+      }
+    }
+    finally {
+      windowsJob?.cleanUpRemainingAndClose(
+        presentableName = presentableName,
+        preserveProcessNames = RESTARTER_PROCESS_NAMES,
+        shouldPreserve = shouldPreserveDescendantsOnExit,
+      )
+      closeStreamsSafely(process, ioHandles)
+    }
+  }
+
+  private fun waitForJobToEmptyUntil(windowsJob: WindowsProcessJob, deadline: ComparableTimeMark) {
+    while (deadline.hasNotPassedNow()) {
+      if (windowsJob.activeProcessIds().isEmpty()) return
+      if (shouldPreserveDescendantsOnExit() || windowsJob.hasProcessNamed(RESTARTER_PROCESS_NAMES)) return
+      val remainingMillis = (deadline - TimeSource.Monotonic.markNow()).inWholeMilliseconds
+      if (remainingMillis <= 0L) return
+      Thread.sleep(minOf(JOB_POLL_INTERVAL.inWholeMilliseconds, remainingMillis))
+    }
+  }
+
+  private fun joinAllUntil(ioHandles: List<IoThreadHandle>, deadline: ComparableTimeMark) {
+    for (handle in ioHandles) {
+      if (!handle.isAlive) continue
+      if (!deadline.hasNotPassedNow()) return
+      handle.joinUntil(deadline)
+    }
+  }
+
+  private fun joinAllIgnoringInterruptsUntil(ioHandles: List<IoThreadHandle>, deadline: ComparableTimeMark) {
+    for (handle in ioHandles) {
+      if (!handle.isAlive) continue
+      if (!deadline.hasNotPassedNow()) return
+      try {
+        handle.joinUntil(deadline)
+      }
+      catch (_: InterruptedException) {
+        Thread.currentThread().interrupt()
+        return
+      }
+    }
+  }
+
+  private fun closeStreamsSafely(process: Process, ioHandles: List<IoThreadHandle>) {
+    val aliveHandles = ioHandles.filter { it.isAlive }
+    if (aliveHandles.isEmpty()) {
+      closeStreamQuietly(process.inputStream, "stdout")
+      closeStreamQuietly(process.errorStream, "stderr")
+      return
+    }
+
+    logOutput(
+      "   ... IO threads for `$presentableName` are still alive after process exit " +
+      "(${aliveHandles.joinToString { it.name }}); stopping readers before closing streams."
+    )
+    aliveHandles.forEach { it.requestStop() }
+
+    if (OS.CURRENT == OS.Windows) {
+      val cancelDeadline = TimeSource.Monotonic.markNow() + WINDOWS_IO_CANCEL_TIMEOUT
+      while (aliveHandles.any { it.isAlive } && cancelDeadline.hasNotPassedNow()) {
+        aliveHandles.forEach { handle ->
+          if (handle.isAlive) {
+            handle.cancelWindowsIoIfBlocked()
+          }
+        }
+        val stepDeadline = minOf(cancelDeadline, TimeSource.Monotonic.markNow() + 50.milliseconds)
+        joinAllIgnoringInterruptsUntil(aliveHandles, stepDeadline)
+      }
+    }
+
+    val streamsForBackgroundClose = mutableListOf<Pair<String, Closeable>>()
+    val outputStreams = listOf(
+      "stdout" to process.inputStream,
+      "stderr" to process.errorStream,
+    )
+    for ((streamName, stream) in outputStreams) {
+      val matchingHandle = ioHandles.firstOrNull { it.stream === stream }
+      if (matchingHandle == null || !matchingHandle.isAlive) {
+        closeStreamQuietly(stream, streamName)
+      }
+      else {
+        // Closing a pipe with a pending synchronous read can block indefinitely on Windows.
+        streamsForBackgroundClose.add(streamName to stream)
+      }
+    }
+
+    if (ioHandles.any { it.stream === process.outputStream && it.isAlive }) {
+      streamsForBackgroundClose.add("stdin" to process.outputStream)
+    }
+
+    closeStreamsInDaemonThreads(streamsForBackgroundClose)
+    joinAllIgnoringInterruptsUntil(aliveHandles, TimeSource.Monotonic.markNow() + POST_CLOSE_JOIN_TIMEOUT)
+
+    val stillAlive = aliveHandles.filter { it.isAlive }
+    if (stillAlive.isNotEmpty()) {
+      logOutput(
+        "   ... WARNING: IO threads for `$presentableName` did not stop after stream close " +
+        "(${stillAlive.joinToString { it.name }}); continuing so the caller does not hang."
+      )
+    }
+  }
+
+  private fun closeStreamQuietly(stream: Closeable, streamName: String) {
+    try {
+      stream.close()
+    }
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      logOutput("   ... closing $streamName for `$presentableName` failed: ${e.message}")
+    }
+  }
+
+  private fun closeStreamsInDaemonThreads(streams: List<Pair<String, Closeable>>) {
+    if (streams.isEmpty()) return
+    val closeThreads = streams.map { (streamName, stream) ->
+      streamName to thread(
+        start = true,
+        isDaemon = true,
+        name = "Close $streamName '$presentableName'",
+      ) {
+        closeStreamQuietly(stream, streamName)
+      }
+    }
+    val closeDeadline = TimeSource.Monotonic.markNow() + STREAM_CLOSE_TIMEOUT
+    for ((_, closeThread) in closeThreads) {
+      if (!closeThread.isAlive) continue
+      val remainingMillis = (closeDeadline - TimeSource.Monotonic.markNow()).inWholeMilliseconds
+      if (remainingMillis <= 0L) break
+      try {
+        closeThread.join(remainingMillis)
+      }
+      catch (_: InterruptedException) {
+        Thread.currentThread().interrupt()
+        break
+      }
+    }
+    val blockedStreams = closeThreads.filter { it.second.isAlive }.map { it.first }
+    if (blockedStreams.isNotEmpty()) {
+      logOutput(
+        "   ... WARNING: closing ${blockedStreams.joinToString(", ")} for `$presentableName` blocked for more than $STREAM_CLOSE_TIMEOUT; " +
+        "leaving close in background daemon thread."
+      )
+    }
+  }
+
+  private companion object {
+    val DEFAULT_IO_DRAIN_TIMEOUT: Duration = 10.seconds
+    val DEFAULT_DESCENDANT_GRACE_TIMEOUT: Duration = 5.seconds
+    val POST_KILL_DRAIN_TIMEOUT: Duration = 5.seconds
+    val WINDOWS_IO_CANCEL_TIMEOUT: Duration = 2.seconds
+    val STREAM_CLOSE_TIMEOUT: Duration = 2.seconds
+    val POST_CLOSE_JOIN_TIMEOUT: Duration = 2.seconds
+    val JOB_POLL_INTERVAL: Duration = 100.milliseconds
+    val RESTARTER_PROCESS_NAMES: Set<String> = setOf("restarter.exe")
   }
 }

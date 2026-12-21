@@ -30,9 +30,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.runInterruptible
 import java.io.Closeable
+import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.FileTime
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.io.path.exists
 import kotlin.io.path.writeText
 import kotlin.time.measureTimedValue
 
@@ -89,6 +91,10 @@ class LocalIDEProcess : IDEProcess {
         // a run killed on purpose, or an informational one, can end before the IDE writes to its directories
         dirWatermarks = if (expectedKill || isInformationalLaunch(ideArgs)) emptyMap() else readDirWatermarks(testContext.paths)
         val processPresentableName = "run-ide-$contextName"
+        val restarterLog = logsDir.resolve("restarter.log")
+        val restarterLogLastModifiedBefore = runCatching {
+          restarterLog.takeIf { it.exists() }?.let { Files.getLastModifiedTime(it) }
+        }.getOrNull()
         val (exitCode, executionTime) = measureTimedValue {
           ProcessExecutor(
             presentableName = processPresentableName,
@@ -132,7 +138,15 @@ class LocalIDEProcess : IDEProcess {
             },
             expectedExitCode = expectedExitCode,
             analyzeProcessExit = analyzeProcessExit,
-          ).startCancellable()
+            cleanUpDescendantsOnExit = true,
+          ).apply {
+            // Preserve the restarter and the newly launched IDE when the IDE restarts itself.
+            shouldPreserveDescendantsOnExit = {
+              runCatching {
+                restarterLog.exists() && Files.getLastModifiedTime(restarterLog) != restarterLogLastModifiedBefore
+              }.getOrDefault(false)
+            }
+          }.startCancellable()
         }
         span.end()
         logOutput("IDE run $contextName completed in $executionTime")
