@@ -111,10 +111,11 @@ abstract class BranchesDashboardTreeModelBase(
 
   internal val refs: RefsCollection = RefsCollection(hashSetOf<BranchInfo>(), hashSetOf<BranchInfo>(), hashSetOf<RefInfo>())
 
+  // One repository gets no repository node. The Log also hides the toggle then, see GitGroupBranchDataKeys.MULTIPLE_REPOSITORIES.
   override val groupingConfig: MutableMap<GroupingKey, Boolean> = with(GitVcsSettings.getInstance(project)) {
     hashMapOf(
       GroupingKey.GROUPING_BY_DIRECTORY to branchSettings.isGroupingEnabled(GroupingKey.GROUPING_BY_DIRECTORY),
-      GroupingKey.GROUPING_BY_REPOSITORY to branchSettings.isGroupingEnabled(GroupingKey.GROUPING_BY_REPOSITORY)
+      GroupingKey.GROUPING_BY_REPOSITORY to (roots.size > 1 && branchSettings.isGroupingEnabled(GroupingKey.GROUPING_BY_REPOSITORY))
     )
   }.toMutableMap()
 
@@ -151,7 +152,10 @@ abstract class BranchesDashboardTreeModelBase(
 
       override fun branchGroupingSettingsChanged(key: GroupingKey, state: Boolean) {
         runInEdt {
-          groupingConfig[key] = state
+          groupingConfig[key] = when (key) {
+            GroupingKey.GROUPING_BY_DIRECTORY -> state
+            GroupingKey.GROUPING_BY_REPOSITORY -> roots.size > 1 && state
+          }
           refreshTree()
         }
       }
