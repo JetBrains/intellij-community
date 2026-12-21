@@ -1462,6 +1462,7 @@ open class RunManagerImpl @NonInjectable constructor(val project: Project, priva
     lock.write {
       val runConfigsToRemove = removeTemplatesAndReturnRemaining(_toRemove, deleteFileIfStoredInArbitraryFile, onSchemeManagerDeleteEvent)
       val runConfigsToRemoveButNotYetRemoved = runConfigsToRemove.toMutableList()
+      val replacedRunConfigs = runConfigsToRemove.filterTo(HashSet()) { hasReplacement(it, runConfigsToRemove) }
 
       listManager.immutableSortedSettingsList = null
 
@@ -1486,8 +1487,14 @@ open class RunManagerImpl @NonInjectable constructor(val project: Project, priva
           val newList = otherConfiguration.beforeRunTasks.nullize()?.toMutableSmartList() ?: continue
           val beforeRunTaskIterator = newList.iterator()
           for (task in beforeRunTaskIterator) {
-            if (task is RunConfigurationBeforeRunProvider.RunConfigurableBeforeRunTask &&
-                runConfigsToRemove.firstOrNull { task.isMySettings(it) } != null) {
+            if (task !is RunConfigurationBeforeRunProvider.RunConfigurableBeforeRunTask) {
+              continue
+            }
+            val removedSettings = runConfigsToRemove.firstOrNull { task.isMySettings(it) } ?: continue
+            if (removedSettings in replacedRunConfigs) {
+              task.clearResolvedSettings()
+            }
+            else {
               beforeRunTaskIterator.remove()
               isChanged = true
               changedSettings.add(settings)
@@ -1512,6 +1519,15 @@ open class RunManagerImpl @NonInjectable constructor(val project: Project, priva
 
     removed.forEach { eventPublisher.runConfigurationRemoved(it) }
     changedSettings.forEach { eventPublisher.runConfigurationChanged(it, null) }
+  }
+
+  /**
+   * A reload of a `*.run.xml` file adds the new settings under the id of the old settings, and then removes the old settings.
+   * The new settings replace the old settings, so a before launch task that refers to them must stay.
+   */
+  private fun hasReplacement(settings: RunnerAndConfigurationSettings, toRemove: Collection<RunnerAndConfigurationSettings>): Boolean {
+    val current = idToSettings.get(settings.uniqueID) ?: return false
+    return current !== settings && !toRemove.contains(current)
   }
 
   private fun removeTemplatesAndReturnRemaining(toRemove: Collection<RunnerAndConfigurationSettings>,
