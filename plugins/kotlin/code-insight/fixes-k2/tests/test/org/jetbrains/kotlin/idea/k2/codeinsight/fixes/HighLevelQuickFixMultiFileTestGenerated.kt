@@ -861,6 +861,36 @@ abstract class HighLevelQuickFixMultiFileTestGenerated {
             }
 
             @Test
+            @TestMetadata("extensionFunctionImport_inProjectedTypeParameterReceiver_lowerBoundClass.test")
+            fun testExtensionFunctionImport_inProjectedTypeParameterReceiver_lowerBoundClass() {
+                runTest("../../../idea/tests/testData/quickfix/autoImports/extensionFunctionImport_inProjectedTypeParameterReceiver_lowerBoundClass.test")
+            }
+
+            @Test
+            @TestMetadata("extensionFunctionImport_outProjectedTypeParameterReceiver_projectionClass.test")
+            fun testExtensionFunctionImport_outProjectedTypeParameterReceiver_projectionClass() {
+                runTest("../../../idea/tests/testData/quickfix/autoImports/extensionFunctionImport_outProjectedTypeParameterReceiver_projectionClass.test")
+            }
+
+            @Test
+            @TestMetadata("extensionFunctionImport_outProjectedTypeParameterReceiver_siblingClass.test")
+            fun testExtensionFunctionImport_outProjectedTypeParameterReceiver_siblingClass() {
+                runTest("../../../idea/tests/testData/quickfix/autoImports/extensionFunctionImport_outProjectedTypeParameterReceiver_siblingClass.test")
+            }
+
+            @Test
+            @TestMetadata("extensionFunctionImport_outProjectedTypeParameterReceiver_unrelatedClass.test")
+            fun testExtensionFunctionImport_outProjectedTypeParameterReceiver_unrelatedClass() {
+                runTest("../../../idea/tests/testData/quickfix/autoImports/extensionFunctionImport_outProjectedTypeParameterReceiver_unrelatedClass.test")
+            }
+
+            @Test
+            @TestMetadata("extensionFunctionImport_outProjectedTypeParameterReceiver_upperBoundClass.test")
+            fun testExtensionFunctionImport_outProjectedTypeParameterReceiver_upperBoundClass() {
+                runTest("../../../idea/tests/testData/quickfix/autoImports/extensionFunctionImport_outProjectedTypeParameterReceiver_upperBoundClass.test")
+            }
+
+            @Test
             @TestMetadata("extensionFunctionImport_starProjectedTypeParameterReceiver_relatedClass.test")
             fun testExtensionFunctionImport_starProjectedTypeParameterReceiver_relatedClass() {
                 runTest("../../../idea/tests/testData/quickfix/autoImports/extensionFunctionImport_starProjectedTypeParameterReceiver_relatedClass.test")

@@ -246,6 +246,12 @@ class HighLevelMultiFileJvmBasicCompletionTestGenerated : AbstractHighLevelMulti
     }
 
     @Test
+    @TestMetadata("ExtensionOnInProjectedCallResult")
+    fun testExtensionOnInProjectedCallResult() {
+        runTest("../../completion/testData/basic/multifile/ExtensionOnInProjectedCallResult/")
+    }
+
+    @Test
     @TestMetadata("ExtensionOnIntersectionTypeReceiver")
     fun testExtensionOnIntersectionTypeReceiver() {
         runTest("../../completion/testData/basic/multifile/ExtensionOnIntersectionTypeReceiver/")
@@ -255,6 +261,12 @@ class HighLevelMultiFileJvmBasicCompletionTestGenerated : AbstractHighLevelMulti
     @TestMetadata("ExtensionOnNullable")
     fun testExtensionOnNullable() {
         runTest("../../completion/testData/basic/multifile/ExtensionOnNullable/")
+    }
+
+    @Test
+    @TestMetadata("ExtensionOnOutProjectedCallResult")
+    fun testExtensionOnOutProjectedCallResult() {
+        runTest("../../completion/testData/basic/multifile/ExtensionOnOutProjectedCallResult/")
     }
 
     @Test

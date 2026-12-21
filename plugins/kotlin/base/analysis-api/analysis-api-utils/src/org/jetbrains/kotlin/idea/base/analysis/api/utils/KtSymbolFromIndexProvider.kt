@@ -532,12 +532,10 @@ private fun findAllNamesForTypes(
         
         is KaIntersectionType -> findAllNamesForTypes(project, type.conjuncts, scope, builtinTypes)
 
-        // A star projection has no type, so the supertypes of the captured type supply the bounds of the type parameter.
-        is KaCapturedType -> {
-            val bounds = listOfNotNull(type.projection.type) + type.directSupertypes
-
-            bounds.flatMap { findAllNamesForType(it) }.toSet()
-        }
+        // The supertypes of a captured type are the upper bounds of its type parameter.
+        // For an `out` projection, they also include the projection type.
+        // For an `in` projection, the projection type is a lower bound, so the supertypes do not include it.
+        is KaCapturedType -> type.directSupertypes.flatMapTo(mutableSetOf()) { findAllNamesForType(it) }
 
         is KaTypeParameterType -> {
             // when no explicit upper bounds, we consider `Any` to be an upper bound
