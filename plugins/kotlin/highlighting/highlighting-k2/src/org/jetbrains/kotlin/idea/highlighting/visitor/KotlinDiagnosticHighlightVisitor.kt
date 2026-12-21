@@ -33,7 +33,10 @@ import org.jetbrains.kotlin.analysis.api.diagnostics.KaSeverity
 import org.jetbrains.kotlin.analysis.api.diagnostics.diagnostics
 import org.jetbrains.kotlin.analysis.api.diagnostics.getDefaultMessageWithFactoryName
 import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
+import org.jetbrains.kotlin.analysis.api.lifetime.KaLifetimeOwner
+import org.jetbrains.kotlin.analysis.api.lifetime.KaLifetimeToken
 import org.jetbrains.kotlin.analysis.api.session.analyze
+import org.jetbrains.kotlin.analysis.api.session.useSiteSession
 import org.jetbrains.kotlin.idea.base.analysis.injectionRequiresOnlyEssentialHighlighting
 import org.jetbrains.kotlin.idea.base.analysis.isInjectedFileShouldBeAnalyzed
 import org.jetbrains.kotlin.idea.codeinsight.api.applicators.fixes.KotlinQuickFixService
@@ -74,8 +77,7 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
             val contextFile = holder.contextFile as? KtFile
                 ?: error("${KtFile::class.simpleName} files expected but got ${holder.contextFile::class.simpleName}")
 
-            visitDiagnostics = collectDiagnostics(contextFile, holder)
-            action.run()
+            analyzeDuringVisit(contextFile, holder, action)
         } catch (e: Throwable) {
             rethrowControlFlowException(e)
             // TODO: Port KotlinHighlightingSuspender to K2 to avoid the issue with infinite highlighting loop restart
@@ -88,38 +90,59 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
         return true
     }
 
-    private fun collectDiagnostics(file: KtFile, holder: HighlightInfoHolder): VisitDiagnostics = analyze(file) {
-        val diagnostics = VisitDiagnostics(file, holder)
+    /**
+     * Runs the visit of the platform, the [action], while [VisitDiagnostics] collects the diagnostics.
+     */
+    private fun analyzeDuringVisit(file: KtFile, holder: HighlightInfoHolder, action: Runnable) {
+        analyze(file) {
+            val diagnostics = VisitDiagnostics(file, holder, useSiteSession)
+            visitDiagnostics = diagnostics
 
-        // Trigger additional resolution under `analyze` block to have the session on the stack
-        // to avoid stop-the-world and GC optimizations
-        if (Registry.`is`(key = "kotlin.highlighting.warmup", defaultValue = true)) {
-            triggerCollectingDiagnosticsAndThen(file) {
-                diagnostics.collectFileDiagnostics()
+            // Trigger additional resolution under `analyze` block to have the session on the stack
+            // to avoid stop-the-world and GC optimizations
+            if (Registry.`is`(key = "kotlin.highlighting.warmup", defaultValue = true)) {
+                triggerCollectingDiagnosticsAndThen(file) {
+                    action.run()
+                }
+            } else {
+                action.run()
             }
-        } else {
-            diagnostics.collectFileDiagnostics()
-        }
 
-        diagnostics.recordCompilationErrors()
-        diagnostics
+            diagnostics.recordCompilationErrors()
+        }
     }
 
     /**
      * Collects the diagnostics of the [file] and reports them while the platform visits its elements.
      *
-     * The platform visits the elements in the post-order.
+     * The platform visits the elements in the post-order, and the elements of the [priorityRange] come first.
      * The platform also replaces the highlighting of each element when it visits the element.
      * So the diagnostics of an element must be known when the platform visits it.
+     *
+     * Inside the [priorityRange], the collector reports the direct diagnostics of each element.
+     * These are the diagnostics reported on the element itself.
+     * The first element outside the [priorityRange] switches the collector to the diagnostics of the whole [file].
+     * The warmup analyzes the declarations of the file in parallel, so this query can read cached results.
+     * The platform does not visit an element twice, so no diagnostic is reported twice.
      */
     private inner class VisitDiagnostics(
         private val file: KtFile,
         private val holder: HighlightInfoHolder,
-    ) {
+        private val session: KaSession,
+    ) : KaLifetimeOwner {
+        override val token: KaLifetimeToken
+            get() = session.token
+
+        /**
+         * The range which the platform visits first, usually the visible part of the editor.
+         */
+        private val priorityRange: TextRange = holder.annotationSession.priorityRange
+
         /**
          * The highlighting builders of all diagnostics of the [file], grouped by their PSI elements.
+         * They exist only after the visit leaves the [priorityRange].
          */
-        private var fileDiagnostics: Map<PsiElement, List<HighlightInfo.Builder>> = emptyMap()
+        private var fileDiagnostics: Map<PsiElement, List<HighlightInfo.Builder>>? = null
 
         /**
          * The factory names of the errors which [convertDiagnostics] saw, including the errors that the highlighting does not show.
@@ -127,14 +150,17 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
         private val errorFactoryNames = mutableListOf<String>()
 
         context(session: KaSession)
-        fun collectFileDiagnostics() {
+        private fun collectFileDiagnostics(): Map<PsiElement, List<HighlightInfo.Builder>> {
+            // The diagnostics of the whole file include the diagnostics of the priority range again.
+            errorFactoryNames.clear()
+
             // psi elements in the list can duplicate, but infrequently
             val destination = HashMap<PsiElement, List<HighlightInfo.Builder>>()
             convertDiagnostics(file.diagnostics()) { psiElement, builders ->
                 destination.compute(psiElement) { _, oldList -> if (oldList == null) builders else oldList + builders }
             }
 
-            fileDiagnostics = destination
+            return destination
         }
 
         fun recordCompilationErrors() {
@@ -142,7 +168,21 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
         }
 
         fun visit(element: PsiElement) {
-            fileDiagnostics[element]?.let(::report)
+            context(session) {
+                reportDiagnostics(element)
+            }
+        }
+
+        context(session: KaSession)
+        private fun reportDiagnostics(element: PsiElement) {
+            val fileDiagnostics = fileDiagnostics
+            if (fileDiagnostics == null && priorityRange.contains(element.textRange)) {
+                convertDiagnostics(element.diagnostics().directOnly(true)) { _, builders -> report(builders) }
+                return
+            }
+
+            val diagnostics = fileDiagnostics ?: collectFileDiagnostics().also { this.fileDiagnostics = it }
+            diagnostics[element]?.let(::report)
         }
 
         /**
