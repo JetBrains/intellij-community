@@ -16,7 +16,11 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.readLines
+import kotlin.io.path.readText
 import kotlin.io.path.writeText
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The tests of `dist-installer check-class-files` run the shared cases of `community/build/class-file-rules/testdata/cases.json`.
@@ -510,6 +514,71 @@ class DistInstallerChecksTest {
         zip = zip,
       )
     }.isInstanceOf(IllegalStateException::class.java)
+  }
+
+  @Test
+  fun `dist-installer timeout reports duration and destroys descendant processes`(@TempDir tempDir: Path) {
+    assumeTrue(File.separatorChar == '/')
+    assertThat(DEFAULT_DIST_INSTALLER_TIMEOUT).isEqualTo(30.minutes)
+    assertThat(NSIS_DIST_INSTALLER_TIMEOUT).isEqualTo(2.hours)
+
+    val workDir = Files.createDirectories(tempDir.resolve("work"))
+    assertThatThrownBy {
+      runDistInstallerPrimitive(
+        tool = tempDir.resolve("unused-tool"),
+        command = "nsis",
+        arguments = emptyList(),
+        directory = workDir,
+        timeout = 0.seconds,
+      )
+    }.isInstanceOf(IllegalArgumentException::class.java)
+
+    val childPidFile = tempDir.resolve("child.pid")
+    val tool = tempDir.resolve("fake-slow.sh")
+    tool.writeText(
+      """
+      |#!/bin/sh
+      |sleep 60 &
+      |child_pid=$!
+      |printf '%s\n' "${'$'}child_pid" > "$childPidFile.tmp"
+      |mv "$childPidFile.tmp" "$childPidFile"
+      |wait "${'$'}child_pid"
+      """.trimMargin(),
+    )
+    Files.setPosixFilePermissions(tool, PosixFilePermissions.fromString("rwxr-xr-x"))
+
+    var childPid: Long? = null
+    try {
+      assertThatThrownBy {
+        runDistInstallerPrimitive(
+          tool = tool,
+          command = "nsis",
+          arguments = emptyList(),
+          directory = workDir,
+          timeout = 1.seconds,
+        )
+      }
+        .isInstanceOf(IllegalStateException::class.java)
+        .hasMessageContaining("dist-installer nsis did not finish in 1s:")
+
+      assertThat(childPidFile).isRegularFile()
+      childPid = childPidFile.readText().trim().toLong()
+
+      val deadline = System.nanoTime() + 5_000_000_000L
+      while (System.nanoTime() < deadline) {
+        val handle = ProcessHandle.of(childPid).orElse(null)
+        if (handle == null || !handle.isAlive) {
+          break
+        }
+        Thread.sleep(25)
+      }
+      assertThat(ProcessHandle.of(childPid).map { it.isAlive }.orElse(false)).isFalse()
+    }
+    finally {
+      if (childPid != null) {
+        ProcessHandle.of(childPid).ifPresent { it.destroyForcibly() }
+      }
+    }
   }
 
   private fun writeFakeDistInstaller(file: Path, argsLog: Path, stdout: String, exitCode: Int): Path {

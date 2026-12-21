@@ -14,6 +14,12 @@ import kotlin.io.path.deleteRecursively
 import kotlin.io.path.isDirectory
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+
+internal val DEFAULT_DIST_INSTALLER_TIMEOUT: Duration = 30.minutes
+internal val NSIS_DIST_INSTALLER_TIMEOUT: Duration = 2.hours
 
 /**
  * Rules of [checkClassFiles] that a caller gives in code, not in rule files: the version rules and the forbidden sub-paths.
@@ -289,6 +295,7 @@ class NsisInstallerRequest(
 fun buildNsisInstallerWithDistInstaller(
   tool: Path,
   request: NsisInstallerRequest,
+  timeout: Duration = NSIS_DIST_INSTALLER_TIMEOUT,
 ) {
   withDistInstallerTempDirectory { directory ->
     val arguments = buildList {
@@ -356,7 +363,7 @@ fun buildNsisInstallerWithDistInstaller(
         }
       }
     }
-    runDistInstallerPrimitive(tool = tool, command = "nsis", arguments = arguments, directory = directory)
+    runDistInstallerPrimitive(tool = tool, command = "nsis", arguments = arguments, directory = directory, timeout = timeout)
   }
 }
 
@@ -455,8 +462,9 @@ internal fun runDistInstallerPrimitive(
   command: String,
   arguments: List<String>,
   directory: Path,
+  timeout: Duration = DEFAULT_DIST_INSTALLER_TIMEOUT,
 ) {
-  val failure = runDistInstaller(tool = tool, command = command, arguments = arguments, directory = directory)
+  val failure = runDistInstaller(tool = tool, command = command, arguments = arguments, directory = directory, timeout = timeout)
   if (failure != null) {
     throw IllegalStateException(failure.message)
   }
@@ -468,8 +476,15 @@ internal fun <T> runDistInstallerJson(
   arguments: List<String>,
   directory: Path,
   serializer: KSerializer<T>,
+  timeout: Duration = DEFAULT_DIST_INSTALLER_TIMEOUT,
 ): T {
-  val result = executeDistInstaller(tool = tool, command = command, arguments = arguments, directory = directory)
+  val result = executeDistInstaller(
+    tool = tool,
+    command = command,
+    arguments = arguments,
+    directory = directory,
+    timeout = timeout,
+  )
   val outcome = parseDistInstallerOutcome(
     command = command,
     exitCode = result.exitCode,
@@ -493,7 +508,9 @@ private fun executeDistInstaller(
   command: String,
   arguments: List<String>,
   directory: Path,
+  timeout: Duration = DEFAULT_DIST_INSTALLER_TIMEOUT,
 ): DistInstallerProcessResult {
+  require(timeout.isPositive()) { "timeout must be positive, got $timeout" }
   val stdoutFile = directory.resolve("stdout.txt")
   val stderrFile = directory.resolve("stderr.txt")
   val commandLine = listOf(tool.toString(), command) + arguments + "--format=json"
@@ -501,9 +518,18 @@ private fun executeDistInstaller(
     .redirectOutput(stdoutFile.toFile())
     .redirectError(stderrFile.toFile())
     .start()
-  if (!process.waitFor(30, TimeUnit.MINUTES)) {
+  val finished = if (timeout.inWholeMilliseconds > 0) {
+    process.waitFor(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+  }
+  else {
+    process.waitFor(timeout.inWholeNanoseconds, TimeUnit.NANOSECONDS)
+  }
+  if (!finished) {
+    process.descendants().use { descendants ->
+      descendants.forEach { it.destroyForcibly() }
+    }
     process.destroyForcibly()
-    throw IllegalStateException("dist-installer $command did not finish in 30 minutes: $commandLine")
+    throw IllegalStateException("dist-installer $command did not finish in $timeout: $commandLine")
   }
   return DistInstallerProcessResult(
     exitCode = process.exitValue(),
@@ -515,9 +541,15 @@ private fun executeDistInstaller(
 /**
  * Runs one command of `dist-installer` with `--format=json` and returns its failure, or `null` when it passes.
  */
-private fun runDistInstaller(tool: Path, command: String, arguments: List<String>, directory: Path): DistInstallerFailure? {
+private fun runDistInstaller(
+  tool: Path,
+  command: String,
+  arguments: List<String>,
+  directory: Path,
+  timeout: Duration = DEFAULT_DIST_INSTALLER_TIMEOUT,
+): DistInstallerFailure? {
   val result = try {
-    executeDistInstaller(tool = tool, command = command, arguments = arguments, directory = directory)
+    executeDistInstaller(tool = tool, command = command, arguments = arguments, directory = directory, timeout = timeout)
   }
   catch (e: IllegalStateException) {
     return DistInstallerFailure(e.message ?: "dist-installer $command failed")
