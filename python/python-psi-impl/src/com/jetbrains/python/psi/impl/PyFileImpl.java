@@ -118,17 +118,17 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
   private volatile boolean myLazyModulesCalculated;
   private volatile @NotNull SoftReference<ExportedNameCache> myExportedNameCache = new SoftReference<>(null);
   private volatile @NotNull SoftReference<TopLevelChildren> myTopLevelChildren = new SoftReference<>(null);
-  private final @NotNull PsiModificationTracker myModificationTracker;
+  private final @NotNull PsiModificationTracker myProjectModificationTracker;
 
   private final class ExportedNameCache {
     private final Set<String> myNameDefinerNegativeCache = new HashSet<>();
-    private long myNameDefinerOOCBModCount = -1;
-    private final long myModificationStamp;
+    private long myProjectModCount = -1;
+    private final long myFileModificationStamp;
     private final Map<String, List<PsiNamedElement>> myNamedElements = Maps.newHashMap();
     private final List<PyImportedNameDefiner> myImportedNameDefiners = new ArrayList<>();
 
-    private ExportedNameCache(long modificationStamp) {
-      myModificationStamp = modificationStamp;
+    private ExportedNameCache(long fileModificationStamp) {
+      myFileModificationStamp = fileModificationStamp;
 
       final StubElement<?> stub = getStub();
       LanguageLevel languageLevel = getEffectiveLanguageLevel();
@@ -179,10 +179,10 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
 
     private @NotNull List<RatedResolveResult> multiResolve(@NotNull String name) {
       synchronized (myNameDefinerNegativeCache) {
-        final long modCount = myModificationTracker.getModificationCount();
-        if (modCount != myNameDefinerOOCBModCount) {
+        final long projectModCount = myProjectModificationTracker.getModificationCount();
+        if (projectModCount != myProjectModCount) {
           myNameDefinerNegativeCache.clear();
-          myNameDefinerOOCBModCount = modCount;
+          myProjectModCount = projectModCount;
         }
         else {
           if (myNameDefinerNegativeCache.contains(name)) {
@@ -231,16 +231,16 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
       return Collections.emptyList();
     }
 
-    private void rememberAbsentName(@NotNull String name, long modCount) {
+    private void rememberAbsentName(@NotNull String name, long projectModCount) {
       synchronized (myNameDefinerNegativeCache) {
-        if (modCount == myNameDefinerOOCBModCount) {
+        if (projectModCount == myProjectModCount) {
           myNameDefinerNegativeCache.add(name);
         }
       }
     }
 
-    public long getModificationStamp() {
-      return myModificationStamp;
+    public long getFileModificationStamp() {
+      return myFileModificationStamp;
     }
   }
 
@@ -262,7 +262,7 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
   public PyFileImpl(FileViewProvider viewProvider, Language language) {
     super(viewProvider, language);
     myFutureFeatures = new HashMap<>();
-    myModificationTracker = PsiModificationTracker.getInstance(getProject());
+    myProjectModificationTracker = PsiModificationTracker.getInstance(getProject());
   }
 
   /**
@@ -468,7 +468,7 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
 
   @Override
   public @NotNull List<RatedResolveResult> multiResolveName(@NotNull String name, boolean exported) {
-    final long modCount = myModificationTracker.getModificationCount();
+    final long modCount = myProjectModificationTracker.getModificationCount();
     final RecursionGuard.StackStamp stamp = RecursionManager.markStack();
     final Ref<ExportedNameCache> usedCache = new Ref<>();
     final List<RatedResolveResult> results = RecursionManager.doPreventingRecursion(this, false, () -> {
@@ -501,13 +501,13 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
 
   private ExportedNameCache getExportedNameCache() {
     ExportedNameCache cache = myExportedNameCache.get();
-    final long modificationStamp = getModificationStamp();
-    if (cache != null && modificationStamp != cache.getModificationStamp()) {
+    final long fileModificationStamp = getModificationStamp();
+    if (cache != null && fileModificationStamp != cache.getFileModificationStamp()) {
       myExportedNameCache.clear();
       cache = null;
     }
     if (cache == null) {
-      cache = new ExportedNameCache(modificationStamp);
+      cache = new ExportedNameCache(fileModificationStamp);
       myExportedNameCache = new SoftReference<>(cache);
     }
     return cache;
