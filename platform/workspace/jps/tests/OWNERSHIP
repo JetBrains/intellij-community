@@ -1,7 +1,7 @@
 # review-class: ijpl-tests
 /testGen/**
 /testSrc/**
-owner 'IJPL Code Platform'
+owner 'Code Engine Language Servers Engineering'
 
 # Backported from 'master' branch, community/platform/workspace/jps/tests/testFramework/src/OWNERSHIP, rule "owner 'IJPL Unit Tests'"
 /testSrc/com/intellij/workspaceModel/ide/impl/jps/serialization/SerializationContextForTests.kt
