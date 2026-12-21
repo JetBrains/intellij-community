@@ -1071,7 +1071,7 @@ abstract class AbstractYamlMultilineInjectionTest {
       fe.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
       PsiDocumentManager.getInstance(project).commitAllDocuments()
       myFixture.checkResult("""
-        myyaml: "root:\n\
+        myyaml: "root: \n\
                 \  "
       """.trimIndent())
     }

@@ -253,8 +253,9 @@ public final class InjectedLanguageUtil extends InjectedLanguageUtilBase {
         hostOffset = Math.min(hostOffset, currentRange.getEndOffset());
         int inRange = hostOffset - currentRange.getStartOffset();
         if (escaper != null && escaper.decode(rangeInsideHost, chars)) {
+          int inHost = inRange + rangeInsideHost.getStartOffset();
           int found = ObjectUtils.binarySearch(
-            0, inRange, index -> Integer.compare(escaper.getOffsetInHost(index, TextRange.create(0, host.getTextLength())), inRange));
+            0, chars.length(), index -> Integer.compare(escaper.getOffsetInHost(index, rangeInsideHost), inHost));
           return unescaped + (found >= 0 ? found : -found - 1);
         }
         return unescaped + inRange;
