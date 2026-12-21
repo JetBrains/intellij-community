@@ -3474,7 +3474,9 @@ private fun renderPartition(
     append("    result = {}\n")
     append("    for platform, items in base.items():\n")
     append("        excluded = {d: True for d in remove.get(platform, [])}\n")
-    append("        result[platform] = [item for item in items if item.directory not in excluded] + add.get(platform, [])\n")
+    append("        kept = [item for item in items if item.directory not in excluded] + add.get(platform, [])\n")
+    append("        if kept:\n")
+    append("            result[platform] = kept\n")
     append("    for platform, items in add.items():\n")
     append("        if platform not in result:\n")
     append("            result[platform] = items\n")
@@ -3653,28 +3655,68 @@ private data class PlanFieldBody(@JvmField val field: String, @JvmField val body
 private val SHARED_LAUNCH_MODEL_FIELDS = listOf(
   "vmOptions" to "VM_OPTIONS",
   "frontendVmOptions" to "FRONTEND_VM_OPTIONS",
-  "frontendJvmArguments" to "FRONTEND_JVM_ARGS",
   "ideaProperties" to "IDEA_PROPERTIES",
   "macBundle" to "MAC_BUNDLE",
   "windowsInstaller" to "WINDOWS_INSTALLER",
 )
 
+private const val VM_OPTIONS_OS_BASE = "_VM_OPTIONS_OS_BASE"
+private const val QODANA_BASE_JVM_ARGS = "_QODANA_BASE_JVM_ARGS"
+
 private class SharedLaunchModelParts(
   @JvmField val definitions: List<Pair<String, String>>,
   @JvmField val sharedCommands: Map<JsonElement, String>,
   @JvmField val sharedFields: Map<Pair<String, JsonElement>, String>,
+  @JvmField val sharedJvmArgs: Map<JsonElement, String>,
+  @JvmField val vmOptionsOsBase: JsonElement?,
+  @JvmField val qodanaBaseJvmArgs: List<String>,
   @JvmField val parsedModels: Map<String, JsonObject>,
 )
+
+private fun compactLaunchModelForStarlark(obj: JsonObject): JsonObject {
+  val macBundle = obj.get("macBundle") as? JsonObject ?: return obj
+  val associations = macBundle.get("fileAssociations") as? JsonArray ?: return obj
+  val compacted = JsonArray(associations.map { entry ->
+    val entryObj = entry as? JsonObject
+    val ext = if (entryObj != null && entryObj.size == 1) entryObj.get("extension") as? JsonPrimitive else null
+    if (ext != null && ext.isString) ext else entry
+  })
+  if (compacted == associations) return obj
+  val updatedMacBundle = JsonObject(macBundle.toMutableMap().apply { put("fileAssociations", compacted) })
+  return JsonObject(obj.toMutableMap().apply { put("macBundle", updatedMacBundle) })
+}
 
 private fun computeSharedLaunchModelParts(products: List<ProductComponentPlan>): SharedLaunchModelParts {
   val parsed = LinkedHashMap<String, JsonObject>(products.size)
   val commandUsers = LinkedHashMap<JsonElement, Int>()
   val fieldUsers = LinkedHashMap<Pair<String, JsonElement>, MutableList<String>>()
+  val jvmArgsUsers = LinkedHashMap<JsonElement, MutableList<String>>()
+  val vmOptionsOsCounts = LinkedHashMap<JsonElement, Int>()
+  val qodanaArgLists = ArrayList<List<String>>()
   for (product in products) {
-    val obj = Json.parseToJsonElement(encodeProductLaunchModel(product.launchModel)).jsonObject
+    val obj = compactLaunchModelForStarlark(Json.parseToJsonElement(encodeProductLaunchModel(product.launchModel)).jsonObject)
     parsed.put(product.platformPrefix, obj)
     obj.get("customCommands")?.jsonArray?.forEach { cmd ->
       commandUsers.merge(cmd, 1, Int::plus)
+      val cmdObj = cmd as? JsonObject
+      if (cmdObj != null && cmdObj.get("qodana") == JsonPrimitive(true)) {
+        val extraArgs = cmdObj.get("extraJvmArguments") as? JsonArray
+        if (extraArgs != null && extraArgs.all { it is JsonPrimitive && it.isString }) {
+          qodanaArgLists.add(extraArgs.map { (it as JsonPrimitive).content })
+        }
+      }
+    }
+    for (vmField in listOf("vmOptions", "frontendVmOptions")) {
+      val osObj = (obj.get(vmField) as? JsonObject)?.get("os")
+      if (osObj is JsonObject && osObj.isNotEmpty()) {
+        vmOptionsOsCounts.merge(osObj, 1, Int::plus)
+      }
+    }
+    obj.get("frontendJvmArguments")?.let { value ->
+      jvmArgsUsers.computeIfAbsent(value) { ArrayList() }.add(product.platformPrefix)
+    }
+    (obj.get("launch") as? JsonObject)?.get("jvmArguments")?.let { value ->
+      jvmArgsUsers.computeIfAbsent(value) { ArrayList() }.add(product.platformPrefix)
     }
     for ((field, _) in SHARED_LAUNCH_MODEL_FIELDS) {
       val value = obj.get(field) ?: continue
@@ -3682,14 +3724,53 @@ private fun computeSharedLaunchModelParts(products: List<ProductComponentPlan>):
     }
   }
 
+  val vmOptionsOsBase = vmOptionsOsCounts.entries.maxByOrNull { it.value }?.takeIf { it.value >= 2 }?.key
+  val qodanaBaseJvmArgs = if (qodanaArgLists.size >= 2) {
+    var prefix = qodanaArgLists.first()
+    for (list in qodanaArgLists.drop(1)) {
+      var k = 0
+      while (k < prefix.size && k < list.size && prefix[k] == list[k]) k++
+      prefix = prefix.subList(0, k)
+    }
+    if (prefix.size >= 4) prefix else emptyList()
+  }
+  else {
+    emptyList()
+  }
+
   val definitions = ArrayList<Pair<String, String>>()
+  if (vmOptionsOsBase != null) {
+    definitions.add(VM_OPTIONS_OS_BASE to renderStarlarkJson(vmOptionsOsBase, indent = ""))
+  }
+  if (qodanaBaseJvmArgs.isNotEmpty()) {
+    definitions.add(QODANA_BASE_JVM_ARGS to renderStarlarkJson(JsonArray(qodanaBaseJvmArgs.map(::JsonPrimitive)), indent = ""))
+  }
+
+  val baseParts = SharedLaunchModelParts(
+    definitions = emptyList(),
+    sharedCommands = emptyMap(),
+    sharedFields = emptyMap(),
+    sharedJvmArgs = emptyMap(),
+    vmOptionsOsBase = vmOptionsOsBase,
+    qodanaBaseJvmArgs = qodanaBaseJvmArgs,
+    parsedModels = parsed,
+  )
+
   val sharedCommands = LinkedHashMap<JsonElement, String>()
   var cmdIndex = 1
   for ((cmd, count) in commandUsers) {
     if (count < 2) continue
     val name = "_LAUNCH_CMD_${cmdIndex++}"
     sharedCommands.put(cmd, name)
-    definitions.add(name to renderStarlarkJson(cmd, indent = ""))
+    definitions.add(name to renderStarlarkJson(cmd, indent = "", shared = baseParts))
+  }
+
+  val sharedJvmArgs = LinkedHashMap<JsonElement, String>()
+  val jvmArgEntries = jvmArgsUsers.entries.filter { it.value.size >= 2 }
+  for ((value, owners) in jvmArgEntries) {
+    val name = if (jvmArgEntries.size == 1) "_LAUNCH_JVM_ARGS" else "_LAUNCH_JVM_ARGS_${owners.first()}"
+    sharedJvmArgs.put(value, name)
+    definitions.add(name to renderStarlarkJson(value, indent = "", shared = baseParts))
   }
 
   val sharedFields = LinkedHashMap<Pair<String, JsonElement>, String>()
@@ -3699,10 +3780,10 @@ private fun computeSharedLaunchModelParts(products: List<ProductComponentPlan>):
       if (owners.size < 2) continue
       val name = if (entries.size == 1) "_LAUNCH_$token" else "_LAUNCH_${token}_${owners.first()}"
       sharedFields.put(key, name)
-      definitions.add(name to renderStarlarkJson(key.second, indent = ""))
+      definitions.add(name to renderStarlarkJson(key.second, indent = "", shared = baseParts, key = field))
     }
   }
-  return SharedLaunchModelParts(definitions, sharedCommands, sharedFields, parsed)
+  return SharedLaunchModelParts(definitions, sharedCommands, sharedFields, sharedJvmArgs, vmOptionsOsBase, qodanaBaseJvmArgs, parsed)
 }
 
 private fun quoteStarlarkJsonString(value: String): String = buildString(value.length + 2) {
@@ -3720,7 +3801,12 @@ private fun quoteStarlarkJsonString(value: String): String = buildString(value.l
   append('"')
 }
 
-private fun renderStarlarkJson(element: JsonElement, indent: String): String = when (element) {
+private fun renderStarlarkJson(
+  element: JsonElement,
+  indent: String,
+  shared: SharedLaunchModelParts? = null,
+  key: String? = null,
+): String = when (element) {
   is JsonNull -> "None"
   is JsonPrimitive -> when {
     element.isString -> quoteStarlarkJsonString(element.content)
@@ -3739,7 +3825,7 @@ private fun renderStarlarkJson(element: JsonElement, indent: String): String = w
       else {
         null
       }
-      if (inline != null && indent.length + inline.length <= 100) {
+      if (inline != null && (key == "fileAssociations" || indent.length + inline.length <= 100)) {
         inline
       }
       else {
@@ -3747,7 +3833,7 @@ private fun renderStarlarkJson(element: JsonElement, indent: String): String = w
         buildString {
           append("[\n")
           for (item in element) {
-            append(childIndent).append(renderStarlarkJson(item, childIndent)).append(",\n")
+            append(childIndent).append(renderStarlarkJson(item, childIndent, shared = shared)).append(",\n")
           }
           append(indent).append("]")
         }
@@ -3759,11 +3845,32 @@ private fun renderStarlarkJson(element: JsonElement, indent: String): String = w
       "{}"
     }
     else {
+      val isQodanaCommand = element.get("qodana") == JsonPrimitive(true)
       val childIndent = indent + INDENT
       buildString {
         append("{\n")
         for ((k, v) in element) {
-          append(childIndent).append(quoteStarlarkString(k)).append(": ").append(renderStarlarkJson(v, childIndent)).append(",\n")
+          append(childIndent).append(quoteStarlarkString(k)).append(": ")
+          if (k == "os" && shared?.vmOptionsOsBase != null && v == shared.vmOptionsOsBase) {
+            append(VM_OPTIONS_OS_BASE)
+          }
+          else if (k == "jvmArguments" && shared != null && shared.sharedJvmArgs.containsKey(v)) {
+            append(shared.sharedJvmArgs.getValue(v))
+          }
+          else if (isQodanaCommand && k == "extraJvmArguments" && shared != null && shared.qodanaBaseJvmArgs.isNotEmpty() &&
+                   v is JsonArray && v.size >= shared.qodanaBaseJvmArgs.size &&
+                   v.all { it is JsonPrimitive && it.isString } &&
+                   shared.qodanaBaseJvmArgs.indices.all { (v[it] as JsonPrimitive).content == shared.qodanaBaseJvmArgs[it] }) {
+            val tail = v.subList(shared.qodanaBaseJvmArgs.size, v.size)
+            append(QODANA_BASE_JVM_ARGS)
+            if (tail.isNotEmpty()) {
+              append(" + ").append(renderStarlarkJson(JsonArray(tail), childIndent))
+            }
+          }
+          else {
+            append(renderStarlarkJson(v, childIndent, shared = shared, key = k))
+          }
+          append(",\n")
         }
         append(indent).append("}")
       }
@@ -3785,17 +3892,20 @@ private fun renderLaunchModelDict(
       if (sharedField != null) {
         append(sharedField)
       }
+      else if (k == "frontendJvmArguments" && shared.sharedJvmArgs.containsKey(v)) {
+        append(shared.sharedJvmArgs.getValue(v))
+      }
       else if (k == "customCommands" && v is JsonArray && v.isNotEmpty()) {
         val itemIndent = childIndent + INDENT
         append("[\n")
         for (item in v) {
           val sharedCmd = shared.sharedCommands.get(item)
-          append(itemIndent).append(sharedCmd ?: renderStarlarkJson(item, itemIndent)).append(",\n")
+          append(itemIndent).append(sharedCmd ?: renderStarlarkJson(item, itemIndent, shared = shared)).append(",\n")
         }
         append(childIndent).append("]")
       }
       else {
-        append(renderStarlarkJson(v, childIndent))
+        append(renderStarlarkJson(v, childIndent, shared = shared, key = k))
       }
       append(",\n")
     }
@@ -3832,6 +3942,33 @@ private fun computePlatformAssetsBase(products: List<ProductComponentPlan>): Map
   return result
 }
 
+private const val ALL_PLATFORMS_ARCHIVE_KEY = "all"
+
+private fun foldCrossPlatformArchives(
+  treesByPlatform: Map<String, List<PlatformArchiveTree>>,
+  allPlatforms: Set<String> = HOST_PLATFORMS.toSet(),
+): Map<String, List<PlatformArchiveTree>> {
+  if (allPlatforms.size < 2 || !treesByPlatform.keys.containsAll(allPlatforms)) {
+    return treesByPlatform
+  }
+  val firstTrees = treesByPlatform.getValue(allPlatforms.first())
+  val otherSets = allPlatforms.drop(1).map { treesByPlatform.getValue(it).toSet() }
+  val common = firstTrees.filter { tree -> otherSets.all { tree in it } }
+  if (common.isEmpty()) {
+    return treesByPlatform
+  }
+  val commonSet = common.toSet()
+  val result = LinkedHashMap<String, List<PlatformArchiveTree>>()
+  result.put(ALL_PLATFORMS_ARCHIVE_KEY, common)
+  for ((platform, trees) in treesByPlatform) {
+    val remaining = trees.filter { it !in commonSet }
+    if (remaining.isNotEmpty()) {
+      result.put(platform, remaining)
+    }
+  }
+  return result
+}
+
 private fun computePlatformArchivesBase(products: List<ProductComponentPlan>): Map<String, List<PlatformArchiveTree>> {
   val nonEmpty = products.filter { it.platformAssets.archiveTrees.isNotEmpty() }
   if (nonEmpty.size < 2) return emptyMap()
@@ -3854,7 +3991,7 @@ private fun computePlatformArchivesBase(products: List<ProductComponentPlan>): M
       result.put(platform, uniqueByDir.values.toList())
     }
   }
-  return result
+  return foldCrossPlatformArchives(result, platforms)
 }
 
 private fun renderPlatformAssetsMap(filesByPlatform: Map<String, List<PlatformAssetFile>>, indent: String = ""): String = buildString {
@@ -3930,19 +4067,37 @@ private fun renderPlatformArchivesBody(
   treesByPlatform: Map<String, List<PlatformArchiveTree>>,
   base: Map<String, List<PlatformArchiveTree>>,
 ): String {
-  if (base.isEmpty() || !treesByPlatform.keys.containsAll(base.keys)) {
-    return renderPlatformArchivesMap(treesByPlatform)
+  val foldedActual = foldCrossPlatformArchives(treesByPlatform)
+  if (base.isEmpty()) {
+    return renderPlatformArchivesMap(foldedActual)
+  }
+  // If any base "all" entry is kept on only a subset of platforms, render standalone without _platform_archives.
+  val baseAll = base.get(ALL_PLATFORMS_ARCHIVE_KEY).orEmpty()
+  if (baseAll.isNotEmpty()) {
+    val allPlatforms = treesByPlatform.keys
+    val hasPartialAll = baseAll.any { baseTree ->
+      val presentCount = allPlatforms.count { platform -> treesByPlatform.getValue(platform).any { it == baseTree } }
+      presentCount in 1 until allPlatforms.size
+    }
+    if (hasPartialAll) {
+      return renderPlatformArchivesMap(foldedActual)
+    }
   }
   val add = LinkedHashMap<String, List<PlatformArchiveTree>>()
   val remove = LinkedHashMap<String, List<String>>()
-  for ((platform, trees) in treesByPlatform) {
-    val baseTrees = base.get(platform).orEmpty()
+  val allKeys = LinkedHashSet<String>().apply {
+    addAll(base.keys)
+    addAll(foldedActual.keys)
+  }
+  for (key in allKeys) {
+    val baseTrees = base.get(key).orEmpty()
+    val actualTrees = foldedActual.get(key).orEmpty()
     val baseByDir = baseTrees.associateBy { it.directory }
-    val actualByDir = trees.associateBy { it.directory }
+    val actualByDir = actualTrees.associateBy { it.directory }
     val removedDirs = baseTrees.filter { actualByDir.get(it.directory) != it }.map { it.directory }
-    val addedTrees = trees.filter { baseByDir.get(it.directory) != it }
-    if (removedDirs.isNotEmpty()) remove.put(platform, removedDirs)
-    if (addedTrees.isNotEmpty()) add.put(platform, addedTrees)
+    val addedTrees = actualTrees.filter { baseByDir.get(it.directory) != it }
+    if (removedDirs.isNotEmpty()) remove.put(key, removedDirs)
+    if (addedTrees.isNotEmpty()) add.put(key, addedTrees)
   }
   if (add.isEmpty() && remove.isEmpty()) {
     return PLATFORM_ARCHIVES_BASE
@@ -3982,20 +4137,12 @@ private fun planFieldBodies(
   if (product.platformAssets.archiveTrees.isNotEmpty()) {
     result.add(PlanFieldBody("platform_archives", renderPlatformArchivesBody(product.platformAssets.archiveTrees, platformArchivesBase)))
   }
-  // The facts of the launch model that Bazel reads at analysis time. The declarations name the model by the case-safe
-  // name of the product, see `DIST_CASE_SAFE_NAMES`, and derive the main vmoptions file name from `launcher`, see
-  // `vm_options_file_name` of `dist_product_files.bzl`.
-  val model = product.launchModel
-  val osTokens = listOf("darwin" to OsFamily.MACOS, "linux" to OsFamily.LINUX, "windows" to OsFamily.WINDOWS)
+  // The facts of the launch model that Bazel reads at analysis time (non-JSON Bazel labels and launcher overrides).
+  // Scalar launch facts (`productCode`, `baseFileName`, `languageServer`, `mainClass`, `envVarBaseName`,
+  // `customCommands`, and `frontendVmOptions`) live once in `model` and are read from there by `intellij_dist_declarations.bzl`.
   result.add(PlanFieldBody("launch", buildString {
     append("struct(\n")
     append("    idea_properties = \"").append(product.ideaProperties).append("\",\n")
-    // The vmoptions file of the embedded frontend, on one line. The `thinClient` command of the model names it.
-    if (model.frontendVmOptions != null) {
-      append("    frontend_vmoptions = {")
-      osTokens.joinTo(this, separator = ", ") { (token, os) -> "\"$token\": \"${model.frontendVmOptionsFileName(os)}\"" }
-      append("},\n")
-    }
     // The release and the EAP icon of each name of the macOS app. The product files action picks one by the EAP flag.
     product.macAppIcons?.let { icons ->
       append("    mac_bundle = struct(icons = {\n")
@@ -4034,34 +4181,18 @@ private fun planFieldBodies(
       }
       append("    },\n")
     }
-    // The product code names the build marker of a Linux distribution, `lib/build-marker-<product code>-<build number>`.
-    append("    product_code = \"").append(model.productCode).append("\",\n")
-    append("    main_class = \"").append(model.launch.mainClass).append("\",\n")
-    // The facts the native launcher files derive from, see `_launcher_files` in `intellij_dist_declarations.bzl`.
-    append("    launcher = struct(base_file_name = \"").append(model.baseFileName)
-      .append("\", language_server = ").append(starlarkBoolean(model.languageServer))
-      .append(", windows_gui = ").append(starlarkBoolean(product.windowsGuiLauncher))
-      .append(", windows_console = ").append(starlarkBoolean(product.windowsConsoleLauncher))
-    // The copies of the launcher, such as `bin/remote-dev-server`, with the destination of the copy of the license.
-    if (product.launcherCopies.isNotEmpty()) {
-      append(", copies = {")
-      product.launcherCopies.entries.joinTo(this, separator = ", ") { (os, copies) ->
-        "\"$os\": {" + copies.entries.joinToString(", ") { (path, license) -> "\"$path\": \"$license\"" } + "}"
+    // Non-default native launcher overrides (`windows_gui` and `windows_console` default to True; `copies` defaults to {}).
+    if (!product.windowsGuiLauncher || !product.windowsConsoleLauncher || product.launcherCopies.isNotEmpty()) {
+      val launcherParts = ArrayList<String>()
+      if (!product.windowsGuiLauncher) launcherParts.add("windows_gui = False")
+      if (!product.windowsConsoleLauncher) launcherParts.add("windows_console = False")
+      if (product.launcherCopies.isNotEmpty()) {
+        val copiesRendered = product.launcherCopies.entries.joinToString(", ", prefix = "{", postfix = "}") { (os, copies) ->
+          "\"$os\": {" + copies.entries.joinToString(", ") { (path, license) -> "\"$path\": \"$license\"" } + "}"
+        }
+        launcherParts.add("copies = $copiesRendered")
       }
-      append("}")
-    }
-    append("),\n")
-    // The base of the environment variables that the native launcher reads, such as `IDEA_VM_OPTIONS`.
-    // A custom command can state its own base, so a launch target that starts the command sets the variable of it.
-    append("    env_var_base_name = \"").append(model.envVarBaseName).append("\",\n")
-    val commandEnvVarBaseNames = model.customCommands.flatMap { command ->
-      val base = command.envVarBaseName ?: return@flatMap emptyList()
-      command.commands.map { it to base }
-    }
-    if (commandEnvVarBaseNames.isNotEmpty()) {
-      append("    command_env_var_base_names = {")
-      commandEnvVarBaseNames.joinTo(this, separator = ", ") { (command, base) -> "\"$command\": \"$base\"" }
-      append("},\n")
+      append("    launcher = struct(").append(launcherParts.joinToString(", ")).append("),\n")
     }
     val modelObj = sharedLaunchParts.parsedModels.getValue(product.platformPrefix)
     append("    model = ").append(renderLaunchModelDict(modelObj, sharedLaunchParts, indent = "    ")).append(",\n")

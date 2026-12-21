@@ -17,32 +17,45 @@
 #
 # `_THIRD_PARTY_LIBRARIES_BASE` holds the library declarations that all products with shared declarations
 # state. Such a product states that list and its own declarations. The readers sort the list.
+_VM_OPTIONS_OS_BASE = {
+    "macOS": ["-Dapple.awt.application.appearance=system"],
+    "Linux": [
+        "-Dsun.tools.attach.tmp.only=true",
+        "-Dawt.lock.fair=true",
+        "-Dawt.toolkit.name=auto",
+        "-Dsun.java2d.vulkan=true",
+    ],
+}
+
+_QODANA_BASE_JVM_ARGS = [
+    "-Dqodana.application=true",
+    "-Dfus.internal.reduce.initial.delay=true",
+    "-Didea.headless.statistics.max.files.to.send=5000",
+    "-Djava.awt.headless=true",
+    "-Didea.qodana.thirdpartyplugins.accept=true",
+    "-Dide.warmup.use.predicates=false",
+    "-Dvcs.log.index.enable=false",
+    "-Didea.job.launcher.without.timeout=true",
+    "-Dscanning.in.smart.mode=false",
+    "-Deap.login.enabled=false",
+    "-Dsdk.download.consent=true",
+    "-Dide.activity.tracking.enable.debug=true",
+    "-Deslint.service.expiration.timeout.ms=5000",
+    "-Djetbrains.security.package-checker.requestTimeoutSeconds=15",
+    "-Dphp.additional.library.manager.new.updater=true",
+    "-Dide.region.url.mapping.expiration.timeout=7200",
+    "-Dexternal.system.auto.import.headless.async=true",
+    "-Dmaven.default.headless.import=true",
+    "-Dide.do.not.check.ls.on.startup=true",
+    "-Dfull.scanning.on.startup.can.be.skipped=false",
+]
+
 _LAUNCH_CMD_1 = {
     "commands": ["qodana"],
     "additionalBootClassPathJarNames": ["nio-fs.jar"],
     "jvmArguments": "launch",
     "qodana": True,
-    "extraJvmArguments": [
-        "-Dqodana.application=true",
-        "-Dfus.internal.reduce.initial.delay=true",
-        "-Didea.headless.statistics.max.files.to.send=5000",
-        "-Djava.awt.headless=true",
-        "-Didea.qodana.thirdpartyplugins.accept=true",
-        "-Dide.warmup.use.predicates=false",
-        "-Dvcs.log.index.enable=false",
-        "-Didea.job.launcher.without.timeout=true",
-        "-Dscanning.in.smart.mode=false",
-        "-Deap.login.enabled=false",
-        "-Dsdk.download.consent=true",
-        "-Dide.activity.tracking.enable.debug=true",
-        "-Deslint.service.expiration.timeout.ms=5000",
-        "-Djetbrains.security.package-checker.requestTimeoutSeconds=15",
-        "-Dphp.additional.library.manager.new.updater=true",
-        "-Dide.region.url.mapping.expiration.timeout=7200",
-        "-Dexternal.system.auto.import.headless.async=true",
-        "-Dmaven.default.headless.import=true",
-        "-Dide.do.not.check.ls.on.startup=true",
-        "-Dfull.scanning.on.startup.can.be.skipped=false",
+    "extraJvmArguments": _QODANA_BASE_JVM_ARGS + [
         "-Dqodana.product.name=Qodana Community for JVM",
         "-Dqodana.build.number=QDJVMC-@@build_number@@",
         "-Dqodana.build.date=@@build_date@@",
@@ -73,15 +86,7 @@ _LAUNCH_VM_OPTIONS_AndroidStudio = {
         "-Djava.nio.file.spi.DefaultFileSystemProvider=com.intellij.platform.core.nio.fs.MultiRoutingFileSystemProvider",
         "-Dllm.show.ai.promotion.window.on.start=false",
     ],
-    "os": {
-        "macOS": ["-Dapple.awt.application.appearance=system"],
-        "Linux": [
-            "-Dsun.tools.attach.tmp.only=true",
-            "-Dawt.lock.fair=true",
-            "-Dawt.toolkit.name=auto",
-            "-Dsun.java2d.vulkan=true",
-        ],
-    },
+    "os": _VM_OPTIONS_OS_BASE,
 }
 
 _LAUNCH_IDEA_PROPERTIES_AndroidStudio = {
@@ -93,20 +98,7 @@ _LAUNCH_MAC_BUNDLE_AndroidStudio = {
     "minOSXVersion": "10.13",
     "urlSchemes": ["idea"],
     "associateIpr": True,
-    "fileAssociations": [
-        {
-            "extension": "java",
-        },
-        {
-            "extension": "groovy",
-        },
-        {
-            "extension": "kt",
-        },
-        {
-            "extension": "kts",
-        },
-    ],
+    "fileAssociations": ["java", "groovy", "kt", "kts"],
     "rootDirectoryName": "IntelliJ IDEA OSS.app",
 }
 
@@ -665,10 +657,6 @@ DIST_PLANS = {
                     "bin/idea.ico": struct(release = "//build:idea-community-images/win/product.ico", eap = "//build:idea-community-images/win/product_EAP.ico"),
                 },
             },
-            product_code = "AI",
-            main_class = "com.intellij.idea.Main",
-            launcher = struct(base_file_name = "idea", language_server = False, windows_gui = True, windows_console = True),
-            env_var_base_name = "IDEA",
             model = {
                 "productCode": "AI",
                 "envVarBaseName": "IDEA",
@@ -773,10 +761,6 @@ DIST_PLANS = {
                     "bin/idea.svg": struct(release = "//community-resources:resources/idea-ce.svg", eap = "//community-resources:resources/idea-ce-eap.svg"),
                 },
             },
-            product_code = "IC",
-            main_class = "com.intellij.idea.Main",
-            launcher = struct(base_file_name = "idea", language_server = False, windows_gui = True, windows_console = True),
-            env_var_base_name = "IDEA",
             model = {
                 "productCode": "IC",
                 "envVarBaseName": "IDEA",
@@ -945,10 +929,6 @@ DIST_PLANS = {
                     "bin/pycharm.svg": struct(release = "//python:resources/pycharm-ce.svg", eap = "//python:resources/pycharm-ce-eap.svg"),
                 },
             },
-            product_code = "PC",
-            main_class = "com.intellij.idea.Main",
-            launcher = struct(base_file_name = "pycharm", language_server = False, windows_gui = True, windows_console = True),
-            env_var_base_name = "PYCHARM",
             model = {
                 "productCode": "PC",
                 "envVarBaseName": "PYCHARM",
@@ -971,27 +951,7 @@ DIST_PLANS = {
                         "additionalBootClassPathJarNames": ["nio-fs.jar"],
                         "jvmArguments": "launch",
                         "qodana": True,
-                        "extraJvmArguments": [
-                            "-Dqodana.application=true",
-                            "-Dfus.internal.reduce.initial.delay=true",
-                            "-Didea.headless.statistics.max.files.to.send=5000",
-                            "-Djava.awt.headless=true",
-                            "-Didea.qodana.thirdpartyplugins.accept=true",
-                            "-Dide.warmup.use.predicates=false",
-                            "-Dvcs.log.index.enable=false",
-                            "-Didea.job.launcher.without.timeout=true",
-                            "-Dscanning.in.smart.mode=false",
-                            "-Deap.login.enabled=false",
-                            "-Dsdk.download.consent=true",
-                            "-Dide.activity.tracking.enable.debug=true",
-                            "-Deslint.service.expiration.timeout.ms=5000",
-                            "-Djetbrains.security.package-checker.requestTimeoutSeconds=15",
-                            "-Dphp.additional.library.manager.new.updater=true",
-                            "-Dide.region.url.mapping.expiration.timeout=7200",
-                            "-Dexternal.system.auto.import.headless.async=true",
-                            "-Dmaven.default.headless.import=true",
-                            "-Dide.do.not.check.ls.on.startup=true",
-                            "-Dfull.scanning.on.startup.can.be.skipped=false",
+                        "extraJvmArguments": _QODANA_BASE_JVM_ARGS + [
                             "-Dqodana.product.name=Qodana Community for Python",
                             "-Dqodana.build.number=QDPYC-@@build_number@@",
                             "-Dqodana.build.date=@@build_date@@",
@@ -1007,15 +967,7 @@ DIST_PLANS = {
                         "-Djava.nio.file.spi.DefaultFileSystemProvider=com.intellij.platform.core.nio.fs.MultiRoutingFileSystemProvider",
                         "-Dllm.show.ai.promotion.window.on.start=false",
                     ],
-                    "os": {
-                        "macOS": ["-Dapple.awt.application.appearance=system"],
-                        "Linux": [
-                            "-Dsun.tools.attach.tmp.only=true",
-                            "-Dawt.lock.fair=true",
-                            "-Dawt.toolkit.name=auto",
-                            "-Dsun.java2d.vulkan=true",
-                        ],
-                    },
+                    "os": _VM_OPTIONS_OS_BASE,
                 },
                 "ideaProperties": {
                     "fatalErrorNotification": True,
@@ -1024,77 +976,11 @@ DIST_PLANS = {
                 "macBundle": {
                     "bundleIdentifier": "com.jetbrains.pycharm.ce",
                     "minOSXVersion": "10.13",
-                    "fileAssociations": [
-                        {
-                            "extension": "py",
-                        },
-                        {
-                            "extension": "ipynb",
-                        },
-                        {
-                            "extension": "yaml",
-                        },
-                        {
-                            "extension": "yml",
-                        },
-                        {
-                            "extension": "md",
-                        },
-                        {
-                            "extension": "txt",
-                        },
-                        {
-                            "extension": "json",
-                        },
-                        {
-                            "extension": "html",
-                        },
-                        {
-                            "extension": "sql",
-                        },
-                        {
-                            "extension": "env",
-                        },
-                        {
-                            "extension": "csv",
-                        },
-                        {
-                            "extension": "tsv",
-                        },
-                        {
-                            "extension": "xml",
-                        },
-                        {
-                            "extension": "toml",
-                        },
-                        {
-                            "extension": "sh",
-                        },
-                        {
-                            "extension": "dockerfile",
-                        },
-                    ],
+                    "fileAssociations": ["py", "ipynb", "yaml", "yml", "md", "txt", "json", "html", "sql", "env", "csv", "tsv", "xml", "toml", "sh", "dockerfile"],
                     "rootDirectoryName": "PyCharm OSS.app",
                 },
                 "windowsInstaller": {
-                    "fileAssociations": [
-                        "py",
-                        "ipynb",
-                        "yaml",
-                        "yml",
-                        "md",
-                        "txt",
-                        "json",
-                        "html",
-                        "sql",
-                        "env",
-                        "csv",
-                        "tsv",
-                        "xml",
-                        "toml",
-                        "sh",
-                        "dockerfile",
-                    ],
+                    "fileAssociations": ["py", "ipynb", "yaml", "yml", "md", "txt", "json", "html", "sql", "env", "csv", "tsv", "xml", "toml", "sh", "dockerfile"],
                     "uninstallFeedbackUrl": "https://www.jetbrains.com/pycharm/uninstall/?version={productCode}-{majorVersion}.{minorVersion}",
                     "fullName": "PyCharm Open Source",
                     "installDirName": "PyCharm OSS",

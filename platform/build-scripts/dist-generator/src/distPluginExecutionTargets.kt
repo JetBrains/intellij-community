@@ -692,14 +692,18 @@ internal fun distChainStem(mainModule: String, chainClass: String, platform: Str
  * Extracts multi-line argument values shared by two or more `dev_plugin` / `dev_plugin_platforms` calls into private
  * constants before the first call.
  */
-internal fun shareComplexPluginArguments(calls: String, constantPrefix: String = ""): String {
+internal fun shareComplexPluginArguments(
+  calls: String,
+  constantPrefix: String = "",
+  callHeaders: Set<String> = setOf("dev_plugin(", "dev_plugin_platforms("),
+): String {
   val lines = calls.split('\n')
   class Argument(val name: String, val value: String, val first: Int, val last: Int)
 
   val parsedCalls = ArrayList<List<Argument>>()
   var index = 0
   while (index < lines.size) {
-    if (lines.get(index) !in setOf("dev_plugin(", "dev_plugin_platforms(")) {
+    if (lines.get(index) !in callHeaders) {
       index++
       continue
     }
