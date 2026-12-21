@@ -56,6 +56,12 @@ private data class DevPluginArchiveTree(
   val condition: String?,
 )
 
+private class ArchiveTreeGroup(
+  val items: ArrayList<JsonObject> = ArrayList(),
+  val targets: ArrayList<String> = ArrayList(),
+  var condition: String? = null,
+)
+
 /**
  * The rendered `dev_plugin` / `dev_plugin_platforms` specification of one variant (neutral or one platform).
  */
@@ -250,19 +256,21 @@ internal fun renderDistPluginExecutionTargets(
     if (op != null) {
       val la = requireNotNull(op.layoutAssets) { "Unsupported operation kind '${op.kind}' in '${entry.mainModule}'" }
       require(la.format == "tree") { "Expected tree layout-assets for '${asset.destination}', got '${la.format}'" }
-      val archiveItems = ArrayList<JsonObject>()
-      val archiveTargets = ArrayList<String>()
-      var archiveCondition: String? = null
+      // No file can lie below a tree artifact, so a directory that also holds other files gets one tree per child path.
+      val treePrefix = if (asset.destination.isEmpty()) "" else "${asset.destination}/"
+      val splitArchiveByChild = la.assets.any { it.transform == null } ||
+                                selected.assets.any { it.asset !== asset && it.asset.destination.startsWith(treePrefix) }
+      val archiveGroups = LinkedHashMap<String, ArchiveTreeGroup>()
       for (laAsset in la.assets) {
         val ref = op.inputs.get(laAsset.sources.single())
         val tr = laAsset.transform
+        val fullDest = when {
+          asset.destination.isEmpty() -> laAsset.destination
+          laAsset.destination.isEmpty() -> asset.destination
+          else -> "${asset.destination}/${laAsset.destination}"
+        }
         if (tr == null) {
           val rawIn = requireNotNull(raw.get(ref.artifact)) { "Missing layout-assets input '${ref.artifact}'" }
-          val fullDest = when {
-            asset.destination.isEmpty() -> laAsset.destination
-            laAsset.destination.isEmpty() -> asset.destination
-            else -> "${asset.destination}/${laAsset.destination}"
-          }
           val mode = if ((laAsset.mode and 0b001_001_001) != 0) "0755" else null
           val cond = rawIn.condition?.let(label)
           val targetLbl = label(rawIn.label)
@@ -288,6 +296,8 @@ internal fun renderDistPluginExecutionTargets(
         }
         else {
           require(tr.kind == "archive-tree") { "Unsupported transform kind '${tr.kind}'" }
+          val groupDest = if (splitArchiveByChild) fullDest else asset.destination
+          val group = archiveGroups.computeIfAbsent(groupDest) { ArchiveTreeGroup() }
           val targetLbl: String
           val cond: String?
           if (ref.artifact in requiredLibraries) {
@@ -298,16 +308,17 @@ internal fun renderDistPluginExecutionTargets(
           else {
             val rawIn = requireNotNull(raw.get(ref.artifact)) { "Missing archive-tree input '${ref.artifact}'" }
             targetLbl = label(rawIn.label)
-            archiveTargets.add(targetLbl)
+            group.targets.add(targetLbl)
             cond = rawIn.condition?.let(label)
           }
           if (cond != null) {
-            require(archiveCondition == null || archiveCondition == cond) { "Mixed conditions in archive-tree '${asset.destination}'" }
-            archiveCondition = cond
+            require(group.condition == null || group.condition == cond) { "Mixed conditions in archive-tree '$groupDest'" }
+            group.condition = cond
           }
-          archiveItems.add(JsonObject(buildMap {
+          val itemDest = if (splitArchiveByChild) "" else laAsset.destination
+          group.items.add(JsonObject(buildMap {
             put("target", JsonPrimitive(targetLbl))
-            if (laAsset.destination.isNotEmpty()) put("destination", JsonPrimitive(laAsset.destination))
+            if (itemDest.isNotEmpty()) put("destination", JsonPrimitive(itemDest))
             if (laAsset.mode != 0) put("mode", JsonPrimitive(laAsset.mode))
             if (tr.stripComponents != 0) put("stripComponents", JsonPrimitive(tr.stripComponents))
             if (tr.includes.isNotEmpty()) put("includes", JsonArray(tr.includes.map(::JsonPrimitive)))
@@ -324,16 +335,16 @@ internal fun renderDistPluginExecutionTargets(
           }))
         }
       }
-      if (archiveItems.isNotEmpty()) {
+      for ((groupDest, group) in archiveGroups) {
         val json = JsonObject(buildMap {
-          if (asset.destination.isNotEmpty()) put("destination", JsonPrimitive(asset.destination))
-          put("items", JsonArray(archiveItems))
+          if (groupDest.isNotEmpty()) put("destination", JsonPrimitive(groupDest))
+          put("items", JsonArray(group.items))
         }).toString()
         archiveTrees.add(DevPluginArchiveTree(
-          destination = asset.destination,
+          destination = groupDest,
           json = json,
-          targets = archiveTargets,
-          condition = archiveCondition,
+          targets = group.targets,
+          condition = group.condition,
         ))
       }
       continue
