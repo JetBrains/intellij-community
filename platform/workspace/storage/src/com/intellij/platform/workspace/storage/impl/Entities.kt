@@ -565,7 +565,7 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
     val parentKeysToRemove = ArrayList<EntityLink>()
     for ([key, entityOrEntities] in HashMap(entityLinks)) {
       if (key.isThisFieldChild) {
-        processLinkedChildrenEntities(entityOrEntities, builder, key.connectionId)
+        processLinkedChildrenEntities(entityOrEntities, builder, key)
       }
       else {
         processLinkedParentEntity(entityOrEntities, builder, key, parentKeysToRemove)
@@ -613,33 +613,35 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
 
   private fun processLinkedChildrenEntities(entityOrEntities: Any?,
                                             builder: MutableEntityStorage,
-                                            connectionId: ConnectionId) {
+                                            entityLink: EntityLink) {
+    if (!entityLink.isThisFieldChild) error("Unexpected parent link in processing child link")
     if (entityOrEntities is List<*>) {
-      if (connectionId.isOneToOne) error("Unexpected list in one-to-one connection")
-      val entityLink = EntityLink(true, connectionId)
-      if (entityLinks[entityLink] === entityOrEntities) {
-        var detached: ArrayList<Any?>? = null
-        for (entity in entityOrEntities) {
-          if (entity is ModifiableWorkspaceEntityBase<*, *>) {
-            builder.addEntity(entity)
-          } else {
-            val result = detached ?: ArrayList<Any?>().also { detached = it }
-            result.add(entity)
-          }
+      if (entityLink.connectionId.isOneToOne) error("Unexpected list in one-to-one connection")
+      val entityLink = EntityLink(true, entityLink.connectionId)
+      var detached: ArrayList<Any?>? = null
+      // The list can change: we can reach a child of this parent through another property and it will remove itself
+      val resetAllowed = entityLinks[entityLink] === entityOrEntities
+      for (entity in entityOrEntities) {
+        if (entity is ModifiableWorkspaceEntityBase<*, *>) {
+          builder.addEntity(entity)
         }
-        entityLinks[entityLink] = detached ?: emptyList<Any>()
+        else if (resetAllowed) {
+          val result = detached ?: ArrayList<Any?>().also { detached = it }
+          result.add(entity)
+        }
       }
+      if (resetAllowed) entityLinks[entityLink] = detached ?: emptyList<Any>()
       @Suppress("UNCHECKED_CAST")
       entityOrEntities as List<WorkspaceEntity.Builder<out WorkspaceEntity>>
       val withBuilder_entity = entityOrEntities.filter { it is ModifiableWorkspaceEntityBase<*, *> && it.diff != null }
-      builder.instrumentation.replaceChildren(connectionId, this, withBuilder_entity)
+      builder.instrumentation.replaceChildren(entityLink.connectionId, this, withBuilder_entity)
     }
     else if (entityOrEntities is WorkspaceEntity.Builder<out WorkspaceEntity>) {
       if (entityOrEntities is ModifiableWorkspaceEntityBase<*, *> && entityOrEntities.diff == null) {
         builder.addEntity(entityOrEntities as ModifiableWorkspaceEntityBase<T, *>)
       }
-      if (!connectionId.isOneToOne) error("Only one-to-one connection is supported")
-      builder.instrumentation.replaceChildren(connectionId, this, listOfNotNull(entityOrEntities))
+      if (!entityLink.connectionId.isOneToOne) error("Only one-to-one connection is supported")
+      builder.instrumentation.replaceChildren(entityLink.connectionId, this, listOfNotNull(entityOrEntities))
     }
   }
 
