@@ -205,7 +205,8 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
 
     private fun unwrapTrims(ktHost: KtElement): KtElement {
         if (!Registry.`is`("kotlin.injection.handle.trimindent", true)) return ktHost
-        val dotQualifiedExpression = ktHost.parent as? KtDotQualifiedExpression ?: return ktHost
+        val dotQualifiedExpression = PsiTreeUtil.skipParentsOfType(ktHost, KtParenthesizedExpression::class.java)
+            as? KtDotQualifiedExpression ?: return ktHost
         val callExpression = dotQualifiedExpression.selectorExpression as? KtCallExpression ?: return ktHost
         val indentHandler = callExpression.trimIndentHandler() ?: return ktHost
         ktHost.indentHandler = indentHandler

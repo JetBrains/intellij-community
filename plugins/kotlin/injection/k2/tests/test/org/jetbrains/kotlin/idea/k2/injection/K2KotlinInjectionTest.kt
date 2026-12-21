@@ -1338,6 +1338,46 @@ class K2KotlinInjectionTest {
         languageId = XMLLanguage.INSTANCE.id, unInjectShouldBePresent = false
     )
 
+    @Test
+    fun testParenthesizedTrimIndentInFragmentEditor() {
+        checkParenthesizedTrim("trimIndent()", parentheses = 2)
+    }
+
+    @Test
+    fun testParenthesizedTrimMarginInFragmentEditor() {
+        checkParenthesizedTrim("trimMargin()", marginPrefix = "|")
+    }
+
+    @Test
+    fun testParenthesizedTrimMarginWithCustomPrefixInFragmentEditor() {
+        checkParenthesizedTrim("trimMargin(\">\")", marginPrefix = ">", parentheses = 2)
+    }
+
+    private fun checkParenthesizedTrim(trimCall: String, marginPrefix: String = "", parentheses: Int = 1) {
+        injection.runOnEdtWithAnalysis {
+            val openingParentheses = "(".repeat(parentheses)
+            val closingParentheses = ")".repeat(parentheses)
+            myFixture.configureByText(
+                "Foo.kt",
+                """
+                    import org.intellij.lang.annotations.Language
+
+                    fun foo(@Language("JSON") json: String) {}
+
+                    fun bar() {
+                        foo($openingParentheses""${'"'}
+                            $marginPrefix{
+                            $marginPrefix  "abc": 1<caret>
+                            $marginPrefix}
+                        ""${'"'}$closingParentheses.$trimCall)
+                    }
+                """.trimIndent()
+            )
+
+            assertEquals("{\n  \"abc\": 1\n}", injection.injectionFixture.openInFragmentEditor().file.text)
+        }
+    }
+
     companion object {
         private val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
         private val projectFixture = kotlinProjectFixture(DESCRIPTOR)

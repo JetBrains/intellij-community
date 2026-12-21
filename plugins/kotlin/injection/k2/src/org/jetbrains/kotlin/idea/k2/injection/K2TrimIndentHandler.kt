@@ -5,6 +5,7 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.ElementManipulators
 import com.intellij.psi.impl.LanguageConstantExpressionEvaluator
+import com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisFromWriteAction
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
@@ -23,6 +24,8 @@ import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtExpression
+import org.jetbrains.kotlin.psi.KtParenthesizedExpression
+import org.jetbrains.kotlin.psi.KtPsiUtil
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 
 private val trimIndentCallableId = CallableId(StandardClassIds.BASE_TEXT_PACKAGE, identifier("trimIndent"))
@@ -59,8 +62,9 @@ internal fun KtCallExpression.findTrimIndentHandler(): IndentHandler? {
 @ApiStatus.Internal
 fun KtStringTemplateExpression.getTrimmedValueRanges(): List<TextRange>? {
     if (!Registry.`is`("kotlin.injection.handle.trimindent", true)) return null
-    val dotQualifiedExpression = parent as? KtDotQualifiedExpression ?: return null
-    if (dotQualifiedExpression.receiverExpression != this) return null
+    val dotQualifiedExpression = PsiTreeUtil.skipParentsOfType(this, KtParenthesizedExpression::class.java)
+        as? KtDotQualifiedExpression ?: return null
+    if (KtPsiUtil.deparenthesize(dotQualifiedExpression.receiverExpression) != this) return null
     val callExpression = dotQualifiedExpression.selectorExpression as? KtCallExpression ?: return null
     val indentHandler = callExpression.findTrimIndentHandler() ?: return null
     return indentHandler.getUntrimmedRanges(this, ElementManipulators.getValueTextRange(this))
