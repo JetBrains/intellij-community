@@ -50,17 +50,16 @@ internal object KindWeigher: KotlinLookupElementWeigher("kotlin.kind"), KotlinSe
 
     context(_: KaSession, sectionContext: K2CompletionSectionContext<*>)
     override fun addWeight(lookupElement: LookupElement, symbolWithOrigin: KtSymbolWithOrigin<*>?) {
-        val context = sectionContext.weighingContext
         val symbol = symbolWithOrigin?.symbol
 
-        lookupElement.isSymbolToSkip = symbol in context.symbolsToSkip
+        lookupElement.isSymbolToSkip = symbol in sectionContext.symbolsToSkip
         lookupElement.isEnumEntry = symbol is KaEnumEntrySymbol
 
-        lookupElement.shouldWeighObjectsAsCallables = sectionContext.weighingContext.expectedType != null &&
+        lookupElement.shouldWeighObjectsAsCallables = sectionContext.expectedType != null &&
                 sectionContext.positionContext is KotlinExpressionNameReferencePositionContext
 
         if (lookupElement.lookupString != KtTokens.NULL_KEYWORD.value || lookupElement.`object` !is KeywordLookupObject) return
-        lookupElement.isNullAtHighlyLikelyPosition = context.isPositionSuitableForNull && context.expectedType == null
+        lookupElement.isNullAtHighlyLikelyPosition = sectionContext.isPositionSuitableForNull && sectionContext.expectedType == null
     }
 
     override fun weigh(element: LookupElement): Comparable<Nothing> {

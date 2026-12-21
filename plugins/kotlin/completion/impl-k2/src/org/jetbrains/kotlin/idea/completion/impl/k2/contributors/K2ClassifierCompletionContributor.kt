@@ -138,7 +138,7 @@ internal open class K2ClassifierCompletionContributor : K2CompletionContributor<
 
     context(_: KaSession, context: K2CompletionSectionContext<KotlinNameReferencePositionContext>)
     override fun shouldExecute(): Boolean {
-        if (context.positionContext.explicitReceiver == null && context.weighingContext.expectedType != null &&
+        if (context.positionContext.explicitReceiver == null && context.expectedType != null &&
             context.completionContext.parameters.completionType == CompletionType.SMART
         ) {
             // This is handled by the K2TypeInstantiationContributor
@@ -158,11 +158,10 @@ internal open class K2ClassifierCompletionContributor : K2CompletionContributor<
 
     context(_: KaSession, sectionContext: K2CompletionSectionContext<KotlinNameReferencePositionContext>)
     private fun completeWithoutReceiverFromScopes() {
-        val context = sectionContext.weighingContext
         val positionContext = sectionContext.positionContext
         // TODO: Find solution for potentially deduplicating classifiers in index completion
         val availableFromScope = mutableSetOf<KaClassifierSymbol>()
-        val scopesToCheck = context.scopeContext
+        val scopesToCheck = sectionContext.scopeContext
             .scopes
             .toMutableSet()
 
@@ -171,11 +170,11 @@ internal open class K2ClassifierCompletionContributor : K2CompletionContributor<
             symbol.containingSymbol?.staticScope?.let(scopesToCheck::add)
         }
 
-        context.expectedType?.upperBoundIfFlexible()?.symbol
+        sectionContext.expectedType?.upperBoundIfFlexible()?.symbol
             ?.takeIf { it.modality == KaSymbolModality.SEALED }
             ?.let(::addContainingScopesToCheck)
 
-        context.preferredSubtype?.upperBoundIfFlexible()?.symbol
+        sectionContext.preferredSubtype?.upperBoundIfFlexible()?.symbol
             ?.let(::addContainingScopesToCheck)
 
         val scopeClassifiers = scopesToCheck

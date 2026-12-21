@@ -26,18 +26,17 @@ internal object NotImportedWeigher: KotlinLookupElementWeigher("kotlin.notImport
 
     context(_: KaSession, sectionContext: K2CompletionSectionContext<*>)
     override fun addWeight(lookupElement: LookupElement, symbolWithOrigin: KtSymbolWithOrigin<*>?) {
-        val context = sectionContext.weighingContext
         val symbol = symbolWithOrigin?.symbol ?: return
         if (symbolWithOrigin.scopeKind != null) return
 
         val classification = when (symbol) {
             is KaClassLikeSymbol -> symbol.classId?.let { classId ->
-                context.importableFqNameClassifier.classify(classId.asSingleFqName(), isPackage = false, classId.packageFqName)
+                sectionContext.importableFqNameClassifier.classify(classId.asSingleFqName(), isPackage = false, classId.packageFqName)
             }
             is KaCallableSymbol -> symbol.callableId?.let {
-                context.importableFqNameClassifier.classify(it.asSingleFqName(), isPackage = false)
+                sectionContext.importableFqNameClassifier.classify(it.asSingleFqName(), isPackage = false)
             }
-            is KaPackageSymbol -> context.importableFqNameClassifier.classify(symbol.fqName, isPackage = true)
+            is KaPackageSymbol -> sectionContext.importableFqNameClassifier.classify(symbol.fqName, isPackage = true)
             else -> null
         } ?: return
 

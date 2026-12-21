@@ -25,7 +25,7 @@ internal object PreferredSubtypeWeigher: KotlinLookupElementWeigher("kotlin.pref
     context(_: KaSession, sectionContext: K2CompletionSectionContext<*>)
     override fun addWeight(lookupElement: LookupElement, symbolWithOrigin: KtSymbolWithOrigin<*>?) {
         val symbol = symbolWithOrigin?.symbol ?: return
-        val preferredSubtype = sectionContext.weighingContext.preferredSubtype ?: return
+        val preferredSubtype = sectionContext.preferredSubtype ?: return
         val actualClassType = (symbol as? KaClassLikeSymbol)?.defaultType ?: return
         lookupElement.hasPreferredSubtype = if (actualClassType.semanticallyEquals(preferredSubtype)) {
             Weight.PREFERRED_EXACT_TYPE

@@ -65,7 +65,7 @@ private val K2CompletionSectionContext<*>.smartCastTypeMap: Map<SmartCastKey, Ka
     val sectionContext = contextOf<K2CompletionSectionContext<KotlinRawPositionContext>>()
     val session = contextOf<KaSession>()
 
-    val scopeContext = sectionContext.weighingContext.scopeContext
+    val scopeContext = sectionContext.scopeContext
     if (scopeContext.possibleSmartCasts.isEmpty()) return@LazyCompletionSessionProperty emptyMap()
 
     val nameRefPositionContext = sectionContext.positionContext as? KotlinNameReferencePositionContext

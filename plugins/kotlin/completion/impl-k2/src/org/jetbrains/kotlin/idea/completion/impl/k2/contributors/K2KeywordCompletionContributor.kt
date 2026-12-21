@@ -60,7 +60,7 @@ internal class K2KeywordCompletionContributor : K2SimpleCompletionContributor<Ko
                 BreakContinueKeywordHandler(KtTokens.BREAK_KEYWORD),
                 ActualKeywordHandler(context.importStrategyDetector),
                 OverrideKeywordHandler(context.importStrategyDetector),
-                ThisKeywordHandler(context.prefixMatcher, context.weighingContext.expectedType),
+                ThisKeywordHandler(context.prefixMatcher, context.expectedType),
                 SuperKeywordHandler,
             )
         }

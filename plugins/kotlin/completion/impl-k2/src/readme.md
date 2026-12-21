@@ -53,12 +53,12 @@ Immutable context created before the analysis session. Contains `KotlinFirComple
 
 ### `K2CompletionSectionContext<P>`
 Per-section context created within an analysis session. Provides:
-- Access to `weighingContext`, `visibilityChecker`, `importStrategyDetector`, `symbolFromIndexProvider`.
+- Access to the session data (`expectedType`, `scopeContext`, `actualReceiverTypes` and others), `visibilityChecker`, `importStrategyDetector`, `symbolFromIndexProvider`.
 - **Lazy session properties**: `runtimeType`, `extensionChecker`, `runtimeTypeExtensionChecker` — computed on first access to avoid unnecessary work.
 - `sink` — A `K2LookupElementSink` for accumulating results.
 
 ### `K2CompletionSectionCommonData<P>`
-Shared data across all sections running in the same `KaSession`, including `WeighingContext`, `PrefixMatcher`, `CompletionVisibilityChecker`, and `sessionStorage` for caching expensive computations.
+Shared data across all sections running in the same `KaSession`, including the session data for weighers and contributors, `PrefixMatcher`, `CompletionVisibilityChecker`, and `sessionStorage` for caching expensive computations.
 
 ### `K2CompletionRunner`
 Interface that decouples section definition from execution:
@@ -204,7 +204,7 @@ Weighers are applied via `Weighers.applyWeighers()` to a `CompletionSorter`. Ord
 | `CallableWeigher` | Callable-specific sorting (receiver type, extension vs. member) |
 | `VariableOrParameterNameWithTypeWeigher` | Variable/parameter name with type hints |
 
-**`WeighingContext`** provides the data weighers need: scope context, expected type, receiver types, preferred subtype, contextual symbols cache, and language version settings.
+**`K2CompletionSectionContext`** provides the data weighers need: scope context, expected type, receiver types, preferred subtype, contextual symbols cache, and language version settings.
 
 ## Performance
 

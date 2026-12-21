@@ -139,7 +139,7 @@ internal fun collectNonExtensionsForType(
     if (receiverType is KaErrorType) return emptySequence()
     val typeScope = receiverType.scope ?: return emptySequence()
 
-    val languageVersionSettings = parameters.languageVersionSettings // todo is it possible to reuse WeighingContext?
+    val languageVersionSettings = parameters.languageVersionSettings // todo is it possible to reuse K2CompletionSectionCommonData.languageVersionSettings?
     val excludeSyntheticJavaProperties = languageVersionSettings.excludeSyntheticJavaProperties(positionContext)
 
     val callables = typeScope.getCallableSignatures(scopeNameFilter.getAndSetAware())

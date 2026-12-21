@@ -121,7 +121,7 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
      */
     context(_: KaSession, context: K2CompletionSectionContext<KotlinNameReferencePositionContext>)
     private fun completeExactExpectedTypeMatch() {
-        val expectedType = context.weighingContext.expectedType?.upperBoundIfFlexible() ?: return
+        val expectedType = context.expectedType?.upperBoundIfFlexible() ?: return
         val expectedSymbol = expectedType.symbol
         val symbolPsi = expectedSymbol?.psi ?: return
 
@@ -141,7 +141,7 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
      */
     context(_: KaSession, context: K2CompletionSectionContext<KotlinNameReferencePositionContext>)
     private fun completeSubtypes() {
-        val expectedType = context.weighingContext.expectedType?.upperBoundIfFlexible() ?: return
+        val expectedType = context.expectedType?.upperBoundIfFlexible() ?: return
         if (expectedType.classId == KaStandardTypeClassIds.ANY) {
             // There would be too many results as every class would match
             return
@@ -280,7 +280,7 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
             // unless the type parameters are also available in the same scope.
             val potentiallyUnresolvedTypeParameters = typeArguments.mapNotNull { it.type }.filterIsInstance<KaTypeParameterType>()
             val hasUnresolvedArguments = if (potentiallyUnresolvedTypeParameters.isNotEmpty()) {
-                val typeParametersScope = context.weighingContext.scopeContext.compositeScope { it is KaScopeKind.TypeParameterScope }
+                val typeParametersScope = context.scopeContext.compositeScope { it is KaScopeKind.TypeParameterScope }
                 val availableTypeParameters = typeParametersScope.classifiers.filterIsInstance<KaTypeParameterSymbol>()
                 potentiallyUnresolvedTypeParameters.any { it.symbol !in availableTypeParameters }
             } else false

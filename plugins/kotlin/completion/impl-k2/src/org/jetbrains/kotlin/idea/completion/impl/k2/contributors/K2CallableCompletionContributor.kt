@@ -237,7 +237,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
     private fun Sequence<CallableWithMetadataForCompletion>.createFilteredLookupElements(
         shadowedCallablesFilter: ShadowedCallablesFilter
     ): Sequence<LookupElement> =
-        filterIfInsideAnnotationEntryArgument(context.positionContext.position, context.weighingContext.expectedType)
+        filterIfInsideAnnotationEntryArgument(context.positionContext.position, context.expectedType)
             .filter { hasRequiredContextArguments(it.signature) }
             .mapNotNull(shadowIfNecessary(context, shadowedCallablesFilter))
             .filter { isRepresentativeOrNonVariadicCallable(it.signature) }
@@ -284,7 +284,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
         val parameters = signature.contextParameters
         if (parameters.isEmpty()) return true
 
-        val implicitValues = context.weighingContext.scopeContext.implicitValues
+        val implicitValues = context.scopeContext.implicitValues
         val availableContextArguments = context.availableContextArgumentsCache
 
         for (parameter in parameters) {
@@ -353,7 +353,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
     context(_: KaSession, context: K2CompletionSectionContext<P>)
     private fun completeWithoutReceiverFromIndex(): Sequence<CallableWithMetadataForCompletion> = sequence {
         val invocationCount = context.parameters.invocationCount
-        val scopeContext = context.weighingContext.scopeContext
+        val scopeContext = context.scopeContext
 
 
         if (shouldShowElementsFromIndex()) {
@@ -662,7 +662,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
         explicitReceiverTypes: List<KaType>? = null,
         forRuntimeType: Boolean
     ): Sequence<CallableWithMetadataForCompletion> {
-        val scopeContext = context.weighingContext.scopeContext
+        val scopeContext = context.scopeContext
         val receiverTypes = (explicitReceiverTypes
             ?: scopeContext.implicitReceivers.map { it.type })
             .filterNot { it is KaErrorType }
@@ -881,7 +881,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
                 scopeKind = callableWithMetadata.scopeKind,
                 importStrategyDetector = context.importStrategyDetector,
             ) {
-                !FunctionInsertionHelper.functionCanBeCalledWithoutExplicitTypeArguments(it, context.weighingContext.expectedType)
+                !FunctionInsertionHelper.functionCanBeCalledWithoutExplicitTypeArguments(it, context.expectedType)
             }
 
             return if (excludeFromCompletion) null
@@ -975,7 +975,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
         val receiver = context.positionContext.explicitReceiver
         if (receiver != null) return
 
-        val expectedEnumType = context.weighingContext.expectedType?.takeUnless { it is KaErrorType }
+        val expectedEnumType = context.expectedType?.takeUnless { it is KaErrorType }
             ?.withNullability(false)
             ?.takeIf { it.isEnum() }
 
@@ -1020,7 +1020,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
         shadowedCallablesFilter: ShadowedCallablesFilter,
     ) {
         if (context.positionContext.explicitReceiver != null) return
-        val expectedType = context.weighingContext.expectedType?.withNullability(false) ?: return
+        val expectedType = context.expectedType?.withNullability(false) ?: return
         val symbol = expectedType.symbol as? KaNamedClassSymbol ?: return
         if (isPositionInsideClass(symbol)) {
             // We are already in a scope that should have the companion object values available
@@ -1057,7 +1057,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
         val availableLocalAndMemberNonExtensions = collectLocalAndMemberNonExtensionsFromScopeContext(
             parameters = context.parameters,
             positionContext = context.positionContext,
-            scopeContext = context.weighingContext.scopeContext,
+            scopeContext = context.scopeContext,
             visibilityChecker = context.visibilityChecker,
             scopeNameFilter = context.completionContext.scopeNameFilter,
         ) { filter(it) }
@@ -1076,7 +1076,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
         forRuntimeType: Boolean
     ) {
         if (context.positionContext.explicitReceiver != null) return
-        val scopeContext = context.weighingContext.scopeContext
+        val scopeContext = context.scopeContext
         val extensionsWhichCanBeCalled = collectSuitableExtensions(forRuntimeType = forRuntimeType)
         val availableStaticAndTopLevelNonExtensions = scopeContext.scopes
             .asSequence()
@@ -1108,7 +1108,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
         val prefix = context.prefixMatcher.prefix
         val invocationCount = context.parameters.invocationCount
 
-        val expectedType = context.weighingContext.expectedType?.takeUnless { it is KaErrorType }
+        val expectedType = context.expectedType?.takeUnless { it is KaErrorType }
             ?.withNullability(false)
             ?.takeIf { it.isEnum() }
 

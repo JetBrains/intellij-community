@@ -49,7 +49,7 @@ internal object ExpectedTypeWeigher: KotlinLookupElementWeigher("kotlin.expected
         if (lookupElement.matchesExpectedType != null) return
 
         // In case of flexible types, we choose the upper bound here to be more lenient for weighing purposes
-        val expectedType = sectionContext.weighingContext.expectedType?.upperBoundIfFlexible()
+        val expectedType = sectionContext.expectedType?.upperBoundIfFlexible()
 
         lookupElement.matchesExpectedType = when {
             symbol != null -> symbol.matchesExpectedType(expectedType, symbolWithOrigin.scopeKind)

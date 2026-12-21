@@ -56,7 +56,6 @@ import org.jetbrains.kotlin.idea.completion.impl.k2.lookups.factories.KotlinFirL
 import org.jetbrains.kotlin.idea.completion.impl.k2.smartCastTypeForSymbol
 import org.jetbrains.kotlin.idea.completion.impl.k2.weighers.CallableWeigher.callableWeight
 import org.jetbrains.kotlin.idea.completion.impl.k2.weighers.Weighers.applyWeighs
-import org.jetbrains.kotlin.idea.completion.impl.k2.weighers.WeighingContext
 import org.jetbrains.kotlin.idea.util.positionContext.KotlinTypeNameReferencePositionContext
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
@@ -87,7 +86,7 @@ internal fun createCallableLookupElements(
     } ?: return emptySequence()
 
     val shortName = namedSymbol.name
-    val expectedType = context.weighingContext.expectedType
+    val expectedType = context.expectedType
     val symbolWithOrigin = KtSymbolWithOrigin(callableSymbol, scopeKind)
 
     val smartCastType = getSmartCastTypeForPresentation(signature, expectedType, scopeKind)
@@ -97,7 +96,7 @@ internal fun createCallableLookupElements(
             name = shortName,
             signature = signature,
             options = options,
-            expectedType = context.weighingContext.expectedType,
+            expectedType = context.expectedType,
             aliasName = aliasName,
             smartCastType = smartCastType,
         ).let { yield(it) }
@@ -116,17 +115,17 @@ internal fun createCallableLookupElements(
             // Only offer bracket operators after dot, not for safe access or implicit receivers
             context.parameters.position.parent?.parent is KtDotQualifiedExpression
         ) {
-            createOperatorLookupElement(context.weighingContext, signature, options, namedSymbol)?.let { yield(it) }
+            createOperatorLookupElement(context.expectedType, signature, options, namedSymbol)?.let { yield(it) }
         }
     }.map { builder ->
         if (presentableText == null) builder
         else builder.withPresentableText(presentableText)
     }.map { lookup ->
-        if (!context.weighingContext.isPositionInsideImportOrPackageDirective) {
+        if (!context.isPositionInsideImportOrPackageDirective) {
             lookup.callableWeight = CallableMetadataProvider.getCallableMetadata(
                 signature = signature,
                 scopeKind = scopeKind,
-                actualReceiverTypes = context.weighingContext.actualReceiverTypes,
+                actualReceiverTypes = context.actualReceiverTypes,
                 isFunctionalVariableCall = callableSymbol is KaVariableSymbol
                         && lookup.`object` is FunctionCallLookupObject,
             )
@@ -185,7 +184,7 @@ private fun LookupElementBuilder.applyKindToPresentation(): LookupElementBuilder
 
 context(_: KaSession)
 internal fun createOperatorLookupElement(
-    context: WeighingContext,
+    expectedType: KaType?,
     signature: KaFunctionSignature<*>,
     options: CallableInsertionOptions,
     namedSymbol: KaNamedFunctionSymbol,
@@ -201,7 +200,7 @@ internal fun createOperatorLookupElement(
         operatorName = Name.identifier(operatorString),
         signature = signature,
         options = options,
-        expectedType = context.expectedType
+        expectedType = expectedType,
     )
 }
 

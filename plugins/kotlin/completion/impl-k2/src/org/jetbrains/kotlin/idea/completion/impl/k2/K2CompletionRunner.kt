@@ -2,17 +2,14 @@
 package org.jetbrains.kotlin.idea.completion.impl.k2
 
 import com.intellij.codeInsight.completion.CompletionResultSet
-import com.intellij.codeInsight.completion.CompletionType
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.runBlockingCancellable
 import com.intellij.openapi.util.registry.Registry
-import com.intellij.psi.PsiElement
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.jetbrains.kotlin.analysis.api.KaImplementationDetail
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.components.KaCompletionExtensionCandidateChecker
-import org.jetbrains.kotlin.analysis.api.expressions.expectedType
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
 import org.jetbrains.kotlin.analysis.api.fir.components.KaFirIllegalPsiException
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaDanglingFileResolutionMode
@@ -20,14 +17,10 @@ import org.jetbrains.kotlin.analysis.api.projectStructure.copyOrigin
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.session.analyzeCopy
-import org.jetbrains.kotlin.analysis.api.session.useSiteSession
 import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.analysis.api.types.symbol
-import org.jetbrains.kotlin.analysis.api.types.typeCreation.typeCreator
-import org.jetbrains.kotlin.idea.base.analysis.api.utils.KtSymbolFromIndexProvider
 import org.jetbrains.kotlin.idea.completion.impl.k2.K2AccumulatingLookupElementSink.AccumulatingSinkMessage
 import org.jetbrains.kotlin.idea.completion.impl.k2.ParallelCompletionRunner.Companion.MAX_CONCURRENT_COMPLETION_THREADS
-import org.jetbrains.kotlin.idea.completion.impl.k2.checkers.CompletionVisibilityChecker
 import org.jetbrains.kotlin.idea.completion.impl.k2.checkers.KtCompletionExtensionCandidateChecker
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.K2ChainCompletionContributor
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.toCodeFragmentCastType
@@ -38,28 +31,16 @@ import org.jetbrains.kotlin.idea.completion.impl.k2.jfr.timeEvent
 import org.jetbrains.kotlin.idea.completion.impl.k2.lookups.ImportStrategy
 import org.jetbrains.kotlin.idea.completion.impl.k2.lookups.KotlinLookupObject
 import org.jetbrains.kotlin.idea.completion.impl.k2.lookups.factories.ClassifierLookupObject
-import org.jetbrains.kotlin.idea.completion.impl.k2.weighers.WeighingContext
-import org.jetbrains.kotlin.idea.completion.impl.k2.weighers.WeighingContext.Companion.getAnnotationLiteralExpectedType
-import org.jetbrains.kotlin.idea.completion.impl.k2.weighers.WeighingContext.Companion.getEqualityExpectedType
-import org.jetbrains.kotlin.idea.util.positionContext.KotlinCallableReferencePositionContext
 import org.jetbrains.kotlin.idea.util.positionContext.KotlinExpressionNameReferencePositionContext
 import org.jetbrains.kotlin.idea.util.positionContext.KotlinNameReferencePositionContext
 import org.jetbrains.kotlin.idea.util.positionContext.KotlinRawPositionContext
 import org.jetbrains.kotlin.idea.util.positionContext.KotlinSimpleNameReferencePositionContext
 import org.jetbrains.kotlin.idea.util.renderToStringIfPresent
 import org.jetbrains.kotlin.idea.util.withQualifiedNames
-import org.jetbrains.kotlin.name.StandardClassIds
-import org.jetbrains.kotlin.psi.KtBinaryExpression
-import org.jetbrains.kotlin.psi.KtCollectionLiteralExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
-import org.jetbrains.kotlin.psi.KtElement
-import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtPsiFactory
-import org.jetbrains.kotlin.psi.KtThrowExpression
-import org.jetbrains.kotlin.psi.psiUtil.getOutermostParenthesizerOrThis
-import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelectorOrThis
 import org.jetbrains.kotlin.renderer.render
 import java.util.ArrayDeque
 import java.util.LinkedList
@@ -192,48 +173,6 @@ internal interface K2CompletionRunner {
     }
 }
 
-private fun KtElement.getParentForExpectedType(): PsiElement? {
-    if (this !is KtExpression) return parent
-    return getQualifiedExpressionForSelectorOrThis()
-        .getOutermostParenthesizerOrThis()
-        .parent
-}
-
-context(_: KaSession)
-private fun createWeighingContext(
-    positionContext: KotlinRawPositionContext,
-    parameters: KotlinFirCompletionParameters
-): WeighingContext? {
-    return when (positionContext) {
-        is KotlinNameReferencePositionContext -> {
-            val nameExpression = positionContext.nameExpression
-            val nameExpressionParent = nameExpression.getParentForExpectedType()
-            val expectedType = when {
-                // during the sorting of completion suggestions expected type from position and actual types of suggestions are compared;
-                // see `org.jetbrains.kotlin.idea.completion.weighers.ExpectedTypeWeigher`;
-                // currently in case of callable references actual types are calculated incorrectly, which is why we don't use information
-                // about expected type at all
-                // TODO: calculate actual types for callable references correctly and use information about expected type
-                positionContext is KotlinCallableReferencePositionContext -> null
-                nameExpression.expectedType != null -> nameExpression.expectedType
-                nameExpressionParent is KtBinaryExpression -> getEqualityExpectedType(nameExpression, nameExpressionParent)
-                nameExpressionParent is KtCollectionLiteralExpression -> getAnnotationLiteralExpectedType(nameExpressionParent)
-                nameExpressionParent is KtThrowExpression -> {
-                    typeCreator.classType(StandardClassIds.Throwable)
-                }
-                else -> null
-            }
-            if (parameters.completionType == CompletionType.SMART
-                && expectedType == null
-            ) return null // todo move out
-
-            WeighingContext.create(parameters, positionContext, expectedType)
-        }
-
-        else -> WeighingContext.create(parameters, elementInCompletionFile = positionContext.position)
-    }
-}
-
 context(_: KaSession)
 internal fun createExtensionChecker(
     positionContext: KotlinRawPositionContext,
@@ -269,27 +208,12 @@ internal fun createExtensionChecker(
     }
 }
 
-context(session: KaSession)
+context(_: KaSession)
 private fun <P : KotlinRawPositionContext> createCommonSectionData(
     completionContext: K2CompletionContext<P>,
 ): K2CompletionSectionCommonData<P>? {
     CompletionCommonSectionDataSetupEvent().timeEvent {
-        val parameters = completionContext.parameters
-        val positionContext = completionContext.positionContext
-        val weighingContext = createWeighingContext(positionContext, parameters) ?: return null
-        val visibilityChecker = CompletionVisibilityChecker(parameters)
-        val symbolFromIndexProvider = KtSymbolFromIndexProvider(parameters.completionFile)
-        val importStrategyDetector = ImportStrategyDetector(parameters.originalFile, parameters.originalFile.project)
-
-        return K2CompletionSectionCommonData(
-            completionContext = completionContext,
-            weighingContext = weighingContext,
-            prefixMatcher = completionContext.resultSet.prefixMatcher,
-            visibilityChecker = visibilityChecker,
-            symbolFromIndexProvider = symbolFromIndexProvider,
-            importStrategyDetector = importStrategyDetector,
-            session = useSiteSession,
-        )
+        return K2CompletionSectionCommonData.create(completionContext)
     }
 }
 
@@ -463,15 +387,15 @@ private class ParallelCompletionRunner : K2CompletionRunner {
             registeredSinks.addLocal(element.section as K2CompletionSection<P> to element.sink)
     }
 
-    private class WeighingContextCreationImpossibleException : RuntimeException()
+    private class CommonSectionDataCreationImpossibleException : RuntimeException()
 
     private fun <P : KotlinRawPositionContext> performCompletion(
         completionContext: K2CompletionContext<P>,
         remainingSectionsQueue: SharedPriorityQueue<K2ParallelCompletionEntry<P>, K2ContributorSectionPriority>,
     ) = analyzeCopy(completionContext.parameters.completionFile, KaDanglingFileResolutionMode.IGNORE_SELF) {
-        // We need to create one common data (containing weighing context and similar constructs) per session
+        // We need to create one common data per session
         val commonData = createCommonSectionData(completionContext)
-            ?: throw WeighingContextCreationImpossibleException()
+            ?: throw CommonSectionDataCreationImpossibleException()
         val localQueueInstance = remainingSectionsQueue.createLocalInstance()
 
         while (true) {
@@ -568,7 +492,7 @@ private class ParallelCompletionRunner : K2CompletionRunner {
                 }
                 collectCompletions(sectionsWithSinks, completionContext.resultSet)
             }
-        } catch (_: WeighingContextCreationImpossibleException) {
+        } catch (_: CommonSectionDataCreationImpossibleException) {
             K2CompletionRunnerResult(0, emptyList())
         } finally {
             sectionsWithSinks.forEach { it.second.cancel() }

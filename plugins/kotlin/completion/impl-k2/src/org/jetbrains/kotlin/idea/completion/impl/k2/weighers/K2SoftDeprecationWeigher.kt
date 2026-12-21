@@ -30,7 +30,7 @@ internal object K2SoftDeprecationWeigher: KotlinLookupElementWeigher(SoftDepreca
     context(_: KaSession, sectionContext: K2CompletionSectionContext<*>)
     override fun addWeight(lookupElement: LookupElement, symbolWithOrigin: KtSymbolWithOrigin<*>?) {
         val symbol = symbolWithOrigin?.symbol as? KaCallableSymbol ?: return
-        val languageVersionSettings = sectionContext.weighingContext.languageVersionSettings
+        val languageVersionSettings = sectionContext.languageVersionSettings
 
         lookupElement.isSoftDeprecated = isLibrarySoftDeprecatedMethod(symbol, languageVersionSettings)
                 || isEnumValuesSoftDeprecatedMethod(symbol, languageVersionSettings)

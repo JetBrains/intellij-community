@@ -40,7 +40,7 @@ internal object PreferContextualCallablesWeigher: KotlinLookupElementWeigher("ko
     override fun addWeight(lookupElement: LookupElement, symbolWithOrigin: KtSymbolWithOrigin<*>?) {
         val symbol = symbolWithOrigin?.symbol as? KaCallableSymbol ?: return
 
-        val contextualSymbolsCache = sectionContext.weighingContext.contextualSymbolsCache
+        val contextualSymbolsCache = sectionContext.contextualSymbolsCache
         if (symbol !is KaNamedSymbol || symbol.name !in contextualSymbolsCache) return
 
         val symbolsToCheck = symbol.allOverriddenSymbolsWithSelf

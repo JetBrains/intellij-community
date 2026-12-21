@@ -8,15 +8,19 @@ import com.intellij.codeInsight.lookup.LookupElementDecorator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.UserDataHolder
-import com.intellij.openapi.util.UserDataHolderBase
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.components.KaCompletionExtensionCandidateChecker
+import org.jetbrains.kotlin.analysis.api.components.KaScopeContext
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
 import org.jetbrains.kotlin.analysis.api.lifetime.withValidityAssertion
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
+import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.analysis.api.types.KaType
+import org.jetbrains.kotlin.config.LanguageVersionSettings
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.KtSymbolFromIndexProvider
 import org.jetbrains.kotlin.idea.base.codeInsight.contributorClass
+import org.jetbrains.kotlin.idea.base.util.ImportableFqNameClassifier
 import org.jetbrains.kotlin.idea.completion.impl.k2.checkers.CompletionVisibilityChecker
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.evaluateRuntimeKaType
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.inferRuntimeTypeArguments
@@ -27,7 +31,7 @@ import org.jetbrains.kotlin.idea.completion.impl.k2.handlers.addSmartCompletionT
 import org.jetbrains.kotlin.idea.completion.impl.k2.handlers.keepOldArgumentListOnTab
 import org.jetbrains.kotlin.idea.completion.impl.k2.lookups.factories.FunctionCallLookupObject
 import org.jetbrains.kotlin.idea.completion.impl.k2.weighers.CompletionContributorGroupWeigher.groupPriority
-import org.jetbrains.kotlin.idea.completion.impl.k2.weighers.WeighingContext
+import org.jetbrains.kotlin.idea.completion.impl.k2.weighers.ContextualSymbolsCache
 import org.jetbrains.kotlin.idea.completion.implCommon.handlers.CompletionCharInsertHandler
 import org.jetbrains.kotlin.idea.completion.implCommon.stringTemplates.InsertStringTemplateBracesInsertHandler
 import org.jetbrains.kotlin.idea.completion.isAtFunctionLiteralStart
@@ -50,24 +54,6 @@ internal class K2CompletionSection<P : KotlinRawPositionContext>(
     val name: String,
     val runnable: K2CompletionSectionRunnable<P>,
 )
-
-/**
- * This class contains data that is common for all contexts that run within the same [KaSession].
- * This means we do not have to recreate them per section and can reuse them for all sections run in the session.
- */
-internal class K2CompletionSectionCommonData<P : KotlinRawPositionContext>(
-    val completionContext: K2CompletionContext<P>,
-    val weighingContext: WeighingContext,
-    val prefixMatcher: PrefixMatcher,
-    val visibilityChecker: CompletionVisibilityChecker,
-    val importStrategyDetector: ImportStrategyDetector,
-    val symbolFromIndexProvider: KtSymbolFromIndexProvider,
-    val session: KaSession,
-) {
-    // This needs to be stored in the common data because the storage should be the same for all sections executed
-    // within the same analysis session to avoid unnecessary computations.
-    val sessionStorage = UserDataHolderBase()
-}
 
 /**
  * This is the context used within a [K2CompletionSection] providing common data that might be
@@ -95,7 +81,28 @@ internal class K2CompletionSectionContext<out P : KotlinRawPositionContext>(
 
     val project: Project = parameters.completionFile.project
 
-    val weighingContext: WeighingContext = commonData.weighingContext
+    val languageVersionSettings: LanguageVersionSettings = commonData.languageVersionSettings
+
+    val scopeContext: KaScopeContext = commonData.scopeContext
+
+    val expectedType: KaType? = commonData.expectedType
+
+    val preferredSubtype: KaClassType? = commonData.preferredSubtype
+
+    val actualReceiverTypes: List<List<KaType>> = commonData.actualReceiverTypes
+
+    /**
+     * Symbols that are very unlikely to be completed. They will appear on low positions in completion.
+     */
+    val symbolsToSkip: Set<KaSymbol> = commonData.symbolsToSkip
+
+    val contextualSymbolsCache: ContextualSymbolsCache = commonData.contextualSymbolsCache
+
+    val importableFqNameClassifier: ImportableFqNameClassifier = commonData.importableFqNameClassifier
+
+    val isPositionSuitableForNull: Boolean = commonData.isPositionSuitableForNull
+
+    val isPositionInsideImportOrPackageDirective: Boolean = commonData.isPositionInsideImportOrPackageDirective
 
     val prefixMatcher: PrefixMatcher = commonData.prefixMatcher
 

@@ -168,7 +168,7 @@ internal class K2MultipleArgumentContributor : K2SimpleCompletionContributor<Kot
         if (signatures.isEmpty()) return
 
         val allNamesToFind = signatures.flatMapTo(mutableSetOf()) { it.missingArguments.keys }
-        val variables = getNonImportedAvailableVariables(allNamesToFind, context.weighingContext.scopeContext)
+        val variables = getNonImportedAvailableVariables(allNamesToFind, context.scopeContext)
 
         val matchedNames = mutableMapOf<List<Name>, MultiArgumentSignatureData>()
         for (signature in signatures) {
