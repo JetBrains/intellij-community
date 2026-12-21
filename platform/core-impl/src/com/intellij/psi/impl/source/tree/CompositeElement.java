@@ -177,6 +177,15 @@ public class CompositeElement extends TreeElement {
     }
   }
 
+  @Override
+  @ApiStatus.Internal
+  public void liveVersionChanged(long minVersion) {
+    super.liveVersionChanged(minVersion);
+    cleanUpVersionedField(firstChildAccessor, firstChild, minVersion);
+    cleanUpVersionedField(lastChildAccessor, lastChild, minVersion);
+    cleanUpVersionedField(myCachedLengthAccessor, myCachedLength, minVersion);
+  }
+
   public void subtreeChanged() {
     CompositeElement compositeElement = this;
     while(compositeElement != null) {

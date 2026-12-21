@@ -106,39 +106,45 @@ public abstract class TreeElement extends ElementBase implements ASTNode, Repars
 
   /**
    * This function performs a lock-free modification of an edge in the graph.
+   * Tree element fields are compacted by subsequent writes instead of being registered for asynchronous cleanup.
    */
   @ApiStatus.Internal
   protected final void setVersionedField(@NotNull VarHandleWrapper wrapper, long version, @Nullable Object payload) {
+    long minVersion = PsiVersionRegistry.getInstance().minVersionForCleaning();
     while (true) { // loop because of compareAndSet
       Object currentlyStoredValue = wrapper.getVolatile(this);
-      Object newValue = PsiVersionedField.craftNewValue(currentlyStoredValue, creationVersion, version, payload);
+      Object newValue = PsiVersionedField.craftNewValue(currentlyStoredValue, creationVersion, version, payload, minVersion);
       if (newValue == currentlyStoredValue) {
         return;
       }
       if (wrapper.compareAndSet(this, currentlyStoredValue, newValue)) {
-        if (PsiVersionedField.needsCleanup(currentlyStoredValue)) {
-          // we make an attempt to compact a map.
-          runGarbageCollection(wrapper, newValue);
-        }
         return;
       }
     }
   }
 
-  /**
-   * A procedure to clean up stale versions.
-   * <p>
-   * This cleanup is relevant only for maps -- only then we know that there are multiple versions, of which some can be cleaned up.
-   * We do not do the traditional compare-and-swap loop here -- if an attempt of garbage collection fails,
-   * then it means that someone else made progress, and they themselves will initiate another round of garbage collection.
-   * This makes the cleanup procedure wait-free.
-   */
-  private void runGarbageCollection(@NotNull VarHandleWrapper wrapper, @Nullable Object storedValue) {
-    long minVersionForCleaning = PsiVersionRegistry.getInstance().minVersionForCleaning();
-    Object cleanedValue = PsiVersionedField.craftCleanedUp(storedValue, creationVersion, minVersionForCleaning);
-    if (cleanedValue != storedValue) {
-      wrapper.compareAndSet(this, storedValue, cleanedValue);
+  @ApiStatus.Internal
+  protected final void cleanUpVersionedField(@NotNull VarHandleWrapper wrapper, @Nullable Object currentValue, long minVersion) {
+    long ownerVersion = creationVersion;
+    if (ownerVersion != -1L && currentValue instanceof VersionedPayloadMap) {
+      Object cleanedValue = PsiVersionedField.craftCleanedUp(currentValue, ownerVersion, minVersion);
+      if (cleanedValue != currentValue) {
+        wrapper.compareAndSet(this, currentValue, cleanedValue);
+      }
     }
+  }
+
+  @Override
+  @ApiStatus.Internal
+  public void liveVersionChanged(long minVersion) {
+    super.liveVersionChanged(minVersion);
+    if (creationVersion == -1L) {
+      return;
+    }
+    cleanUpVersionedField(myParentAccessor, myParent, minVersion);
+    cleanUpVersionedField(myNextSiblingAccessor, myNextSibling, minVersion);
+    cleanUpVersionedField(myPrevSiblingAccessor, myPrevSibling, minVersion);
+    cleanUpVersionedField(myStartOffsetInParentAccessor, myStartOffsetInParent, minVersion);
   }
 
   /**

@@ -154,27 +154,12 @@ public class SmartPsiElementPointerImpl<E extends PsiElement> implements SmartPo
   }
 
   private void storeCachedReference(@Nullable Reference<E> reference) {
-    long version = InternalPsiVersioning.getCurrentPsiVersion();
-    while (true) {
-      Object stored = myElement;
-      Object updated = PsiVersionedField.craftNewValue(stored, myCreationVersion, version, reference);
-      if (updated == stored) return;
-      if (ELEMENT.compareAndSet(this, stored, updated)) {
-        if (PsiVersionedField.needsCleanup(updated)) {
-          InternalPsiVersioning.recordVersionedChange(this);
-        }
-        return;
-      }
-    }
+    PsiVersionedField.set(ELEMENT, this, myCreationVersion, reference);
   }
 
   @Override
   public void liveVersionChanged(long minVersion) {
-    Object stored = myElement;
-    Object cleaned = PsiVersionedField.craftCleanedUp(stored, myCreationVersion, minVersion);
-    if (cleaned != stored) {
-      ELEMENT.compareAndSet(this, stored, cleaned);
-    }
+    PsiVersionedField.cleanUp(ELEMENT, this, myCreationVersion, minVersion);
   }
 
   @Override

@@ -99,6 +99,14 @@ public class LazyParseableElement extends CompositeElement {
     }
   }
 
+  @Override
+  @ApiStatus.Internal
+  public void liveVersionChanged(long minVersion) {
+    super.liveVersionChanged(minVersion);
+    cleanUpVersionedField(myTextAccessor, myText, minVersion);
+    cleanUpVersionedField(myParsedAccessor, myParsed, minVersion);
+  }
+
   public LazyParseableElement(@NotNull IElementType type, @Nullable CharSequence text) {
     super(type);
 

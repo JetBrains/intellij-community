@@ -100,25 +100,11 @@ open class SelfElementInfo internal constructor(
     } else {
       SelfElementState(startOffset, endOffset, anchorIdentikit)
     }
-    while (true) {
-      val stored = _state
-      val updated = PsiVersionedField.craftNewValue(stored, creationVersion, version, newState)
-      if (updated === stored) return
-      if (STATE_ACCESSOR.compareAndSet(this, stored, updated)) {
-        if (PsiVersionedField.needsCleanup(updated)) {
-          InternalPsiVersioning.recordVersionedChange(this)
-        }
-        return
-      }
-    }
+    PsiVersionedField.set(STATE_ACCESSOR, this, creationVersion, version, newState)
   }
 
   override fun liveVersionChanged(minVersion: Long) {
-    val stored = _state
-    val cleaned = PsiVersionedField.craftCleanedUp(stored, creationVersion, minVersion)
-    if (cleaned !== stored) {
-      STATE_ACCESSOR.compareAndSet(this, stored, cleaned)
-    }
+    PsiVersionedField.cleanUp(STATE_ACCESSOR, this, creationVersion, minVersion)
   }
 
   fun switchToAnchor(element: PsiElement) {

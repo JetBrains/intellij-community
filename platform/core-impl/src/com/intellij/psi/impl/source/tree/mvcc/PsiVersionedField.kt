@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.psi.impl.source.tree.mvcc
 
+import com.intellij.util.containers.VarHandleWrapper
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Contract
 
@@ -51,6 +52,35 @@ object PsiVersionedField {
   }
 
   /**
+   * Returns the field content after [newValue] is stored for [versionOfNewValue], or [storedCurrently] itself when nothing changes.
+   *
+   * Drops stale versions below [minVersion] first, and stores a non-null [newValue] directly when [minVersion] already covers [versionOfNewValue].
+   */
+  @JvmStatic
+  @Contract(pure = true)
+  fun craftNewValue(
+    storedCurrently: Any?,
+    associatedStoredVersion: Long,
+    versionOfNewValue: Long,
+    newValue: Any?,
+    minVersion: Long,
+  ): Any? {
+    val cleaned = if (storedCurrently is VersionedPayloadMap) {
+      craftCleanedUp(storedCurrently, associatedStoredVersion, minVersion)
+    }
+    else {
+      storedCurrently
+    }
+    if (cleaned !is VersionedPayloadMap &&
+        newValue != null &&
+        isReachable(associatedStoredVersion, versionOfNewValue) &&
+        isReachable(versionOfNewValue, minVersion)) {
+      return newValue
+    }
+    return craftNewValue(cleaned, associatedStoredVersion, versionOfNewValue, newValue)
+  }
+
+  /**
    * Returns `true` when the field content [stored] holds an explicit `null` for [version].
    *
    * Then no store for an older version can make a value visible in [version].
@@ -70,6 +100,91 @@ object PsiVersionedField {
    */
   @JvmStatic
   fun needsCleanup(stored: Any?): Boolean = stored is VersionedPayloadMap
+
+  /**
+   * Stores [value] for the current PSI version in the field of [owner] that [handle] accesses, and returns the previous value of this version.
+   *
+   * Registers [owner] for cleanup when the field holds a map.
+   */
+  @JvmStatic
+  fun <T> set(handle: VarHandleWrapper, owner: PsiVersionCleanable, ownerVersion: Long, value: T?): T? {
+    return set(handle, owner, ownerVersion, InternalPsiVersioning.getCurrentPsiVersion(), value)
+  }
+
+  /**
+   * Stores [value] for [version] in the field of [owner] that [handle] accesses, and returns the previous value of [version].
+   *
+   * Registers [owner] for cleanup when the field holds a map.
+   */
+  @JvmStatic
+  fun <T> set(handle: VarHandleWrapper, owner: PsiVersionCleanable, ownerVersion: Long, version: Long, value: T?): T? {
+    val minVersion = InternalPsiVersioning.PsiVersionRegistry.instance.minVersionForCleaning()
+    while (true) {
+      val stored = handle.getVolatile(owner)
+      val updated = craftNewValue(stored, ownerVersion, version, value, minVersion)
+      if (updated === stored) {
+        return value
+      }
+      if (handle.compareAndSet(owner, stored, updated)) {
+        recordCleanupIfNeeded(owner, updated)
+        return get(stored, ownerVersion, version)
+      }
+    }
+  }
+
+  /**
+   * Returns the value of the current PSI version in the field of [owner] that [handle] accesses.
+   * When the field has no value for this version, stores [value] and returns it.
+   */
+  @JvmStatic
+  fun <T : Any> getOrPut(handle: VarHandleWrapper, owner: PsiVersionCleanable, ownerVersion: Long, value: T): T {
+    return getOrPut(handle, owner, ownerVersion, InternalPsiVersioning.getCurrentPsiVersion(), value)
+  }
+
+  /**
+   * Returns the value of [version] in the field of [owner] that [handle] accesses.
+   * When the field has no value for [version], stores [value] and returns it.
+   */
+  @JvmStatic
+  fun <T : Any> getOrPut(handle: VarHandleWrapper, owner: PsiVersionCleanable, ownerVersion: Long, version: Long, value: T): T {
+    val minVersion = InternalPsiVersioning.PsiVersionRegistry.instance.minVersionForCleaning()
+    while (true) {
+      val stored = handle.getVolatile(owner)
+      val existing = get<T>(stored, ownerVersion, version)
+      if (existing != null) {
+        return existing
+      }
+      val updated = craftNewValue(stored, ownerVersion, version, value, minVersion)
+      if (updated === stored) {
+        return value
+      }
+      if (handle.compareAndSet(owner, stored, updated)) {
+        recordCleanupIfNeeded(owner, updated)
+        return value
+      }
+    }
+  }
+
+  private fun recordCleanupIfNeeded(owner: PsiVersionCleanable, stored: Any?) {
+    if (needsCleanup(stored)) {
+      InternalPsiVersioning.recordVersionedChange(owner)
+    }
+  }
+
+  /**
+   * Removes stale versions below [minVersion] from the field of [owner] that [handle] accesses.
+   */
+  @JvmStatic
+  fun cleanUp(handle: VarHandleWrapper, owner: Any, ownerVersion: Long, minVersion: Long) {
+    val current = handle.getVolatile(owner)
+    if (current !is VersionedPayloadMap) {
+      return
+    }
+    val cleaned = craftCleanedUp(current, ownerVersion, minVersion)
+    if (cleaned !== current) {
+      handle.compareAndSet(owner, current, cleaned)
+    }
+  }
 
   /**
    * Returns the field content without the versions that no live version can reach, or [stored] itself when nothing changes.
