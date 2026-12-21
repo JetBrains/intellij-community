@@ -3,7 +3,7 @@
 
 # Backported from 'master' branch, community/platform/workspace/storage/tests/testFramework/resources/OWNERSHIP, rule "owner 'IJPL Code Platform'"
 /resources/META-INF/services/com.intellij.platform.workspace.storage.impl.ConsistencyCheckingModeProvider
-owner 'IJPL Code Platform'
+owner 'Code Engine Language Servers Engineering'
 
 # Backported from 'master' branch, community/platform/workspace/storage/tests/testFramework/src/OWNERSHIP, rule "owner 'IJPL Unit Tests'"
 /testSrc/com/intellij/platform/workspace/storage/tests/impl/WorkspaceStorageConsistencyCheckingModeProviderForTests.kt

@@ -75,4 +75,4 @@ owner 'IJPL'
 owner 'IJPL DevEnv'
 
 /src/com/intellij/openapi/editor/impl/multiverse/**
-owner 'IJPL Code Platform'
+owner 'Code Engine Language Servers Engineering'
