@@ -97,7 +97,9 @@ internal class MarkdownLivePreviewHeadingRenderer(private val editor: EditorEx) 
 
   init {
     editor.addEditorMouseListener(object : EditorMouseListener {
-      override fun mousePressed(event: EditorMouseEvent) = moveCaretToClickedSource(event)
+      override fun mousePressed(event: EditorMouseEvent) {
+        if (event.mouseEvent.modifiersEx and MODIFIER_KEYS != 0) moveCaretToClickedSource(event)
+      }
     }, this)
   }
 
@@ -145,7 +147,7 @@ internal class MarkdownLivePreviewHeadingRenderer(private val editor: EditorEx) 
     revealedHeadings = emptyList()
   }
 
-  private fun moveCaretToClickedSource(event: EditorMouseEvent) {
+  fun moveCaretToClickedSource(event: EditorMouseEvent) {
     val mouse = event.mouseEvent
     if (event.isConsumed || !SwingUtilities.isLeftMouseButton(mouse) || mouse.clickCount != 1) return
     val modifiers = mouse.modifiersEx and MODIFIER_KEYS

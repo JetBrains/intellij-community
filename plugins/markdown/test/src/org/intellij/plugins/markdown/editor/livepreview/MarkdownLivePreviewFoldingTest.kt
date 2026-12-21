@@ -432,6 +432,53 @@ class MarkdownLivePreviewFoldingTest {
   }
 
   @Test
+  fun testHeadingStaysRenderedUntilMouseReleaseDuringSelection(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    configure("# title\n\nafter\n\ntail<caret>")
+    val editor = myFixture.editor as EditorImpl
+    EditorTestUtil.setEditorVisibleSize(editor, 80, 12)
+    val fold = headingFolds().single()
+    val location = fold.location!!
+    val mouse = EditorMouseFixture(editor).pressAtXY(location.x + 5, location.y + fold.heightInPixels / 2)
+    val selection = "# title\n\naft"
+    try {
+      assertThat(headingFolds()).containsExactly(fold)
+      mouse.dragTo(2, 3)
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+      assertThat(headingFolds()).containsExactly(fold)
+      assertEquals(selection, editor.selectionModel.selectedText)
+    }
+    finally {
+      mouse.release()
+    }
+    assertThat(headingFolds()).isEmpty()
+    assertEquals(selection, editor.selectionModel.selectedText)
+  }
+
+  @Test
+  fun testDragAcrossLinkAndCodeFenceRevealsSyntaxOnlyOnRelease(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content = "before\nRead [the docs](https://example.org)\n\n```kotlin\nval a = 1\n```\n\nafter"
+    configure("$content<caret>")
+    val editor = myFixture.editor as EditorImpl
+    EditorTestUtil.setEditorVisibleSize(editor, 80, 12)
+    val preview = "before\nRead the docs\n\nkotlin\nval a = 1\n\n\nafter"
+    val selection = content.substring(2, content.length - 2)
+    val mouse = EditorMouseFixture(editor).pressAt(0, 2)
+    try {
+      mouse.dragTo(1, 8)
+      assertEquals(preview, visibleText())
+      mouse.dragTo(7, 3)
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+      assertEquals(preview, visibleText())
+      assertEquals(selection, editor.selectionModel.selectedText)
+    }
+    finally {
+      mouse.release()
+    }
+    assertEquals(content, visibleText())
+    assertEquals(selection, editor.selectionModel.selectedText)
+  }
+
+  @Test
   fun testHeadingClickAndArrowNavigationRevealTheSource(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val content = "before\n# title\n\nafter"
     configure("$content<caret>")
@@ -1663,9 +1710,16 @@ class MarkdownLivePreviewFoldingTest {
     val editor = myFixture.editor as EditorImpl
     fun afterY() = editor.offsetToXY(content.indexOf("after")).y
     val pictured = afterY()
-    val bounds = tablePictures().single().bounds!!
+    val picture = tablePictures().single()
+    val bounds = picture.bounds!!
 
-    EditorMouseFixture(editor).clickAtXY(bounds.x + bounds.width * 3 / 4, bounds.y + bounds.height * 3 / 4)
+    val mouse = EditorMouseFixture(editor).pressAtXY(bounds.x + bounds.width * 3 / 4, bounds.y + bounds.height * 3 / 4)
+    try {
+      assertSame(picture, tablePictures().single())
+    }
+    finally {
+      mouse.release()
+    }
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     assertEquals(content.indexOf("d |"), editor.caretModel.offset)
     assertEquals(emptyList<Inlay<*>>(), tablePictures())

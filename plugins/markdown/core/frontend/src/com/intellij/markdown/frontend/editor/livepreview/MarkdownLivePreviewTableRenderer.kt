@@ -17,7 +17,6 @@ import com.intellij.openapi.editor.actionSystem.EditorActionHandler
 import com.intellij.openapi.editor.event.CaretEvent
 import com.intellij.openapi.editor.event.CaretListener
 import com.intellij.openapi.editor.event.EditorMouseEvent
-import com.intellij.openapi.editor.event.EditorMouseListener
 import com.intellij.openapi.editor.event.VisibleAreaListener
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.ex.util.EditorScrollingPositionKeeper
@@ -69,13 +68,10 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
 
   init {
     editor.putUserData(TABLE_RENDERER, this)
-    editor.addEditorMouseListener(object : EditorMouseListener {
-      override fun mousePressed(event: EditorMouseEvent) = moveCaretToClickedCell(event)
-    }, this)
     editor.caretModel.addCaretListener(object : CaretListener {
       override fun caretPositionChanged(event: CaretEvent) {
         heldReveals = emptySet()
-        revealUnderCaret()
+        if (MarkdownLivePreviewReconciler.getExisting(editor)?.isMouseSelecting != true) revealUnderCaret()
       }
     }, this)
     editor.scrollingModel.addVisibleAreaListener(VisibleAreaListener { event ->
@@ -93,7 +89,7 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
    * A caret inside the fold has the y of the line above the table, so a caret that moves first scrolls the editor.
    * The fold follows the edits, so it gives the start of the table lines also before the next spec set.
    */
-  private fun moveCaretToClickedCell(event: EditorMouseEvent) {
+  fun moveCaretToClickedCell(event: EditorMouseEvent) {
     val mouse = event.mouseEvent
     if (event.isConsumed || !SwingUtilities.isLeftMouseButton(mouse) || mouse.clickCount != 1 || mouse.isShiftDown) return
     val inlay = event.inlay ?: return

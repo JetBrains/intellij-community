@@ -47,6 +47,7 @@ import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpecS
 import org.intellij.plugins.markdown.editor.livepreview.isLivePreviewEnabled
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
+import javax.swing.SwingUtilities
 
 /**
  * Applies element presentations to one editor while preserving its carets, selections, and viewport.
@@ -76,6 +77,10 @@ class MarkdownLivePreviewReconciler private constructor(
   /** Becomes true when a caret position or a selection first changes after [presented] completes, or before the first editor action. */
   private var caretMoved = false
 
+  /** Keep the layout stable from the initial press until the editor has the final selection. */
+  internal var isMouseSelecting = false
+    private set
+
   /** True while we disable the caret painting, because a caret rests on an owned fold before [caretMoved]. */
   private var caretDisabled = false
 
@@ -95,8 +100,24 @@ class MarkdownLivePreviewReconciler private constructor(
       override fun selectionChanged(event: SelectionEvent) = onCaretChanged(!event.oldRanges.contentEquals(event.newRanges))
     }, this)
     editor.addEditorMouseListener(object : EditorMouseListener {
+      override fun mousePressed(event: EditorMouseEvent) {
+        if (!SwingUtilities.isLeftMouseButton(event.mouseEvent)) return
+        isMouseSelecting = !event.isConsumed && (event.area == EditorMouseEventArea.EDITING_AREA ||
+                                                 event.area == EditorMouseEventArea.LINE_NUMBERS_AREA)
+      }
+
       override fun mouseReleased(event: EditorMouseEvent) {
-        if (!caretMoved && !event.isConsumed && event.area == EditorMouseEventArea.EDITING_AREA) markCaretMoved()
+        if (!isMouseSelecting) {
+          if (!caretMoved && !event.isConsumed && event.area == EditorMouseEventArea.EDITING_AREA) markCaretMoved()
+          return
+        }
+        if (!SwingUtilities.isLeftMouseButton(event.mouseEvent)) return
+        isMouseSelecting = false
+        if (event.area == EditorMouseEventArea.EDITING_AREA) {
+          caretMoved = true
+          if (event.mouseEvent.clickCount == 1 && !editor.selectionModel.hasSelection()) presentationFactory.moveCaretToClick(event)
+        }
+        onCaretChanged(false)
       }
     }, this)
     editor.document.addDocumentListener(object : BulkAwareDocumentListener {
@@ -166,6 +187,7 @@ class MarkdownLivePreviewReconciler private constructor(
       removeAllOwned()
       return
     }
+    if (isMouseSelecting) return
     val presentation = currentPresentation() ?: return
     val revealed = findRevealedElements(presentation)
     runEditorUpdate {
@@ -306,6 +328,7 @@ class MarkdownLivePreviewReconciler private constructor(
 
   private fun onCaretChanged(moved: Boolean) {
     if (moved && !updating && presented.isCompleted) caretMoved = true
+    if (isMouseSelecting) return
     revealNow()
     updateCaretPainting()
     scheduleReconcile()
@@ -329,7 +352,7 @@ class MarkdownLivePreviewReconciler private constructor(
 
   /** Removes the regions of every element a caret or selection has just reached. */
   private fun revealNow() {
-    if (updating || editor.isDisposed || disposed) return
+    if (isMouseSelecting || updating || editor.isDisposed || disposed) return
     val document = editor.document
     // While a bulk change runs, the fold tree is not maintained. During event handling the folding model
     // may still be catching up, since it is a document listener itself.
