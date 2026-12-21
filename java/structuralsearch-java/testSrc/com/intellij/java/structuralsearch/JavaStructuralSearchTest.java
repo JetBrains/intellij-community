@@ -1558,6 +1558,7 @@ public class JavaStructuralSearchTest {
       /**
        * @return description for return
        */"""), "tag value with plain text");
+    assertEquals(1, findMatchesCount(s84, "/** @return description for return */"), "tag value with plain text on one line");
     assertEquals(0, findMatchesCount(s84, """
       /**
        * @'_tag:[regex( param )] '_x

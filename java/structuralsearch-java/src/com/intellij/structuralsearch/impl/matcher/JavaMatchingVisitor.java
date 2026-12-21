@@ -805,7 +805,7 @@ public class JavaMatchingVisitor extends JavaElementVisitor {
     if (handler instanceof SubstitutionHandler substitutionHandler) {
       return substitutionHandler.handle(other, context);
     } else {
-      return myMatchingVisitor.matchText(element, other);
+      return myMatchingVisitor.matchText(element.getText().trim(), other.getText().trim());
     }
   }
 
