@@ -127,7 +127,12 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
       // as the legacy rename dialog asks it after the substitution.
       //   target Worker.run          -> "search in comments", "search for text occurrences", the renamers
       //   target Worker.run, no name -> the same, and the new name of Worker.run first
-      val nameToAsk = if (newName.isEmpty()) (targetElement as? PsiNamedElement)?.name.orEmpty() else null
+      val nameInForm = afterRequested.request.optionValues().get(ModPlanRenameOptions.NAME_IN_FORM)
+      val nameToAsk = when {
+        newName.isNotEmpty() -> null
+        nameInForm.isEmpty() -> (targetElement as? PsiNamedElement)?.name.orEmpty()
+        else -> nameInForm
+      }
       val questions = createRenameQuestions(targetElement, targetOwner.searchStorage(target), nameToAsk)
       afterRequested.askAll(questions) { afterQuestions ->
         // The caller gave the name, such as the inline rename after Enter or an LSP client. The name is the one of the requested element,

@@ -86,6 +86,8 @@ data class RenameParamsIntellij(
     val searchInComments: Boolean? = null,
     /** Whether the rename also changes the text occurrences of the name. Null: the server asks. */
     val searchTextOccurrences: Boolean? = null,
+    /** The name that the form shows first when the new name is empty, such as the name that the user typed inline. Null: the old name. */
+    val nameInForm: String? = null,
 )
 
 val PrepareRenameRequestType: RequestType<PrepareRenameParams, PrepareRenameResult?, Unit> =

@@ -246,8 +246,10 @@ interface InplaceRenameOfRangesListener {
   /**
    * Runs after the template ends and puts the old text back, if the user asks for the rename dialog: "More options" in the settings
    * inlay, or the Rename action on a range of the template.
+   *
+   * @param typedName the text of the primary range before the template ends, as [InplaceRenameContinuation] gives it to the dialog
    */
-  fun moreOptionsRequested()
+  fun moreOptionsRequested(typedName: String)
 
   /**
    * Gets the new name on Enter, after the old text is put back and the template is closed. It runs later, in its own command, so an
@@ -295,8 +297,9 @@ fun startInplaceRenameOfRanges(project: Project, editor: Editor, ranges: Inplace
         override fun resumeRefactoring(project: Project, editor: Editor): Boolean {
           // Out of the ranges, the Rename action shows that the rename is not finished, as InplaceRenameContinuation does.
           if (!isInvokedOnASegment(templateState, editor.caretModel.offset)) return false
+          val typedName = templateState.getVariableValue(PRIMARY_VARIABLE_NAME)?.text ?: initialName
           templateState.gotoEnd(true)
-          listener.moreOptionsRequested()
+          listener.moreOptionsRequested(typedName)
           return true
         }
       }

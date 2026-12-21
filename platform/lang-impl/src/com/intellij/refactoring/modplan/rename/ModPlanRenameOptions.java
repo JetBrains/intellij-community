@@ -40,6 +40,13 @@ public final class ModPlanRenameOptions {
   public static final @NotNull ModPlanOption<String> NEW_NAME =
     ModPlanOption.text("newName", "", RefactoringBundle.messagePointer("automatic.renaming.dialog.new.name.label"));
   /**
+   * The start value of the new name of the target in the form, when {@link #NEW_NAME} is empty and the rename asks it. Empty for the old
+   * name. The caller sets it, such as the inline rename that the user leaves for the form with a typed name. The inline rename starts only
+   * if the target has the name of the subject, see {@link ModPlanInlineRename#find}, so the name needs no substitution.
+   */
+  public static final @NotNull ModPlanOption<String> NAME_IN_FORM =
+    ModPlanOption.text("nameInForm", "", RefactoringBundle.messagePointer("automatic.renaming.dialog.new.name.label"));
+  /**
    * @param index the index of a subject of the request after the first one
    * @return the option of the new name of that subject: the caller sets it, see {@link ModPlanRenameRefactoring#request}
    */
