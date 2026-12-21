@@ -29,6 +29,23 @@ abstract class K2KotlinAnnotationInjectionTestGenerated {
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/injection/k2/tests")
+    @TestMetadata("testData/languageAnnotatedKotlinAnnotation/propertyGetter")
+    class PropertyGetter : AbstractK2AnnotationInjectionTest() {
+        @Test
+        @TestMetadata("KotlinHost.kt")
+        fun testKotlinHost() {
+            runTest("testData/languageAnnotatedKotlinAnnotation/propertyGetter/KotlinHost.kt")
+        }
+
+        @Test
+        @TestMetadata("MarkdownHost.md")
+        fun testMarkdownHost() {
+            runTest("testData/languageAnnotatedKotlinAnnotation/propertyGetter/MarkdownHost.md")
+        }
+    }
+
+    @TestApplication
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/injection/k2/tests")
     @TestMetadata("testData/languageAnnotatedKotlinAnnotation")
     class Uncategorized : AbstractK2AnnotationInjectionTest() {
         @Test
