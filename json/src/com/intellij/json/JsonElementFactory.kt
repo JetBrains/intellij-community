@@ -7,16 +7,20 @@ import com.intellij.json.syntax.JsonBlockChecker
 import com.intellij.json.syntax.JsonLazyParsing
 import com.intellij.json.syntax.JsonSyntaxElementTypes
 import com.intellij.json.syntax.JsonSyntaxLexer
+import com.intellij.json.syntax.areBracketsBalanced
 import com.intellij.json.syntax.isArrayReparseable
 import com.intellij.json.syntax.isObjectReparseable
 import com.intellij.json.syntax.parseArray
+import com.intellij.json.syntax.parseArrayItems
 import com.intellij.json.syntax.parseObject
+import com.intellij.json.syntax.parseObjectItems
 import com.intellij.lang.ASTNode
 import com.intellij.lang.Language
 import com.intellij.lang.tree.util.parents
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.syntax.CancellationProvider
 import com.intellij.platform.syntax.Logger
 import com.intellij.platform.syntax.SyntaxElementType
@@ -29,11 +33,16 @@ import com.intellij.platform.syntax.psi.LanguageSyntaxDefinitions
 import com.intellij.platform.syntax.psi.PsiSyntaxBuilderFactory
 import com.intellij.platform.syntax.psi.asSyntaxLogger
 import com.intellij.platform.syntax.psi.registerParse
+import com.intellij.json.psi.JsonValue
 import com.intellij.psi.PsiElement
+import com.intellij.psi.TokenType
 import com.intellij.psi.impl.source.tree.CompositeElement
 import com.intellij.psi.impl.source.tree.LazyParseableElement
+import com.intellij.psi.impl.source.tree.TreeUtil
 import com.intellij.psi.tree.IElementType
+import com.intellij.psi.tree.IReparseableChildrenElementType
 import com.intellij.psi.tree.IReparseableElementType
+import com.intellij.psi.tree.TokenSet
 
 object JsonElementFactory {
   @JvmStatic
@@ -61,6 +70,9 @@ object JsonElementFactory {
     open = JsonSyntaxElementTypes.L_CURLY,
     isReparseable = { tokenList, cancellationProvider -> isObjectReparseable(tokenList, cancellationProvider) },
     parseContents = { builder, deepLevel -> parseObject(builder, deepLevel) },
+    parseItems = { builder, fromContainerStart -> parseObjectItems(builder, fromContainerStart) },
+    isItemSafePoint = { child -> child.elementType == JsonElementTypes.PROPERTY && isAfterOpeningOrComma(child, JsonElementTypes.L_CURLY) },
+    isClosingToken = { child -> child.elementType == JsonElementTypes.R_CURLY },
   )
 
   private val LAZY_ARRAY: IElementType = JsonLazyContainerElementType(
@@ -69,19 +81,119 @@ object JsonElementFactory {
     open = JsonSyntaxElementTypes.L_BRACKET,
     isReparseable = { tokenList, cancellationProvider -> isArrayReparseable(tokenList, cancellationProvider) },
     parseContents = { builder, deepLevel -> parseArray(builder, deepLevel) },
+    parseItems = { builder, fromContainerStart -> parseArrayItems(builder, fromContainerStart) },
+    isItemSafePoint = { child -> child.elementType in VALUE_TYPES && isAfterOpeningOrComma(child, JsonElementTypes.L_BRACKET) },
+    isClosingToken = { child -> child.elementType == JsonElementTypes.R_BRACKET },
   )
 
   private val OBJECT: IElementType = JsonElementType("OBJECT")
   private val ARRAY: IElementType = JsonElementType("ARRAY")
 
+  /** The types of the nodes whose PSI is a [JsonValue]. Lazy, because [JsonElementTypes] creates the types of this object. */
+  private val VALUE_TYPES: TokenSet by lazy {
+    TokenSet.create(JsonElementTypes.OBJECT, JsonElementTypes.ARRAY, JsonElementTypes.STRING_LITERAL, JsonElementTypes.NUMBER_LITERAL,
+                    JsonElementTypes.BOOLEAN_LITERAL, JsonElementTypes.NULL_LITERAL, JsonElementTypes.REFERENCE_EXPRESSION, JsonElementTypes.VALUE)
+  }
+
+  /**
+   * Returns true if the item [child] follows the opening token [opening] of its container or a comma, and no error element is before it.
+   * The parser declares a safe point at an item of the item loop only. After an error, the loop can be in a recovery.
+   * Or the loop has ended, and the values after it are leftovers. A comma separates the leftovers as in the item loop.
+   * A property after a recovery is also unsafe for another reason.
+   * The next change of the item before it can take that property into the item, for example `"k": "b": 2` after `"k": 1`.
+   * The rule says no for every item after an error, also for an item after a doubled comma.
+   * So a range in a broken container runs further.
+   */
+  private fun isAfterOpeningOrComma(child: ASTNode, opening: IElementType): Boolean {
+    val type = TreeUtil.skipWhitespaceAndComments(child.treePrev, false)?.elementType
+    return (type == opening || type == JsonElementTypes.COMMA) && !hasErrorBefore(child)
+  }
+
+  /**
+   * Returns true if an error element is among the siblings before [child].
+   * The walk checks the element types only, so it makes no PSI.
+   * An empty error element at the offset of [child] is before it, because [child] has a text.
+   */
+  private fun hasErrorBefore(child: ASTNode): Boolean {
+    var sibling = child.treePrev
+    while (sibling != null) {
+      if (sibling.elementType == TokenType.ERROR_ELEMENT) return true
+      sibling = sibling.treePrev
+    }
+    return false
+  }
+
+  /**
+   * A lazy container type with two reparse layers: the whole node, see [IReparseableElementType], and
+   * a range of items between two safe points, see [IReparseableChildrenElementType].
+   * The parser declares a safe point before each item and at the closing token, see `object_content` in `json.bnf`.
+   * [isItemSafePoint] tells the same for an old child. A leftover value is no safe point.
+   * [parseItems] parses the text of a range with the content rule of the container, so the items parse as in a full parse.
+   * The registry key `json.reparse.children` turns the range reparse off.
+   */
   private class JsonLazyContainerElementType(
     name: String,
     private val createNode: (CharSequence?) -> ASTNode,
     private val open: SyntaxElementType,
     private val isReparseable: (TokenList, CancellationProvider) -> Boolean,
     private val parseContents: (SyntaxTreeBuilder, Int) -> ProductionResult,
-  ) : IReparseableElementType(name, JsonLanguage.INSTANCE) {
+    private val parseItems: (SyntaxTreeBuilder, Boolean) -> ProductionResult,
+    private val isItemSafePoint: (ASTNode) -> Boolean,
+    /** A lambda, because the token types of [JsonElementTypes] are not ready while that class creates this type. */
+    private val isClosingToken: (ASTNode) -> Boolean,
+  ) : IReparseableElementType(name, JsonLanguage.INSTANCE), IReparseableChildrenElementType {
     override fun createNode(text: CharSequence?): ASTNode = createNode.invoke(text)
+
+    override fun isSafePoint(container: ASTNode, child: ASTNode): Boolean =
+      if (isClosingToken(child)) child.treeNext == null else isItemSafePoint(child)
+
+    override fun reparseChildren(
+      container: ASTNode,
+      first: ASTNode,
+      newText: CharSequence,
+      reparse: IReparseableChildrenElementType.ChildrenReparse,
+    ): ASTNode? {
+      if (!Registry.`is`("json.reparse.children")) return null
+      val language = getLanguageForParser(container.psi)
+      val lexer = findLexer(language)
+      // The range starts at the opening token of the container when no safe point is before the change.
+      val fromContainerStart = first == container.firstChildNode
+      val syntaxBuilder = PsiSyntaxBuilderFactory.getInstance().createChildrenReparseBuilder(container, lexer, language, newText, reparse)
+      val builder = syntaxBuilder.getSyntaxTreeBuilder()
+      val fragment = registerParse(builder, language) {
+        parseItems.invoke(builder, fromContainerStart)
+        syntaxBuilder.getTreeBuilt()
+      }
+      val cut = reparse.cutChild ?: return null
+      // The lazy parse collapses a container by a count of its braces, so an unbalanced range changes the extent of a container around it.
+      val cancellationProvider = CancellationProvider { ProgressManager.checkCanceled() }
+      val logger = thisLogger().asSyntaxLogger()
+      val leadingOpen = if (fromContainerStart) open else null
+      val oldText = textOf(first, cut.treePrev)
+      // A deletion of whole items gives an empty fragment. It has no token, so its brackets are balanced.
+      val isFragmentBalanced = fragment.textLength == 0 ||
+                               areBracketsBalanced(tokensBefore(builder.tokens, fragment.textLength), cancellationProvider, leadingOpen)
+      if (!isFragmentBalanced ||
+          !areBracketsBalanced(performLexing(oldText, lexer, cancellationProvider, logger), cancellationProvider, leadingOpen)) {
+        return null
+      }
+      return fragment
+    }
+
+    /**
+     * Returns the tokens of [tokens] that start before [end].
+     * The builder lexes the whole new text, and that text ends after the stop, at the end of the cut child.
+     * The stop is at the start of a token, so these tokens are the tokens of the fragment.
+     */
+    private fun tokensBefore(tokens: TokenList, end: Int): TokenList {
+      var low = 0
+      var high = tokens.tokenCount
+      while (low < high) {
+        val mid = (low + high) ushr 1
+        if (tokens.getTokenStart(mid) < end) low = mid + 1 else high = mid
+      }
+      return tokens.slice(0, low)
+    }
 
     /** Checks the new text and the old text of [currentNode]. */
     override fun isReparseable(currentNode: ASTNode, newText: CharSequence, fileLanguage: Language, project: Project): Boolean {
@@ -105,6 +217,18 @@ object JsonElementFactory {
         syntaxBuilder.getTreeBuilt().getFirstChildNode()
       }
     }
+  }
+
+  /** The text of the siblings [first] to [last], without the text of their parent. */
+  private fun textOf(first: ASTNode, last: ASTNode): CharSequence {
+    val text = StringBuilder()
+    var child: ASTNode? = first
+    while (child != null) {
+      text.append(child.chars)
+      if (child == last) break
+      child = child.treeNext
+    }
+    return text
   }
 
   /**

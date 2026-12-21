@@ -187,6 +187,92 @@ fun parseObject(syntaxTreeBuilder: SyntaxTreeBuilder, depthLevel: Int): Producti
 fun parseArray(syntaxTreeBuilder: SyntaxTreeBuilder, depthLevel: Int): ProductionResult =
   parseContainer(syntaxTreeBuilder, depthLevel, JsonSyntaxElementTypes.ARRAY)
 
+/**
+ * Checks that each `{` and `[` of [tokenList] closes with its own `}` or `]`, in the right order.
+ * It also checks that no closing token is extra.
+ * The first token can be [leadingOpen], the opening token of the container, when the range starts at the container start.
+ * The lazy parse collapses an object or an array by a count of its braces.
+ * So a text that is not balanced changes the extent of a container around it. A reparse of the items of a container needs the old text and the new text balanced.
+ */
+fun areBracketsBalanced(
+  tokenList: TokenList,
+  cancellationProvider: CancellationProvider,
+  leadingOpen: SyntaxElementType? = null,
+): Boolean {
+  val open = ArrayDeque<SyntaxElementType>()
+  val count = tokenList.tokenCount
+  var start = 0
+  if (leadingOpen != null && count > 0 && tokenList.getTokenType(0) == leadingOpen) start = 1
+  for (i in start until count) {
+    if ((i and 0xff) == 0) cancellationProvider.checkCancelled()
+    when (val type = tokenList.getTokenType(i)) {
+      JsonSyntaxElementTypes.L_CURLY, JsonSyntaxElementTypes.L_BRACKET -> open.addLast(type)
+      JsonSyntaxElementTypes.R_CURLY -> if (open.removeLastOrNull() != JsonSyntaxElementTypes.L_CURLY) return false
+      JsonSyntaxElementTypes.R_BRACKET -> if (open.removeLastOrNull() != JsonSyntaxElementTypes.L_BRACKET) return false
+    }
+  }
+  return open.isEmpty()
+}
+
+/**
+ * Parses the items of an object between two safe points, for a reparse of `IReparseableChildrenElementType`.
+ * The text starts at an item or at the opening brace of the object.
+ * The parse ends where the stop of the builder ends the text, see [SyntaxTreeBuilder.markSafePoint].
+ * The rule is `object_content` of the grammar, so the items parse as in a full parse, the safe points included.
+ * The root of the production has the type of the container, as the root of a parse of the whole container.
+ */
+fun parseObjectItems(syntaxTreeBuilder: SyntaxTreeBuilder, fromContainerStart: Boolean): ProductionResult =
+  parseItems(syntaxTreeBuilder, JsonSyntaxElementTypes.OBJECT, JsonSyntaxElementTypes.L_CURLY, JsonSyntaxElementTypes.R_CURLY, fromContainerStart,
+             JsonSyntaxParser::object_content)
+
+/** Parses the items of an array between two safe points, see [parseObjectItems]. */
+fun parseArrayItems(syntaxTreeBuilder: SyntaxTreeBuilder, fromContainerStart: Boolean): ProductionResult =
+  parseItems(syntaxTreeBuilder, JsonSyntaxElementTypes.ARRAY, JsonSyntaxElementTypes.L_BRACKET, JsonSyntaxElementTypes.R_BRACKET, fromContainerStart,
+             JsonSyntaxParser::array_content)
+
+/**
+ * [fromContainerStart] is true when the text starts with the opening token of the container.
+ * Then the parse skips it, as the container rule does before the content rule.
+ */
+private fun parseItems(
+  syntaxTreeBuilder: SyntaxTreeBuilder,
+  rootType: SyntaxElementType,
+  openingToken: SyntaxElementType,
+  closingToken: SyntaxElementType,
+  fromContainerStart: Boolean,
+  contentRule: (SyntaxGeneratedParserRuntime, Int) -> Boolean,
+): ProductionResult {
+  val runtime = createRuntime(syntaxTreeBuilder)
+  val marker = syntaxTreeBuilder.mark()
+  if (fromContainerStart && syntaxTreeBuilder.tokenType == openingToken) {
+    syntaxTreeBuilder.advanceLexer()
+  }
+  contentRule(runtime, CONTAINER_CONTENT_LEVEL)
+  if (syntaxTreeBuilder.tokenType == closingToken) {
+    syntaxTreeBuilder.advanceLexer()
+  }
+  // Without a stop of the builder the platform refuses the fragment, so leftover tokens only keep the production balanced.
+  syntaxTreeBuilder.advanceToEOF()
+  marker.done(rootType)
+  return prepareProduction(syntaxTreeBuilder)
+}
+
+/** The rule level of the content of a container in a lazy parse of the container: `parse` is 0, `object` is 1. */
+private const val CONTAINER_CONTENT_LEVEL = 2
+
+private fun createRuntime(syntaxTreeBuilder: SyntaxTreeBuilder): SyntaxGeneratedParserRuntime {
+  val runtime = SyntaxGeneratedParserRuntime(
+    syntaxBuilder = syntaxTreeBuilder,
+    maxRecursionDepth = JSON_PARSING_MAX_RECURSION_DEPTH,
+    isLanguageCaseSensitive = true,
+    braces = syntaxDefinition.getPairedBraces(),
+    logger = logger("com.intellij.json.syntax.JsonSyntaxParser"),
+    parserUserState = null
+  )
+  runtime.init(JsonSyntaxParser::parse, JsonSyntaxParser.EXTENDS_SETS_)
+  return runtime
+}
+
 private fun parseContainer(syntaxTreeBuilder: SyntaxTreeBuilder, depthLevel: Int, elementType: SyntaxElementType): ProductionResult {
   if (depthLevel * 2 > JSON_PARSING_MAX_RECURSION_DEPTH) { // multiplying by 2 because parser recursion depth increases faster than the tree depth
     val marker = syntaxTreeBuilder.mark()
