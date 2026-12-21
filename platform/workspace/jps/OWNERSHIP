@@ -2,4 +2,4 @@
 /gen/**/*Modifications.kt
 /gen/**/impl/*Impl.kt
 # review-class: generated
-owner 'IJPL Code Platform'
+owner 'Code Engine Language Servers Engineering'
