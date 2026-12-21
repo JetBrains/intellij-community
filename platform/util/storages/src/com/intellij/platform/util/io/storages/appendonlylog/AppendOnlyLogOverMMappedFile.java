@@ -17,15 +17,16 @@ import java.io.IOException;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemoryLayout.PathElement;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.SequenceLayout;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.VarHandle;
 import java.nio.file.Path;
+import java.util.Objects;
 
 import static com.intellij.util.SystemProperties.getBooleanProperty;
 import static com.intellij.util.SystemProperties.getIntProperty;
 import static com.intellij.util.io.IOUtil.magicWordToASCII;
 import static java.lang.foreign.MemoryLayout.PathElement.groupElement;
-import static java.lang.foreign.MemoryLayout.PathElement.sequenceElement;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.nio.ByteOrder.nativeOrder;
 
@@ -197,7 +198,12 @@ public final class AppendOnlyLogOverMMappedFile implements AppendOnlyLog, Unmapp
     static final VarHandle NEXT_RECORD_TO_BE_COMMITTED = fieldHandle(NEXT_RECORD_TO_BE_COMMITTED_FIELD);
     static final VarHandle RECORDS_COUNT               = fieldHandle(RECORDS_COUNT_FIELD);
     static final VarHandle STORAGE_STATUS              = fieldHandle(STORAGE_STATUS_FIELD);
-    static final VarHandle USER_FIELD                  = LAYOUT.varHandle(USER_FIELDS_FIELD, sequenceElement()).withInvokeExactBehavior();
+
+    //Skipped sequence-element VarHandle `LAYOUT.varHandle(USER_FIELDS_FIELD, sequenceElement())`: costly to
+    // create on a cold JVM, i.e. on IDE startup -> use offset-based VarHandle instead
+    static final VarHandle USER_FIELD                  = INT32_VALUE_LAYOUT.varHandle().withInvokeExactBehavior();
+    static final long USER_FIELDS_OFFSET               = LAYOUT.byteOffset(USER_FIELDS_FIELD);
+    static final int USER_FIELDS_COUNT                 = Math.toIntExact(((SequenceLayout)LAYOUT.select(USER_FIELDS_FIELD)).elementCount());
 
     private static final int STORAGE_STATUS_OPENED     = 1;
     private static final int STORAGE_STATUS_CLOSED     = 0;
@@ -503,7 +509,7 @@ public final class AppendOnlyLogOverMMappedFile implements AppendOnlyLog, Unmapp
 
   /** @return arbitrary (user-defined) value from the Log's header, previously set by {@link #setUserDefinedHeaderField(int, int)} */
   public int getUserDefinedHeaderField(int fieldNo) throws IOException {
-    return (int)HeaderLayout.USER_FIELD.getVolatile(headerPageSegment(), 0L, (long)fieldNo);
+    return (int)HeaderLayout.USER_FIELD.getVolatile(headerPageSegment(), userFieldOffset(fieldNo));
   }
 
   /**
@@ -512,7 +518,12 @@ public final class AppendOnlyLogOverMMappedFile implements AppendOnlyLog, Unmapp
    */
   public void setUserDefinedHeaderField(int fieldNo,
                                         int headerFieldValue) throws IOException {
-    HeaderLayout.USER_FIELD.setVolatile(headerPageSegment(), 0L, (long)fieldNo, headerFieldValue);
+    HeaderLayout.USER_FIELD.setVolatile(headerPageSegment(), userFieldOffset(fieldNo), headerFieldValue);
+  }
+
+  private static long userFieldOffset(int fieldNo) {
+    Objects.checkIndex(fieldNo, HeaderLayout.USER_FIELDS_COUNT);
+    return HeaderLayout.USER_FIELDS_OFFSET + (long)fieldNo * Integer.BYTES;
   }
 
   /** @return true if the log wasn't properly closed and did some compensating recovery measures on open */
