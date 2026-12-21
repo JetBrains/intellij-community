@@ -113,10 +113,10 @@ http_file(
 )
 
 http_file(
-    name = "io_ktor-ktor-client-mock-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-client-mock-jvm-3.6.2.jar",
-    sha256 = "e90a7a81b089205ef5ce879c7551f4669cb03d9bbbb52a009d1cc1a43af8adfd",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-mock-jvm/3.6.2/ktor-client-mock-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-client-mock-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-client-mock-jvm-3.6.3.jar",
+    sha256 = "2f581111f9a8b13a86849ffec4c266df8c738a6f0e22e7ddc54b46d2e041e0f4",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-mock-jvm/3.6.3/ktor-client-mock-jvm-3.6.3.jar",
 )
 
 http_file(
@@ -1706,6 +1706,13 @@ http_file(
     downloaded_file_path = "ktor-client-logging-jvm-3.6.2-sources.jar",
     sha256 = "9c52b743bdb3c8d41c670dd9cf29bd511d4a1c34345a09a41de15c44904bbd9f",
     url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-logging-jvm/3.6.2/ktor-client-logging-jvm-3.6.2-sources.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-client-mock-jvm-3_6_2_http",
+    downloaded_file_path = "ktor-client-mock-jvm-3.6.2.jar",
+    sha256 = "e90a7a81b089205ef5ce879c7551f4669cb03d9bbbb52a009d1cc1a43af8adfd",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-mock-jvm/3.6.2/ktor-client-mock-jvm-3.6.2.jar",
 )
 
 http_file(
@@ -9948,192 +9955,346 @@ http_file(
 )
 
 http_file(
-    name = "io_ktor-ktor-client-cio-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-client-cio-jvm-3.6.2.jar",
-    sha256 = "5e735de062c848c22d49d1c8236f95c4a853c6de41024cf179da6bb49cb5969e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-cio-jvm/3.6.2/ktor-client-cio-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-client-cio-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-client-cio-jvm-3.6.3.jar",
+    sha256 = "30677f48e31c15089957fac3dba897187a000b958005cab816b7ca3b448e060c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-cio-jvm/3.6.3/ktor-client-cio-jvm-3.6.3.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-cio-jvm-3_6_2-sources_http",
-    downloaded_file_path = "ktor-client-cio-jvm-3.6.2-sources.jar",
+    name = "io_ktor-ktor-client-cio-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-client-cio-jvm-3.6.3-sources.jar",
     sha256 = "5b04008655e19bcfc025552714ff562fe2a7a4f6e1bba78bcb6ff064732c6ffb",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-cio-jvm/3.6.2/ktor-client-cio-jvm-3.6.2-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-cio-jvm/3.6.3/ktor-client-cio-jvm-3.6.3-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-auth-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-client-auth-jvm-3.6.2.jar",
-    sha256 = "0a444ce2dba02dc0a54b7ff31892f7006ed09c88d493b32a3184f254b4394155",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-auth-jvm/3.6.2/ktor-client-auth-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-client-auth-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-client-auth-jvm-3.6.3.jar",
+    sha256 = "1bfb37c95c2701b0c651ab49a85a255467b23a2c347311452734f81ae796c06d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-auth-jvm/3.6.3/ktor-client-auth-jvm-3.6.3.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-auth-jvm-3_6_2-sources_http",
-    downloaded_file_path = "ktor-client-auth-jvm-3.6.2-sources.jar",
-    sha256 = "5e6776796e40173c41a1686d06046fe8ea6fbd9c724f87d2afbe8f36ebd2a5ed",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-auth-jvm/3.6.2/ktor-client-auth-jvm-3.6.2-sources.jar",
+    name = "io_ktor-ktor-client-auth-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-client-auth-jvm-3.6.3-sources.jar",
+    sha256 = "fa0daaec09183ca91bc30d08ee74dc030a0365100a4914464ccb011528cc40a1",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-auth-jvm/3.6.3/ktor-client-auth-jvm-3.6.3-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-content-negotiation-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-client-content-negotiation-jvm-3.6.2.jar",
-    sha256 = "e68f5c6359c2dae040674cac1ef8af1c40b7bcf0a6f54eae06ebbdf637213bfd",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-content-negotiation-jvm/3.6.2/ktor-client-content-negotiation-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-client-content-negotiation-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-client-content-negotiation-jvm-3.6.3.jar",
+    sha256 = "a72381c436216bcec6fbf2cd059a0249cd8accb5fb998c077ce1beb6e11179f8",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-content-negotiation-jvm/3.6.3/ktor-client-content-negotiation-jvm-3.6.3.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-content-negotiation-jvm-3_6_2-sources_http",
-    downloaded_file_path = "ktor-client-content-negotiation-jvm-3.6.2-sources.jar",
+    name = "io_ktor-ktor-client-content-negotiation-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-client-content-negotiation-jvm-3.6.3-sources.jar",
     sha256 = "251c39e83d282f5286ef182955ba959f82e2559d06a6f5530776425b8b69ce83",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-content-negotiation-jvm/3.6.2/ktor-client-content-negotiation-jvm-3.6.2-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-content-negotiation-jvm/3.6.3/ktor-client-content-negotiation-jvm-3.6.3-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-encoding-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-client-encoding-jvm-3.6.2.jar",
-    sha256 = "285762abf9e4be6fbcba74974e2ff1d7c4108f4c61e0d113fd4177d7ba27e829",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-encoding-jvm/3.6.2/ktor-client-encoding-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-client-core-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-client-core-jvm-3.6.3.jar",
+    sha256 = "c2190d43ff3866d1122d6ab7986e6e9e3566d8f9371a0a808160e296a32e1ec5",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-core-jvm/3.6.3/ktor-client-core-jvm-3.6.3.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-encoding-jvm-3_6_2-sources_http",
-    downloaded_file_path = "ktor-client-encoding-jvm-3.6.2-sources.jar",
-    sha256 = "4ddab4d37ca9ad7ef073031ee993d91b3bc186cc4e934f73604331d7e0ce0f4c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-encoding-jvm/3.6.2/ktor-client-encoding-jvm-3.6.2-sources.jar",
+    name = "io_ktor-ktor-http-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-http-jvm-3.6.3.jar",
+    sha256 = "c0617fd63995206cc9f3015fb203649b65bccf0794f92ec1fd246333a1b49894",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-http-jvm/3.6.3/ktor-http-jvm-3.6.3.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-java-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-client-java-jvm-3.6.2.jar",
-    sha256 = "6386502b72b959ac813df771d86a35d8df4ce24034df993e595ebd033818a35a",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-java-jvm/3.6.2/ktor-client-java-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-http-cio-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-http-cio-jvm-3.6.3.jar",
+    sha256 = "2efa520f1e13f50175e39fcd85b2217a5895c0f775c95544b5222945b355b30c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-http-cio-jvm/3.6.3/ktor-http-cio-jvm-3.6.3.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-client-java-jvm-3_6_2-sources_http",
-    downloaded_file_path = "ktor-client-java-jvm-3.6.2-sources.jar",
+    name = "io_ktor-ktor-events-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-events-jvm-3.6.3.jar",
+    sha256 = "a568c4b923ec5dddc785af752c676ba86868bbb16b3027bc6fe5a805ad42b4bd",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-events-jvm/3.6.3/ktor-events-jvm-3.6.3.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-websocket-serialization-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-websocket-serialization-jvm-3.6.3.jar",
+    sha256 = "f8438449db5422106ed7ab16cdff6e6e233b1cf066497057787b8e4ab5225897",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-websocket-serialization-jvm/3.6.3/ktor-websocket-serialization-jvm-3.6.3.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-serialization-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-serialization-jvm-3.6.3.jar",
+    sha256 = "4da4ef531d59b423efd3b8ea51d26726e9d91b15202a4d5291777a065956dea0",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-jvm/3.6.3/ktor-serialization-jvm-3.6.3.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-websockets-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-websockets-jvm-3.6.3.jar",
+    sha256 = "e71f1349153715051836db767c4d5a017c1fa2bc08c39687f3764469113d784a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-websockets-jvm/3.6.3/ktor-websockets-jvm-3.6.3.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-sse-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-sse-jvm-3.6.3.jar",
+    sha256 = "45931369af382c4f0ac655d8f864b1c5e10b94a2a7bdb0bf00abb858a962f0a7",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-sse-jvm/3.6.3/ktor-sse-jvm-3.6.3.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-client-core-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-client-core-jvm-3.6.3-sources.jar",
+    sha256 = "a1887a740d54db89b938ba69a100b08f448281e00f72221bca62130460280ede",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-core-jvm/3.6.3/ktor-client-core-jvm-3.6.3-sources.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-http-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-http-jvm-3.6.3-sources.jar",
+    sha256 = "1203e7a1cc77cd6808b9eb4f77f286f7a902496a13829843d596fe9f12c58abc",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-http-jvm/3.6.3/ktor-http-jvm-3.6.3-sources.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-http-cio-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-http-cio-jvm-3.6.3-sources.jar",
+    sha256 = "f3721671a4ec7b2a40c4c4a7f1766008f07ce465efc3142948d5f630456e944e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-http-cio-jvm/3.6.3/ktor-http-cio-jvm-3.6.3-sources.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-events-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-events-jvm-3.6.3-sources.jar",
+    sha256 = "8a554c4345b158c71b845e459891118b6bc099a2a3c918771528dfb7c9dc2648",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-events-jvm/3.6.3/ktor-events-jvm-3.6.3-sources.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-websocket-serialization-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-websocket-serialization-jvm-3.6.3-sources.jar",
+    sha256 = "028ea4fb0b1bf9e3bfadc977ee7e1fa71faffe93f4df70edb2e040394249f538",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-websocket-serialization-jvm/3.6.3/ktor-websocket-serialization-jvm-3.6.3-sources.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-serialization-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-serialization-jvm-3.6.3-sources.jar",
+    sha256 = "59c8654bff6c1dd039ce1cb57b5b33d01ffe1af6603fac19b3fb74a8dad3d058",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-jvm/3.6.3/ktor-serialization-jvm-3.6.3-sources.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-websockets-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-websockets-jvm-3.6.3-sources.jar",
+    sha256 = "f22d72f047ad902f968d5385d6c3a866fe8d981158317f4f6490618a1f35cc8f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-websockets-jvm/3.6.3/ktor-websockets-jvm-3.6.3-sources.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-sse-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-sse-jvm-3.6.3-sources.jar",
+    sha256 = "18244ff2fe2bf8217f00328aa76164ef03932d37e19b221f2c30ad877d5bd13e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-sse-jvm/3.6.3/ktor-sse-jvm-3.6.3-sources.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-client-encoding-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-client-encoding-jvm-3.6.3.jar",
+    sha256 = "68dc9dabcfef0d3eccce0900cebdb64362ce5a727874dea7ca1eab81d93a88ca",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-encoding-jvm/3.6.3/ktor-client-encoding-jvm-3.6.3.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-client-encoding-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-client-encoding-jvm-3.6.3-sources.jar",
+    sha256 = "f7917bfbbef4ea833a06a0ee26a231c89d61e3ff54e81f8a4b07dc405dfded47",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-encoding-jvm/3.6.3/ktor-client-encoding-jvm-3.6.3-sources.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-client-java-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-client-java-jvm-3.6.3.jar",
+    sha256 = "f2113973cab84566e3790e7e8091619e3a7d85ae15126a53d846d8020874b9f7",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-java-jvm/3.6.3/ktor-client-java-jvm-3.6.3.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-client-java-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-client-java-jvm-3.6.3-sources.jar",
     sha256 = "0bde7eb84e5a5b7be0e1f37505d7fabc0618759346b0057273d170e8a8fc9e72",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-java-jvm/3.6.2/ktor-client-java-jvm-3.6.2-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-java-jvm/3.6.3/ktor-client-java-jvm-3.6.3-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-serialization-kotlinx-json-jvm-3.6.2.jar",
-    sha256 = "58d00d67698e6f079dd212967f04d2d0d992ef4884ded4b568ace1cdd095538d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-json-jvm/3.6.2/ktor-serialization-kotlinx-json-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-client-logging-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-client-logging-jvm-3.6.3.jar",
+    sha256 = "5ff74d078f158961ca97ae04ad8bb9c6857272afd7998cd035f73bb0d17d56df",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-logging-jvm/3.6.3/ktor-client-logging-jvm-3.6.3.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-serialization-kotlinx-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-serialization-kotlinx-jvm-3.6.2.jar",
-    sha256 = "d23984c8a5efb3571ed2b783f73f60f3afcccfea0274d5325ee681887d1bdd8a",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-jvm/3.6.2/ktor-serialization-kotlinx-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-client-logging-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-client-logging-jvm-3.6.3-sources.jar",
+    sha256 = "77247dee7f87350100efb32fcc9a4316ec335f5755acfb0d8d71555a7c1c246d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-client-logging-jvm/3.6.3/ktor-client-logging-jvm-3.6.3-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-openapi-schema-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-openapi-schema-jvm-3.6.2.jar",
-    sha256 = "8c56a52578acca05c4660fab3664c761299c696dd65a1c29e1331a28a5232491",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-openapi-schema-jvm/3.6.2/ktor-openapi-schema-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-serialization-kotlinx-json-jvm-3.6.3.jar",
+    sha256 = "12979496c0dc732c9e95d1b67594717c862499754ad4dd860ca51a2d92ff4593",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-json-jvm/3.6.3/ktor-serialization-kotlinx-json-jvm-3.6.3.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_2-sources_http",
-    downloaded_file_path = "ktor-serialization-kotlinx-json-jvm-3.6.2-sources.jar",
+    name = "io_ktor-ktor-serialization-kotlinx-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-serialization-kotlinx-jvm-3.6.3.jar",
+    sha256 = "5e99275219a5e8498bfd43355750da1871aa1a713e91c8d13d03f299d6e3241b",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-jvm/3.6.3/ktor-serialization-kotlinx-jvm-3.6.3.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-openapi-schema-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-openapi-schema-jvm-3.6.3.jar",
+    sha256 = "a1e7077c209897208e6cde567bae905a369f104a3e0e4b06b1651f4c6431c68c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-openapi-schema-jvm/3.6.3/ktor-openapi-schema-jvm-3.6.3.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-serialization-kotlinx-json-jvm-3.6.3-sources.jar",
     sha256 = "008fd753708e3a41cf47c9db09530236b06b8a753f75e050cc34fdaae38c2716",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-json-jvm/3.6.2/ktor-serialization-kotlinx-json-jvm-3.6.2-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-json-jvm/3.6.3/ktor-serialization-kotlinx-json-jvm-3.6.3-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-serialization-kotlinx-jvm-3_6_2-sources_http",
-    downloaded_file_path = "ktor-serialization-kotlinx-jvm-3.6.2-sources.jar",
+    name = "io_ktor-ktor-serialization-kotlinx-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-serialization-kotlinx-jvm-3.6.3-sources.jar",
     sha256 = "6b05e51a8fd75094167dbb73eec8462cffb1da215592828e40ca131e4d251221",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-jvm/3.6.2/ktor-serialization-kotlinx-jvm-3.6.2-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-kotlinx-jvm/3.6.3/ktor-serialization-kotlinx-jvm-3.6.3-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-openapi-schema-jvm-3_6_2-sources_http",
-    downloaded_file_path = "ktor-openapi-schema-jvm-3.6.2-sources.jar",
+    name = "io_ktor-ktor-openapi-schema-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-openapi-schema-jvm-3.6.3-sources.jar",
     sha256 = "bdedeaed7719b3b988a9f6e2c4de6855b7e2b8902ae2c5117cb3eee4b73ac73e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-openapi-schema-jvm/3.6.2/ktor-openapi-schema-jvm-3.6.2-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-openapi-schema-jvm/3.6.3/ktor-openapi-schema-jvm-3.6.3-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-network-tls-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-network-tls-jvm-3.6.2.jar",
-    sha256 = "f1c3f743cd9db3ff93158fada7c4801144a7db66541eafe567164b9c70d56805",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-network-tls-jvm/3.6.2/ktor-network-tls-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-io-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-io-jvm-3.6.3.jar",
+    sha256 = "5bcea7e4d50082a584ca10d93d84afd9133a88ca419507ca2e1865e49858cb48",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-io-jvm/3.6.3/ktor-io-jvm-3.6.3.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-network-tls-jvm-3_6_2-sources_http",
-    downloaded_file_path = "ktor-network-tls-jvm-3.6.2-sources.jar",
+    name = "io_ktor-ktor-io-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-io-jvm-3.6.3-sources.jar",
+    sha256 = "e83b15ce685f4b1eb83540cb9eaeeced85ecb0ef2c6112798aa71a452c983d91",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-io-jvm/3.6.3/ktor-io-jvm-3.6.3-sources.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-network-tls-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-network-tls-jvm-3.6.3.jar",
+    sha256 = "e89c4dacdfaff51b08d13861f5b2e25ebe665a8e7e8558163af877e155f1b404",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-network-tls-jvm/3.6.3/ktor-network-tls-jvm-3.6.3.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-network-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-network-jvm-3.6.3.jar",
+    sha256 = "5ca35ae5818d11547707a587bd7b348a184363a5de37d2ef775155c11686980e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-network-jvm/3.6.3/ktor-network-jvm-3.6.3.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-network-tls-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-network-tls-jvm-3.6.3-sources.jar",
     sha256 = "4986af88df50738eca3ef972f1ea8cb5c8c7bdf6e3c56e256d15db9ef0a02261",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-network-tls-jvm/3.6.2/ktor-network-tls-jvm-3.6.2-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-network-tls-jvm/3.6.3/ktor-network-tls-jvm-3.6.3-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-serialization-gson-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-serialization-gson-jvm-3.6.2.jar",
-    sha256 = "19fbb8f71726d66cfbdf5b9f153eedc3e92e34888be1e947bd3dc4ef5bb34bf1",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-gson-jvm/3.6.2/ktor-serialization-gson-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-network-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-network-jvm-3.6.3-sources.jar",
+    sha256 = "404c73b107c8d6825cdb27370cc05ad3d52017d2469192c4313d6e188b730dbc",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-network-jvm/3.6.3/ktor-network-jvm-3.6.3-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-serialization-gson-jvm-3_6_2-sources_http",
-    downloaded_file_path = "ktor-serialization-gson-jvm-3.6.2-sources.jar",
+    name = "io_ktor-ktor-serialization-gson-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-serialization-gson-jvm-3.6.3.jar",
+    sha256 = "6bf80f1aed8baddfc8548c2fded0658c3e56100cdff7e027daec2daabd4e358d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-gson-jvm/3.6.3/ktor-serialization-gson-jvm-3.6.3.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-serialization-gson-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-serialization-gson-jvm-3.6.3-sources.jar",
     sha256 = "2f2b68335f7ea45f0e75457c511d5118086138dd317820380f60ad9bcc07a504",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-gson-jvm/3.6.2/ktor-serialization-gson-jvm-3.6.2-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-serialization-gson-jvm/3.6.3/ktor-serialization-gson-jvm-3.6.3-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-cio-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-server-cio-jvm-3.6.2.jar",
-    sha256 = "5999dd6b60e0f788701dc879b4867258a195d7504549e8192605d15d357926da",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-cio-jvm/3.6.2/ktor-server-cio-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-server-cio-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-server-cio-jvm-3.6.3.jar",
+    sha256 = "e60fb09016ae3deb018e8f58aa4303c1fe5b721b40aa5a735dfec0d09446925e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-cio-jvm/3.6.3/ktor-server-cio-jvm-3.6.3.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-cio-jvm-3_6_2-sources_http",
-    downloaded_file_path = "ktor-server-cio-jvm-3.6.2-sources.jar",
+    name = "io_ktor-ktor-server-cio-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-server-cio-jvm-3.6.3-sources.jar",
     sha256 = "b2ab596ab236824cd9d899cf43de574366f1285f552627ad05a4e82a4338ae1b",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-cio-jvm/3.6.2/ktor-server-cio-jvm-3.6.2-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-cio-jvm/3.6.3/ktor-server-cio-jvm-3.6.3-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-content-negotiation-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-server-content-negotiation-jvm-3.6.2.jar",
-    sha256 = "31aa2289aae4d00e63fa45c0bdcbf3d61bd24c2c08eadfd5d4f40fb44ec73031",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-content-negotiation-jvm/3.6.2/ktor-server-content-negotiation-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-server-content-negotiation-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-server-content-negotiation-jvm-3.6.3.jar",
+    sha256 = "87cfb0face74007d1edd80a94f16a1580380196b837323aa7238b07ef08f142d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-content-negotiation-jvm/3.6.3/ktor-server-content-negotiation-jvm-3.6.3.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-content-negotiation-jvm-3_6_2-sources_http",
-    downloaded_file_path = "ktor-server-content-negotiation-jvm-3.6.2-sources.jar",
+    name = "io_ktor-ktor-server-content-negotiation-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-server-content-negotiation-jvm-3.6.3-sources.jar",
     sha256 = "393c76c68f43ddb98bcbae474c13e4924d6954869fbd01e216db747ce7b7d675",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-content-negotiation-jvm/3.6.2/ktor-server-content-negotiation-jvm-3.6.2-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-content-negotiation-jvm/3.6.3/ktor-server-content-negotiation-jvm-3.6.3-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-routing-openapi-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-server-routing-openapi-jvm-3.6.2.jar",
-    sha256 = "1a5a0ebab4ed12fc60ff0b2f7f3e4edcc51f7b3a51184d483323d7bf2b99cc16",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-routing-openapi-jvm/3.6.2/ktor-server-routing-openapi-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-server-routing-openapi-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-server-routing-openapi-jvm-3.6.3.jar",
+    sha256 = "a31b8a32654ba9e8b9dfa2eb6b84fec90aafd076e31d517b4d5481655f4406fe",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-routing-openapi-jvm/3.6.3/ktor-server-routing-openapi-jvm-3.6.3.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-routing-openapi-jvm-3_6_2-sources_http",
-    downloaded_file_path = "ktor-server-routing-openapi-jvm-3.6.2-sources.jar",
-    sha256 = "70e0484fade076cbb82a10b6cd914623a6e445632b354b36c64433afeeb89523",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-routing-openapi-jvm/3.6.2/ktor-server-routing-openapi-jvm-3.6.2-sources.jar",
+    name = "io_ktor-ktor-server-routing-openapi-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-server-routing-openapi-jvm-3.6.3-sources.jar",
+    sha256 = "2f3dba614f08e1e39bb3ccc84ee9b3e9757b0f443398bdb0416663d6e2508a60",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-routing-openapi-jvm/3.6.3/ktor-server-routing-openapi-jvm-3.6.3-sources.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-core-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-server-core-jvm-3.6.2.jar",
-    sha256 = "5ce465fe4710d0802844dddc05a94b7675c8d42fc1d76905d2358893c5a45866",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-core-jvm/3.6.2/ktor-server-core-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-server-core-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-server-core-jvm-3.6.3.jar",
+    sha256 = "9de9ab7fe9ef79eedbb0eb9e38e1dfa836cfb7445c92ea6469da8e02e91f5d4d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-core-jvm/3.6.3/ktor-server-core-jvm-3.6.3.jar",
 )
 
 http_file(
@@ -10144,10 +10305,10 @@ http_file(
 )
 
 http_file(
-    name = "io_ktor-ktor-server-core-jvm-3_6_2-sources_http",
-    downloaded_file_path = "ktor-server-core-jvm-3.6.2-sources.jar",
-    sha256 = "f5a1df0841bda50426551dcf637d8f515640198e50b4fed640f42ff2fdeb4a7e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-core-jvm/3.6.2/ktor-server-core-jvm-3.6.2-sources.jar",
+    name = "io_ktor-ktor-server-core-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-server-core-jvm-3.6.3-sources.jar",
+    sha256 = "463d2633bfee27db323dca514f103348c824164c3960fd215967cc41423c432f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-core-jvm/3.6.3/ktor-server-core-jvm-3.6.3-sources.jar",
 )
 
 http_file(
@@ -10158,17 +10319,31 @@ http_file(
 )
 
 http_file(
-    name = "io_ktor-ktor-server-sse-jvm-3_6_2_http",
-    downloaded_file_path = "ktor-server-sse-jvm-3.6.2.jar",
-    sha256 = "8287bf6cd56cb32f5a0260a04c7aff8530ddf9fd498e749d6f9ab1925a9079f8",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-sse-jvm/3.6.2/ktor-server-sse-jvm-3.6.2.jar",
+    name = "io_ktor-ktor-server-sse-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-server-sse-jvm-3.6.3.jar",
+    sha256 = "506025faa9e4d4650fdfbdd8141c8b7eb22c95fd7b16d71fe17ec0eb912b668c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-sse-jvm/3.6.3/ktor-server-sse-jvm-3.6.3.jar",
 )
 
 http_file(
-    name = "io_ktor-ktor-server-sse-jvm-3_6_2-sources_http",
-    downloaded_file_path = "ktor-server-sse-jvm-3.6.2-sources.jar",
+    name = "io_ktor-ktor-server-sse-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-server-sse-jvm-3.6.3-sources.jar",
     sha256 = "0a204298cace03ac166d5ab5654a09a579dc69075076b920d023cdecd3fc0c63",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-sse-jvm/3.6.2/ktor-server-sse-jvm-3.6.2-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-server-sse-jvm/3.6.3/ktor-server-sse-jvm-3.6.3-sources.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-utils-jvm-3_6_3_http",
+    downloaded_file_path = "ktor-utils-jvm-3.6.3.jar",
+    sha256 = "4979dbb798bca72d7a01b19da508a53335b353a903b762bcf24e4598768edc00",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-utils-jvm/3.6.3/ktor-utils-jvm-3.6.3.jar",
+)
+
+http_file(
+    name = "io_ktor-ktor-utils-jvm-3_6_3-sources_http",
+    downloaded_file_path = "ktor-utils-jvm-3.6.3-sources.jar",
+    sha256 = "5f642cfe4d46285961c4063e2e31809a03c810ec2c0d28dc03cbc433d2afc054",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/ktor/ktor-utils-jvm/3.6.3/ktor-utils-jvm-3.6.3-sources.jar",
 )
 
 http_file(
@@ -10858,248 +11033,248 @@ http_file(
 )
 
 http_file(
-    name = "io_netty-netty-buffer-4_2_18_Final_http",
-    downloaded_file_path = "netty-buffer-4.2.18.Final.jar",
-    sha256 = "fdf236d2b76aa9710684401fdad7dff9dec56e43da5d39172c9a55ba5f14b360",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-buffer/4.2.18.Final/netty-buffer-4.2.18.Final.jar",
+    name = "io_netty-netty-buffer-4_2_22_Final_http",
+    downloaded_file_path = "netty-buffer-4.2.22.Final.jar",
+    sha256 = "b87a94d774976f7e72bc4b4487343b5cdef992ff92364407e5559466414e2777",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-buffer/4.2.22.Final/netty-buffer-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-common-4_2_18_Final_http",
-    downloaded_file_path = "netty-common-4.2.18.Final.jar",
-    sha256 = "5d97cae5669685872339698efe13f74fe3cdb2dccdb36963b2352bd95acf7070",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-common/4.2.18.Final/netty-common-4.2.18.Final.jar",
+    name = "io_netty-netty-common-4_2_22_Final_http",
+    downloaded_file_path = "netty-common-4.2.22.Final.jar",
+    sha256 = "89899df1c280adbc22199d1c3434275a76de449ca168dd4bb6c7d4c81305bf93",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-common/4.2.22.Final/netty-common-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-buffer-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-buffer-4.2.18.Final-sources.jar",
-    sha256 = "cd237e973495c98e0d00adbd2a5f3d7778caccfec0fd0f6adaadd901929bc544",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-buffer/4.2.18.Final/netty-buffer-4.2.18.Final-sources.jar",
+    name = "io_netty-netty-buffer-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-buffer-4.2.22.Final-sources.jar",
+    sha256 = "077d535bfe4858c6d7099acc9ada4e36423c3b7634087e7dc2f32a4235bb8ee2",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-buffer/4.2.22.Final/netty-buffer-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-common-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-common-4.2.18.Final-sources.jar",
-    sha256 = "deb812ee7b07f380bfb7ce92c987b3488cd4ee5394c9dfe884ec46cac579be82",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-common/4.2.18.Final/netty-common-4.2.18.Final-sources.jar",
+    name = "io_netty-netty-common-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-common-4.2.22.Final-sources.jar",
+    sha256 = "aaeed9b8bc8e30b3be98ac490fd60c279bfc0ea51a52b3ae17eba79a4c6629cd",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-common/4.2.22.Final/netty-common-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-compression-4_2_18_Final_http",
-    downloaded_file_path = "netty-codec-compression-4.2.18.Final.jar",
-    sha256 = "9d8a4b9a6a2a166ec5a4bbe51a78b4f6a726457c51d81495743c7e7ccb9f4765",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-compression/4.2.18.Final/netty-codec-compression-4.2.18.Final.jar",
+    name = "io_netty-netty-codec-compression-4_2_22_Final_http",
+    downloaded_file_path = "netty-codec-compression-4.2.22.Final.jar",
+    sha256 = "ce2d244de344c5e15e9215f29db62f511373d12a363a5e625f518c45bf1ab321",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-compression/4.2.22.Final/netty-codec-compression-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-compression-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-codec-compression-4.2.18.Final-sources.jar",
-    sha256 = "3c330346ad5d507d96358c2929765a171c72f895a901fb98ab1411ef24dedfc3",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-compression/4.2.18.Final/netty-codec-compression-4.2.18.Final-sources.jar",
+    name = "io_netty-netty-codec-compression-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-codec-compression-4.2.22.Final-sources.jar",
+    sha256 = "5e94a1e50ce239e37e650e4a5891a37ed251760591cfdddb1152f894dc933a41",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-compression/4.2.22.Final/netty-codec-compression-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-http2-4_2_18_Final_http",
-    downloaded_file_path = "netty-codec-http2-4.2.18.Final.jar",
-    sha256 = "a45a2b06c377b9c87c21ae2b37f04c8d808192590a73d977e7a60fd59921f283",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http2/4.2.18.Final/netty-codec-http2-4.2.18.Final.jar",
+    name = "io_netty-netty-codec-http2-4_2_22_Final_http",
+    downloaded_file_path = "netty-codec-http2-4.2.22.Final.jar",
+    sha256 = "de49e603ac2151047bfce792d882320717d20ba4682bff120c657e7d6351fd72",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http2/4.2.22.Final/netty-codec-http2-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-transport-4_2_18_Final_http",
-    downloaded_file_path = "netty-transport-4.2.18.Final.jar",
-    sha256 = "eac4f12068db4489e60c6520fad663e5d872f0436a7c641aa9e08db649947863",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport/4.2.18.Final/netty-transport-4.2.18.Final.jar",
+    name = "io_netty-netty-transport-4_2_22_Final_http",
+    downloaded_file_path = "netty-transport-4.2.22.Final.jar",
+    sha256 = "984bbce43cc44c5af00d74b67352d8876900460d7b9c1dde3e95325d0e57af44",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport/4.2.22.Final/netty-transport-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-resolver-4_2_18_Final_http",
-    downloaded_file_path = "netty-resolver-4.2.18.Final.jar",
-    sha256 = "68373ec544cf769ba17bf2ef455166d98f2c260dff536edf35ef57067a9c155f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-resolver/4.2.18.Final/netty-resolver-4.2.18.Final.jar",
+    name = "io_netty-netty-resolver-4_2_22_Final_http",
+    downloaded_file_path = "netty-resolver-4.2.22.Final.jar",
+    sha256 = "669ac9e6f4ffbad845f43fdf91a9a0bfde7ae25b38c937de689d6f15b0f089c6",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-resolver/4.2.22.Final/netty-resolver-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-base-4_2_18_Final_http",
-    downloaded_file_path = "netty-codec-base-4.2.18.Final.jar",
-    sha256 = "7e4612bead7ba88ac6f7908fa722f90ad6835ea96505c9e40b2f93686c1f61f3",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-base/4.2.18.Final/netty-codec-base-4.2.18.Final.jar",
+    name = "io_netty-netty-codec-base-4_2_22_Final_http",
+    downloaded_file_path = "netty-codec-base-4.2.22.Final.jar",
+    sha256 = "4104e942e8994741a591f2fc7b31dbbc93e005bd6cce04b66ef710f2a78221dd",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-base/4.2.22.Final/netty-codec-base-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-handler-4_2_18_Final_http",
-    downloaded_file_path = "netty-handler-4.2.18.Final.jar",
-    sha256 = "6d5a08d9dd6d7d0211202e22dbb1629b23a62550335c7e80892da1d4cb115540",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler/4.2.18.Final/netty-handler-4.2.18.Final.jar",
+    name = "io_netty-netty-handler-4_2_22_Final_http",
+    downloaded_file_path = "netty-handler-4.2.22.Final.jar",
+    sha256 = "e5c6bafaecba61ed79ef372d2d2b4e4a9615a7e0119f30b6d08338ca506f4b7a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler/4.2.22.Final/netty-handler-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-transport-native-unix-common-4_2_18_Final_http",
-    downloaded_file_path = "netty-transport-native-unix-common-4.2.18.Final.jar",
-    sha256 = "cada7023d09136af128511ca94421d69dc84d0f1f64c9e1f127a1271bb62932a",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-unix-common/4.2.18.Final/netty-transport-native-unix-common-4.2.18.Final.jar",
+    name = "io_netty-netty-transport-native-unix-common-4_2_22_Final_http",
+    downloaded_file_path = "netty-transport-native-unix-common-4.2.22.Final.jar",
+    sha256 = "f64e09f8641adaad8bddf9276b359e6574cb51d7f87221fa0f999cae879932bf",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-unix-common/4.2.22.Final/netty-transport-native-unix-common-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-http-4_2_18_Final_http",
-    downloaded_file_path = "netty-codec-http-4.2.18.Final.jar",
-    sha256 = "2d50765eb58591ce35146c54ca032a257808d2165d8985a8522c70ea1470e8d7",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http/4.2.18.Final/netty-codec-http-4.2.18.Final.jar",
+    name = "io_netty-netty-codec-http-4_2_22_Final_http",
+    downloaded_file_path = "netty-codec-http-4.2.22.Final.jar",
+    sha256 = "be008962f14c6f6f632c36912a4b39acbd82cb3821267dea23c32ce053ff5470",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http/4.2.22.Final/netty-codec-http-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-http2-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-codec-http2-4.2.18.Final-sources.jar",
-    sha256 = "2cf81f9150a4e0fa5576a7493985815108f1c61b7fb7021543ea377965e387ba",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http2/4.2.18.Final/netty-codec-http2-4.2.18.Final-sources.jar",
+    name = "io_netty-netty-codec-http2-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-codec-http2-4.2.22.Final-sources.jar",
+    sha256 = "d60b4395ce133ba11e90e66ccd80b004eebb2a92a196d844c4fc3293d0d8675d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http2/4.2.22.Final/netty-codec-http2-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-transport-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-transport-4.2.18.Final-sources.jar",
-    sha256 = "47f64b919c24d7c8a4c13330f7cad757e6cf4659a7d2ee324a272b334ddf88e7",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport/4.2.18.Final/netty-transport-4.2.18.Final-sources.jar",
+    name = "io_netty-netty-transport-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-transport-4.2.22.Final-sources.jar",
+    sha256 = "59b151594b21ef8f32ce1bf56d25c1c49cfd97e37df6ce78862f442818aea345",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport/4.2.22.Final/netty-transport-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-resolver-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-resolver-4.2.18.Final-sources.jar",
-    sha256 = "dd98d8983cd4a972767cf06f751ff1d5841e99b78f8fd282c6b17744bde39a78",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-resolver/4.2.18.Final/netty-resolver-4.2.18.Final-sources.jar",
+    name = "io_netty-netty-resolver-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-resolver-4.2.22.Final-sources.jar",
+    sha256 = "16ff0db85cea19a1eac255efe2fafc70310df134a6019523832969e489c6a67e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-resolver/4.2.22.Final/netty-resolver-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-base-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-codec-base-4.2.18.Final-sources.jar",
-    sha256 = "391ed14b772cbbbaa3dbd76298ecf37e13ad3b4c835a0560bcadd3379de43f60",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-base/4.2.18.Final/netty-codec-base-4.2.18.Final-sources.jar",
+    name = "io_netty-netty-codec-base-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-codec-base-4.2.22.Final-sources.jar",
+    sha256 = "4632a30831b631b6c4818b3cfafce3ad1985c35546e19bcb36735e097d713b18",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-base/4.2.22.Final/netty-codec-base-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-handler-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-handler-4.2.18.Final-sources.jar",
-    sha256 = "5561cec14a3b6db38391c3fd25b1ef9c2760dbb19625ea01bf463fc82c775159",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler/4.2.18.Final/netty-handler-4.2.18.Final-sources.jar",
+    name = "io_netty-netty-handler-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-handler-4.2.22.Final-sources.jar",
+    sha256 = "e67ec078d490521b0bc9308a96fb5cafb9eab332eebe374e5c001097dc7a2cc8",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler/4.2.22.Final/netty-handler-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-transport-native-unix-common-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-transport-native-unix-common-4.2.18.Final-sources.jar",
-    sha256 = "c6f9b2fe566e5f2d8af3d600afbc56420836e42034e1328b572fbb78fbac9af8",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-unix-common/4.2.18.Final/netty-transport-native-unix-common-4.2.18.Final-sources.jar",
+    name = "io_netty-netty-transport-native-unix-common-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-transport-native-unix-common-4.2.22.Final-sources.jar",
+    sha256 = "cdf5b176823363e70c06ca0529ffbfc40acfdfc99f82785d39558f1f78900e1f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-unix-common/4.2.22.Final/netty-transport-native-unix-common-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-http-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-codec-http-4.2.18.Final-sources.jar",
-    sha256 = "f4941daccf520d126828d28d287a8ef8c66bdcdedde927b4e61eeee8955f1df0",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http/4.2.18.Final/netty-codec-http-4.2.18.Final-sources.jar",
+    name = "io_netty-netty-codec-http-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-codec-http-4.2.22.Final-sources.jar",
+    sha256 = "374ff2249b427ea6cd38a145903468d7e9cf20c00ad5a64e45b66e20465f20e5",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http/4.2.22.Final/netty-codec-http-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-protobuf-4_2_18_Final_http",
-    downloaded_file_path = "netty-codec-protobuf-4.2.18.Final.jar",
-    sha256 = "1bcaedd0da94f8579477f0848e910c24aced8b1ed7c3e1bff16d56fd0229b516",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-protobuf/4.2.18.Final/netty-codec-protobuf-4.2.18.Final.jar",
+    name = "io_netty-netty-codec-protobuf-4_2_22_Final_http",
+    downloaded_file_path = "netty-codec-protobuf-4.2.22.Final.jar",
+    sha256 = "19223ef254a48b566bfcc55a10edb805d2a6604837b8f29eafebbb4cda8db703",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-protobuf/4.2.22.Final/netty-codec-protobuf-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-protobuf-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-codec-protobuf-4.2.18.Final-sources.jar",
-    sha256 = "a8f59bd85d4b4b4951cb532a18b6e1df266ca7e78dfde831733279e0190a2e3d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-protobuf/4.2.18.Final/netty-codec-protobuf-4.2.18.Final-sources.jar",
+    name = "io_netty-netty-codec-protobuf-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-codec-protobuf-4.2.22.Final-sources.jar",
+    sha256 = "5c55240664631471ac2884e4c283bea5e1a29d829e5a8eb3796e730b550b2235",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-protobuf/4.2.22.Final/netty-codec-protobuf-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-handler-proxy-4_2_18_Final_http",
-    downloaded_file_path = "netty-handler-proxy-4.2.18.Final.jar",
-    sha256 = "d7786de71c0d405b80b4262e0c585618e6f20e7fd3188cb4f599ffc4029ee9ea",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler-proxy/4.2.18.Final/netty-handler-proxy-4.2.18.Final.jar",
+    name = "io_netty-netty-handler-proxy-4_2_22_Final_http",
+    downloaded_file_path = "netty-handler-proxy-4.2.22.Final.jar",
+    sha256 = "8516fa7406cae7d685c8600cfe42f0d23fe6e39cf98e2159844d497621128790",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler-proxy/4.2.22.Final/netty-handler-proxy-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-socks-4_2_18_Final_http",
-    downloaded_file_path = "netty-codec-socks-4.2.18.Final.jar",
-    sha256 = "25dea7bc1ad990ab8959065f0690b63574d8db4f51033cd98458fc84c59367f3",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-socks/4.2.18.Final/netty-codec-socks-4.2.18.Final.jar",
+    name = "io_netty-netty-codec-socks-4_2_22_Final_http",
+    downloaded_file_path = "netty-codec-socks-4.2.22.Final.jar",
+    sha256 = "cdd3b4f4c282b863d02eea57f980dafcfcf6c94bea67bf6913122bb7cddf692b",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-socks/4.2.22.Final/netty-codec-socks-4.2.22.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-handler-proxy-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-handler-proxy-4.2.18.Final-sources.jar",
-    sha256 = "220c18ab32719df44f3ea449f1fb8e53129accdde7e8de522fb7462dcd9c26e1",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler-proxy/4.2.18.Final/netty-handler-proxy-4.2.18.Final-sources.jar",
+    name = "io_netty-netty-handler-proxy-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-handler-proxy-4.2.22.Final-sources.jar",
+    sha256 = "8e48fba8755d78e88f4a0d6d15bd63cdf4824f0e85dd936d695e3bb7ff6dba43",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler-proxy/4.2.22.Final/netty-handler-proxy-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-codec-socks-4_2_18_Final-sources_http",
-    downloaded_file_path = "netty-codec-socks-4.2.18.Final-sources.jar",
-    sha256 = "ad8cb8ae5df31171f30003ccf3691c424e135ffcc01ebd578360f708ccba457c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-socks/4.2.18.Final/netty-codec-socks-4.2.18.Final-sources.jar",
+    name = "io_netty-netty-codec-socks-4_2_22_Final-sources_http",
+    downloaded_file_path = "netty-codec-socks-4.2.22.Final-sources.jar",
+    sha256 = "a4728a02f2749084c7c22e6f5a7a0dabb08d80e7eff4c752265c55f4cd0cbce6",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-socks/4.2.22.Final/netty-codec-socks-4.2.22.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-tcnative-boringssl-static-2_0_84_Final_http",
-    downloaded_file_path = "netty-tcnative-boringssl-static-2.0.84.Final.jar",
-    sha256 = "15fe111906d28b1075da6362db6b76590b232dd400e1401cf4af36fc4f321add",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-boringssl-static/2.0.84.Final/netty-tcnative-boringssl-static-2.0.84.Final.jar",
+    name = "io_netty-netty-tcnative-boringssl-static-2_0_87_Final_http",
+    downloaded_file_path = "netty-tcnative-boringssl-static-2.0.87.Final.jar",
+    sha256 = "92474d2b9b0162eac5796f4679ae06162da5970abe13664edd6b1d8eb84b3bd3",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-boringssl-static/2.0.87.Final/netty-tcnative-boringssl-static-2.0.87.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-tcnative-classes-2_0_84_Final_http",
-    downloaded_file_path = "netty-tcnative-classes-2.0.84.Final.jar",
-    sha256 = "7a4437abf98b0cec053af4443fe321177d2cfccfec7bcad4e7d8b75571bbec4d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-classes/2.0.84.Final/netty-tcnative-classes-2.0.84.Final.jar",
+    name = "io_netty-netty-tcnative-classes-2_0_87_Final_http",
+    downloaded_file_path = "netty-tcnative-classes-2.0.87.Final.jar",
+    sha256 = "9446211b7fa7e5d4f40b57d7f9406cf1ed73f1062c1822a2d8f8eb06912a9895",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-classes/2.0.87.Final/netty-tcnative-classes-2.0.87.Final.jar",
 )
 
 http_file(
-    name = "io_netty-netty-tcnative-boringssl-static-2_0_84_Final-linux-x86_64_http",
-    downloaded_file_path = "netty-tcnative-boringssl-static-2.0.84.Final-linux-x86_64.jar",
-    sha256 = "19d7cd7c3081c80ebe417af870e2fe62be1ca5969683d9cd402bb3ebc754d257",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-boringssl-static/2.0.84.Final/netty-tcnative-boringssl-static-2.0.84.Final-linux-x86_64.jar",
+    name = "io_netty-netty-tcnative-boringssl-static-2_0_87_Final-linux-x86_64_http",
+    downloaded_file_path = "netty-tcnative-boringssl-static-2.0.87.Final-linux-x86_64.jar",
+    sha256 = "41fc9067d1f4f928f8a15ac6e45e54b7bb7ee23f3567804fc1aeff105517eb57",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-boringssl-static/2.0.87.Final/netty-tcnative-boringssl-static-2.0.87.Final-linux-x86_64.jar",
 )
 
 http_file(
-    name = "io_netty-netty-tcnative-boringssl-static-2_0_84_Final-linux-aarch_64_http",
-    downloaded_file_path = "netty-tcnative-boringssl-static-2.0.84.Final-linux-aarch_64.jar",
-    sha256 = "610f92fa30ee2a4f5022ddb005728b6914b53101de195a99266f526ce1aeda1e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-boringssl-static/2.0.84.Final/netty-tcnative-boringssl-static-2.0.84.Final-linux-aarch_64.jar",
+    name = "io_netty-netty-tcnative-boringssl-static-2_0_87_Final-linux-aarch_64_http",
+    downloaded_file_path = "netty-tcnative-boringssl-static-2.0.87.Final-linux-aarch_64.jar",
+    sha256 = "7894ecca845a6b16276c9b26ed6d54e2aab4c4d9d86417473409062ff92654ec",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-boringssl-static/2.0.87.Final/netty-tcnative-boringssl-static-2.0.87.Final-linux-aarch_64.jar",
 )
 
 http_file(
-    name = "io_netty-netty-tcnative-boringssl-static-2_0_84_Final-osx-x86_64_http",
-    downloaded_file_path = "netty-tcnative-boringssl-static-2.0.84.Final-osx-x86_64.jar",
-    sha256 = "06131177483011b3fc5c7a6636da89df53551cca0ea0f843b3f2fbf932c147ec",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-boringssl-static/2.0.84.Final/netty-tcnative-boringssl-static-2.0.84.Final-osx-x86_64.jar",
+    name = "io_netty-netty-tcnative-boringssl-static-2_0_87_Final-osx-x86_64_http",
+    downloaded_file_path = "netty-tcnative-boringssl-static-2.0.87.Final-osx-x86_64.jar",
+    sha256 = "7dfdd07dd02f81c8836b7af7165e9c76a6192c93fd0b22c33db57888aefac94c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-boringssl-static/2.0.87.Final/netty-tcnative-boringssl-static-2.0.87.Final-osx-x86_64.jar",
 )
 
 http_file(
-    name = "io_netty-netty-tcnative-boringssl-static-2_0_84_Final-osx-aarch_64_http",
-    downloaded_file_path = "netty-tcnative-boringssl-static-2.0.84.Final-osx-aarch_64.jar",
-    sha256 = "00e078d2296c987206a10a40bcc2328800e2233b1517a8254ed324a223301206",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-boringssl-static/2.0.84.Final/netty-tcnative-boringssl-static-2.0.84.Final-osx-aarch_64.jar",
+    name = "io_netty-netty-tcnative-boringssl-static-2_0_87_Final-osx-aarch_64_http",
+    downloaded_file_path = "netty-tcnative-boringssl-static-2.0.87.Final-osx-aarch_64.jar",
+    sha256 = "9d75cfcd7f413fc17d30205d009edf793c07ce83455a1de70e6b303d285dfa51",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-boringssl-static/2.0.87.Final/netty-tcnative-boringssl-static-2.0.87.Final-osx-aarch_64.jar",
 )
 
 http_file(
-    name = "io_netty-netty-tcnative-boringssl-static-2_0_84_Final-windows-x86_64_http",
-    downloaded_file_path = "netty-tcnative-boringssl-static-2.0.84.Final-windows-x86_64.jar",
-    sha256 = "1aed01f988166b8c9c16381f885e5c521652167789b9d822e84f9992f9c1bae0",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-boringssl-static/2.0.84.Final/netty-tcnative-boringssl-static-2.0.84.Final-windows-x86_64.jar",
+    name = "io_netty-netty-tcnative-boringssl-static-2_0_87_Final-windows-x86_64_http",
+    downloaded_file_path = "netty-tcnative-boringssl-static-2.0.87.Final-windows-x86_64.jar",
+    sha256 = "348eb49ef7a84ccebf29463b9d393b76105aa7a2610990af1e31adf156b89fa9",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-boringssl-static/2.0.87.Final/netty-tcnative-boringssl-static-2.0.87.Final-windows-x86_64.jar",
 )
 
 http_file(
-    name = "io_netty-netty-tcnative-boringssl-static-2_0_84_Final-sources_http",
-    downloaded_file_path = "netty-tcnative-boringssl-static-2.0.84.Final-sources.jar",
-    sha256 = "263d1cb9af8cbee3cf2e350c850ac33ce32d5cd29b66e2c4b9ef53a4f2069b61",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-boringssl-static/2.0.84.Final/netty-tcnative-boringssl-static-2.0.84.Final-sources.jar",
+    name = "io_netty-netty-tcnative-boringssl-static-2_0_87_Final-sources_http",
+    downloaded_file_path = "netty-tcnative-boringssl-static-2.0.87.Final-sources.jar",
+    sha256 = "98b661e33736e11b91dca24a3a8a5bd92dd55b6f57162f39816b30d026ed2cf3",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-boringssl-static/2.0.87.Final/netty-tcnative-boringssl-static-2.0.87.Final-sources.jar",
 )
 
 http_file(
-    name = "io_netty-netty-tcnative-classes-2_0_84_Final-sources_http",
-    downloaded_file_path = "netty-tcnative-classes-2.0.84.Final-sources.jar",
-    sha256 = "fae5b2e4b3766325162257a2e0a1596da11628bdcc4d6bb63b4c8457a8110e61",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-classes/2.0.84.Final/netty-tcnative-classes-2.0.84.Final-sources.jar",
+    name = "io_netty-netty-tcnative-classes-2_0_87_Final-sources_http",
+    downloaded_file_path = "netty-tcnative-classes-2.0.87.Final-sources.jar",
+    sha256 = "d85c6cd2bd02dc7f74622ae1a88ed6053838af99424c5b5e0acf3f6f2b7a6380",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-tcnative-classes/2.0.87.Final/netty-tcnative-classes-2.0.87.Final-sources.jar",
 )
 
 http_file(
@@ -15205,6 +15380,20 @@ http_file(
 )
 
 http_file(
+    name = "io_netty-netty-buffer-4_2_18_Final_http",
+    downloaded_file_path = "netty-buffer-4.2.18.Final.jar",
+    sha256 = "fdf236d2b76aa9710684401fdad7dff9dec56e43da5d39172c9a55ba5f14b360",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-buffer/4.2.18.Final/netty-buffer-4.2.18.Final.jar",
+)
+
+http_file(
+    name = "io_netty-netty-codec-base-4_2_18_Final_http",
+    downloaded_file_path = "netty-codec-base-4.2.18.Final.jar",
+    sha256 = "7e4612bead7ba88ac6f7908fa722f90ad6835ea96505c9e40b2f93686c1f61f3",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-base/4.2.18.Final/netty-codec-base-4.2.18.Final.jar",
+)
+
+http_file(
     name = "io_netty-netty-codec-4_2_18_Final_http",
     downloaded_file_path = "netty-codec-4.2.18.Final.jar",
     sha256 = "439645eb5061f8f50fbf27afacce394e4cecc4d373e1f7a384837e4661d5f430",
@@ -15212,10 +15401,59 @@ http_file(
 )
 
 http_file(
+    name = "io_netty-netty-codec-http-4_2_18_Final_http",
+    downloaded_file_path = "netty-codec-http-4.2.18.Final.jar",
+    sha256 = "2d50765eb58591ce35146c54ca032a257808d2165d8985a8522c70ea1470e8d7",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http/4.2.18.Final/netty-codec-http-4.2.18.Final.jar",
+)
+
+http_file(
+    name = "io_netty-netty-codec-http2-4_2_18_Final_http",
+    downloaded_file_path = "netty-codec-http2-4.2.18.Final.jar",
+    sha256 = "a45a2b06c377b9c87c21ae2b37f04c8d808192590a73d977e7a60fd59921f283",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http2/4.2.18.Final/netty-codec-http2-4.2.18.Final.jar",
+)
+
+http_file(
+    name = "io_netty-netty-transport-native-unix-common-4_2_18_Final_http",
+    downloaded_file_path = "netty-transport-native-unix-common-4.2.18.Final.jar",
+    sha256 = "cada7023d09136af128511ca94421d69dc84d0f1f64c9e1f127a1271bb62932a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-unix-common/4.2.18.Final/netty-transport-native-unix-common-4.2.18.Final.jar",
+)
+
+http_file(
+    name = "io_netty-netty-common-4_2_18_Final_http",
+    downloaded_file_path = "netty-common-4.2.18.Final.jar",
+    sha256 = "5d97cae5669685872339698efe13f74fe3cdb2dccdb36963b2352bd95acf7070",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-common/4.2.18.Final/netty-common-4.2.18.Final.jar",
+)
+
+http_file(
+    name = "io_netty-netty-handler-4_2_18_Final_http",
+    downloaded_file_path = "netty-handler-4.2.18.Final.jar",
+    sha256 = "6d5a08d9dd6d7d0211202e22dbb1629b23a62550335c7e80892da1d4cb115540",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler/4.2.18.Final/netty-handler-4.2.18.Final.jar",
+)
+
+http_file(
     name = "io_netty-netty-handler-ssl-ocsp-4_2_18_Final_http",
     downloaded_file_path = "netty-handler-ssl-ocsp-4.2.18.Final.jar",
     sha256 = "df5b317e5333390a897945e6489f8662b3c47eec43631a84cd809348e1c1898c",
     url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler-ssl-ocsp/4.2.18.Final/netty-handler-ssl-ocsp-4.2.18.Final.jar",
+)
+
+http_file(
+    name = "io_netty-netty-resolver-4_2_18_Final_http",
+    downloaded_file_path = "netty-resolver-4.2.18.Final.jar",
+    sha256 = "68373ec544cf769ba17bf2ef455166d98f2c260dff536edf35ef57067a9c155f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-resolver/4.2.18.Final/netty-resolver-4.2.18.Final.jar",
+)
+
+http_file(
+    name = "io_netty-netty-transport-4_2_18_Final_http",
+    downloaded_file_path = "netty-transport-4.2.18.Final.jar",
+    sha256 = "eac4f12068db4489e60c6520fad663e5d872f0436a7c641aa9e08db649947863",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport/4.2.18.Final/netty-transport-4.2.18.Final.jar",
 )
 
 http_file(
@@ -15310,6 +15548,20 @@ http_file(
 )
 
 http_file(
+    name = "io_netty-netty-buffer-4_2_18_Final-sources_http",
+    downloaded_file_path = "netty-buffer-4.2.18.Final-sources.jar",
+    sha256 = "cd237e973495c98e0d00adbd2a5f3d7778caccfec0fd0f6adaadd901929bc544",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-buffer/4.2.18.Final/netty-buffer-4.2.18.Final-sources.jar",
+)
+
+http_file(
+    name = "io_netty-netty-codec-base-4_2_18_Final-sources_http",
+    downloaded_file_path = "netty-codec-base-4.2.18.Final-sources.jar",
+    sha256 = "391ed14b772cbbbaa3dbd76298ecf37e13ad3b4c835a0560bcadd3379de43f60",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-base/4.2.18.Final/netty-codec-base-4.2.18.Final-sources.jar",
+)
+
+http_file(
     name = "io_netty-netty-codec-4_2_18_Final-sources_http",
     downloaded_file_path = "netty-codec-4.2.18.Final-sources.jar",
     sha256 = "aa9e9e59c0129e4f0dd828f1118485bbe4fd5b29bdc24b51f587648726e000af",
@@ -15317,10 +15569,59 @@ http_file(
 )
 
 http_file(
+    name = "io_netty-netty-codec-http-4_2_18_Final-sources_http",
+    downloaded_file_path = "netty-codec-http-4.2.18.Final-sources.jar",
+    sha256 = "f4941daccf520d126828d28d287a8ef8c66bdcdedde927b4e61eeee8955f1df0",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http/4.2.18.Final/netty-codec-http-4.2.18.Final-sources.jar",
+)
+
+http_file(
+    name = "io_netty-netty-codec-http2-4_2_18_Final-sources_http",
+    downloaded_file_path = "netty-codec-http2-4.2.18.Final-sources.jar",
+    sha256 = "2cf81f9150a4e0fa5576a7493985815108f1c61b7fb7021543ea377965e387ba",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-codec-http2/4.2.18.Final/netty-codec-http2-4.2.18.Final-sources.jar",
+)
+
+http_file(
+    name = "io_netty-netty-transport-native-unix-common-4_2_18_Final-sources_http",
+    downloaded_file_path = "netty-transport-native-unix-common-4.2.18.Final-sources.jar",
+    sha256 = "c6f9b2fe566e5f2d8af3d600afbc56420836e42034e1328b572fbb78fbac9af8",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport-native-unix-common/4.2.18.Final/netty-transport-native-unix-common-4.2.18.Final-sources.jar",
+)
+
+http_file(
+    name = "io_netty-netty-common-4_2_18_Final-sources_http",
+    downloaded_file_path = "netty-common-4.2.18.Final-sources.jar",
+    sha256 = "deb812ee7b07f380bfb7ce92c987b3488cd4ee5394c9dfe884ec46cac579be82",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-common/4.2.18.Final/netty-common-4.2.18.Final-sources.jar",
+)
+
+http_file(
+    name = "io_netty-netty-handler-4_2_18_Final-sources_http",
+    downloaded_file_path = "netty-handler-4.2.18.Final-sources.jar",
+    sha256 = "5561cec14a3b6db38391c3fd25b1ef9c2760dbb19625ea01bf463fc82c775159",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler/4.2.18.Final/netty-handler-4.2.18.Final-sources.jar",
+)
+
+http_file(
     name = "io_netty-netty-handler-ssl-ocsp-4_2_18_Final-sources_http",
     downloaded_file_path = "netty-handler-ssl-ocsp-4.2.18.Final-sources.jar",
     sha256 = "bef9d1bd6d16167b2bb274429c7abaf4881ff935f10e1a1ed5bc4e830e3984da",
     url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-handler-ssl-ocsp/4.2.18.Final/netty-handler-ssl-ocsp-4.2.18.Final-sources.jar",
+)
+
+http_file(
+    name = "io_netty-netty-resolver-4_2_18_Final-sources_http",
+    downloaded_file_path = "netty-resolver-4.2.18.Final-sources.jar",
+    sha256 = "dd98d8983cd4a972767cf06f751ff1d5841e99b78f8fd282c6b17744bde39a78",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-resolver/4.2.18.Final/netty-resolver-4.2.18.Final-sources.jar",
+)
+
+http_file(
+    name = "io_netty-netty-transport-4_2_18_Final-sources_http",
+    downloaded_file_path = "netty-transport-4.2.18.Final-sources.jar",
+    sha256 = "47f64b919c24d7c8a4c13330f7cad757e6cf4659a7d2ee324a272b334ddf88e7",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/netty/netty-transport/4.2.18.Final/netty-transport-4.2.18.Final-sources.jar",
 )
 
 http_file(

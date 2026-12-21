@@ -309,16 +309,16 @@ jvm_import(
 )
 
 copy_file(
-    name = "io.ktor/ktor-client-mock-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-client-mock-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-client-mock-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-client-mock-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-client-mock-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-client-mock-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "android-play-publishing-tests-ktor-client-mock-jvm",
-    jar = "@io_ktor-ktor-client-mock-jvm-3_6_2_http//file",
+    jar = "@io_ktor-ktor-client-mock-jvm-3_6_3_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -2301,6 +2301,14 @@ jvm_import(
     name = "fleet-io-ktor-client-logging",
     jar = "@io_ktor-ktor-client-logging-jvm-3_6_2_http//file",
     source_jar = "@io_ktor-ktor-client-logging-jvm-3_6_2-sources_http//file",
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.ktor/ktor-client-mock-jvm-3.6.2.jar_copy",
+    src = "@io_ktor-ktor-client-mock-jvm-3_6_2_http//file",
+    out = "io.ktor/ktor-client-mock-jvm-3.6.2.jar",
+    allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
@@ -12202,47 +12210,111 @@ jvm_import(
 )
 
 copy_file(
-    name = "io.ktor/ktor-client-cio-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-client-cio-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-client-cio-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-client-cio-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-client-cio-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-client-cio-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-ktor-client-cio-ktor-client-cio-internal",
-    jar = "@io_ktor-ktor-client-cio-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-client-cio-jvm-3_6_2-sources_http//file",
+    jar = "@io_ktor-ktor-client-cio-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-client-cio-jvm-3_6_3-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.ktor/ktor-client-auth-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-client-auth-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-client-auth-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-client-auth-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-client-auth-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-client-auth-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-ktor-client-ktor-client-auth",
-    jar = "@io_ktor-ktor-client-auth-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-client-auth-jvm-3_6_2-sources_http//file",
+    jar = "@io_ktor-ktor-client-auth-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-client-auth-jvm-3_6_3-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.ktor/ktor-client-content-negotiation-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-client-content-negotiation-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-client-content-negotiation-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-client-content-negotiation-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-client-content-negotiation-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-client-content-negotiation-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-ktor-client-ktor-client-content-negotiation",
-    jar = "@io_ktor-ktor-client-content-negotiation-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-client-content-negotiation-jvm-3_6_2-sources_http//file",
+    jar = "@io_ktor-ktor-client-content-negotiation-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-client-content-negotiation-jvm-3_6_3-sources_http//file",
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.ktor/ktor-client-core-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-client-core-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-client-core-jvm-3.6.3.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.ktor/ktor-http-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-http-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-http-jvm-3.6.3.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.ktor/ktor-http-cio-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-http-cio-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-http-cio-jvm-3.6.3.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.ktor/ktor-events-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-events-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-events-jvm-3.6.3.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.ktor/ktor-websocket-serialization-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-websocket-serialization-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-websocket-serialization-jvm-3.6.3.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.ktor/ktor-serialization-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-serialization-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-serialization-jvm-3.6.3.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.ktor/ktor-websockets-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-websockets-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-websockets-jvm-3.6.3.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.ktor/ktor-sse-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-sse-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-sse-jvm-3.6.3.jar",
+    allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
@@ -12251,122 +12323,130 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_ktor-ktor-client-core-jvm-3_6_2_http_import",
-        ":io_ktor-ktor-http-jvm-3_6_2_http_import",
-        ":io_ktor-ktor-http-cio-jvm-3_6_2_http_import",
-        ":io_ktor-ktor-events-jvm-3_6_2_http_import",
-        ":io_ktor-ktor-websocket-serialization-jvm-3_6_2_http_import",
-        ":io_ktor-ktor-serialization-jvm-3_6_2_http_import",
-        ":io_ktor-ktor-websockets-jvm-3_6_2_http_import",
-        ":io_ktor-ktor-sse-jvm-3_6_2_http_import",
+        ":io_ktor-ktor-client-core-jvm-3_6_3_http_import",
+        ":io_ktor-ktor-http-jvm-3_6_3_http_import",
+        ":io_ktor-ktor-http-cio-jvm-3_6_3_http_import",
+        ":io_ktor-ktor-events-jvm-3_6_3_http_import",
+        ":io_ktor-ktor-websocket-serialization-jvm-3_6_3_http_import",
+        ":io_ktor-ktor-serialization-jvm-3_6_3_http_import",
+        ":io_ktor-ktor-websockets-jvm-3_6_3_http_import",
+        ":io_ktor-ktor-sse-jvm-3_6_3_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_ktor-ktor-client-core-jvm-3_6_2_http_import",
-    jar = "@io_ktor-ktor-client-core-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-client-core-jvm-3_6_2-sources_http//file",
+    name = "io_ktor-ktor-client-core-jvm-3_6_3_http_import",
+    jar = "@io_ktor-ktor-client-core-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-client-core-jvm-3_6_3-sources_http//file",
 )
 
 jvm_import(
-    name = "io_ktor-ktor-http-jvm-3_6_2_http_import",
-    jar = "@io_ktor-ktor-http-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-http-jvm-3_6_2-sources_http//file",
+    name = "io_ktor-ktor-http-jvm-3_6_3_http_import",
+    jar = "@io_ktor-ktor-http-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-http-jvm-3_6_3-sources_http//file",
 )
 
 jvm_import(
-    name = "io_ktor-ktor-http-cio-jvm-3_6_2_http_import",
-    jar = "@io_ktor-ktor-http-cio-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-http-cio-jvm-3_6_2-sources_http//file",
+    name = "io_ktor-ktor-http-cio-jvm-3_6_3_http_import",
+    jar = "@io_ktor-ktor-http-cio-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-http-cio-jvm-3_6_3-sources_http//file",
 )
 
 jvm_import(
-    name = "io_ktor-ktor-events-jvm-3_6_2_http_import",
-    jar = "@io_ktor-ktor-events-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-events-jvm-3_6_2-sources_http//file",
+    name = "io_ktor-ktor-events-jvm-3_6_3_http_import",
+    jar = "@io_ktor-ktor-events-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-events-jvm-3_6_3-sources_http//file",
 )
 
 jvm_import(
-    name = "io_ktor-ktor-websocket-serialization-jvm-3_6_2_http_import",
-    jar = "@io_ktor-ktor-websocket-serialization-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-websocket-serialization-jvm-3_6_2-sources_http//file",
+    name = "io_ktor-ktor-websocket-serialization-jvm-3_6_3_http_import",
+    jar = "@io_ktor-ktor-websocket-serialization-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-websocket-serialization-jvm-3_6_3-sources_http//file",
 )
 
 jvm_import(
-    name = "io_ktor-ktor-serialization-jvm-3_6_2_http_import",
-    jar = "@io_ktor-ktor-serialization-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-serialization-jvm-3_6_2-sources_http//file",
+    name = "io_ktor-ktor-serialization-jvm-3_6_3_http_import",
+    jar = "@io_ktor-ktor-serialization-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-serialization-jvm-3_6_3-sources_http//file",
 )
 
 jvm_import(
-    name = "io_ktor-ktor-websockets-jvm-3_6_2_http_import",
-    jar = "@io_ktor-ktor-websockets-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-websockets-jvm-3_6_2-sources_http//file",
+    name = "io_ktor-ktor-websockets-jvm-3_6_3_http_import",
+    jar = "@io_ktor-ktor-websockets-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-websockets-jvm-3_6_3-sources_http//file",
 )
 
 jvm_import(
-    name = "io_ktor-ktor-sse-jvm-3_6_2_http_import",
-    jar = "@io_ktor-ktor-sse-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-sse-jvm-3_6_2-sources_http//file",
+    name = "io_ktor-ktor-sse-jvm-3_6_3_http_import",
+    jar = "@io_ktor-ktor-sse-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-sse-jvm-3_6_3-sources_http//file",
 )
 
 copy_file(
-    name = "io.ktor/ktor-client-encoding-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-client-encoding-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-client-encoding-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-client-encoding-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-client-encoding-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-client-encoding-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-ktor-client-ktor-client-encoding",
-    jar = "@io_ktor-ktor-client-encoding-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-client-encoding-jvm-3_6_2-sources_http//file",
+    jar = "@io_ktor-ktor-client-encoding-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-client-encoding-jvm-3_6_3-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.ktor/ktor-client-java-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-client-java-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-client-java-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-client-java-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-client-java-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-client-java-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-ktor-client-ktor-client-java",
-    jar = "@io_ktor-ktor-client-java-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-client-java-jvm-3_6_2-sources_http//file",
+    jar = "@io_ktor-ktor-client-java-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-client-java-jvm-3_6_3-sources_http//file",
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.ktor/ktor-client-logging-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-client-logging-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-client-logging-jvm-3.6.3.jar",
+    allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-ktor-client-ktor-client-logging",
-    jar = "@io_ktor-ktor-client-logging-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-client-logging-jvm-3_6_2-sources_http//file",
+    jar = "@io_ktor-ktor-client-logging-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-client-logging-jvm-3_6_3-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.ktor/ktor-serialization-kotlinx-json-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-serialization-kotlinx-json-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-serialization-kotlinx-json-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-serialization-kotlinx-json-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.ktor/ktor-serialization-kotlinx-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-serialization-kotlinx-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-serialization-kotlinx-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-serialization-kotlinx-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-serialization-kotlinx-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-serialization-kotlinx-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.ktor/ktor-openapi-schema-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-openapi-schema-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-openapi-schema-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-openapi-schema-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-openapi-schema-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-openapi-schema-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -12376,41 +12456,57 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_2_http_import",
-        ":io_ktor-ktor-serialization-kotlinx-jvm-3_6_2_http_import",
-        ":io_ktor-ktor-openapi-schema-jvm-3_6_2_http_import",
+        ":io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_3_http_import",
+        ":io_ktor-ktor-serialization-kotlinx-jvm-3_6_3_http_import",
+        ":io_ktor-ktor-openapi-schema-jvm-3_6_3_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_2_http_import",
-    jar = "@io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_2-sources_http//file",
+    name = "io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_3_http_import",
+    jar = "@io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-serialization-kotlinx-json-jvm-3_6_3-sources_http//file",
 )
 
 jvm_import(
-    name = "io_ktor-ktor-serialization-kotlinx-jvm-3_6_2_http_import",
-    jar = "@io_ktor-ktor-serialization-kotlinx-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-serialization-kotlinx-jvm-3_6_2-sources_http//file",
+    name = "io_ktor-ktor-serialization-kotlinx-jvm-3_6_3_http_import",
+    jar = "@io_ktor-ktor-serialization-kotlinx-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-serialization-kotlinx-jvm-3_6_3-sources_http//file",
 )
 
 jvm_import(
-    name = "io_ktor-ktor-openapi-schema-jvm-3_6_2_http_import",
-    jar = "@io_ktor-ktor-openapi-schema-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-openapi-schema-jvm-3_6_2-sources_http//file",
+    name = "io_ktor-ktor-openapi-schema-jvm-3_6_3_http_import",
+    jar = "@io_ktor-ktor-openapi-schema-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-openapi-schema-jvm-3_6_3-sources_http//file",
+)
+
+copy_file(
+    name = "io.ktor/ktor-io-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-io-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-io-jvm-3.6.3.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-ktor-io-ktor-io",
-    jar = "@io_ktor-ktor-io-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-io-jvm-3_6_2-sources_http//file",
+    jar = "@io_ktor-ktor-io-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-io-jvm-3_6_3-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.ktor/ktor-network-tls-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-network-tls-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-network-tls-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-network-tls-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-network-tls-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-network-tls-jvm-3.6.3.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.ktor/ktor-network-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-network-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-network-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -12420,87 +12516,87 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_ktor-ktor-network-tls-jvm-3_6_2_http_import",
-        ":io_ktor-ktor-network-jvm-3_6_2_http_import",
+        ":io_ktor-ktor-network-tls-jvm-3_6_3_http_import",
+        ":io_ktor-ktor-network-jvm-3_6_3_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_ktor-ktor-network-tls-jvm-3_6_2_http_import",
-    jar = "@io_ktor-ktor-network-tls-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-network-tls-jvm-3_6_2-sources_http//file",
+    name = "io_ktor-ktor-network-tls-jvm-3_6_3_http_import",
+    jar = "@io_ktor-ktor-network-tls-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-network-tls-jvm-3_6_3-sources_http//file",
 )
 
 jvm_import(
-    name = "io_ktor-ktor-network-jvm-3_6_2_http_import",
-    jar = "@io_ktor-ktor-network-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-network-jvm-3_6_2-sources_http//file",
+    name = "io_ktor-ktor-network-jvm-3_6_3_http_import",
+    jar = "@io_ktor-ktor-network-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-network-jvm-3_6_3-sources_http//file",
 )
 
 copy_file(
-    name = "io.ktor/ktor-serialization-gson-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-serialization-gson-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-serialization-gson-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-serialization-gson-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-serialization-gson-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-serialization-gson-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-ktor-serialization-gson-ktor-serialization-gson",
-    jar = "@io_ktor-ktor-serialization-gson-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-serialization-gson-jvm-3_6_2-sources_http//file",
+    jar = "@io_ktor-ktor-serialization-gson-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-serialization-gson-jvm-3_6_3-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.ktor/ktor-server-cio-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-server-cio-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-server-cio-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-server-cio-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-server-cio-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-server-cio-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-ktor-server-cio-ktor-server-cio-internal",
-    jar = "@io_ktor-ktor-server-cio-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-server-cio-jvm-3_6_2-sources_http//file",
+    jar = "@io_ktor-ktor-server-cio-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-server-cio-jvm-3_6_3-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.ktor/ktor-server-content-negotiation-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-server-content-negotiation-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-server-content-negotiation-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-server-content-negotiation-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-server-content-negotiation-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-server-content-negotiation-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-ktor-server-content-negotiation-ktor-server-content-negotiation",
-    jar = "@io_ktor-ktor-server-content-negotiation-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-server-content-negotiation-jvm-3_6_2-sources_http//file",
+    jar = "@io_ktor-ktor-server-content-negotiation-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-server-content-negotiation-jvm-3_6_3-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.ktor/ktor-server-routing-openapi-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-server-routing-openapi-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-server-routing-openapi-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-server-routing-openapi-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-server-routing-openapi-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-server-routing-openapi-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-ktor-server-content-negotiation-ktor-server-routing-openapi",
-    jar = "@io_ktor-ktor-server-routing-openapi-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-server-routing-openapi-jvm-3_6_2-sources_http//file",
+    jar = "@io_ktor-ktor-server-routing-openapi-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-server-routing-openapi-jvm-3_6_3-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.ktor/ktor-server-core-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-server-core-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-server-core-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-server-core-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-server-core-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-server-core-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -12518,15 +12614,15 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_ktor-ktor-server-core-jvm-3_6_2_http_import",
+        ":io_ktor-ktor-server-core-jvm-3_6_3_http_import",
         ":com_typesafe-config-1_4_10_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_ktor-ktor-server-core-jvm-3_6_2_http_import",
-    jar = "@io_ktor-ktor-server-core-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-server-core-jvm-3_6_2-sources_http//file",
+    name = "io_ktor-ktor-server-core-jvm-3_6_3_http_import",
+    jar = "@io_ktor-ktor-server-core-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-server-core-jvm-3_6_3-sources_http//file",
 )
 
 jvm_import(
@@ -12536,24 +12632,32 @@ jvm_import(
 )
 
 copy_file(
-    name = "io.ktor/ktor-server-sse-jvm-3.6.2.jar_copy",
-    src = "@io_ktor-ktor-server-sse-jvm-3_6_2_http//file",
-    out = "io.ktor/ktor-server-sse-jvm-3.6.2.jar",
+    name = "io.ktor/ktor-server-sse-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-server-sse-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-server-sse-jvm-3.6.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-ktor-server-sse-ktor-server-sse-jvm",
-    jar = "@io_ktor-ktor-server-sse-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-server-sse-jvm-3_6_2-sources_http//file",
+    jar = "@io_ktor-ktor-server-sse-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-server-sse-jvm-3_6_3-sources_http//file",
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.ktor/ktor-utils-jvm-3.6.3.jar_copy",
+    src = "@io_ktor-ktor-utils-jvm-3_6_3_http//file",
+    out = "io.ktor/ktor-utils-jvm-3.6.3.jar",
+    allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-ktor-utils-ktor-utils",
-    jar = "@io_ktor-ktor-utils-jvm-3_6_2_http//file",
-    source_jar = "@io_ktor-ktor-utils-jvm-3_6_2-sources_http//file",
+    jar = "@io_ktor-ktor-utils-jvm-3_6_3_http//file",
+    source_jar = "@io_ktor-ktor-utils-jvm-3_6_3-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -13362,17 +13466,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "io.netty/netty-buffer-4.2.18.Final.jar_copy",
-    src = "@io_netty-netty-buffer-4_2_18_Final_http//file",
-    out = "io.netty/netty-buffer-4.2.18.Final.jar",
+    name = "io.netty/netty-buffer-4.2.22.Final.jar_copy",
+    src = "@io_netty-netty-buffer-4_2_22_Final_http//file",
+    out = "io.netty/netty-buffer-4.2.22.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-common-4.2.18.Final.jar_copy",
-    src = "@io_netty-netty-common-4_2_18_Final_http//file",
-    out = "io.netty/netty-common-4.2.18.Final.jar",
+    name = "io.netty/netty-common-4.2.22.Final.jar_copy",
+    src = "@io_netty-netty-common-4_2_22_Final_http//file",
+    out = "io.netty/netty-common-4.2.22.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -13382,90 +13486,90 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_netty-netty-buffer-4_2_18_Final_http_import",
-        ":io_netty-netty-common-4_2_18_Final_http_import",
+        ":io_netty-netty-buffer-4_2_22_Final_http_import",
+        ":io_netty-netty-common-4_2_22_Final_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_netty-netty-buffer-4_2_18_Final_http_import",
-    jar = "@io_netty-netty-buffer-4_2_18_Final_http//file",
-    source_jar = "@io_netty-netty-buffer-4_2_18_Final-sources_http//file",
+    name = "io_netty-netty-buffer-4_2_22_Final_http_import",
+    jar = "@io_netty-netty-buffer-4_2_22_Final_http//file",
+    source_jar = "@io_netty-netty-buffer-4_2_22_Final-sources_http//file",
 )
 
 jvm_import(
-    name = "io_netty-netty-common-4_2_18_Final_http_import",
-    jar = "@io_netty-netty-common-4_2_18_Final_http//file",
-    source_jar = "@io_netty-netty-common-4_2_18_Final-sources_http//file",
+    name = "io_netty-netty-common-4_2_22_Final_http_import",
+    jar = "@io_netty-netty-common-4_2_22_Final_http//file",
+    source_jar = "@io_netty-netty-common-4_2_22_Final-sources_http//file",
 )
 
 copy_file(
-    name = "io.netty/netty-codec-compression-4.2.18.Final.jar_copy",
-    src = "@io_netty-netty-codec-compression-4_2_18_Final_http//file",
-    out = "io.netty/netty-codec-compression-4.2.18.Final.jar",
+    name = "io.netty/netty-codec-compression-4.2.22.Final.jar_copy",
+    src = "@io_netty-netty-codec-compression-4_2_22_Final_http//file",
+    out = "io.netty/netty-codec-compression-4.2.22.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-netty-codec-compression-netty-codec-compression",
-    jar = "@io_netty-netty-codec-compression-4_2_18_Final_http//file",
-    source_jar = "@io_netty-netty-codec-compression-4_2_18_Final-sources_http//file",
+    jar = "@io_netty-netty-codec-compression-4_2_22_Final_http//file",
+    source_jar = "@io_netty-netty-codec-compression-4_2_22_Final-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-codec-http2-4.2.18.Final.jar_copy",
-    src = "@io_netty-netty-codec-http2-4_2_18_Final_http//file",
-    out = "io.netty/netty-codec-http2-4.2.18.Final.jar",
+    name = "io.netty/netty-codec-http2-4.2.22.Final.jar_copy",
+    src = "@io_netty-netty-codec-http2-4_2_22_Final_http//file",
+    out = "io.netty/netty-codec-http2-4.2.22.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-transport-4.2.18.Final.jar_copy",
-    src = "@io_netty-netty-transport-4_2_18_Final_http//file",
-    out = "io.netty/netty-transport-4.2.18.Final.jar",
+    name = "io.netty/netty-transport-4.2.22.Final.jar_copy",
+    src = "@io_netty-netty-transport-4_2_22_Final_http//file",
+    out = "io.netty/netty-transport-4.2.22.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-resolver-4.2.18.Final.jar_copy",
-    src = "@io_netty-netty-resolver-4_2_18_Final_http//file",
-    out = "io.netty/netty-resolver-4.2.18.Final.jar",
+    name = "io.netty/netty-resolver-4.2.22.Final.jar_copy",
+    src = "@io_netty-netty-resolver-4_2_22_Final_http//file",
+    out = "io.netty/netty-resolver-4.2.22.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-codec-base-4.2.18.Final.jar_copy",
-    src = "@io_netty-netty-codec-base-4_2_18_Final_http//file",
-    out = "io.netty/netty-codec-base-4.2.18.Final.jar",
+    name = "io.netty/netty-codec-base-4.2.22.Final.jar_copy",
+    src = "@io_netty-netty-codec-base-4_2_22_Final_http//file",
+    out = "io.netty/netty-codec-base-4.2.22.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-handler-4.2.18.Final.jar_copy",
-    src = "@io_netty-netty-handler-4_2_18_Final_http//file",
-    out = "io.netty/netty-handler-4.2.18.Final.jar",
+    name = "io.netty/netty-handler-4.2.22.Final.jar_copy",
+    src = "@io_netty-netty-handler-4_2_22_Final_http//file",
+    out = "io.netty/netty-handler-4.2.22.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-transport-native-unix-common-4.2.18.Final.jar_copy",
-    src = "@io_netty-netty-transport-native-unix-common-4_2_18_Final_http//file",
-    out = "io.netty/netty-transport-native-unix-common-4.2.18.Final.jar",
+    name = "io.netty/netty-transport-native-unix-common-4.2.22.Final.jar_copy",
+    src = "@io_netty-netty-transport-native-unix-common-4_2_22_Final_http//file",
+    out = "io.netty/netty-transport-native-unix-common-4.2.22.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-codec-http-4.2.18.Final.jar_copy",
-    src = "@io_netty-netty-codec-http-4_2_18_Final_http//file",
-    out = "io.netty/netty-codec-http-4.2.18.Final.jar",
+    name = "io.netty/netty-codec-http-4.2.22.Final.jar_copy",
+    src = "@io_netty-netty-codec-http-4_2_22_Final_http//file",
+    out = "io.netty/netty-codec-http-4.2.22.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -13475,85 +13579,85 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_netty-netty-codec-http2-4_2_18_Final_http_import",
-        ":io_netty-netty-transport-4_2_18_Final_http_import",
-        ":io_netty-netty-resolver-4_2_18_Final_http_import",
-        ":io_netty-netty-codec-base-4_2_18_Final_http_import",
-        ":io_netty-netty-handler-4_2_18_Final_http_import",
-        ":io_netty-netty-transport-native-unix-common-4_2_18_Final_http_import",
-        ":io_netty-netty-codec-http-4_2_18_Final_http_import",
+        ":io_netty-netty-codec-http2-4_2_22_Final_http_import",
+        ":io_netty-netty-transport-4_2_22_Final_http_import",
+        ":io_netty-netty-resolver-4_2_22_Final_http_import",
+        ":io_netty-netty-codec-base-4_2_22_Final_http_import",
+        ":io_netty-netty-handler-4_2_22_Final_http_import",
+        ":io_netty-netty-transport-native-unix-common-4_2_22_Final_http_import",
+        ":io_netty-netty-codec-http-4_2_22_Final_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_netty-netty-codec-http2-4_2_18_Final_http_import",
-    jar = "@io_netty-netty-codec-http2-4_2_18_Final_http//file",
-    source_jar = "@io_netty-netty-codec-http2-4_2_18_Final-sources_http//file",
+    name = "io_netty-netty-codec-http2-4_2_22_Final_http_import",
+    jar = "@io_netty-netty-codec-http2-4_2_22_Final_http//file",
+    source_jar = "@io_netty-netty-codec-http2-4_2_22_Final-sources_http//file",
 )
 
 jvm_import(
-    name = "io_netty-netty-transport-4_2_18_Final_http_import",
-    jar = "@io_netty-netty-transport-4_2_18_Final_http//file",
-    source_jar = "@io_netty-netty-transport-4_2_18_Final-sources_http//file",
+    name = "io_netty-netty-transport-4_2_22_Final_http_import",
+    jar = "@io_netty-netty-transport-4_2_22_Final_http//file",
+    source_jar = "@io_netty-netty-transport-4_2_22_Final-sources_http//file",
 )
 
 jvm_import(
-    name = "io_netty-netty-resolver-4_2_18_Final_http_import",
-    jar = "@io_netty-netty-resolver-4_2_18_Final_http//file",
-    source_jar = "@io_netty-netty-resolver-4_2_18_Final-sources_http//file",
+    name = "io_netty-netty-resolver-4_2_22_Final_http_import",
+    jar = "@io_netty-netty-resolver-4_2_22_Final_http//file",
+    source_jar = "@io_netty-netty-resolver-4_2_22_Final-sources_http//file",
 )
 
 jvm_import(
-    name = "io_netty-netty-codec-base-4_2_18_Final_http_import",
-    jar = "@io_netty-netty-codec-base-4_2_18_Final_http//file",
-    source_jar = "@io_netty-netty-codec-base-4_2_18_Final-sources_http//file",
+    name = "io_netty-netty-codec-base-4_2_22_Final_http_import",
+    jar = "@io_netty-netty-codec-base-4_2_22_Final_http//file",
+    source_jar = "@io_netty-netty-codec-base-4_2_22_Final-sources_http//file",
 )
 
 jvm_import(
-    name = "io_netty-netty-handler-4_2_18_Final_http_import",
-    jar = "@io_netty-netty-handler-4_2_18_Final_http//file",
-    source_jar = "@io_netty-netty-handler-4_2_18_Final-sources_http//file",
+    name = "io_netty-netty-handler-4_2_22_Final_http_import",
+    jar = "@io_netty-netty-handler-4_2_22_Final_http//file",
+    source_jar = "@io_netty-netty-handler-4_2_22_Final-sources_http//file",
 )
 
 jvm_import(
-    name = "io_netty-netty-transport-native-unix-common-4_2_18_Final_http_import",
-    jar = "@io_netty-netty-transport-native-unix-common-4_2_18_Final_http//file",
-    source_jar = "@io_netty-netty-transport-native-unix-common-4_2_18_Final-sources_http//file",
+    name = "io_netty-netty-transport-native-unix-common-4_2_22_Final_http_import",
+    jar = "@io_netty-netty-transport-native-unix-common-4_2_22_Final_http//file",
+    source_jar = "@io_netty-netty-transport-native-unix-common-4_2_22_Final-sources_http//file",
 )
 
 jvm_import(
-    name = "io_netty-netty-codec-http-4_2_18_Final_http_import",
-    jar = "@io_netty-netty-codec-http-4_2_18_Final_http//file",
-    source_jar = "@io_netty-netty-codec-http-4_2_18_Final-sources_http//file",
+    name = "io_netty-netty-codec-http-4_2_22_Final_http_import",
+    jar = "@io_netty-netty-codec-http-4_2_22_Final_http//file",
+    source_jar = "@io_netty-netty-codec-http-4_2_22_Final-sources_http//file",
 )
 
 copy_file(
-    name = "io.netty/netty-codec-protobuf-4.2.18.Final.jar_copy",
-    src = "@io_netty-netty-codec-protobuf-4_2_18_Final_http//file",
-    out = "io.netty/netty-codec-protobuf-4.2.18.Final.jar",
+    name = "io.netty/netty-codec-protobuf-4.2.22.Final.jar_copy",
+    src = "@io_netty-netty-codec-protobuf-4_2_22_Final_http//file",
+    out = "io.netty/netty-codec-protobuf-4.2.22.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-netty-codec-protobuf-netty-codec-protobuf",
-    jar = "@io_netty-netty-codec-protobuf-4_2_18_Final_http//file",
-    source_jar = "@io_netty-netty-codec-protobuf-4_2_18_Final-sources_http//file",
+    jar = "@io_netty-netty-codec-protobuf-4_2_22_Final_http//file",
+    source_jar = "@io_netty-netty-codec-protobuf-4_2_22_Final-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-handler-proxy-4.2.18.Final.jar_copy",
-    src = "@io_netty-netty-handler-proxy-4_2_18_Final_http//file",
-    out = "io.netty/netty-handler-proxy-4.2.18.Final.jar",
+    name = "io.netty/netty-handler-proxy-4.2.22.Final.jar_copy",
+    src = "@io_netty-netty-handler-proxy-4_2_22_Final_http//file",
+    out = "io.netty/netty-handler-proxy-4.2.22.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-codec-socks-4.2.18.Final.jar_copy",
-    src = "@io_netty-netty-codec-socks-4_2_18_Final_http//file",
-    out = "io.netty/netty-codec-socks-4.2.18.Final.jar",
+    name = "io.netty/netty-codec-socks-4.2.22.Final.jar_copy",
+    src = "@io_netty-netty-codec-socks-4_2_22_Final_http//file",
+    out = "io.netty/netty-codec-socks-4.2.22.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -13563,75 +13667,75 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_netty-netty-handler-proxy-4_2_18_Final_http_import",
-        ":io_netty-netty-codec-socks-4_2_18_Final_http_import",
+        ":io_netty-netty-handler-proxy-4_2_22_Final_http_import",
+        ":io_netty-netty-codec-socks-4_2_22_Final_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_netty-netty-handler-proxy-4_2_18_Final_http_import",
-    jar = "@io_netty-netty-handler-proxy-4_2_18_Final_http//file",
-    source_jar = "@io_netty-netty-handler-proxy-4_2_18_Final-sources_http//file",
+    name = "io_netty-netty-handler-proxy-4_2_22_Final_http_import",
+    jar = "@io_netty-netty-handler-proxy-4_2_22_Final_http//file",
+    source_jar = "@io_netty-netty-handler-proxy-4_2_22_Final-sources_http//file",
 )
 
 jvm_import(
-    name = "io_netty-netty-codec-socks-4_2_18_Final_http_import",
-    jar = "@io_netty-netty-codec-socks-4_2_18_Final_http//file",
-    source_jar = "@io_netty-netty-codec-socks-4_2_18_Final-sources_http//file",
+    name = "io_netty-netty-codec-socks-4_2_22_Final_http_import",
+    jar = "@io_netty-netty-codec-socks-4_2_22_Final_http//file",
+    source_jar = "@io_netty-netty-codec-socks-4_2_22_Final-sources_http//file",
 )
 
 copy_file(
-    name = "io.netty/netty-tcnative-boringssl-static-2.0.84.Final.jar_copy",
-    src = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final_http//file",
-    out = "io.netty/netty-tcnative-boringssl-static-2.0.84.Final.jar",
+    name = "io.netty/netty-tcnative-boringssl-static-2.0.87.Final.jar_copy",
+    src = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final_http//file",
+    out = "io.netty/netty-tcnative-boringssl-static-2.0.87.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-tcnative-classes-2.0.84.Final.jar_copy",
-    src = "@io_netty-netty-tcnative-classes-2_0_84_Final_http//file",
-    out = "io.netty/netty-tcnative-classes-2.0.84.Final.jar",
+    name = "io.netty/netty-tcnative-classes-2.0.87.Final.jar_copy",
+    src = "@io_netty-netty-tcnative-classes-2_0_87_Final_http//file",
+    out = "io.netty/netty-tcnative-classes-2.0.87.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-tcnative-boringssl-static-2.0.84.Final-linux-x86_64.jar_copy",
-    src = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-linux-x86_64_http//file",
-    out = "io.netty/netty-tcnative-boringssl-static-2.0.84.Final-linux-x86_64.jar",
+    name = "io.netty/netty-tcnative-boringssl-static-2.0.87.Final-linux-x86_64.jar_copy",
+    src = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-linux-x86_64_http//file",
+    out = "io.netty/netty-tcnative-boringssl-static-2.0.87.Final-linux-x86_64.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-tcnative-boringssl-static-2.0.84.Final-linux-aarch_64.jar_copy",
-    src = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-linux-aarch_64_http//file",
-    out = "io.netty/netty-tcnative-boringssl-static-2.0.84.Final-linux-aarch_64.jar",
+    name = "io.netty/netty-tcnative-boringssl-static-2.0.87.Final-linux-aarch_64.jar_copy",
+    src = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-linux-aarch_64_http//file",
+    out = "io.netty/netty-tcnative-boringssl-static-2.0.87.Final-linux-aarch_64.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-tcnative-boringssl-static-2.0.84.Final-osx-x86_64.jar_copy",
-    src = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-osx-x86_64_http//file",
-    out = "io.netty/netty-tcnative-boringssl-static-2.0.84.Final-osx-x86_64.jar",
+    name = "io.netty/netty-tcnative-boringssl-static-2.0.87.Final-osx-x86_64.jar_copy",
+    src = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-osx-x86_64_http//file",
+    out = "io.netty/netty-tcnative-boringssl-static-2.0.87.Final-osx-x86_64.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-tcnative-boringssl-static-2.0.84.Final-osx-aarch_64.jar_copy",
-    src = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-osx-aarch_64_http//file",
-    out = "io.netty/netty-tcnative-boringssl-static-2.0.84.Final-osx-aarch_64.jar",
+    name = "io.netty/netty-tcnative-boringssl-static-2.0.87.Final-osx-aarch_64.jar_copy",
+    src = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-osx-aarch_64_http//file",
+    out = "io.netty/netty-tcnative-boringssl-static-2.0.87.Final-osx-aarch_64.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.netty/netty-tcnative-boringssl-static-2.0.84.Final-windows-x86_64.jar_copy",
-    src = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-windows-x86_64_http//file",
-    out = "io.netty/netty-tcnative-boringssl-static-2.0.84.Final-windows-x86_64.jar",
+    name = "io.netty/netty-tcnative-boringssl-static-2.0.87.Final-windows-x86_64.jar_copy",
+    src = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-windows-x86_64_http//file",
+    out = "io.netty/netty-tcnative-boringssl-static-2.0.87.Final-windows-x86_64.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -13641,56 +13745,56 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_netty-netty-tcnative-boringssl-static-2_0_84_Final_http_import",
-        ":io_netty-netty-tcnative-classes-2_0_84_Final_http_import",
-        ":io_netty-netty-tcnative-boringssl-static-2_0_84_Final-linux-x86_64_http_import",
-        ":io_netty-netty-tcnative-boringssl-static-2_0_84_Final-linux-aarch_64_http_import",
-        ":io_netty-netty-tcnative-boringssl-static-2_0_84_Final-osx-x86_64_http_import",
-        ":io_netty-netty-tcnative-boringssl-static-2_0_84_Final-osx-aarch_64_http_import",
-        ":io_netty-netty-tcnative-boringssl-static-2_0_84_Final-windows-x86_64_http_import",
+        ":io_netty-netty-tcnative-boringssl-static-2_0_87_Final_http_import",
+        ":io_netty-netty-tcnative-classes-2_0_87_Final_http_import",
+        ":io_netty-netty-tcnative-boringssl-static-2_0_87_Final-linux-x86_64_http_import",
+        ":io_netty-netty-tcnative-boringssl-static-2_0_87_Final-linux-aarch_64_http_import",
+        ":io_netty-netty-tcnative-boringssl-static-2_0_87_Final-osx-x86_64_http_import",
+        ":io_netty-netty-tcnative-boringssl-static-2_0_87_Final-osx-aarch_64_http_import",
+        ":io_netty-netty-tcnative-boringssl-static-2_0_87_Final-windows-x86_64_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_netty-netty-tcnative-boringssl-static-2_0_84_Final_http_import",
-    jar = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final_http//file",
-    source_jar = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-sources_http//file",
+    name = "io_netty-netty-tcnative-boringssl-static-2_0_87_Final_http_import",
+    jar = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final_http//file",
+    source_jar = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-sources_http//file",
 )
 
 jvm_import(
-    name = "io_netty-netty-tcnative-classes-2_0_84_Final_http_import",
-    jar = "@io_netty-netty-tcnative-classes-2_0_84_Final_http//file",
-    source_jar = "@io_netty-netty-tcnative-classes-2_0_84_Final-sources_http//file",
+    name = "io_netty-netty-tcnative-classes-2_0_87_Final_http_import",
+    jar = "@io_netty-netty-tcnative-classes-2_0_87_Final_http//file",
+    source_jar = "@io_netty-netty-tcnative-classes-2_0_87_Final-sources_http//file",
 )
 
 jvm_import(
-    name = "io_netty-netty-tcnative-boringssl-static-2_0_84_Final-linux-x86_64_http_import",
-    jar = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-linux-x86_64_http//file",
-    source_jar = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-sources_http//file",
+    name = "io_netty-netty-tcnative-boringssl-static-2_0_87_Final-linux-x86_64_http_import",
+    jar = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-linux-x86_64_http//file",
+    source_jar = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-sources_http//file",
 )
 
 jvm_import(
-    name = "io_netty-netty-tcnative-boringssl-static-2_0_84_Final-linux-aarch_64_http_import",
-    jar = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-linux-aarch_64_http//file",
-    source_jar = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-sources_http//file",
+    name = "io_netty-netty-tcnative-boringssl-static-2_0_87_Final-linux-aarch_64_http_import",
+    jar = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-linux-aarch_64_http//file",
+    source_jar = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-sources_http//file",
 )
 
 jvm_import(
-    name = "io_netty-netty-tcnative-boringssl-static-2_0_84_Final-osx-x86_64_http_import",
-    jar = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-osx-x86_64_http//file",
-    source_jar = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-sources_http//file",
+    name = "io_netty-netty-tcnative-boringssl-static-2_0_87_Final-osx-x86_64_http_import",
+    jar = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-osx-x86_64_http//file",
+    source_jar = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-sources_http//file",
 )
 
 jvm_import(
-    name = "io_netty-netty-tcnative-boringssl-static-2_0_84_Final-osx-aarch_64_http_import",
-    jar = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-osx-aarch_64_http//file",
-    source_jar = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-sources_http//file",
+    name = "io_netty-netty-tcnative-boringssl-static-2_0_87_Final-osx-aarch_64_http_import",
+    jar = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-osx-aarch_64_http//file",
+    source_jar = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-sources_http//file",
 )
 
 jvm_import(
-    name = "io_netty-netty-tcnative-boringssl-static-2_0_84_Final-windows-x86_64_http_import",
-    jar = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-windows-x86_64_http//file",
-    source_jar = "@io_netty-netty-tcnative-boringssl-static-2_0_84_Final-sources_http//file",
+    name = "io_netty-netty-tcnative-boringssl-static-2_0_87_Final-windows-x86_64_http_import",
+    jar = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-windows-x86_64_http//file",
+    source_jar = "@io_netty-netty-tcnative-boringssl-static-2_0_87_Final-sources_http//file",
 )
 
 copy_file(
@@ -18628,6 +18732,22 @@ copy_file(
 )
 
 copy_file(
+    name = "io.netty/netty-buffer-4.2.18.Final.jar_copy",
+    src = "@io_netty-netty-buffer-4_2_18_Final_http//file",
+    out = "io.netty/netty-buffer-4.2.18.Final.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.netty/netty-codec-base-4.2.18.Final.jar_copy",
+    src = "@io_netty-netty-codec-base-4_2_18_Final_http//file",
+    out = "io.netty/netty-codec-base-4.2.18.Final.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
     name = "io.netty/netty-codec-4.2.18.Final.jar_copy",
     src = "@io_netty-netty-codec-4_2_18_Final_http//file",
     out = "io.netty/netty-codec-4.2.18.Final.jar",
@@ -18636,9 +18756,65 @@ copy_file(
 )
 
 copy_file(
+    name = "io.netty/netty-codec-http-4.2.18.Final.jar_copy",
+    src = "@io_netty-netty-codec-http-4_2_18_Final_http//file",
+    out = "io.netty/netty-codec-http-4.2.18.Final.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.netty/netty-codec-http2-4.2.18.Final.jar_copy",
+    src = "@io_netty-netty-codec-http2-4_2_18_Final_http//file",
+    out = "io.netty/netty-codec-http2-4.2.18.Final.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.netty/netty-transport-native-unix-common-4.2.18.Final.jar_copy",
+    src = "@io_netty-netty-transport-native-unix-common-4_2_18_Final_http//file",
+    out = "io.netty/netty-transport-native-unix-common-4.2.18.Final.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.netty/netty-common-4.2.18.Final.jar_copy",
+    src = "@io_netty-netty-common-4_2_18_Final_http//file",
+    out = "io.netty/netty-common-4.2.18.Final.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.netty/netty-handler-4.2.18.Final.jar_copy",
+    src = "@io_netty-netty-handler-4_2_18_Final_http//file",
+    out = "io.netty/netty-handler-4.2.18.Final.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
     name = "io.netty/netty-handler-ssl-ocsp-4.2.18.Final.jar_copy",
     src = "@io_netty-netty-handler-ssl-ocsp-4_2_18_Final_http//file",
     out = "io.netty/netty-handler-ssl-ocsp-4.2.18.Final.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.netty/netty-resolver-4.2.18.Final.jar_copy",
+    src = "@io_netty-netty-resolver-4_2_18_Final_http//file",
+    out = "io.netty/netty-resolver-4.2.18.Final.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "io.netty/netty-transport-4.2.18.Final.jar_copy",
+    src = "@io_netty-netty-transport-4_2_18_Final_http//file",
+    out = "io.netty/netty-transport-4.2.18.Final.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -18786,15 +18962,69 @@ jvm_import(
 )
 
 jvm_import(
+    name = "io_netty-netty-buffer-4_2_18_Final_http_import",
+    jar = "@io_netty-netty-buffer-4_2_18_Final_http//file",
+    source_jar = "@io_netty-netty-buffer-4_2_18_Final-sources_http//file",
+)
+
+jvm_import(
+    name = "io_netty-netty-codec-base-4_2_18_Final_http_import",
+    jar = "@io_netty-netty-codec-base-4_2_18_Final_http//file",
+    source_jar = "@io_netty-netty-codec-base-4_2_18_Final-sources_http//file",
+)
+
+jvm_import(
     name = "io_netty-netty-codec-4_2_18_Final_http_import",
     jar = "@io_netty-netty-codec-4_2_18_Final_http//file",
     source_jar = "@io_netty-netty-codec-4_2_18_Final-sources_http//file",
 )
 
 jvm_import(
+    name = "io_netty-netty-codec-http-4_2_18_Final_http_import",
+    jar = "@io_netty-netty-codec-http-4_2_18_Final_http//file",
+    source_jar = "@io_netty-netty-codec-http-4_2_18_Final-sources_http//file",
+)
+
+jvm_import(
+    name = "io_netty-netty-codec-http2-4_2_18_Final_http_import",
+    jar = "@io_netty-netty-codec-http2-4_2_18_Final_http//file",
+    source_jar = "@io_netty-netty-codec-http2-4_2_18_Final-sources_http//file",
+)
+
+jvm_import(
+    name = "io_netty-netty-transport-native-unix-common-4_2_18_Final_http_import",
+    jar = "@io_netty-netty-transport-native-unix-common-4_2_18_Final_http//file",
+    source_jar = "@io_netty-netty-transport-native-unix-common-4_2_18_Final-sources_http//file",
+)
+
+jvm_import(
+    name = "io_netty-netty-common-4_2_18_Final_http_import",
+    jar = "@io_netty-netty-common-4_2_18_Final_http//file",
+    source_jar = "@io_netty-netty-common-4_2_18_Final-sources_http//file",
+)
+
+jvm_import(
+    name = "io_netty-netty-handler-4_2_18_Final_http_import",
+    jar = "@io_netty-netty-handler-4_2_18_Final_http//file",
+    source_jar = "@io_netty-netty-handler-4_2_18_Final-sources_http//file",
+)
+
+jvm_import(
     name = "io_netty-netty-handler-ssl-ocsp-4_2_18_Final_http_import",
     jar = "@io_netty-netty-handler-ssl-ocsp-4_2_18_Final_http//file",
     source_jar = "@io_netty-netty-handler-ssl-ocsp-4_2_18_Final-sources_http//file",
+)
+
+jvm_import(
+    name = "io_netty-netty-resolver-4_2_18_Final_http_import",
+    jar = "@io_netty-netty-resolver-4_2_18_Final_http//file",
+    source_jar = "@io_netty-netty-resolver-4_2_18_Final-sources_http//file",
+)
+
+jvm_import(
+    name = "io_netty-netty-transport-4_2_18_Final_http_import",
+    jar = "@io_netty-netty-transport-4_2_18_Final_http//file",
+    source_jar = "@io_netty-netty-transport-4_2_18_Final-sources_http//file",
 )
 
 jvm_import(

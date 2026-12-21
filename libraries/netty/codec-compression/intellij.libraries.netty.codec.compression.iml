@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="netty-codec-compression" type="repository">
-        <properties include-transitive-deps="false" maven-id="io.netty:netty-codec-compression:4.2.18.Final">
+        <properties include-transitive-deps="false" maven-id="io.netty:netty-codec-compression:4.2.22.Final">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/netty/netty-codec-compression/4.2.18.Final/netty-codec-compression-4.2.18.Final.jar">
-              <sha256sum>9d8a4b9a6a2a166ec5a4bbe51a78b4f6a726457c51d81495743c7e7ccb9f4765</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/netty/netty-codec-compression/4.2.22.Final/netty-codec-compression-4.2.22.Final.jar">
+              <sha256sum>ce2d244de344c5e15e9215f29db62f511373d12a363a5e625f518c45bf1ab321</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/netty/netty-codec-compression/4.2.18.Final/netty-codec-compression-4.2.18.Final.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/netty/netty-codec-compression/4.2.22.Final/netty-codec-compression-4.2.22.Final.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/netty/netty-codec-compression/4.2.18.Final/netty-codec-compression-4.2.18.Final-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/netty/netty-codec-compression/4.2.22.Final/netty-codec-compression-4.2.22.Final-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
