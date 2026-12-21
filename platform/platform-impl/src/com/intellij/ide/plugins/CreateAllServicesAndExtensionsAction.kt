@@ -242,6 +242,7 @@ private fun checkExtensionPoint(extensionPoint: ExtensionPointImpl<*>, taskExecu
 
 private fun scanClassLoader(pluginClassLoader: PluginClassLoader): ScanResult {
   return ClassGraph()
+    .enableClassInfo()
     .enableAnnotationInfo()
     .ignoreParentClassLoaders()
     .enableClassLoaders(pluginClassLoader)
