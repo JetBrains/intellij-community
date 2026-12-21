@@ -65,7 +65,7 @@ internal class IdleLeakDetectionService(private val coroutineScope: CoroutineSco
     try {
       LOG.debug("Detecting memory leaks automatically on idle")
 
-      val leaks = ProjectLeakDetector().detect(forceGc = false)
+      val leaks = ProjectLeakDetector(includeValues = false).detect(forceGc = false)
       val reporter = LeakReporter(coroutineScope)
       for (group in selectNotReported(leaks)) {
         LOG.error(LeakedInstanceException(reporter.buildIdleReport(group)))

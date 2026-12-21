@@ -7,6 +7,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndGet
+import com.intellij.util.ref.DebugReflectionUtil
 import kotlinx.coroutines.CoroutineScope
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -107,9 +108,13 @@ class ProjectLeakDetectorTest {
         System.identityHashCode(editor)
       }
 
-      val leaks = timeoutRunBlocking { ProjectLeakDetector(editorStaleThresholdMs = 0).detect(forceGc = false) }
-      assertTrue(leaks.any { it.kind == LeakKind.EDITOR && it.identityHashCode == editorHash },
-                 "expected the leaked editor to be detected without a GC, got: $leaks")
+      val detector = ProjectLeakDetector(editorStaleThresholdMs = 0, includeValues = false)
+      val leaks = timeoutRunBlocking { detector.detect(forceGc = false) }
+      val leak = leaks.single { it.kind == LeakKind.EDITOR && it.identityHashCode == editorHash }
+      assertTrue(leak.description.isEmpty())
+      assertTrue(leak.referencePath.isNotEmpty())
+      assertTrue(leak.referencePath.all { it.target.text.isEmpty() })
+      assertTrue(leak.disposerParentChain.orEmpty().all { it.text.isEmpty() })
     }
     finally {
       leakedEditor = null
@@ -211,6 +216,31 @@ class ProjectLeakDetectorTest {
                                               ReferenceStep(" (root)", ObjectRendering("com.example.Holder", "x"), "Holder of matterhorn-secret")),
                                        listOf(ObjectRendering("com.intellij.openapi.project.impl.ProjectImpl",
                                                               "Project(name=matterhorn-secret, containerState=DISPOSE_COMPLETED)")))
+
+  @Test
+  fun testMaskedPathSkipsToString() {
+    var calls = 0
+    val value = object {
+      override fun toString(): String {
+        calls++
+        return "secret"
+      }
+    }
+    val roots = mapOf<Any, String>(arrayOf<Any>(value) to "root")
+    lateinit var root: DebugReflectionUtil.BackLink<*>
+    DebugReflectionUtil.walkObjects(0, roots, Any::class.java, { true }) { _, link ->
+      root = link
+      false
+    }
+
+    val masked = ProjectLeakDetector(includeValues = false).referencePath(root, roots).single()
+    assertEquals(0, calls)
+    assertEquals("[Ljava.lang.Object;", masked.target.className)
+
+    val interactive = ProjectLeakDetector().referencePath(root, roots).single()
+    assertEquals("[secret]", interactive.target.text)
+    assertEquals(1, calls)
+  }
 
   @Test
   fun testMaskedReportHasOnlyTypes() {

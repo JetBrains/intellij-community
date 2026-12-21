@@ -62,7 +62,7 @@ data class LeakInfo(
   val disposerParentChain: List<ObjectRendering>? = null,
 )
 
-/** The class name and the `toString()` of an object. */
+/** The class name and the object text. Idle detection leaves the text empty. */
 @ApiStatus.Internal
 data class ObjectRendering(
   val className: String,
@@ -100,6 +100,8 @@ class ProjectLeakDetector(
   /** Editors retained at least this long after disposal are reported. Defaults to the registry-configured value. */
   private val editorStaleThresholdMs: Long =
     Registry.intValue(EDITOR_STALE_THRESHOLD_KEY, DEFAULT_EDITOR_STALE_THRESHOLD_MS).toLong(),
+  /** Set to false to skip object text and creation traces during idle detection. */
+  private val includeValues: Boolean = true,
 ) {
   /**
    * Finds the leaked instances.
@@ -262,7 +264,7 @@ class ProjectLeakDetector(
     for (classLoader in staticsRootClassLoaders()) {
       try {
         val classes = ReflectionUtil.getField<Any>(classLoader.javaClass, classLoader, null, "classes") ?: continue
-        roots[classes] = "statics of classes loaded by $classLoader"
+        roots[classes] = if (includeValues) "statics of classes loaded by $classLoader" else ""
       }
       catch (t: Throwable) {
         LOG.debug("Cannot access loaded-classes statics for ${classLoader.javaClass.name}", t)
@@ -278,7 +280,7 @@ class ProjectLeakDetector(
       className = project.javaClass.name,
       identityHashCode = System.identityHashCode(project),
       description = safeToString(project),
-      creationTrace = (project as ProjectEx).creationTrace,
+      creationTrace = if (includeValues) (project as ProjectEx).creationTrace else null,
       staleForMs = null,
       referencePath = referencePath(backLink, roots),
       disposerParentChain = disposerParentChain(backLink),
@@ -314,28 +316,31 @@ class ProjectLeakDetector(
     return null
   }
 
-  private fun safeToString(o: Any): String =
-    try {
+  private fun safeToString(o: Any): String {
+    if (!includeValues) return ""
+    return try {
       o.toString()
     }
     catch (t: Throwable) {
       "(${t.javaClass.simpleName} while computing toString())"
     }
+  }
+
+  /** Converts a [DebugReflectionUtil.BackLink] chain into [ReferenceStep]s. Takes the root description from [roots]. */
+  @VisibleForTesting
+  internal fun referencePath(backLink: DebugReflectionUtil.BackLink<*>, roots: Map<Any, String>): List<ReferenceStep> =
+    generateSequence(backLink) { it.prev() }
+      .map { link ->
+        ReferenceStep(field = link.fieldName,
+                      target = objectRendering(link.value, if (includeValues) link.valueText else ""),
+                      rootDescription = if (includeValues && link.prev() == null) roots[link.value] else null)
+      }
+      .toList()
 
   private fun hardGc() {
     if (JBR.isSystemUtilsSupported()) JBR.getSystemUtils().fullGC() else System.gc()
   }
 }
-
-/** Converts a [DebugReflectionUtil.BackLink] chain into [ReferenceStep]s. Takes the root description from [roots]. */
-private fun referencePath(backLink: DebugReflectionUtil.BackLink<*>, roots: Map<Any, String>): List<ReferenceStep> =
-  generateSequence(backLink) { it.prev() }
-    .map { link ->
-      ReferenceStep(field = link.fieldName,
-                    target = objectRendering(link.value, link.valueText),
-                    rootDescription = if (link.prev() == null) roots[link.value] else null)
-    }
-    .toList()
 
 private fun objectRendering(value: Any, text: String): ObjectRendering =
   ObjectRendering(value.javaClass.name, text, isDisposedDisposable(value))
