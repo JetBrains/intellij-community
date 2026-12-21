@@ -7,7 +7,7 @@ import com.intellij.internal.statistic.SmartModeTransitionPhaseListener
 /**
  * Tracks the IJ Light -> smart mode transition, so tests can wait for the `frontend.split` plugin modules to be
  * loaded before driving classes from them, and for the transition itself (including the trust hand-over to the
- * backend) to finish before asserting on its outcome (see `IjLightBackgroundRun.upgradeToSmartMode`). Lives in a
+ * backend) to finish before asserting on its outcome (see `UnifiedIdeBackgroundRun.upgradeToSmartMode`). Lives in a
  * content module that is loadable in the light product mode, unlike the classes the tests wait for.
  */
 internal class SmartModeTransitionTracker : SmartModeTransitionPhaseListener {

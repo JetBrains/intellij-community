@@ -124,7 +124,7 @@ private fun generateDeleteWarningMessage(
     }
   }
 
-  if (safeDeleteApplicable && !IdeProductMode.isLight) { // don't show warning about indexes in ijLight mode
+  if (safeDeleteApplicable && !IdeProductMode.isLight) { // don't show warning about indexes in unified mode
     warningMessage +=
       LangBundle.message("dialog.message.warning.safe.delete.not.available.while.updates.indices.no.usages.will.be.checked",
                          ApplicationNamesInfo.getInstance().fullProductName)

@@ -41,7 +41,7 @@ internal fun Driver.openFileInLightSession(relativePath: String, project: Projec
  * synchronous refresh waits for VFS events applied under an EDT write action.
  */
 fun Driver.lightProjectFile(relativePath: String = "", project: Project = singleProject()): VirtualFile? {
-  val projectPath = service<IjLightUpgradeService>().lightProjectPath(project)
+  val projectPath = service<UnifiedIdeUpgradeService>().lightProjectPath(project)
                     ?: error("Not an IJ Light project: no light project path on $project")
   val path = if (relativePath.isEmpty()) Path.of(projectPath) else Path.of(projectPath, relativePath)
   return service<VirtualFileManagerRef>().refreshAndFindFileByUrl("$FILE_PROTOCOL_PREFIX$path")
@@ -59,9 +59,9 @@ private interface VirtualFileManagerRef {
 
 private const val FILE_PROTOCOL_PREFIX = "file://"
 
-@Remote("com.intellij.platform.frontend.split.baseline.light.IjLightUpgradeService",
+@Remote("com.intellij.platform.frontend.split.baseline.light.UnifiedIdeUpgradeService",
         plugin = "com.jetbrains.remoteDevelopment/intellij.platform.frontend.split.baseline")
-private interface IjLightUpgradeService {
+private interface UnifiedIdeUpgradeService {
   fun lightProjectPath(project: Project): String?
 }
 

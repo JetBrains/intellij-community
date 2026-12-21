@@ -257,7 +257,7 @@ fn a_find_in_files_run_without_a_project_directory_is_invalid() {
     let reason = record.reason.expect("a reason");
     assert!(
         reason.starts_with(&format!("log/idea.log holds \"{NO_PROJECT_DIRECTORY_LOG_LINE}\""))
-            && reason.contains("ijlight.workspace.enabled=false"),
+            && reason.contains("unified.ide.workspace.enabled=false"),
         "{reason}"
     );
     assert!(record.metrics.is_empty(), "a failed run reports no number");

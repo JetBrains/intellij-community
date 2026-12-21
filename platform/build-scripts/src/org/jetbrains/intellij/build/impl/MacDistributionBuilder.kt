@@ -27,7 +27,7 @@ import org.jetbrains.intellij.build.impl.OsSpecificDistributionBuilder.Companion
 import org.jetbrains.intellij.build.impl.macOS.MachOUuid
 import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
 import org.jetbrains.intellij.build.impl.productInfo.generateEmbeddedFrontendLaunchData
-import org.jetbrains.intellij.build.impl.productInfo.generateIjLightLaunchData
+import org.jetbrains.intellij.build.impl.productInfo.generateUnifiedIdeLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.generateProductInfoJson
 import org.jetbrains.intellij.build.impl.productInfo.resolveProductInfoJsonSibling
 import org.jetbrains.intellij.build.impl.productInfo.validateProductJson
@@ -448,7 +448,7 @@ class MacDistributionBuilder(
               }
               listOfNotNull(
                 generateEmbeddedFrontendLaunchData(arch, OsFamily.MACOS, context, vmOptionsFilePath),
-                generateIjLightLaunchData(arch, OsFamily.MACOS, context, vmOptionsFilePath),
+                generateUnifiedIdeLaunchData(arch, OsFamily.MACOS, context, vmOptionsFilePath),
                 generateQodanaLaunchData(context, arch, OsFamily.MACOS),
                 generateStdioMcpRunnerLaunchData(context, OsFamily.MACOS)
               )

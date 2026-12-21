@@ -9,7 +9,7 @@ import java.util.stream.Stream
  * Makes the docker network aliases `backendAlias` / `frontendAlias` resolvable from the host test JVM.
  *
  * Motivation:
- * Dockerized remote-dev tests run two IDE containers (backend = `serverMode`, frontend = `thinClient` or `ijLight`)
+ * Dockerized remote-dev tests run two IDE containers (backend = `serverMode`, frontend = `thinClient` or `unifiedIde`)
  * on a shared docker network and drive them over JMX. JMX-over-RMI is a two-hop protocol:
  *
  *   1. Client connects to the RMI registry at `<host>:<registryPort>` (taken from the JMX URL).

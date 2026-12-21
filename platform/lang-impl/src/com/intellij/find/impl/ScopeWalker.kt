@@ -157,7 +157,7 @@ internal class ScopeWalker(
       //          request a search in a specific directory _only_?
     }
     else if (moduleToSearchIn != null) {
-      LOG.assertTrue(!IdeProductMode.isLight, "Search in module should not happen in ijLight. Searched module: $moduleToSearchIn")
+      LOG.assertTrue(!IdeProductMode.isLight, "Search in module should not happen in unified. Searched module: $moduleToSearchIn")
 
       val storage = WorkspaceModel.getInstance(project).currentSnapshot
       val moduleEntity = checkNotNull(storage.resolve(ModuleId(moduleToSearchIn.name)))
@@ -174,7 +174,7 @@ internal class ScopeWalker(
       nonIndexableWalked = false
     }
     else {
-      LOG.assertTrue(!IdeProductMode.isLight, "Search in project should not happen in ijLight. Please use search in directory instead.")
+      LOG.assertTrue(!IdeProductMode.isLight, "Search in project should not happen in unified. Please use search in directory instead.")
 
       val indexes = FileBasedIndex.getInstance() as FileBasedIndexEx
       //Don't wrap those files in cache-avoiding wrappers: indexable files are scanned, and hence (will be) cached in VFS anyway:

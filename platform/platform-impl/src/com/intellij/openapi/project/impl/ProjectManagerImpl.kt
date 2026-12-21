@@ -1803,7 +1803,7 @@ private suspend fun runApprovedExtensions(project: Project, epName: String, esse
       "com.jetbrains.remoteDevelopment" ->
         assignableToClassName == "com.intellij.platform.frontend.split.baseline.core.ThinClientProjectExtensionsConfigurator"
       "com.intellij.platform.unified.customization" ->
-        assignableToClassName == "com.intellij.platform.unified.workspace.projectView.frontend.IjLightProjectViewConfigurator"
+        assignableToClassName == "com.intellij.platform.unified.workspace.projectView.frontend.UnifiedIdeProjectViewConfigurator"
       else -> false
     }
     if (!approved) {

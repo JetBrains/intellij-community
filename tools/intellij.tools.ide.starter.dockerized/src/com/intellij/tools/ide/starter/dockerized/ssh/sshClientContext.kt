@@ -22,7 +22,7 @@ private const val KNOWN_HOSTS = "known_hosts"
  * The other side of that object, and the thinner one - it holds nothing of its own, only reads the keys and the host keys
  * the project keeps. An interface because the frontend IDE launches from the context object itself, see
  * [IDERemDevTestContext.frontendIDEContext], so the data of one run belongs on that object rather than in storage the next
- * run would share. `IjLightSshTestContext` is the one implementation.
+ * run would share. `UnifiedIdeSshTestContext` is the one implementation.
  */
 interface SshClientContext {
   val sshHostedProject: SshHostedProject

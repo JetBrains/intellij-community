@@ -139,7 +139,7 @@ internal class LspCallHierarchyTest {
     }
 
     /**
-     * JetBrains Light holds every project in the dumb mode, see `IjLightDumbModeService`.
+     * JetBrains Light holds every project in the dumb mode, see `UnifiedIdeDumbModeService`.
      * The provider and the browser are dumb aware, so the action finds its target and the tree stays visible there.
      */
     @Test

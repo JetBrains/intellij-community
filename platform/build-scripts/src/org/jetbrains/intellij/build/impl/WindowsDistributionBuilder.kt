@@ -21,7 +21,7 @@ import org.jetbrains.intellij.build.impl.OsSpecificDistributionBuilder.Companion
 import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
 import org.jetbrains.intellij.build.impl.productInfo.decodeProductJson
 import org.jetbrains.intellij.build.impl.productInfo.generateEmbeddedFrontendLaunchData
-import org.jetbrains.intellij.build.impl.productInfo.generateIjLightLaunchData
+import org.jetbrains.intellij.build.impl.productInfo.generateUnifiedIdeLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.generateProductInfoJson
 import org.jetbrains.intellij.build.impl.productInfo.resolveProductInfoJsonSibling
 import org.jetbrains.intellij.build.impl.productInfo.validateProductJson
@@ -663,7 +663,7 @@ internal class WindowsDistributionBuilder(
               }
               listOfNotNull(
                 generateEmbeddedFrontendLaunchData(arch, OsFamily.WINDOWS, context, vmOptionsFilePath),
-                generateIjLightLaunchData(arch, OsFamily.WINDOWS, context, vmOptionsFilePath),
+                generateUnifiedIdeLaunchData(arch, OsFamily.WINDOWS, context, vmOptionsFilePath),
                 generateQodanaLaunchData(context, arch, OsFamily.WINDOWS),
                 generateStdioMcpRunnerLaunchData(context, OsFamily.WINDOWS)
               )

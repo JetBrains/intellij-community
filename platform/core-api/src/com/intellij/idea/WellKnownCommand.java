@@ -99,13 +99,13 @@ public final class WellKnownCommand {
 
     put("thinClient", GUI);
     put("thinClient-headless", HEADLESS);
-    put("ijLight", GUI);
+    put("unifiedIde", GUI);
     put("serverMode", REMOTE_DEV_HOST);
     put("splitMode", REMOTE_DEV_HOST);
     put("cwmHost", REMOTE_DEV_HOST);
     put("cwmHostNoLobby", REMOTE_DEV_HOST);
     put("remoteDevHost", REMOTE_DEV_HOST);
-    put("ijLightHost", REMOTE_DEV_HOST);
+    put("unifiedIdeHost", REMOTE_DEV_HOST);
     put("rdserver-headless", HEADLESS);
     put("openUrlOnClient", HEADLESS);
     put("cwmHostStatus", HEADLESS);

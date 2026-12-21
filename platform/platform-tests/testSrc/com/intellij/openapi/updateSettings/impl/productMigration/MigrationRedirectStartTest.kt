@@ -78,7 +78,7 @@ class MigrationRedirectStartTest {
   @Test
   fun `client modes and remote dev commands are not redirected`() {
     assertNull(start("thinClient"))
-    assertNull(start("ijLight"))
+    assertNull(start("unifiedIde"))
     assertNull(start("serverMode"))
   }
 

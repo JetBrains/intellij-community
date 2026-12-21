@@ -19,7 +19,7 @@ import org.jetbrains.intellij.build.impl.client.getAdditionalEmbeddedClientVmOpt
 import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
 import org.jetbrains.intellij.build.impl.productInfo.decodeProductJson
 import org.jetbrains.intellij.build.impl.productInfo.generateEmbeddedFrontendLaunchData
-import org.jetbrains.intellij.build.impl.productInfo.generateIjLightLaunchData
+import org.jetbrains.intellij.build.impl.productInfo.generateUnifiedIdeLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.generateProductInfoJson
 import org.jetbrains.intellij.build.impl.productInfo.resolveProductInfoJsonSibling
 import org.jetbrains.intellij.build.impl.productInfo.writeProductInfoJson
@@ -469,7 +469,7 @@ class LinuxDistributionBuilder(
               }
               listOfNotNull(
                 generateEmbeddedFrontendLaunchData(arch, OsFamily.LINUX, context, vmOptionsFilePath),
-                generateIjLightLaunchData(arch, OsFamily.LINUX, context, vmOptionsFilePath),
+                generateUnifiedIdeLaunchData(arch, OsFamily.LINUX, context, vmOptionsFilePath),
                 generateQodanaLaunchData(context, arch, OsFamily.LINUX),
                 generateStdioMcpRunnerLaunchData(context, OsFamily.LINUX)
               )

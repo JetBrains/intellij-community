@@ -275,9 +275,9 @@ class DockerIDEProcess : IDEProcess {
 
   private fun containerRole(args: List<String>): String = when {
     args.contains("serverMode") -> DockerAliasResolverProvider.backendAlias
-    // 'ijLight' is the frontend of an IJ Light run: it opens the project on its own and joins the backend only later,
+    // 'unifiedIde' is the frontend of an IJ Light run: it opens the project on its own and joins the backend only later,
     // but it is a frontend from the first moment, so it gets the frontend's alias and its headful container
-    args.contains("thinClient") || args.contains("thinClient-headless") || args.contains("ijLight") -> DockerAliasResolverProvider.frontendAlias
+    args.contains("thinClient") || args.contains("thinClient-headless") || args.contains("unifiedIde") -> DockerAliasResolverProvider.frontendAlias
     else -> "MONOLITH"
   }
 

@@ -58,7 +58,7 @@ fun Project.setRemoteProjectBaseNioPath(rawHostPath: String) {
   "com.intellij.code.findings.simplified.prompt.FindingsPromptSupport",
   "com.intellij.lsp.ui.frontend.ConfigurableLspClientDescriptor",
   "com.intellij.lsp.ui.frontend.settings.LspServerConfigurable",
-  "com.intellij.platform.unified.customization.IjLightMemberEelDescriptorTest",
+  "com.intellij.platform.unified.customization.UnifiedIdeMemberEelDescriptorTest",
   "org.jetbrains.plugins.terminal.LocalTerminalDirectRunner",
   "org.jetbrains.plugins.terminal.TerminalDefaultStartingDirectoryKt",
   "org.jetbrains.plugins.terminal.runner.LocalOptionsConfigurer",

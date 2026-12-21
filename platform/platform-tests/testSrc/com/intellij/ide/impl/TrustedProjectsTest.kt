@@ -62,7 +62,7 @@ class TrustedProjectsTest {
     Assertions.assertEquals(ThreeState.UNSURE, TrustedProjects.getProjectTrustedState(projectRoot2))
   }
 
-  // IJPL-253268: Used from JBC in IjLight
+  // IJPL-253268: Used from JBC in Unified
   @Test
   fun `do not offer to trust the location of a project stored in the IDE config directory`() {
 

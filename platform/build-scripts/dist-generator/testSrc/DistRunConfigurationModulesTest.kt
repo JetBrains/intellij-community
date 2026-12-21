@@ -234,14 +234,14 @@ class DistRunConfigurationModulesTest {
     write("Light.xml", devMain(
       "Light",
       "-Didea.platform.prefix=idea",
-      programParameters = "ijLight /\$tcp.ij/\$PROJECT_DIR\$/data &quot;a b&quot; \$USER_HOME\$/x ../relative",
+      programParameters = "unified /\$tcp.ij/\$PROJECT_DIR\$/data &quot;a b&quot; \$USER_HOME\$/x ../relative",
     ))
     write("Plain.xml", devMain("Plain", "-Didea.platform.prefix=idea"))
 
     val rows = readDevRunConfigurationRows(runConfigurations).associateBy { it.name }
 
     assertThat(rows.getValue("light").programArgs).containsExactly(
-      "ijLight",
+      "unifiedIde",
       "/\$\$tcp.ij/\$\${BUILD_WORKSPACE_DIRECTORY}/data",
       "a b",
       "\$\${HOME}/x",
