@@ -2533,10 +2533,19 @@ internal fun collectPlatformAssets(
   val communityRoot = index.communityRoot
   val binDir = communityRoot.resolve("bin")
   val licenses = licenseFiles(properties, index)
-  val sharedFiles = properties.sharedDistFiles().map { file ->
-    PlatformAssetFile(source = index.planLabel(file.label), path = file.relativePath, executable = file.executable)
-  }
+  val sharedFiles = properties.sharedDistFiles()
+  val isLanguageServer = properties.platformPrefix == "IntelliJServer"
   for (os in OsFamily.ALL) {
+    val isMacApp = os == OsFamily.MACOS && !isLanguageServer
+    val osSharedFiles = sharedFiles.map { file ->
+      val path = if (isMacApp && !file.relativePath.contains('/') && file.relativePath.endsWith(".txt")) {
+        "Resources/${file.relativePath}"
+      }
+      else {
+        file.relativePath
+      }
+      PlatformAssetFile(source = index.planLabel(file.label), path = path, executable = file.executable)
+    }
     for (arch in JvmArchitecture.entries) {
       val hostPlatform = hostPlatformName(os, arch)
       val platformFiles = files.getOrPut(hostPlatform) { ArrayList() }
@@ -2553,10 +2562,16 @@ internal fun collectPlatformAssets(
       for (file in properties.additionalOsSpecificFiles(os, arch)) {
         platformFiles.add(PlatformAssetFile(source = index.planLabel(file.label), path = file.relativePath, executable = file.executable))
       }
-      platformFiles.addAll(sharedFiles)
+      platformFiles.addAll(osSharedFiles)
       platformFiles.addAll(licenses)
       val duplicates = platformFiles.groupBy { it.path }.filterValues { it.size > 1 }.keys
       check(duplicates.isEmpty()) { "Two platform dist files on $hostPlatform share a destination: $duplicates" }
+      if (isMacApp) {
+        val unexpectedRootFiles = platformFiles.map { it.path }.filter { !it.contains('/') && it != "Info.plist" }
+        check(unexpectedRootFiles.isEmpty()) {
+          "Only Info.plist is allowed at the root of Contents/ on $hostPlatform, but found: $unexpectedRootFiles"
+        }
+      }
     }
   }
   return PlatformAssets(files = files, archiveTrees = archiveTrees)

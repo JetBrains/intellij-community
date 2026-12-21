@@ -281,3 +281,91 @@ fn resolved_layout_zip_matches_windows_and_macos_archives() {
         ]
     );
 }
+
+#[test]
+fn macos_zip_rejects_unexpected_root_entries_in_contents() {
+    let temp = TempDir::new();
+    let export = temp.path().join("mac.dist");
+    let contents = export.join("Contents");
+    write_file(contents.join("Info.plist"), "<plist/>");
+    write_file(contents.join("NOTICE.txt"), "notice");
+    write_file(contents.join("Resources/LICENSE.txt"), "license");
+    write_file(contents.join("Resources/product-info.json"), r#"{"launch":[]}"#);
+
+    let layout = temp.path().join("launch/Contents/local-layout.json");
+    write_layout(
+        &layout,
+        vec![
+            file_entry("Info.plist", false, Some(0o644)),
+            file_entry("NOTICE.txt", false, Some(0o644)),
+            file_entry("Resources/LICENSE.txt", false, Some(0o644)),
+            file_entry("Resources/product-info.json", false, Some(0o644)),
+        ],
+        vec![],
+    );
+
+    let out = temp.path().join("idea.mac.zip");
+    let opts = ZipArchiveOptions {
+        source: ArchiveSource::Export {
+            export: &export,
+            layout: &layout,
+        },
+        root: "IntelliJ IDEA.app/Contents",
+        mtime: PINNED_MTIME,
+        without_runtime: None,
+        excluded_runtime_paths: &[],
+        compression_level: 6,
+        out: &out,
+    };
+    let error = write_zip_archive(&opts).unwrap_err();
+    let message = format!("{error:#}");
+    assert!(
+        message.contains("Only Info.plist is allowed in Contents/"),
+        "unexpected error: {message}"
+    );
+    assert!(message.contains("NOTICE.txt"), "unexpected error: {message}");
+
+    let resolved = component::layout::ResolvedLayout {
+        version: component::layout::RESOLVED_LAYOUT_VERSION,
+        home_prefix: "Contents".to_owned(),
+        entries: vec![
+            component::layout::ResolvedLayoutEntry::File {
+                path: "Info.plist".to_owned(),
+                source: contents.join("Info.plist").to_string_lossy().into_owned(),
+                mode: 0o644,
+                executable: false,
+                hash: None,
+                metadata: false,
+            },
+            component::layout::ResolvedLayoutEntry::File {
+                path: "NOTICE.txt".to_owned(),
+                source: contents.join("NOTICE.txt").to_string_lossy().into_owned(),
+                mode: 0o644,
+                executable: false,
+                hash: None,
+                metadata: false,
+            },
+            component::layout::ResolvedLayoutEntry::File {
+                path: "Resources/product-info.json".to_owned(),
+                source: contents.join("Resources/product-info.json").to_string_lossy().into_owned(),
+                mode: 0o644,
+                executable: false,
+                hash: None,
+                metadata: false,
+            },
+        ],
+    };
+    let resolved_path = temp.path().join("mac.resolved-layout.json");
+    write_file(&resolved_path, serde_json::to_string(&resolved).unwrap());
+    let resolved_opts = ZipArchiveOptions {
+        source: ArchiveSource::ResolvedLayout(&resolved_path),
+        ..opts
+    };
+    let resolved_error = write_zip_archive(&resolved_opts).unwrap_err();
+    let resolved_message = format!("{resolved_error:#}");
+    assert!(
+        resolved_message.contains("Only Info.plist is allowed in Contents/"),
+        "unexpected error: {resolved_message}"
+    );
+    assert!(resolved_message.contains("NOTICE.txt"), "unexpected error: {resolved_message}");
+}

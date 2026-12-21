@@ -252,6 +252,23 @@ fn plan_zip_entries(options: &ZipArchiveOptions<'_>) -> Result<(String, Vec<Plan
     }
 
     entries.sort_by(|first, second| first.entry.archive_name.cmp(&second.entry.archive_name));
+    if is_macos {
+        let unexpected_root_entries: Vec<&str> = entries
+            .iter()
+            .filter_map(|item| {
+                let path = item.home_relative.as_str();
+                (!path.contains('/') && path != "Info.plist").then_some(path)
+            })
+            .collect();
+        if !unexpected_root_entries.is_empty() {
+            let shown: Vec<&str> = unexpected_root_entries.iter().take(SHOWN_DIFFERENCES).copied().collect();
+            bail!(
+                "Only Info.plist is allowed in Contents/ of {source_label}, but found {} unexpected entry(ies): {}",
+                unexpected_root_entries.len(),
+                shown.join(", ")
+            );
+        }
+    }
     Ok((prefix, entries))
 }
 
