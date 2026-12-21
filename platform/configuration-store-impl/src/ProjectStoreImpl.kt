@@ -42,6 +42,7 @@ import kotlinx.coroutines.withContext
 import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.CalledInAny
+import org.jetbrains.annotations.TestOnly
 import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
@@ -123,7 +124,7 @@ open class ProjectStoreImpl(final override val project: Project) : ComponentStor
     val iprFile: Path?
     val storeDescriptor = ProjectStorePathManager.getInstance().getStoreDescriptor(file)
     this.storeDescriptor = storeDescriptor
-    val machineWorkspacePath = getMachineWorkspacePath(storeDescriptor)
+    val machineWorkspacePath = machineWorkspacePathOf(storeDescriptor.historicalProjectBasePath)
 
     if (storeDescriptor is IprProjectStoreDescriptor) {
       iprFile = file
@@ -321,16 +322,28 @@ open class ProjectStoreImpl(final override val project: Project) : ComponentStor
       super.commitObsoleteComponents(session = session, isProjectLevel = true)
     }
   }
-
-  private fun getMachineWorkspacePath(storeDescriptor: ProjectStoreDescriptor): Path? {
-    val projectPath = storeDescriptor.historicalProjectBasePath
-    if (projectPath.fileSystem != FileSystems.getDefault() || !projectPath.isAbsolute) return null
-    val descriptor = projectPath.asEelPath().descriptor
-    if (descriptor !is EelDescriptorWithIsolatedWorkspace) return null
-    val pathHash = FileUtilRt.pathHashCode(projectBasePath.invariantSeparatorsPathString)
-    return PathManager.getOriginalConfigDir().resolve("$CONFIG_WORKSPACE_DIR/${sanitizeFileName(descriptor.name)}.${pathHash.toHexString()}.xml")
-  }
 }
+
+/**
+ * The workspace file of the project at [projectBasePath] when the machine of the project has an isolated workspace.
+ * The file is then in the config directory of the IDE. The function gives `null` when the workspace file is in the project.
+ */
+private fun machineWorkspacePathOf(projectBasePath: Path): Path? {
+  if (projectBasePath.fileSystem != FileSystems.getDefault() || !projectBasePath.isAbsolute) return null
+  val descriptor = projectBasePath.asEelPath().descriptor
+  if (descriptor !is EelDescriptorWithIsolatedWorkspace) return null
+  val pathHash = FileUtilRt.pathHashCode(projectBasePath.invariantSeparatorsPathString)
+  return PathManager.getOriginalConfigDir().resolve("$CONFIG_WORKSPACE_DIR/${sanitizeFileName(descriptor.name)}.${pathHash.toHexString()}.xml")
+}
+
+/**
+ * The file that the store of the project at [projectBasePath] expands `$WORKSPACE_FILE$` to when the machine of the
+ * project has an isolated workspace, or `null` when the workspace file is in the project. A test calls it to write the
+ * workspace file of a project before the project opens.
+ */
+@TestOnly
+@ApiStatus.Internal
+fun getMachineWorkspacePathForTests(projectBasePath: Path): Path? = machineWorkspacePathOf(projectBasePath)
 
 private class ProjectStateStorageManager(private val project: Project, private val isExternalStorageSupported: () -> Boolean) : StateStorageManagerImpl(
   rootTagName = "project",
