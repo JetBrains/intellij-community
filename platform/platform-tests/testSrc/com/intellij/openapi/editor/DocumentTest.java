@@ -220,7 +220,7 @@ public class DocumentTest {
     runWriteCommandAction(() -> document.insertString(0, "x"));
     runWriteCommandAction(() -> document.deleteString(0, 1));
     assertEquals(0, document.getLineCount());
-    document.clearLineModificationFlags();
+    runWriteCommandAction(document::clearLineModificationFlags);
   }
 
   @Test

@@ -5,6 +5,7 @@ import com.intellij.codeInsight.CodeInsightSettings;
 import com.intellij.codeInsight.editorActions.CompletionAutoPopupHandler;
 import com.intellij.codeInsight.lookup.impl.LookupImpl;
 import com.intellij.openapi.actionSystem.IdeActions;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.ex.DocumentEx;
 import com.intellij.testFramework.EdtTestUtil;
@@ -47,7 +48,8 @@ public class GroovyAutoPopupTest {
     // The base resets the stamp after each test, so that an invokeLater of the auto-popup handler cancels itself.
     Editor editor = groovy.get().getEditor();
     if (editor != null) {
-      ((DocumentEx)editor.getDocument()).setModificationStamp(0);
+      ApplicationManager.getApplication().invokeAndWait(
+        () -> ((DocumentEx)editor.getDocument()).setModificationStamp(0));
     }
     CodeInsightSettings.getInstance().setSelectAutopopupSuggestionsByChars(false);
     CodeInsightSettings.getInstance().COMPLETION_CASE_SENSITIVE = CodeInsightSettings.FIRST_LETTER;

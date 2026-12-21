@@ -1211,7 +1211,12 @@ public class ImportHelperTest {
     assertNotNull(errDesc);
     assertTrue(ReadAction.computeBlocking(() -> errDesc.getAction().isAvailable(project, editor, psiFile)), message);
     for (int i = error.getActualStartOffset(); i < error.getActualEndOffset(); i++) {
-      editor.getCaretModel().moveToOffset(i);
+      int caretOffset = i;
+      // a background read action sees a caret move made on EDT without a lock only after a write-intent action, as for a user action
+      ApplicationManager.getApplication().runWriteIntentReadAction(() -> {
+        editor.getCaretModel().moveToOffset(caretOffset);
+        return null;
+      });
       List<HighlightInfo.IntentionActionDescriptor> errDescriptors = ReadAction.nonBlocking(()->ShowIntentionsPass.getActionsToShow(editor, psiFile).errorFixesToShow).submit(AppExecutorUtil.getAppExecutorService()).get();
       HighlightInfo.IntentionActionDescriptor importDesc = ContainerUtil.find(errDescriptors, descriptor -> descriptor.getAction().getText().startsWith("Import class"));
       assertNotNull(importDesc, message + ": " + i);

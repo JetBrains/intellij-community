@@ -4,6 +4,7 @@ package org.intellij.plugins.markdown.editor.livepreview
 import com.intellij.idea.TestFor
 import com.intellij.ide.rpc.DocumentPatchVersion
 import com.intellij.ide.trustedProjects.TrustedProjects
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.ex.DocumentEx
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
@@ -11,6 +12,8 @@ import com.intellij.testFramework.TrustedProjectsTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.intellij.plugins.markdown.MarkdownBundle
 import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpec.AlertType
@@ -839,14 +842,16 @@ class MarkdownLivePreviewSpecTest {
   }
 
   @Test
-  fun testDocumentVersionUsesLocalStampWithoutPatchVersion() {
-    myFixture.configureByText("test.md", "text")
-    val document = myFixture.editor.document as DocumentEx
-    val version = MarkdownLivePreviewDocumentVersion.capture(document, myFixture.project)
+  fun testDocumentVersionUsesLocalStampWithoutPatchVersion(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      myFixture.configureByText("test.md", "text")
+      val document = myFixture.editor.document as DocumentEx
+      val version = MarkdownLivePreviewDocumentVersion.capture(document, myFixture.project)
 
-    assertTrue(version.matches(document, myFixture.project))
-    document.setModificationStamp(document.modificationStamp + 1)
-    assertFalse(version.matches(document, myFixture.project))
+      assertTrue(version.matches(document, myFixture.project))
+      document.setModificationStamp(document.modificationStamp + 1)
+      assertFalse(version.matches(document, myFixture.project))
+    }
   }
 
   @Test

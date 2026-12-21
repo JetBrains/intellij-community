@@ -34,7 +34,9 @@ public abstract class CompletionAutoPopupTesterBase {
     finally {
       Editor editor = getEditor();
       if (editor != null) {
-        ((DocumentEx)editor.getDocument()).setModificationStamp(0);// to force possible autopopup handler's invokeLater cancel itself
+        EdtTestUtil.runInEdtAndWait(() -> {
+          ((DocumentEx)editor.getDocument()).setModificationStamp(0);// to force possible autopopup handler's invokeLater cancel itself
+        });
       }
     }
   }

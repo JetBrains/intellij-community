@@ -3,6 +3,7 @@ package com.intellij.codeInsight.completion
 
 import com.intellij.codeInsight.editorActions.CompletionAutoPopupHandler
 import com.intellij.codeInsight.lookup.impl.LookupImpl
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.ex.DocumentEx
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.TestModeFlags
@@ -12,6 +13,8 @@ import com.intellij.testFramework.fixtures.LightJavaProject
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.TestOnly
 
 /**
@@ -64,7 +67,9 @@ fun javaCompletionAutoPopupFixture(
   TestModeFlags.set(CompletionAutoPopupHandler.ourTestingAutopopup, true, flagDisposable)
   initialized(JavaCompletionAutoPopupFixture(fixture)) {
     try {
-      (fixture.editor?.document as DocumentEx?)?.modificationStamp = 0
+      withContext(Dispatchers.EDT) {
+        (fixture.editor?.document as DocumentEx?)?.modificationStamp = 0
+      }
     }
     finally {
       Disposer.dispose(flagDisposable)

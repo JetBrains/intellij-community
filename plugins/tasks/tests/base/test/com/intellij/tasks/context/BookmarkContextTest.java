@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.tasks.context;
 
 import com.intellij.ide.bookmark.Bookmark;
@@ -72,12 +72,12 @@ public class BookmarkContextTest {
     assertEquals(1, bookmarksManager.getBookmarks().size());
 
     Element element = new Element("foo");
-    contextManager.saveContext(element);
-    contextManager.clearContext();
+    EdtTestUtil.runInEdtAndWait(() -> contextManager.saveContext(element));
+    EdtTestUtil.runInEdtAndWait(() -> contextManager.clearContext());
     EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(50));
     assertEquals(0, bookmarksManager.getBookmarks().size());
 
-    contextManager.loadContext(element);
+    EdtTestUtil.runInEdtAndWait(() -> contextManager.loadContext(element));
     EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(50));
     assertEquals(1, bookmarksManager.getBookmarks().size());
   }
@@ -98,12 +98,12 @@ public class BookmarkContextTest {
       assertEquals(1, manager.getBookmarks().size());
 
       Element element1 = new Element("branch1");
-      contextManager.saveContext(element1);
+      EdtTestUtil.runInEdtAndWait(() -> contextManager.saveContext(element1));
 
-      contextManager.clearContext();
+      EdtTestUtil.runInEdtAndWait(() -> contextManager.clearContext());
       assertEquals(0, manager.getBookmarks().size());
       
-      contextManager.loadContext(element1);
+      EdtTestUtil.runInEdtAndWait(() -> contextManager.loadContext(element1));
       assertEquals(1, manager.getBookmarks().size());
     }
     finally {
@@ -130,10 +130,10 @@ public class BookmarkContextTest {
       assertTrue(manager.getBookmarks().getFirst() instanceof LineBookmark);
 
       Element branch1Context = new Element("branch1");
-      contextManager.saveContext(branch1Context);
+      EdtTestUtil.runInEdtAndWait(() -> contextManager.saveContext(branch1Context));
 
       // Switch to Branch 2: clearContext removes bookmarks
-      contextManager.clearContext();
+      EdtTestUtil.runInEdtAndWait(() -> contextManager.clearContext());
       EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(50));
       assertEquals(0, manager.getBookmarks().size());
 
@@ -146,17 +146,17 @@ public class BookmarkContextTest {
       assertEquals(1, manager.getBookmarks().size());
 
       Element branch2Context = new Element("branch2");
-      contextManager.saveContext(branch2Context);
+      EdtTestUtil.runInEdtAndWait(() -> contextManager.saveContext(branch2Context));
 
       // Switch back to Branch 1: clearContext and loadContext
-      contextManager.clearContext();
+      EdtTestUtil.runInEdtAndWait(() -> contextManager.clearContext());
       EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(50));
       assertEquals(0, manager.getBookmarks().size());
 
       // Restore Branch 1 file content
       createTestFile("test.txt", "line 1\nline 2\nline 3");
 
-      contextManager.loadContext(branch1Context);
+      EdtTestUtil.runInEdtAndWait(() -> contextManager.loadContext(branch1Context));
       EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(100));
       
       // Should restore Branch 1 bookmark as valid (content matches)
@@ -186,15 +186,15 @@ public class BookmarkContextTest {
       assertEquals(1, manager.getBookmarks().size());
 
       Element context = new Element("context");
-      contextManager.saveContext(context);
+      EdtTestUtil.runInEdtAndWait(() -> contextManager.saveContext(context));
 
       // In global mode, clearContext is a no-op — bookmark must survive
-      contextManager.clearContext();
+      EdtTestUtil.runInEdtAndWait(() -> contextManager.clearContext());
       EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(50));
       assertEquals(1, manager.getBookmarks().size(), "global mode: clearContext must not remove bookmarks");
 
       // Loading the same context must not duplicate the already-present bookmark
-      contextManager.loadContext(context);
+      EdtTestUtil.runInEdtAndWait(() -> contextManager.loadContext(context));
       EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(50));
       assertEquals(1, manager.getBookmarks().size(), "global mode: loadContext must not duplicate existing bookmarks");
     }
@@ -219,12 +219,12 @@ public class BookmarkContextTest {
       assertEquals(1, manager.getBookmarks().size());
 
       Element context = new Element("context");
-      contextManager.saveContext(context);
+      EdtTestUtil.runInEdtAndWait(() -> contextManager.saveContext(context));
 
       manager.remove(manager.getBookmarks().getFirst());
       assertEquals(0, manager.getBookmarks().size());
 
-      contextManager.loadContext(context);
+      EdtTestUtil.runInEdtAndWait(() -> contextManager.loadContext(context));
       EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.waitForAlarm(50));
       assertEquals(0, manager.getBookmarks().size(), "global mode: loadContext must not restore deleted bookmarks");
     }

@@ -77,7 +77,8 @@ public class GroovyPostfixTemplatesTest {
     // The base resets the stamp after each test, so that an invokeLater of the auto-popup handler cancels itself.
     Editor editor = groovy.get().getEditor();
     if (editor != null) {
-      ((DocumentEx)editor.getDocument()).setModificationStamp(0);
+      ApplicationManager.getApplication().invokeAndWait(
+        () -> ((DocumentEx)editor.getDocument()).setModificationStamp(0));
     }
     CodeInsightSettings.getInstance().setSelectAutopopupSuggestionsByChars(false);
     PostfixTemplatesSettings settings = PostfixTemplatesSettings.getInstance();
