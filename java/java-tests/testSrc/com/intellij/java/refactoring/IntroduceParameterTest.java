@@ -441,19 +441,9 @@ public class IntroduceParameterTest {
     doTest(IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_ALL, true, false, true, false);
   }
 
-  /**
-   * The parameter goes into the super method, and the body of another overrider of it uses a parameter that the refactoring removes: the
-   * refactoring shows a conflict for each of them.
-   */
+  /** The parameter goes into the super method, and the body of another overrider of it uses the parameters: the refactoring keeps them. */
   @Test
-  public void testOverriderUsesRemovedParameter() {
-    doTest(IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_NONE, true, true, false, false,
-           "'B.foo' uses parameter 'a' that is removed\n'B.foo' uses parameter 'b' that is removed");
-  }
-
-  /** Another overrider only passes the removed parameters to the super call, which loses those arguments: no conflict. */
-  @Test
-  public void testOverriderPassesRemovedParametersToSuper() {
+  public void testKeepParametersUsedByOverrider() {
     doTest(IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_NONE, true, true, false, false);
   }
 
@@ -651,7 +641,7 @@ public class IntroduceParameterTest {
       initializer = expr;
       occurrences = new ExpressionOccurrenceManager(expr, method, null).findExpressionOccurrences();
     }
-    IntArrayList parametersToRemove = removeUnusedParameters ? new IntArrayList(Util.findParametersToRemove(method, initializer, occurrences))
+    IntArrayList parametersToRemove = removeUnusedParameters ? new IntArrayList(Util.findParametersToRemove(method, methodToSearchFor, initializer, occurrences))
                                                              : new IntArrayList();
     IntroduceParameterProcessor processor = new IntroduceParameterProcessor(
       myFixture.getProject(), method, methodToSearchFor, initializer, expr, localVar, true, parameterName, replaceAllOccurrences,
@@ -698,7 +688,7 @@ public class IntroduceParameterTest {
     final PsiLocalVariable localVariable = (PsiLocalVariable)element;
     final PsiExpression parameterInitializer = localVariable.getInitializer();
     assertNotNull(parameterInitializer);
-    IntArrayList parametersToRemove = removeUnusedParameters ? new IntArrayList(Util.findParametersToRemove(method, parameterInitializer, null))
+    IntArrayList parametersToRemove = removeUnusedParameters ? new IntArrayList(Util.findParametersToRemove(method, methodToSearchFor, parameterInitializer, null))
                                                               : new IntArrayList();
 
     new IntroduceParameterProcessor(

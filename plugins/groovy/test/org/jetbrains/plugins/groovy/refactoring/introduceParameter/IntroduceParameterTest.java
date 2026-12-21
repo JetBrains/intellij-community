@@ -107,7 +107,7 @@ public class IntroduceParameterTest {
 
     PsiExpression initializer = expr == null ? localVar.getInitializer() : expr;
     assertNotNull(initializer);
-    IntList parametersToRemove = removeUnusedParameters ? Util.findParametersToRemove(method, initializer, null) : new IntArrayList();
+    IntList parametersToRemove = removeUnusedParameters ? Util.findParametersToRemove(method, methodToSearchFor, initializer, null) : new IntArrayList();
     final Project project = myFixture.getProject();
     final IntroduceParameterProcessor processor =
       new IntroduceParameterProcessor(project, method, methodToSearchFor, initializer, expr, localVar, true, "anObject",

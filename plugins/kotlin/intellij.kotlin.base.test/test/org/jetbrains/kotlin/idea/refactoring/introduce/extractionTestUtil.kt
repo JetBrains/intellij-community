@@ -242,7 +242,7 @@ fun doIntroduceJavaParameterTest(fixture: JavaCodeInsightTestFixture, path: Stri
                 }
             val type = initializer.type
 
-            val parametersToRemove = Util.findParametersToRemove(method, initializer, occurrences)
+            val parametersToRemove = Util.findParametersToRemove(method, methodToSearchFor, initializer, occurrences)
 
             val codeStyleManager = JavaCodeStyleManager.getInstance(project)
             val info = codeStyleManager.suggestUniqueVariableName(

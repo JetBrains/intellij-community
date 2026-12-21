@@ -96,8 +96,9 @@ public final class Util {
     return false;
   }
 
-  // returns parameters that are used solely in specified expression
+  // returns parameters that are used solely in specified expression, and not in methodToSearchFor or any overrider of it
   public static @NotNull IntList findParametersToRemove(@NotNull PsiMethod method,
+                                               @NotNull PsiMethod methodToSearchFor,
                                                final @NotNull PsiExpression expr,
                                                final PsiExpression @Nullable [] occurences) {
     final PsiParameter[] parameters = method.getParameterList().getParameters();
@@ -119,14 +120,18 @@ public final class Util {
       }
     });
 
+    //just fast exit
     removeUsed(method, expr, occurences, suspects);
+    if (methodToSearchFor != method) {
+      removeUsed(methodToSearchFor, expr, occurences, suspects);
+    }
 
     if (suspects.isEmpty()) {
       return new IntArrayList();
     }
 
     if (!ProgressManager.getInstance().runProcessWithProgressSynchronously(() -> {
-      OverridingMethodsSearch.search(method).forEach(psiMethod -> {
+      OverridingMethodsSearch.search(methodToSearchFor).forEach(psiMethod -> {
         ReadAction.run(() -> removeUsed(psiMethod, expr, occurences, suspects));
         return !suspects.isEmpty();
       });

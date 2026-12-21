@@ -18,7 +18,6 @@ import com.intellij.psi.PsiElementFactory;
 import com.intellij.psi.PsiExpression;
 import com.intellij.psi.PsiExpressionList;
 import com.intellij.psi.PsiExpressionStatement;
-import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiMethodCallExpression;
 import com.intellij.psi.PsiMethodReferenceExpression;
@@ -34,10 +33,7 @@ import com.intellij.psi.codeStyle.JavaCodeStyleManager;
 import com.intellij.psi.impl.ExpressionConverter;
 import com.intellij.psi.impl.PsiDiamondTypeUtil;
 import com.intellij.psi.infos.MethodCandidateInfo;
-import com.intellij.psi.javadoc.PsiDocComment;
 import com.intellij.psi.javadoc.PsiDocTag;
-import com.intellij.psi.search.LocalSearchScope;
-import com.intellij.psi.search.searches.ReferencesSearch;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtil;
 import com.intellij.psi.util.TypeConversionUtil;
@@ -55,10 +51,6 @@ import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 import java.util.function.IntConsumer;
 
 /**
@@ -220,75 +212,6 @@ public final class JavaIntroduceParameterMethodUsagesProcessor implements Introd
         });
       }
     }
-    findRemovedParameterConflicts(data, usages, conflicts);
-  }
-
-  /**
-   * Finds a Java method whose signature changes, other than the method of the expression, whose body uses a parameter that the
-   * refactoring removes: the body would not compile. For example, {@code B.foo(int a, int b) { return a * b; }} that overrides
-   * {@code A.foo(int a, int b) { return a + b; }}, in which {@code a + b} becomes the new parameter and {@code a} and {@code b} are removed,
-   * gets the conflicts {@code 'B.foo' uses parameter 'a' that is removed} and the same for {@code 'b'}.
-   */
-  private static void findRemovedParameterConflicts(IntroduceParameterData data, UsageInfo[] usages,
-                                                    MultiMap<PsiElement, @Nls String> conflicts) {
-    IntList parametersToRemove = data.getParameterListToRemove();
-    if (parametersToRemove.isEmpty()) return;
-    List<PsiMethod> methods = new ArrayList<>();
-    for (UsageInfo usage : usages) {
-      if (usage.getElement() instanceof PsiMethod method && isJavaUsage(usage)) {
-        methods.add(method);
-      }
-    }
-    methods.add(data.getMethodToSearchFor());
-    Set<PsiExpression> removedArguments = findRemovedArguments(data, usages);
-    PsiManager manager = PsiManager.getInstance(data.getProject());
-    for (PsiMethod method : methods) {
-      if (manager.areElementsEquivalent(method, data.getMethodToReplaceIn()) || !method.getLanguage().is(JavaLanguage.INSTANCE)) continue;
-      PsiParameter[] parameters = method.getParameterList().getParameters();
-      for (int i = 0; i < parametersToRemove.size(); i++) {
-        int index = parametersToRemove.getInt(i);
-        if (index < parameters.length &&
-            ReferencesSearch.search(parameters[index], new LocalSearchScope(method)).anyMatch(
-              reference -> !isRemovedWithParameter(reference.getElement(), removedArguments))) {
-          PsiClass containingClass = method.getContainingClass();
-          String className = containingClass == null ? null : containingClass.getName();
-          String methodText = className == null ? method.getName() : className + "." + method.getName();
-          conflicts.putValue(method, JavaRefactoringBundle.message("introduce.parameter.removed.parameter.used", methodText,
-                                                                   parameters[index].getName()));
-        }
-      }
-    }
-  }
-
-  /**
-   * Finds the arguments that {@link #processChangeMethodUsage} deletes from the calls of the method, as {@code a} and {@code b} in
-   * {@code super.foo(a, b)} when the parameters {@code a} and {@code b} are removed.
-   */
-  private static Set<PsiExpression> findRemovedArguments(IntroduceParameterData data, UsageInfo[] usages) {
-    Set<PsiExpression> removedArguments = new HashSet<>();
-    if (data.isGenerateDelegate()) return removedArguments;
-    IntList parametersToRemove = data.getParameterListToRemove();
-    PsiMethod method = data.getMethodToSearchFor();
-    int lastIndex = method.getParameterList().getParametersCount() - 1;
-    boolean varargsRemoved = method.isVarArgs() && parametersToRemove.contains(lastIndex);
-    for (UsageInfo usage : usages) {
-      if (!RefactoringUtil.isMethodUsage(usage.getElement()) || !isJavaUsage(usage)) continue;
-      PsiExpressionList argumentList = RefactoringUtil.getArgumentListByMethodReference(usage.getElement());
-      if (argumentList == null) continue;
-      PsiExpression[] arguments = argumentList.getExpressions();
-      for (int i = 0; i < arguments.length; i++) {
-        if (parametersToRemove.contains(i) || varargsRemoved && i >= lastIndex) {
-          removedArguments.add(arguments[i]);
-        }
-      }
-    }
-    return removedArguments;
-  }
-
-  /** The reference goes away with the parameter: it is in a Javadoc tag of it, or in an argument that is deleted from a call. */
-  private static boolean isRemovedWithParameter(PsiElement reference, Set<PsiExpression> removedArguments) {
-    return PsiTreeUtil.getParentOfType(reference, PsiDocComment.class) != null ||
-           PsiTreeUtil.findFirstParent(reference, removedArguments::contains) != null;
   }
 
   @Override

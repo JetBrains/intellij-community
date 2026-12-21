@@ -424,7 +424,7 @@ public class IntroduceParameterHandler extends IntroduceHandlerBase {
         myInplaceIntroduceParameterPopup =
           new InplaceIntroduceParameterPopup(myProject, myEditor, createTypeSelectorManager(occurrences, initializerType),
                                              myExpr, myLocalVar, method, methodToSearchFor, occurrences,
-                                             getParamsToRemove(method, occurrences), mustBeFinal, replaceChoice);
+                                             getParamsToRemove(method, methodToSearchFor, occurrences), mustBeFinal, replaceChoice);
         if (myInplaceIntroduceParameterPopup.startInplaceIntroduceTemplate()) {
           return;
         }
@@ -435,7 +435,7 @@ public class IntroduceParameterHandler extends IntroduceHandlerBase {
         new IntroduceParameterProcessor(myProject, method, methodToSearchFor, initializer, myExpr, myLocalVar, true, parameterName,
                                         replaceChoice, IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_NONE, mustBeFinal,
                                         false, false, null,
-                                        getParamsToRemove(method, occurrences)).run();
+                                        getParamsToRemove(method, methodToSearchFor, occurrences)).run();
       }
       else {
         if (myEditor != null) {
@@ -464,7 +464,7 @@ public class IntroduceParameterHandler extends IntroduceHandlerBase {
         new IntroduceParameterDialog(myProject, classMemberRefs, occurrences, myLocalVar, myExpr,
                                      nameSuggestionGenerator,
                                      createTypeSelectorManager(occurrences, initializerType), methodToSearchFor, method, 
-                                     getParamsToRemove(method, occurrences), mustBeFinal);
+                                     getParamsToRemove(method, methodToSearchFor, occurrences), mustBeFinal);
       dialog.setReplaceAllOccurrences(replaceChoice);
       dialog.setGenerateDelegate(delegate);
       if (dialog.showAndGet()) {
@@ -482,13 +482,13 @@ public class IntroduceParameterHandler extends IntroduceHandlerBase {
                             : new TypeSelectorManagerImpl(myProject, initializerType, occurrences);
     }
 
-    private IntList getParamsToRemove(PsiMethod method, PsiExpression[] occurrences) {
+    private IntList getParamsToRemove(PsiMethod method, PsiMethod methodToSearchFor, PsiExpression[] occurrences) {
       PsiExpression expressionToRemoveParamFrom = myExpr;
       if (myExpr == null) {
         expressionToRemoveParamFrom = myLocalVar.getInitializer();
       }
       return expressionToRemoveParamFrom == null ? new IntArrayList() : Util
-        .findParametersToRemove(method, expressionToRemoveParamFrom, occurrences);
+        .findParametersToRemove(method, methodToSearchFor, expressionToRemoveParamFrom, occurrences);
     }
   }
 
