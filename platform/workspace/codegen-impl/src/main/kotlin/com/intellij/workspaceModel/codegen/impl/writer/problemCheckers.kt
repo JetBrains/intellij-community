@@ -1,12 +1,15 @@
 package com.intellij.workspaceModel.codegen.impl.writer
 
 import com.intellij.workspaceModel.codegen.deft.meta.CompiledObjModule
+import com.intellij.workspaceModel.codegen.deft.meta.ExtProperty
 import com.intellij.workspaceModel.codegen.deft.meta.ObjClass
+import com.intellij.workspaceModel.codegen.deft.meta.ObjModule
 import com.intellij.workspaceModel.codegen.deft.meta.ObjProperty
 import com.intellij.workspaceModel.codegen.deft.meta.ValueType
 import com.intellij.workspaceModel.codegen.impl.dsl.GeneratorContext
 import com.intellij.workspaceModel.codegen.impl.writer.entityImplementation.isEntityWithSymbolicId
 import com.intellij.workspaceModel.codegen.impl.writer.extensions.allSuperClasses
+import com.intellij.workspaceModel.codegen.impl.writer.extensions.isComputable
 import com.intellij.workspaceModel.codegen.impl.writer.extensions.unwrapReferenceType
 import com.intellij.workspaceModel.codegen.impl.writer.extensions.isReferenceType
 import com.intellij.workspaceModel.codegen.impl.writer.extensions.refsFields
@@ -101,16 +104,100 @@ internal fun GeneratorContext.checkExtensionFields(module: CompiledObjModule) {
     if (!extProperty.valueType.isReferenceType()) {
       reportPropertyError("Extension property is supposed to be a reference to another entity only.", extProperty)
     }
+    else if (!extProperty.isComputable) {
+      val valueType = extProperty.valueType
+      if (valueType is ValueType.ObjRef<*> && !valueType.child) {
+        reportPropertyError("Parent references in extension properties should be nullable", extProperty)
+      }
+      else {
+        checkReference(extProperty, module)
+      }
+    }
   }
 }
 
+private fun ObjClass<*>.isSameOrSubClassOf(other: ObjClass<*>): Boolean =
+  this == other || other in this.allSuperClasses
+
+private fun ObjClass<*>.isInSameHierarchy(other: ObjClass<*>): Boolean =
+  this.isSameOrSubClassOf(other) || other.isSameOrSubClassOf(this)
+
+private fun allReferenceProperties(
+  objClass: ObjClass<*>,
+  extraModules: Collection<ObjModule> = emptyList(),
+): List<ObjProperty<*, *>> {
+  val ownReferences = getAllReferenceProperties(objClass)
+  val hierarchy = buildSet {
+    add(objClass)
+    addAll(objClass.allSuperClasses)
+  }
+  val modules = buildSet {
+    hierarchy.forEach { add(it.module) }
+    addAll(extraModules)
+  }
+  val extensionReferences = modules.flatMap { it.extensions }.filter {
+    !it.isComputable && it.valueType.isReferenceType() && it.receiver in hierarchy
+  }
+  return ownReferences + extensionReferences
+}
+
+private fun GeneratorContext.checkConflictingReferences(
+  referenceField: ObjProperty<*, *>,
+  receiverClass: ObjClass<*>,
+  module: CompiledObjModule?,
+): Boolean {
+  val referenceRef = unwrapReferenceType(referenceField.valueType) ?: return false
+  val referenceTarget = referenceRef.target
+  val extraModules = buildSet {
+    if (module != null) add(module)
+    if (referenceField is ExtProperty<*, *>) add(referenceField.module)
+    add(referenceTarget.module)
+    referenceTarget.allSuperClasses.forEach { add(it.module) }
+  }
+  val allRefs = allReferenceProperties(receiverClass, extraModules)
+  val conflicting = allRefs.filter { other ->
+    if (other == referenceField) return@filter false
+    val otherRef = unwrapReferenceType(other.valueType) ?: return@filter false
+    if (!referenceTarget.isInSameHierarchy(otherRef.target)) return@filter false
+    val isOppositeEndOfSameConnection =
+      referenceField.receiver == otherRef.target &&
+      other.receiver == referenceTarget &&
+      referenceRef.child != otherRef.child
+    !isOppositeEndOfSameConnection
+  }
+  if (conflicting.isNotEmpty()) {
+    val firstConflict = conflicting.first()
+    reportPropertyError(
+      """
+        |More than one reference to ${referenceTarget.name} (or its hierarchy) declared on ${receiverClass.name}:
+        |${firstConflict.receiver.name}#${firstConflict.name}
+        |${referenceField.receiver.name}#${referenceField.name}
+      """.trimMargin(),
+      referenceField,
+    )
+    return true
+  }
+  return false
+}
+
 // TODO
-fun GeneratorContext.checkReference(referenceField: ObjProperty<*, *>) {
+fun GeneratorContext.checkReference(referenceField: ObjProperty<*, *>, module: CompiledObjModule? = null) {
   fun fail(message: String) = reportPropertyError(message, referenceField)
 
   val receiver = referenceField.receiver
   val referenceTarget = unwrapReferenceType(referenceField.valueType)!!.target
-  val allExtensions = setOf(referenceTarget.module, receiver.module).flatMap { it.extensions }
+  if (checkConflictingReferences(referenceField, receiver, module)) {
+    return
+  }
+
+  val extensionModules = buildSet {
+    add(referenceTarget.module)
+    add(receiver.module)
+    if (module != null) add(module)
+    if (referenceField is ExtProperty<*, *>) add(referenceField.module)
+  }
+  val allExtensions = extensionModules.flatMap { it.extensions }
+    .filter { !it.isComputable && it.valueType.isReferenceType() }
 
   val otherReference =
     referenceTarget.refsFields.filter { unwrapReferenceType(it.valueType)!!.target == receiver && it != referenceField } +
@@ -142,8 +229,8 @@ fun GeneratorContext.checkReference(referenceField: ObjProperty<*, *>) {
   }
 }
 
-fun GeneratorContext.checkReferences(objClass: ObjClass<*>) {
+fun GeneratorContext.checkReferences(objClass: ObjClass<*>, module: CompiledObjModule? = null) {
   for (referenceField in getAllReferenceProperties(objClass)) {
-    this.checkReference(referenceField)
+    this.checkReference(referenceField, module)
   }
 }

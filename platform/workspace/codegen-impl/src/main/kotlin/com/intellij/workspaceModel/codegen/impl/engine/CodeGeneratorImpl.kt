@@ -35,7 +35,7 @@ class CodeGeneratorImpl : CodeGenerator {
         try {
           checkSuperTypes(type)
           checkSymbolicId(type)
-          checkReferences(type)
+          checkReferences(type, module)
           val topLevelCode = generateTopLevelCode(type)
           val implementationClass = generateImplementationFile(type)
           generatedCode.add(
