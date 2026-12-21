@@ -24,13 +24,20 @@
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
-      <library name="kotlinc.kotlin-analysis-api-implementation-light-classes">
+      <library name="kotlinc.kotlin-analysis-api-implementation-light-classes" type="repository">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-analysis-api-implementation-light-classes:2.5.20-dev-9039">
+          <verification>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-implementation-light-classes/2.5.20-dev-9039/kotlin-analysis-api-implementation-light-classes-2.5.20-dev-9039.jar">
+              <sha256sum>99a1ded64558bd763e3aaf810eb0340d06a0132e62f8f0cdd5f304053fae9545</sha256sum>
+            </artifact>
+          </verification>
+        </properties>
         <CLASSES>
-          <root url="jar://$MODULE_DIR$/../../../lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-analysis-api-implementation-light-classes/2.5.255-dev-255/kotlin-analysis-api-implementation-light-classes-2.5.255-dev-255.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-implementation-light-classes/2.5.20-dev-9039/kotlin-analysis-api-implementation-light-classes-2.5.20-dev-9039.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MODULE_DIR$/../../../lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-analysis-api-implementation-light-classes/2.5.255-dev-255/kotlin-analysis-api-implementation-light-classes-2.5.255-dev-255-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-implementation-light-classes/2.5.20-dev-9039/kotlin-analysis-api-implementation-light-classes-2.5.20-dev-9039-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
