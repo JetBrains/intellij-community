@@ -7,6 +7,9 @@ import com.intellij.util.concurrency.annotations.RequiresEdt;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+import java.util.Map;
+
 public interface ShRunner {
   /**
    * Should run a given command in the integrated terminal.
@@ -40,6 +43,25 @@ public interface ShRunner {
                    boolean activateToolWindow,
                    @Nullable String shell) {
     run(project, command, workingDirectory, title, activateToolWindow);
+  }
+
+  /**
+   * Starts {@code executable} with {@code arguments} in a new terminal tab, without a shell.
+   * No shell reads the arguments, so they need no quotes for a shell.
+   * The tab keeps the output after the process ends. The IDE does not start the process again when the project opens.
+   *
+   * @param environment      the variables to add to the environment of the process
+   * @param workingDirectory the directory of the process, spelled as for {@link #run(Project, String, String, String, boolean)}
+   * @return {@code false} when the implementation cannot start a process in the terminal; then nothing runs
+   */
+  default boolean runProcess(@NotNull Project project,
+                             @NotNull String executable,
+                             @NotNull List<String> arguments,
+                             @NotNull Map<String, String> environment,
+                             @NotNull String workingDirectory,
+                             @NotNull @NlsContexts.TabTitle String title,
+                             boolean activateToolWindow) {
+    return false;
   }
 
   @RequiresEdt(generateAssertion = false)

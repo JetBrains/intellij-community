@@ -27,6 +27,7 @@ object ShTerminalRunTopic {
  * @param title            the tab title
  * @param activateToolWindow whether to bring the Terminal tool window to the front
  * @param shell            the name of the shell of the tab, such as `bash`; `null` means the default shell of the terminal
+ * @param process          the process to start in a new tab without a shell; the request then has an empty [command] and no [shell]
  */
 @ApiStatus.Internal
 @Serializable
@@ -36,4 +37,20 @@ data class ShTerminalRunRequest(
   val title: @NlsContexts.TabTitle String,
   val activateToolWindow: Boolean,
   val shell: String? = null,
+  val process: ShTerminalProcess? = null,
+)
+
+/**
+ * A process that the terminal starts without a shell. See [com.intellij.sh.run.ShRunner.runProcess].
+ *
+ * @param executable  the program, spelled as the target environment sees it
+ * @param arguments   the arguments of the program, which no shell reads
+ * @param environment the variables to add to the environment of the process
+ */
+@ApiStatus.Internal
+@Serializable
+data class ShTerminalProcess(
+  val executable: String,
+  val arguments: List<String>,
+  val environment: Map<String, String>,
 )

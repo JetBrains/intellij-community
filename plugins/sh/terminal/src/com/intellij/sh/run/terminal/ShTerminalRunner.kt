@@ -36,6 +36,26 @@ class ShTerminalRunner : ShRunner {
     ShTerminalRunTopic.TOPIC.sendToClient(project, ShTerminalRunRequest(command, workingDirectory, title, activateToolWindow, shell))
   }
 
+  override fun runProcess(
+    project: Project,
+    executable: String,
+    arguments: List<String>,
+    environment: Map<String, String>,
+    workingDirectory: String,
+    title: String,
+    activateToolWindow: Boolean,
+  ): Boolean {
+    val request = ShTerminalRunRequest(
+      command = "",
+      workingDirectory = workingDirectory,
+      title = title,
+      activateToolWindow = activateToolWindow,
+      process = ShTerminalProcess(executable, arguments, environment),
+    )
+    ShTerminalRunTopic.TOPIC.sendToClient(project, request)
+    return true
+  }
+
   override fun isAvailable(project: Project): Boolean {
     val toolWindow = ToolWindowManager.getInstance(project).getToolWindow(TerminalToolWindowFactory.TOOL_WINDOW_ID)
     return toolWindow != null && toolWindow.isAvailable()

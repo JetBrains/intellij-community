@@ -24,6 +24,7 @@ import com.intellij.platform.eel.provider.asNioPath
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.sh.ShBundle
 import com.intellij.sh.run.ShSelectedTerminalRunner
+import com.intellij.sh.run.terminal.ShTerminalProcess
 import com.intellij.sh.run.terminal.ShTerminalRunRequest
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTab
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabsManager
@@ -166,6 +167,11 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
   suspend fun run(project: Project, request: ShTerminalRunRequest) {
     val toolWindow = ToolWindowManager.getInstance(project).getToolWindow(TerminalToolWindowFactory.TOOL_WINDOW_ID) ?: return
     val workingDirectory = toTerminalWorkingDirectory(project, request.workingDirectory)
+    val process = request.process
+    if (process != null) {
+      createProcessTab(project, process, workingDirectory, request.title, request.activateToolWindow)
+      return
+    }
     withContext(Dispatchers.EDT) {
       val idleTab = findIdleReworkedTab(project, toolWindow, workingDirectory, request.shell)
       if (idleTab != null && sendCommand(idleTab.content, request.command, request.title)) {
@@ -308,6 +314,33 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
     tab
   }
 
+  /**
+   * Starts [process] in a new tab without a shell. The tab is never reused, and no command is sent to it.
+   * The tab stays open with its output after the process ends, and the project does not start the process again when it opens.
+   */
+  private suspend fun createProcessTab(
+    project: Project,
+    process: ShTerminalProcess,
+    workingDirectory: String,
+    @NlsContexts.TabTitle title: String,
+    activateToolWindow: Boolean,
+  ) {
+    val tab = TerminalToolWindowTabsManager.getInstance(project)
+      .createTabBuilder()
+      .workingDirectory(workingDirectory)
+      .shellCommand(listOf(process.executable) + process.arguments)
+      .processType(TerminalProcessType.NON_SHELL)
+      .envVariables(process.environment)
+      .tabName(title)
+      .requestFocus(activateToolWindow)
+      // A tab that stays hidden would never start its process.
+      .deferSessionStartUntilUiShown(activateToolWindow)
+      .closeOnProcessTermination(false)
+      .restoreOnProjectReopen(false)
+      .createTabAsync()
+    tab.content.putUserData(TERMINAL_ORIGIN, TerminalOrigin(project, project.getEelDescriptor()))
+  }
+
   private fun enqueueCommand(content: Content, terminalView: TerminalView, command: String) {
     val sendMutex = content.getUserData(COMMAND_SEND_MUTEX) ?: Mutex().also { content.putUserData(COMMAND_SEND_MUTEX, it) }
     // Start immediately so commands reach the mutex in submission order
@@ -373,7 +406,6 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
     shell: String?,
   ): Boolean {
     if (!isMarkdownTerminal(project, toolWindow, tab.content, shell)) return false
-    if (tab.processOptions.processType != TerminalProcessType.SHELL) return false
     val currentDirectory = tab.view.workingDirectoryFlow.value ?: return false
     if (!FileUtil.pathsEqual(workingDirectory, currentDirectory.toString())) return false
     val shellIntegration = tab.view.shellIntegrationDeferred.getNow() ?: return false
@@ -418,6 +450,8 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
   private fun isTerminal(content: Content, shell: String?): Boolean {
     // The shell of a Classic Terminal tab is unknown, so such a tab is accepted only when no shell is requested.
     val tab = content.getTerminalTab() ?: return shell == null && TerminalToolWindowManager.findWidgetByContent(content) != null
+    // A tab of a process has no shell to read a command. The tab builder sets the process type before the tab exists.
+    if (tab.processOptions.processType != TerminalProcessType.SHELL) return false
     if (shell == null) return true
     val options = tab.view.startupOptionsDeferred.getNow() ?: return false
     return options.processType == TerminalProcessType.SHELL && options.guessShellName().value == shell

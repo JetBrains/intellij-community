@@ -18,7 +18,10 @@ import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.channels.EelDelicateApi
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.setEelDescriptor
+import com.intellij.sh.run.terminal.ShTerminalProcess
+import com.intellij.sh.run.terminal.ShTerminalRunRequest
 import com.intellij.terminal.TerminalTitle
+import com.intellij.terminal.frontend.toolwindow.TerminalRequestedProcessOptions
 import com.intellij.terminal.frontend.toolwindow.TerminalTabsManagerListener
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTab
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabBuilder
@@ -40,6 +43,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
+import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.jetbrains.plugins.terminal.view.TerminalSendTextBuilder
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandBlock
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandExecutionListener
@@ -81,6 +85,90 @@ internal class ShFrontendTerminalRunnerTest {
         context.member.setEelDescriptor(LocalEelDescriptor)
       }
     }
+  }
+
+  @Test
+  fun `a process request starts a new tab without a shell that keeps its output and is not restored`(): Unit = timeoutRunBlocking {
+    val context = Context()
+    val process = ShTerminalProcess("C:\\WINDOWS\\system32\\cmd.exe", listOf("/c", "call", "C:\\work\\run.bat"), mapOf("A" to "1"))
+
+    context.runner.run(context.owner, ShTerminalRunRequest("", "/work", "run.bat", true, process = process))
+
+    val created = context.ownerTabs.tabCreated.await()
+    assertEquals(listOf("C:\\WINDOWS\\system32\\cmd.exe", "/c", "call", "C:\\work\\run.bat"), created.options["shellCommand"])
+    assertEquals(TerminalProcessType.NON_SHELL, created.options["processType"])
+    assertEquals(mapOf("A" to "1"), created.options["envVariables"])
+    assertEquals("/work", created.options["workingDirectory"])
+    assertEquals("run.bat", created.options["tabName"])
+    assertEquals(true, created.options["requestFocus"])
+    assertEquals(false, created.options["closeOnProcessTermination"])
+    assertEquals(false, created.options["restoreOnProjectReopen"])
+    assertTrue(created.commands.isEmpty())
+  }
+
+  @Test
+  fun `each process request of the same configuration starts its own tab and keeps the earlier tab`(): Unit = timeoutRunBlocking {
+    val context = Context()
+    val process = ShTerminalProcess("cmd.exe", listOf("/c", "call", "C:\\work\\run.bat"), emptyMap())
+    val request = ShTerminalRunRequest("", "/work", "run.bat", true, process = process)
+
+    context.runner.run(context.owner, request)
+    val first = context.ownerTabs.tabCreated.await()
+    // The tab of the first run has a live session, so the second run starts while the first process still runs.
+    first.startSession(LocalEelDescriptor)
+    context.runner.run(context.owner, request)
+
+    assertEquals(2, context.ownerTabs.createdTabs.size)
+    val (earlier, later) = context.ownerTabs.createdTabs
+    assertSame(first, earlier)
+    assertTrue(earlier.tab.content !== later.tab.content)
+    assertEquals(earlier.options, later.options)
+    withContext(Dispatchers.UI) {
+      assertTrue(context.toolWindow.contentManager.contents.toList().containsAll(listOf(earlier.tab.content, later.tab.content)))
+    }
+    assertTrue(earlier.commands.isEmpty() && later.commands.isEmpty())
+  }
+
+  @Test
+  fun `Markdown does not send a command to the tab of a process`(): Unit = timeoutRunBlocking {
+    val context = Context()
+    val process = ShTerminalProcess("cmd.exe", listOf("/c", "call", "C:\\work\\run.bat"), emptyMap())
+    context.runner.run(context.owner, ShTerminalRunRequest("", "/work", "run.bat", true, process = process))
+    val created = context.ownerTabs.tabCreated.await()
+
+    withContext(Dispatchers.UI) {
+      context.toolWindow.contentManager.setSelectedContent(created.tab.content)
+      var newTerminal = false
+      assertTrue(context.runner.run(context.owner, "echo", "Echo", "/work", { newTerminal = true },
+                                    { error("The tab of a process must not get the command") }))
+      assertTrue(newTerminal)
+      assertTrue(created.commands.isEmpty())
+    }
+  }
+
+  @Test
+  fun `a command request of a later run does not go to the tab of a process and starts a new shell tab`(): Unit = timeoutRunBlocking {
+    val context = Context()
+    val process = ShTerminalProcess("cmd.exe", listOf("/c", "call", "C:\\work\\run.bat"), emptyMap())
+    context.runner.run(context.owner, ShTerminalRunRequest("", "/work", "run.bat", true, process = process))
+    val processTab = context.ownerTabs.tabCreated.await()
+    // The process runs, and its tab is the selected tab in the directory of the command.
+    processTab.startSession(LocalEelDescriptor)
+    processTab.workingDirectory.value = Path.of("/work")
+    withContext(Dispatchers.UI) {
+      context.toolWindow.contentManager.setSelectedContent(processTab.tab.content)
+    }
+
+    context.runner.run(context.owner, ShTerminalRunRequest("./script.sh", "/work", "script.sh", true))
+
+    assertEquals(2, context.ownerTabs.createdTabs.size)
+    val shellTab = context.ownerTabs.createdTabs[1]
+    assertTrue(processTab.commands.isEmpty())
+    assertEquals(listOf("./script.sh"), shellTab.commands)
+    assertNull(shellTab.options["processType"])
+    assertNull(shellTab.options["shellCommand"])
+    assertEquals("/work", shellTab.options["workingDirectory"])
+    assertEquals("script.sh", shellTab.options["tabName"])
   }
 
   @Test
@@ -219,9 +307,10 @@ internal class ShFrontendTerminalRunnerTest {
 
   private class TestTabsManager(private val toolWindow: ToolWindow, private val scope: CoroutineScope) : TerminalToolWindowTabsManager {
     val tabCreated = CompletableDeferred<CreatedTab>()
+    val createdTabs: MutableList<CreatedTab> = java.util.concurrent.CopyOnWriteArrayList()
 
     override val tabs: List<TerminalToolWindowTab>
-      get() = error("Unexpected tab lookup")
+      get() = createdTabs.map { it.tab }
 
     override fun createTabBuilder(): TerminalToolWindowTabBuilder {
       val options = mutableMapOf<String, Any?>()
@@ -230,6 +319,7 @@ internal class ShFrontendTerminalRunnerTest {
         if (name == "createTabAsync") {
           val result = CreatedTab(options, scope)
           toolWindow.contentManager.addContent(result.tab.content)
+          createdTabs.add(result)
           tabCreated.complete(result)
           result.tab
         }
@@ -250,7 +340,7 @@ internal class ShFrontendTerminalRunnerTest {
     override fun addListener(parentDisposable: Disposable, listener: TerminalTabsManagerListener) = Unit
   }
 
-  private class CreatedTab(options: Map<String, Any?>, scope: CoroutineScope) {
+  private class CreatedTab(val options: Map<String, Any?>, scope: CoroutineScope) {
     val commands = mutableListOf<String>()
     val workingDirectory = MutableStateFlow<Path?>(null)
     private val session = CompletableDeferred<TerminalSession>()
@@ -320,10 +410,18 @@ internal class ShFrontendTerminalRunnerTest {
 
     init {
       val content = ContentFactory.getInstance().createContent(JPanel(), options["tabName"] as String, false)
+      // As the tab builder does, a tab without a process type runs a shell.
+      val processOptions = proxy<TerminalRequestedProcessOptions> { name, _ ->
+        when (name) {
+          "getProcessType" -> options["processType"] ?: TerminalProcessType.SHELL
+          else -> error(name)
+        }
+      }
       tab = proxy { name, _ ->
         when (name) {
           "getContent" -> content
           "getView" -> view
+          "getProcessOptions" -> processOptions
           else -> error(name)
         }
       }
