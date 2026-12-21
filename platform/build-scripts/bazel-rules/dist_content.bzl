@@ -6,7 +6,7 @@ payload of the packed `lib/` jars of one product.
 """
 
 load("@rules_java//java:defs.bzl", "JavaInfo")
-load(":content_module_jar.bzl", "ContentModuleJarInfo", "DistPlatformJarInfo")
+load(":content_module_jar.bzl", "ContentModuleJarInfo", "DistPlatformJarInfo", "content_module_jar_aspect")
 load(":dist_plugin_descriptor.bzl", "DIST_STAMP_CLASS_CONSUMER_ATTRS", "dist_stamp_class_consumer_transition")
 load(":ij_plugin_component.bzl", "IJ_PLUGIN_COMPONENTS_ATTR", "ij_plugin_component")
 
@@ -131,15 +131,17 @@ dist_platform_payload = rule(
     implementation = _dist_platform_payload_impl,
     attrs = {
         "packed": attr.label_list(
-            doc = "The `content_module_jar` and `dist_platform_jar` targets of the platform, one per `lib/` jar. " +
+            doc = "The `content_module_jar`, module, and `dist_platform_jar` targets of the platform, one per `lib/` jar. " +
                   "This list is the handover set.",
             providers = [[ContentModuleJarInfo], [DistPlatformJarInfo]],
+            aspects = [content_module_jar_aspect],
             mandatory = True,
         ),
         "module_system_loaded": attr.label_list(
-            doc = "The `content_module_jar` targets of `packed` whose jars the module system loads. Every other " +
+            doc = "The `content_module_jar` or module targets of `packed` whose jars the module system loads. Every other " +
                   "packed jar that is a direct child of `lib/` is on the core classpath.",
             providers = [ContentModuleJarInfo],
+            aspects = [content_module_jar_aspect],
         ),
         "native_platform": attr.string(
             doc = "The `HOST_PLATFORMS` token of the payload's native trees. Configurable: the macro passes a " +
@@ -221,8 +223,9 @@ dist_platform_content = rule(
     implementation = _dist_platform_content_impl,
     attrs = {
         "packed": attr.label_list(
-            doc = "The `content_module_jar` and `dist_platform_jar` targets of the platform, one per `lib/` jar.",
+            doc = "The `content_module_jar`, module, and `dist_platform_jar` targets of the platform, one per `lib/` jar.",
             providers = [[ContentModuleJarInfo], [DistPlatformJarInfo]],
+            aspects = [content_module_jar_aspect],
             mandatory = True,
         ),
     },

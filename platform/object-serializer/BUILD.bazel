@@ -1,7 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 filegroup(
     name = "testSnapshots",
@@ -18,10 +17,6 @@ jps_test(
 )
 
 ### skip generation section `test intellij.platform.objectSerializer.tests`
-
-### auto-generated section `dev intellij.platform.objectSerializer` start
-content_module_jar(module = ":object-serializer")
-### auto-generated section `dev intellij.platform.objectSerializer` end
 
 ### auto-generated section `build intellij.platform.objectSerializer` start
 jvm_library(

@@ -47,13 +47,13 @@ dist_plugin_descriptor(
 dev_plugin(
     name = "intellij.json.plugin_dev_plugin",
     content_module_jars = [
-        "//json/backend/regexp:regexp_content_module_jar",
-        "//json/backend:backend_content_module_jar",
-        "//json/networknt.wrapper:networknt.wrapper_content_module_jar",
-        "//json/spellchecker:spellchecker_content_module_jar",
-        "//json/structureView:structureView_content_module_jar",
-        "//json/syntax:syntax_content_module_jar",
-        "//json:json_content_module_jar",
+        "//json",
+        "//json/backend",
+        "//json/backend/regexp",
+        "//json/networknt.wrapper",
+        "//json/spellchecker",
+        "//json/structureView",
+        "//json/syntax",
     ],
     descriptor = "//build/dist-descriptors/intellij.json.plugin:intellij.json.plugin_dev_descriptor",
     jars = {

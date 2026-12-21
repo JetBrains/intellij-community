@@ -10,7 +10,6 @@ load("//build:dist_local_launch_test.bzl", "dist_local_launch_test")
 load("//build:dist_products.bzl", "DIST_PRODUCTS")
 load("//build:intellij_dev_community.bzl", "intellij_dev_launch_assembles_test", "intellij_platform_set_community")
 load("//build:jps_to_bazel_targets_json.bzl", "jps_to_bazel_targets_json")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 load(":dev_run_configuration_test.bzl", "dev_run_configuration_test_suite")
 load(":dist_plugin_components_test.bzl", "dist_plugin_components_test_suite")
 load(":downloads_test.bzl", "downloads_test_suite")
@@ -384,14 +383,6 @@ exports_files(
 
 # Dev-build targets for running IDEs locally via `bazel run //build:<target>`.
 dev_server_run_configurations()
-
-### auto-generated section `dev intellij.platform.jps.build.dependencyGraph` start
-content_module_jar(module = ":dependency-graph")
-### auto-generated section `dev intellij.platform.jps.build.dependencyGraph` end
-
-### auto-generated section `dev intellij.platform.jps.build.javac.rt` start
-content_module_jar(module = ":build-javac-rt")
-### auto-generated section `dev intellij.platform.jps.build.javac.rt` end
 
 ### auto-generated section `build intellij.idea.community.build` start
 jvm_library(

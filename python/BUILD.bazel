@@ -2,7 +2,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 # The files of the home of a split distribution that the product files action renders or copies: the icons and the
@@ -23,14 +22,6 @@ jps_test(
     runtime_deps = [":python-community-tests_test_lib"],
 )
 ### skip generation section `test intellij.python.community.tests`
-
-### auto-generated section `dev intellij.python.community.impl` start
-content_module_jar(module = ":python-community-impl")
-### auto-generated section `dev intellij.python.community.impl` end
-
-### auto-generated section `dev intellij.python.pydev` start
-content_module_jar(module = ":python-pydev")
-### auto-generated section `dev intellij.python.pydev` end
 
 ### auto-generated section `dev intellij.pycharm.community` start
 filegroup(

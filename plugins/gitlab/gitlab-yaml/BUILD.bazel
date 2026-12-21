@@ -2,7 +2,6 @@ load("@community//build:bazel_targets_json.bzl", "current_bazel_targets_json")
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 BAZEL_TARGETS_JSON = current_bazel_targets_json()
 
@@ -17,10 +16,6 @@ jps_test(
     runtime_deps = [":vcs-gitlab-yaml-tests_test_lib"],
 )
 ### skip generation section `test intellij.vcs.gitlab.yaml.tests`
-
-### auto-generated section `dev intellij.vcs.gitlab.yaml` start
-content_module_jar(module = ":vcs-gitlab-yaml")
-### auto-generated section `dev intellij.vcs.gitlab.yaml` end
 
 ### auto-generated section `build intellij.vcs.gitlab.yaml` start
 jvm_library(

@@ -1,11 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev fleet.util.serialization` start
-content_module_jar(module = ":serialization")
-### auto-generated section `dev fleet.util.serialization` end
 
 ### auto-generated section `build fleet.util.serialization` start
 create_kotlinc_options(

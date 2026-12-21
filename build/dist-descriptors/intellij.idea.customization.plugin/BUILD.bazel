@@ -43,11 +43,11 @@ dist_plugin_descriptor(
 dev_plugin(
     name = "intellij.idea.customization.plugin_dev_plugin",
     content_module_jars = [
-        "//idea/customization/backend:backend_content_module_jar",
-        "//idea/customization/base:base_content_module_jar",
-        "//platform/non-modal-welcome-screen/backend:backend_content_module_jar",
-        "//platform/non-modal-welcome-screen/frontend:frontend_content_module_jar",
-        "//platform/non-modal-welcome-screen:non-modal-welcome-screen_content_module_jar",
+        "//idea/customization/backend",
+        "//idea/customization/base",
+        "//platform/non-modal-welcome-screen",
+        "//platform/non-modal-welcome-screen/backend",
+        "//platform/non-modal-welcome-screen/frontend",
     ],
     descriptor = "//build/dist-descriptors/intellij.idea.customization.plugin:intellij.idea.customization.plugin_dev_descriptor",
     jars = {

@@ -41,10 +41,10 @@ dist_plugin_descriptor(
 dev_plugin(
     name = "intellij.editorconfig.plugin_dev_plugin",
     content_module_jars = [
-        "//plugins/editorconfig/backend.spellchecking:backend.spellchecking_content_module_jar",
-        "//plugins/editorconfig/backend:backend_content_module_jar",
-        "//plugins/editorconfig/common:common_content_module_jar",
-        "//plugins/editorconfig/frontend:frontend_content_module_jar",
+        "//plugins/editorconfig/backend",
+        "//plugins/editorconfig/backend.spellchecking",
+        "//plugins/editorconfig/common",
+        "//plugins/editorconfig/frontend",
     ],
     descriptor = "//build/dist-descriptors/intellij.editorconfig.plugin:intellij.editorconfig.plugin_dev_descriptor",
     jars = {

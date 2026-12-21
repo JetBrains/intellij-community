@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.platform.icons.api.rendering` start
-content_module_jar(module = ":rendering")
-### auto-generated section `dev intellij.platform.icons.api.rendering` end
 
 ### auto-generated section `build intellij.platform.icons.api.rendering` start
 jvm_library(

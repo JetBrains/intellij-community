@@ -9,6 +9,7 @@ load(
     "ContentModuleJarInfo",
     "DistPlatformJarInfo",
     "content_module_jar",
+    "content_module_jar_aspect",
     "content_module_jar_target_name",
     "dist_platform_jar",
 )
@@ -287,6 +288,51 @@ _merge_kotlin_classes_on_test = analysistest.make(
     config_settings = {_MERGE_KOTLIN_CLASSES: True},
 )
 
+def _aspect_consumer_impl(ctx):
+    info = ctx.attr.dep[ContentModuleJarInfo]
+    return [
+        DefaultInfo(files = depset([info.jar])),
+        info,
+    ]
+
+_aspect_consumer = rule(
+    implementation = _aspect_consumer_impl,
+    attrs = {
+        "dep": attr.label(
+            mandatory = True,
+            providers = [ContentModuleJarInfo],
+            aspects = [content_module_jar_aspect],
+        ),
+    },
+)
+
+def _aspect_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    target = analysistest.target_under_test(env)
+    info = target[ContentModuleJarInfo]
+    module = ctx.attr.module
+    expected_stem = module.label.name + "_content_module_jar"
+    asserts.equals(env, ctx.attr.module_name, info.module_name)
+    asserts.equals(env, ctx.attr.module_name + ".jar", info.relative_path)
+    asserts.true(env, info.jar.path.endswith("/" + expected_stem + "/" + info.module_name + ".jar"), info.jar.path)
+    asserts.true(env, info.metadata.path.endswith("/" + expected_stem + "/" + info.module_name + ".metadata.json"), info.metadata.path)
+    asserts.equals(env, [ctx.attr.module_name], list(info.member_modules))
+    asserts.equals(env, [module[_KtJvmInfo].all_output_jars[0].short_path], [jar.short_path for jar in info.member_jars])
+    asserts.equals(env, (), info.library_jars)
+    asserts.equals(env, "", info.native_lib_dir)
+    asserts.equals(env, {}, info.native_trees)
+    asserts.equals(env, {ctx.attr.module_name: {}}, info.runtime_facts.modules)
+    return analysistest.end(env)
+
+_aspect_test = analysistest.make(
+    _aspect_test_impl,
+    attrs = {
+        "module": attr.label(mandatory = True, providers = [_KtJvmInfo]),
+        "module_name": attr.string(mandatory = True),
+    },
+    config_settings = {_TRACE_SPANS: False},
+)
+
 def content_module_jar_test_suite(name):
     """Covers source order, first-wins deduplication, meaningful sources and output selection."""
     tests = []
@@ -513,4 +559,32 @@ def content_module_jar_test_suite(name):
             expected_message = expected_message,
         )
         tests.append(owner + "_test")
+
+    # `content_module_jar_aspect` packs a bare module target with the same jar path and provider shape as an explicit
+    # trivial `content_module_jar`, and skips targets that already provide `ContentModuleJarInfo`.
+    aspect_module = name + "_aspect_module"
+    _fixture_module(name = aspect_module, module_name = "test.production.aspect")
+    _aspect_consumer(name = aspect_module + "_consumer", dep = ":" + aspect_module, tags = ["manual"])
+    _aspect_test(
+        name = aspect_module + "_test",
+        target_under_test = ":" + aspect_module + "_consumer",
+        module = ":" + aspect_module,
+        module_name = "test.production.aspect",
+    )
+    tests.append(aspect_module + "_test")
+
+    aspect_explicit_consumer = name + "_aspect_explicit_consumer"
+    _aspect_consumer(
+        name = aspect_explicit_consumer,
+        dep = ":" + content_module_jar_target_name(name + "_single"),
+        tags = ["manual"],
+    )
+    _aspect_test(
+        name = aspect_explicit_consumer + "_test",
+        target_under_test = ":" + aspect_explicit_consumer,
+        module = ":" + name + "_single",
+        module_name = "test.production.single",
+    )
+    tests.append(aspect_explicit_consumer + "_test")
+
     native.test_suite(name = name, tests = tests)

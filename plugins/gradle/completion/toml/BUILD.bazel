@@ -1,11 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.gradle.completion.toml` start
-content_module_jar(module = ":toml")
-### auto-generated section `dev intellij.gradle.completion.toml` end
 
 ### auto-generated section `iml intellij.gradle.toml` end
 

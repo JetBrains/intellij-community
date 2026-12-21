@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.mcpserver.skills` start
-content_module_jar(module = ":mcpserver.skills")
-### auto-generated section `dev intellij.mcpserver.skills` end
 
 ### auto-generated section `build intellij.mcpserver.skills` start
 jvm_library(

@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.groovy.copyright` start
-content_module_jar(module = ":copyright")
-### auto-generated section `dev intellij.groovy.copyright` end
 
 ### auto-generated section `build intellij.groovy.copyright` start
 jvm_library(

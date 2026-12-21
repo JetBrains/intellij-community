@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.maven.performanceTesting` start
-content_module_jar(module = ":performanceTesting")
-### auto-generated section `dev intellij.maven.performanceTesting` end
 
 ### auto-generated section `build intellij.maven.performanceTesting` start
 jvm_library(

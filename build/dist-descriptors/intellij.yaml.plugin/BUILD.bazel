@@ -38,10 +38,10 @@ dist_plugin_descriptor(
 dev_plugin(
     name = "intellij.yaml.plugin_dev_plugin",
     content_module_jars = [
-        "//plugins/yaml/backend:backend_content_module_jar",
-        "//plugins/yaml/spellchecker:spellchecker_content_module_jar",
-        "//plugins/yaml/syntax:syntax_content_module_jar",
-        "//plugins/yaml:yaml_content_module_jar",
+        "//plugins/yaml",
+        "//plugins/yaml/backend",
+        "//plugins/yaml/spellchecker",
+        "//plugins/yaml/syntax",
     ],
     descriptor = "//build/dist-descriptors/intellij.yaml.plugin:intellij.yaml.plugin_dev_descriptor",
     jars = {

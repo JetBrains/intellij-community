@@ -34,14 +34,14 @@ dist_plugin(
 dev_plugin_platforms(
     name = "intellij.terminal",
     content_module_jars = [
-        "//plugins/terminal/backend/vcs:vcs_content_module_jar",
-        "//plugins/terminal/backend:backend_content_module_jar",
-        "//plugins/terminal/cloud:cloud_content_module_jar",
-        "//plugins/terminal/completion-ml:completion-ml_content_module_jar",
-        "//plugins/terminal/emulator:emulator_content_module_jar",
-        "//plugins/terminal/execution:execution_content_module_jar",
-        "//plugins/terminal/frontend:frontend_content_module_jar",
-        "//plugins/terminal/sh:sh_content_module_jar",
+        "//plugins/terminal/backend",
+        "//plugins/terminal/backend/vcs",
+        "//plugins/terminal/cloud",
+        "//plugins/terminal/completion-ml",
+        "//plugins/terminal/emulator",
+        "//plugins/terminal/execution",
+        "//plugins/terminal/frontend",
+        "//plugins/terminal/sh",
     ],
     descriptor = "//build/dist-descriptors/intellij.terminal:intellij.terminal_dev_descriptor",
     extra_file_targets = {

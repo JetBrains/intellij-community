@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.xml.emmet.backend` start
-content_module_jar(module = ":backend")
-### auto-generated section `dev intellij.xml.emmet.backend` end
 
 ### auto-generated section `build intellij.xml.emmet.backend` start
 jvm_provided_library(

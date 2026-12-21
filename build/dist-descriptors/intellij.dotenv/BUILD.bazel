@@ -40,9 +40,9 @@ dist_plugin_descriptor(
 dev_plugin(
     name = "intellij.dotenv_dev_plugin",
     content_module_jars = [
-        "//plugins/env-files-support/java:java_content_module_jar",
-        "//plugins/env-files-support/kotlin:kotlin_content_module_jar",
-        "//plugins/env-files-support/python:python_content_module_jar",
+        "//plugins/env-files-support/java",
+        "//plugins/env-files-support/kotlin",
+        "//plugins/env-files-support/python",
     ],
     descriptor = "//build/dist-descriptors/intellij.dotenv:intellij.dotenv_dev_descriptor",
     jars = {

@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.platform.externalSystem` start
-content_module_jar(module = ":externalSystem")
-### auto-generated section `dev intellij.platform.externalSystem` end
 
 ### auto-generated section `build intellij.platform.externalSystem` start
 jvm_library(

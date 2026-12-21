@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.java.frontback.impl` start
-content_module_jar(module = ":frontback-impl")
-### auto-generated section `dev intellij.java.frontback.impl` end
 
 ### auto-generated section `build intellij.java.frontback.impl` start
 jvm_library(

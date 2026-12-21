@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.platform.ide.observable` start
-content_module_jar(module = ":observable")
-### auto-generated section `dev intellij.platform.ide.observable` end
 
 ### auto-generated section `build intellij.platform.ide.observable` start
 jvm_library(

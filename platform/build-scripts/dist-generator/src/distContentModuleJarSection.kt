@@ -180,6 +180,10 @@ internal class ContentModuleJarTarget(
   @JvmField val nativeLib: String? = null,
   @JvmField val nativeLibDir: String? = null,
 ) {
+  /** Whether the jar merges only its owner module with no libraries, co-members, or native extraction. */
+  val isTrivial: Boolean
+    get() = libraryTargetLabels.isEmpty() && modulesBefore.isEmpty() && modulesAfter.isEmpty() && nativeLib == null && nativeLibDir == null
+
   @JvmField val recipe: CanonicalJarRecipe = CanonicalJarRecipe(
     sources = sources,
     writer = JarWriterRecipe(

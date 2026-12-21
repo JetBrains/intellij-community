@@ -48,11 +48,11 @@ dist_plugin_descriptor(
 dev_plugin(
     name = "intellij.vcs.gitlab_dev_plugin",
     content_module_jars = [
-        "//plugins/gitlab/frontend:frontend_content_module_jar",
-        "//plugins/gitlab/gitlab-core:vcs-gitlab-backend_content_module_jar",
-        "//plugins/gitlab/gitlab-git:vcs-gitlab-git_content_module_jar",
-        "//plugins/gitlab/gitlab-yaml:vcs-gitlab-yaml_content_module_jar",
-        "//plugins/gitlab/shared:shared_content_module_jar",
+        "//plugins/gitlab/frontend",
+        "//plugins/gitlab/gitlab-core:vcs-gitlab-backend",
+        "//plugins/gitlab/gitlab-git:vcs-gitlab-git",
+        "//plugins/gitlab/gitlab-yaml:vcs-gitlab-yaml",
+        "//plugins/gitlab/shared",
     ],
     descriptor = "//build/dist-descriptors/intellij.vcs.gitlab:intellij.vcs.gitlab_dev_descriptor",
     jars = {

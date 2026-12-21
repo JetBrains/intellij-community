@@ -21,7 +21,7 @@ load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_java//java:defs.bzl", "JavaInfo")
 load("@rules_jvm//:jvm.bzl", _jvm_platform_transition = "jvm_platform_transition")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
-load(":content_module_jar.bzl", "ContentModuleJarInfo", "declare_spans", "library_entries", "merge_order_jars", "module_output_jar", "pack_jar")
+load(":content_module_jar.bzl", "ContentModuleJarInfo", "content_module_jar_aspect", "declare_spans", "library_entries", "merge_order_jars", "module_output_jar", "pack_jar")
 load(":dev_plugin_source_tree.bzl", "source_tree_entries", "source_tree_prefix")
 load(":dist_content.bzl", "DistContentInfo")
 load(":dist_plugin_descriptor.bzl", "DIST_STAMP_CLASS_ATTRS", "DIST_STAMP_CLASS_FLAG_ATTR", "DistPluginDescriptorInfo", "dist_check_stamp_class", "dist_mode_refusals", "dist_neutral_product_transition", "dist_stamp_class_transition")
@@ -261,8 +261,9 @@ the component.""",
             aspects = [library_overlay_aspect],
         ),
         "content_module_jars": attr.label_list(
-            doc = "The `content_module_jar` targets of the content modules no `jars` entry merges.",
+            doc = "The `content_module_jar` or module targets of the content modules no `jars` entry merges.",
             providers = [ContentModuleJarInfo],
+            aspects = [content_module_jar_aspect],
         ),
         "file_targets": attr.label_keyed_string_dict(
             doc = "Every source file or filegroup `files` copies, valued by the token `files` names it with.",

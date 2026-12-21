@@ -702,6 +702,19 @@ def _platforms_test_impl(ctx):
 
 _platforms_test = analysistest.make(_platforms_test_impl)
 
+def _aspect_content_module_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    target = analysistest.target_under_test(env)
+    content = target[DistContentInfo]
+    jar_basenames = [file.basename for file in content.module_jars.to_list()]
+    asserts.true(env, ctx.attr.expected_jar in jar_basenames, "expected %s in %s" % (ctx.attr.expected_jar, jar_basenames))
+    return analysistest.end(env)
+
+_aspect_content_module_test = analysistest.make(
+    _aspect_content_module_test_impl,
+    attrs = {"expected_jar": attr.string(mandatory = True)},
+)
+
 def dev_plugin_test_suite(name):
     """Declares the packed plugin component tests.
 
@@ -1165,5 +1178,26 @@ def dev_plugin_test_suite(name):
     )
     tests.append(platforms + "_linux_x64_test")
     _platforms_test(name = tests[-1], target_under_test = ":" + platforms + "_linux_x64_component")
+
+    # A bare module target in `content_module_jars` is packed by `content_module_jar_aspect` without an explicit
+    # `content_module_jar` target.
+    aspect_member = name + "_aspect_member"
+    _fixture_module(name = aspect_member, module_name = "test.dev.aspect.member")
+    aspect_component = name + "_aspect_component"
+    dev_plugin(
+        name = aspect_component,
+        main_module = _MAIN_MODULE,
+        descriptor = descriptor,
+        plugin_directory = "plugins/dev-plugin",
+        modules = {":" + owner: _MAIN_MODULE},
+        content_module_jars = [":" + aspect_member],
+        jars = {"lib/main.jar": [_MAIN_MODULE]},
+    )
+    tests.append(aspect_component + "_test")
+    _aspect_content_module_test(
+        name = tests[-1],
+        target_under_test = ":" + aspect_component,
+        expected_jar = aspect_member + ".jar",
+    )
 
     native.test_suite(name = name, tests = tests)

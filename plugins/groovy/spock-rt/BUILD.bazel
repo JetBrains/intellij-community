@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.groovy.spock.rt` start
-content_module_jar(module = ":spock-rt")
-### auto-generated section `dev intellij.groovy.spock.rt` end
 
 ### auto-generated section `build intellij.groovy.spock.rt` start
 jvm_provided_library(

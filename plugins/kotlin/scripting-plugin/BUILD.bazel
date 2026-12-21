@@ -41,9 +41,9 @@ dev_plugin(
     name = "intellij.kotlin.jsr223.plugin_component",
     archive_trees = ["{\"destination\":\"kotlinc\",\"items\":[{\"target\":\"@lib//:kotlinc-kotlin-dist\"}]}"],
     content_module_jars = [
-        "//plugins/kotlin/build-tools-runtime:build-tools-runtime_content_module_jar",
-        "//plugins/kotlin/ide-kotlinc:ide-kotlinc_content_module_jar",
-        "//plugins/kotlin/jsr223:jsr223_content_module_jar",
+        "//plugins/kotlin/build-tools-runtime",
+        "//plugins/kotlin/ide-kotlinc",
+        "//plugins/kotlin/jsr223",
     ],
     descriptor = "//plugins/kotlin/scripting-plugin:intellij.kotlin.jsr223.plugin_dev_descriptor",
     jars = {

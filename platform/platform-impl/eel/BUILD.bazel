@@ -2,11 +2,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.platform.ide.impl.wsl` start
-content_module_jar(module = ":ide-impl-wsl")
-### auto-generated section `dev intellij.platform.ide.impl.wsl` end
 
 jps_test(
     name = "ide-impl-wsl-tests_test",

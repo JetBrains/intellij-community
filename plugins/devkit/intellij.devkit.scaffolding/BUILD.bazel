@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.devkit.scaffolding` start
-content_module_jar(module = ":scaffolding")
-### auto-generated section `dev intellij.devkit.scaffolding` end
 
 ### auto-generated section `build intellij.devkit.scaffolding` start
 jvm_library(

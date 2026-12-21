@@ -3,7 +3,6 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@community//plugins/kotlin:kotlin_test_dependencies.bzl", "all_test_dep_targets")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 filegroup(
     name = "testData",
@@ -22,10 +21,6 @@ jps_test(
 )
 
 ### skip generation section `test intellij.kotlin.base.scripting.scratch.tests`
-
-### auto-generated section `dev intellij.kotlin.base.scripting.scratch` start
-content_module_jar(module = ":scripting.scratch")
-### auto-generated section `dev intellij.kotlin.base.scripting.scratch` end
 
 ### auto-generated section `build intellij.kotlin.base.scripting.scratch` start
 create_kotlinc_options(

@@ -178,6 +178,7 @@ internal fun classifySimplePluginPackaging(
   decidesSection: Boolean,
   refusedContentModules: Set<String> = emptySet(),
   relocatedModules: Set<String> = emptySet(),
+  explicitContentModuleJarModules: Set<String> = relocatedModules,
   contentModuleJarLabel: (String) -> String? = { index.contentModuleJarLabel(it, dependentIsCommunity = index.planPackageIsCommunity) },
 ): DistSimplePackaging? {
   if (!entry.isNeutral) return null
@@ -273,6 +274,7 @@ internal fun classifySimplePluginPackaging(
   val sectionIsCommunity = index.isCommunity(mainModule) ?: return null
   val labelTokens = jars.values.flatten().filter(::isLabelToken)
   val relocatedReuse = reused.filter { it in relocatedModules }.sorted()
+  val explicitReuse = reused.filter { it in explicitContentModuleJarModules }.sorted()
   val declaredTestModules = moduleTokens.filter { it in testModules }
   // The own section states the production label of each module, and a test module has no production jar.
   val crossHalfCauses = java.util.EnumSet.noneOf(DistCrossHalfCause::class.java)
@@ -315,8 +317,9 @@ internal fun classifySimplePluginPackaging(
       emptyMap()
     }
     else {
-      Collections.unmodifiableMap(relocatedReuse.associateWithTo(LinkedHashMap()) {
-        contentModuleJarLabel(it) ?: error("Module '$it' has no content_module_jar label")
+      Collections.unmodifiableMap(explicitReuse.associateWithTo(LinkedHashMap()) {
+        val label = contentModuleJarLabel(it) ?: error("Module '$it' has no content_module_jar label")
+        index.respellLibraryLabel(label, dependentIsCommunity = sectionIsCommunity)
       })
     },
     classpathJars = if (planOrder == defaultOrder) emptyList() else java.util.List.copyOf(planDestinations),

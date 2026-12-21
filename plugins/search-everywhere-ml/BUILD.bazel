@@ -13,6 +13,13 @@ jps_test(
 
 ### auto-generated section `dev intellij.searchEverywhereMl` start
 dist_plugin(
+    content_module_jar_labels = {
+        "intellij.libraries.mlapi.core": "//libraries/mlapi/core:core_content_module_jar",
+        "intellij.libraries.search.everywhere.find.all.model": "//libraries/search-everywhere-find-all-model:search-everywhere-find-all-model_content_module_jar",
+        "intellij.libraries.search.everywhere.find.ec.model": "//libraries/search-everywhere-find-ec-model:search-everywhere-find-ec-model_content_module_jar",
+        "intellij.searchEverywhereMl.ranking.core": "//plugins/search-everywhere-ml/ranking/core:core_content_module_jar",
+        "intellij.searchEverywhereMl.typos": "//plugins/search-everywhere-ml/typos:typos_content_module_jar",
+    },
     content_modules = {
         "intellij.platform.ml.logs": "//platform/ml-logs",
         "intellij.searchEverywhereMl.typos": "//plugins/search-everywhere-ml/typos",

@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.remoteDev.frontendProcessLauncher` start
-content_module_jar(module = ":frontendProcessLauncher")
-### auto-generated section `dev intellij.remoteDev.frontendProcessLauncher` end
 
 ### auto-generated section `build intellij.remoteDev.frontendProcessLauncher` start
 jvm_library(

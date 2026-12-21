@@ -1,7 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 jps_test(
     name = "copyright-tests_test",
@@ -9,10 +8,6 @@ jps_test(
     runtime_deps = [":copyright-tests_test_lib"],
 )
 ### skip generation section `test intellij.sh.copyright.tests`
-
-### auto-generated section `dev intellij.sh.copyright` start
-content_module_jar(module = ":copyright")
-### auto-generated section `dev intellij.sh.copyright` end
 
 ### auto-generated section `build intellij.sh.copyright` start
 jvm_library(

@@ -1,7 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 # The source files of the module. The PyCharm distribution packs them into `lib/src/pycharm-openapi-src.zip`, as
 # `zipSourcesOfModules` of the build scripts does.
@@ -23,10 +22,6 @@ filegroup(
     ),
     visibility = ["//visibility:public"],
 )
-
-### auto-generated section `dev intellij.python.psi` start
-content_module_jar(module = ":psi")
-### auto-generated section `dev intellij.python.psi` end
 
 ### auto-generated section `build intellij.python.psi` start
 create_kotlinc_options(

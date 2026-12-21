@@ -1,11 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev kotlin.jvm-debugger.evaluation` start
-content_module_jar(module = ":evaluation")
-### auto-generated section `dev kotlin.jvm-debugger.evaluation` end
 
 ### auto-generated section `build kotlin.jvm-debugger.evaluation` start
 create_kotlinc_options(

@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.platform.resources` start
-content_module_jar(module = ":resources")
-### auto-generated section `dev intellij.platform.resources` end
 
 # idecli embeds a copy of this file for its trace consent prompt. The copy must stay identical to
 # the file the IDE bundles: //idecli:trace_consent_up_to_date in the root workspace compares the two.

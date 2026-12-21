@@ -3,7 +3,6 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@community//plugins/kotlin:kotlin_test_dependencies.bzl", "all_test_dep_targets")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 filegroup(
     name = "testData",
@@ -23,10 +22,6 @@ jps_test(
 )
 
 ### skip generation section `test intellij.kotlin.codeInsight.lineMarkers.tests`
-
-### auto-generated section `dev intellij.kotlin.codeInsight.lineMarkers` start
-content_module_jar(module = ":line-markers")
-### auto-generated section `dev intellij.kotlin.codeInsight.lineMarkers` end
 
 ### auto-generated section `build intellij.kotlin.codeInsight.lineMarkers` start
 create_kotlinc_options(

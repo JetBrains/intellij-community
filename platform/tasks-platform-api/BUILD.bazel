@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.platform.tasks` start
-content_module_jar(module = ":tasks")
-### auto-generated section `dev intellij.platform.tasks` end
 
 ### auto-generated section `build intellij.platform.tasks` start
 jvm_library(

@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.platform.settings.v2.shared.essential` start
-content_module_jar(module = ":essential")
-### auto-generated section `dev intellij.platform.settings.v2.shared.essential` end
 
 ### auto-generated section `build intellij.platform.settings.v2.shared.essential` start
 jvm_library(

@@ -437,8 +437,9 @@ internal fun checkIjPluginConformance(
   if (baseline != null) {
     checkPlacement(mainModule = mainModule, packaging = packaging, entry = baseline, moduleFacts = moduleFacts, add = ::add)
   }
-  if (packaging.contentModuleJarLabels.isNotEmpty()) {
-    add(IjPluginDeviation.RELOCATED_CONTENT_MODULE_JAR, packaging.contentModuleJarLabels.keys.joinToString())
+  val relocated = packaging.contentModuleJarLabels.filterValues { it.startsWith("//$DIST_CONTENT_MODULE_JARS_PACKAGE:") }
+  if (relocated.isNotEmpty()) {
+    add(IjPluginDeviation.RELOCATED_CONTENT_MODULE_JAR, relocated.keys.joinToString())
   }
   if (packaging.classpathJars.isNotEmpty()) {
     add(IjPluginDeviation.CLASSPATH_ORDER, packaging.classpathJars.joinToString())

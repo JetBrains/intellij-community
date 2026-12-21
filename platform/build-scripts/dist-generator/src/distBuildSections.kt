@@ -309,6 +309,7 @@ internal class DistBuildSections private constructor(
         refusedContentModules = draft?.refusedContentModules.orEmpty(),
         index = index,
         relocatedModules = relocatedContentModuleJarCalls.keys,
+        explicitContentModuleJarModules = contentModuleJarCalls.keys,
         contentModuleJarLabel = ::contentModuleJarLabel,
       )
       ClassifiedPluginPlanEntry(entry = entry, decidesSection = decidesSection, packaging = packaging)
@@ -1164,26 +1165,34 @@ internal class DistSectionInputs private constructor(
       }
       buildSpan("dev sections: content module jar calls") {
         for (module in statements.modules) {
-          val call = statements.renderFor(module) ?: continue
-          contentModuleJarCalls.put(module, call)
-          loadStatements.computeIfAbsent(module) { ArrayList() }.add(statements.loadStatement(module))
-          // The ultimate half reuses the call of the community half when the texts are equal. It writes any other call of
-          // a community module into its product package, see `relocatedContentModuleJarCall`.
-          val relocated = isRelocatedContentModuleJarCall(module, call, upstream?.contentModuleJarCalls, index)
-          if (upstream != null && relocated) {
-            val reason = if (upstream.contentModuleJarCalls.containsKey(module)) "the community half states another call" else "the community half states no call"
-            println("relocated the content_module_jar call of $module: $reason")
-            relocatedCalls.put(module, relocatedContentModuleJarCall(module, checkNotNull(statements.computeJar(module)), index))
-          }
-          // As a plan package of this pass writes it, which is the spelling the plan files of the pass need.
-          val label = if (relocated) {
-            relocatedContentModuleJarLabel(module)
+          val jar = checkNotNull(statements.computeJar(module))
+          val label = if (jar.isTrivial) {
+            // Trivial modules need no explicit `content_module_jar` target: `content_module_jar_aspect` packs them
+            // directly from their `jvm_library` target.
+            index.dependencyLabel(module = module, dependentIsCommunity = index.planPackageIsCommunity)
+            ?: error("Module '$module' has no dependency label")
           }
           else {
-            index.contentModuleJarLabel(module = module, dependentIsCommunity = index.planPackageIsCommunity)
-            ?: error("Module '$module' gets a content_module_jar call and has no label")
+            val call = statements.renderFor(module) ?: continue
+            contentModuleJarCalls.put(module, call)
+            loadStatements.computeIfAbsent(module) { ArrayList() }.add(statements.loadStatement(module))
+            // The ultimate half reuses the call of the community half when the texts are equal. It writes any other call of
+            // a community module into its product package, see `relocatedContentModuleJarCall`.
+            val relocated = isRelocatedContentModuleJarCall(module, call, upstream?.contentModuleJarCalls, index)
+            if (upstream != null && relocated) {
+              val reason = if (upstream.contentModuleJarCalls.containsKey(module)) "the community half states another call" else "the community half states no call"
+              println("relocated the content_module_jar call of $module: $reason")
+              relocatedCalls.put(module, relocatedContentModuleJarCall(module, jar, index))
+            }
+            // As a plan package of this pass writes it, which is the spelling the plan files of the pass need.
+            if (relocated) {
+              relocatedContentModuleJarLabel(module)
+            }
+            else {
+              index.contentModuleJarLabel(module = module, dependentIsCommunity = index.planPackageIsCommunity)
+              ?: error("Module '$module' gets a content_module_jar call and has no label")
+            }
           }
-          val jar = checkNotNull(statements.computeJar(module))
           contentModuleJarLabels.put(module, DistModuleJarArtifact(
             label = label,
             canonicalArtifact = ReusableJarArtifact(module = module, recipe = snapshotDistJarRecipe(jar.recipe)),

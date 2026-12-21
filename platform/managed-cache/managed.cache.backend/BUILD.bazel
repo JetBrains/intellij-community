@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.platform.managed.cache.backend` start
-content_module_jar(module = ":managed.cache.backend")
-### auto-generated section `dev intellij.platform.managed.cache.backend` end
 
 ### auto-generated section `build intellij.platform.managed.cache.backend` start
 jvm_library(

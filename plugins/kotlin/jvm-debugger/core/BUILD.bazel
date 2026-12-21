@@ -1,11 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.kotlin.jvm.debugger.core` start
-content_module_jar(module = ":core")
-### auto-generated section `dev intellij.kotlin.jvm.debugger.core` end
 
 ### auto-generated section `build intellij.kotlin.jvm.debugger.core` start
 create_kotlinc_options(

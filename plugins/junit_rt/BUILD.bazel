@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.junit.rt` start
-content_module_jar(module = ":junit-rt")
-### auto-generated section `dev intellij.junit.rt` end
 
 ### auto-generated section `build intellij.junit.rt` start
 jvm_provided_library(

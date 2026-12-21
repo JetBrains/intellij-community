@@ -38,8 +38,8 @@ dist_plugin_descriptor(
 dev_plugin(
     name = "intellij.java.aetherDependencyResolver.plugin_dev_plugin",
     content_module_jars = [
-        "//aether-dependency-resolver:aether-dependency-resolver_content_module_jar",
-        "//plugins/repository-search/completion:completion_content_module_jar",
+        "//aether-dependency-resolver",
+        "//plugins/repository-search/completion",
     ],
     descriptor = "//build/dist-descriptors/intellij.java.aetherDependencyResolver.plugin:intellij.java.aetherDependencyResolver.plugin_dev_descriptor",
     jars = {

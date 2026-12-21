@@ -1,11 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.platform.buildScripts.downloader` start
-content_module_jar(module = ":downloader")
-### auto-generated section `dev intellij.platform.buildScripts.downloader` end
 
 jps_test(
     name = "buildScripts-downloader-tests_test",

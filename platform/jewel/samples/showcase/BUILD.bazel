@@ -2,11 +2,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("@rules_kotlin//kotlin:core.bzl", "kt_plugin_cfg")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.platform.jewel.samples.showcase` start
-content_module_jar(module = ":showcase")
-### auto-generated section `dev intellij.platform.jewel.samples.showcase` end
 
 ### auto-generated section `build intellij.platform.jewel.samples.showcase` start
 create_kotlinc_options(

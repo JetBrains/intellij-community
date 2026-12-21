@@ -1,11 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.kotlin.codeInsight.descriptions` start
-content_module_jar(module = ":descriptions")
-### auto-generated section `dev intellij.kotlin.codeInsight.descriptions` end
 
 ### auto-generated section `build intellij.kotlin.codeInsight.descriptions` start
 create_kotlinc_options(

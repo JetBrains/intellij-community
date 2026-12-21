@@ -1,11 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev fleet.multiplatform.shims` start
-content_module_jar(module = ":multiplatform.shims")
-### auto-generated section `dev fleet.multiplatform.shims` end
 
 ### auto-generated section `build fleet.multiplatform.shims` start
 create_kotlinc_options(

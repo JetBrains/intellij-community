@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.platform.ide.dnd` start
-content_module_jar(module = ":dnd")
-### auto-generated section `dev intellij.platform.ide.dnd` end
 
 ### auto-generated section `build intellij.platform.ide.dnd` start
 jvm_library(

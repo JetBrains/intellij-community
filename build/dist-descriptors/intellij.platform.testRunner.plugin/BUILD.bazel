@@ -38,10 +38,10 @@ dist_plugin_descriptor(
 dev_plugin(
     name = "intellij.platform.testRunner.plugin_dev_plugin",
     content_module_jars = [
-        "//platform/smRunner/dashboard:dashboard_content_module_jar",
-        "//platform/smRunner/vcs:vcs_content_module_jar",
-        "//platform/smRunner:smRunner_content_module_jar",
-        "//platform/testRunner:testRunner_content_module_jar",
+        "//platform/smRunner",
+        "//platform/smRunner/dashboard",
+        "//platform/smRunner/vcs",
+        "//platform/testRunner",
     ],
     descriptor = "//build/dist-descriptors/intellij.platform.testRunner.plugin:intellij.platform.testRunner.plugin_dev_descriptor",
     jars = {

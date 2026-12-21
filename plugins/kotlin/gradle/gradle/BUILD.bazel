@@ -1,7 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 filegroup(
     name = "statisticsSources",
@@ -12,10 +11,6 @@ filegroup(
     ],
     visibility = ["//plugins/kotlin/gradle/gradle/tests:__pkg__"],
 )
-
-### auto-generated section `dev intellij.kotlin.gradle.gradle` start
-content_module_jar(module = ":gradle")
-### auto-generated section `dev intellij.kotlin.gradle.gradle` end
 
 ### auto-generated section `build intellij.kotlin.gradle.gradle` start
 create_kotlinc_options(

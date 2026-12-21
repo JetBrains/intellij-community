@@ -1,7 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 jps_test(
     name = "manifest-tests_test",
@@ -11,10 +10,6 @@ jps_test(
 )
 
 ### skip generation section `test intellij.java.manifest.tests`
-
-### auto-generated section `dev intellij.java.manifest` start
-content_module_jar(module = ":manifest")
-### auto-generated section `dev intellij.java.manifest` end
 
 ### auto-generated section `build intellij.java.manifest` start
 jvm_library(

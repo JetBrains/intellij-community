@@ -421,15 +421,16 @@ def _native_trees(ctx, natives, library_jars):
             ))
     return struct(trees = trees, checks = checks)
 
-def _maybe_merge_kotlin_classes(ctx, merged_targets, merged):
+def _maybe_merge_kotlin_classes(ctx, merged_targets, merged, stem = None):
     """Runs the deterministic per-outer-class Kotlin horizontal class merger when `merge_kotlin_classes` is enabled."""
     if not ctx.attr._merge_kotlin_classes[BuildSettingInfo].value:
         return [module.jar for module in merged]
     if len(merged_targets) != len(merged):
         fail("merged_targets and merged lengths differ: %d != %d" % (len(merged_targets), len(merged)))
+    prefix = stem if stem != None else ctx.label.name
     result = []
     for target, module in zip(merged_targets, merged):
-        merged_jar = ctx.actions.declare_file(ctx.label.name + ".merged/" + module.name + ".jar")
+        merged_jar = ctx.actions.declare_file(prefix + ".merged/" + module.name + ".jar")
         base_args = ctx.actions.args()
         base_args.add(module.jar)
         base_args.add(merged_jar)
@@ -724,6 +725,79 @@ stamped application info.""",
         ),
         "_packer": attr.label(default = "//platform/build-scripts/bazel-rules:content_module_packer", executable = True, cfg = "exec"),
         "_trace_spans": attr.label(default = ":trace_spans", providers = [BuildSettingInfo]),
+    },
+)
+
+def _content_module_jar_aspect_impl(target, ctx):
+    if ContentModuleJarInfo in target or DistPlatformJarInfo in target:
+        return []
+    if _KtJvmInfo not in target:
+        return []
+    owner = _module(target, "module")
+    module_name = owner.name
+    module_jars = [owner.jar]
+    stem = ctx.label.name + "_content_module_jar"
+    packed_module_jars = _maybe_merge_kotlin_classes(ctx, [target], [owner], stem = stem)
+    merged_module_names = [module_name]
+    output = ctx.actions.declare_file(stem + "/" + module_name + ".jar")
+    spans = _declare_spans(ctx, stem + ".production")
+    metadata = _pack(
+        ctx,
+        output = output,
+        spans = spans,
+        metadata = ctx.actions.declare_file(stem + "/" + module_name + ".metadata.json"),
+        module_jars = packed_module_jars,
+        library_jars = [],
+        merged_module_names = merged_module_names,
+        mnemonic = "PackContentModuleJar",
+        progress_message = "Packing distribution jar of %{label}",
+        extra_flags = ["merge-entities=true"],
+    )
+    return [
+        OutputGroupInfo(
+            trace_spans = depset([spans] if spans else []),
+            file_metadata = depset([metadata]),
+        ),
+        ContentModuleJarInfo(
+            jar = output,
+            metadata = metadata,
+            module_name = module_name,
+            relative_path = module_name + ".jar",
+            member_jars = tuple(module_jars),
+            member_modules = tuple(merged_module_names),
+            library_jars = (),
+            native_lib_dir = "",
+            native_trees = {},
+            runtime_facts = runtime_facts([target], "module"),
+        ),
+    ]
+
+content_module_jar_aspect = aspect(
+    doc = """Packs a trivial `lib/<module>.jar` directly on a module target without an explicit `content_module_jar`.
+
+Skips targets that already provide `ContentModuleJarInfo` or `DistPlatformJarInfo`. For a target providing `KtJvmInfo`,
+runs the same `PackContentModuleJar` action as `content_module_jar(module = ...)` and provides `ContentModuleJarInfo`.""",
+    implementation = _content_module_jar_aspect_impl,
+    requires = [ij_plugin_mode_reach_aspect],
+    attrs = {
+        "_packer": attr.label(
+            default = "//platform/build-scripts/bazel-rules:content_module_packer",
+            executable = True,
+            cfg = "exec",
+        ),
+        "_trace_spans": attr.label(
+            default = "//platform/build-scripts/bazel-rules:trace_spans",
+            providers = [BuildSettingInfo],
+        ),
+        "_merge_kotlin_classes": attr.label(
+            default = "//platform/build-scripts/bazel-rules:merge_kotlin_classes",
+            providers = [BuildSettingInfo],
+        ),
+        "_kotlin_class_merger": attr.label(
+            default = "//platform/build-scripts/bazel-rules/kotlin-class-merger:kotlin_class_merger",
+            executable = True,
+            cfg = "exec",
+        ),
     },
 )
 

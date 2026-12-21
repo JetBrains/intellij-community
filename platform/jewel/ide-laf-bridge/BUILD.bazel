@@ -2,7 +2,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 load("//platform/jewel:bridge-e2e.bzl", "bridge_e2e_test")
 
 jps_test(
@@ -16,10 +15,6 @@ jps_test(
 )
 
 ### skip generation section `test intellij.platform.jewel.ideLafBridge.tests`
-
-### auto-generated section `dev intellij.platform.jewel.ideLafBridge` start
-content_module_jar(module = ":ide-laf-bridge")
-### auto-generated section `dev intellij.platform.jewel.ideLafBridge` end
 
 # Headful in-IDE tests for JBPopupRenderer (JEWEL-1397). Hand-written and outside the JPS model, like the
 # Spectre lane: the target needs the whole community build graph as runfiles, which the generated sections

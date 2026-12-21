@@ -1,6 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library", "resourcegroup")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 filegroup(
     name = "testData_files",
@@ -13,10 +12,6 @@ filegroup(
     srcs = ["generated/GradleJvmSupportDefaultData.kt"],
     visibility = ["//visibility:public"],
 )
-
-### auto-generated section `dev intellij.gradle` start
-content_module_jar(module = ":gradle")
-### auto-generated section `dev intellij.gradle` end
 
 ### skip generation section `test intellij.gradle.tests`
 

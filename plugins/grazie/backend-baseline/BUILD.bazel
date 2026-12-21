@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
-
-### auto-generated section `dev intellij.grazie.backend.baseline` start
-content_module_jar(module = ":backend-baseline")
-### auto-generated section `dev intellij.grazie.backend.baseline` end
 
 ### auto-generated section `build intellij.grazie.backend.baseline` start
 jvm_library(

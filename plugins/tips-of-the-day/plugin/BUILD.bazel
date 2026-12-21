@@ -5,6 +5,21 @@ load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 ### auto-generated section `dev intellij.tipsOfTheDay.plugin` start
 dist_plugin(
+    content_module_jar_labels = {
+        "intellij.tips.appcode": "//plugins/tips-of-the-day/products/appcode:appcode_content_module_jar",
+        "intellij.tips.bigDataTools": "//plugins/tips-of-the-day/products/big-data-tools:big-data-tools_content_module_jar",
+        "intellij.tips.clion": "//plugins/tips-of-the-day/products/clion:clion_content_module_jar",
+        "intellij.tips.databasePlugin": "//plugins/tips-of-the-day/products/database-plugin:database-plugin_content_module_jar",
+        "intellij.tips.datagrip": "//plugins/tips-of-the-day/products/datagrip:datagrip_content_module_jar",
+        "intellij.tips.goland": "//plugins/tips-of-the-day/products/goland:goland_content_module_jar",
+        "intellij.tips.idea": "//plugins/tips-of-the-day/products/idea:idea_content_module_jar",
+        "intellij.tips.ideaCommunity": "//plugins/tips-of-the-day/products/idea-community:idea-community_content_module_jar",
+        "intellij.tips.phpstorm": "//plugins/tips-of-the-day/products/phpstorm:phpstorm_content_module_jar",
+        "intellij.tips.pycharm": "//plugins/tips-of-the-day/products/pycharm:pycharm_content_module_jar",
+        "intellij.tips.pycharmCommunity": "//plugins/tips-of-the-day/products/pycharm-community:pycharm-community_content_module_jar",
+        "intellij.tips.rubymine": "//plugins/tips-of-the-day/products/rubymine:rubymine_content_module_jar",
+        "intellij.tips.webstorm": "//plugins/tips-of-the-day/products/webstorm:webstorm_content_module_jar",
+    },
     content_modules = {
         "intellij.tips": "//plugins/tips-of-the-day:tips",
         "intellij.tips.goland": "//plugins/tips-of-the-day/products/goland",

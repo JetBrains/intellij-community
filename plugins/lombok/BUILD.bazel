@@ -1,7 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 filegroup(
     name = "testDataFiles",
@@ -17,10 +16,6 @@ jps_test(
     runtime_deps = [":lombok-tests_test_lib"],
 )
 ### skip generation section `test intellij.lombok.tests`
-
-### auto-generated section `dev intellij.lombok` start
-content_module_jar(module = ":lombok")
-### auto-generated section `dev intellij.lombok` end
 
 ### auto-generated section `build intellij.lombok` start
 jvm_library(

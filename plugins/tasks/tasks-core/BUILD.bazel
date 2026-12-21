@@ -4,6 +4,7 @@ load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 ### auto-generated section `dev intellij.tasks.core` start
 dist_plugin(
+    content_module_jar_labels = {"intellij.libraries.xml.rpc": "//libraries/xml-rpc:xml-rpc_content_module_jar"},
     content_modules = {
         "intellij.tasks.trac": "//plugins/tasks/tasks-core/trac",
         "intellij.tasks.bugzilla": "//plugins/tasks/tasks-core/bugzilla",

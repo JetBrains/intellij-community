@@ -1,7 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_files", "strip_prefix")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 # the GDSL scripts that `GroovyDslFileIndex` reads from `lib/standardDsls` of the plugin
 pkg_files(
@@ -21,8 +20,6 @@ pkg_files(
 )
 
 ### auto-generated section `dev intellij.groovy.psi` start
-content_module_jar(module = ":psi")
-
 filegroup(
     name = "dist_resources",
     srcs = glob(

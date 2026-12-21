@@ -2,7 +2,6 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 jps_test(
     name = "kotlin-gradle-java-tests_test",
@@ -23,10 +22,6 @@ jps_test(
     tags = ["kotlin-gradle-tests"],
     runtime_deps = [":kotlin-gradle-java-tests_test_lib"],
 )
-
-### auto-generated section `dev intellij.kotlin.gradle.java` start
-content_module_jar(module = ":kotlin-gradle-java")
-### auto-generated section `dev intellij.kotlin.gradle.java` end
 
 ### skip generation section `test intellij.kotlin.gradle.java.tests`
 

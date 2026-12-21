@@ -805,7 +805,7 @@ def _plugin_macro_tests(name):
             ["manual"],
             sorted([[":" + packed_owner, "intellij.test.packed"], [":" + packed_split, "intellij.test.packed.split"]]),
             ["@lib//:fake"],
-            [":" + packed_member + "_content_module_jar"],
+            [":" + packed_member],
         ]),
     )
 
@@ -840,13 +840,26 @@ def _plugin_macro_tests(name):
         actual = json.encode(native.existing_rule("intellij.test.relocated_dev_plugin_inputs")["content_module_jars"]),
         expected = json.encode([
             ":" + relocated_jar,
-            ":" + relocated_kept + "_content_module_jar",
+            ":" + relocated_kept,
         ]),
     )
 
     # The stale-module case of the macro lives in `dev_plugin_test.bzl`: its warning must not print in a dist analysis,
     # and every dist loads this package for `:trace_spans`.
     return [test, indexed_test, packed_test, relocated_test]
+
+def _platform_payload_aspect_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    payload = analysistest.target_under_test(env)[DistPlatformPayloadInfo]
+    destinations = [entry.destination for entry in payload.layout]
+    asserts.equals(env, [ctx.attr.packed_name + ".jar", "test.raw.jar"], destinations)
+    asserts.equals(env, [ctx.attr.packed_name + ".jar"], payload.core_classpath_jar_names)
+    return analysistest.end(env)
+
+_platform_payload_aspect_test = analysistest.make(
+    _platform_payload_aspect_test_impl,
+    attrs = {"packed_name": attr.string(mandatory = True)},
+)
 
 def dist_content_test_suite(name):
     library = name + "_library"
@@ -879,6 +892,21 @@ def dist_content_test_suite(name):
         packed = ":" + packed,
         nested = ":" + nested,
         natives = ":" + natives,
+    )
+
+    # A bare module target in `packed` and `module_system_loaded` is packed by `content_module_jar_aspect`.
+    aspect_payload = name + "_aspect_payload"
+    dist_platform_payload(
+        name = aspect_payload,
+        packed = [":" + raw_owner, ":" + packed],
+        module_system_loaded = [":" + raw_owner],
+        tags = ["manual"],
+    )
+    tests.append(aspect_payload + "_test")
+    _platform_payload_aspect_test(
+        name = tests[-1],
+        target_under_test = ":" + aspect_payload,
+        packed_name = packed,
     )
 
     # One owner per `lib/<dir>/`: two trees in one directory are refused where both jars are still named.

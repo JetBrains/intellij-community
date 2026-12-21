@@ -1,6 +1,5 @@
 """Declare one plugin through the descriptor and packing rules."""
 
-load(":content_module_jar.bzl", "content_module_jar_target_name")
 load(":dev_plugin.bzl", "dev_plugin", "dist_plugin_directory", "is_library_token")
 load(":dist_frontend_application_info.bzl", "dist_frontend_application_info")
 load(":dist_plugin_descriptor.bzl", "dist_plugin_descriptor", "dist_plugin_descriptor_target_name")
@@ -63,9 +62,6 @@ def resolve_module_labels(main_module, names, module_labels):
             ", ".join(extra),
         ))
     return struct(labels = labels, stale = stale, messages = messages)
-
-def _content_module_jar_label(label):
-    return label.rpartition(":")[0] + ":" + content_module_jar_target_name(label)
 
 def dist_plugin(
         main_module,
@@ -216,14 +212,13 @@ def dist_plugin(
                 **descriptor_attrs
             )
     if jars and not resolved.stale:
-        # A content module no jar merges is reused from its own packing target. Its label follows from the module's
-        # label unless `content_module_jar_labels` states it, and a module without such a target fails when Bazel
-        # analyses the component.
+        # A content module no jar merges is packed by `content_module_jar_aspect` on the module target unless
+        # `content_module_jar_labels` names an explicit `content_module_jar` target.
         content_module_jars = []
         for name in content_modules:
             label = resolved.labels[name]
             if label not in packed_modules:
-                content_module_jars.append(content_module_jar_labels.get(name) or _content_module_jar_label(label))
+                content_module_jars.append(content_module_jar_labels.get(name) or label)
         dev_plugin(
             name = dist_plugin_component_target_name(main_module),
             main_module = main_module,

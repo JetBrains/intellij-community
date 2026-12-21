@@ -1,7 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_files", "strip_prefix")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 filegroup(
     name = "textmate_bundle_files",
@@ -18,8 +17,6 @@ pkg_files(
 )
 
 ### auto-generated section `dev intellij.textmate` start
-content_module_jar(module = ":textmate")
-
 filegroup(
     name = "dist_resources",
     srcs = glob(

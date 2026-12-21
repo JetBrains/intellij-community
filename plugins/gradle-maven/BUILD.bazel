@@ -1,7 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 jps_test(
     name = "gradle-java-maven-tests_test",
@@ -10,10 +9,6 @@ jps_test(
     runtime_deps = [":gradle-java-maven-tests_test_lib"],
 )
 ### skip generation section `test intellij.gradle.java.maven.tests`
-
-### auto-generated section `dev intellij.gradle.java.maven` start
-content_module_jar(module = ":gradle-java-maven")
-### auto-generated section `dev intellij.gradle.java.maven` end
 
 ### auto-generated section `build intellij.gradle.java.maven` start
 jvm_library(
