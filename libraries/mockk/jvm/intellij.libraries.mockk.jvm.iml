@@ -9,22 +9,22 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="io.mockk.jvm" type="repository">
-        <properties maven-id="io.mockk:mockk-jvm:1.14.13">
+        <properties maven-id="io.mockk:mockk-jvm:1.14.11">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/mockk/mockk-jvm/1.14.13/mockk-jvm-1.14.13.jar">
-              <sha256sum>4941162e4e0e1d83953e30adcc5d29062a518099d10feec19dd365b7796da08c</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/mockk/mockk-jvm/1.14.11/mockk-jvm-1.14.11.jar">
+              <sha256sum>f16462fbfe0596d84af976c0d401e3ed252336c75e14b971ba8b08af2aa172a9</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/mockk/mockk-dsl-jvm/1.14.13/mockk-dsl-jvm-1.14.13.jar">
-              <sha256sum>554064ca48634b7b8642ebfb7bdd7af5cd2c2e9c2e6f577cfe654506d9b86ea1</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/mockk/mockk-dsl-jvm/1.14.11/mockk-dsl-jvm-1.14.11.jar">
+              <sha256sum>486179b645632a041edc1ecd1913983cefbfce58e7eec3f43c5c62c7aa80c77c</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/mockk/mockk-agent-jvm/1.14.13/mockk-agent-jvm-1.14.13.jar">
-              <sha256sum>781b8579efd1443aa37ca15176cd2532786e6905bcb5f3f8ab874f2bef010b90</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/mockk/mockk-agent-jvm/1.14.11/mockk-agent-jvm-1.14.11.jar">
+              <sha256sum>bb3af4f281c8d5d50141cad9d1a1f8dde9d2bd695b68054777830957708ea0b4</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/mockk/mockk-agent-api-jvm/1.14.13/mockk-agent-api-jvm-1.14.13.jar">
-              <sha256sum>1439dbd577ece0081123536bbf807ef79fb78f168c50bac0c8823da299a5111f</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/mockk/mockk-agent-api-jvm/1.14.11/mockk-agent-api-jvm-1.14.11.jar">
+              <sha256sum>9459d7eb7694b6e0039e19f7d1a89dfc7ae1fa782ff8d38f2952bda1ffa39242</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/mockk/mockk-core-jvm/1.14.13/mockk-core-jvm-1.14.13.jar">
-              <sha256sum>0f137834907720efc2f07392c2e520263603f8a5b7e4e5f525138b864c22b08e</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/mockk/mockk-core-jvm/1.14.11/mockk-core-jvm-1.14.11.jar">
+              <sha256sum>53a0ab8742aac4d1a6538cc77c6067de7e1a9c1a35358a873faa9c5ed2d58e51</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -39,19 +39,19 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-jvm/1.14.13/mockk-jvm-1.14.13.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-dsl-jvm/1.14.13/mockk-dsl-jvm-1.14.13.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-agent-jvm/1.14.13/mockk-agent-jvm-1.14.13.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-agent-api-jvm/1.14.13/mockk-agent-api-jvm-1.14.13.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-core-jvm/1.14.13/mockk-core-jvm-1.14.13.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-jvm/1.14.11/mockk-jvm-1.14.11.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-dsl-jvm/1.14.11/mockk-dsl-jvm-1.14.11.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-agent-jvm/1.14.11/mockk-agent-jvm-1.14.11.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-agent-api-jvm/1.14.11/mockk-agent-api-jvm-1.14.11.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-core-jvm/1.14.11/mockk-core-jvm-1.14.11.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-jvm/1.14.13/mockk-jvm-1.14.13-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-dsl-jvm/1.14.13/mockk-dsl-jvm-1.14.13-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-agent-jvm/1.14.13/mockk-agent-jvm-1.14.13-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-agent-api-jvm/1.14.13/mockk-agent-api-jvm-1.14.13-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-core-jvm/1.14.13/mockk-core-jvm-1.14.13-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-jvm/1.14.11/mockk-jvm-1.14.11-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-dsl-jvm/1.14.11/mockk-dsl-jvm-1.14.11-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-agent-jvm/1.14.11/mockk-agent-jvm-1.14.11-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-agent-api-jvm/1.14.11/mockk-agent-api-jvm-1.14.11-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/mockk/mockk-core-jvm/1.14.11/mockk-core-jvm-1.14.11-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

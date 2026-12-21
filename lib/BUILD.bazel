@@ -13292,72 +13292,49 @@ copy_file(
     visibility = ["//visibility:public"],
 )
 
-copy_file(
-    name = "org.objenesis/objenesis-3.3.jar_copy",
-    src = "@org_objenesis-objenesis-3_3_http//file",
-    out = "org.objenesis/objenesis-3.3.jar",
-    allow_symlink = True,
-    visibility = ["//visibility:public"],
-)
-
-java_library(
-    name = "libraries-mockito-mockito",
-    visibility = ["//visibility:public"],
-    exports = [
-        # do not sort,
-        ":org_mockito-mockito-core-5_25_0_http_import",
-        ":org_objenesis-objenesis-3_3_http_import",
-    ],
-)
-
 jvm_import(
-    name = "org_mockito-mockito-core-5_25_0_http_import",
+    name = "libraries-mockito-mockito",
     jar = "@org_mockito-mockito-core-5_25_0_http//file",
     source_jar = "@org_mockito-mockito-core-5_25_0-sources_http//file",
-)
-
-jvm_import(
-    name = "org_objenesis-objenesis-3_3_http_import",
-    jar = "@org_objenesis-objenesis-3_3_http//file",
-    source_jar = "@org_objenesis-objenesis-3_3-sources_http//file",
+    visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-1.14.13.jar_copy",
-    src = "@io_mockk-mockk-1_14_13_http//file",
-    out = "io.mockk/mockk-1.14.13.jar",
+    name = "io.mockk/mockk-1.14.11.jar_copy",
+    src = "@io_mockk-mockk-1_14_11_http//file",
+    out = "io.mockk/mockk-1.14.11.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-dsl-1.14.13.jar_copy",
-    src = "@io_mockk-mockk-dsl-1_14_13_http//file",
-    out = "io.mockk/mockk-dsl-1.14.13.jar",
+    name = "io.mockk/mockk-dsl-1.14.11.jar_copy",
+    src = "@io_mockk-mockk-dsl-1_14_11_http//file",
+    out = "io.mockk/mockk-dsl-1.14.11.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-agent-1.14.13.jar_copy",
-    src = "@io_mockk-mockk-agent-1_14_13_http//file",
-    out = "io.mockk/mockk-agent-1.14.13.jar",
+    name = "io.mockk/mockk-agent-1.14.11.jar_copy",
+    src = "@io_mockk-mockk-agent-1_14_11_http//file",
+    out = "io.mockk/mockk-agent-1.14.11.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-agent-api-1.14.13.jar_copy",
-    src = "@io_mockk-mockk-agent-api-1_14_13_http//file",
-    out = "io.mockk/mockk-agent-api-1.14.13.jar",
+    name = "io.mockk/mockk-agent-api-1.14.11.jar_copy",
+    src = "@io_mockk-mockk-agent-api-1_14_11_http//file",
+    out = "io.mockk/mockk-agent-api-1.14.11.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-core-1.14.13.jar_copy",
-    src = "@io_mockk-mockk-core-1_14_13_http//file",
-    out = "io.mockk/mockk-core-1.14.13.jar",
+    name = "io.mockk/mockk-core-1.14.11.jar_copy",
+    src = "@io_mockk-mockk-core-1_14_11_http//file",
+    out = "io.mockk/mockk-core-1.14.11.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -13367,80 +13344,80 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_mockk-mockk-1_14_13_http_import",
-        ":io_mockk-mockk-dsl-1_14_13_http_import",
-        ":io_mockk-mockk-agent-1_14_13_http_import",
-        ":io_mockk-mockk-agent-api-1_14_13_http_import",
-        ":io_mockk-mockk-core-1_14_13_http_import",
+        ":io_mockk-mockk-1_14_11_http_import",
+        ":io_mockk-mockk-dsl-1_14_11_http_import",
+        ":io_mockk-mockk-agent-1_14_11_http_import",
+        ":io_mockk-mockk-agent-api-1_14_11_http_import",
+        ":io_mockk-mockk-core-1_14_11_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_mockk-mockk-1_14_13_http_import",
-    jar = "@io_mockk-mockk-1_14_13_http//file",
-    source_jar = "@io_mockk-mockk-1_14_13-sources_http//file",
+    name = "io_mockk-mockk-1_14_11_http_import",
+    jar = "@io_mockk-mockk-1_14_11_http//file",
+    source_jar = "@io_mockk-mockk-1_14_11-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-dsl-1_14_13_http_import",
-    jar = "@io_mockk-mockk-dsl-1_14_13_http//file",
-    source_jar = "@io_mockk-mockk-dsl-1_14_13-sources_http//file",
+    name = "io_mockk-mockk-dsl-1_14_11_http_import",
+    jar = "@io_mockk-mockk-dsl-1_14_11_http//file",
+    source_jar = "@io_mockk-mockk-dsl-1_14_11-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-agent-1_14_13_http_import",
-    jar = "@io_mockk-mockk-agent-1_14_13_http//file",
-    source_jar = "@io_mockk-mockk-agent-1_14_13-sources_http//file",
+    name = "io_mockk-mockk-agent-1_14_11_http_import",
+    jar = "@io_mockk-mockk-agent-1_14_11_http//file",
+    source_jar = "@io_mockk-mockk-agent-1_14_11-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-agent-api-1_14_13_http_import",
-    jar = "@io_mockk-mockk-agent-api-1_14_13_http//file",
-    source_jar = "@io_mockk-mockk-agent-api-1_14_13-sources_http//file",
+    name = "io_mockk-mockk-agent-api-1_14_11_http_import",
+    jar = "@io_mockk-mockk-agent-api-1_14_11_http//file",
+    source_jar = "@io_mockk-mockk-agent-api-1_14_11-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-core-1_14_13_http_import",
-    jar = "@io_mockk-mockk-core-1_14_13_http//file",
-    source_jar = "@io_mockk-mockk-core-1_14_13-sources_http//file",
+    name = "io_mockk-mockk-core-1_14_11_http_import",
+    jar = "@io_mockk-mockk-core-1_14_11_http//file",
+    source_jar = "@io_mockk-mockk-core-1_14_11-sources_http//file",
 )
 
 copy_file(
-    name = "io.mockk/mockk-jvm-1.14.13.jar_copy",
-    src = "@io_mockk-mockk-jvm-1_14_13_http//file",
-    out = "io.mockk/mockk-jvm-1.14.13.jar",
+    name = "io.mockk/mockk-jvm-1.14.11.jar_copy",
+    src = "@io_mockk-mockk-jvm-1_14_11_http//file",
+    out = "io.mockk/mockk-jvm-1.14.11.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-dsl-jvm-1.14.13.jar_copy",
-    src = "@io_mockk-mockk-dsl-jvm-1_14_13_http//file",
-    out = "io.mockk/mockk-dsl-jvm-1.14.13.jar",
+    name = "io.mockk/mockk-dsl-jvm-1.14.11.jar_copy",
+    src = "@io_mockk-mockk-dsl-jvm-1_14_11_http//file",
+    out = "io.mockk/mockk-dsl-jvm-1.14.11.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-agent-jvm-1.14.13.jar_copy",
-    src = "@io_mockk-mockk-agent-jvm-1_14_13_http//file",
-    out = "io.mockk/mockk-agent-jvm-1.14.13.jar",
+    name = "io.mockk/mockk-agent-jvm-1.14.11.jar_copy",
+    src = "@io_mockk-mockk-agent-jvm-1_14_11_http//file",
+    out = "io.mockk/mockk-agent-jvm-1.14.11.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-agent-api-jvm-1.14.13.jar_copy",
-    src = "@io_mockk-mockk-agent-api-jvm-1_14_13_http//file",
-    out = "io.mockk/mockk-agent-api-jvm-1.14.13.jar",
+    name = "io.mockk/mockk-agent-api-jvm-1.14.11.jar_copy",
+    src = "@io_mockk-mockk-agent-api-jvm-1_14_11_http//file",
+    out = "io.mockk/mockk-agent-api-jvm-1.14.11.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.mockk/mockk-core-jvm-1.14.13.jar_copy",
-    src = "@io_mockk-mockk-core-jvm-1_14_13_http//file",
-    out = "io.mockk/mockk-core-jvm-1.14.13.jar",
+    name = "io.mockk/mockk-core-jvm-1.14.11.jar_copy",
+    src = "@io_mockk-mockk-core-jvm-1_14_11_http//file",
+    out = "io.mockk/mockk-core-jvm-1.14.11.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -13450,42 +13427,42 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_mockk-mockk-jvm-1_14_13_http_import",
-        ":io_mockk-mockk-dsl-jvm-1_14_13_http_import",
-        ":io_mockk-mockk-agent-jvm-1_14_13_http_import",
-        ":io_mockk-mockk-agent-api-jvm-1_14_13_http_import",
-        ":io_mockk-mockk-core-jvm-1_14_13_http_import",
+        ":io_mockk-mockk-jvm-1_14_11_http_import",
+        ":io_mockk-mockk-dsl-jvm-1_14_11_http_import",
+        ":io_mockk-mockk-agent-jvm-1_14_11_http_import",
+        ":io_mockk-mockk-agent-api-jvm-1_14_11_http_import",
+        ":io_mockk-mockk-core-jvm-1_14_11_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_mockk-mockk-jvm-1_14_13_http_import",
-    jar = "@io_mockk-mockk-jvm-1_14_13_http//file",
-    source_jar = "@io_mockk-mockk-jvm-1_14_13-sources_http//file",
+    name = "io_mockk-mockk-jvm-1_14_11_http_import",
+    jar = "@io_mockk-mockk-jvm-1_14_11_http//file",
+    source_jar = "@io_mockk-mockk-jvm-1_14_11-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-dsl-jvm-1_14_13_http_import",
-    jar = "@io_mockk-mockk-dsl-jvm-1_14_13_http//file",
-    source_jar = "@io_mockk-mockk-dsl-jvm-1_14_13-sources_http//file",
+    name = "io_mockk-mockk-dsl-jvm-1_14_11_http_import",
+    jar = "@io_mockk-mockk-dsl-jvm-1_14_11_http//file",
+    source_jar = "@io_mockk-mockk-dsl-jvm-1_14_11-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-agent-jvm-1_14_13_http_import",
-    jar = "@io_mockk-mockk-agent-jvm-1_14_13_http//file",
-    source_jar = "@io_mockk-mockk-agent-jvm-1_14_13-sources_http//file",
+    name = "io_mockk-mockk-agent-jvm-1_14_11_http_import",
+    jar = "@io_mockk-mockk-agent-jvm-1_14_11_http//file",
+    source_jar = "@io_mockk-mockk-agent-jvm-1_14_11-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-agent-api-jvm-1_14_13_http_import",
-    jar = "@io_mockk-mockk-agent-api-jvm-1_14_13_http//file",
-    source_jar = "@io_mockk-mockk-agent-api-jvm-1_14_13-sources_http//file",
+    name = "io_mockk-mockk-agent-api-jvm-1_14_11_http_import",
+    jar = "@io_mockk-mockk-agent-api-jvm-1_14_11_http//file",
+    source_jar = "@io_mockk-mockk-agent-api-jvm-1_14_11-sources_http//file",
 )
 
 jvm_import(
-    name = "io_mockk-mockk-core-jvm-1_14_13_http_import",
-    jar = "@io_mockk-mockk-core-jvm-1_14_13_http//file",
-    source_jar = "@io_mockk-mockk-core-jvm-1_14_13-sources_http//file",
+    name = "io_mockk-mockk-core-jvm-1_14_11_http_import",
+    jar = "@io_mockk-mockk-core-jvm-1_14_11_http//file",
+    source_jar = "@io_mockk-mockk-core-jvm-1_14_11-sources_http//file",
 )
 
 copy_file(
