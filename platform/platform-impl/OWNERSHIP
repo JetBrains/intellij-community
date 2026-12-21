@@ -16,7 +16,7 @@ owner 'IJPL Editor'
 /src/com/intellij/openapi/vfs/impl/*.java
 /src/com/intellij/openapi/editor/impl/multiverse/**
 /src/com/intellij/openapi/vfs/impl/local/**
-owner 'IJPL Code Platform'
+owner 'Code Engine Language Servers Engineering'
 
 # Backported from 'master' branch, community/plugins/minimap/OWNERSHIP, rule "owner 'Python Ecosystem'"
 /src/com/intellij/ide/minimap/**
