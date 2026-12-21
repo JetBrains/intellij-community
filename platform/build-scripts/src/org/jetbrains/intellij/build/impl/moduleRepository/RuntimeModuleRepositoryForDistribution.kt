@@ -265,6 +265,7 @@ private fun generateRepositoryForDistribution(
     embeddedFrontendDescriptorModuleName,
     bundledPlugins,
     additionalFrontendOnlyPlugins,
+    context,
   )
   val pluginDescriptorsData = removeDataForSuppressedPlugins(originalPluginDescriptorsData, context.productProperties.additionalIDEPropertiesFilePaths)
   val repository = try {

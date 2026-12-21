@@ -192,7 +192,6 @@ class DistMixedDescriptorTest {
     embedContentModules = true,
     exactVersion = false,
     retainProductDescriptor = false,
-    embeddedProductDescriptor = null,
   )
 
   private fun descriptorEntry(layout: PluginLayout, variant: String): PluginDescriptorEntry {

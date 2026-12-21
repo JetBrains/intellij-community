@@ -221,7 +221,6 @@ internal class PluginDescriptorLeaf(
   @JvmField val embedContentModules: Boolean,
   @JvmField val exactVersion: Boolean,
   @JvmField val retainProductDescriptor: Boolean,
-  @JvmField val embeddedProductDescriptor: EmbeddedProductDescriptorPlan?,
 )
 
 /** The leaves of [computePluginDescriptors], and why they are empty for a plugin that has descriptor entries. */
@@ -281,7 +280,6 @@ private fun computePluginDescriptors(
       embedContentModules = entry.embedsContentModules,
       exactVersion = entry.exactVersion,
       retainProductDescriptor = entry.retainProductDescriptor,
-      embeddedProductDescriptor = entry.embeddedProductDescriptor,
     ))
   }
   return PluginDescriptorLeaves(result, null)
@@ -445,7 +443,6 @@ private fun PluginDescriptorLeaf.deviatesFrom(other: PluginDescriptorLeaf): List
   compare("compatible_build_range", compatibleBuildRange, other.compatibleBuildRange)
   compare("directory_name", directoryName, other.directoryName)
   compare("embed_content_modules", embedContentModules, other.embedContentModules)
-  compare("embedded_product_descriptor", embeddedProductDescriptor, other.embeddedProductDescriptor)
   compare("exact_version", exactVersion, other.exactVersion)
   compare("retain_product_descriptor", retainProductDescriptor, other.retainProductDescriptor)
   return differing
@@ -494,10 +491,6 @@ private fun renderBody(
   declaredPackaging?.executables?.ifNotEmpty { call.option("executables", it.sorted()) }
   declaredPackaging?.filePrefixes?.ifNotEmpty { call.option("file_prefixes", LinkedHashMap(TreeMap(it))) }
   declaredPackaging?.let { filesOption(context, it) }?.let { call.option("files", it) }
-  descriptor?.embeddedProductDescriptor?.frontendApplicationInfo?.let { frontend ->
-    call.option("frontend_application_info", frontend.clientApplicationInfo)
-    call.option("frontend_product_application_info", frontend.productApplicationInfo)
-  }
   declaredPackaging?.let { jarsOption(context, it) }?.let { call.option("jars", it) }
   descriptor?.libraryDescriptors?.ifNotEmpty { call.option("library_descriptors", LinkedHashMap(it)) }
   call.option("main_module", context.mainModule)

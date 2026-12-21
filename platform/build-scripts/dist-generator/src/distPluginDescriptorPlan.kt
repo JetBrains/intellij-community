@@ -51,6 +51,8 @@ internal class PluginDescriptorPlan(
   @JvmField val plugins: List<PluginDescriptorEntry>,
   /** The actions of the two generated entries of the application-info module jar, or `null` when the product plans none. */
   @JvmField val productDescriptor: ProductDescriptorPlan? = null,
+  /** The embedded frontend descriptor action of this product, or `null` when the product embeds no frontend. */
+  @JvmField val embeddedProductDescriptor: EmbeddedProductDescriptorPlan? = null,
   /**
    * The Product DSL facts of every module set that the product descriptor and the embedded descriptor reach, keyed by
    * the set name. The module-set table of the half states them, see [ModuleSetData].
@@ -221,8 +223,6 @@ internal class PluginDescriptorEntry(
   @JvmField val layout: PluginLayout? = null,
   /** The filtered descriptor content in its original order. */
   @JvmField val contentModules: List<DeclaredContentModule> = emptyList(),
-  /** The embedded product descriptor that this plugin packs, if it has one. */
-  @JvmField val embeddedProductDescriptor: EmbeddedProductDescriptorPlan? = null,
   /**
    * The content modules each product mode refuses at run time, keyed by the mode id, such as `frontend`.
    *
@@ -441,7 +441,7 @@ internal fun collectPluginDescriptorPlan(
   // its frontend, see `DistEmbeddedFrontendClasses`.
   val embeddedFrontend = half.embeddedFrontend
   val embeddedDescriptor = when {
-    embeddedFrontend == null || layouts.none(embeddedFrontend::packsEmbeddedFrontend) -> null
+    embeddedFrontend == null || properties.embeddedFrontendProperties == null -> null
     else -> collectEmbeddedProductDescriptor(
       support = embeddedFrontend,
       index = index,
@@ -477,7 +477,6 @@ internal fun collectPluginDescriptorPlan(
         contentModuleFilter = pluginContentModuleFilter,
         modeContentModuleFilters = modeContentModuleFilters,
         testPlugin = testPluginsByMainModule.get(mainModule),
-        embeddedProductDescriptor = null,
         closureOf = closureOf,
         published = true,
       ))
@@ -509,7 +508,6 @@ internal fun collectPluginDescriptorPlan(
         contentModuleFilter = pluginContentModuleFilter,
         modeContentModuleFilters = modeContentModuleFilters,
         testPlugin = testPluginsByMainModule.get(mainModule),
-        embeddedProductDescriptor = embeddedDescriptor?.plan.takeIf { mainModule == embeddedFrontend?.pluginMainModule },
         closureOf = closureOf,
       ))
     }
@@ -565,6 +563,7 @@ internal fun collectPluginDescriptorPlan(
     mode = properties.productMode.id,
     plugins = plugins,
     productDescriptor = productDescriptor.plan,
+    embeddedProductDescriptor = embeddedDescriptor?.plan,
     moduleSets = moduleSets,
   )
 }
@@ -985,7 +984,6 @@ private fun planEntry(
   /** The filter of each refusing mode, keyed by the mode id, see [PluginDescriptorEntry.modeRefusedContentModules]. */
   modeContentModuleFilters: Map<String, ContentModuleFilter>,
   testPlugin: TestPluginSpec?,
-  embeddedProductDescriptor: EmbeddedProductDescriptorPlan?,
   closureOf: (
     mainModule: String,
     embedsContentModules: Boolean,
@@ -1115,7 +1113,6 @@ private fun planEntry(
     directoryName = layout.directoryName.takeIf { it != derivedName },
     layout = layout,
     contentModules = closure.declaredContentModules,
-    embeddedProductDescriptor = embeddedProductDescriptor,
     modeRefusedContentModules = modeRefusedContentModules,
     published = published,
   )
@@ -1195,7 +1192,7 @@ private fun collectEmbeddedProductDescriptor(
   val closure = generatedClosureOf(
     support.descriptorModule,
     support.descriptorLoadPath,
-    "${support.pluginPackage.removePrefix("//")}/BUILD.bazel",
+    "$PRODUCT_DESCRIPTOR_PACKAGE/BUILD.bazel",
     facts.xml,
   ) { true }
   check(closure.unmodelledContentIncludes.isEmpty()) {

@@ -131,41 +131,12 @@ fun deprecatedResolveDescriptorForEmbeddedProduct(
   embeddedProductSpecEvaluator: (BuildContext) -> ProductModulesContentSpec?,
   additionalSearchModules: Collection<String> = emptyList(),
 ) {
-  val layoutPatcherIfNoScrambling: LayoutPatcher = { moduleOutputPatcher, platformLayout, context ->
-    val productModulesContentSpec = embeddedProductSpecEvaluator(context)
-    val xml = if (productModulesContentSpec != null) {
-      loadXmlFromEmbeddedProductSpec(productModulesContentSpec, context)
-    }
-    else {
-      // Sources first, then the module's own output: a build assembling from Bazel outputs has no checkout to read
-      // sources from, and the descriptor it wants is the one that module compiled into its jar.
-      val file = context.findFileInModuleSources(clientModuleName, relativePath)
-      if (file == null) {
-        val module = context.outputProvider.findRequiredModule(clientModuleName)
-        val content = findUnprocessedDescriptorContent(module = module, path = relativePath, outputProvider = context.outputProvider)
-                      ?: error("File not found: $relativePath in module $clientModuleName sources or output")
-        JDOMUtil.load(content)
-      }
-      else {
-        JDOMUtil.load(file)
-      }
-    }
-    val pluginLayout = PluginLayout.pluginAuto(clientModuleName) {}
-    val descriptorContainer = platformLayout.descriptorCacheContainer.forPlugin(getEmbeddedProductTempPluginDir(context, clientModuleName))
-
-    val patchedXmlContent = resolveAndCacheDescriptorForEmbeddedProduct(
-      xml = xml,
-      clientModuleName = clientModuleName,
-      additionalSearchModules = additionalSearchModules,
-      platformLayout = platformLayout,
-      platformDescriptorContainer = descriptorContainer,
-      pluginLayout = pluginLayout,
-      pluginDescriptorContainer = descriptorContainer,
-      targetPluginDescriptorContainer = descriptorContainer,
-      context = context,
-    )
-    moduleOutputPatcher.patchModuleOutput(moduleName = clientModuleName, path = relativePath, content = patchedXmlContent)
-  }
+  val layoutPatcherIfNoScrambling = createEmbeddedProductDescriptorPatcher(
+    clientModuleName = clientModuleName,
+    relativePath = relativePath,
+    embeddedProductSpecEvaluator = embeddedProductSpecEvaluator,
+    additionalSearchModules = additionalSearchModules,
+  )
 
   spec.withDeprecatedPostProcessor(EMBEDDED_PRODUCT_DESCRIPTOR_DEV_SPEC, layoutPatcherIfNoScrambling) { zipFileName, data, pluginLayout, platformLayout, pluginDescriptorContainer, context ->
     if (zipFileName != relativePath) {
@@ -194,6 +165,66 @@ fun deprecatedResolveDescriptorForEmbeddedProduct(
       context = context,
     )
   }
+}
+
+/**
+ * Instructs the build scripts to resolve xi:include tags and inline content modules for the core plugin descriptor of
+ * an embedded frontend placed in [platformLayout].
+ */
+fun deprecatedResolveDescriptorForEmbeddedProduct(
+  platformLayout: PlatformLayout,
+  clientModuleName: String,
+  relativePath: String,
+  embeddedProductSpecEvaluator: (BuildContext) -> ProductModulesContentSpec?,
+  additionalSearchModules: Collection<String> = emptyList(),
+) {
+  platformLayout.withPatch(createEmbeddedProductDescriptorPatcher(
+    clientModuleName = clientModuleName,
+    relativePath = relativePath,
+    embeddedProductSpecEvaluator = embeddedProductSpecEvaluator,
+    additionalSearchModules = additionalSearchModules,
+  ))
+}
+
+private fun createEmbeddedProductDescriptorPatcher(
+  clientModuleName: String,
+  relativePath: String,
+  embeddedProductSpecEvaluator: (BuildContext) -> ProductModulesContentSpec?,
+  additionalSearchModules: Collection<String>,
+): LayoutPatcher = { moduleOutputPatcher, platformLayout, context ->
+  val productModulesContentSpec = embeddedProductSpecEvaluator(context)
+  val xml = if (productModulesContentSpec != null) {
+    loadXmlFromEmbeddedProductSpec(productModulesContentSpec, context)
+  }
+  else {
+    // Sources first, then the module's own output: a build assembling from Bazel outputs has no checkout to read
+    // sources from, and the descriptor it wants is the one that module compiled into its jar.
+    val file = context.findFileInModuleSources(clientModuleName, relativePath)
+    if (file == null) {
+      val module = context.outputProvider.findRequiredModule(clientModuleName)
+      val content = findUnprocessedDescriptorContent(module = module, path = relativePath, outputProvider = context.outputProvider)
+                    ?: error("File not found: $relativePath in module $clientModuleName sources or output")
+      JDOMUtil.load(content)
+    }
+    else {
+      JDOMUtil.load(file)
+    }
+  }
+  val pluginLayout = PluginLayout.pluginAuto(clientModuleName) {}
+  val descriptorContainer = platformLayout.descriptorCacheContainer.forPlugin(getEmbeddedProductTempPluginDir(context, clientModuleName))
+
+  val patchedXmlContent = resolveAndCacheDescriptorForEmbeddedProduct(
+    xml = xml,
+    clientModuleName = clientModuleName,
+    additionalSearchModules = additionalSearchModules,
+    platformLayout = platformLayout,
+    platformDescriptorContainer = descriptorContainer,
+    pluginLayout = pluginLayout,
+    pluginDescriptorContainer = descriptorContainer,
+    targetPluginDescriptorContainer = descriptorContainer,
+    context = context,
+  )
+  moduleOutputPatcher.patchModuleOutput(moduleName = clientModuleName, path = relativePath, content = patchedXmlContent)
 }
 
 private fun loadXmlFromEmbeddedProductSpec(

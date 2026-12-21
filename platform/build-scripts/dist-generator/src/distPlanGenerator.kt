@@ -408,7 +408,7 @@ internal fun computeDistPlan(
     plannedProducts = sortedProducts.map(ProductComponentPlan::platformPrefix) +
                       collected.pluginDescriptorPlans.map(PluginDescriptorPlan::platformPrefix),
     embeddingProducts = collected.pluginDescriptorPlans
-      .filter { plan -> plan.plugins.any { it.embeddedProductDescriptor != null } }
+      .filter { it.embeddedProductDescriptor != null }
       .map(PluginDescriptorPlan::platformPrefix),
     hasPlatformPatches = collected.platformPatches?.isEmpty == false,
     runtimeModuleRepositoryProducts = sortedProducts
@@ -420,7 +420,16 @@ internal fun computeDistPlan(
   // The descriptor leaf of every plugin whose own package cannot declare one, in the same table as the central files,
   // so the `model-generation` validation diff-gates a stale package exactly as it gates a stale `.bzl`.
   val crossHalfDescriptorPackages = sections.crossHalfDescriptorPackages
-  val productDescriptorFiles = renderProductDescriptorPackage(sortedProducts.mapNotNull(ProductComponentPlan::productDescriptor).distinct(), index, half)
+  val embeddedDescriptorPlans = collected.pluginDescriptorPlans
+    .filter { it.platformPrefix !in communityProducts }
+    .mapNotNull { plan -> plan.embeddedProductDescriptor?.let { plan.platformPrefix to it } }
+    .toMap()
+  val productDescriptorFiles = renderProductDescriptorPackage(
+    plans = sortedProducts.mapNotNull(ProductComponentPlan::productDescriptor).distinct(),
+    embeddedPlans = embeddedDescriptorPlans,
+    index = index,
+    half = half,
+  )
   val relocatedContentModuleJarPackage = renderRelocatedContentModuleJarPackage(sections.relocatedContentModuleJarCalls, half)
   val relocatedContentModuleJarPackagePath = "$DIST_CONTENT_MODULE_JARS_PACKAGE/BUILD.bazel"
   // The file name of a launch model is the case-safe name of the key, which both halves state alike, see
@@ -960,7 +969,7 @@ internal fun distRefusingModeIds(splitModes: List<Pair<String, String>>): List<S
  */
 private fun checkEmbeddedDescriptorClassesPlanAlike(plans: List<PluginDescriptorPlan>) {
   val embeddedByProduct = plans.associate { plan ->
-    plan.platformPrefix to plan.plugins.firstNotNullOfOrNull { it.embeddedProductDescriptor }?.copy(frontendApplicationInfo = null)
+    plan.platformPrefix to plan.embeddedProductDescriptor?.copy(frontendApplicationInfo = null)
   }
   for ((product, embedded) in embeddedByProduct) {
     if (embedded == null || embedded.home == product) {
@@ -1673,6 +1682,18 @@ private fun collectComponentPlan(
         "${product.name}: the ${half.name} half has no embedded frontend, so it cannot plan a frontend product"
       }
       put(embeddedFrontend.iconsModule, frontendIconPatches(support = embeddedFrontend, index = index, product = product.name, properties = properties))
+    }
+    else {
+      pluginDescriptorPlan?.embeddedProductDescriptor?.let { embedded ->
+        val embeddedFrontend = checkNotNull(half.embeddedFrontend) {
+          "${product.name}: the ${half.name} half has no embedded frontend, so it cannot plan embedded frontend patches"
+        }
+        put(embeddedFrontend.descriptorModule, buildMap {
+          put(frontendApplicationInfoLabel(embeddedFrontend, product.name), embeddedFrontend.clientApplicationInfoPath)
+          put(embeddedProductDescriptorLabel(embeddedFrontend, embedded.home), embeddedFrontend.descriptorLoadPath)
+        })
+        put(embeddedFrontend.iconsModule, frontendIconPatches(support = embeddedFrontend, index = index, product = product.name, properties = properties))
+      }
     }
   }
 

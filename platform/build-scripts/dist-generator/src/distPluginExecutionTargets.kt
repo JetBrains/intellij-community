@@ -145,10 +145,6 @@ internal fun renderDistPluginExecutionTargets(
   val jars = LinkedHashMap<String, List<String>>()
   val moduleTokens = LinkedHashSet<String>()
   val libraryTokens = LinkedHashSet<String>()
-  val jarPatches = LinkedHashMap<String, String>()
-  val jarFiles = LinkedHashMap<String, String>()
-  val jarKeepManifest = ArrayList<String>()
-  val jarResourceTargets = LinkedHashSet<String>()
 
   val fileCopies = ArrayList<DevPluginFileCopy>()
   val sourceTrees = ArrayList<DevPluginSourceTree>()
@@ -175,10 +171,7 @@ internal fun renderDistPluginExecutionTargets(
     val recipe = asset.recipe
     if (recipe != null) {
       val tokens = ArrayList<String>()
-      val patchesForJar = ArrayList<Pair<String, String>>()
-      var patchedModule: String? = null
-      val filesForJar = ArrayList<JsonObject>()
-      for ((position, source) in recipe.sources.withIndex()) {
+      for (source in recipe.sources) {
         when (source.kind) {
           "module" -> {
             tokens.add(source.input)
@@ -191,57 +184,16 @@ internal fun renderDistPluginExecutionTargets(
           }
           "file" -> {
             require(source.options == listOf("patch")) { "Unsupported jar file source options: ${source.options}" }
-            if (source.input == descriptorInput.id && source.entry == PLUGIN_XML_RELATIVE_PATH) {
-              // Handled by dev_plugin's descriptor attribute.
+            require(source.input == descriptorInput.id && source.entry == PLUGIN_XML_RELATIVE_PATH) {
+              "Unsupported jar patch '${source.entry}' in '${asset.destination}' of '${entry.mainModule}'"
             }
-            else {
-              val rawIn = requireNotNull(raw.get(source.input)) { "Missing jar patch input: ${source.input}" }
-              val targetLbl = label(rawIn.label)
-              patchesForJar.add(source.entry to targetLbl)
-              jarResourceTargets.add(targetLbl)
-              if (patchedModule == null) {
-                patchedModule = recipe.sources.drop(position + 1).firstOrNull { it.kind == "module" }?.input
-                  ?: error("Jar patch '${source.entry}' in '${asset.destination}' has no following module source")
-              }
-            }
-          }
-          "prepared" -> {
-            val op = requireNotNull(operationsByOutput.get(source.input)) { "Missing prepared operation '${source.input}' for '${asset.destination}'" }
-            val la = requireNotNull(op.layoutAssets) { "Unsupported prepared operation kind '${op.kind}'" }
-            require(la.format == "entries") { "Expected entries layout-assets for jar '${asset.destination}', got '${la.format}'" }
-            for (laAsset in la.assets) {
-              require(laAsset.transform == null && laAsset.sources.size == 1) { "Unsupported jar entries layout asset in '${asset.destination}'" }
-              val ref = op.inputs.get(laAsset.sources.single())
-              val rawIn = requireNotNull(raw.get(ref.artifact)) { "Missing jar entry input '${ref.artifact}'" }
-              val targetLbl = label(rawIn.label)
-              jarResourceTargets.add(targetLbl)
-              filesForJar.add(JsonObject(buildMap {
-                put("entry", JsonPrimitive(laAsset.destination))
-                put("target", JsonPrimitive(targetLbl))
-                if (ref.path.isNotEmpty()) put("path", JsonPrimitive(ref.path))
-                if (!rawIn.sourceTreePrefix.isNullOrEmpty()) put("prefix", JsonPrimitive(rawIn.sourceTreePrefix))
-              }))
-            }
+            // Handled by dev_plugin's descriptor attribute.
           }
           else -> error("Unsupported jar source kind '${source.kind}' in '${asset.destination}'")
         }
       }
-      if (patchesForJar.isNotEmpty()) {
-        jarPatches.put(
-          asset.destination,
-          JsonObject(mapOf(
-            "module" to JsonPrimitive(requireNotNull(patchedModule)),
-            "patches" to JsonArray(patchesForJar.map { (entryPath, targetLbl) ->
-              JsonObject(mapOf("entry" to JsonPrimitive(entryPath), "target" to JsonPrimitive(targetLbl)))
-            }),
-          )).toString(),
-        )
-      }
-      if (filesForJar.isNotEmpty()) {
-        jarFiles.put(asset.destination, JsonArray(filesForJar).toString())
-      }
-      if (recipe.writer.manifest == "keep") {
-        jarKeepManifest.add(asset.destination)
+      require(recipe.writer.manifest != "keep") {
+        "Unsupported keep-manifest jar '${asset.destination}' in '${entry.mainModule}'"
       }
       jars.put(asset.destination, tokens)
       continue
@@ -503,10 +455,6 @@ internal fun renderDistPluginExecutionTargets(
     if (!configuration.embedContentModules) {
       add("embed_content_modules" to "False")
     }
-    add("jar_files" to executionDictionary(jarFiles.toSortedMap().map { (k, v) -> k to executionQuote(v) }))
-    add("jar_keep_manifest" to executionStrings(jarKeepManifest.sorted()))
-    add("jar_patches" to executionDictionary(jarPatches.toSortedMap().map { (k, v) -> k to executionQuote(v) }))
-    add("jar_resource_targets" to executionStrings(jarResourceTargets.sorted()))
     add("jars" to jarsExpr)
     add("libraries" to executionStrings(libraryTokens.sorted()))
     add("main_module" to executionQuote(entry.mainModule))

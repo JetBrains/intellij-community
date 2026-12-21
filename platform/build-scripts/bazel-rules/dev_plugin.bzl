@@ -84,7 +84,7 @@ def _resolved_jar_inputs(tokens, module_jars, libraries):
             jars.append(jar)
     return struct(module_jars = jars, module_names = names, library_entries = entries)
 
-def _pack_plugin_jar(ctx, stem, destination, resolved, overlays, descriptor = None, descriptor_module = None, patches = [], extra_files = [], keep_manifest = False):
+def _pack_plugin_jar(ctx, stem, destination, resolved, overlays, descriptor = None, descriptor_module = None):
     """Packs one jar of a plugin at `<stem>/<destination>`, its metadata at `<stem>.metadata/<destination>.json`.
 
     Both rules of this file declare their jars under the stem of the component, so a jar keeps its path whichever rule
@@ -106,9 +106,6 @@ def _pack_plugin_jar(ctx, stem, destination, resolved, overlays, descriptor = No
         extra_flags = ["merge-entities=true"],
         descriptor = descriptor,
         descriptor_module = descriptor_module,
-        patches = patches,
-        extra_files = extra_files,
-        keep_manifest = keep_manifest,
         metadata = metadata,
         library_overlays = {jar.path: overlays[jar.path] for jar in library_jars if jar.path in overlays},
     )
@@ -202,12 +199,11 @@ def _dev_plugin_inputs_impl(ctx):
                     fail("%s produces directory %s, and a copy takes regular files only, or one directory alone" % (target.label, file.path), attr = "file_targets")
         files[token] = tuple(listed)
 
-    # Every jar without the main module and without product-scoped patches/files packs here, once for every stamp class.
+    # Every jar without the main module packs here, once for every stamp class.
     # A jar whose every module a mode refuses is declared too, and no action runs for it unless a component places it.
     packed_jars = {}
-    keep_manifest_set = {dest: True for dest in ctx.attr.jar_keep_manifest}
     for destination, tokens in ctx.attr.jars.items():
-        if ctx.attr.main_module in tokens or destination in ctx.attr.jar_patches or destination in ctx.attr.jar_files or not destination.endswith(".jar"):
+        if ctx.attr.main_module in tokens or not destination.endswith(".jar"):
             continue
         resolved = _resolved_jar_inputs(tokens, module_jars, libraries)
         if resolved != None:
@@ -217,7 +213,6 @@ def _dev_plugin_inputs_impl(ctx):
                 destination,
                 resolved,
                 overlays,
-                keep_manifest = destination in keep_manifest_set,
             )
 
     return [
@@ -270,9 +265,6 @@ the component.""",
             allow_files = True,
         ),
         "jars": attr.string_list_dict(doc = "The `jars` of the component. The rule packs each jar that does not merge `main_module`."),
-        "jar_patches": attr.string_dict(doc = "Jars with extra patches; skipped here and packed in `_dev_plugin_descriptor_jars`."),
-        "jar_files": attr.string_dict(doc = "Jars with extra file entries; skipped here and packed in `_dev_plugin_descriptor_jars`."),
-        "jar_keep_manifest": attr.string_list(doc = "Jar destinations that keep their manifest (`keep-manifest=true`)."),
         "main_module": attr.string(doc = "The main JPS module. A jar that merges it holds the descriptor, and the component packs it."),
         "output_stem": attr.string(doc = "The name of the component. Each jar is declared below it, as the component declares its own."),
         "_packer": attr.label(default = "//platform/build-scripts/bazel-rules:content_module_packer", executable = True, cfg = "exec"),
@@ -293,20 +285,6 @@ DevPluginDescriptorJarsInfo = provider(
     },
 )
 
-def _resolve_resource_file(resource_targets, token, sub_path = "", prefix = "", what = "jar resource"):
-    listed = resource_targets.get(token)
-    if listed == None:
-        fail("%s names %s, which `jar_resource_targets` does not declare" % (what, token))
-    if sub_path:
-        entries = source_tree_entries(listed, source_tree_prefix(prefix, what), what, token)
-        file = entries.get(sub_path)
-        if file == None:
-            fail("%s: %s has no entry '%s' below prefix '%s'" % (what, token, sub_path, prefix))
-        return file
-    if len(listed) != 1:
-        fail("%s: %s must produce one file, got %d" % (what, token, len(listed)))
-    return listed[0]
-
 def _dev_plugin_descriptor_jars_impl(ctx):
     descriptor_info = ctx.attr.descriptor[DistPluginDescriptorInfo]
     dist_check_stamp_class(ctx, descriptor_info)
@@ -317,61 +295,26 @@ def _dev_plugin_descriptor_jars_impl(ctx):
             descriptor_info.embeds_content_modules,
         ), attr = "embed_content_modules")
     inputs = ctx.attr.inputs[DevPluginInputsInfo]
-    resource_targets = {token: tuple(target[DefaultInfo].files.to_list()) for target, token in ctx.attr.jar_resource_targets.items()}
-    keep_manifest_set = {dest: True for dest in ctx.attr.jar_keep_manifest}
     packed_jars = {}
     for destination, tokens in ctx.attr.jars.items():
-        has_main = ctx.attr.main_module in tokens
-        has_patches = destination in ctx.attr.jar_patches
-        has_files = destination in ctx.attr.jar_files
-        if (not has_main and not has_patches and not has_files) or not destination.endswith(".jar"):
+        if ctx.attr.main_module not in tokens or not destination.endswith(".jar"):
             continue
         resolved = _resolved_jar_inputs(tokens, inputs.module_jars, inputs.libraries)
         if resolved == None:
             continue
-        descriptor = descriptor_info.descriptor if has_main else None
-        descriptor_module = ctx.attr.main_module if has_main else None
-        patches = []
-        if has_patches:
-            patch_spec = json.decode(ctx.attr.jar_patches[destination])
-            if descriptor_module == None:
-                descriptor_module = patch_spec["module"]
-            elif descriptor_module != patch_spec["module"]:
-                fail("%s: jar_patches module '%s' disagrees with main_module '%s'" % (destination, patch_spec["module"], descriptor_module))
-            for patch in patch_spec["patches"]:
-                patches.append(struct(
-                    path = patch["entry"],
-                    file = _resolve_resource_file(resource_targets, patch["target"], what = "jar_patches[%s]" % destination),
-                ))
-        extra_files = []
-        if has_files:
-            for item in json.decode(ctx.attr.jar_files[destination]):
-                extra_files.append(struct(
-                    path = item["entry"],
-                    file = _resolve_resource_file(
-                        resource_targets,
-                        item["target"],
-                        sub_path = item.get("path", ""),
-                        prefix = item.get("prefix", ""),
-                        what = "jar_files[%s]" % destination,
-                    ),
-                ))
         packed_jars[destination] = _pack_plugin_jar(
             ctx,
             ctx.attr.output_stem,
             destination,
             resolved,
             inputs.library_overlays,
-            descriptor = descriptor,
-            descriptor_module = descriptor_module,
-            patches = patches,
-            extra_files = extra_files,
-            keep_manifest = destination in keep_manifest_set,
+            descriptor = descriptor_info.descriptor,
+            descriptor_module = ctx.attr.main_module,
         )
     return [DefaultInfo(files = depset()), DevPluginDescriptorJarsInfo(packed_jars = packed_jars)]
 
 _dev_plugin_descriptor_jars = rule(
-    doc = """The jars of one plugin that hold the descriptor or product-scoped patches/files, packed in the stamp class of the descriptor leaf.
+    doc = """The jars of one plugin that hold the descriptor, packed in the stamp class of the descriptor leaf.
 
 The incoming transition keeps only what changes the bytes of the descriptor. A leaf that embeds every content module
 reads no mode, so its jar packs once for a monolith and a frontend product. A jar that names an undeclared token is left
@@ -381,11 +324,7 @@ out, and the component refuses it.""",
     attrs = {
         "inputs": attr.label(mandatory = True, providers = [DevPluginInputsInfo]),
         "descriptor": attr.label(mandatory = True, providers = [DistPluginDescriptorInfo]),
-        "jars": attr.string_list_dict(doc = "The `jars` of the component. The rule packs each jar that merges `main_module` or has `jar_patches`/`jar_files`."),
-        "jar_patches": attr.string_dict(doc = "JSON-encoded extra patch specs per jar destination."),
-        "jar_files": attr.string_dict(doc = "JSON-encoded extra file entry specs per jar destination."),
-        "jar_keep_manifest": attr.string_list(doc = "Jar destinations that keep their manifest (`keep-manifest=true`)."),
-        "jar_resource_targets": attr.label_keyed_string_dict(allow_files = True, doc = "Targets named by `jar_patches` and `jar_files`."),
+        "jars": attr.string_list_dict(doc = "The `jars` of the component. The rule packs each jar that merges `main_module`."),
         "main_module": attr.string(mandatory = True),
         "output_stem": attr.string(mandatory = True, doc = "The name of the component. Each jar is declared below it."),
         "embed_content_modules": attr.bool(
@@ -700,9 +639,9 @@ def _dev_plugin_impl(ctx):
                 module_names.append(token)
                 module_jars.append(jar)
 
-        # Only a jar of the main module or one with product-scoped patches/files packs in the stamp class of the leaf.
+        # Only a jar of the main module packs in the stamp class of the leaf.
         # The inputs target packed every other jar in the neutral configuration.
-        if main_module in module_names or destination in ctx.attr.jar_patches or destination in ctx.attr.jar_files:
+        if main_module in module_names:
             jar = ctx.attr.descriptor_jars[DevPluginDescriptorJarsInfo].packed_jars[destination]
         else:
             jar = inputs.packed_jars[destination]
@@ -961,8 +900,6 @@ directory with 0755. A link is refused.""",
         "native_tree_paths": attr.string_dict(
             doc = "Destination relative to the plugin directory for the native tree of a reused `content_module_jar`, keyed by module name.",
         ),
-        "jar_patches": attr.string_dict(doc = "Jars with extra patches packed by `_dev_plugin_descriptor_jars`."),
-        "jar_files": attr.string_dict(doc = "Jars with extra file entries packed by `_dev_plugin_descriptor_jars`."),
         "file_modes": attr.string_dict(doc = "Explicit file modes (`0644` or `0755`) keyed by destination in `files`."),
         "source_trees": attr.string_list(doc = "JSON-encoded `{destination, target, prefix, optional, mode}` source tree specs."),
         "archive_trees": attr.string_list(doc = "JSON-encoded `{destination, items}` archive-tree extraction specs."),
@@ -991,10 +928,6 @@ def dev_plugin(
         libraries = [],
         content_module_jars = [],
         jars = {},
-        jar_patches = {},
-        jar_files = {},
-        jar_keep_manifest = [],
-        jar_resource_targets = [],
         module_jar_paths = {},
         native_tree_paths = {},
         classpath_jars = [],
@@ -1018,9 +951,6 @@ def dev_plugin(
     _dev_plugin_inputs(
         name = inputs,
         jars = jars,
-        jar_patches = jar_patches,
-        jar_files = jar_files,
-        jar_keep_manifest = jar_keep_manifest,
         main_module = main_module,
         output_stem = name,
         modules = modules,
@@ -1038,10 +968,6 @@ def dev_plugin(
         inputs = ":" + inputs,
         descriptor = descriptor,
         jars = jars,
-        jar_patches = jar_patches,
-        jar_files = jar_files,
-        jar_keep_manifest = jar_keep_manifest,
-        jar_resource_targets = {label: label for label in jar_resource_targets},
         main_module = main_module,
         output_stem = name,
         embed_content_modules = embed_content_modules,
@@ -1059,8 +985,6 @@ def dev_plugin(
         main_module = main_module,
         plugin_directory = plugin_directory,
         jars = jars,
-        jar_patches = jar_patches,
-        jar_files = jar_files,
         module_jar_paths = module_jar_paths,
         native_tree_paths = native_tree_paths,
         classpath_jars = classpath_jars,
@@ -1088,10 +1012,6 @@ def dev_plugin_platforms(
         libraries = [],
         content_module_jars = [],
         jars = {},
-        jar_patches = {},
-        jar_files = {},
-        jar_keep_manifest = [],
-        jar_resource_targets = [],
         module_jar_paths = {},
         native_tree_paths = {},
         classpath_jars = [],
@@ -1123,9 +1043,6 @@ def dev_plugin_platforms(
     _dev_plugin_inputs(
         name = inputs,
         jars = jars,
-        jar_patches = jar_patches,
-        jar_files = jar_files,
-        jar_keep_manifest = jar_keep_manifest,
         main_module = main_module,
         output_stem = name,
         modules = modules,
@@ -1145,10 +1062,6 @@ def dev_plugin_platforms(
             inputs = ":" + inputs,
             descriptor = descriptor,
             jars = jars,
-            jar_patches = jar_patches,
-            jar_files = jar_files,
-            jar_keep_manifest = jar_keep_manifest,
-            jar_resource_targets = {label: label for label in jar_resource_targets},
             main_module = main_module,
             output_stem = name,
             embed_content_modules = embed_content_modules,
@@ -1168,10 +1081,6 @@ def dev_plugin_platforms(
                 inputs = ":" + inputs,
                 descriptor = plat_descriptor,
                 jars = jars,
-                jar_patches = jar_patches,
-                jar_files = jar_files,
-                jar_keep_manifest = jar_keep_manifest,
-                jar_resource_targets = {label: label for label in jar_resource_targets},
                 main_module = main_module,
                 output_stem = "%s_%s" % (name, platform),
                 embed_content_modules = embed_content_modules,
@@ -1198,8 +1107,6 @@ def dev_plugin_platforms(
             main_module = main_module,
             plugin_directory = plugin_directory,
             jars = jars,
-            jar_patches = jar_patches,
-            jar_files = jar_files,
             module_jar_paths = module_jar_paths,
             native_tree_paths = p_native_tree_paths,
             classpath_jars = classpath_jars,

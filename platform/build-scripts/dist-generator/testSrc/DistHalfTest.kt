@@ -271,7 +271,6 @@ class DistHalfTest {
       embedContentModules = true,
       exactVersion = false,
       retainProductDescriptor = false,
-      embeddedProductDescriptor = null,
     )
     val draft = PendingDevSection(
       context = context,
@@ -397,7 +396,6 @@ class DistHalfTest {
         embedContentModules = it.embedContentModules,
         exactVersion = it.exactVersion,
         retainProductDescriptor = it.retainProductDescriptor,
-        embeddedProductDescriptor = it.embeddedProductDescriptor,
       )
     }
     val draft = PendingDevSection(
@@ -430,7 +428,6 @@ class DistHalfTest {
     embedContentModules = true,
     exactVersion = false,
     retainProductDescriptor = false,
-    embeddedProductDescriptor = null,
   )
 
   @Test

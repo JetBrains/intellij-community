@@ -3,8 +3,10 @@ package org.jetbrains.intellij.build.impl.moduleRepository
 
 import com.intellij.platform.buildScripts.runtimeModuleRepository.PluginDescriptorDataForHeader
 import com.intellij.platform.buildScripts.runtimeModuleRepository.readPluginDescriptorDataForHeader
+import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
 import org.jetbrains.intellij.build.classPath.PluginBuildResult
+import org.jetbrains.intellij.build.classPath.getEmbeddedProductTempPluginDir
 import org.jetbrains.intellij.build.impl.DescriptorCacheContainer
 import org.jetbrains.intellij.build.impl.PRODUCT_DESCRIPTOR_META_PATH
 import org.jetbrains.intellij.build.impl.PlatformLayout
@@ -20,7 +22,8 @@ internal fun fetchPluginDescriptorsData(
   corePluginDescriptorModuleName: String,
   embeddedFrontendDescriptorModuleName: String?,
   bundledPlugins: List<PluginBuildResult>,
-  additionalFrontendOnlyPlugins: List<PluginBuildResult>
+  additionalFrontendOnlyPlugins: List<PluginBuildResult>,
+  context: BuildContext,
 ): List<PluginDescriptorDataForHeader> {
   val platformContainer = platformLayout.descriptorCacheContainer.forPlatform(platformLayout)
   val corePluginContent = platformContainer.getCachedFileData(PRODUCT_DESCRIPTOR_META_PATH) ?: error("Cannot find core plugin descriptor")
@@ -35,13 +38,18 @@ internal fun fetchPluginDescriptorsData(
 
   val additionalContainersForEmbeddedFrontend =
     if (embeddedFrontendDescriptorModuleName != null) {
-      //descriptors for embedded frontend may be stored inside containers for the platform, and for the corresponding plugin, see deprecatedResolveDescriptorForEmbeddedProduct
-      val pluginWithEmbeddedFrontendCandidates = bundledPlugins.filter { plugin ->
-        plugin.distribution.any { it is ModuleOutputEntry && it.owner.moduleName == embeddedFrontendDescriptorModuleName } && plugin.distribution.size > 1
+      // The descriptors are in the containers of the platform and of the layout that packs the frontend, see deprecatedResolveDescriptorForEmbeddedProduct.
+      if (platformLayout.includedModules.any { it.moduleName == embeddedFrontendDescriptorModuleName }) {
+        listOf(platformContainer, platformLayout.descriptorCacheContainer.forPlugin(getEmbeddedProductTempPluginDir(context, embeddedFrontendDescriptorModuleName)))
       }
-      require(pluginWithEmbeddedFrontendCandidates.isNotEmpty()) { "Cannot find plugin with embedded frontend $embeddedFrontendDescriptorModuleName" }
-      require(pluginWithEmbeddedFrontendCandidates.size == 1) { "Found multiple plugins with embedded frontend $embeddedFrontendDescriptorModuleName: $pluginWithEmbeddedFrontendCandidates" }
-      listOf(platformContainer, platformLayout.descriptorCacheContainer.forPlugin(pluginWithEmbeddedFrontendCandidates.single().dir))
+      else {
+        val pluginWithEmbeddedFrontendCandidates = bundledPlugins.filter { plugin ->
+          plugin.distribution.any { it is ModuleOutputEntry && it.owner.moduleName == embeddedFrontendDescriptorModuleName } && plugin.distribution.size > 1
+        }
+        require(pluginWithEmbeddedFrontendCandidates.isNotEmpty()) { "Cannot find plugin with embedded frontend $embeddedFrontendDescriptorModuleName" }
+        require(pluginWithEmbeddedFrontendCandidates.size == 1) { "Found multiple plugins with embedded frontend $embeddedFrontendDescriptorModuleName: $pluginWithEmbeddedFrontendCandidates" }
+        listOf(platformContainer, platformLayout.descriptorCacheContainer.forPlugin(pluginWithEmbeddedFrontendCandidates.single().dir))
+      }
     }
     else emptyList()
 

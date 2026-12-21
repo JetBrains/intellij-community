@@ -481,21 +481,14 @@ internal class RefusingDistAssetBinder(private val halfName: String) : DistAsset
 }
 
 /**
- * The embedded frontend of a half: the plugin that packs it, its descriptor, its application info, its icons and its
- * branding.
+ * The embedded frontend of a half: its descriptor, its application info, its icons and its branding.
  *
- * A product that embeds the frontend packs the layout of [pluginMainModule] with the [descriptorModule]. A frontend
- * product packs the embedded descriptor of the product that embeds its frontend as its root descriptor. The products
- * that render one descriptor form a class, see [DistEmbeddedFrontendClasses].
+ * A product that embeds the frontend packs [descriptorModule] and [iconsModule] in its `PlatformLayout` under
+ * `lib/frontend-split/`. A frontend product packs the embedded descriptor of the product that embeds its frontend as
+ * its root descriptor. The products that render one descriptor form a class, see [DistEmbeddedFrontendClasses].
  */
 @ApiStatus.Internal
 interface DistEmbeddedFrontendSupport {
-  /** The main module of the plugin that packs the embedded frontend. */
-  val pluginMainModule: String
-
-  /** The package of that plugin. It holds the helper targets and the embedded descriptor actions. */
-  val pluginPackage: String
-
   /** The module whose jar packs the embedded descriptor and the client application info. */
   val descriptorModule: String
 
@@ -514,27 +507,12 @@ interface DistEmbeddedFrontendSupport {
   /** The frontend product icons, as the images directory of a product names them and as [iconsModule] packs them. */
   val iconPatches: List<Pair<String, String>>
 
-  /** The index of the frontend patcher in the layout of [pluginMainModule]. The embedded descriptor patcher precedes it. */
-  val frontendPatcherIndex: Int
-
-  /** The prefix of the raw input IDs of the embedded frontend in a plan file. */
-  val inputIdPrefix: String
-
   /** The product whose helper targets keep the unsuffixed names. */
   val baselineProduct: String
 
-  /** The label of the branding filegroup of [baselineProduct]. Every other product declares one beside its images. */
-  val baselineBrandingLabel: String
-
-  /** Whether [layout] packs the embedded frontend. A frontend product packs the plugin without it. */
-  fun packsEmbeddedFrontend(layout: PluginLayout): Boolean
-
-  /** The images directory of [product], relative to the monorepo root. A product without a known path fails. */
-  fun imagesDirectory(product: String): String
-
   /**
-   * The classes of [products]. [embeddingProducts] names the products whose layouts pack the embedded frontend. The
-   * walk follows [productOrder], so the first product of a class is its home.
+   * The classes of [products]. [embeddingProducts] names the products that embed the frontend. The walk follows
+   * [productOrder], so the first product of a class is its home.
    */
   fun collectClasses(
     products: List<DiscoveredProduct>,
@@ -544,8 +522,8 @@ interface DistEmbeddedFrontendSupport {
   ): DistEmbeddedFrontendClasses
 
   /**
-   * The embedded descriptor files in [pluginPackage], relative to [projectRoot]. The run writes none, because the
-   * descriptor action composes the content from the module-set table, so each one is stale.
+   * Stale embedded descriptor files relative to [projectRoot]. The run writes none, because the descriptor action
+   * composes the content from the module-set table, so each one is stale.
    */
   fun staleDescriptors(projectRoot: Path): List<String>
 

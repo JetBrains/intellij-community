@@ -657,18 +657,6 @@ def _copies_macro_test(name, helper_token, resources_token, resources_prefix, tr
     )
     return test
 
-def _extended_descriptor_jars_test_impl(ctx):
-    """Checks `jar_files` and `jar_keep_manifest` on `_descriptor_jars` and `_inputs` packing actions of `dev_plugin`."""
-    env = analysistest.begin(ctx)
-    packs = [action for action in analysistest.target_actions(env) if action.mnemonic == "PackPluginJar"]
-    kept = _pack_action(packs, "extra.jar")
-    asserts.true(env, "keep-manifest=true" in kept.argv, "expected keep-manifest=true in %s" % (kept.argv,))
-    extra_files = [arg for arg in kept.argv if arg.startswith("file=META-INF/extra.txt=")]
-    asserts.equals(env, 1, len(extra_files))
-    return analysistest.end(env)
-
-_extended_descriptor_jars_test = analysistest.make(_extended_descriptor_jars_test_impl)
-
 def _extended_component_test_impl(ctx):
     """Checks `file_modes`, `archive_trees`, and `native_tree_paths` on `dev_plugin`."""
     env = analysistest.begin(ctx)
@@ -1093,7 +1081,7 @@ def dev_plugin_test_suite(name):
         tests.append(mismatch + "_test")
         _failure_test(name = tests[-1], target_under_test = ":" + mismatch, expected_message = message)
 
-    # Extended `dev_plugin` features: `jar_files`, `jar_keep_manifest`, `file_modes`, `archive_trees`, `native_tree_paths`.
+    # Extended `dev_plugin` features: `file_modes`, `archive_trees`, `native_tree_paths`.
     native_module = name + "_native_module"
     _fixture_module(name = native_module, module_name = "test.dev.native")
     _fixture_jar(name = "jna-1.0")
@@ -1118,11 +1106,6 @@ def dev_plugin_test_suite(name):
             "lib/main.jar": [_MAIN_MODULE],
             "lib/extra.jar": [_SPLIT_MODULE],
         },
-        jar_files = {
-            "lib/extra.jar": json.encode([{"entry": "META-INF/extra.txt", "target": helper_token}]),
-        },
-        jar_keep_manifest = ["lib/extra.jar"],
-        jar_resource_targets = {helper_token: helper_token},
         native_tree_paths = {"test.dev.native": "lib/native"},
         target_platform = "linux_x64",
         files = {"bin/run.sh": helper_token},
@@ -1130,8 +1113,6 @@ def dev_plugin_test_suite(name):
         archive_trees = [json.encode({"destination": "unpacked", "items": [{"target": _PACKAGE + ":foo-1.2.3.jar"}]})],
         extra_file_targets = {_PACKAGE + ":foo-1.2.3.jar": _PACKAGE + ":foo-1.2.3.jar"},
     )
-    tests.append(extended + "_descriptor_jars_test")
-    _extended_descriptor_jars_test(name = tests[-1], target_under_test = ":" + extended + "_descriptor_jars")
     tests.append(extended + "_component_test")
     _extended_component_test(name = tests[-1], target_under_test = ":" + extended)
 

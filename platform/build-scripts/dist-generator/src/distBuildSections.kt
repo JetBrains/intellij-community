@@ -572,17 +572,6 @@ internal class DistBuildSections private constructor(
       if (devPluginSymbols.isNotEmpty()) {
         loads.add(LoadStatement(macroFile(DEV_PLUGIN_RULE), devPluginSymbols))
       }
-      // A product that embeds the frontend declares its helper targets beside the plugin call. The embedded
-      // descriptor macro reads the module-set table.
-      if (mainModule == half.embeddedFrontend?.pluginMainModule) {
-        if ("dist_embedded_product_descriptor(" in text) {
-          loads.add(LoadStatement(macroFile(DIST_EMBEDDED_PRODUCT_DESCRIPTOR_RULE), listOf("dist_embedded_product_descriptor")))
-          loads.add(LoadStatement(DIST_MODULE_SETS_BZL, listOf(DIST_MODULE_SETS_SYMBOL)))
-        }
-        if ("dist_frontend_application_info(" in text) {
-          loads.add(LoadStatement(macroFile(DIST_FRONTEND_APPLICATION_INFO_RULE), listOf("dist_frontend_application_info")))
-        }
-      }
     }
     pluginExecutionsBound = true
   }
@@ -1054,7 +1043,9 @@ internal class DistSectionInputs private constructor(
         buildSpan("dev sections: embedded descriptor classes") {
           embeddedFrontend.collectClasses(
             products = products,
-            embeddingProducts = allPluginRequests.filter { embeddedFrontend.packsEmbeddedFrontend(it.layout) }.mapTo(HashSet()) { it.product },
+            embeddingProducts = products.filter {
+              it.name in half.splitProducts && (it.properties as? ProductProperties)?.embeddedFrontendProperties != null
+            }.mapTo(HashSet()) { it.name },
             productOrder = half.splitProducts,
             outputProvider = outputProvider,
           )
@@ -1067,7 +1058,6 @@ internal class DistSectionInputs private constructor(
           index = index,
           outputProvider = outputProvider,
           half = half,
-          embeddedHomeOf = embeddedClasses::home,
           tolerated = { it.tier == DistPluginTier.REGISTRY },
           refusals = refusals,
         ).also { span.setAttribute("count", it.bindings.size.toLong()) }
@@ -1116,6 +1106,7 @@ internal class DistSectionInputs private constructor(
             mode = plan.mode,
             plugins = plan.plugins.filter { !leaves(plan.platformPrefix, it.mainModule) },
             productDescriptor = plan.productDescriptor,
+            embeddedProductDescriptor = plan.embeddedProductDescriptor,
             moduleSets = plan.moduleSets,
           )
         }

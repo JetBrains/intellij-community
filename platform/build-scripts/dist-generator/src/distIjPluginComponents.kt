@@ -365,7 +365,6 @@ internal enum class IjPluginDeviation(@JvmField val text: String) {
   EXACT_VERSION("exact_version"),
   COMPATIBLE_BUILD_RANGE("a compatible build range other than the default"),
   SCRAMBLE("embed_content_modules = False"),
-  EMBEDDED_PRODUCT_DESCRIPTOR("an embedded product descriptor"),
   LIBRARY_DESCRIPTORS("descriptors in a library jar"),
   FOREIGN_XI_INCLUDE("an xi:include of a file outside the packages of the plugin modules"),
 }
@@ -718,7 +717,6 @@ private fun checkEntry(entry: PluginDescriptorEntry, boundPackages: Set<Path>, i
   if (entry.exactVersion) add(IjPluginDeviation.EXACT_VERSION, "")
   entry.compatibleBuildRange?.let { add(IjPluginDeviation.COMPATIBLE_BUILD_RANGE, it) }
   if (!entry.embedsContentModules) add(IjPluginDeviation.SCRAMBLE, "")
-  if (entry.embeddedProductDescriptor != null) add(IjPluginDeviation.EMBEDDED_PRODUCT_DESCRIPTOR, "")
   if (entry.libraryDescriptors.isNotEmpty()) add(IjPluginDeviation.LIBRARY_DESCRIPTORS, entry.libraryDescriptorRows.joinToString { it.libraryName })
   val foreign = entry.includeDescriptors.map { it.relativePath }.filter { row -> containingPackageDirectory(row, index) !in boundPackages }
   if (foreign.isNotEmpty()) add(IjPluginDeviation.FOREIGN_XI_INCLUDE, foreign.joinToString())

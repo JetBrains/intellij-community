@@ -336,11 +336,10 @@ internal fun bindDistPluginLayout(
   outputProvider: ModuleOutputProvider,
   resources: DistResourceSources,
   half: DistHalf,
-  embeddedHomeOf: (String) -> String = { it },
 ): DistPluginLayoutBindings {
   val descriptorInput = distDescriptorInputId(request.layout.mainModule)
   requireNoModuleExcludes(request.layout)
-  val libraryLayout = generatedLibraryLayoutBindings(request, index, descriptorInput, half.embeddedFrontend, embeddedHomeOf)
+  val libraryLayout = generatedLibraryLayoutBindings(request, index, descriptorInput)
   return DistPluginLayoutBindings(
     libraryLayout = libraryLayout,
     layoutPatcherFacts = generatedLayoutPatcherFacts(request.layout, libraryLayout?.handledLayoutSlots.orEmpty()),
@@ -378,7 +377,6 @@ internal fun bindGeneratedDistPluginLayouts(
   outputProvider: ModuleOutputProvider,
   half: DistHalf,
   resources: DistResourceSources = DistResourceSources(index, outputProvider),
-  embeddedHomeOf: (String) -> String = { it },
   tolerated: (DistPluginRequest) -> Boolean = { false },
   refusals: DistUpdateRefusals? = null,
 ): DistPluginLayoutBindingOutcome {
@@ -386,7 +384,7 @@ internal fun bindGeneratedDistPluginLayouts(
   // are then read in request order, so the run stops on the first rejected request, as a sequential loop did.
   val outcomes = requests.mapConcurrent { request ->
     try {
-      Result.success(bindDistPluginLayout(request, request.variant, index, outputProvider, resources, half, embeddedHomeOf))
+      Result.success(bindDistPluginLayout(request, request.variant, index, outputProvider, resources, half))
     }
     catch (e: DistUnplannableLayoutException) {
       Result.failure(e)
@@ -569,16 +567,13 @@ internal class GeneratedLibraryLayoutBindings(
 )
 
 /**
- * Binds library-entry patchers and the two patchers of the embedded frontend to packer-executed operations and declared
- * file inputs. Another layout patcher declares an omitted asset slot, see [generatedLayoutPatcherFacts], or fails
- * generation. [embeddedFrontend] is `null` for a half without an embedded frontend.
+ * Binds library-entry patchers to packer-executed operations and declared file inputs. Another layout patcher declares
+ * an omitted asset slot, see [generatedLayoutPatcherFacts], or fails generation.
  */
 private fun generatedLibraryLayoutBindings(
   request: DistPluginRequest,
   index: DistBazelIndex,
   descriptorInput: String,
-  embeddedFrontend: DistEmbeddedFrontendSupport?,
-  embeddedHomeOf: (String) -> String,
 ): GeneratedLibraryLayoutBindings? {
   val layout = request.layout
   if (layout.patchers.isEmpty()) return null
@@ -598,16 +593,6 @@ private fun generatedLibraryLayoutBindings(
       modulePatches.computeIfAbsent(callback.targetModuleName) { ArrayList() }.add(JarSourceRecipe(binding.output, "prepared", "prepared"))
       operations.add(binding.operation)
     }
-  }
-  if (embeddedFrontend != null && embeddedFrontend.packsEmbeddedFrontend(layout)) {
-    val binding = embeddedFrontendLayoutBinding(embeddedFrontend, request, home = embeddedHomeOf(request.product))
-    effects.put(binding.key, binding.effect)
-    // The copied icons patch the icons module. They add no meaningful source to the jar.
-    manifests.put(binding.output, PluginSymbolicPreparedSourceManifest(0, listOf("keep")))
-    operations.add(binding.operation)
-    additionalInputs.addAll(binding.inputs)
-    modulePatches.computeIfAbsent(embeddedFrontend.descriptorModule) { ArrayList() }.addAll(0, binding.frontendSplitSources)
-    modulePatches.computeIfAbsent(embeddedFrontend.iconsModule) { ArrayList() }.add(0, JarSourceRecipe(binding.output, "prepared", "prepared"))
   }
   if (effects.isEmpty()) return null
   val descriptor = JarSourceRecipe(descriptorInput, "file", "none", PLUGIN_XML_RELATIVE_PATH, options = listOf("patch"))
@@ -665,126 +650,16 @@ private fun libraryEntriesLayoutBinding(
   return LibraryEntriesLayoutBinding(key = key, output = output, effect = PluginSymbolicPreparedEffect(operation), operation = operation)
 }
 
-/**
- * The embedded frontend as the plan states it: the icons operation with its effect slot, the declared file inputs, and
- * the two patched files of the frontend jar. [frontendSplitSources] lead the sources of that jar.
- */
-private class EmbeddedFrontendLayoutBinding(
-  @JvmField val key: String,
-  @JvmField val output: String,
-  @JvmField val effect: PluginSymbolicPreparedEffect,
-  @JvmField val operation: DevPluginPreparationOperation,
-  @JvmField val inputs: List<DistPluginRawInput>,
-  @JvmField val frontendSplitSources: List<JarSourceRecipe>,
-)
-
-/**
- * Binds the two patchers of the layout that embeds the frontend. The first is the embedded product descriptor, the
- * second is the frontend patcher of the production layout, and both declare an omitted asset slot. Two Bazel actions of
- * the descriptor tool produce the embedded descriptor and the client application info, and the frontend jar reads both
- * as patched files. The frontend product icons are a `layout-assets` operation that copies each icon under its client
- * name into the icons jar. The packer executes it, so the chain needs no Kotlin preparation.
- *
- * The application info helper and the branding tree follow the product of [request]: the baseline product keeps the unsuffixed
- * helper targets of the plugin's own `dist_plugin` call, and a divergent product reads product-suffixed helpers. The
- * embedded descriptor follows [home], the product that declares the one action of the class of the product of [request].
- */
-private fun embeddedFrontendLayoutBinding(
-  support: DistEmbeddedFrontendSupport,
-  request: DistPluginRequest,
-  home: String,
-): EmbeddedFrontendLayoutBinding {
-  val layout = request.layout
-  require(layout.patchers.size == 2 && layout.patchers.all { (it as? LayoutAssetOwner)?.layoutAssetSpec?.omitted == true }) {
-    "The layout that embeds the frontend declares the embedded product descriptor and the frontend patcher, both with an omitted asset slot"
-  }
-  val product = request.product
-  val frontendApplicationInfoName = frontendApplicationInfoTargetName(support, product)
-  val embeddedDescriptorName = embeddedProductDescriptorTargetName(support, home)
-  val branding = embeddedFrontendBranding(support, request)
-  val clientApplicationInfo = DistPluginRawInput(
-    id = "${support.inputIdPrefix}:client-application-info",
-    label = "${support.pluginPackage}:$frontendApplicationInfoName",
-    kind = "file",
-    fileName = "$frontendApplicationInfoName.xml",
-  )
-  val brandingInput = DistPluginRawInput(
-    id = "${support.inputIdPrefix}:branding",
-    label = branding.label,
-    kind = "directory",
-    fileName = "images",
-    sourceTreePrefix = branding.sourceTreePrefix,
-  )
-  val embeddedDescriptor = DistPluginRawInput(
-    id = "${support.inputIdPrefix}:embedded-product-descriptor",
-    label = "${support.pluginPackage}:$embeddedDescriptorName",
-    kind = "file",
-    fileName = "$embeddedDescriptorName.xml",
-  )
-  val key = "layout-patcher:${support.frontendPatcherIndex}"
-  val id = "layout-assets:$key"
-  val output = "$id:output"
-  val operation = DevPluginPreparationOperation(
-    id = id,
-    kind = "layout-assets",
-    inputs = support.iconPatches.map { (source, _) -> DevPluginReference(brandingInput.id, source) },
-    output = output,
-    manifest = "keep",
-    layoutAssets = LayoutAssetPreparation(
-      format = "entries",
-      assets = support.iconPatches.mapIndexed { index, (_, destination) -> LayoutAsset(destination = destination, sources = listOf(index)) },
-    ),
-  )
-  return EmbeddedFrontendLayoutBinding(
-    key = key,
-    output = output,
-    effect = PluginSymbolicPreparedEffect(operation),
-    operation = operation,
-    inputs = listOf(clientApplicationInfo, brandingInput, embeddedDescriptor),
-    frontendSplitSources = listOf(
-      JarSourceRecipe(embeddedDescriptor.id, "file", "none", support.descriptorLoadPath, options = listOf("patch")),
-      JarSourceRecipe(clientApplicationInfo.id, "file", "none", support.clientApplicationInfoPath, options = listOf("patch")),
-    ),
-  )
-}
-
-/** The frontend product icons of one request, as a directory input of the icons operation. */
-private class EmbeddedFrontendBranding(
-  @JvmField val label: String,
-  @JvmField val sourceTreePrefix: String,
-)
-
-/**
- * The branding filegroup of the product of [request] and the source-tree prefix of its frontend icons.
- *
- * The baseline product keeps the hand-written root filegroup. Every other product uses `<images package>:frontend_branding`
- * over its `imagesDirectoryPath`, so a product that embeds the frontend must declare that filegroup.
- */
-private fun embeddedFrontendBranding(support: DistEmbeddedFrontendSupport, request: DistPluginRequest): EmbeddedFrontendBranding {
-  requireNotNull(request.properties.imagesDirectoryPath) {
-    "Product '${request.product}' embeds the frontend but declares no imagesDirectoryPath for frontend branding"
-  }
-  val relative = support.imagesDirectory(request.product)
-  if (request.product == support.baselineProduct) {
-    return EmbeddedFrontendBranding(label = support.baselineBrandingLabel, sourceTreePrefix = relative)
-  }
-  val packagePath = relative.substringBeforeLast('/', missingDelimiterValue = "")
-  require(packagePath.isNotEmpty()) {
-    "Product '${request.product}' images directory '$relative' has no parent package for a frontend_branding filegroup"
-  }
-  return EmbeddedFrontendBranding(label = "//$packagePath:frontend_branding", sourceTreePrefix = relative)
-}
-
 /** The helper target name of the embedded product descriptor of [product]. The baseline product keeps the unsuffixed name. */
 @ApiStatus.Internal
 fun embeddedProductDescriptorTargetName(support: DistEmbeddedFrontendSupport, product: String): String {
-  val base = "${support.pluginMainModule}_dev_embedded_product_descriptor"
+  val base = "${support.descriptorModule}_dev_embedded_product_descriptor"
   return if (product == support.baselineProduct) base else "${base}_$product"
 }
 
 /** The helper target name of the frontend application info of [product]. The baseline product keeps the unsuffixed name. */
 internal fun frontendApplicationInfoTargetName(support: DistEmbeddedFrontendSupport, product: String): String {
-  val base = "${support.pluginMainModule}_dev_frontend_application_info"
+  val base = "${support.descriptorModule}_dev_frontend_application_info"
   return if (product == support.baselineProduct) base else "${base}_$product"
 }
 
@@ -1259,9 +1134,8 @@ private fun renderPluginCall(
     variants.add(rendered)
     labels.put(variant, rendered.componentLabel)
   }
-  val helpers = owner.half.embeddedFrontend?.let { renderEmbeddedFrontendHelpers(it, entry, descriptorPlan, owner.index) }.orEmpty()
   val callText = renderDistPluginExecutionCalls(entry.mainModule, variants)
-  return RenderedPluginCall(text = if (helpers.isEmpty()) callText else helpers + "\n" + callText, labels = labels)
+  return RenderedPluginCall(text = callText, labels = labels)
 }
 
 /**
@@ -1270,87 +1144,6 @@ private fun renderPluginCall(
  */
 private fun distPluginCallPackageLabel(mainModule: String, home: DistPluginPlanHome): String {
   return if (home.callIsCrossHalf) "//${crossHalfPackageDirectory(mainModule, product = null)}" else home.packageLabel
-}
-
-/**
- * The standalone embedded frontend helper macros of one product, or the empty string for every other plugin.
- *
- * The embedded descriptor action is one per class: only the home of the class declares it, see
- * [EmbeddedProductDescriptorPlan.home]. The baseline product keeps the unsuffixed target name. The baseline product keeps
- * the application info helper inside the plugin's own `dist_plugin` call. A divergent product cannot share that
- * helper, because the product application info differs. So that helper sits beside the product's
- * `dist_complex_plugin` call under a product-suffixed name.
- */
-private fun renderEmbeddedFrontendHelpers(
-  support: DistEmbeddedFrontendSupport,
-  entry: DistPluginPlanEntry,
-  descriptorPlan: PluginDescriptorPlan,
-  index: DistBazelIndex,
-): String {
-  if (entry.mainModule != support.pluginMainModule) {
-    return ""
-  }
-  val descriptorEntry = descriptorPlan.plugins.first { it.mainModule == support.pluginMainModule }
-  // A frontend product packs the plugin without the embedded frontend, so its call has no helper, see `packsEmbeddedFrontend`.
-  val embedded = descriptorEntry.embeddedProductDescriptor ?: return ""
-  val product = entry.product
-  val isBaseline = product == support.baselineProduct
-  val calls = ArrayList<String>()
-  if (embedded.home == product) {
-    calls.add(renderEmbeddedProductDescriptorCall(
-      support = support,
-      embedded = embedded,
-      product = product.takeUnless { isBaseline },
-      index = index,
-    ))
-  }
-  if (!isBaseline) {
-    val frontend = requireNotNull(embedded.frontendApplicationInfo) {
-      "Product '$product' plans '${support.pluginMainModule}' without a frontend application info"
-    }
-    val frontendCall = Target("dist_frontend_application_info")
-    frontendCall.option("client_application_info", frontend.clientApplicationInfo)
-    frontendCall.option("main_module", support.pluginMainModule)
-    frontendCall.option("product", product)
-    frontendCall.option("product_application_info", frontend.productApplicationInfo)
-    calls.add(frontendCall.render().trim())
-  }
-  return calls.joinToString(separator = "\n\n", postfix = if (calls.isEmpty()) "" else "\n")
-}
-
-/**
- * The `dist_embedded_product_descriptor` call of one class home. [product] is the home, or `null` for the baseline
- * product, which keeps the unsuffixed target name. The macro composes the content over the module-set table. It takes the
- * descriptor row of each set member from the table and the row of each additional module from the record of the module.
- * So the call states the other rows.
- */
-private fun renderEmbeddedProductDescriptorCall(
-  support: DistEmbeddedFrontendSupport,
-  embedded: EmbeddedProductDescriptorPlan,
-  product: String?,
-  index: DistBazelIndex,
-): String {
-  // The attributes in buildifier's alphabetical order, so a regenerate leaves the section unchanged.
-  val dependentIsCommunity = checkNotNull(index.isCommunity(support.pluginMainModule)) {
-    "Plugin '${support.pluginMainModule}' has no Bazel package, so it writes no embedded product descriptor call"
-  }
-  val attributes = TreeMap(embedded.content.attributes(DIST_MODULE_SETS_SYMBOL) { module ->
-    productContentModuleLabel(index, module, dependentIsCommunity = dependentIsCommunity, owner = support.pluginMainModule)
-  })
-  putDescriptorRows(attributes, embedded.descriptors)
-  if (embedded.libraryDescriptors.isNotEmpty()) {
-    attributes.put("library_descriptors", LinkedHashMap(embedded.libraryDescriptors))
-  }
-  attributes.put("main_module", support.pluginMainModule)
-  product?.let { attributes.put("product", it) }
-  if (embedded.separateJar.isNotEmpty()) {
-    attributes.put("separate_jar", embedded.separateJar)
-  }
-  val call = Target("dist_embedded_product_descriptor")
-  for ((key, value) in attributes) {
-    call.option(key, value)
-  }
-  return call.render().trim()
 }
 
 /**
