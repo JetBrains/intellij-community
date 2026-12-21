@@ -37,7 +37,6 @@ import com.intellij.openapi.fileEditor.impl.EditorWindow;
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl;
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose;
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager;
-import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.popup.Balloon;
@@ -48,6 +47,7 @@ import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.Segment;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.UserDataHolderBase;
+import com.intellij.openapi.util.io.FileUtilRt;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
@@ -111,7 +111,6 @@ public final class QuickEditHandler extends UserDataHolderBase implements Dispos
     myAction = action;
     myOrigDocument = editor.getDocument();
     Place shreds = InjectedLanguageUtilBase.getShreds(injectedFile);
-    FileType fileType = injectedFile.getFileType();
     Language language = injectedFile.getLanguage();
     PsiLanguageInjectionHost.Shred firstShred = ContainerUtil.getFirstItem(shreds);
 
@@ -123,7 +122,7 @@ public final class QuickEditHandler extends UserDataHolderBase implements Dispos
       StringUtil.notNullize(language.getDisplayName(), CodeInsightBundle.message("name.for.injected.file.default.lang.name")),
       origFile.getName(),
       firstShred.getHost().getTextRange().getStartOffset(),
-      fileType.getDefaultExtension()
+      FileUtilRt.getExtension(injectedFile.getName())
     );
 
     // preserve \r\n as it is done in MultiHostRegistrarImpl

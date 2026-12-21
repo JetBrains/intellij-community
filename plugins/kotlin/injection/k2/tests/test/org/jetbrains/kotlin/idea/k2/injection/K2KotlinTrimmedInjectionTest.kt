@@ -9,6 +9,7 @@ import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.injection.Injectable
+import com.intellij.testFramework.ParsingTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import org.intellij.plugins.intelliLang.inject.InjectLanguageAction
 import org.jetbrains.kotlin.idea.base.injection.kotlinInjectionTester
@@ -472,64 +473,118 @@ class K2KotlinTrimmedInjectionTest {
     
     @Test
     fun `test pressing tab in fragment-editor with multiline-text`() {
-        injection.runOnEdtWithAnalysis {
-            myFixture.configureByText(
-                "Foo.kt", mkFoo(
-                    """
+        checkIndentInFragmentEditor(
+            hostText = mkFoo(
+                """
                     {
                       "abc": 1<caret>
                     }
                 """,
-                    "JSON"
-                )
-
-            )
-
-            // user opens the fragment editor
-            val quickEditHandler = QuickEditAction().invokeImpl(myFixture.project, injection.injectionFixture.topLevelEditor, injection.injectionFixture.topLevelFile)
-
-            val fragmentEditorFixture = injection.injectionFixture.openInFragmentEditor(quickEditHandler)
-            assertEquals("{\n  \"abc\": 1\n}", fragmentEditorFixture.file.text, "indent should be trimmed from the injected text")
-            assertEquals(quickEditHandler.newFile, fragmentEditorFixture.file)
-
-            // user selects all text in the fragment editor and presses <tab> button
-            fragmentEditorFixture.performEditorAction(IdeActions.ACTION_SELECT_ALL)
-            fragmentEditorFixture.performEditorAction(IdeActions.ACTION_EDITOR_INDENT_SELECTION)
-            PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
-
-            // check that everything is fine
-            assertTrue(quickEditHandler.isValid)
-            assertEquals(
-                "  {\n    \"abc\": 1\n  }",
-                quickEditHandler.newFile.text,
-                "text should appear shifted in the fragment editor"
-            )
-            injection.injectionFixture.assertInjectedContent(
-                "injected text should appear shifted in the original file," +
-                        " no trim indent should be applied as long as fragment editor is still open",
-                listOf("  {\n    \"abc\": 1\n  }")
-            )
-            assertEquals(quickEditHandler.newFile, fragmentEditorFixture.file, "active file should not be equal")
-
-            myFixture.checkResult(
-                "Foo.kt", mkFoo(
-                    """
+                "JSON"
+            ),
+            expectedFragmentText = "{\n  \"abc\": 1\n}",
+            expectedIndentedFragmentText = "  {\n    \"abc\": 1\n  }",
+            expectedHostText = mkFoo(
+                """
                       {
                         "abc": 1
                       }
                 """,
-                    "JSON"
-                ), true
+                "JSON"
             )
+        )
+    }
 
-            // now user closes the fragment editor
-            quickEditHandler.closeEditorForTest()
-            PsiDocumentManager.getInstance(myFixture.project).reparseFiles(listOf(injection.injectionFixture.topLevelFile.virtualFile), true)
+    @Test
+    fun testKotlinScriptInFragmentEditor() {
+        checkIndentInFragmentEditor(
+            hostText = """
+                import org.intellij.lang.annotations.Language
 
-            injection.injectionFixture.assertInjectedContent(
-                "injected text should not appear shifted anymore in the original file," +
-                        " the trim indent should be applied as long as fragment editor is closed",
-                listOf("{\n  \"abc\": 1\n}")
+                fun code(): String {
+                    @Language("kotlin")
+                    val code = "<caret>val top = 1\nprintln(top)"
+                    return code
+                }
+            """.trimIndent(),
+            expectedFragmentText = "val top = 1\nprintln(top)",
+            expectedIndentedFragmentText = "    val top = 1\n    println(top)",
+            expectedHostText = """
+                import org.intellij.lang.annotations.Language
+
+                fun code(): String {
+                    @Language("kotlin")
+                    val code = "    val top = 1\n    println(top)"
+                    return code
+                }
+            """.trimIndent(),
+            expectedFragmentTextAfterClose = "    val top = 1\n    println(top)"
+        )
+    }
+
+    @Test
+    fun testTrimmedKotlinScriptInFragmentEditor() {
+        checkIndentInFragmentEditor(
+            hostText = mkFoo(
+                """
+                    <caret>val top = 1
+                    println(top)
+                """,
+                "kotlin"
+            ),
+            expectedFragmentText = "val top = 1\nprintln(top)",
+            expectedIndentedFragmentText = "    val top = 1\n    println(top)",
+            expectedHostText = mkFoo(
+                """
+                        val top = 1
+                        println(top)
+                """,
+                "kotlin"
+            )
+        )
+    }
+
+    private fun checkIndentInFragmentEditor(
+        hostText: String,
+        expectedFragmentText: String,
+        expectedIndentedFragmentText: String,
+        expectedHostText: String,
+        expectedFragmentTextAfterClose: String = expectedFragmentText
+    ) {
+        injection.runOnEdtWithAnalysis {
+            myFixture.configureByText("Foo.kt", hostText)
+            val injectionFixture = injection.injectionFixture
+            val extension = injectionFixture.injectedElement!!.containingFile.virtualFile.extension
+            val quickEditHandler = QuickEditAction().invokeImpl(
+                myFixture.project, injectionFixture.topLevelEditor, injectionFixture.topLevelFile
+            )
+            try {
+                val fragmentEditorFixture = injectionFixture.openInFragmentEditor(quickEditHandler)
+                ParsingTestUtil.assertNoPsiErrorElements(fragmentEditorFixture.file)
+                assertEquals(extension, fragmentEditorFixture.file.virtualFile.extension)
+                assertEquals(expectedFragmentText, fragmentEditorFixture.file.text)
+                assertEquals(quickEditHandler.newFile, fragmentEditorFixture.file)
+
+                fragmentEditorFixture.performEditorAction(IdeActions.ACTION_SELECT_ALL)
+                fragmentEditorFixture.performEditorAction(IdeActions.ACTION_EDITOR_INDENT_SELECTION)
+                PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
+
+                assertTrue(quickEditHandler.isValid)
+                assertEquals(expectedIndentedFragmentText, quickEditHandler.newFile.text)
+                ParsingTestUtil.assertNoPsiErrorElements(fragmentEditorFixture.file)
+                assertEquals(
+                    listOf(expectedIndentedFragmentText),
+                    injectionFixture.getAllInjections().map { injectionFixture.injectedLanguageManager.getUnescapedText(it.second) }
+                )
+                assertEquals(quickEditHandler.newFile, fragmentEditorFixture.file)
+                myFixture.checkResult("Foo.kt", expectedHostText, true)
+            } finally {
+                quickEditHandler.closeEditorForTest()
+            }
+            PsiDocumentManager.getInstance(myFixture.project).reparseFiles(listOf(injectionFixture.topLevelFile.virtualFile), true)
+            assertEquals(
+                listOf(expectedFragmentTextAfterClose),
+                injectionFixture.getAllInjections().map { injectionFixture.injectedLanguageManager.getUnescapedText(it.second) }
             )
         }
     }
