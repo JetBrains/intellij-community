@@ -13,10 +13,16 @@ import org.gradle.tooling.model.internal.ImmutableDomainObjectSet
 import org.jetbrains.kotlin.importmodels.KotlinGradleModel
 import org.jetbrains.kotlin.importmodels.KotlinImportModelIds
 import org.jetbrains.kotlin.importmodels.ModelRequest
+import org.jetbrains.kotlin.importmodels.proto.ArtifactPath
 import org.jetbrains.kotlin.importmodels.proto.BaseModel
+import org.jetbrains.kotlin.importmodels.proto.BinaryDependency
 import org.jetbrains.kotlin.importmodels.proto.CompilationUnitId
+import org.jetbrains.kotlin.importmodels.proto.CompilationUnitModel
+import org.jetbrains.kotlin.importmodels.proto.DependenciesModel
+import org.jetbrains.kotlin.importmodels.proto.MavenCoordinates
 import org.jetbrains.kotlin.importmodels.proto.ProjectModel
 import org.jetbrains.kotlin.importmodels.proto.Result
+import org.jetbrains.kotlin.importmodels.proto.SourceRoot
 import org.jetbrains.kotlin.importmodels.proto.Version
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import org.jetbrains.plugins.gradle.model.ProjectImportModelProvider.GradleModelConsumer
@@ -60,6 +66,48 @@ internal fun projectModel(vararg unitIds: String): ProjectModel = ProjectModel.n
     .setId(KotlinImportModelIds.PROJECT_INFORMATION)
     .addAllCompilationUnitIds(unitIds.map(::unitId))
     .build()
+
+internal fun unitRequest(unit: String): KotlinImportModelRequest = KotlinImportModelRequest.compilationUnit(unitId(unit))
+
+internal fun dependenciesRequest(unit: String, scope: DependenciesModel.Scope, coverage: DependenciesModel.Coverage): KotlinImportModelRequest =
+    KotlinImportModelRequest.dependencies(unitId(unit), scope, coverage)
+
+/** The JVM compilation [unit], named after the last segment of its id, as KGP serves it. */
+internal fun compilationUnitModel(unit: String, kgpVersion: String = KGP_VERSION_WITH_MODELS): CompilationUnitModel {
+    val name = unit.substringAfterLast('|')
+    return CompilationUnitModel.newBuilder()
+        .setId(KotlinImportModelIds.COMPILATION_UNIT)
+        .setParameters(CompilationUnitModel.Parameters.newBuilder().setCompilationUnitId(unitId(unit)))
+        .setName(name)
+        .setTargetName("jvm")
+        .setPlatform(CompilationUnitModel.Platform.PLATFORM_JVM)
+        .setPurpose(if (name == "test") CompilationUnitModel.Purpose.COMPILATION_PURPOSE_TEST else CompilationUnitModel.Purpose.COMPILATION_PURPOSE_MAIN)
+        .addOutputs(CompilationUnitModel.Output.newBuilder().setPath("build/classes/kotlin/$name").setKind(CompilationUnitModel.Output.Kind.OUTPUT_KIND_CLASSES))
+        .addSourceRoots(SourceRoot.newBuilder().setPath("src/$name/kotlin").setKind(SourceRoot.Kind.SOURCE_ROOT_KIND_SOURCE).setIsPureKotlin(true))
+        .setCompilerVersion(version(kgpVersion))
+        .build()
+}
+
+/** The [scope] classpath of [unit]: one binary artifact under one root. */
+internal fun dependenciesModel(
+    unit: String,
+    scope: DependenciesModel.Scope,
+    coverage: DependenciesModel.Coverage = DependenciesModel.Coverage.DEPENDENCY_COVERAGE_ALL,
+): DependenciesModel {
+    val module = if (scope == DependenciesModel.Scope.DEPENDENCY_SCOPE_COMPILER_PLUGIN) "kotlin-allopen-compiler-plugin-embeddable" else "kotlin-stdlib"
+    return DependenciesModel.newBuilder()
+        .setId(KotlinImportModelIds.DEPENDENCIES)
+        .setParameters(DependenciesModel.Parameters.newBuilder().setCompilationUnitId(unitId(unit)).setScope(scope).setCoverage(coverage))
+        .addArtifactRoots("/gradle/caches/modules-2")
+        .addClasspathEntries(
+            DependenciesModel.ClasspathEntry.newBuilder().setBinary(
+                BinaryDependency.newBuilder()
+                    .setCoordinates(MavenCoordinates.newBuilder().setGroup("org.jetbrains.kotlin").setModule(module).setVersion("2.4.20"))
+                    .setArtifactPath(ArtifactPath.newBuilder().setRootIndex(0).setRelativePath("$module-2.4.20.jar"))
+            )
+        )
+        .build()
+}
 
 /** A Gradle project of the root build at [rootDir] with the given Gradle [path]. */
 internal fun fakeGradleProject(path: String, rootDir: File = File("/builds/root")): BasicGradleProject {
@@ -162,9 +210,10 @@ internal class FakeKotlinModelController : GradleModelController {
     }
 
     /**
-     * A Kotlin project whose `base` and `projectInformation` the controller serves: [unitIds] are the compilation units
-     * the project model reports. The per-unit models are out until the artifact publishes them; the scripted plan of a
-     * test requests what it needs itself.
+     * A Kotlin project with the compilation units [unitIds], served as the KGP of [KGP_VERSION_WITH_MODELS] does:
+     * `base`, `projectInformation`, and per unit `compilationUnit` and the `ALL` coverage of the `COMPILE` and
+     * `COMPILER_PLUGIN` dependencies; the `LOCAL` coverage answers `UNSUPPORTED_MODEL_PARAMS`.
+     * A later answer for the same request replaces the served one.
      */
     fun serveKotlinProject(
         project: BasicGradleProject,
@@ -174,6 +223,13 @@ internal class FakeKotlinModelController : GradleModelController {
     ): FakeKotlinModelController {
         answerWith(project, KotlinImportModelRequest.BASE, baseModel(kgpVersion, capabilities))
         answerWith(project, KotlinImportModelRequest.PROJECT_INFORMATION, projectModel(*unitIds))
+        for (unit in unitIds) {
+            answerWith(project, unitRequest(unit), compilationUnitModel(unit, kgpVersion))
+            for (scope in listOf(DependenciesModel.Scope.DEPENDENCY_SCOPE_COMPILE, DependenciesModel.Scope.DEPENDENCY_SCOPE_COMPILER_PLUGIN)) {
+                answerWithError(project, dependenciesRequest(unit, scope, DependenciesModel.Coverage.DEPENDENCY_COVERAGE_LOCAL), ImportError.Type.ERROR_TYPE_UNSUPPORTED_MODEL_PARAMS)
+                answerWith(project, dependenciesRequest(unit, scope, DependenciesModel.Coverage.DEPENDENCY_COVERAGE_ALL), dependenciesModel(unit, scope))
+            }
+        }
         return this
     }
 

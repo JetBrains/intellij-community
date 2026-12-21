@@ -3,6 +3,10 @@ package org.jetbrains.kotlin.idea.gradleTooling.importModels
 
 import org.jetbrains.kotlin.importmodels.proto.BaseModel
 import org.jetbrains.kotlin.importmodels.proto.CompilationUnitId
+import org.jetbrains.kotlin.importmodels.proto.DependenciesModel.Coverage.DEPENDENCY_COVERAGE_ALL
+import org.jetbrains.kotlin.importmodels.proto.DependenciesModel.Coverage.DEPENDENCY_COVERAGE_LOCAL
+import org.jetbrains.kotlin.importmodels.proto.DependenciesModel.Scope.DEPENDENCY_SCOPE_COMPILE
+import org.jetbrains.kotlin.importmodels.proto.DependenciesModel.Scope.DEPENDENCY_SCOPE_COMPILER_PLUGIN
 import org.jetbrains.kotlin.importmodels.proto.ProjectModel
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
@@ -24,9 +28,27 @@ abstract class KotlinImportModelsLoader(
 }
 
 /**
+ * Defines which models to request from KGP when importing a Kotlin/JVM project.
+ */
+object KotlinJvmImportModelsLoader : KotlinImportModelsLoader(
+    BaseModel.Capability.CAPABILITY_KOTLIN_JVM,
+    KotlinImportTransportSupport.MIN_KGP_VERSION,
+) {
+    override fun load(requests: KotlinImportProjectRequests) {
+        for (unitId in requests.compilationUnitIds) {
+            requests.required(KotlinImportModelRequest.compilationUnit(unitId))
+
+            // TODO: support DEPENDENCY_COVERAGE_LOCAL (KT-92753)
+            requests.required(KotlinImportModelRequest.dependencies(unitId, DEPENDENCY_SCOPE_COMPILE, DEPENDENCY_COVERAGE_ALL))
+            requests.optional(KotlinImportModelRequest.dependencies(unitId, DEPENDENCY_SCOPE_COMPILER_PLUGIN, DEPENDENCY_COVERAGE_ALL))
+        }
+    }
+}
+
+/**
  * Loaders in execution order. [KotlinImportTransportOptions] selects which ones run.
- * All projects use legacy import until `kotlin-import-models` publishes the per-compilation-unit
- * models needed by the JVM loader. Multiplatform import also requires `CAPABILITY_KOTLIN_MULTIPLATFORM`.
+ * All projects use legacy import until `kotlin-import-models` publishes `CompilerArgumentsModel`, which
+ * [KotlinJvmImportModelsLoader] requires. Multiplatform import also requires `CAPABILITY_KOTLIN_MULTIPLATFORM`.
  */
 fun KotlinImportTransportOptions.enabledLoaders(): List<KotlinImportModelsLoader> = emptyList()
 

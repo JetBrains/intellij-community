@@ -4,6 +4,9 @@ package org.jetbrains.kotlin.idea.gradleTooling.importModels
 import org.jetbrains.kotlin.importmodels.internal.protobuf.com.google.protobuf.Any
 import org.jetbrains.kotlin.importmodels.internal.protobuf.com.google.protobuf.Message
 import org.jetbrains.kotlin.importmodels.proto.BaseModel
+import org.jetbrains.kotlin.importmodels.proto.CompilationUnitId
+import org.jetbrains.kotlin.importmodels.proto.CompilationUnitModel
+import org.jetbrains.kotlin.importmodels.proto.DependenciesModel
 import org.jetbrains.kotlin.importmodels.proto.ProjectModel
 import org.jetbrains.kotlin.importmodels.proto.Result
 import org.jetbrains.kotlin.importmodels.proto.Version
@@ -23,6 +26,26 @@ object KotlinImportModelsCodec {
     }
     inline fun <reified T : Message> parseModel(result: ByteArray): T =
         unwrapModel(result).unpack(T::class.java)
+
+    fun compilationUnitParameters(unitId: CompilationUnitId): ByteArray =
+        CompilationUnitModel.Parameters.newBuilder().setCompilationUnitId(unitId).build().toByteArray()
+
+    fun dependenciesParameters(
+        unitId: CompilationUnitId,
+        scope: DependenciesModel.Scope,
+        coverage: DependenciesModel.Coverage,
+    ): ByteArray = DependenciesModel.Parameters.newBuilder()
+        .setCompilationUnitId(unitId)
+        .setScope(scope)
+        .setCoverage(coverage)
+        .build()
+        .toByteArray()
+
+    fun parseCompilationUnitParameters(parameters: ByteArray): CompilationUnitModel.Parameters =
+        CompilationUnitModel.Parameters.parseFrom(parameters)
+
+    fun parseDependenciesParameters(parameters: ByteArray): DependenciesModel.Parameters =
+        DependenciesModel.Parameters.parseFrom(parameters)
 
     /**
      * Formats [Version] as `major.minor.patch[-classifier]` for `KotlinToolingVersion`

@@ -8,6 +8,8 @@ import org.jetbrains.kotlin.importmodels.KotlinGradleModel
 import org.jetbrains.kotlin.importmodels.KotlinImportModelIds
 import org.jetbrains.kotlin.importmodels.ModelRequest
 import org.jetbrains.kotlin.importmodels.proto.BaseModel
+import org.jetbrains.kotlin.importmodels.proto.CompilationUnitId
+import org.jetbrains.kotlin.importmodels.proto.DependenciesModel
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import java.io.Serializable
 import java.util.concurrent.CancellationException
@@ -28,6 +30,18 @@ class KotlinImportModelRequest(val modelId: String, val parameters: ByteArray?) 
         val BASE: KotlinImportModelRequest = KotlinImportModelRequest(KotlinImportModelIds.BASE, null)
 
         val PROJECT_INFORMATION: KotlinImportModelRequest = KotlinImportModelRequest(KotlinImportModelIds.PROJECT_INFORMATION, null)
+
+        fun compilationUnit(unitId: CompilationUnitId): KotlinImportModelRequest =
+            KotlinImportModelRequest(KotlinImportModelIds.COMPILATION_UNIT, KotlinImportModelsCodec.compilationUnitParameters(unitId))
+
+        fun dependencies(
+            unitId: CompilationUnitId,
+            scope: DependenciesModel.Scope,
+            coverage: DependenciesModel.Coverage,
+        ): KotlinImportModelRequest = KotlinImportModelRequest(
+            KotlinImportModelIds.DEPENDENCIES,
+            KotlinImportModelsCodec.dependenciesParameters(unitId, scope, coverage),
+        )
     }
 }
 
