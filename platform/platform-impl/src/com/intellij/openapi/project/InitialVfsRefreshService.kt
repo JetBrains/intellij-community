@@ -7,7 +7,9 @@ import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.roots.ex.ProjectRootManagerEx
 import com.intellij.openapi.vfs.StandardFileSystems
+import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileVisitor
 import com.intellij.openapi.vfs.newvfs.NewVirtualFile
 import com.intellij.openapi.vfs.newvfs.RefreshQueue
 import com.intellij.openapi.vfs.newvfs.monitoring.VfsUsageCollector
@@ -116,9 +118,18 @@ class InitialVfsRefreshService(private val project: Project, private val corouti
     if (roots.isNotEmpty()) {
       return roots
     }
-    // a project can have no module roots yet (IJPL-265100); refresh the project directory instead
+    // a project can have no module roots yet (IJPL-265100); refresh the project directory instead.
+    // markDirtyRecursively() marks only the children loaded in memory; walk the children that the persistent VFS knows
     val baseDir = project.basePath?.let(StandardFileSystems.local()::findFileByPath) ?: return roots
-    (baseDir as? NewVirtualFile)?.markDirtyRecursively()
+    VfsUtilCore.visitChildrenRecursively(baseDir, object : VirtualFileVisitor<Any>() {
+      override fun visitFile(file: VirtualFile): Boolean {
+        (file as? NewVirtualFile)?.markDirty()
+        return true
+      }
+
+      override fun getChildrenIterable(file: VirtualFile): Iterable<VirtualFile> =
+        (file as? NewVirtualFile)?.iterInDbChildrenWithoutLoadingVfsFromOtherProjects() ?: emptyList()
+    })
     return listOf(baseDir)
   }
 
