@@ -384,6 +384,7 @@ public abstract class ParsingTestCase extends UsefulTestCase {
   private void doSanityChecks(PsiFile root) {
     assertEquals("psi text mismatch", root.getViewProvider().getContents().toString(), root.getText());
     ensureParsed(root);
+    ParsingTestUtil.checkSafePoints(root);
     ParsingTestUtil.ensureCorrectReparse(root, isCheckNoPsiEventsOnReparse());
     checkRangeConsistency(root);
   }

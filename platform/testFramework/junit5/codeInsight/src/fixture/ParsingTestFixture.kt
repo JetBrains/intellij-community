@@ -215,7 +215,7 @@ class ParsingTestFixture internal constructor(
 
   /**
    * Creates the file `<name>.<fileExt>` with [text], and runs the checks of `ParsingTestCase.parseFile`.
-   * The checks compare the texts, parse the full tree, reparse each PSI root, and check the node ranges.
+   * The checks compare the texts, parse the full tree, check the safe points of each range reparse container, reparse each PSI root, and check the node ranges.
    */
   fun parseFile(name: String, text: String): PsiFile = checkParsedFile(createPsiFile(name, text), text)
 
@@ -242,6 +242,7 @@ class ParsingTestFixture internal constructor(
     ReadAction.computeBlocking<Unit, RuntimeException> {
       assertEquals(root.viewProvider.contents.toString(), root.text, "psi text mismatch")
       ParsingTestUtil.ensureParsed(root)
+      ParsingTestUtil.checkSafePoints(root)
     }
     if (checkNoPsiEventsOnReparse) {
       ReadAction.computeBlocking<Unit, RuntimeException> { ensureCorrectReparse(root, true) }

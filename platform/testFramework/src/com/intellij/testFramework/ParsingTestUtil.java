@@ -20,15 +20,19 @@ import com.intellij.psi.impl.NodeReparse;
 import com.intellij.psi.impl.ChangedPsiRangeUtil;
 import com.intellij.psi.impl.DebugUtil;
 import com.intellij.psi.impl.DiffLog;
+import com.intellij.psi.impl.RangeReparseVerifier;
 import com.intellij.psi.impl.source.PsiFileImpl;
+import com.intellij.psi.impl.source.tree.LeafElement;
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning;
 import com.intellij.util.containers.ContainerUtil;
 import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
 
@@ -79,6 +83,40 @@ public final class ParsingTestUtil {
         element.acceptChildren(this);
       }
     });
+  }
+
+  /**
+   * Checks the safe points of each node of {@link com.intellij.psi.tree.IReparseableChildrenElementType} in {@code file} against its parser,
+   * see {@link RangeReparseVerifier#checkSafePoints}. Fails on the first problem.
+   * The parser tests run it on each test file, so a change of a grammar that makes a safe point wrong fails in the same commit.
+   */
+  public static void checkSafePoints(@NotNull PsiFile file) {
+    String problem = findSafePointProblem(file);
+    if (problem != null) {
+      fail(problem);
+    }
+  }
+
+  /**
+   * Returns the description of the first problem of {@link RangeReparseVerifier#checkSafePoints} in the tree of {@code file}, or null.
+   * The walk keeps its own stack, so a deep tree does not overflow the thread stack.
+   */
+  public static @Nullable String findSafePointProblem(@NotNull PsiFile file) {
+    Deque<ASTNode> nodes = new ArrayDeque<>();
+    nodes.push(file.getNode());
+    while (!nodes.isEmpty()) {
+      ASTNode node = nodes.pop();
+      String problem = RangeReparseVerifier.checkSafePoints(node);
+      if (problem != null) {
+        return problem;
+      }
+      for (ASTNode child = node.getLastChildNode(); child != null; child = child.getTreePrev()) {
+        if (!(child instanceof LeafElement)) {
+          nodes.push(child);
+        }
+      }
+    }
+    return null;
   }
 
   /**

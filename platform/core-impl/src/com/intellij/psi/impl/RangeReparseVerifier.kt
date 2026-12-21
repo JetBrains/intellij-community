@@ -23,7 +23,7 @@ import kotlin.math.min
 /**
  * The checks of a range reparse of [IReparseableChildrenElementType] against a full parse and against the parser of the type.
  * In unit tests, [RangeReparser] compares each accepted range reparse with a full parse of the new text, see [verify].
- * A test of a language runs [checkSafePoints] on each container of a new parse.
+ * The parser tests run [checkSafePoints] on each container of their test data.
  */
 @ApiStatus.Internal
 object RangeReparseVerifier {
@@ -203,7 +203,7 @@ object RangeReparseVerifier {
    *   A range reparse that ends at that child gives a wrong tree.
    *
    * The unit test oracle runs it on the node of each accepted range reparse.
-   * A test of a language runs it on each container of a new parse.
+   * The parser tests and a test of a language run it on each container of a new parse.
    *
    * @return a description of the first problem, or null when the type agrees with the parser, or the type refuses the parse
    */
