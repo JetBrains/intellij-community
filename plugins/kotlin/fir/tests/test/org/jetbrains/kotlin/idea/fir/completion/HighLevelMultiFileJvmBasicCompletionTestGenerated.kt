@@ -258,6 +258,12 @@ class HighLevelMultiFileJvmBasicCompletionTestGenerated : AbstractHighLevelMulti
     }
 
     @Test
+    @TestMetadata("ExtensionOnStarProjectedCallResult")
+    fun testExtensionOnStarProjectedCallResult() {
+        runTest("../../completion/testData/basic/multifile/ExtensionOnStarProjectedCallResult/")
+    }
+
+    @Test
     @TestMetadata("ExtensionOnTypeParameterReceiverType")
     fun testExtensionOnTypeParameterReceiverType() {
         runTest("../../completion/testData/basic/multifile/ExtensionOnTypeParameterReceiverType/")

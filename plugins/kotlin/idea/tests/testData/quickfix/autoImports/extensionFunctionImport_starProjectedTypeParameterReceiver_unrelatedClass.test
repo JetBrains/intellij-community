@@ -1,0 +1,17 @@
+// FILE: first.before.kt
+// "Import extension function 'Unrelated.extend'" "false"
+// ERROR: Unresolved reference: extend
+package test
+
+class Foo<T : Number>(val x: T) {
+    fun foo(): T = x
+}
+
+fun test(x: Foo<*>) = x.foo().<caret>extend()
+
+// FILE: second.kt
+package dependency
+
+class Unrelated
+
+fun Unrelated.extend() = 1

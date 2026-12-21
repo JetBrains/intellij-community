@@ -861,6 +861,18 @@ abstract class HighLevelQuickFixMultiFileTestGenerated {
             }
 
             @Test
+            @TestMetadata("extensionFunctionImport_starProjectedTypeParameterReceiver_relatedClass.test")
+            fun testExtensionFunctionImport_starProjectedTypeParameterReceiver_relatedClass() {
+                runTest("../../../idea/tests/testData/quickfix/autoImports/extensionFunctionImport_starProjectedTypeParameterReceiver_relatedClass.test")
+            }
+
+            @Test
+            @TestMetadata("extensionFunctionImport_starProjectedTypeParameterReceiver_unrelatedClass.test")
+            fun testExtensionFunctionImport_starProjectedTypeParameterReceiver_unrelatedClass() {
+                runTest("../../../idea/tests/testData/quickfix/autoImports/extensionFunctionImport_starProjectedTypeParameterReceiver_unrelatedClass.test")
+            }
+
+            @Test
             @TestMetadata("extensionFunctionWithGenericImport.before.Main.kt")
             fun testExtensionFunctionWithGenericImport() {
                 runTest("../../../idea/tests/testData/quickfix/autoImports/extensionFunctionWithGenericImport.before.Main.kt")
