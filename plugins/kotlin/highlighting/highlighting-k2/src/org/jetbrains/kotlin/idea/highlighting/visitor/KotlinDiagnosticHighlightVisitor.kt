@@ -23,7 +23,6 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.psi.createSmartPointer
 import com.intellij.psi.impl.IncompleteModelUtil.isIncompleteModel
 import com.intellij.xml.util.XmlStringUtil
@@ -55,6 +54,11 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtScript
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.jvm.java
+
+/**
+ * The number of declarations which the warmup collects between two checks for the cancellation.
+ */
+private const val DECLARATIONS_PER_CANCELLATION_CHECK = 16
 
 internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRangeExtension {
     /**
@@ -205,11 +209,9 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
      * while the initial thread just get information from caches.
      */
     private fun triggerCollectingDiagnosticsAndThen(element: KtElement, furtherAnalysis: ()->Unit) {
-        val queue = mutableListOf<SmartPsiElementPointer<KtElement>>()
-        val pointer = element.createSmartPointer()
-        queueTopLevelDeclarationsFrom(pointer, queue)
-        /** call `.diagnostics()` for each declaration in the [queue] concurrently, while continuing with [furtherAnalysis]*/
-        JobLauncher.getInstance().processConcurrentlyAsync(java.util.List.copyOf(queue), { pointer ->
+        val pointers = collectDeclarations(element).map { it.createSmartPointer() }
+        /** call `.diagnostics()` for each declaration of the [pointers] concurrently, while continuing with [furtherAnalysis]*/
+        JobLauncher.getInstance().processConcurrentlyAsync(pointers, { pointer ->
             ProgressManager.checkCanceled()
             val declaration = pointer.element
             if (declaration != null) {
@@ -222,16 +224,21 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
         }, furtherAnalysis)
     }
 
-    private fun queueTopLevelDeclarationsFrom(p: SmartPsiElementPointer<KtElement>, queue: MutableList<SmartPsiElementPointer<KtElement>>) {
-        queue.add(p)
+    /**
+     * Returns the [element] and the declarations of its files, scripts and classes, recursively, in the breadth-first order.
+     */
+    private fun collectDeclarations(element: KtElement): List<KtElement> {
+        val elements = mutableListOf<KtElement>().apply { add(element) }
         var i = 0
-        while (i < queue.size) {
-            ProgressManager.checkCanceled()
-            val element = queue[i++].element
-            if (element is KtFile || element is KtClassOrObject || element is KtScript) {
-                element.declarations.mapTo(queue) { it.createSmartPointer() }
+        while (i < elements.size) {
+            if (i % DECLARATIONS_PER_CANCELLATION_CHECK == 0) ProgressManager.checkCanceled()
+            val current = elements[i++]
+            if (current is KtFile || current is KtClassOrObject || current is KtScript) {
+                elements += current.declarations
             }
         }
+
+        return elements
     }
 
     private fun <PSI : PsiElement> Sequence<KaDiagnosticWithPsi<PSI>>.filterOutCodeFragmentVisibilityErrors(file: KtFile): Sequence<KaDiagnosticWithPsi<PSI>> {
