@@ -1645,9 +1645,7 @@ fn nsis_command_copies_log_dir_and_passes_community_dir_in_multi_dir_mode() {
         write_file(images_dir.join(img), img);
     }
 
-    // Use NSISBI marker so makensis output is used directly without needing a synthetic NSIS 3 datablock.
     let nsis_dir = temporary.path().join("nsis");
-    write_file(nsis_dir.join("Stubs/lzma-amd64-unicode"), "stub");
     let os = match std::env::consts::OS {
         "macos" => "mac",
         "linux" => "linux",
@@ -1658,24 +1656,95 @@ fn nsis_command_copies_log_dir_and_passes_community_dir_in_multi_dir_mode() {
         "aarch64" => "aarch64",
         other => panic!("unexpected ARCH {other}"),
     };
+
+    // Build a minimal uncompressed NSIS 3 exe containing the two staged placeholder chunks
+    // (grouped by directory: 0 = product-info.json, 1 = bin/demo64.exe) so parallel repacking succeeds.
+    let synthetic_exe = temporary.path().join("synthetic.exe");
+    {
+        let encode_short = |value: u16| -> u16 { 0x8000 | ((value & 0x3f80) << 1) | (value & 0x007f) };
+        let mut strings: Vec<u8> = vec![0, 0];
+        let mut push_utf16 = |units: &[u16]| -> i32 {
+            let idx = i32::try_from(strings.len() / 2).unwrap();
+            for &unit in units {
+                strings.extend_from_slice(&unit.to_le_bytes());
+            }
+            strings.extend_from_slice(&0u16.to_le_bytes());
+            idx
+        };
+        let mut entries: Vec<[u8; 28]> = Vec::new();
+        let mut datablock: Vec<u8> = Vec::new();
+        let encode_entry = |which: i32, parms: [i32; 6]| -> [u8; 28] {
+            let mut buf = [0u8; 28];
+            buf[0..4].copy_from_slice(&which.to_le_bytes());
+            for (i, parm) in parms.iter().enumerate() {
+                buf[4 + i * 4..8 + i * 4].copy_from_slice(&parm.to_le_bytes());
+            }
+            buf
+        };
+        for (index, (dir_suffix, file_name)) in [("", "product-info.json"), ("\\bin", "demo64.exe")].into_iter().enumerate() {
+            let mut outdir_units = vec![3u16, encode_short(21)];
+            outdir_units.extend(dir_suffix.encode_utf16());
+            let outdir_idx = push_utf16(&outdir_units);
+            entries.push(encode_entry(11, [outdir_idx, 1, 0, 0, 0, 0]));
+
+            let offset = i32::try_from(datablock.len()).unwrap();
+            let mut placeholder = [0u8; 24];
+            placeholder[..16].copy_from_slice(b"JB_NSIS_PLACEHLD");
+            placeholder[16..24].copy_from_slice(&(index as u64).to_le_bytes());
+            datablock.extend_from_slice(&u32::try_from(placeholder.len()).unwrap().to_le_bytes());
+            datablock.extend_from_slice(&placeholder);
+
+            let name_units: Vec<u16> = file_name.encode_utf16().collect();
+            let name_idx = push_utf16(&name_units);
+            entries.push(encode_entry(20, [0, name_idx, offset, 0, 0, 0]));
+        }
+        let ent_off = 68usize;
+        let str_off = ent_off + entries.len() * 28;
+        let header_len = str_off + strings.len();
+        let mut common_header = vec![0u8; header_len];
+        common_header[4 + 2 * 8..8 + 2 * 8].copy_from_slice(&u32::try_from(ent_off).unwrap().to_le_bytes());
+        common_header[8 + 2 * 8..12 + 2 * 8].copy_from_slice(&u32::try_from(entries.len()).unwrap().to_le_bytes());
+        common_header[4 + 3 * 8..8 + 3 * 8].copy_from_slice(&u32::try_from(str_off).unwrap().to_le_bytes());
+        for (i, entry) in entries.iter().enumerate() {
+            common_header[ent_off + i * 28..ent_off + (i + 1) * 28].copy_from_slice(entry);
+        }
+        common_header[str_off..].copy_from_slice(&strings);
+
+        let mut exe = vec![0u8; 1024];
+        exe[0..2].copy_from_slice(b"MZ");
+        let archive_len = 28 + 4 + common_header.len() + datablock.len() + 4;
+        exe.extend_from_slice(&0u32.to_le_bytes());
+        exe.extend_from_slice(b"\xef\xbe\xad\xdeNullsoftInst");
+        exe.extend_from_slice(&u32::try_from(header_len).unwrap().to_le_bytes());
+        exe.extend_from_slice(&u32::try_from(archive_len).unwrap().to_le_bytes());
+        exe.extend_from_slice(&u32::try_from(common_header.len()).unwrap().to_le_bytes());
+        exe.extend_from_slice(&common_header);
+        exe.extend_from_slice(&datablock);
+        exe.extend_from_slice(&0u32.to_le_bytes());
+        fs::write(&synthetic_exe, exe).unwrap();
+    }
+
     let fake_makensis = nsis_dir.join("Bin").join(format!("makensis-{os}-{arch}"));
     write_file(
         &fake_makensis,
-        r#"#!/bin/sh
+        format!(
+            r#"#!/bin/sh
 set -eu
 out_dir=""
 out_file=""
 community_dir=""
 for arg in "$@"; do
   case "$arg" in
-    -DOUT_DIR=*) out_dir="${arg#-DOUT_DIR=}" ;;
-    -DOUT_FILE=*) out_file="${arg#-DOUT_FILE=}" ;;
-    -DCOMMUNITY_DIR=*) community_dir="${arg#-DCOMMUNITY_DIR=}" ;;
+    -DOUT_DIR=*) out_dir="${{arg#-DOUT_DIR=}}" ;;
+    -DOUT_FILE=*) out_file="${{arg#-DOUT_FILE=}}" ;;
+    -DCOMMUNITY_DIR=*) community_dir="${{arg#-DCOMMUNITY_DIR=}}" ;;
   esac
 done
 [ -n "$community_dir" ]
-printf 'FAKE-NSIS-EXE' > "$out_dir/$out_file.exe"
+cp -f '{}' "$out_dir/$out_file.exe"
 "#,
+            synthetic_exe.display()
+        ),
     );
     fs::set_permissions(&fake_makensis, fs::Permissions::from_mode(0o755)).unwrap();
 
@@ -1708,11 +1777,18 @@ printf 'FAKE-NSIS-EXE' > "$out_dir/$out_file.exe"
     assert_eq!(code, 0, "stderr={stderr}, report={report}");
     assert_eq!(report["ok"], Value::Bool(true));
     assert_eq!(report["command"], Value::String("nsis".to_owned()));
-    assert_eq!(fs::read(&out_exe).unwrap(), b"FAKE-NSIS-EXE");
+    let expected_zip = temporary.path().join("expected.zip");
+    write_jar(
+        &expected_zip,
+        &[
+            ("bin/demo64.exe", b"new-launcher"),
+            ("product-info.json", br#"{"dataDirectoryName":"Demo2027.1"}"#),
+        ],
+    );
+    nsis::check_nsis_zip(&out_exe, &expected_zip).unwrap();
     assert!(log_dir.join("config.nsi").is_file());
     assert!(log_dir.join("idea_win.nsh").is_file());
     assert!(log_dir.join("un_idea_win.nsh").is_file());
-    let idea_win = fs::read_to_string(log_dir.join("idea_win.nsh")).unwrap();
-    assert!(idea_win.contains(&dir_b.join("bin/demo64.exe").display().to_string()));
-    assert!(!idea_win.contains(&dir_a.join("bin/demo64.exe").display().to_string()));
+    let un_idea_win = fs::read_to_string(log_dir.join("un_idea_win.nsh")).unwrap();
+    assert!(un_idea_win.contains(r#"Delete "$INSTDIR\bin\demo64.exe""#));
 }

@@ -734,3 +734,117 @@ fn multi_directory_input_orders_deterministically_and_later_dir_overrides_earlie
         Some(std::path::absolute(dir_b.join("product-info.json")).unwrap())
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn build_nsis_installer_enables_parallel_repack_for_nsisbi_dir() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    use super::{NsisAppInfo, NsisBuildNumber, NsisOptions, build_nsis_installer_with_self_exe};
+    use crate::nsis_reader::NsisArchive;
+
+    let temp = testkit::TempDir::new();
+    let dist_dir = temp.path().join("dist");
+    let file_list = write_win_files(&dist_dir, &[("empty.bin", b"")]);
+
+    let nsis_conf_dir = temp.path().join("conf");
+    fs::create_dir_all(&nsis_conf_dir).unwrap();
+    fs::write(nsis_conf_dir.join("idea.nsi"), "!include \"config.nsi\"\n").unwrap();
+
+    let images_dir = temp.path().join("images");
+    fs::create_dir_all(&images_dir).unwrap();
+    for img in ["install.ico", "uninstall.ico", "logo.bmp", "headerlogo.bmp"] {
+        fs::write(images_dir.join(img), img.as_bytes()).unwrap();
+    }
+
+    // Create an NSISBI-shaped directory (`Stubs/lzma-amd64-unicode`) and verify parallel repack is still enabled.
+    let nsis_dir = temp.path().join("nsisbi");
+    fs::create_dir_all(nsis_dir.join("Bin")).unwrap();
+    fs::create_dir_all(nsis_dir.join("Stubs")).unwrap();
+    fs::write(nsis_dir.join("Stubs/lzma-amd64-unicode"), b"nsisbi-stub").unwrap();
+
+    let os = match std::env::consts::OS {
+        "macos" => "mac",
+        "linux" => "linux",
+        other => panic!("unexpected OS {other}"),
+    };
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "amd64",
+        "aarch64" => "aarch64",
+        other => panic!("unexpected ARCH {other}"),
+    };
+    let fixture = std::path::absolute(testkit::testdata_dir().join("sample_nsisbi_lzma.exe")).unwrap();
+    let fake_makensis = nsis_dir.join("Bin").join(format!("makensis-{os}-{arch}"));
+    fs::write(
+        &fake_makensis,
+        format!(
+            r#"#!/bin/sh
+set -eu
+out_dir=""
+out_file=""
+script=""
+for arg in "$@"; do
+  case "$arg" in
+    -DOUT_DIR=*) out_dir="${{arg#-DOUT_DIR=}}" ;;
+    -DOUT_FILE=*) out_file="${{arg#-DOUT_FILE=}}" ;;
+    *.nsi) script="$arg" ;;
+  esac
+done
+conf_dir="$(dirname "$script")"
+grep -q '^SetDatablockOptimize off$' "$conf_dir/config.nsi"
+grep -q '^SetCompress off$' "$conf_dir/idea_win.nsh"
+grep -q '^SetCompress auto$' "$conf_dir/idea_win.nsh"
+cp -f '{}' "$out_dir/$out_file.exe"
+"#,
+            fixture.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake_makensis, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let out_exe = temp.path().join("result/rider.exe");
+    build_nsis_installer_with_self_exe(
+        &NsisOptions {
+            input: NsisInput::FileList {
+                files: &file_list,
+                product_info: None,
+            },
+            nsis_dir: &nsis_dir,
+            nsis_conf_dir: &nsis_conf_dir,
+            community_dir: None,
+            images: &[images_dir],
+            custom_nsi_files: &[],
+            app_info: NsisAppInfo::Explicit {
+                short_company_name: "JetBrains",
+                full_product_name: "Rider",
+                major_version: "2027",
+                minor_version: "1",
+                version: "2027.1",
+                is_eap: false,
+            },
+            build_number: NsisBuildNumber::Value("271.5655"),
+            mtime: PINNED_MTIME,
+            arch: WindowsArch::X64,
+            base_file_name: "rider",
+            product_code: "RD",
+            associate_ipr: false,
+            file_associations: &[],
+            full_name_override: None,
+            alternative_full_name: None,
+            uninstall_feedback_url: None,
+            install_dir_name_override: None,
+            system_selector_override: Some("Rider2027.1"),
+            excluded_runtime_paths: &[],
+            log_dir: None,
+            out: &out_exe,
+            uninstaller_out: None,
+            signing: None,
+        },
+        Path::new("/bin/true"),
+    )
+    .unwrap();
+
+    let archive = NsisArchive::open(&out_exe).unwrap();
+    let names: Vec<&str> = archive.files().iter().map(|entry| entry.path.as_str()).collect();
+    assert_eq!(names, ["empty.bin", "hello.txt", "raw.bin", "sub/$dir/nested.dat"]);
+}

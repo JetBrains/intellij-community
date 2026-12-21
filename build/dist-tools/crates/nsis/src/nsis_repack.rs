@@ -1,14 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! Parallel LZMA post-compression of non-solid NSIS 3 installer executables.
+//! Parallel LZMA post-compression of non-solid NSIS 3 and NSISBI installer executables.
 //!
 //! `makensis` compresses each datablock entry sequentially on a single thread and cannot hold more than 2 GiB of
 //! uncompressed data in its 32-bit datablock buffer. When `nsis.rs` stages tiny 24-byte placeholder files under
 //! `SetCompress off` / `SetCompress auto` (preserving exact file names, timestamps, and `AddSize` section sizes),
 //! `makensis` builds the real LZMA PE stub, UI resources, plugins, and signed `Uninstall.exe` in under a second.
 //! [`repack_nsis_lzma_with_replacements`] then reads the real product files, compresses them in parallel with `rayon`
-//! and `lzma-rust2`, rewrites every bytecode datablock offset, recompresses the common header, updates `firstheader`,
-//! and recomputes the NSIS CRC32.
+//! and `lzma-rust2` (raw LZMA1 for NSIS 3, 4 MiB block `CLZMAMT` for NSISBI), rewrites every bytecode datablock offset
+//! (and per-chunk CRC32 for NSISBI), recompresses the common header, updates `firstheader`, and writes the CRC trailer.
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
@@ -22,22 +22,33 @@ use crc32fast::Hasher as Crc32Hasher;
 use lzma_rust2::{LzmaOptions, LzmaWriter};
 
 use crate::nsis_reader::{
-    CHUNK_LEN_MASK, COMPRESSED_CHUNK_FLAG, ENTRY_SIZE_NSIS, EW_EXTRACTFILE, FIRST_HEADER_MAGIC, FIRST_HEADER_SIZE_NSIS, NSISBI_FLAGS_MASK,
-    NsisCompression, decompress_common_header, find_first_header, read_block_header, read_i32, read_u32,
+    CHUNK_LEN_MASK, CHUNK_LEN_MASK_U64, COMPRESSED_CHUNK_FLAG, COMPRESSED_CHUNK_FLAG_U64, ENTRY_SIZE_NSIS, ENTRY_SIZE_NSISBI,
+    EW_EXTRACTFILE, EW_EXTRACTFILE_LONG, FH_FLAGS_NSISBI_EXTERNAL_BIN, FH_FLAGS_NSISBI_SINGLE_EXE, FIRST_HEADER_MAGIC,
+    FIRST_HEADER_SIZE_NSIS, FIRST_HEADER_SIZE_NSISBI, NSISBI_FLAGS_MASK, NsisCompression, decompress_common_header, find_first_header,
+    read_block_header, read_i32, read_u32, read_u64,
 };
 
 const FH_FLAGS_NO_CRC: u32 = 0x4;
 const CRC_START_OFFSET: u64 = 512;
 
-const EW_WRITEREG: i32 = 51;
-const EW_WRITEUNINSTALLER: i32 = 62;
+const EW_WRITEREG_NSIS3: i32 = 51;
+const EW_WRITEUNINSTALLER_NSIS3: i32 = 62;
+const EW_WRITEREG_NSISBI: i32 = 53;
+const EW_WRITEUNINSTALLER_NSISBI: i32 = 64;
 const REG_BINARY: i32 = 3;
-/// Highest opcode defined in NSIS 3.11 (`EW_LOADANDSETIMAGE`).
-const MAX_KNOWN_NSIS3_OPCODE: i32 = 71;
+/// Highest opcode defined in NSIS 3.11 and NSISBI 3.12.2 (`EW_LOADANDSETIMAGE`).
+const MAX_KNOWN_OPCODE: i32 = 71;
 
 const MIN_LZMA_DICT_SIZE: u32 = 4096;
 const MAX_LZMA_DICT_SIZE: u32 = 4 * 1024 * 1024;
 const LZMA_PRESET: u32 = 4;
+
+/// Output buffer size per block in NSISBI `Stubs/lzma-x86-unicode` (`4 MiB`).
+const CLZMAMT_BLOCK_SIZE: usize = 4 * 1024 * 1024;
+/// Input compressed buffer size per block in NSISBI `Stubs/lzma-x86-unicode` (`0x466a66`).
+const CLZMAMT_MAX_COMPRESSED_BLOCK: usize = 0x46_6a66;
+/// Maximum number of 4 MiB blocks kept in flight for a large file to bound RAM on 8-vCPU / 15.7 GiB agents.
+const CLZMAMT_MAX_INFLIGHT_BLOCKS: usize = 8;
 
 /// Fixed 24-byte marker written into placeholder files (`PLACEHOLDER_MAGIC` + little-endian `u64` index).
 pub(crate) const PLACEHOLDER_MAGIC: &[u8; 16] = b"JB_NSIS_PLACEHLD";
@@ -46,6 +57,46 @@ pub(crate) const PLACEHOLDER_LEN: usize = 24;
 /// Number of completed compressed chunks buffered between rayon workers and the scratch writer thread.
 const CHANNEL_BOUND: usize = 8;
 const COPY_BUF_SIZE: usize = 256 * 1024;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum InstallerFormat {
+    Nsis3,
+    Nsisbi,
+}
+
+impl InstallerFormat {
+    const fn first_header_size(self) -> u64 {
+        match self {
+            Self::Nsis3 => FIRST_HEADER_SIZE_NSIS,
+            Self::Nsisbi => FIRST_HEADER_SIZE_NSISBI,
+        }
+    }
+
+    const fn chunk_header_size(self) -> u64 {
+        match self {
+            Self::Nsis3 => 4,
+            Self::Nsisbi => 8,
+        }
+    }
+
+    const fn entry_size(self) -> usize {
+        match self {
+            Self::Nsis3 => ENTRY_SIZE_NSIS,
+            Self::Nsisbi => ENTRY_SIZE_NSISBI,
+        }
+    }
+
+    const fn crc_trailer_len(self, has_crc: bool) -> u64 {
+        if has_crc {
+            match self {
+                Self::Nsis3 => 4,
+                Self::Nsisbi => 8,
+            }
+        } else {
+            0
+        }
+    }
+}
 
 /// Summary returned by [`repack_nsis_lzma`] and [`repack_nsis_lzma_with_replacements`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,7 +109,7 @@ pub struct RepackStats {
 
 #[derive(Debug, Clone, Copy)]
 enum ChunkSource {
-    /// Read uncompressed payload from the input `.exe` datablock at `old_offset + 4`.
+    /// Read uncompressed payload from the input `.exe` datablock at `old_offset + chunk_header_size`.
     InputDatablock,
     /// Read uncompressed payload from `replacements[replacement_index]`.
     ExternalFile { replacement_index: usize, file_len: u64 },
@@ -67,39 +118,54 @@ enum ChunkSource {
 #[derive(Debug, Clone, Copy)]
 struct ChunkMeta {
     old_offset: u64,
+    raw_len: u64,
     payload_len: u64,
     keep_verbatim: bool,
     source: ChunkSource,
 }
 
 #[derive(Debug, Clone, Copy)]
-struct OffsetPatch {
-    header_byte_offset: usize,
-    chunk_index: usize,
+enum BytecodePatch {
+    Offset32 { header_byte_offset: usize, chunk_index: usize },
+    Offset64 { header_byte_offset: usize, chunk_index: usize },
+    ChunkCrc32 { header_byte_offset: usize, chunk_index: usize },
 }
 
 #[derive(Debug, Clone, Copy)]
 enum ChunkPlacement {
-    /// Copy the original 4-byte length + payload verbatim from the input `.exe` datablock.
+    /// Copy the original length header + payload verbatim from the input `.exe` datablock.
     KeepInputChunk,
-    /// Copy 4-byte compressed header + compressed payload from the scratch file at `scratch_offset`.
-    CompressedInScratch { scratch_offset: u64, compressed_len: u32 },
-    /// Write 4-byte uncompressed length + raw bytes streamed from `replacements[replacement_index]`.
-    UncompressedExternal { replacement_index: usize, file_len: u32 },
+    /// Write compressed length header + copy compressed payload from the scratch file at `scratch_offset`.
+    CompressedInScratch { scratch_offset: u64, compressed_len: u64 },
+    /// Write uncompressed length header + raw bytes streamed from `replacements[replacement_index]`.
+    UncompressedExternal { replacement_index: usize, file_len: u64 },
+}
+
+#[derive(Debug, Clone, Copy)]
+enum ChunkWork {
+    Compress(usize),
+    HashOnly(usize),
 }
 
 enum WorkerMessage {
     Compressed {
         chunk_index: usize,
         payload: Vec<u8>,
+        crc32: u32,
     },
     UncompressedExternal {
         chunk_index: usize,
         replacement_index: usize,
-        file_len: u32,
+        file_len: u64,
+        crc32: u32,
     },
     KeepInputChunk {
         chunk_index: usize,
+        crc32: u32,
+    },
+    HashOnly {
+        chunk_index: usize,
+        crc32: u32,
     },
 }
 
@@ -112,27 +178,39 @@ pub(crate) fn encode_placeholder(replacement_index: usize) -> [u8; PLACEHOLDER_L
     bytes
 }
 
-/// Repacks an unsigned non-solid NSIS 3 LZMA installer by compressing uncompressed datablock chunks in parallel.
+/// Repacks an unsigned non-solid NSIS 3 or NSISBI single-exe LZMA installer by compressing uncompressed datablock
+/// chunks in parallel.
 ///
 /// The input must not have trailing data (such as an Authenticode signature); sign `output` after repacking.
 pub fn repack_nsis_lzma(input: &Path, output: &Path) -> Result<RepackStats> {
     repack_nsis_lzma_with_replacements(input, output, &[])
 }
 
-/// Repacks an unsigned non-solid NSIS 3 LZMA installer, replacing any 24-byte placeholder chunks with the real files
-/// from `replacements` and compressing all uncompressed chunks in parallel.
+/// Repacks an unsigned non-solid NSIS 3 or NSISBI single-exe LZMA installer, replacing any 24-byte placeholder chunks
+/// with the real files from `replacements` and compressing all uncompressed chunks in parallel.
 pub fn repack_nsis_lzma_with_replacements(input: &Path, output: &Path, replacements: &[PathBuf]) -> Result<RepackStats> {
     let mut file = File::open(input).with_context(|| format!("cannot open {}", input.display()))?;
     let file_len = file.metadata().with_context(|| format!("cannot stat {}", input.display()))?.len();
 
     let first = find_first_header(&mut file, file_len).with_context(|| format!("cannot locate NSIS header in {}", input.display()))?;
-    if (first.flags & NSISBI_FLAGS_MASK) != 0 {
+    if (first.flags & FH_FLAGS_NSISBI_EXTERNAL_BIN) != 0 {
         bail!(
-            "NSISBI installer {} (flags={:#x}) is not supported for parallel LZMA repacking",
+            "NSISBI external .bin archive {} (flags={:#x}) is not supported for parallel LZMA repacking",
             input.display(),
             first.flags
         );
     }
+    let format = if (first.flags & FH_FLAGS_NSISBI_SINGLE_EXE) != 0 {
+        InstallerFormat::Nsisbi
+    } else if (first.flags & NSISBI_FLAGS_MASK) != 0 {
+        bail!(
+            "unsupported NSISBI installer {} (flags={:#x}) for parallel LZMA repacking",
+            input.display(),
+            first.flags
+        );
+    } else {
+        InstallerFormat::Nsis3
+    };
     if first.offset < CRC_START_OFFSET {
         bail!(
             "NSIS firstheader offset {} in {} is before CRC start offset {CRC_START_OFFSET}",
@@ -143,11 +221,12 @@ pub fn repack_nsis_lzma_with_replacements(input: &Path, output: &Path, replaceme
 
     let mut parsed = decompress_common_header(&mut file, &first, file_len)
         .with_context(|| format!("cannot decompress NSIS header in {}", input.display()))?;
-    if parsed.first_header_size != FIRST_HEADER_SIZE_NSIS {
+    if parsed.first_header_size != format.first_header_size() || parsed.chunk_header_size != format.chunk_header_size() {
         bail!(
-            "NSISBI installer {} (firstheader size {}) is not supported for parallel LZMA repacking",
-            input.display(),
-            parsed.first_header_size
+            "unexpected NSIS header layout (firstheader={}, chunk_header={}) in {}",
+            parsed.first_header_size,
+            parsed.chunk_header_size,
+            input.display()
         );
     }
     if parsed.compression == NsisCompression::Zlib {
@@ -162,7 +241,7 @@ pub fn repack_nsis_lzma_with_replacements(input: &Path, output: &Path, replaceme
     }
 
     let has_crc = (first.flags & FH_FLAGS_NO_CRC) == 0;
-    let crc_len: u64 = if has_crc { 4 } else { 0 };
+    let crc_len = format.crc_trailer_len(has_crc);
     let datablock_end = parsed
         .archive_end
         .checked_sub(crc_len)
@@ -176,10 +255,10 @@ pub fn repack_nsis_lzma_with_replacements(input: &Path, output: &Path, replaceme
     }
     let datablock_len = datablock_end - parsed.datablock_offset;
 
-    let (mut chunks, offset_to_chunk) = scan_datablock_chunks(&mut file, parsed.datablock_offset, datablock_len, replacements)
+    let (mut chunks, offset_to_chunk) = scan_datablock_chunks(&mut file, format, parsed.datablock_offset, datablock_len, replacements)
         .with_context(|| format!("cannot scan NSIS datablock in {}", input.display()))?;
 
-    let patches = collect_offset_patches(&parsed.header_raw, &mut chunks, &offset_to_chunk)
+    let patches = collect_bytecode_patches(format, &parsed.header_raw, &mut chunks, &offset_to_chunk)
         .with_context(|| format!("cannot parse NSIS bytecode offsets in {}", input.display()))?;
 
     if let Some(parent) = output.parent()
@@ -189,17 +268,19 @@ pub fn repack_nsis_lzma_with_replacements(input: &Path, output: &Path, replaceme
     }
 
     let scratch = TempFileGuard::next_to(output, "compressed.tmp");
-    let (placements, compressed_chunks) = compress_chunks_to_scratch(input, parsed.datablock_offset, &chunks, replacements, &scratch.path)?;
+    let (placements, chunk_crcs, compressed_chunks) =
+        compress_chunks_to_scratch(input, format, parsed.datablock_offset, &chunks, replacements, &scratch.path)?;
 
     // Compute exact deterministic new offsets in original chunk order `0..chunks.len()`.
+    let chunk_header_size = format.chunk_header_size();
     let mut new_offsets = Vec::with_capacity(chunks.len());
     let mut new_datablock_len = 0u64;
     for (&chunk, &placement) in chunks.iter().zip(&placements) {
         new_offsets.push(new_datablock_len);
         let chunk_bytes = match placement {
-            ChunkPlacement::KeepInputChunk => 4 + chunk.payload_len,
-            ChunkPlacement::CompressedInScratch { compressed_len, .. } => 4 + u64::from(compressed_len),
-            ChunkPlacement::UncompressedExternal { file_len, .. } => 4 + u64::from(file_len),
+            ChunkPlacement::KeepInputChunk => chunk_header_size + chunk.payload_len,
+            ChunkPlacement::CompressedInScratch { compressed_len, .. } => chunk_header_size + compressed_len,
+            ChunkPlacement::UncompressedExternal { file_len, .. } => chunk_header_size + file_len,
         };
         new_datablock_len = new_datablock_len
             .checked_add(chunk_bytes)
@@ -207,48 +288,72 @@ pub fn repack_nsis_lzma_with_replacements(input: &Path, output: &Path, replaceme
     }
 
     for patch in &patches {
-        let new_offset = check_nsis3_datablock_offset(new_offsets[patch.chunk_index])?;
-        parsed.header_raw[patch.header_byte_offset..patch.header_byte_offset + 4].copy_from_slice(&new_offset.to_le_bytes());
+        match *patch {
+            BytecodePatch::Offset32 {
+                header_byte_offset,
+                chunk_index,
+            } => {
+                let new_offset = check_nsis3_datablock_offset(new_offsets[chunk_index])?;
+                parsed.header_raw[header_byte_offset..header_byte_offset + 4].copy_from_slice(&new_offset.to_le_bytes());
+            }
+            BytecodePatch::Offset64 {
+                header_byte_offset,
+                chunk_index,
+            } => {
+                let new_offset = new_offsets[chunk_index];
+                parsed.header_raw[header_byte_offset..header_byte_offset + 8].copy_from_slice(&new_offset.to_le_bytes());
+            }
+            BytecodePatch::ChunkCrc32 {
+                header_byte_offset,
+                chunk_index,
+            } => {
+                let crc = chunk_crcs[chunk_index];
+                parsed.header_raw[header_byte_offset..header_byte_offset + 4].copy_from_slice(&crc.to_le_bytes());
+            }
+        }
     }
 
-    let (header_chunk_compressed, header_chunk_payload) = match compress_lzma_chunk(&parsed.header_raw)? {
-        Some(compressed) => (true, compressed),
-        None => (false, parsed.header_raw),
+    let (header_chunk_compressed, header_chunk_payload) = match format {
+        InstallerFormat::Nsis3 => match compress_lzma_chunk(&parsed.header_raw)? {
+            Some(compressed) => (true, compressed),
+            None => (false, parsed.header_raw),
+        },
+        InstallerFormat::Nsisbi => match compress_clzmamt_chunk(&parsed.header_raw)? {
+            Some(compressed) => (true, compressed),
+            None => (false, parsed.header_raw),
+        },
     };
-    let header_chunk_len_u32 = u32::try_from(header_chunk_payload.len()).context("repacked NSIS header chunk exceeds 32-bit limit")?;
-    if header_chunk_len_u32 > CHUNK_LEN_MASK {
-        bail!("repacked NSIS header chunk size {header_chunk_len_u32} exceeds 31-bit NSIS chunk limit");
-    }
-    let header_chunk_raw_len = if header_chunk_compressed {
-        COMPRESSED_CHUNK_FLAG | header_chunk_len_u32
-    } else {
-        header_chunk_len_u32
-    };
+    let header_chunk_raw_len = encode_chunk_raw_len(format, header_chunk_compressed, header_chunk_payload.len() as u64)?;
 
-    let new_archive_len_u64 = FIRST_HEADER_SIZE_NSIS
-        .checked_add(4)
+    let new_archive_len_u64 = format
+        .first_header_size()
+        .checked_add(chunk_header_size)
         .and_then(|value| value.checked_add(header_chunk_payload.len() as u64))
         .and_then(|value| value.checked_add(new_datablock_len))
         .and_then(|value| value.checked_add(crc_len))
         .context("repacked NSIS archive size overflow")?;
-    let new_archive_len = check_nsis3_archive_len(first.offset, new_archive_len_u64)?;
+    let new_archive_len = match format {
+        InstallerFormat::Nsis3 => check_nsis3_archive_len(first.offset, new_archive_len_u64)?,
+        InstallerFormat::Nsisbi => check_nsisbi_archive_len(new_archive_len_u64)?,
+    };
 
-    let output_bytes = write_final_exe(
-        &mut file,
-        first.offset,
-        first.flags,
-        first.header_len,
-        new_archive_len,
+    let output_bytes = write_final_exe(&mut FinalExeParams {
+        input_file: &mut file,
+        format,
+        first_header_offset: first.offset,
+        flags: first.flags,
+        header_len: first.header_len,
+        archive_len: new_archive_len,
         header_chunk_raw_len,
-        &header_chunk_payload,
-        parsed.datablock_offset,
-        &chunks,
-        &placements,
+        header_chunk_payload: &header_chunk_payload,
+        datablock_offset: parsed.datablock_offset,
+        chunks: &chunks,
+        placements: &placements,
         replacements,
-        &scratch.path,
+        scratch_path: &scratch.path,
         has_crc,
         output,
-    )?;
+    })?;
 
     Ok(RepackStats {
         total_chunks: chunks.len(),
@@ -256,6 +361,29 @@ pub fn repack_nsis_lzma_with_replacements(input: &Path, output: &Path, replaceme
         input_bytes: file_len,
         output_bytes,
     })
+}
+
+fn encode_chunk_raw_len(format: InstallerFormat, compressed: bool, payload_len: u64) -> Result<u64> {
+    match format {
+        InstallerFormat::Nsis3 => {
+            let len_u32 = u32::try_from(payload_len).context("NSIS chunk exceeds 32-bit limit")?;
+            if len_u32 > CHUNK_LEN_MASK {
+                bail!("NSIS chunk size {len_u32} exceeds 31-bit NSIS chunk limit");
+            }
+            let raw = if compressed { COMPRESSED_CHUNK_FLAG | len_u32 } else { len_u32 };
+            Ok(u64::from(raw))
+        }
+        InstallerFormat::Nsisbi => {
+            if payload_len > CHUNK_LEN_MASK_U64 {
+                bail!("NSISBI chunk size {payload_len} exceeds 63-bit NSISBI chunk limit");
+            }
+            Ok(if compressed {
+                COMPRESSED_CHUNK_FLAG_U64 | payload_len
+            } else {
+                payload_len
+            })
+        }
+    }
 }
 
 fn check_nsis3_datablock_offset(offset: u64) -> Result<u32> {
@@ -276,29 +404,48 @@ fn check_nsis3_archive_len(first_header_offset: u64, archive_len: u64) -> Result
     u32::try_from(archive_len).context("repacked NSIS archive size exceeds 32-bit limit")
 }
 
+fn check_nsisbi_archive_len(archive_len: u64) -> Result<u32> {
+    u32::try_from(archive_len).with_context(|| {
+        format!("repacked NSISBI single-exe archive size {archive_len} exceeds 4 GiB u32::MAX limit (external .bin is not supported)")
+    })
+}
+
 fn scan_datablock_chunks(
     file: &mut File,
+    format: InstallerFormat,
     datablock_offset: u64,
     datablock_len: u64,
     replacements: &[PathBuf],
 ) -> Result<(Vec<ChunkMeta>, BTreeMap<u64, usize>)> {
+    let chunk_header_size = format.chunk_header_size();
     let mut chunks = Vec::new();
     let mut offset_to_chunk = BTreeMap::new();
     let mut seen_replacements = vec![false; replacements.len()];
     let mut cursor = 0u64;
-    let mut len_buf = [0u8; 4];
+    let mut len_buf_4 = [0u8; 4];
+    let mut len_buf_8 = [0u8; 8];
     let mut marker_buf = [0u8; PLACEHOLDER_LEN];
 
     while cursor < datablock_len {
-        let header_end = cursor.checked_add(4).context("NSIS datablock chunk header overflow")?;
+        let header_end = cursor
+            .checked_add(chunk_header_size)
+            .context("NSIS datablock chunk header overflow")?;
         if header_end > datablock_len {
             bail!("truncated NSIS datablock chunk header at offset {cursor} (datablock length {datablock_len})");
         }
         file.seek(SeekFrom::Start(datablock_offset + cursor))?;
-        file.read_exact(&mut len_buf)?;
-        let raw_len = u32::from_le_bytes(len_buf);
-        let is_compressed = (raw_len & COMPRESSED_CHUNK_FLAG) != 0;
-        let payload_len = u64::from(raw_len & CHUNK_LEN_MASK);
+        let (raw_len, is_compressed, payload_len) = match format {
+            InstallerFormat::Nsis3 => {
+                file.read_exact(&mut len_buf_4)?;
+                let raw = u32::from_le_bytes(len_buf_4);
+                (u64::from(raw), (raw & COMPRESSED_CHUNK_FLAG) != 0, u64::from(raw & CHUNK_LEN_MASK))
+            }
+            InstallerFormat::Nsisbi => {
+                file.read_exact(&mut len_buf_8)?;
+                let raw = u64::from_le_bytes(len_buf_8);
+                (raw, (raw & COMPRESSED_CHUNK_FLAG_U64) != 0, raw & CHUNK_LEN_MASK_U64)
+            }
+        };
 
         let next_cursor = header_end
             .checked_add(payload_len)
@@ -340,6 +487,7 @@ fn scan_datablock_chunks(
         offset_to_chunk.insert(cursor, chunk_index);
         chunks.push(ChunkMeta {
             old_offset: cursor,
+            raw_len,
             payload_len,
             keep_verbatim,
             source,
@@ -359,7 +507,12 @@ fn scan_datablock_chunks(
     Ok((chunks, offset_to_chunk))
 }
 
-fn collect_offset_patches(header: &[u8], chunks: &mut [ChunkMeta], offset_to_chunk: &BTreeMap<u64, usize>) -> Result<Vec<OffsetPatch>> {
+fn collect_bytecode_patches(
+    format: InstallerFormat,
+    header: &[u8],
+    chunks: &mut [ChunkMeta],
+    offset_to_chunk: &BTreeMap<u64, usize>,
+) -> Result<Vec<BytecodePatch>> {
     let (ent_off, ent_num) = read_block_header(header, 2);
     let (str_off, _) = read_block_header(header, 3);
 
@@ -367,50 +520,51 @@ fn collect_offset_patches(header: &[u8], chunks: &mut [ChunkMeta], offset_to_chu
         return Ok(Vec::new());
     }
 
+    let entry_size = format.entry_size();
     let entries_bytes = str_off.checked_sub(ent_off).context("NSIS entries offset exceeds strings offset")?;
-    if entries_bytes != ent_num.saturating_mul(ENTRY_SIZE_NSIS) {
-        bail!("unsupported NSIS entry size ({entries_bytes} bytes for {ent_num} entries); expected {ENTRY_SIZE_NSIS}-byte NSIS 3 entries");
+    if entries_bytes != ent_num.saturating_mul(entry_size) {
+        bail!("unsupported NSIS entry size ({entries_bytes} bytes for {ent_num} entries); expected {entry_size}-byte entries");
     }
 
     let mut patches = Vec::new();
     for index in 0..ent_num {
-        let base = ent_off + index * ENTRY_SIZE_NSIS;
+        let base = ent_off + index * entry_size;
         let which = read_i32(header, base);
-        if !(0..=MAX_KNOWN_NSIS3_OPCODE).contains(&which) {
+        if !(0..=MAX_KNOWN_OPCODE).contains(&which) {
             bail!("unsupported NSIS bytecode opcode {which} at entry {index}");
         }
 
-        match which {
-            EW_EXTRACTFILE => {
+        match (format, which) {
+            (InstallerFormat::Nsis3, EW_EXTRACTFILE) => {
                 let old_offset = u64::from(read_u32(header, base + 12));
                 let Some(&chunk_index) = offset_to_chunk.get(&old_offset) else {
                     bail!("EW_EXTRACTFILE entry {index} references unknown datablock offset {old_offset}");
                 };
-                patches.push(OffsetPatch {
+                patches.push(BytecodePatch::Offset32 {
                     header_byte_offset: base + 12,
                     chunk_index,
                 });
             }
-            EW_WRITEREG => {
+            (InstallerFormat::Nsis3, EW_WRITEREG_NSIS3) => {
                 let reg_type = read_i32(header, base + 20);
                 if reg_type == REG_BINARY {
                     let old_offset = u64::from(read_u32(header, base + 16));
                     let Some(&chunk_index) = offset_to_chunk.get(&old_offset) else {
                         bail!("EW_WRITEREG (REG_BINARY) entry {index} references unknown datablock offset {old_offset}");
                     };
-                    patches.push(OffsetPatch {
+                    patches.push(BytecodePatch::Offset32 {
                         header_byte_offset: base + 16,
                         chunk_index,
                     });
                 }
             }
-            EW_WRITEUNINSTALLER => {
+            (InstallerFormat::Nsis3, EW_WRITEUNINSTALLER_NSIS3) => {
                 let old_offset = u64::from(read_u32(header, base + 8));
                 let icon_size = read_i32(header, base + 12);
                 let Some(&chunk_index) = offset_to_chunk.get(&old_offset) else {
                     bail!("EW_WRITEUNINSTALLER entry {index} references unknown datablock offset {old_offset}");
                 };
-                patches.push(OffsetPatch {
+                patches.push(BytecodePatch::Offset32 {
                     header_byte_offset: base + 8,
                     chunk_index,
                 });
@@ -422,6 +576,70 @@ fn collect_offset_patches(header: &[u8], chunks: &mut [ChunkMeta], offset_to_chu
                         bail!("EW_WRITEUNINSTALLER entry {index} (icon_size={icon_size}) has no following uninstaller data chunk");
                     }
                     chunks[tail_index].keep_verbatim = true;
+                }
+            }
+            (InstallerFormat::Nsisbi, EW_EXTRACTFILE | EW_EXTRACTFILE_LONG) => {
+                let old_offset = read_u64(header, base + 12);
+                let Some(&chunk_index) = offset_to_chunk.get(&old_offset) else {
+                    bail!("EW_EXTRACTFILE entry {index} references unknown datablock offset {old_offset}");
+                };
+                patches.push(BytecodePatch::Offset64 {
+                    header_byte_offset: base + 12,
+                    chunk_index,
+                });
+                patches.push(BytecodePatch::ChunkCrc32 {
+                    header_byte_offset: base + 32,
+                    chunk_index,
+                });
+            }
+            (InstallerFormat::Nsisbi, EW_WRITEREG_NSISBI) => {
+                // In NSISBI 3.12.2, `parm5` (`base + 24`) is `REG_BINARY (3)` for both WriteRegBin and WriteRegNone.
+                let reg_type = read_i32(header, base + 24);
+                if reg_type == REG_BINARY {
+                    let old_offset = read_u64(header, base + 16);
+                    let Some(&chunk_index) = offset_to_chunk.get(&old_offset) else {
+                        bail!("EW_WRITEREG (REG_BINARY) entry {index} references unknown datablock offset {old_offset}");
+                    };
+                    patches.push(BytecodePatch::Offset64 {
+                        header_byte_offset: base + 16,
+                        chunk_index,
+                    });
+                    patches.push(BytecodePatch::ChunkCrc32 {
+                        header_byte_offset: base + 32,
+                        chunk_index,
+                    });
+                }
+            }
+            (InstallerFormat::Nsisbi, EW_WRITEUNINSTALLER_NSISBI) => {
+                let old_offset = read_u64(header, base + 8);
+                let icon_size = read_i32(header, base + 16);
+                let Some(&chunk_index) = offset_to_chunk.get(&old_offset) else {
+                    bail!("EW_WRITEUNINSTALLER entry {index} references unknown datablock offset {old_offset}");
+                };
+                chunks[chunk_index].keep_verbatim = true;
+                patches.push(BytecodePatch::Offset64 {
+                    header_byte_offset: base + 8,
+                    chunk_index,
+                });
+                if icon_size == 0 {
+                    patches.push(BytecodePatch::ChunkCrc32 {
+                        header_byte_offset: base + 28,
+                        chunk_index,
+                    });
+                } else {
+                    let tail_index = chunk_index + 1;
+                    if tail_index >= chunks.len() {
+                        bail!("EW_WRITEUNINSTALLER entry {index} (icon_size={icon_size}) has no following uninstaller data chunk");
+                    }
+                    chunks[tail_index].keep_verbatim = true;
+                    patches.push(BytecodePatch::ChunkCrc32 {
+                        header_byte_offset: base + 24,
+                        chunk_index,
+                    });
+                    patches.push(BytecodePatch::ChunkCrc32 {
+                        header_byte_offset: base + 28,
+                        chunk_index: tail_index,
+                    });
                 }
             }
             _ => {}
@@ -505,21 +723,34 @@ fn is_deflated_zip(path: &Path) -> bool {
     false
 }
 
-/// Compresses all non-verbatim chunks in a single global longest-processing-time-first `rayon` pass, spilling
-/// compressed payloads immediately to `scratch_path` through a bounded channel so peak RAM stays small while all CPU
-/// cores remain busy from t=0.
+/// Compresses all non-verbatim chunks in parallel, spilling compressed payloads immediately to `scratch_path` so peak
+/// RAM stays small while all CPU cores remain busy.
+///
+/// For NSISBI, files larger than [`CLZMAMT_BLOCK_SIZE`] (4 MiB) are split into independent 4 MiB `CLZMAMT` blocks and
+/// compressed in parallel across cores using a bounded sliding window; smaller files and per-chunk CRC32 hashing run
+/// in a single global longest-processing-time-first `rayon` pass.
 fn compress_chunks_to_scratch(
     input_path: &Path,
+    format: InstallerFormat,
     datablock_offset: u64,
     chunks: &[ChunkMeta],
     replacements: &[PathBuf],
     scratch_path: &Path,
-) -> Result<(Vec<ChunkPlacement>, usize)> {
+) -> Result<(Vec<ChunkPlacement>, Vec<u32>, usize)> {
     let mut placements = vec![ChunkPlacement::KeepInputChunk; chunks.len()];
-    let mut work_indices: Vec<usize> = Vec::new();
+    let mut chunk_crcs = if format == InstallerFormat::Nsisbi {
+        vec![0u32; chunks.len()]
+    } else {
+        Vec::new()
+    };
+    let mut large_clzmamt_indices: Vec<usize> = Vec::new();
+    let mut work_items: Vec<ChunkWork> = Vec::new();
 
     for (index, &chunk) in chunks.iter().enumerate() {
         if chunk.keep_verbatim {
+            if format == InstallerFormat::Nsisbi {
+                work_items.push(ChunkWork::HashOnly(index));
+            }
             continue;
         }
         if let ChunkSource::ExternalFile {
@@ -528,87 +759,157 @@ fn compress_chunks_to_scratch(
         } = chunk.source
             && is_already_compressed_file(&replacements[replacement_index])
         {
-            let file_len_u32 = u32::try_from(file_len).context("uncompressed NSIS file chunk exceeds 32-bit limit")?;
-            if file_len_u32 > CHUNK_LEN_MASK {
-                bail!("uncompressed NSIS file chunk size {file_len_u32} exceeds 31-bit NSIS chunk limit");
-            }
+            encode_chunk_raw_len(format, false, file_len)?;
             placements[index] = ChunkPlacement::UncompressedExternal {
                 replacement_index,
-                file_len: file_len_u32,
+                file_len,
             };
+            if format == InstallerFormat::Nsisbi {
+                work_items.push(ChunkWork::HashOnly(index));
+            }
             continue;
         }
-        work_indices.push(index);
+        if format == InstallerFormat::Nsisbi && chunk_raw_size(chunk) > CLZMAMT_BLOCK_SIZE as u64 {
+            large_clzmamt_indices.push(index);
+        } else {
+            work_items.push(ChunkWork::Compress(index));
+        }
     }
 
-    // Longest-processing-time-first scheduling keeps multi-hundred-MiB binaries running from t=0 alongside thousands
-    // of smaller files, preventing single-core tail stalls without any batch barriers.
-    work_indices.sort_by(|&first, &second| {
-        chunk_raw_size(chunks[second])
-            .cmp(&chunk_raw_size(chunks[first]))
-            .then_with(|| first.cmp(&second))
+    let scratch_file = File::create(scratch_path).with_context(|| format!("cannot create {}", scratch_path.display()))?;
+    let mut scratch_writer = BufWriter::with_capacity(COPY_BUF_SIZE, scratch_file);
+    let mut scratch_offset = 0u64;
+    let mut compressed_count = 0usize;
+
+    // Phase A (NSISBI only): compress multi-block (> 4 MiB) files across all cores with a bounded sliding window.
+    if !large_clzmamt_indices.is_empty() {
+        large_clzmamt_indices.sort_by(|&first, &second| {
+            chunk_raw_size(chunks[second])
+                .cmp(&chunk_raw_size(chunks[first]))
+                .then_with(|| first.cmp(&second))
+        });
+        let mut input_file = File::open(input_path).with_context(|| format!("cannot open {}", input_path.display()))?;
+
+        for chunk_index in large_clzmamt_indices {
+            let chunk = chunks[chunk_index];
+            let chunk_start = scratch_offset;
+            let compressed = compress_large_clzmamt_chunk(
+                &mut input_file,
+                datablock_offset,
+                chunk,
+                replacements,
+                &mut scratch_writer,
+                chunk_start,
+            )?;
+
+            if let Some((compressed_len, crc32)) = compressed {
+                encode_chunk_raw_len(format, true, compressed_len)?;
+                placements[chunk_index] = ChunkPlacement::CompressedInScratch {
+                    scratch_offset: chunk_start,
+                    compressed_len,
+                };
+                chunk_crcs[chunk_index] = crc32;
+                scratch_offset = chunk_start
+                    .checked_add(compressed_len)
+                    .context("NSIS scratch file offset overflow")?;
+                compressed_count += 1;
+            } else {
+                match chunk.source {
+                    ChunkSource::ExternalFile {
+                        replacement_index,
+                        file_len,
+                    } => {
+                        encode_chunk_raw_len(format, false, file_len)?;
+                        placements[chunk_index] = ChunkPlacement::UncompressedExternal {
+                            replacement_index,
+                            file_len,
+                        };
+                    }
+                    ChunkSource::InputDatablock => {
+                        placements[chunk_index] = ChunkPlacement::KeepInputChunk;
+                    }
+                }
+                work_items.push(ChunkWork::HashOnly(chunk_index));
+            }
+        }
+    }
+
+    // Phase B: longest-processing-time-first scheduling keeps multi-hundred-MiB binaries (NSIS 3) and medium files
+    // running from t=0 alongside thousands of smaller files, preventing single-core tail stalls.
+    work_items.sort_by(|&first, &second| {
+        let first_idx = match first {
+            ChunkWork::Compress(idx) | ChunkWork::HashOnly(idx) => idx,
+        };
+        let second_idx = match second {
+            ChunkWork::Compress(idx) | ChunkWork::HashOnly(idx) => idx,
+        };
+        chunk_raw_size(chunks[second_idx])
+            .cmp(&chunk_raw_size(chunks[first_idx]))
+            .then_with(|| first_idx.cmp(&second_idx))
     });
 
-    let scratch_file = File::create(scratch_path).with_context(|| format!("cannot create {}", scratch_path.display()))?;
+    type ChunkUpdate = (usize, Option<ChunkPlacement>, u32);
     let (sender, receiver) = mpsc::sync_channel::<WorkerMessage>(CHANNEL_BOUND);
-
-    let writer_handle = std::thread::spawn(move || -> Result<(Vec<(usize, ChunkPlacement)>, usize)> {
-        let mut writer = BufWriter::with_capacity(COPY_BUF_SIZE, scratch_file);
-        let mut scratch_offset = 0u64;
+    let writer_handle = std::thread::spawn(move || -> Result<(Vec<ChunkUpdate>, usize)> {
         let mut updates = Vec::new();
-        let mut compressed_count = 0usize;
 
         for msg in receiver {
             match msg {
-                WorkerMessage::Compressed { chunk_index, payload } => {
-                    let comp_len_u32 = u32::try_from(payload.len()).context("compressed NSIS chunk exceeds 32-bit limit")?;
-                    if comp_len_u32 > CHUNK_LEN_MASK {
-                        bail!("compressed NSIS chunk size {comp_len_u32} exceeds 31-bit NSIS chunk limit");
-                    }
-                    let header = COMPRESSED_CHUNK_FLAG | comp_len_u32;
-                    writer.write_all(&header.to_le_bytes())?;
-                    writer.write_all(&payload)?;
+                WorkerMessage::Compressed {
+                    chunk_index,
+                    payload,
+                    crc32,
+                } => {
+                    let comp_len = payload.len() as u64;
+                    encode_chunk_raw_len(format, true, comp_len)?;
+                    scratch_writer.write_all(&payload)?;
                     updates.push((
                         chunk_index,
-                        ChunkPlacement::CompressedInScratch {
+                        Some(ChunkPlacement::CompressedInScratch {
                             scratch_offset,
-                            compressed_len: comp_len_u32,
-                        },
+                            compressed_len: comp_len,
+                        }),
+                        crc32,
                     ));
-                    scratch_offset = scratch_offset
-                        .checked_add(4 + u64::from(comp_len_u32))
-                        .context("NSIS scratch file offset overflow")?;
+                    scratch_offset = scratch_offset.checked_add(comp_len).context("NSIS scratch file offset overflow")?;
                     compressed_count += 1;
                 }
                 WorkerMessage::UncompressedExternal {
                     chunk_index,
                     replacement_index,
                     file_len,
+                    crc32,
                 } => {
                     updates.push((
                         chunk_index,
-                        ChunkPlacement::UncompressedExternal {
+                        Some(ChunkPlacement::UncompressedExternal {
                             replacement_index,
                             file_len,
-                        },
+                        }),
+                        crc32,
                     ));
                 }
-                WorkerMessage::KeepInputChunk { chunk_index } => {
-                    updates.push((chunk_index, ChunkPlacement::KeepInputChunk));
+                WorkerMessage::KeepInputChunk { chunk_index, crc32 } => {
+                    updates.push((chunk_index, Some(ChunkPlacement::KeepInputChunk), crc32));
+                }
+                WorkerMessage::HashOnly { chunk_index, crc32 } => {
+                    updates.push((chunk_index, None, crc32));
                 }
             }
         }
 
-        writer.flush()?;
+        scratch_writer.flush()?;
         Ok((updates, compressed_count))
     });
 
+    let chunk_header_size = format.chunk_header_size();
     let next_work = AtomicUsize::new(0);
     let aborted = AtomicBool::new(false);
     let worker_results: Vec<Result<()>> = rayon::broadcast(|_| -> Result<()> {
         let mut reader = File::open(input_path)
             .with_context(|| format!("cannot open {}", input_path.display()))
             .inspect_err(|_| aborted.store(true, Ordering::Relaxed))?;
+        let mut hash_buf = vec![0u8; COPY_BUF_SIZE];
         let tx = sender.clone();
 
         loop {
@@ -616,48 +917,108 @@ fn compress_chunks_to_scratch(
                 return Ok(());
             }
             let pos = next_work.fetch_add(1, Ordering::Relaxed);
-            let Some(&chunk_index) = work_indices.get(pos) else {
+            let Some(&work) = work_items.get(pos) else {
                 return Ok(());
             };
 
-            let chunk = chunks[chunk_index];
             let msg = (|| -> Result<WorkerMessage> {
-                match chunk.source {
-                    ChunkSource::InputDatablock => {
-                        let payload_len = usize::try_from(chunk.payload_len).context("NSIS chunk payload overflows usize")?;
-                        let mut raw = vec![0u8; payload_len];
-                        reader.seek(SeekFrom::Start(datablock_offset + chunk.old_offset + 4))?;
-                        reader.read_exact(&mut raw)?;
-                        match compress_lzma_chunk(&raw)? {
-                            Some(payload) => Ok(WorkerMessage::Compressed { chunk_index, payload }),
-                            None => Ok(WorkerMessage::KeepInputChunk { chunk_index }),
-                        }
-                    }
-                    ChunkSource::ExternalFile {
-                        replacement_index,
-                        file_len,
-                    } => {
-                        let real_path = &replacements[replacement_index];
-                        let raw = fs::read(real_path).with_context(|| format!("cannot read {}", real_path.display()))?;
-                        if raw.len() as u64 != file_len {
-                            bail!(
-                                "replacement file {} size changed during packaging ({} != {file_len})",
-                                real_path.display(),
-                                raw.len()
-                            );
-                        }
-                        if let Some(payload) = compress_lzma_chunk(&raw)? {
-                            Ok(WorkerMessage::Compressed { chunk_index, payload })
-                        } else {
-                            let file_len_u32 = u32::try_from(file_len).context("uncompressed NSIS file chunk exceeds 32-bit limit")?;
-                            if file_len_u32 > CHUNK_LEN_MASK {
-                                bail!("uncompressed NSIS file chunk size {file_len_u32} exceeds 31-bit NSIS chunk limit");
+                match work {
+                    ChunkWork::HashOnly(chunk_index) => {
+                        let chunk = chunks[chunk_index];
+                        let crc32 = match placements[chunk_index] {
+                            ChunkPlacement::KeepInputChunk => {
+                                reader.seek(SeekFrom::Start(datablock_offset + chunk.old_offset + chunk_header_size))?;
+                                hash_nsisbi_chunk_reader(&mut reader, chunk.payload_len, chunk.raw_len, &mut hash_buf)?
                             }
-                            Ok(WorkerMessage::UncompressedExternal {
-                                chunk_index,
+                            ChunkPlacement::UncompressedExternal {
                                 replacement_index,
-                                file_len: file_len_u32,
-                            })
+                                file_len,
+                            } => {
+                                let real_path = &replacements[replacement_index];
+                                let mut src = File::open(real_path).with_context(|| format!("cannot open {}", real_path.display()))?;
+                                hash_nsisbi_chunk_reader(&mut src, file_len, file_len, &mut hash_buf)?
+                            }
+                            ChunkPlacement::CompressedInScratch { .. } => {
+                                bail!("unexpected HashOnly work item for compressed chunk {chunk_index}");
+                            }
+                        };
+                        Ok(WorkerMessage::HashOnly { chunk_index, crc32 })
+                    }
+                    ChunkWork::Compress(chunk_index) => {
+                        let chunk = chunks[chunk_index];
+                        match chunk.source {
+                            ChunkSource::InputDatablock => {
+                                let payload_len = usize::try_from(chunk.payload_len).context("NSIS chunk payload overflows usize")?;
+                                let mut raw = vec![0u8; payload_len];
+                                reader.seek(SeekFrom::Start(datablock_offset + chunk.old_offset + chunk_header_size))?;
+                                reader.read_exact(&mut raw)?;
+                                let compressed = match format {
+                                    InstallerFormat::Nsis3 => compress_lzma_chunk(&raw)?,
+                                    InstallerFormat::Nsisbi => compress_clzmamt_chunk(&raw)?,
+                                };
+                                if let Some(payload) = compressed {
+                                    let crc32 = if format == InstallerFormat::Nsisbi {
+                                        compute_nsisbi_chunk_crc32(&payload, COMPRESSED_CHUNK_FLAG_U64 | (payload.len() as u64))
+                                    } else {
+                                        0
+                                    };
+                                    Ok(WorkerMessage::Compressed {
+                                        chunk_index,
+                                        payload,
+                                        crc32,
+                                    })
+                                } else {
+                                    let crc32 = if format == InstallerFormat::Nsisbi {
+                                        compute_nsisbi_chunk_crc32(&raw, chunk.raw_len)
+                                    } else {
+                                        0
+                                    };
+                                    Ok(WorkerMessage::KeepInputChunk { chunk_index, crc32 })
+                                }
+                            }
+                            ChunkSource::ExternalFile {
+                                replacement_index,
+                                file_len,
+                            } => {
+                                let real_path = &replacements[replacement_index];
+                                let raw = fs::read(real_path).with_context(|| format!("cannot read {}", real_path.display()))?;
+                                if raw.len() as u64 != file_len {
+                                    bail!(
+                                        "replacement file {} size changed during packaging ({} != {file_len})",
+                                        real_path.display(),
+                                        raw.len()
+                                    );
+                                }
+                                let compressed = match format {
+                                    InstallerFormat::Nsis3 => compress_lzma_chunk(&raw)?,
+                                    InstallerFormat::Nsisbi => compress_clzmamt_chunk(&raw)?,
+                                };
+                                if let Some(payload) = compressed {
+                                    let crc32 = if format == InstallerFormat::Nsisbi {
+                                        compute_nsisbi_chunk_crc32(&payload, COMPRESSED_CHUNK_FLAG_U64 | (payload.len() as u64))
+                                    } else {
+                                        0
+                                    };
+                                    Ok(WorkerMessage::Compressed {
+                                        chunk_index,
+                                        payload,
+                                        crc32,
+                                    })
+                                } else {
+                                    encode_chunk_raw_len(format, false, file_len)?;
+                                    let crc32 = if format == InstallerFormat::Nsisbi {
+                                        compute_nsisbi_chunk_crc32(&raw, file_len)
+                                    } else {
+                                        0
+                                    };
+                                    Ok(WorkerMessage::UncompressedExternal {
+                                        chunk_index,
+                                        replacement_index,
+                                        file_len,
+                                        crc32,
+                                    })
+                                }
+                            }
                         }
                     }
                 }
@@ -679,86 +1040,345 @@ fn compress_chunks_to_scratch(
     for result in worker_results {
         result?;
     }
-    let (updates, compressed_count) = writer_outcome?;
-    for (chunk_index, placement) in updates {
-        placements[chunk_index] = placement;
+    let (updates, total_compressed) = writer_outcome?;
+    for (chunk_index, placement, crc32) in updates {
+        if let Some(p) = placement {
+            placements[chunk_index] = p;
+        }
+        if format == InstallerFormat::Nsisbi {
+            chunk_crcs[chunk_index] = crc32;
+        }
     }
 
-    Ok((placements, compressed_count))
+    Ok((placements, chunk_crcs, total_compressed))
 }
 
-fn write_final_exe(
+/// Compresses a single large (`> 4 MiB`) NSISBI file into `CLZMAMT` blocks across rayon workers using a bounded
+/// sliding window, writing completed blocks in deterministic order directly to `scratch_writer`.
+///
+/// Returns `Ok(Some((compressed_len, chunk_crc32)))` when compressed data fits within the stub's per-block buffer limit
+/// and is strictly smaller than `uncompressed_len`, or `Ok(None)` (rewinding `scratch_writer` to `chunk_start`) when
+/// the chunk should be stored uncompressed.
+fn compress_large_clzmamt_chunk(
     input_file: &mut File,
+    datablock_offset: u64,
+    chunk: ChunkMeta,
+    replacements: &[PathBuf],
+    scratch_writer: &mut BufWriter<File>,
+    chunk_start: u64,
+) -> Result<Option<(u64, u32)>> {
+    let uncompressed_len = chunk_raw_size(chunk);
+    let mut external_file;
+    let mut source: Box<dyn Read + Send> = match chunk.source {
+        ChunkSource::InputDatablock => {
+            input_file.seek(SeekFrom::Start(datablock_offset + chunk.old_offset + 8))?;
+            Box::new(Read::by_ref(input_file).take(chunk.payload_len))
+        }
+        ChunkSource::ExternalFile { replacement_index, .. } => {
+            let real_path = &replacements[replacement_index];
+            external_file = File::open(real_path).with_context(|| format!("cannot open {}", real_path.display()))?;
+            Box::new(&mut external_file)
+        }
+    };
+
+    let window_size = rayon::current_num_threads().clamp(2, CLZMAMT_MAX_INFLIGHT_BLOCKS);
+
+    let mut next_block_idx = 0usize;
+    let mut next_to_write = 0usize;
+    let mut in_flight = 0usize;
+    let mut eof = false;
+    let mut bytes_read_total = 0u64;
+    let mut ready: BTreeMap<usize, Vec<u8>> = BTreeMap::new();
+    let mut total_compressed_len = 0u64;
+    let mut crc_hasher = Crc32Hasher::new();
+    let mut fallback_uncompressed = false;
+    let mut first_error: Option<anyhow::Error> = None;
+
+    rayon::scope(|scope| {
+        let (tx, rx) = mpsc::channel::<Result<(usize, Option<Vec<u8>>)>>();
+        while (!eof || in_flight > 0) && first_error.is_none() {
+            while !eof && !fallback_uncompressed && in_flight < window_size {
+                match read_up_to(&mut source, CLZMAMT_BLOCK_SIZE) {
+                    Ok(buf) => {
+                        if buf.is_empty() {
+                            eof = true;
+                            break;
+                        }
+                        bytes_read_total += buf.len() as u64;
+                        let block_idx = next_block_idx;
+                        next_block_idx += 1;
+                        in_flight += 1;
+                        let block_tx = tx.clone();
+                        scope.spawn(move |_| {
+                            let res = compress_clzmamt_block(&buf).map(|opt| (block_idx, opt));
+                            let _ = block_tx.send(res);
+                        });
+                    }
+                    Err(error) => {
+                        first_error = Some(error.into());
+                        break;
+                    }
+                }
+            }
+
+            if in_flight == 0 {
+                break;
+            }
+
+            match rx.recv() {
+                Ok(Ok((block_idx, Some(compressed_block)))) => {
+                    in_flight -= 1;
+                    if fallback_uncompressed || first_error.is_some() {
+                        continue;
+                    }
+                    ready.insert(block_idx, compressed_block);
+                    while let Some(block) = ready.remove(&next_to_write) {
+                        let block_len = block.len();
+                        let projected = total_compressed_len
+                            .saturating_add(3)
+                            .saturating_add(block_len as u64)
+                            .saturating_add(3);
+                        if projected >= uncompressed_len {
+                            fallback_uncompressed = true;
+                            ready.clear();
+                            break;
+                        }
+                        let len_header = [
+                            u8::try_from(block_len & 0xff).unwrap(),
+                            u8::try_from((block_len >> 8) & 0xff).unwrap(),
+                            u8::try_from((block_len >> 16) & 0xff).unwrap(),
+                        ];
+                        if let Err(error) = scratch_writer
+                            .write_all(&len_header)
+                            .and_then(|()| scratch_writer.write_all(&block))
+                        {
+                            first_error = Some(error.into());
+                            break;
+                        }
+                        crc_hasher.update(&len_header);
+                        crc_hasher.update(&block);
+                        total_compressed_len += 3 + block_len as u64;
+                        next_to_write += 1;
+                    }
+                }
+                Ok(Ok((_, None))) => {
+                    in_flight -= 1;
+                    fallback_uncompressed = true;
+                    ready.clear();
+                }
+                Ok(Err(error)) => {
+                    in_flight -= 1;
+                    if first_error.is_none() {
+                        first_error = Some(error);
+                    }
+                }
+                Err(_) => {
+                    if first_error.is_none() {
+                        first_error = Some(anyhow::anyhow!("CLZMAMT block worker channel closed unexpectedly"));
+                    }
+                    break;
+                }
+            }
+        }
+    });
+
+    if let Some(error) = first_error {
+        return Err(error);
+    }
+
+    if !fallback_uncompressed && bytes_read_total != uncompressed_len {
+        bail!("file size changed during CLZMAMT compression ({bytes_read_total} != {uncompressed_len})");
+    }
+
+    if fallback_uncompressed {
+        scratch_writer.flush()?;
+        scratch_writer.seek(SeekFrom::Start(chunk_start))?;
+        return Ok(None);
+    }
+
+    // Write the 3-byte CLZMAMT terminator (`00 00 00`) and finalize per-chunk CRC32.
+    let terminator = [0u8; 3];
+    scratch_writer.write_all(&terminator)?;
+    crc_hasher.update(&terminator);
+    total_compressed_len += 3;
+
+    let raw_len = COMPRESSED_CHUNK_FLAG_U64 | total_compressed_len;
+    crc_hasher.update(&raw_len.to_le_bytes());
+    Ok(Some((total_compressed_len, crc_hasher.finalize())))
+}
+
+fn read_up_to<R: Read>(reader: &mut R, max_len: usize) -> io::Result<Vec<u8>> {
+    let mut buf = vec![0u8; max_len];
+    let mut filled = 0usize;
+    while filled < max_len {
+        match reader.read(&mut buf[filled..]) {
+            Ok(0) => break,
+            Ok(n) => filled += n,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
+        }
+    }
+    buf.truncate(filled);
+    Ok(buf)
+}
+
+struct FinalExeParams<'a> {
+    input_file: &'a mut File,
+    format: InstallerFormat,
     first_header_offset: u64,
     flags: u32,
     header_len: u32,
     archive_len: u32,
-    header_chunk_raw_len: u32,
-    header_chunk_payload: &[u8],
+    header_chunk_raw_len: u64,
+    header_chunk_payload: &'a [u8],
     datablock_offset: u64,
-    chunks: &[ChunkMeta],
-    placements: &[ChunkPlacement],
-    replacements: &[PathBuf],
-    scratch_path: &Path,
+    chunks: &'a [ChunkMeta],
+    placements: &'a [ChunkPlacement],
+    replacements: &'a [PathBuf],
+    scratch_path: &'a Path,
     has_crc: bool,
-    output: &Path,
-) -> Result<u64> {
-    let out_file = File::create(output).with_context(|| format!("cannot create {}", output.display()))?;
+    output: &'a Path,
+}
+
+fn write_final_exe(params: &mut FinalExeParams<'_>) -> Result<u64> {
+    let out_file = File::create(params.output).with_context(|| format!("cannot create {}", params.output.display()))?;
     let mut writer = BufWriter::with_capacity(COPY_BUF_SIZE, out_file);
     let mut copy_buf = vec![0u8; COPY_BUF_SIZE];
 
     // NSIS skips the first 512 bytes (DOS + PE headers) when computing the installer CRC32 so Authenticode
     // signing can patch the PE checksum and certificate table without invalidating the NSIS CRC check.
-    input_file.seek(SeekFrom::Start(0))?;
-    copy_exact(input_file, &mut writer, CRC_START_OFFSET, &mut copy_buf)?;
+    params.input_file.seek(SeekFrom::Start(0))?;
+    copy_exact(params.input_file, &mut writer, CRC_START_OFFSET, &mut copy_buf)?;
 
-    let mut crc_writer = CrcWriter::new(&mut writer);
-    copy_exact(input_file, &mut crc_writer, first_header_offset - CRC_START_OFFSET, &mut copy_buf)?;
+    let mut scratch_file = File::open(params.scratch_path).with_context(|| format!("cannot open {}", params.scratch_path.display()))?;
 
-    crc_writer.write_all(&flags.to_le_bytes())?;
-    crc_writer.write_all(FIRST_HEADER_MAGIC)?;
-    crc_writer.write_all(&header_len.to_le_bytes())?;
-    crc_writer.write_all(&archive_len.to_le_bytes())?;
+    match params.format {
+        InstallerFormat::Nsis3 => {
+            let mut crc_writer = CrcWriter::new(&mut writer);
+            copy_exact(
+                params.input_file,
+                &mut crc_writer,
+                params.first_header_offset - CRC_START_OFFSET,
+                &mut copy_buf,
+            )?;
 
-    crc_writer.write_all(&header_chunk_raw_len.to_le_bytes())?;
-    crc_writer.write_all(header_chunk_payload)?;
+            crc_writer.write_all(&params.flags.to_le_bytes())?;
+            crc_writer.write_all(FIRST_HEADER_MAGIC)?;
+            crc_writer.write_all(&params.header_len.to_le_bytes())?;
+            crc_writer.write_all(&params.archive_len.to_le_bytes())?;
 
-    let mut scratch_file = File::open(scratch_path).with_context(|| format!("cannot open {}", scratch_path.display()))?;
+            let header_raw_u32 = u32::try_from(params.header_chunk_raw_len).context("NSIS 3 header raw length overflows u32")?;
+            crc_writer.write_all(&header_raw_u32.to_le_bytes())?;
+            crc_writer.write_all(params.header_chunk_payload)?;
 
-    for (&chunk, &placement) in chunks.iter().zip(placements) {
-        match placement {
-            ChunkPlacement::KeepInputChunk => {
-                input_file.seek(SeekFrom::Start(datablock_offset + chunk.old_offset))?;
-                copy_exact(input_file, &mut crc_writer, 4 + chunk.payload_len, &mut copy_buf)?;
+            for (&chunk, &placement) in params.chunks.iter().zip(params.placements) {
+                match placement {
+                    ChunkPlacement::KeepInputChunk => {
+                        params
+                            .input_file
+                            .seek(SeekFrom::Start(params.datablock_offset + chunk.old_offset))?;
+                        copy_exact(params.input_file, &mut crc_writer, 4 + chunk.payload_len, &mut copy_buf)?;
+                    }
+                    ChunkPlacement::CompressedInScratch {
+                        scratch_offset,
+                        compressed_len,
+                    } => {
+                        let raw_u32 = COMPRESSED_CHUNK_FLAG | u32::try_from(compressed_len).context("compressed chunk overflows u32")?;
+                        crc_writer.write_all(&raw_u32.to_le_bytes())?;
+                        scratch_file.seek(SeekFrom::Start(scratch_offset))?;
+                        copy_exact(&mut scratch_file, &mut crc_writer, compressed_len, &mut copy_buf)?;
+                    }
+                    ChunkPlacement::UncompressedExternal {
+                        replacement_index,
+                        file_len,
+                    } => {
+                        let real_path = &params.replacements[replacement_index];
+                        let mut src = File::open(real_path).with_context(|| format!("cannot open {}", real_path.display()))?;
+                        let len_u32 = u32::try_from(file_len).context("uncompressed chunk overflows u32")?;
+                        crc_writer.write_all(&len_u32.to_le_bytes())?;
+                        copy_exact(&mut src, &mut crc_writer, file_len, &mut copy_buf)?;
+                    }
+                }
             }
-            ChunkPlacement::CompressedInScratch {
-                scratch_offset,
-                compressed_len,
-            } => {
-                scratch_file.seek(SeekFrom::Start(scratch_offset))?;
-                copy_exact(&mut scratch_file, &mut crc_writer, 4 + u64::from(compressed_len), &mut copy_buf)?;
+
+            let (crc, crc_bytes_written) = crc_writer.finish();
+            let mut total_written = CRC_START_OFFSET + crc_bytes_written;
+
+            if params.has_crc {
+                writer.write_all(&crc.to_le_bytes())?;
+                total_written += 4;
             }
-            ChunkPlacement::UncompressedExternal {
-                replacement_index,
-                file_len,
-            } => {
-                let real_path = &replacements[replacement_index];
-                let mut src = File::open(real_path).with_context(|| format!("cannot open {}", real_path.display()))?;
-                crc_writer.write_all(&file_len.to_le_bytes())?;
-                copy_exact(&mut src, &mut crc_writer, u64::from(file_len), &mut copy_buf)?;
+            writer.flush()?;
+            Ok(total_written)
+        }
+        InstallerFormat::Nsisbi => {
+            // NSISBI trailer: t1 = crc32(header_payload || header_raw_len_u64_le),
+            // t2 = crc32(exe[512 .. firstheader_offset + 36] || t1_le). No datablock CRC pass needed.
+            let mut crc_writer = CrcWriter::new(&mut writer);
+            copy_exact(
+                params.input_file,
+                &mut crc_writer,
+                params.first_header_offset - CRC_START_OFFSET,
+                &mut copy_buf,
+            )?;
+
+            crc_writer.write_all(&params.flags.to_le_bytes())?;
+            crc_writer.write_all(FIRST_HEADER_MAGIC)?;
+            crc_writer.write_all(&params.header_len.to_le_bytes())?;
+            crc_writer.write_all(&params.archive_len.to_le_bytes())?;
+            crc_writer.write_all(&0u64.to_le_bytes())?;
+
+            let header_crc_t1 = compute_nsisbi_chunk_crc32(params.header_chunk_payload, params.header_chunk_raw_len);
+            crc_writer.hasher.update(&header_crc_t1.to_le_bytes());
+            let (trailer_t2, prefix_crc_bytes) = crc_writer.finish();
+            let mut total_written = CRC_START_OFFSET + prefix_crc_bytes;
+
+            writer.write_all(&params.header_chunk_raw_len.to_le_bytes())?;
+            writer.write_all(params.header_chunk_payload)?;
+            total_written += 8 + params.header_chunk_payload.len() as u64;
+
+            for (&chunk, &placement) in params.chunks.iter().zip(params.placements) {
+                match placement {
+                    ChunkPlacement::KeepInputChunk => {
+                        params
+                            .input_file
+                            .seek(SeekFrom::Start(params.datablock_offset + chunk.old_offset))?;
+                        let chunk_bytes = 8 + chunk.payload_len;
+                        copy_exact(params.input_file, &mut writer, chunk_bytes, &mut copy_buf)?;
+                        total_written += chunk_bytes;
+                    }
+                    ChunkPlacement::CompressedInScratch {
+                        scratch_offset,
+                        compressed_len,
+                    } => {
+                        let raw_u64 = COMPRESSED_CHUNK_FLAG_U64 | compressed_len;
+                        writer.write_all(&raw_u64.to_le_bytes())?;
+                        scratch_file.seek(SeekFrom::Start(scratch_offset))?;
+                        copy_exact(&mut scratch_file, &mut writer, compressed_len, &mut copy_buf)?;
+                        total_written += 8 + compressed_len;
+                    }
+                    ChunkPlacement::UncompressedExternal {
+                        replacement_index,
+                        file_len,
+                    } => {
+                        let real_path = &params.replacements[replacement_index];
+                        let mut src = File::open(real_path).with_context(|| format!("cannot open {}", real_path.display()))?;
+                        writer.write_all(&file_len.to_le_bytes())?;
+                        copy_exact(&mut src, &mut writer, file_len, &mut copy_buf)?;
+                        total_written += 8 + file_len;
+                    }
+                }
             }
+
+            if params.has_crc {
+                writer.write_all(&header_crc_t1.to_le_bytes())?;
+                writer.write_all(&trailer_t2.to_le_bytes())?;
+                total_written += 8;
+            }
+            writer.flush()?;
+            Ok(total_written)
         }
     }
-
-    let (crc, crc_bytes_written) = crc_writer.finish();
-    let mut total_written = CRC_START_OFFSET + crc_bytes_written;
-
-    if has_crc {
-        writer.write_all(&crc.to_le_bytes())?;
-        total_written += 4;
-    }
-    writer.flush()?;
-    Ok(total_written)
 }
 
 /// Compresses `raw` into the NSIS LZMA chunk wire format (`[props: u8][dict_size: u32 LE][raw LZMA1 stream + EOS]`).
@@ -769,6 +1389,55 @@ pub(crate) fn compress_lzma_chunk(raw: &[u8]) -> Result<Option<Vec<u8>>> {
         return Ok(None);
     }
 
+    let compressed = encode_lzma_stream(raw)?;
+    if compressed.len() < raw.len() {
+        Ok(Some(compressed))
+    } else {
+        Ok(None)
+    }
+}
+
+/// Compresses one `CLZMAMT` block (`<= 4 MiB`) into `[props: u8][dict_size: u32 LE][raw LZMA1 stream + EOS]`.
+///
+/// Returns `Ok(None)` if the compressed block exceeds the NSISBI stub input buffer limit (`0x466a66`).
+fn compress_clzmamt_block(block: &[u8]) -> Result<Option<Vec<u8>>> {
+    let compressed = encode_lzma_stream(block)?;
+    if compressed.len() > CLZMAMT_MAX_COMPRESSED_BLOCK {
+        return Ok(None);
+    }
+    Ok(Some(compressed))
+}
+
+/// Compresses `raw` into the NSISBI `CLZMAMT` wire format (`[u24_le len][props][dict_size][raw LZMA]*[00 00 00]`),
+/// splitting payloads larger than [`CLZMAMT_BLOCK_SIZE`] into independent 4 MiB blocks.
+///
+/// Returns `Ok(None)` if any compressed block exceeds [`CLZMAMT_MAX_COMPRESSED_BLOCK`] or if the total `CLZMAMT`
+/// payload is not strictly smaller than `raw`.
+pub(crate) fn compress_clzmamt_chunk(raw: &[u8]) -> Result<Option<Vec<u8>>> {
+    if raw.is_empty() {
+        return Ok(None);
+    }
+
+    let mut out = Vec::with_capacity((raw.len() / 2).min(64 * 1024) + 16);
+    for block in raw.chunks(CLZMAMT_BLOCK_SIZE) {
+        let Some(compressed_block) = compress_clzmamt_block(block)? else {
+            return Ok(None);
+        };
+        let block_len = compressed_block.len();
+        if out.len().saturating_add(3).saturating_add(block_len).saturating_add(3) >= raw.len() {
+            return Ok(None);
+        }
+        out.push(u8::try_from(block_len & 0xff).unwrap());
+        out.push(u8::try_from((block_len >> 8) & 0xff).unwrap());
+        out.push(u8::try_from((block_len >> 16) & 0xff).unwrap());
+        out.extend_from_slice(&compressed_block);
+    }
+    out.extend_from_slice(&[0, 0, 0]);
+
+    if out.len() < raw.len() { Ok(Some(out)) } else { Ok(None) }
+}
+
+fn encode_lzma_stream(raw: &[u8]) -> Result<Vec<u8>> {
     let mut options = LzmaOptions::with_preset(LZMA_PRESET);
     options.dict_size = adaptive_dict_size(raw.len());
     let props = options.get_props();
@@ -779,13 +1448,26 @@ pub(crate) fn compress_lzma_chunk(raw: &[u8]) -> Result<Option<Vec<u8>>> {
 
     let mut writer = LzmaWriter::new_no_header(out, &options, true).context("cannot initialize LZMA encoder")?;
     writer.write_all(raw).context("LZMA compression failed")?;
-    let compressed = writer.finish().context("cannot finish LZMA stream")?;
+    writer.finish().context("cannot finish LZMA stream")
+}
 
-    if compressed.len() < raw.len() {
-        Ok(Some(compressed))
-    } else {
-        Ok(None)
+pub(crate) fn compute_nsisbi_chunk_crc32(payload: &[u8], raw_len: u64) -> u32 {
+    let mut hasher = Crc32Hasher::new();
+    hasher.update(payload);
+    hasher.update(&raw_len.to_le_bytes());
+    hasher.finalize()
+}
+
+fn hash_nsisbi_chunk_reader<R: Read>(reader: &mut R, mut remaining: u64, raw_len: u64, buf: &mut [u8]) -> Result<u32> {
+    let mut hasher = Crc32Hasher::new();
+    while remaining > 0 {
+        let to_read = usize::try_from(remaining.min(buf.len() as u64)).unwrap_or(buf.len());
+        reader.read_exact(&mut buf[..to_read])?;
+        hasher.update(&buf[..to_read]);
+        remaining -= to_read as u64;
     }
+    hasher.update(&raw_len.to_le_bytes());
+    Ok(hasher.finalize())
 }
 
 const fn adaptive_dict_size(raw_len: usize) -> u32 {

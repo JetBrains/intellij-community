@@ -293,20 +293,10 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
     }
 
     let abs_nsis_dir = std::path::absolute(options.nsis_dir).with_context(|| options.nsis_dir.display().to_string())?;
-    // NSISBI stores per-chunk compressed CRC32 in bytecode entries; keep stock makensis compression for NSISBI,
-    // and use placeholder staging + parallel Rust LZMA repacking for standard NSIS 3 installers.
-    let parallel_repack = !is_nsisbi_dir(&abs_nsis_dir);
-
-    let (installer_nsh, uninstaller_nsh, replacements) = if parallel_repack {
-        let placeholders_dir = work.path.join("placeholders");
-        fs::create_dir_all(&placeholders_dir)?;
-        let (installer_nsh, replacements) = stage_placeholder_installer_list(&files, &placeholders_dir)?;
-        let (_, uninstaller_nsh) = generate_nsis_file_lists(&files);
-        (installer_nsh, uninstaller_nsh, replacements)
-    } else {
-        let (installer_nsh, uninstaller_nsh) = generate_nsis_file_lists(&files);
-        (installer_nsh, uninstaller_nsh, Vec::new())
-    };
+    let placeholders_dir = work.path.join("placeholders");
+    fs::create_dir_all(&placeholders_dir)?;
+    let (installer_nsh, replacements) = stage_placeholder_installer_list(&files, &placeholders_dir)?;
+    let (_, uninstaller_nsh) = generate_nsis_file_lists(&files);
     fs::write(nsi_conf_dir.join("idea_win.nsh"), installer_nsh)?;
     fs::write(nsi_conf_dir.join("un_idea_win.nsh"), uninstaller_nsh)?;
 
@@ -403,11 +393,9 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
         system_selector: &system_selector,
         uninstaller_sign_cmd: &uninstaller_sign_cmd,
     });
-    if parallel_repack {
-        // Every staged placeholder is 24 bytes; `SetDatablockOptimize on` (the default) linearly compares every
-        // equal-sized chunk in `makensis`, turning thousands of placeholders into O(N^2) work.
-        config_nsi.push_str("SetDatablockOptimize off\n");
-    }
+    // Every staged placeholder is 24 bytes; `SetDatablockOptimize on` (the default) linearly compares every
+    // equal-sized chunk in `makensis`, turning thousands of placeholders into O(N^2) work.
+    config_nsi.push_str("SetDatablockOptimize off\n");
     fs::write(nsi_conf_dir.join("config.nsi"), config_nsi)?;
 
     let custom_mtime = UNIX_EPOCH + Duration::from_secs(options.mtime);
@@ -480,14 +468,9 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
         bail!("Windows uninstaller is missing: {}", uninstaller_copy.display());
     }
 
-    let final_unsigned_exe = if parallel_repack {
-        let repacked_exe = out_dir.join(format!("{out_stem}.repacked.exe"));
-        repack_nsis_lzma_with_replacements(&built_exe, &repacked_exe, &replacements)
-            .with_context(|| format!("cannot parallel-compress NSIS installer {}", built_exe.display()))?;
-        repacked_exe
-    } else {
-        built_exe
-    };
+    let final_unsigned_exe = out_dir.join(format!("{out_stem}.repacked.exe"));
+    repack_nsis_lzma_with_replacements(&built_exe, &final_unsigned_exe, &replacements)
+        .with_context(|| format!("cannot parallel-compress NSIS installer {}", built_exe.display()))?;
 
     if let Some(parent) = options.out.parent()
         && !parent.as_os_str().is_empty()
@@ -953,10 +936,6 @@ fn stage_images(images: &[PathBuf], images_dir: &Path) -> Result<()> {
         }
     }
     Ok(())
-}
-
-fn is_nsisbi_dir(nsis_dir: &Path) -> bool {
-    nsis_dir.join("Stubs").join("lzma-amd64-unicode").is_file()
 }
 
 fn resolve_makensis_binary(nsis_dir: &Path, work_dir: &Path) -> Result<PathBuf> {
