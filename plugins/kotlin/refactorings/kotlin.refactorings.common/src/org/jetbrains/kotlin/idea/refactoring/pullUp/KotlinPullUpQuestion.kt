@@ -160,7 +160,6 @@ class KotlinPullUpQuestion(sourceClass: KtClassOrObject) : ModPlanQuestion.Custo
             val abstractLabel = RefactoringBundle.message("make.abstract")
             val memberKeys = ArrayList<String>()
             val memberCheckboxes = ArrayList<OptRegularComponent>()
-            val keyCheckboxes = ArrayList<ModPlanQuestion.KeyCheckbox>()
             // The reason why a target class cannot take a member, by the target value and the member key.
             val rejectReasonsByTarget = HashMap<String, LinkedHashMap<String, String>>()
             var hasAbstractCheckbox = false
@@ -181,12 +180,12 @@ class KotlinPullUpQuestion(sourceClass: KtClassOrObject) : ModPlanQuestion.Custo
                 memberKeys += key
                 val children = ArrayList<OptRegularComponent>()
                 if (canBeAbstractInFallback(info) && targets.any { (targetClass, _) -> canBeAbstractIn(info, sourceClass, targetClass) }) {
-                    children += ModPlanQuestion.Form.keyCheckbox(keyCheckboxes, ModPlanPullUpOptions.ABSTRACT_MEMBERS, key, abstractLabel)
+                    children += ModPlanQuestion.Form.keyCheckbox(ModPlanPullUpOptions.ABSTRACT_MEMBERS, key, abstractLabel)
                     hasAbstractCheckbox = true
                 }
                 @Suppress("HardCodedStringLiteral")
                 val label = info.displayName
-                memberCheckboxes += ModPlanQuestion.Form.keyCheckbox(keyCheckboxes, ModPlanPullUpOptions.MEMBERS, key, label, *children.toTypedArray())
+                memberCheckboxes += ModPlanQuestion.Form.keyCheckbox(ModPlanPullUpOptions.MEMBERS, key, label, *children.toTypedArray())
             }
             if (memberKeys.isEmpty()) return null
 
@@ -207,7 +206,7 @@ class KotlinPullUpQuestion(sourceClass: KtClassOrObject) : ModPlanQuestion.Custo
             val targetKeys = targets.map { it.second.key() }
             val startTarget = nearestTarget?.takeIf { it in targetKeys } ?: targetKeys.first()
             val form = ModPlanQuestion.Form(
-                OptPane.pane(*controls.toTypedArray()), options, StartValues(startTarget, targetKeys, memberKeys), keyCheckboxes,
+                OptPane.pane(*controls.toTypedArray()), options, StartValues(startTarget, targetKeys, memberKeys),
             )
             if (rejectReasonsByTarget.isEmpty()) return form
             return form.withValidator(ModPlanQuestion.Validator(ModPlanPullUpOptions.TARGET_CLASS.id) { answers ->

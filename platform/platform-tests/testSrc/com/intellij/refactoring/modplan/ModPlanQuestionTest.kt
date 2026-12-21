@@ -263,18 +263,18 @@ class ModPlanQuestionTest {
 
     val command = ask(ModPlanQuestion.Form.ofValueRows(renames, "Rename variables", "New name", rows, null))
     val group = (command.containerSupplier().get() as OptionContainer).optionsPane.components().single() as OptGroup
-    command.applyOptions(mapOf("renames2Chosen" to true, "renames2Value" to "barList"))
+    command.applyOptions(mapOf("renames_c" to true, "renames=c" to "barList"))
 
     assertEquals("Rename variables", group.label().label())
     assertEquals(listOf("A.java", "B.java"), group.children().filterIsInstance<OptGroup>().map { it.label().label() })
     val fileA = group.children()[0] as OptGroup
-    assertEquals(listOf("renames0Chosen", "renames2Chosen"), fileA.children().map { (it as OptCheckbox).bindId() })
+    assertEquals(listOf("renames_a", "renames_c"), fileA.children().map { (it as OptCheckbox).bindId() })
     val row = fileA.children()[1] as OptCheckbox
     assertEquals("fooList (line 3)", row.label().label())
     val editBox = row.children().single() as OptString
-    assertEquals("renames2Value", editBox.bindId())
+    assertEquals("renames=c", editBox.bindId())
     assertEquals("New name", editBox.splitLabel().label())
-    assertEquals("renames3Chosen", (group.children()[2] as OptCheckbox).bindId())
+    assertEquals("renames_d", (group.children()[2] as OptCheckbox).bindId())
     assertEquals("barList", receivedValues.single().valueOf(renames, "c"))
     assertTrue(receivedValues.single().isChosen(renames, "c"))
   }
@@ -283,29 +283,27 @@ class ModPlanQuestionTest {
   fun `test a key checkbox chooses its key, and a key checkbox under it chooses the key in another option`() {
     val members = ModPlanOption.text("members", "") { "Members" }
     val abstractMembers = ModPlanOption.text("abstractMembers", "") { "Abstract members" }
-    val keyCheckboxes = ArrayList<ModPlanQuestion.KeyCheckbox>()
-    val abstractFoo = ModPlanQuestion.Form.keyCheckbox(keyCheckboxes, abstractMembers, "foo /A.java:1:5", "Make abstract")
-    val foo = ModPlanQuestion.Form.keyCheckbox(keyCheckboxes, members, "foo /A.java:1:5", "foo()", abstractFoo)
-    val bar = ModPlanQuestion.Form.keyCheckbox(keyCheckboxes, members, "bar /A.java:2:5", "bar()")
-    val form = ModPlanQuestion.Form(OptPane.pane(OptPane.group("Members", foo, bar)), listOf(members, abstractMembers), null, keyCheckboxes)
+    val abstractFoo = ModPlanQuestion.Form.keyCheckbox(abstractMembers, "foo /A.java:1:5", "Make abstract")
+    val foo = ModPlanQuestion.Form.keyCheckbox(members, "foo /A.java:1:5", "foo()", abstractFoo)
+    val bar = ModPlanQuestion.Form.keyCheckbox(members, "bar /A.java:2:5", "bar()")
+    val form = ModPlanQuestion.Form(OptPane.pane(OptPane.group("Members", foo, bar)), listOf(members, abstractMembers), null)
     val initialValues = ModPlanOptionValues.EMPTY.with(members, "bar /A.java:2:5\nbaz /A.java:3:5")
 
-    ask(form, initialValues).applyOptions(mapOf("members_1" to true, "abstractMembers_0" to true, "members_2" to false))
+    ask(form, initialValues).applyOptions(mapOf("members_foo /A.java:1:5" to true, "abstractMembers_foo /A.java:1:5" to true,
+                                                "members_bar /A.java:2:5" to false))
 
-    assertEquals(listOf("abstractMembers_0", "members_1", "members_2"), keyCheckboxes.map { it.bindId() })
-    assertEquals("members_1", foo.bindId())
-    assertEquals("abstractMembers_0", (foo.children().single() as OptCheckbox).bindId())
+    assertEquals("members_foo /A.java:1:5", foo.bindId())
+    assertEquals("abstractMembers_foo /A.java:1:5", (foo.children().single() as OptCheckbox).bindId())
     assertEquals(setOf("baz /A.java:3:5", "foo /A.java:1:5"), receivedValues.single().chosenKeys(members))
     assertEquals(setOf("foo /A.java:1:5"), receivedValues.single().chosenKeys(abstractMembers))
   }
 
   @Test
-  fun `test a form refuses a key checkbox that it does not list`() {
-    val members = ModPlanOption.text("members", "") { "Members" }
-    val foo = ModPlanQuestion.Form.keyCheckbox(ArrayList(), members, "foo /A.java:1:5", "foo()")
+  fun `test a form refuses the checkbox of a key of an option that is not text`() {
+    val checkbox = OptPane.checkbox(flag.id + "_foo /A.java:1:5", "foo()")
 
     assertThrows(IllegalArgumentException::class.java) {
-      ModPlanQuestion.Form(OptPane.pane(foo), listOf(members), null)
+      ModPlanQuestion.Form(OptPane.pane(checkbox), listOf(flag), null)
     }
   }
 

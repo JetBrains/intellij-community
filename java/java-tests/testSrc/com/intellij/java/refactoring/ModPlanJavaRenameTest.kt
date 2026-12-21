@@ -750,7 +750,10 @@ class ModPlanJavaRenameTest {
     val renamerId = ModPlanRenameTestSupport.renamerIdOf(TestFieldRenamerFactory::class.java)
     val getterKey = runReadActionBlocking { ModPlanRenameOptions.formatRelatedRename(renamerId, getter, "getSome") }!!.substringBefore('\t')
     val question = asked.filterIsInstance<ModPlanQuestion.Custom>().single()
-    assertEquals(listOf(getterKey), (question.fallback() as ModPlanQuestion.Form).valueRows().map { it.key() })
+    val form = question.fallback() as ModPlanQuestion.Form
+    val chosenPrefix = ModPlanRenameOptions.RELATED_RENAMES.id + "_"
+    val rowKeys = form.pane().allControls().map { it.bindId() }.filter { it.startsWith(chosenPrefix) }.map { it.removePrefix(chosenPrefix) }
+    assertEquals(listOf(getterKey), rowKeys)
   }
 
   @Test

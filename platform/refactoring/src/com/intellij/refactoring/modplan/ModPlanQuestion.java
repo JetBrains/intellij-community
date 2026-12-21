@@ -18,6 +18,7 @@ import com.intellij.modcommand.ModEditOptions;
 import com.intellij.model.SymbolPointer;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsContexts;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.util.concurrency.annotations.RequiresEdt;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -28,7 +29,6 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -99,13 +99,13 @@ public sealed interface ModPlanQuestion {
                                              @NotNull Form form,
                                              @NotNull ModPlanOptionValues currentValues,
                                              @NotNull Function<? super ModPlanOptionValues, ? extends ModCommand> nextCommand) {
-    return new ModEditOptions<>(title, () -> new Form.Answers(form, currentValues), true, answers -> nextCommand.apply(answers.myValues));
+    return new ModEditOptions<>(title, () -> form.new Answers(currentValues), true, answers -> nextCommand.apply(answers.myValues));
   }
 
   private static @NotNull ModCommand askCustom(@NlsContexts.DialogTitle @NotNull String title,
-                                       @NotNull Custom question,
-                                       @NotNull ModPlanOptionValues currentValues,
-                                       @NotNull Function<? super ModPlanOptionValues, ? extends ModCommand> nextCommand) {
+                                               @NotNull Custom question,
+                                               @NotNull ModPlanOptionValues currentValues,
+                                               @NotNull Function<? super ModPlanOptionValues, ? extends ModCommand> nextCommand) {
     if (question.fallback() instanceof Chooser<?> chooser && CustomComponentExtension.find(Custom.COMPONENT_ID) == null) {
       return askChooser(chooser, currentValues, nextCommand);
     }
@@ -120,18 +120,15 @@ public sealed interface ModPlanQuestion {
    * values that its {@linkplain Form#storage() storage} loads, as the dialog of a form does.
    */
   private static @NotNull OptionContainer customAnswers(@NotNull Custom question, @NotNull ModPlanOptionValues currentValues) {
-    Form fallback = question.fallback() instanceof Form form ? form : null;
+    // The fallback form shows only in a product with no renderer of the question, such as LSP.
+    Form fallback = question.fallback() instanceof Form form && CustomComponentExtension.find(Custom.COMPONENT_ID) == null ? form : null;
     return new OptionContainer() {
       private @NotNull ModPlanOptionValues myValues = currentValues;
       private boolean myFallbackValuesLoaded;
 
-      /** @return the UI of the question where a product registers its renderer, such as the IDE; else the fallback form */
       @Override
       public @NotNull OptPane getOptionsPane() {
-        if (fallback == null || CustomComponentExtension.find(Custom.COMPONENT_ID) != null) {
-          return OptPane.pane(new OptCustom(Custom.COMPONENT_ID));
-        }
-        return fallback.pane();
+        return fallback == null ? OptPane.pane(new OptCustom(Custom.COMPONENT_ID)) : fallback.pane();
       }
 
       @Override
@@ -143,10 +140,7 @@ public sealed interface ModPlanQuestion {
         return switch (bindId) {
           case Custom.QUESTION_BIND_ID -> question;
           case Custom.ANSWERS_BIND_ID -> myValues;
-          default -> {
-            Form form = fallbackForm(bindId);
-            yield Form.answerOf(form, bindId, fallbackValues(form));
-          }
+          default -> fallbackForm(bindId).answerOf(bindId, fallbackValues());
         };
       }
 
@@ -155,16 +149,15 @@ public sealed interface ModPlanQuestion {
           myValues = answers;
         }
         else {
-          Form form = fallbackForm(bindId);
-          myValues = Form.withAnswer(form, bindId, value, fallbackValues(form));
+          myValues = fallbackForm(bindId).withAnswer(bindId, value, fallbackValues());
         }
       }
 
-      /** @return the answers so far, with the values that the storage of {@code form} loads at the first use of the fallback form */
-      private @NotNull ModPlanOptionValues fallbackValues(@NotNull Form form) {
+      /** @return the answers so far, with the values that the storage of the fallback form loads at its first use */
+      private @NotNull ModPlanOptionValues fallbackValues() {
         if (!myFallbackValuesLoaded) {
           myFallbackValuesLoaded = true;
-          Storage storage = form.storage();
+          Storage storage = fallback == null ? null : fallback.storage();
           if (storage != null) {
             myValues = storage.load(myValues);
           }
@@ -182,8 +175,7 @@ public sealed interface ModPlanQuestion {
       /** @return the error of the {@linkplain Form#validator() validator} of the fallback form; null while the UI of the question shows */
       @Override
       public @Nullable FormError findFormError() {
-        if (fallback == null || CustomComponentExtension.find(Custom.COMPONENT_ID) != null) return null;
-        return fallback.findError(fallbackValues(fallback));
+        return fallback == null ? null : fallback.findError(fallbackValues());
       }
     };
   }
@@ -195,53 +187,41 @@ public sealed interface ModPlanQuestion {
    * <p>
    * The pane binds to the options by id: each control of {@code pane} has the {@linkplain ModPlanOption#id id} of one of {@code options} as
    * its bindId, and each option has one control. A text option can have a {@link #keyCheckbox} for each key instead. A form of
-   * {@link #ofValueRows} binds its one text option with a row for each key. The values stay in {@link ModPlanOptionValues}, so a headless
-   * caller sets them up front by id.
+   * {@link #ofValueRows} binds its one text option with a row for each key. The bindId of such a control holds its key, so the form keeps
+   * no other data about it. The values stay in {@link ModPlanOptionValues}, so a headless caller sets them up front by id.
    * <p>
    * For example, a form with a checkbox for each member and the checkbox "Make abstract" under it:
    * <pre>{@code
-   * List<KeyCheckbox> keyCheckboxes = new ArrayList<>();
-   * OptCheckbox abstractCheckbox = Form.keyCheckbox(keyCheckboxes, ABSTRACT_MEMBERS, fooKey, "Make abstract");
-   * OptCheckbox memberCheckbox = Form.keyCheckbox(keyCheckboxes, MEMBERS, fooKey, "foo(): int", abstractCheckbox);
-   * new Form(OptPane.pane(memberCheckbox), List.of(MEMBERS, ABSTRACT_MEMBERS), null, keyCheckboxes);
+   * OptCheckbox abstractCheckbox = Form.keyCheckbox(ABSTRACT_MEMBERS, fooKey, "Make abstract");
+   * OptCheckbox memberCheckbox = Form.keyCheckbox(MEMBERS, fooKey, "foo(): int", abstractCheckbox);
+   * new Form(OptPane.pane(memberCheckbox), List.of(MEMBERS, ABSTRACT_MEMBERS), null);
    * }</pre>
    *
    * @param pane      the controls of the options; only the controls of {@link OptPane} with no Swing UI of their own work for every client
    * @param options   the options that the pane asks
    * @param storage   where the answers are remembered for the next run; null if they are not. A UI that can remember starts with
    *                  {@link Storage#load} and calls {@link Storage#store} with the answers after OK; the headless callers ignore it
-   * @param valueRows the rows of a form of {@link #ofValueRows}; empty for another form
-   * @param keyCheckboxes the key checkboxes of the pane, see {@link #keyCheckbox}; empty if it has none
-   * @param validator     checks the answers together, see {@link #withValidator}; null if any answers are valid
+   * @param validator checks the answers together, see {@link #withValidator}; null if any answers are valid
    */
   record Form(@NotNull OptPane pane, @NotNull @Unmodifiable List<ModPlanOption<?>> options, @Nullable Storage storage,
-              @NotNull @Unmodifiable List<ValueRow> valueRows, @NotNull @Unmodifiable List<KeyCheckbox> keyCheckboxes,
               @Nullable Validator validator)
     implements ModPlanQuestion {
     public Form {
       options = List.copyOf(options);
-      valueRows = List.copyOf(valueRows);
-      keyCheckboxes = List.copyOf(keyCheckboxes);
-      if (!valueRows.isEmpty() && (options.size() != 1 || options.getFirst().getType() != String.class)) {
-        throw new IllegalArgumentException("The rows of a form must bind one text option: " + options);
+      Set<String> optionIds = options.stream().map(ModPlanOption::getId).collect(Collectors.toSet());
+      Set<String> boundOptionIds = pane.allControls().stream().map(control -> optionIdOf(control.bindId())).collect(Collectors.toSet());
+      if (!optionIds.equals(boundOptionIds)) {
+        throw new IllegalArgumentException("The controls of the pane must bind the options one to one: " + boundOptionIds + " for " +
+                                           optionIds);
       }
-      Set<String> expectedBindIds = valueRows.isEmpty()
-                                    ? options.stream().map(ModPlanOption::getId).collect(Collectors.toSet())
-                                    : rowBindIds(options.getFirst(), valueRows.size());
-      boolean hasValueRows = !valueRows.isEmpty();
-      Set<String> bindIds = pane.allControls().stream()
-        .map(control -> hasValueRows ? control.bindId() : optionIdOf(control.bindId()))
+      Set<String> textOptionIds = options.stream()
+        .filter(option -> option.getType() == String.class)
+        .map(ModPlanOption::getId)
         .collect(Collectors.toSet());
-      Set<String> keyCheckboxBindIds = pane.allControls().stream()
-        .map(OptControl::bindId)
-        .filter(bindId -> !hasValueRows && bindId.indexOf(KEY_SEPARATOR) >= 0)
-        .collect(Collectors.toSet());
-      if (!keyCheckboxBindIds.equals(keyCheckboxes.stream().map(KeyCheckbox::bindId).collect(Collectors.toSet()))) {
-        throw new IllegalArgumentException("The key checkboxes of the pane must be the key checkboxes of the form: " + keyCheckboxBindIds);
-      }
-      if (!expectedBindIds.equals(bindIds)) {
-        throw new IllegalArgumentException("The controls of the pane must bind the options one to one: " + bindIds + " for " +
-                                           expectedBindIds);
+      for (OptControl control : pane.allControls()) {
+        if (keyOf(control.bindId()) != null && !textOptionIds.contains(optionIdOf(control.bindId()))) {
+          throw new IllegalArgumentException("A control of a key must bind a text option: " + control.bindId());
+        }
       }
       if (validator != null && pane.findControls(validator.bindId()).isEmpty()) {
         throw new IllegalArgumentException("The validator must show its message at a control of the pane: " + validator.bindId());
@@ -249,17 +229,7 @@ public sealed interface ModPlanQuestion {
     }
 
     public Form(@NotNull OptPane pane, @NotNull List<ModPlanOption<?>> options, @Nullable Storage storage) {
-      this(pane, options, storage, List.of(), List.of(), null);
-    }
-
-    public Form(@NotNull OptPane pane, @NotNull List<ModPlanOption<?>> options, @Nullable Storage storage,
-                @NotNull List<KeyCheckbox> keyCheckboxes) {
-      this(pane, options, storage, List.of(), keyCheckboxes, null);
-    }
-
-    public Form(@NotNull OptPane pane, @NotNull List<ModPlanOption<?>> options, @Nullable Storage storage,
-                @NotNull List<ValueRow> valueRows, @NotNull List<KeyCheckbox> keyCheckboxes) {
-      this(pane, options, storage, valueRows, keyCheckboxes, null);
+      this(pane, options, storage, null);
     }
 
     /**
@@ -274,7 +244,7 @@ public sealed interface ModPlanQuestion {
      * @return this form with {@code validator}
      */
     public @NotNull Form withValidator(@NotNull Validator validator) {
-      return new Form(pane, options, storage, valueRows, keyCheckboxes, validator);
+      return new Form(pane, options, storage, validator);
     }
 
     /** @return the error of {@link #validator} for {@code values}; null if the form has no validator or the values are valid */
@@ -320,10 +290,10 @@ public sealed interface ModPlanQuestion {
                                             @Nullable Storage storage) {
       // The key null holds the rows without a group.
       Map<@Nls String, List<OptRegularComponent>> controlsByGroup = new LinkedHashMap<>();
-      for (int i = 0; i < rows.size(); i++) {
-        ValueRow row = rows.get(i);
+      for (ValueRow row : rows) {
         controlsByGroup.computeIfAbsent(row.group(), ignored -> new ArrayList<>())
-          .add(OptPane.checkbox(rowBindId(option, i, false), row.label(), OptPane.string(rowBindId(option, i, true), valueLabel)));
+          .add(OptPane.checkbox(keyBindId(option, row.key(), CHOSEN_SEPARATOR), row.label(),
+                                OptPane.string(keyBindId(option, row.key(), VALUE_SEPARATOR), valueLabel)));
       }
       List<OptRegularComponent> controls = new ArrayList<>();
       controlsByGroup.forEach((group, groupControls) -> {
@@ -335,7 +305,7 @@ public sealed interface ModPlanQuestion {
         }
       });
       OptPane pane = OptPane.pane(OptPane.group(title, controls.toArray(OptRegularComponent[]::new)));
-      return new Form(pane, List.of(option), storage, rows, List.of(), null);
+      return new Form(pane, List.of(option), storage);
     }
 
     /**
@@ -351,62 +321,51 @@ public sealed interface ModPlanQuestion {
      * Here the outer checkboxes choose the keys of the members, and the inner one chooses the key of {@code foo} in the option of the
      * abstract members.
      *
-     * @param keyCheckboxes the key checkboxes of the form so far; the new one is added to it. Its bindId is the id of {@code option} and the
-     *                      index in this list, such as {@code members_0}, so that it does not show the key
-     * @param option        the text option that holds the chosen keys
-     * @param key           the key that the checkbox chooses
-     * @param label         the label of the checkbox
-     * @param children      the controls under the checkbox, which it enables
-     * @return the checkbox; pass {@code keyCheckboxes} to the form
+     * @param option   the text option that holds the chosen keys
+     * @param key      the key that the checkbox chooses; its bindId is the id of {@code option}, {@code _} and {@code key}
+     * @param label    the label of the checkbox
+     * @param children the controls under the checkbox, which it enables
+     * @return the checkbox
      */
-    public static @NotNull OptCheckbox keyCheckbox(@NotNull List<KeyCheckbox> keyCheckboxes,
-                                                   @NotNull ModPlanOption<String> option,
+    public static @NotNull OptCheckbox keyCheckbox(@NotNull ModPlanOption<String> option,
                                                    @NotNull @NonNls String key,
                                                    @NlsContexts.Checkbox @NotNull String label,
                                                    @NotNull OptRegularComponent @NotNull ... children) {
-      KeyCheckbox keyCheckbox = new KeyCheckbox(option.getId() + KEY_SEPARATOR + keyCheckboxes.size(), key);
-      keyCheckboxes.add(keyCheckbox);
-      return OptPane.checkbox(keyCheckbox.bindId(), label, children);
+      return OptPane.checkbox(keyBindId(option, key, CHOSEN_SEPARATOR), label, children);
     }
 
-    /** The separator of the id of the option and the index in the bindId of a {@link #keyCheckbox}: an option id has none. */
-    private static final char KEY_SEPARATOR = '_';
+    /** The separator of the option id and the key in the bindId of a checkbox that chooses the key. An option id has none. */
+    private static final char CHOSEN_SEPARATOR = '_';
 
-    /** @return the id of the option of the control {@code bindId}: the bindId itself, or its start for a {@link #keyCheckbox} */
+    /** The separator of the option id and the key in the bindId of an edit box of the value of the key. An option id has none. */
+    private static final char VALUE_SEPARATOR = '=';
+
+    private static final String SEPARATORS = String.valueOf(CHOSEN_SEPARATOR) + VALUE_SEPARATOR;
+
+    private static @NotNull String keyBindId(@NotNull ModPlanOption<String> option, @NotNull String key, char separator) {
+      return option.getId() + separator + key;
+    }
+
+    private static int separatorIndex(@NotNull String bindId) {
+      return StringUtil.indexOfAny(bindId, SEPARATORS);
+    }
+
+    /** @return the id of the option of the control {@code bindId}: the bindId itself, or its start for the control of a key */
     private static @NotNull String optionIdOf(@NotNull String bindId) {
-      int separator = bindId.indexOf(KEY_SEPARATOR);
+      int separator = separatorIndex(bindId);
       return separator < 0 ? bindId : bindId.substring(0, separator);
     }
 
-    /** @return the key of the {@link #keyCheckbox} with the bindId {@code bindId}; null for another control */
-    private @Nullable String keyOf(@NotNull String bindId) {
-      KeyCheckbox keyCheckbox = ContainerUtil.find(keyCheckboxes, checkbox -> checkbox.bindId().equals(bindId));
-      return keyCheckbox == null ? null : keyCheckbox.key();
+    /** @return the key of the control {@code bindId}, see {@link #keyCheckbox} and {@link #ofValueRows}; null for the control of an option */
+    private static @Nullable String keyOf(@NotNull String bindId) {
+      int separator = separatorIndex(bindId);
+      return separator < 0 ? null : bindId.substring(separator + 1);
     }
 
-    /** @return the bindIds of the controls of {@code rowCount} rows of {@code option}, see {@link #ofValueRows} */
-    private static @NotNull Set<String> rowBindIds(@NotNull ModPlanOption<?> option, int rowCount) {
-      Set<String> result = new HashSet<>();
-      for (int i = 0; i < rowCount; i++) {
-        result.add(rowBindId(option, i, false));
-        result.add(rowBindId(option, i, true));
-      }
-      return result;
-    }
-
-    /** @return the bindId of the checkbox of the row {@code index} of {@code option}, or of its edit box if {@code editBox} */
-    private static @NotNull String rowBindId(@NotNull ModPlanOption<?> option, int index, boolean editBox) {
-      return option.getId() + index + (editBox ? "Value" : "Chosen");
-    }
-
-    /** @return the row whose checkbox, or edit box if {@code editBox}, has the bindId {@code id}; null for another control */
-    private @Nullable ValueRow rowOf(@NotNull String id, boolean editBox) {
-      for (int i = 0; i < valueRows.size(); i++) {
-        if (id.equals(rowBindId(options.getFirst(), i, editBox))) {
-          return valueRows.get(i);
-        }
-      }
-      return null;
+    /** @return whether {@code bindId} is the bindId of the edit box of the value of a key */
+    private static boolean isValueBindId(@NotNull String bindId) {
+      int separator = separatorIndex(bindId);
+      return separator >= 0 && bindId.charAt(separator) == VALUE_SEPARATOR;
     }
 
     /**
@@ -437,104 +396,94 @@ public sealed interface ModPlanQuestion {
     }
 
     /** The options of the dialog of a form: the controls of its pane bind to the ids of the options. */
-    private static final class Answers implements OptionContainer {
-      private final @NotNull Form myForm;
+    private final class Answers implements OptionContainer {
       private @NotNull ModPlanOptionValues myValues;
 
-      private Answers(@NotNull Form form, @NotNull ModPlanOptionValues initialValues) {
-        myForm = form;
+      private Answers(@NotNull ModPlanOptionValues initialValues) {
         myValues = initialValues;
       }
 
       @Override
       public @NotNull OptPane getOptionsPane() {
-        return myForm.pane();
+        return pane;
       }
 
       @Override
       public @NotNull OptionController getOptionController() {
-        return OptionController.of(this::getAnswer, this::setAnswer);
-      }
-
-      private Object getAnswer(@NotNull String id) {
-        return answerOf(myForm, id, myValues);
-      }
-
-      private void setAnswer(@NotNull String id, Object value) {
-        myValues = withAnswer(myForm, id, value, myValues);
+        return OptionController.of(id -> answerOf(id, myValues), (id, value) -> myValues = withAnswer(id, value, myValues));
       }
 
       @Override
       public @Nullable FormError findFormError() {
-        return myForm.findError(myValues);
+        return findError(myValues);
       }
     }
 
     /**
-     * @return the value of the control {@code id} of {@code form}: the chosen {@link Choice}s for a multi-selector, the choice or the value
-     * of the key of a row, else the value of the option
+     * @return the value of the control {@code id}: the chosen {@link Choice}s for a multi-selector, the choice or the value of a key, else
+     * the value of the option
      */
-    private static @NotNull Object answerOf(@NotNull Form form, @NotNull String id, @NotNull ModPlanOptionValues values) {
-      ModPlanOption<?> option = form.optionOf(id);
-      @SuppressWarnings("unchecked") ModPlanOption<String> textOption = (ModPlanOption<String>)option;
-      ValueRow chosenRow = form.rowOf(id, false);
-      if (chosenRow != null) {
-        return values.isChosen(textOption, chosenRow.key());
+    private @NotNull Object answerOf(@NotNull String id, @NotNull ModPlanOptionValues values) {
+      ModPlanOption<?> option = optionOf(id);
+      String key = keyOf(id);
+      if (key != null) {
+        ModPlanOption<String> textOption = asText(option);
+        return isValueBindId(id) ? Objects.requireNonNullElse(values.valueOf(textOption, key), "") : values.isChosen(textOption, key);
       }
-      ValueRow valueRow = form.rowOf(id, true);
-      if (valueRow != null) {
-        return Objects.requireNonNullElse(values.valueOf(textOption, valueRow.key()), "");
-      }
-      String checkboxKey = form.keyOf(id);
-      if (checkboxKey != null) {
-        return values.chosenKeys(textOption).contains(checkboxKey);
-      }
-      if (ContainerUtil.getOnlyItem(form.pane().findControls(id)) instanceof OptMultiSelector selector && option.getType() == String.class) {
-        @SuppressWarnings("unchecked") Set<String> keys = values.chosenKeys((ModPlanOption<String>)option);
+      OptMultiSelector selector = findMultiSelector(id, option);
+      if (selector != null) {
+        Set<String> chosenKeys = values.chosenKeys(asText(option));
         return new ArrayList<>(ContainerUtil.filter(selector.elements(),
-                                                    element -> element instanceof Choice choice && keys.contains(choice.key())));
+                                                    element -> element instanceof Choice choice && chosenKeys.contains(choice.key())));
       }
       return values.get(option);
     }
 
     /**
-     * @return {@code values} with the value of the control {@code id} of {@code form}. A multi-selector answers about the keys of all its
-     * {@link Choice}s, as {@link ModPlanOptionValues#withChosenKeys} does, and keeps the answers about other keys of the option. A control
-     * of a row changes the line of its key only.
+     * @return {@code values} with the value of the control {@code id}. A multi-selector answers about the keys of all its {@link Choice}s,
+     * as {@link ModPlanOptionValues#withChosenKeys} does, and keeps the answers about other keys of the option. The control of a key
+     * changes the line of its key only, and a checkbox keeps the value of the line.
      */
-    @SuppressWarnings("unchecked")
-    private static @NotNull ModPlanOptionValues withAnswer(@NotNull Form form, @NotNull String id, Object value,
-                                                           @NotNull ModPlanOptionValues values) {
-      ModPlanOption<?> option = form.optionOf(id);
-      ModPlanOption<String> textOption = (ModPlanOption<String>)option;
-      ValueRow chosenRow = form.rowOf(id, false);
-      if (chosenRow != null && value instanceof Boolean chosen) {
-        String key = chosenRow.key();
-        return values.withValue(textOption, key, chosen, Objects.requireNonNullElse(values.valueOf(textOption, key), ""));
+    private @NotNull ModPlanOptionValues withAnswer(@NotNull String id, Object value, @NotNull ModPlanOptionValues values) {
+      ModPlanOption<?> option = optionOf(id);
+      String key = keyOf(id);
+      if (key != null) {
+        ModPlanOption<String> textOption = asText(option);
+        if (isValueBindId(id) && value instanceof String keyValue) {
+          return values.withValue(textOption, key, values.isChosen(textOption, key), keyValue);
+        }
+        if (value instanceof Boolean chosen) {
+          String keyValue = values.valueOf(textOption, key);
+          return keyValue == null || keyValue.isEmpty()
+                 ? values.withChosenKeys(textOption, List.of(key), chosen ? List.of(key) : List.of())
+                 : values.withValue(textOption, key, chosen, keyValue);
+        }
       }
-      ValueRow valueRow = form.rowOf(id, true);
-      if (valueRow != null && value instanceof String keyValue) {
-        return values.withValue(textOption, valueRow.key(), values.isChosen(textOption, valueRow.key()), keyValue);
-      }
-      String checkboxKey = form.keyOf(id);
-      if (checkboxKey != null && value instanceof Boolean chosen) {
-        return values.withChosenKeys(textOption, List.of(checkboxKey), chosen ? List.of(checkboxKey) : List.of());
-      }
-      if (ContainerUtil.getOnlyItem(form.pane().findControls(id)) instanceof OptMultiSelector selector && option.getType() == String.class &&
-          value instanceof List<?> elements) {
-        List<String> askedKeys = ContainerUtil.mapNotNull(selector.elements(), element -> element instanceof Choice choice ? choice.key() : null);
-        List<String> chosenKeys = ContainerUtil.mapNotNull(elements, element -> element instanceof Choice choice ? choice.key() : null);
-        return values.withChosenKeys((ModPlanOption<String>)option, askedKeys, chosenKeys);
+      OptMultiSelector selector = findMultiSelector(id, option);
+      if (selector != null && value instanceof List<?> elements) {
+        return values.withChosenKeys(asText(option), choiceKeys(selector.elements()), choiceKeys(elements));
       }
       return with(values, option, value);
     }
 
-    /**
-     * @return the option of the control {@code id}: the option of its id or of its {@link #keyCheckbox}, or the one option of a form of
-     * {@link #ofValueRows}
-     */
+    /** @return the multi-selector {@code id} of a text option; null for another control */
+    private @Nullable OptMultiSelector findMultiSelector(@NotNull String id, @NotNull ModPlanOption<?> option) {
+      return option.getType() == String.class && ContainerUtil.getOnlyItem(pane.findControls(id)) instanceof OptMultiSelector selector
+             ? selector
+             : null;
+    }
+
+    private static @NotNull List<String> choiceKeys(@NotNull List<?> elements) {
+      return ContainerUtil.mapNotNull(elements, element -> element instanceof Choice choice ? choice.key() : null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static @NotNull ModPlanOption<String> asText(@NotNull ModPlanOption<?> option) {
+      return (ModPlanOption<String>)option;
+    }
+
+    /** @return the option of the control {@code id}: the option of its id, or of its key */
     private @NotNull ModPlanOption<?> optionOf(@NotNull String id) {
-      if (!valueRows.isEmpty()) return options.getFirst();
       String optionId = optionIdOf(id);
       ModPlanOption<?> option = ContainerUtil.find(options, o -> o.getId().equals(optionId));
       if (option == null) {
@@ -579,15 +528,6 @@ public sealed interface ModPlanQuestion {
    * @param group the label of the group of the row, such as the file of an element; null for a row outside any group
    */
   record ValueRow(@NotNull @NonNls String key, @NotNull @Nls String label, @Nullable @Nls String group) {
-  }
-
-  /**
-   * A checkbox of a form that chooses one key of a text option, see {@link Form#keyCheckbox}.
-   *
-   * @param bindId the bindId of the checkbox: the id of the option, {@code _} and an index
-   * @param key    the key that the checkbox chooses
-   */
-  record KeyCheckbox(@NotNull @NonNls String bindId, @NotNull @NonNls String key) {
   }
 
   /**

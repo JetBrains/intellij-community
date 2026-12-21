@@ -121,7 +121,6 @@ final class JavaPullUpQuestion implements ModPlanQuestion.Custom {
     String abstractLabel = RefactoringBundle.message("make.abstract");
     List<String> memberKeys = new ArrayList<>();
     List<OptRegularComponent> memberCheckboxes = new ArrayList<>();
-    List<KeyCheckbox> keyCheckboxes = new ArrayList<>();
     // The reason why a target class cannot take a member, by the target value and the member key.
     Map<String, Map<String, String>> rejectReasonsByTarget = new HashMap<>();
     boolean hasAbstractCheckbox = false;
@@ -154,12 +153,12 @@ final class JavaPullUpQuestion implements ModPlanQuestion.Custom {
                               ContainerUtil.exists(targetClasses, targetClass -> PullUpDialog.canBeAbstractIn(info, targetClass));
       List<OptRegularComponent> children = new ArrayList<>();
       if (canBeAbstract) {
-        children.add(Form.keyCheckbox(keyCheckboxes, ModPlanPullUpOptions.ABSTRACT_MEMBERS, key, abstractLabel));
+        children.add(Form.keyCheckbox(ModPlanPullUpOptions.ABSTRACT_MEMBERS, key, abstractLabel));
         hasAbstractCheckbox = true;
       }
       @SuppressWarnings("HardCodedStringLiteral")
       String label = info.getDisplayName();
-      memberCheckboxes.add(Form.keyCheckbox(keyCheckboxes, ModPlanPullUpOptions.MEMBERS, key, label,
+      memberCheckboxes.add(Form.keyCheckbox(ModPlanPullUpOptions.MEMBERS, key, label,
                                              children.toArray(new OptRegularComponent[0])));
     }
     if (memberKeys.isEmpty()) return null;
@@ -185,7 +184,7 @@ final class JavaPullUpQuestion implements ModPlanQuestion.Custom {
     List<String> targetKeys = ContainerUtil.map(targets, OptDropdown.Option::key);
     String startTarget = nearestTarget != null && targetKeys.contains(nearestTarget) ? nearestTarget : targetKeys.getFirst();
     Form form = new Form(OptPane.pane(controls.toArray(new OptRegularComponent[0])), options,
-                         new StartValues(startTarget, targetKeys, memberKeys), keyCheckboxes);
+                         new StartValues(startTarget, targetKeys, memberKeys));
     if (rejectReasonsByTarget.isEmpty()) return form;
     return form.withValidator(new Validator(ModPlanPullUpOptions.TARGET_CLASS.getId(),
                                             answers -> findRejectMessage(rejectReasonsByTarget, answers)));

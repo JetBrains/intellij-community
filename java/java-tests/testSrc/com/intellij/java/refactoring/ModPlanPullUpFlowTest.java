@@ -4,7 +4,9 @@ package com.intellij.java.refactoring;
 import com.intellij.CommonBundle;
 import com.intellij.codeInsight.daemon.impl.quickfix.PullAsAbstractUpFix;
 import com.intellij.codeInsight.intention.IntentionAction;
+import com.intellij.codeInspection.options.CustomComponentExtension;
 import com.intellij.codeInspection.options.OptCheckbox;
+import com.intellij.codeInspection.options.OptControl;
 import com.intellij.codeInspection.options.OptGroup;
 import com.intellij.codeInspection.options.OptMultiSelector;
 import com.intellij.codeInspection.options.OptionContainer;
@@ -28,8 +30,8 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.TestDialog;
 import com.intellij.openapi.ui.TestDialogManager;
-import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.util.registry.Registry;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
@@ -59,6 +61,7 @@ import com.intellij.refactoring.modplan.impl.ModPlanTestFlowUi;
 import com.intellij.refactoring.util.DocCommentPolicy;
 import com.intellij.refactoring.util.classMembers.MemberInfo;
 import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.ExtensionTestUtil;
 import com.intellij.testFramework.ModPlanTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.ServiceContainerUtil;
@@ -68,10 +71,10 @@ import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.usages.UsageTarget;
+import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.messages.MessageBusConnection;
 import kotlin.Unit;
 import kotlin.jvm.functions.Function2;
-import com.intellij.util.containers.ContainerUtil;
 import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
@@ -152,9 +155,9 @@ public class ModPlanPullUpFlowTest {
     ModPlanQuestion.Form form = assertInstanceOf(ModPlanQuestion.Form.class, ReadAction.computeBlocking(question::fallback));
 
     assertEquals("""
-                   members_1 foo(): void > abstractMembers_0 Make Abstract
-                   members_2 bar(): void
-                   members_3 x: int""", describeMembers(form));
+                   members_foo foo(): void > abstractMembers_foo Make Abstract
+                   members_bar bar(): void
+                   members_x x: int""", describeMembers(form));
   }
 
   /**
@@ -170,8 +173,8 @@ public class ModPlanPullUpFlowTest {
     ModPlanQuestion.Form form = assertInstanceOf(ModPlanQuestion.Form.class, ReadAction.computeBlocking(question::fallback));
 
     assertEquals("""
-                   members_1 foo(): void > abstractMembers_0 Make Abstract
-                   members_2 Y: int""", describeMembers(form));
+                   members_foo foo(): void > abstractMembers_foo Make Abstract
+                   members_Y Y: int""", describeMembers(form));
   }
 
   /**
@@ -188,14 +191,16 @@ public class ModPlanPullUpFlowTest {
     ModPlanQuestion.Custom question = findQuestion(source, ModPlanOptionValues.EMPTY);
     ModPlanQuestion.Form form = assertInstanceOf(ModPlanQuestion.Form.class, ReadAction.computeBlocking(question::fallback));
     ModPlanQuestion.Validator validator = Objects.requireNonNull(form.validator());
-    List<String> memberKeys = ContainerUtil.map(ContainerUtil.filter(form.keyCheckboxes(), checkbox -> checkbox.bindId().startsWith("members_")),
-                                                ModPlanQuestion.KeyCheckbox::key);
+    String memberPrefix = ModPlanPullUpOptions.MEMBERS.getId() + "_";
+    List<String> memberKeys = ContainerUtil.mapNotNull(form.pane().allControls(), control -> control.bindId().startsWith(memberPrefix)
+                                                                                         ? control.bindId().substring(memberPrefix.length())
+                                                                                         : null);
     ModPlanOptionValues chosenX = ModPlanOptionValues.EMPTY.withChosenKeys(ModPlanPullUpOptions.MEMBERS, memberKeys, List.of(xKey));
     ModPlanOptionValues chosenAll = ModPlanOptionValues.EMPTY.withChosenKeys(ModPlanPullUpOptions.MEMBERS, memberKeys, memberKeys);
 
     assertEquals("""
-                   members_0 implements Shape
-                   members_1 x: int""", describeMembers(form));
+                   members_Shape implements Shape
+                   members_x x: int""", describeMembers(form));
     assertEquals(ModPlanPullUpOptions.TARGET_CLASS.getId(), validator.bindId());
     assertEquals("'x: int' is not static. Interface Shape can hold only static fields.",
                  validator.errorMessage().apply(chosenX.with(ModPlanPullUpOptions.TARGET_CLASS, "Shape")));
@@ -205,14 +210,21 @@ public class ModPlanPullUpFlowTest {
     assertNull(validator.errorMessage().apply(chosenAll.with(ModPlanPullUpOptions.TARGET_CLASS, "Base")));
   }
 
-  /** @return the checkboxes of the members, one per line: the bindId and the label, and the checkbox "Make abstract" under it after {@code >} */
+  /**
+   * @return the checkboxes of the members, one per line: the bindId and the label, and the checkbox "Make abstract" under it after
+   * {@code >}. The bindId ends with the member key; the place of the member after the name is left out, such as
+   * {@code members_foo} for the key {@code foo /src/Source.java:1:34}
+   */
   private static @NotNull String describeMembers(@NotNull ModPlanQuestion.Form form) {
     OptGroup members = assertInstanceOf(OptGroup.class, form.pane().components().get(1));
     return StringUtil.join(members.children(), component -> {
       OptCheckbox checkbox = assertInstanceOf(OptCheckbox.class, component);
-      return checkbox.bindId() + " " + checkbox.label().label() +
-             StringUtil.join(checkbox.children(), child -> " > " + ((OptCheckbox)child).bindId() + " " + ((OptCheckbox)child).label().label(), "");
+      return describeCheckbox(checkbox) + StringUtil.join(checkbox.children(), child -> " > " + describeCheckbox((OptCheckbox)child), "");
     }, "\n");
+  }
+
+  private static @NotNull String describeCheckbox(@NotNull OptCheckbox checkbox) {
+    return checkbox.bindId().split(" ", 2)[0] + " " + checkbox.label().label();
   }
 
   /** Each control of the form sets its option: the target class, the members, the members to make abstract and the Javadoc choice. */
@@ -224,6 +236,7 @@ public class ModPlanPullUpFlowTest {
     String fooKey = createKey(findMethod(source, "foo"));
     String barKey = createKey(findMethod(source, "bar"));
     ModPlanQuestion.Custom question = findQuestion(source, ModPlanOptionValues.EMPTY);
+    ExtensionTestUtil.maskExtensions(CustomComponentExtension.EP_NAME, List.of(), codeInsightFixture.get().getTestRootDisposable());
     AtomicReference<ModPlanOptionValues> answers = new AtomicReference<>();
     ModEditOptions<?> command = assertInstanceOf(ModEditOptions.class, ReadAction.computeBlocking(
       () -> ModPlanQuestion.askCommand("Pull Up", question, ModPlanOptionValues.EMPTY, values -> {
@@ -538,9 +551,16 @@ public class ModPlanPullUpFlowTest {
     T container = ReadAction.computeBlocking(() -> command.containerSupplier().get());
     OptionController controller = container.getOptionController();
     controller.setOption(ModPlanPullUpOptions.TARGET_CLASS.getId(), "Base");
-    for (ModPlanQuestion.KeyCheckbox checkbox : form.keyCheckboxes()) {
-      boolean isMemberCheckbox = checkbox.bindId().startsWith(ModPlanPullUpOptions.MEMBERS.getId() + "_");
-      controller.setOption(checkbox.bindId(), (isMemberCheckbox ? memberKeys : abstractKeys).contains(checkbox.key()));
+    String memberPrefix = ModPlanPullUpOptions.MEMBERS.getId() + "_";
+    String abstractPrefix = ModPlanPullUpOptions.ABSTRACT_MEMBERS.getId() + "_";
+    for (OptControl control : form.pane().allControls()) {
+      String bindId = control.bindId();
+      if (bindId.startsWith(memberPrefix)) {
+        controller.setOption(bindId, memberKeys.contains(bindId.substring(memberPrefix.length())));
+      }
+      else if (bindId.startsWith(abstractPrefix)) {
+        controller.setOption(bindId, abstractKeys.contains(bindId.substring(abstractPrefix.length())));
+      }
     }
     controller.setOption(ModPlanJavaPullUpOptions.DOC_COMMENT_POLICY.getId(), ModPlanJavaPullUpOptions.DocCommentChoice.COPY);
     command.nextCommand().apply(container);
@@ -685,6 +705,7 @@ public class ModPlanPullUpFlowTest {
   private void answerDuplicatesFormAndPullUp(@NotNull PsiClass source, @NotNull Set<String> chosenKeys) {
     ModPlanOptionValues optionValues = createAnsweredValues(source).with(ModPlanJavaPullUpOptions.FIND_DUPLICATES, true);
     ModPlanQuestion.Custom question = findQuestion(source, optionValues);
+    ExtensionTestUtil.maskExtensions(CustomComponentExtension.EP_NAME, List.of(), codeInsightFixture.get().getTestRootDisposable());
     AtomicReference<ModPlanOptionValues> answers = new AtomicReference<>();
     ModEditOptions<?> command = assertInstanceOf(ModEditOptions.class, ModPlanQuestion.askCommand("Pull Up", question, optionValues, values -> {
       answers.set(values);

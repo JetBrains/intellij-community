@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.refactoring.pullUp
 
+import com.intellij.codeInspection.options.CustomComponentExtension
 import com.intellij.codeInspection.options.OptCheckbox
 import com.intellij.codeInspection.options.OptGroup
 import com.intellij.modcommand.ModCommand
@@ -31,6 +32,7 @@ import com.intellij.refactoring.modplan.ModPlanQuestion
 import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.impl.ModPlanFlowUi
 import com.intellij.refactoring.modplan.impl.ModPlanTestFlowUi
+import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.ModPlanTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.junit5.TestApplication
@@ -69,6 +71,7 @@ class K2PullUpFlowOnModPlanTest {
         val fooKey = createKey(findFunction(source, "foo"))
         val barKey = createKey(findFunction(source, "bar"))
         val question = findQuestion(source, ModPlanOptionValues.EMPTY)
+        ExtensionTestUtil.maskExtensions(CustomComponentExtension.EP_NAME, listOf(), myFixture.testRootDisposable)
         var answers: ModPlanOptionValues? = null
         val command = runInBackground {
             ModPlanQuestion.askCommand("Pull Up", question, ModPlanOptionValues.EMPTY) { values ->
@@ -102,7 +105,7 @@ class K2PullUpFlowOnModPlanTest {
         val question = findQuestion(source, ModPlanOptionValues.EMPTY)
         val form = runInBackground { question.fallback() } as ModPlanQuestion.Form
 
-        assertEquals("members_1 fun foo() > abstractMembers_0 Make Abstract", describeMembers(form))
+        assertEquals("members_foo fun foo() > abstractMembers_foo Make Abstract", describeMembers(form))
     }
 
     /**
@@ -117,11 +120,12 @@ class K2PullUpFlowOnModPlanTest {
         val question = findQuestion(source, ModPlanOptionValues.EMPTY)
         val form = runInBackground { question.fallback() } as ModPlanQuestion.Form
         val validator = form.validator()!!
-        val memberKeys = form.keyCheckboxes().filter { it.bindId().startsWith("members_") }.map { it.key() }
+        val memberPrefix = ModPlanPullUpOptions.MEMBERS.id + "_"
+        val memberKeys = form.pane().allControls().map { it.bindId() }.filter { it.startsWith(memberPrefix) }.map { it.removePrefix(memberPrefix) }
         val chosenBar = ModPlanOptionValues.EMPTY.withChosenKeys(ModPlanPullUpOptions.MEMBERS, memberKeys, listOf(barKey))
         val chosenAll = ModPlanOptionValues.EMPTY.withChosenKeys(ModPlanPullUpOptions.MEMBERS, memberKeys, memberKeys)
 
-        assertEquals("members_0 implements Shape\nmembers_2 internal fun bar() > abstractMembers_1 Make Abstract", describeMembers(form))
+        assertEquals("members_Shape implements Shape\nmembers_bar internal fun bar() > abstractMembers_bar Make Abstract", describeMembers(form))
         assertEquals(ModPlanPullUpOptions.TARGET_CLASS.id, validator.bindId())
         assertEquals(
             "'internal fun bar()' is internal. Interface Shape cannot hold internal members.",
@@ -314,15 +318,20 @@ class K2PullUpFlowOnModPlanTest {
         }
     }
 
-    /** @return the checkboxes of the members, one per line: the bindId and the label, and the checkbox "Make abstract" under it after `>` */
+    /**
+     * @return the checkboxes of the members, one per line: the bindId and the label, and the checkbox "Make abstract" under it after `>`.
+     * The bindId ends with the member key; the place of the member after the name is left out, such as `members_foo` for the key
+     * `foo /src/Source.kt:1:20`
+     */
     private fun describeMembers(form: ModPlanQuestion.Form): String {
         val members = form.pane().components()[1] as OptGroup
         return members.children().joinToString("\n") { component ->
             val checkbox = component as OptCheckbox
-            checkbox.bindId() + " " + checkbox.label().label() +
-            checkbox.children().joinToString("") { child -> " > " + (child as OptCheckbox).bindId() + " " + child.label().label() }
+            describeCheckbox(checkbox) + checkbox.children().joinToString("") { child -> " > " + describeCheckbox(child as OptCheckbox) }
         }
     }
+
+    private fun describeCheckbox(checkbox: OptCheckbox): String = checkbox.bindId().substringBefore(' ') + " " + checkbox.label().label()
 
     /** Sets the controls of the fallback form of [question], then finishes the dialog of [command]. */
     private fun answerForm(command: ModEditOptions<*>, question: ModPlanQuestion.Custom, target: String, memberKeys: Set<String>, abstractKeys: Set<String>) {
@@ -331,9 +340,13 @@ class K2PullUpFlowOnModPlanTest {
             val container = command.containerSupplier().get()
             val controller = container.optionController
             controller.setOption(ModPlanPullUpOptions.TARGET_CLASS.id, target)
-            for (checkbox in form.keyCheckboxes()) {
-                val isMemberCheckbox = checkbox.bindId().startsWith(ModPlanPullUpOptions.MEMBERS.id + "_")
-                controller.setOption(checkbox.bindId(), checkbox.key() in (if (isMemberCheckbox) memberKeys else abstractKeys))
+            val memberPrefix = ModPlanPullUpOptions.MEMBERS.id + "_"
+            val abstractPrefix = ModPlanPullUpOptions.ABSTRACT_MEMBERS.id + "_"
+            for (bindId in form.pane().allControls().map { it.bindId() }) {
+                when {
+                    bindId.startsWith(memberPrefix) -> controller.setOption(bindId, bindId.removePrefix(memberPrefix) in memberKeys)
+                    bindId.startsWith(abstractPrefix) -> controller.setOption(bindId, bindId.removePrefix(abstractPrefix) in abstractKeys)
+                }
             }
             @Suppress("UNCHECKED_CAST")
             (command.nextCommand() as java.util.function.Function<Any, ModCommand>).apply(container)
