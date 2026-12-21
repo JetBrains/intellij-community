@@ -3,9 +3,13 @@ package com.intellij.json.networknt.wrapper
 
 import com.github.benmanes.caffeine.cache.AsyncLoadingCache
 import com.github.benmanes.caffeine.cache.Caffeine
+import com.intellij.ide.plugins.DynamicPluginListener
+import com.intellij.ide.plugins.IdeaPluginDescriptor
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.util.ProgressIndicatorUtils
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -24,10 +28,16 @@ import com.networknt.schema.dialect.DefaultDialectRegistry
 import com.networknt.schema.dialect.Dialect
 import com.networknt.schema.dialect.DialectRegistry
 import com.networknt.schema.regex.JoniRegularExpressionFactory
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.future.future
+import kotlinx.coroutines.job
 import org.jetbrains.annotations.VisibleForTesting
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Project-level service that manages networknt SchemaRegistry instances and caches Schema objects.
@@ -60,29 +70,59 @@ class NetworkntSchemaService(private val project: Project, private val scope: Co
    */
   private data class SchemaCacheKey(val file: VirtualFile, val stamp: Long, val version: SpecificationVersion)
 
+  private class CompilationGeneration(
+    val job: CompletableJob,
+    val cache: AsyncLoadingCache<SchemaCacheKey, Schema>,
+  )
+
   private val schemaService = JsonSchemaService.Impl.get(project)
   private val schemaServiceResetAction = Runnable { invalidateAllCaches("JSON Schema service reset") }
+  private val generation = AtomicReference(newGeneration())
+  @VisibleForTesting
+  val pluginUnloadListener: DynamicPluginListener = object : DynamicPluginListener {
+    override fun beforePluginsUnloaded() {
+      invalidateAllCaches("plugins unloading")
+    }
 
-  private val schemaCache: AsyncLoadingCache<SchemaCacheKey, Schema> =
-    Caffeine.newBuilder()
-      .maximumSize(MAX_CACHE_SIZE.toLong())
-      .buildAsync { key, _ ->
-        scope.future(Dispatchers.Default) {
-          val file = key.file
-          val schemaText = loadSchemaText(file)
-          val registry = buildRegistry(key.version, file)
-          val iri = JsonSchemaRemoteContentService.getInstance(project).getSchemaIri(file)
-          registry.getSchema(SchemaLocation.of(iri), schemaText, detectInputFormat(file)).also {
-            LOG.debug("Schema compiled asynchronously: $iri")
-          }
-        }
-      }
+    override fun beforePluginUnload(pluginDescriptor: IdeaPluginDescriptor, isUpdate: Boolean) {
+      invalidateAllCaches("plugin unloading: ${pluginDescriptor.pluginId.idString}")
+    }
+
+    override fun pluginsUnloaded() {
+      invalidateAllCaches("plugins unloaded")
+    }
+  }
 
   init {
     schemaService.registerResetAction(schemaServiceResetAction)
     project.messageBus.connect(this).subscribe(RemoteSchemaDownloadListener.TOPIC, RemoteSchemaDownloadListener {
       invalidateAllCaches("remote schema download")
     })
+    subscribeToPluginUnload()
+  }
+
+  private fun newGeneration(): CompilationGeneration {
+    val generationJob = SupervisorJob(scope.coroutineContext.job)
+    val cache = Caffeine.newBuilder()
+      .maximumSize(MAX_CACHE_SIZE.toLong())
+      .buildAsync<SchemaCacheKey, Schema> { key, _ ->
+        scope.future(Dispatchers.Default + generationJob) {
+          val file = key.file
+          val schemaText = loadSchemaText(file)
+          ensureActive()
+          val registry = buildRegistry(key.version, file)
+          val iri = JsonSchemaRemoteContentService.getInstance(project).getSchemaIri(file)
+          ensureActive()
+          registry.getSchema(SchemaLocation.of(iri), schemaText, detectInputFormat(file)).also {
+            LOG.debug("Schema compiled asynchronously: $iri")
+          }
+        }
+      }
+    return CompilationGeneration(generationJob, cache)
+  }
+
+  private fun subscribeToPluginUnload() {
+    ApplicationManager.getApplication().messageBus.connect(this).subscribe(DynamicPluginListener.TOPIC, pluginUnloadListener)
   }
 
   /**
@@ -91,31 +131,47 @@ class NetworkntSchemaService(private val project: Project, private val scope: Co
    * On cache miss, compilation starts asynchronously on [Dispatchers.Default] (outside read action).
    * The calling thread waits via [ProgressIndicatorUtils.awaitWithCheckCanceled]: if the current
    * progress indicator is cancelled (e.g., a write action arrives), [com.intellij.openapi.progress.ProcessCanceledException] is
-   * thrown, but background compilation continues. The next daemon pass finds the schema ready.
+   * thrown, while background compilation continues for the next daemon pass.
+   * If the cache is invalidated (for example, on plugin unload), in-flight compilations are cancelled
+   * and waiting callers receive [com.intellij.openapi.progress.ProcessCanceledException].
    */
   fun getNetworkntSchema(schemaFile: VirtualFile, version: SpecificationVersion): Schema {
     val cacheKey = SchemaCacheKey(schemaFile, schemaFile.modificationStamp, version)
 
-    val future = schemaCache.get(cacheKey)
+    val future = generation.get().cache.get(cacheKey)
     val cacheHit = future.isDone && !future.isCompletedExceptionally
 
     if (cacheHit) LOG.debug("Schema cache hit for ${schemaFile.url}")
     else LOG.debug("Schema cache MISS for ${schemaFile.name} (stamp=${schemaFile.modificationStamp})")
 
-    val schema = ProgressIndicatorUtils.awaitWithCheckCanceled(future)
-
-    return schema
+    return try {
+      ProgressIndicatorUtils.awaitWithCheckCanceled(future)
+    }
+    catch (e: ProcessCanceledException) {
+      throw e
+    }
+    catch (e: CancellationException) {
+      throw ProcessCanceledException(e)
+    }
   }
 
   fun invalidateAllCaches(reason: String = "unknown") {
-    val map = schemaCache.asMap()
+    val previous = generation.getAndSet(newGeneration())
+    cancelGeneration(previous, reason)
+  }
+
+  private fun cancelGeneration(previous: CompilationGeneration, reason: String) {
+    val map = previous.cache.asMap()
     val size = map.size
     if (size > 0) LOG.warn("Schema cache invalidateAll: reason=$reason, evicted=$size")
+    map.values.forEach { it.cancel(true) }
     map.clear()
+    previous.job.cancel(CancellationException("Networknt schema cache invalidated: $reason"))
   }
 
   override fun dispose() {
     schemaService.unregisterResetAction(schemaServiceResetAction)
+    cancelGeneration(generation.get(), "service disposed")
   }
 
   /**

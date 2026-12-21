@@ -1,6 +1,10 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.jsonSchema.impl.light.nodes
 
+import com.intellij.ide.plugins.DynamicPluginListener
+import com.intellij.ide.plugins.IdeaPluginDescriptor
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.Logger
@@ -9,6 +13,8 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.util.containers.ConcurrentFactoryMap
+import com.jetbrains.jsonSchema.extension.ContentAwareJsonSchemaFileProvider
+import com.jetbrains.jsonSchema.extension.JsonSchemaProviderFactory
 import com.jetbrains.jsonSchema.impl.JsonSchemaObject
 import org.jetbrains.annotations.ApiStatus
 import tools.jackson.core.StreamReadFeature
@@ -21,10 +27,12 @@ import tools.jackson.dataformat.yaml.YAMLMapper
 import tools.jackson.dataformat.yaml.YAMLWriteFeature
 import java.io.InputStream
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentMap
+import java.util.concurrent.atomic.AtomicReference
 
 @Service(Service.Level.PROJECT)
 @ApiStatus.Internal
-class JsonSchemaObjectStorage {
+class JsonSchemaObjectStorage : Disposable {
   companion object {
     @JvmStatic
     fun getInstance(project: Project): JsonSchemaObjectStorage {
@@ -34,22 +42,62 @@ class JsonSchemaObjectStorage {
 
   private data class SchemaId(val schemaFile: VirtualFile, val modificationStamp: Long)
 
-  private val parsedSchemaById = ConcurrentFactoryMap.createMap<SchemaId, JsonSchemaObject> { id ->
-    createRootSchemaObject(id.schemaFile)
+  private val parsedSchemaById = AtomicReference(createCache())
+
+  init {
+    subscribeToUnloadEvents()
+  }
+
+  override fun dispose() {
+    clear()
   }
 
   fun getOrComputeSchemaRootObject(schemaFile: VirtualFile): JsonSchemaObject? {
     if (!isSupportedSchemaFile(schemaFile)) return null
 
-    return parsedSchemaById[schemaFile.asSchemaId()]
+    val cache = parsedSchemaById.get()
+    return cache[schemaFile.asSchemaId()]
       .takeIf { it !is MissingJsonSchemaObject }
   }
 
   fun getComputedSchemaRootOrNull(maybeSchemaFile: VirtualFile): JsonSchemaObject? {
-    if (!parsedSchemaById.containsKey(maybeSchemaFile.asSchemaId())) return null
+    val cache = parsedSchemaById.get()
+    val id = maybeSchemaFile.asSchemaId()
+    if (!cache.containsKey(id)) return null
 
-    return parsedSchemaById[maybeSchemaFile.asSchemaId()]
+    return cache[id]
       .takeIf { it !is MissingJsonSchemaObject }
+  }
+
+  private fun subscribeToUnloadEvents() {
+    JsonSchemaProviderFactory.EP_NAME.addChangeListener(::clear, this)
+    ContentAwareJsonSchemaFileProvider.EP_NAME.addChangeListener(::clear, this)
+    ApplicationManager.getApplication().messageBus.connect(this).subscribe(
+      DynamicPluginListener.TOPIC,
+      object : DynamicPluginListener {
+        override fun beforePluginsUnloaded() {
+          clear()
+        }
+
+        override fun beforePluginUnload(pluginDescriptor: IdeaPluginDescriptor, isUpdate: Boolean) {
+          clear()
+        }
+
+        override fun pluginsUnloaded() {
+          clear()
+        }
+      },
+    )
+  }
+
+  private fun createCache(): ConcurrentMap<SchemaId, JsonSchemaObject> {
+    return ConcurrentFactoryMap.createMap { id ->
+      createRootSchemaObject(id.schemaFile)
+    }
+  }
+
+  private fun clear() {
+    parsedSchemaById.set(createCache())
   }
 
 

@@ -18,6 +18,7 @@ import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.TestModeFlags
 import com.intellij.testFramework.TrustedProjectsTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -68,6 +69,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 @TestApplication
 class NetworkntSchemaServiceTest {
@@ -486,5 +488,62 @@ class NetworkntSchemaServiceTest {
 
     assertNotSame(schemaBeforeTrust,
                   schemaAfterTrust, "Granting project trust must invalidate Networknt schemas compiled under the previous policy")
+  }
+
+  @Test
+  fun `test plugin unload cancels in-flight compilation and allows fresh compilation afterwards`() {
+    val service = service()
+    val compilationStarted = CountDownLatch(1)
+    val releaseRead = CountDownLatch(1)
+    val readFinished = CountDownLatch(1)
+    val callerCompleted = CountDownLatch(1)
+    val callerFailure = AtomicReference<Throwable?>()
+    val reads = AtomicInteger(0)
+
+    val blockingSchemaFile = object : LightVirtualFile("unloading-provider.json", SMALL_SCHEMA) {
+      override fun contentsToByteArray(): ByteArray {
+        if (reads.incrementAndGet() == 1) {
+          compilationStarted.countDown()
+          try {
+            releaseRead.await(5, TimeUnit.SECONDS)
+          }
+          finally {
+            readFinished.countDown()
+          }
+        }
+        return super.contentsToByteArray()
+      }
+    }
+
+    val worker = Thread {
+      try {
+        service.getNetworkntSchema(blockingSchemaFile, VERSION)
+      }
+      catch (t: Throwable) {
+        callerFailure.set(t)
+      }
+      finally {
+        callerCompleted.countDown()
+      }
+    }
+    worker.start()
+
+    try {
+      assertTrue(compilationStarted.await(5, TimeUnit.SECONDS), "Background compilation did not start")
+
+      service.pluginUnloadListener.beforePluginsUnloaded()
+
+      assertTrue(callerCompleted.await(5, TimeUnit.SECONDS), "Caller waiting on cancelled compilation did not unblock")
+      assertInstanceOf(ProcessCanceledException::class.java, callerFailure.get(), "Cancelled compilation must propagate PCE")
+    }
+    finally {
+      releaseRead.countDown()
+      worker.join(5_000)
+    }
+
+    assertTrue(readFinished.await(5, TimeUnit.SECONDS), "Cancelled background read did not exit")
+    val freshSchema = service.getNetworkntSchema(blockingSchemaFile, VERSION)
+    assertNotNull(freshSchema, "New generation must compile cleanly after unload invalidation")
+    assertEquals(2, reads.get(), "Cancelled compilation must not repopulate the cache after unload")
   }
 }
