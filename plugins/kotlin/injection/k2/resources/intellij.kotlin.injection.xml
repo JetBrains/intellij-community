@@ -22,6 +22,7 @@
   <!-- endregion -->
 
   <extensions defaultExtensionNs="com.intellij">
+    <lang.inferredAnnotationProvider implementation="org.jetbrains.kotlin.idea.k2.injection.KotlinLanguageAnnotationProvider"/>
     <languageInjectionContributor language="kotlin"
                                   implementationClass="org.jetbrains.kotlin.idea.k2.injection.K2KotlinLanguageInjectionContributor"/>
     <languageInjectionPerformer language="kotlin"
