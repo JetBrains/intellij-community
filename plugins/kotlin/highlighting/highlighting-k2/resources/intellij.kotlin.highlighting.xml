@@ -71,6 +71,9 @@
     <registryKey key="kotlin.highlighting.warmup"
                  description="Enables Kotlin highlighting warmup – triggers resolution in parallel to prefill caches"
                  defaultValue="true"/>
+    <registryKey key="kotlin.highlighting.diagnostics.mode"
+                 description="Selects how the Kotlin highlighting collects the compiler diagnostics: for the whole file, for each element in the visible part of the editor and for the whole file after it, or for each element"
+                 defaultValue="[file|hybrid*|direct]"/>
     <registryKey key="kotlin.highlighting.internal.show.diagnostic.names"
                  description="Shows diagnostic names in internal mode for debugging purposes."
                  defaultValue="true"/>

@@ -124,6 +124,8 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
      * The first element outside the [priorityRange] switches the collector to the diagnostics of the whole [file].
      * The warmup analyzes the declarations of the file in parallel, so this query can read cached results.
      * The platform does not visit an element twice, so no diagnostic is reported twice.
+     *
+     * The registry key `kotlin.highlighting.diagnostics.mode` can select another [DiagnosticsMode].
      */
     private inner class VisitDiagnostics(
         private val file: KtFile,
@@ -137,6 +139,8 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
          * The range which the platform visits first, usually the visible part of the editor.
          */
         private val priorityRange: TextRange = holder.annotationSession.priorityRange
+
+        private val mode: DiagnosticsMode = DiagnosticsMode.current()
 
         /**
          * The highlighting builders of all diagnostics of the [file], grouped by their PSI elements.
@@ -176,7 +180,7 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
         context(session: KaSession)
         private fun reportDiagnostics(element: PsiElement) {
             val fileDiagnostics = fileDiagnostics
-            if (fileDiagnostics == null && priorityRange.contains(element.textRange)) {
+            if (fileDiagnostics == null && usesDirectDiagnostics(element)) {
                 convertDiagnostics(element.diagnostics().directOnly(true)) { _, builders -> report(builders) }
                 return
             }
@@ -221,10 +225,43 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
             }
         }
 
+        private fun usesDirectDiagnostics(element: PsiElement): Boolean = when (mode) {
+            DiagnosticsMode.FILE -> false
+            DiagnosticsMode.HYBRID -> priorityRange.contains(element.textRange)
+            DiagnosticsMode.DIRECT -> true
+        }
+
         private fun report(builders: List<HighlightInfo.Builder>) {
             for (builder in builders) {
                 val info = builder.create() ?: continue
                 holder.add(info)
+            }
+        }
+    }
+
+    /**
+     * The way [VisitDiagnostics] collects the diagnostics. The registry key `kotlin.highlighting.diagnostics.mode` selects it.
+     */
+    private enum class DiagnosticsMode {
+        /**
+         * The diagnostics of the whole file for all elements.
+         */
+        FILE,
+
+        /**
+         * The direct diagnostics of each element inside the priority range, and the diagnostics of the whole file for the rest.
+         */
+        HYBRID,
+
+        /**
+         * The direct diagnostics of each element.
+         */
+        DIRECT;
+
+        companion object {
+            fun current(): DiagnosticsMode {
+                val option = Registry.get("kotlin.highlighting.diagnostics.mode").selectedOption ?: return HYBRID
+                return entries.firstOrNull { it.name.equals(option, ignoreCase = true) } ?: HYBRID
             }
         }
     }

@@ -3,6 +3,8 @@ package org.jetbrains.kotlin.idea.k2.highlighting
 
 import com.intellij.codeInsight.daemon.impl.HighlightInfo
 import com.intellij.lang.injection.InjectedLanguageManager
+import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.editor.ScrollType
 import com.intellij.testFramework.EditorTestUtil
@@ -29,6 +31,7 @@ import kotlin.time.Duration.Companion.minutes
  * Outside it, the highlighting collects the diagnostics of the whole file.
  * Both results are also compared with the diagnostics of the whole file, which the test queries itself,
  * so a diagnostic that both ways of the highlighting miss also fails the test.
+ * The other modes of the registry key `kotlin.highlighting.diagnostics.mode` must report the same diagnostics as well.
  */
 @TestApplication
 internal class KotlinPriorityRangeDiagnosticsTest : LightJavaCodeInsightFixtureTestCase5(
@@ -41,6 +44,9 @@ internal class KotlinPriorityRangeDiagnosticsTest : LightJavaCodeInsightFixtureT
         val expected = diagnostics("Sample.kt", SAMPLE, VisibleRange.WHOLE_FILE)
         val actual = diagnostics("Sample.kt", SAMPLE, VisibleRange.MIDDLE_LINES)
         assertEquals(expected, actual)
+        for (mode in OTHER_MODES) {
+            assertEquals(expected, withDiagnosticsMode(mode) { diagnostics("Sample.kt", SAMPLE, VisibleRange.MIDDLE_LINES) }, "Mode: $mode")
+        }
         assertEquals(fileFactoryNames(), actual.factoryNames())
         assertTrue(isPartialVisibleRange(), "The visible range must cover only a part of the sample")
         for (factoryName in listOf("NON_VARARG_SPREAD", "REPEATED_MODIFIER", "MUST_BE_INITIALIZED", "DEPRECATION")) {
@@ -87,6 +93,13 @@ internal class KotlinPriorityRangeDiagnosticsTest : LightJavaCodeInsightFixtureT
                 mismatches += "${file.path}:\n  expected: ${expected - actual.toSet()}\n  actual: ${actual - expected.toSet()}"
             }
 
+            for (mode in OTHER_MODES) {
+                val modeActual = withDiagnosticsMode(mode) { diagnostics("Sample.kt", text, VisibleRange.MIDDLE_LINES) }
+                if (modeActual != expected) {
+                    mismatches += "${file.path} ($mode):\n  expected: ${expected - modeActual.toSet()}\n  actual: ${modeActual - expected.toSet()}"
+                }
+            }
+
             val fileFactoryNames = fileFactoryNames()
             if (actual.factoryNames() != fileFactoryNames) {
                 mismatches += "${file.path} (the diagnostics of the whole file):\n" +
@@ -109,6 +122,17 @@ internal class KotlinPriorityRangeDiagnosticsTest : LightJavaCodeInsightFixtureT
 
         setVisibleRange(visibleRange)
         return fixture.doHighlighting().compilerDiagnostics()
+    }
+
+    private fun <T> withDiagnosticsMode(mode: String, action: () -> T): T {
+        val disposable = Disposer.newDisposable()
+        try {
+            Registry.get("kotlin.highlighting.diagnostics.mode")
+                .setValue(MODES.joinToString(separator = "|", prefix = "[", postfix = "]") { if (it == mode) "$it*" else it }, disposable)
+            return action()
+        } finally {
+            Disposer.dispose(disposable)
+        }
     }
 
     private fun setVisibleRange(visibleRange: VisibleRange) {
@@ -162,6 +186,16 @@ internal class KotlinPriorityRangeDiagnosticsTest : LightJavaCodeInsightFixtureT
          * The diagnostics which the highlighting does not show, as inspections report them.
          */
         val HIDDEN_FACTORY_NAMES = setOf("UNUSED_EXPRESSION", "UNUSED_LAMBDA_EXPRESSION")
+
+        /**
+         * The options of the registry key `kotlin.highlighting.diagnostics.mode`.
+         */
+        val MODES = listOf("file", "hybrid", "direct")
+
+        /**
+         * The modes besides the default `hybrid` one.
+         */
+        val OTHER_MODES = MODES - "hybrid"
 
         val MARKUP_TAG = Regex(
             "</?(error|warning|weak_warning|info|text_attr|symbolName|caret|selection|EOLError|EOLWarning|inject|lineMarker)(\\s[^>]*)?/?>"
