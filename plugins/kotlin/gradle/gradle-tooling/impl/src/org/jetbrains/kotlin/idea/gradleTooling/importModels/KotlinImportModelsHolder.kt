@@ -29,6 +29,7 @@ class KotlinImportModelsHolder(
 class KotlinImportModelPayload(
     val modelId: String,
     val parameters: ByteArray?,
+    val required: Boolean,
     val result: ByteArray,
 ) : Serializable {
     companion object {

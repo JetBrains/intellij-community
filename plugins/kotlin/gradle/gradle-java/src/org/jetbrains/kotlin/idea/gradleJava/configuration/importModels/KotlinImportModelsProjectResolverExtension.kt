@@ -56,7 +56,7 @@ class KotlinImportModelsProjectResolverExtension : AbstractProjectResolverExtens
         moduleNode.kotlinImportedProject = imported
         LOG.debug {
             "Kotlin import models: '$moduleId' (KGP ${imported.kgpVersion}, ${imported.capabilities}) " +
-                    "has ${imported.projectModel.compilationUnitIdsCount} compilation units"
+                    "has ${imported.units.size} of ${imported.projectModel.compilationUnitIdsCount} compilation units"
         }
         reportFailures(imported, moduleId)
     }
@@ -66,9 +66,7 @@ class KotlinImportModelsProjectResolverExtension : AbstractProjectResolverExtens
         if (required.isNotEmpty()) {
             LOG.warn("Kotlin import models: '$moduleId' is imported without Kotlin configuration, required models are missing: $required")
 
-            val details = required.joinToString("\n") { failure ->
-                "${failure.modelId}: ${failure.message}"
-            }
+            val details = required.joinToString("\n")
 
             reportIssue(
                 MessageEvent.Kind.ERROR,

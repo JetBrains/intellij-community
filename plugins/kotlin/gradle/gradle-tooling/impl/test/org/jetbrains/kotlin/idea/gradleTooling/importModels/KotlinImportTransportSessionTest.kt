@@ -189,12 +189,12 @@ class KotlinImportTransportSessionTest {
         assertEquals(
             listOf(appMain, appTest).flatMap { unit ->
                 listOf(
-                    unitRequest(unit),
-                    dependenciesRequest(unit, DEPENDENCY_SCOPE_COMPILE, DEPENDENCY_COVERAGE_ALL),
-                    dependenciesRequest(unit, DEPENDENCY_SCOPE_COMPILER_PLUGIN, DEPENDENCY_COVERAGE_ALL),
+                    unitRequest(unit) to true,
+                    dependenciesRequest(unit, DEPENDENCY_SCOPE_COMPILE, DEPENDENCY_COVERAGE_ALL) to true,
+                    dependenciesRequest(unit, DEPENDENCY_SCOPE_COMPILER_PLUGIN, DEPENDENCY_COVERAGE_ALL) to false,
                 )
             },
-            holder.payloads.map { KotlinImportModelRequest(it.modelId, it.parameters) },
+            holder.payloads.map { KotlinImportModelRequest(it.modelId, it.parameters) to it.required },
         )
         assertEquals(emptyList(), holder.failures)
         assertEquals(1, controller.requestCount(app, KotlinImportModelRequest.PROJECT_INFORMATION), "the decision answer is reused")
@@ -452,25 +452,7 @@ class KotlinImportTransportSessionTest {
         val requiredFirst = KotlinImportModelRequest("planSharedRequired", null)
         controller.answerWithError(app, optionalFirst, ImportError.Type.ERROR_TYPE_UNSUPPORTED_MODEL_ID)
         controller.answerWithError(app, requiredFirst, ImportError.Type.ERROR_TYPE_INTERNAL_ERROR)
-        val askerOne = object : KotlinImportModelsLoader(
-            BaseModel.Capability.CAPABILITY_KOTLIN_JVM,
-            KotlinImportTransportSupport.MIN_KGP_VERSION,
-        ) {
-            override fun load(requests: KotlinImportProjectRequests) {
-                requests.optional(optionalFirst)
-                requests.required(requiredFirst)
-            }
-        }
-        val askerTwo = object : KotlinImportModelsLoader(
-            BaseModel.Capability.CAPABILITY_KOTLIN_JVM,
-            KotlinImportTransportSupport.MIN_KGP_VERSION,
-        ) {
-            override fun load(requests: KotlinImportProjectRequests) {
-                requests.required(optionalFirst)
-                requests.optional(requiredFirst)
-            }
-        }
-        val session = KotlinImportTransportSession.of(controller) { listOf(askerOne, askerTwo) }
+        val session = sessionWithOppositeAsks(controller, optionalFirst, requiredFirst)
 
         val holder = session.load(app, assertIs(session.decisionFor(app, options)))
 
@@ -481,6 +463,40 @@ class KotlinImportTransportSessionTest {
             ),
             holder.failures.map { Triple(it.modelId, it.required, it.kind) },
         )
+    }
+
+    @Test
+    fun `a later required ask upgrades a memoized optional payload, and a later optional ask does not downgrade`() {
+        val controller = FakeKotlinModelController().serveKotlinProject(app, appMain)
+        val optionalFirst = dependenciesRequest(appMain, DEPENDENCY_SCOPE_COMPILER_PLUGIN, DEPENDENCY_COVERAGE_ALL)
+        val requiredFirst = dependenciesRequest(appMain, DEPENDENCY_SCOPE_COMPILE, DEPENDENCY_COVERAGE_ALL)
+        val session = sessionWithOppositeAsks(controller, optionalFirst, requiredFirst)
+
+        val holder = session.load(app, assertIs(session.decisionFor(app, options)))
+
+        assertEquals(
+            listOf(optionalFirst to true, requiredFirst to true),
+            holder.payloads.map { KotlinImportModelRequest(it.modelId, it.parameters) to it.required },
+        )
+        assertEquals(1, controller.requestCount(app, optionalFirst), "the second ask reuses the payload")
+    }
+
+    /** Two loaders: the first asks [optionalFirst] as optional and [requiredFirst] as required, the second the other way round. */
+    private fun sessionWithOppositeAsks(
+        controller: FakeKotlinModelController,
+        optionalFirst: KotlinImportModelRequest,
+        requiredFirst: KotlinImportModelRequest,
+    ): KotlinImportTransportSession {
+        fun asker(optional: KotlinImportModelRequest, required: KotlinImportModelRequest) = object : KotlinImportModelsLoader(
+            BaseModel.Capability.CAPABILITY_KOTLIN_JVM,
+            KotlinImportTransportSupport.MIN_KGP_VERSION,
+        ) {
+            override fun load(requests: KotlinImportProjectRequests) {
+                requests.optional(optional)
+                requests.required(required)
+            }
+        }
+        return KotlinImportTransportSession.of(controller) { listOf(asker(optionalFirst, requiredFirst), asker(requiredFirst, optionalFirst)) }
     }
 
     @Test
@@ -512,7 +528,7 @@ class KotlinImportTransportSessionTest {
         val restored = ObjectInputStream(ByteArrayInputStream(bytes)).use { it.readObject() } as KotlinImportModelsHolder
 
         assertEquals(holder.payloads.map { it.modelId }, restored.payloads.map { it.modelId })
-        assertTrue(holder.payloads.zip(restored.payloads).all { (a, b) -> a.result.contentEquals(b.result) && a.parameters.contentEquals(b.parameters) })
+        assertTrue(holder.payloads.zip(restored.payloads).all { (a, b) -> a.result.contentEquals(b.result) && a.parameters.contentEquals(b.parameters) && a.required == b.required })
         assertEquals(holder.failures.map { it.kind to it.message }, restored.failures.map { it.kind to it.message })
         assertTrue(holder.baseResult.contentEquals(restored.baseResult))
     }

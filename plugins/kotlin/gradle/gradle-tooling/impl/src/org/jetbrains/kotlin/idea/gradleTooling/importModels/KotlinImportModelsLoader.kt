@@ -85,7 +85,12 @@ class KotlinImportProjectRequests internal constructor(
     }
 
     private fun send(request: KotlinImportModelRequest, required: Boolean): ByteArray? {
-        payloads[request]?.let { return it.result }
+        payloads[request]?.let { memoized ->
+            if (required && !memoized.required) {
+                payloads[request] = KotlinImportModelPayload(memoized.modelId, memoized.parameters, true, memoized.result)
+            }
+            return memoized.result
+        }
         failures[request]?.let { memoized ->
             if (required && !memoized.required) {
                 failures[request] = KotlinImportModelFailure(memoized.modelId, memoized.parameters, true, memoized.kind, memoized.message)
@@ -98,7 +103,7 @@ class KotlinImportProjectRequests internal constructor(
     private fun record(request: KotlinImportModelRequest, result: KotlinImportModelFetchResult, required: Boolean): ByteArray? {
         when (result) {
             is KotlinImportModelFetchResult.Model -> {
-                payloads[request] = KotlinImportModelPayload(request.modelId, request.parameters, result.result)
+                payloads[request] = KotlinImportModelPayload(request.modelId, request.parameters, required, result.result)
                 return result.result
             }
             is KotlinImportModelFetchResult.Error -> failures[request] = KotlinImportModelFailure(
