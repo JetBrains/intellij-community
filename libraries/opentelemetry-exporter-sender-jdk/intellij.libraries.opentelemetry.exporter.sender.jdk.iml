@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="opentelemetry-exporter-sender-jdk" type="repository">
-        <properties include-transitive-deps="false" maven-id="io.opentelemetry:opentelemetry-exporter-sender-jdk:1.66.0">
+        <properties include-transitive-deps="false" maven-id="io.opentelemetry:opentelemetry-exporter-sender-jdk:1.69.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-sender-jdk/1.66.0/opentelemetry-exporter-sender-jdk-1.66.0.jar">
-              <sha256sum>f9303420ac7973eb9d05401305358fb9e436822ede9cfc998c0dce42dddc26e8</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-sender-jdk/1.69.1/opentelemetry-exporter-sender-jdk-1.69.1.jar">
+              <sha256sum>ef2a4a3a2253f1cb146210cc3e555eadb78b5ce9ac348d0c3006d609a6a5eb95</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-sender-jdk/1.66.0/opentelemetry-exporter-sender-jdk-1.66.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-sender-jdk/1.69.1/opentelemetry-exporter-sender-jdk-1.69.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-sender-jdk/1.66.0/opentelemetry-exporter-sender-jdk-1.66.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-sender-jdk/1.69.1/opentelemetry-exporter-sender-jdk-1.69.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

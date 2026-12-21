@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="jackson3-dataformat-yaml" type="repository">
-        <properties include-transitive-deps="false" maven-id="tools.jackson.dataformat:jackson-dataformat-yaml:3.2.3">
+        <properties include-transitive-deps="false" maven-id="tools.jackson.dataformat:jackson-dataformat-yaml:3.3.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-yaml/3.2.3/jackson-dataformat-yaml-3.2.3.jar">
-              <sha256sum>260dd15f1a044dc00cbefd6f01198403fe45ff4ae5fc37895a7842cab6c583d0</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-yaml/3.3.1/jackson-dataformat-yaml-3.3.1.jar">
+              <sha256sum>e4b9a6305ef20b763b0911f39a6f48fff8cf3d365e36786357482ed4ba4a2eec</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-yaml/3.2.3/jackson-dataformat-yaml-3.2.3.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-yaml/3.3.1/jackson-dataformat-yaml-3.3.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-yaml/3.2.3/jackson-dataformat-yaml-3.2.3-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-yaml/3.3.1/jackson-dataformat-yaml-3.3.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

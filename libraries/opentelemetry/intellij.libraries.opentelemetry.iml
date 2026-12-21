@@ -9,54 +9,54 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="opentelemetry" type="repository">
-        <properties maven-id="io.opentelemetry:opentelemetry-sdk:1.66.0">
+        <properties maven-id="io.opentelemetry:opentelemetry-sdk:1.69.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk/1.66.0/opentelemetry-sdk-1.66.0.jar">
-              <sha256sum>5fbc8edd83b0650e12398f66ef504e9be2a9e1f935b0e8b8b2b45a47f14cb282</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk/1.69.1/opentelemetry-sdk-1.69.1.jar">
+              <sha256sum>06f5498daf68a7eb03f04c72aac61601285fe8e46e5f3c7f43623872a407ed9e</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-api/1.66.0/opentelemetry-api-1.66.0.jar">
-              <sha256sum>b93c5e4b5d504e77670e85fdd8c258ab08bad808473c403a91ae65f1a393f0b7</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-api/1.69.1/opentelemetry-api-1.69.1.jar">
+              <sha256sum>07b12d0c436f71f70e3fdedd7b91620e8efb3b3202ca3a6309a297d1ed28e087</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-context/1.66.0/opentelemetry-context-1.66.0.jar">
-              <sha256sum>d83bd8e93d5e1df017a88c6702ff77d0887a4b4862b50e0009d01e57295dc87e</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-context/1.69.1/opentelemetry-context-1.69.1.jar">
+              <sha256sum>2d4e93b221bc6d01ca92bbc33369668e4f1c240eb3c8fc91cb1016af35aa17bb</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-common/1.66.0/opentelemetry-common-1.66.0.jar">
-              <sha256sum>d582be8b5d7a5e31e01801373a9c48a1b28c5a3c880438982eba6daa823f128e</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-common/1.69.1/opentelemetry-common-1.69.1.jar">
+              <sha256sum>bed82fa9aa70db42e8280c3c03e074df0a5de750b7e95110bc82d4f8d418ed77</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-common/1.66.0/opentelemetry-sdk-common-1.66.0.jar">
-              <sha256sum>305f3a15118c39a45b0d5b9b61fc61b6cb2fad2bdf8f3da2e1419627fabe2079</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-common/1.69.1/opentelemetry-sdk-common-1.69.1.jar">
+              <sha256sum>cdc6882990d1b8d16bec16915468397dea50f91c43e1462feeab8410efc92d50</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-trace/1.66.0/opentelemetry-sdk-trace-1.66.0.jar">
-              <sha256sum>579c96897d9112b626fbf325efc116c2d4f046aec1bd72e9909ec0f5431a2040</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-trace/1.69.1/opentelemetry-sdk-trace-1.69.1.jar">
+              <sha256sum>e755af8761e62ca5ae459bcfb2822f2e851eefc20ea0c13c8abed67bf8b219c1</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-metrics/1.66.0/opentelemetry-sdk-metrics-1.66.0.jar">
-              <sha256sum>536ff92f2c5a711c55775311f9530e425060fda8c70638140b6c4996b9e40285</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-metrics/1.69.1/opentelemetry-sdk-metrics-1.69.1.jar">
+              <sha256sum>5f5568388fad080e9fd69245e4d8c9c7cd3f54385d024a462ab3b06d5be8543f</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-logs/1.66.0/opentelemetry-sdk-logs-1.66.0.jar">
-              <sha256sum>1e49df0057a76b25180d74ad461f22706268eb0d7aee9234550224a1d062be22</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-logs/1.69.1/opentelemetry-sdk-logs-1.69.1.jar">
+              <sha256sum>1adb147bd83bba9b15ff5dba8747b981a2afa2e2c31e7c47afe25cfc1652077e</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk/1.66.0/opentelemetry-sdk-1.66.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-api/1.66.0/opentelemetry-api-1.66.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-context/1.66.0/opentelemetry-context-1.66.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-common/1.66.0/opentelemetry-common-1.66.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-common/1.66.0/opentelemetry-sdk-common-1.66.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-trace/1.66.0/opentelemetry-sdk-trace-1.66.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-metrics/1.66.0/opentelemetry-sdk-metrics-1.66.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-logs/1.66.0/opentelemetry-sdk-logs-1.66.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk/1.69.1/opentelemetry-sdk-1.69.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-api/1.69.1/opentelemetry-api-1.69.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-context/1.69.1/opentelemetry-context-1.69.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-common/1.69.1/opentelemetry-common-1.69.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-common/1.69.1/opentelemetry-sdk-common-1.69.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-trace/1.69.1/opentelemetry-sdk-trace-1.69.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-metrics/1.69.1/opentelemetry-sdk-metrics-1.69.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-logs/1.69.1/opentelemetry-sdk-logs-1.69.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk/1.66.0/opentelemetry-sdk-1.66.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-api/1.66.0/opentelemetry-api-1.66.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-context/1.66.0/opentelemetry-context-1.66.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-common/1.66.0/opentelemetry-common-1.66.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-common/1.66.0/opentelemetry-sdk-common-1.66.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-trace/1.66.0/opentelemetry-sdk-trace-1.66.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-metrics/1.66.0/opentelemetry-sdk-metrics-1.66.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-logs/1.66.0/opentelemetry-sdk-logs-1.66.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk/1.69.1/opentelemetry-sdk-1.69.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-api/1.69.1/opentelemetry-api-1.69.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-context/1.69.1/opentelemetry-context-1.69.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-common/1.69.1/opentelemetry-common-1.69.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-common/1.69.1/opentelemetry-sdk-common-1.69.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-trace/1.69.1/opentelemetry-sdk-trace-1.69.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-metrics/1.69.1/opentelemetry-sdk-metrics-1.69.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-logs/1.69.1/opentelemetry-sdk-logs-1.69.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

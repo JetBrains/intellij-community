@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="jackson3-dataformat-toml" type="repository">
-        <properties include-transitive-deps="false" maven-id="tools.jackson.dataformat:jackson-dataformat-toml:3.2.3">
+        <properties include-transitive-deps="false" maven-id="tools.jackson.dataformat:jackson-dataformat-toml:3.3.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-toml/3.2.3/jackson-dataformat-toml-3.2.3.jar">
-              <sha256sum>d447c37473849f439ae1e03897ac098441329dbc3f732e8ffadb17639b32120b</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-toml/3.3.1/jackson-dataformat-toml-3.3.1.jar">
+              <sha256sum>3c5529dcbda3ada4825aa34fae5fac5f3698b49ac222bf606a978ed7ad68a347</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-toml/3.2.3/jackson-dataformat-toml-3.2.3.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-toml/3.3.1/jackson-dataformat-toml-3.3.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-toml/3.2.3/jackson-dataformat-toml-3.2.3-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-toml/3.3.1/jackson-dataformat-toml-3.3.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

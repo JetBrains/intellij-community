@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="jackson3-module-kotlin" type="repository">
-        <properties include-transitive-deps="false" maven-id="tools.jackson.module:jackson-module-kotlin:3.2.3">
+        <properties include-transitive-deps="false" maven-id="tools.jackson.module:jackson-module-kotlin:3.3.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/tools/jackson/module/jackson-module-kotlin/3.2.3/jackson-module-kotlin-3.2.3.jar">
-              <sha256sum>ece697d0723b24ad73c3d253bf1bb227c52dfa7c8a619e73d4e71c65517c47e1</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/tools/jackson/module/jackson-module-kotlin/3.3.1/jackson-module-kotlin-3.3.1.jar">
+              <sha256sum>4ae85048e4957e72bfa3cc8aa085033abe8068167387bb41fd3e3eac47704601</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/module/jackson-module-kotlin/3.2.3/jackson-module-kotlin-3.2.3.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/module/jackson-module-kotlin/3.3.1/jackson-module-kotlin-3.3.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/module/jackson-module-kotlin/3.2.3/jackson-module-kotlin-3.2.3-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/module/jackson-module-kotlin/3.3.1/jackson-module-kotlin-3.3.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

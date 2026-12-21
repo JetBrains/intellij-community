@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="jackson3-dataformat-xml" type="repository">
-        <properties include-transitive-deps="false" maven-id="tools.jackson.dataformat:jackson-dataformat-xml:3.2.3">
+        <properties include-transitive-deps="false" maven-id="tools.jackson.dataformat:jackson-dataformat-xml:3.3.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-xml/3.2.3/jackson-dataformat-xml-3.2.3.jar">
-              <sha256sum>1437abeede26551cd001c4cce290615d63c003cfeb365c10a73b32e41a6e5947</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-xml/3.3.1/jackson-dataformat-xml-3.3.1.jar">
+              <sha256sum>b17073e00aafa0d9a02ce6b699004899a104eb0e44ae4a7a4b4e577e43bf1c8d</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-xml/3.2.3/jackson-dataformat-xml-3.2.3.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-xml/3.3.1/jackson-dataformat-xml-3.3.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-xml/3.2.3/jackson-dataformat-xml-3.2.3-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/dataformat/jackson-dataformat-xml/3.3.1/jackson-dataformat-xml-3.3.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

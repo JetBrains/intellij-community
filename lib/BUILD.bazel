@@ -9826,99 +9826,99 @@ jvm_import(
 )
 
 copy_file(
-    name = "com.fasterxml.jackson.core/jackson-annotations-2.22.jar_copy",
-    src = "@com_fasterxml_jackson_core-jackson-annotations-2_22_http//file",
-    out = "com.fasterxml.jackson.core/jackson-annotations-2.22.jar",
+    name = "com.fasterxml.jackson.core/jackson-annotations-2.23.jar_copy",
+    src = "@com_fasterxml_jackson_core-jackson-annotations-2_23_http//file",
+    out = "com.fasterxml.jackson.core/jackson-annotations-2.23.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson-annotations-jackson-annotations",
-    jar = "@com_fasterxml_jackson_core-jackson-annotations-2_22_http//file",
-    source_jar = "@com_fasterxml_jackson_core-jackson-annotations-2_22-sources_http//file",
+    jar = "@com_fasterxml_jackson_core-jackson-annotations-2_23_http//file",
+    source_jar = "@com_fasterxml_jackson_core-jackson-annotations-2_23-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.fasterxml.jackson.core/jackson-databind-2.22.2.jar_copy",
-    src = "@com_fasterxml_jackson_core-jackson-databind-2_22_2_http//file",
-    out = "com.fasterxml.jackson.core/jackson-databind-2.22.2.jar",
+    name = "com.fasterxml.jackson.core/jackson-databind-2.23.1.jar_copy",
+    src = "@com_fasterxml_jackson_core-jackson-databind-2_23_1_http//file",
+    out = "com.fasterxml.jackson.core/jackson-databind-2.23.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson-databind-jackson-databind",
-    jar = "@com_fasterxml_jackson_core-jackson-databind-2_22_2_http//file",
-    source_jar = "@com_fasterxml_jackson_core-jackson-databind-2_22_2-sources_http//file",
+    jar = "@com_fasterxml_jackson_core-jackson-databind-2_23_1_http//file",
+    source_jar = "@com_fasterxml_jackson_core-jackson-databind-2_23_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.fasterxml.jackson.dataformat/jackson-dataformat-toml-2.22.2.jar_copy",
-    src = "@com_fasterxml_jackson_dataformat-jackson-dataformat-toml-2_22_2_http//file",
-    out = "com.fasterxml.jackson.dataformat/jackson-dataformat-toml-2.22.2.jar",
+    name = "com.fasterxml.jackson.dataformat/jackson-dataformat-toml-2.23.1.jar_copy",
+    src = "@com_fasterxml_jackson_dataformat-jackson-dataformat-toml-2_23_1_http//file",
+    out = "com.fasterxml.jackson.dataformat/jackson-dataformat-toml-2.23.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson-dataformat-toml-jackson-dataformat-toml",
-    jar = "@com_fasterxml_jackson_dataformat-jackson-dataformat-toml-2_22_2_http//file",
-    source_jar = "@com_fasterxml_jackson_dataformat-jackson-dataformat-toml-2_22_2-sources_http//file",
+    jar = "@com_fasterxml_jackson_dataformat-jackson-dataformat-toml-2_23_1_http//file",
+    source_jar = "@com_fasterxml_jackson_dataformat-jackson-dataformat-toml-2_23_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.fasterxml.jackson.dataformat/jackson-dataformat-xml-2.22.2.jar_copy",
-    src = "@com_fasterxml_jackson_dataformat-jackson-dataformat-xml-2_22_2_http//file",
-    out = "com.fasterxml.jackson.dataformat/jackson-dataformat-xml-2.22.2.jar",
+    name = "com.fasterxml.jackson.dataformat/jackson-dataformat-xml-2.23.1.jar_copy",
+    src = "@com_fasterxml_jackson_dataformat-jackson-dataformat-xml-2_23_1_http//file",
+    out = "com.fasterxml.jackson.dataformat/jackson-dataformat-xml-2.23.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson-dataformat-xml-jackson-dataformat-xml",
-    jar = "@com_fasterxml_jackson_dataformat-jackson-dataformat-xml-2_22_2_http//file",
-    source_jar = "@com_fasterxml_jackson_dataformat-jackson-dataformat-xml-2_22_2-sources_http//file",
+    jar = "@com_fasterxml_jackson_dataformat-jackson-dataformat-xml-2_23_1_http//file",
+    source_jar = "@com_fasterxml_jackson_dataformat-jackson-dataformat-xml-2_23_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.fasterxml.jackson.dataformat/jackson-dataformat-yaml-2.22.2.jar_copy",
-    src = "@com_fasterxml_jackson_dataformat-jackson-dataformat-yaml-2_22_2_http//file",
-    out = "com.fasterxml.jackson.dataformat/jackson-dataformat-yaml-2.22.2.jar",
+    name = "com.fasterxml.jackson.dataformat/jackson-dataformat-yaml-2.23.1.jar_copy",
+    src = "@com_fasterxml_jackson_dataformat-jackson-dataformat-yaml-2_23_1_http//file",
+    out = "com.fasterxml.jackson.dataformat/jackson-dataformat-yaml-2.23.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson-dataformat-yaml-jackson-dataformat-yaml",
-    jar = "@com_fasterxml_jackson_dataformat-jackson-dataformat-yaml-2_22_2_http//file",
-    source_jar = "@com_fasterxml_jackson_dataformat-jackson-dataformat-yaml-2_22_2-sources_http//file",
+    jar = "@com_fasterxml_jackson_dataformat-jackson-dataformat-yaml-2_23_1_http//file",
+    source_jar = "@com_fasterxml_jackson_dataformat-jackson-dataformat-yaml-2_23_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.fasterxml.jackson.datatype/jackson-datatype-jdk8-2.22.2.jar_copy",
-    src = "@com_fasterxml_jackson_datatype-jackson-datatype-jdk8-2_22_2_http//file",
-    out = "com.fasterxml.jackson.datatype/jackson-datatype-jdk8-2.22.2.jar",
+    name = "com.fasterxml.jackson.datatype/jackson-datatype-jdk8-2.23.1.jar_copy",
+    src = "@com_fasterxml_jackson_datatype-jackson-datatype-jdk8-2_23_1_http//file",
+    out = "com.fasterxml.jackson.datatype/jackson-datatype-jdk8-2.23.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson-datatype-jdk8-jackson-datatype-jdk8",
-    jar = "@com_fasterxml_jackson_datatype-jackson-datatype-jdk8-2_22_2_http//file",
-    source_jar = "@com_fasterxml_jackson_datatype-jackson-datatype-jdk8-2_22_2-sources_http//file",
+    jar = "@com_fasterxml_jackson_datatype-jackson-datatype-jdk8-2_23_1_http//file",
+    source_jar = "@com_fasterxml_jackson_datatype-jackson-datatype-jdk8-2_23_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.fasterxml.jackson.datatype/jackson-datatype-joda-2.22.2.jar_copy",
-    src = "@com_fasterxml_jackson_datatype-jackson-datatype-joda-2_22_2_http//file",
-    out = "com.fasterxml.jackson.datatype/jackson-datatype-joda-2.22.2.jar",
+    name = "com.fasterxml.jackson.datatype/jackson-datatype-joda-2.23.1.jar_copy",
+    src = "@com_fasterxml_jackson_datatype-jackson-datatype-joda-2_23_1_http//file",
+    out = "com.fasterxml.jackson.datatype/jackson-datatype-joda-2.23.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -9936,15 +9936,15 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":com_fasterxml_jackson_datatype-jackson-datatype-joda-2_22_2_http_import",
+        ":com_fasterxml_jackson_datatype-jackson-datatype-joda-2_23_1_http_import",
         ":joda-time-joda-time-2_12_7_http_import",
     ],
 )
 
 jvm_import(
-    name = "com_fasterxml_jackson_datatype-jackson-datatype-joda-2_22_2_http_import",
-    jar = "@com_fasterxml_jackson_datatype-jackson-datatype-joda-2_22_2_http//file",
-    source_jar = "@com_fasterxml_jackson_datatype-jackson-datatype-joda-2_22_2-sources_http//file",
+    name = "com_fasterxml_jackson_datatype-jackson-datatype-joda-2_23_1_http_import",
+    jar = "@com_fasterxml_jackson_datatype-jackson-datatype-joda-2_23_1_http//file",
+    source_jar = "@com_fasterxml_jackson_datatype-jackson-datatype-joda-2_23_1-sources_http//file",
 )
 
 jvm_import(
@@ -9954,182 +9954,182 @@ jvm_import(
 )
 
 copy_file(
-    name = "com.fasterxml.jackson.datatype/jackson-datatype-jsr310-2.22.2.jar_copy",
-    src = "@com_fasterxml_jackson_datatype-jackson-datatype-jsr310-2_22_2_http//file",
-    out = "com.fasterxml.jackson.datatype/jackson-datatype-jsr310-2.22.2.jar",
+    name = "com.fasterxml.jackson.datatype/jackson-datatype-jsr310-2.23.1.jar_copy",
+    src = "@com_fasterxml_jackson_datatype-jackson-datatype-jsr310-2_23_1_http//file",
+    out = "com.fasterxml.jackson.datatype/jackson-datatype-jsr310-2.23.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson-datatype-jsr310-jackson-datatype-jsr310",
-    jar = "@com_fasterxml_jackson_datatype-jackson-datatype-jsr310-2_22_2_http//file",
-    source_jar = "@com_fasterxml_jackson_datatype-jackson-datatype-jsr310-2_22_2-sources_http//file",
+    jar = "@com_fasterxml_jackson_datatype-jackson-datatype-jsr310-2_23_1_http//file",
+    source_jar = "@com_fasterxml_jackson_datatype-jackson-datatype-jsr310-2_23_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.fasterxml.jackson.core/jackson-core-2.22.2.jar_copy",
-    src = "@com_fasterxml_jackson_core-jackson-core-2_22_2_http//file",
-    out = "com.fasterxml.jackson.core/jackson-core-2.22.2.jar",
+    name = "com.fasterxml.jackson.core/jackson-core-2.23.1.jar_copy",
+    src = "@com_fasterxml_jackson_core-jackson-core-2_23_1_http//file",
+    out = "com.fasterxml.jackson.core/jackson-core-2.23.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson-jackson",
-    jar = "@com_fasterxml_jackson_core-jackson-core-2_22_2_http//file",
-    source_jar = "@com_fasterxml_jackson_core-jackson-core-2_22_2-sources_http//file",
+    jar = "@com_fasterxml_jackson_core-jackson-core-2_23_1_http//file",
+    source_jar = "@com_fasterxml_jackson_core-jackson-core-2_23_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.fasterxml.jackson.jr/jackson-jr-objects-2.22.2.jar_copy",
-    src = "@com_fasterxml_jackson_jr-jackson-jr-objects-2_22_2_http//file",
-    out = "com.fasterxml.jackson.jr/jackson-jr-objects-2.22.2.jar",
+    name = "com.fasterxml.jackson.jr/jackson-jr-objects-2.23.1.jar_copy",
+    src = "@com_fasterxml_jackson_jr-jackson-jr-objects-2_23_1_http//file",
+    out = "com.fasterxml.jackson.jr/jackson-jr-objects-2.23.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson-jr-objects-jackson-jr-objects",
-    jar = "@com_fasterxml_jackson_jr-jackson-jr-objects-2_22_2_http//file",
-    source_jar = "@com_fasterxml_jackson_jr-jackson-jr-objects-2_22_2-sources_http//file",
+    jar = "@com_fasterxml_jackson_jr-jackson-jr-objects-2_23_1_http//file",
+    source_jar = "@com_fasterxml_jackson_jr-jackson-jr-objects-2_23_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.fasterxml.jackson.module/jackson-module-kotlin-2.22.2.jar_copy",
-    src = "@com_fasterxml_jackson_module-jackson-module-kotlin-2_22_2_http//file",
-    out = "com.fasterxml.jackson.module/jackson-module-kotlin-2.22.2.jar",
+    name = "com.fasterxml.jackson.module/jackson-module-kotlin-2.23.1.jar_copy",
+    src = "@com_fasterxml_jackson_module-jackson-module-kotlin-2_23_1_http//file",
+    out = "com.fasterxml.jackson.module/jackson-module-kotlin-2.23.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson-module-kotlin-jackson-module-kotlin",
-    jar = "@com_fasterxml_jackson_module-jackson-module-kotlin-2_22_2_http//file",
-    source_jar = "@com_fasterxml_jackson_module-jackson-module-kotlin-2_22_2-sources_http//file",
+    jar = "@com_fasterxml_jackson_module-jackson-module-kotlin-2_23_1_http//file",
+    source_jar = "@com_fasterxml_jackson_module-jackson-module-kotlin-2_23_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "tools.jackson.core/jackson-databind-3.2.3.jar_copy",
-    src = "@tools_jackson_core-jackson-databind-3_2_3_http//file",
-    out = "tools.jackson.core/jackson-databind-3.2.3.jar",
+    name = "tools.jackson.core/jackson-databind-3.3.1.jar_copy",
+    src = "@tools_jackson_core-jackson-databind-3_3_1_http//file",
+    out = "tools.jackson.core/jackson-databind-3.3.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson3-databind-jackson3-databind",
-    jar = "@tools_jackson_core-jackson-databind-3_2_3_http//file",
-    source_jar = "@tools_jackson_core-jackson-databind-3_2_3-sources_http//file",
+    jar = "@tools_jackson_core-jackson-databind-3_3_1_http//file",
+    source_jar = "@tools_jackson_core-jackson-databind-3_3_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "tools.jackson.dataformat/jackson-dataformat-cbor-3.2.3.jar_copy",
-    src = "@tools_jackson_dataformat-jackson-dataformat-cbor-3_2_3_http//file",
-    out = "tools.jackson.dataformat/jackson-dataformat-cbor-3.2.3.jar",
+    name = "tools.jackson.dataformat/jackson-dataformat-cbor-3.3.1.jar_copy",
+    src = "@tools_jackson_dataformat-jackson-dataformat-cbor-3_3_1_http//file",
+    out = "tools.jackson.dataformat/jackson-dataformat-cbor-3.3.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson3-dataformat-cbor-jackson3-dataformat-cbor",
-    jar = "@tools_jackson_dataformat-jackson-dataformat-cbor-3_2_3_http//file",
-    source_jar = "@tools_jackson_dataformat-jackson-dataformat-cbor-3_2_3-sources_http//file",
+    jar = "@tools_jackson_dataformat-jackson-dataformat-cbor-3_3_1_http//file",
+    source_jar = "@tools_jackson_dataformat-jackson-dataformat-cbor-3_3_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "tools.jackson.dataformat/jackson-dataformat-toml-3.2.3.jar_copy",
-    src = "@tools_jackson_dataformat-jackson-dataformat-toml-3_2_3_http//file",
-    out = "tools.jackson.dataformat/jackson-dataformat-toml-3.2.3.jar",
+    name = "tools.jackson.dataformat/jackson-dataformat-toml-3.3.1.jar_copy",
+    src = "@tools_jackson_dataformat-jackson-dataformat-toml-3_3_1_http//file",
+    out = "tools.jackson.dataformat/jackson-dataformat-toml-3.3.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson3-dataformat-toml-jackson3-dataformat-toml",
-    jar = "@tools_jackson_dataformat-jackson-dataformat-toml-3_2_3_http//file",
-    source_jar = "@tools_jackson_dataformat-jackson-dataformat-toml-3_2_3-sources_http//file",
+    jar = "@tools_jackson_dataformat-jackson-dataformat-toml-3_3_1_http//file",
+    source_jar = "@tools_jackson_dataformat-jackson-dataformat-toml-3_3_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "tools.jackson.dataformat/jackson-dataformat-xml-3.2.3.jar_copy",
-    src = "@tools_jackson_dataformat-jackson-dataformat-xml-3_2_3_http//file",
-    out = "tools.jackson.dataformat/jackson-dataformat-xml-3.2.3.jar",
+    name = "tools.jackson.dataformat/jackson-dataformat-xml-3.3.1.jar_copy",
+    src = "@tools_jackson_dataformat-jackson-dataformat-xml-3_3_1_http//file",
+    out = "tools.jackson.dataformat/jackson-dataformat-xml-3.3.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson3-dataformat-xml-jackson3-dataformat-xml",
-    jar = "@tools_jackson_dataformat-jackson-dataformat-xml-3_2_3_http//file",
-    source_jar = "@tools_jackson_dataformat-jackson-dataformat-xml-3_2_3-sources_http//file",
+    jar = "@tools_jackson_dataformat-jackson-dataformat-xml-3_3_1_http//file",
+    source_jar = "@tools_jackson_dataformat-jackson-dataformat-xml-3_3_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "tools.jackson.dataformat/jackson-dataformat-yaml-3.2.3.jar_copy",
-    src = "@tools_jackson_dataformat-jackson-dataformat-yaml-3_2_3_http//file",
-    out = "tools.jackson.dataformat/jackson-dataformat-yaml-3.2.3.jar",
+    name = "tools.jackson.dataformat/jackson-dataformat-yaml-3.3.1.jar_copy",
+    src = "@tools_jackson_dataformat-jackson-dataformat-yaml-3_3_1_http//file",
+    out = "tools.jackson.dataformat/jackson-dataformat-yaml-3.3.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson3-dataformat-yaml-jackson3-dataformat-yaml",
-    jar = "@tools_jackson_dataformat-jackson-dataformat-yaml-3_2_3_http//file",
-    source_jar = "@tools_jackson_dataformat-jackson-dataformat-yaml-3_2_3-sources_http//file",
+    jar = "@tools_jackson_dataformat-jackson-dataformat-yaml-3_3_1_http//file",
+    source_jar = "@tools_jackson_dataformat-jackson-dataformat-yaml-3_3_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "tools.jackson.core/jackson-core-3.2.3.jar_copy",
-    src = "@tools_jackson_core-jackson-core-3_2_3_http//file",
-    out = "tools.jackson.core/jackson-core-3.2.3.jar",
+    name = "tools.jackson.core/jackson-core-3.3.1.jar_copy",
+    src = "@tools_jackson_core-jackson-core-3_3_1_http//file",
+    out = "tools.jackson.core/jackson-core-3.3.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson3-jackson3",
-    jar = "@tools_jackson_core-jackson-core-3_2_3_http//file",
-    source_jar = "@tools_jackson_core-jackson-core-3_2_3-sources_http//file",
+    jar = "@tools_jackson_core-jackson-core-3_3_1_http//file",
+    source_jar = "@tools_jackson_core-jackson-core-3_3_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "tools.jackson.jr/jackson-jr-objects-3.2.3.jar_copy",
-    src = "@tools_jackson_jr-jackson-jr-objects-3_2_3_http//file",
-    out = "tools.jackson.jr/jackson-jr-objects-3.2.3.jar",
+    name = "tools.jackson.jr/jackson-jr-objects-3.3.1.jar_copy",
+    src = "@tools_jackson_jr-jackson-jr-objects-3_3_1_http//file",
+    out = "tools.jackson.jr/jackson-jr-objects-3.3.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson3-jr-objects-jackson3-jr-objects",
-    jar = "@tools_jackson_jr-jackson-jr-objects-3_2_3_http//file",
-    source_jar = "@tools_jackson_jr-jackson-jr-objects-3_2_3-sources_http//file",
+    jar = "@tools_jackson_jr-jackson-jr-objects-3_3_1_http//file",
+    source_jar = "@tools_jackson_jr-jackson-jr-objects-3_3_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "tools.jackson.module/jackson-module-kotlin-3.2.3.jar_copy",
-    src = "@tools_jackson_module-jackson-module-kotlin-3_2_3_http//file",
-    out = "tools.jackson.module/jackson-module-kotlin-3.2.3.jar",
+    name = "tools.jackson.module/jackson-module-kotlin-3.3.1.jar_copy",
+    src = "@tools_jackson_module-jackson-module-kotlin-3_3_1_http//file",
+    out = "tools.jackson.module/jackson-module-kotlin-3.3.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-jackson3-module-kotlin-jackson3-module-kotlin",
-    jar = "@tools_jackson_module-jackson-module-kotlin-3_2_3_http//file",
-    source_jar = "@tools_jackson_module-jackson-module-kotlin-3_2_3-sources_http//file",
+    jar = "@tools_jackson_module-jackson-module-kotlin-3_3_1_http//file",
+    source_jar = "@tools_jackson_module-jackson-module-kotlin-3_3_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -13881,17 +13881,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "io.opentelemetry/opentelemetry-exporter-otlp-common-1.66.0.jar_copy",
-    src = "@io_opentelemetry-opentelemetry-exporter-otlp-common-1_66_0_http//file",
-    out = "io.opentelemetry/opentelemetry-exporter-otlp-common-1.66.0.jar",
+    name = "io.opentelemetry/opentelemetry-exporter-otlp-common-1.69.1.jar_copy",
+    src = "@io_opentelemetry-opentelemetry-exporter-otlp-common-1_69_1_http//file",
+    out = "io.opentelemetry/opentelemetry-exporter-otlp-common-1.69.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.opentelemetry/opentelemetry-exporter-common-1.66.0.jar_copy",
-    src = "@io_opentelemetry-opentelemetry-exporter-common-1_66_0_http//file",
-    out = "io.opentelemetry/opentelemetry-exporter-common-1.66.0.jar",
+    name = "io.opentelemetry/opentelemetry-exporter-common-1.69.1.jar_copy",
+    src = "@io_opentelemetry-opentelemetry-exporter-common-1_69_1_http//file",
+    out = "io.opentelemetry/opentelemetry-exporter-common-1.69.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -13901,128 +13901,128 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_opentelemetry-opentelemetry-exporter-otlp-common-1_66_0_http_import",
-        ":io_opentelemetry-opentelemetry-exporter-common-1_66_0_http_import",
+        ":io_opentelemetry-opentelemetry-exporter-otlp-common-1_69_1_http_import",
+        ":io_opentelemetry-opentelemetry-exporter-common-1_69_1_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_opentelemetry-opentelemetry-exporter-otlp-common-1_66_0_http_import",
-    jar = "@io_opentelemetry-opentelemetry-exporter-otlp-common-1_66_0_http//file",
-    source_jar = "@io_opentelemetry-opentelemetry-exporter-otlp-common-1_66_0-sources_http//file",
+    name = "io_opentelemetry-opentelemetry-exporter-otlp-common-1_69_1_http_import",
+    jar = "@io_opentelemetry-opentelemetry-exporter-otlp-common-1_69_1_http//file",
+    source_jar = "@io_opentelemetry-opentelemetry-exporter-otlp-common-1_69_1-sources_http//file",
 )
 
 jvm_import(
-    name = "io_opentelemetry-opentelemetry-exporter-common-1_66_0_http_import",
-    jar = "@io_opentelemetry-opentelemetry-exporter-common-1_66_0_http//file",
-    source_jar = "@io_opentelemetry-opentelemetry-exporter-common-1_66_0-sources_http//file",
+    name = "io_opentelemetry-opentelemetry-exporter-common-1_69_1_http_import",
+    jar = "@io_opentelemetry-opentelemetry-exporter-common-1_69_1_http//file",
+    source_jar = "@io_opentelemetry-opentelemetry-exporter-common-1_69_1-sources_http//file",
 )
 
 copy_file(
-    name = "io.opentelemetry/opentelemetry-exporter-otlp-1.66.0.jar_copy",
-    src = "@io_opentelemetry-opentelemetry-exporter-otlp-1_66_0_http//file",
-    out = "io.opentelemetry/opentelemetry-exporter-otlp-1.66.0.jar",
+    name = "io.opentelemetry/opentelemetry-exporter-otlp-1.69.1.jar_copy",
+    src = "@io_opentelemetry-opentelemetry-exporter-otlp-1_69_1_http//file",
+    out = "io.opentelemetry/opentelemetry-exporter-otlp-1.69.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-opentelemetry-exporter-otlp-opentelemetry-exporter-otlp-library",
-    jar = "@io_opentelemetry-opentelemetry-exporter-otlp-1_66_0_http//file",
-    source_jar = "@io_opentelemetry-opentelemetry-exporter-otlp-1_66_0-sources_http//file",
+    jar = "@io_opentelemetry-opentelemetry-exporter-otlp-1_69_1_http//file",
+    source_jar = "@io_opentelemetry-opentelemetry-exporter-otlp-1_69_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.opentelemetry/opentelemetry-exporter-sender-jdk-1.66.0.jar_copy",
-    src = "@io_opentelemetry-opentelemetry-exporter-sender-jdk-1_66_0_http//file",
-    out = "io.opentelemetry/opentelemetry-exporter-sender-jdk-1.66.0.jar",
+    name = "io.opentelemetry/opentelemetry-exporter-sender-jdk-1.69.1.jar_copy",
+    src = "@io_opentelemetry-opentelemetry-exporter-sender-jdk-1_69_1_http//file",
+    out = "io.opentelemetry/opentelemetry-exporter-sender-jdk-1.69.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-opentelemetry-exporter-sender-jdk-opentelemetry-exporter-sender-jdk",
-    jar = "@io_opentelemetry-opentelemetry-exporter-sender-jdk-1_66_0_http//file",
-    source_jar = "@io_opentelemetry-opentelemetry-exporter-sender-jdk-1_66_0-sources_http//file",
+    jar = "@io_opentelemetry-opentelemetry-exporter-sender-jdk-1_69_1_http//file",
+    source_jar = "@io_opentelemetry-opentelemetry-exporter-sender-jdk-1_69_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.opentelemetry/opentelemetry-extension-kotlin-1.66.0.jar_copy",
-    src = "@io_opentelemetry-opentelemetry-extension-kotlin-1_66_0_http//file",
-    out = "io.opentelemetry/opentelemetry-extension-kotlin-1.66.0.jar",
+    name = "io.opentelemetry/opentelemetry-extension-kotlin-1.69.1.jar_copy",
+    src = "@io_opentelemetry-opentelemetry-extension-kotlin-1_69_1_http//file",
+    out = "io.opentelemetry/opentelemetry-extension-kotlin-1.69.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-opentelemetry-extension-kotlin-opentelemetry-extension-kotlin",
-    jar = "@io_opentelemetry-opentelemetry-extension-kotlin-1_66_0_http//file",
-    source_jar = "@io_opentelemetry-opentelemetry-extension-kotlin-1_66_0-sources_http//file",
+    jar = "@io_opentelemetry-opentelemetry-extension-kotlin-1_69_1_http//file",
+    source_jar = "@io_opentelemetry-opentelemetry-extension-kotlin-1_69_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.opentelemetry/opentelemetry-sdk-1.66.0.jar_copy",
-    src = "@io_opentelemetry-opentelemetry-sdk-1_66_0_http//file",
-    out = "io.opentelemetry/opentelemetry-sdk-1.66.0.jar",
+    name = "io.opentelemetry/opentelemetry-sdk-1.69.1.jar_copy",
+    src = "@io_opentelemetry-opentelemetry-sdk-1_69_1_http//file",
+    out = "io.opentelemetry/opentelemetry-sdk-1.69.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.opentelemetry/opentelemetry-api-1.66.0.jar_copy",
-    src = "@io_opentelemetry-opentelemetry-api-1_66_0_http//file",
-    out = "io.opentelemetry/opentelemetry-api-1.66.0.jar",
+    name = "io.opentelemetry/opentelemetry-api-1.69.1.jar_copy",
+    src = "@io_opentelemetry-opentelemetry-api-1_69_1_http//file",
+    out = "io.opentelemetry/opentelemetry-api-1.69.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.opentelemetry/opentelemetry-context-1.66.0.jar_copy",
-    src = "@io_opentelemetry-opentelemetry-context-1_66_0_http//file",
-    out = "io.opentelemetry/opentelemetry-context-1.66.0.jar",
+    name = "io.opentelemetry/opentelemetry-context-1.69.1.jar_copy",
+    src = "@io_opentelemetry-opentelemetry-context-1_69_1_http//file",
+    out = "io.opentelemetry/opentelemetry-context-1.69.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.opentelemetry/opentelemetry-common-1.66.0.jar_copy",
-    src = "@io_opentelemetry-opentelemetry-common-1_66_0_http//file",
-    out = "io.opentelemetry/opentelemetry-common-1.66.0.jar",
+    name = "io.opentelemetry/opentelemetry-common-1.69.1.jar_copy",
+    src = "@io_opentelemetry-opentelemetry-common-1_69_1_http//file",
+    out = "io.opentelemetry/opentelemetry-common-1.69.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.opentelemetry/opentelemetry-sdk-common-1.66.0.jar_copy",
-    src = "@io_opentelemetry-opentelemetry-sdk-common-1_66_0_http//file",
-    out = "io.opentelemetry/opentelemetry-sdk-common-1.66.0.jar",
+    name = "io.opentelemetry/opentelemetry-sdk-common-1.69.1.jar_copy",
+    src = "@io_opentelemetry-opentelemetry-sdk-common-1_69_1_http//file",
+    out = "io.opentelemetry/opentelemetry-sdk-common-1.69.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.opentelemetry/opentelemetry-sdk-trace-1.66.0.jar_copy",
-    src = "@io_opentelemetry-opentelemetry-sdk-trace-1_66_0_http//file",
-    out = "io.opentelemetry/opentelemetry-sdk-trace-1.66.0.jar",
+    name = "io.opentelemetry/opentelemetry-sdk-trace-1.69.1.jar_copy",
+    src = "@io_opentelemetry-opentelemetry-sdk-trace-1_69_1_http//file",
+    out = "io.opentelemetry/opentelemetry-sdk-trace-1.69.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.opentelemetry/opentelemetry-sdk-metrics-1.66.0.jar_copy",
-    src = "@io_opentelemetry-opentelemetry-sdk-metrics-1_66_0_http//file",
-    out = "io.opentelemetry/opentelemetry-sdk-metrics-1.66.0.jar",
+    name = "io.opentelemetry/opentelemetry-sdk-metrics-1.69.1.jar_copy",
+    src = "@io_opentelemetry-opentelemetry-sdk-metrics-1_69_1_http//file",
+    out = "io.opentelemetry/opentelemetry-sdk-metrics-1.69.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.opentelemetry/opentelemetry-sdk-logs-1.66.0.jar_copy",
-    src = "@io_opentelemetry-opentelemetry-sdk-logs-1_66_0_http//file",
-    out = "io.opentelemetry/opentelemetry-sdk-logs-1.66.0.jar",
+    name = "io.opentelemetry/opentelemetry-sdk-logs-1.69.1.jar_copy",
+    src = "@io_opentelemetry-opentelemetry-sdk-logs-1_69_1_http//file",
+    out = "io.opentelemetry/opentelemetry-sdk-logs-1.69.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -14032,92 +14032,92 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_opentelemetry-opentelemetry-sdk-1_66_0_http_import",
-        ":io_opentelemetry-opentelemetry-api-1_66_0_http_import",
-        ":io_opentelemetry-opentelemetry-context-1_66_0_http_import",
-        ":io_opentelemetry-opentelemetry-common-1_66_0_http_import",
-        ":io_opentelemetry-opentelemetry-sdk-common-1_66_0_http_import",
-        ":io_opentelemetry-opentelemetry-sdk-trace-1_66_0_http_import",
-        ":io_opentelemetry-opentelemetry-sdk-metrics-1_66_0_http_import",
-        ":io_opentelemetry-opentelemetry-sdk-logs-1_66_0_http_import",
+        ":io_opentelemetry-opentelemetry-sdk-1_69_1_http_import",
+        ":io_opentelemetry-opentelemetry-api-1_69_1_http_import",
+        ":io_opentelemetry-opentelemetry-context-1_69_1_http_import",
+        ":io_opentelemetry-opentelemetry-common-1_69_1_http_import",
+        ":io_opentelemetry-opentelemetry-sdk-common-1_69_1_http_import",
+        ":io_opentelemetry-opentelemetry-sdk-trace-1_69_1_http_import",
+        ":io_opentelemetry-opentelemetry-sdk-metrics-1_69_1_http_import",
+        ":io_opentelemetry-opentelemetry-sdk-logs-1_69_1_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_opentelemetry-opentelemetry-sdk-1_66_0_http_import",
-    jar = "@io_opentelemetry-opentelemetry-sdk-1_66_0_http//file",
-    source_jar = "@io_opentelemetry-opentelemetry-sdk-1_66_0-sources_http//file",
+    name = "io_opentelemetry-opentelemetry-sdk-1_69_1_http_import",
+    jar = "@io_opentelemetry-opentelemetry-sdk-1_69_1_http//file",
+    source_jar = "@io_opentelemetry-opentelemetry-sdk-1_69_1-sources_http//file",
 )
 
 jvm_import(
-    name = "io_opentelemetry-opentelemetry-api-1_66_0_http_import",
-    jar = "@io_opentelemetry-opentelemetry-api-1_66_0_http//file",
-    source_jar = "@io_opentelemetry-opentelemetry-api-1_66_0-sources_http//file",
+    name = "io_opentelemetry-opentelemetry-api-1_69_1_http_import",
+    jar = "@io_opentelemetry-opentelemetry-api-1_69_1_http//file",
+    source_jar = "@io_opentelemetry-opentelemetry-api-1_69_1-sources_http//file",
 )
 
 jvm_import(
-    name = "io_opentelemetry-opentelemetry-context-1_66_0_http_import",
-    jar = "@io_opentelemetry-opentelemetry-context-1_66_0_http//file",
-    source_jar = "@io_opentelemetry-opentelemetry-context-1_66_0-sources_http//file",
+    name = "io_opentelemetry-opentelemetry-context-1_69_1_http_import",
+    jar = "@io_opentelemetry-opentelemetry-context-1_69_1_http//file",
+    source_jar = "@io_opentelemetry-opentelemetry-context-1_69_1-sources_http//file",
 )
 
 jvm_import(
-    name = "io_opentelemetry-opentelemetry-common-1_66_0_http_import",
-    jar = "@io_opentelemetry-opentelemetry-common-1_66_0_http//file",
-    source_jar = "@io_opentelemetry-opentelemetry-common-1_66_0-sources_http//file",
+    name = "io_opentelemetry-opentelemetry-common-1_69_1_http_import",
+    jar = "@io_opentelemetry-opentelemetry-common-1_69_1_http//file",
+    source_jar = "@io_opentelemetry-opentelemetry-common-1_69_1-sources_http//file",
 )
 
 jvm_import(
-    name = "io_opentelemetry-opentelemetry-sdk-common-1_66_0_http_import",
-    jar = "@io_opentelemetry-opentelemetry-sdk-common-1_66_0_http//file",
-    source_jar = "@io_opentelemetry-opentelemetry-sdk-common-1_66_0-sources_http//file",
+    name = "io_opentelemetry-opentelemetry-sdk-common-1_69_1_http_import",
+    jar = "@io_opentelemetry-opentelemetry-sdk-common-1_69_1_http//file",
+    source_jar = "@io_opentelemetry-opentelemetry-sdk-common-1_69_1-sources_http//file",
 )
 
 jvm_import(
-    name = "io_opentelemetry-opentelemetry-sdk-trace-1_66_0_http_import",
-    jar = "@io_opentelemetry-opentelemetry-sdk-trace-1_66_0_http//file",
-    source_jar = "@io_opentelemetry-opentelemetry-sdk-trace-1_66_0-sources_http//file",
+    name = "io_opentelemetry-opentelemetry-sdk-trace-1_69_1_http_import",
+    jar = "@io_opentelemetry-opentelemetry-sdk-trace-1_69_1_http//file",
+    source_jar = "@io_opentelemetry-opentelemetry-sdk-trace-1_69_1-sources_http//file",
 )
 
 jvm_import(
-    name = "io_opentelemetry-opentelemetry-sdk-metrics-1_66_0_http_import",
-    jar = "@io_opentelemetry-opentelemetry-sdk-metrics-1_66_0_http//file",
-    source_jar = "@io_opentelemetry-opentelemetry-sdk-metrics-1_66_0-sources_http//file",
+    name = "io_opentelemetry-opentelemetry-sdk-metrics-1_69_1_http_import",
+    jar = "@io_opentelemetry-opentelemetry-sdk-metrics-1_69_1_http//file",
+    source_jar = "@io_opentelemetry-opentelemetry-sdk-metrics-1_69_1-sources_http//file",
 )
 
 jvm_import(
-    name = "io_opentelemetry-opentelemetry-sdk-logs-1_66_0_http_import",
-    jar = "@io_opentelemetry-opentelemetry-sdk-logs-1_66_0_http//file",
-    source_jar = "@io_opentelemetry-opentelemetry-sdk-logs-1_66_0-sources_http//file",
+    name = "io_opentelemetry-opentelemetry-sdk-logs-1_69_1_http_import",
+    jar = "@io_opentelemetry-opentelemetry-sdk-logs-1_69_1_http//file",
+    source_jar = "@io_opentelemetry-opentelemetry-sdk-logs-1_69_1-sources_http//file",
 )
 
 copy_file(
-    name = "io.opentelemetry/opentelemetry-sdk-extension-autoconfigure-spi-1.66.0.jar_copy",
-    src = "@io_opentelemetry-opentelemetry-sdk-extension-autoconfigure-spi-1_66_0_http//file",
-    out = "io.opentelemetry/opentelemetry-sdk-extension-autoconfigure-spi-1.66.0.jar",
+    name = "io.opentelemetry/opentelemetry-sdk-extension-autoconfigure-spi-1.69.1.jar_copy",
+    src = "@io_opentelemetry-opentelemetry-sdk-extension-autoconfigure-spi-1_69_1_http//file",
+    out = "io.opentelemetry/opentelemetry-sdk-extension-autoconfigure-spi-1.69.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-opentelemetry-sdk-autoconfigure-spi-opentelemetry-sdk-autoconfigure-spi",
-    jar = "@io_opentelemetry-opentelemetry-sdk-extension-autoconfigure-spi-1_66_0_http//file",
-    source_jar = "@io_opentelemetry-opentelemetry-sdk-extension-autoconfigure-spi-1_66_0-sources_http//file",
+    jar = "@io_opentelemetry-opentelemetry-sdk-extension-autoconfigure-spi-1_69_1_http//file",
+    source_jar = "@io_opentelemetry-opentelemetry-sdk-extension-autoconfigure-spi-1_69_1-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.opentelemetry.semconv/opentelemetry-semconv-1.44.0.jar_copy",
-    src = "@io_opentelemetry_semconv-opentelemetry-semconv-1_44_0_http//file",
-    out = "io.opentelemetry.semconv/opentelemetry-semconv-1.44.0.jar",
+    name = "io.opentelemetry.semconv/opentelemetry-semconv-1.45.0.jar_copy",
+    src = "@io_opentelemetry_semconv-opentelemetry-semconv-1_45_0_http//file",
+    out = "io.opentelemetry.semconv/opentelemetry-semconv-1.45.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-opentelemetry-semconv-opentelemetry-semconv",
-    jar = "@io_opentelemetry_semconv-opentelemetry-semconv-1_44_0_http//file",
-    source_jar = "@io_opentelemetry_semconv-opentelemetry-semconv-1_44_0-sources_http//file",
+    jar = "@io_opentelemetry_semconv-opentelemetry-semconv-1_45_0_http//file",
+    source_jar = "@io_opentelemetry_semconv-opentelemetry-semconv-1_45_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 

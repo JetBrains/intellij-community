@@ -9,10 +9,10 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="jackson3-databind" type="repository">
-        <properties maven-id="tools.jackson.core:jackson-databind:3.2.3">
+        <properties maven-id="tools.jackson.core:jackson-databind:3.3.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/tools/jackson/core/jackson-databind/3.2.3/jackson-databind-3.2.3.jar">
-              <sha256sum>235b72436af983857e44efa42449f4f0a2c571e69d6c5d9dd1253ae7d192dcf2</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/tools/jackson/core/jackson-databind/3.3.1/jackson-databind-3.3.1.jar">
+              <sha256sum>da2c7a89502cec02cbfaa725a27ea7fe7b3668f01040f1fd8be0de739b7994a0</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -21,11 +21,11 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/core/jackson-databind/3.2.3/jackson-databind-3.2.3.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/core/jackson-databind/3.3.1/jackson-databind-3.3.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/core/jackson-databind/3.2.3/jackson-databind-3.2.3-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/core/jackson-databind/3.3.1/jackson-databind-3.3.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

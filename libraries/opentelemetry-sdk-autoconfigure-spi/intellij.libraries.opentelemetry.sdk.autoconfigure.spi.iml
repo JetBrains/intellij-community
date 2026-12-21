@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="opentelemetry-sdk-autoconfigure-spi" type="repository">
-        <properties include-transitive-deps="false" maven-id="io.opentelemetry:opentelemetry-sdk-extension-autoconfigure-spi:1.66.0">
+        <properties include-transitive-deps="false" maven-id="io.opentelemetry:opentelemetry-sdk-extension-autoconfigure-spi:1.69.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-extension-autoconfigure-spi/1.66.0/opentelemetry-sdk-extension-autoconfigure-spi-1.66.0.jar">
-              <sha256sum>531cdbd3f64ad882c9a7344b7f842f1841b6e6e4a97f6142f431249a96970403</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-extension-autoconfigure-spi/1.69.1/opentelemetry-sdk-extension-autoconfigure-spi-1.69.1.jar">
+              <sha256sum>97443550e2ae6b1ae95f7d6ff9f193f58483468f1c748b5b8413db95161e0285</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-extension-autoconfigure-spi/1.66.0/opentelemetry-sdk-extension-autoconfigure-spi-1.66.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-extension-autoconfigure-spi/1.69.1/opentelemetry-sdk-extension-autoconfigure-spi-1.69.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-extension-autoconfigure-spi/1.66.0/opentelemetry-sdk-extension-autoconfigure-spi-1.66.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-sdk-extension-autoconfigure-spi/1.69.1/opentelemetry-sdk-extension-autoconfigure-spi-1.69.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

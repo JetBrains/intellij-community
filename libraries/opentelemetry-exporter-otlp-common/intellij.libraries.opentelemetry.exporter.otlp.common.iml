@@ -9,13 +9,13 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="opentelemetry-exporter-otlp-common" type="repository">
-        <properties maven-id="io.opentelemetry:opentelemetry-exporter-otlp-common:1.66.0">
+        <properties maven-id="io.opentelemetry:opentelemetry-exporter-otlp-common:1.69.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-otlp-common/1.66.0/opentelemetry-exporter-otlp-common-1.66.0.jar">
-              <sha256sum>adf00d6e5ef70c9055443d4bfec7cb58abf4f62a4969f420f97ab28dd89c00e3</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-otlp-common/1.69.1/opentelemetry-exporter-otlp-common-1.69.1.jar">
+              <sha256sum>2e8d560299a9c5c3a3c3140b3f11854ee95fe9bfb855ed3d7887ebeed4b11c8e</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-common/1.66.0/opentelemetry-exporter-common-1.66.0.jar">
-              <sha256sum>b48a8b8d29efd2a1be67b9a75165f6830c88aa27fbdba296961f52e2d8ec1bc9</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-common/1.69.1/opentelemetry-exporter-common-1.69.1.jar">
+              <sha256sum>ba17ffb841ef108a4106c9eb630bc876d6d48d1f99df636790b9bbc22dd13925</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -23,13 +23,13 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-otlp-common/1.66.0/opentelemetry-exporter-otlp-common-1.66.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-common/1.66.0/opentelemetry-exporter-common-1.66.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-otlp-common/1.69.1/opentelemetry-exporter-otlp-common-1.69.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-common/1.69.1/opentelemetry-exporter-common-1.69.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-otlp-common/1.66.0/opentelemetry-exporter-otlp-common-1.66.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-common/1.66.0/opentelemetry-exporter-common-1.66.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-otlp-common/1.69.1/opentelemetry-exporter-otlp-common-1.69.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/opentelemetry/opentelemetry-exporter-common/1.69.1/opentelemetry-exporter-common-1.69.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

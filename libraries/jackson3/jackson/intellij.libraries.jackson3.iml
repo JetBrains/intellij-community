@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="jackson3" type="repository">
-        <properties maven-id="tools.jackson.core:jackson-core:3.2.3">
+        <properties maven-id="tools.jackson.core:jackson-core:3.3.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/tools/jackson/core/jackson-core/3.2.3/jackson-core-3.2.3.jar">
-              <sha256sum>a0c17e7e665a5e95c82f5fb45c0fec2ae3dc556c80f0016452c9c84cd23f3817</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/tools/jackson/core/jackson-core/3.3.1/jackson-core-3.3.1.jar">
+              <sha256sum>8a5fb3771f8ead7123bde52b5cf8d704e2e528547f0a67a1cf12b459971226eb</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/core/jackson-core/3.2.3/jackson-core-3.2.3.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/core/jackson-core/3.3.1/jackson-core-3.3.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/core/jackson-core/3.2.3/jackson-core-3.2.3-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/core/jackson-core/3.3.1/jackson-core-3.3.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

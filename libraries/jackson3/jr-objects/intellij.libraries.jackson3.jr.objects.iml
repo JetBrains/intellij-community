@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="jackson3-jr-objects" type="repository">
-        <properties include-transitive-deps="false" maven-id="tools.jackson.jr:jackson-jr-objects:3.2.3">
+        <properties include-transitive-deps="false" maven-id="tools.jackson.jr:jackson-jr-objects:3.3.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/tools/jackson/jr/jackson-jr-objects/3.2.3/jackson-jr-objects-3.2.3.jar">
-              <sha256sum>4d11ba0235f004f130474df19f4eb2afd25b2070c3ed07ef5d7b47606e6cc007</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/tools/jackson/jr/jackson-jr-objects/3.3.1/jackson-jr-objects-3.3.1.jar">
+              <sha256sum>3996091612bff283a445cbd094749533d845ef502b20b8d73a5fd2adac47c962</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/jr/jackson-jr-objects/3.2.3/jackson-jr-objects-3.2.3.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/jr/jackson-jr-objects/3.3.1/jackson-jr-objects-3.3.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/jr/jackson-jr-objects/3.2.3/jackson-jr-objects-3.2.3-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/tools/jackson/jr/jackson-jr-objects/3.3.1/jackson-jr-objects-3.3.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

@@ -7883,94 +7883,94 @@ http_file(
 )
 
 http_file(
-    name = "com_fasterxml_jackson_core-jackson-annotations-2_22_http",
-    downloaded_file_path = "jackson-annotations-2.22.jar",
-    sha256 = "21ddb598807d3a51a876704eb979d9296e1c6a6f47ab1826ff88c6d6a127a2d0",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/core/jackson-annotations/2.22/jackson-annotations-2.22.jar",
+    name = "com_fasterxml_jackson_core-jackson-annotations-2_23_http",
+    downloaded_file_path = "jackson-annotations-2.23.jar",
+    sha256 = "e5b60c3088e0887b290ff9226394354589a1dad583743944b7f5538661056b4c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/core/jackson-annotations/2.23/jackson-annotations-2.23.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_core-jackson-annotations-2_22-sources_http",
-    downloaded_file_path = "jackson-annotations-2.22-sources.jar",
-    sha256 = "f5375c756ee3c585808f9937eb087d074743fd3f05f6aeff9b183cf19230c9f7",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/core/jackson-annotations/2.22/jackson-annotations-2.22-sources.jar",
+    name = "com_fasterxml_jackson_core-jackson-annotations-2_23-sources_http",
+    downloaded_file_path = "jackson-annotations-2.23-sources.jar",
+    sha256 = "1d68d572e75ff7696db44545c48383593183600570c800f77660cb4775ce80fd",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/core/jackson-annotations/2.23/jackson-annotations-2.23-sources.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_core-jackson-databind-2_22_2_http",
-    downloaded_file_path = "jackson-databind-2.22.2.jar",
-    sha256 = "d0da14c12b16b5d54719aa172d83b542ff4abeb8b0fb7db476fde8ceece760ca",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/core/jackson-databind/2.22.2/jackson-databind-2.22.2.jar",
+    name = "com_fasterxml_jackson_core-jackson-databind-2_23_1_http",
+    downloaded_file_path = "jackson-databind-2.23.1.jar",
+    sha256 = "cf26cec378c03dd1608031508327240b1c639d12d0a9d1570120ce4c5e3cfb14",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/core/jackson-databind/2.23.1/jackson-databind-2.23.1.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_core-jackson-databind-2_22_2-sources_http",
-    downloaded_file_path = "jackson-databind-2.22.2-sources.jar",
-    sha256 = "c14e77fd28bedde121ad260f84a9c52f13b72063e40030c464bd9f5f95e7274c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/core/jackson-databind/2.22.2/jackson-databind-2.22.2-sources.jar",
+    name = "com_fasterxml_jackson_core-jackson-databind-2_23_1-sources_http",
+    downloaded_file_path = "jackson-databind-2.23.1-sources.jar",
+    sha256 = "9a0b0e303a49b028271aac00b715b5c110cfeb60206cd2b9725ffc5dbf5a98bb",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/core/jackson-databind/2.23.1/jackson-databind-2.23.1-sources.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_dataformat-jackson-dataformat-toml-2_22_2_http",
-    downloaded_file_path = "jackson-dataformat-toml-2.22.2.jar",
-    sha256 = "d7f92324f48f74be65d0463e56a7de4672460395c94ff68721ff52fa4780dfda",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/dataformat/jackson-dataformat-toml/2.22.2/jackson-dataformat-toml-2.22.2.jar",
+    name = "com_fasterxml_jackson_dataformat-jackson-dataformat-toml-2_23_1_http",
+    downloaded_file_path = "jackson-dataformat-toml-2.23.1.jar",
+    sha256 = "d7c6f0c47401a6bad366d53b8629ffb0dfee99984c8ddcddbbfe6a565759dd48",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/dataformat/jackson-dataformat-toml/2.23.1/jackson-dataformat-toml-2.23.1.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_dataformat-jackson-dataformat-toml-2_22_2-sources_http",
-    downloaded_file_path = "jackson-dataformat-toml-2.22.2-sources.jar",
-    sha256 = "a7b2ba6158c9a320cba24ef9e560fba06e3e4b38e1f3885b6f42c71e3e5f798d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/dataformat/jackson-dataformat-toml/2.22.2/jackson-dataformat-toml-2.22.2-sources.jar",
+    name = "com_fasterxml_jackson_dataformat-jackson-dataformat-toml-2_23_1-sources_http",
+    downloaded_file_path = "jackson-dataformat-toml-2.23.1-sources.jar",
+    sha256 = "89ddbf754dc3d0aa8dd77e072a6e72823433e40cc347bb9cef439019a2ac3b72",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/dataformat/jackson-dataformat-toml/2.23.1/jackson-dataformat-toml-2.23.1-sources.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_dataformat-jackson-dataformat-xml-2_22_2_http",
-    downloaded_file_path = "jackson-dataformat-xml-2.22.2.jar",
-    sha256 = "3e1e0e4b68cf579a67c5e2915aacd1f05f33d0ba290f38ca76e1b0605e54aabd",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/dataformat/jackson-dataformat-xml/2.22.2/jackson-dataformat-xml-2.22.2.jar",
+    name = "com_fasterxml_jackson_dataformat-jackson-dataformat-xml-2_23_1_http",
+    downloaded_file_path = "jackson-dataformat-xml-2.23.1.jar",
+    sha256 = "6d56e276e244841c3414d3116fd3bfdb20b2cd2332baab623b035351938d682b",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/dataformat/jackson-dataformat-xml/2.23.1/jackson-dataformat-xml-2.23.1.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_dataformat-jackson-dataformat-xml-2_22_2-sources_http",
-    downloaded_file_path = "jackson-dataformat-xml-2.22.2-sources.jar",
-    sha256 = "32cb2587a7a549dac245a6355433589fa1a7092d4fe4ff5e943e89e1cb92f4ab",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/dataformat/jackson-dataformat-xml/2.22.2/jackson-dataformat-xml-2.22.2-sources.jar",
+    name = "com_fasterxml_jackson_dataformat-jackson-dataformat-xml-2_23_1-sources_http",
+    downloaded_file_path = "jackson-dataformat-xml-2.23.1-sources.jar",
+    sha256 = "d3272a8fc29a25caec389446258598d8dbb70901ac481c9d367c7d33e2871cc1",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/dataformat/jackson-dataformat-xml/2.23.1/jackson-dataformat-xml-2.23.1-sources.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_dataformat-jackson-dataformat-yaml-2_22_2_http",
-    downloaded_file_path = "jackson-dataformat-yaml-2.22.2.jar",
-    sha256 = "f5e52c7d8914f23c5fcc00d0afbef77e20557228a6200e184bb61f69ab03fc44",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/dataformat/jackson-dataformat-yaml/2.22.2/jackson-dataformat-yaml-2.22.2.jar",
+    name = "com_fasterxml_jackson_dataformat-jackson-dataformat-yaml-2_23_1_http",
+    downloaded_file_path = "jackson-dataformat-yaml-2.23.1.jar",
+    sha256 = "4859c885aa21d9b2ef973861070d29415de0e3c173a87ddc5405a2f3a63cd117",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/dataformat/jackson-dataformat-yaml/2.23.1/jackson-dataformat-yaml-2.23.1.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_dataformat-jackson-dataformat-yaml-2_22_2-sources_http",
-    downloaded_file_path = "jackson-dataformat-yaml-2.22.2-sources.jar",
-    sha256 = "c08b15c3d950df5a70f7a6de6220613fc4b40d7025a56257e0b7c5c89480f876",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/dataformat/jackson-dataformat-yaml/2.22.2/jackson-dataformat-yaml-2.22.2-sources.jar",
+    name = "com_fasterxml_jackson_dataformat-jackson-dataformat-yaml-2_23_1-sources_http",
+    downloaded_file_path = "jackson-dataformat-yaml-2.23.1-sources.jar",
+    sha256 = "52ec576553bff64618ee3364188326fee8eafd56bd94376f2573eb10fa3e3786",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/dataformat/jackson-dataformat-yaml/2.23.1/jackson-dataformat-yaml-2.23.1-sources.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_datatype-jackson-datatype-jdk8-2_22_2_http",
-    downloaded_file_path = "jackson-datatype-jdk8-2.22.2.jar",
-    sha256 = "5a767cc4bcb04034497422551ad5005b3affa3c8d691bda26d1e7f473485dc15",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/datatype/jackson-datatype-jdk8/2.22.2/jackson-datatype-jdk8-2.22.2.jar",
+    name = "com_fasterxml_jackson_datatype-jackson-datatype-jdk8-2_23_1_http",
+    downloaded_file_path = "jackson-datatype-jdk8-2.23.1.jar",
+    sha256 = "58f757702c3a9bb97a6ea5d2f5699be30f7a10150e685504c2948f30a5d5bf26",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/datatype/jackson-datatype-jdk8/2.23.1/jackson-datatype-jdk8-2.23.1.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_datatype-jackson-datatype-jdk8-2_22_2-sources_http",
-    downloaded_file_path = "jackson-datatype-jdk8-2.22.2-sources.jar",
-    sha256 = "b17b57eb055052df3202529f99c598e6c1f81dbfe4a970095d5994c77d10aaee",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/datatype/jackson-datatype-jdk8/2.22.2/jackson-datatype-jdk8-2.22.2-sources.jar",
+    name = "com_fasterxml_jackson_datatype-jackson-datatype-jdk8-2_23_1-sources_http",
+    downloaded_file_path = "jackson-datatype-jdk8-2.23.1-sources.jar",
+    sha256 = "608ea84802e7e963244906cd9553fcfe975dc9a88509895b648353d26be03dc7",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/datatype/jackson-datatype-jdk8/2.23.1/jackson-datatype-jdk8-2.23.1-sources.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_datatype-jackson-datatype-joda-2_22_2_http",
-    downloaded_file_path = "jackson-datatype-joda-2.22.2.jar",
-    sha256 = "b01a58d9a14319349de51d520599ba87dcfda228debde5064264a8c3c6cf4b00",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/datatype/jackson-datatype-joda/2.22.2/jackson-datatype-joda-2.22.2.jar",
+    name = "com_fasterxml_jackson_datatype-jackson-datatype-joda-2_23_1_http",
+    downloaded_file_path = "jackson-datatype-joda-2.23.1.jar",
+    sha256 = "7d6bec00bd380c3e74b9a15a9f3f22d94eee995eb5856706c2cb7d47775e59a1",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/datatype/jackson-datatype-joda/2.23.1/jackson-datatype-joda-2.23.1.jar",
 )
 
 http_file(
@@ -7981,10 +7981,10 @@ http_file(
 )
 
 http_file(
-    name = "com_fasterxml_jackson_datatype-jackson-datatype-joda-2_22_2-sources_http",
-    downloaded_file_path = "jackson-datatype-joda-2.22.2-sources.jar",
-    sha256 = "c19ac78534b15b3732fb7d1eeea20297e96949d4e7282a94434ebe350356b77f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/datatype/jackson-datatype-joda/2.22.2/jackson-datatype-joda-2.22.2-sources.jar",
+    name = "com_fasterxml_jackson_datatype-jackson-datatype-joda-2_23_1-sources_http",
+    downloaded_file_path = "jackson-datatype-joda-2.23.1-sources.jar",
+    sha256 = "9b0351fa0cc8ac3b7ff6c0d8790f8511ba0428ad595012e11d73551e625747ba",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/datatype/jackson-datatype-joda/2.23.1/jackson-datatype-joda-2.23.1-sources.jar",
 )
 
 http_file(
@@ -7995,171 +7995,171 @@ http_file(
 )
 
 http_file(
-    name = "com_fasterxml_jackson_datatype-jackson-datatype-jsr310-2_22_2_http",
-    downloaded_file_path = "jackson-datatype-jsr310-2.22.2.jar",
-    sha256 = "9df71cc7fb3781fd0bed6c05eebbfa8b39292a49f5619e76fdd0d889f64c8f33",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/datatype/jackson-datatype-jsr310/2.22.2/jackson-datatype-jsr310-2.22.2.jar",
+    name = "com_fasterxml_jackson_datatype-jackson-datatype-jsr310-2_23_1_http",
+    downloaded_file_path = "jackson-datatype-jsr310-2.23.1.jar",
+    sha256 = "fbc23ad6b34329ca7a7722e0f6d8a646d619e0f561f5b102ff36f8a99a8ad2c5",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/datatype/jackson-datatype-jsr310/2.23.1/jackson-datatype-jsr310-2.23.1.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_datatype-jackson-datatype-jsr310-2_22_2-sources_http",
-    downloaded_file_path = "jackson-datatype-jsr310-2.22.2-sources.jar",
-    sha256 = "156d41db147d106e516eb3256848889fb6c64305608ae83759dd23dc75cbfd7a",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/datatype/jackson-datatype-jsr310/2.22.2/jackson-datatype-jsr310-2.22.2-sources.jar",
+    name = "com_fasterxml_jackson_datatype-jackson-datatype-jsr310-2_23_1-sources_http",
+    downloaded_file_path = "jackson-datatype-jsr310-2.23.1-sources.jar",
+    sha256 = "faf884f05b490b0caa01f79c1d1eb511082b4ea4d7f3ec828aa6626ee6218c68",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/datatype/jackson-datatype-jsr310/2.23.1/jackson-datatype-jsr310-2.23.1-sources.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_core-jackson-core-2_22_2_http",
-    downloaded_file_path = "jackson-core-2.22.2.jar",
-    sha256 = "ff167a6317be15895706c26668f45b898efe40ab8780970658210fe1393d52a6",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/core/jackson-core/2.22.2/jackson-core-2.22.2.jar",
+    name = "com_fasterxml_jackson_core-jackson-core-2_23_1_http",
+    downloaded_file_path = "jackson-core-2.23.1.jar",
+    sha256 = "1c12e69c46a89eef0d503b7e34bf9c9571e7e1d1b01e700b64bfea6f09c9b0c2",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/core/jackson-core/2.23.1/jackson-core-2.23.1.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_core-jackson-core-2_22_2-sources_http",
-    downloaded_file_path = "jackson-core-2.22.2-sources.jar",
-    sha256 = "544f2df3406129f9d99e090b05a5417ef8421608644b6b46a084325c6bde4de4",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/core/jackson-core/2.22.2/jackson-core-2.22.2-sources.jar",
+    name = "com_fasterxml_jackson_core-jackson-core-2_23_1-sources_http",
+    downloaded_file_path = "jackson-core-2.23.1-sources.jar",
+    sha256 = "fa4e5123c85cc94911c09ecfe99a8c900cbe104c58cb293e38bfb6c731f1a561",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/core/jackson-core/2.23.1/jackson-core-2.23.1-sources.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_jr-jackson-jr-objects-2_22_2_http",
-    downloaded_file_path = "jackson-jr-objects-2.22.2.jar",
-    sha256 = "965f3394ad70f72bb1cabfd43ded75e4080437d54b1193f8f295871a5359ba6c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/jr/jackson-jr-objects/2.22.2/jackson-jr-objects-2.22.2.jar",
+    name = "com_fasterxml_jackson_jr-jackson-jr-objects-2_23_1_http",
+    downloaded_file_path = "jackson-jr-objects-2.23.1.jar",
+    sha256 = "9ba15c79ed98e5b65eea2f38883480a38876ee86828868d6da954a699e526b52",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/jr/jackson-jr-objects/2.23.1/jackson-jr-objects-2.23.1.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_jr-jackson-jr-objects-2_22_2-sources_http",
-    downloaded_file_path = "jackson-jr-objects-2.22.2-sources.jar",
-    sha256 = "35a52af7caf889bf9330b567ffaf2686144485ea8514486590d01f9d74c4d8cc",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/jr/jackson-jr-objects/2.22.2/jackson-jr-objects-2.22.2-sources.jar",
+    name = "com_fasterxml_jackson_jr-jackson-jr-objects-2_23_1-sources_http",
+    downloaded_file_path = "jackson-jr-objects-2.23.1-sources.jar",
+    sha256 = "b8258cd35ee41fa1a657b7a7574e0fc08de9469970a6205081ca4a9a548484ea",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/jr/jackson-jr-objects/2.23.1/jackson-jr-objects-2.23.1-sources.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_module-jackson-module-kotlin-2_22_2_http",
-    downloaded_file_path = "jackson-module-kotlin-2.22.2.jar",
-    sha256 = "174e917ea64c0559df824e92317782a92eba7278de488d4a11df0b8597791874",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/module/jackson-module-kotlin/2.22.2/jackson-module-kotlin-2.22.2.jar",
+    name = "com_fasterxml_jackson_module-jackson-module-kotlin-2_23_1_http",
+    downloaded_file_path = "jackson-module-kotlin-2.23.1.jar",
+    sha256 = "38252bf820c01afc9edbaeaa9d42d8fe4473c9502a788bf9ebe6f2206a33e0c8",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/module/jackson-module-kotlin/2.23.1/jackson-module-kotlin-2.23.1.jar",
 )
 
 http_file(
-    name = "com_fasterxml_jackson_module-jackson-module-kotlin-2_22_2-sources_http",
-    downloaded_file_path = "jackson-module-kotlin-2.22.2-sources.jar",
-    sha256 = "db204895bb2f68d62c261f08e44c54aaffde85f247d2d65631786817637efbbe",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/module/jackson-module-kotlin/2.22.2/jackson-module-kotlin-2.22.2-sources.jar",
+    name = "com_fasterxml_jackson_module-jackson-module-kotlin-2_23_1-sources_http",
+    downloaded_file_path = "jackson-module-kotlin-2.23.1-sources.jar",
+    sha256 = "bb7d6359a71252c08267f8e0605be4b32349a5f64faccea17f6647330066e54b",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/module/jackson-module-kotlin/2.23.1/jackson-module-kotlin-2.23.1-sources.jar",
 )
 
 http_file(
-    name = "tools_jackson_core-jackson-databind-3_2_3_http",
-    downloaded_file_path = "jackson-databind-3.2.3.jar",
-    sha256 = "235b72436af983857e44efa42449f4f0a2c571e69d6c5d9dd1253ae7d192dcf2",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/core/jackson-databind/3.2.3/jackson-databind-3.2.3.jar",
+    name = "tools_jackson_core-jackson-databind-3_3_1_http",
+    downloaded_file_path = "jackson-databind-3.3.1.jar",
+    sha256 = "da2c7a89502cec02cbfaa725a27ea7fe7b3668f01040f1fd8be0de739b7994a0",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/core/jackson-databind/3.3.1/jackson-databind-3.3.1.jar",
 )
 
 http_file(
-    name = "tools_jackson_core-jackson-databind-3_2_3-sources_http",
-    downloaded_file_path = "jackson-databind-3.2.3-sources.jar",
-    sha256 = "d98fc10e359e961bc14598290a3e1b4fe14612906a256b48b3d0d57705246d70",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/core/jackson-databind/3.2.3/jackson-databind-3.2.3-sources.jar",
+    name = "tools_jackson_core-jackson-databind-3_3_1-sources_http",
+    downloaded_file_path = "jackson-databind-3.3.1-sources.jar",
+    sha256 = "2d4400bbf5d407f4549aa1e180b3c38eab75710a5e09d598e9cb63ad5377f66c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/core/jackson-databind/3.3.1/jackson-databind-3.3.1-sources.jar",
 )
 
 http_file(
-    name = "tools_jackson_dataformat-jackson-dataformat-cbor-3_2_3_http",
-    downloaded_file_path = "jackson-dataformat-cbor-3.2.3.jar",
-    sha256 = "b7e4e671e2f2ceab70b75119d59d527b89e039c1a8c21eac6267a1a8ecf637be",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-cbor/3.2.3/jackson-dataformat-cbor-3.2.3.jar",
+    name = "tools_jackson_dataformat-jackson-dataformat-cbor-3_3_1_http",
+    downloaded_file_path = "jackson-dataformat-cbor-3.3.1.jar",
+    sha256 = "29b5083d9f7f4e9ffeb14b2105bd4b64f6b056102133a1b1a293ed98b2d64c97",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-cbor/3.3.1/jackson-dataformat-cbor-3.3.1.jar",
 )
 
 http_file(
-    name = "tools_jackson_dataformat-jackson-dataformat-cbor-3_2_3-sources_http",
-    downloaded_file_path = "jackson-dataformat-cbor-3.2.3-sources.jar",
-    sha256 = "9b71789999e83c3a42d01100b55b1610630a149887b9ccacd1efd76816f3445c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-cbor/3.2.3/jackson-dataformat-cbor-3.2.3-sources.jar",
+    name = "tools_jackson_dataformat-jackson-dataformat-cbor-3_3_1-sources_http",
+    downloaded_file_path = "jackson-dataformat-cbor-3.3.1-sources.jar",
+    sha256 = "1b24703952c46a3f8c7736c48fc6439675c4643fa90d2a17e24fc629a0608d85",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-cbor/3.3.1/jackson-dataformat-cbor-3.3.1-sources.jar",
 )
 
 http_file(
-    name = "tools_jackson_dataformat-jackson-dataformat-toml-3_2_3_http",
-    downloaded_file_path = "jackson-dataformat-toml-3.2.3.jar",
-    sha256 = "d447c37473849f439ae1e03897ac098441329dbc3f732e8ffadb17639b32120b",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-toml/3.2.3/jackson-dataformat-toml-3.2.3.jar",
+    name = "tools_jackson_dataformat-jackson-dataformat-toml-3_3_1_http",
+    downloaded_file_path = "jackson-dataformat-toml-3.3.1.jar",
+    sha256 = "3c5529dcbda3ada4825aa34fae5fac5f3698b49ac222bf606a978ed7ad68a347",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-toml/3.3.1/jackson-dataformat-toml-3.3.1.jar",
 )
 
 http_file(
-    name = "tools_jackson_dataformat-jackson-dataformat-toml-3_2_3-sources_http",
-    downloaded_file_path = "jackson-dataformat-toml-3.2.3-sources.jar",
-    sha256 = "2488bc1e5e42272d04fcf557ec8b1d83bbd39c469b52b9f080512735b7328d39",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-toml/3.2.3/jackson-dataformat-toml-3.2.3-sources.jar",
+    name = "tools_jackson_dataformat-jackson-dataformat-toml-3_3_1-sources_http",
+    downloaded_file_path = "jackson-dataformat-toml-3.3.1-sources.jar",
+    sha256 = "65d6b139018af09b8c177bcf2daf7113b30aaed6a63b3f01d579aed8f2be5926",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-toml/3.3.1/jackson-dataformat-toml-3.3.1-sources.jar",
 )
 
 http_file(
-    name = "tools_jackson_dataformat-jackson-dataformat-xml-3_2_3_http",
-    downloaded_file_path = "jackson-dataformat-xml-3.2.3.jar",
-    sha256 = "1437abeede26551cd001c4cce290615d63c003cfeb365c10a73b32e41a6e5947",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-xml/3.2.3/jackson-dataformat-xml-3.2.3.jar",
+    name = "tools_jackson_dataformat-jackson-dataformat-xml-3_3_1_http",
+    downloaded_file_path = "jackson-dataformat-xml-3.3.1.jar",
+    sha256 = "b17073e00aafa0d9a02ce6b699004899a104eb0e44ae4a7a4b4e577e43bf1c8d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-xml/3.3.1/jackson-dataformat-xml-3.3.1.jar",
 )
 
 http_file(
-    name = "tools_jackson_dataformat-jackson-dataformat-xml-3_2_3-sources_http",
-    downloaded_file_path = "jackson-dataformat-xml-3.2.3-sources.jar",
-    sha256 = "dab54c14e3dfd82895cdd7997eee402758277e5b83673a2da804c8c9fddcb6cf",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-xml/3.2.3/jackson-dataformat-xml-3.2.3-sources.jar",
+    name = "tools_jackson_dataformat-jackson-dataformat-xml-3_3_1-sources_http",
+    downloaded_file_path = "jackson-dataformat-xml-3.3.1-sources.jar",
+    sha256 = "f0959c9a4cf349861aa06c7933f3f82729f5684a91b2f5fb4a12160181b44398",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-xml/3.3.1/jackson-dataformat-xml-3.3.1-sources.jar",
 )
 
 http_file(
-    name = "tools_jackson_dataformat-jackson-dataformat-yaml-3_2_3_http",
-    downloaded_file_path = "jackson-dataformat-yaml-3.2.3.jar",
-    sha256 = "260dd15f1a044dc00cbefd6f01198403fe45ff4ae5fc37895a7842cab6c583d0",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-yaml/3.2.3/jackson-dataformat-yaml-3.2.3.jar",
+    name = "tools_jackson_dataformat-jackson-dataformat-yaml-3_3_1_http",
+    downloaded_file_path = "jackson-dataformat-yaml-3.3.1.jar",
+    sha256 = "e4b9a6305ef20b763b0911f39a6f48fff8cf3d365e36786357482ed4ba4a2eec",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-yaml/3.3.1/jackson-dataformat-yaml-3.3.1.jar",
 )
 
 http_file(
-    name = "tools_jackson_dataformat-jackson-dataformat-yaml-3_2_3-sources_http",
-    downloaded_file_path = "jackson-dataformat-yaml-3.2.3-sources.jar",
-    sha256 = "4d4cdb36bcabd4c1f29373b127f1d542f4fabdb0dbf629b4c98cddfef3defee3",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-yaml/3.2.3/jackson-dataformat-yaml-3.2.3-sources.jar",
+    name = "tools_jackson_dataformat-jackson-dataformat-yaml-3_3_1-sources_http",
+    downloaded_file_path = "jackson-dataformat-yaml-3.3.1-sources.jar",
+    sha256 = "892e2de6d322e2ecd2162040926e22f2b6150afa1de918abec80e2a888a9e0ac",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/dataformat/jackson-dataformat-yaml/3.3.1/jackson-dataformat-yaml-3.3.1-sources.jar",
 )
 
 http_file(
-    name = "tools_jackson_core-jackson-core-3_2_3_http",
-    downloaded_file_path = "jackson-core-3.2.3.jar",
-    sha256 = "a0c17e7e665a5e95c82f5fb45c0fec2ae3dc556c80f0016452c9c84cd23f3817",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/core/jackson-core/3.2.3/jackson-core-3.2.3.jar",
+    name = "tools_jackson_core-jackson-core-3_3_1_http",
+    downloaded_file_path = "jackson-core-3.3.1.jar",
+    sha256 = "8a5fb3771f8ead7123bde52b5cf8d704e2e528547f0a67a1cf12b459971226eb",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/core/jackson-core/3.3.1/jackson-core-3.3.1.jar",
 )
 
 http_file(
-    name = "tools_jackson_core-jackson-core-3_2_3-sources_http",
-    downloaded_file_path = "jackson-core-3.2.3-sources.jar",
-    sha256 = "0363c48c320ac4e89acb8fb431cf3d016ed09835a358ed0ed113195abece7e0d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/core/jackson-core/3.2.3/jackson-core-3.2.3-sources.jar",
+    name = "tools_jackson_core-jackson-core-3_3_1-sources_http",
+    downloaded_file_path = "jackson-core-3.3.1-sources.jar",
+    sha256 = "21ae9da2ebe8f8b03d33408341af1569a16081bc38778a373cd17ae9f515a075",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/core/jackson-core/3.3.1/jackson-core-3.3.1-sources.jar",
 )
 
 http_file(
-    name = "tools_jackson_jr-jackson-jr-objects-3_2_3_http",
-    downloaded_file_path = "jackson-jr-objects-3.2.3.jar",
-    sha256 = "4d11ba0235f004f130474df19f4eb2afd25b2070c3ed07ef5d7b47606e6cc007",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/jr/jackson-jr-objects/3.2.3/jackson-jr-objects-3.2.3.jar",
+    name = "tools_jackson_jr-jackson-jr-objects-3_3_1_http",
+    downloaded_file_path = "jackson-jr-objects-3.3.1.jar",
+    sha256 = "3996091612bff283a445cbd094749533d845ef502b20b8d73a5fd2adac47c962",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/jr/jackson-jr-objects/3.3.1/jackson-jr-objects-3.3.1.jar",
 )
 
 http_file(
-    name = "tools_jackson_jr-jackson-jr-objects-3_2_3-sources_http",
-    downloaded_file_path = "jackson-jr-objects-3.2.3-sources.jar",
-    sha256 = "2afe2d1839cbef7011443aa8030a9b17a0429f1109665d666903064b5878048c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/jr/jackson-jr-objects/3.2.3/jackson-jr-objects-3.2.3-sources.jar",
+    name = "tools_jackson_jr-jackson-jr-objects-3_3_1-sources_http",
+    downloaded_file_path = "jackson-jr-objects-3.3.1-sources.jar",
+    sha256 = "82f93ff01e1bd138404b798faed413bd4a8be0ee2d9df527f74a42ff7c651a26",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/jr/jackson-jr-objects/3.3.1/jackson-jr-objects-3.3.1-sources.jar",
 )
 
 http_file(
-    name = "tools_jackson_module-jackson-module-kotlin-3_2_3_http",
-    downloaded_file_path = "jackson-module-kotlin-3.2.3.jar",
-    sha256 = "ece697d0723b24ad73c3d253bf1bb227c52dfa7c8a619e73d4e71c65517c47e1",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/module/jackson-module-kotlin/3.2.3/jackson-module-kotlin-3.2.3.jar",
+    name = "tools_jackson_module-jackson-module-kotlin-3_3_1_http",
+    downloaded_file_path = "jackson-module-kotlin-3.3.1.jar",
+    sha256 = "4ae85048e4957e72bfa3cc8aa085033abe8068167387bb41fd3e3eac47704601",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/module/jackson-module-kotlin/3.3.1/jackson-module-kotlin-3.3.1.jar",
 )
 
 http_file(
-    name = "tools_jackson_module-jackson-module-kotlin-3_2_3-sources_http",
-    downloaded_file_path = "jackson-module-kotlin-3.2.3-sources.jar",
-    sha256 = "d5c6350feda143fee67f5498d90cff555dc5afe6e7210b3fe6631b4130f563fb",
-    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/module/jackson-module-kotlin/3.2.3/jackson-module-kotlin-3.2.3-sources.jar",
+    name = "tools_jackson_module-jackson-module-kotlin-3_3_1-sources_http",
+    downloaded_file_path = "jackson-module-kotlin-3.3.1-sources.jar",
+    sha256 = "18a037d4fec9c5c2b82af540e9621b612f6bfb700b944cddd96c0934c5dc1dad",
+    url = "https://cache-redirector.jetbrains.com/maven-central/tools/jackson/module/jackson-module-kotlin/3.3.1/jackson-module-kotlin-3.3.1-sources.jar",
 )
 
 http_file(
@@ -11334,213 +11334,213 @@ http_file(
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-exporter-otlp-common-1_66_0_http",
-    downloaded_file_path = "opentelemetry-exporter-otlp-common-1.66.0.jar",
-    sha256 = "adf00d6e5ef70c9055443d4bfec7cb58abf4f62a4969f420f97ab28dd89c00e3",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-otlp-common/1.66.0/opentelemetry-exporter-otlp-common-1.66.0.jar",
+    name = "io_opentelemetry-opentelemetry-exporter-otlp-common-1_69_1_http",
+    downloaded_file_path = "opentelemetry-exporter-otlp-common-1.69.1.jar",
+    sha256 = "2e8d560299a9c5c3a3c3140b3f11854ee95fe9bfb855ed3d7887ebeed4b11c8e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-otlp-common/1.69.1/opentelemetry-exporter-otlp-common-1.69.1.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-exporter-common-1_66_0_http",
-    downloaded_file_path = "opentelemetry-exporter-common-1.66.0.jar",
-    sha256 = "b48a8b8d29efd2a1be67b9a75165f6830c88aa27fbdba296961f52e2d8ec1bc9",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-common/1.66.0/opentelemetry-exporter-common-1.66.0.jar",
+    name = "io_opentelemetry-opentelemetry-exporter-common-1_69_1_http",
+    downloaded_file_path = "opentelemetry-exporter-common-1.69.1.jar",
+    sha256 = "ba17ffb841ef108a4106c9eb630bc876d6d48d1f99df636790b9bbc22dd13925",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-common/1.69.1/opentelemetry-exporter-common-1.69.1.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-exporter-otlp-common-1_66_0-sources_http",
-    downloaded_file_path = "opentelemetry-exporter-otlp-common-1.66.0-sources.jar",
-    sha256 = "2c0729b531834d6862cf954a0965152b5df34949473e474137beaccb7c507430",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-otlp-common/1.66.0/opentelemetry-exporter-otlp-common-1.66.0-sources.jar",
+    name = "io_opentelemetry-opentelemetry-exporter-otlp-common-1_69_1-sources_http",
+    downloaded_file_path = "opentelemetry-exporter-otlp-common-1.69.1-sources.jar",
+    sha256 = "d33e2ecf3aa649589e9d142472955ad40a72745d3dc204690d364a164fd44b44",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-otlp-common/1.69.1/opentelemetry-exporter-otlp-common-1.69.1-sources.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-exporter-common-1_66_0-sources_http",
-    downloaded_file_path = "opentelemetry-exporter-common-1.66.0-sources.jar",
-    sha256 = "acf2b186d7b21c7f935340bbe60ef3e24e977c8e0370a3977ffb01d1f2a96311",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-common/1.66.0/opentelemetry-exporter-common-1.66.0-sources.jar",
+    name = "io_opentelemetry-opentelemetry-exporter-common-1_69_1-sources_http",
+    downloaded_file_path = "opentelemetry-exporter-common-1.69.1-sources.jar",
+    sha256 = "c178cdea2ad50b23ede7bcfe40867b6ef8b86ba86720b418f077aa308d856864",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-common/1.69.1/opentelemetry-exporter-common-1.69.1-sources.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-exporter-otlp-1_66_0_http",
-    downloaded_file_path = "opentelemetry-exporter-otlp-1.66.0.jar",
-    sha256 = "2edc9d05a8ab47330e20fe250c65260b0279ecfbb30008dce3b624967f62e027",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-otlp/1.66.0/opentelemetry-exporter-otlp-1.66.0.jar",
+    name = "io_opentelemetry-opentelemetry-exporter-otlp-1_69_1_http",
+    downloaded_file_path = "opentelemetry-exporter-otlp-1.69.1.jar",
+    sha256 = "818d8ad64ba7fa511c736f61039b7d66471f0811dbe7f3b8cb7f18a3bba67486",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-otlp/1.69.1/opentelemetry-exporter-otlp-1.69.1.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-exporter-otlp-1_66_0-sources_http",
-    downloaded_file_path = "opentelemetry-exporter-otlp-1.66.0-sources.jar",
-    sha256 = "8a9f742292b66a12a0d5035fdb2addf3cc3bd4eed9a683ed5fcf16e15e1b5466",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-otlp/1.66.0/opentelemetry-exporter-otlp-1.66.0-sources.jar",
+    name = "io_opentelemetry-opentelemetry-exporter-otlp-1_69_1-sources_http",
+    downloaded_file_path = "opentelemetry-exporter-otlp-1.69.1-sources.jar",
+    sha256 = "e079e24bf206681a373aeccf48ddb420633550d427dcad76637a68b0c18d8528",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-otlp/1.69.1/opentelemetry-exporter-otlp-1.69.1-sources.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-exporter-sender-jdk-1_66_0_http",
-    downloaded_file_path = "opentelemetry-exporter-sender-jdk-1.66.0.jar",
-    sha256 = "f9303420ac7973eb9d05401305358fb9e436822ede9cfc998c0dce42dddc26e8",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-sender-jdk/1.66.0/opentelemetry-exporter-sender-jdk-1.66.0.jar",
+    name = "io_opentelemetry-opentelemetry-exporter-sender-jdk-1_69_1_http",
+    downloaded_file_path = "opentelemetry-exporter-sender-jdk-1.69.1.jar",
+    sha256 = "ef2a4a3a2253f1cb146210cc3e555eadb78b5ce9ac348d0c3006d609a6a5eb95",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-sender-jdk/1.69.1/opentelemetry-exporter-sender-jdk-1.69.1.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-exporter-sender-jdk-1_66_0-sources_http",
-    downloaded_file_path = "opentelemetry-exporter-sender-jdk-1.66.0-sources.jar",
-    sha256 = "b8cd6002adf252d22d1ab15065a0d0ee51710f26068b30a7a8b795b8dc84f3ae",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-sender-jdk/1.66.0/opentelemetry-exporter-sender-jdk-1.66.0-sources.jar",
+    name = "io_opentelemetry-opentelemetry-exporter-sender-jdk-1_69_1-sources_http",
+    downloaded_file_path = "opentelemetry-exporter-sender-jdk-1.69.1-sources.jar",
+    sha256 = "a2bcf370e0847d912a6c9860fddff258e2e5191c92451930e113394cd4049fbd",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-exporter-sender-jdk/1.69.1/opentelemetry-exporter-sender-jdk-1.69.1-sources.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-extension-kotlin-1_66_0_http",
-    downloaded_file_path = "opentelemetry-extension-kotlin-1.66.0.jar",
-    sha256 = "1d1a31774bb5da15515723064f315163454038f41000158527199841c6a54c07",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-extension-kotlin/1.66.0/opentelemetry-extension-kotlin-1.66.0.jar",
+    name = "io_opentelemetry-opentelemetry-extension-kotlin-1_69_1_http",
+    downloaded_file_path = "opentelemetry-extension-kotlin-1.69.1.jar",
+    sha256 = "0efc5991e56e319089adbb3f9b1509a97f95a0d18a753c18e22ca9e299ac074c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-extension-kotlin/1.69.1/opentelemetry-extension-kotlin-1.69.1.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-extension-kotlin-1_66_0-sources_http",
-    downloaded_file_path = "opentelemetry-extension-kotlin-1.66.0-sources.jar",
+    name = "io_opentelemetry-opentelemetry-extension-kotlin-1_69_1-sources_http",
+    downloaded_file_path = "opentelemetry-extension-kotlin-1.69.1-sources.jar",
     sha256 = "576aee9f111955f1b39cd8d482ef22e9b0ee64904b06ea1c03f7e6dce3e329ee",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-extension-kotlin/1.66.0/opentelemetry-extension-kotlin-1.66.0-sources.jar",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-extension-kotlin/1.69.1/opentelemetry-extension-kotlin-1.69.1-sources.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-sdk-1_66_0_http",
-    downloaded_file_path = "opentelemetry-sdk-1.66.0.jar",
-    sha256 = "5fbc8edd83b0650e12398f66ef504e9be2a9e1f935b0e8b8b2b45a47f14cb282",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk/1.66.0/opentelemetry-sdk-1.66.0.jar",
+    name = "io_opentelemetry-opentelemetry-sdk-1_69_1_http",
+    downloaded_file_path = "opentelemetry-sdk-1.69.1.jar",
+    sha256 = "06f5498daf68a7eb03f04c72aac61601285fe8e46e5f3c7f43623872a407ed9e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk/1.69.1/opentelemetry-sdk-1.69.1.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-api-1_66_0_http",
-    downloaded_file_path = "opentelemetry-api-1.66.0.jar",
-    sha256 = "b93c5e4b5d504e77670e85fdd8c258ab08bad808473c403a91ae65f1a393f0b7",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-api/1.66.0/opentelemetry-api-1.66.0.jar",
+    name = "io_opentelemetry-opentelemetry-api-1_69_1_http",
+    downloaded_file_path = "opentelemetry-api-1.69.1.jar",
+    sha256 = "07b12d0c436f71f70e3fdedd7b91620e8efb3b3202ca3a6309a297d1ed28e087",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-api/1.69.1/opentelemetry-api-1.69.1.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-context-1_66_0_http",
-    downloaded_file_path = "opentelemetry-context-1.66.0.jar",
-    sha256 = "d83bd8e93d5e1df017a88c6702ff77d0887a4b4862b50e0009d01e57295dc87e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-context/1.66.0/opentelemetry-context-1.66.0.jar",
+    name = "io_opentelemetry-opentelemetry-context-1_69_1_http",
+    downloaded_file_path = "opentelemetry-context-1.69.1.jar",
+    sha256 = "2d4e93b221bc6d01ca92bbc33369668e4f1c240eb3c8fc91cb1016af35aa17bb",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-context/1.69.1/opentelemetry-context-1.69.1.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-common-1_66_0_http",
-    downloaded_file_path = "opentelemetry-common-1.66.0.jar",
-    sha256 = "d582be8b5d7a5e31e01801373a9c48a1b28c5a3c880438982eba6daa823f128e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-common/1.66.0/opentelemetry-common-1.66.0.jar",
+    name = "io_opentelemetry-opentelemetry-common-1_69_1_http",
+    downloaded_file_path = "opentelemetry-common-1.69.1.jar",
+    sha256 = "bed82fa9aa70db42e8280c3c03e074df0a5de750b7e95110bc82d4f8d418ed77",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-common/1.69.1/opentelemetry-common-1.69.1.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-sdk-common-1_66_0_http",
-    downloaded_file_path = "opentelemetry-sdk-common-1.66.0.jar",
-    sha256 = "305f3a15118c39a45b0d5b9b61fc61b6cb2fad2bdf8f3da2e1419627fabe2079",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-common/1.66.0/opentelemetry-sdk-common-1.66.0.jar",
+    name = "io_opentelemetry-opentelemetry-sdk-common-1_69_1_http",
+    downloaded_file_path = "opentelemetry-sdk-common-1.69.1.jar",
+    sha256 = "cdc6882990d1b8d16bec16915468397dea50f91c43e1462feeab8410efc92d50",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-common/1.69.1/opentelemetry-sdk-common-1.69.1.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-sdk-trace-1_66_0_http",
-    downloaded_file_path = "opentelemetry-sdk-trace-1.66.0.jar",
-    sha256 = "579c96897d9112b626fbf325efc116c2d4f046aec1bd72e9909ec0f5431a2040",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-trace/1.66.0/opentelemetry-sdk-trace-1.66.0.jar",
+    name = "io_opentelemetry-opentelemetry-sdk-trace-1_69_1_http",
+    downloaded_file_path = "opentelemetry-sdk-trace-1.69.1.jar",
+    sha256 = "e755af8761e62ca5ae459bcfb2822f2e851eefc20ea0c13c8abed67bf8b219c1",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-trace/1.69.1/opentelemetry-sdk-trace-1.69.1.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-sdk-metrics-1_66_0_http",
-    downloaded_file_path = "opentelemetry-sdk-metrics-1.66.0.jar",
-    sha256 = "536ff92f2c5a711c55775311f9530e425060fda8c70638140b6c4996b9e40285",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-metrics/1.66.0/opentelemetry-sdk-metrics-1.66.0.jar",
+    name = "io_opentelemetry-opentelemetry-sdk-metrics-1_69_1_http",
+    downloaded_file_path = "opentelemetry-sdk-metrics-1.69.1.jar",
+    sha256 = "5f5568388fad080e9fd69245e4d8c9c7cd3f54385d024a462ab3b06d5be8543f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-metrics/1.69.1/opentelemetry-sdk-metrics-1.69.1.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-sdk-logs-1_66_0_http",
-    downloaded_file_path = "opentelemetry-sdk-logs-1.66.0.jar",
-    sha256 = "1e49df0057a76b25180d74ad461f22706268eb0d7aee9234550224a1d062be22",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-logs/1.66.0/opentelemetry-sdk-logs-1.66.0.jar",
+    name = "io_opentelemetry-opentelemetry-sdk-logs-1_69_1_http",
+    downloaded_file_path = "opentelemetry-sdk-logs-1.69.1.jar",
+    sha256 = "1adb147bd83bba9b15ff5dba8747b981a2afa2e2c31e7c47afe25cfc1652077e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-logs/1.69.1/opentelemetry-sdk-logs-1.69.1.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-sdk-1_66_0-sources_http",
-    downloaded_file_path = "opentelemetry-sdk-1.66.0-sources.jar",
-    sha256 = "3a62451a7494fd82770228007804bd56245d920b0d9e611d98f4ff8f1a4ee5f2",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk/1.66.0/opentelemetry-sdk-1.66.0-sources.jar",
+    name = "io_opentelemetry-opentelemetry-sdk-1_69_1-sources_http",
+    downloaded_file_path = "opentelemetry-sdk-1.69.1-sources.jar",
+    sha256 = "f1f857f4f06a3d443bbce9b7344468432f59c243a80526af04563e0a418f0491",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk/1.69.1/opentelemetry-sdk-1.69.1-sources.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-api-1_66_0-sources_http",
-    downloaded_file_path = "opentelemetry-api-1.66.0-sources.jar",
-    sha256 = "8309e5950e8f06ca699b58e82bfa42df77bd8553bd9da9c778cba54057316b29",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-api/1.66.0/opentelemetry-api-1.66.0-sources.jar",
+    name = "io_opentelemetry-opentelemetry-api-1_69_1-sources_http",
+    downloaded_file_path = "opentelemetry-api-1.69.1-sources.jar",
+    sha256 = "aeb4546069af4c932516fc852369f1c9721e444d677a4b4bcc580bd2360f3b3b",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-api/1.69.1/opentelemetry-api-1.69.1-sources.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-context-1_66_0-sources_http",
-    downloaded_file_path = "opentelemetry-context-1.66.0-sources.jar",
-    sha256 = "6d78432825359de3aa253e524fee3059dbbe70adf219c6abffa756924113c693",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-context/1.66.0/opentelemetry-context-1.66.0-sources.jar",
+    name = "io_opentelemetry-opentelemetry-context-1_69_1-sources_http",
+    downloaded_file_path = "opentelemetry-context-1.69.1-sources.jar",
+    sha256 = "5c334156c1f76bc201b897023df27225bf3478f82e850cdd179d1e24d5125d5f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-context/1.69.1/opentelemetry-context-1.69.1-sources.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-common-1_66_0-sources_http",
-    downloaded_file_path = "opentelemetry-common-1.66.0-sources.jar",
-    sha256 = "d4be807f84c2f7cb8acc1f5ecca04ec0312453429946d26a33e331e1c94c3b36",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-common/1.66.0/opentelemetry-common-1.66.0-sources.jar",
+    name = "io_opentelemetry-opentelemetry-common-1_69_1-sources_http",
+    downloaded_file_path = "opentelemetry-common-1.69.1-sources.jar",
+    sha256 = "2cbe5fdb3a7ddc42ed7553a1a5aab07bd61fdbc2193396c68e3b50abb734b8e9",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-common/1.69.1/opentelemetry-common-1.69.1-sources.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-sdk-common-1_66_0-sources_http",
-    downloaded_file_path = "opentelemetry-sdk-common-1.66.0-sources.jar",
-    sha256 = "62430385622cdc0ac52de985336af693f293c69877ed2aec89a23f1e7dde69e6",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-common/1.66.0/opentelemetry-sdk-common-1.66.0-sources.jar",
+    name = "io_opentelemetry-opentelemetry-sdk-common-1_69_1-sources_http",
+    downloaded_file_path = "opentelemetry-sdk-common-1.69.1-sources.jar",
+    sha256 = "38d87106e72406bc12c592245ca35975c6e53f49359510bb8d651cdb2df51a24",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-common/1.69.1/opentelemetry-sdk-common-1.69.1-sources.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-sdk-trace-1_66_0-sources_http",
-    downloaded_file_path = "opentelemetry-sdk-trace-1.66.0-sources.jar",
-    sha256 = "d956ee2566eb5eff518f314463ef5db9a2e7a8ac411082217c20474f5e66a6f0",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-trace/1.66.0/opentelemetry-sdk-trace-1.66.0-sources.jar",
+    name = "io_opentelemetry-opentelemetry-sdk-trace-1_69_1-sources_http",
+    downloaded_file_path = "opentelemetry-sdk-trace-1.69.1-sources.jar",
+    sha256 = "9b829a43c15b21d1e068f26d71bb9f31138fb18cbbb73686463c1499015939a9",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-trace/1.69.1/opentelemetry-sdk-trace-1.69.1-sources.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-sdk-metrics-1_66_0-sources_http",
-    downloaded_file_path = "opentelemetry-sdk-metrics-1.66.0-sources.jar",
-    sha256 = "a67b08d67fb0cd2238bae87e4cf6b3fd1c2e728c4a186c1b8656062fcddf35a5",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-metrics/1.66.0/opentelemetry-sdk-metrics-1.66.0-sources.jar",
+    name = "io_opentelemetry-opentelemetry-sdk-metrics-1_69_1-sources_http",
+    downloaded_file_path = "opentelemetry-sdk-metrics-1.69.1-sources.jar",
+    sha256 = "c4d3a14535bae02b7a15df38215adf77fc1ca6acb67fb76b82b6150c18dc5ae3",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-metrics/1.69.1/opentelemetry-sdk-metrics-1.69.1-sources.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-sdk-logs-1_66_0-sources_http",
-    downloaded_file_path = "opentelemetry-sdk-logs-1.66.0-sources.jar",
-    sha256 = "50ada2aaf8e593914bffdabd457e9f10c947183e9a878d4cf447ac1243eb9c59",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-logs/1.66.0/opentelemetry-sdk-logs-1.66.0-sources.jar",
+    name = "io_opentelemetry-opentelemetry-sdk-logs-1_69_1-sources_http",
+    downloaded_file_path = "opentelemetry-sdk-logs-1.69.1-sources.jar",
+    sha256 = "3d1433a4ce0453f9ed6bf2a3656683ac44f0f70f587e5533ee59e4a8a77553d8",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-logs/1.69.1/opentelemetry-sdk-logs-1.69.1-sources.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-sdk-extension-autoconfigure-spi-1_66_0_http",
-    downloaded_file_path = "opentelemetry-sdk-extension-autoconfigure-spi-1.66.0.jar",
-    sha256 = "531cdbd3f64ad882c9a7344b7f842f1841b6e6e4a97f6142f431249a96970403",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-extension-autoconfigure-spi/1.66.0/opentelemetry-sdk-extension-autoconfigure-spi-1.66.0.jar",
+    name = "io_opentelemetry-opentelemetry-sdk-extension-autoconfigure-spi-1_69_1_http",
+    downloaded_file_path = "opentelemetry-sdk-extension-autoconfigure-spi-1.69.1.jar",
+    sha256 = "97443550e2ae6b1ae95f7d6ff9f193f58483468f1c748b5b8413db95161e0285",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-extension-autoconfigure-spi/1.69.1/opentelemetry-sdk-extension-autoconfigure-spi-1.69.1.jar",
 )
 
 http_file(
-    name = "io_opentelemetry-opentelemetry-sdk-extension-autoconfigure-spi-1_66_0-sources_http",
-    downloaded_file_path = "opentelemetry-sdk-extension-autoconfigure-spi-1.66.0-sources.jar",
-    sha256 = "7873fd699ceedb5aaac7ef5c42422f12e3cede522372661ee205bfb3aa92e084",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-extension-autoconfigure-spi/1.66.0/opentelemetry-sdk-extension-autoconfigure-spi-1.66.0-sources.jar",
+    name = "io_opentelemetry-opentelemetry-sdk-extension-autoconfigure-spi-1_69_1-sources_http",
+    downloaded_file_path = "opentelemetry-sdk-extension-autoconfigure-spi-1.69.1-sources.jar",
+    sha256 = "69d6751941146eba8ed424b8166ed2dd42e60a27e1cb605ff7330b4dbd783083",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/opentelemetry-sdk-extension-autoconfigure-spi/1.69.1/opentelemetry-sdk-extension-autoconfigure-spi-1.69.1-sources.jar",
 )
 
 http_file(
-    name = "io_opentelemetry_semconv-opentelemetry-semconv-1_44_0_http",
-    downloaded_file_path = "opentelemetry-semconv-1.44.0.jar",
-    sha256 = "2421833680c5a4aa618745854a0654abd9ff4a333dab43290aa8d55ce659c9e7",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/semconv/opentelemetry-semconv/1.44.0/opentelemetry-semconv-1.44.0.jar",
+    name = "io_opentelemetry_semconv-opentelemetry-semconv-1_45_0_http",
+    downloaded_file_path = "opentelemetry-semconv-1.45.0.jar",
+    sha256 = "e2f29c8b11472ce8bbdb2a320ea73ffb19a703e780dc553f6e4e662b706cf207",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/semconv/opentelemetry-semconv/1.45.0/opentelemetry-semconv-1.45.0.jar",
 )
 
 http_file(
-    name = "io_opentelemetry_semconv-opentelemetry-semconv-1_44_0-sources_http",
-    downloaded_file_path = "opentelemetry-semconv-1.44.0-sources.jar",
-    sha256 = "12e30a7ffb46f89673aea7627d3287290f8387c439d668a7f9f1695833cfb5d4",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/semconv/opentelemetry-semconv/1.44.0/opentelemetry-semconv-1.44.0-sources.jar",
+    name = "io_opentelemetry_semconv-opentelemetry-semconv-1_45_0-sources_http",
+    downloaded_file_path = "opentelemetry-semconv-1.45.0-sources.jar",
+    sha256 = "f1ad076dfcb57e0f452934aa460e02ba2b16cf333396cf9f75040a3fc307d99c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/opentelemetry/semconv/opentelemetry-semconv/1.45.0/opentelemetry-semconv-1.45.0-sources.jar",
 )
 
 http_file(
