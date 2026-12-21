@@ -160,6 +160,11 @@ public final class BlockSupportImpl extends BlockSupport {
       LeafLookupKt.rememberLeafLookupHint(oldFileNode, range.getFirstOldChild());
       ASTNode last = range.getLastOldChild();
       newRoot.putUserData(REPLACED_OLD_RANGE, new TextRange(range.getFirstOldChild().getStartOffset(), last.getStartOffset() + last.getTextLength()));
+      // The unit tests compare each range reparse with a full parse. Production replays a sample of them on a background thread.
+      RangeReparseSampling sampling = RangeReparseVerifier.isEnabled() ? null : RangeReparseSampling.getInstance(fileImpl.getProject());
+      if (sampling != null && lastCommittedText.length() == oldFileNode.getTextLength()) {
+        sampling.sample(fileImpl, oldFileNode, lastCommittedText, newFileText, changedPsiRange, range);
+      }
     }
     DiffLog diffLog = replaced instanceof NodeReparse.RangeReplaced
                       ? RangeReparseKt.mergeChildren(fileImpl, (NodeReparse.RangeReplaced)replaced, indicator, lastCommittedText)
@@ -188,12 +193,25 @@ public final class BlockSupportImpl extends BlockSupport {
                                                                      @NotNull FileASTNode oldFileNode,
                                                                      @NotNull TextRange changedPsiRange,
                                                                      @NotNull CharSequence newFileText) {
+    return reparseIncrementally(file, oldFileNode, changedPsiRange, newFileText, true);
+  }
+
+  /**
+   * {@link #reparseIncrementally(PsiFileImpl, FileASTNode, TextRange, CharSequence)} with a switch of the unit test oracle.
+   * {@code verify} false skips the comparison of a range reparse with a full parse. The replay of a range reparse is that comparison, see {@link RangeReparseSampling}.
+   */
+  @ApiStatus.Internal
+  public static @Nullable NodeReparse.Replaced reparseIncrementally(@NotNull PsiFileImpl file,
+                                                                     @NotNull FileASTNode oldFileNode,
+                                                                     @NotNull TextRange changedPsiRange,
+                                                                     @NotNull CharSequence newFileText,
+                                                                     boolean verify) {
     if (isTooDeep(file)) {
       return null;
     }
 
     Reparser reparser = new Reparser(file, oldFileNode, newFileText);
-    RangeReparser rangeReparser = new RangeReparser(file, oldFileNode, newFileText);
+    RangeReparser rangeReparser = new RangeReparser(file, oldFileNode, newFileText, verify);
 
     boolean isTemplateFile = oldFileNode.getElementType() instanceof ITemplateDataElementType;
 

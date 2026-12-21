@@ -42,6 +42,9 @@ import org.jetbrains.annotations.Nullable;
  * An exception from {@link #isSafePoint} or {@link #reparseChildren} is logged as an error of the plugin, and the node reparse runs instead.
  * In unit tests, the IDE compares each accepted range reparse with a full parse and logs an error on a difference.
  * It also checks that the parser declares a safe point at each child where {@link #isSafePoint} says yes.
+ * In an EAP or an internal build, the IDE replays one range reparse of a thousand on a background thread.
+ * The replay uses only the texts of the file.
+ * On a difference, it logs an error of the plugin. The registry key {@code psi.reparse.children.verify.every} sets the rate.
  * The test framework class {@code ChildrenReparseTestSupport} gives a language the typing checks and the brute force of these guards.
  * <p>
  * The incremental reparse has three layers.

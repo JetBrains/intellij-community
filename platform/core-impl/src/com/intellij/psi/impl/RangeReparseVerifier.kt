@@ -6,6 +6,7 @@ import com.intellij.lang.FileASTNode
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.Attachment
 import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.TokenType
@@ -23,6 +24,7 @@ import kotlin.math.min
 /**
  * The checks of a range reparse of [IReparseableChildrenElementType] against a full parse and against the parser of the type.
  * In unit tests, [RangeReparser] compares each accepted range reparse with a full parse of the new text, see [verify].
+ * [RangeReparseSampling] replays a sample of the range reparses in production with the same comparison.
  * The parser tests run [checkSafePoints] on each container of their test data.
  */
 @ApiStatus.Internal
@@ -97,7 +99,7 @@ object RangeReparseVerifier {
   }
 
   /** The text of [nodes], one after the other. */
-  private fun textOf(nodes: List<ASTNode>): String {
+  internal fun textOf(nodes: List<ASTNode>): String {
     val text = StringBuilder()
     for (node in nodes) {
       text.append(node.chars)
@@ -106,7 +108,7 @@ object RangeReparseVerifier {
   }
 
   /** The siblings from [first] up to [end], without [end]. A `null` end takes up to the last sibling. */
-  private fun children(first: ASTNode?, end: ASTNode?): List<ASTNode> {
+  internal fun children(first: ASTNode?, end: ASTNode?): List<ASTNode> {
     val result = ArrayList<ASTNode>()
     var child = first
     while (child != null && child !== end) {
@@ -120,7 +122,7 @@ object RangeReparseVerifier {
    * The children of the node of [reparsed] after the merge of the range.
    * These are the old children before the range, the new children of the fragment, and the old children after the range.
    */
-  private fun mergedChildren(reparsed: NodeReparse.RangeReplaced): List<ASTNode> {
+  internal fun mergedChildren(reparsed: NodeReparse.RangeReplaced): List<ASTNode> {
     val result = ArrayList(children(reparsed.oldNode.firstChildNode, reparsed.firstOldChild))
     val firstNew = reparsed.firstNewChild
     if (firstNew != null) {
@@ -131,11 +133,12 @@ object RangeReparseVerifier {
   }
 
   /** True if the lists have the same size and [sameTree] holds at each index. */
-  private fun sameChildren(expected: List<ASTNode>, actual: List<ASTNode>): Boolean {
+  internal fun sameChildren(expected: List<ASTNode>, actual: List<ASTNode>): Boolean {
     if (expected.size != actual.size) {
       return false
     }
     for (i in expected.indices) {
+      ProgressManager.checkCanceled()
       if (!sameTree(expected[i], actual[i])) {
         return false
       }
@@ -143,8 +146,19 @@ object RangeReparseVerifier {
     return true
   }
 
+  /** The index of the first pair of [expected] and [actual] that differ by [sameTree], or the shorter size. */
+  internal fun firstDifference(expected: List<ASTNode>, actual: List<ASTNode>): Int {
+    val size = min(expected.size, actual.size)
+    for (i in 0 until size) {
+      if (!sameTree(expected[i], actual[i])) {
+        return i
+      }
+    }
+    return size
+  }
+
   /** The tree dumps of [nodes] with their texts, one after the other. */
-  private fun dump(nodes: List<ASTNode>): String {
+  internal fun dump(nodes: List<ASTNode>): String {
     val result = StringBuilder()
     for (child in nodes) {
       result.append(DebugUtil.treeToString(child, true))
@@ -152,8 +166,17 @@ object RangeReparseVerifier {
     return result.toString()
   }
 
+  /** The element types of [nodes], one per line. */
+  internal fun typesOf(nodes: List<ASTNode>): String {
+    val result = StringBuilder()
+    for (child in nodes) {
+      result.append(child.elementType).append('\n')
+    }
+    return result.toString()
+  }
+
   /** Returns the node of [type] at [start] with the length [length] in the tree of [root], or null. */
-  private fun findNodeAt(root: ASTNode, start: Int, length: Int, type: IElementType): ASTNode? {
+  internal fun findNodeAt(root: ASTNode, start: Int, length: Int, type: IElementType): ASTNode? {
     if (root.elementType === type && root.startOffset == start && root.textLength == length) {
       return root
     }
@@ -170,6 +193,7 @@ object RangeReparseVerifier {
   /**
    * Returns true if [a] and [b] have the same types, the same texts of their leaves and the same error messages.
    * A lazy node that is not parsed compares by its text.
+   * The walk checks the cancellation at each child, because a pending write action cancels the read action of a replay.
    */
   private fun sameTree(a: ASTNode, b: ASTNode): Boolean {
     if (a.elementType !== b.elementType || a.textLength != b.textLength) {
@@ -185,6 +209,7 @@ object RangeReparseVerifier {
     var childA: ASTNode? = a.firstChildNode
     var childB: ASTNode? = b.firstChildNode
     while (childA != null && childB != null) {
+      ProgressManager.checkCanceled()
       if (!sameTree(childA, childB)) {
         return false
       }

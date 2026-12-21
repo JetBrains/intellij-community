@@ -51,15 +51,19 @@ private const val DIFF_TREE_CHILD_COUNT_CHANGE_LIMIT = 20
 /**
  * The range reparse of [IReparseableChildrenElementType] for one commit of [file].
  * [BlockSupportImpl.reparseIncrementally] asks it at each node of that type on the walk from the changed leaves, before the node reparse of the node.
+ *
+ * @param verify false turns the unit test oracle of a range reparse off, see [isVerified]
  */
 internal class RangeReparser(
   private val file: PsiFileImpl,
   private val oldFileNode: FileASTNode,
   private val newFileText: CharSequence,
+  verify: Boolean,
 ) {
   private val lengthShift = newFileText.length - oldFileNode.textLength
   private val baseLanguage = file.viewProvider.baseLanguage
   private val charTable = oldFileNode.charTable
+  private val verify = verify && RangeReparseVerifier.isEnabled()
 
   /**
    * Reparses the children of [node], whose type is [IReparseableChildrenElementType], between two old safe points.
@@ -211,7 +215,7 @@ internal class RangeReparser(
   }
 
   /** True if each accepted range reparse is compared with a full parse. On in unit tests, off in performance tests and in production. */
-  private fun isVerified(): Boolean = RangeReparseVerifier.isEnabled() && file !is PsiCodeFragment
+  private fun isVerified(): Boolean = verify && file !is PsiCodeFragment
 }
 
 /** Returns the direct child of [parent] that holds [descendant]. */

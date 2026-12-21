@@ -5,11 +5,16 @@ import com.intellij.diagnostic.PluginException
 import com.intellij.lang.ASTNode
 import com.intellij.lang.FileASTNode
 import com.intellij.lang.Language
+import com.intellij.mock.MockProject
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.fileTypes.UnknownFileType
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.ex.ProjectManagerEx
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiManager
 import com.intellij.psi.impl.source.DummyHolder
@@ -23,20 +28,27 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IReparseableChildrenElementType
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.LoggedErrorProcessor
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.runInEdtAndWait
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import kotlinx.coroutines.Dispatchers
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import java.util.concurrent.CountDownLatch
 
 /**
  * The guards of the platform around a range reparse of [IReparseableChildrenElementType].
  * A failure of the type costs the range reparse only. The safe points of a type are checked against its parser.
  * A sample of the range reparses is replayed from the texts of the file on a background thread.
- * The first two cases use a type on a tree of plain tokens, so they need no language. The replay uses a Java file.
+ * The first two cases use a type on a tree of plain tokens, so they need no language. The replay uses a JSON file.
  */
 @TestApplication
 class RangeReparseGuardsTest {
@@ -80,6 +92,105 @@ class RangeReparseGuardsTest {
     val (_, container) = tree(type, "a b c }")
     val problem = RangeReparseVerifier.checkSafePoints(container)!!
     assertTrue(problem.contains("differs from the full parse"), problem)
+  }
+
+  @Test
+  fun testReplayOfARangeReparseOnABackgroundThreadMatchesTheFullParse() {
+    val oldText = "{\"a\": 1, \"b\": 2, \"c\": 3}"
+    val newText = "{\"a\": 1, \"b\": 2, \"k\": 0, \"c\": 3}"
+    assertInstanceOf(RangeReparseSampling.Replay.Match::class.java, replay(oldText, newText, newText))
+  }
+
+  @Test
+  fun testReplayReportsATreeThatDiffersFromTheFullParse() {
+    // The replayed range starts at the property before the change. The second text also renames `a` before the range,
+    // so the merged tree keeps `a` while the full parse has `z`.
+    val oldText = "{\"a\": 1, \"b\": 2, \"c\": 3}"
+    val newText = "{\"a\": 1, \"b\": 2, \"k\": 0, \"c\": 3}"
+    val replay = replay(oldText, newText, newText.replace("\"a\"", "\"z\""))
+    val mismatch = assertInstanceOf(RangeReparseSampling.Replay.Mismatch::class.java, replay)
+    assertTrue(mismatch.message.contains("differs from a full parse"), mismatch.message)
+  }
+
+  @Test
+  fun testReplayOfAChangeWithoutARangeReparseComparesNothing() {
+    val oldText = "{\"a\": 1}"
+    val newText = "[\"a\", 1]"
+    assertInstanceOf(RangeReparseSampling.Replay.NoRangeReparse::class.java, replay(oldText, newText, newText))
+  }
+
+  @Test
+  fun testWriteActionCancelsTheReplayAndTheReplayDoesNotRestart() {
+    val oldText = "{\"a\": 1, \"b\": 2, \"c\": 3}"
+    val newText = "{\"a\": 1, \"b\": 2, \"k\": 0, \"c\": 3}"
+    assertInstanceOf(RangeReparseSampling.Replay.Canceled::class.java, replay(oldText, newText, newText, inWriteAction = true))
+  }
+
+  @Test
+  fun testUnitTestSamplesNoRangeReparseWithoutTheRegistryKey() {
+    // A test application is internal, but the replay would add parses to the measured runs of a performance test.
+    assertEquals(0, RangeReparseSampling.every())
+  }
+
+  @Test
+  fun testNoSamplingServiceForAProjectWithoutServices() {
+    val disposable = Disposer.newDisposable()
+    try {
+      assertNull(RangeReparseSampling.getInstance(MockProject(null, disposable)))
+    }
+    finally {
+      Disposer.dispose(disposable)
+    }
+  }
+
+  @Test
+  fun testNoSamplingServiceForADisposedProject(@TempDir path: Path) = timeoutRunBlocking {
+    val projectManager = ProjectManagerEx.getInstanceEx()
+    val project = projectManager.newProjectAsync(path, createTestOpenProjectOptions())
+    try {
+      assertNotNull(RangeReparseSampling.getInstance(project), "a project with the service")
+    }
+    finally {
+      projectManager.forceCloseProjectAsync(project, save = false)
+    }
+    assertTrue(project.isDisposed)
+    assertNull(RangeReparseSampling.getInstance(project), "a disposed project")
+  }
+
+  /**
+   * Replays the change from [oldText] to [newText] of a JSON file on a background thread.
+   * It compares the result with a full parse of [fullParseText]. The replay takes its own read action.
+   * With [inWriteAction], a write action runs on the EDT during the replay.
+   */
+  private fun replay(oldText: String, newText: String, fullParseText: String, inWriteAction: Boolean = false): RangeReparseSampling.Replay {
+    val jsonFileType = FileTypeManager.getInstance().getFileTypeByExtension("json")
+    check(jsonFileType !is UnknownFileType) { "the JSON plugin is not loaded" }
+    val file = ReadAction.compute<PsiFileImpl, RuntimeException> {
+      PsiManager.getInstance(project).findFile(LightVirtualFile("a.json", jsonFileType, oldText)) as PsiFileImpl
+    }
+    val (node, changedRange) = ReadAction.compute<Pair<FileASTNode, TextRange>, RuntimeException> {
+      val node = file.node
+      node to ChangedPsiRangeUtil.getChangedPsiRange(file, file.treeElement!!, newText)!!
+    }
+    val writeStarted = CountDownLatch(1)
+    val writeRelease = CountDownLatch(1)
+    if (inWriteAction) {
+      ApplicationManager.getApplication().invokeLater({
+        runWriteAction {
+          writeStarted.countDown()
+          writeRelease.await()
+        }
+      }, ModalityState.any())
+      writeStarted.await()
+    }
+    try {
+      return timeoutRunBlocking(context = Dispatchers.Default) {
+        RangeReparseSampling.replay(file, node, oldText, fullParseText, changedRange)
+      }
+    }
+    finally {
+      writeRelease.countDown()
+    }
   }
 
   /** A dummy holder with one node of [type] whose children are the space-separated tokens of [text] and the spaces. */
