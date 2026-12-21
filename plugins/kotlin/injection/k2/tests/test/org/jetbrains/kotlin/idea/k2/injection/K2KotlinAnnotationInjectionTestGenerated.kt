@@ -18,6 +18,29 @@ import org.junit.jupiter.api.Test
 abstract class K2KotlinAnnotationInjectionTestGenerated {
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/injection/k2/tests")
+    @TestMetadata("testData/languageAnnotatedKotlinAnnotation/fileAnnotationBeforeImport")
+    class FileAnnotationBeforeImport : AbstractK2AnnotationInjectionTest() {
+        @Test
+        @TestMetadata("JavaHost.java")
+        fun testJavaHost() {
+            runTest("testData/languageAnnotatedKotlinAnnotation/fileAnnotationBeforeImport/JavaHost.java")
+        }
+
+        @Test
+        @TestMetadata("KotlinHost.kt")
+        fun testKotlinHost() {
+            runTest("testData/languageAnnotatedKotlinAnnotation/fileAnnotationBeforeImport/KotlinHost.kt")
+        }
+
+        @Test
+        @TestMetadata("MarkdownHost.md")
+        fun testMarkdownHost() {
+            runTest("testData/languageAnnotatedKotlinAnnotation/fileAnnotationBeforeImport/MarkdownHost.md")
+        }
+    }
+
+    @TestApplication
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/injection/k2/tests")
     @TestMetadata("testData/languageAnnotatedKotlinAnnotation/multiDollarJson")
     class MultiDollarJson : AbstractK2AnnotationInjectionTest() {
         @Test

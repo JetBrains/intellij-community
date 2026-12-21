@@ -1,0 +1,1 @@
+kotlin: @file:Suppress(\"UNUSED_VARIABLE\")\n\nimport foo.bar\n\nval q = 1

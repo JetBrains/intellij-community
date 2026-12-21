@@ -31,7 +31,7 @@ internal fun MutableTWorkspace.generateK2InjectionTests() {
             generatedClassName = "org.jetbrains.kotlin.idea.k2.injection.K2KotlinAnnotationInjectionTestGenerated",
             junit5 = Junit5Suite()
         ) {
-            model("languageAnnotatedKotlinAnnotation", pattern = Patterns.KT_OR_JAVA.withPrecondition { it != "Declarations.kt" })
+            model("languageAnnotatedKotlinAnnotation", pattern = Patterns.forRegex("^(.+)\\.(kt|java|md)$").withPrecondition { it != "Declarations.kt" })
         }
 
         testClass<AbstractK2AnnotationInjectionTest>(
