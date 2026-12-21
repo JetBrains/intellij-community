@@ -3,6 +3,9 @@ package com.jetbrains.jsonSchema;
 
 import com.intellij.ide.TrustedFiles;
 import com.intellij.ide.trustedProjects.TrustedProjects;
+import com.intellij.injected.editor.DocumentWindow;
+import com.intellij.injected.editor.VirtualFileWindow;
+import com.intellij.notebook.editor.BackedVirtualFile;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.io.IoTestUtil;
@@ -13,6 +16,7 @@ import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
+import com.intellij.testFramework.LightVirtualFile;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.TrustedProjectsTestUtil;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
@@ -21,6 +25,7 @@ import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.jsonSchema.ide.JsonSchemaService;
 import com.jetbrains.jsonSchema.impl.JsonSchemaVersion;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Regression coverage for IJPL-249802: a {@code $schema}/{@code $ref} reference declared in a project file must not be
@@ -341,6 +347,68 @@ public class JsonSchemaUntrustedResolveTest {
     assertEquals(schemaFile, ReadAction.computeBlocking(() -> service.findSchemaFileByReference("schemas/schema.json", dataFile)), "An in-project referent must keep resolving an in-project schema");
     String outsideReference = "../" + outsideDir.getFileName() + "/schema.json";
     assertEquals(findLocalFile(outsideSchemaPath), ReadAction.computeBlocking(() -> service.findSchemaFileByReference(outsideReference, dataFile)), "An in-project referent in a trusted project must keep resolving a schema outside the project");
+  }
+
+  @Test
+  @RegistryKey(key = TrustedFiles.SAFE_MODE_REGISTRY_KEY, value = "true")
+  public void testInjectedAndBackedSafeModeFileRestrictsSchemaReferences() throws IOException {
+    warmUpJsonSchemaService();
+    Path baseDir = projectBaseDir();
+    Path outsideDir = Files.createDirectories(baseDir.resolveSibling(baseDir.getFileName() + "-safe-mode-injected"));
+    myPathsToDelete.add(outsideDir);
+    VfsRootAccess.allowRootAccess(myFixture.getTestRootDisposable(), outsideDir.toString());
+    Path hostPath = Files.writeString(outsideDir.resolve("README.md"), "```json\n{}\n```");
+    VirtualFile hostFile = findLocalFile(hostPath);
+    TrustedFiles.markExternallyOpened(hostFile);
+    JsonSchemaService service = JsonSchemaService.Impl.get(myFixture.getProject());
+
+    TrustedProjects.setProjectTrusted(myFixture.getProject(), true);
+    assertFalse(TrustedFiles.isTrusted(hostFile, myFixture.getProject()), "Test precondition: host file must be in the safe mode");
+
+    VirtualFile injectedFile = new InjectedVirtualFile(hostFile);
+    VirtualFile backedFile = new BackedLightVirtualFile(hostFile);
+    String remoteReference = "http://schema.example.test/attacker.json";
+
+    assertTrue(ReadAction.computeBlocking(() -> service.shouldRestrictSchemaReferences(injectedFile)), "An injected VirtualFileWindow inside a safe-mode file must stay restricted");
+    assertTrue(ReadAction.computeBlocking(() -> service.shouldRestrictSchemaReferences(backedFile)), "A BackedVirtualFile backed by a safe-mode file must stay restricted");
+    assertNull(ReadAction.computeBlocking(() -> service.findSchemaFileByReference(remoteReference, injectedFile)), "A remote schema referenced from an injected safe-mode fragment must not resolve");
+
+    TrustedProjects.setProjectTrusted(hostPath, true);
+    assertFalse(ReadAction.computeBlocking(() -> service.shouldRestrictSchemaReferences(injectedFile)), "Trusting the host file must lift restrictions for its injected fragments");
+    assertFalse(ReadAction.computeBlocking(() -> service.shouldRestrictSchemaReferences(backedFile)), "Trusting the host file must lift restrictions for its backed views");
+  }
+
+  private static final class InjectedVirtualFile extends LightVirtualFile implements VirtualFileWindow {
+    private final @NotNull VirtualFile myDelegate;
+
+    private InjectedVirtualFile(@NotNull VirtualFile delegate) {
+      super("injected.json", "{}");
+      myDelegate = delegate;
+    }
+
+    @Override
+    public @NotNull VirtualFile getDelegate() {
+      return myDelegate;
+    }
+
+    @Override
+    public @NotNull DocumentWindow getDocumentWindow() {
+      throw new UnsupportedOperationException();
+    }
+  }
+
+  private static final class BackedLightVirtualFile extends LightVirtualFile implements BackedVirtualFile {
+    private final @NotNull VirtualFile myOrigin;
+
+    private BackedLightVirtualFile(@NotNull VirtualFile origin) {
+      super("backed.json", "{}");
+      myOrigin = origin;
+    }
+
+    @Override
+    public @NotNull VirtualFile getOriginFile() {
+      return myOrigin;
+    }
   }
 
   /** Touches the fixture so the JSON plugin content module (and its {@link JsonSchemaService}) is loaded. */

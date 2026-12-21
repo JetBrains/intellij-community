@@ -15,6 +15,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.jetbrains.jsonSchema.ide.JsonSchemaService
 import com.jetbrains.jsonSchema.remote.JsonFileResolver
 import com.jetbrains.jsonSchema.remote.http.JsonSchemaRemoteContentService
 import com.jetbrains.jsonSchema.remote.http.RemoteDownloadFailure
@@ -33,6 +34,8 @@ class JsonSchemaRemoteDownloadAnnotator : Annotator, DumbAware {
     }
     val url = rangeAndUrl.second ?: return
     if (!JsonFileResolver.isHttpPath(url)) return
+    val virtualFile = element.containingFile?.originalFile?.virtualFile ?: return
+    if (JsonSchemaService.Impl.get(element.project).shouldRestrictSchemaReferences(virtualFile)) return
     val remote = JsonSchemaRemoteContentService.getInstance(element.project)
     if (!remote.isAllowed()) return
     if (remote.hasInFlight(url)) return
@@ -66,11 +69,15 @@ private class RetrySchemaDownloadFix(private val url: String) : IntentionAction 
   override fun getFamilyName(): String = text
 
   override fun isAvailable(project: Project, editor: Editor?, psiFile: PsiFile?): Boolean {
+    val virtualFile = psiFile?.originalFile?.virtualFile ?: return false
+    if (JsonSchemaService.Impl.get(project).shouldRestrictSchemaReferences(virtualFile)) return false
     val remote = JsonSchemaRemoteContentService.getInstance(project)
     return remote.lastFailure(url) == RemoteDownloadFailure.Failed || remote.isUnavailable(url)
   }
 
   override fun invoke(project: Project, editor: Editor?, psiFile: PsiFile?) {
+    val virtualFile = psiFile?.originalFile?.virtualFile ?: return
+    if (JsonSchemaService.Impl.get(project).shouldRestrictSchemaReferences(virtualFile)) return
     JsonSchemaRemoteContentService.getInstance(project).retryDownload(url)
   }
 

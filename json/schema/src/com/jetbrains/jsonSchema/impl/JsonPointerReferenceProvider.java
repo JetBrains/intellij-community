@@ -177,7 +177,14 @@ public final class JsonPointerReferenceProvider extends PsiReferenceProvider {
           private Object @NotNull [] collectCatalogVariants() {
             List<LookupElement> elements = new ArrayList<>();
             final Project project = getElement().getProject();
-            final List<JsonSchemaInfo> schemas = JsonSchemaService.Impl.get(project).getAllUserVisibleSchemas();
+            final JsonSchemaService service = JsonSchemaService.Impl.get(project);
+            PsiFile containingFile = getElement().getContainingFile();
+            VirtualFile virtualFile = containingFile != null ? containingFile.getOriginalFile().getVirtualFile() : null;
+            boolean restrictRemote = virtualFile != null && service.shouldRestrictSchemaReferences(virtualFile);
+            final List<JsonSchemaInfo> schemas =
+              restrictRemote
+              ? (service instanceof JsonSchemaServiceImpl impl ? impl.getAllUserVisibleSchemas(false) : ContainerUtil.emptyList())
+              : service.getAllUserVisibleSchemas();
             for (JsonSchemaInfo schema : schemas) {
               LookupElementBuilder element = LookupElementBuilder.create(schema.getUrl(project))
                 .withPresentableText(schema.getDescription())

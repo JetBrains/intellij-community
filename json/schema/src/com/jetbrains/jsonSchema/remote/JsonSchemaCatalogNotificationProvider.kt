@@ -29,6 +29,7 @@ class JsonSchemaCatalogNotificationProvider : EditorNotificationProvider, DumbAw
 
     val service = JsonSchemaService.Impl.get(project)
     if (!service.isApplicableToFile(file)) return null
+    if (service.shouldRestrictSchemaReferences(file)) return null
 
     project.service<JsonSchemaCatalogNotificationUpdateService>().ensureCallbacksRegistered()
 

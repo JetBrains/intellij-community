@@ -1,11 +1,19 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.jsonSchema.impl
 
+import com.intellij.ide.TrustedFiles
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.lang.Language
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.util.io.NioFiles
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
 import com.intellij.testFramework.LightVirtualFile
+import com.intellij.testFramework.TrustedProjectsTestUtil
+import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -33,6 +41,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.io.IOException
+import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger
 
 @TestApplication
@@ -188,6 +197,40 @@ class JsonSchemaRemoteDownloadAnnotatorTest {
       infos.any { it.severity == HighlightSeverity.WARNING && it.description.contains("Cannot download JSON schema") },
     )
     assertTrue(infos.none { it.severity == HighlightSeverity.ERROR })
+  }
+
+  @Test
+  @RegistryKey(key = TrustedFiles.SAFE_MODE_REGISTRY_KEY, value = "true")
+  fun testSafeModeFileInTrustedProjectShowsNoWarningOrRetry() {
+    TrustedProjectsTestUtil.enableTrustedProjectsCheck(disposable)
+    TrustedProjects.setProjectTrusted(project, true)
+    val url = "https://example.test/annotator-safe-mode-404.json"
+    val transport = CountingTransport()
+    installService(StatusCache(CachedSchema.Unavailable(404, "Not Found")), transport)
+
+    val outsideDir = Files.createTempDirectory("json-schema-annotator-safe-mode")
+    try {
+      VfsRootAccess.allowRootAccess(disposable, outsideDir.toString())
+      val content = """{"${'$'}schema": "$url"}"""
+      val filePath = Files.writeString(outsideDir.resolve("external.json"), content)
+      val virtualFile = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(filePath)!!
+      TrustedFiles.markExternallyOpened(virtualFile)
+      assertTrue(TrustedProjects.isProjectTrusted(project))
+      assertFalse(TrustedFiles.isTrusted(virtualFile, project))
+
+      ApplicationManager.getApplication().invokeAndWait {
+        myFixture.openFileInEditor(virtualFile)
+        myFixture.editor.caretModel.moveToOffset(content.indexOf(url) + 1)
+      }
+      val infos = myFixture.doHighlighting()
+
+      assertTrue(infos.none { it.description?.contains("Cannot download JSON schema") == true })
+      assertTrue(myFixture.filterAvailableIntentions("Retry downloading JSON schema").isEmpty())
+      assertEquals(0, transport.calls.get())
+    }
+    finally {
+      NioFiles.deleteRecursively(outsideDir)
+    }
   }
 
   private fun waitFor(timeoutMs: Int, predicate: () -> Boolean): Boolean =

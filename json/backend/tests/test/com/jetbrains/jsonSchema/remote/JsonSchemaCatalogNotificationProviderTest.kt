@@ -1,16 +1,23 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.jsonSchema.remote
 
+import com.intellij.ide.TrustedFiles
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.json.JsonBundle
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.util.UserDataHolderBase
+import com.intellij.openapi.util.io.NioFiles
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
+import com.intellij.testFramework.TrustedProjectsTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.EditorNotificationPanel
@@ -31,6 +38,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.fail
 import java.beans.PropertyChangeListener
+import java.nio.file.Files
 import java.util.TreeMap
 import java.util.function.Function
 import javax.swing.JComponent
@@ -100,6 +108,32 @@ class JsonSchemaCatalogNotificationProviderTest {
 
     assertFalse(JsonSchemaCatalogProjectConfiguration.getInstance(project).isCatalogEnabled)
     assertNull(readAction { provider.collectNotificationData(project, file) })
+  }
+
+  @Test
+  @RegistryKey(key = TrustedFiles.SAFE_MODE_REGISTRY_KEY, value = "true")
+  fun testSafeModeFileInTrustedProjectShowsNoCatalogNotification(): Unit = timeoutRunBlocking {
+    TrustedProjectsTestUtil.enableTrustedProjectsCheck(myFixture.testRootDisposable)
+    TrustedProjects.setProjectTrusted(project, true)
+    val outsideDir = Files.createTempDirectory("json-schema-catalog-safe-mode")
+    try {
+      VfsRootAccess.allowRootAccess(myFixture.testRootDisposable, outsideDir.toString())
+      val filePath = Files.writeString(outsideDir.resolve(".adonisrc.json"), "{}")
+      val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(filePath)!!
+      TrustedFiles.markExternallyOpened(file)
+      assertTrue(TrustedProjects.isProjectTrusted(project))
+      assertFalse(TrustedFiles.isTrusted(file, project))
+      val service = JsonSchemaService.Impl.get(project)
+      assertTrue(readAction { service.isApplicableToFile(file) })
+      assertNotNull(readAction { catalogManager.getSchemaCatalogEntryForFile(file) })
+      assertTrue(readAction { service.getSchemaFilesForFile(file) }.isEmpty())
+
+      val provider = JsonSchemaCatalogNotificationProvider()
+      assertNull(readAction { provider.collectNotificationData(project, file) })
+    }
+    finally {
+      NioFiles.deleteRecursively(outsideDir)
+    }
   }
 
   private suspend fun addSchemaStoreOnlyFile(): VirtualFile {

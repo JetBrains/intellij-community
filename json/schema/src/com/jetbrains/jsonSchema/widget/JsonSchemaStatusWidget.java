@@ -314,17 +314,18 @@ public final class JsonSchemaStatusWidget extends EditorBasedStatusBarPopup {
   }
 
   @NotNull WidgetState getPendingOrNoSchemaState(@NotNull VirtualFile file, boolean isJsonFile) {
+    JsonSchemaService service = getService();
+    if (service == null || service.shouldRestrictSchemaReferences(file)) {
+      return getNoSchemaState();
+    }
     String url = getSchemaUrlFromFile(file);
-    if (url == null) {
-      JsonSchemaService service = getService();
-      if (service instanceof JsonSchemaServiceImpl) {
-        url = ((JsonSchemaServiceImpl)service).getProvidersForFile(file).stream()
-          .map(JsonSchemaFileProvider::getRemoteSource)
-          .filter(Objects::nonNull)
-          .filter(JsonFileResolver::isHttpPath)
-          .findFirst()
-          .orElse(null);
-      }
+    if (url == null && service instanceof JsonSchemaServiceImpl) {
+      url = ((JsonSchemaServiceImpl)service).getProvidersForFile(file).stream()
+        .map(JsonSchemaFileProvider::getRemoteSource)
+        .filter(Objects::nonNull)
+        .filter(JsonFileResolver::isHttpPath)
+        .findFirst()
+        .orElse(null);
     }
     if (url == null || !JsonFileResolver.isHttpPath(url)) {
       return getNoSchemaState();
@@ -365,7 +366,8 @@ public final class JsonSchemaStatusWidget extends EditorBasedStatusBarPopup {
   }
 
   @TestOnly
-  static @NotNull TestWidgetState pendingStateForTests(@NotNull Project project, @NotNull VirtualFile file, boolean isJsonFile) {
+  @ApiStatus.Internal
+  public static @NotNull TestWidgetState pendingStateForTests(@NotNull Project project, @NotNull VirtualFile file, boolean isJsonFile) {
     JsonSchemaStatusWidget widget = create(project, ((ComponentManagerEx)project).getCoroutineScope());
     try {
       return new TestWidgetState(widget.getPendingOrNoSchemaState(file, isJsonFile).getText());
@@ -584,11 +586,12 @@ public final class JsonSchemaStatusWidget extends EditorBasedStatusBarPopup {
   private static boolean hasConflicts(@NotNull Collection<VirtualFile> files,
                                       @NotNull JsonSchemaService service,
                                       @NotNull VirtualFile file) {
+    boolean restrictReferences = service.shouldRestrictSchemaReferences(file);
     List<JsonSchemaFileProvider> providers = ((JsonSchemaServiceImpl)service).getProvidersForFile(file);
     for (JsonSchemaFileProvider provider : providers) {
       if (provider.getSchemaType() != SchemaType.userSchema) continue;
       VirtualFile schemaFile = provider.getSchemaFile();
-      if (schemaFile == null && provider.getRemoteSource() != null) {
+      if (schemaFile == null && !restrictReferences && provider.getRemoteSource() != null) {
         schemaFile = JsonSchemaRemoteContentService.getInstance(service.getProject()).getCachedFile(provider.getRemoteSource());
       }
       if (schemaFile != null) {

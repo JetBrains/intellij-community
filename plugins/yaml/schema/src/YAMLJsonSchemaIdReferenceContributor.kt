@@ -29,6 +29,7 @@ import com.intellij.util.ProcessingContext
 import com.intellij.util.asSafely
 import com.jetbrains.jsonSchema.ide.JsonSchemaService
 import com.jetbrains.jsonSchema.impl.JsonSchemaByCommentProvider
+import com.jetbrains.jsonSchema.impl.JsonSchemaServiceImpl
 import org.jetbrains.yaml.psi.YAMLDocument
 import org.jetbrains.yaml.psi.YAMLMapping
 
@@ -61,7 +62,15 @@ class JsonSchemaIdReference(element: PsiElement,
   override fun getVariants(): Array<Any> {
     val project = this.element.project
     val schemaService = JsonSchemaService.Impl.get(project)
-    return schemaService.allUserVisibleSchemas
+    val virtualFile = this.element.containingFile?.originalFile?.virtualFile
+    val restrictRemote = virtualFile != null && schemaService.shouldRestrictSchemaReferences(virtualFile)
+    val schemas = if (restrictRemote) {
+      (schemaService as? JsonSchemaServiceImpl)?.getAllUserVisibleSchemas(false).orEmpty()
+    }
+    else {
+      schemaService.allUserVisibleSchemas
+    }
+    return schemas
       .filter { it.provider == null || it.provider?.remoteSource != null }
       .map { jsonSchemaInfo ->
         val url = jsonSchemaInfo.getUrl(project)

@@ -22,8 +22,10 @@ internal fun resolveVocabulary(searchedVocabularyId: String,
                                bundledVocabularies: List<StandardJsonSchemaVocabulary.Bundled>): JsonSchemaObject? {
   val instanceVocabularyIds = JacksonSchemaNodeAccessor.readNodeKeys(currentSchemaNode.getRootSchemaObject().rawSchemaNode, VOCABULARY)
                               ?: return null
+  val rootFile = currentSchemaNode.getRootSchemaObject().rawFile
+  val allowRemote = rootFile != null && !jsonSchemaService.shouldRestrictSchemaReferences(rootFile)
   val vocabularyToLoad = findBundledVocabulary(searchedVocabularyId, instanceVocabularyIds, bundledVocabularies)
-                         ?: findRemoteVocabulary(searchedVocabularyId, instanceVocabularyIds)
+                         ?: (if (allowRemote) findRemoteVocabulary(searchedVocabularyId, instanceVocabularyIds) else null)
                          ?: return null
 
   val vocabularyVirtualFile = vocabularyToLoad.load(jsonSchemaService.project) ?: return null

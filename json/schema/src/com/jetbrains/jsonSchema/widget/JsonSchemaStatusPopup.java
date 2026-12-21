@@ -13,8 +13,11 @@ import com.jetbrains.jsonSchema.JsonSchemaMappingsProjectConfiguration;
 import com.jetbrains.jsonSchema.UserDefinedJsonSchemaConfiguration;
 import com.jetbrains.jsonSchema.extension.JsonSchemaInfo;
 import com.jetbrains.jsonSchema.ide.JsonSchemaService;
+import com.jetbrains.jsonSchema.impl.JsonSchemaServiceImpl;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import java.util.Comparator;
 import java.util.List;
@@ -67,20 +70,25 @@ public final class JsonSchemaStatusPopup {
     return JBPopupFactory.getInstance().createListPopup(step);
   }
 
-  static @NotNull JsonSchemaInfoPopupStep createPopupStep(@NotNull JsonSchemaService service,
-                                                          @NotNull Project project,
-                                                          @NotNull VirtualFile virtualFile,
-                                                          boolean showOnlyEdit) {
+  @VisibleForTesting
+  @ApiStatus.Internal
+  public static @NotNull JsonSchemaInfoPopupStep createPopupStep(@NotNull JsonSchemaService service,
+                                                                 @NotNull Project project,
+                                                                 @NotNull VirtualFile virtualFile,
+                                                                 boolean showOnlyEdit) {
     List<JsonSchemaInfo> allSchemas;
     JsonSchemaMappingsProjectConfiguration configuration = JsonSchemaMappingsProjectConfiguration.getInstance(project);
     UserDefinedJsonSchemaConfiguration mapping = configuration.findMappingForFile(virtualFile);
     if (!showOnlyEdit || mapping == null) {
-      List<JsonSchemaInfo> infos = service.getAllUserVisibleSchemas();
+      boolean restrictRemote = service.shouldRestrictSchemaReferences(virtualFile);
+      List<JsonSchemaInfo> infos = restrictRemote
+                                   ? (service instanceof JsonSchemaServiceImpl impl ? impl.getAllUserVisibleSchemas(false) : ContainerUtil.emptyList())
+                                   : service.getAllUserVisibleSchemas();
       Comparator<JsonSchemaInfo> comparator = Comparator.comparing(JsonSchemaInfo::getDescription, String::compareToIgnoreCase);
       Stream<JsonSchemaInfo> registered = infos.stream().filter(i -> i.getProvider() != null).sorted(comparator);
       List<JsonSchemaInfo> otherList = ContainerUtil.emptyList();
 
-      if (JsonSchemaCatalogProjectConfiguration.getInstance(project).isRemoteActivityEnabled()) {
+      if (!restrictRemote && JsonSchemaCatalogProjectConfiguration.getInstance(project).isRemoteActivityEnabled()) {
         otherList = infos.stream().filter(i -> i.getProvider() == null).sorted(comparator).collect(Collectors.toList());
         if (otherList.isEmpty()) {
           otherList = ContainerUtil.createMaybeSingletonList(LOAD_REMOTE);

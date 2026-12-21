@@ -9,6 +9,8 @@ import com.intellij.ide.TrustedFiles;
 import com.intellij.ide.trustedProjects.TrustedProjects;
 import com.intellij.ide.trustedProjects.TrustedProjectsListener;
 import com.intellij.ide.trustedProjects.TrustedProjectsLocator;
+import com.intellij.injected.editor.VirtualFileWindow;
+import com.intellij.notebook.editor.BackedVirtualFile;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
@@ -216,10 +218,33 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
    */
   @Override
   public boolean shouldRestrictSchemaReferences(@NotNull VirtualFile referent) {
-    if (!TrustedFiles.isTrusted(referent, myProject)) return true;
+    VirtualFile originFile = unwrapOriginFile(referent);
+    if (originFile == null || !TrustedFiles.isTrusted(originFile, myProject)) return true;
     if (TrustedProjects.isProjectTrusted(myProject)) return false;
     ProjectFileIndex fileIndex = ProjectFileIndex.getInstance(myProject);
-    return fileIndex.isInContent(referent) || isPathInsideProject(toPath(referent.getPath(), false));
+    return fileIndex.isInContent(originFile) || isPathInsideProject(toPath(originFile.getPath(), false));
+  }
+
+  static @Nullable VirtualFile unwrapOriginFile(@NotNull VirtualFile file) {
+    VirtualFile current = file;
+    for (int depth = 0; depth < 16; depth++) {
+      VirtualFile next;
+      if (current instanceof VirtualFileWindow window) {
+        next = window.getDelegate();
+      }
+      else if (current instanceof BackedVirtualFile backed) {
+        next = backed.getOriginFile();
+      }
+      else {
+        return current;
+      }
+      if (next.equals(current)) {
+        return current;
+      }
+      current = next;
+    }
+    LOG.error("VirtualFile delegate chain exceeded max depth: " + file);
+    return null;
   }
 
   private boolean isForbiddenBeforeResolution(@NotNull String resolvedUrl) {
@@ -418,12 +443,22 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
 
   @Override
   public List<JsonSchemaInfo> getAllUserVisibleSchemas() {
-    List<JsonSchemaCatalogEntry> schemas = myCatalogManager.getAllCatalogEntries();
+    return getAllUserVisibleSchemas(true);
+  }
+
+  public @NotNull List<JsonSchemaInfo> getAllUserVisibleSchemas(boolean includeCatalog) {
+    List<JsonSchemaCatalogEntry> schemas = includeCatalog ? myCatalogManager.getAllCatalogEntries() : Collections.emptyList();
     List<JsonSchemaFileProvider> providers = myState.getProviders();
     List<JsonSchemaInfo> results = new ArrayList<>(schemas.size() + providers.size());
     Map<String, JsonSchemaInfo> processedRemotes = new HashMap<>();
     myState.processProviders(provider -> {
       if (provider.isUserVisible()) {
+        if (!includeCatalog) {
+          VirtualFile schemaFile = provider.getSchemaFile();
+          if (schemaFile == null || (!isBundledSchemaProvider(provider) && isForbiddenAfterResolution(schemaFile))) {
+            return;
+          }
+        }
         final String remoteSource = provider.getRemoteSource();
         if (remoteSource != null) {
           if (!processedRemotes.containsKey(remoteSource)) {
