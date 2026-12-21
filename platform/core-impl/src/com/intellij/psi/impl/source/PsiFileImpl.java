@@ -216,6 +216,23 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
     return null;
   }
 
+  /**
+   * Does the same as {@link #getTreeElement()} for {@code trees}, but without {@link FileElement#assertPsiIdentity},
+   * because the green stub lookup of each PSI element calls this method.
+   */
+  @Nullable FileElement getTreeElement(@NotNull FileTrees trees) {
+    FileElement node = trees.derefTreeElement();
+    if (node != null) {
+      return node;
+    }
+
+    if (!getViewProvider().correspondsToRealFile()) {
+      return getTreeElement();
+    }
+
+    return null;
+  }
+
   FileElement derefTreeElement() {
     return getTrees().derefTreeElement();
   }
@@ -860,9 +877,13 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
       return null;
     }
 
-    StubTree deref = derefStub();
+    FileTrees trees = getTrees();
+    StubTree deref = trees.derefStub();
     if (deref != null) {
       return deref;
+    }
+    if (trees.derefTreeElement() != null) {
+      return null;
     }
     return getStubTreeOrFileElement(false).first;
   }
@@ -886,9 +907,22 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
     Function<S, T> stubProcessor,
     Function<FileElement, T> astProcessor
   ) {
-    boolean insideVersioning = isInsideVersioningElseAssertReadAccess();
-    Pair<@Nullable StubTree, @Nullable FileElement> result = getStubTreeOrFileElement(insideVersioning);
-    StubElement<?> stubElement = result.first != null && !insideVersioning ? result.first.getRoot() : null;
+    if (isInsideVersioningElseAssertReadAccess()) {
+      return astProcessor.apply(calcTreeElement());
+    }
+    FileTrees trees = getTrees();
+    StubTree deref = trees.derefStub();
+    FileElement fileElement = null;
+    if (deref == null) {
+      fileElement = getTreeElement(trees);
+      if (fileElement != null) {
+        return astProcessor.apply(fileElement);
+      }
+      Pair<@Nullable StubTree, @Nullable FileElement> result = getStubTreeOrFileElement(false);
+      deref = result.first;
+      fileElement = result.second;
+    }
+    StubElement<?> stubElement = deref != null ? deref.getRoot() : null;
     if (stubElement != null && !stubClass.isAssignableFrom(stubElement.getClass())) {
       LanguageStubDescriptor descriptor = getStubDescriptor();
       String elementTypeName = descriptor != null ? descriptor.getFileElementSerializer().getExternalId() : null;
@@ -899,7 +933,6 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
       //noinspection unchecked
       return stubProcessor.apply((S)stubElement);
     }
-    FileElement fileElement = result.second;
     if (fileElement == null) {
       fileElement = calcTreeElement();
     }
@@ -910,12 +943,23 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
     Function<StubTree, T> stubProcessor,
     Function<FileElement, T> astProcessor
   ) {
-    boolean insideVersioning = isInsideVersioningElseAssertReadAccess();
-    Pair<@Nullable StubTree, @Nullable FileElement> result = getStubTreeOrFileElement(insideVersioning);
-    if (result.first != null && !insideVersioning) {
+    if (isInsideVersioningElseAssertReadAccess()) {
+      return astProcessor.apply(calcTreeElement());
+    }
+    FileTrees trees = getTrees();
+    StubTree deref = trees.derefStub();
+    if (deref != null) {
+      return stubProcessor.apply(deref);
+    }
+    FileElement fileElement = getTreeElement(trees);
+    if (fileElement != null) {
+      return astProcessor.apply(fileElement);
+    }
+    Pair<@Nullable StubTree, @Nullable FileElement> result = getStubTreeOrFileElement(false);
+    if (result.first != null) {
       return stubProcessor.apply(result.first);
     }
-    FileElement fileElement = result.second;
+    fileElement = result.second;
     if (fileElement == null) {
       fileElement = calcTreeElement();
     }
@@ -931,11 +975,12 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
   public @Nullable StubTree getStubTree() {
     boolean insideVersioning = isInsideVersioningElseAssertReadAccess();
 
-    StubTree deref = derefStub();
-    FileElement treeElement = getTreeElement();
-    if (treeElement!=null) {
+    FileTrees trees = getTrees();
+    FileElement treeElement = getTreeElement(trees);
+    if (treeElement != null) {
       return null;
     }
+    StubTree deref = trees.derefStub();
     if (deref != null) {
       return deref;
     }
@@ -951,26 +996,28 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
    * @param insideVersioning the result of {@link #isInsideVersioningElseAssertReadAccess()}, which the caller has already computed
    */
   private @NotNull Pair<@Nullable StubTree, @Nullable FileElement> getStubTreeOrFileElement(boolean insideVersioning) {
-    StubTree deref = derefStub();
-    FileElement treeElement = getTreeElement();
+    FileTrees trees = getTrees();
+    StubTree deref = trees.derefStub();
+    FileElement treeElement = getTreeElement(trees);
     if (deref != null || treeElement != null) {
       return Pair.create(deref, treeElement);
     }
 
-    if (Boolean.TRUE.equals(getUserData(BUILDING_STUB)) || myLoadingAst || getStubDescriptor() == null) {
+    if (insideVersioning || Boolean.TRUE.equals(getUserData(BUILDING_STUB)) || myLoadingAst || getStubDescriptor() == null) {
       return Pair.empty();
     }
 
     VirtualFile vFile = getVirtualFile();
 
-    ObjectStubTree<?> tree = insideVersioning ? null : StubTreeLoader.getInstance().readOrBuild(getProject(), vFile, this);
+    ObjectStubTree<?> tree = StubTreeLoader.getInstance().readOrBuild(getProject(), vFile, this);
     if (!(tree instanceof StubTree)) return Pair.empty();
     FileViewProvider viewProvider = getViewProvider();
     List<Pair<LanguageStubDescriptor, PsiFile>> roots = StubTreeBuilder.getStubbedRootDescriptors(viewProvider);
 
     try (AccessToken ignored = myPsiLock.lock()) {
-      FileElement treeElementOnLock = getTreeElement();
-      StubTree dereferencedOnLock = derefStub();
+      FileTrees treesOnLock = getTrees();
+      FileElement treeElementOnLock = getTreeElement(treesOnLock);
+      StubTree dereferencedOnLock = treesOnLock.derefStub();
       if (dereferencedOnLock != null || treeElementOnLock != null) {
         return Pair.create(dereferencedOnLock, treeElementOnLock);
       }

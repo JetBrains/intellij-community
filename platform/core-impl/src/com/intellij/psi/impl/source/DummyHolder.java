@@ -118,6 +118,12 @@ public class DummyHolder extends PsiFileImpl {
   }
 
   @Override
+  @NotNull FileElement getTreeElement(@NotNull FileTrees trees) {
+    FileElement fileElement = trees.derefTreeElement();
+    return fileElement != null ? fileElement : getTreeElement();
+  }
+
+  @Override
   public @NotNull FileElement getTreeElement() {
     FileElement fileElement = super.derefTreeElement();
     if (fileElement != null) return fileElement;
