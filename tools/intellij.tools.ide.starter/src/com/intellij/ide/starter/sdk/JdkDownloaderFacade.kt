@@ -48,6 +48,10 @@ object JdkDownloaderFacade {
 
   private val preferredVendors = listOf("corretto", "liberica")
 
+  private val jdkFeed = JdkFeedCache<JdkPredicate, JdkItem> { predicate ->
+    JdkListDownloader().downloadModelForJdkInstaller(null, predicate)
+  }
+
   fun jdkDownloader(version: String, jdks: Iterable<JdkDownloadItem> = allJdks, jbr: Boolean = false): JdkDownloadItem {
     val jdkList = jdks.toList()
     val aliases = if (jbr) listOf("jbr-$version") else preferredVendors.map { "$it-$version" }
@@ -87,7 +91,7 @@ object JdkDownloaderFacade {
   }
 
   private fun listJDKs(predicate: JdkPredicate): List<JdkDownloadItem> {
-    val allJDKs = JdkListDownloader().downloadModelForJdkInstaller(null, predicate)
+    val allJDKs = jdkFeed.get(predicate)
     logOutput("Total JDKs: ${allJDKs.map { it.fullPresentationText }}")
 
     val allVersions = allJDKs.map { it.jdkVersion }.toSortedSet()

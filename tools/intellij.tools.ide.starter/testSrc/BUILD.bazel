@@ -56,6 +56,7 @@ jvm_library(
         "//platform/util/jdom",
         "//tools/intellij.tools.ide.starter/testSrc/testFramework",
         "//platform/projectModel-api:projectModel",
+        "//platform/lang-impl",
     ],
 )
 ### auto-generated section `build intellij.tools.ide.starter.tests` end
