@@ -12066,24 +12066,24 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlinx/kotlinx-serialization-cbor-jvm-1.11.0.jar_copy",
-    src = "@org_jetbrains_kotlinx-kotlinx-serialization-cbor-jvm-1_11_0_http//file",
-    out = "org.jetbrains.kotlinx/kotlinx-serialization-cbor-jvm-1.11.0.jar",
+    name = "org.jetbrains.kotlinx/kotlinx-serialization-cbor-jvm-1.13.0.jar_copy",
+    src = "@org_jetbrains_kotlinx-kotlinx-serialization-cbor-jvm-1_13_0_http//file",
+    out = "org.jetbrains.kotlinx/kotlinx-serialization-cbor-jvm-1.13.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinx-serialization-cbor-kotlinx-serialization-cbor",
-    jar = "@org_jetbrains_kotlinx-kotlinx-serialization-cbor-jvm-1_11_0_http//file",
-    source_jar = "@org_jetbrains_kotlinx-kotlinx-serialization-cbor-jvm-1_11_0-sources_http//file",
+    jar = "@org_jetbrains_kotlinx-kotlinx-serialization-cbor-jvm-1_13_0_http//file",
+    source_jar = "@org_jetbrains_kotlinx-kotlinx-serialization-cbor-jvm-1_13_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlinx/kotlinx-serialization-core-jvm-1.11.0.jar_copy",
-    src = "@org_jetbrains_kotlinx-kotlinx-serialization-core-jvm-1_11_0_http//file",
-    out = "org.jetbrains.kotlinx/kotlinx-serialization-core-jvm-1.11.0.jar",
+    name = "org.jetbrains.kotlinx/kotlinx-serialization-core-jvm-1.13.0.jar_copy",
+    src = "@org_jetbrains_kotlinx-kotlinx-serialization-core-jvm-1_13_0_http//file",
+    out = "org.jetbrains.kotlinx/kotlinx-serialization-core-jvm-1.13.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -12091,53 +12091,53 @@ copy_file(
 jvm_import(
     name = "libraries-kotlinx-serialization-core-kotlinx-serialization-core",
     exported_compiler_plugins = ["@lib//:kotlin-serialization-plugin"],
-    jar = "@org_jetbrains_kotlinx-kotlinx-serialization-core-jvm-1_11_0_http//file",
-    source_jar = "@org_jetbrains_kotlinx-kotlinx-serialization-core-jvm-1_11_0-sources_http//file",
+    jar = "@org_jetbrains_kotlinx-kotlinx-serialization-core-jvm-1_13_0_http//file",
+    source_jar = "@org_jetbrains_kotlinx-kotlinx-serialization-core-jvm-1_13_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlinx/kotlinx-serialization-json-io-jvm-1.11.0.jar_copy",
-    src = "@org_jetbrains_kotlinx-kotlinx-serialization-json-io-jvm-1_11_0_http//file",
-    out = "org.jetbrains.kotlinx/kotlinx-serialization-json-io-jvm-1.11.0.jar",
+    name = "org.jetbrains.kotlinx/kotlinx-serialization-json-io-jvm-1.13.0.jar_copy",
+    src = "@org_jetbrains_kotlinx-kotlinx-serialization-json-io-jvm-1_13_0_http//file",
+    out = "org.jetbrains.kotlinx/kotlinx-serialization-json-io-jvm-1.13.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinx-serialization-json-io-kotlinx-serialization-json-io",
-    jar = "@org_jetbrains_kotlinx-kotlinx-serialization-json-io-jvm-1_11_0_http//file",
-    source_jar = "@org_jetbrains_kotlinx-kotlinx-serialization-json-io-jvm-1_11_0-sources_http//file",
+    jar = "@org_jetbrains_kotlinx-kotlinx-serialization-json-io-jvm-1_13_0_http//file",
+    source_jar = "@org_jetbrains_kotlinx-kotlinx-serialization-json-io-jvm-1_13_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlinx/kotlinx-serialization-json-jvm-1.11.0.jar_copy",
-    src = "@org_jetbrains_kotlinx-kotlinx-serialization-json-jvm-1_11_0_http//file",
-    out = "org.jetbrains.kotlinx/kotlinx-serialization-json-jvm-1.11.0.jar",
+    name = "org.jetbrains.kotlinx/kotlinx-serialization-json-jvm-1.13.0.jar_copy",
+    src = "@org_jetbrains_kotlinx-kotlinx-serialization-json-jvm-1_13_0_http//file",
+    out = "org.jetbrains.kotlinx/kotlinx-serialization-json-jvm-1.13.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinx-serialization-json-kotlinx-serialization-json",
-    jar = "@org_jetbrains_kotlinx-kotlinx-serialization-json-jvm-1_11_0_http//file",
-    source_jar = "@org_jetbrains_kotlinx-kotlinx-serialization-json-jvm-1_11_0-sources_http//file",
+    jar = "@org_jetbrains_kotlinx-kotlinx-serialization-json-jvm-1_13_0_http//file",
+    source_jar = "@org_jetbrains_kotlinx-kotlinx-serialization-json-jvm-1_13_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlinx/kotlinx-serialization-protobuf-jvm-1.11.0.jar_copy",
-    src = "@org_jetbrains_kotlinx-kotlinx-serialization-protobuf-jvm-1_11_0_http//file",
-    out = "org.jetbrains.kotlinx/kotlinx-serialization-protobuf-jvm-1.11.0.jar",
+    name = "org.jetbrains.kotlinx/kotlinx-serialization-protobuf-jvm-1.13.0.jar_copy",
+    src = "@org_jetbrains_kotlinx-kotlinx-serialization-protobuf-jvm-1_13_0_http//file",
+    out = "org.jetbrains.kotlinx/kotlinx-serialization-protobuf-jvm-1.13.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-kotlinx-serialization-protobuf-kotlinx-serialization-protobuf",
-    jar = "@org_jetbrains_kotlinx-kotlinx-serialization-protobuf-jvm-1_11_0_http//file",
-    source_jar = "@org_jetbrains_kotlinx-kotlinx-serialization-protobuf-jvm-1_11_0-sources_http//file",
+    jar = "@org_jetbrains_kotlinx-kotlinx-serialization-protobuf-jvm-1_13_0_http//file",
+    source_jar = "@org_jetbrains_kotlinx-kotlinx-serialization-protobuf-jvm-1_13_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -13451,17 +13451,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "com.h2database/h2-mvstore-2.5.250.jar_copy",
-    src = "@com_h2database-h2-mvstore-2_5_250_http//file",
-    out = "com.h2database/h2-mvstore-2.5.250.jar",
+    name = "com.h2database/h2-mvstore-2.6.260.jar_copy",
+    src = "@com_h2database-h2-mvstore-2_6_260_http//file",
+    out = "com.h2database/h2-mvstore-2.6.260.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-mvstore-mvstore",
-    jar = "@com_h2database-h2-mvstore-2_5_250_http//file",
-    source_jar = "@com_h2database-h2-mvstore-2_5_250-sources_http//file",
+    jar = "@com_h2database-h2-mvstore-2_6_260_http//file",
+    source_jar = "@com_h2database-h2-mvstore-2_6_260-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -14144,17 +14144,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "com.github.oshi/oshi-core-ffm-7.6.1.jar_copy",
-    src = "@com_github_oshi-oshi-core-ffm-7_6_1_http//file",
-    out = "com.github.oshi/oshi-core-ffm-7.6.1.jar",
+    name = "com.github.oshi/oshi-core-ffm-7.9.0.jar_copy",
+    src = "@com_github_oshi-oshi-core-ffm-7_9_0_http//file",
+    out = "com.github.oshi/oshi-core-ffm-7.9.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.github.oshi/oshi-common-7.6.1.jar_copy",
-    src = "@com_github_oshi-oshi-common-7_6_1_http//file",
-    out = "com.github.oshi/oshi-common-7.6.1.jar",
+    name = "com.github.oshi/oshi-common-7.9.0.jar_copy",
+    src = "@com_github_oshi-oshi-common-7_9_0_http//file",
+    out = "com.github.oshi/oshi-common-7.9.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -14164,21 +14164,21 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":com_github_oshi-oshi-core-ffm-7_6_1_http_import",
-        ":com_github_oshi-oshi-common-7_6_1_http_import",
+        ":com_github_oshi-oshi-core-ffm-7_9_0_http_import",
+        ":com_github_oshi-oshi-common-7_9_0_http_import",
     ],
 )
 
 jvm_import(
-    name = "com_github_oshi-oshi-core-ffm-7_6_1_http_import",
-    jar = "@com_github_oshi-oshi-core-ffm-7_6_1_http//file",
-    source_jar = "@com_github_oshi-oshi-core-ffm-7_6_1-sources_http//file",
+    name = "com_github_oshi-oshi-core-ffm-7_9_0_http_import",
+    jar = "@com_github_oshi-oshi-core-ffm-7_9_0_http//file",
+    source_jar = "@com_github_oshi-oshi-core-ffm-7_9_0-sources_http//file",
 )
 
 jvm_import(
-    name = "com_github_oshi-oshi-common-7_6_1_http_import",
-    jar = "@com_github_oshi-oshi-common-7_6_1_http//file",
-    source_jar = "@com_github_oshi-oshi-common-7_6_1-sources_http//file",
+    name = "com_github_oshi-oshi-common-7_9_0_http_import",
+    jar = "@com_github_oshi-oshi-common-7_9_0_http//file",
+    source_jar = "@com_github_oshi-oshi-common-7_9_0-sources_http//file",
 )
 
 copy_file(
@@ -14564,17 +14564,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.xerial/sqlite-jdbc-3.53.4.0.jar_copy",
-    src = "@org_xerial-sqlite-jdbc-3_53_4_0_http//file",
-    out = "org.xerial/sqlite-jdbc-3.53.4.0.jar",
+    name = "org.xerial/sqlite-jdbc-3.55.0.0.jar_copy",
+    src = "@org_xerial-sqlite-jdbc-3_55_0_0_http//file",
+    out = "org.xerial/sqlite-jdbc-3.55.0.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-sqlite-sqlite",
-    jar = "@org_xerial-sqlite-jdbc-3_53_4_0_http//file",
-    source_jar = "@org_xerial-sqlite-jdbc-3_53_4_0-sources_http//file",
+    jar = "@org_xerial-sqlite-jdbc-3_55_0_0_http//file",
+    source_jar = "@org_xerial-sqlite-jdbc-3_55_0_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -14594,17 +14594,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.apache.sshd/sshd-osgi-2.19.0.jar_copy",
-    src = "@org_apache_sshd-sshd-osgi-2_19_0_http//file",
-    out = "org.apache.sshd/sshd-osgi-2.19.0.jar",
+    name = "org.apache.sshd/sshd-osgi-2.21.0.jar_copy",
+    src = "@org_apache_sshd-sshd-osgi-2_21_0_http//file",
+    out = "org.apache.sshd/sshd-osgi-2.21.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-sshd-osgi-apache-sshd-osgi",
-    jar = "@org_apache_sshd-sshd-osgi-2_19_0_http//file",
-    source_jar = "@org_apache_sshd-sshd-osgi-2_19_0-sources_http//file",
+    jar = "@org_apache_sshd-sshd-osgi-2_21_0_http//file",
+    source_jar = "@org_apache_sshd-sshd-osgi-2_21_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 

@@ -9,13 +9,13 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="github.oshi.core" type="repository">
-        <properties maven-id="com.github.oshi:oshi-core-ffm:7.6.1">
+        <properties maven-id="com.github.oshi:oshi-core-ffm:7.9.0">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/github/oshi/oshi-core-ffm/7.6.1/oshi-core-ffm-7.6.1.jar">
-              <sha256sum>956fa1bf544ddc94a4f8d08a6bed2c3fd0711ea72372a0e27f82643eb3fa0b94</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/github/oshi/oshi-core-ffm/7.9.0/oshi-core-ffm-7.9.0.jar">
+              <sha256sum>d97bb34f93a954e44d52f2f7d58fb2e761d1f0d2e4b2c859da47bbbfbce3a766</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/github/oshi/oshi-common/7.6.1/oshi-common-7.6.1.jar">
-              <sha256sum>606f42506d6983902dda1033a16fe5e920eeaf93bdc0d480673cc40ab96ea038</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/github/oshi/oshi-common/7.9.0/oshi-common-7.9.0.jar">
+              <sha256sum>fdf88c988e8e2d66e60f4c86e523d5c7678f246c639c2765249ab64c6972b3b4</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -23,13 +23,13 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/oshi/oshi-core-ffm/7.6.1/oshi-core-ffm-7.6.1.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/oshi/oshi-common/7.6.1/oshi-common-7.6.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/oshi/oshi-core-ffm/7.9.0/oshi-core-ffm-7.9.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/oshi/oshi-common/7.9.0/oshi-common-7.9.0.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/oshi/oshi-core-ffm/7.6.1/oshi-core-ffm-7.6.1-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/com/github/oshi/oshi-common/7.6.1/oshi-common-7.6.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/oshi/oshi-core-ffm/7.9.0/oshi-core-ffm-7.9.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/oshi/oshi-common/7.9.0/oshi-common-7.9.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

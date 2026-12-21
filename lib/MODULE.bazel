@@ -9829,73 +9829,73 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-serialization-cbor-jvm-1_11_0_http",
-    downloaded_file_path = "kotlinx-serialization-cbor-jvm-1.11.0.jar",
-    sha256 = "744e8db1d55f4a23f6656d5ac33723a5c13fdcfab477f7fd3457b49b6bd96723",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-cbor-jvm/1.11.0/kotlinx-serialization-cbor-jvm-1.11.0.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-serialization-cbor-jvm-1_13_0_http",
+    downloaded_file_path = "kotlinx-serialization-cbor-jvm-1.13.0.jar",
+    sha256 = "be96ee7a4d350909f3ad94b280de5e0162541912b600cbfd8a9e3a5048b93088",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-cbor-jvm/1.13.0/kotlinx-serialization-cbor-jvm-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-serialization-cbor-jvm-1_11_0-sources_http",
-    downloaded_file_path = "kotlinx-serialization-cbor-jvm-1.11.0-sources.jar",
-    sha256 = "cdc2954b08aa086aab7a68e73fa536524cf6c241d082479970b36f2b4f428a7f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-cbor-jvm/1.11.0/kotlinx-serialization-cbor-jvm-1.11.0-sources.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-serialization-cbor-jvm-1_13_0-sources_http",
+    downloaded_file_path = "kotlinx-serialization-cbor-jvm-1.13.0-sources.jar",
+    sha256 = "47f2d1e4bf1630b565032cd973fd9b7b53a0a5a00fcd112152e62b927f28e9f4",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-cbor-jvm/1.13.0/kotlinx-serialization-cbor-jvm-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-serialization-core-jvm-1_11_0_http",
-    downloaded_file_path = "kotlinx-serialization-core-jvm-1.11.0.jar",
-    sha256 = "f4a801c647d4351327cd9e1ac4113e2be9ea37a64ab0abae269c25a52e28f35d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.11.0/kotlinx-serialization-core-jvm-1.11.0.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-serialization-core-jvm-1_13_0_http",
+    downloaded_file_path = "kotlinx-serialization-core-jvm-1.13.0.jar",
+    sha256 = "db2eb98f585a408970ce726af9dfbaccbdfe5df498ccd9dba9918d208974302d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.13.0/kotlinx-serialization-core-jvm-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-serialization-core-jvm-1_11_0-sources_http",
-    downloaded_file_path = "kotlinx-serialization-core-jvm-1.11.0-sources.jar",
-    sha256 = "9c9b7d4aabc03e671b5297ca5d50931f7c961f3d7e36a67ce945921b08a7be40",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.11.0/kotlinx-serialization-core-jvm-1.11.0-sources.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-serialization-core-jvm-1_13_0-sources_http",
+    downloaded_file_path = "kotlinx-serialization-core-jvm-1.13.0-sources.jar",
+    sha256 = "c7f8a9fe4202860b252e470cbb2065e1aa0eb448dff3d6a276646a829ff9ea08",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.13.0/kotlinx-serialization-core-jvm-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-serialization-json-io-jvm-1_11_0_http",
-    downloaded_file_path = "kotlinx-serialization-json-io-jvm-1.11.0.jar",
-    sha256 = "bbf3005522426ac4ba2acd6dc38f47ea5a3274ee82b932b8841835c7eaddab74",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-json-io-jvm/1.11.0/kotlinx-serialization-json-io-jvm-1.11.0.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-serialization-json-io-jvm-1_13_0_http",
+    downloaded_file_path = "kotlinx-serialization-json-io-jvm-1.13.0.jar",
+    sha256 = "830a5ebc8837d10c26a757ba4478b47668645f2a9509f08752c5ca80485bce83",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-json-io-jvm/1.13.0/kotlinx-serialization-json-io-jvm-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-serialization-json-io-jvm-1_11_0-sources_http",
-    downloaded_file_path = "kotlinx-serialization-json-io-jvm-1.11.0-sources.jar",
-    sha256 = "89bdbe580734a58628c2840264d0b58acda5f0cb8869a375b4f34dce1ce85357",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-json-io-jvm/1.11.0/kotlinx-serialization-json-io-jvm-1.11.0-sources.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-serialization-json-io-jvm-1_13_0-sources_http",
+    downloaded_file_path = "kotlinx-serialization-json-io-jvm-1.13.0-sources.jar",
+    sha256 = "9009b69e7c0011e406f611ddc0f6d7b6420b304073585dfb5a87331312cab51b",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-json-io-jvm/1.13.0/kotlinx-serialization-json-io-jvm-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-serialization-json-jvm-1_11_0_http",
-    downloaded_file_path = "kotlinx-serialization-json-jvm-1.11.0.jar",
-    sha256 = "563a25b4eb5c9128ae9c2479f3d1a5c44dcd176112b91cf03682e906eba5c935",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-json-jvm/1.11.0/kotlinx-serialization-json-jvm-1.11.0.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-serialization-json-jvm-1_13_0_http",
+    downloaded_file_path = "kotlinx-serialization-json-jvm-1.13.0.jar",
+    sha256 = "389b0dd9b4b952db889c160a2478b1cbe54680804f5315756108389dbe9df251",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-json-jvm/1.13.0/kotlinx-serialization-json-jvm-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-serialization-json-jvm-1_11_0-sources_http",
-    downloaded_file_path = "kotlinx-serialization-json-jvm-1.11.0-sources.jar",
-    sha256 = "8a0eae6ac1a42a0fbe1b850ea4e21ad71d2a8aa896ee2257b1492b471bd5c5fe",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-json-jvm/1.11.0/kotlinx-serialization-json-jvm-1.11.0-sources.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-serialization-json-jvm-1_13_0-sources_http",
+    downloaded_file_path = "kotlinx-serialization-json-jvm-1.13.0-sources.jar",
+    sha256 = "0f35342f70cb338a3048ced833a1b9390abe9867d8feb2d299309f60a3cd5cd9",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-json-jvm/1.13.0/kotlinx-serialization-json-jvm-1.13.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-serialization-protobuf-jvm-1_11_0_http",
-    downloaded_file_path = "kotlinx-serialization-protobuf-jvm-1.11.0.jar",
-    sha256 = "3a48b3959b6ddf54d9674bd4b4e3302694a24d24141b38ca98b6ac4fc657675f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-protobuf-jvm/1.11.0/kotlinx-serialization-protobuf-jvm-1.11.0.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-serialization-protobuf-jvm-1_13_0_http",
+    downloaded_file_path = "kotlinx-serialization-protobuf-jvm-1.13.0.jar",
+    sha256 = "1838a9b297885bb9fe494ab517238556ac4bbf24a4dd1486f04793b07eae78d3",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-protobuf-jvm/1.13.0/kotlinx-serialization-protobuf-jvm-1.13.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-serialization-protobuf-jvm-1_11_0-sources_http",
-    downloaded_file_path = "kotlinx-serialization-protobuf-jvm-1.11.0-sources.jar",
-    sha256 = "5e0da8595762ef9f077587434c939af582d7f9daa62518d9ca68f03f482a00da",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-protobuf-jvm/1.11.0/kotlinx-serialization-protobuf-jvm-1.11.0-sources.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-serialization-protobuf-jvm-1_13_0-sources_http",
+    downloaded_file_path = "kotlinx-serialization-protobuf-jvm-1.13.0-sources.jar",
+    sha256 = "4e8e380dcc80f0bae059904f6e708914af313372b7c4a7a90c6b4f41e97fdb0f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-serialization-protobuf-jvm/1.13.0/kotlinx-serialization-protobuf-jvm-1.13.0-sources.jar",
 )
 
 http_file(
@@ -11019,17 +11019,17 @@ http_file(
 )
 
 http_file(
-    name = "com_h2database-h2-mvstore-2_5_250_http",
-    downloaded_file_path = "h2-mvstore-2.5.250.jar",
-    sha256 = "6008cc858cf37c1d006795c415b62d7db4cf7d19fd6610e6ec40f57cc3235f8f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/h2database/h2-mvstore/2.5.250/h2-mvstore-2.5.250.jar",
+    name = "com_h2database-h2-mvstore-2_6_260_http",
+    downloaded_file_path = "h2-mvstore-2.6.260.jar",
+    sha256 = "37c260cd10f4fe5f6a6f6a996d3182a2a87fba5a28e3976319a7ab77c2cec0dd",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/h2database/h2-mvstore/2.6.260/h2-mvstore-2.6.260.jar",
 )
 
 http_file(
-    name = "com_h2database-h2-mvstore-2_5_250-sources_http",
-    downloaded_file_path = "h2-mvstore-2.5.250-sources.jar",
-    sha256 = "dc95123c1680f4b61fc74cdbd659d97cd1dea01b5df7daa6fd0a88685b897a26",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/h2database/h2-mvstore/2.5.250/h2-mvstore-2.5.250-sources.jar",
+    name = "com_h2database-h2-mvstore-2_6_260-sources_http",
+    downloaded_file_path = "h2-mvstore-2.6.260-sources.jar",
+    sha256 = "d96665436badec759249c40a7411f4965765ea5adc24a8ee6bce27624e36876b",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/h2database/h2-mvstore/2.6.260/h2-mvstore-2.6.260-sources.jar",
 )
 
 http_file(
@@ -11558,31 +11558,31 @@ http_file(
 )
 
 http_file(
-    name = "com_github_oshi-oshi-core-ffm-7_6_1_http",
-    downloaded_file_path = "oshi-core-ffm-7.6.1.jar",
-    sha256 = "956fa1bf544ddc94a4f8d08a6bed2c3fd0711ea72372a0e27f82643eb3fa0b94",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/oshi/oshi-core-ffm/7.6.1/oshi-core-ffm-7.6.1.jar",
+    name = "com_github_oshi-oshi-core-ffm-7_9_0_http",
+    downloaded_file_path = "oshi-core-ffm-7.9.0.jar",
+    sha256 = "d97bb34f93a954e44d52f2f7d58fb2e761d1f0d2e4b2c859da47bbbfbce3a766",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/oshi/oshi-core-ffm/7.9.0/oshi-core-ffm-7.9.0.jar",
 )
 
 http_file(
-    name = "com_github_oshi-oshi-common-7_6_1_http",
-    downloaded_file_path = "oshi-common-7.6.1.jar",
-    sha256 = "606f42506d6983902dda1033a16fe5e920eeaf93bdc0d480673cc40ab96ea038",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/oshi/oshi-common/7.6.1/oshi-common-7.6.1.jar",
+    name = "com_github_oshi-oshi-common-7_9_0_http",
+    downloaded_file_path = "oshi-common-7.9.0.jar",
+    sha256 = "fdf88c988e8e2d66e60f4c86e523d5c7678f246c639c2765249ab64c6972b3b4",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/oshi/oshi-common/7.9.0/oshi-common-7.9.0.jar",
 )
 
 http_file(
-    name = "com_github_oshi-oshi-core-ffm-7_6_1-sources_http",
-    downloaded_file_path = "oshi-core-ffm-7.6.1-sources.jar",
-    sha256 = "ccfcb3ef7c4fa33306cc09f382d34cdba896b5c4a7b6f4baa952432783d66b3d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/oshi/oshi-core-ffm/7.6.1/oshi-core-ffm-7.6.1-sources.jar",
+    name = "com_github_oshi-oshi-core-ffm-7_9_0-sources_http",
+    downloaded_file_path = "oshi-core-ffm-7.9.0-sources.jar",
+    sha256 = "a477389ea3a9e96055dde5e24db87197dd7c1b7190b6202641782950dcd48ed6",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/oshi/oshi-core-ffm/7.9.0/oshi-core-ffm-7.9.0-sources.jar",
 )
 
 http_file(
-    name = "com_github_oshi-oshi-common-7_6_1-sources_http",
-    downloaded_file_path = "oshi-common-7.6.1-sources.jar",
-    sha256 = "e3b7faa7c9f0326dfd69ba405791a84363f14015677061272e23b3342a8b17ef",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/oshi/oshi-common/7.6.1/oshi-common-7.6.1-sources.jar",
+    name = "com_github_oshi-oshi-common-7_9_0-sources_http",
+    downloaded_file_path = "oshi-common-7.9.0-sources.jar",
+    sha256 = "4b5676db9d9ece10351e63b9772154f51cb4de325a40e5c07914435f44e4866f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/oshi/oshi-common/7.9.0/oshi-common-7.9.0-sources.jar",
 )
 
 http_file(
@@ -11929,17 +11929,17 @@ http_file(
 )
 
 http_file(
-    name = "org_xerial-sqlite-jdbc-3_53_4_0_http",
-    downloaded_file_path = "sqlite-jdbc-3.53.4.0.jar",
-    sha256 = "bcb1f51e36f940867e83342f9efbf5968ac44a6bef4d397bb4af7b17b45cd2fb",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/xerial/sqlite-jdbc/3.53.4.0/sqlite-jdbc-3.53.4.0.jar",
+    name = "org_xerial-sqlite-jdbc-3_55_0_0_http",
+    downloaded_file_path = "sqlite-jdbc-3.55.0.0.jar",
+    sha256 = "e3c658125a6faf6399baa84bb4418c739f4eab8266be9648c0c1a0df97ec2c0f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/xerial/sqlite-jdbc/3.55.0.0/sqlite-jdbc-3.55.0.0.jar",
 )
 
 http_file(
-    name = "org_xerial-sqlite-jdbc-3_53_4_0-sources_http",
-    downloaded_file_path = "sqlite-jdbc-3.53.4.0-sources.jar",
-    sha256 = "6f3fca1257fd02891e9b17b296b4e888cdd6af6d3e077ff7e50991657d69ed46",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/xerial/sqlite-jdbc/3.53.4.0/sqlite-jdbc-3.53.4.0-sources.jar",
+    name = "org_xerial-sqlite-jdbc-3_55_0_0-sources_http",
+    downloaded_file_path = "sqlite-jdbc-3.55.0.0-sources.jar",
+    sha256 = "a0bd6340ae6d13e7534de22563d8da27d506db9229817a4256455b7c77c18874",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/xerial/sqlite-jdbc/3.55.0.0/sqlite-jdbc-3.55.0.0-sources.jar",
 )
 
 http_file(
@@ -11957,17 +11957,17 @@ http_file(
 )
 
 http_file(
-    name = "org_apache_sshd-sshd-osgi-2_19_0_http",
-    downloaded_file_path = "sshd-osgi-2.19.0.jar",
-    sha256 = "0b6b9371c6a97430390b84c23c58f4470927a747e74704a0ca7d19a09a66fe37",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/sshd/sshd-osgi/2.19.0/sshd-osgi-2.19.0.jar",
+    name = "org_apache_sshd-sshd-osgi-2_21_0_http",
+    downloaded_file_path = "sshd-osgi-2.21.0.jar",
+    sha256 = "ea5095ffe879f6bda025f4a797a1c69a3f86008ed85d6a7ed07e7e9a908ddf79",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/sshd/sshd-osgi/2.21.0/sshd-osgi-2.21.0.jar",
 )
 
 http_file(
-    name = "org_apache_sshd-sshd-osgi-2_19_0-sources_http",
-    downloaded_file_path = "sshd-osgi-2.19.0-sources.jar",
-    sha256 = "d11b69618dba155f075571cbd9b21741953c27dfa9a1af09b4024f2183226abe",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/sshd/sshd-osgi/2.19.0/sshd-osgi-2.19.0-sources.jar",
+    name = "org_apache_sshd-sshd-osgi-2_21_0-sources_http",
+    downloaded_file_path = "sshd-osgi-2.21.0-sources.jar",
+    sha256 = "c66b323064a70175f8e674db5dc4570c70f826dec79a4db2bce69763591bfc10",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/apache/sshd/sshd-osgi/2.21.0/sshd-osgi-2.21.0-sources.jar",
 )
 
 http_file(

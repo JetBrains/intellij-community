@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="mvstore" type="repository">
-        <properties maven-id="com.h2database:h2-mvstore:2.5.250">
+        <properties maven-id="com.h2database:h2-mvstore:2.6.260">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/h2database/h2-mvstore/2.5.250/h2-mvstore-2.5.250.jar">
-              <sha256sum>6008cc858cf37c1d006795c415b62d7db4cf7d19fd6610e6ec40f57cc3235f8f</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/h2database/h2-mvstore/2.6.260/h2-mvstore-2.6.260.jar">
+              <sha256sum>37c260cd10f4fe5f6a6f6a996d3182a2a87fba5a28e3976319a7ab77c2cec0dd</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/h2database/h2-mvstore/2.5.250/h2-mvstore-2.5.250.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/h2database/h2-mvstore/2.6.260/h2-mvstore-2.6.260.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/h2database/h2-mvstore/2.5.250/h2-mvstore-2.5.250-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/h2database/h2-mvstore/2.6.260/h2-mvstore-2.6.260-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
