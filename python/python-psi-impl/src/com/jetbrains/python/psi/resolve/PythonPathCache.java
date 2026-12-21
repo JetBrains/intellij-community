@@ -2,12 +2,15 @@
 package com.jetbrains.python.psi.resolve;
 
 import com.intellij.openapi.module.Module;
+import com.intellij.openapi.util.RecursionGuard;
+import com.intellij.openapi.util.RecursionManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.QualifiedName;
 import com.jetbrains.python.codeInsight.PyCodeInsightCounters;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -17,6 +20,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * The resolve results of qualified names and the importable names of files, for one module or one interpreter.
@@ -56,6 +60,26 @@ public final class PythonPathCache {
       return null;
     }
     return elements != null ? Collections.unmodifiableList(elements) : null;
+  }
+
+  /**
+   * Returns the cached results for {@code qualifiedName}, or computes them with {@code compute} and caches them.
+   * The cache keeps no result that a recursion guard cut short during {@code compute}.
+   * A cut before this call does not stop the cache.
+   */
+  @ApiStatus.Internal
+  public @NotNull List<PsiElement> getOrCompute(@NotNull QualifiedName qualifiedName,
+                                                @NotNull Supplier<@NotNull List<PsiElement>> compute) {
+    final List<PsiElement> cached = get(qualifiedName);
+    if (cached != null) {
+      return cached;
+    }
+    final RecursionGuard.StackStamp stamp = RecursionManager.markStack();
+    final List<PsiElement> results = compute.get();
+    if (stamp.mayCacheNow()) {
+      put(qualifiedName, results);
+    }
+    return results;
   }
 
   public void put(QualifiedName qualifiedName, List<PsiElement> results) {
