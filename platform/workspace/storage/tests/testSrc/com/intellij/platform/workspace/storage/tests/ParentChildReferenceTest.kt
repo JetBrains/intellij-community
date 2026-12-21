@@ -341,6 +341,43 @@ class ParentChildReferenceTest {
   }
 
   @Test
+  fun `set detached parent on many detached children preserves order and earlier children lists`() {
+    val childCount = 10_000
+    val snapshotSize = childCount / 2
+    val expectedChildData = List(childCount) { index -> "Child$index" }
+    val parentEntity = ParentMultipleEntity("ParentData", MySource)
+
+    var childrenSnapshot: List<ChildMultipleEntityBuilder> = emptyList()
+    val childBuilders = expectedChildData.mapIndexed { index, childData ->
+      if (index == snapshotSize) {
+        childrenSnapshot = parentEntity.children
+      }
+      ChildMultipleEntity(childData, MySource) {
+        this.parentEntity = parentEntity
+      }
+    }
+
+    assertEquals(snapshotSize, childrenSnapshot.size)
+    assertEquals(expectedChildData.take(snapshotSize), childrenSnapshot.map { it.childData })
+    assertEquals(childCount, parentEntity.children.size)
+    parentEntity.children.forEachIndexed { index, child ->
+      assertSame(childBuilders[index], child)
+    }
+
+    val builder = MutableEntityStorage.create()
+    builder.addEntity(parentEntity)
+
+    val childrenFromStore = builder.entities(ChildMultipleEntity::class.java).toList()
+    assertEquals(childCount, childrenFromStore.size)
+    childrenFromStore.forEach { child ->
+      assertEquals(parentEntity.asBase().id, child.parentEntity.asBase().id)
+    }
+
+    val parentEntityFromStore = builder.entities(ParentMultipleEntity::class.java).single()
+    assertEquals(expectedChildData, parentEntityFromStore.children.map { it.childData })
+  }
+
+  @Test
   fun `children list changes before its key is processed`() {
     val builder = MutableEntityStorage.create()
 

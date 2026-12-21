@@ -19,6 +19,8 @@ import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.trace.ReadTrace
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.util.ReflectionUtil
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.annotations.ApiStatus
 
 @WorkspaceEntityInternalApi
@@ -232,17 +234,30 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
     }
     value as ModifiableWorkspaceEntityBase<*, *>
     if (thisDiff == null) {
-      val data = (value.entityLinks[EntityLink(true, connectionId)] as? List<Any?> ?: emptyList()) + this
-      value.entityLinks[EntityLink(true, connectionId)] = data
+      value.appendChildLink(connectionId, this)
       this.entityLinks[EntityLink(false, connectionId)] = value
       return
     }
     if (value.diff == null) {
-      val data = (value.entityLinks[EntityLink(true, connectionId)] as? List<Any?> ?: emptyList()) + this
-      value.entityLinks[EntityLink(true, connectionId)] = data
+      value.appendChildLink(connectionId, this)
       thisDiff.addEntity(value) // sets value.diff to thisDiff
     }
     thisDiff.instrumentation.addChild(connectionId, value, this)
+  }
+
+  /**
+   * Appends [child] to the child list of this entity in [entityLinks].
+   * The entry is a [PersistentList], so the append does not copy the list and does not change a list that a caller holds.
+   */
+  private fun appendChildLink(connectionId: ConnectionId, child: ModifiableWorkspaceEntityBase<*, *>) {
+    val entityLink = EntityLink(true, connectionId)
+    @Suppress("UNCHECKED_CAST")
+    val children = when (val current = entityLinks[entityLink]) {
+      is PersistentList<*> -> current as PersistentList<Any?>
+      is List<*> -> current.toPersistentList()
+      else -> emptyList<Any?>().toPersistentList()
+    }
+    entityLinks[entityLink] = children.add(child)
   }
 
   @Deprecated("see calculateSymbolicId")
