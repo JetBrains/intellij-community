@@ -66,7 +66,7 @@
     <dependency>
       <groupId>io.opentelemetry</groupId>
       <artifactId>opentelemetry-extension-kotlin</artifactId>
-      <version>1.66.0</version>
+      <version>1.69.1</version>
       <exclusions>
         <exclusion>
           <groupId>*</groupId>
@@ -77,7 +77,7 @@
     <dependency>
       <groupId>io.opentelemetry</groupId>
       <artifactId>opentelemetry-sdk</artifactId>
-      <version>1.66.0</version>
+      <version>1.69.1</version>
     </dependency>
     <dependency>
       <groupId>com.jetbrains.intellij.platform</groupId>

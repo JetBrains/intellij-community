@@ -7,11 +7,6 @@ jvm_provided_library(
     lib = "//libraries/junit6",
 )
 
-jvm_provided_library(
-    name = "libraries_hamcrest_provided",
-    lib = "//libraries/hamcrest",
-)
-
 jvm_library(
     name = "testFramework",
     srcs = glob(
@@ -54,8 +49,8 @@ jvm_library(
         "//platform/statistics",
         "//platform/editor-ui-api:editor-ui",
         "//platform/core-ui",
+        "//libraries/hamcrest",
         ":libraries_junit6_provided",
-        ":libraries_hamcrest_provided",
     ],
 )
 ### auto-generated section `build intellij.junit.testFramework` end

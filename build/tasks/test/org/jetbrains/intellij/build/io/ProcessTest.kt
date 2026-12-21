@@ -8,6 +8,8 @@ import io.opentelemetry.api.trace.Span
 import io.opentelemetry.context.Context
 import io.opentelemetry.context.ContextKey
 import io.opentelemetry.sdk.trace.SdkTracerProvider
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
+import io.opentelemetry.sdk.trace.export.SpanExporter
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.jetbrains.intellij.build.telemetry.TraceManager
@@ -265,7 +267,10 @@ class ProcessTest {
     val key = ContextKey.named<String>("test flow")
     val stdout = CompletableFuture<Context>()
     val stderr = CompletableFuture<Context>()
-    SdkTracerProvider.builder().build().use { provider ->
+    SdkTracerProvider.builder()
+      .addSpanProcessor(SimpleSpanProcessor.create(SpanExporter.composite()))
+      .build()
+      .use { provider ->
       val tracer = provider.get("process test")
       TraceManager.pushTracer(tracer).use {
         val parent = tracer.spanBuilder("parent").startSpan()

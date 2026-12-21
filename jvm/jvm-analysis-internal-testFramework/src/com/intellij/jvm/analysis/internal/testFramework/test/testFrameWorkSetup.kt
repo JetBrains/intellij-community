@@ -26,8 +26,8 @@ internal fun ModifiableRootModel.addJUnit4Library() {
 internal fun ModifiableRootModel.addHamcrestLibrary() {
   val jar = File(PathUtil.getJarPathForClass(org.hamcrest.MatcherAssert::class.java))
   PsiTestUtil.addLibrary(this, "hamcrest-core", jar.parent, jar.name)
-  val libraryJar = Path.of(IntelliJProjectConfiguration.getModuleLibrary("intellij.libraries.hamcrest", "hamcrest").classesPaths.single())
-  PsiTestUtil.addLibrary(this, "hamcrest-library", libraryJar.parent.toString(), libraryJar.fileName.toString())
+  val libraryJar = File(PathUtil.getJarPathForClass(org.hamcrest.Matchers::class.java))
+  PsiTestUtil.addLibrary(this, "hamcrest-library", libraryJar.parent, libraryJar.name)
 }
 
 internal fun ModifiableRootModel.addJUnit5Library(version: String = "5.9.1") {

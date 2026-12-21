@@ -35,6 +35,6 @@
     <orderEntry type="module" module-name="intellij.platform.editor.ui" />
     <orderEntry type="module" module-name="intellij.platform.core.ui" />
     <orderEntry type="module" module-name="intellij.libraries.junit6" scope="PROVIDED" />
-    <orderEntry type="module" module-name="intellij.libraries.hamcrest" scope="PROVIDED" />
+    <orderEntry type="module" module-name="intellij.libraries.hamcrest" />
   </component>
 </module>

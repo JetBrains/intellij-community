@@ -4,6 +4,8 @@ package org.jetbrains.intellij.build.impl
 import com.intellij.platform.buildScripts.concurrency.SharedLazy
 import io.opentelemetry.sdk.trace.ReadableSpan
 import io.opentelemetry.sdk.trace.SdkTracerProvider
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
+import io.opentelemetry.sdk.trace.export.SpanExporter
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
@@ -76,24 +78,29 @@ class SharedLazyTest {
   /** The initializer runs on a thread of its own, so the lazy must pass the telemetry context of its first caller along. */
   @Test
   fun initializerSeesTheSpanOfTheFirstGetter() {
-    val tracer = SdkTracerProvider.builder().build().get("SharedLazyTest")
-    val lazyValue = sharedLazy(lifetime, "traced value") {
-      val child = tracer.spanBuilder("child").startSpan()
-      child.end()
-      (child as ReadableSpan).parentSpanContext
-    }
+    SdkTracerProvider.builder()
+      .addSpanProcessor(SimpleSpanProcessor.create(SpanExporter.composite()))
+      .build()
+      .use { provider ->
+        val tracer = provider.get("SharedLazyTest")
+        val lazyValue = sharedLazy(lifetime, "traced value") {
+          val child = tracer.spanBuilder("child").startSpan()
+          child.end()
+          (child as ReadableSpan).parentSpanContext
+        }
 
-    val parent = tracer.spanBuilder("parent").startSpan()
-    val seenParentContext = try {
-      parent.makeCurrent().use {
-        lazyValue.get()
+        val parent = tracer.spanBuilder("parent").startSpan()
+        val seenParentContext = try {
+          parent.makeCurrent().use {
+            lazyValue.get()
+          }
+        }
+        finally {
+          parent.end()
+        }
+
+        assertThat(parent.spanContext.isValid).isTrue()
+        assertThat(seenParentContext).isEqualTo(parent.spanContext)
       }
-    }
-    finally {
-      parent.end()
-    }
-
-    assertThat(parent.spanContext.isValid).isTrue()
-    assertThat(seenParentContext).isEqualTo(parent.spanContext)
   }
 }

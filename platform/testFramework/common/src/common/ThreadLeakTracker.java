@@ -144,6 +144,7 @@ public final class ThreadLeakTracker {
       // starts a long-running thread in org.apache.commons.vfs2.cache.SoftRefFilesCache.startThread:
       "org.apache.commons.vfs2.cache.SoftRefFilesCache$ReleaseThread",
       "Periodic tasks thread", // com.intellij.util.concurrency.AppDelayQueue.TransferThread
+      "PeriodicMetricReader-worker-", // io.opentelemetry.sdk.metrics.export.PeriodicMetricReader
       "process reaper", // Thread[#46,process reaper(pid7496),10,InnocuousThreadGroup] (since JDK-8279488 part of InnocuousThreadGroup)
       "qtp", // used in tests for mocking via WireMock in integration testing
       "rd throttler", // daemon thread created by com.jetbrains.rd.util.AdditionalApiKt.getTimer
