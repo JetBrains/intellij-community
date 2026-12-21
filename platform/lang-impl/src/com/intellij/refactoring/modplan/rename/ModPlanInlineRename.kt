@@ -24,11 +24,14 @@ sealed interface ModPlanInlineRename {
   /**
    * @param occurrences the ranges of the file that the inline rename edits with the name at the caret, sorted; the name at the caret is
    * not one of them
+   * @param commentOccurrences the ranges of the name in the comments and strings of the file, sorted. The inline rename edits them only
+   * while [ModPlanRenameOptions.SEARCH_IN_COMMENTS] is on, so the user can switch it in the editor.
    * @param searchInComments the start value of [ModPlanRenameOptions.SEARCH_IN_COMMENTS], as the rename form shows it
    * @param searchTextOccurrences the start value of [ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES]; null if the rename does not offer it
    */
   data class Accepted(
     val occurrences: List<TextRange>,
+    val commentOccurrences: List<TextRange>,
     val searchInComments: Boolean,
     val searchTextOccurrences: Boolean?,
   ) : ModPlanInlineRename
@@ -55,7 +58,7 @@ sealed interface ModPlanInlineRename {
      * For example, the caret is at the reference `count` of `count + 1`:
      * ```
      * int count = 0;      // an occurrence
-     * // count            // an occurrence, if the search in comments is on
+     * // count            // a comment occurrence
      * return count + 1;   // the name at the caret
      * ```
      *
@@ -94,26 +97,32 @@ sealed interface ModPlanInlineRename {
       val searchInComments = searchValues.get(ModPlanRenameOptions.SEARCH_IN_COMMENTS)
       val text = file.viewProvider.contents
       val name = nameRange.subSequence(text).toString()
-      // The occurrences in comments and strings, if the search in comments is on, as MemberInplaceRenamer.collectAdditionalElementsToRename.
-      if (searchInComments && Registry.`is`("enable.rename.options.inplace", true)) {
-        val injectedLanguageManager = InjectedLanguageManager.getInstance(file.project)
-        TextOccurrencesUtil.processUsagesInStringsAndComments(subject, GlobalSearchScope.fileScope(file), name, true) { element, range ->
-          ranges += injectedLanguageManager.injectedToHost(element, range.shiftRight(element.textRange.startOffset))
-          true
-        }
-      }
       val nameRanges = ranges.filter { it.subSequence(text).contentEquals(name) }.distinct()
       if (nameRange !in nameRanges) return Rejected
       val occurrences = nameRanges.filter { it != nameRange && !it.intersectsStrict(nameRange) }.sortedBy { it.startOffset }
+      // The occurrences in comments and strings, as MemberInplaceRenamer.collectAdditionalElementsToRename finds them. They are found also
+      // with the search in comments off, so that the option of the settings inlay can turn them on.
+      val commentRanges = ArrayList<TextRange>()
+      if (Registry.`is`("enable.rename.options.inplace", true)) {
+        val injectedLanguageManager = InjectedLanguageManager.getInstance(file.project)
+        TextOccurrencesUtil.processUsagesInStringsAndComments(subject, GlobalSearchScope.fileScope(file), name, true) { element, range ->
+          commentRanges += injectedLanguageManager.injectedToHost(element, range.shiftRight(element.textRange.startOffset))
+          true
+        }
+      }
+      val commentOccurrences = commentRanges
+        .filter { it.subSequence(text).contentEquals(name) && it !in nameRanges && !it.intersectsStrict(nameRange) }
+        .distinct()
+        .sortedBy { it.startOffset }
       val segmentsLimit = Registry.intValue("inplace.rename.segments.limit", -1)
-      if (segmentsLimit != -1 && occurrences.size + 1 > segmentsLimit) return Rejected
+      if (segmentsLimit != -1 && occurrences.size + commentOccurrences.size + 1 > segmentsLimit) return Rejected
       val searchTextOccurrences = if (TextOccurrencesUtil.isSearchTextOccurrencesEnabled(renamed)) {
         searchValues.get(ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES)
       }
       else {
         null
       }
-      return Accepted(occurrences, searchInComments, searchTextOccurrences)
+      return Accepted(occurrences, commentOccurrences, searchInComments, searchTextOccurrences)
     }
   }
 }

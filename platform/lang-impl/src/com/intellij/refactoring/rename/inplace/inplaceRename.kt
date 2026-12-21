@@ -221,12 +221,15 @@ private fun startRenameTemplate(
  * @param primaryRange the range of the document where the user types the new name
  * @param otherRanges the other ranges of the document, which repeat the typed name
  * @param initialName the text of [primaryRange] when the template starts
+ * @param commentStringRanges the ranges in comments and strings, which repeat the typed name only while
+ * [TextOptions.commentStringOccurrences] of [InplaceRenameOfRangesListener.textOptions] is on
  */
 @ApiStatus.Internal
 class InplaceRenameRanges(
   val primaryRange: TextRange,
   val otherRanges: List<TextRange>,
   val initialName: String,
+  val commentStringRanges: List<TextRange>,
 )
 
 /**
@@ -263,10 +266,17 @@ fun startInplaceRenameOfRanges(project: Project, editor: Editor, ranges: Inplace
   val initialName = ranges.initialName
   val originSegment = SegmentData(ranges.primaryRange, PRIMARY_VARIABLE_NAME,
                                   MyLookupExpression(initialName, null, null, null, false, null))
-  val segments = ArrayList<SegmentData>(ranges.otherRanges.size + 1)
+  val segments = ArrayList<SegmentData>(ranges.otherRanges.size + ranges.commentStringRanges.size + 1)
   segments += originSegment
   ranges.otherRanges.forEachIndexed { index, range ->
     segments += SegmentData(range, usageVariablePrefix + index, InplaceRenameUsageExpression { newName: String -> newName })
+  }
+  val documentText = editor.document.charsSequence
+  val isCommentStringActive = { listener.textOptions.commentStringOccurrences == true }
+  ranges.commentStringRanges.forEachIndexed { index, range ->
+    val expression = InplaceRenameTextUsageExpression({ newName: String -> newName }, range.subSequence(documentText).toString(),
+                                                      isCommentStringActive)
+    segments += SegmentData(range, commentStringUsageVariablePrefix + index, expression)
   }
   segments.sortWith(Comparator.comparing(SegmentData::range, Segment.BY_START_OFFSET_THEN_END_OFFSET))
   val template = buildTemplate(project, editor.document.text, segments)
