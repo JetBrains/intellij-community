@@ -635,7 +635,6 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
   private fun processLinkedChildrenEntities(entityOrEntities: Any,
                                             builder: MutableEntityStorage,
                                             entityLink: EntityLink) {
-    if (!entityLink.isThisFieldChild) error("Unexpected parent link in processing child link")
     if (entityOrEntities is List<*>) {
       if (entityLink.connectionId.isOneToOne) error("Unexpected list in one-to-one connection")
       val entityLink = EntityLink(true, entityLink.connectionId)
