@@ -28,7 +28,6 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
-import com.jetbrains.python.project.project
 import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.containsFile
 import com.jetbrains.python.project.contentRoots
@@ -36,7 +35,6 @@ import com.jetbrains.python.project.excludeRoots
 import com.jetbrains.python.project.findPyProjectByName
 import com.jetbrains.python.project.findPyProjectForFile
 import com.jetbrains.python.project.isMain
-import com.jetbrains.python.project.name
 import com.jetbrains.python.project.sourceAndContentRoots
 import com.jetbrains.python.project.sourceRoots
 import com.jetbrains.python.project.testSourceRoots

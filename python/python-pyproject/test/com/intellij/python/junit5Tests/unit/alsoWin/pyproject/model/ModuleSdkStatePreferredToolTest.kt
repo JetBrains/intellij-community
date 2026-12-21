@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.junit5Tests.unit.alsoWin.pyproject.model
 
+import com.jetbrains.python.project.pyProject
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.project.modules
 import com.intellij.openapi.util.Disposer
@@ -22,7 +23,6 @@ import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProject.Companion.asPyProject
-import com.jetbrains.python.project.name
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.EnvCheckerResult
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
@@ -78,7 +78,7 @@ internal abstract class ModuleSdkStatePreferredToolTest {
     f.reloadProject()
 
     val module = f.project.modules.single { it.name == "preferred" }
-    val declaredTool = when (val suggested = module.suggestSdk()) {
+    val declaredTool = when (val suggested = module.pyProject?.suggestSdk()) {
       is SuggestedSdk.PyProjectIndependent -> suggested.preferTools.single()
       is SuggestedSdk.SameAs, null ->
         fail("the toml declares a tool, so the module must be pyproject-managed, got $suggested")

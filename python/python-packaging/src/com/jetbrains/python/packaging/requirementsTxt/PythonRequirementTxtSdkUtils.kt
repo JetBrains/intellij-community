@@ -21,7 +21,6 @@ import com.jetbrains.python.packaging.PyPackageRequirementsSettings
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.contentRoots
-import com.jetbrains.python.project.project
 import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.associatedModuleNioPath
@@ -138,14 +137,11 @@ object PythonRequirementTxtSdkUtils {
 
   @Suppress("DEPRECATION", "removal")
   private fun getRequirementsTxtFromModule(evoPyProject: EvoPyProject): String? {
-    val module = evoPyProject.pyProject.residesOnModule
-    // The snapshot can hold a module that is disposed since.
-    if (evoPyProject.interpreter == null || module.isDisposed)
+    // The snapshot can hold a project that is gone since.
+    if (evoPyProject.interpreter == null || !evoPyProject.pyProject.isValid)
       return null
 
-    val settings = PyPackageRequirementsSettings.getInstance(module)
-
-    val requirementsPath = settings.state.myRequirementsPath
+    val requirementsPath = PyPackageRequirementsSettings.getInstance(evoPyProject.pyProject).requirementsPath
 
     return if (requirementsPath.isNotBlank() && requirementsPath != PythonSdkAdditionalData.REQUIREMENT_TXT_DEFAULT.toString()) {
       requirementsPath

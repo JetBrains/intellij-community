@@ -36,9 +36,7 @@ import com.jetbrains.python.packaging.packageRequirements.collectAllNames
 import com.jetbrains.python.packaging.packageRequirements.extractDeclaredDependencies
 import com.jetbrains.python.packaging.packageRequirements.packagesUnavailable
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.name
 import com.jetbrains.python.project.contentRoots
-import com.jetbrains.python.project.project
 import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.requirements.PyDependenciesFile

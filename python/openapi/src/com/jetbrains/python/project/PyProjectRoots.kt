@@ -6,9 +6,7 @@ package com.jetbrains.python.project
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.util.concurrency.annotations.RequiresReadLock
@@ -24,25 +22,22 @@ import org.jetbrains.annotations.ApiStatus
  */
 @get:ApiStatus.Internal
 @get:RequiresReadLock(generateAssertion = false)
-val PyProject.contentRoots: List<VirtualFile> get() = rootManager()?.contentRoots.validOnly()
+val PyProject.contentRoots: List<VirtualFile> get() = rootFiles().contentRoots
 
 /** The source roots of this project that exist, the test source roots too when [includingTests] is set. */
 @ApiStatus.Internal
 @RequiresReadLock(generateAssertion = false)
-fun PyProject.sourceRoots(includingTests: Boolean = true): List<VirtualFile> =
-  rootManager()?.getSourceRoots(includingTests).validOnly()
+fun PyProject.sourceRoots(includingTests: Boolean = true): List<VirtualFile> = rootFiles().sourceRoots(includingTests)
 
 /** The test source roots and the test resource roots of this project that exist. */
 @get:ApiStatus.Internal
 @get:RequiresReadLock(generateAssertion = false)
-val PyProject.testSourceRoots: List<VirtualFile>
-  get() = rootManager()?.contentEntries.orEmpty().flatMap { it.sourceFolders.asList() }.filter { it.isTestSource }
-    .mapNotNull { folder -> folder.file?.takeIf { it.isValid } }
+val PyProject.testSourceRoots: List<VirtualFile> get() = rootFiles().testSourceRoots
 
 /** The excluded roots of this project that exist. */
 @get:ApiStatus.Internal
 @get:RequiresReadLock(generateAssertion = false)
-val PyProject.excludeRoots: List<VirtualFile> get() = rootManager()?.excludeRoots.validOnly()
+val PyProject.excludeRoots: List<VirtualFile> get() = rootFiles().excludeRoots
 
 /** The source roots and then the content roots of this project, each root once. */
 @get:ApiStatus.Internal
@@ -55,7 +50,7 @@ val PyProject.sourceAndContentRoots: Set<VirtualFile> get() = LinkedHashSet(sour
  */
 @ApiStatus.Internal
 @RequiresReadLock(generateAssertion = false)
-fun PyProject.containsFile(file: VirtualFile): Boolean = rootManager()?.fileIndex?.isInContent(file) == true
+fun PyProject.containsFile(file: VirtualFile): Boolean = rootFiles().containsFile(file)
 
 /**
  * The Python projects that this project depends on directly, as they are now. For a project with a `pyproject.toml`,
@@ -81,11 +76,30 @@ val PyProject.allDependencies: List<PyProject>
     return found.values.toList()
   }
 
-/** The valid files of these roots, see [contentRoots]. */
-private fun Array<VirtualFile>?.validOnly(): List<VirtualFile> = this?.filter { it.isValid }.orEmpty()
+/**
+ * The roots of one [PyProject] as files. Each list holds only the roots that exist, and each file is valid during the
+ * read action of the caller. The Python project model gives them, see [PyProjectService.getRootFiles].
+ */
+@ApiStatus.Internal
+interface PyProjectRootFiles {
+  /** See [PyProject.contentRoots]. */
+  val contentRoots: List<VirtualFile>
 
-/** The root manager of the module of this project, or `null` when the module is gone. */
-private fun PyProject.rootManager(): ModuleRootManager? = residesOnModule.takeUnless { it.isDisposed }?.let(ModuleRootManager::getInstance)
+  /** See [PyProject.sourceRoots]. */
+  fun sourceRoots(includingTests: Boolean): List<VirtualFile>
+
+  /** See [PyProject.testSourceRoots]. */
+  val testSourceRoots: List<VirtualFile>
+
+  /** See [PyProject.excludeRoots]. */
+  val excludeRoots: List<VirtualFile>
+
+  /** See [PyProject.containsFile]. */
+  fun containsFile(file: VirtualFile): Boolean
+}
+
+/** The roots of this project, see [PyProjectRootFiles]. */
+private fun PyProject.rootFiles(): PyProjectRootFiles = service.getRootFiles(this)
 
 /**
  * This module as a [PyProject] as it is now. [PyProject.Companion.asPyProject] waits for the synchronization with the
@@ -100,17 +114,30 @@ private fun PyProject.rootManager(): ModuleRootManager? = residesOnModule.takeUn
 val Module.pyProject: PyProject? get() = service.getPyProjectWithoutJpsSync(this)
 
 /**
- * The [PyProject] of the module of this element, as it is now, see [Module.pyProject]. `null` for an element outside a
- * module, such as a library file, and for a module that is no Python project.
+ * The [PyProject] of this element, as it is now, see [Module.pyProject]. `null` for an element outside a Python
+ * project, such as a library file.
  */
 @get:ApiStatus.Internal
 @get:RequiresReadLock(generateAssertion = false)
-val PsiElement.pyProject: PyProject? get() = ModuleUtilCore.findModuleForPsiElement(this)?.pyProject
+val PsiElement.pyProject: PyProject? get() = service.findPyProject(this)
 
-/** The [PyProject] of the module of [file] in this project, as it is now. See [PsiElement.pyProject]. */
+/** The [PyProject] of [file] in this project, as it is now. See [PsiElement.pyProject]. */
 @ApiStatus.Internal
 @RequiresReadLock(generateAssertion = false)
-fun Project.findPyProjectForFile(file: VirtualFile): PyProject? = ModuleUtilCore.findModuleForFile(file, this)?.pyProject
+fun Project.findPyProjectForFile(file: VirtualFile): PyProject? = service.findPyProject(this, file)
+
+/**
+ * The [PyProject] of this element, or the module of its file as a candidate, see [asPyProjectCandidate]. For the
+ * settings that a module keeps also when it is no Python project yet. `null` for an element outside each module.
+ */
+@get:ApiStatus.Internal
+@get:RequiresReadLock(generateAssertion = false)
+val PsiElement.pyProjectCandidate: PyProject? get() = service.findPyProjectCandidate(this)
+
+/** The [PyProject] of [file] in this project, or the module of [file] as a candidate. See [PsiElement.pyProjectCandidate]. */
+@ApiStatus.Internal
+@RequiresReadLock(generateAssertion = false)
+fun Project.findPyProjectCandidateForFile(file: VirtualFile): PyProject? = service.findPyProjectCandidate(this, file)
 
 /** The [PyProject] whose [PyProject.name] is [name], as it is now, or `null`. See [pyProjects]. */
 @ApiStatus.Internal

@@ -7,12 +7,10 @@ import com.intellij.java.workspace.entities.javaResourceRoots
 import com.intellij.java.workspace.entities.javaSourceRoots
 import com.intellij.java.workspace.entities.modifyJavaResourceRootPropertiesEntity
 import com.intellij.java.workspace.entities.modifyJavaSourceRootPropertiesEntity
-import com.intellij.openapi.application.readAction
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ExternalProjectSystemRegistry
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ProjectModelExternalSource
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.JpsImportedEntitySource
@@ -56,9 +54,6 @@ import com.intellij.python.pyproject.model.internal.discovery.nextUnusedName
 import com.intellij.python.pyproject.model.spi.ProjectName
 import com.intellij.workspaceModel.ide.legacyBridge.LegacyBridgeJpsEntitySourceFactory
 import com.intellij.workspaceModel.ide.toPath
-import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.PyProject.Companion.getPyProjects
-import com.jetbrains.python.project.project
 import com.jetbrains.python.sdk.internal.PYTHON_MODULE_ID
 import com.jetbrains.python.venvReader.Directory
 import com.intellij.platform.workspace.storage.EntityStorage
@@ -261,21 +256,6 @@ private fun demoteModuleToPlainIml(
         projectStorage.modifyCustomSourceRootPropertiesEntity(custom) { this.entitySource = plainEntitySource }
       }
     }
-  }
-}
-
-/**
- * Implementation of [com.intellij.python.pyproject.model.api.getPythonDependencies]. Reads the
- * backing module's raw `ModuleRootManager.dependencies` under a `readAction`, then intersects it
- * with the project's PyProjects — non-python order entries never leave this layer, so the public
- * API hands callers a [PyProject]-typed set.
- */
-internal suspend fun PyProject.getPythonDependenciesImpl(): Set<PyProject> {
-  val allProjects = project.getPyProjects()
-  val subject = residesOnModule
-  return readAction {
-    val depModules = ModuleRootManager.getInstance(subject).dependencies.toHashSet()
-    allProjects.filterTo(HashSet()) { it.residesOnModule in depModules }
   }
 }
 

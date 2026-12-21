@@ -33,7 +33,8 @@ internal data class ToolMembership(val tool: FusId, val workspaceRoot: NodeKey?)
  * One Python project, as the host stores it.
  *
  * [tools] keeps the order of the host, because the first tool with a workspace wins, see [PyProjectGraph.workspaceOf].
- * [dependencies] can name a node that is not in the graph.
+ * [dependencies] can name a node that is not in the graph. [pyProjectTomlDir] is the directory of the `pyproject.toml`
+ * that the project comes from, or `null` for a project without one.
  */
 internal data class PyProjectNode(
   val key: NodeKey,
@@ -45,6 +46,7 @@ internal data class PyProjectNode(
   val dependencies: Set<NodeKey>,
   val tools: List<ToolMembership>,
   val interpreter: StoredInterpreterReference?,
+  val pyProjectTomlDir: Path? = null,
 )
 
 /** A tool workspace of a [PyProjectGraph]: its [root] and its other [members], each a node of the graph. */

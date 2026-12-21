@@ -34,7 +34,6 @@ import com.intellij.python.community.services.systemPython.getSystemPython
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.eelDescriptor
 import com.jetbrains.python.project.getEel
-import com.jetbrains.python.project.project
 import com.jetbrains.python.sdk.add.v2.PathHolder
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.EnvCheckerResult

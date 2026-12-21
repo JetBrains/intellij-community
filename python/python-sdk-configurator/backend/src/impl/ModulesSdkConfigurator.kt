@@ -16,7 +16,6 @@ import com.intellij.python.sdk.backend.evolution.EvoWorkspace
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProject.Companion.asPyProject
 import com.jetbrains.python.project.PyProject.Companion.getPyProjects
-import com.jetbrains.python.project.name
 import com.jetbrains.python.onFailure
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -48,7 +47,10 @@ suspend fun configureSdkAutomatically(project: Project): Unit = withContext(Disp
   val model = EvoPyProjectModel.getInstance(project)
   val snapshot = withTimeoutOrNull(SNAPSHOT_TIMEOUT) {
     model.snapshotFlow().first { snapshot ->
-      pyProjects.all { snapshot.forPyProject(it) != null || it.residesOnModule.isDisposed || it.residesOnModule.asPyProject() == null }
+      pyProjects.all { pyProject ->
+        val module = pyProject.platformModule
+        snapshot.forPyProject(pyProject) != null || !pyProject.isValid || module != null && module.asPyProject() == null
+      }
     }
   } ?: model.snapshot().also { logger.warn("No snapshot holds each Python project after $SNAPSHOT_TIMEOUT, use the current one") }
   supervisorScope {

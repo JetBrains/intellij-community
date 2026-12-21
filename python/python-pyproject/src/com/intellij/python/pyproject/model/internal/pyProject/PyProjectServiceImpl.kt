@@ -2,73 +2,96 @@ package com.intellij.python.pyproject.model.internal.pyProject
 
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.modules
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
-import com.intellij.platform.workspace.jps.entities.ModuleDependency
-import com.intellij.platform.workspace.jps.entities.ModuleId
-import com.intellij.platform.workspace.storage.ImmutableEntityStorage
+import com.intellij.psi.PsiElement
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
-import com.intellij.python.pyproject.model.internal.workspaceBridge.pyProjectTomlEntity
-import com.intellij.workspaceModel.ide.legacyBridge.findModule
-import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
+import com.intellij.python.pyproject.model.internal.host.HostSnapshot
+import com.intellij.python.pyproject.model.internal.host.candidateOf
+import com.intellij.python.pyproject.model.internal.host.pyProjectOf
 import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.PyProjectRootFiles
+import com.jetbrains.python.project.PyProjectSettingsKey
 import com.jetbrains.python.project.impl.PyProjectService
-import com.jetbrains.python.project.project
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 
+/**
+ * The facade of the Python projects. Each call reads the current snapshot of the host, see
+ * [com.intellij.python.pyproject.model.internal.host.PyProjectHost.currentSnapshot]. The snapshot maps the files and
+ * the modules of the platform to the projects, and it gives their roots. The host gives their settings.
+ */
 internal class PyProjectServiceImpl : PyProjectService {
-  override suspend fun getPyProject(module: Module): PyProject? = create(module, module.project.getSnapshot())
-  override suspend fun getPyProjects(project: Project): List<PyProject> {
-    val storage = project.getSnapshot()
-    return project.modules.mapNotNull { create(it, storage) }
+  override suspend fun getPyProject(module: Module): PyProject? {
+    graphs(module.project).host.awaitLoaded()
+    return getPyProjectWithoutJpsSync(module)
   }
 
-  override fun getPyProjectsWithoutJpsSync(project: Project): List<PyProject> = project.getPyProjectsWithCurrentStorage().first
+  override suspend fun getPyProjects(project: Project): List<PyProject> {
+    graphs(project).host.awaitLoaded()
+    return getPyProjectsWithoutJpsSync(project)
+  }
 
-  override fun getPyProjectWithoutJpsSync(module: Module): PyProject? =
-    create(module, WorkspaceModel.getInstance(module.project).currentSnapshot)
+  override fun getPyProjectsWithoutJpsSync(project: Project): List<PyProject> =
+    snapshot(project).pyProjects()
+
+  override fun getPyProjectWithoutJpsSync(module: Module): PyProject? {
+    if (module.isDisposed) return null
+    return snapshot(module.project).pyProjectOf(module)
+  }
+
+  override fun getPyProjectCandidate(module: Module): PyProject? {
+    if (module.isDisposed) return null
+    return snapshot(module.project).candidateOf(module)
+  }
 
   override fun isPyProject(module: Module): Boolean = getPyProjectWithoutJpsSync(module) != null
 
-  override fun getPyProjectCandidate(module: Module): PyProject? =
-    createCandidate(module, WorkspaceModel.getInstance(module.project).currentSnapshot)
-
   override fun getDependencies(pyProject: PyProject): List<PyProject> {
-    val project = pyProject.project
-    @Suppress("DEPRECATION") val module = pyProject.residesOnModule.takeUnless { it.isDisposed } ?: return emptyList()
-    val storage = WorkspaceModel.getInstance(project).currentSnapshot
-    val entity = module.findModuleEntity(storage) ?: return emptyList()
-    // The model records the dependencies of a `pyproject.toml` in its entity and writes no module dependency. A project
-    // without that record keeps the project links of the user, and these are module dependencies. Code insight reads
-    // this on each walk of the roots, so each name is resolved alone and not through all projects.
-    val declared = entity.pyProjectTomlEntity?.dependencies
-                   ?: entity.dependencies.filterIsInstance<ModuleDependency>().map { it.module.name }
-    val names = declared.distinct() - entity.name
-    return names.mapNotNull { name -> storage.resolve(ModuleId(name))?.findModule(storage)?.let { create(it, storage) } }
+    return snapshot(pyProject.project).dependenciesOf(pyProject)
   }
+
+  override fun getRootFiles(pyProject: PyProject): PyProjectRootFiles = snapshot(pyProject.project).rootFilesOf(pyProject)
+
+  override fun findPyProject(element: PsiElement): PyProject? {
+    val snapshot = snapshot(element.project)
+    return snapshot.pyProjectOf(snapshot.ownerOf(element))
+  }
+
+  override fun findPyProject(project: Project, file: VirtualFile): PyProject? {
+    val snapshot = snapshot(project)
+    return snapshot.pyProjectOf(snapshot.ownerOf(file))
+  }
+
+  override fun findPyProjectCandidate(element: PsiElement): PyProject? {
+    val snapshot = snapshot(element.project)
+    return snapshot.candidateOf(snapshot.ownerOf(element))
+  }
+
+  override fun findPyProjectCandidate(project: Project, file: VirtualFile): PyProject? {
+    val snapshot = snapshot(project)
+    return snapshot.candidateOf(snapshot.ownerOf(file))
+  }
+
+  override fun isValid(pyProject: PyProject): Boolean = snapshot(pyProject.project).isValid(pyProject)
 
   override fun pyProjectChanges(project: Project): Flow<Unit> = EvoPyProjectModel.getInstance(project).snapshotFlow().map { }
 
-  override fun pyProjectGraphChanges(project: Project): Flow<Unit> =
-    PyProjectGraphService.getInstance(project).graph.filterNotNull().map { }
-}
+  override fun pyProjectGraphChanges(project: Project): Flow<Unit> = graphs(project).graph.filterNotNull().map { }
 
-/**
- * Every `PyProject` of [this] project, and the storage they were read from, without the wait for the synchronization
- * with the JPS model. While the project opens, the storage can be the workspace model cache of the last session.
- */
-internal fun Project.getPyProjectsWithCurrentStorage(): Pair<List<PyProject>, ImmutableEntityStorage> {
-  val storage = WorkspaceModel.getInstance(this).currentSnapshot
-  return modules.mapNotNull { create(it, storage) } to storage
-}
+  override fun <S : Any> readSettings(pyProject: PyProject, key: PyProjectSettingsKey<S>): S? =
+    graphs(pyProject.project).host.readSettings(pyProject, key)
 
-private suspend fun Project.getSnapshot(): ImmutableEntityStorage {
-  awaitSynchronizationWithJpsModel()
-  return WorkspaceModel.getInstance(this).currentSnapshot
+  override fun <S : Any> writeSettings(pyProject: PyProject, key: PyProjectSettingsKey<S>, state: S) {
+    graphs(pyProject.project).host.writeSettings(pyProject, key, state)
+  }
+
+  private fun graphs(project: Project): PyProjectGraphService = PyProjectGraphService.getInstance(project)
+
+  private fun snapshot(project: Project): HostSnapshot = graphs(project).host.currentSnapshot
 }
 
 /**

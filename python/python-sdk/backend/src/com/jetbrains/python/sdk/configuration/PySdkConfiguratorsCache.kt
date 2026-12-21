@@ -7,7 +7,6 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
-import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.python.pytools.backend.getOrLoad
@@ -16,7 +15,9 @@ import com.intellij.serviceContainer.AlreadyDisposedException
 import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.PythonPluginDisposable
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.project
+import com.jetbrains.python.project.PyProjectIdentity
+import com.jetbrains.python.project.asPyProjectCandidate
+import com.jetbrains.python.project.identity
 import com.jetbrains.python.project.pyProjectChanges
 import com.jetbrains.python.sdk.PythonInterpreterListener
 import kotlinx.coroutines.CoroutineScope
@@ -58,10 +59,9 @@ private val TTL = 20.seconds
  */
 @Service(Service.Level.PROJECT)
 internal class PySdkConfiguratorsCache(private val project: Project, private val scope: CoroutineScope) {
-  // Keyed by the module that a project resides on: the identity that `PythonInterpreterListener` reports a change for.
-  // A `PyProject` gets another base dir with one more content root, so it is no stable key. Declared above `init`,
-  // because the listeners of `init` read it.
-  private val cache: AsyncCache<Module, PyProjectConfigurators> = Caffeine.newBuilder()
+  // Keyed by the identity of a project: a `PyProject` gets another base dir with one more content root, so it is no
+  // stable key. Declared above `init`, because the listeners of `init` read it.
+  private val cache: AsyncCache<PyProjectIdentity, PyProjectConfigurators> = Caffeine.newBuilder()
     .expireAfterWrite(TTL.inWholeSeconds, TimeUnit.SECONDS)
     .buildAsync()
 
@@ -73,36 +73,39 @@ internal class PySdkConfiguratorsCache(private val project: Project, private val
     applicationBus.connect(disposable).subscribe(PythonInterpreterListener.TOPIC, object : PythonInterpreterListener {
       override fun moduleInterpreterChanged(module: Module, previous: PythonInterpreter?, current: PythonInterpreter?) {
         // PythonInterpreterListener fires on the application bus, so the cache of each open project hears it.
-        if (module.project == project) cancel(module)
+        if (module.project == project) module.asPyProjectCandidate()?.identity?.let(::cancel)
       }
     })
     // A removal of a module changes the Python projects. The change can come before the write action of the removal
     // ends, and that write action disposes the module, so the read action waits for it.
     scope.launch {
       project.pyProjectChanges().collect {
-        readAction { cache.asMap().keys.filter { it.isDisposed } }.forEach(::cancel)
+        readAction { cache.asMap().keys.filter(::isGone) }.forEach(::cancel)
       }
     }
   }
 
   private suspend fun load(pyProject: PyProject): PyProjectConfigurators =
-    cache.getOrLoad(pyProject.residesOnModule, scope) { module ->
+    cache.getOrLoad(pyProject.identity, scope) { key ->
       // The automatic configuration walks every project on a scope of its own, and a project can close under it. A
-      // disposed module is not probed: that would run the tool of each configurator for something that is gone. A
+      // project that is gone is not probed: that would run the tool of each configurator for something that is gone. A
       // probe that this check let through stops at the change of the Python projects that follows the removal.
-      if (readAction { module.isDisposed }) {
-        throw AlreadyDisposedException("Module $module is disposed, its configurators are not probed")
+      if (readAction { isGone(key) }) {
+        throw AlreadyDisposedException("$key is gone, its configurators are not probed")
       }
       probe(pyProject)
     }
 
   /**
-   * Removes the entry of [module] and cancels its future. The cancel of a `scope.future {}` future also cancels its
+   * Removes the entry of [key] and cancels its future. The cancel of a `scope.future {}` future also cancels its
    * coroutine, so the tool processes of the probe stop.
    */
-  private fun cancel(module: Module) {
-    cache.asMap().remove(module)?.cancel(true)
+  private fun cancel(key: PyProjectIdentity) {
+    cache.asMap().remove(key)?.cancel(true)
   }
+
+  /** Whether the project of [key] is gone. */
+  private fun isGone(key: PyProjectIdentity): Boolean = !key.isValid
 
   private suspend fun probe(pyProject: PyProject): PyProjectConfigurators {
     val venvs = pyProject.findPythonVirtualEnvironments()
@@ -129,16 +132,7 @@ internal class PySdkConfiguratorsCache(private val project: Project, private val
      * running probe is cancelled, so its tool processes stop.
      */
     fun invalidate(pyProject: PyProject) {
-      pyProject.project.service<PySdkConfiguratorsCache>().cancel(pyProject.residesOnModule)
-    }
-
-    /**
-     * Drops the answers for [modules] of [project], for a caller that has just changed what a probe finds for them (a
-     * rebuild of the `pyproject.toml` model that gave them other tools). Running probes are cancelled, as in [invalidate].
-     */
-    fun invalidate(project: Project, modules: Collection<Module>) {
-      val cache = project.serviceIfCreated<PySdkConfiguratorsCache>() ?: return
-      modules.forEach(cache::cancel)
+      pyProject.project.service<PySdkConfiguratorsCache>().run { cancel(pyProject.identity) }
     }
   }
 }

@@ -24,8 +24,9 @@ import com.intellij.python.sdk.backend.isReadOnly
 import com.intellij.util.messages.Topic
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.PyProjectIdentity
+import com.jetbrains.python.project.identity
 import com.jetbrains.python.project.contentRoots
-import com.jetbrains.python.project.project
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
@@ -66,7 +67,7 @@ fun pyLspServedProjects(snapshot: EvoPyProjectModel.Snapshot): List<PyProject> =
   snapshot.evoPyProjects
     .filter { evoPyProject -> evoPyProject.interpreter?.let(::isServedInterpreter) == true }
     .map { it.pyProject }
-    .filterNot { it.residesOnModule.isDisposed }
+    .filter { it.isValid }
     .sortedBy { it.baseDir.toString() }
     .toList()
 
@@ -144,14 +145,11 @@ class PyLspServeKeysView(val keys: Map<PyProject, PyLspServeKey>, val isFresh: B
 }
 
 /**
- * Whether [this] and [other] are one Python project: they reside on the same module.
- *
- * A [PyProject] is equal to another only with the same base dir. A module that gets one more content root can get
- * another base dir, so a [PyProject] that a running server keeps from its start is not equal to the one of a later
- * snapshot. Every check that compares a kept [PyProject] with the current ones matches by module.
+ * Whether [this] and [other] are one Python project, see [PyProjectIdentity]. A running server keeps the [PyProject] of
+ * its start, so every check that compares a kept [PyProject] with the current ones matches by identity.
  */
 @ApiStatus.Internal
-fun PyProject.isSamePyProject(other: PyProject): Boolean = residesOnModule == other.residesOnModule
+fun PyProject.isSamePyProject(other: PyProject): Boolean = identity == other.identity
 
 /** Whether [this] holds [pyProject], matched by module, see [isSamePyProject]. */
 @ApiStatus.Internal
@@ -535,7 +533,7 @@ fun pyLspFolderSetIsStale(
 fun pyLspServesNothing(descriptor: PyLspToolDescriptor, served: List<PyProject>): Boolean {
   if (descriptor.servedProjects.any { served.holds(it) }) return false
   val alone = descriptor.servedProjects.singleOrNull() ?: return true
-  return alone.residesOnModule.isDisposed
+  return !alone.isValid
 }
 
 /** The Python projects the server behind [this] answers for. Empty when the client is not a Python LSP tool. */

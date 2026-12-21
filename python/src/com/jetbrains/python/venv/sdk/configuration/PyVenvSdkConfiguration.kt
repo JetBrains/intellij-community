@@ -16,7 +16,6 @@ import com.jetbrains.python.errorProcessing.MessageError
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.PyNames.SETUP_DOT_PY
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.project
 import com.jetbrains.python.projectCreation.createVenvAndSdk
 import com.jetbrains.python.sdk.ModuleOrProject
 import com.jetbrains.python.sdk.PythonSdkAdditionalData

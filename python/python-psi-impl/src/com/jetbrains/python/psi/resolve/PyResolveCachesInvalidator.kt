@@ -17,6 +17,7 @@ import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterRoots
 import com.intellij.util.disposeOnCompletion
+import com.jetbrains.python.project.identity
 import com.jetbrains.python.packaging.common.PythonPackageManagementListener
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import kotlinx.coroutines.CoroutineScope
@@ -69,7 +70,8 @@ class PyResolveCachesInvalidator(private val project: Project, private val corou
     connectionDisposable.disposeOnCompletion(coroutineScope)
     coroutineScope.launch {
       EvoPyProjectModel.getInstance(project).snapshotFlow()
-        .map { snapshot -> snapshot.evoPyProjects.associate { it.pyProject.residesOnModule to it.interpreter } }
+        // By the identity: a module removed and added again is a change, also at the same base dir.
+        .map { snapshot -> snapshot.evoPyProjects.associate { it.pyProject.identity to it.interpreter } }
         .distinctUntilChanged()
         // A project without Python projects has nothing that read the snapshot.
         .filter { it.isNotEmpty() }

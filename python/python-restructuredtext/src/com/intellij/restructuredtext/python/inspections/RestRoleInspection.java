@@ -5,8 +5,6 @@ import com.google.common.collect.ImmutableSet;
 import com.intellij.codeInspection.AddToInspectionOptionListFix;
 import com.intellij.codeInspection.ProblemsHolder;
 import com.intellij.codeInspection.options.OptPane;
-import com.intellij.openapi.module.Module;
-import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.JDOMExternalizableStringList;
 import com.intellij.openapi.vfs.StandardFileSystems;
@@ -64,9 +62,9 @@ public final class RestRoleInspection extends RestInspection {
       super(holder);
       myIgnoredRoles = ImmutableSet.copyOf(ignoredRoles);
       Project project = holder.getProject();
-      final Module module = ModuleUtilCore.findModuleForPsiElement(holder.getFile());
-      if (module == null) return;
-      String dir = ReSTService.getInstance(module).getWorkdir();
+      final ReSTService service = ReSTService.findInstance(holder.getFile());
+      if (service == null) return;
+      String dir = service.getWorkdir();
       if (!dir.isEmpty())
         fillSphinxRoles(dir, project);
     }

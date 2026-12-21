@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.junit5Tests.unit.alsoWin.pyproject
 
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.ContentRootEntity
@@ -18,39 +19,41 @@ import com.intellij.platform.workspace.storage.entities
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.python.pyproject.model.evolution.PyInterpreterLibraryEntitySource
 import com.intellij.python.pyproject.model.internal.graph.NodeKey
-import com.intellij.python.pyproject.model.internal.host.ModuleHostReader
+import com.intellij.python.pyproject.model.internal.host.module.ModuleHost
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.util.PlatformUtils
 import com.intellij.util.io.createDirectories
 import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.sdk.internal.PYTHON_MODULE_ID
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
-/** Tests the graph that [ModuleHostReader] reads from the modules of the workspace model. */
+/** Tests the graph that [ModuleHost] reads from the modules of the workspace model. */
 @TestApplication
 @Subsystems.IDE
 @Layers.Functional
-internal class ModuleHostReaderTest {
+internal class ModuleHostSnapshotTest {
   private val pathFixture = tempPathFixture()
   private val projectFixture = projectFixture(pathFixture)
 
   private val source = NonPersistentEntitySource
 
   private lateinit var workspaceModel: WorkspaceModel
-  private lateinit var reader: ModuleHostReader
+  private lateinit var host: ModuleHost
 
   /** Two Python modules without an interpreter, as an importer such as Bazel writes them. `app` depends on `lib`. */
   @BeforeEach
   fun createModules(): Unit = timeoutRunBlocking {
     workspaceModel = projectFixture.get().workspaceModel
-    reader = ModuleHostReader(projectFixture.get())
+    host = ModuleHost(projectFixture.get())
     workspaceModel.update("test setup") { storage ->
       storage addEntity pythonModule("lib", emptyList())
       storage addEntity pythonModule("app", listOf(ModuleDependency(ModuleId("lib"), false, DependencyScope.COMPILE, false))) {
@@ -64,7 +67,7 @@ internal class ModuleHostReaderTest {
 
   @Test
   fun `a Python module without an interpreter is a project with its roots and its dependencies`() {
-    val graph = reader.read().graph
+    val graph = host.currentSnapshot.read().graph
 
     assertThat(graph.projects.map { it.name }).containsExactlyInAnyOrder("lib", "app")
     val app = graph.projects.single { it.name == "app" }
@@ -79,7 +82,7 @@ internal class ModuleHostReaderTest {
 
   @Test
   fun `a source root of the interpreter leaves the graph equal`(): Unit = timeoutRunBlocking {
-    val before = reader.read()
+    val before = host.currentSnapshot.read()
 
     workspaceModel.update("add the source root of the interpreter") { storage ->
       val root = storage.entities<ContentRootEntity>().single { it.url == urlOf("app") }
@@ -87,7 +90,7 @@ internal class ModuleHostReaderTest {
         sourceRoots += SourceRootEntity(urlOf("app/.venv/lib"), SourceRootTypeId("java-source"), PyInterpreterLibraryEntitySource)
       }
     }
-    val after = reader.read()
+    val after = host.currentSnapshot.read()
 
     assertThat(after.version).isGreaterThan(before.version)
     assertThat(after.isSameAs(before)).isTrue()
@@ -95,7 +98,7 @@ internal class ModuleHostReaderTest {
 
   @Test
   fun `a module added again with the same name gives another read`(): Unit = timeoutRunBlocking {
-    val before = reader.read()
+    val before = host.currentSnapshot.read()
 
     workspaceModel.update("remove the module") { storage ->
       storage.removeEntity(storage.entities<ModuleEntity>().single { it.name == "lib" })
@@ -103,10 +106,54 @@ internal class ModuleHostReaderTest {
     workspaceModel.update("add the module again") { storage ->
       storage addEntity pythonModule("lib", emptyList())
     }
-    val after = reader.read()
+    val after = host.currentSnapshot.read()
 
     assertThat(after.graph).isEqualTo(before.graph)
     assertThat(after.isSameAs(before)).describedAs("the read holds a new module, so it must be published").isFalse()
+  }
+
+  @Test
+  fun `the projects come in the order of the modules`() {
+    val modules = ModuleManager.getInstance(projectFixture.get()).modules.toList()
+
+    assertThat(host.currentSnapshot.pyProjects().map { it.platformModule }).isEqualTo(modules)
+  }
+
+  @Test
+  fun `a module that names itself is no dependency of itself`(): Unit = timeoutRunBlocking {
+    workspaceModel.update("add a module that depends on itself two times") { storage ->
+      storage addEntity pythonModule("loop", listOf(
+        ModuleDependency(ModuleId("loop"), false, DependencyScope.COMPILE, false),
+        ModuleDependency(ModuleId("loop"), false, DependencyScope.TEST, false),
+        ModuleDependency(ModuleId("lib"), false, DependencyScope.COMPILE, false),
+      ))
+    }
+
+    val loop = host.currentSnapshot.read().graph.projects.single { it.name == "loop" }
+
+    assertThat(loop.dependencies).containsExactly(NodeKey.Module(ModuleId("lib")))
+  }
+
+  @Test
+  fun `a module that is no Python project is a candidate at its content root, without dependencies`(): Unit = timeoutRunBlocking {
+    assumeFalse(PlatformUtils.isPyCharm(), "In PyCharm each module with a content root is a Python project")
+    workspaceModel.update("add modules of another type") { storage ->
+      storage addEntity ModuleEntity("plain", listOf(ModuleDependency(ModuleId("lib"), false, DependencyScope.COMPILE, false)), source) {
+        contentRoots = listOf(ContentRootEntity(urlOf("plain"), emptyList(), source))
+      }
+      storage addEntity ModuleEntity("rootless", emptyList(), source)
+    }
+    val moduleManager = ModuleManager.getInstance(projectFixture.get())
+    val plain = moduleManager.findModuleByName("plain")!!
+    val snapshot = host.currentSnapshot
+
+    assertThat(snapshot.pyProjectOf(plain)).isNull()
+    val candidate = checkNotNull(snapshot.candidateOf(plain))
+    assertThat(candidate.baseDir).isEqualTo(pathOf("plain"))
+    assertThat(candidate.platformModule).isEqualTo(plain)
+    assertThat(snapshot.dependenciesOf(candidate)).describedAs("a module that is no Python project has no Python dependencies").isEmpty()
+    assertThat(snapshot.candidateOf(moduleManager.findModuleByName("rootless")!!)).describedAs("a candidate needs a content root").isNull()
+    assertThat(snapshot.pyProjects().map { it.name }).containsExactlyInAnyOrder("lib", "app")
   }
 
   private fun pythonModule(name: String, dependencies: List<ModuleDependency>, init: (ModuleEntityBuilder.() -> Unit)? = null): ModuleEntityBuilder =

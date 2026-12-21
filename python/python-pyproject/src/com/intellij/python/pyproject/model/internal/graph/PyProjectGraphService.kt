@@ -6,14 +6,15 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.project.Project
 import com.intellij.python.pyproject.model.internal.host.HostRead
-import com.intellij.python.pyproject.model.internal.host.HostReader
 import com.intellij.python.pyproject.model.internal.host.HostVersion
-import com.intellij.python.pyproject.model.internal.host.ModuleHostReader
+import com.intellij.python.pyproject.model.internal.host.PyProjectHost
+import com.intellij.python.pyproject.model.internal.host.createPyProjectHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -30,26 +31,27 @@ private val logger = fileLogger()
 private val AWAIT_GRAPH_TIMEOUT = 1.minutes
 
 /**
- * Reads the graph of the Python projects from the host, see [HostReader].
+ * Reads the graph of the Python projects from the host, see [PyProjectHost].
  *
  * A pass reads the host on each change of the host and on each [requestPass]. The passes are conflated, because each
  * one reads the whole host. A pass publishes its read to [graph] only when the read is not the same as the last one,
- * see [HostRead.isSameAs]. Then it sets [seenVersion] to the version of its read.
+ * see [HostRead.isSameAs]. Then it sets [lastPass] to the graph that it left and the version of its read.
  *
- * Only a pass sets [seenVersion]. An event of the host can come late, and a silent update of the host sends no event,
+ * Only a pass sets [lastPass]. An event of the host can come late, and a silent update of the host sends no event,
  * but each pass reads the version itself. So [awaitGraph] does not depend on the events of the host.
  */
 @Service(Service.Level.PROJECT)
 internal class PyProjectGraphService @VisibleForTesting constructor(
-  private val reader: HostReader,
+  /** The host of the projects, for the mode of the IDE. */
+  val host: PyProjectHost,
   scope: CoroutineScope,
   private val awaitTimeout: Duration,
 ) {
-  constructor(project: Project, scope: CoroutineScope) : this(ModuleHostReader(project), scope, AWAIT_GRAPH_TIMEOUT)
+  constructor(project: Project, scope: CoroutineScope) : this(createPyProjectHost(project, scope), scope, AWAIT_GRAPH_TIMEOUT)
 
   // Declared before `init`: the pass reads these fields. A dispatch can start it before the constructor ends.
   private val graphState = MutableStateFlow<HostRead?>(null)
-  private val seenVersionState = MutableStateFlow<HostVersion?>(null)
+  private val lastPassState = MutableStateFlow<Pass?>(null)
 
   /** A counter, so that a request before the pass collects is not lost: a state flow gives its value to a new collector. */
   private val passRequests = MutableStateFlow(0L)
@@ -57,18 +59,21 @@ internal class PyProjectGraphService @VisibleForTesting constructor(
   /** The last read that the pass published. `null` before the first pass. */
   val graph: StateFlow<HostRead?> = graphState.asStateFlow()
 
-  /** The version of the last pass, also of a pass that published nothing. `null` before the first pass. */
-  val seenVersion: StateFlow<HostVersion?> = seenVersionState.asStateFlow()
+  /**
+   * The last pass, also a pass that published nothing. `null` before the first pass. One value holds the graph and the
+   * version, so a reader never sees the version of one pass with the graph of another.
+   */
+  val lastPass: StateFlow<Pass?> = lastPassState.asStateFlow()
 
   init {
     scope.launch {
-      merge(reader.changes, passRequests.map { })
+      merge(host.changes, passRequests.map { })
         .conflate()
         .collect {
-          val read = reader.read()
+          val read = host.currentSnapshot.read()
           val last = graphState.value
-          if (last == null || !last.isSameAs(read)) graphState.value = read
-          seenVersionState.value = read.version
+          val graph = if (last == null || !last.isSameAs(read)) read.also { graphState.value = it } else last
+          lastPassState.value = Pass(graph, read.version)
         }
     }
   }
@@ -86,16 +91,19 @@ internal class PyProjectGraphService @VisibleForTesting constructor(
    */
   suspend fun awaitGraph(version: HostVersion): HostRead? {
     requestPass()
-    val seen = withTimeoutOrNull(awaitTimeout) { seenVersionState.first { it != null && it >= version } }
-    if (seen == null) {
-      logger.error("No pass of the Python project graph read version ${version.value} in $awaitTimeout, the last pass read ${seenVersionState.value?.value}")
+    val pass = withTimeoutOrNull(awaitTimeout) { lastPassState.filterNotNull().first { it.seenVersion >= version } }
+    if (pass == null) {
+      logger.error("No pass of the Python project graph read version ${version.value} in $awaitTimeout, the last pass read ${lastPassState.value?.seenVersion?.value}")
       return null
     }
-    return graphState.value
+    return pass.graph
   }
 
   /** [awaitGraph] for the current version of the host: the graph of every write that ended before the call. */
-  suspend fun awaitCurrentGraph(): HostRead? = awaitGraph(reader.version())
+  suspend fun awaitCurrentGraph(): HostRead? = awaitGraph(host.currentSnapshot.version)
+
+  /** A pass: the graph that it left, published now or before, and the version of its read. */
+  class Pass(val graph: HostRead, val seenVersion: HostVersion)
 
   companion object {
     fun getInstance(project: Project): PyProjectGraphService = project.service()

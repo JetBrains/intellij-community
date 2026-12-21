@@ -14,7 +14,6 @@ import com.intellij.python.sdk.backend.removeTestInterpreter
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.project
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

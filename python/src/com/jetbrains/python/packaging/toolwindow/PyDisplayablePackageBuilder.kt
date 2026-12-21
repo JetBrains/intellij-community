@@ -34,9 +34,6 @@ import com.jetbrains.python.packaging.toolwindow.model.WorkspaceMember
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProject.Companion.getPyProjects
 import com.jetbrains.python.project.dependencies
-import com.jetbrains.python.project.name
-import com.jetbrains.python.sdk.ModuleOrProject
-import com.jetbrains.python.sdk.findPyProject
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -73,40 +70,39 @@ data class PyDisplayablePackagesResult(
 /**
  * @param memberFilter when set on a uv / poetry workspace, keeps only the matching workspace member;
  *   `null` returns every member (tool-window behaviour).
- * @param moduleOrProject carries both the [Project] and the optional per-module context: pass
- *   [ModuleOrProject.ProjectOnly] from the tool window (no module scope), a
- *   [ModuleOrProject.ModuleAndProject] from the settings pane so the JPS `ModuleOrderEntry` roll-up
- *   uses the module the user is editing rather than the SDK's owner module.
+ * @param pyProject the Python project that the settings pane edits, so the dependency roll-up uses that project rather than
+ *   the owner of the interpreter. The tool window passes `null`.
  */
 @ApiStatus.Internal
 suspend fun buildDisplayablePackages(
-  moduleOrProject: ModuleOrProject,
+  project: Project,
+  pyProject: PyProject?,
   manager: PythonPackageManager,
   memberFilter: WorkspaceMemberName? = null,
 ): PyDisplayablePackagesResult {
   val rawTree = manager.getPackageTree()
   return when (rawTree) {
     is PackagesUnavailableNode -> PyDisplayablePackagesResult(emptyList(), emptySet(), emptyList(), rawTree)
-    is FlatPackageStructureNode -> buildAvailable(moduleOrProject, manager, rawTree, memberFilter)
+    is FlatPackageStructureNode -> buildAvailable(project, pyProject, manager, rawTree, memberFilter)
     is WorkspaceMemberPackageStructureNode,
     is PackageCollectionPackageStructureNode, -> {
       // Flatten workspace view when toml toggle off (uv/poetry still parse toml → hierarchy would drift).
-      val tomlOn = moduleOrProject.project.usePyprojectToml
+      val tomlOn = project.usePyprojectToml
       val packageTree = if (tomlOn) rawTree else FlatPackageStructureNode
       // Flat path has no member nodes; null filter preserves "Undeclared" split.
       val effectiveFilter = if (tomlOn) memberFilter else null
-      buildAvailable(moduleOrProject, manager, packageTree, effectiveFilter)
+      buildAvailable(project, pyProject, manager, packageTree, effectiveFilter)
     }
   }
 }
 
 private suspend fun buildAvailable(
-  moduleOrProject: ModuleOrProject,
+  project: Project,
+  editedPyProject: PyProject?,
   manager: PythonPackageManager,
   packageTree: PackageStructureNode,
   memberFilter: WorkspaceMemberName?,
 ): PyDisplayablePackagesResult {
-  val project = moduleOrProject.project
   val packageIndex = PyBuilderPackageIndex(manager)
   val declaredPackageNames = collectDeclaredNames(packageTree, packageIndex)
   // Union in every JPS module's PyProject alias so any row whose name matches an in-project
@@ -116,10 +112,7 @@ private suspend fun buildAvailable(
   val projectPackageNames = collectProjectPackageNames(packageTree) + aliasNames.map { it.value }
   val ctx = PyPackageBuildContext(project, manager)
   val packages = buildPackages(ctx, packageTree, packageIndex, declaredPackageNames, projectPackageNames, newNodeSet(), memberFilter)
-  val pyProject = when (moduleOrProject) {
-    is ModuleOrProject.ModuleAndProject -> moduleOrProject.findPyProject()
-    is ModuleOrProject.ProjectOnly -> project.evoPyProjects().firstOrNull { it.interpreter == manager.interpreter }?.pyProject
-  }
+  val pyProject = editedPyProject ?: project.evoPyProjects().firstOrNull { it.interpreter == manager.interpreter }?.pyProject
   val jpsDeps = collectJpsModuleDependencyNames(pyProject)
   return PyDisplayablePackagesResult(packages, aliasNames, jpsDeps, unavailable = null)
 }

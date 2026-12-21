@@ -20,7 +20,6 @@ import com.intellij.ide.ui.icons.rpcId
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.extensions.ExtensionPointName
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.FileUtil
@@ -44,7 +43,6 @@ import com.jetbrains.python.errorProcessing.ErrorSink
 import com.jetbrains.python.errorProcessing.ExecError
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.project
 import com.jetbrains.python.sdk.add.v2.FileSystemWithEel
 import com.jetbrains.python.venvReader.Directory
 import com.jetbrains.python.venvReader.PRUNED_SCAN_DIRS
@@ -90,9 +88,6 @@ class EvoWorkspace(
 ) {
   /** The project every tool is driven from. */
   val pyProject: PyProject get() = root.pyProject
-
-  /** The module every tool is driven from. */
-  val module: Module get() = root.pyProject.residesOnModule
 
   /** The directory every tool runs in. */
   val baseDir: Directory get() = root.pyProject.baseDir

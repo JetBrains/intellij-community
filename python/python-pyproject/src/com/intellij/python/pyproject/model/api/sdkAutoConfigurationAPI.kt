@@ -1,6 +1,5 @@
 package com.intellij.python.pyproject.model.api
 
-import com.intellij.openapi.module.Module
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.jetbrains.python.project.PyProject
 import com.intellij.python.pytools.common.FusId
@@ -25,9 +24,6 @@ import com.jetbrains.python.sdk.configuration.CreateSdkInfoWithToolBase
 sealed class SdkForModuleConfigInstruction(val pyProject: PyProject) {
   /** The tool that manages the interpreter that this instruction configures. */
   abstract val tool: FusId
-
-  /** The module the SDK is written to. The project model stores an SDK per module. */
-  internal val module: Module get() = pyProject.residesOnModule
 
   /**
    * Should be created by means of [createSdkInfoWithTool]

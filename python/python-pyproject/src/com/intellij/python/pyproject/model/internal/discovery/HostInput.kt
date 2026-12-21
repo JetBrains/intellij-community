@@ -16,9 +16,3 @@ internal data class HostInput(
   val excludedPaths: Set<Path>,
   val sourceRootPaths: Set<Path>,
 )
-
-/** Reads the [HostInput]. Each mode has its own implementation, because each mode stores the project roots differently. */
-internal interface HostInputReader {
-  /** Reads all parts of the [HostInput] from one state of the host. */
-  suspend fun read(): HostInput
-}

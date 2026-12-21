@@ -313,15 +313,6 @@ f:com.jetbrains.python.testing.QualifiedNameParts
 - f:getFile():com.jetbrains.python.psi.PyFile
 - f:getFileName():com.intellij.psi.util.QualifiedName
 - hashCode():I
-a:com.jetbrains.python.testing.TestRunnerService
-- com.jetbrains.python.defaultProjectAwareService.PyDefaultProjectAwareService
-- p:<init>():V
-- s:getConfigurator():com.jetbrains.python.defaultProjectAwareService.PyDefaultProjectAwareServiceModuleConfigurator
-- s:getInstance(com.intellij.openapi.module.Module):com.jetbrains.python.testing.TestRunnerService
-- f:getProjectConfiguration():java.lang.String
-- f:getSelectedFactory():com.jetbrains.python.testing.PyAbstractTestFactory
-- f:setProjectConfiguration(java.lang.String):V
-- f:setSelectedFactory(com.jetbrains.python.testing.PyAbstractTestFactory):V
 f:com.jetbrains.python.testing.autoDetectTests.PyAutoDetectTestConfiguration
 - com.jetbrains.python.testing.PyAbstractTestConfiguration
 - <init>(com.intellij.openapi.project.Project,com.jetbrains.python.testing.autoDetectTests.PyAutoDetectionConfigurationFactory):V

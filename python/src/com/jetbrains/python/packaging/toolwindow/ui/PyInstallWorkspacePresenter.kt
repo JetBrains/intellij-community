@@ -7,7 +7,6 @@ import com.jetbrains.python.packaging.PyPackageName
 import com.jetbrains.python.packaging.management.PyWorkspaceMember
 import com.jetbrains.python.packaging.management.PythonWorkspaceSupport
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.name
 
 /**
  * Immutable snapshot of the install dialog's workspace-selector state.

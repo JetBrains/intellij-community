@@ -16,7 +16,6 @@ import com.intellij.testFramework.junit5.fixture.moduleInProjectFixture
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.application.edtWriteAction
-import com.jetbrains.python.project.project
 import com.intellij.psi.PsiManager
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.application.readAction

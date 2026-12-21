@@ -6,9 +6,7 @@ import com.intellij.python.pyproject.model.evolution.readStoredInterpreter
 import com.intellij.python.pyproject.model.evolution.storedInterpreterKey
 import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.intellij.python.sdk.backend.PythonInterpreterRegistry
-import com.jetbrains.python.project.project
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.PyProject.Companion.asPyProject
 import com.jetbrains.python.project.PyProject.Companion.getPyProjects
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.CreateSdkInfoWithTool
@@ -25,7 +23,7 @@ internal suspend fun PyProject.getModuleSdkStateImpl(
 ): ModuleSdkState {
   // The stored entry decides, as the configuration lock needs a true answer at this instant. The entry names the
   // interpreter, so no configurator chooses another one for it.
-  val key = residesOnModule.storedInterpreterKey()
+  val key = storedInterpreterKey()
   if (key != null) {
     val registry = PythonInterpreterRegistry.getInstance(project)
     val interpreter = registry.findEnsuringRecord(key)
@@ -33,7 +31,7 @@ internal suspend fun PyProject.getModuleSdkStateImpl(
     return ModuleSdkState.Unavailable(key, registry.unavailableReasonIfReady(key), unavailableInstruction(key, configurators))
   }
   // The legacy flow names the interpreter by the SDK of the module.
-  val interpreter = residesOnModule.readStoredInterpreter()
+  val interpreter = readStoredInterpreter()
   if (interpreter != null) return ModuleSdkState.HasSdk(interpreter)
   return ModuleSdkState.NoSdk(suggestConfigInstruction(fresh))
 }
@@ -57,7 +55,7 @@ private suspend fun PyProject.unavailableInstruction(
 }
 
 private suspend fun PyProject.suggestConfigInstruction(fresh: Boolean): SdkForModuleConfigInstruction? =
-  when (val suggestedSdk = residesOnModule.suggestSdk()) {
+  when (val suggestedSdk = suggestSdk()) {
     is SuggestedSdk.PyProjectIndependent, null -> {
       // Both halves come from one probe, cached unless the caller asked for a live answer: asking the configurators
       // runs their tools, and this is the busiest way into them.
@@ -76,7 +74,6 @@ private suspend fun PyProject.suggestConfigInstruction(fresh: Boolean): SdkForMo
       }?.let { SdkForModuleConfigInstruction.CreateSdkInfoWrapper(this, it) }
     }
     is SuggestedSdk.SameAs -> {
-      // A workspace root is pyproject-based, so it is a Python project.
-      suggestedSdk.parentModule.asPyProject()?.let { SdkForModuleConfigInstruction.SameAs(this, it, suggestedSdk.accordingTo) }
+      SdkForModuleConfigInstruction.SameAs(this, suggestedSdk.root, suggestedSdk.accordingTo)
     }
   }

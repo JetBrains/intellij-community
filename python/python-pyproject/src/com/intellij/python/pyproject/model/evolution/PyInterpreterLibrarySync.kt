@@ -121,7 +121,7 @@ class PyInterpreterLibrarySync(private val project: Project, private val scope: 
     val interpreters = mutableMapOf<String, PythonInterpreter>()
     for (evoPyProject in evoPyProjects) {
       val interpreter = evoPyProject.interpreter ?: continue
-      val name = evoPyProject.pyProject.residesOnModule.findModuleEntity(storage)?.dependencies?.pyInterpreterDependency?.library?.name ?: continue
+      val name = (evoPyProject.pyProject.platformModule ?: continue).findModuleEntity(storage)?.dependencies?.pyInterpreterDependency?.library?.name ?: continue
       classRoots[name] = interpreter.classRoots.map { urlManager.storeAndGet(it) }
       interpreters[name] = interpreter
     }
@@ -231,7 +231,7 @@ class PyInterpreterLibrarySync(private val project: Project, private val scope: 
     val wanted = mutableMapOf<ModuleId, Set<String>>()
     for (evoPyProject in evoPyProjects) {
       val interpreter = evoPyProject.interpreter ?: continue
-      val module = evoPyProject.pyProject.residesOnModule.findModuleEntity(storage) ?: continue
+      val module = (evoPyProject.pyProject.platformModule ?: continue).findModuleEntity(storage) ?: continue
       val sourceRoots = roots?.sourceRoots(interpreter).orEmpty()
       if (sourceRoots.isNotEmpty()) wanted[module.symbolicId] = sourceRoots.mapTo(LinkedHashSet()) { it.url }
     }

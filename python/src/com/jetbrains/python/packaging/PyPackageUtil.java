@@ -18,7 +18,6 @@ import com.jetbrains.python.PyNames;
 import com.jetbrains.python.ast.PyAstFile;
 import com.jetbrains.python.packaging.requirementsTxt.PythonRequirementTxtSdkUtils;
 import com.jetbrains.python.project.PyProject;
-import com.jetbrains.python.project.PyProjectKt;
 import com.jetbrains.python.project.PyProjectRootsKt;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -45,7 +44,7 @@ public final class PyPackageUtil {
     for (VirtualFile root : PyProjectRootsKt.getContentRoots(pyProject)) {
       VirtualFile setupPy = root.findChild(PyNames.SETUP_DOT_PY);
       if (setupPy != null) {
-        return PsiManager.getInstance(PyProjectKt.getProject(pyProject)).findFile(setupPy) instanceof PyAstFile pyFile ? pyFile : null;
+        return PsiManager.getInstance(pyProject.getProject()).findFile(setupPy) instanceof PyAstFile pyFile ? pyFile : null;
       }
     }
     return null;
@@ -78,7 +77,7 @@ public final class PyPackageUtil {
   public static @NotNull List<String> getPackageNames(@NotNull PyProject pyProject) {
     // TODO: Cache found module packages, clear cache on module updates
     final List<String> packageNames = new ArrayList<>();
-    final Project project = PyProjectKt.getProject(pyProject);
+    final Project project = pyProject.getProject();
     List<VirtualFile> roots = PyProjectRootsKt.sourceRoots(pyProject, true);
     if (roots.isEmpty()) {
       roots = PyProjectRootsKt.getContentRoots(pyProject);

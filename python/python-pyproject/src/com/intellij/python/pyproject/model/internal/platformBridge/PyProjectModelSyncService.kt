@@ -21,10 +21,9 @@ import com.intellij.workspaceModel.ide.toPath
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.project.stateStore
 import com.intellij.python.pyproject.PY_PROJECT_TOML
-import com.intellij.python.pyproject.model.internal.discovery.HostInputReader
 import com.intellij.python.pyproject.model.internal.discovery.PyProjectDiscovery
-import com.intellij.python.pyproject.model.internal.host.HostWriter
-import com.intellij.python.pyproject.model.internal.host.ModuleWriter
+import com.intellij.python.pyproject.model.internal.host.PyProjectHost
+import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
 import com.intellij.python.pyproject.model.internal.notifyModelRebuilt
 import com.intellij.python.pyproject.model.internal.writeAndNotifyModelRebuilt
 import com.intellij.python.pyproject.model.spi.PyProjectStructureOwner
@@ -59,9 +58,7 @@ internal class PyProjectModelSyncService(private val project: Project, private v
 
   private var buildJob: Job? = null
 
-  private val hostInputReader: HostInputReader = ModuleHostInputReader(project)
-
-  private val hostWriter: HostWriter = ModuleWriter(project)
+  private val host: PyProjectHost get() = PyProjectGraphService.getInstance(project).host
 
   /**
    * The roots of the last rebuild. The VFS listener reads them to drop a change of another project.
@@ -90,7 +87,7 @@ internal class PyProjectModelSyncService(private val project: Project, private v
       if (PyProjectStructureOwner.ownsProjectStructure(project)) {
         log.info("Another build system owns the project structure, so the pyproject.toml model does not run")
         // The listeners configure the interpreters, as when the model is off.
-        notifyModelRebuilt(project, modulesWithOtherTools = emptySet())
+        notifyModelRebuilt(project, pyProjectsWithOtherTools = emptySet())
         return@launch
       }
       awaitVfsAndJpsModel()
@@ -122,7 +119,7 @@ internal class PyProjectModelSyncService(private val project: Project, private v
           is PendingRebuild.FullScan -> loadProjectRootsIntoVfs()
           is PendingRebuild.Directories -> {
             if (batch.directoriesToLoad.isNotEmpty()) {
-              val excludedPaths = hostInputReader.read().excludedPaths
+              val excludedPaths = host.readInput().excludedPaths
               val loaded = measureTime { loadSubtreesIntoVfs(batch.directoriesToLoad, excludedPaths) }
               log.debug { "Loaded ${batch.directoriesToLoad.size} new directories into the VFS in $loaded" }
             }
@@ -206,7 +203,7 @@ internal class PyProjectModelSyncService(private val project: Project, private v
     log.debug { "Model build $build starts, because of $reason" }
     saveTomlDocuments()
 
-    val input = hostInputReader.read()
+    val input = host.readInput()
     knownRoots = input.roots
     // The two DEBUG lines below are the measurement of PY-91841. Keep them: the discovery and the apply have
     // very different costs, and only a split number tells which one a slow project load comes from.
@@ -216,7 +213,7 @@ internal class PyProjectModelSyncService(private val project: Project, private v
 
     // Even though we have no entities, we still "rebuilt" the model, time to configure SDK
     writeAndNotifyModelRebuilt(project) {
-      val (written, applyTime) = measureTimedValue { hostWriter.write(projects) }
+      val (written, applyTime) = measureTimedValue { host.write(projects) }
       log.debug { "Build $build applied the model of ${projects.size} pyproject.toml projects in $applyTime" }
       written
     }
@@ -234,7 +231,7 @@ internal class PyProjectModelSyncService(private val project: Project, private v
   private suspend fun loadProjectRootsIntoVfs() {
     val (loadedRoots, loaded) = measureTimedValue {
       val localFileSystem = LocalFileSystem.getInstance()
-      val input = hostInputReader.read()
+      val input = host.readInput()
       // `refreshAndFindFileByNioFile` reads the filesystem, so this step needs the dispatcher of its own.
       val rootDirectories = withContext(Dispatchers.IO) {
         input.roots.mapNotNullTo(LinkedHashSet()) { localFileSystem.refreshAndFindFileByNioFile(it) }
@@ -305,7 +302,7 @@ internal class RebuildRequest(val directoriesToLoad: Set<VirtualFile>, val reaso
  * The roots that the model reads from [storage], which is the project base path and every content root outside it.
  *
  * A project can hold an "attached" module outside its base path. The sync and its test helper must read one
- * set of roots, so both read them through [ModuleHostInputReader].
+ * set of roots, so both read them through [com.intellij.python.pyproject.model.internal.host.module.ModuleHost.readInput].
  *
  * Every content root of a module counts. A module can hold several, because a build system may root a module
  * per source file, and a `pyproject.toml` under any of them has to become a module.

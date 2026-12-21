@@ -4,27 +4,20 @@ import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.ide.plugins.cl.PluginAwareClassLoader
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.extensions.TechnologyFilter
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
-import com.intellij.platform.workspace.storage.ImmutableEntityStorage
 import com.intellij.python.pyproject.model.evolution.namesInterpreter
 import com.intellij.python.pyproject.model.internal.workspaceBridge.pyProjectTomlEntity
 import com.intellij.util.PlatformUtils
-import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
 import com.intellij.workspaceModel.ide.toPath
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.isBaseDir
 import com.jetbrains.python.sdk.internal.PYTHON_MODULE_ID
+import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
 
 private val log = fileLogger()
-
-internal fun create(module: Module, snapshot: ImmutableEntityStorage): PyProject? {
-  val moduleEntity = module.findModuleEntity(snapshot) ?: return null
-  return baseDirOf(moduleEntity, module.project)?.let { PyProject(it, residesOnModule = module) }
-}
 
 /**
  * Whether [moduleEntity] is the main module of [project], at its base path, in a project where the Python technology is on.
@@ -49,12 +42,6 @@ private fun isPythonTechnologyOn(project: Project): Boolean {
  */
 private val pythonModuleDescriptor: PluginDescriptor? by lazy {
   (PyProjectServiceImpl::class.java.classLoader as? PluginAwareClassLoader)?.pluginDescriptor
-}
-
-/** [module] as a PyProject at its content root, also when it is no Python project yet, see [baseDirOfRoots]. */
-internal fun createCandidate(module: Module, snapshot: ImmutableEntityStorage): PyProject? {
-  val moduleEntity = module.findModuleEntity(snapshot) ?: return null
-  return baseDirOfRoots(moduleEntity)?.let { PyProject(it, residesOnModule = module) }
 }
 
 /**
@@ -106,3 +93,12 @@ internal fun baseDirOfRoots(moduleEntity: ModuleEntity): Path? {
     null
   }
 }
+
+/** The local path of this URL, or `null` when it is no valid local path. */
+internal fun VirtualFileUrl.pathOrNull(): Path? =
+  try {
+    toPath()
+  }
+  catch (_: InvalidPathException) {
+    null
+  }

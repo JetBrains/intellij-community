@@ -32,7 +32,6 @@ import com.jetbrains.python.packaging.PyPackageName
 import com.jetbrains.python.packaging.PyRequirement
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.pyProjects
-import com.jetbrains.python.project.name
 import com.intellij.python.requirements.parser.PyRequirementParser
 import com.jetbrains.python.packaging.common.ProjectUrl
 import com.jetbrains.python.packaging.common.PythonPackage

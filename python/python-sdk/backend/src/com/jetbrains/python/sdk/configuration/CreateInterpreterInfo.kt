@@ -3,7 +3,6 @@ package com.jetbrains.python.sdk.configuration
 
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.eelDescriptor
-import com.jetbrains.python.project.name
 import com.intellij.python.sdk.common.PyInterpreterRef
 import com.intellij.python.sdk.backend.tool
 import com.intellij.python.sdk.backend.PySdkBundle

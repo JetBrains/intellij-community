@@ -28,7 +28,6 @@ import com.jetbrains.python.psi.resolve.fromModule
 import com.jetbrains.python.psi.resolve.resolveQualifiedName
 import com.jetbrains.python.project.dependencies
 import com.jetbrains.python.project.findPyProjectByName
-import com.jetbrains.python.project.name
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.seconds

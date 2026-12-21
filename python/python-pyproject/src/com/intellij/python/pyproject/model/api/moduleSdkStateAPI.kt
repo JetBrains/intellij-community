@@ -6,7 +6,6 @@ import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.jetbrains.python.errorProcessing.PyError
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.project
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
 
 

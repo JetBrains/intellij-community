@@ -11,7 +11,6 @@ import com.jetbrains.python.packaging.management.PythonPackageInstallRequest
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.packaging.repository.PyPiPackageRepository
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.project
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import org.junit.jupiter.api.Assertions.assertTrue

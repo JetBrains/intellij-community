@@ -3,7 +3,6 @@ package com.jetbrains.python.fixtures
 
 import com.intellij.openapi.application.WriteAction
 import com.intellij.python.sdk.backend.languageLevel
-import com.jetbrains.python.project.name
 import com.jetbrains.python.project.asPyProjectCandidate
 import kotlin.time.Duration.Companion.minutes
 import com.jetbrains.python.sdk.add.v2.PathHolder

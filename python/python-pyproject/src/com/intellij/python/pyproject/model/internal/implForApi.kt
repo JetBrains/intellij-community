@@ -1,56 +1,37 @@
 package com.intellij.python.pyproject.model.internal
 
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.module.Module
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.platform.backend.workspace.virtualFile
-import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.python.pyproject.PY_PROJECT_TOML
-import com.intellij.python.pyproject.model.internal.workspaceBridge.pyProjectTomlEntity
-import com.intellij.workspaceModel.ide.legacyBridge.findModule
-import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntityIfNotDisposed
-import com.intellij.workspaceModel.ide.toPath
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
+import com.intellij.python.pyproject.model.internal.host.HostSnapshot
+import com.jetbrains.python.project.PyProject
 
-internal val Module.isPyProjectTomlBasedImpl: Boolean get() = findModuleEntityIfNotDisposed().pyProjectTomlEntity != null
+/** The current snapshot of the host of this project, see [com.intellij.python.pyproject.model.internal.host.PyProjectHost.currentSnapshot]. */
+private fun PyProject.currentSnapshot(): HostSnapshot = PyProjectGraphService.getInstance(project).host.currentSnapshot
 
-internal suspend fun Module.getPyProjectTomlFileImpl(): VirtualFile? = readAction {
-  val entity = findModuleEntityIfNotDisposed().pyProjectTomlEntity ?: return@readAction null
-  val dir = entity.dirWithToml.virtualFile ?: return@readAction null
-  dir.findChild(PY_PROJECT_TOML)
+internal val PyProject.isPyProjectTomlBasedImpl: Boolean
+  get() = currentSnapshot().pyProjectTomlDirOf(this) != null
+
+internal suspend fun PyProject.getPyProjectTomlFileImpl(): VirtualFile? {
+  val dir = currentSnapshot().pyProjectTomlDirOf(this) ?: return null
+  return readAction { LocalFileSystem.getInstance().findFileByNioFile(dir)?.findChild(PY_PROJECT_TOML) }
 }
 
-internal suspend fun suggestSdkImpl(module: Module): SuggestedSdk? = withContext(Dispatchers.Default) {
-  val moduleEntity = module.findModuleEntityIfNotDisposed()
-  val pyProjectEntity = moduleEntity.pyProjectTomlEntity ?: return@withContext null
-
-  val moduleId = moduleEntity.symbolicId
-
-  val storage = module.project.workspaceModel.currentSnapshot
-  val toolWithWorkspace = pyProjectEntity.participatedTools.firstNotNullOfOrNull { (tool, workspaceRootModuleId) ->
-    if (workspaceRootModuleId == moduleId) {
-      null // This module is a workspace root and can't be `SameAs()` itself
-    }
-    else {
-      val workspaceRootModule = workspaceRootModuleId?.resolve(storage)?.findModule(storage)
-      if (workspaceRootModule != null) {
-        Pair(tool, workspaceRootModule)
-      }
-      else {
-        null
-      }
-    }
+/**
+ * How to configure the interpreter of [pyProject]: the same as the root of the first tool workspace that it is a member
+ * of, else by the tools of its `pyproject.toml`. `null` for a project without a `pyproject.toml`.
+ */
+internal fun suggestSdkImpl(pyProject: PyProject): SuggestedSdk? {
+  val snapshot = pyProject.currentSnapshot()
+  val node = snapshot.nodeOf(pyProject) ?: return null
+  val key = node.key
+  val dirWithToml = node.pyProjectTomlDir ?: return null
+  val workspace = node.tools.firstNotNullOfOrNull { membership ->
+    // A workspace root can't be `SameAs()` itself.
+    val rootKey = membership.workspaceRoot?.takeIf { it != key } ?: return@firstNotNullOfOrNull null
+    snapshot.pyProjectOf(rootKey)?.let { root -> SuggestedSdk.SameAs(root, membership.tool) }
   }
-  if (toolWithWorkspace != null) {
-    val (tool, workspaceRootModule) = toolWithWorkspace
-    assert(workspaceRootModule != module) { "$module is a workspace root, can't point to itself" }
-    SuggestedSdk.SameAs(workspaceRootModule, tool)
-  }
-  else {
-    val tools = pyProjectEntity.participatedTools.keys.toSet()
-    val dirWithToml = pyProjectEntity.dirWithToml.toPath()
-    SuggestedSdk.PyProjectIndependent(preferTools = tools, moduleDir = dirWithToml)
-  }
+  return workspace ?: SuggestedSdk.PyProjectIndependent(preferTools = node.tools.mapTo(HashSet()) { it.tool }, moduleDir = dirWithToml)
 }
-

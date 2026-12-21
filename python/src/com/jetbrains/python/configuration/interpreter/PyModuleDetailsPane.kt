@@ -14,8 +14,6 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.JBUI.CurrentTheme.Popup.Selection.LEFT_RIGHT_INSET
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.project
-import com.jetbrains.python.sdk.ModuleOrProject
 import com.jetbrains.python.sdk.runWithSdkConfigurationLock
 import java.awt.BorderLayout
 import java.awt.Dimension
@@ -37,7 +35,6 @@ internal class PyModuleDetailsPane(
   private val pyProject: PyProject,
   private val isMultiModuleProvider: () -> Boolean,
   initialProjectLinkCandidates: List<PyProject>,
-  initialProjectLinks: Set<PyProject>,
   parentDisposable: Disposable,
   /**
    * The tab the user last selected across the Workspace Structure page, shared across panes so switching module
@@ -48,22 +45,18 @@ internal class PyModuleDetailsPane(
   private val onTabSelected: (PyModuleTab) -> Unit = {},
 ) {
   private val project = pyProject.project
-  private val moduleOrProject: ModuleOrProject.ModuleAndProject = ModuleOrProject.ModuleAndProject(pyProject)
+  private val sdkCombo: PyInterpreterComboBox = PyInterpreterComboBox(pyProject, navigateToAllInterpreters = ::navigateToAllInterpreters)
 
-  private val sdkCombo: PyInterpreterComboBox =
-    PyInterpreterComboBox(project, { pyProject.residesOnModule }, navigateToAllInterpreters = ::navigateToAllInterpreters)
-
-  private val packagesTree: PyPackagesTreePane = PyPackagesTreePane(moduleOrProject, parentDisposable, isMultiModuleProvider)
+  private val packagesTree: PyPackagesTreePane = PyPackagesTreePane(pyProject, parentDisposable, isMultiModuleProvider)
   private val sourcesConfigurable: PySourcesConfigurable = PySourcesConfigurable(pyProject)
   private val sourcesHolder: JPanel = JPanel(BorderLayout())
 
   /**
-   * Built with preloaded candidate PyProjects + live deps that the caller resolved off-EDT, so the
-   * tab paints its final state immediately — no empty-then-populated flash — and the field stays
-   * non-null for the whole editor lifetime.
+   * Built with the candidate PyProjects that the caller resolved off-EDT, so the tab paints its final state
+   * immediately, and the field stays non-null for the whole editor lifetime.
    */
   private val projectLinksPane: PyModuleDependenciesPane =
-    PyModuleDependenciesPane(pyProject, initialProjectLinkCandidates, initialProjectLinks)
+    PyModuleDependenciesPane(pyProject, initialProjectLinkCandidates)
 
   /**
    * All "which tabs are visible right now" rules live here. The two providers are polled lazily so

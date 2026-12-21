@@ -15,7 +15,6 @@ import com.intellij.openapi.module.Module;
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModelKt;
 import com.intellij.python.pyproject.model.api.PyProjectDataKeys;
 import com.jetbrains.python.project.PyProject;
-import com.jetbrains.python.project.PyProjectKt;
 import com.jetbrains.python.project.PyProjectRootsKt;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
@@ -43,7 +42,7 @@ public class SetupTaskChooserAction extends AnAction {
     if (pyProject == null) return;
     // The setup.py tasks are read from the module, see SetupTaskIntrospector.
     @SuppressWarnings("deprecation") final Module module = pyProject.getResidesOnModule();
-    final Project project = PyProjectKt.getProject(pyProject);
+    final Project project = pyProject.getProject();
     final ListChooseByNameModel<SetupTask> model = new ListChooseByNameModel<>(project,
                                                                                PyBundle.message("python.packaging.enter.setup.py.task"),
                                                                                PyBundle.message("python.packaging.no.tasks.found"),

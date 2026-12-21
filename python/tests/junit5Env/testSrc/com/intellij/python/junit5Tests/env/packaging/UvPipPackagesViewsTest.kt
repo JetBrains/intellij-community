@@ -41,7 +41,6 @@ import com.jetbrains.python.packaging.toolwindow.model.RequirementPackage
 import com.jetbrains.python.packaging.toolwindow.model.UndeclaredPackagesGroup
 import com.jetbrains.python.packaging.toolwindow.model.WorkspaceMember
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.sdk.ModuleOrProject
 import com.jetbrains.python.sdk.uv.UvMode
 import com.jetbrains.python.sdk.uv.UvPipPackageManager
 import kotlinx.coroutines.Dispatchers
@@ -158,7 +157,7 @@ class UvPipPackagesViewsTest {
     SETTINGS_PANE {
       override suspend fun open(interpreter: PythonInterpreter, pyProject: PyProject, disposable: Disposable): ShownPackagesReader {
         val pane = withContext(Dispatchers.EDT) {
-          PyPackagesTreePane(ModuleOrProject.ModuleAndProject(pyProject), disposable, isMultiModuleProvider = { false })
+          PyPackagesTreePane(pyProject, disposable, isMultiModuleProvider = { false })
             .also { it.setInterpreter(interpreter) }
         }
         pane.awaitPackagesShown()

@@ -16,7 +16,6 @@ import com.intellij.python.pyproject.PyDependencyGroup
 import com.jetbrains.python.packaging.management.PyWorkspaceMember
 import com.jetbrains.python.packaging.toolwindow.PyPackagingToolWindowService
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.name
 import com.intellij.ide.ui.icons.icon
 import com.intellij.python.sdk.backend.asItem
 import kotlinx.coroutines.Dispatchers

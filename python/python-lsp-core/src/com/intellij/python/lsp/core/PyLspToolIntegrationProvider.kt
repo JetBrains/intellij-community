@@ -78,11 +78,11 @@ import com.jetbrains.python.PythonPluginDisposable
 import com.jetbrains.python.packaging.common.PythonPackageManagementListener
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.PyProjectIdentity
+import com.jetbrains.python.project.identity
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.excludeRoots
 import com.jetbrains.python.project.findPyProjectForFile
-import com.jetbrains.python.project.name
-import com.jetbrains.python.project.project
 import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.project.sourceRoots
 import com.jetbrains.python.sdk.ModuleOrProject
@@ -303,10 +303,10 @@ abstract class PyLspToolIntegrationProvider : LspIntegrationProvider {
    */
   private fun watchInterpreters(project: Project, interpreterChanged: PyToolChangeDebouncer, parentDisposable: Disposable) {
     val job = project.service<PyLspService>().cs.launch {
-      var servedModules: Set<Module>? = null
+      var servedModules: Set<PyProjectIdentity>? = null
       EvoPyProjectModel.getInstance(project).snapshotFlow().collect { snapshot ->
         if (anyClientInterpreterChanged(project, snapshot)) interpreterChanged.schedule()
-        val newServedModules = pyLspServedProjects(snapshot).mapTo(HashSet()) { it.residesOnModule }
+        val newServedModules = pyLspServedProjects(snapshot).mapTo(HashSet()) { it.identity }
         if (newServedModules != servedModules) {
           servedModules = newServedModules
           LspClientManager.getInstance(project).startClientsIfNeeded(this@PyLspToolIntegrationProvider::class.java)
@@ -413,7 +413,7 @@ abstract class PyLspToolIntegrationProvider : LspIntegrationProvider {
         .flatMap { it.servedProjects }
         .mapNotNull { stopped -> served.firstOrNull { it.isSamePyProject(stopped) } }
         .map { pyLspServeGroupOf(it, served, keyOf) }
-        .distinctBy { group -> group.mapTo(HashSet()) { it.residesOnModule } }
+        .distinctBy { group -> group.mapTo(HashSet()) { it.identity } }
         .map { group -> getDescriptor(group.first()).also(::attach) }
         .filter { it.hasExecutable() }
         .toList()
@@ -566,7 +566,7 @@ abstract class PyLspToolDescriptor(
    * every served Python project, so its module can be disposed while this server still runs. A read of a disposed
    * module can throw.
    */
-  val liveServedProjects: List<PyProject> get() = servedProjects.filterNot { it.residesOnModule.isDisposed }
+  val liveServedProjects: List<PyProject> get() = servedProjects.filter { it.isValid }
 
   /**
    * The interpreter of each served Python project when [createCommandLine] last ran, or `null` before that. The

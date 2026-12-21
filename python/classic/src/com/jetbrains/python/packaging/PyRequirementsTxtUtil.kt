@@ -47,7 +47,6 @@ import com.jetbrains.python.packaging.requirementsTxt.PyRequirementsSyncService
 import com.jetbrains.python.packaging.requirementsTxt.PythonRequirementTxtSdkUtils
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.project
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.sdk.PySdkPopupFactory
@@ -123,7 +122,7 @@ internal class PyRequirementsSyncServiceImpl : PyRequirementsSyncService {
 internal suspend fun syncWithImports(pyProject: PyProject) {
   val project = pyProject.project
   val notificationGroup = NotificationGroupManager.getInstance().getNotificationGroup("Sync Python requirements")
-  // The settings, the interpreter popup and the content scope belong to the module.
+  // The interpreter popup and the content scope belong to the module.
   @Suppress("DEPRECATION")
   val module = pyProject.residesOnModule
   val interpreter = pyProject.getInterpreter()
@@ -141,7 +140,7 @@ internal suspend fun syncWithImports(pyProject: PyProject) {
     )
     return
   }
-  val settings = PyPackageRequirementsSettings.getInstance(module)
+  val settings = PyPackageRequirementsSettings.getInstance(pyProject)
 
   if (!ApplicationManager.getApplication().isUnitTestMode) {
     val initialPath = readAction { resolveSyncDialogInitialPath(pyProject, interpreter) }

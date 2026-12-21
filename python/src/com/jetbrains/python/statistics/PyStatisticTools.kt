@@ -70,7 +70,7 @@ import org.jetbrains.annotations.ApiStatus
 @get:ApiStatus.Internal
 @Deprecated(message = "Use com.jetbrains.python.project.PyProject.Companion.getPyProjects")
 @Suppress("DEPRECATION")
-val Project.modules: Array<Module> get() = pyProjects.map { it.residesOnModule }.toTypedArray()
+val Project.modules: Array<Module> get() = pyProjects.mapNotNull { it.platformModule }.toTypedArray()
 
 /**
  * Adds python language and interpreter version if the module has an interpreter

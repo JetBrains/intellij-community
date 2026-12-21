@@ -40,9 +40,12 @@ internal data class PythonLanguageLevelLayout(
     /** The layout of [snapshot]. An interpreter whose SDK is disposed has no roots and no version, so it is not here. */
     fun of(project: Project, snapshot: EvoPyProjectModel.Snapshot): PythonLanguageLevelLayout {
       val interpreterLevels = snapshot.interpreters.filterNot { it.isDisposed }.associateWith { it.languageLevel }
+      // A project without a module of the platform has no module to push a level to. Its files get the project level.
       val moduleLevels = snapshot.evoPyProjects
-        .filterNot { it.pyProject.residesOnModule.isDisposed }
-        .mapNotNull { evoPyProject -> evoPyProject.interpreter?.let(interpreterLevels::get)?.let { evoPyProject.pyProject.residesOnModule to it } }
+        .mapNotNull { evoPyProject ->
+          val module = evoPyProject.pyProject.platformModule?.takeUnless { it.isDisposed } ?: return@mapNotNull null
+          evoPyProject.interpreter?.let(interpreterLevels::get)?.let { module to it }
+        }
         .toMap()
       val rootLevels = HashMap<VirtualFile, LanguageLevel>()
       for ((interpreter, level) in interpreterLevels) {

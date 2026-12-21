@@ -27,7 +27,6 @@ import com.intellij.platform.ide.progress.TaskCancellation
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.python.pyproject.model.PyProjectModelSettings
-import com.intellij.python.pyproject.model.api.getPythonDependencies
 import com.intellij.python.pyproject.model.usePyprojectToml
 import com.intellij.ui.CollectionListModel
 import com.intellij.ui.OnePixelSplitter
@@ -44,6 +43,7 @@ import com.intellij.util.ui.JBInsets
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import com.jetbrains.python.PyBundle
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProject.Companion.getPyProjects
 import com.jetbrains.python.project.asPyProjectCandidate
 import com.jetbrains.python.project.asPyProjectOrCandidate
@@ -85,8 +85,8 @@ class PyWorkspaceStructureConfigurable(private val project: Project) : Searchabl
 
   private val presenter: PyWorkspaceStructurePresenter = PyWorkspaceStructurePresenter()
 
-  private val moduleListModel = CollectionListModel<Module>()
-  private val moduleList: JBList<Module> = JBList(moduleListModel).apply {
+  private val moduleListModel = CollectionListModel<PyProject>()
+  private val moduleList: JBList<PyProject> = JBList(moduleListModel).apply {
     selectionMode = ListSelectionModel.SINGLE_SELECTION
     emptyText.text = PyBundle.message("configurable.PyWorkspaceStructureConfigurable.modules.empty")
     selectionBackground = background
@@ -105,7 +105,7 @@ class PyWorkspaceStructureConfigurable(private val project: Project) : Searchabl
     preferredSize = Dimension(0, 0)
   }
 
-  private val modulePanes: MutableMap<Module, PyModuleDetailsPane> = LinkedHashMap()
+  private val modulePanes: MutableMap<PyProject, PyModuleDetailsPane> = LinkedHashMap()
 
   /**
    * The tab the user last clicked in any module pane. Shared across panes so switching module keeps the pick.
@@ -314,7 +314,7 @@ class PyWorkspaceStructureConfigurable(private val project: Project) : Searchabl
 
   private fun computeIsMultiModule(): Boolean = pythonRelevantModules().size > 1
 
-  private fun pythonRelevantModules(): List<Module> = workspaceModulesOf(project)
+  private fun pythonRelevantModules(): List<PyProject> = workspacePyProjectsOf(project)
 
   /** The module that the page selects when it builds its list, see [selectModule]. */
   private var preferredModule: Module? = null
@@ -322,14 +322,14 @@ class PyWorkspaceStructureConfigurable(private val project: Project) : Searchabl
   /** Selects [module] in the module list, now or when the page builds its list. */
   internal fun selectModule(module: Module) {
     preferredModule = module
-    if (module in moduleListModel.items) moduleList.setSelectedValue(module, true)
+    moduleListModel.items.firstOrNull { it.platformModule == module }?.let { moduleList.setSelectedValue(it, true) }
   }
 
   private fun reloadModulesModel() {
     val modules = pythonRelevantModules()
     moduleListModel.replaceAll(modules)
     if (modules.isNotEmpty()) {
-      moduleList.setSelectedValue(preferredModule?.takeIf { it in modules } ?: modules.first(), true)
+      moduleList.setSelectedValue(modules.firstOrNull { it.platformModule == preferredModule } ?: modules.first(), true)
     }
     else {
       showNoPythonProjects()
@@ -357,42 +357,36 @@ class PyWorkspaceStructureConfigurable(private val project: Project) : Searchabl
   }
 
   private fun buildSingleModuleLayout(): JComponent {
-    val module = pythonRelevantModules().firstOrNull()
-    if (module != null) showModulePane(module) else showNoPythonProjects()
+    val pyProject = pythonRelevantModules().firstOrNull()
+    if (pyProject != null) showModulePane(pyProject) else showNoPythonProjects()
     return detailsHolder
   }
 
-  private fun showModulePane(module: Module) {
-    val cardName = moduleCardKey(module)
-    val existing = modulePanes[module]
+  private fun showModulePane(pyProject: PyProject) {
+    val cardName = moduleCardKey(pyProject)
+    val existing = modulePanes[pyProject]
     if (existing != null) {
       existing.applyPreferredTab()
       detailsCards.show(detailsHolder, cardName)
       return
     }
-    // Pane needs a PyProject (not a bare Module); resolve off-EDT alongside the project-links
-    // preload (sibling PyProjects + current live deps), then build + show in one EDT hop so the
-    // Project Links tab paints its final state from the first frame.
+    // Preload the candidates of the project links off-EDT, then build + show in one EDT hop so the Project Links tab
+    // paints its final state from the first frame.
     sessionScope.launch {
-      // The root module of a project without a Python project is a candidate, see [workspaceModulesOf]. Its pane writes
-      // nothing until the user sets its interpreter, and then the interpreter makes it a Python project.
-      val pyProject = module.asPyProjectOrCandidate() ?: return@launch
       val projectLinkCandidates = project.getPyProjects().filter { it.baseDir != pyProject.baseDir }
-      val initialProjectLinks = pyProject.getPythonDependencies()
       withContext(Dispatchers.EDT) {
-        if (modulePanes[module] != null) return@withContext
+        if (modulePanes[pyProject] != null) return@withContext
         val pane = PyModuleDetailsPane(
           pyProject = pyProject,
           isMultiModuleProvider = ::isMultiModule,
           initialProjectLinkCandidates = projectLinkCandidates,
-          initialProjectLinks = initialProjectLinks,
           parentDisposable = sessionDisposable,
           preferredTabProvider = { preferredTab },
           onTabSelected = { preferredTab = it },
         )
-        modulePanes[module] = pane
+        modulePanes[pyProject] = pane
         detailsHolder.add(pane.component, cardName)
-        if (moduleList.selectedValue == module || !isMultiModule()) {
+        if (moduleList.selectedValue == pyProject || !isMultiModule()) {
           detailsCards.show(detailsHolder, cardName)
         }
       }
@@ -416,7 +410,7 @@ class PyWorkspaceStructureConfigurable(private val project: Project) : Searchabl
     detailsCards.show(detailsHolder, CARD_PLACEHOLDER)
   }
 
-  private fun moduleCardKey(module: Module): String = "module:${module.name}"
+  private fun moduleCardKey(pyProject: PyProject): String = "pyProject:${pyProject.baseDir}"
 
   private fun buildPlaceholder(): JComponent {
     return JLabel(PyBundle.message("configurable.PyWorkspaceStructureConfigurable.no.module"), SwingConstants.CENTER).apply {
@@ -430,7 +424,7 @@ class PyWorkspaceStructureConfigurable(private val project: Project) : Searchabl
    * rectangle, which spills past the arc corners; wrapping the label in a [SelectablePanel] with
    * `selectionArc` from the popup theme gives the Figma pill shape.
    */
-  private class ModuleListCellRenderer : javax.swing.ListCellRenderer<Module> {
+  private class ModuleListCellRenderer : javax.swing.ListCellRenderer<PyProject> {
     private val label = SimpleColoredComponent().apply { isOpaque = false }
     private val panel: SelectablePanel = SelectablePanel.wrap(label).apply {
       val leftRightInset = JBUI.CurrentTheme.Popup.Selection.LEFT_RIGHT_INSET.unscaled.toInt()
@@ -442,8 +436,8 @@ class PyWorkspaceStructureConfigurable(private val project: Project) : Searchabl
     }
 
     override fun getListCellRendererComponent(
-      list: javax.swing.JList<out Module>,
-      value: Module?,
+      list: javax.swing.JList<out PyProject>,
+      value: PyProject?,
       index: Int,
       isSelected: Boolean,
       cellHasFocus: Boolean,
@@ -484,7 +478,7 @@ internal class PyWorkspaceStructureScope(val scope: CoroutineScope)
 @ApiStatus.Internal
 fun workspaceModulesOf(project: Project, listsEveryModule: Boolean = PlatformUtils.isIntelliJ()): List<Module> {
   val pyProjectModules = EvoPyProjectModel.getInstance(project).snapshotOrNull()?.evoPyProjects.orEmpty()
-    .map { it.pyProject.residesOnModule }
+    .mapNotNull { it.pyProject.platformModule }
     .distinct()
     .sortedBy { it.name }
     .toList()
@@ -493,6 +487,21 @@ fun workspaceModulesOf(project: Project, listsEveryModule: Boolean = PlatformUti
     .filter { it !in pyProjectModules && it.asPyProjectCandidate() != null }
     .sortedBy { it.name }
   return pyProjectModules + others
+}
+
+/**
+ * The Python projects that the Python > Workspace page lists. First come the Python projects of the [EvoPyProjectModel]
+ * snapshot by name, with or without a module. Then come the other modules of [workspaceModulesOf], each as a Python
+ * project candidate, see [asPyProjectCandidate].
+ */
+@ApiStatus.Internal
+fun workspacePyProjectsOf(project: Project, listsEveryModule: Boolean = PlatformUtils.isIntelliJ()): List<PyProject> {
+  val snapshot = EvoPyProjectModel.getInstance(project).snapshotOrNull()
+  val pyProjects = snapshot?.evoPyProjects.orEmpty().map { it.pyProject }.distinct().sortedBy { it.name }.toList()
+  val candidates = workspaceModulesOf(project, listsEveryModule)
+    .filter { module -> pyProjects.none { it.platformModule == module } }
+    .mapNotNull { module -> snapshot?.forModule(module)?.pyProject ?: module.asPyProjectCandidate() }
+  return (pyProjects + candidates).distinct()
 }
 
 /**

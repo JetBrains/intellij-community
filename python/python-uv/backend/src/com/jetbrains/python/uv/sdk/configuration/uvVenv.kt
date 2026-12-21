@@ -4,7 +4,6 @@ package com.jetbrains.python.uv.sdk.configuration
 import com.intellij.python.venv.environment.isUvEnv
 import java.nio.file.Path
 import com.jetbrains.python.sdk.ModuleOrProject
-import com.intellij.openapi.application.readAction
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.python.uv.backend.PyUvBundle
 import com.jetbrains.python.PythonBinary
@@ -15,13 +14,12 @@ import com.jetbrains.python.impl.getSdkAssociatedPyProject
 import com.intellij.python.venv.environment.VenvEnvironment
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.getEel
-import com.jetbrains.python.project.project
 import com.jetbrains.python.sdk.configuration.EnvCheckerResult
 import com.jetbrains.python.sdk.configuration.findEnvOrNull
 import com.jetbrains.python.sdk.configuration.findPythonVirtualEnvironments
 import com.intellij.python.sdk.backend.detectPythonEnvironment
 import com.intellij.python.uv.backend.UvPyTool
-import com.intellij.python.pyproject.model.internal.workspaceBridge.getToolWorkspaceLayout
+import com.intellij.python.pyproject.model.internal.workspaceBridge.getToolWorkspacePyProjects
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.jetbrains.python.sdk.add.v2.toFileSystem
 import com.intellij.python.sdk.backend.resolveExecutable
@@ -108,4 +106,4 @@ private suspend fun uvEnvTarget(pyProject: PyProject, venvs: List<PythonBinary>)
  * `PyProjectSdkConfigurationExtension.isExclusiveFor`.
  */
 internal suspend fun uvOwnsSetupOf(pyProject: PyProject): Boolean =
-  readAction { pyProject.residesOnModule.getToolWorkspaceLayout(UvPyTool.getInstance()) } != null
+  pyProject.getToolWorkspacePyProjects(UvPyTool.getInstance()) != null
