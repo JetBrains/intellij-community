@@ -217,7 +217,7 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
             if (declaration != null) {
                 analyze(declaration) {
                     // The query is lazy, so it has to be iterated to force the analysis.
-                    declaration.diagnostics().directOnly(true).count()
+                    declaration.diagnostics().directOnly(true).any()
                 }
             }
             true
