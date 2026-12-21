@@ -1077,6 +1077,7 @@ public class AllIcons {
     /** 16x16 */ public static final @NotNull Icon FinalMark = load("expui/nodes/finalMark.svg", 290170931, 66, "nodes/finalMark.svg", -993330370, 64);
     /** 16x16 */ public static final @NotNull Icon Folder = load("expui/nodes/folder.svg", -1894701151, 66, "nodes/folder.svg", -298158278, 64);
     /** 16x16 */ public static final @NotNull Icon FolderGithub = load("expui/nodes/folderGithub.svg", 117108111, 66);
+    /** 16x16 */ public static final @NotNull Icon FolderOpened = load("expui/nodes/folderOpened.svg", 936168045, 66);
     /** 16x16 */ public static final @NotNull Icon Function = load("expui/nodes/function.svg", 1485886068, 66, "nodes/function.svg", 1027695397, 64);
     /** 16x16 */ public static final @NotNull Icon Gvariable = load("expui/nodes/gvariable.svg", -217778493, 66, "nodes/gvariable.svg", 1184723774, 64);
     /** 16x16 */ public static final @NotNull Icon HomeFolder = load("expui/nodes/homeFolder.svg", -1666825732, 66, "nodes/homeFolder.svg", 898285507, 66);

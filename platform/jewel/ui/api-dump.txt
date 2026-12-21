@@ -3673,6 +3673,7 @@ f:org.jetbrains.jewel.ui.icons.AllIconsKeys$Nodes
 - sf:FinalMark:org.jetbrains.jewel.ui.icon.IntelliJIconKey
 - sf:Folder:org.jetbrains.jewel.ui.icon.IntelliJIconKey
 - sf:FolderGithub:org.jetbrains.jewel.ui.icon.IntelliJIconKey
+- sf:FolderOpened:org.jetbrains.jewel.ui.icon.IntelliJIconKey
 - sf:Function:org.jetbrains.jewel.ui.icon.IntelliJIconKey
 - sf:Gvariable:org.jetbrains.jewel.ui.icon.IntelliJIconKey
 - sf:HomeFolder:org.jetbrains.jewel.ui.icon.IntelliJIconKey

@@ -1001,6 +1001,7 @@ f:com.intellij.icons.AllIcons$Nodes
 - sf:FinalMark:javax.swing.Icon
 - sf:Folder:javax.swing.Icon
 - sf:FolderGithub:javax.swing.Icon
+- sf:FolderOpened:javax.swing.Icon
 - sf:Function:javax.swing.Icon
 - sf:Gvariable:javax.swing.Icon
 - sf:HomeFolder:javax.swing.Icon

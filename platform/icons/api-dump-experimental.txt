@@ -1002,6 +1002,7 @@
 - sf:getFinalMark():com.intellij.platform.icons.IconDescriptor
 - sf:getFolder():com.intellij.platform.icons.IconDescriptor
 - sf:getFolderGithub():com.intellij.platform.icons.IconDescriptor
+- sf:getFolderOpened():com.intellij.platform.icons.IconDescriptor
 - sf:getFunction():com.intellij.platform.icons.IconDescriptor
 - sf:getGvariable():com.intellij.platform.icons.IconDescriptor
 - sf:getHomeFolder():com.intellij.platform.icons.IconDescriptor

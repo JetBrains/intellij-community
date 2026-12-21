@@ -1059,6 +1059,7 @@ object AllIconDescriptors {
     /** 16x16 */ @JvmStatic val FinalMark: IconDescriptor = imageIconDescriptor("expui/nodes/finalMark.svg", AllIconDescriptors::class.java.classLoader)
     /** 16x16 */ @JvmStatic val Folder: IconDescriptor = imageIconDescriptor("expui/nodes/folder.svg", AllIconDescriptors::class.java.classLoader)
     /** 16x16 */ @JvmStatic val FolderGithub: IconDescriptor = imageIconDescriptor("expui/nodes/folderGithub.svg", AllIconDescriptors::class.java.classLoader)
+    /** 16x16 */ @JvmStatic val FolderOpened: IconDescriptor = imageIconDescriptor("expui/nodes/folderOpened.svg", AllIconDescriptors::class.java.classLoader)
     /** 16x16 */ @JvmStatic val Function: IconDescriptor = imageIconDescriptor("expui/nodes/function.svg", AllIconDescriptors::class.java.classLoader)
     /** 16x16 */ @JvmStatic val Gvariable: IconDescriptor = imageIconDescriptor("expui/nodes/gvariable.svg", AllIconDescriptors::class.java.classLoader)
     /** 16x16 */ @JvmStatic val HomeFolder: IconDescriptor = imageIconDescriptor("expui/nodes/homeFolder.svg", AllIconDescriptors::class.java.classLoader)

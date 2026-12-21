@@ -2964,6 +2964,9 @@ public final class AllIconsKeys {
     public static final @NotNull IntelliJIconKey FolderGithub = new IntelliJIconKey("expui/nodes/folderGithub.svg", "expui/nodes/folderGithub.svg", AllIconsKeys.class);
     /** 16x16 */
     @GeneratedFromIntelliJSources
+    public static final @NotNull IntelliJIconKey FolderOpened = new IntelliJIconKey("expui/nodes/folderOpened.svg", "expui/nodes/folderOpened.svg", AllIconsKeys.class);
+    /** 16x16 */
+    @GeneratedFromIntelliJSources
     public static final @NotNull IntelliJIconKey Function = new IntelliJIconKey("nodes/function.svg", "expui/nodes/function.svg", AllIconsKeys.class);
     /** 16x16 */
     @GeneratedFromIntelliJSources
