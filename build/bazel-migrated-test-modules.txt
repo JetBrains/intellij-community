@@ -47,12 +47,16 @@ intellij.platform.vcs.tests
 intellij.python.community.junit5Tests.framework.tests
 intellij.python.community.services.internal.impl.tests
 intellij.python.community.tests.env
+intellij.python.community.tests.gant
 intellij.python.community.tests.junit5
 intellij.python.community.tests.junit5.win
+intellij.python.featuresTrainer.tests
 intellij.python.markdown.tests
 intellij.python.pixi.test.env
 intellij.python.pyproject.tests
 intellij.python.sdk.tests
+intellij.python.sdk.tests.env
+intellij.python.tests.gant
 intellij.tasks.tests.vcs
 intellij.ultimate.wslTests
 intellij.ultimate.wslTests.sync
