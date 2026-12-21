@@ -1,0 +1,1 @@
+kotlin: println(\"Hello from Kotlin!\")\nfor (arg in args) {\n    println(\"arg: \" + arg)\n}

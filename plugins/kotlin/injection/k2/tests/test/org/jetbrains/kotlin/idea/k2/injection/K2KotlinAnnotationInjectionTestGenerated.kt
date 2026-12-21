@@ -86,6 +86,23 @@ abstract class K2KotlinAnnotationInjectionTestGenerated {
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/injection/k2/tests")
+    @TestMetadata("testData/languageAnnotatedKotlinAnnotation/scriptStatements")
+    class ScriptStatements : AbstractK2AnnotationInjectionTest() {
+        @Test
+        @TestMetadata("JavaHost.java")
+        fun testJavaHost() {
+            runTest("testData/languageAnnotatedKotlinAnnotation/scriptStatements/JavaHost.java")
+        }
+
+        @Test
+        @TestMetadata("MarkdownHost.md")
+        fun testMarkdownHost() {
+            runTest("testData/languageAnnotatedKotlinAnnotation/scriptStatements/MarkdownHost.md")
+        }
+    }
+
+    @TestApplication
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/injection/k2/tests")
     @TestMetadata("testData/languageAnnotatedKotlinAnnotation")
     class Uncategorized : AbstractK2AnnotationInjectionTest() {
         @Test
