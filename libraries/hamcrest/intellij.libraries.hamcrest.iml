@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="hamcrest" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.hamcrest:hamcrest:2.2">
+        <properties include-transitive-deps="false" maven-id="org.hamcrest:hamcrest:3.0">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/hamcrest/hamcrest/2.2/hamcrest-2.2.jar">
-              <sha256sum>5e62846a89f05cd78cd9c1a553f340d002458380c320455dd1f8fc5497a8a1c1</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/hamcrest/hamcrest/3.0/hamcrest-3.0.jar">
+              <sha256sum>5d66b6a4a680755cb6ed7cb104fa7835ef644667586ff0737adeb977c39ecdbc</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/hamcrest/hamcrest/2.2/hamcrest-2.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/hamcrest/hamcrest/3.0/hamcrest-3.0.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/hamcrest/hamcrest/2.2/hamcrest-2.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/hamcrest/hamcrest/3.0/hamcrest-3.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

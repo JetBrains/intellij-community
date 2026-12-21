@@ -5174,17 +5174,59 @@ http_file(
 )
 
 http_file(
-    name = "io_github_classgraph-classgraph-4_8_195_http",
-    downloaded_file_path = "classgraph-4.8.195.jar",
-    sha256 = "84820d3e187d208c311f2b24719689f371c1361608e0881ff61d6acef0bf6807",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/classgraph/classgraph/4.8.195/classgraph-4.8.195.jar",
+    name = "io_github_classgraph-classgraph-6_0_3_http",
+    downloaded_file_path = "classgraph-6.0.3.jar",
+    sha256 = "0c41138b6c1a8822ce6698013ec35fd2e3d00dbe9fa96e6b2006e131ac554cb3",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/classgraph/classgraph/6.0.3/classgraph-6.0.3.jar",
 )
 
 http_file(
-    name = "io_github_classgraph-classgraph-4_8_195-sources_http",
-    downloaded_file_path = "classgraph-4.8.195-sources.jar",
-    sha256 = "b60d9acc56ec9292b8fad1de28cd370f7cfaae48e91fbe703471900b3bd79577",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/classgraph/classgraph/4.8.195/classgraph-4.8.195-sources.jar",
+    name = "io_github_classgraph-classgraph-classpath-6_0_3_http",
+    downloaded_file_path = "classgraph-classpath-6.0.3.jar",
+    sha256 = "85dc730e2752a57111df7321d5525e266647484f3348e77f50c5d29e29d338eb",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/classgraph/classgraph-classpath/6.0.3/classgraph-classpath-6.0.3.jar",
+)
+
+http_file(
+    name = "io_github_classgraph-classgraph-vfs-6_0_3_http",
+    downloaded_file_path = "classgraph-vfs-6.0.3.jar",
+    sha256 = "03af428431d8871824956940a56b53268895bcd6e7932835c2426ab862b57015",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/classgraph/classgraph-vfs/6.0.3/classgraph-vfs-6.0.3.jar",
+)
+
+http_file(
+    name = "io_github_classgraph-classgraph-base-6_0_3_http",
+    downloaded_file_path = "classgraph-base-6.0.3.jar",
+    sha256 = "1064d5e82626333eac5a73f440d0f6b650c65309fbf7decb956c9a58e0af233b",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/classgraph/classgraph-base/6.0.3/classgraph-base-6.0.3.jar",
+)
+
+http_file(
+    name = "io_github_classgraph-classgraph-6_0_3-sources_http",
+    downloaded_file_path = "classgraph-6.0.3-sources.jar",
+    sha256 = "f12fe9c3a0347d7655f5a97011ee039507cb3d9536be5a392e09f320a81e1e43",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/classgraph/classgraph/6.0.3/classgraph-6.0.3-sources.jar",
+)
+
+http_file(
+    name = "io_github_classgraph-classgraph-classpath-6_0_3-sources_http",
+    downloaded_file_path = "classgraph-classpath-6.0.3-sources.jar",
+    sha256 = "4a024d88797f08c03890bc8a028e6cf424c374216bf93a8fe148829b33870e9d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/classgraph/classgraph-classpath/6.0.3/classgraph-classpath-6.0.3-sources.jar",
+)
+
+http_file(
+    name = "io_github_classgraph-classgraph-vfs-6_0_3-sources_http",
+    downloaded_file_path = "classgraph-vfs-6.0.3-sources.jar",
+    sha256 = "775bfe9a89f3a3c4d50c0ccf3e5e7a4424443d584a350f1a632b3ed606cf37d3",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/classgraph/classgraph-vfs/6.0.3/classgraph-vfs-6.0.3-sources.jar",
+)
+
+http_file(
+    name = "io_github_classgraph-classgraph-base-6_0_3-sources_http",
+    downloaded_file_path = "classgraph-base-6.0.3-sources.jar",
+    sha256 = "4c3361198f3ae1593b4923159309e0ebce7e7999aa30a88693bf6fbaa55dadab",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/github/classgraph/classgraph-base/6.0.3/classgraph-base-6.0.3-sources.jar",
 )
 
 http_file(
@@ -7666,17 +7708,17 @@ http_file(
 )
 
 http_file(
-    name = "org_hamcrest-hamcrest-2_2_http",
-    downloaded_file_path = "hamcrest-2.2.jar",
-    sha256 = "5e62846a89f05cd78cd9c1a553f340d002458380c320455dd1f8fc5497a8a1c1",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/hamcrest/hamcrest/2.2/hamcrest-2.2.jar",
+    name = "org_hamcrest-hamcrest-3_0_http",
+    downloaded_file_path = "hamcrest-3.0.jar",
+    sha256 = "5d66b6a4a680755cb6ed7cb104fa7835ef644667586ff0737adeb977c39ecdbc",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/hamcrest/hamcrest/3.0/hamcrest-3.0.jar",
 )
 
 http_file(
-    name = "org_hamcrest-hamcrest-2_2-sources_http",
-    downloaded_file_path = "hamcrest-2.2-sources.jar",
-    sha256 = "f49e697dbc70591f91a90dd7f741f5780f53f63f34a416d6a9879499d4d666af",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/hamcrest/hamcrest/2.2/hamcrest-2.2-sources.jar",
+    name = "org_hamcrest-hamcrest-3_0-sources_http",
+    downloaded_file_path = "hamcrest-3.0-sources.jar",
+    sha256 = "7a4050b1898f7e1aa395cf2be78fb6683f9e2766fcb8e1507926b204fa24d1bf",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/hamcrest/hamcrest/3.0/hamcrest-3.0-sources.jar",
 )
 
 http_file(
@@ -11894,17 +11936,17 @@ http_file(
 )
 
 http_file(
-    name = "org_snakeyaml-snakeyaml-engine-2_9_http",
-    downloaded_file_path = "snakeyaml-engine-2.9.jar",
-    sha256 = "2f7a957461b6d70c0005e2c35b78a1c97bef6c446704c0ee9393ce98e4958ba8",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/snakeyaml/snakeyaml-engine/2.9/snakeyaml-engine-2.9.jar",
+    name = "org_snakeyaml-snakeyaml-engine-3_2_http",
+    downloaded_file_path = "snakeyaml-engine-3.2.jar",
+    sha256 = "88d816316a19c6e7c48b04dc7374522ad436fa51ab105407e95b991f86d21167",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/snakeyaml/snakeyaml-engine/3.2/snakeyaml-engine-3.2.jar",
 )
 
 http_file(
-    name = "org_snakeyaml-snakeyaml-engine-2_9-sources_http",
-    downloaded_file_path = "snakeyaml-engine-2.9-sources.jar",
-    sha256 = "9534d9fed25fa34149bcc563cf257423c241457058fc87734b38df9a0633d590",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/snakeyaml/snakeyaml-engine/2.9/snakeyaml-engine-2.9-sources.jar",
+    name = "org_snakeyaml-snakeyaml-engine-3_2-sources_http",
+    downloaded_file_path = "snakeyaml-engine-3.2-sources.jar",
+    sha256 = "6b05d61b1000299f06c1bf6762d0c87dcfa7c70d259beffe633078afb23e8a15",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/snakeyaml/snakeyaml-engine/3.2/snakeyaml-engine-3.2-sources.jar",
 )
 
 http_file(

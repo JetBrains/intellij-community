@@ -251,6 +251,7 @@ class ToolingSerializerTest {
       private fun <T> searchForPublicConcreteSubTypesOf(type: Class<T>): List<Class<*>>? {
         ClassGraph()
           .enableClassInfo()
+          .enableClasspath()
           .ignoreParentClassLoaders()
           .acceptPackages(
             "org.jetbrains.plugins.gradle.*",
@@ -258,8 +259,17 @@ class ToolingSerializerTest {
           )
           .scan()
           .use {
-            val subTypes = if (type.isInterface) it.getClassesImplementing(type.name) else it.getSubclasses(type.name)
-            return subTypes.filter { subType: ClassInfo -> subType.isPublic && !subType.isAbstract }.loadClasses(true)
+            val subTypes = if (type.isInterface) it.getAllClassesImplementing(type.name) else it.getAllSubclasses(type.name)
+            return subTypes
+              .filter { subType: ClassInfo -> subType.isPublic && !subType.isAbstract }
+              .mapNotNull { subType ->
+                try {
+                  Class.forName(subType.name, false, type.classLoader)
+                }
+                catch (_: Throwable) {
+                  null
+                }
+              }
           }
       }
 

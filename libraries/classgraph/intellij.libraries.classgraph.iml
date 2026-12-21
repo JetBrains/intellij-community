@@ -9,19 +9,34 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="classgraph" type="repository">
-        <properties maven-id="io.github.classgraph:classgraph:4.8.195">
+        <properties maven-id="io.github.classgraph:classgraph:6.0.3">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/github/classgraph/classgraph/4.8.195/classgraph-4.8.195.jar">
-              <sha256sum>84820d3e187d208c311f2b24719689f371c1361608e0881ff61d6acef0bf6807</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/github/classgraph/classgraph/6.0.3/classgraph-6.0.3.jar">
+              <sha256sum>0c41138b6c1a8822ce6698013ec35fd2e3d00dbe9fa96e6b2006e131ac554cb3</sha256sum>
+            </artifact>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/github/classgraph/classgraph-classpath/6.0.3/classgraph-classpath-6.0.3.jar">
+              <sha256sum>85dc730e2752a57111df7321d5525e266647484f3348e77f50c5d29e29d338eb</sha256sum>
+            </artifact>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/github/classgraph/classgraph-vfs/6.0.3/classgraph-vfs-6.0.3.jar">
+              <sha256sum>03af428431d8871824956940a56b53268895bcd6e7932835c2426ab862b57015</sha256sum>
+            </artifact>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/github/classgraph/classgraph-base/6.0.3/classgraph-base-6.0.3.jar">
+              <sha256sum>1064d5e82626333eac5a73f440d0f6b650c65309fbf7decb956c9a58e0af233b</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/github/classgraph/classgraph/4.8.195/classgraph-4.8.195.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/github/classgraph/classgraph/6.0.3/classgraph-6.0.3.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/github/classgraph/classgraph-classpath/6.0.3/classgraph-classpath-6.0.3.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/github/classgraph/classgraph-vfs/6.0.3/classgraph-vfs-6.0.3.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/github/classgraph/classgraph-base/6.0.3/classgraph-base-6.0.3.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/github/classgraph/classgraph/4.8.195/classgraph-4.8.195-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/github/classgraph/classgraph/6.0.3/classgraph-6.0.3-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/github/classgraph/classgraph-classpath/6.0.3/classgraph-classpath-6.0.3-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/github/classgraph/classgraph-vfs/6.0.3/classgraph-vfs-6.0.3-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/github/classgraph/classgraph-base/6.0.3/classgraph-base-6.0.3-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

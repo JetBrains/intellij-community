@@ -244,7 +244,7 @@ private fun scanClassLoader(pluginClassLoader: PluginClassLoader): ScanResult {
   return ClassGraph()
     .enableAnnotationInfo()
     .ignoreParentClassLoaders()
-    .overrideClassLoaders(pluginClassLoader)
+    .enableClassLoaders(pluginClassLoader)
     .scan()
 }
 
@@ -266,9 +266,9 @@ private fun checkLightServices(
                               else -> loadLightServiceClass(className, mainDescriptor)
                             } ?: return
 
-    val (isAppLevel, isProjectLevel, isWorkspaceLevel) = classInfo.getAnnotationInfo(Service::class.java.name)
-                                         .parameterValues
-                                         .find { it.name == "value" }
+    val (isAppLevel, isProjectLevel, isWorkspaceLevel) = classInfo.getAllAnnotationInfo(Service::class.java.name)
+                                         ?.parameterValues
+                                         ?.find { it.name == "value" }
                                          ?.let { levelsByAnnotations(it) }
                                        ?: levelsByConstructors(lightServiceClass.declaredConstructors)
 
