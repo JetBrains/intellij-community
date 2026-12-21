@@ -140,7 +140,7 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
   /**
    * In case any of two referred entities is not added to diff, the reference between entities will be stored in this field
    */
-  internal val entityLinks: MutableMap<EntityLink, Any?> = HashMap()
+  internal val entityLinks: MutableMap<EntityLink, Any> = HashMap()
   internal var diff: MutableEntityStorageInstrumentation? = null
   internal val modifiable: ThreadLocal<Boolean> = ThreadLocal.withInitial { false }
   internal var changed: Int = 0 // 1 -- entity source changed, 2 -- entity data changed, 4 -- VirtualFileUrls changed
@@ -196,7 +196,6 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
     return fromDiff + fromEntityLinks
   }
 
-  // TODO: clean up
   protected fun changeParent(parent: WorkspaceEntityBuilder<*>?, connectionId: ConnectionId) {
     checkModificationAllowed()
     val thisDiff = diff
@@ -204,7 +203,7 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
       if (thisDiff != null) {
         thisDiff.instrumentation.addChild(connectionId, parent, this)
       } else {
-        this.entityLinks[EntityLink(false, connectionId)] = parent
+        this.entityLinks.remove(EntityLink(false, connectionId))
       }
       return
     }
@@ -228,7 +227,7 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
       if (thisDiff != null) {
         thisDiff.instrumentation.addChild(connectionId, value, this)
       } else {
-        this.entityLinks[EntityLink(false, connectionId)] = value
+        this.entityLinks.remove(EntityLink(false, connectionId))
       }
       return
     }
@@ -286,7 +285,13 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
       thisDiff.instrumentation.replaceChildren(connectionId, this, listOfNotNull(child))
     }
     else {
-      this.entityLinks[EntityLink(true, connectionId)] = child
+      val entityLink = EntityLink(true, connectionId)
+      if (child == null) {
+        this.entityLinks.remove(entityLink)
+      }
+      else {
+        this.entityLinks[entityLink] = child
+      }
     }
   }
 
@@ -610,7 +615,7 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
     }
   }
 
-  private fun processLinkedParentEntity(entity: Any?,
+  private fun processLinkedParentEntity(entity: Any,
                                         builder: MutableEntityStorage,
                                         entityLink: EntityLink,
                                         parentKeysToRemove: ArrayList<EntityLink>) {
@@ -627,7 +632,7 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
     parentKeysToRemove.add(entityLink)
   }
 
-  private fun processLinkedChildrenEntities(entityOrEntities: Any?,
+  private fun processLinkedChildrenEntities(entityOrEntities: Any,
                                             builder: MutableEntityStorage,
                                             entityLink: EntityLink) {
     if (!entityLink.isThisFieldChild) error("Unexpected parent link in processing child link")
@@ -635,7 +640,7 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
       if (entityLink.connectionId.isOneToOne) error("Unexpected list in one-to-one connection")
       val entityLink = EntityLink(true, entityLink.connectionId)
       // The list can change: we can reach a child of this parent through another property and it will remove itself
-      if (entityLinks[entityLink] === entityOrEntities) entityLinks[entityLink] = emptyList<Any>()
+      if (entityLinks[entityLink] === entityOrEntities) entityLinks.remove(entityLink)
       for (entity in entityOrEntities) {
         if (entity !is ModifiableWorkspaceEntityBase<*, *>) error("Unexpected child in entity links: $entity. Should be ModifiableWorkspaceEntityBase<*, *>")
         builder.addEntity(entity)

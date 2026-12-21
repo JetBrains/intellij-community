@@ -14,13 +14,14 @@ import com.intellij.platform.workspace.storage.testEntities.entities.MySource
 import com.intellij.platform.workspace.storage.testEntities.entities.ParentEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ParentEntityBuilder
 import com.intellij.platform.workspace.storage.testEntities.entities.ParentMultipleEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.SelfLinkedEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.XChildChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.XChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.XParentEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyParentMultipleEntity
-import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -34,6 +35,24 @@ class ParentChildReferenceTest {
     private val CHILDREN_CONNECTION_ID: ConnectionId = ConnectionId.create(ParentMultipleEntity::class.java,
                                                                            ChildMultipleEntity::class.java,
                                                                            ConnectionId.ConnectionType.ONE_TO_MANY, false)
+  }
+
+  @Test
+  fun `setting detached parent to null removes entity link`() {
+    val parent = SelfLinkedEntity(MySource)
+    val childEntity = SelfLinkedEntity(MySource) {
+      this.parentEntity = parent
+    }
+    childEntity as ModifiableWorkspaceEntityBase<*, *>
+    val parentLink = childEntity.entityLinks.keys.single()
+    childEntity.parentEntity = null
+    assertFalse(childEntity.entityLinks.containsKey(parentLink))
+
+    val builder = MutableEntityStorage.create()
+    builder.addEntity(childEntity)
+
+    assertFalse(childEntity.entityLinks.containsKey(parentLink))
+    assertNull(builder.entities(SelfLinkedEntity::class.java).single().parentEntity)
   }
 
   @Test
@@ -130,7 +149,7 @@ class ParentChildReferenceTest {
     val builder = MutableEntityStorage.create()
     builder.addEntity(parentEntity)
 
-    assertThat((parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<ChildMultipleEntityBuilder>?)!!).isEmpty()
+    assertNull(parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)])
     children.forEach { child ->
       child as ModifiableWorkspaceEntityBase<*, *>
       assertNull(child.entityLinks[EntityLink(false, CHILDREN_CONNECTION_ID)])
@@ -168,7 +187,7 @@ class ParentChildReferenceTest {
     val builder = MutableEntityStorage.create()
     builder.addEntity(childEntity)
 
-    assertThat((parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<ChildMultipleEntityBuilder>?)!!).isEmpty()
+    assertNull(parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)])
     assertNull(childEntity.entityLinks[EntityLink(false, CHILDREN_CONNECTION_ID)])
 
     val childEntityFromStore = builder.entities(ChildMultipleEntity::class.java).single()
@@ -224,7 +243,7 @@ class ParentChildReferenceTest {
 
     builder.addEntity(parentEntity)
 
-    assertThat((parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<ChildMultipleEntityBuilder>?)!!).isEmpty()
+    assertNull(parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)])
     assertNull(firstChild.entityLinks[EntityLink(false, CHILD_CONNECTION_ID)])
 
     val childEntityFromStore = builder.entities(ChildMultipleEntity::class.java).single()
@@ -285,9 +304,7 @@ class ParentChildReferenceTest {
     builder.addEntity(parentEntity)
 
     assertEquals(expectedSnapshot, preAddChildrenSnapshot)
-    val remainingParentLinks = parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<*>?
-    assertNotNull(remainingParentLinks)
-    assertTrue(remainingParentLinks.isEmpty())
+    assertNull(parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)])
     childBuilders.forEach { child ->
       child as ModifiableWorkspaceEntityBase<*, *>
       assertNull(child.entityLinks[EntityLink(false, CHILDREN_CONNECTION_ID)])
@@ -322,9 +339,7 @@ class ParentChildReferenceTest {
     builder.addEntity(childBuilders.first())
 
     assertEquals(expectedSnapshot, preAddChildrenSnapshot)
-    val remainingParentLinks = parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<*>?
-    assertNotNull(remainingParentLinks)
-    assertTrue(remainingParentLinks.isEmpty())
+    assertNull(parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)])
     childBuilders.forEach { child ->
       child as ModifiableWorkspaceEntityBase<*, *>
       assertNull(child.entityLinks[EntityLink(false, CHILDREN_CONNECTION_ID)])
