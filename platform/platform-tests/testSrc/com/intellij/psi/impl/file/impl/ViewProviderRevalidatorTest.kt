@@ -18,6 +18,8 @@ import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
 import com.intellij.testFramework.junit5.fixture.virtualFileFixture
+import com.intellij.util.indexing.FileBasedIndex
+import com.intellij.util.indexing.FileBasedIndexImpl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -58,7 +60,7 @@ internal class ViewProviderRevalidatorTest {
     EagerViewProviderRevalidation.setEnabledInTests(true, disposable)
     substitutor = CountingLanguageSubstitutor(FILE_NAME)
     substitutor.register(disposable)
-    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    drainPendingIndexing()
     PsiRevalidationTestUtil.waitForRevalidation(project)
   }
 
@@ -131,6 +133,7 @@ internal class ViewProviderRevalidatorTest {
       runReadActionBlocking { PsiManager.getInstance(project).findFile(vFile)!! }
     }
     val psiFile = findFile()
+    drainPendingIndexing()
     substitutor.substitute = true
     blockEvaluation()
 
@@ -225,5 +228,12 @@ internal class ViewProviderRevalidatorTest {
     val gate = substitutor.gate
     substitutor.gate = null
     gate?.countDown()
+  }
+
+  private fun drainPendingIndexing() {
+    val changedFilesCollector = (FileBasedIndex.getInstance() as FileBasedIndexImpl).changedFilesCollector
+    changedFilesCollector.waitForVfsEventsExecuted(1, TimeUnit.MINUTES) {}
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    changedFilesCollector.ensureUpToDate()
   }
 }
