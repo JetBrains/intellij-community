@@ -58,22 +58,19 @@ import kotlin.jvm.java
 
 internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRangeExtension {
     /**
-     * map [PsiElement] -> list of highlighting builders for this element, built in [analyzeFile]
-     * This map is required to extract diagnostics exactly when the current element is being visited, to avoid flickers
+     * The collector of the diagnostics. It exists only while [analyze] runs.
      */
-    private var diagnosticsMap: Map<PsiElement, List<HighlightInfo.Builder>> = emptyMap()
-    private var holder: HighlightInfoHolder? = null
+    private var visitDiagnostics: VisitDiagnostics? = null
     override fun suitableForFile(file: PsiFile): Boolean {
         return shouldHighlightDiagnostics(file)
     }
 
     override fun analyze(file: PsiFile, updateWholeFile: Boolean, holder: HighlightInfoHolder, action: Runnable): Boolean {
-        this.holder = holder
         try {
             val contextFile = holder.contextFile as? KtFile
                 ?: error("${KtFile::class.simpleName} files expected but got ${holder.contextFile::class.simpleName}")
 
-            diagnosticsMap = analyzeFile(contextFile)
+            visitDiagnostics = collectDiagnostics(contextFile, holder)
             action.run()
         } catch (e: Throwable) {
             rethrowControlFlowException(e)
@@ -81,71 +78,106 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
             throw e
         } finally {
             // do not leak Editor, since KotlinDiagnosticHighlightVisitor is a project-level extension
-            this.diagnosticsMap = emptyMap()
-            this.holder = null
+            this.visitDiagnostics = null
         }
 
         return true
     }
 
-    private fun analyzeFile(file: KtFile): Map<PsiElement, List<HighlightInfo.Builder>> = analyze(file) {
+    private fun collectDiagnostics(file: KtFile, holder: HighlightInfoHolder): VisitDiagnostics = analyze(file) {
+        val diagnostics = VisitDiagnostics(file, holder)
+
         // Trigger additional resolution under `analyze` block to have the session on the stack
         // to avoid stop-the-world and GC optimizations
         if (Registry.`is`(key = "kotlin.highlighting.warmup", defaultValue = true)) {
-            var result:Map<PsiElement, List<HighlightInfo.Builder>> = emptyMap()
             triggerCollectingDiagnosticsAndThen(file) {
-                result = runFileAnalysis(file)
+                diagnostics.collectFileDiagnostics()
             }
-            result
+        } else {
+            diagnostics.collectFileDiagnostics()
         }
-        else {
-            runFileAnalysis(file)
-        }
+
+        diagnostics
     }
-
-    context(session: KaSession)
-    private fun runFileAnalysis(file: KtFile): Map<PsiElement, List<HighlightInfo.Builder>> {
-        val analysis = file.diagnostics()
-        val filteredAnalysisResult = analysis
-            .filterOutCodeFragmentVisibilityErrors(file)
-            .filterOutUnusedExpressionWarnings()
-
-        val builders = filteredAnalysisResult
-            .map { diagnostic ->
-                Pair(
-                    diagnostic.psi,
-                     try {
-                         getDiagnosticTextRanges(diagnostic).map { range ->
-                             convertToBuilder(file, range, diagnostic)
-                         }
-                     } catch (e: CancellationException) {
-                         throw e
-                     } catch (e: Throwable) {
-                         Logger.getInstance(KotlinDiagnosticHighlightVisitor::class.java)
-                             .error("Broken diagnostic", e,
-                                 Attachment("diagnostics", diagnostic::class.java.simpleName),
-                                 Attachment("diagnosticText", diagnostic.psi.text))
-                         emptyList()
-                     })
-            }
-            .toList()
-
-        // psi elements in the list can duplicate, but infrequently
-        val destination = HashMap<PsiElement, List<HighlightInfo.Builder>>(builders.size)
-        for ((psiElement, builders) in builders) {
-            destination.compute(psiElement) { _, oldList -> if (oldList == null) builders else oldList + builders }
-        }
-
-        KotlinCompilationErrorFrequencyStatsCollector.recordCompilationErrorsHappened(
-            analysis.filter { it.severity == KaSeverity.ERROR }.mapNotNull(KaDiagnosticWithPsi<*>::factoryName), file
-        )
-
-        return destination
-    }
-
 
     /**
-     * This is required to not miss reported elements from [diagnosticsMap] during [visit].
+     * Collects the diagnostics of the [file] and reports them while the platform visits its elements.
+     *
+     * The platform visits the elements in the post-order.
+     * The platform also replaces the highlighting of each element when it visits the element.
+     * So the diagnostics of an element must be known when the platform visits it.
+     */
+    private inner class VisitDiagnostics(
+        private val file: KtFile,
+        private val holder: HighlightInfoHolder,
+    ) {
+        /**
+         * The highlighting builders of all diagnostics of the [file], grouped by their PSI elements.
+         */
+        private var fileDiagnostics: Map<PsiElement, List<HighlightInfo.Builder>> = emptyMap()
+
+        context(session: KaSession)
+        fun collectFileDiagnostics() {
+            val analysis = file.diagnostics()
+
+            // psi elements in the list can duplicate, but infrequently
+            val destination = HashMap<PsiElement, List<HighlightInfo.Builder>>()
+            convertDiagnostics(analysis) { psiElement, builders ->
+                destination.compute(psiElement) { _, oldList -> if (oldList == null) builders else oldList + builders }
+            }
+
+            fileDiagnostics = destination
+
+            KotlinCompilationErrorFrequencyStatsCollector.recordCompilationErrorsHappened(
+                analysis.filter { it.severity == KaSeverity.ERROR }.mapNotNull(KaDiagnosticWithPsi<*>::factoryName), file
+            )
+        }
+
+        fun visit(element: PsiElement) {
+            fileDiagnostics[element]?.let(::report)
+        }
+
+        /**
+         * Converts the [diagnostics] to highlighting builders and passes the builders of each diagnostic to the [consumer].
+         */
+        context(session: KaSession)
+        private fun convertDiagnostics(
+            diagnostics: Sequence<KaDiagnosticWithPsi<*>>,
+            consumer: (PsiElement, List<HighlightInfo.Builder>) -> Unit,
+        ) {
+            val filteredDiagnostics = diagnostics
+                .filterOutCodeFragmentVisibilityErrors(file)
+                .filterOutUnusedExpressionWarnings()
+
+            for (diagnostic in filteredDiagnostics) {
+                val builders = try {
+                    getDiagnosticTextRanges(diagnostic).map { range ->
+                        convertToBuilder(file, range, diagnostic)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    Logger.getInstance(KotlinDiagnosticHighlightVisitor::class.java)
+                        .error("Broken diagnostic", e,
+                            Attachment("diagnostics", diagnostic::class.java.simpleName),
+                            Attachment("diagnosticText", diagnostic.psi.text))
+                    emptyList()
+                }
+
+                consumer(diagnostic.psi, builders)
+            }
+        }
+
+        private fun report(builders: List<HighlightInfo.Builder>) {
+            for (builder in builders) {
+                val info = builder.create() ?: continue
+                holder.add(info)
+            }
+        }
+    }
+
+    /**
+     * This is required to not miss reported elements from [VisitDiagnostics] during [visit].
      *
      * Example:
      * ```kotlin
@@ -391,15 +423,7 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
     }
 
     override fun visit(element: PsiElement) {
-        // show diagnostics under this element range
-        // assumption: highlight visitors call visit() method in the post-order (children first)
-        // note that after this visitor finished, `diagnosticRanges` will be empty,
-        // because all diagnostics are inside the file, by definition
-        val diagnostics = diagnosticsMap[element] ?: return
-        for (builder in diagnostics) {
-            val info = builder.create() ?: continue
-            holder!!.add(info)
-        }
+        visitDiagnostics?.visit(element)
     }
 
 
