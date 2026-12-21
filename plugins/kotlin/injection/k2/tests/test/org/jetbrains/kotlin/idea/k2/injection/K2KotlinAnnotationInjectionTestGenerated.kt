@@ -18,6 +18,23 @@ import org.junit.jupiter.api.Test
 abstract class K2KotlinAnnotationInjectionTestGenerated {
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/injection/k2/tests")
+    @TestMetadata("testData/languageAnnotatedKotlinAnnotation/multiDollarJson")
+    class MultiDollarJson : AbstractK2AnnotationInjectionTest() {
+        @Test
+        @TestMetadata("literalDollar.kt")
+        fun testLiteralDollar() {
+            runTest("testData/languageAnnotatedKotlinAnnotation/multiDollarJson/literalDollar.kt")
+        }
+
+        @Test
+        @TestMetadata("plain.kt")
+        fun testPlain() {
+            runTest("testData/languageAnnotatedKotlinAnnotation/multiDollarJson/plain.kt")
+        }
+    }
+
+    @TestApplication
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/injection/k2/tests")
     @TestMetadata("testData/languageAnnotatedKotlinAnnotation/prefixAndSuffix")
     class PrefixAndSuffix : AbstractK2AnnotationInjectionTest() {
         @Test

@@ -1,0 +1,4 @@
+JSON: {
+  "$schema": "schema.json",
+  "$ref": "#/definitions/value"
+}
