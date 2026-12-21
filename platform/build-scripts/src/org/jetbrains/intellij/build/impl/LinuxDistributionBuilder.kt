@@ -17,12 +17,11 @@ import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.impl.OsSpecificDistributionBuilder.Companion.suffix
 import org.jetbrains.intellij.build.impl.client.getAdditionalEmbeddedClientVmOptions
 import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
+import org.jetbrains.intellij.build.impl.productInfo.decodeProductJson
 import org.jetbrains.intellij.build.impl.productInfo.generateEmbeddedFrontendLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.generateIjLightLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.generateProductInfoJson
 import org.jetbrains.intellij.build.impl.productInfo.resolveProductInfoJsonSibling
-import org.jetbrains.intellij.build.impl.productInfo.decodeProductJson
-import org.jetbrains.intellij.build.impl.productInfo.validateProductJson
 import org.jetbrains.intellij.build.impl.productInfo.writeProductInfoJson
 import org.jetbrains.intellij.build.impl.qodana.generateQodanaLaunchData
 import org.jetbrains.intellij.build.impl.stdioMcpRunner.generateStdioMcpRunnerLaunchData
@@ -298,11 +297,17 @@ class LinuxDistributionBuilder(
       .use {
         val executableFilePatterns = generateExecutableFilesMatchers(includeRuntime = runtimeDir != null, arch, targetLibcImpl).values
         tar(tarPath, tarRoot, dirs, executableFilePatterns, context.options.buildDateInSeconds)
-        validateProductJson(tarPath, tarRoot, context)
+        checkArchiveProductInfoAndExecutablePermissions(
+          distribution = tarPath,
+          root = tarRoot,
+          includeRuntime = runtimeDir != null,
+          arch = arch,
+          libc = targetLibcImpl,
+          context = context,
+        )
         copyFile(productJsonFile, tarProductInfoJsonPath)
         context.notifyArtifactBuilt(tarProductInfoJsonPath)
         context.notifyArtifactBuilt(tarPath)
-        checkExecutablePermissions(distribution = tarPath, root = rootDirectoryName, includeRuntime = runtimeDir != null, arch, targetLibcImpl, context)
       }
     return tarPath
   }

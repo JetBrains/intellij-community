@@ -5,9 +5,10 @@ import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.buildData.productInfo.ProductInfoLaunchData
 import com.intellij.platform.buildScripts.concurrency.taskScope
-import com.intellij.util.io.Decompressor
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.trace.Span
+import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.persistentMapOf
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.BuildPaths
@@ -20,6 +21,7 @@ import org.jetbrains.intellij.build.MacDistributionCustomizer
 import org.jetbrains.intellij.build.MacLibcImpl
 import org.jetbrains.intellij.build.NativeBinaryDownloader
 import org.jetbrains.intellij.build.OsFamily
+import org.jetbrains.intellij.build.SignHomeKinds
 import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.impl.OsSpecificDistributionBuilder.Companion.suffix
 import org.jetbrains.intellij.build.impl.macOS.MachOUuid
@@ -53,6 +55,7 @@ import java.util.zip.Deflater
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createDirectories
 import kotlin.io.path.deleteRecursively
+import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
@@ -296,18 +299,15 @@ class MacDistributionBuilder(
     return file
   }
 
-  /** Signs the binaries that the customizer names relative to [contentDir], then each binary and archive under [directories]. */
+  /** Signs the binaries that the customizer names relative to [contentDir], and each unsigned binary and archive under [directories]. */
   private fun signMacBinaries(contentDir: Path, directories: List<Path>, arch: JvmArchitecture) {
     val binariesToSign = customizer.getBinariesToSign(context, arch).map(contentDir::resolve)
-    signMacBinaries(binariesToSign, context)
-    taskScope {
-      for (dir in directories) {
-        fork("recursively signing macOS binaries in $dir") {
-          recursivelySignMacBinaries(dir, context)
-        }
-      }
-      join()
-    }
+    context.proprietaryBuildTools.signTool.signHome(
+      directories = directories,
+      kinds = SignHomeKinds.MAC,
+      forcePaths = binariesToSign,
+      context = context,
+    )
   }
 
   override fun writeVmOptions(distBinDir: Path): Path = writeMacOsVmOptions(distBinDir, context)
@@ -844,9 +844,11 @@ class MacDistributionBuilder(
     val tempSit = Files.createTempDirectory(context.paths.tempDir, "sit-")
     try {
       spanBuilder("extracting ${sitFile.name}").use {
-        Decompressor.Zip(sitFile)
-          .withZipExtensions()
-          .extract(tempSit)
+        unzipWithDistInstaller(
+          tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
+          archive = sitFile,
+          out = tempSit,
+        )
       }
       generateInstallationIntegrityManifest(tempSit.resolve(sitRoot), OsFamily.MACOS, arch, context)
     }
@@ -855,4 +857,18 @@ class MacDistributionBuilder(
       tempSit.deleteRecursively()
     }
   }
+}
+
+internal fun macSigningOptions(contentType: String, context: BuildContext): PersistentMap<String, String> {
+  val certificateID = context.proprietaryBuildTools.signTool.macOsCodesignIdentity?.certificateID
+  check(certificateID != null || context.isStepSkipped(BuildOptions.MAC_SIGN_STEP)) { "Missing certificate ID" }
+  val entitlements = context.paths.communityHomeDir.resolve("platform/build-scripts/tools/mac/scripts/entitlements.xml")
+  check(entitlements.exists()) { "Missing $entitlements file" }
+  return persistentMapOf(
+    "mac_codesign_options" to "runtime",
+    "mac_codesign_identity" to "$certificateID",
+    "mac_codesign_entitlements" to "$entitlements",
+    "mac_codesign_force" to "true",
+    "contentType" to contentType,
+  )
 }

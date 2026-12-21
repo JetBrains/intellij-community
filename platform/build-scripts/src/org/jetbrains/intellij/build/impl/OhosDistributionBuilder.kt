@@ -85,7 +85,6 @@ internal class OhosDistributionBuilder(
       validateProductJson(
         jsonText = Files.readString(productInfoFile),
         installationDirectories = listOf(ideDir),
-        installationArchives = emptyList(),
         context = context,
       )
       writeJavaArgs(appDir.resolve("java.args"), arch)

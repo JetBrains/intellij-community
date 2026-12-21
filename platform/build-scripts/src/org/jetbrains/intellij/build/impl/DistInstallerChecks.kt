@@ -1,11 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl
 
+import com.intellij.util.PathUtilRt
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.intellij.build.SignHomeKinds
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
@@ -17,6 +19,46 @@ import kotlin.io.path.writeText
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+
+private const val FILE_UNIX_MODE_FLAG = 32768 // 0100000
+
+internal const val executableFileUnixMode: Int = FILE_UNIX_MODE_FLAG or 493 // 0755
+
+/** Returns the unix mode of a zip entry for a regular file with the [permissions] bits, for example `0644`. */
+internal fun regularFileUnixMode(permissions: Int): Int = FILE_UNIX_MODE_FLAG or permissions
+
+internal fun assertRelativePathIsCorrectForPackaging(relativeName: String) {
+  if (relativeName.isEmpty()) {
+    throw IllegalArgumentException("relativeName must not be empty")
+  }
+
+  if (relativeName.startsWith('/')) {
+    throw IllegalArgumentException("relativeName must not be an absolute path: $relativeName")
+  }
+
+  if (relativeName.contains('\\')) {
+    throw IllegalArgumentException("relativeName must not contain backslash '\\': $relativeName")
+  }
+
+  for (component in relativeName.split('/')) {
+    if (!component.all { it.code in 32..127 }) {
+      throw IllegalArgumentException("relativeName must contain only ASCII (32 <= c <= 127) chars: $relativeName")
+    }
+
+    if (component.endsWith('.')) {
+      throw IllegalArgumentException("path component '$component' must not end with dot (.), it fails under Windows: $relativeName")
+    }
+
+    if (component.endsWith(' ')) {
+      throw IllegalArgumentException("path component '$component' must not end with space, it fails under Windows: $relativeName")
+    }
+
+    // Windows is the most restrictive
+    if (!PathUtilRt.isValidFileName(component, PathUtilRt.Platform.WINDOWS, true, null)) {
+      throw IllegalArgumentException("path component '$component' is not valid for Windows: $relativeName")
+    }
+  }
+}
 
 internal val DEFAULT_DIST_INSTALLER_TIMEOUT: Duration = 30.minutes
 internal val NSIS_DIST_INSTALLER_TIMEOUT: Duration = 2.hours
@@ -141,6 +183,74 @@ fun signNativeJarWithDistInstaller(
       }
     }
     runDistInstallerPrimitive(tool = tool, command = "sign-native-jar", arguments = arguments, directory = directory)
+  }
+}
+
+/**
+ * JSON report of `dist-installer sign-home`.
+ */
+@ApiStatus.Internal
+@Serializable
+data class SignHomeReport(
+  @JvmField val signedLooseFiles: List<String> = emptyList(),
+  @JvmField val signedArchiveEntries: List<String> = emptyList(),
+  @JvmField val rewrittenArchives: List<String> = emptyList(),
+  @JvmField val uniqueCandidates: Int = 0,
+  @JvmField val cacheHits: Int = 0,
+)
+
+/**
+ * Signs unsigned and forced native binaries in place across [directories] with `dist-installer sign-home`.
+ */
+@ApiStatus.Internal
+fun signHomeWithDistInstaller(
+  tool: Path,
+  directories: List<Path>,
+  kinds: SignHomeKinds,
+  forcePaths: List<Path> = emptyList(),
+  buildDateInSeconds: Long? = null,
+  signClient: Path,
+  signOptions: Path,
+  signCredentials: Path,
+  allowUnsigned: Boolean,
+  cacheDir: Path? = null,
+  timeout: Duration = DEFAULT_DIST_INSTALLER_TIMEOUT,
+): SignHomeReport {
+  require(directories.isNotEmpty()) { "At least one directory is required" }
+  val kindsValue = when (kinds) {
+    SignHomeKinds.MAC -> "mac"
+    SignHomeKinds.WINDOWS -> "windows"
+  }
+  return withDistInstallerTempDirectory { directory ->
+    val arguments = buildList {
+      for (dir in directories) {
+        add("--dir=$dir")
+      }
+      add("--kinds=$kindsValue")
+      for (forcePath in forcePaths) {
+        add("--force-path=$forcePath")
+      }
+      if (buildDateInSeconds != null) {
+        add("--mtime=$buildDateInSeconds")
+      }
+      add("--sign-client=$signClient")
+      add("--sign-options=$signOptions")
+      add("--sign-credentials=$signCredentials")
+      if (cacheDir != null) {
+        add("--cache-dir=$cacheDir")
+      }
+      if (allowUnsigned) {
+        add("--allow-unsigned")
+      }
+    }
+    runDistInstallerJson(
+      tool = tool,
+      command = "sign-home",
+      arguments = arguments,
+      directory = directory,
+      serializer = SignHomeReport.serializer(),
+      timeout = timeout,
+    )
   }
 }
 
@@ -382,6 +492,197 @@ fun checkNsisZipWithDistInstaller(
       tool = tool,
       command = "check-nsis-zip",
       arguments = listOf("--exe=$exe", "--zip=$zip"),
+      directory = directory,
+    )
+  }
+}
+
+/**
+ * JSON report of `dist-installer check-archive`.
+ */
+@ApiStatus.Internal
+@Serializable
+data class CheckArchiveReport(
+  @JvmField val entries: Int = 0,
+  @JvmField val matchedExecFiles: List<String> = emptyList(),
+  @JvmField val unmatchedPatterns: List<String> = emptyList(),
+  @JvmField val productInfoJson: String? = null,
+)
+
+/**
+ * Validates [archive] (`.tar.gz`, `.tgz`, `.zip`, `.sit`, or `.jar`) in one pass with `dist-installer check-archive`.
+ */
+@ApiStatus.Internal
+fun checkArchiveWithDistInstaller(
+  tool: Path,
+  archive: Path,
+  root: String = "",
+  productInfoPath: String? = null,
+  isLanguageServer: Boolean = false,
+  execGlobs: Collection<String> = emptyList(),
+): CheckArchiveReport {
+  val normalizedRoot = root.trim('/')
+  return withDistInstallerTempDirectory { directory ->
+    val arguments = buildList {
+      add("--archive=$archive")
+      if (normalizedRoot.isNotEmpty()) {
+        add("--root=$normalizedRoot")
+      }
+      if (!productInfoPath.isNullOrEmpty()) {
+        add("--product-info-path=$productInfoPath")
+      }
+      if (isLanguageServer) {
+        add("--is-language-server")
+      }
+      for (glob in execGlobs) {
+        add("--exec-glob=$glob")
+      }
+    }
+    runDistInstallerJson(
+      tool = tool,
+      command = "check-archive",
+      arguments = arguments,
+      directory = directory,
+      serializer = CheckArchiveReport.serializer(),
+    )
+  }
+}
+
+/**
+ * Extracts a `.zip` or `.sit` [archive] into [out] with `dist-installer unzip`.
+ */
+@ApiStatus.Internal
+fun unzipWithDistInstaller(
+  tool: Path,
+  archive: Path,
+  out: Path,
+  stripPrefix: String? = null,
+) {
+  val normalizedPrefix = stripPrefix?.trim('/')?.takeIf { it.isNotEmpty() }
+  withDistInstallerTempDirectory { directory ->
+    val arguments = buildList {
+      add("--archive=$archive")
+      add("--out=$out")
+      if (normalizedPrefix != null) {
+        add("--strip-prefix=$normalizedPrefix")
+      }
+    }
+    runDistInstallerPrimitive(
+      tool = tool,
+      command = "unzip",
+      arguments = arguments,
+      directory = directory,
+    )
+  }
+}
+
+/**
+ * Extracts a `.tar.gz` [archive] into [out] with `dist-installer untar`.
+ */
+@ApiStatus.Internal
+fun untarWithDistInstaller(
+  tool: Path,
+  archive: Path,
+  out: Path,
+  stripPrefix: String? = null,
+  stripComponents: Int? = null,
+) {
+  val normalizedPrefix = stripPrefix?.trim('/')?.takeIf { it.isNotEmpty() }
+  require(normalizedPrefix == null || stripComponents == null) {
+    "stripPrefix and stripComponents are mutually exclusive"
+  }
+  if (stripComponents != null) {
+    require(stripComponents >= 0) { "stripComponents must be non-negative, got $stripComponents" }
+  }
+  withDistInstallerTempDirectory { directory ->
+    val arguments = buildList {
+      add("--archive=$archive")
+      add("--out=$out")
+      if (normalizedPrefix != null) {
+        add("--strip-prefix=$normalizedPrefix")
+      }
+      if (stripComponents != null) {
+        add("--strip-components=$stripComponents")
+      }
+    }
+    runDistInstallerPrimitive(
+      tool = tool,
+      command = "untar",
+      arguments = arguments,
+      directory = directory,
+    )
+  }
+}
+
+/**
+ * One platform distribution directory in the JSON specification of `dist-installer cross-platform-zip`.
+ */
+@ApiStatus.Internal
+@Serializable
+data class CrossPlatformZipPlatform(
+  @JvmField val os: String,
+  @JvmField val arch: String,
+  @JvmField val dir: String,
+)
+
+/**
+ * One extra file entry in the JSON specification of `dist-installer cross-platform-zip`.
+ * Set either [sourceFile] or [content].
+ */
+@ApiStatus.Internal
+@Serializable
+data class CrossPlatformZipExtraFile(
+  @JvmField val archiveName: String,
+  @JvmField val sourceFile: String? = null,
+  @JvmField val content: String? = null,
+  @JvmField val unixMode: Int? = null,
+  @JvmField val skipIfPresent: Boolean = false,
+)
+
+/**
+ * JSON specification of `dist-installer cross-platform-zip`.
+ */
+@ApiStatus.Internal
+@Serializable
+data class CrossPlatformZipSpec(
+  @JvmField val distAllDir: String? = null,
+  @JvmField val platforms: List<CrossPlatformZipPlatform>,
+  @JvmField val crossPlatformPluginsDir: String? = null,
+  @JvmField val crossPlatformPluginDirNames: List<String> = emptyList(),
+  @JvmField val extraFiles: List<CrossPlatformZipExtraFile> = emptyList(),
+  @JvmField val productInfoJson: String? = null,
+  @JvmField val executableName: String,
+  @JvmField val executableName64: String? = null,
+  @JvmField val productCode: String = "",
+  @JvmField val fullProductName: String = "",
+  @JvmField val canonicalizeSharedNativeFiles: Boolean = false,
+  @JvmField val distExecutableGlobs: List<String> = emptyList(),
+  @JvmField val pluginExecutableGlobs: List<String> = emptyList(),
+  @JvmField val compressionLevel: Int? = null,
+  @JvmField val mtime: Long? = null,
+)
+
+/**
+ * Builds a deterministic cross-platform portable `.zip` archive at [out] with `dist-installer cross-platform-zip`.
+ */
+@ApiStatus.Internal
+fun crossPlatformZipWithDistInstaller(
+  tool: Path,
+  spec: CrossPlatformZipSpec,
+  out: Path,
+) {
+  if (spec.compressionLevel != null) {
+    require(spec.compressionLevel in 0..9) {
+      "compressionLevel must be between 0 and 9, got ${spec.compressionLevel}"
+    }
+  }
+  withDistInstallerTempDirectory { directory ->
+    val specFile = directory.resolve("cross-platform-zip-spec.json")
+    specFile.writeText(Json.encodeToString(CrossPlatformZipSpec.serializer(), spec))
+    runDistInstallerPrimitive(
+      tool = tool,
+      command = "cross-platform-zip",
+      arguments = listOf("--spec=$specFile", "--out=$out"),
       directory = directory,
     )
   }

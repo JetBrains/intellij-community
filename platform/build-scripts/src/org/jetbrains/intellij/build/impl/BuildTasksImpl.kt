@@ -4,6 +4,7 @@
 package org.jetbrains.intellij.build.impl
 
 import com.intellij.openapi.util.SystemInfoRt
+import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.openapi.util.text.StringUtilRt
 import com.intellij.platform.buildData.productInfo.ProductInfoLaunchData
@@ -15,8 +16,6 @@ import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.trace.Span
 import kotlinx.collections.immutable.persistentListOf
-import org.apache.commons.compress.archivers.zip.Zip64Mode
-import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
@@ -37,6 +36,7 @@ import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
 import org.jetbrains.intellij.build.PluginBundlingRestrictions
 import org.jetbrains.intellij.build.PluginDistribution
+import org.jetbrains.intellij.build.SignHomeKinds
 import org.jetbrains.intellij.build.SignNativeFileMode
 import org.jetbrains.intellij.build.VmProperties
 import org.jetbrains.intellij.build.WindowsLibcImpl
@@ -384,18 +384,15 @@ private fun buildOsSpecificDistributions(context: BuildContext): List<Distributi
 
     if (context.isMacCodeSignEnabled) {
       // the OS-specific builds below pack `distAll`, so the signing must end before they start
-      taskScope {
-        for (file in Files.newDirectoryStream(context.paths.distAllDir).use { stream ->
-          stream.filter { !it.endsWith("help") && !it.endsWith("license") && !it.endsWith("lib") }
-        }) {
-          fork("recursively signing macOS binaries in ${file.relativeTo(context.paths.distAllDir)}") {
-            // todo exclude plugins - layoutAdditionalResources should perform codesign -
-            //  that's why we process files and zip in plugins (but not JARs)
-            // and also kotlin compiler includes JNA
-            recursivelySignMacBinaries(file, context)
-          }
-        }
-        join()
+      val directoriesToSign = Files.newDirectoryStream(context.paths.distAllDir).use { stream ->
+        stream.filter { Files.isDirectory(it) && !it.endsWith("help") && !it.endsWith("license") && !it.endsWith("lib") }
+      }
+      if (directoriesToSign.isNotEmpty()) {
+        context.proprietaryBuildTools.signTool.signHome(
+          directories = directoriesToSign,
+          kinds = SignHomeKinds.MAC,
+          context = context,
+        )
       }
     }
 
@@ -1105,278 +1102,104 @@ private fun crossPlatformZip(
   val executableName = context.productProperties.baseFileName
   val executableName64 = context.add64IfNeeded(executableName)
 
-  val winX64DistDir = distResults.first { it.builder.targetOs == OsFamily.WINDOWS && it.arch == JvmArchitecture.x64 }.outDir
-  val macArm64DistDir = distResults.first { it.builder.targetOs == OsFamily.MACOS && it.arch == JvmArchitecture.aarch64 }.outDir
-  val linuxX64DistDir = distResults.first { it.builder.targetOs == OsFamily.LINUX && it.arch == JvmArchitecture.x64 && it.libc == LinuxLibcImpl.GLIBC }.outDir
-
-  val distPatterns = distResults.flatMap {
-    it.builder.generateExecutableFilesMatchers(includeRuntime = false, JvmArchitecture.x64).keys +
-    it.builder.generateExecutableFilesMatchers(includeRuntime = false, JvmArchitecture.aarch64).keys
+  val platforms = distResults.map { result ->
+    CrossPlatformZipPlatform(
+      os = when (result.builder.targetOs) {
+        OsFamily.WINDOWS -> "windows"
+        OsFamily.MACOS -> "macos"
+        OsFamily.LINUX -> "linux"
+        OsFamily.OHOS -> error("Unsupported OS for cross-platform zip: ${result.builder.targetOs}")
+      },
+      arch = when (result.arch) {
+        JvmArchitecture.x64 -> "x64"
+        JvmArchitecture.aarch64 -> "aarch64"
+      },
+      dir = result.outDir.toString(),
+    )
   }
 
-  val crossPlatformPluginDirNames = crossPlatformBuiltPlugins.mapTo(HashSet()) { it.layout.directoryName }
+  val distExecutableGlobs = distResults
+    .flatMap { result ->
+      result.builder.generateExecutableFilesPatterns(includeRuntime = false, JvmArchitecture.x64, result.libc) +
+      result.builder.generateExecutableFilesPatterns(includeRuntime = false, JvmArchitecture.aarch64, result.libc)
+    }
+    .map(FileUtilRt::toSystemIndependentName)
+    .distinct()
 
-  val fileSystem = FileSystems.getDefault()
-  val crossPlatformPluginPatterns = crossPlatformBuiltPlugins
+  val crossPlatformPluginDirNames = crossPlatformBuiltPlugins.map { it.layout.directoryName }
+  val pluginExecutableGlobs = crossPlatformBuiltPlugins
     .flatMap { descriptor ->
       descriptor.layout.executableDeclarations.map { declaration ->
-        fileSystem.getPathMatcher("glob:plugins/${descriptor.layout.directoryName}/${declaration.path}")
+        FileUtilRt.toSystemIndependentName("plugins/${descriptor.layout.directoryName}/${declaration.path}")
       }
     }
+    .distinct()
 
-  val entryCustomizer: (ZipArchiveEntry, Path, String) -> Unit = { entry, _, relativePathString ->
-    // distPatterns are authored flat relative to a per-OS dist root (e.g. "bin/fsnotifier"), matching the
-    // caller-supplied relative path, while bin content is written under a nested "bin/<os>/<arch>/" prefix in the zip.
-    // crossPlatformPluginPatterns are authored relative to the zip root ("plugins/<dir>/<pattern>"), so they must
-    // match the full entry name instead. Matching both families against the same path breaks one of them.
-    val relativePath = Path.of(relativePathString)
-    val entryPath = Path.of(entry.name)
-    if (distPatterns.any { it.matches(relativePath) } || crossPlatformPluginPatterns.any { it.matches(entryPath) }) {
-      entry.unixMode = executableFileUnixMode
-    }
-  }
-
-  writeNewFile(targetFile) { outFileChannel ->
-    NoDuplicateZipArchiveOutputStream(outFileChannel, context.options.compressZipFiles).use { out ->
-      out.setUseZip64(
-        if (context.options.useZip64ForCrossPlatformDistribution) {
-          Zip64Mode.AlwaysWithCompatibility
-        }
-        else {
-          Zip64Mode.Never
-        }
-      )
-
-      // for the `bin/` directory layout, see `PathManager.getBinDirectories(Path)`
-
-      out.entryToDir(winX64DistDir.resolve("bin/${executableName}.bat"), "bin")
-      out.entryToDir(linuxX64DistDir.resolve("bin/${executableName}.sh"), "bin", executableFileUnixMode)
-
-      out.entryToDir(winX64DistDir.resolve("bin/idea.properties"), "bin/win")
-      out.entryToDir(macArm64DistDir.resolve("bin/idea.properties"), "bin/mac")
-      out.entryToDir(linuxX64DistDir.resolve("bin/idea.properties"), "bin/linux")
-
-      out.entryToDir(winX64DistDir.resolve("bin/${executableName64}.exe.vmoptions"), "bin/win")
-      out.entryToDir(macArm64DistDir.resolve("bin/${executableName}.vmoptions"), "bin/mac")
-      out.entryToDir(linuxX64DistDir.resolve("bin/${executableName64}.vmoptions"), "bin/linux")
-
-      if (context.applicationInfo.svgRelativePath != null &&
-          !context.paths.distAllDir.resolve("bin/${executableName}.svg").exists()
-      ) {
-        val svgFile = linuxX64DistDir.resolve("bin/${executableName}.svg")
-        if (svgFile.exists()) {
-          out.entryToDir(svgFile, "bin")
-        }
-      }
-
-      val zipFileUniqueGuard = HashMap<String, DistFileContent>()
-
-      val nonConflictingBinDirs = when (context.applicationInfo.productCode) {
-        "CL" -> listOf("clang/", "cmake/", "gdb/", "lldb/", "mingw/", "ninja/", "profiler/")
-        else -> emptyList()
-      }
-      val binEntryCustomizer = { entry: ZipArchiveEntry, path: Path, relative: String ->
-        entryCustomizer.invoke(entry, path, "bin/${relative}")
-      }
-      for (result in distResults) {
-        val prefix = "bin/${result.builder.targetOs.dirName}/${result.arch.dirName}/"
-        out.dir(
-          startDir = result.outDir.resolve("bin"),
-          prefix = prefix,
-          fileFilter = { _, relPath ->
-            relPath != "brokenPlugins.db" &&
-            !(relPath.startsWith(executableName) && relPath.endsWith(".exe")) &&
-            relPath != "${executableName}.bat" &&
-            relPath != executableName &&
-            relPath != "${executableName}.sh" &&
-            relPath != "${executableName}.svg" &&
-            relPath != "idea.properties" &&
-            !relPath.endsWith(".vmoptions") &&
-            !relPath.startsWith("repair") &&
-            !relPath.startsWith("restart") &&
-            !nonConflictingBinDirs.any(relPath::startsWith)
-          },
-          entryCustomizer = binEntryCustomizer,
-        )
-
-        out.dir(
-          startDir = result.outDir.resolve("bin"),
-          prefix = "bin/",
-          fileFilter = { file, relPath ->
-            nonConflictingBinDirs.any(relPath::startsWith) &&
-            filterFileIfAlreadyInZip(relPath, file, zipFileUniqueGuard)
-          },
-          entryCustomizer = binEntryCustomizer,
-        )
-      }
-
-      out.dir(
-        startDir = context.paths.distAllDir,
-        prefix = "",
-        fileFilter = { _, relPath -> relPath != "bin/idea.properties" },
-        entryCustomizer = entryCustomizer,
-      )
-
-      if (crossPlatformPluginsDir != null) {
-        out.dir(
-          startDir = crossPlatformPluginsDir,
-          prefix = "plugins/",
-          fileFilter = { _, _ -> true },
-          entryCustomizer = entryCustomizer,
-        )
-      }
-
-      // not extracted into product properties because it (hopefully) will become obsolete soon
-      val productFilter = when {
-        context.applicationInfo.fullProductName.contains("Rider") -> { dist, _, relPath ->
-          !relPath.startsWith("tools/") || dist.builder.targetOs == OsFamily.WINDOWS && dist.arch == JvmArchitecture.x64
-        }
-        else -> { _: DistributionForOsTaskResult, _: Path, _: String -> true }
-      }
-
-      val canonicalNativeDistCache = HashMap<String, DistributionForOsTaskResult>()
-      distResults.forEach {
-        out.dir(
-          startDir = it.outDir,
-          prefix = "",
-          fileFilter = { file, relPath ->
-            if (relPath.startsWith("bin/") ||
-                relPath.startsWith("help/") ||
-                relPath.startsWith("jbr/") ||
-                relPath.startsWith("jre/") ||
-                relPath == "jbr" ||
-                relPath == "jre" ||
-                relPath == "core-classpath.txt" ||
-                relPath == "fingerprint.txt" ||
-                relPath == PRODUCT_INFO_FILE_NAME ||
-                relPath == MODULE_DESCRIPTORS_JAR_PATH ||
-                relPath == MODULE_DESCRIPTORS_COMPACT_PATH ||
-                relPath == PLUGIN_CLASSPATH ||
-                relPath.startsWith("bin/remote-dev-server") ||
-                relPath.startsWith("license/remote-dev-server") ||
-                relPath.startsWith("plugins/remote-dev-server") ||
-                relPath.startsWith("MacOS/") ||
-                relPath.startsWith("Resources/") ||
-                relPath.startsWith("Info.plist") ||
-                relPath.startsWith("Helpers/") ||
-                relPath.startsWith("lib/build-marker") ||
-                crossPlatformPluginDirNames.any { dir -> relPath.startsWith("plugins/$dir/") } ||
-                !productFilter(it, file, relPath)
-            ) {
-              return@dir false
-            }
-            if (canonicalizeSharedNativeFiles) {
-              val preferredOs = preferredOsForSharedNativeFile(relPath, file)
-              if (preferredOs != null) {
-                val canonicalDist = canonicalNativeDistCache.computeIfAbsent(relPath) {
-                  canonicalDistForSharedNativeFile(relPath, preferredOs, distResults)
-                }
-                if (canonicalDist !== it) {
-                  return@dir false
-                }
-              }
-            }
-            filterFileIfAlreadyInZip(relPath, file, zipFileUniqueGuard)
-          },
-          entryCustomizer = entryCustomizer,
-        )
-      }
-
+  withDistInstallerTempDirectory { stagingDir ->
+    val specExtraFiles = buildList {
       val distFiles = context.getDistFiles(os = null, arch = null, libcImpl = null)
-      for (distFile in distFiles) {
-        // Linux and Windows: we don't add specific dist dirs for ARM, so, copy dist files explicitly.
-        // macOS: we don't copy dist files to avoid an extra copy operation
-        val content = distFile.content
-
+      for ((index, distFile) in distFiles.withIndex()) {
         // Skip OS-specific plugin-classpath.txt; not published in cross-platform SDK
-        if (distFile.relativePath == PLUGIN_CLASSPATH && distFile.os != null) continue
-
-        if (zipFileUniqueGuard.putIfAbsent(distFile.relativePath, content) == null) {
-          when (content) {
-            is LocalDistFileContent -> out.entry(distFile.relativePath, content.file)
-            is InMemoryDistFileContent -> out.entry(distFile.relativePath, content.readAllBytes())
+        if (distFile.relativePath == PLUGIN_CLASSPATH && distFile.os != null) {
+          continue
+        }
+        when (val content = distFile.content) {
+          is LocalDistFileContent -> {
+            add(
+              CrossPlatformZipExtraFile(
+                archiveName = distFile.relativePath,
+                sourceFile = content.file.toString(),
+                skipIfPresent = true,
+              ),
+            )
+          }
+          is InMemoryDistFileContent -> {
+            val extraTemp = stagingDir.resolve("dist-extra-$index")
+            Files.write(extraTemp, content.readAllBytes())
+            add(
+              CrossPlatformZipExtraFile(
+                archiveName = distFile.relativePath,
+                sourceFile = extraTemp.toString(),
+                skipIfPresent = true,
+              ),
+            )
           }
         }
       }
-
-      for ((p, f) in extraFiles) {
-        out.entry(p, f)
+      for ((archiveName, file) in extraFiles) {
+        add(
+          CrossPlatformZipExtraFile(
+            archiveName = archiveName,
+            sourceFile = file.toString(),
+            skipIfPresent = false,
+          ),
+        )
       }
-
-      out.entry(PRODUCT_INFO_FILE_NAME, productJson.encodeToByteArray())
     }
-  }
-}
 
-private val NON_NATIVE_EXTENSIONS: Set<String> = setOf(
-  "bat", "c", "cfg", "class", "cmd", "cpp", "css", "csv", "dtd", "eot", "gif", "gz", "h", "hpp",
-  "html", "ico", "ini", "jar", "java", "js", "json", "kt", "map", "md", "png", "properties", "pxd",
-  "py", "pyi", "pyx", "rst", "sh", "sql", "svg", "tar", "toml", "ts", "ttf", "txt", "typed", "woff",
-  "woff2", "xml", "xsd", "xsl", "xslt", "yaml", "yml", "zip",
-)
-
-private fun preferredOsForSharedNativeFile(relPath: String, file: Path): OsFamily? {
-  val fileName = relPath.substringAfterLast('/')
-  val ext = fileName.substringAfterLast('.', missingDelimiterValue = "").lowercase(Locale.ROOT)
-  return when (ext) {
-    "dll", "exe" -> OsFamily.WINDOWS
-    "dylib", "jnilib" -> OsFamily.MACOS
-    "so" -> if (isMachOBinary(file)) OsFamily.MACOS else OsFamily.LINUX
-    in NON_NATIVE_EXTENSIONS -> null
-    else -> if (isMachOBinary(file)) OsFamily.MACOS else null
+    Files.createDirectories(targetFile.parent)
+    crossPlatformZipWithDistInstaller(
+      tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
+      spec = CrossPlatformZipSpec(
+        distAllDir = context.paths.distAllDir.takeIf { Files.isDirectory(it) }?.toString(),
+        platforms = platforms,
+        crossPlatformPluginsDir = crossPlatformPluginsDir?.takeIf { Files.isDirectory(it) }?.toString(),
+        crossPlatformPluginDirNames = crossPlatformPluginDirNames,
+        extraFiles = specExtraFiles,
+        productInfoJson = productJson,
+        executableName = executableName,
+        executableName64 = executableName64,
+        productCode = context.applicationInfo.productCode,
+        fullProductName = context.applicationInfo.fullProductName,
+        canonicalizeSharedNativeFiles = canonicalizeSharedNativeFiles,
+        distExecutableGlobs = distExecutableGlobs,
+        pluginExecutableGlobs = pluginExecutableGlobs,
+        compressionLevel = if (context.options.compressZipFiles) null else 0,
+        mtime = context.options.buildDateInSeconds,
+      ),
+      out = targetFile,
+    )
   }
-}
-
-private fun isMachOBinary(file: Path): Boolean {
-  val header = ByteArray(8)
-  val read = try {
-    Files.newInputStream(file).use { input ->
-      var total = 0
-      while (total < header.size) {
-        val count = input.read(header, total, header.size - total)
-        if (count < 0) break
-        total += count
-      }
-      total
-    }
-  }
-  catch (_: Exception) {
-    return false
-  }
-  if (read < 4) return false
-  val magicBe = ((header[0].toInt() and 0xff) shl 24) or
-                ((header[1].toInt() and 0xff) shl 16) or
-                ((header[2].toInt() and 0xff) shl 8) or
-                (header[3].toInt() and 0xff)
-  return when (magicBe) {
-    0xFEEDFACE.toInt(), 0xFEEDFACF.toInt(), 0xCEFAEDFE.toInt(), 0xCFFAEDFE.toInt() -> true
-    0xCAFEBABE.toInt(), 0xCAFEBABF.toInt() -> {
-      if (read < 8) return false
-      val nfatArch = ((header[4].toInt() and 0xff) shl 24) or
-                     ((header[5].toInt() and 0xff) shl 16) or
-                     ((header[6].toInt() and 0xff) shl 8) or
-                     (header[7].toInt() and 0xff)
-      nfatArch in 1..20
-    }
-    else -> false
-  }
-}
-
-private fun canonicalDistForSharedNativeFile(
-  relPath: String,
-  preferredOs: OsFamily,
-  distResults: List<DistributionForOsTaskResult>,
-): DistributionForOsTaskResult {
-  val candidates = distResults.filter { Files.isRegularFile(it.outDir.resolve(relPath)) }
-  val preferred = when (preferredOs) {
-    OsFamily.WINDOWS -> candidates.firstOrNull { it.builder.targetOs == OsFamily.WINDOWS && it.arch == JvmArchitecture.x64 }
-    OsFamily.MACOS -> candidates.firstOrNull { it.builder.targetOs == OsFamily.MACOS && it.arch == JvmArchitecture.aarch64 }
-    OsFamily.LINUX -> candidates.firstOrNull { it.builder.targetOs == OsFamily.LINUX && it.arch == JvmArchitecture.x64 && it.libc == LinuxLibcImpl.GLIBC }
-    OsFamily.OHOS -> null
-  }
-  return preferred
-         ?: candidates.firstOrNull { it.builder.targetOs == preferredOs }
-         ?: candidates.first()
 }
 
 internal fun lookForJunkFiles(context: BuildContext, paths: List<Path>) {

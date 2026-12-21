@@ -38,6 +38,22 @@ interface SignTool {
   fun signNativeJar(library: Path, out: Path, overlay: Boolean, context: BuildContext) {
     throw UnsupportedOperationException("${this::class.java.name} does not support signNativeJar")
   }
+
+  /**
+   * Signs unsigned and forced native binaries in place across [directories].
+   */
+  fun signHome(
+    directories: List<Path>,
+    kinds: SignHomeKinds,
+    forcePaths: List<Path> = emptyList(),
+    context: BuildContext,
+  ) {
+    throw UnsupportedOperationException("${this::class.java.name} does not support signHome")
+  }
+}
+
+enum class SignHomeKinds {
+  MAC, WINDOWS
 }
 
 enum class SignNativeFileMode {

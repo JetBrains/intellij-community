@@ -314,7 +314,10 @@ private fun unpackNativeLibraries(
     taskScope {
       fork("signing macOS binaries") {
         unsignedFiles.get(OsFamily.MACOS)?.let {
-          signMacBinaries(files = it, context = context, additionalOptions = versionOption, checkPermissions = false)
+          if (it.isNotEmpty() && context.isMacCodeSignEnabled) {
+            val options = macSigningOptions(contentType = "application/x-mac-app-bin", context) + versionOption
+            context.proprietaryBuildTools.signTool.signFiles(files = it, context = context, options = options)
+          }
         }
       }
       fork("signing Windows binaries") {

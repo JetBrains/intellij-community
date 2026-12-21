@@ -4,24 +4,23 @@ package org.jetbrains.intellij.build.impl
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.openapi.util.io.NioFiles
-import com.intellij.util.io.PosixFilePermissionsUtil
 import com.intellij.util.text.nullize
-import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
-import org.apache.commons.compress.archivers.zip.ZipFile
-import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
+import org.jetbrains.intellij.build.NativeBinaryDownloader
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.dependencies.TeamCityHelper
 import org.jetbrains.intellij.build.executeStep
+import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
+import org.jetbrains.intellij.build.impl.productInfo.decodeProductJson
 import org.jetbrains.intellij.build.io.copyFileToDir
 import org.jetbrains.intellij.build.io.runProcess
+import org.jetbrains.intellij.build.isLanguageServer
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
-import java.io.BufferedInputStream
 import java.nio.file.FileSystemException
 import java.nio.file.FileSystems
 import java.nio.file.FileVisitResult
@@ -191,14 +190,54 @@ interface OsSpecificDistributionBuilder {
   fun checkFileExecutablePermissions(distribution: Path, root: String, includeRuntime: Boolean = true, arch: JvmArchitecture, libc: LibcImpl, context: BuildContext) {
     spanBuilder("Permissions check for ${distribution.name}").use {
       val patterns = generateExecutableFilesMatchers(includeRuntime, arch, libc)
-      val matchedFiles = when {
-        patterns.isEmpty() -> return@use
-        SystemInfoRt.isWindows && distribution.isDirectory() -> return@use
-        distribution.isDirectory() -> checkDirectory(distribution.resolve(root), patterns.keys)
-        "$distribution".endsWith(".tar.gz") -> checkTar(distribution, root, patterns.keys)
-        else -> checkZip(distribution, root, patterns.keys)
+      if (patterns.isEmpty()) {
+        return@use
       }
-      reportExecutablePermissions(distribution, patterns, matchedFiles, context)
+      if (distribution.isDirectory()) {
+        if (SystemInfoRt.isWindows) {
+          return@use
+        }
+        reportExecutablePermissions(distribution, patterns, checkDirectory(distribution.resolve(root), patterns.keys), context)
+      }
+      else {
+        val report = checkArchiveWithDistInstaller(
+          tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
+          archive = distribution,
+          root = root,
+          execGlobs = patterns.values,
+        )
+        reportUnmatchedExecutablePatterns(distribution, report.matchedExecFiles, report.unmatchedPatterns, context)
+      }
+    }
+  }
+
+  /**
+   * Validates `product-info.json` and executable permissions of an archive [distribution] in one `dist-installer check-archive` pass.
+   */
+  fun checkArchiveProductInfoAndExecutablePermissions(
+    distribution: Path,
+    root: String,
+    productInfoPath: String = PRODUCT_INFO_FILE_NAME,
+    includeRuntime: Boolean = true,
+    arch: JvmArchitecture,
+    libc: LibcImpl,
+    context: BuildContext,
+  ) {
+    spanBuilder("Archive validation for ${distribution.name}").use {
+      val patterns = generateExecutableFilesMatchers(includeRuntime, arch, libc)
+      val report = checkArchiveWithDistInstaller(
+        tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
+        archive = distribution,
+        root = root,
+        productInfoPath = productInfoPath,
+        isLanguageServer = context.isLanguageServer,
+        execGlobs = patterns.values,
+      )
+      val productInfoJson = checkNotNull(report.productInfoJson) {
+        "Failed to validate product-info.json: dist-installer check-archive returned no productInfoJson for $distribution"
+      }
+      decodeProductJson(productInfoJson, context)
+      reportUnmatchedExecutablePatterns(distribution, report.matchedExecFiles, report.unmatchedPatterns, context)
     }
   }
 
@@ -305,14 +344,19 @@ private fun reportExecutablePermissions(distribution: Path, patterns: Map<PathMa
     "Missing executable permissions in $distribution for:\n" +
     notValid.joinToString(separator = "\n")
   }
-  val unmatchedPatterns = patterns.keys - matchedFiles.asSequence()
-    .flatMap { it.patterns }
-    .toSet()
+  val unmatchedPatterns = (patterns.keys - matchedFiles.asSequence().flatMap { it.patterns }.toSet()).map { patterns.getValue(it) }
+  reportUnmatchedExecutablePatterns(distribution, matchedFiles.map { it.relativePath }, unmatchedPatterns, context)
+}
+
+private fun reportUnmatchedExecutablePatterns(
+  distribution: Path,
+  matchedFiles: List<String>,
+  unmatchedPatterns: List<String>,
+  context: BuildContext,
+) {
   if (unmatchedPatterns.isNotEmpty()) {
     context.messages.warning(matchedFiles.joinToString(prefix = "Matched files ${distribution.name}:\n", separator = "\n"))
-    unmatchedPatterns.joinToString(prefix = "Unmatched executable permissions patterns in ${distribution.name}: ") {
-      patterns.getValue(it)
-    }.let { message ->
+    unmatchedPatterns.joinToString(prefix = "Unmatched executable permissions patterns in ${distribution.name}: ").let { message ->
       if (TeamCityHelper.isUnderTeamCity) {
         context.messages.reportBuildProblem(message)
       }
@@ -333,42 +377,6 @@ private fun checkDirectory(distribution: Path, patterns: Collection<PathMatcher>
         MatchedFile(distribution.relativize(file).toString(), OWNER_EXECUTE in Files.getPosixFilePermissions(file), matched)
       }
     }.toList().filterNotNull()
-  }
-}
-
-private fun checkTar(distribution: Path, root: String, patterns: Collection<PathMatcher>): List<MatchedFile> {
-  TarArchiveInputStream(GzipCompressorInputStream(BufferedInputStream(Files.newInputStream(distribution)))).use { stream ->
-    val matched = mutableListOf<MatchedFile>()
-    while (true) {
-      val entry = stream.nextEntry ?: break
-      var entryPath = Path.of(entry.name)
-      if (!root.isEmpty()) {
-        entryPath = Path.of(root).relativize(entryPath)
-      }
-      if (!entry.isDirectory) {
-        val matchedPatterns = patterns.filter { it.matches(entryPath) }
-        if (matchedPatterns.isNotEmpty()) {
-          matched.add(MatchedFile(entry.name, OWNER_EXECUTE in PosixFilePermissionsUtil.fromUnixMode(entry.mode), matchedPatterns))
-        }
-      }
-    }
-    return matched
-  }
-}
-
-private fun checkZip(distribution: Path, root: String, patterns: Collection<PathMatcher>): List<MatchedFile> {
-  return ZipFile.Builder().setSeekableByteChannel(Files.newByteChannel(distribution)).get().use { zipFile ->
-    zipFile.entries.asSequence().filter { !it.isDirectory }.mapNotNull { entry ->
-      var entryPath = Path.of(entry.name)
-      if (!root.isEmpty()) {
-        entryPath = Path.of(root).relativize(entryPath)
-      }
-      val matched = patterns.filter { it.matches(entryPath) }
-      if (matched.isEmpty()) null
-      else {
-        MatchedFile(entry.name, OWNER_EXECUTE in PosixFilePermissionsUtil.fromUnixMode(entry.unixMode), matched)
-      }
-    }.toList()
   }
 }
 

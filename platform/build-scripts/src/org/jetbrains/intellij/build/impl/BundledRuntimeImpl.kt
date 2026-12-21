@@ -4,7 +4,6 @@ package org.jetbrains.intellij.build.impl
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.buildScripts.concurrency.withLockInterruptibly
-import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildHttpSession
 import org.jetbrains.intellij.build.BuildOptions
@@ -14,6 +13,7 @@ import org.jetbrains.intellij.build.JetBrainsRuntimeDistribution
 import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.LinuxLibcImpl
+import org.jetbrains.intellij.build.NativeBinaryDownloader
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.ResolvedDownload
@@ -41,7 +41,6 @@ import java.util.EnumSet
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 import java.util.function.Predicate
-import java.util.zip.GZIPInputStream
 
 class BundledRuntimeImpl(
   private val options: BuildOptions,
@@ -190,19 +189,31 @@ class BundledRuntimeImpl(
   }
 
   private fun unTar(archive: Path, destination: Path) {
-    // CompressorStreamFactory requires stream with mark support
-    val rootDir = createTarGzInputStream(archive).use {
-      it.nextEntry?.name
+    val parentDir = destination.parent
+    Files.createDirectories(parentDir)
+    val tempExtract = Files.createTempDirectory(parentDir, "${destination.fileName}-extract-")
+    try {
+      untarWithDistInstaller(
+        tool = NativeBinaryDownloader.getDistTool("dist-installer"),
+        archive = archive,
+        out = tempExtract,
+      )
+      val entries = Files.newDirectoryStream(tempExtract).use { it.toList() }
+      if (entries.isEmpty()) {
+        throw IllegalStateException("Unable to detect root dir of $archive")
+      }
+      val singleDir = entries.singleOrNull()?.takeIf { Files.isDirectory(it) && it.fileName.toString().startsWith("jbr") }
+      if (singleDir != null) {
+        Files.move(singleDir, destination)
+      }
+      else {
+        Files.move(tempExtract, destination)
+      }
     }
-    if (rootDir == null) {
-      throw IllegalStateException("Unable to detect root dir of $archive")
+    finally {
+      NioFiles.deleteRecursively(tempExtract)
     }
-
-    unTar(archive, destination, if (rootDir.startsWith("jbr")) rootDir else null)
   }
-
-  private fun createTarGzInputStream(archive: Path): TarArchiveInputStream =
-    TarArchiveInputStream(GZIPInputStream(Files.newInputStream(archive), 64 * 1024))
 
   private fun fixPermissions(destinationDir: Path, forWin: Boolean) {
     val exeOrDir = EnumSet.of(OWNER_READ, OWNER_WRITE, OWNER_EXECUTE, GROUP_READ, GROUP_EXECUTE, OTHERS_READ, OTHERS_EXECUTE)

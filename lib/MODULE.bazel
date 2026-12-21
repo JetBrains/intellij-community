@@ -3564,20 +3564,6 @@ http_file(
 )
 
 http_file(
-    name = "com_jetbrains_format-ripper-format-ripper-1_3_0_http",
-    downloaded_file_path = "format-ripper-1.3.0.jar",
-    sha256 = "5dd7e42087c6f149adbe71f1520a0c34155278ea7fc4bca2e795048904fac4f9",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/jetbrains/format-ripper/format-ripper/1.3.0/format-ripper-1.3.0.jar",
-)
-
-http_file(
-    name = "com_jetbrains_format-ripper-format-ripper-1_3_0-sources_http",
-    downloaded_file_path = "format-ripper-1.3.0-sources.jar",
-    sha256 = "1359ec4e268d9a3c4782f2904062304ae23e0ccae5086162b28f92c5b638d7ba",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/jetbrains/format-ripper/format-ripper/1.3.0/format-ripper-1.3.0-sources.jar",
-)
-
-http_file(
     name = "com_jetbrains_fus_reporting-fus-api-jvm-2_0_251_http",
     downloaded_file_path = "fus-api-jvm-2.0.251.jar",
     sha256 = "51e99fa9334162ef57acefae4dd79ccbbf28b3ba2ba161a4a23530234e61ac6c",

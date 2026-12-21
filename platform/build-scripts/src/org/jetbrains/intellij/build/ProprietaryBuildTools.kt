@@ -64,6 +64,13 @@ data class ProprietaryBuildTools(
       }
 
       override fun commandLineClient(context: BuildContext, os: OsFamily, arch: JvmArchitecture): Path? = null
+
+      override fun signHome(directories: List<Path>, kinds: SignHomeKinds, forcePaths: List<Path>, context: BuildContext) {
+        Span.current().addEvent("home won't be signed", Attributes.of(
+          AttributeKey.stringArrayKey("directories"), directories.map(Path::toString),
+          AttributeKey.stringKey("reason"), "sign tool isn't defined",
+        ))
+      }
     }
 
     val DUMMY: ProprietaryBuildTools = ProprietaryBuildTools(

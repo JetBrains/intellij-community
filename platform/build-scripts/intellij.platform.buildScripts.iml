@@ -32,7 +32,6 @@
     <orderEntry type="module" module-name="intellij.libraries.commons.cli" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.buildScripts.downloader" />
     <orderEntry type="module" module-name="intellij.platform.buildScripts.devLaunch" />
-    <orderEntry type="module" module-name="intellij.libraries.commons.compress" />
     <orderEntry type="module" module-name="intellij.platform.util" />
     <orderEntry type="module" module-name="intellij.platform.bazel.runfiles" />
     <orderEntry type="module" module-name="intellij.platform.jps.model" />
@@ -77,7 +76,6 @@
     <orderEntry type="module" module-name="intellij.libraries.opentelemetry.extension.kotlin" />
     <orderEntry type="module" module-name="intellij.libraries.commons.io" />
     <orderEntry type="module" module-name="intellij.libraries.bouncy.castle.provider" scope="RUNTIME" />
-    <orderEntry type="library" name="jetbrains.format.ripper" level="project" />
     <orderEntry type="module" module-name="intellij.libraries.jackson.datatype.joda" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.http.client" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinx.coroutines.slf4j" scope="RUNTIME" />

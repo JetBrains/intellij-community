@@ -3,7 +3,6 @@ package org.jetbrains.intellij.build.impl
 
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.buildData.productInfo.ProductInfoLaunchData
-import com.intellij.util.io.Decompressor
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.trace.Span
 import org.jetbrains.intellij.build.BuildContext
@@ -13,6 +12,7 @@ import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.NativeBinaryDownloader
 import org.jetbrains.intellij.build.OsFamily
+import org.jetbrains.intellij.build.SignHomeKinds
 import org.jetbrains.intellij.build.WindowsDistributionCustomizer
 import org.jetbrains.intellij.build.WindowsLibcImpl
 import org.jetbrains.intellij.build.add64IfNeeded
@@ -111,23 +111,23 @@ internal class WindowsDistributionBuilder(
     signWindowsBinaries(targetPath)
   }
 
-  /** Signs the `.exe`, `.dll` and `.ps1` files of `bin` in [distDir], and the binaries that the customizer names. */
+  /** Signs the `.exe`, `.dll` and `.ps1` files of `bin` in [distDir], the binaries that the customizer names, and unsigned binaries under [distDir]. */
   private fun signWindowsBinaries(distDir: Path) {
     context.executeStep(spanBuilder("sign windows"), BuildOptions.WIN_SIGN_STEP) {
       val distBinDir = distDir.resolve("bin")
-      val binFiles = Files.walk(distBinDir, Int.MAX_VALUE).use { stream ->
-        stream.filter { it.extension in setOf("exe", "dll", "ps1") && Files.isRegularFile(it) }.toList()
-      }
-      Span.current().setAttribute(AttributeKey.stringArrayKey("files"), binFiles.map(Path::toString))
-
       val additionalFiles = customizer.getBinariesToSign(context).map { distDir.resolve(it) }
-      val unsignedFiles = collectUnsignedWindowsBinaries(distDir, excludedDir = distBinDir)
-      Span.current().setAttribute(AttributeKey.stringArrayKey("unsignedFiles"), unsignedFiles.map(Path::toString))
-
-      val files = (binFiles + additionalFiles + unsignedFiles).distinct()
-      if (files.isNotEmpty()) {
-        context.signFiles(files, BuildOptions.WIN_SIGN_OPTIONS)
+      val forcePaths = buildList {
+        if (Files.exists(distBinDir)) {
+          add(distBinDir)
+        }
+        addAll(additionalFiles)
       }
+      context.proprietaryBuildTools.signTool.signHome(
+        directories = listOf(distDir),
+        kinds = SignHomeKinds.WINDOWS,
+        forcePaths = forcePaths,
+        context = context,
+      )
     }
   }
 
@@ -295,7 +295,11 @@ internal class WindowsDistributionBuilder(
       }
       val tempDir = Files.createTempDirectory(context.paths.tempDir, "win-zip-manifest-")
       try {
-        com.intellij.util.io.Decompressor.Zip(winZip).extract(tempDir)
+        unzipWithDistInstaller(
+          tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
+          archive = winZip,
+          out = tempDir,
+        )
         generateInstallationIntegrityManifest(unpackedDistribution = tempDir, os = OsFamily.WINDOWS, arch = arch, context = context)
       }
       finally {
@@ -371,7 +375,7 @@ internal class WindowsDistributionBuilder(
 
       val exeJob = context.executeStep(spanBuilder("build Windows installer").setAttribute("arch", arch.dirName), BuildOptions.WINDOWS_EXE_INSTALLER_STEP) {
         val content = exeContent()
-        validateProductJson(jsonText = content.productJsonFile.readText(), content.directories, installationArchives = emptyList(), context)
+        validateProductJson(jsonText = content.productJsonFile.readText(), content.directories, context)
         fork("build Windows ${arch.dirName} installer") {
           buildNsisInstaller(content.directories, content.productJsonFile, suffix(arch), customizer, context, arch)?.also {
             createChecksumAndGpgSignFiles(context) {
@@ -616,7 +620,11 @@ internal class WindowsDistributionBuilder(
     if (!context.options.buildStepsToSkip.contains(BuildOptions.REPAIR_UTILITY_BUNDLE_STEP) && canBuildRepairUtilityBinaries(context)) {
       val tempUnpacked = Files.createTempDirectory(tempDir, "win-manifest-${arch.dirName}")
       try {
-        Decompressor.Zip(zipPath).extract(tempUnpacked)
+        unzipWithDistInstaller(
+          tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
+          archive = zipPath,
+          out = tempUnpacked,
+        )
         generateInstallationIntegrityManifest(unpackedDistribution = tempUnpacked, os = OsFamily.WINDOWS, arch = arch, context = context)
       }
       finally {

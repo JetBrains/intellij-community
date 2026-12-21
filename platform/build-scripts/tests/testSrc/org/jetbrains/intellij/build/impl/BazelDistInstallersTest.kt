@@ -522,13 +522,17 @@ class BazelDistInstallersTest {
           bootClassPathJarNames = listOf("platform-loader.jar", "app.jar"),
           crossPlatformPlugins = null to emptyList(),
         )
-      }.hasMessageContaining("have different content").hasMessageContaining(conflictTxtPath)
+      }.hasMessageContaining("conflicting content for").hasMessageContaining(conflictTxtPath)
 
       for (result in distResults) {
         Files.delete(result.outDir.resolve(conflictTxtPath))
         val jar = result.outDir.resolve("plugins/python-ce/lib/conflict.jar")
         jar.parent.createDirectories()
-        jar.writeText("jar-${result.builder.targetOs.osId}")
+        java.util.zip.ZipOutputStream(Files.newOutputStream(jar)).use { zos ->
+          zos.putNextEntry(java.util.zip.ZipEntry("data.txt"))
+          zos.write("jar-${result.builder.targetOs.osId}".toByteArray())
+          zos.closeEntry()
+        }
       }
       Files.deleteIfExists(targetFile)
       assertThatThrownBy {
@@ -539,7 +543,7 @@ class BazelDistInstallersTest {
           bootClassPathJarNames = listOf("platform-loader.jar", "app.jar"),
           crossPlatformPlugins = null to emptyList(),
         )
-      }.hasMessageContaining("have different content").hasMessageContaining("plugins/python-ce/lib/conflict.jar")
+      }.hasMessageContaining("conflicting content for").hasMessageContaining("plugins/python-ce/lib/conflict.jar")
     }
   }
 

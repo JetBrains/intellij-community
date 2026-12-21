@@ -7,6 +7,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.jetbrains.intellij.build.BuildPaths.Companion.COMMUNITY_ROOT
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -14,27 +15,36 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 
 class MacSigningInputsTest {
   @Test
-  fun `the content of a file decides a Mach-O binary, not its name or its mode`(@TempDir root: Path) {
-    val tool = root.resolve("bin/tool").also { it.parent.createDirectories(); it.writeBytes(machOHeader()) }
-    val library = root.resolve("lib/native.dylib").also { it.parent.createDirectories(); it.writeBytes(machOHeader()) }
-    val script = root.resolve("bin/run.sh").also { it.writeText("#!/bin/sh\necho run\n") }
-    val archive = root.resolve("lib/app.jar").also { it.writeBytes(byteArrayOf(0x50, 0x4b, 0x03, 0x04)) }
-    root.resolve("bin/short").writeBytes(byteArrayOf(0x01))
-    setMode(tool, "rw-r--r--")
-    setMode(library, "rw-r--r--")
-    setMode(script, "rwxr-xr-x")
+  fun `collectMacLibrariesForExplicitSigning returns sorted thin and fat Mach-O libraries`(@TempDir distDir: Path) {
+    val root = distDir.resolve("lib/ReSharperHost").createDirectories()
+    root.resolve("nested/libb.dylib").also { it.parent.createDirectories(); it.writeBytes(machOHeader(fileType = 6)) }
+    root.resolve("liba.so").writeBytes(fatMachOHeader(fileType = 6))
+    root.resolve("libobject.dylib").writeBytes(machOHeader(fileType = 1))
+    root.resolve("text.dylib").writeText("not a Mach-O binary")
+    root.resolve("tool").writeBytes(machOHeader(fileType = 2))
 
-    val inputs = collectMacSigningInputs(root)
+    val libraries = collectMacLibrariesForExplicitSigning(root = root, distDir = distDir)
 
-    assertThat(inputs.binaries).containsExactlyInAnyOrder(tool, library)
-    assertThat(inputs.archives).containsExactly(archive)
+    assertThat(libraries).containsExactly(
+      "lib/ReSharperHost/liba.so",
+      "lib/ReSharperHost/nested/libb.dylib",
+    )
+  }
+
+  @Test
+  fun `collectMacLibrariesForExplicitSigning fails when no Mach-O library exists`(@TempDir distDir: Path) {
+    val root = distDir.resolve("empty").createDirectories()
+    root.resolve("not-a-macho.dylib").writeText("plain text")
+
+    assertThatThrownBy { collectMacLibrariesForExplicitSigning(root = root, distDir = distDir) }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessageContaining("No macOS libraries")
   }
 
   /**
@@ -58,13 +68,13 @@ class MacSigningInputsTest {
 private val MAC_BINARY_VECTORS: Path =
   COMMUNITY_ROOT.communityRoot.resolve("build/dist-tools/crates/filemeta/testdata/mac-binary-vectors.json")
 
-/** The header of a thin 64-bit arm64 executable with no load commands. */
-private fun machOHeader(): ByteArray {
+/** The header of a thin 64-bit arm64 Mach-O file with no load commands. */
+private fun machOHeader(fileType: Int): ByteArray {
   val buffer = ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN)
   buffer.putInt(0xFEEDFACF.toInt()) // MH_MAGIC_64
   buffer.putInt(0x0100000C) // CPU_TYPE_ARM64
   buffer.putInt(0) // CPU_SUBTYPE_ARM64_ALL
-  buffer.putInt(2) // MH_EXECUTE
+  buffer.putInt(fileType)
   buffer.putInt(0) // ncmds
   buffer.putInt(0) // sizeofcmds
   buffer.putInt(0) // flags
@@ -72,8 +82,25 @@ private fun machOHeader(): ByteArray {
   return buffer.array()
 }
 
-private fun setMode(file: Path, mode: String) {
-  if (Files.getFileStore(file).supportsFileAttributeView("posix")) {
-    Files.setPosixFilePermissions(file, PosixFilePermissions.fromString(mode))
-  }
+/** A 32-bit universal fat Mach-O file with two slices of [fileType]. */
+private fun fatMachOHeader(fileType: Int): ByteArray {
+  val slice = machOHeader(fileType)
+  val firstOffset = 8 + 2 * 20
+  val secondOffset = firstOffset + slice.size
+  val buffer = ByteBuffer.allocate(secondOffset + slice.size).order(ByteOrder.BIG_ENDIAN)
+  buffer.putInt(0xCAFEBABE.toInt()) // FAT_MAGIC
+  buffer.putInt(2) // nfat_arch
+  buffer.putInt(0x01000007) // CPU_TYPE_X86_64
+  buffer.putInt(0)
+  buffer.putInt(firstOffset)
+  buffer.putInt(slice.size)
+  buffer.putInt(12)
+  buffer.putInt(0x0100000C) // CPU_TYPE_ARM64
+  buffer.putInt(0)
+  buffer.putInt(secondOffset)
+  buffer.putInt(slice.size)
+  buffer.putInt(12)
+  buffer.put(slice)
+  buffer.put(slice)
+  return buffer.array()
 }

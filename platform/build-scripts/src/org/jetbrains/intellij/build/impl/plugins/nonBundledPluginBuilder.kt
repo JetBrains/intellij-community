@@ -3,6 +3,7 @@
 
 package org.jetbrains.intellij.build.impl.plugins
 
+import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.buildScripts.concurrency.TaskScope
 import com.intellij.util.xml.dom.readXmlAsModel
@@ -13,7 +14,6 @@ import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.trace.Span
 import kotlinx.serialization.Serializable
-import org.apache.commons.compress.archivers.zip.Zip64Mode
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.JvmArchitecture
@@ -28,14 +28,14 @@ import org.jetbrains.intellij.build.getUnprocessedPluginXmlContent
 import org.jetbrains.intellij.build.impl.BUILT_IN_HELP_MODULE_NAME
 import org.jetbrains.intellij.build.impl.DescriptorCacheContainer
 import org.jetbrains.intellij.build.impl.DistributionBuilderState
-import org.jetbrains.intellij.build.impl.NoDuplicateZipArchiveOutputStream
 import org.jetbrains.intellij.build.impl.PLUGIN_LAYOUT_COMPARATOR_BY_MAIN_MODULE
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.PluginRepositorySpec
 import org.jetbrains.intellij.build.impl.SUPPORTED_DISTRIBUTIONS
+import org.jetbrains.intellij.build.impl.ZipSpecEntry
+import org.jetbrains.intellij.build.impl.assertRelativePathIsCorrectForPackaging
 import org.jetbrains.intellij.build.impl.buildHelpPlugin
 import org.jetbrains.intellij.build.impl.buildPublishedPlatformVariantResources
-import org.jetbrains.intellij.build.impl.dir
 import org.jetbrains.intellij.build.impl.executableFileUnixMode
 import org.jetbrains.intellij.build.impl.generatePluginRepositoryMetaFile
 import org.jetbrains.intellij.build.impl.handleCustomPlatformSpecificAssets
@@ -46,15 +46,19 @@ import org.jetbrains.intellij.build.impl.runDistInstallerJson
 import org.jetbrains.intellij.build.impl.runDistInstallerPrimitive
 import org.jetbrains.intellij.build.impl.validateCoScramblePluginsAreNotPublished
 import org.jetbrains.intellij.build.impl.withDistInstallerTempDirectory
+import org.jetbrains.intellij.build.impl.zipSpecWithDistInstaller
 import org.jetbrains.intellij.build.io.ZipArchiver
 import org.jetbrains.intellij.build.io.archiveDir
-import org.jetbrains.intellij.build.io.writeNewFile
 import org.jetbrains.intellij.build.io.writeNewZipWithoutIndex
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
 import java.nio.file.FileSystems
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
+import java.nio.file.attribute.BasicFileAttributes
+import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.name
@@ -391,23 +395,84 @@ private fun archivePlugin(
     }
   }
   else {
-    writeNewFile(target) { outFileChannel ->
-      NoDuplicateZipArchiveOutputStream(outFileChannel, context.options.compressZipFiles).use { out ->
-        out.setUseZip64(Zip64Mode.Never)
-        val fileSystem = FileSystems.getDefault()
-        val matchers = executables.map { fileSystem.getPathMatcher("glob:$it") }
-        out.dir(startDir = source, prefix = "${source.fileName}/", entryCustomizer = { entry, file, relativePath ->
-          val fileMode = fileModes.get(relativePath)
-          if (fileMode != null) {
-            entry.unixMode = regularFileUnixMode(fileMode)
+    val fileSystem = FileSystems.getDefault()
+    val matchers = executables.map { fileSystem.getPathMatcher("glob:$it") }
+    val entries = collectPluginZipEntries(
+      startDir = source,
+      prefix = "${source.fileName}/",
+      fileModes = fileModes,
+      matchers = matchers,
+    )
+    Files.createDirectories(target.parent)
+    zipSpecWithDistInstaller(
+      tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
+      archive = target,
+      entries = entries,
+      compressionLevel = if (context.options.compressZipFiles) null else 0,
+      buildDateInSeconds = context.options.buildDateInSeconds,
+    )
+  }
+}
+
+private fun collectPluginZipEntries(
+  startDir: Path,
+  prefix: String,
+  fileModes: Map<String, Int>,
+  matchers: List<java.nio.file.PathMatcher>,
+): List<ZipSpecEntry> {
+  val entries = ArrayList<ZipSpecEntry>()
+  val seenNames = HashSet<String>()
+  val dirCandidates = ArrayDeque<Path>()
+  dirCandidates.add(startDir)
+  val tempList = ArrayList<Path>()
+  while (true) {
+    val dir = dirCandidates.pollFirst() ?: break
+    tempList.clear()
+    val dirStream = try {
+      Files.newDirectoryStream(dir)
+    }
+    catch (_: NoSuchFileException) {
+      continue
+    }
+    dirStream.use { tempList.addAll(it) }
+    tempList.sort()
+    for (file in tempList) {
+      val attributes = Files.readAttributes(file, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+      if (attributes.isDirectory) {
+        dirCandidates.add(file)
+      }
+      else {
+        val relativePathString = startDir.relativize(file).toString().replace('\\', '/')
+        val archiveName = prefix + relativePathString
+        assertRelativePathIsCorrectForPackaging(archiveName)
+        check(seenNames.add(archiveName)) { "File $archiveName already exists" }
+        if (attributes.isSymbolicLink) {
+          val unixMode = if (SystemInfoRt.isUnix) {
+            Files.readAttributes(file, "unix:mode", LinkOption.NOFOLLOW_LINKS)["mode"] as Int
           }
-          else if (fileModes.isEmpty() && Files.isExecutable(file) || matchers.any { it.matches(Path.of(relativePath)) }) {
-            entry.unixMode = executableFileUnixMode
+          else {
+            null
           }
-        })
+          val linkTarget = Files.readSymbolicLink(file).let {
+            if (it.isAbsolute) prefix + startDir.relativize(it).toString().replace('\\', '/') else it.toString()
+          }
+          entries.add(ZipSpecEntry(archiveName = archiveName, symlinkTarget = linkTarget, unixMode = unixMode))
+        }
+        else {
+          assert(attributes.isRegularFile)
+          val fileMode = fileModes[relativePathString]
+          val unixMode = when {
+            fileMode != null -> regularFileUnixMode(fileMode)
+            (fileModes.isEmpty() && SystemInfoRt.isUnix && Files.isExecutable(file)) ||
+            matchers.any { it.matches(Path.of(relativePathString)) } -> executableFileUnixMode
+            else -> null
+          }
+          entries.add(ZipSpecEntry(archiveName = archiveName, sourceFile = file.toString(), unixMode = unixMode))
+        }
       }
     }
   }
+  return entries
 }
 
 @Serializable

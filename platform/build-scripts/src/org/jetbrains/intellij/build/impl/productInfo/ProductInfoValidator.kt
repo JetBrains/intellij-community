@@ -1,47 +1,48 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl.productInfo
 
-import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.platform.buildData.productInfo.ProductInfoData
 import com.intellij.platform.buildData.productInfo.ProductInfoLaunchData
 import com.networknt.schema.InputFormat
 import com.networknt.schema.Schema
 import com.networknt.schema.SchemaRegistry
 import com.networknt.schema.SpecificationVersion
-import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
-import org.apache.commons.compress.archivers.zip.ZipFile
-import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildMessages
+import org.jetbrains.intellij.build.NativeBinaryDownloader
 import org.jetbrains.intellij.build.OsFamily
+import org.jetbrains.intellij.build.impl.checkArchiveWithDistInstaller
 import org.jetbrains.intellij.build.isLanguageServer
-import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardOpenOption
-import java.util.TreeSet
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Checks that 'product-info.json' file located in [archiveFile] archive in [pathInArchive] subdirectory is correct.
  */
 internal fun validateProductJson(archiveFile: Path, pathInArchive: String, context: BuildContext) {
-  val productJsonPath = joinPaths(pathInArchive, PRODUCT_INFO_FILE_NAME)
-  val entryData = loadEntry(archiveFile, productJsonPath) ?: throw RuntimeException("Failed to validate product-info.json: cannot find '${productJsonPath}' in ${archiveFile}")
-  validateProductJson(jsonText = entryData.decodeToString(), installationDirectories = emptyList(), installationArchives = listOf(archiveFile to pathInArchive), context)
+  val report = checkArchiveWithDistInstaller(
+    tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
+    archive = archiveFile,
+    root = pathInArchive,
+    productInfoPath = PRODUCT_INFO_FILE_NAME,
+    isLanguageServer = context.isLanguageServer,
+  )
+  val productInfoJson = checkNotNull(report.productInfoJson) {
+    "Failed to validate product-info.json: dist-installer check-archive returned no productInfoJson for $archiveFile"
+  }
+  decodeProductJson(productInfoJson, context)
 }
 
 /**
  * Checks that the 'product-info.json' file is correct.
  *
  * @param installationDirectories directories which will be included in the product installation
- * @param installationArchives    archives which will be unpacked and included in the product installation
- * (the first part specifies a path to the archive, the second part - a path inside the archive)
  */
-internal fun validateProductJson(jsonText: String, installationDirectories: List<Path>, installationArchives: List<Pair<Path, String>>, context: BuildContext) {
+internal fun validateProductJson(jsonText: String, installationDirectories: List<Path>, context: BuildContext) {
   val productJson = decodeProductJson(jsonText, context)
-  val installation = Installation(installationDirectories, installationArchives)
+  val installation = Installation(installationDirectories)
   if (!context.isLanguageServer) {
     installation.checkFileExists(productJson.svgIconPath, description = "svg icon")
   }
@@ -106,22 +107,19 @@ private fun nativeDirectoryOfArgument(argument: String, homeMacros: List<Pair<St
   return home + value.substring(macro.length)
 }
 
-/** The files of a product installation: unpacked directories, and archives with the installation below a path. */
-private class Installation(private val directories: List<Path>, private val archives: List<Pair<Path, String>>) {
-  /** The entry names of each archive, read once. A directory has no entry of its own in a zip the build writes. */
-  private val archiveEntries: Map<Path, TreeSet<String>> by lazy { archives.associate { (archive, _) -> archive to archiveEntryNames(archive) } }
-
+/** The unpacked directories of a product installation. */
+private class Installation(private val directories: List<Path>) {
   fun checkFileExists(path: String?, description: String) {
     if (path == null) {
       return
     }
-    if (directories.none { Files.exists(it.resolve(path)) } && archives.none { archiveHasEntry(it, path) }) {
+    if (directories.none { Files.exists(it.resolve(path)) }) {
       fail(path, description)
     }
   }
 
   fun checkDirectoryExists(path: String, description: String) {
-    if (directories.none { Files.isDirectory(it.resolve(path)) } && archives.none { archiveHasEntryUnder(it, path) }) {
+    if (directories.none { Files.isDirectory(it.resolve(path)) }) {
       fail(path, description)
     }
   }
@@ -129,20 +127,8 @@ private class Installation(private val directories: List<Path>, private val arch
   private fun fail(path: String, description: String): Nothing {
     throw RuntimeException(
       "Incorrect path to ${description} '${path}' in product-info.json:" +
-      " the specified file doesn't exist neither in directories ${directories}" +
-      " nor in archives ${archives.map { "${it.first}/${it.second}" }}")
-  }
-
-  private fun archiveHasEntry(archive: Pair<Path, String>, path: String): Boolean {
-    val entries = archiveEntries.getValue(archive.first)
-    val entryPath = joinPaths(archive.second, path)
-    return entries.contains(entryPath) || entries.contains("./$entryPath")
-  }
-
-  private fun archiveHasEntryUnder(archive: Pair<Path, String>, path: String): Boolean {
-    val entries = archiveEntries.getValue(archive.first)
-    val prefix = joinPaths(archive.second, path) + "/"
-    return entries.ceiling(prefix)?.startsWith(prefix) == true || entries.ceiling("./$prefix")?.startsWith("./$prefix") == true
+      " the specified file doesn't exist in directories ${directories}"
+    )
   }
 }
 
@@ -156,60 +142,5 @@ private fun verifyJsonBySchema(jsonData: String, jsonSchemaFile: Path, messages:
   val errors = schema.validate(jsonData, InputFormat.JSON)
   if (!errors.isEmpty()) {
     messages.logErrorAndThrow("Unable to validate JSON against ${jsonSchemaFile}:\n${errors.joinToString("\n")}\nfile content:\n${jsonData}")
-  }
-}
-
-private fun joinPaths(parent: String, child: String): String =
-  FileUtilRt.toCanonicalPath(/*path =*/ "${parent}/${child}", /*separatorChar =*/ '/', /*removeLastSlash =*/ true).dropWhile { it == '/' }
-
-/** The names of all entries of a zip or a `tar.gz` archive. An archive of another kind has no entries. */
-private fun archiveEntryNames(archiveFile: Path): TreeSet<String> {
-  val names = TreeSet<String>()
-  val fileName = archiveFile.fileName.toString()
-  if (fileName.endsWith(".zip") || fileName.endsWith(".jar")) {
-    // don't use ImmutableZipFile - archive maybe more than 2GB
-    FileChannel.open(archiveFile, StandardOpenOption.READ).use { channel ->
-      ZipFile.Builder().setSeekableByteChannel(channel).get().use { zipFile ->
-        for (entry in zipFile.entries) {
-          names.add(entry.name)
-        }
-      }
-    }
-  }
-  else if (fileName.endsWith(".tar.gz")) {
-    TarArchiveInputStream(GzipCompressorInputStream(Files.newInputStream(archiveFile))).use { inputStream ->
-      while (true) {
-        val entry = inputStream.nextEntry ?: break
-        names.add(entry.name)
-      }
-    }
-  }
-  return names
-}
-
-private fun loadEntry(archiveFile: Path, entryPath: String): ByteArray? {
-  val fileName = archiveFile.fileName.toString()
-  if (fileName.endsWith(".zip") || fileName.endsWith(".jar")) {
-    // don't use ImmutableZipFile - archive maybe more than 2GB
-    FileChannel.open(archiveFile, StandardOpenOption.READ).use { channel ->
-      ZipFile.Builder().setSeekableByteChannel(channel).get().use {
-        return it.getInputStream(it.getEntry(entryPath)).readAllBytes()
-      }
-    }
-  }
-  else if (fileName.endsWith(".tar.gz")) {
-    TarArchiveInputStream(GzipCompressorInputStream(Files.newInputStream(archiveFile))).use { inputStream ->
-      val altEntryPath = "./$entryPath"
-      while (true) {
-        val entry = inputStream.nextEntry ?: break
-        if (entry.name == entryPath || entry.name == altEntryPath) {
-          return inputStream.readAllBytes()
-        }
-      }
-    }
-    return null
-  }
-  else {
-    return null
   }
 }
