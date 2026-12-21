@@ -404,9 +404,26 @@ def do_exit(*args):
         java.lang.System.exit(1)
     except ImportError:
         if len(args) == 1:
-            os._exit(args[0])
+            os._exit(_exit_status(args[0]))
         else:
             os._exit(0)
+
+
+def _exit_status(arg):
+    '''
+        The exit status of sys.exit(arg): 0 for None, an integer as it is, and 1 for any other object, which goes to
+        stderr as Python prints it. os._exit flushes nothing, so the message is flushed here. PY-65637
+    '''
+    if arg is None:
+        return 0
+    if isinstance(arg, int):
+        return arg
+    try:
+        sys.stderr.write('%s\n' % (arg,))
+        sys.stderr.flush()
+    except Exception:
+        pass
+    return 1
 
 
 def enable_thrift_logging():
