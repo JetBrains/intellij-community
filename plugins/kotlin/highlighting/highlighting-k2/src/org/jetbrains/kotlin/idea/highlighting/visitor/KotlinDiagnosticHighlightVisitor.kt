@@ -48,10 +48,10 @@ import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtClassBody
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtCodeFragment
+import org.jetbrains.kotlin.psi.KtDeclarationContainer
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedFunction
-import org.jetbrains.kotlin.psi.KtScript
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.jvm.java
 
@@ -225,16 +225,18 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
     }
 
     /**
-     * Returns the [element] and the declarations of its files, scripts and classes, recursively, in the breadth-first order.
+     * Returns the [element] and the declarations of its declaration containers, recursively, in the breadth-first order.
+     * The declarations of a class also include the declarations of its companion blocks.
      */
     private fun collectDeclarations(element: KtElement): List<KtElement> {
         val elements = mutableListOf<KtElement>().apply { add(element) }
         var i = 0
         while (i < elements.size) {
             if (i % DECLARATIONS_PER_CANCELLATION_CHECK == 0) ProgressManager.checkCanceled()
-            val current = elements[i++]
-            if (current is KtFile || current is KtClassOrObject || current is KtScript) {
-                elements += current.declarations
+            val current = elements[i++] as? KtDeclarationContainer ?: continue
+            elements += current.declarations
+            if (current is KtClassOrObject) {
+                current.companionBlocks.flatMapTo(elements) { it.declarations }
             }
         }
 
