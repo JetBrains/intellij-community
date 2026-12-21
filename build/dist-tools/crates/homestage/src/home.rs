@@ -239,6 +239,12 @@ pub fn plan_resolved_home(layout: &ResolvedLayout, metadata: Metadata) -> Result
         if !seen_paths.insert(path) {
             bail!("the resolved layout lists {path} more than once");
         }
+        if let ResolvedLayoutEntry::File { metadata: is_metadata, .. } = entry
+            && *is_metadata
+            && !metadata.copies(path)
+        {
+            continue;
+        }
         for (index, _) in path.match_indices('/') {
             implicit_dirs.insert(path[..index].to_owned());
         }
@@ -246,16 +252,7 @@ pub fn plan_resolved_home(layout: &ResolvedLayout, metadata: Metadata) -> Result
             ResolvedLayoutEntry::Directory { path, mode } => {
                 explicit_dirs.insert(path.clone(), mode & 0o777);
             }
-            ResolvedLayoutEntry::File {
-                path,
-                source,
-                mode,
-                metadata: is_metadata,
-                ..
-            } => {
-                if *is_metadata && !metadata.copies(path) {
-                    continue;
-                }
+            ResolvedLayoutEntry::File { path, source, mode, .. } => {
                 files.push(ResolvedFileJob {
                     path: path.clone(),
                     source: PathBuf::from(source),

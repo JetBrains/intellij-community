@@ -1,6 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! Export staging (`stage-home`) and layout-checked home planning.
+//! Layout-checked home planning and export staging.
 
 pub mod home;
 

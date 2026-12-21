@@ -145,7 +145,7 @@ interface OsSpecificDistributionBuilder {
    * [HOME_RUNTIME_DIR_NAME]. On macOS, it is the content of `Contents`. The method does not call [copyFilesForOsDistribution],
    * and it reads neither [org.jetbrains.intellij.build.BuildPaths.distAllDir] nor the bundled runtime of the build.
    *
-   * `dist stage-home` gives [home] the modes of the export, and [home] keeps every runtime file. The method changes [home] in
+   * [home] has the modes of the export and keeps every runtime file. The method changes [home] in
    * place: it sets the file times. A Windows or a macOS build also signs the binaries of [home].
    *
    * [productInfoWithoutRuntime] is `product-info.json` of [home] without the runtime, which the product files action of

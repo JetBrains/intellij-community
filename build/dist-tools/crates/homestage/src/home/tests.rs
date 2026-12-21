@@ -3,10 +3,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use component::layout::LocalLayout;
+use component::layout::{LocalLayout, ResolvedLayout, ResolvedLayoutEntry};
 use testkit::{TempDir, permission_bits, read_text, require_absent, require_error, set_mode, write_file};
 
-use crate::home::{CopyJob, ExportLinks, Metadata, plan_home};
+use crate::home::{CopyJob, ExportLinks, Metadata, plan_home, plan_resolved_home};
 use crate::test_support::{directory, link, runfile, write_export};
 
 #[test]
@@ -218,4 +218,52 @@ fn stage_home_refuses_an_export_of_another_platform_than_the_layout() {
     for out in ["out1", "out2", "out3"] {
         require_absent(temporary.path().join(out));
     }
+}
+
+#[test]
+fn plan_resolved_home_omits_dev_metadata() {
+    let layout = ResolvedLayout {
+        version: 1,
+        home_prefix: String::new(),
+        entries: vec![
+            ResolvedLayoutEntry::File {
+                path: "lib/app.jar".to_owned(),
+                source: "bazel-out/app.jar".to_owned(),
+                mode: 0o644,
+                executable: false,
+                hash: None,
+                metadata: false,
+            },
+            ResolvedLayoutEntry::File {
+                path: "core-classpath.txt".to_owned(),
+                source: "bazel-out/core-classpath.txt".to_owned(),
+                mode: 0o644,
+                executable: false,
+                hash: None,
+                metadata: true,
+            },
+            ResolvedLayoutEntry::File {
+                path: "fingerprint.txt".to_owned(),
+                source: "bazel-out/fingerprint.txt".to_owned(),
+                mode: 0o644,
+                executable: false,
+                hash: None,
+                metadata: true,
+            },
+            ResolvedLayoutEntry::File {
+                path: "plugins/plugin-classpath.txt".to_owned(),
+                source: "bazel-out/plugin-classpath.txt".to_owned(),
+                mode: 0o644,
+                executable: false,
+                hash: None,
+                metadata: true,
+            },
+        ],
+    };
+
+    let plan = plan_resolved_home(&layout, Metadata::LeaveOutDev).unwrap();
+    let file_paths: Vec<&str> = plan.files.iter().map(|job| job.path.as_str()).collect();
+    assert_eq!(file_paths, ["lib/app.jar", "plugins/plugin-classpath.txt"]);
+    let dirs: Vec<&str> = plan.directories.iter().map(|(path, _)| path.as_str()).collect();
+    assert_eq!(dirs, ["lib", "plugins"]);
 }
