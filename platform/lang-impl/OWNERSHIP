@@ -10,7 +10,7 @@ owner 'IJPL'
 
 /src/com/intellij/util/indexing/**
 /testSources/com/intellij/util/indexing/**
-owner 'IJPL Code Platform'
+owner 'Code Engine Language Servers Engineering'
 
 # Backported from 'master' branch, community/platform/execution/testFramework/src/com/intellij/execution/impl/OWNERSHIP, rule "owner 'IJPL Unit Tests'"
 /testSources/com/intellij/execution/impl/FakeConfigurationFactory.java
