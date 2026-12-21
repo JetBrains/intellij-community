@@ -24,7 +24,7 @@ import com.intellij.workspaceModel.test.api.ReferredEntityBuilder
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ReferredEntityImpl(private val dataSource: ReferredEntityData): ReferredEntity, WorkspaceEntityBase(dataSource){
 private companion object{
-internal val CONTENTROOT_CONNECTION_ID: ConnectionId = ConnectionId.create(ReferredEntity::class.java, ContentRootEntity::class.java, ConnectionId.ConnectionType.ONE_TO_ONE, false)
+internal val CONTENTROOT_CONNECTION_ID: ConnectionId = ConnectionId.create(ReferredEntity::class.java, ContentRootEntity::class.java, ConnectionId.ConnectionType.ONE_TO_ONE, true)
 private val connections = listOf<ConnectionId>(CONTENTROOT_CONNECTION_ID)
 }
 override val version: Int

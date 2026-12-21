@@ -296,6 +296,34 @@ abstract class AbstractEntityCodeGenTest {
     doTest(formatCode = true)
   }
 
+  @Test
+  fun testDuplicateConnectionInHierarchy() {
+    doTestAndCheckErrorMessage(
+      "Failed to generate code for child2 (EntityAInheritor): More than one reference to EntityB (or its hierarchy) declared on EntityAInheritor:\nEntityA#child\nEntityAInheritor#child2"
+    )
+  }
+
+  @Test
+  fun testOpenEntityDuplicateConnectionInHierarchy() {
+    doTestAndCheckErrorMessage(
+      "Failed to generate code for child2 (EntityAInheritor): More than one reference to EntityB (or its hierarchy) declared on EntityAInheritor:\nEntityA#child\nEntityAInheritor#child2"
+    )
+  }
+
+  @Test
+  fun testExtensionConnectionToInheritor() {
+    doTestAndCheckErrorMessage(
+      "Failed to generate code for firsts (EntityB): More than one reference to EntityAInheritor1 (or its hierarchy) declared on EntityB:\nEntityB#children\nEntityB#firsts"
+    )
+  }
+
+  @Test
+  fun testNonNullableExtensionParent() {
+    doTestAndCheckErrorMessage(
+      "Failed to generate code for extensionParent (SomeEntity): Parent references in extension properties should be nullable"
+    )
+  }
+
   private fun doTestAndCheckErrorMessage(expectedMessage: String) {
     val exception = Assertions.assertThrows(IllegalStateException::class.java) {
       doTest()

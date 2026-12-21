@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
 import com.intellij.platform.workspace.storage.ConnectionId
@@ -817,26 +817,6 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
     addMetadata(typeMetadata)
     typeMetadata = EntityMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntityToNullableParent",
                                   entityDataFqName = "com.intellij.platform.workspace.storage.testEntities.entities.impl.AttachedEntityToNullableParentData",
-                                  supertypes = listOf("com.intellij.platform.workspace.storage.WorkspaceEntity"),
-                                  properties = listOf(OwnPropertyMetadata(isComputable = false,
-                                                                          isKey = false,
-                                                                          isOpen = false,
-                                                                          name = "entitySource",
-                                                                          valueType = ValueTypeMetadata.SimpleType.CustomType(isNullable = false,
-                                                                                                                              typeMetadata = FinalClassMetadata.KnownClass(
-                                                                                                                                fqName = "com.intellij.platform.workspace.storage.EntitySource")),
-                                                                          withDefault = false),
-                                                      OwnPropertyMetadata(isComputable = false,
-                                                                          isKey = false,
-                                                                          isOpen = false,
-                                                                          name = "data",
-                                                                          valueType = primitiveTypeStringNotNullable,
-                                                                          withDefault = false)),
-                                  extProperties = listOf(),
-                                  isAbstract = false)
-    addMetadata(typeMetadata)
-    typeMetadata = EntityMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntityToParent",
-                                  entityDataFqName = "com.intellij.platform.workspace.storage.testEntities.entities.impl.AttachedEntityToParentData",
                                   supertypes = listOf("com.intellij.platform.workspace.storage.WorkspaceEntity"),
                                   properties = listOf(OwnPropertyMetadata(isComputable = false,
                                                                           isKey = false,
@@ -3402,16 +3382,7 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                       OwnPropertyMetadata(isComputable = false,
                                                                           isKey = false,
                                                                           isOpen = false,
-                                                                          name = "child",
-                                                                          valueType = ValueTypeMetadata.EntityReference(connectionType = ConnectionId.ConnectionType.ONE_TO_ONE,
-                                                                                                                        entityFqName = "com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntityToParent",
-                                                                                                                        isChild = true,
-                                                                                                                        isNullable = true),
-                                                                          withDefault = false),
-                                                      OwnPropertyMetadata(isComputable = false,
-                                                                          isKey = false,
-                                                                          isOpen = false,
-                                                                          name = "childNullableParent",
+                                                                          name = "childRef",
                                                                           valueType = ValueTypeMetadata.EntityReference(connectionType = ConnectionId.ConnectionType.ONE_TO_ONE,
                                                                                                                         entityFqName = "com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntityToNullableParent",
                                                                                                                         isChild = true,
@@ -3419,21 +3390,12 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                                           withDefault = false)),
                                   extProperties = listOf(ExtPropertyMetadata(isComputable = false,
                                                                              isOpen = false,
-                                                                             name = "nullableRef",
+                                                                             name = "nullableParentRef",
                                                                              receiverFqn = "com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntityToNullableParent",
                                                                              valueType = ValueTypeMetadata.EntityReference(connectionType = ConnectionId.ConnectionType.ONE_TO_ONE,
                                                                                                                            entityFqName = "com.intellij.platform.workspace.storage.testEntities.entities.MainEntityToParent",
                                                                                                                            isChild = false,
                                                                                                                            isNullable = true),
-                                                                             withDefault = false),
-                                                         ExtPropertyMetadata(isComputable = false,
-                                                                             isOpen = false,
-                                                                             name = "ref",
-                                                                             receiverFqn = "com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntityToParent",
-                                                                             valueType = ValueTypeMetadata.EntityReference(connectionType = ConnectionId.ConnectionType.ONE_TO_ONE,
-                                                                                                                           entityFqName = "com.intellij.platform.workspace.storage.testEntities.entities.MainEntityToParent",
-                                                                                                                           isChild = false,
-                                                                                                                           isNullable = false),
                                                                              withDefault = false)),
                                   isAbstract = false)
     addMetadata(typeMetadata)
@@ -8467,8 +8429,6 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                     metadataHash = -915263826)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntityToNullableParent",
                     metadataHash = -698163598)
-    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntityToParent",
-                    metadataHash = 1059318708)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.BaseEntity", metadataHash = -336060765)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.BooleanEntity", metadataHash = -1088987449)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.ChainedEntity", metadataHash = 1767816450)
@@ -8576,8 +8536,7 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.MainEntityList", metadataHash = 649455768)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.MainEntityParentList",
                     metadataHash = -260771205)
-    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.MainEntityToParent",
-                    metadataHash = -1758157325)
+    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.MainEntityToParent", metadataHash = 708255140)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.MiddleEntity", metadataHash = -1242925205)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.ModuleTestEntity", metadataHash = -1013119376)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.ModuleTestEntitySymbolicId",

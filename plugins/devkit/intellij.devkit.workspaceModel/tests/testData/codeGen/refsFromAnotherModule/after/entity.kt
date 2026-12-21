@@ -10,5 +10,5 @@ interface ReferredEntity : WorkspaceEntity {
   val contentRoot: ContentRootEntity?
 }
 
-@Parent val ContentRootEntity.ref: ReferredEntity
+@Parent val ContentRootEntity.ref: ReferredEntity?
   by WorkspaceEntity.extension()

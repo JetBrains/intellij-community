@@ -40,7 +40,7 @@ entity: ReferredEntity,
 modification: ReferredEntityBuilder.() -> Unit,
 ): ReferredEntity = modifyEntity(ReferredEntityBuilder::class.java, entity, modification)
 @Parent
-var ContentRootEntityBuilder.ref: ReferredEntityBuilder
+var ContentRootEntityBuilder.ref: ReferredEntityBuilder?
 by WorkspaceEntity.extensionBuilder(ReferredEntity::class.java)
 @JvmOverloads
 @JvmName("createReferredEntity")

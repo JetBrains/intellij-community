@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:OptIn(EntityStorageInstrumentationApi::class)
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
@@ -17,8 +17,6 @@ import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInst
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntityToNullableParent
 import com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntityToNullableParentBuilder
-import com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntityToParent
-import com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntityToParentBuilder
 import com.intellij.platform.workspace.storage.testEntities.entities.MainEntityToParent
 import com.intellij.platform.workspace.storage.testEntities.entities.MainEntityToParentBuilder
 
@@ -28,13 +26,11 @@ import com.intellij.platform.workspace.storage.testEntities.entities.MainEntityT
 internal class MainEntityToParentImpl(private val dataSource: MainEntityToParentData) : MainEntityToParent,
                                                                                         WorkspaceEntityBase(dataSource) {
   private companion object {
-    internal val CHILD_CONNECTION_ID: ConnectionId =
-      ConnectionId.create(MainEntityToParent::class.java, AttachedEntityToParent::class.java, ConnectionId.ConnectionType.ONE_TO_ONE, false)
-    internal val CHILDNULLABLEPARENT_CONNECTION_ID: ConnectionId = ConnectionId.create(MainEntityToParent::class.java,
-                                                                                       AttachedEntityToNullableParent::class.java,
-                                                                                       ConnectionId.ConnectionType.ONE_TO_ONE,
-                                                                                       true)
-    private val connections = listOf<ConnectionId>(CHILD_CONNECTION_ID, CHILDNULLABLEPARENT_CONNECTION_ID)
+    internal val CHILDREF_CONNECTION_ID: ConnectionId = ConnectionId.create(MainEntityToParent::class.java,
+                                                                            AttachedEntityToNullableParent::class.java,
+                                                                            ConnectionId.ConnectionType.ONE_TO_ONE,
+                                                                            true)
+    private val connections = listOf<ConnectionId>(CHILDREF_CONNECTION_ID)
   }
 
   override val x: String
@@ -42,10 +38,8 @@ internal class MainEntityToParentImpl(private val dataSource: MainEntityToParent
       readField("x")
       return dataSource.x
     }
-  override val child: AttachedEntityToParent?
-    get() = getChild(CHILD_CONNECTION_ID)
-  override val childNullableParent: AttachedEntityToNullableParent?
-    get() = getChild(CHILDNULLABLEPARENT_CONNECTION_ID)
+  override val childRef: AttachedEntityToNullableParent?
+    get() = getChild(CHILDREF_CONNECTION_ID)
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -87,16 +81,10 @@ internal class MainEntityToParentImpl(private val dataSource: MainEntityToParent
         getEntityData(true).x = value
         propertyChanged()
       }
-    override var child: AttachedEntityToParentBuilder?
-      get() = getChild(CHILD_CONNECTION_ID) as? AttachedEntityToParentBuilder?
+    override var childRef: AttachedEntityToNullableParentBuilder?
+      get() = getChild(CHILDREF_CONNECTION_ID) as? AttachedEntityToNullableParentBuilder?
       set(value) {
-        changeChild(value, CHILD_CONNECTION_ID)
-        propertyChanged()
-      }
-    override var childNullableParent: AttachedEntityToNullableParentBuilder?
-      get() = getChild(CHILDNULLABLEPARENT_CONNECTION_ID) as? AttachedEntityToNullableParentBuilder?
-      set(value) {
-        changeChild(value, CHILDNULLABLEPARENT_CONNECTION_ID)
+        changeChild(value, CHILDREF_CONNECTION_ID)
         propertyChanged()
       }
 

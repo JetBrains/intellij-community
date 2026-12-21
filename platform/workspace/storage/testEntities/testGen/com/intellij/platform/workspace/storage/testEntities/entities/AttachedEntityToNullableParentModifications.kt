@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:JvmName("AttachedEntityToNullableParentModifications")
 
 package com.intellij.platform.workspace.storage.testEntities.entities
@@ -39,7 +39,7 @@ fun MutableEntityStorage.modifyAttachedEntityToNullableParent(
 ): AttachedEntityToNullableParent = modifyEntity(AttachedEntityToNullableParentBuilder::class.java, entity, modification)
 
 @Parent
-var AttachedEntityToNullableParentBuilder.nullableRef: MainEntityToParentBuilder?
+var AttachedEntityToNullableParentBuilder.nullableParentRef: MainEntityToParentBuilder?
   by WorkspaceEntity.extensionBuilder(MainEntityToParent::class.java)
 
 @JvmOverloads

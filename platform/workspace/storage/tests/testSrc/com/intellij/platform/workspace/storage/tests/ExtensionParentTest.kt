@@ -1,117 +1,210 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.workspace.storage.tests
 
+import com.intellij.platform.workspace.storage.EntityStorage
+import com.intellij.platform.workspace.storage.WorkspaceEntity
+import com.intellij.platform.workspace.storage.impl.MutableEntityStorageImpl
 import com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntityToNullableParent
-import com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntityToParent
 import com.intellij.platform.workspace.storage.testEntities.entities.MainEntityToParent
 import com.intellij.platform.workspace.storage.testEntities.entities.MySource
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyAttachedEntityToNullableParent
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyMainEntityToParent
-import com.intellij.platform.workspace.storage.testEntities.entities.nullableRef
-import com.intellij.platform.workspace.storage.testEntities.entities.ref
+import com.intellij.platform.workspace.storage.testEntities.entities.nullableParentRef
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class ExtensionParentTest {
+  private val childData = "xyz"
+  private val parentData = "123"
+  private lateinit var builder: MutableEntityStorageImpl
+
+  @BeforeEach
+  fun setUp() {
+    builder = createEmptyBuilder()
+  }
+  
+  private inline fun <reified E : WorkspaceEntity> EntityStorage.assertSingleEntity(): E {
+    val list = entities(E::class.java).toList()
+    assertEquals(1, list.size)
+    return list.single()
+  }
+
+  private fun checkParentAndChild() {
+    val child = builder.assertSingleEntity<AttachedEntityToNullableParent>()
+    val parentFromChild = child.nullableParentRef
+    assertNotNull(parentFromChild)
+    assertEquals(parentData, parentFromChild.x)
+
+    val parent = builder.assertSingleEntity<MainEntityToParent>()
+    val childFromParent = parent.childRef
+    assertNotNull(childFromParent)
+    assertEquals(childData, childFromParent.data)
+  }
+
   @Test
   fun `access by extension`() {
-    val builder = createEmptyBuilder()
-    builder.addEntity(AttachedEntityToParent("xyz", MySource) {
-      ref = MainEntityToParent("123", MySource)
+    builder.addEntity(AttachedEntityToNullableParent(childData, MySource) {
+      nullableParentRef = MainEntityToParent(parentData, MySource)
     })
-    val child: AttachedEntityToParent = builder.toSnapshot().entities(MainEntityToParent::class.java).single().child!!
-    assertEquals("xyz", child.data)
 
-    assertTrue(builder.entities(MainEntityToParent::class.java).toList().isNotEmpty())
-    assertTrue(builder.entities(AttachedEntityToParent::class.java).toList().isNotEmpty())
+    checkParentAndChild()
+  }
+
+  @Test
+  fun `access by extension reversed`() {
+    builder.addEntity(MainEntityToParent("123", MySource) {
+      childRef = AttachedEntityToNullableParent("xyz", MySource)
+    })
+
+    checkParentAndChild()
   }
 
   @Test
   fun `access by extension without builder`() {
-    val entity = AttachedEntityToParent("xyz", MySource) {
-      ref = MainEntityToParent("123", MySource)
+    val child = AttachedEntityToNullableParent(childData, MySource) {
+      nullableParentRef = MainEntityToParent(parentData, MySource)
     }
 
-    assertEquals("xyz", entity.data)
-    val ref = entity.ref
-    val children = ref.child!!
-    assertEquals("xyz", children.data)
+    assertEquals(childData, child.data)
+    val parentFromChild = child.nullableParentRef
+    assertNotNull(parentFromChild)
+    assertEquals(parentData, parentFromChild.x)
+    val childFromParent = parentFromChild.childRef
+    assertNotNull(childFromParent)
+    assertEquals(childData, childFromParent.data)
   }
 
   @Test
-  fun `access by extension opposite`() {
-    val builder = createEmptyBuilder()
-    builder.addEntity(MainEntityToParent("123", MySource) {
-      this.child = AttachedEntityToParent("xyz", MySource)
-    })
-    val child: AttachedEntityToParent = builder.toSnapshot().entities(MainEntityToParent::class.java).single().child!!
-    assertEquals("xyz", child.data)
+  fun `access by extension without builder reversed`() {
+    val parent = MainEntityToParent(parentData, MySource) {
+      childRef = AttachedEntityToNullableParent(childData, MySource)
+    }
 
-    assertTrue(builder.entities(MainEntityToParent::class.java).toList().isNotEmpty())
-    assertTrue(builder.entities(AttachedEntityToParent::class.java).toList().isNotEmpty())
+    assertEquals(parentData, parent.x)
+    val childFromParent = parent.childRef
+    assertNotNull(childFromParent)
+    assertEquals(childData, childFromParent.data)
+    val parentFromChild = childFromParent.nullableParentRef
+    assertNotNull(parentFromChild)
+    assertEquals(parentData, parentFromChild.x)
   }
 
   @Test
-  fun `access by extension opposite in builder`() {
-    val builder = createEmptyBuilder()
-    val entity = MainEntityToParent("123", MySource) {
-      this.child = AttachedEntityToParent("xyz", MySource)
+  fun `access by extension, create then add`() {
+    val entity = AttachedEntityToNullableParent(childData, MySource) {
+      nullableParentRef = MainEntityToParent(parentData, MySource)
     }
     builder.addEntity(entity)
-    assertEquals("xyz", entity.child!!.data)
+    checkParentAndChild()
   }
 
   @Test
-  fun `access by extension opposite in modification`() {
-    val builder = createEmptyBuilder()
-    val entity = builder addEntity  MainEntityToParent("123", MySource) {
-      this.child = AttachedEntityToParent("xyz", MySource)
+  fun `access by extension, create then add reversed`() {
+    val entity = MainEntityToParent(parentData, MySource) {
+      childRef = AttachedEntityToNullableParent(childData, MySource)
     }
-    val anotherChild = AttachedEntityToParent("abc", MySource)
-
-    builder.modifyMainEntityToParent(entity) {
-      assertEquals("xyz", this.child!!.data)
-      this.child = anotherChild
-    }
-
-    assertTrue(builder.entities(MainEntityToParent::class.java).toList().isNotEmpty())
-    assertEquals("abc", builder.entities(AttachedEntityToParent::class.java).single().data)
+    builder.addEntity(entity)
+    checkParentAndChild()
   }
 
   @Test
-  fun `access by extension opposite without builder`() {
-    val entity = MainEntityToParent("123", MySource) {
-      this.child = AttachedEntityToParent("xyz", MySource)
+  fun `access by extension in modify`() {
+    builder addEntity AttachedEntityToNullableParent(childData, MySource) {
+      nullableParentRef = MainEntityToParent(parentData, MySource)
+    }
+    val anotherParentData = "$parentData-another"
+    val anotherParent = MainEntityToParent(anotherParentData, MySource)
+    
+    run {
+      val child = builder.assertSingleEntity<AttachedEntityToNullableParent>()
+      builder.modifyAttachedEntityToNullableParent(child) {
+        val currentParent = nullableParentRef
+        assertNotNull(currentParent)
+        assertEquals(parentData, currentParent.x)
+        nullableParentRef = anotherParent
+      }
     }
 
-    assertEquals("123", entity.x)
-    val ref = entity.child!!
-    val children = ref.ref
-    assertEquals("123", children.x)
+    val child = builder.assertSingleEntity<AttachedEntityToNullableParent>()
+    val parentFromChild = child.nullableParentRef
+    assertNotNull(parentFromChild)
+    assertEquals(anotherParentData, parentFromChild.x)
   }
 
   @Test
-  fun `check reference via extension property removes correctly`() {
-    val builder = createEmptyBuilder()
-    val entity = MainEntityToParent("123", MySource) {
-      this.childNullableParent = AttachedEntityToNullableParent("xyz", MySource)
+  fun `access by extension in modify reversed`() {
+    builder addEntity AttachedEntityToNullableParent(childData, MySource) {
+      nullableParentRef = MainEntityToParent(parentData, MySource)
+    }
+    val anotherChildData = "$childData-another"
+    val anotherChild = AttachedEntityToNullableParent(anotherChildData, MySource)
+
+    run {
+      val parent = builder.assertSingleEntity<MainEntityToParent>()
+      builder.modifyMainEntityToParent(parent) {
+        val currentChild = childRef
+        assertNotNull(currentChild)
+        assertEquals(childData, currentChild.data)
+        childRef = anotherChild
+      }
+    }
+
+    val parent = builder.assertSingleEntity<MainEntityToParent>()
+    val childFromParent = parent.childRef
+    assertNotNull(childFromParent)
+    assertEquals(anotherChildData, childFromParent.data)
+  }
+
+  @Test
+  fun `assigning null to extension removes correctly`() {
+    val entity = MainEntityToParent(parentData, MySource) {
+      childRef = AttachedEntityToNullableParent(childData, MySource)
     }
     builder.addEntity(entity)
 
-    var existingMainEntity = builder.entities(MainEntityToParent::class.java).single()
-    assertNotNull(existingMainEntity.childNullableParent)
+    run {
+      val parent = builder.assertSingleEntity<MainEntityToParent>()
+      assertNotNull(parent.childRef)
 
-    val existingAttachedEntity = builder.entities(AttachedEntityToNullableParent::class.java).single()
-    assertNotNull(existingAttachedEntity.nullableRef)
+      val child = builder.assertSingleEntity<AttachedEntityToNullableParent>()
+      assertNotNull(child.nullableParentRef)
 
-    builder.modifyAttachedEntityToNullableParent(existingAttachedEntity) {
-      this.nullableRef = null
+      builder.modifyAttachedEntityToNullableParent(child) {
+        nullableParentRef = null
+      }
     }
 
-    existingMainEntity = builder.entities(MainEntityToParent::class.java).single()
-    assertNull(existingMainEntity.child)
+    val parent = builder.assertSingleEntity<MainEntityToParent>()
+    assertNull(parent.childRef)
+    val child = builder.assertSingleEntity<AttachedEntityToNullableParent>()
+    assertNull(child.nullableParentRef)
+  }
+
+  @Test
+  fun `assigning null to extension removes correctly reversed`() {
+    val entity = MainEntityToParent(parentData, MySource) {
+      childRef = AttachedEntityToNullableParent(childData, MySource)
+    }
+    builder.addEntity(entity)
+
+    run {
+      val parent = builder.assertSingleEntity<MainEntityToParent>()
+      assertNotNull(parent.childRef)
+
+      val child = builder.assertSingleEntity<AttachedEntityToNullableParent>()
+      assertNotNull(child.nullableParentRef)
+
+      builder.modifyMainEntityToParent(parent) {
+        childRef = null
+      }
+    }
+
+    val parent = builder.assertSingleEntity<MainEntityToParent>()
+    assertNull(parent.childRef)
+    val child = builder.assertSingleEntity<AttachedEntityToNullableParent>()
+    assertNull(child.nullableParentRef)
   }
 }

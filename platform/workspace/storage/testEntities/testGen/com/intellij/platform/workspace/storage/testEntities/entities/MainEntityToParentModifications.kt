@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:JvmName("MainEntityToParentModifications")
 
 package com.intellij.platform.workspace.storage.testEntities.entities
@@ -13,8 +13,7 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.MainEn
 @GeneratedCodeApiVersion(3)
 interface MainEntityToParentBuilder : WorkspaceEntityBuilder<MainEntityToParent> {
   var x: String
-  var child: AttachedEntityToParentBuilder?
-  var childNullableParent: AttachedEntityToNullableParentBuilder?
+  var childRef: AttachedEntityToNullableParentBuilder?
 }
 
 internal object MainEntityToParentType : EntityType<MainEntityToParent, MainEntityToParentBuilder>() {
