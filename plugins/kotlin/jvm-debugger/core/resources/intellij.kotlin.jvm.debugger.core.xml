@@ -100,6 +100,10 @@
 
     <debugger.compoundRendererProvider id="KotlinClassRendererProvider"
                                        implementation="org.jetbrains.kotlin.idea.debugger.core.render.KotlinClassRendererProvider"/>
+    <debugger.nodeRenderer implementation="org.jetbrains.kotlin.idea.debugger.core.render.KotlinUnsignedNumberRenderer"/>
+    <debugger.nodeRenderer implementation="org.jetbrains.kotlin.idea.debugger.core.render.KotlinUnsignedNumberHexRenderer"/>
+    <debugger.nodeRenderer implementation="org.jetbrains.kotlin.idea.debugger.core.render.KotlinUnsignedNumberBinaryRenderer"/>
+    <debugger.nodeRenderer implementation="org.jetbrains.kotlin.idea.debugger.core.render.KotlinBoxedUnsignedArrayRenderer"/>
     <debugger.positionManagerFactory implementation="org.jetbrains.kotlin.idea.debugger.core.KotlinPositionManagerFactory"/>
     <registryKey key="debugger.kotlin.inline.stack.trace.enabled" defaultValue="true" description="Enable inline stack trace"/>
 
@@ -109,6 +113,7 @@
 
     <debugger.extraSteppingFilter implementation="org.jetbrains.kotlin.idea.debugger.core.filter.KotlinExtraSteppingFilter"/>
     <debugger.syntheticProvider implementation="org.jetbrains.kotlin.idea.debugger.core.filter.KotlinSyntheticTypeComponentProvider"/>
+    <debugger.methodReturnValueFilter implementation="org.jetbrains.kotlin.idea.debugger.core.filter.KotlinInlineClassReturnValueFilter"/>
     <debugger.javaBreakpointHandlerFactory implementation="org.jetbrains.kotlin.idea.debugger.core.breakpoints.KotlinFieldBreakpointHandlerFactory"/>
     <debugger.javaBreakpointHandlerFactory implementation="org.jetbrains.kotlin.idea.debugger.core.breakpoints.KotlinLineBreakpointHandlerFactory"/>
     <debugger.javaBreakpointHandlerFactory implementation="org.jetbrains.kotlin.idea.debugger.core.breakpoints.KotlinFunctionBreakpointHandlerFactory"/>

@@ -1,0 +1,59 @@
+LineBreakpoint created at frameUnsignedArrayViewAs.kt:17
+Run Java
+Connected to the target VM
+frameUnsignedArrayViewAs.kt:17
+View As options of captured: String, Array
+View as Array:
+JavaValue[field] captured: UByteArray[1]@uniqueID = [255]
+    JavaValue[element] 0: kotlin.UByte = 255
+View As options of captured: String, Array
+View as String:
+JavaValue[field] captured: UByteArray[1]@uniqueID = �
+    JavaValue[element] 0: kotlin.UByte = 255
+View As options of captured: String, Array
+View as Auto:
+JavaValue[field] captured: UByteArray[1]@uniqueID = [255]
+    JavaValue[element] 0: kotlin.UByte = 255
+View As options of parameter: String, Array
+View as Array:
+JavaValue[local] parameter: kotlin.UByteArray = [254] (frameUnsignedArrayViewAs.kt:10)
+    JavaValue[element] 0: kotlin.UByte = 254
+View As options of parameter: String, Array
+View as String:
+JavaValue[local] parameter: kotlin.UByteArray = � (frameUnsignedArrayViewAs.kt:10)
+    JavaValue[element] 0: kotlin.UByte = 254
+View As options of u: Kotlin unsigned number, Hex, Binary, toString, Object
+View as Hex:
+JavaValue[local] u: kotlin.UInt = 0xFFFFFFFF (frameUnsignedArrayViewAs.kt:11)
+View As options of u: Kotlin unsigned number, Hex, Binary, toString, Object
+View as Binary:
+JavaValue[local] u: kotlin.UInt = 0b11111111_11111111_11111111_11111111 (frameUnsignedArrayViewAs.kt:11)
+View As options of b: Kotlin unsigned number, Hex, Binary, toString, Object
+View as Hex:
+JavaValue[local] b: kotlin.UByte = 0xFF (frameUnsignedArrayViewAs.kt:12)
+View As options of parameter[0]: Binary, Hex, Primitive
+View as Hex:
+JavaValue[element] 0: kotlin.UByte = 0xFE
+View As options of parameter[0]: Binary, Hex, Primitive
+View as Binary:
+JavaValue[element] 0: kotlin.UByte = 0b11111110
+View As options of parameter[0]: Binary, Hex, Primitive
+View as Primitive:
+JavaValue[element] 0: kotlin.UByte = 254
+View As options of parameter[0]: Binary, Hex, Primitive
+View as Auto:
+JavaValue[element] 0: kotlin.UByte = 254
+View As options of nullable: String, Array
+View as Array:
+JavaValue[local] nullable: kotlin.UByteArray = [253] (frameUnsignedArrayViewAs.kt:13)
+    JavaValue[element] 0: kotlin.UByte = 253
+View As options of boxed: Kotlin unsigned array, Collection, toString, Object
+View as Kotlin unsigned array:
+JavaValue[local] boxed: java.lang.Object = [250] (frameUnsignedArrayViewAs.kt:15)
+    JavaValue[element] 0: kotlin.UByte = 250
+View As options of boxed[0]: Binary, Hex, Primitive
+View as Hex:
+JavaValue[element] 0: kotlin.UByte = 0xFA
+Disconnected from the target VM
+
+Process finished with exit code 0

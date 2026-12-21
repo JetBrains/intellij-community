@@ -12,9 +12,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.descendantsOfType
 import com.intellij.usageView.UsageInfo
 import com.intellij.usageView.UsageViewUtil
-import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.KaSession
-import org.jetbrains.kotlin.analysis.api.base.KaContextReceiver
 import org.jetbrains.kotlin.analysis.api.components.compositeScope
 import org.jetbrains.kotlin.analysis.api.components.importingScopeContext
 import org.jetbrains.kotlin.analysis.api.javaInterop.asPsiClass
@@ -111,8 +109,8 @@ private fun areSameCallSignatures(property: KaPropertySymbol, function: KaFuncti
         null, null,
         functionType.parameterTypes,
         function.valueParameters.map { parameter -> parameter.returnType },
-        property.contextReceivers,
-        function.contextReceivers,
+        property.contextParameters,
+        function.contextParameters,
     )
 }
 
@@ -155,8 +153,8 @@ private fun haveSameCallSignatures(first: KaCallableSymbol, second: KaCallableSy
                 null, null,
                 first.valueParameters.map { it.returnType },
                 second.valueParameters.map { it.returnType },
-                first.contextReceivers,
-                second.contextReceivers,
+                first.contextParameters,
+                second.contextParameters,
             )
         }
         else -> false
@@ -394,22 +392,21 @@ fun registerAlreadyDeclaredConflict(candidateSymbol: KaDeclarationSymbol, contai
 
 context(_: KaSession)
 private fun areSameSignatures(candidateSymbol: KaFunctionSymbol, symbol: KaFunctionSymbol) : Boolean {
-    return areSameSignatures(candidateSymbol.receiverType, symbol.receiverType, candidateSymbol.valueParameters.map { it.returnType }, symbol.valueParameters.map { it.returnType }, candidateSymbol.contextReceivers, symbol.contextReceivers)
+    return areSameSignatures(candidateSymbol.receiverType, symbol.receiverType, candidateSymbol.valueParameters.map { it.returnType }, symbol.valueParameters.map { it.returnType }, candidateSymbol.contextParameters, symbol.contextParameters)
 }
 
-@KaExperimentalApi
 context(_: KaSession)
 fun areSameSignatures(
     receiverType1: KaType?,
     receiverType2: KaType?,
     parameterTypes1: List<KaType>,
     parameterTypes2: List<KaType>,
-    c1: List<KaContextReceiver>,
-    c2: List<KaContextReceiver>,
+    c1: List<KaContextParameterSymbol>,
+    c2: List<KaContextParameterSymbol>,
 ): Boolean {
   return areTypesTheSame(receiverType1, receiverType2) &&
           parameterTypes1.size == parameterTypes2.size && parameterTypes1.zip(parameterTypes2).all { (p1, p2) -> areTypesTheSame(p1, p2) } &&
-          c1.size == c2.size && c1.zip(c2).all { (c1, c2) -> c1.type.semanticallyEquals(c2.type) }
+          c1.size == c2.size && c1.zip(c2).all { (c1, c2) -> c1.returnType.semanticallyEquals(c2.returnType) }
 }
 
 context(_: KaSession)

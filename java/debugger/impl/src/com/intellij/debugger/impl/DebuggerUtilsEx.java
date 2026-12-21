@@ -548,7 +548,12 @@ public abstract class DebuggerUtilsEx extends DebuggerUtils {
   }
 
   public static String methodNameWithArguments(Method m) {
-    return m.name() + "(" + StringUtil.join(m.argumentTypeNames(), StringUtil::getShortName, ", ") + ")";
+    return methodNameWithArguments(m, m.name());
+  }
+
+  @ApiStatus.Internal
+  public static String methodNameWithArguments(Method m, String name) {
+    return name + "(" + StringUtil.join(m.argumentTypeNames(), StringUtil::getShortName, ", ") + ")";
   }
 
   public static String methodName(final Method m) {

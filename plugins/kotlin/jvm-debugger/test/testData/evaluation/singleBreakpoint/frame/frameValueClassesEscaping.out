@@ -1,0 +1,26 @@
+LineBreakpoint created at frameValueClassesEscaping.kt:13
+Run Java
+Connected to the target VM
+frameValueClassesEscaping.kt:13
+Compile bytecode for this.`$-`.toInt()
+Compile bytecode for this@`$-`.`$-`.toInt()
+Compile bytecode for x
+Compile bytecode for y.toInt()
+Compile bytecode for `$$-`
+Compile bytecode for `$$--`.toInt()
+Compile bytecode for arg0
+KotlinStackFrame (frameValueClassesEscaping.kt:13)
+    JavaValue[local] this (@$-): a_.$-$$$- = $-($-=1)
+        JavaValue[field] $-: kotlin.UInt = 1
+    JavaValue[local] this: a_.$-$$$- = $-($-=5)
+        JavaValue[field] $-: kotlin.UInt = 5
+    JavaValue[local] $- = 3
+    JavaValue[local] context-Int = 3
+    JavaValue[local] $-- = 4
+    JavaValue[local] context-UInt = 4
+    JavaValue[local] y: kotlin.UInt = 7 (frameValueClassesEscaping.kt:10)
+    JavaValue[local] x: int = 6 (frameValueClassesEscaping.kt:10)
+    JavaValue[local] arg0: int = 42 (frameValueClassesEscaping.kt:11)
+Disconnected from the target VM
+
+Process finished with exit code 0

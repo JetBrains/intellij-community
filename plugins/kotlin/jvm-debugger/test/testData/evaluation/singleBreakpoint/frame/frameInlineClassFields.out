@@ -1,0 +1,52 @@
+LineBreakpoint created at frameInlineClassFields.kt:60
+Run Java
+Connected to the target VM
+frameInlineClassFields.kt:60
+Compile bytecode for (255u) as Any?
+Compile bytecode for (IntHolder(20)) as Any?
+Compile bytecode for (StringHolder("c")) as Any?
+Compile bytecode for (70u) as Any?
+Compile bytecode for holder.u.toInt() + holder.ih.a
+Compile bytecode for holder.nullableSh?.s
+Compile bytecode for Obj.objectU.toInt()
+KotlinStackFrame (frameInlineClassFields.kt:60)
+    JavaValue[local] holder: frameInlineClassFields.Holder = frameInlineClassFields.Holder@hashCode (frameInlineClassFields.kt:47)
+        JavaValue[field] u: kotlin.UInt = 255 (frameInlineClassFields.kt:17)
+        JavaValue[field] nullableU: kotlin.UInt = 1 (frameInlineClassFields.kt:18)
+        JavaValue[field] array: kotlin.UIntArray = [4294967294] (frameInlineClassFields.kt:19)
+            JavaValue[element] 0: kotlin.UInt = 4294967294
+        JavaValue[field] ih: frameInlineClassFields.IntHolder = IntHolder(a=20) (frameInlineClassFields.kt:20)
+            JavaValue[field] a: int = 20 (frameInlineClassFields.kt:6)
+        JavaValue[field] sh: frameInlineClassFields.StringHolder = StringHolder(s=a) (frameInlineClassFields.kt:21)
+            JavaValue[field] s: java.lang.String = a (frameInlineClassFields.kt:9)
+        JavaValue[field] nullableSh: frameInlineClassFields.StringHolder = StringHolder(s=c) (frameInlineClassFields.kt:22)
+            JavaValue[field] s: java.lang.String = c (frameInlineClassFields.kt:9)
+        JavaValue[field] generic: java.lang.Object = IntHolder(a=3) (frameInlineClassFields.kt:23)
+            JavaValue[field] a: int = 3 (frameInlineClassFields.kt:6)
+        JavaValue[field] neverBoxed: frameInlineClassFields.NeverBoxed = NeverBoxed(l=4) (frameInlineClassFields.kt:24)
+            JavaValue[field] l: long = 4 (frameInlineClassFields.kt:13)
+        JavaValue[field] n: int = 5 (frameInlineClassFields.kt:27)
+        JavaValue[field] list: java.util.List =  size = 1 (frameInlineClassFields.kt:28)
+            JavaValue[element] 0: Integer@uniqueID = 6
+                JavaValue[field] value: int = 6 (Integer.!EXT!)
+        JavaValue[field] function: kotlin.jvm.functions.Function1 (frameInlineClassFields.kt:29)
+            DummyMessageValueNode = Class has no fields
+        JavaValue[getter frameInlineClassFields.Holder.getCustomGetter-pVg5ArA()] customGetter: kotlin.UInt (frameInlineClassFields.kt:31)
+        JavaValue[getter frameInlineClassFields.Holder.getCustomHolderGetter-IJn61Y4()] customHolderGetter: frameInlineClassFields.IntHolder (frameInlineClassFields.kt:34)
+    JavaValue[local] obj: frameInlineClassFields.Obj = frameInlineClassFields.Obj@hashCode (frameInlineClassFields.kt:50)
+        JavaValue[field] objectU: kotlin.UInt = 70 (frameInlineClassFields.kt:39)
+        JavaValue[field] objectHolder: frameInlineClassFields.IntHolder = IntHolder(a=8) (frameInlineClassFields.kt:40)
+            JavaValue[field] a: int = 8 (frameInlineClassFields.kt:6)
+    JavaValue[local] capturedU: kotlin.UInt = 11 (frameInlineClassFields.kt:51)
+    JavaValue[local] capturedHolder: frameInlineClassFields.IntHolder = IntHolder(a=12) (frameInlineClassFields.kt:52)
+        JavaValue[field] a: int = 12 (frameInlineClassFields.kt:6)
+    JavaValue[local] lambda: kotlin.jvm.functions.Function0 (frameInlineClassFields.kt:54)
+        JavaValue[field] arg$1: int = 11
+        JavaValue[field] arg$2: int = 12
+    JavaValue[local] anonymous: frameInlineClassFields.FrameInlineClassFieldsKt$main$anonymous$1 = frameInlineClassFields.FrameInlineClassFieldsKt$main$anonymous$1@hashCode (frameInlineClassFields.kt:56)
+        JavaValue[field] $capturedU: kotlin.UInt = 11
+        JavaValue[field] $capturedHolder: frameInlineClassFields.IntHolder = IntHolder(a=12)
+            JavaValue[field] a: int = 12 (frameInlineClassFields.kt:6)
+Disconnected from the target VM
+
+Process finished with exit code 0

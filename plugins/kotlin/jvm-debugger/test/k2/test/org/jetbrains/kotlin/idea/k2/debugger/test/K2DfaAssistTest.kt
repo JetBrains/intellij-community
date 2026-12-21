@@ -590,6 +590,111 @@ class K2DfaAssistTest {
     }
 
     @Test
+    fun testInlineClassValueClassParameterNames() {
+        val text = """
+            fun main() {
+                InlineClass(true).foo(InlineClass(false))
+            }
+
+            @JvmInline
+            value class InlineClass(val a: Boolean) {
+                fun foo(other: InlineClass) {
+                    <caret>if (a/*TRUE*/) println()
+                    if (other.a/*FALSE*/) /*unreachable_start*/println()/*unreachable_end*/
+                }
+            }
+        """
+        doTest(text) { vm, frame ->
+            frame.addVariable("\$v\$c\$InlineClass\$\$this", MockBooleanValue(vm, true))
+            frame.addVariable("\$v\$c\$InlineClass\$\$other", MockBooleanValue(vm, false))
+        }
+    }
+
+    @Test
+    fun testInlineClassValueClassParameterNamesWithUserArg0() {
+        val text = """
+            fun main() {
+                InlineClass(true).foo()
+            }
+
+            @JvmInline
+            value class InlineClass(val a: Boolean) {
+                fun foo() {
+                    val arg0 = false
+                    <caret>if (a/*TRUE*/) println(arg0)
+                }
+            }
+        """
+        doTest(text) { vm, frame ->
+            frame.addVariable("\$v\$c\$InlineClass\$\$this", MockBooleanValue(vm, true))
+            frame.addVariable("arg0", MockBooleanValue(vm, false))
+        }
+    }
+
+    @Test
+    fun testInlineClassBoxingValueClassParameterNames() {
+        val text = """
+            fun main() {
+                InlineClass(12).foo(InlineClass(null))
+            }
+
+            @JvmInline
+            value class InlineClass(val a: Int?) {
+                fun foo(other: InlineClass) {
+                    <caret>if (a == 12/*TRUE*/) println()
+                    if (other.a == 13/*FALSE*/) /*unreachable_start*/println()/*unreachable_end*/
+                }
+            }
+        """
+        doTest(text) { vm, frame ->
+            frame.addVariable("\$v\$c\$InlineClass\$\$this", MockValue.createValue(12, Integer::class.java, vm))
+            frame.addVariable(MockLocalVariable(vm, "\$v\$c\$InlineClass\$\$other", vm.createReferenceType(Integer::class.java), null))
+        }
+    }
+
+    @Test
+    fun testInlineClassExtensionReceiverValueClassParameterNames() {
+        val text = """
+            package pkg
+
+            fun main() {
+                InlineClass(true).foo(InlineClass(false))
+            }
+
+            @JvmInline
+            value class InlineClass(val a: Boolean)
+
+            fun InlineClass.foo(other: InlineClass) {
+                <caret>if (a/*TRUE*/) println()
+                if (other.a/*FALSE*/) /*unreachable_start*/println()/*unreachable_end*/
+            }
+        """
+        doTest(text) { vm, frame ->
+            frame.addVariable("\$v\$c\$pkg\$_InlineClass\$\$\$this\$foo", MockBooleanValue(vm, true))
+            frame.addVariable("\$v\$c\$pkg\$_InlineClass\$\$other", MockBooleanValue(vm, false))
+        }
+    }
+
+    @Test
+    fun testInlineClassInlineMemberValueClassParameterNames() {
+        val text = """
+            fun main() {
+                InlineClass(true).foo()
+            }
+
+            @JvmInline
+            value class InlineClass(val a: Boolean) {
+                inline fun foo() {
+                    <caret>if (a/*TRUE*/) println()
+                }
+            }
+        """
+        doTest(text) { vm, frame ->
+            frame.addVariable("\$v\$c\$InlineClass\$\$this${KotlinDebuggerConstants.INLINE_FUN_VAR_SUFFIX}", MockBooleanValue(vm, true))
+        }
+    }
+
+    @Test
     fun testPlatformBooleanNull() {
         VfsTestUtil.createFile(projectFixture.get().sourceRoot, "AA.java", """
             public class AA {

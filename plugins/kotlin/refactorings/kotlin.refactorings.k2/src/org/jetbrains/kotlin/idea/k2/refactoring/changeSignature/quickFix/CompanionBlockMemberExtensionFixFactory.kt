@@ -112,8 +112,8 @@ object CompanionBlockMemberExtensionFixFactory {
                         receiverType2 = candidateReceiverType,
                         parameterTypes1 = declarationSymbol.valueParameterTypes(),
                         parameterTypes2 = candidate.valueParameterTypes(),
-                        c1 = declarationSymbol.contextReceivers,
-                        c2 = candidate.contextReceivers,
+                        c1 = declarationSymbol.contextParameters,
+                        c2 = candidate.contextParameters,
                     )
 
         val companionBlockMembers = classSymbol.staticDeclaredMemberScope.callables(name)

@@ -4,5 +4,5 @@ public class TopLevelFunction {
     }
 }
 
-// REF: (suspendFunctions).suspendLambdaParam22(suspend (Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,) -> Unit)
+// REF: (suspendFunctions).suspendLambdaParam22(suspend (Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) -> Unit)
 // CLS_REF: (suspendFunctions).suspendLambdaParam22(suspend (Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) -> Unit)

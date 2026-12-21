@@ -1,0 +1,28 @@
+LineBreakpoint created at frameInlineClassMethodParameters.kt:12
+Run Java
+Connected to the target VM
+frameInlineClassMethodParameters.kt:12
+Compile bytecode for (this) as Any?
+Compile bytecode for this.toInt()
+Compile bytecode for (this@InlineClassTest) as Any?
+Compile bytecode for this@InlineClassTest.a.toInt()
+Compile bytecode for a.toInt()
+Compile bytecode for x
+Compile bytecode for y.toInt()
+Compile bytecode for c1
+Compile bytecode for c2.toInt()
+Compile bytecode for arg0
+KotlinStackFrame (frameInlineClassMethodParameters.kt:12)
+    JavaValue[local] this (@InlineClassTest): frameInlineClassMethodParameters.InlineClassTest = InlineClassTest(a=1)
+        JavaValue[field] a: kotlin.UInt = 1 (frameInlineClassMethodParameters.kt:7)
+    JavaValue[local] this: kotlin.UInt = 5
+    JavaValue[local] context-Int = 3
+    JavaValue[local] context-UInt = 4
+    JavaValue[local] c2: kotlin.UInt = 4 (frameInlineClassMethodParameters.kt:8)
+    JavaValue[local] y: kotlin.UInt = 7 (frameInlineClassMethodParameters.kt:9)
+    JavaValue[local] c1: int = 3 (frameInlineClassMethodParameters.kt:8)
+    JavaValue[local] x: int = 6 (frameInlineClassMethodParameters.kt:9)
+    JavaValue[local] arg0: int = 42 (frameInlineClassMethodParameters.kt:10)
+Disconnected from the target VM
+
+Process finished with exit code 0

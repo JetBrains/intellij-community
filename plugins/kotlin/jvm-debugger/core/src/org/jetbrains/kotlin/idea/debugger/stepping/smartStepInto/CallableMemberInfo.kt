@@ -6,6 +6,8 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolVisibility
 import org.jetbrains.kotlin.analysis.api.symbols.isLocal
+import org.jetbrains.kotlin.analysis.api.types.KaType
+import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType
 import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.idea.debugger.base.util.KotlinDebuggerConstants
 import org.jetbrains.kotlin.idea.debugger.core.getContainingClassOrObjectSymbol
@@ -56,9 +58,14 @@ internal fun KaFunctionSymbol.isInvoke(): Boolean = this is KaNamedFunctionSymbo
 
 context(session: KaSession)
 internal fun containsInlineClassInParameters(symbol: KaFunctionSymbol): Boolean =
-    symbol.valueParameters.any { isInlineClass(it.returnType.expandedSymbol) }
-            || isInlineClass(symbol.receiverParameter?.returnType?.expandedSymbol)
-            || symbol.contextReceivers.any { isInlineClass(it.type.expandedSymbol) }
+    symbol.valueParameters.any { isInlineClassType(it.returnType) }
+            || symbol.receiverParameter?.let { isInlineClassType(it.returnType) } == true
+            || symbol.contextParameters.any { isInlineClassType(it.returnType) }
+
+/** The compiler erases a type parameter to its upper bound. */
+context(session: KaSession)
+internal fun isInlineClassType(type: KaType): Boolean =
+    if (type is KaTypeParameterType) type.symbol.upperBounds.any { isInlineClassType(it) } else isInlineClass(type.expandedSymbol)
 
 context(session: KaSession)
 internal fun isInsideInlineClass(symbol: KaFunctionSymbol): Boolean =

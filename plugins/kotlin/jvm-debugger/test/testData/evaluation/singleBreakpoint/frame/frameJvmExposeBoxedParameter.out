@@ -1,0 +1,13 @@
+LineBreakpoint created at frameJvmExposeBoxedParameter.kt:11
+Run Java
+Connected to the target VM
+frameJvmExposeBoxedParameter.kt:11
+Compile bytecode for (t) as Any?
+Compile bytecode for t.toInt()
+KotlinStackFrame (frameJvmExposeBoxedParameter.kt:11)
+    JavaValue[this] this: B@uniqueID = frameJvmExposeBoxedParameter.B@hashCode
+        DummyMessageValueNode = Class has no properties
+    JavaValue[local] t: kotlin.UInt = 1 (frameJvmExposeBoxedParameter.kt:9)
+Disconnected from the target VM
+
+Process finished with exit code 0

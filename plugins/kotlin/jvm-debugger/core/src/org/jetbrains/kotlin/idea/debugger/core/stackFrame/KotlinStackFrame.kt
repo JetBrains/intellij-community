@@ -3,12 +3,15 @@
 package org.jetbrains.kotlin.idea.debugger.core.stackFrame
 
 import com.intellij.debugger.engine.JavaStackFrame
+import com.intellij.debugger.engine.JavaStaticGroup
 import com.intellij.debugger.engine.JavaValue
 import com.intellij.debugger.engine.evaluation.EvaluationContextImpl
 import com.intellij.debugger.impl.instanceOf
 import com.intellij.debugger.jdi.LocalVariableProxyImpl
 import com.intellij.debugger.jdi.StackFrameProxyImpl
+import com.intellij.debugger.ui.impl.watch.NodeManagerImpl
 import com.intellij.debugger.ui.impl.watch.StackFrameDescriptorImpl
+import com.intellij.debugger.ui.impl.watch.StaticDescriptorImpl
 import com.intellij.xdebugger.frame.XValueChildrenList
 import com.sun.jdi.ObjectReference
 import com.sun.jdi.Value
@@ -21,6 +24,8 @@ import org.jetbrains.kotlin.idea.debugger.base.util.CONTINUATION_TYPE
 import org.jetbrains.kotlin.idea.debugger.base.util.KotlinDebuggerConstants.DESTRUCTURED_LAMBDA_ARGUMENT_VARIABLE_PREFIX
 import org.jetbrains.kotlin.idea.debugger.base.util.KotlinDebuggerConstants.INLINE_FUN_VAR_SUFFIX
 import org.jetbrains.kotlin.idea.debugger.base.util.KotlinDebuggerConstants.INLINE_SCOPE_NUMBER_SEPARATOR
+import org.jetbrains.kotlin.idea.debugger.base.util.ValueClassVariableName
+import org.jetbrains.kotlin.idea.debugger.base.util.decodeValueClassVariableName
 import org.jetbrains.kotlin.idea.debugger.base.util.dropInlineSuffix
 import org.jetbrains.kotlin.idea.debugger.base.util.getInlineDepth
 import org.jetbrains.kotlin.idea.debugger.base.util.isSubtype
@@ -36,6 +41,12 @@ open class KotlinStackFrame(
 ) : JavaStackFrame(stackFrameDescriptorImpl, true) {
     private val kotlinVariableViewService = ToggleKotlinVariablesState.getService()
 
+    init {
+        descriptor.method?.let { method ->
+            descriptor.setMethodName(toSourceMethodNames(method.name()) { descriptor.sourcePosition })
+        }
+    }
+
     constructor(frame: StackFrameProxyImpl, visibleVariables: List<LocalVariableProxyImpl>) :
             this(StackFrameDescriptorImpl(frame), visibleVariables)
 
@@ -49,6 +60,12 @@ open class KotlinStackFrame(
         }
         buildVariablesInKotlinView(evaluationContext, children, localVariables)
     }
+
+    override fun createStaticGroup(
+        staticDescriptor: StaticDescriptorImpl,
+        evaluationContext: EvaluationContextImpl,
+        nodeManager: NodeManagerImpl
+    ): JavaStaticGroup = KotlinStaticGroup(staticDescriptor, evaluationContext, nodeManager)
 
     override fun superBuildVariables(evaluationContext: EvaluationContextImpl, children: XValueChildrenList) {
         if (!kotlinVariableViewService.kotlinVariableView) {
@@ -86,7 +103,12 @@ open class KotlinStackFrame(
         val nodeManager = evaluationContext.debugProcess.xdebugProcess?.nodeManager ?: return
 
         fun addItem(variable: LocalVariableProxyImpl) {
-            val variableDescriptor = nodeManager.getLocalVariableDescriptor(null, variable)
+            val valueClassFqName = variable.valueClassParameterName()?.classFqName
+            val variableDescriptor = if (valueClassFqName != null) {
+                nodeManager.getDescriptor(null, ValueClassParameterData(variable, valueClassFqName))
+            } else {
+                nodeManager.getLocalVariableDescriptor(null, variable)
+            }
             add(JavaValue.create(null, variableDescriptor, evaluationContext, nodeManager, false))
         }
 
@@ -98,7 +120,7 @@ open class KotlinStackFrame(
                 val sourceName = nameWithoutScope.drop(1)
                 // A local with the same name shadows the captured variable in the source.
                 if (sourceName in localNames) return@forEach
-                val valueData = CapturedAsLocalVariableValueData(sourceName, it)
+                val valueData = CapturedAsLocalVariableValueData(sourceName, it, it.valueClassParameterName()?.classFqName)
                 val variableDescriptor = nodeManager.getDescriptor(null, valueData)
                 add(JavaValue.create(null, variableDescriptor, evaluationContext, nodeManager, false))
             } else if (it.name().contains(INLINE_SCOPE_NUMBER_SEPARATOR)) {
@@ -147,11 +169,7 @@ open class KotlinStackFrame(
 
     private fun removeCallSiteThisInInlineFunction(evaluationContext: EvaluationContextImpl, children: XValueChildrenList): Boolean {
         val variables = evaluationContext.frameProxy?.safeVisibleVariables() ?: return false
-        val declarationSiteThis = variables.firstOrNull { v ->
-            val name = v.name()
-            (name.endsWith(INLINE_FUN_VAR_SUFFIX) && dropInlineSuffix(name) == AsmUtil.INLINE_DECLARATION_SITE_THIS) ||
-                    (name.contains(INLINE_SCOPE_NUMBER_SEPARATOR) && name.startsWith(AsmUtil.INLINE_DECLARATION_SITE_THIS))
-        } ?: return false
+        val declarationSiteThis = variables.firstOrNull { isInlineDeclarationSiteThis(it.name()) } ?: return false
 
         if (declarationSiteThis.name().contains(INLINE_SCOPE_NUMBER_SEPARATOR) || getInlineDepth(variables) > 0) {
             ExistingInstanceThisRemapper.find(children)?.remove()
@@ -218,7 +236,8 @@ open class KotlinStackFrame(
                     name != SUSPEND_FUNCTION_COMPLETION_PARAMETER_NAME &&
                     name != SUSPEND_CALL_RESULT_NAME
             }.partition { variable ->
-            val name = variable.nameWithoutScopeNumber()
+            val jvmName = variable.nameWithoutScopeNumber()
+            val name = decodeValueClassVariableName(jvmName)?.parameterName ?: jvmName
             name == AsmUtil.THIS ||
                     name == AsmUtil.THIS_IN_DEFAULT_IMPLS ||
                     name.startsWith(AsmUtil.LABELED_THIS_PARAMETER) ||
@@ -227,8 +246,13 @@ open class KotlinStackFrame(
             }
 
         // The variables are already sorted, so the mainThis is the last one in the list.
-        val mainThis = thisVariables.lastOrNull()
-        val otherThis = thisVariables.dropLast(1)
+        // All parameters start at the same offset, so the sort puts them in the order of their names.
+        // Like the JVM `this` of a class member, the dispatch receiver of an inline class member is the mainThis
+        // only if the member has no extension receiver. Thus, it goes first.
+        val (valueClassDispatchThis, receiverThis) = thisVariables.partition { it.isValueClassDispatchReceiver() }
+        val orderedThis = valueClassDispatchThis + receiverThis
+        val mainThis = orderedThis.lastOrNull()
+        val otherThis = orderedThis.dropLast(1)
 
         val remappedMainThis = mainThis?.remapVariableIfNeeded(AsmUtil.THIS)
         val remappedOtherThis = otherThis.map { it.remapVariableIfNeeded() }
@@ -237,7 +261,10 @@ open class KotlinStackFrame(
     }
 
     private fun LocalVariableProxyImpl.remapVariableIfNeeded(customName: String? = null): LocalVariableProxyImpl {
-        val name = dropInlineSuffix(nameWithoutScopeNumber())
+        val jvmName = dropInlineSuffix(nameWithoutScopeNumber())
+        // A captured value shows the name of the captured parameter, like a captured value of another type
+        val valueClassParameterName = decodeValueClassVariableName(jvmName)
+        val name = valueClassParameterName?.parameterName ?: jvmName
 
         return when {
             name.startsWith(AsmUtil.LABELED_THIS_PARAMETER) -> {
@@ -265,6 +292,11 @@ open class KotlinStackFrame(
                 } else {
                     this
                 }
+            }
+            // The dispatch receiver of an inline class member holds the underlying value of the inline class.
+            name == AsmUtil.THIS && valueClassParameterName != null -> {
+                val label = valueClassParameterName.classFqName.substringAfterLast('.').ifEmpty { null }
+                clone(customName ?: label?.let(::getThisName) ?: name, label)
             }
             name != name() -> {
                 object : LocalVariableProxyImpl(frame, variable) {
@@ -303,3 +335,28 @@ private fun LocalVariableProxyImpl.wrapSyntheticInlineVariable(): LocalVariableP
 
 private fun LocalVariableProxyImpl.nameWithoutScopeNumber(): String =
     name().dropInlineScopeInfo()
+
+/**
+ * Decodes the JVM name of the variable, see [decodeValueClassVariableName].
+ * The JVM name stays the same when the Kotlin view remaps the variable.
+ */
+private fun LocalVariableProxyImpl.valueClassParameterName(): ValueClassVariableName? =
+    decodeValueClassVariableName(dropInlineSuffix(variable.name().dropInlineScopeInfo()))
+
+private fun LocalVariableProxyImpl.isValueClassDispatchReceiver(): Boolean =
+    valueClassParameterName()?.parameterName == AsmUtil.THIS
+
+/**
+ * Returns `true` if [name] is the name of `this` of an inlined member function.
+ * The inliner renames `this` of a class member to [AsmUtil.INLINE_DECLARATION_SITE_THIS].
+ * The dispatch receiver of an inline class member is a parameter, so it keeps its name, see [decodeValueClassVariableName].
+ */
+private fun isInlineDeclarationSiteThis(name: String): Boolean {
+    val nameWithoutInlineInfo = when {
+        name.endsWith(INLINE_FUN_VAR_SUFFIX) -> dropInlineSuffix(name)
+        name.contains(INLINE_SCOPE_NUMBER_SEPARATOR) -> name.dropInlineScopeInfo()
+        else -> return false
+    }
+    return nameWithoutInlineInfo == AsmUtil.INLINE_DECLARATION_SITE_THIS ||
+            decodeValueClassVariableName(nameWithoutInlineInfo)?.parameterName == AsmUtil.THIS
+}

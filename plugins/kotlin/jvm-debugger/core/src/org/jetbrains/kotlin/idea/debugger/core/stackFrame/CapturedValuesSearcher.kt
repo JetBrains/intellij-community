@@ -6,25 +6,29 @@ import com.intellij.debugger.impl.descriptors.data.DescriptorData
 import com.intellij.debugger.ui.impl.watch.ValueDescriptorImpl
 import com.sun.jdi.Field
 import com.sun.jdi.ObjectReference
-import com.sun.jdi.Value
 import org.jetbrains.kotlin.codegen.AsmUtil
 import org.jetbrains.kotlin.idea.debugger.base.util.KotlinDebuggerConstants.INLINE_TRANSFORMATION_SUFFIX
+import org.jetbrains.kotlin.idea.debugger.base.util.decodeValueClassVariableName
 import org.jetbrains.kotlin.idea.debugger.base.util.safeFields
 import java.util.ArrayDeque
 import java.util.Deque
 
 private sealed class PendingValue {
-    class Ordinary(val name: String, val field: Field, val container: Container) : PendingValue() {
+    class Ordinary(val name: String, val field: Field, val container: Container, val valueClassFqName: String?) : PendingValue() {
         override fun addTo(existingVariables: ExistingVariables): CapturedAsFieldValueData? {
             if (!existingVariables.add(ExistingVariable.Ordinary(name))) {
                 return null
             }
 
-            return CapturedAsFieldValueData(name, container.value, field)
+            return CapturedAsFieldValueData(name, container.value, field, valueClassFqName)
         }
     }
 
-    class This(val label: String, val value: Value?) : PendingValue() {
+    /**
+     * A captured `this` with the [label].
+     * The [createData] function gets the name that the variables view shows.
+     */
+    class This(val label: String, val createData: (thisName: String) -> DescriptorData<out ValueDescriptorImpl>) : PendingValue() {
         override fun addTo(existingVariables: ExistingVariables): DescriptorData<out ValueDescriptorImpl>? {
             val thisName = if (existingVariables.hasThisVariables) {
               if (!existingVariables.add(ExistingVariable.LabeledThis(label))) {
@@ -41,7 +45,7 @@ private sealed class PendingValue {
               AsmUtil.THIS
             }
 
-            return LabeledThisData(label, thisName, value)
+            return createData(thisName)
         }
     }
 
@@ -118,20 +122,34 @@ private fun createPendingValue(container: PendingValue.Container, field: Field):
         val value = container.value.getValue(field) as? ObjectReference ?: return null
         return when (val label = getThisValueLabel(value)) {
             null -> PendingValue.Container(value)
-            else -> PendingValue.This(label, value)
+            else -> PendingValue.This(label) { LabeledThisData(label, it, value) }
         }
     } else if (name.startsWith(AsmUtil.CAPTURED_LABELED_THIS_FIELD)) {
         // Extension receivers for a new scheme ($this_<label>)
         val value = container.value.getValue(field)
         val label = name.drop(AsmUtil.CAPTURED_LABELED_THIS_FIELD.length).takeIf { it.isNotEmpty() } ?: return null
-        return PendingValue.This(label, value)
+        return PendingValue.This(label) { LabeledThisData(label, it, value) }
+    }
+
+    val valueClassName = decodeValueClassVariableName(name)
+    if (valueClassName != null) {
+        // The field holds the underlying value of an inline class
+        val classFqName = valueClassName.classFqName
+        val label = valueClassName.thisLabel
+        if (label != null) {
+            if (label.isEmpty()) return null
+            return PendingValue.This(label) { CapturedAsFieldValueData(it, container.value, field, classFqName) }
+        }
+        val capturedValueName = valueClassName.parameterName.removeSuffix(INLINE_TRANSFORMATION_SUFFIX).takeIf { it.isNotEmpty() }
+            ?: return null
+        return PendingValue.Ordinary(capturedValueName, field, container, classFqName)
     }
 
     // Ordinary values (everything but 'this')
     assert(name.startsWith(AsmUtil.CAPTURED_PREFIX))
 
     val capturedValueName = capturedValueName(name) ?: return null
-    return PendingValue.Ordinary(capturedValueName, field, container)
+    return PendingValue.Ordinary(capturedValueName, field, container, valueClassFqName = null)
 }
 
 /** The source name of a local captured in the field [fieldName] (`$default` gives `default`), or `null`. */

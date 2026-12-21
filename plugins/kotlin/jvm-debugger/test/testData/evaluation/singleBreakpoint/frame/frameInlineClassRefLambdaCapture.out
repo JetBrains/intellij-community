@@ -1,0 +1,17 @@
+LineBreakpoint created at frameInlineClassRefLambdaCapture.kt:23
+Run Java
+Connected to the target VM
+frameInlineClassRefLambdaCapture.kt:23
+Compile bytecode for (7u) as Any?
+Compile bytecode for u.toInt()
+Compile bytecode for ih.value
+Compile bytecode for sh.value
+KotlinStackFrame (frameInlineClassRefLambdaCapture.kt:23)
+    JavaValue[local] ih: frameInlineClassRefLambdaCapture.IntHolder = IntHolder(value=4) (frameInlineClassRefLambdaCapture.kt:16)
+        JavaValue[field] value: int = 4 (frameInlineClassRefLambdaCapture.kt:6)
+    JavaValue[local] sh: frameInlineClassRefLambdaCapture.StringHolder = StringHolder(value=b) (frameInlineClassRefLambdaCapture.kt:17)
+        JavaValue[field] value: java.lang.String = b (frameInlineClassRefLambdaCapture.kt:9)
+    JavaValue[local] u: kotlin.UInt = 7 (frameInlineClassRefLambdaCapture.kt:15)
+Disconnected from the target VM
+
+Process finished with exit code 0

@@ -36,12 +36,13 @@ import com.intellij.xdebugger.impl.ui.tree.XDebuggerTreeState
 import com.intellij.xdebugger.impl.ui.tree.nodes.XValueContainerNode
 import com.intellij.xdebugger.impl.ui.tree.nodes.XValueNodeImpl
 import com.sun.jdi.request.EventRequest
+import org.jetbrains.kotlin.idea.debugger.base.util.safeMethod
+import org.jetbrains.kotlin.idea.debugger.core.stackFrame.toSourceMethodNames
 import org.jetbrains.kotlin.idea.debugger.coroutine.CoroutineDebuggerContentInfo
 import org.jetbrains.kotlin.idea.debugger.coroutine.CoroutineDebuggerContentInfo.Companion.XCOROUTINE_POPUP_ACTION_GROUP
 import org.jetbrains.kotlin.idea.debugger.coroutine.KotlinDebuggerCoroutinesBundle
 import org.jetbrains.kotlin.idea.debugger.coroutine.data.CoroutineInfoData
 import org.jetbrains.kotlin.idea.debugger.coroutine.data.CoroutineStackFrameItem
-import org.jetbrains.kotlin.idea.debugger.coroutine.data.CreationCoroutineStackFrameItem
 import org.jetbrains.kotlin.idea.debugger.coroutine.proxy.CoroutineDebugProbesProxy
 import org.jetbrains.kotlin.idea.debugger.coroutine.util.CoroutineFrameBuilder
 import org.jetbrains.kotlin.idea.debugger.coroutine.util.CreateContentParams
@@ -308,11 +309,11 @@ internal class CoroutineView(project: Project, javaDebugProcess: JavaDebugProces
                 val children = XValueChildrenList()
                 val doubleFrameList = CoroutineFrameBuilder.build(infoData, suspendContext)
                 doubleFrameList?.frames?.forEach {
-                    children.add(CoroutineFrameValue(it))
+                    children.add(createFrameValue(it))
                 }
                 val creationFrames = doubleFrameList?.creationFrames
                 if (!creationFrames.isNullOrEmpty()) {
-                    children.add(CreationFramesContainer(creationFrames))
+                    children.add(CreationFramesContainer(creationFrames.map(::createFrameValue)))
                 }
                 node.addChildren(children, true)
             }
@@ -320,22 +321,32 @@ internal class CoroutineView(project: Project, javaDebugProcess: JavaDebugProces
     }
 
     inner class CreationFramesContainer(
-        private val creationFrames: List<CreationCoroutineStackFrameItem>
+        private val creationFrames: List<CoroutineFrameValue>
     ) : RendererContainer(renderer.renderCreationNode()) {
         override fun computeChildren(node: XCompositeNode) {
             node.setAlreadySorted(true)
 
             val children = XValueChildrenList()
             creationFrames.forEach {
-                children.add(CoroutineFrameValue(it))
+                children.add(it)
             }
             node.addChildren(children, true)
         }
     }
 
-    inner class CoroutineFrameValue(val frameItem: CoroutineStackFrameItem) : XNamedValue(frameItem.uniqueId()) {
+    /** Runs on the Debugger Manager Thread, because the method name can need the source position. */
+    private fun createFrameValue(frameItem: CoroutineStackFrameItem): CoroutineFrameValue {
+        val location = frameItem.location
+        val methodName = location.safeMethod()?.name()?.let { name ->
+            toSourceMethodNames(name) { debugProcess.positionManager.getSourcePosition(location) }
+        }
+        return CoroutineFrameValue(frameItem, methodName)
+    }
+
+    inner class CoroutineFrameValue(val frameItem: CoroutineStackFrameItem, private val methodName: String?) :
+        XNamedValue(frameItem.uniqueId()) {
         override fun computePresentation(node: XValueNode, place: XValuePlace): Unit =
-            applyRenderer(node, renderer.render(frameItem.location))
+            applyRenderer(node, renderer.render(frameItem.location, methodName))
     }
 
     open inner class RendererContainer(val presentation: SimpleColoredTextIcon) : XNamedValue(presentation.simpleString()) {

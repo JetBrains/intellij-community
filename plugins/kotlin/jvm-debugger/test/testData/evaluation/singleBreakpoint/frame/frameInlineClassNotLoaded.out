@@ -1,0 +1,9 @@
+LineBreakpoint created at frameInlineClassNotLoaded.kt:8
+Run Java
+Connected to the target VM
+frameInlineClassNotLoaded.kt:8
+KotlinStackFrame (frameInlineClassNotLoaded.kt:8)
+    JavaValue[local] us: kotlin.UShort = 5 (frameInlineClassNotLoaded.kt:6)
+Disconnected from the target VM
+
+Process finished with exit code 0

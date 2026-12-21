@@ -3,6 +3,7 @@
 package org.jetbrains.kotlin.idea.debugger.test
 
 import com.intellij.debugger.engine.ContextUtil
+import com.intellij.debugger.engine.JavaValue
 import com.intellij.debugger.engine.SuspendContextImpl
 import com.intellij.debugger.engine.events.SuspendContextCommandImpl
 import com.intellij.debugger.engine.evaluation.CodeFragmentFactory
@@ -17,11 +18,14 @@ import com.intellij.debugger.impl.DebuggerUtilsImpl
 import com.intellij.debugger.memory.utils.InstanceJavaValue
 import com.intellij.debugger.memory.utils.InstanceValueDescriptor
 import com.intellij.debugger.settings.DebuggerSettings
+import com.intellij.debugger.ui.tree.render.NodeRenderer
+import com.intellij.execution.process.ProcessOutputTypes
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.PsiElement
 import com.intellij.xdebugger.XDebuggerTestUtil
+import com.intellij.xdebugger.frame.XValue
 import com.intellij.xdebugger.frame.XValueModifier.XModificationCallback
 import com.intellij.xdebugger.impl.breakpoints.XExpressionImpl
 import com.intellij.xdebugger.impl.ui.tree.ValueMarkup
@@ -40,6 +44,7 @@ import org.jetbrains.kotlin.idea.debugger.core.CodeFragmentContextTuner
 import org.jetbrains.kotlin.idea.debugger.evaluate.DebugContextProvider
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferenceKeys
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferences
+import org.jetbrains.kotlin.idea.debugger.test.util.FramePrinter
 import org.jetbrains.kotlin.idea.debugger.test.util.SteppingInstruction
 import org.jetbrains.kotlin.idea.test.KotlinBaseTest
 import org.jetbrains.kotlin.test.TargetBackend
@@ -57,11 +62,14 @@ private data class DebugLabel(val name: String, val localName: String)
 
 private data class Assignment(val variableName: String, val expression: String)
 
+private data class RendererChoice(val variableName: String, val rendererName: String)
+
 private class EvaluationTestData(
     val instructions: List<SteppingInstruction>,
     val fragments: List<CodeFragment>,
     val debugLabels: List<DebugLabel>,
-    val assignments: List<Assignment>
+    val assignments: List<Assignment>,
+    val rendererChoices: List<RendererChoice>
 )
 
 /**
@@ -70,6 +78,8 @@ private class EvaluationTestData(
  */
 abstract class AbstractIrKotlinEvaluateExpressionTest(options: KotlinDebuggerTestOptions = KotlinDebuggerTestOptions()) {
     private companion object {
+        /** The renderer name in `VIEW_AS` that resets the choice of the user. */
+        const val AUTO_RENDERER_NAME = "Auto"
         private val ID_PART_REGEX = "id=[0-9]*".toRegex()
         private val NON_WORD_REGEX = "\\W".toRegex()
     }
@@ -145,8 +155,9 @@ abstract class AbstractIrKotlinEvaluateExpressionTest(options: KotlinDebuggerTes
         val blocks = loadCodeBlocks(files.originalFile)
         val debugLabels = loadDebugLabels(wholeFile)
         val assignments = loadAssignments(wholeFile)
+        val rendererChoices = loadRendererChoices(wholeFile)
 
-        val data = EvaluationTestData(instructions, expressions + blocks, debugLabels, assignments)
+        val data = EvaluationTestData(instructions, expressions + blocks, debugLabels, assignments, rendererChoices)
 
         isFrameTest = preferences[DebuggerPreferenceKeys.PRINT_FRAME]
 
@@ -172,7 +183,7 @@ abstract class AbstractIrKotlinEvaluateExpressionTest(options: KotlinDebuggerTes
                     throw e
                 }
 
-                setValues(suspendContext, data.assignments) {
+                changeVariables(suspendContext, data.assignments, data.rendererChoices) {
                     try {
                         for ((expression, expected, kind) in data.fragments) {
                             mayThrow(expression) {
@@ -205,11 +216,16 @@ abstract class AbstractIrKotlinEvaluateExpressionTest(options: KotlinDebuggerTes
     }
 
     /**
-     * Sets the values of the top frame variables with the Set Value action of the variables view.
+     * Changes the top frame variables with the Set Value and the View As actions of the variables view.
      * Then runs [completion] in a new command.
      */
-    private fun setValues(suspendContext: SuspendContextImpl, assignments: List<Assignment>, completion: SuspendContextImpl.() -> Unit) {
-        if (assignments.isEmpty()) {
+    private fun changeVariables(
+        suspendContext: SuspendContextImpl,
+        assignments: List<Assignment>,
+        rendererChoices: List<RendererChoice>,
+        completion: SuspendContextImpl.() -> Unit
+    ) {
+        if (assignments.isEmpty() && rendererChoices.isEmpty()) {
             completion(suspendContext)
             return
         }
@@ -224,7 +240,7 @@ abstract class AbstractIrKotlinEvaluateExpressionTest(options: KotlinDebuggerTes
             val variables = XDebuggerTestUtil.collectChildren(first())
             for ((variableName, expression) in assignments) {
                 mayThrow("$variableName = $expression") {
-                    val variable = XDebuggerTestUtil.findVar(variables, variableName)
+                    val variable = findVariable(variables, variableName)
                     // The variables view allows Set Value only after it shows the value
                     XDebuggerTestUtil.computePresentation(variable)
                     val modifier = variable.modifier ?: error("The value of $variableName cannot be set")
@@ -241,6 +257,20 @@ abstract class AbstractIrKotlinEvaluateExpressionTest(options: KotlinDebuggerTes
                     result.get(XDebuggerTestUtil.TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
                 }
             }
+            for ((variableName, rendererName) in rendererChoices) {
+                mayThrow("$variableName as $rendererName") {
+                    val variable = findVariable(variables, variableName) as JavaValue
+                    XDebuggerTestUtil.computePresentation(variable)
+                    val options = viewAsOptions(suspendContext, variable)
+                    kotlinDebugger.print("View As options of $variableName: ${options.joinToString { it.name }}\n", ProcessOutputTypes.SYSTEM)
+                    // "Auto" resets the choice, as the Auto action of View As does
+                    val renderer = if (rendererName == AUTO_RENDERER_NAME) null
+                    else options.find { it.name == rendererName }
+                        ?: error("View As does not offer the renderer $rendererName, only ${options.map { it.name }}")
+                    selectRenderer(suspendContext, variable, renderer)
+                    kotlinDebugger.print("View as $rendererName:\n" + FramePrinter(suspendContext).print(variable), ProcessOutputTypes.SYSTEM)
+                }
+            }
             suspendContext.managerThread.schedule(object : SuspendContextCommandImpl(suspendContext) {
                 override fun contextAction(suspendContext: SuspendContextImpl) {
                     completion(suspendContext)
@@ -249,6 +279,53 @@ abstract class AbstractIrKotlinEvaluateExpressionTest(options: KotlinDebuggerTes
                 override fun commandCancelled() = error(message = "Test was cancelled")
             })
         }
+    }
+
+    /** Returns the renderers that the View As action of the variables view offers for [variable]. */
+    private fun viewAsOptions(suspendContext: SuspendContextImpl, variable: JavaValue): List<NodeRenderer> {
+        val options = CompletableFuture<List<NodeRenderer>>()
+        suspendContext.managerThread.schedule(object : SuspendContextCommandImpl(suspendContext) {
+            override fun contextAction(suspendContext: SuspendContextImpl) {
+                variable.evaluationContext.debugProcess.getApplicableRenderers(variable.descriptor.type)
+                    .whenComplete { renderers, error -> if (error != null) options.completeExceptionally(error) else options.complete(renderers) }
+            }
+
+            override fun commandCancelled() {
+                options.completeExceptionally(IllegalStateException("The command was cancelled"))
+            }
+        })
+        return options.get(XDebuggerTestUtil.TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+    }
+
+    /**
+     * Selects [renderer] for [variable] with the View As action of the variables view.
+     * Then the debugger computes the value again, as it does after a step.
+     */
+    private fun selectRenderer(suspendContext: SuspendContextImpl, variable: JavaValue, renderer: NodeRenderer?) {
+        val done = CompletableFuture<Unit>()
+        suspendContext.managerThread.schedule(object : SuspendContextCommandImpl(suspendContext) {
+            override fun contextAction(suspendContext: SuspendContextImpl) {
+                variable.descriptor.setRenderer(renderer)
+                variable.descriptor.setContext(variable.evaluationContext)
+                done.complete(Unit)
+            }
+
+            override fun commandCancelled() {
+                done.completeExceptionally(IllegalStateException("The command was cancelled"))
+            }
+        })
+        done.get(XDebuggerTestUtil.TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+    }
+
+    /**
+     * Finds a variable by [path], for example `x`, `x[1]` for an element of the array `x`, or `x.y` for the field `y` of `x`.
+     */
+    private fun findVariable(variables: List<XValue>, path: String): XValue {
+        val child = Regex("""(.+)(?:\.(\w+)|\[(\d+)])""").matchEntire(path) ?: return XDebuggerTestUtil.findVar(variables, path)
+        val parent = findVariable(variables, child.groupValues[1])
+        XDebuggerTestUtil.computePresentation(parent)
+        val childName = child.groupValues[2].ifEmpty { child.groupValues[3] }
+        return XDebuggerTestUtil.findVar(XDebuggerTestUtil.collectChildren(parent), childName)
     }
 
     private fun performMultipleBreakpointTest(data: EvaluationTestData) {
@@ -427,6 +504,15 @@ abstract class AbstractIrKotlinEvaluateExpressionTest(options: KotlinDebuggerTes
                 val parts = text.split("=", limit = 2)
                 assert(parts.size == 2) { "Wrong format for SET_VALUE directive: // SET_VALUE: {localVariableName} = {expression}" }
                 Assignment(parts[0].trim(), parts[1].trim())
+            }
+    }
+
+    private fun loadRendererChoices(testFile: KotlinBaseTest.TestFile): List<RendererChoice> {
+        return findLinesWithPrefixesRemoved(testFile.content, "// VIEW_AS: ")
+            .map { text ->
+                val parts = text.split("=", limit = 2)
+                assert(parts.size == 2) { "Wrong format for VIEW_AS directive: // VIEW_AS: {localVariableName} = {rendererName}" }
+                RendererChoice(parts[0].trim(), parts[1].trim())
             }
     }
 

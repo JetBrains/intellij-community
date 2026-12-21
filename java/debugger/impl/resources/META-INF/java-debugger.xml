@@ -83,6 +83,8 @@
                     interface="com.intellij.debugger.ui.breakpoints.BreakpointThreadDumpCapture" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.debugger.agentParametersModifier"
                     interface="com.intellij.debugger.engine.DebuggerAgentParametersModifier" dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.debugger.methodReturnValueFilter"
+                    interface="com.intellij.debugger.engine.requests.MethodReturnValueFilter" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.debugger.agentProvider"
                     interface="com.intellij.debugger.engine.DebuggerAgentProvider" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.debugger.hotSwapSourceFileFilterProvider"

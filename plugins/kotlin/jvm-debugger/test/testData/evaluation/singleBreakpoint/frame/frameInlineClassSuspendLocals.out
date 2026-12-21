@@ -1,0 +1,21 @@
+LineBreakpoint created at frameInlineClassSuspendLocals.kt:26
+Run Java
+Connected to the target VM
+frameInlineClassSuspendLocals.kt:26
+Compile bytecode for u.toInt() + ih.a
+Compile bytecode for bytes[0].toInt()
+CoroutinePreflightFrame test (frameInlineClassSuspendLocals.kt:26)
+    JavaValue[local] ih: frameInlineClassSuspendLocals.IntHolder = IntHolder(a=2) (frameInlineClassSuspendLocals.kt:22)
+        JavaValue[field] a: int = 2 (frameInlineClassSuspendLocals.kt:12)
+    JavaValue[local] u: kotlin.UInt = 1 (frameInlineClassSuspendLocals.kt:21)
+    JavaValue[local] bytes: kotlin.UByteArray = [255] (frameInlineClassSuspendLocals.kt:23)
+        JavaValue[element] 0: kotlin.UByte = 255
+CoroutineStackFrame invokeSuspend (frameInlineClassSuspendLocals.kt:30)
+    JavaValue[local] ih: frameInlineClassSuspendLocals.IntHolder = IntHolder(a=2) (frameInlineClassSuspendLocals.kt:22)
+        JavaValue[field] a: int = 2 (frameInlineClassSuspendLocals.kt:12)
+    JavaValue[local] u: kotlin.UInt = 1 (frameInlineClassSuspendLocals.kt:21)
+    JavaValue[local] bytes: kotlin.UByteArray = [255] (frameInlineClassSuspendLocals.kt:23)
+        JavaValue[element] 0: kotlin.UByte = 255
+Disconnected from the target VM
+
+Process finished with exit code 0

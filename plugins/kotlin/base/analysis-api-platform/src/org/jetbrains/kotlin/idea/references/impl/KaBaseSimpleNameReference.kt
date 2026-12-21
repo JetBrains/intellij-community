@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.psi.KtImportAlias
 import org.jetbrains.kotlin.psi.KtLabelReferenceExpression
 import org.jetbrains.kotlin.psi.KtLabeledExpression
 import org.jetbrains.kotlin.psi.KtLoopExpression
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.references.KotlinPsiReferenceProviderContributor
@@ -55,7 +56,7 @@ internal class KaBaseSimpleNameReference(
             }
         }
 
-        expression.lookupLocally()?.let { return listOf(it) }
+        (expression as? KtNameReferenceExpression)?.lookupLocally()?.let { return listOf(it) }
 
         val referenceTargetSymbols = resolveToSymbols()
         val psiOfReferenceTarget = super.getResolvedToPsi(referenceTargetSymbols)
@@ -152,7 +153,7 @@ private val isLocalLookupRegistryEnabled by lazy(LazyThreadSafetyMode.PUBLICATIO
     Registry.`is`("kotlin.analysis.enableLocalLookupOptimization")
 }
 
-private fun KtSimpleNameExpression.lookupLocally(): PsiElement? {
+private fun KtNameReferenceExpression.lookupLocally(): PsiElement? {
     if (!isLocalLookupRegistryEnabled) return null
 
     return lookupLocallyImpl()

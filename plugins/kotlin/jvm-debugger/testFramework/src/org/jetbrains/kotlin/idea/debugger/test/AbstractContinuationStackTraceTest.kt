@@ -2,6 +2,8 @@
 
 package org.jetbrains.kotlin.idea.debugger.test
 
+import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils.findLinesWithPrefixesRemoved
+import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferenceKeys
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferences
 
 /** The base of the generated tests that print the stack trace at the first stop. */
@@ -13,8 +15,8 @@ abstract class AbstractContinuationStackTraceTest(options: KotlinDebuggerTestOpt
         kotlinDebugger.runTest(javaClass, testDataFilePath, ::doMultiFileTest)
     }
 
-    @Suppress("UNUSED_PARAMETER")
     private fun doMultiFileTest(files: TestFiles, preferences: DebuggerPreferences) {
-        kotlinDebugger.printStackTrace()
+        val expressions = findLinesWithPrefixesRemoved(files.wholeFile.content, "// EXPRESSION: ")
+        kotlinDebugger.printStackTrace(printSpilledVariableValues = preferences[DebuggerPreferenceKeys.PRINT_FRAME], expressions)
     }
 }

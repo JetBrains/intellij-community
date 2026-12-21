@@ -276,12 +276,12 @@ class KotlinChangeSignatureConflictSearcher(
                 areTypesTheSame(newType, candidateType, function)
             }) return false
 
-        // Check if context receivers match
-        val functionContextReceivers = functionSymbol.contextReceivers
-        val candidateContextReceivers = candidateSymbol.contextReceivers
-        if (functionContextReceivers.size != candidateContextReceivers.size) return false
-        if (!functionContextReceivers.zip(candidateContextReceivers)
-                .all { (functionReceiver, candidateReceiver) -> functionReceiver.type.semanticallyEquals(candidateReceiver.type) }
+        // Check if context parameters match
+        val functionContextParameters = functionSymbol.contextParameters
+        val candidateContextParameters = candidateSymbol.contextParameters
+        if (functionContextParameters.size != candidateContextParameters.size) return false
+        if (!functionContextParameters.zip(candidateContextParameters)
+                .all { (functionParameter, candidateParameter) -> functionParameter.returnType.semanticallyEquals(candidateParameter.returnType) }
         ) return false
 
         if (candidateSymbol is KaPropertySymbol) return true

@@ -1,0 +1,230 @@
+LineBreakpoint created at inlineClassNullableParameterNames.kt:50
+LineBreakpoint created at inlineClassNullableParameterNames.kt:59
+LineBreakpoint created at inlineClassNullableParameterNames.kt:68
+LineBreakpoint created at inlineClassNullableParameterNames.kt:77
+LineBreakpoint created at inlineClassNullableParameterNames.kt:86
+LineBreakpoint created at inlineClassNullableParameterNames.kt:95
+LineBreakpoint created at inlineClassNullableParameterNames.kt:104
+LineBreakpoint created at inlineClassNullableParameterNames.kt:113
+LineBreakpoint created at inlineClassNullableParameterNames.kt:122
+LineBreakpoint created at inlineClassNullableParameterNames.kt:131
+LineBreakpoint created at inlineClassNullableParameterNames.kt:140
+LineBreakpoint created at inlineClassNullableParameterNames.kt:149
+LineBreakpoint created at inlineClassNullableParameterNames.kt:158
+LineBreakpoint created at inlineClassNullableParameterNames.kt:167
+LineBreakpoint created at inlineClassNullableParameterNames.kt:176
+LineBreakpoint created at inlineClassNullableParameterNames.kt:185
+Run Java
+Connected to the target VM
+inlineClassNullableParameterNames.kt:50
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:50)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.PrimitiveUnderlying = PrimitiveUnderlying(i=2) (inlineClassNullableParameterNames.kt:44)
+        JavaValue[field] i: int = 2 (inlineClassNullableParameterNames.kt:6)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.PrimitiveUnderlying = PrimitiveUnderlying(i=1) (inlineClassNullableParameterNames.kt:44)
+        JavaValue[field] i: int = 1 (inlineClassNullableParameterNames.kt:6)
+inlineClassNullableParameterNames.kt:50
+KotlinStackFrame (inlineClassNullableParameterNames.kt:50)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.PrimitiveUnderlying = PrimitiveUnderlying(i=3) (inlineClassNullableParameterNames.kt:44)
+        JavaValue[field] i: int = 3 (inlineClassNullableParameterNames.kt:6)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.PrimitiveUnderlying = null (inlineClassNullableParameterNames.kt:44)
+inlineClassNullableParameterNames.kt:59
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:59)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.NullableRefUnderlying = NullableRefUnderlying(s=null) (inlineClassNullableParameterNames.kt:53)
+        JavaValue[field] s: java.lang.String = null (inlineClassNullableParameterNames.kt:9)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.NullableRefUnderlying = NullableRefUnderlying(s=a) (inlineClassNullableParameterNames.kt:53)
+        JavaValue[field] s: java.lang.String = a (inlineClassNullableParameterNames.kt:9)
+inlineClassNullableParameterNames.kt:59
+KotlinStackFrame (inlineClassNullableParameterNames.kt:59)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.NullableRefUnderlying = NullableRefUnderlying(s=b) (inlineClassNullableParameterNames.kt:53)
+        JavaValue[field] s: java.lang.String = b (inlineClassNullableParameterNames.kt:9)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.NullableRefUnderlying = null (inlineClassNullableParameterNames.kt:53)
+inlineClassNullableParameterNames.kt:68
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:68)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.NotNullRefUnderlying = NotNullRefUnderlying(s=b) (inlineClassNullableParameterNames.kt:62)
+        JavaValue[field] s: java.lang.String = b (inlineClassNullableParameterNames.kt:12)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.NotNullRefUnderlying = NotNullRefUnderlying(s=a) (inlineClassNullableParameterNames.kt:62)
+        JavaValue[field] s: java.lang.String = a (inlineClassNullableParameterNames.kt:12)
+inlineClassNullableParameterNames.kt:68
+KotlinStackFrame (inlineClassNullableParameterNames.kt:68)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.NotNullRefUnderlying = NotNullRefUnderlying(s=c) (inlineClassNullableParameterNames.kt:62)
+        JavaValue[field] s: java.lang.String = c (inlineClassNullableParameterNames.kt:12)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.NotNullRefUnderlying = null (inlineClassNullableParameterNames.kt:62)
+inlineClassNullableParameterNames.kt:77
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:77)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.Nested = Nested(inner=NotNullRefUnderlying(s=b)) (inlineClassNullableParameterNames.kt:71)
+        JavaValue[field] inner: inlineClassNullableParameterNames.NotNullRefUnderlying = NotNullRefUnderlying(s=b) (inlineClassNullableParameterNames.kt:15)
+            JavaValue[field] s: java.lang.String = b (inlineClassNullableParameterNames.kt:12)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.Nested = Nested(inner=NotNullRefUnderlying(s=a)) (inlineClassNullableParameterNames.kt:71)
+        JavaValue[field] inner: inlineClassNullableParameterNames.NotNullRefUnderlying = NotNullRefUnderlying(s=a) (inlineClassNullableParameterNames.kt:15)
+            JavaValue[field] s: java.lang.String = a (inlineClassNullableParameterNames.kt:12)
+inlineClassNullableParameterNames.kt:77
+KotlinStackFrame (inlineClassNullableParameterNames.kt:77)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.Nested = Nested(inner=NotNullRefUnderlying(s=c)) (inlineClassNullableParameterNames.kt:71)
+        JavaValue[field] inner: inlineClassNullableParameterNames.NotNullRefUnderlying = NotNullRefUnderlying(s=c) (inlineClassNullableParameterNames.kt:15)
+            JavaValue[field] s: java.lang.String = c (inlineClassNullableParameterNames.kt:12)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.Nested = null (inlineClassNullableParameterNames.kt:71)
+inlineClassNullableParameterNames.kt:86
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:86)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.NestedNullable = NestedNullable(inner=null) (inlineClassNullableParameterNames.kt:80)
+        JavaValue[field] inner: inlineClassNullableParameterNames.NotNullRefUnderlying = null (inlineClassNullableParameterNames.kt:18)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.NestedNullable = NestedNullable(inner=NotNullRefUnderlying(s=a)) (inlineClassNullableParameterNames.kt:80)
+        JavaValue[field] inner: inlineClassNullableParameterNames.NotNullRefUnderlying = NotNullRefUnderlying(s=a) (inlineClassNullableParameterNames.kt:18)
+            JavaValue[field] s: java.lang.String = a (inlineClassNullableParameterNames.kt:12)
+inlineClassNullableParameterNames.kt:86
+KotlinStackFrame (inlineClassNullableParameterNames.kt:86)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.NestedNullable = NestedNullable(inner=NotNullRefUnderlying(s=b)) (inlineClassNullableParameterNames.kt:80)
+        JavaValue[field] inner: inlineClassNullableParameterNames.NotNullRefUnderlying = NotNullRefUnderlying(s=b) (inlineClassNullableParameterNames.kt:18)
+            JavaValue[field] s: java.lang.String = b (inlineClassNullableParameterNames.kt:12)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.NestedNullable = null (inlineClassNullableParameterNames.kt:80)
+inlineClassNullableParameterNames.kt:95
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:95)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.NestedBoxed = NestedBoxed(inner=null) (inlineClassNullableParameterNames.kt:89)
+        JavaValue[field] inner: inlineClassNullableParameterNames.PrimitiveUnderlying = null (inlineClassNullableParameterNames.kt:21)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.NestedBoxed = NestedBoxed(inner=PrimitiveUnderlying(i=1)) (inlineClassNullableParameterNames.kt:89)
+        JavaValue[field] inner: inlineClassNullableParameterNames.PrimitiveUnderlying = PrimitiveUnderlying(i=1) (inlineClassNullableParameterNames.kt:21)
+            JavaValue[field] i: int = 1 (inlineClassNullableParameterNames.kt:6)
+inlineClassNullableParameterNames.kt:95
+KotlinStackFrame (inlineClassNullableParameterNames.kt:95)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.NestedBoxed = NestedBoxed(inner=PrimitiveUnderlying(i=2)) (inlineClassNullableParameterNames.kt:89)
+        JavaValue[field] inner: inlineClassNullableParameterNames.PrimitiveUnderlying = PrimitiveUnderlying(i=2) (inlineClassNullableParameterNames.kt:21)
+            JavaValue[field] i: int = 2 (inlineClassNullableParameterNames.kt:6)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.NestedBoxed = null (inlineClassNullableParameterNames.kt:89)
+inlineClassNullableParameterNames.kt:104
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:104)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.Generic = Generic(t=b) (inlineClassNullableParameterNames.kt:98)
+        JavaValue[field] t: java.lang.Object = b (inlineClassNullableParameterNames.kt:24)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.Generic = Generic(t=a) (inlineClassNullableParameterNames.kt:98)
+        JavaValue[field] t: java.lang.Object = a (inlineClassNullableParameterNames.kt:24)
+inlineClassNullableParameterNames.kt:104
+KotlinStackFrame (inlineClassNullableParameterNames.kt:104)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.Generic = Generic(t=c) (inlineClassNullableParameterNames.kt:98)
+        JavaValue[field] t: java.lang.Object = c (inlineClassNullableParameterNames.kt:24)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.Generic = null (inlineClassNullableParameterNames.kt:98)
+inlineClassNullableParameterNames.kt:113
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:113)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.GenericBounded = GenericBounded(t=b) (inlineClassNullableParameterNames.kt:107)
+        JavaValue[field] t: java.lang.CharSequence = b (inlineClassNullableParameterNames.kt:27)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.GenericBounded = GenericBounded(t=a) (inlineClassNullableParameterNames.kt:107)
+        JavaValue[field] t: java.lang.CharSequence = a (inlineClassNullableParameterNames.kt:27)
+inlineClassNullableParameterNames.kt:113
+KotlinStackFrame (inlineClassNullableParameterNames.kt:113)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.GenericBounded = GenericBounded(t=c) (inlineClassNullableParameterNames.kt:107)
+        JavaValue[field] t: java.lang.CharSequence = c (inlineClassNullableParameterNames.kt:27)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.GenericBounded = null (inlineClassNullableParameterNames.kt:107)
+inlineClassNullableParameterNames.kt:122
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:122)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.PrimitiveUnderlying = PrimitiveUnderlying(i=2) (inlineClassNullableParameterNames.kt:116)
+        JavaValue[field] i: int = 2 (inlineClassNullableParameterNames.kt:6)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.PrimitiveUnderlying = PrimitiveUnderlying(i=1) (inlineClassNullableParameterNames.kt:116)
+        JavaValue[field] i: int = 1 (inlineClassNullableParameterNames.kt:6)
+inlineClassNullableParameterNames.kt:122
+KotlinStackFrame (inlineClassNullableParameterNames.kt:122)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.PrimitiveUnderlying = PrimitiveUnderlying(i=3) (inlineClassNullableParameterNames.kt:116)
+        JavaValue[field] i: int = 3 (inlineClassNullableParameterNames.kt:6)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.PrimitiveUnderlying = null (inlineClassNullableParameterNames.kt:116)
+inlineClassNullableParameterNames.kt:131
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:131)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.Generic = Generic(t=Generic(t=b)) (inlineClassNullableParameterNames.kt:125)
+        JavaValue[field] t: java.lang.Object = Generic(t=b) (inlineClassNullableParameterNames.kt:24)
+            JavaValue[field] t: java.lang.Object = b (inlineClassNullableParameterNames.kt:24)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.Generic = Generic(t=Generic(t=a)) (inlineClassNullableParameterNames.kt:125)
+        JavaValue[field] t: java.lang.Object = Generic(t=a) (inlineClassNullableParameterNames.kt:24)
+            JavaValue[field] t: java.lang.Object = a (inlineClassNullableParameterNames.kt:24)
+inlineClassNullableParameterNames.kt:131
+KotlinStackFrame (inlineClassNullableParameterNames.kt:131)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.Generic = Generic(t=Generic(t=c)) (inlineClassNullableParameterNames.kt:125)
+        JavaValue[field] t: java.lang.Object = Generic(t=c) (inlineClassNullableParameterNames.kt:24)
+            JavaValue[field] t: java.lang.Object = c (inlineClassNullableParameterNames.kt:24)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.Generic = null (inlineClassNullableParameterNames.kt:125)
+inlineClassNullableParameterNames.kt:140
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:140)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.Node = Node(next=null) (inlineClassNullableParameterNames.kt:134)
+        JavaValue[field] next: java.util.List = null (inlineClassNullableParameterNames.kt:30)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.Node = Node(next=[Node(next=null)]) (inlineClassNullableParameterNames.kt:134)
+        JavaValue[field] next: java.util.List =  size = 1 (inlineClassNullableParameterNames.kt:30)
+            JavaValue[element] 0: Node@uniqueID = Node(next=null)
+                JavaValue[field] next: java.util.List = null (inlineClassNullableParameterNames.kt:30)
+inlineClassNullableParameterNames.kt:140
+KotlinStackFrame (inlineClassNullableParameterNames.kt:140)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.Node = Node(next=[]) (inlineClassNullableParameterNames.kt:134)
+        JavaValue[field] next: java.util.List =  size = 0 (inlineClassNullableParameterNames.kt:30)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.Node = null (inlineClassNullableParameterNames.kt:134)
+inlineClassNullableParameterNames.kt:149
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:149)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.BoundedByValueClass = BoundedByValueClass(t=null) (inlineClassNullableParameterNames.kt:143)
+        JavaValue[field] t: inlineClassNullableParameterNames.PrimitiveUnderlying = null (inlineClassNullableParameterNames.kt:33)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.BoundedByValueClass = BoundedByValueClass(t=PrimitiveUnderlying(i=1)) (inlineClassNullableParameterNames.kt:143)
+        JavaValue[field] t: inlineClassNullableParameterNames.PrimitiveUnderlying = PrimitiveUnderlying(i=1) (inlineClassNullableParameterNames.kt:33)
+            JavaValue[field] i: int = 1 (inlineClassNullableParameterNames.kt:6)
+inlineClassNullableParameterNames.kt:149
+KotlinStackFrame (inlineClassNullableParameterNames.kt:149)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.BoundedByValueClass = BoundedByValueClass(t=PrimitiveUnderlying(i=2)) (inlineClassNullableParameterNames.kt:143)
+        JavaValue[field] t: inlineClassNullableParameterNames.PrimitiveUnderlying = PrimitiveUnderlying(i=2) (inlineClassNullableParameterNames.kt:33)
+            JavaValue[field] i: int = 2 (inlineClassNullableParameterNames.kt:6)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.BoundedByValueClass = null (inlineClassNullableParameterNames.kt:143)
+inlineClassNullableParameterNames.kt:158
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:158)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.BoundedByBounded = BoundedByBounded(t=null) (inlineClassNullableParameterNames.kt:152)
+        JavaValue[field] t: inlineClassNullableParameterNames.BoundedByValueClass = null (inlineClassNullableParameterNames.kt:36)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.BoundedByBounded = BoundedByBounded(t=BoundedByValueClass(t=PrimitiveUnderlying(i=1))) (inlineClassNullableParameterNames.kt:152)
+        JavaValue[field] t: inlineClassNullableParameterNames.BoundedByValueClass = BoundedByValueClass(t=PrimitiveUnderlying(i=1)) (inlineClassNullableParameterNames.kt:36)
+            JavaValue[field] t: inlineClassNullableParameterNames.PrimitiveUnderlying = PrimitiveUnderlying(i=1) (inlineClassNullableParameterNames.kt:33)
+                JavaValue[field] i: int = 1 (inlineClassNullableParameterNames.kt:6)
+inlineClassNullableParameterNames.kt:158
+KotlinStackFrame (inlineClassNullableParameterNames.kt:158)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.BoundedByBounded = BoundedByBounded(t=BoundedByValueClass(t=null)) (inlineClassNullableParameterNames.kt:152)
+        JavaValue[field] t: inlineClassNullableParameterNames.BoundedByValueClass = BoundedByValueClass(t=null) (inlineClassNullableParameterNames.kt:36)
+            JavaValue[field] t: inlineClassNullableParameterNames.PrimitiveUnderlying = null (inlineClassNullableParameterNames.kt:33)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.BoundedByBounded = null (inlineClassNullableParameterNames.kt:152)
+inlineClassNullableParameterNames.kt:167
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:167)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.BoundedByNonNullValueClass = BoundedByNonNullValueClass(t=PrimitiveUnderlying(i=2)) (inlineClassNullableParameterNames.kt:161)
+        JavaValue[field] t: int = 2 (inlineClassNullableParameterNames.kt:39)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.BoundedByNonNullValueClass = BoundedByNonNullValueClass(t=PrimitiveUnderlying(i=1)) (inlineClassNullableParameterNames.kt:161)
+        JavaValue[field] t: int = 1 (inlineClassNullableParameterNames.kt:39)
+inlineClassNullableParameterNames.kt:167
+KotlinStackFrame (inlineClassNullableParameterNames.kt:167)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.BoundedByNonNullValueClass = BoundedByNonNullValueClass(t=PrimitiveUnderlying(i=3)) (inlineClassNullableParameterNames.kt:161)
+        JavaValue[field] t: int = 3 (inlineClassNullableParameterNames.kt:39)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.BoundedByNonNullValueClass = null (inlineClassNullableParameterNames.kt:161)
+inlineClassNullableParameterNames.kt:176
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:176)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.BoundedByNullableString = BoundedByNullableString(t=null) (inlineClassNullableParameterNames.kt:170)
+        JavaValue[field] t: java.lang.String = null (inlineClassNullableParameterNames.kt:42)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.BoundedByNullableString = BoundedByNullableString(t=a) (inlineClassNullableParameterNames.kt:170)
+        JavaValue[field] t: java.lang.String = a (inlineClassNullableParameterNames.kt:42)
+inlineClassNullableParameterNames.kt:176
+KotlinStackFrame (inlineClassNullableParameterNames.kt:176)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.BoundedByNullableString = BoundedByNullableString(t=b) (inlineClassNullableParameterNames.kt:170)
+        JavaValue[field] t: java.lang.String = b (inlineClassNullableParameterNames.kt:42)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.BoundedByNullableString = null (inlineClassNullableParameterNames.kt:170)
+inlineClassNullableParameterNames.kt:185
+Compile bytecode for "$nullable|$notNull"
+KotlinStackFrame (inlineClassNullableParameterNames.kt:185)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.BoundedByNullableString = BoundedByNullableString(t=b) (inlineClassNullableParameterNames.kt:179)
+        JavaValue[field] t: java.lang.String = b (inlineClassNullableParameterNames.kt:42)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.BoundedByNullableString = BoundedByNullableString(t=a) (inlineClassNullableParameterNames.kt:179)
+        JavaValue[field] t: java.lang.String = a (inlineClassNullableParameterNames.kt:42)
+inlineClassNullableParameterNames.kt:185
+KotlinStackFrame (inlineClassNullableParameterNames.kt:185)
+    JavaValue[local] notNull: inlineClassNullableParameterNames.BoundedByNullableString = BoundedByNullableString(t=c) (inlineClassNullableParameterNames.kt:179)
+        JavaValue[field] t: java.lang.String = c (inlineClassNullableParameterNames.kt:42)
+    JavaValue[local] nullable: inlineClassNullableParameterNames.BoundedByNullableString = null (inlineClassNullableParameterNames.kt:179)
+Disconnected from the target VM
+
+Process finished with exit code 0

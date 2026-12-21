@@ -1,0 +1,13 @@
+LineBreakpoint created at frameInlineClassLambdaCaptureThis.kt:12
+Run Java
+Connected to the target VM
+frameInlineClassLambdaCaptureThis.kt:12
+Compile bytecode for a
+Compile bytecode for (this) as Any?
+KotlinStackFrame (frameInlineClassLambdaCaptureThis.kt:12)
+    JavaValue[local] this: frameInlineClassLambdaCaptureThis.InlineClass = InlineClass(a=1)
+        JavaValue[field] a: int = 1 (frameInlineClassLambdaCaptureThis.kt:8)
+    JavaValue[local] x = 2
+Disconnected from the target VM
+
+Process finished with exit code 0

@@ -1,5 +1,4 @@
 // "Make 'x' 'final'" "true"
-// COMPILER_ARGUMENTS: -XXLanguage:+ProhibitMissedMustBeInitializedWhenThereIsNoPrimaryConstructor -XXLanguage:+ProhibitOpenValDeferredInitialization
 // K2_ERROR: MUST_BE_INITIALIZED_OR_FINAL_OR_ABSTRACT
 open class Foo {
     constructor()

@@ -19,6 +19,7 @@ import com.intellij.xdebugger.frame.XValueChildrenList;
 import com.intellij.xdebugger.frame.XValueGroup;
 import com.sun.jdi.Field;
 import com.sun.jdi.ReferenceType;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -65,6 +66,15 @@ public class JavaStaticGroup extends XValueGroup implements NodeDescriptorProvid
     return myStaticDescriptor;
   }
 
+  /**
+   * Creates the descriptor of the static {@code field} of the group.
+   * A language plugin can show the value of a field as a value of another type.
+   */
+  @ApiStatus.Internal
+  protected @NotNull FieldDescriptorImpl createFieldDescriptor(@NotNull Field field) {
+    return myNodeManager.getFieldDescriptor(myStaticDescriptor, null, field);
+  }
+
   @Override
   public void computeChildren(final @NotNull XCompositeNode node) {
     JavaValue.scheduleCommand(myEvaluationContext, node, new SuspendContextCommandImpl(myEvaluationContext.getSuspendContext()) {
@@ -97,7 +107,7 @@ public class JavaStaticGroup extends XValueGroup implements NodeDescriptorProvid
           .thenApply(cachedValues -> {
                        XValueChildrenList children = new XValueChildrenList();
                        for (Field field : fields) {
-                         FieldDescriptorImpl fieldDescriptor = myNodeManager.getFieldDescriptor(myStaticDescriptor, null, field);
+                         FieldDescriptorImpl fieldDescriptor = createFieldDescriptor(field);
                          if (cachedValues != null) {
                            fieldDescriptor.setValue(cachedValues.get(field));
                          }

@@ -1,0 +1,21 @@
+LineBreakpoint created at frameInlineClassRefLocals.kt:28
+Run Java
+Connected to the target VM
+frameInlineClassRefLocals.kt:28
+Compile bytecode for (IntHolder(5)) as Any?
+Compile bytecode for (StringHolder("c")) as Any?
+Compile bytecode for u.toLong()
+Compile bytecode for ih.value
+Compile bytecode for sh.value
+Compile bytecode for bytes[0].toInt()
+KotlinStackFrame (frameInlineClassRefLocals.kt:28)
+    JavaValue[local] u: kotlin.UInt = 2147483648 (frameInlineClassRefLocals.kt:17)
+    JavaValue[local] ih: frameInlineClassRefLocals.IntHolder = IntHolder(value=5) (frameInlineClassRefLocals.kt:18)
+        JavaValue[field] value: int = 5 (frameInlineClassRefLocals.kt:8)
+    JavaValue[local] sh: frameInlineClassRefLocals.StringHolder = StringHolder(value=c) (frameInlineClassRefLocals.kt:19)
+        JavaValue[field] value: java.lang.String = c (frameInlineClassRefLocals.kt:11)
+    JavaValue[local] bytes: kotlin.UByteArray = [255] (frameInlineClassRefLocals.kt:20)
+        JavaValue[element] 0: kotlin.UByte = 255
+Disconnected from the target VM
+
+Process finished with exit code 0

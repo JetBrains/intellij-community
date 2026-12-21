@@ -12,6 +12,7 @@ import com.intellij.xdebugger.frame.XStackFrame
 import com.sun.jdi.Location
 import com.sun.jdi.ObjectReference
 import org.jetbrains.kotlin.codegen.inline.dropInlineScopeInfo
+import org.jetbrains.kotlin.idea.debugger.base.util.decodeValueClassVariableName
 import org.jetbrains.kotlin.idea.debugger.base.util.dropInlineSuffix
 import org.jetbrains.kotlin.idea.debugger.base.util.evaluate.DefaultExecutionContext
 import org.jetbrains.kotlin.idea.debugger.base.util.safeKotlinPreferredLineNumber
@@ -119,11 +120,14 @@ sealed class CoroutineStackFrameItem(val location: Location, val spilledVariable
             }
 
         private fun FieldVariable.toJavaValue(continuation: ObjectReference, context: DefaultExecutionContext): JavaValue {
+            val jvmName = dropInlineSuffix(variableName.dropInlineScopeInfo())
+            val valueClassParameterName = decodeValueClassVariableName(jvmName)
             val valueDescriptor = ContinuationVariableValueDescriptorImpl(
                 context,
                 continuation,
                 fieldName,
-                dropInlineSuffix(variableName.dropInlineScopeInfo())
+                valueClassParameterName?.parameterName ?: jvmName,
+                valueClassParameterName?.classFqName
             )
             return JavaValue.create(
                 null,

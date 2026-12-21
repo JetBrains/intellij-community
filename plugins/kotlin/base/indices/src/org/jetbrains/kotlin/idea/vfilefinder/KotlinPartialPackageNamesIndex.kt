@@ -88,7 +88,11 @@ class KotlinPartialPackageNamesIndex : FileBasedIndexExtension<FqName, Name?>() 
             JavaClassFileType.INSTANCE -> ClsKotlinBinaryClassCache.getInstance()
                 .getKotlinBinaryClassHeaderData(this.file, this.content)?.packageNameWithFallback
             KotlinBuiltInFileType -> this.classIdFromKotlinMetadata()?.packageFqName
-            KlibMetaFileType -> KlibLoadingMetadataCache.getInstance().getCachedPackageFragment(file)
+            KlibMetaFileType -> KlibLoadingMetadataCache.getInstance()
+                .getCachedPackageFragment(
+                    packageFragmentFile = this.file,
+                    fileContent = this.content,
+                )
                 ?.getExtension(KlibMetadataProtoBuf.fqName)?.let(::FqName)
             else -> null
         }

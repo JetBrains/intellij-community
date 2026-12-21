@@ -200,12 +200,6 @@ abstract class HighLevelQuickFixTestGenerated {
         }
 
         @Test
-        @TestMetadata("mustBeInitializedOrFinalOrAbstractWarning.kt")
-        fun testMustBeInitializedOrFinalOrAbstractWarning() {
-            runTest("../../../idea/tests/testData/quickfix/abstract/mustBeInitializedOrFinalOrAbstractWarning.kt")
-        }
-
-        @Test
         @TestMetadata("nonAbstractFunctionWithNoBody.kt")
         fun testNonAbstractFunctionWithNoBody() {
             runTest("../../../idea/tests/testData/quickfix/abstract/nonAbstractFunctionWithNoBody.kt")
@@ -1840,6 +1834,12 @@ abstract class HighLevelQuickFixTestGenerated {
         }
 
         @Test
+        @TestMetadata("mustBeInitializedNoPrimaryConstructor.kt")
+        fun testMustBeInitializedNoPrimaryConstructor() {
+            runTest("../../../idea/tests/testData/quickfix/addInitializer/mustBeInitializedNoPrimaryConstructor.kt")
+        }
+
+        @Test
         @TestMetadata("mustBeInitializedOrBeAbstract.kt")
         fun testMustBeInitializedOrBeAbstract() {
             runTest("../../../idea/tests/testData/quickfix/addInitializer/mustBeInitializedOrBeAbstract.kt")
@@ -1852,27 +1852,9 @@ abstract class HighLevelQuickFixTestGenerated {
         }
 
         @Test
-        @TestMetadata("mustBeInitializedOrBeFinalWarning.kt")
-        fun testMustBeInitializedOrBeFinalWarning() {
-            runTest("../../../idea/tests/testData/quickfix/addInitializer/mustBeInitializedOrBeFinalWarning.kt")
-        }
-
-        @Test
         @TestMetadata("mustBeInitializedOrFinalOrAbstract.kt")
         fun testMustBeInitializedOrFinalOrAbstract() {
             runTest("../../../idea/tests/testData/quickfix/addInitializer/mustBeInitializedOrFinalOrAbstract.kt")
-        }
-
-        @Test
-        @TestMetadata("mustBeInitializedOrFinalOrAbstractWarning.kt")
-        fun testMustBeInitializedOrFinalOrAbstractWarning() {
-            runTest("../../../idea/tests/testData/quickfix/addInitializer/mustBeInitializedOrFinalOrAbstractWarning.kt")
-        }
-
-        @Test
-        @TestMetadata("mustBeInitializedWarning.kt")
-        fun testMustBeInitializedWarning() {
-            runTest("../../../idea/tests/testData/quickfix/addInitializer/mustBeInitializedWarning.kt")
         }
 
         @Test
@@ -11389,21 +11371,9 @@ abstract class HighLevelQuickFixTestGenerated {
         }
 
         @Test
-        @TestMetadata("mustBeInitializedOrBeFinalWarning.kt")
-        fun testMustBeInitializedOrBeFinalWarning() {
-            runTest("../../../idea/tests/testData/quickfix/final/mustBeInitializedOrBeFinalWarning.kt")
-        }
-
-        @Test
         @TestMetadata("mustBeInitializedOrFinalOrAbstract.kt")
         fun testMustBeInitializedOrFinalOrAbstract() {
             runTest("../../../idea/tests/testData/quickfix/final/mustBeInitializedOrFinalOrAbstract.kt")
-        }
-
-        @Test
-        @TestMetadata("mustBeInitializedOrFinalOrAbstractWarning.kt")
-        fun testMustBeInitializedOrFinalOrAbstractWarning() {
-            runTest("../../../idea/tests/testData/quickfix/final/mustBeInitializedOrFinalOrAbstractWarning.kt")
         }
     }
 

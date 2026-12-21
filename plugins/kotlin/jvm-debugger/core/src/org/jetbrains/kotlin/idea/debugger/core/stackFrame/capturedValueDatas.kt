@@ -12,6 +12,7 @@ import com.intellij.debugger.jdi.LocalVariableProxyImpl
 import com.intellij.debugger.ui.impl.watch.FieldDescriptorImpl
 import com.intellij.debugger.ui.impl.watch.LocalVariableDescriptorImpl
 import com.intellij.debugger.ui.impl.watch.ValueDescriptorImpl
+import com.intellij.debugger.ui.tree.render.NodeRenderer
 import com.intellij.openapi.project.Project
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiExpression
@@ -20,27 +21,47 @@ import com.intellij.xdebugger.frame.XValueModifier
 import com.sun.jdi.Field
 import com.sun.jdi.ObjectReference
 import com.sun.jdi.Value
+import org.jetbrains.kotlin.idea.debugger.core.UnsignedArrayRenderer
+import org.jetbrains.kotlin.idea.debugger.core.setUnsignedArrayRenderer
 import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 
+/**
+ * A field that the variables view shows as [valueName].
+ * If [valueClassFqName] is not `null`, the field holds the underlying value of this inline class, see [ValueClassFieldDescriptorImpl].
+ */
 data class CapturedAsFieldValueData(
     val valueName: String,
     val obj: ObjectReference,
-    val field: Field
+    val field: Field,
+    val valueClassFqName: String? = null
 ) : DescriptorData<ValueDescriptorImpl>() {
     override fun createDescriptorImpl(project: Project): ValueDescriptorImpl {
-        val fieldDescriptor = FieldDescriptorImpl(project, obj, field)
+        val fieldDescriptor = if (valueClassFqName != null) {
+            ValueClassFieldDescriptorImpl(project, obj, field, valueClassFqName)
+        } else {
+            FieldDescriptorImpl(project, obj, field)
+        }
         return DelegateDescriptor(valueName, fieldDescriptor)
     }
 
     override fun getDisplayKey(): DisplayKey<ValueDescriptorImpl> = SimpleDisplayKey(field)
 }
 
+/**
+ * A local variable that the variables view shows as [valueName].
+ * If [valueClassFqName] is not `null`, the variable holds the underlying value of this inline class, see [ValueClassParameterData].
+ */
 data class CapturedAsLocalVariableValueData(
     val valueName: String,
-    val localVariable: LocalVariableProxyImpl
+    val localVariable: LocalVariableProxyImpl,
+    val valueClassFqName: String? = null
 ) : DescriptorData<ValueDescriptorImpl>() {
     override fun createDescriptorImpl(project: Project): ValueDescriptorImpl {
-        val descriptor = LocalVariableDescriptorImpl(project, localVariable)
+        val descriptor = if (valueClassFqName != null) {
+            ValueClassParameterDescriptorImpl(project, localVariable, valueClassFqName)
+        } else {
+            LocalVariableDescriptorImpl(project, localVariable)
+        }
         return DelegateDescriptor(valueName, descriptor)
     }
 
@@ -53,7 +74,17 @@ class DelegateDescriptor(
 ) : ValueDescriptorImpl(delegate.project) {
     override fun getName() = valueName
 
-    override fun calcValue(evaluationContext: EvaluationContextImpl?): Value? = delegate.calcValue(evaluationContext)
+    override fun calcValue(evaluationContext: EvaluationContextImpl?): Value? {
+        val value = delegate.calcValue(evaluationContext)
+        // The delegate can select a renderer for its value. "View As" selects a renderer for this descriptor, not for the delegate.
+        val renderer = delegate.lastRenderer
+        if (renderer is UnsignedArrayRenderer) {
+            setUnsignedArrayRenderer(this, renderer.kind)
+        } else if (renderer is NodeRenderer && lastRenderer == null) {
+            setRenderer(renderer)
+        }
+        return value
+    }
 
     override fun getDescriptorEvaluation(context: DebuggerContext?): PsiExpression {
         if (isKotlinContext(context) && needsKotlinSourceName(valueName, project)) {

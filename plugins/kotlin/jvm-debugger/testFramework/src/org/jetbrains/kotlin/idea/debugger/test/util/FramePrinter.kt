@@ -32,16 +32,20 @@ import com.intellij.xdebugger.frame.XValueContainer
 import com.intellij.xdebugger.impl.ui.XDebuggerUIConstants
 import com.sun.jdi.ArrayType
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.kotlin.idea.debugger.core.UnsignedArrayRenderer
 import org.jetbrains.kotlin.idea.debugger.core.render.GetterDescriptor
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.DelegateDescriptor
 import org.jetbrains.kotlin.idea.debugger.coroutine.data.ContinuationVariableValueDescriptorImpl
 import org.jetbrains.kotlin.idea.debugger.test.KOTLIN_LIBRARY_NAME
 import org.jetbrains.kotlin.psi.KtFile
-import java.util.concurrent.TimeUnit
 
 internal class FramePrinter(private val suspendContext: SuspendContextImpl) {
     fun print(frame: XStackFrame): String {
         return buildString { appendRecursively(frame, 0) }
+    }
+
+    fun print(value: XValue): String {
+        return buildString { appendRecursively(value, 0) }
     }
 
     fun printTopVariables(frame: XStackFrame): String {
@@ -123,7 +127,8 @@ internal class FramePrinter(private val suspendContext: SuspendContextImpl) {
 
         if (valueDescriptor.isMapEntryDescriptor) {
             return MAP_ENTRY_TEST_LABEL
-        } else if (valueDescriptor.isArrayDescriptor) {
+        } else if (valueDescriptor.isArrayDescriptor && valueDescriptor.lastRenderer !is UnsignedArrayRenderer) {
+            // UnsignedArrayRenderer computes the label at once, so the output stays stable
             return ARRAY_TEST_LABEL
         }
 
@@ -141,18 +146,18 @@ internal class FramePrinter(private val suspendContext: SuspendContextImpl) {
             override fun contextAction(suspendContext: SuspendContextImpl) {
                 val evaluationContext = EvaluationContextImpl(suspendContext, suspendContext.frameProxy)
                 valueDescriptor.setContext(evaluationContext)
-                val renderer = valueDescriptor.getRenderer(suspendContext.debugProcess)
-                    ?.get(XDebuggerTestUtil.TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+                // Do not block the manager thread: after a method invocation, the renderer needs a command on this thread
+                valueDescriptor.getRenderer(suspendContext.debugProcess).whenComplete { renderer, _ ->
+                    if (renderer == null) {
+                        semaphore.up()
+                        return@whenComplete
+                    }
 
-                if (renderer == null) {
-                    semaphore.up()
-                    return
-                }
+                    val immediateValue = renderer.calcLabel(descriptor, evaluationContext) { updateResult(descriptor.valueText) }
 
-                val immediateValue = renderer.calcLabel(descriptor, evaluationContext) { updateResult(descriptor.valueText) }
-
-                if (immediateValue != XDebuggerUIConstants.getCollectingDataMessage()) {
-                    updateResult(immediateValue)
+                    if (immediateValue != XDebuggerUIConstants.getCollectingDataMessage()) {
+                        updateResult(immediateValue)
+                    }
                 }
             }
 

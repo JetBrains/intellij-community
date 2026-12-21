@@ -1038,9 +1038,123 @@ abstract class K2IdeK2CodeKotlinEvaluateExpressionTestGenerated {
             }
 
             @Test
+            @TestMetadata("frameInlineClassExtensionParameters.kt")
+            fun testFrameInlineClassExtensionParameters() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassExtensionParameters.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassFields.kt")
+            fun testFrameInlineClassFields() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassFields.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassInlineMember.kt")
+            fun testFrameInlineClassInlineMember() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassInlineMember.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassInlinedLambdaCapture.kt")
+            fun testFrameInlineClassInlinedLambdaCapture() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassInlinedLambdaCapture.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassLambdaCapture.kt")
+            fun testFrameInlineClassLambdaCapture() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassLambdaCapture.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassLambdaCaptureThis.kt")
+            fun testFrameInlineClassLambdaCaptureThis() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassLambdaCaptureThis.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassLambdaSetValue.kt")
+            fun testFrameInlineClassLambdaSetValue() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassLambdaSetValue.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassLocalLambdaCapture.kt")
+            fun testFrameInlineClassLocalLambdaCapture() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassLocalLambdaCapture.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassLocals.kt")
+            fun testFrameInlineClassLocals() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassLocals.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassMethodParameters.kt")
+            fun testFrameInlineClassMethodParameters() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassMethodParameters.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassNameClash.kt")
+            fun testFrameInlineClassNameClash() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassNameClash.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassNotLoaded.kt")
+            fun testFrameInlineClassNotLoaded() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassNotLoaded.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassObjectCaptureThis.kt")
+            fun testFrameInlineClassObjectCaptureThis() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassObjectCaptureThis.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassRefLambdaCapture.kt")
+            fun testFrameInlineClassRefLambdaCapture() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassRefLambdaCapture.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassRefLocals.kt")
+            fun testFrameInlineClassRefLocals() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassRefLocals.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassSetValue.kt")
+            fun testFrameInlineClassSetValue() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassSetValue.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
             @TestMetadata("frameInlineClassSetValueModalProgress.kt")
             fun testFrameInlineClassSetValueModalProgress() {
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassSetValueModalProgress.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassSuspendLambdaCapture.kt")
+            fun testFrameInlineClassSuspendLambdaCapture() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassSuspendLambdaCapture.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassSuspendLambdaCaptureThis.kt")
+            fun testFrameInlineClassSuspendLambdaCaptureThis() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassSuspendLambdaCaptureThis.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameInlineClassSuspendLocals.kt")
+            fun testFrameInlineClassSuspendLocals() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassSuspendLocals.kt", ::doSingleBreakpointTest)
             }
 
             @Test
@@ -1071,6 +1185,12 @@ abstract class K2IdeK2CodeKotlinEvaluateExpressionTestGenerated {
             @TestMetadata("frameInnerLambda.kt")
             fun testFrameInnerLambda() {
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameInnerLambda.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameJvmExposeBoxedParameter.kt")
+            fun testFrameJvmExposeBoxedParameter() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameJvmExposeBoxedParameter.kt", ::doSingleBreakpointTest)
             }
 
             @Test
@@ -1131,6 +1251,36 @@ abstract class K2IdeK2CodeKotlinEvaluateExpressionTestGenerated {
             @TestMetadata("frameThis0This0.kt")
             fun testFrameThis0This0() {
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameThis0This0.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameUnsignedArrayLocals.kt")
+            fun testFrameUnsignedArrayLocals() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameUnsignedArrayLocals.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameUnsignedArrayMoreElements.kt")
+            fun testFrameUnsignedArrayMoreElements() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameUnsignedArrayMoreElements.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameUnsignedArrayParameters.kt")
+            fun testFrameUnsignedArrayParameters() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameUnsignedArrayParameters.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameUnsignedArrayViewAs.kt")
+            fun testFrameUnsignedArrayViewAs() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameUnsignedArrayViewAs.kt", ::doSingleBreakpointTest)
+            }
+
+            @Test
+            @TestMetadata("frameValueClassesEscaping.kt")
+            fun testFrameValueClassesEscaping() {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameValueClassesEscaping.kt", ::doSingleBreakpointTest)
             }
 
             @Test
@@ -3311,6 +3461,18 @@ abstract class K2IdeK2CodeKotlinEvaluateExpressionTestGenerated {
             @TestMetadata("initializer.kt")
             fun testInitializer() {
                 runTest("../testData/evaluation/multipleBreakpoints/initializer.kt", ::doMultipleBreakpointsTest)
+            }
+
+            @Test
+            @TestMetadata("inlineClassNullableParameterNames.kt")
+            fun testInlineClassNullableParameterNames() {
+                runTest("../testData/evaluation/multipleBreakpoints/inlineClassNullableParameterNames.kt", ::doMultipleBreakpointsTest)
+            }
+
+            @Test
+            @TestMetadata("inlineClassReceiverParameterNames.kt")
+            fun testInlineClassReceiverParameterNames() {
+                runTest("../testData/evaluation/multipleBreakpoints/inlineClassReceiverParameterNames.kt", ::doMultipleBreakpointsTest)
             }
 
             @Test

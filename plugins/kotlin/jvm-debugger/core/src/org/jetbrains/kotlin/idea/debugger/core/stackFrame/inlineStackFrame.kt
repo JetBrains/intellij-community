@@ -26,7 +26,7 @@ class InlineStackFrame(
         visibleVariables
     ), XStackFrameWithCustomBackgroundColor {
     init {
-        descriptor.name = name
+        descriptor.name = toSourceMethodNames(name) { descriptor.sourcePosition }
         descriptor.updateRepresentation(null, DescriptorLabelListener.DUMMY_LISTENER)
     }
 

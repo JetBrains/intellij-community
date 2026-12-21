@@ -1,0 +1,16 @@
+LineBreakpoint created at frameInlineClassInlineMember.kt:9
+Run Java
+Connected to the target VM
+frameInlineClassInlineMember.kt:9
+Compile bytecode for (this) as Any?
+Compile bytecode for a + x
+InlineStackFrame inlineMember (frameInlineClassInlineMember.kt:9)
+    JavaValue[local] this (@InlineClass): frameInlineClassInlineMember.InlineClass = InlineClass(a=1)
+        JavaValue[field] a: int = 1 (frameInlineClassInlineMember.kt:6)
+    JavaValue[local] x: int = 2 (frameInlineClassInlineMember.kt:7)
+KotlinStackFrame (frameInlineClassInlineMember.kt:14)
+    JavaValue[local] ic: frameInlineClassInlineMember.InlineClass = InlineClass(a=1)
+        JavaValue[field] a: int = 1 (frameInlineClassInlineMember.kt:6)
+Disconnected from the target VM
+
+Process finished with exit code 0

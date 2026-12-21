@@ -1,5 +1,4 @@
 // "Make 'foo' 'final'" "true"
-// COMPILER_ARGUMENTS: -XXLanguage:+ProhibitOpenValDeferredInitialization
 // K2_ERROR: MUST_BE_INITIALIZED_OR_BE_FINAL
 open class Foo {
     <caret>open val foo: Int

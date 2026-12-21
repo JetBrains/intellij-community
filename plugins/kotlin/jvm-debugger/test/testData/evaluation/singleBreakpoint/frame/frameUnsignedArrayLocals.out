@@ -1,0 +1,23 @@
+LineBreakpoint created at frameUnsignedArrayLocals.kt:13
+Run Java
+Connected to the target VM
+frameUnsignedArrayLocals.kt:13
+Compile bytecode for (200u) as Any?
+Compile bytecode for "${bytes[0]}|${bytes[2]}|${shorts[1]}|${ints[1]}|${longs[1]}"
+KotlinStackFrame (frameUnsignedArrayLocals.kt:13)
+    JavaValue[local] bytes: kotlin.UByteArray = [200, 254, 255] (frameUnsignedArrayLocals.kt:8)
+        JavaValue[element] 0: kotlin.UByte = 200
+        JavaValue[element] 1: kotlin.UByte = 254
+        JavaValue[element] 2: kotlin.UByte = 255
+    JavaValue[local] shorts: kotlin.UShortArray = [1, 65535] (frameUnsignedArrayLocals.kt:9)
+        JavaValue[element] 0: kotlin.UShort = 1
+        JavaValue[element] 1: kotlin.UShort = 65535
+    JavaValue[local] ints: kotlin.UIntArray = [2, 4294967295] (frameUnsignedArrayLocals.kt:10)
+        JavaValue[element] 0: kotlin.UInt = 2
+        JavaValue[element] 1: kotlin.UInt = 4294967295
+    JavaValue[local] longs: kotlin.ULongArray = [3, 18446744073709551615] (frameUnsignedArrayLocals.kt:11)
+        JavaValue[element] 0: kotlin.ULong = 3
+        JavaValue[element] 1: kotlin.ULong = 18446744073709551615
+Disconnected from the target VM
+
+Process finished with exit code 0

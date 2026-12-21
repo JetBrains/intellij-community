@@ -1,0 +1,15 @@
+LineBreakpoint created at frameUnsignedArrayMoreElements.kt:10
+Run Java
+Connected to the target VM
+frameUnsignedArrayMoreElements.kt:10
+KotlinStackFrame (frameUnsignedArrayMoreElements.kt:10)
+    JavaValue[local] bytes: kotlin.UByteArray = [1, 2, +1 more] (frameUnsignedArrayMoreElements.kt:8)
+        JavaValue[element] 0: kotlin.UByte = 1
+        JavaValue[element] 1: kotlin.UByte = 2
+        JavaValue[element] 2: kotlin.UByte = 255
+    JavaValue[local] ints: kotlin.UIntArray = [1, 2] (frameUnsignedArrayMoreElements.kt:8)
+        JavaValue[element] 0: kotlin.UInt = 1
+        JavaValue[element] 1: kotlin.UInt = 2
+Disconnected from the target VM
+
+Process finished with exit code 0

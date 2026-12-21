@@ -65,12 +65,17 @@ context(session: KaSession)
 private fun getByteCodeAccessorName(accessor: KaPropertyAccessorSymbol): String? {
     val property = accessor.containingSymbol as? KaPropertySymbol ?: return null
     if (property is KaSyntheticJavaPropertySymbol) return accessor.javaMethodName
-    accessor.annotations.jvmName()?.let { return it }
-    val name = property.name.identifierOrNullIfSpecial ?: return null
+    return accessor.annotations.jvmName() ?: getAccessorNameWithoutJvmName(accessor)
+}
+
+/** Returns the name of [accessor] that the compiler makes from the property name, for example `getX`. A `@JvmName` has no effect on it. */
+context(session: KaSession)
+internal fun getAccessorNameWithoutJvmName(accessor: KaPropertyAccessorSymbol): String? {
+    val name = (accessor.containingSymbol as? KaPropertySymbol)?.name?.identifierOrNullIfSpecial ?: return null
     return if (accessor is KaPropertyGetterSymbol) JvmAbi.getterName(name) else JvmAbi.setterName(name)
 }
 
-private fun Iterable<KaAnnotation>.jvmName(): String? = this
+internal fun Iterable<KaAnnotation>.jvmName(): String? = this
     .filter { it.classId?.asFqNameString() == "kotlin.jvm.JvmName" }
     .firstNotNullOfOrNull {
         it.arguments.singleOrNull { a -> a.name.asString() == "name" }

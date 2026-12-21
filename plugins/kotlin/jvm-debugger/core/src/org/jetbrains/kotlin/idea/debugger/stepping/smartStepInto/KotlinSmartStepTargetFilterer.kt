@@ -301,7 +301,7 @@ private fun String.isSubClassOf(baseInternalName: String?): Boolean {
 context(session: KaSession)
 internal fun getJvmSignature(symbol: KaCallableSymbol, isConstructor: Boolean): String? {
     val element = symbol.psi ?: return null
-    val contextReceivers = symbol.contextReceivers.mapNotNull { jvmName(it.type, element) }.joinToString("")
+    val contextParameters = symbol.contextParameters.mapNotNull { jvmName(it.returnType, element) }.joinToString("")
     val receiver = jvmName(symbol.receiverType, element) ?: ""
     val isSuspend = symbol is KaFunctionSymbol && symbol.isSuspend()
     val parameterTypes = if (symbol is KaFunctionSymbol) {
@@ -316,7 +316,7 @@ internal fun getJvmSignature(symbol: KaCallableSymbol, isConstructor: Boolean): 
         else -> jvmName(symbol.returnType, element) ?: return null
     }
     val continuationParameter = if (isSuspend) "Lkotlin/coroutines/Continuation;" else ""
-    return "($contextReceivers$receiver$parameterTypes$continuationParameter)$returnType"
+    return "($contextParameters$receiver$parameterTypes$continuationParameter)$returnType"
 }
 
 context(session: KaSession)

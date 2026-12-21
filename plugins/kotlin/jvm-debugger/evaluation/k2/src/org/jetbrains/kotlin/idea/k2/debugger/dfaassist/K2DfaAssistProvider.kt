@@ -15,6 +15,7 @@ import com.intellij.codeInspection.dataFlow.value.VariableDescriptor
 import com.intellij.debugger.engine.DebuggerUtils
 import com.intellij.debugger.engine.dfaassist.DebuggerDfaListener
 import com.intellij.debugger.engine.dfaassist.DfaAssistProvider
+import com.intellij.debugger.jdi.LocalVariableProxyImpl
 import com.intellij.debugger.jdi.StackFrameProxyEx
 import com.intellij.debugger.jdi.StackFrameProxyImpl
 import com.intellij.lang.jvm.types.JvmPrimitiveTypeKind
@@ -56,7 +57,9 @@ import org.jetbrains.kotlin.idea.codeInsight.inspections.dfa.KtLambdaThisVariabl
 import org.jetbrains.kotlin.idea.codeInsight.inspections.dfa.KtThisDescriptor
 import org.jetbrains.kotlin.idea.codeInsight.inspections.dfa.KtVariableDescriptor
 import org.jetbrains.kotlin.idea.debugger.base.util.KotlinDebuggerConstants
+import org.jetbrains.kotlin.idea.debugger.base.util.decodeValueClassVariableName
 import org.jetbrains.kotlin.idea.debugger.base.util.getInlineDepth
+import org.jetbrains.kotlin.idea.debugger.base.util.valueClassVariableNameOrSelf
 import org.jetbrains.kotlin.idea.debugger.core.ClassNameProvider
 import org.jetbrains.kotlin.idea.debugger.evaluate.variables.EvaluatorValueConverter
 import org.jetbrains.kotlin.idea.inspections.dfa.KotlinAnchor
@@ -154,7 +157,7 @@ internal class K2DfaAssistProvider : DfaAssistProvider {
                 val contextName = descriptor.contextName
                 if (contextName != null) {
                     val thisName = "\$this$${contextName}$inlineSuffix"
-                    val thisVar = proxy.visibleVariableByName(thisName)
+                    val thisVar = variables.findByKotlinName(thisName)
                     if (thisVar != null) {
                         return postprocess(proxy.getVariableValue(thisVar))
                     }
@@ -184,7 +187,8 @@ internal class K2DfaAssistProvider : DfaAssistProvider {
                     }
                     if (descriptor.isInlineClassReference()) {
                         // See org.jetbrains.kotlin.backend.jvm.MemoizedInlineClassReplacements.createStaticReplacement
-                        val thisVar = proxy.visibleVariableByName("arg0")
+                        // Compilers before KT-73995 name the parameter `arg0`
+                        val thisVar = variables.findByKotlinName(AsmUtil.THIS + inlineSuffix) ?: proxy.visibleVariableByName("arg0")
                         if (thisVar != null) {
                             return postprocess(proxy.getVariableValue(thisVar))
                         }
@@ -228,7 +232,7 @@ internal class K2DfaAssistProvider : DfaAssistProvider {
                     }
 
                     is VariableResult.Variable -> {
-                        var variable = proxy.visibleVariableByName(result.name)
+                        var variable = variables.findByKotlinName(result.name)
                         var value: Value? = null
                         if (variable == null) {
                             val isValidScope = readAction {
@@ -240,13 +244,13 @@ internal class K2DfaAssistProvider : DfaAssistProvider {
                             if (isValidScope) {
                                 // Captured variable
                                 val capturedName = AsmUtil.CAPTURED_PREFIX + result.name
-                                variable = proxy.visibleVariableByName(capturedName)
+                                variable = variables.findByKotlinName(capturedName)
                                 if (variable == null) {
                                     // Captured variable in Kotlin 1.x
                                     val thisObject = proxy.thisObject()
                                     val thisType = thisObject?.referenceType()
                                     if (thisType != null) {
-                                        val capturedField = DebuggerUtils.findField(thisType, capturedName)
+                                        val capturedField = thisType.fields().firstOrNull { valueClassVariableNameOrSelf(it.name()) == capturedName }
                                         if (capturedField != null) {
                                             value = postprocess(thisObject.getValue(capturedField))
                                         }
@@ -278,6 +282,14 @@ internal class K2DfaAssistProvider : DfaAssistProvider {
         }
         return null
     }
+
+    /**
+     * Finds a variable by its Kotlin name.
+     * The JVM name of a parameter that holds the underlying value of an inline class also encodes the class,
+     * see [decodeValueClassVariableName].
+     */
+    private fun List<LocalVariableProxyImpl>.findByKotlinName(name: String): LocalVariableProxyImpl? =
+        firstOrNull { valueClassVariableNameOrSelf(it.name()) == name }
 
     private fun KtElement.getScope(): KtFunction? {
         var current = this

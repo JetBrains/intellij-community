@@ -1,0 +1,20 @@
+LineBreakpoint created at frameInlineClassLambdaSetValue.kt:15
+Run Java
+Connected to the target VM
+frameInlineClassLambdaSetValue.kt:15
+Compile bytecode for (IntHolder(2)) as Any?
+Compile bytecode for (255u) as Any?
+Compile bytecode for (255u) as Any?
+Compile bytecode for i.i
+Compile bytecode for ub.toInt()
+Compile bytecode for bytes[1].toInt()
+KotlinStackFrame (frameInlineClassLambdaSetValue.kt:15)
+    JavaValue[local] i: frameInlineClassLambdaSetValue.IntHolder = IntHolder(i=2) (frameInlineClassLambdaSetValue.kt:12)
+        JavaValue[field] i: int = 2 (frameInlineClassLambdaSetValue.kt:8)
+    JavaValue[local] ub: kotlin.UByte = 255 (frameInlineClassLambdaSetValue.kt:12)
+    JavaValue[local] bytes: kotlin.UByteArray = [1, 255] (frameInlineClassLambdaSetValue.kt:12)
+        JavaValue[element] 0: kotlin.UByte = 1
+        JavaValue[element] 1: kotlin.UByte = 255
+Disconnected from the target VM
+
+Process finished with exit code 0

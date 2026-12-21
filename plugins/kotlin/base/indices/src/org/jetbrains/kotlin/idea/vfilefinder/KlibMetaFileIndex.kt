@@ -27,8 +27,10 @@ class KlibMetaFileIndex : KotlinFileIndexBase() {
 
     /*todo: check version?!*/
     private val INDEXER = indexer { fileContent ->
-        val fragment = KlibLoadingMetadataCache
-            .getInstance().getCachedPackageFragment(fileContent.file)
+        val fragment = KlibLoadingMetadataCache.getInstance().getCachedPackageFragment(
+            packageFragmentFile = fileContent.file,
+            fileContent = fileContent.content,
+        )
         if (fragment != null)
             FqName(fragment.getExtension(KlibMetadataProtoBuf.fqName))
         else
