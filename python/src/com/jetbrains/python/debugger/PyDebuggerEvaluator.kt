@@ -12,6 +12,7 @@ import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiReference
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.xdebugger.XExpression
 import com.intellij.xdebugger.XSourcePosition
 import com.intellij.xdebugger.evaluation.XDebuggerEvaluator
 import com.intellij.xdebugger.evaluation.XDebuggerEvaluator.XEvaluationCallback
@@ -31,11 +32,15 @@ internal class PyDebuggerEvaluator(private val myProject: Project, private val m
   override fun evaluate(expression: String, callback: XEvaluationCallback, expressionPosition: XSourcePosition?): Unit =
     doEvaluate(expression, callback, true)
 
+  // The imports that the Import quick fix adds stay out of the text (PY-94977).
+  override fun evaluate(expression: XExpression, callback: XEvaluationCallback, expressionPosition: XSourcePosition?): Unit =
+    doEvaluate(expression.expression, callback, true, PyDebuggerHiddenImports.of(expression))
+
 
   private val none: PyDebugValue
     get() = PyDebugValue("", "NoneType", null, "None", false, null, null, false, false, false, null, null, myDebugProcess)
 
-  private fun doEvaluate(expr: String, callback: XEvaluationCallback, doTrunc: Boolean) {
+  private fun doEvaluate(expr: String, callback: XEvaluationCallback, doTrunc: Boolean, imports: String? = null) {
     ApplicationManager.getApplication().executeOnPooledThread(Runnable {
       val expression = expr.trim { it <= ' ' }
       if (expression.isEmpty()) {
@@ -45,8 +50,10 @@ internal class PyDebuggerEvaluator(private val myProject: Project, private val m
 
       val isExpression = PyDebugSupportUtils.isExpression(myProject, expression)
       try {
+        // The imports run first, as statements. A failed import is the answer.
         // todo: think on getting results from EXEC
-        val value: PyDebugValue? = myDebugProcess.evaluate(expression, !isExpression, doTrunc)
+        val value: PyDebugValue? = imports?.let { myDebugProcess.evaluate(it, true, doTrunc) }?.takeIf { it.isErrorOnEval }
+                                   ?: myDebugProcess.evaluate(expression, !isExpression, doTrunc)
         when {
           value == null -> callback.errorOccurred(PydevBundle.message("pydev.session.finished"))
           value.isErrorOnEval -> callback.errorOccurred("{" + value.type + "}" + value.value) //NON-NLS

@@ -6,10 +6,10 @@ import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.util.containers.ContainerUtil;
 import com.intellij.xdebugger.XExpression;
 import com.intellij.xdebugger.XNamedTreeNode;
 import com.intellij.xdebugger.XSourcePosition;
@@ -18,12 +18,9 @@ import com.intellij.xdebugger.evaluation.InlineDebuggerHelper;
 import com.intellij.xdebugger.evaluation.XDebuggerEditorsProvider;
 import com.intellij.xdebugger.impl.breakpoints.XExpressionImpl;
 import com.jetbrains.python.PythonFileType;
-import com.jetbrains.python.psi.PyImportStatementBase;
 import com.jetbrains.python.psi.impl.PyCodeFragmentWithHiddenImports;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
 
 
 public class PyDebuggerEditorsProvider extends XDebuggerEditorsProvider {
@@ -44,8 +41,9 @@ public class PyDebuggerEditorsProvider extends XDebuggerEditorsProvider {
     final PsiElement element = PyDebugSupportUtils.getContextElement(project, sourcePosition);
     fragment.setContext(element);
 
-    if (expression.getCustomInfo() != null) {
-      fragment.addImportsFromStrings(expression.getCustomInfo().lines().toList());
+    String imports = PyDebuggerHiddenImports.of(expression);
+    if (imports != null) {
+      fragment.addImportsFromStrings(imports.lines().toList());
     }
     return PsiDocumentManager.getInstance(project).getDocument(fragment);
   }
@@ -58,8 +56,7 @@ public class PyDebuggerEditorsProvider extends XDebuggerEditorsProvider {
     XExpression expression = ReadAction.computeBlocking(() -> {
       PsiFile file = PsiDocumentManager.getInstance(project).getPsiFile(document);
       if (file instanceof PyCodeFragmentWithHiddenImports fragment) {
-        List<PyImportStatementBase> pseudoImports = fragment.getPseudoImports();
-        String customInfo = StringUtil.nullize(StringUtil.join(pseudoImports, PsiElement::getText, "\n"));
+        String customInfo = PyDebuggerHiddenImports.toCustomInfo(ContainerUtil.map(fragment.getPseudoImports(), PsiElement::getText));
         return new XExpressionImpl(fragment.getText(), language, customInfo, mode);
       }
       return null;
