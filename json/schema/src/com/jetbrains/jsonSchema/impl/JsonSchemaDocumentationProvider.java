@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.jsonSchema.impl;
 
+import com.intellij.ide.TrustedFiles;
 import com.intellij.ide.projectView.PresentationData;
 import com.intellij.ide.trustedProjects.TrustedProjects;
 import com.intellij.json.JsonBundle;
@@ -37,7 +38,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 
 import static com.intellij.markdown.utils.MarkdownToHtmlConverterKt.convertMarkdownToHtml;
 import static com.jetbrains.jsonSchema.impl.light.legacy.JsonSchemaObjectReadingUtils.guessType;
@@ -120,11 +124,12 @@ public class JsonSchemaDocumentationProvider implements DocumentationProvider {
     List<JsonSchemaType> possibleTypes = new ArrayList<>();
     for (JsonSchemaObject schema : schemas) {
       if (htmlDescription == null) {
-        htmlDescription = getBestDocumentation(preferShort, schema, element.getProject());
+        htmlDescription = getBestDocumentation(preferShort, schema, element.getProject(), rootSchema.getRawFile());
         String message = schema.getDeprecationMessage();
         if (message != null) {
-          if (htmlDescription == null) htmlDescription = message;
-          else htmlDescription = message + "<br/>" + htmlDescription;
+          String escapedMessage = plainTextPostProcess(message);
+          if (htmlDescription == null) htmlDescription = escapedMessage;
+          else htmlDescription = escapedMessage + "<br/>" + htmlDescription;
           deprecated = true;
         }
       }
@@ -155,6 +160,7 @@ public class JsonSchemaDocumentationProvider implements DocumentationProvider {
 
     String name = position.getLastName();
     if (name == null) return htmlDescription;
+    String escapedName = StringUtil.escapeXmlEntities(name);
 
     String type = "";
     String schemaType = JsonSchemaObjectReadingUtils.getTypesDescription(false, possibleTypes);
@@ -164,10 +170,10 @@ public class JsonSchemaDocumentationProvider implements DocumentationProvider {
 
     String deprecationComment = deprecated ? JsonBundle.message("schema.documentation.deprecated.postfix") : "";
     if (preferShort) {
-      htmlDescription = "<b>" + name + "</b>" + type + apiInfo + deprecationComment + (htmlDescription == null ? "" : ("<br/>" + htmlDescription));
+      htmlDescription = "<b>" + escapedName + "</b>" + type + apiInfo + deprecationComment + (htmlDescription == null ? "" : ("<br/>" + htmlDescription));
     }
     else {
-      htmlDescription = DocumentationMarkup.DEFINITION_START + name + type + apiInfo + deprecationComment + DocumentationMarkup.DEFINITION_END +
+      htmlDescription = DocumentationMarkup.DEFINITION_START + escapedName + type + apiInfo + deprecationComment + DocumentationMarkup.DEFINITION_END +
                         (htmlDescription == null ? "" : (DocumentationMarkup.CONTENT_START + htmlDescription + DocumentationMarkup.CONTENT_END));
     }
     return htmlDescription;
@@ -194,11 +200,17 @@ public class JsonSchemaDocumentationProvider implements DocumentationProvider {
   public static @Nullable String getBestDocumentation(boolean preferShort,
                                                       final @NotNull JsonSchemaObject schema,
                                                       @Nullable Project project) {
+    return getBestDocumentation(preferShort, schema, project, null);
+  }
+
+  private static @Nullable String getBestDocumentation(boolean preferShort,
+                                                       final @NotNull JsonSchemaObject schema,
+                                                       @Nullable Project project,
+                                                       @Nullable VirtualFile rootSchemaFile) {
     String htmlDescription = schema.getHtmlDescription();
-    if (htmlDescription != null && (project != null ? !TrustedProjects.isProjectTrusted(project) : hasNonTrustedProjects())) {
+    if (htmlDescription != null && !isHtmlDescriptionTrusted(schema, project, rootSchemaFile)) {
       htmlDescription = StringUtil.escapeXmlEntities(htmlDescription);
     }
-    String markdownDescriptionAsHtml = getMarkdownDescriptionAsHtml(schema);
     String description = schema.getDescription();
     String title = schema.getTitle();
 
@@ -212,22 +224,63 @@ public class JsonSchemaDocumentationProvider implements DocumentationProvider {
     else if (!StringUtil.isEmptyOrSpaces(description)) {
       postProcessedDescription = plainTextPostProcess(description);
     }
-    else if (!StringUtil.isEmptyOrSpaces(markdownDescriptionAsHtml)) {
-      postProcessedDescription = markdownDescriptionAsHtml;
-    }
     else {
-      return null;
+      String markdownDescription = getMarkdownDescription(schema);
+      String renderedMarkdown = StringUtil.isEmptyOrSpaces(markdownDescription)
+                                ? null
+                                : isHtmlDescriptionTrusted(schema, project, rootSchemaFile)
+                                  ? getMarkdownDescriptionAsHtml(markdownDescription)
+                                  : plainTextPostProcess(markdownDescription);
+      if (!StringUtil.isEmptyOrSpaces(renderedMarkdown)) {
+        postProcessedDescription = renderedMarkdown;
+      }
+      else {
+        return null;
+      }
     }
     return buildDocumentation(title, postProcessedDescription);
   }
 
-  private static boolean hasNonTrustedProjects() {
-    for (Project project : ProjectManager.getInstance().getOpenProjects()) {
-      if (!TrustedProjects.isProjectTrusted(project)) {
-        return true;
-      }
+  private static boolean isHtmlDescriptionTrusted(@NotNull JsonSchemaObject schema,
+                                                  @Nullable Project project,
+                                                  @Nullable VirtualFile rootSchemaFile) {
+    VirtualFile rootFile = null;
+    if (rootSchemaFile != null) {
+      rootFile = JsonSchemaServiceImpl.unwrapOriginFile(rootSchemaFile);
+      if (rootFile == null) return false;
     }
-    return false;
+    if (project != null) {
+      return isSchemaTrustedInProject(project, schema, rootFile);
+    }
+    for (Project openProject : ProjectManager.getInstance().getOpenProjects()) {
+      if (!isSchemaTrustedInProject(openProject, schema, rootFile)) return false;
+    }
+    return true;
+  }
+
+  private static boolean isSchemaTrustedInProject(@NotNull Project project,
+                                                  @NotNull JsonSchemaObject schema,
+                                                  @Nullable VirtualFile rootFile) {
+    if (!TrustedProjects.isProjectTrusted(project)) return false;
+    if (rootFile != null && !TrustedFiles.isTrusted(rootFile, project)) return false;
+    Set<JsonSchemaObject> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+    return areSchemaSourceFilesTrusted(project, schema, visited);
+  }
+
+  private static boolean areSchemaSourceFilesTrusted(@NotNull Project project,
+                                                     @NotNull JsonSchemaObject schema,
+                                                     @NotNull Set<JsonSchemaObject> visited) {
+    if (!visited.add(schema)) return true;
+    VirtualFile rawSchemaFile = schema.getRawFile();
+    if (rawSchemaFile != null) {
+      VirtualFile schemaFile = JsonSchemaServiceImpl.unwrapOriginFile(rawSchemaFile);
+      if (schemaFile == null || !TrustedFiles.isTrusted(schemaFile, project)) return false;
+    }
+    if (schema instanceof MergedJsonSchemaObject merged) {
+      return areSchemaSourceFilesTrusted(project, merged.getBase(), visited)
+             && areSchemaSourceFilesTrusted(project, merged.getOther(), visited);
+    }
+    return true;
   }
 
   private static @NotNull String plainTextPostProcess(@NotNull String text) {
@@ -254,17 +307,14 @@ public class JsonSchemaDocumentationProvider implements DocumentationProvider {
     }
   }
 
-  private static @Nullable String getMarkdownDescriptionAsHtml(@NotNull JsonSchemaObject schema) {
-    String markdownDescription = getMarkdownDescription(schema);
-    if (markdownDescription != null) {
-      try {
-        return convertMarkdownToHtml(markdownDescription);
-      }
-      catch (MarkdownParsingException e) {
-        Logger.getInstance(JsonSchemaDocumentationProvider.class).error(e);
-      }
+  private static @Nullable String getMarkdownDescriptionAsHtml(@NotNull String markdownDescription) {
+    try {
+      return convertMarkdownToHtml(markdownDescription);
     }
-    return null;
+    catch (MarkdownParsingException e) {
+      Logger.getInstance(JsonSchemaDocumentationProvider.class).error(e);
+      return null;
+    }
   }
 
   private static @Nullable String getMarkdownDescription(@NotNull JsonSchemaObject schema) {
