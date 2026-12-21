@@ -18,6 +18,15 @@ import org.jetbrains.annotations.ApiStatus
 @ApiStatus.Internal
 object GitGroupBranchDataKeys {
   val MULTIPLE_REPOSITORIES: DataKey<Boolean> = DataKey.create("Vcs.Git.Multiple.Repositories")
+
+  /**
+   * The project whose [GitVcsSettings] keep the grouping of the branches tree in the context.
+   * Without it, the grouping actions take [com.intellij.openapi.actionSystem.CommonDataKeys.PROJECT].
+   *
+   * In a workspace frame, the two projects differ. The Log is a tool window of the host project,
+   * and the context gives the active member project.
+   */
+  val SETTINGS_PROJECT: DataKey<Project> = DataKey.create("Vcs.Git.Branch.Grouping.Settings.Project")
 }
 
 internal class GitGroupBranchByDirectoryAction :
