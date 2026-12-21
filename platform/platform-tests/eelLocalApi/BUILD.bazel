@@ -8,7 +8,7 @@ BAZEL_TARGETS_JSON = current_bazel_targets_json()
 jps_test(
     name = "eelLocalApi_test",
     data = [
-        "@lib//:com.fasterxml.jackson.core/jackson-annotations-2.22.jar",
+        "@lib//:com.fasterxml.jackson.core/jackson-annotations-2.23.jar",
         "@lib//:net.java.dev.jna/jna-5.15.0.jar",
         "@lib//:org.fusesource.jansi/jansi-2.4.1.jar",
         "@lib//:org.jetbrains.kotlin/kotlin-reflect-2.5.0.jar",
@@ -18,9 +18,9 @@ jps_test(
         "@lib//:org.jline/jline-terminal-3.27.0.jar",
         "@lib//:org.jline/jline-terminal-jansi-3.27.0.jar",
         "@lib//:org.jline/jline-terminal-jna-3.27.0.jar",
-        "@lib//:tools.jackson.core/jackson-core-3.2.3.jar",
-        "@lib//:tools.jackson.core/jackson-databind-3.2.3.jar",
-        "@lib//:tools.jackson.module/jackson-module-kotlin-3.2.3.jar",
+        "@lib//:tools.jackson.core/jackson-core-3.3.1.jar",
+        "@lib//:tools.jackson.core/jackson-databind-3.3.1.jar",
+        "@lib//:tools.jackson.module/jackson-module-kotlin-3.3.1.jar",
         BAZEL_TARGETS_JSON,
     ],
     jvm_flags = [
