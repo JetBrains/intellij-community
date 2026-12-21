@@ -74,6 +74,6 @@ In the ultimate checkout, JetBrains Light. `USE_DOCKER_CONTAINER=true` works her
 ```
 
 - The suite class selects the tests by package. A new directory for another kind of server needs an entry in `LspFunctionalUltimateTestSuite`.
-- JetBrains Light runs with `unified.ide.workspace.memberProjects=false`. With member projects on, two projects are open in one frame, and the Driver SDK calls that look for the single open project fail.
+- JetBrains Light runs with `ijlight.workspace.memberProjects=false`. With member projects on, two projects are open in one frame, and the Driver SDK calls that look for the single open project fail.
 - The logs of a run are in `out/ide-tests/tests/<IDE>/<class in kebab case>/<test>/log/`: `idea.log`, screenshots and a screen recording.
 - A killed run can leave its container behind. Stop the `ide-image-for-tests` container before the next run.

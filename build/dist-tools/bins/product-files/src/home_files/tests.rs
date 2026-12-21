@@ -197,7 +197,7 @@ fn the_embedded_frontend_gets_its_own_linux_script() {
 #[test]
 fn the_linux_script_of_the_frontend_needs_the_thin_client_command() {
     let mut model = frontend_model();
-    model["customCommands"][0]["commands"] = serde_json::json!(["unifiedIde"]);
+    model["customCommands"][0]["commands"] = serde_json::json!(["ijLight"]);
     let error = render_home_with_frontend(
         &parse_launch_model(model.to_string().as_bytes()).unwrap(),
         "linux_x64",

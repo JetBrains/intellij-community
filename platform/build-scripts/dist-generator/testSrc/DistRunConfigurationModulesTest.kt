@@ -241,7 +241,7 @@ class DistRunConfigurationModulesTest {
     val rows = readDevRunConfigurationRows(runConfigurations).associateBy { it.name }
 
     assertThat(rows.getValue("light").programArgs).containsExactly(
-      "unifiedIde",
+      "ijLight",
       "/\$\$tcp.ij/\$\${BUILD_WORKSPACE_DIRECTORY}/data",
       "a b",
       "\$\${HOME}/x",

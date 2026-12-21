@@ -143,7 +143,7 @@ internal fun generateEmbeddedFrontendLaunchData(
   )
 }
 
-/** The JVM arguments the `unifiedIde` command adds to those of the frontend it starts. */
+/** The JVM arguments the `ijLight` command adds to those of the frontend it starts. */
 internal val UNIFIED_IDE_JVM_ARGUMENTS: List<String> = listOf(
   "-Dintellij.platform.product.mode=light_remote",
   "-Dintellij.platform.use.proxies.for.open.services=true",
@@ -163,7 +163,7 @@ internal fun generateUnifiedIdeLaunchData(
                       ?: return null
 
   return CustomCommandLaunchData(
-    commands = listOf("unifiedIde"),
+    commands = listOf("ijLight"),
     vmOptionsFilePath = vmOptionsFilePath(clientContext),
     bootClassPathJarNames = clientContext.bootClassPathJarNames,
     additionalJvmArguments = buildList {

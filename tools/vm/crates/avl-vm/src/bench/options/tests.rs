@@ -324,7 +324,7 @@ fn project_takes_the_find_in_files_arm_with_its_queries() {
         "--context-plugins",
         "//platform/unified:performance_testing_plugin_dir",
         "--with-property",
-        "unified.ide.accio.enabled=false",
+        "ijlight.accio.enabled=false",
     ]) else {
         panic!("expected project");
     };
@@ -339,7 +339,7 @@ fn project_takes_the_find_in_files_arm_with_its_queries() {
         args.arms(),
         Ok(vec![
             Arm::FIND_IN_FILES,
-            Arm::FIND_IN_FILES.with(&Property::parse("unified.ide.accio.enabled=false").expect("a property"))
+            Arm::FIND_IN_FILES.with(&Property::parse("ijlight.accio.enabled=false").expect("a property"))
         ])
     );
     let arms = |argv: &[&str]| {

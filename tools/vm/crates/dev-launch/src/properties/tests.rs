@@ -50,7 +50,7 @@ fn distribution_properties_follow_get_ide_system_properties() {
                 format!("-Djna.boot.library.path={home_macro}/lib/jna"),
             ],
             "customCommands": [{
-                "commands": ["unifiedIde"],
+                "commands": ["ijLight"],
                 "mainClass": "com.example.LightMain",
                 "additionalJvmArguments": [format!("-Dlight={home_macro}/light"), "-Xss4m"],
             }],
@@ -74,7 +74,7 @@ fn distribution_properties_follow_get_ide_system_properties() {
         !properties.contains_key("Xmx2048m"),
         "a vmoptions line without -D became a property"
     );
-    let (main_class, command) = custom_command(home, &info, "unifiedIde").unwrap();
+    let (main_class, command) = custom_command(home, &info, "ijLight").unwrap();
     assert_eq!(main_class, "com.example.LightMain");
     assert_eq!(
         command.into_iter().collect::<Vec<_>>(),

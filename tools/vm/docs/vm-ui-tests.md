@@ -642,7 +642,7 @@ default guest and `:ui_daemon_light` on a macOS guest. They name the distributio
 performance plugin, which the bridge needs for its robot, the MCP server plugin, or the accio plugin, which JetBrains
 Light publishes. So the IDE context gets these three plugins beside the bridge. The descriptors
 declare the accio that `community/tools/accio.cmd` pins as a CLI runtime, so the guest puts it on the PATH of the IDE.
-The lane document turns the registry key `unified.ide.workspace.enabled` on, so the driven project opens as a member of a
+The lane document turns the registry key `ijlight.workspace.enabled` on, so the driven project opens as a member of a
 workspace host frame. Its field `variants` names the launch properties of each variant of the lane IDE.
 
 One build names one distribution. So a run that reaches `ui-light` and another lane is refused with

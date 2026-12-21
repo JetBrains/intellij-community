@@ -456,7 +456,7 @@ def _env_var_base_name(launch, program_args):
     """The base of the variables that the native launcher reads for a row with `program_args`.
 
     The launcher selects a custom command from the first program argument. A command can state a base of its own, such
-    as `JETBRAINS_CLIENT` for `unifiedIde`. Any other row gets the base of the product.
+    as `JETBRAINS_CLIENT` for `ijLight`. Any other row gets the base of the product.
     """
     commands = getattr(launch, "command_env_var_base_names", {})
     if program_args and program_args[0] in commands:

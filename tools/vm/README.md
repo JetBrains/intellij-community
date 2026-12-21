@@ -287,10 +287,10 @@ script starts there, but the frame gives the member project to Find in Files. Th
 -project=<project> -directory=<path> <query>;<query>`, the spans `findInFiles#searchInDirectory: <query>` and their sum
 `findInFiles.searchInDirectory`. The two passes take two paths through Find in Files, and the digest shows both. A
 directory pass in the project directories skips the walk of the tree once accio covered all candidates. With
-`--property unified.ide.workspace.enabled=false`, the project opens outside a workspace, the IDE logs "No project directory
+`--property ijlight.workspace.enabled=false`, the project opens outside a workspace, the IDE logs "No project directory
 found for search", and the directory pass walks the whole tree of its directory. A run with that line in `idea.log` is
 not valid, and its reason names the property. Each search is a metric with its duration, and `<span> results` holds its
-result count, so a twin of `--with-property unified.ide.accio.enabled=false` shows whether accio and the platform walk find
+result count, so a twin of `--with-property ijlight.accio.enabled=false` shows whether accio and the platform walk find
 the same. The session builds the pool of `--context-plugins` from the working tree, also with `--generation`, and copies
 its plugin directories into the `plugins` directory of the template. Each run gets the environment of `vm.cmd`, so the
 accio of `PATH` answers the searches of the accio plugin. `--property accio.binary=<path>` and

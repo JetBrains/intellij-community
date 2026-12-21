@@ -259,7 +259,7 @@ pub(crate) const FIND_IN_FILES_END: &str = "findInFiles.end";
 /// The warning of `FindInProjectTask` in `idea.log` when a `FindInProjectDirectoriesProvider` gives no directory for
 /// the project. Find in Files then takes another path than in the product: the project pass does not walk the project
 /// directories, and the directory pass walks the whole tree of its directory. JetBrains Light gives the directories of
-/// a project of a workspace. With `unified.ide.workspace.enabled=false`, it opens the project outside a workspace and
+/// a project of a workspace. With `ijlight.workspace.enabled=false`, it opens the project outside a workspace and
 /// gives none.
 pub(crate) const NO_PROJECT_DIRECTORY_LOG_LINE: &str = "No project directory found for search";
 
@@ -1045,7 +1045,7 @@ fn find_in_files_gate(run_dir: &Path, trace: Option<&Trace>, metrics: &mut BTree
         return Err(format!(
             "log/idea.log holds \"{NO_PROJECT_DIRECTORY_LOG_LINE}\": the IDE gave no project directory, so Find in Files \
              took another path than in the product; JetBrains Light gives them for a project of a workspace, so do not \
-             pass unified.ide.workspace.enabled=false"
+             pass ijlight.workspace.enabled=false"
         ));
     }
     let Some(trace) = trace else {

@@ -422,7 +422,7 @@ fun computeProductLaunchModel(
     )
   }
 
-  // The frontend of the `unifiedIde` command: the embedded frontend, else a client product itself.
+  // The frontend of the `ijLight` command: the embedded frontend, else a client product itself.
   val unifiedIdeFrontend = if (properties.launcherCustomCommands) {
     embeddedFrontend ?: product.takeIf { properties.platformPrefix == "JetBrainsClient" }
   }
@@ -434,7 +434,7 @@ fun computeProductLaunchModel(
       add(frontendCommand(EMBEDDED_FRONTEND_COMMANDS, embeddedFrontend, extraJvmArguments = emptyList()))
     }
     if (unifiedIdeFrontend != null) {
-      add(frontendCommand(listOf("unifiedIde"), unifiedIdeFrontend, extraJvmArguments = UNIFIED_IDE_JVM_ARGUMENTS))
+      add(frontendCommand(listOf("ijLight"), unifiedIdeFrontend, extraJvmArguments = UNIFIED_IDE_JVM_ARGUMENTS))
     }
     properties.qodanaProductProperties?.let { qodana ->
       add(ProductLaunchCustomCommand(
