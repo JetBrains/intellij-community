@@ -1,5 +1,5 @@
 class X {
-  void polyadic(Object o1, Object o2) {
+  void polyadic(Object o1, Object o2, Object o3) {
     boolean b1 = o1 instanceof String s && o2 instanceof String <error descr="Variable 's' is already defined in the scope">s</error>;
     boolean b2 = !(o1 instanceof String s) && !(o2 instanceof String <error descr="Variable 's' is already defined in the scope">s</error>);
     boolean b3 = !(o1 instanceof String s) || !(o2 instanceof String <error descr="Variable 's' is already defined in the scope">s</error>);
@@ -14,6 +14,10 @@ class X {
     // IDEA-397374
     boolean b9 = true || o1 instanceof String s || o2 instanceof String s;
     boolean b10 = (true || o1 instanceof String s) || o2 instanceof String s;
+    boolean b11 = o1 instanceof String s || o2 instanceof String t || o3 instanceof Integer s;
+    boolean b12 = !(o1 instanceof String s) && !(o2 instanceof String t) && !(o3 instanceof Integer s);
+    boolean b13 = !(o1 instanceof String s) || o2 instanceof String t || o3 instanceof Integer <error descr="Variable 's' is already defined in the scope">s</error>;
+    boolean b14 = o1 instanceof String s && !(o2 instanceof String t) && !(o3 instanceof Integer <error descr="Variable 's' is already defined in the scope">s</error>);
   }
   
   void ternary(Object o1, Object o2, Object o3) {

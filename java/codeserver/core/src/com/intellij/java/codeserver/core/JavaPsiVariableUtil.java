@@ -83,21 +83,18 @@ public final class JavaPsiVariableUtil {
       }
       if (parent instanceof PsiPolyadicExpression expression) {
         IElementType tokenType = expression.getOperationTokenType();
-        if (tokenType.equals(JavaTokenType.ANDAND)) {
-          PatternResolveState targetHint = PatternResolveState.fromBoolean(tokenType.equals(JavaTokenType.OROR));
+        // JLS 6.3.1.1 and 6.3.1.2
+        if (tokenType.equals(JavaTokenType.ANDAND) || tokenType.equals(JavaTokenType.OROR)) {
+          PatternResolveState targetHint = PatternResolveState.fromBoolean(tokenType.equals(JavaTokenType.ANDAND));
           if (hint == targetHint) {
             for (PsiExpression operand : expression.getOperands()) {
               if (operand == lastParent) break;
               operand.processDeclarations(proc, hint.putInto(ResolveState.initial()), null, pattern);
             }
           }
-          continue;
-        }
-        else if (tokenType.equals(JavaTokenType.OROR)) { // JLS 6.3.1.2
-          PatternResolveState targetHint = PatternResolveState.fromBoolean(tokenType.equals(JavaTokenType.OROR));
-          if (hint == targetHint) {
-            PsiExpression firstOperand = expression.getOperands()[0];
-            if (firstOperand == lastParent) break;
+          PsiExpression firstOperand = expression.getOperands()[0];
+          if (firstOperand != lastParent && expression.getOperands()[1] == lastParent) {
+            // first binary expression
             firstOperand.processDeclarations(proc, hint.putInto(ResolveState.initial()), null, pattern);
           }
           continue;
