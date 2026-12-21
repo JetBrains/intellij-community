@@ -4,6 +4,7 @@ package com.intellij.psi.impl;
 import com.intellij.lang.ASTNode;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.event.DocumentEvent;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.ProperTextRange;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiDocumentManager;
@@ -19,12 +20,14 @@ import java.util.List;
 
 @ApiStatus.Internal
 public final class ChangedPsiRangeUtil {
+  private static final int CHECK_CANCELED_MASK = 0x1FFF;
+
   private static int getLeafMatchingLength(CharSequence leafText, CharSequence pattern, int patternIndex, int finalPatternIndex, int direction) {
     int leafIndex = direction == 1 ? 0 : leafText.length() - 1;
     int finalLeafIndex = direction == 1 ? leafText.length() - 1 : 0;
     int result = 0;
     while (leafText.charAt(leafIndex) == pattern.charAt(patternIndex)) {
-      result++;
+      if ((++result & CHECK_CANCELED_MASK) == 0) ProgressManager.checkCanceled();
       if (leafIndex == finalLeafIndex || patternIndex == finalPatternIndex) {
         break;
       }
@@ -40,7 +43,9 @@ public final class ChangedPsiRangeUtil {
     int direction = fromStart ? 1 : -1;
     ASTNode leaf = fromStart ? TreeUtil.findFirstLeaf(treeElement, false) : TreeUtil.findLastLeaf(treeElement, false);
     int result = 0;
+    int leafCount = 0;
     while (leaf != null && (fromStart ? patternIndex <= finalPatternIndex : patternIndex >= finalPatternIndex)) {
+      if ((++leafCount & CHECK_CANCELED_MASK) == 0) ProgressManager.checkCanceled();
       if (!(leaf instanceof ForeignLeafPsiElement)) {
         CharSequence chars = leaf.getChars();
         if (chars.length() > 0) {
@@ -97,11 +102,13 @@ public final class ChangedPsiRangeUtil {
     int shortestLength = Math.min(psiLength, newDocumentText.length());
     while (prefix < shortestLength &&
            oldDocumentText.charAt(prefix) == newDocumentText.charAt(prefix)) {
-      prefix++;
+      int nextPrefix = ++prefix;
+      if ((nextPrefix & CHECK_CANCELED_MASK) == 0) ProgressManager.checkCanceled();
     }
     while (suffix < shortestLength - prefix &&
            oldDocumentText.charAt(psiLength - suffix - 1) == newDocumentText.charAt(newDocumentText.length() - suffix - 1)) {
-      suffix++;
+      int nextSuffix = ++suffix;
+      if ((nextSuffix & CHECK_CANCELED_MASK) == 0) ProgressManager.checkCanceled();
     }
     int end = Math.max(prefix, psiLength - suffix);
     if (end == prefix && newDocumentText.length() == oldDocumentText.length()) return null;
