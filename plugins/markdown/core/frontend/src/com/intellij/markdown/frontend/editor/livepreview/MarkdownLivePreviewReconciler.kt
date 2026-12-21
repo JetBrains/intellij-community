@@ -356,7 +356,7 @@ class MarkdownLivePreviewReconciler private constructor(
 
   private fun removeAllOwned() {
     runEditorUpdate {
-      removeOwned(ownedRegions.keys.toList(), presentationFactory.prepareFolds(null))
+      removeOwned(ownedRegions.keys.toList())
       presentationFactory.reconcile(null)
     }
     revealedElements = emptySet()
