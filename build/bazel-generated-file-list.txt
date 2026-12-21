@@ -294,6 +294,7 @@ grid/impl intellij.grid.impl
 grid/impl-ide intellij.grid.impl.ide
 grid/json intellij.grid.json.impl
 grid/plugin intellij.grid.plugin
+grid/scripting intellij.grid.scripting
 grid/structureview intellij.grid.structureview
 grid/types intellij.grid.types
 idea/customization/backend intellij.idea.customization.backend

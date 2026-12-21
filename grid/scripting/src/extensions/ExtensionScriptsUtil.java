@@ -1,6 +1,6 @@
 package com.intellij.database.extensions;
 
-import com.intellij.database.DataGridBundle;
+import com.intellij.database.GridScriptingBundle;
 import com.intellij.ide.plugins.IdeaPluginDescriptor;
 import com.intellij.ide.plugins.PluginManagerCore;
 import com.intellij.ide.scratch.ScratchUtil;
@@ -29,9 +29,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
+import java.util.Enumeration;
+import java.util.LinkedHashSet;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.BiConsumer;
 
 import com.intellij.database.datagrid.DataGridNotifications;
@@ -41,6 +46,7 @@ import com.intellij.openapi.vfs.VirtualFileManager;
 public final class ExtensionScriptsUtil {
   private static final String JS_PLUGIN_ID = "org.jetbrains.intellij.scripting-javascript";
   private static final String JS_PLUGIN_NAME = "IntelliJ Scripting: JavaScript";
+  private static final String GROOVY_SCRIPTING_PLUGIN_ID = "com.intellij.groovy.scripting";
 
   private ExtensionScriptsUtil() {
   }
@@ -51,6 +57,13 @@ public final class ExtensionScriptsUtil {
     IdeaPluginDescriptor descriptor = Objects.requireNonNull(plugin);
 
     return descriptor.getPluginClassLoader();
+  }
+
+  public static @NotNull ClassLoader createScriptClassLoader(@NotNull ClassLoader parent) {
+    IdeaPluginDescriptor groovyPlugin = PluginManagerCore.getPlugin(PluginId.getId(GROOVY_SCRIPTING_PLUGIN_ID));
+    ClassLoader groovyClassLoader = groovyPlugin != null ? groovyPlugin.getPluginClassLoader() : null;
+    if (groovyClassLoader == null || groovyClassLoader == parent) return parent;
+    return new ScriptingClassLoader(groovyClassLoader, parent);
   }
 
   public static @Nullable IdeScriptEngine getEngineFor(@Nullable Project project,
@@ -80,12 +93,12 @@ public final class ExtensionScriptsUtil {
   }
 
   public static void showEngineNotFoundBalloon(@Nullable Project project, @Nullable BiConsumer<String, Project> installPlugin, String scriptExtension) {
-    String title = DataGridBundle.message("notification.title.no.script.engine.found.for.file.extension", scriptExtension);
+    String title = GridScriptingBundle.message("notification.title.no.script.engine.found.for.file.extension", scriptExtension);
     if ("js".equals(scriptExtension)) {
-      String content = DataGridBundle.message("notification.please.install.js.script.engine", JS_PLUGIN_NAME);
+      String content = GridScriptingBundle.message("notification.please.install.js.script.engine", JS_PLUGIN_NAME);
       Notification notification = NotificationGroupManager.getInstance().getNotificationGroup(DataGridNotifications.EXTRACTORS_GROUP_ID).createNotification(title, content, NotificationType.INFORMATION);
       if (installPlugin != null) {
-        notification.addAction(new NotificationAction(DataGridBundle.message("notification.install.plugin")) {
+        notification.addAction(new NotificationAction(GridScriptingBundle.message("notification.install.plugin")) {
           @Override
           public void actionPerformed(@NotNull AnActionEvent e, @NotNull Notification notification) {
             installPlugin.accept(JS_PLUGIN_ID, project);
@@ -96,7 +109,7 @@ public final class ExtensionScriptsUtil {
     }
     else {
       String content =
-        DataGridBundle.message("notification.content.please.make.sure.your.script.engine.jar.s.language.runtime.are.in.ide.classpath");
+        GridScriptingBundle.message("notification.content.please.make.sure.your.script.engine.jar.s.language.runtime.are.in.ide.classpath");
       showError(project, title, content);
     }
   }
@@ -118,7 +131,7 @@ public final class ExtensionScriptsUtil {
       return Files.readString(script);
     }
     catch (IOException e) {
-      showError(project, DataGridBundle.message("notification.title.failed.to.load.script", script.toString()),
+      showError(project, GridScriptingBundle.message("notification.title.failed.to.load.script", script.toString()),
                 ExceptionUtil.getThrowableText(e));
       throw e;
     }
@@ -179,6 +192,50 @@ public final class ExtensionScriptsUtil {
       return false;
     }
     return true;
+  }
+
+  private static final class ScriptingClassLoader extends ClassLoader {
+    private final ClassLoader myPrimary;
+    private final ClassLoader mySecondary;
+
+    ScriptingClassLoader(@NotNull ClassLoader primary, @NotNull ClassLoader secondary) {
+      super(null);
+      myPrimary = primary;
+      mySecondary = secondary;
+    }
+
+    @Override
+    protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+      synchronized (getClassLoadingLock(name)) {
+        Class<?> loadedClass = findLoadedClass(name);
+        if (loadedClass == null) {
+          try {
+            loadedClass = myPrimary.loadClass(name);
+          }
+          catch (ClassNotFoundException ignored) {
+            loadedClass = mySecondary.loadClass(name);
+          }
+        }
+        if (resolve) {
+          resolveClass(loadedClass);
+        }
+        return loadedClass;
+      }
+    }
+
+    @Override
+    public URL getResource(String name) {
+      URL resource = myPrimary.getResource(name);
+      return resource != null ? resource : mySecondary.getResource(name);
+    }
+
+    @Override
+    public Enumeration<URL> getResources(String name) throws IOException {
+      Set<URL> resources = new LinkedHashSet<>();
+      resources.addAll(Collections.list(myPrimary.getResources(name)));
+      resources.addAll(Collections.list(mySecondary.getResources(name)));
+      return Collections.enumeration(resources);
+    }
   }
 
   public static class Binder {

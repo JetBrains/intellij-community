@@ -21,6 +21,7 @@
     <module name="intellij.grid.impl" loading="required"/>
     <module name="intellij.grid.impl.ide"/>
     <module name="intellij.grid.types" loading="required"/>
+    <module name="intellij.grid.scripting" loading="required"/>
     <module name="intellij.grid.json.impl"/>
     <module name="intellij.grid.scripting.rt"/>
     <module name="intellij.grid.scripting.impl"/>

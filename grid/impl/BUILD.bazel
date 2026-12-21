@@ -85,6 +85,7 @@ jvm_library(
         "//platform/lang-api:lang",
         "//platform/forms_rt:java-guiForms-rt",
         "//platform/util:util-ui",
+        "//grid/scripting",
     ],
 )
 ### auto-generated section `build intellij.grid.impl` end
