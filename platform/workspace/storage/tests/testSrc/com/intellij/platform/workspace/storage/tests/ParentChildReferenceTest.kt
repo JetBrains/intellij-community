@@ -14,6 +14,9 @@ import com.intellij.platform.workspace.storage.testEntities.entities.MySource
 import com.intellij.platform.workspace.storage.testEntities.entities.ParentEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ParentEntityBuilder
 import com.intellij.platform.workspace.storage.testEntities.entities.ParentMultipleEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.XChildChildEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.XChildEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.XParentEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyParentMultipleEntity
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -335,5 +338,24 @@ class ParentChildReferenceTest {
 
     val parentEntityFromStore = builder.entities(ParentMultipleEntity::class.java).single()
     assertEquals(expectedChildData, parentEntityFromStore.children.map { it.childData })
+  }
+
+  @Test
+  fun `children list changes before its key is processed`() {
+    val builder = MutableEntityStorage.create()
+
+    val child1 = XChildEntity("c1", MySource)
+    val child2 = XChildEntity("c2", MySource)
+    val childChild = XChildChildEntity(MySource) { parent2 = child1 }
+    val p = XParentEntity("parent", MySource) {
+      children = listOf(child1, child2)
+      this.childChild = listOf(childChild)
+    }
+    builder.addEntity(p)
+    
+    val children = builder.entities(XChildEntity::class.java).toList()
+    assertEquals(2, children.size)
+    val childrenChildren = builder.entities(XChildChildEntity::class.java).toList()
+    assertEquals(1, childrenChildren.size)
   }
 }
