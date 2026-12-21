@@ -49,7 +49,7 @@ public class JavaTextBlockIndentPass extends TextEditorHighlightingPass {
 
   @Contract(pure = true)
   JavaTextBlockIndentPass(@NotNull Project project, @NotNull Editor editor, @NotNull PsiJavaFile file) {
-    super(project, editor.getDocument());
+    super(project, editor.getDocument(), false);
     myEditor = editor;
     myFile = file;
   }

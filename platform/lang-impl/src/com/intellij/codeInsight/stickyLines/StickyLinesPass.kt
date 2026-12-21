@@ -13,7 +13,7 @@ import com.intellij.ui.components.breadcrumbs.StickyLineInfo
 internal class StickyLinesPass(
   private val document: Document,
   private val psiFile: PsiFile,
-) : TextEditorHighlightingPass(psiFile.project, document), DumbAware {
+) : TextEditorHighlightingPass(psiFile.project, document, false), DumbAware {
 
   private val collector = StickyLinesCollector(psiFile.project, document)
   private var collectedLines: Collection<StickyLineInfo>? = null
