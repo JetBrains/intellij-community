@@ -121,6 +121,7 @@ jvm_library(
         "//platform/projectModel-api:projectModel",
         "//platform/projectModel-impl",
         "//platform/util",
+        "//platform/util/jdom",
         "//jps/model-serialization",
         "//platform/backend/workspace",
         "//platform/workspace/jps",
