@@ -31,6 +31,7 @@ import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.pom.core.impl.PomModelImpl;
+import com.intellij.psi.ExternalChangeActionUtil;
 import com.intellij.psi.MultiplePsiFilesPerDocumentFileViewProvider;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
@@ -132,6 +133,13 @@ final class XmlTagNameSynchronizerImpl implements DocumentListener, CaretListene
     }
 
     Caret caret = myEditor.getCaretModel().getCurrentCaret();
+
+    if (ExternalChangeActionUtil.isExternalDocumentChangeInProgress()) {
+      // A reload from disk is not typing. The file already has the new text, but the document and the PSI have the old text,
+      // so a PSI access here can read stubs that do not match.
+      clearMarkers(caret);
+      return;
+    }
 
     for (int i = 0; i < newLength; i++) {
       if (!isValidTagNameChar(fragment.charAt(i))) {
