@@ -59,6 +59,7 @@ jvm_library(
         "//platform/settings.v2/vcs",
         "//platform/vcs-api:vcs",
         "//platform/settings.v2/settingsSync",
+        "//platform/settings.v2/docCheckers:docCheckers_test_lib",
     ],
 )
 ### auto-generated section `build intellij.platform.settings.v2.test` end

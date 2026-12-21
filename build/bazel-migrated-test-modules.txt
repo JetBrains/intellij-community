@@ -348,6 +348,7 @@ intellij.platform.searchEverywhere.backend.tests
 intellij.platform.searchEverywhere.frontend.tests
 intellij.platform.serviceContainer.tests
 intellij.platform.settings.local.tests
+intellij.platform.settings.v2.docCheckers
 intellij.platform.settings.v2.lambdaTests
 intellij.platform.settings.v2.test
 intellij.platform.smRunner.tests

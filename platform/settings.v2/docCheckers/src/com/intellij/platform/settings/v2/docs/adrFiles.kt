@@ -12,7 +12,7 @@ import kotlin.io.path.name
 internal const val PROPOSED_STATUS: String = "Proposed"
 
 /** Holds the time from which a six-character ADR id counts the seconds. */
-internal val ADR_ID_BASE: Instant = Instant.parse("2026-11-18T05:20:25Z")
+val ADR_ID_BASE: Instant = Instant.parse("2026-11-18T05:20:25Z")
 
 /** Holds the number of characters in a time-based ADR id. */
 private const val ADR_ID_LENGTH = 6
