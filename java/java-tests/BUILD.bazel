@@ -146,6 +146,7 @@ jvm_library(
         "//spellchecker",
         "//platform/smRunner",
         "@lib//:easymock",
+        "//libraries/objenesis",
         "//plugins/groovy",
         "//platform/platform-impl/internal",
         "//libraries/mockito",
