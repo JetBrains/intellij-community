@@ -14,6 +14,7 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.codeStyle.ChangedRangesInfo;
+import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -137,11 +138,13 @@ public class VcsFacade {
   }
 
   /**
-   * @return the list of lines where some code (after it) was removed.
+   * Checks the current tracker ranges without loading the base revision.
+   * A deletion marks both adjacent lines.
    */
-  @ApiStatus.Experimental
-  public @NotNull List<Integer> getLinesWithRemovedRangesAfter(@NotNull PsiFile file) {
-    return Collections.emptyList();
+  @ApiStatus.Internal
+  @RequiresReadLock
+  public boolean hasLineStatusMarker(@NotNull Project project, @NotNull Document document, int line) {
+    return false;
   }
 
   /**

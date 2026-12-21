@@ -43,11 +43,9 @@ import com.intellij.openapi.editor.ex.util.EditorUtil
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.impl.view.IterationState
 import com.intellij.openapi.editor.markup.TextAttributes
-import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
-import com.intellij.psi.PsiManager
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.HintHint
 import com.intellij.ui.JBColor
@@ -235,9 +233,9 @@ class InlayRunToCursorEditorListener(private val project: Project, private val c
     val actionManager = serviceAsync<ActionManager>()
     val virtualFile = editor.virtualFile ?: return
     val (hasVcsLineMarker, isAtExecution) = readAction {
-      val hasVfsLineMarker = hasVcsLineMarker(editor, lineNumber)
+      val hasLineMarker = VcsFacade.getInstance().hasLineStatusMarker(project, editor.document, lineNumber)
       val isAtExecution = runToCursorService.isAtExecution(virtualFile, lineNumber)
-      hasVfsLineMarker to isAtExecution
+      hasLineMarker to isAtExecution
     }
     if (isAtExecution) {
       showHint(editor, lineNumber, firstNonSpacePos, listOf(actionManager.getAction(XDebuggerActions.RESUME)), lineY, hasVcsLineMarker)
@@ -258,31 +256,6 @@ class InlayRunToCursorEditorListener(private val project: Project, private val c
       actions.addAll(extraActions)
       showHint(editor, lineNumber, firstNonSpacePos, actions, lineY, hasVcsLineMarker)
     }
-  }
-
-  private fun hasVcsLineMarker(editor: Editor, lineNumber: Int): Boolean {
-    val document = editor.getDocument()
-
-    val psiFile = FileDocumentManager.getInstance().getFile(document)?.let { virtualFile ->
-      PsiManager.getInstance(project).findFile(virtualFile)
-    } ?: return false
-
-    val vcsFacade = VcsFacade.getInstance()
-    val changedRangesInfo = vcsFacade.getChangedRangesInfo(psiFile)
-
-    val linesWithRemovedRangesAfter = vcsFacade.getLinesWithRemovedRangesAfter(psiFile)
-    if (linesWithRemovedRangesAfter.contains(lineNumber) || linesWithRemovedRangesAfter.contains(lineNumber + 1)) {
-      return true
-    }
-
-    if (changedRangesInfo != null) {
-      val lineStartOffset = document.getLineStartOffset(lineNumber)
-      if (changedRangesInfo.allChangedRanges.any { it.contains(lineStartOffset) }) {
-        return true
-      }
-    }
-
-    return false
   }
 
   @RequiresEdt
