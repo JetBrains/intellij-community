@@ -11,6 +11,7 @@ import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiSubstitutor;
 import com.intellij.psi.util.MethodSignatureUtil;
 import com.intellij.psi.util.TypeConversionUtil;
+import com.intellij.refactoring.util.RefactoringUtil;
 import com.intellij.refactoring.util.classMembers.MemberInfo;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -42,7 +43,7 @@ final class ModPlanJavaMovedMembers {
    * @return the keys of the members that the processor tells the listeners about
    */
   static @NotNull List<Key> createKeys(@NotNull List<MemberInfo> infos, @NotNull PsiClass sourceClass, @NotNull PsiClass targetClass) {
-    PsiSubstitutor substitutor = PullUpProcessor.upDownSuperClassSubstitutor(sourceClass.getProject(), sourceClass, targetClass);
+    PsiSubstitutor substitutor = RefactoringUtil.createSuperClassDownUpSubstitutor(sourceClass.getProject(), sourceClass, targetClass);
     List<Key> keys = new ArrayList<>();
     for (MemberInfo info : infos) {
       PsiMember member = info.getMember();

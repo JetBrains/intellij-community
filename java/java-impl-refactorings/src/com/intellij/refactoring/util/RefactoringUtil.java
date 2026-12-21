@@ -93,6 +93,7 @@ import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.text.UniqueNameGenerator;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -619,6 +620,42 @@ public final class RefactoringUtil {
         element.replace(replacement.get(element));
       }
     }
+  }
+
+  /**
+   * Creates a substitutor that writes a type of {@code sourceClass} in the type parameters of {@code targetClass}, a superclass of
+   * {@code sourceClass}. It maps each type parameter of {@code sourceClass} that {@code targetClass} gets as a type argument to that type
+   * parameter of {@code targetClass}. It maps each other type parameter of {@code sourceClass} to {@code null}: a type that uses it
+   * becomes raw, and the type parameter alone becomes its first bound.
+   * <p>
+   * For example, for
+   * <pre>{@code
+   * class A<T> {}
+   * class B<U, V> extends A<U> {}
+   * }</pre>
+   * the substitutor maps {@code U} to {@code T} and {@code V} to {@code null}. It changes {@code List<U>} to {@code List<T>},
+   * {@code Map<U, V>} to the raw {@code Map}, and {@code V} to {@code Object}.
+   * <p>
+   * If {@code sourceClass} is {@code targetClass}, the substitutor maps each type parameter to {@code null}.
+   */
+  @ApiStatus.Internal
+  public static @NotNull PsiSubstitutor createSuperClassDownUpSubstitutor(@NotNull Project project,
+                                                                          @NotNull PsiClass sourceClass,
+                                                                          @NotNull PsiClass targetClass) {
+    PsiSubstitutor substitutor = PsiSubstitutor.EMPTY;
+    for (PsiTypeParameter parameter : PsiUtil.typeParametersIterable(sourceClass)) {
+      substitutor = substitutor.put(parameter, null);
+    }
+    final Map<PsiTypeParameter, PsiType> substitutionMap =
+      TypeConversionUtil.getSuperClassSubstitutor(targetClass, sourceClass, PsiSubstitutor.EMPTY).getSubstitutionMap();
+    for (PsiTypeParameter parameter : substitutionMap.keySet()) {
+      final PsiType type = substitutionMap.get(parameter);
+      final PsiClass resolvedClass = PsiUtil.resolveClassInClassTypeOnly(type);
+      if (resolvedClass instanceof PsiTypeParameter typeParameter) {
+        substitutor = substitutor.put(typeParameter, JavaPsiFacade.getElementFactory(project).createType(parameter));
+      }
+    }
+    return substitutor;
   }
 
   public static void renameConflictingTypeParameters(PsiMember memberCopy, PsiClass targetClass) {

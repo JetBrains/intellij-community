@@ -9,7 +9,7 @@ import com.intellij.psi.PsiModifier
 import com.intellij.psi.PsiModifierList
 import com.intellij.psi.PsiSubstitutor
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.refactoring.memberPullUp.PullUpProcessor
+import com.intellij.refactoring.util.RefactoringUtil
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.symbols.isSubClassOf
 import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
@@ -62,7 +62,7 @@ internal class ModPlanKotlinPullUpJavaAnalyzer(
     fun createAnalysis(): KotlinPullUpAnalysis? {
         val targetFile = targetClass.containingFile as? PsiJavaFile ?: return null
         val sourceLightClass = sourceClass.findPsiClass() ?: return null
-        val substitutor = PullUpProcessor.upDownSuperClassSubstitutor(sourceClass.project, sourceLightClass, targetClass)
+        val substitutor = RefactoringUtil.createSuperClassDownUpSubstitutor(sourceClass.project, sourceLightClass, targetClass)
         val originalImports = findImportTexts(targetFile)
         val scratchFile = targetFile.copy() as PsiJavaFile
         val scratchTarget = PsiTreeUtil.findSameElementInCopy(targetClass, scratchFile)

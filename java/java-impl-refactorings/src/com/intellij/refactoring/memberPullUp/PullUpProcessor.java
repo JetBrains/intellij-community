@@ -11,7 +11,6 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiField;
@@ -22,13 +21,9 @@ import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.PsiReferenceList;
 import com.intellij.psi.PsiSubstitutor;
-import com.intellij.psi.PsiType;
-import com.intellij.psi.PsiTypeParameter;
 import com.intellij.psi.search.searches.ClassInheritorsSearch;
 import com.intellij.psi.search.searches.ReferencesSearch;
 import com.intellij.psi.util.PsiTreeUtil;
-import com.intellij.psi.util.PsiUtil;
-import com.intellij.psi.util.TypeConversionUtil;
 import com.intellij.refactoring.BaseRefactoringProcessor;
 import com.intellij.refactoring.RefactoringBundle;
 import com.intellij.refactoring.classMembers.MemberInfoBase;
@@ -37,6 +32,7 @@ import com.intellij.refactoring.listeners.RefactoringEventData;
 import com.intellij.refactoring.listeners.impl.JavaRefactoringListenerManagerImpl;
 import com.intellij.refactoring.util.DocCommentPolicy;
 import com.intellij.refactoring.util.RefactoringUIUtil;
+import com.intellij.refactoring.util.RefactoringUtil;
 import com.intellij.refactoring.util.classMembers.MemberInfo;
 import com.intellij.refactoring.util.duplicates.Match;
 import com.intellij.refactoring.util.duplicates.MethodDuplicatesHandler;
@@ -45,7 +41,6 @@ import com.intellij.usageView.UsageViewDescriptor;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.Query;
 import com.intellij.util.containers.ContainerUtil;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -200,7 +195,7 @@ public class PullUpProcessor extends BaseRefactoringProcessor implements PullUpD
       myMovedMembers.add(info.getMember());
     }
 
-    final PsiSubstitutor substitutor = upDownSuperClassSubstitutor(myProject, mySourceClass, myTargetSuperClass);
+    final PsiSubstitutor substitutor = RefactoringUtil.createSuperClassDownUpSubstitutor(myProject, mySourceClass, myTargetSuperClass);
 
     for (MemberInfo info : myMembersToMove) {
       PullUpHelper<MemberInfo> processor = getProcessor(info);
@@ -257,24 +252,6 @@ public class PullUpProcessor extends BaseRefactoringProcessor implements PullUpD
       return getProcessor(refList.getLanguage());
     }
     return getProcessor(info.getMember());
-  }
-
-  @ApiStatus.Internal
-  public static PsiSubstitutor upDownSuperClassSubstitutor(Project project, PsiClass sourceClass, PsiClass targetClass) {
-    PsiSubstitutor substitutor = PsiSubstitutor.EMPTY;
-    for (PsiTypeParameter parameter : PsiUtil.typeParametersIterable(sourceClass)) {
-      substitutor = substitutor.put(parameter, null);
-    }
-    final Map<PsiTypeParameter, PsiType> substitutionMap =
-      TypeConversionUtil.getSuperClassSubstitutor(targetClass, sourceClass, PsiSubstitutor.EMPTY).getSubstitutionMap();
-    for (PsiTypeParameter parameter : substitutionMap.keySet()) {
-      final PsiType type = substitutionMap.get(parameter);
-      final PsiClass resolvedClass = PsiUtil.resolveClassInType(type);
-      if (resolvedClass instanceof PsiTypeParameter) {
-        substitutor = substitutor.put((PsiTypeParameter)resolvedClass, JavaPsiFacade.getElementFactory(project).createType(parameter));
-      }
-    }
-    return substitutor;
   }
 
   public void moveFieldInitializations() throws IncorrectOperationException {
