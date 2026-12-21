@@ -2,7 +2,9 @@
 
 //! Writes and checks `.tar.gz` archives of Linux installers.
 
+mod cross_platform_zip;
 mod launch_model;
+mod module_repository;
 mod nsis_export;
 mod tar_export;
 #[cfg(test)]
@@ -17,6 +19,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context as _, Result, anyhow, bail};
 use codesign::{ClientOptions, SignUninstallerRequest, WindowsSignOptions};
+use cross_platform_zip::{CrossPlatformZipOptions, PlatformInput, PlatformKey, write_cross_platform_zip};
 use launch_model::read_launch_model;
 use nsis::{
     NsisAppInfo, NsisBuildNumber, NsisInput, NsisOptions, NsisSigning, NsisSigningMode, WindowsArch, build_nsis_installer, check_nsis_zip,
@@ -40,6 +43,8 @@ const NSIS_USAGE: &str = "usage: linux-archive nsis (--resolved-layout=<file> | 
 const CHECK_NSIS_ZIP_USAGE: &str = "usage: linux-archive check-nsis-zip --exe=<file> --zip=<file> [--stamp=<file>]";
 
 const SIGN_UNINSTALLER_USAGE: &str = "usage: linux-archive sign-uninstaller --target=<file> --copy-out=<file> --work-dir=<dir> --sign-client=<exe> (--sign-options=<file> | --content-type=<mime> [--extension=<k=v>]...) [--sign-credentials=<file>]";
+
+const CROSS_PLATFORM_ZIP_USAGE: &str = "usage: linux-archive cross-platform-zip --platform=<platform>|<resolved-layout>|<product-info>... --launch-model=<file> [--dependencies=<file>]... --mtime=<seconds> [--compression-level=<0-9>] --out=<file>";
 
 fn main() -> ExitCode {
     cli::main(run)
@@ -76,6 +81,10 @@ fn execute(args: impl IntoIterator<Item = OsString>) -> Result<()> {
             "sign-uninstaller" => {
                 arguments.remove(0);
                 return run_sign_uninstaller(arguments);
+            }
+            "cross-platform-zip" => {
+                arguments.remove(0);
+                return run_cross_platform_zip(arguments);
             }
             _ => {}
         }
@@ -427,6 +436,62 @@ fn run_sign_uninstaller(arguments: Vec<OsString>) -> Result<()> {
         client: &sign_client,
         options: sign_options,
         credentials: sign_credentials.as_deref(),
+    })
+}
+
+fn run_cross_platform_zip(arguments: Vec<OsString>) -> Result<()> {
+    let mut options = cli::parse(arguments)?;
+    if options.flag("--help")? {
+        println!("{CROSS_PLATFORM_ZIP_USAGE}");
+        return Ok(());
+    }
+    let raw_platforms = options
+        .take_all("--platform")
+        .map_err(|error| anyhow!("{error:#}\n{CROSS_PLATFORM_ZIP_USAGE}"))?;
+    if raw_platforms.is_empty() {
+        bail!("--platform is required\n{CROSS_PLATFORM_ZIP_USAGE}");
+    }
+    let mut platforms = Vec::with_capacity(raw_platforms.len());
+    for raw in raw_platforms {
+        let mut parts = raw.splitn(3, '|');
+        let (Some(token), Some(layout), Some(product_info)) = (parts.next(), parts.next(), parts.next()) else {
+            bail!("--platform must be <platform>|<resolved-layout>|<product-info>, got '{raw}'\n{CROSS_PLATFORM_ZIP_USAGE}");
+        };
+        if layout.is_empty() || product_info.is_empty() {
+            bail!("--platform paths must not be empty, got '{raw}'\n{CROSS_PLATFORM_ZIP_USAGE}");
+        }
+        platforms.push(PlatformInput {
+            platform: PlatformKey::parse(token)?,
+            resolved_layout: PathBuf::from(layout),
+            product_info_without_runtime: PathBuf::from(product_info),
+        });
+    }
+    let launch_model = required(&mut options, "--launch-model", CROSS_PLATFORM_ZIP_USAGE)?;
+    let dependencies: Vec<PathBuf> = options
+        .take_all("--dependencies")
+        .map_err(|error| anyhow!("{error:#}\n{CROSS_PLATFORM_ZIP_USAGE}"))?
+        .into_iter()
+        .map(PathBuf::from)
+        .collect();
+    let mtime: u64 = options
+        .require("--mtime")
+        .map_err(|error| anyhow!("{error:#}\n{CROSS_PLATFORM_ZIP_USAGE}"))?
+        .parse()
+        .context("--mtime must be an integer")?;
+    let compression_level: u32 = match options.take("--compression-level")? {
+        Some(value) => value.parse().context("--compression-level must be an integer 0..=9")?,
+        None => 6,
+    };
+    let out = required(&mut options, "--out", CROSS_PLATFORM_ZIP_USAGE)?;
+    finish(options, CROSS_PLATFORM_ZIP_USAGE)?;
+
+    write_cross_platform_zip(&CrossPlatformZipOptions {
+        platforms: &platforms,
+        launch_model: &launch_model,
+        dependencies: &dependencies,
+        mtime,
+        compression_level,
+        out: &out,
     })
 }
 

@@ -179,7 +179,7 @@ class LinuxDistributionBuilder(
    * [rootDirectoryName] of the customizer states. This method checks `product-info.json` against its schema and its build
    * number against the build number of the build, so the root directory of the archive is [rootDirectoryName]. The archive keeps every runtime file, see [buildDistributionsFromBazelDist].
    */
-  fun publishBazelArchive(archive: Path, export: Path, arch: JvmArchitecture) {
+  fun publishBazelArchive(archive: Path, productInfo: Path, arch: JvmArchitecture) {
     check(!customizer.buildArtifactWithoutRuntime) { "A Bazel installer export gives no Linux .tar.gz without the runtime" }
     context.executeStep(
       spanBuilder("Build Linux artifacts").setAttribute("arch", arch.name).setAttribute("targetLibcImpl", targetLibcImpl.name),
@@ -194,7 +194,7 @@ class LinuxDistributionBuilder(
           Files.createDirectories(tarPath.parent)
           Files.copy(archive, tarPath, StandardCopyOption.REPLACE_EXISTING)
           val tarProductInfoJsonPath = tarPath.resolveProductInfoJsonSibling()
-          copyFile(export.resolve(PRODUCT_INFO_FILE_NAME), tarProductInfoJsonPath)
+          copyFile(productInfo, tarProductInfoJsonPath)
           val exportBuildNumber = decodeProductJson(Files.readString(tarProductInfoJsonPath), context).buildNumber
           check(exportBuildNumber == context.buildNumber) {
             "The export of $archive has the build number $exportBuildNumber, and the build has ${context.buildNumber}. " +
@@ -213,7 +213,7 @@ class LinuxDistributionBuilder(
       }
 
       if (tarGzPath != null) {
-        bundleRepairUtilityFromExport(export, arch)
+        bundleRepairUtility(tarGzPath, arch)
       }
     }
   }
@@ -230,22 +230,6 @@ class LinuxDistributionBuilder(
       }
       finally {
         NioFiles.deleteRecursively(tempTar)
-      }
-    }
-  }
-
-  private fun bundleRepairUtilityFromExport(export: Path, arch: JvmArchitecture) {
-    context.executeStep(spanBuilder("bundle repair utility"), BuildOptions.REPAIR_UTILITY_BUNDLE_STEP) {
-      if (!canBuildRepairUtilityBinaries(context)) {
-        return@executeStep
-      }
-      val tempDir = Files.createTempDirectory(context.paths.tempDir, "linux-export-manifest-")
-      try {
-        copyExportWithoutDevMetadata(export, tempDir)
-        generateInstallationIntegrityManifest(unpackedDistribution = tempDir, OsFamily.LINUX, arch, context)
-      }
-      finally {
-        NioFiles.deleteRecursively(tempDir)
       }
     }
   }

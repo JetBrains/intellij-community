@@ -103,11 +103,19 @@ class SoftwareBillOfMaterialsImpl(
   private val distributions: List<DistributionForOsTaskResult>,
   private val distributionFiles: List<DistributionFileEntry>,
   private val runtimeArchiveChecksums: Map<String, RuntimeArchiveChecksums> = emptyMap(),
+  private val precomputedJarChecksums: Map<String, JarChecksums> = emptyMap(),
 ) : SoftwareBillOfMaterials {
   /** Precomputed checksums of a bundled JBR archive supplied by Bazel so SBOM generation does not download the archive again. */
   @ApiStatus.Internal
   class RuntimeArchiveChecksums(
     @JvmField val archiveName: String,
+    @JvmField val sha256sum: String,
+    @JvmField val sha1sum: String,
+  )
+
+  /** Precomputed SHA-256 and SHA-1 checksums of a distribution jar supplied by Bazel so SBOM generation needs no `.dist` copy. */
+  @ApiStatus.Internal
+  class JarChecksums(
     @JvmField val sha256sum: String,
     @JvmField val sha1sum: String,
   )
@@ -474,19 +482,24 @@ class SoftwareBillOfMaterialsImpl(
   }
 
   private fun generatePackagesForDistributionFiles(document: SpdxDocument, distributionDir: Path): Map<Path, SpdxPackage?> {
-    return distributionFilesChecksums.get().associate {
-      val filePath = when {
-        it.path.startsWith(distributionDir) -> distributionDir.relativize(it.path)
-        it.path.startsWith(context.paths.distAllDir) -> context.paths.distAllDir.relativize(it.path)
-        else -> return@associate it.path to null
+    return resolveDistributionFileChecksums(
+      distributionFiles = distributionFiles,
+      distributionDir = distributionDir,
+      distAllDir = context.paths.distAllDir,
+      tempDir = context.paths.tempDir,
+      precomputedJarChecksums = precomputedJarChecksums,
+      computeFromDisk = distributionFilesChecksums::get,
+    ).associate { (path, resolved) ->
+      if (resolved == null) {
+        return@associate path to null
       }
-      val filePackage = spdxPackageForFile(document, "./$filePath", sha256sum = it.sha256sum, sha1sum = it.sha1sum) {
+      val filePackage = spdxPackageForFile(document, "./${resolved.relativePath}", sha256sum = resolved.sha256sum, sha1sum = resolved.sha1sum) {
         setVersionInfo(version)
           .setDownloadLocation(SpdxConstants.NOASSERTION_VALUE)
       }
       claimContainedFiles(spdxPackage = filePackage, document = document, license = license)
       validate(filePackage)
-      it.path to filePackage
+      path to filePackage
     }
   }
 
@@ -1089,4 +1102,47 @@ internal fun resolveRuntimeArchiveChecksums(
     sha256sum = checksums.sha256sum,
     sha1sum = checksums.sha1sum,
   )
+}
+
+internal class ResolvedDistributionFileChecksum(
+  @JvmField val relativePath: Path,
+  @JvmField val sha256sum: String,
+  @JvmField val sha1sum: String,
+)
+
+internal fun resolveDistributionFileChecksums(
+  distributionFiles: List<DistributionFileEntry>,
+  distributionDir: Path,
+  distAllDir: Path,
+  tempDir: Path,
+  precomputedJarChecksums: Map<String, SoftwareBillOfMaterialsImpl.JarChecksums>,
+  computeFromDisk: () -> List<Checksums>,
+): List<Pair<Path, ResolvedDistributionFileChecksum?>> {
+  if (precomputedJarChecksums.isNotEmpty()) {
+    return distributionFiles.asSequence()
+      .filterIsInstance<LibraryFileEntry>()
+      .map { it.path }.distinct()
+      .filterNot { it.startsWith(tempDir) }
+      .map { path ->
+        val filePath = when {
+          path.startsWith(distributionDir) -> distributionDir.relativize(path)
+          path.startsWith(distAllDir) -> distAllDir.relativize(path)
+          else -> return@map path to null
+        }
+        val key = filePath.toString().replace('\\', '/')
+        val checksums = checkNotNull(precomputedJarChecksums[key]) {
+          "Missing precomputed jar checksum for '$key'"
+        }
+        path to ResolvedDistributionFileChecksum(relativePath = filePath, sha256sum = checksums.sha256sum, sha1sum = checksums.sha1sum)
+      }
+      .toList()
+  }
+  return computeFromDisk().map {
+    val filePath = when {
+      it.path.startsWith(distributionDir) -> distributionDir.relativize(it.path)
+      it.path.startsWith(distAllDir) -> distAllDir.relativize(it.path)
+      else -> return@map it.path to null
+    }
+    it.path to ResolvedDistributionFileChecksum(relativePath = filePath, sha256sum = it.sha256sum, sha1sum = it.sha1sum)
+  }
 }

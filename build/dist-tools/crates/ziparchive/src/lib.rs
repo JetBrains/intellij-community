@@ -6,5 +6,6 @@ pub mod zip_archive;
 
 pub use zip_archive::{
     DirectoryZipOptions, LINK_MODE, PlannedZipEntry, S_IFLNK, S_IFREG, SpecZipOptions, ZipEntryContent, ZipEntryLocation, list_zip_entries,
-    qualify_name, read_central_directory, validate_root, write_directory_zip, write_planned_zip, write_spec_zip, zip_entry_matches_reader,
+    qualify_name, read_central_directory, read_zip_entry, validate_root, write_directory_zip, write_planned_zip, write_spec_zip,
+    zip_entry_matches_reader,
 };

@@ -197,24 +197,22 @@ internal class WindowsDistributionBuilder(
   }
 
   /**
-   * Publishes pre-built Windows `.zip` and NSIS `.exe` (plus optional `Uninstall.exe`) artifacts produced by Bazel
-   * directly from [export], without staging a writable home or re-running NSIS/7z in JVM.
+   * Publishes pre-built Windows `.zip` and NSIS `.exe` (plus optional `Uninstall.exe`) artifacts produced by Bazel,
+   * without staging a writable home or re-running NSIS/7z in JVM.
    */
   internal fun publishBazelArtifacts(
-    export: Path,
-    stagedHome: Path? = null,
-    arch: JvmArchitecture,
+    productInfo: Path,
     productInfoWithoutRuntime: Path,
+    arch: JvmArchitecture,
     bazelZip: Path,
     bazelZipWithoutRuntime: Path?,
     bazelExe: Path?,
     bazelUninstaller: Path?,
   ) {
     checkBuildNumber()
-    val productInfoFile = export.resolve(PRODUCT_INFO_FILE_NAME)
-    val exportBuildNumber = decodeProductJson(Files.readString(productInfoFile), context).buildNumber
+    val exportBuildNumber = decodeProductJson(Files.readString(productInfo), context).buildNumber
     check(exportBuildNumber == context.buildNumber) {
-      "The Windows export $export has the build number $exportBuildNumber, and the build has ${context.buildNumber}. " +
+      "The Windows artifact $bazelZip has the build number $exportBuildNumber, and the build has ${context.buildNumber}. " +
       "Pass the same build number to the build scripts and to Bazel (--ide_build_number)."
     }
 
@@ -223,7 +221,7 @@ internal class WindowsDistributionBuilder(
         val zipNameSuffix = suffix(arch) + customizer.zipArchiveWithBundledJreSuffix
         fork("publish Windows ${zipNameSuffix}.zip distribution") {
           createChecksumAndGpgSignFiles(context) {
-            publishPreBuiltWinZip(bazelZip, productInfoFile, zipNameSuffix, arch)
+            publishPreBuiltWinZip(bazelZip, productInfo, zipNameSuffix, arch)
           }
         }
       }
@@ -232,39 +230,27 @@ internal class WindowsDistributionBuilder(
         val zipNameSuffix = suffix(arch) + customizer.zipArchiveWithoutBundledJreSuffix
         fork("publish Windows ${zipNameSuffix}.zip distribution") {
           createChecksumAndGpgSignFiles(context) {
-            if (bazelZipWithoutRuntime != null) {
-              publishPreBuiltWinZip(bazelZipWithoutRuntime, productInfoWithoutRuntime, zipNameSuffix, arch)
+            val noRuntimeZip = checkNotNull(bazelZipWithoutRuntime) {
+              "Windows ${arch.dirName} requires a Bazel-built without-runtime zip when buildZipArchiveWithoutBundledJre is enabled"
             }
-            else {
-              val sourceHome = stagedHome ?: context.paths.tempDir.resolve("win.export-clean.${arch.name}").also { cleanExport ->
-                NioFiles.deleteRecursively(cleanExport)
-                copyExportWithoutDevMetadata(export, cleanExport)
-              }
-              val stage = context.paths.tempDir.resolve("win.home-without-runtime${zipNameSuffix}")
-              stageHomeWithoutRuntime(sourceHome, PRODUCT_INFO_FILE_NAME, productInfoWithoutRuntime, stage, context.options.buildDateInSeconds)
-              createBuildWinZipTask(
-                WinContent(directories = listOf(stage), productJsonFile = stage.resolve(PRODUCT_INFO_FILE_NAME)),
-                zipNameSuffix,
-                arch,
-              )
-            }
+            publishPreBuiltWinZip(noRuntimeZip, productInfoWithoutRuntime, zipNameSuffix, arch)
           }
         }
       }
 
       context.executeStep(spanBuilder("build Windows installer").setAttribute("arch", arch.dirName), BuildOptions.WINDOWS_EXE_INSTALLER_STEP) {
         val preBuiltExe = checkNotNull(bazelExe) {
-          "Windows export $export for ${arch.dirName} has no pre-built windowsExe"
+          "Windows ${arch.dirName} has no pre-built windowsExe"
         }
         fork("publish Windows ${arch.dirName} installer") {
           createChecksumAndGpgSignFiles(context) {
-            publishPreBuiltWinExe(preBuiltExe, bazelUninstaller, productInfoFile, suffix(arch), arch)
+            publishPreBuiltWinExe(preBuiltExe, bazelUninstaller, productInfo, suffix(arch), arch)
           }
         }
       }
     }
 
-    bundleRepairUtilityFromExport(export, arch)
+    bundleRepairUtilityFromZip(bazelZip, arch)
   }
 
   private fun publishPreBuiltWinExe(
@@ -302,14 +288,14 @@ internal class WindowsDistributionBuilder(
       }
   }
 
-  private fun bundleRepairUtilityFromExport(export: Path, arch: JvmArchitecture) {
+  private fun bundleRepairUtilityFromZip(winZip: Path, arch: JvmArchitecture) {
     context.executeStep(spanBuilder("bundle repair utility"), BuildOptions.REPAIR_UTILITY_BUNDLE_STEP) {
       if (!canBuildRepairUtilityBinaries(context)) {
         return@executeStep
       }
-      val tempDir = Files.createTempDirectory(context.paths.tempDir, "win-export-manifest-")
+      val tempDir = Files.createTempDirectory(context.paths.tempDir, "win-zip-manifest-")
       try {
-        copyExportWithoutDevMetadata(export, tempDir)
+        com.intellij.util.io.Decompressor.Zip(winZip).extract(tempDir)
         generateInstallationIntegrityManifest(unpackedDistribution = tempDir, os = OsFamily.WINDOWS, arch = arch, context = context)
       }
       finally {

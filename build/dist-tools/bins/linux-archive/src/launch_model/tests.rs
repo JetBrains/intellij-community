@@ -37,6 +37,7 @@ fn reads_windows_installer_and_mac_root_directory_with_defaults() {
         LaunchModel {
             base_file_name: Some("pycharm".to_owned()),
             product_code: Some("PY".to_owned()),
+            language_server: false,
             mac_root_directory_name: Some("PyCharm OSS.app".to_owned()),
             windows_installer: Some(WindowsInstallerModel {
                 file_associations: vec!["py".to_owned(), "ipynb".to_owned()],

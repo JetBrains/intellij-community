@@ -18,7 +18,7 @@ use crate::primitives::{
     BuildNumberSource, HelpPluginRequest, NsisAppInfoSource, NsisCommandRequest, NsisUninstallerSigningRequest, ProductSource,
     SignNativeJarRequest, SignNativeJarTarget, SignUninstallerCommandRequest, SignUninstallerOptions,
 };
-use crate::{class_files, junk_files, native_signatures, primitives, searchable_options};
+use crate::{class_files, jar_checksums, junk_files, native_signatures, primitives, searchable_options};
 
 const USAGE: &str = "usage: dist-installer <command> [options]
 
@@ -72,7 +72,9 @@ const USAGE: &str = "usage: dist-installer <command> [options]
   extract-plugin-descriptor --jar=<jar>... --out=<file> [--format=text|json]
                                                   extract META-INF/plugin.xml from plugin jars
   filter-builtin-modules --in=<file> --out=<file> [--allow-plugin-alias=<alias>]... [--clear-file-extensions] [--format=text|json]
-                                                  filter builtinModules.json plugin aliases and file extensions";
+                                                  filter builtinModules.json plugin aliases and file extensions
+  jar-checksums --layout=<file> --content=<file> --out=<file> [--format=text|json]
+                                                  write SHA-256 and SHA-1 checksums for every jar in runtime-module-repository-layout.json";
 
 const JUNK_FILES_USAGE: &str = "usage: dist-installer junk-files (--dir=<dir> | --layout=<file>) [--out=<file>] [--format=text|json]
 
@@ -322,6 +324,15 @@ Filters builtinModules.json in the same way as customizeBuiltinModulesAllowOnlyS
   --allow-plugin-alias=<alias>  repeatable: keep only these pluginAlias entries in layout
   --clear-file-extensions       optional: clear the fileExtensions list
   --format=text|json            optional: output format, default text";
+
+const JAR_CHECKSUMS_USAGE: &str = "usage: dist-installer jar-checksums --layout=<file> --content=<file> --out=<file> [--format=text|json]
+
+Computes SHA-256 and SHA-1 checksums for every jar listed in runtime-module-repository-layout.json directly from resolved-layout.json.
+
+  --layout=<file>       resolved-layout.json of the distribution
+  --content=<file>      runtime-module-repository-layout.json of the distribution
+  --out=<file>          destination jar-checksums JSON file
+  --format=text|json    optional: output format, default text";
 
 /// The exit outcome of one command run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1068,6 +1079,29 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
                 "filter-builtin-modules",
                 format,
                 primitives::filter_builtin_modules(&input, &out, &allowed_plugin_aliases, clear_file_extensions),
+                output,
+            )
+        }
+        "jar-checksums" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{JAR_CHECKSUMS_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let layout = required(&mut options, "--layout", JAR_CHECKSUMS_USAGE)?;
+            let content = required(&mut options, "--content", JAR_CHECKSUMS_USAGE)?;
+            let out = required(&mut options, "--out", JAR_CHECKSUMS_USAGE)?;
+            let format = output_format(&mut options, JAR_CHECKSUMS_USAGE)?;
+            finish(options, JAR_CHECKSUMS_USAGE)?;
+            #[derive(Serialize)]
+            #[serde(rename_all = "camelCase")]
+            struct JarChecksumsSummary {
+                jars: usize,
+            }
+            finish_primitive(
+                "jar-checksums",
+                format,
+                jar_checksums::write(&layout, &content, &out).map(|jars| JarChecksumsSummary { jars }),
                 output,
             )
         }

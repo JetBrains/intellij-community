@@ -14,11 +14,13 @@ import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.BuiltinModulesFileData
 import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
+import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.getLibraryFileName
 import org.jetbrains.intellij.build.getLibraryRoots
 import org.jetbrains.intellij.build.impl.plugins.validatePublishedPlugin
+import org.jetbrains.intellij.build.impl.productInfo.validateProductJson
 import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.LibraryFileEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleLibraryFileEntry
@@ -26,10 +28,12 @@ import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEnt
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ProjectLibraryEntry
 import org.jetbrains.intellij.build.impl.sbom.SoftwareBillOfMaterialsImpl
 import org.jetbrains.intellij.build.io.copyDir
-import org.jetbrains.intellij.build.io.runProcess
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.block
 import org.jetbrains.intellij.build.telemetry.use
+import org.jetbrains.jps.model.JpsProject
+import org.jetbrains.jps.model.java.JpsJavaClasspathKind
+import org.jetbrains.jps.model.java.JpsJavaExtensionService
 import org.jetbrains.jps.model.library.JpsLibrary
 import tools.jackson.jr.ob.JSON
 import java.nio.file.Files
@@ -42,27 +46,23 @@ import java.nio.file.StandardCopyOption
  */
 private const val INPUTS_PROPERTY = "intellij.build.bazel.dist.inputs"
 
-/** The name of the directory of a macOS app that holds the IDE home. */
-private const val MAC_HOME_DIR_NAME = "Contents"
-
 /**
- * The Bazel distribution export of one installer platform.
+ * The Bazel installer outputs of one platform.
  *
- * [export] is the export directory `<name>.dist`. [layout] is `local-layout.json` of the local launch `<name>_launch` of the
- * same distribution. It holds the modes and the links of the files of the export. [content] is the runtime module repository
- * layout of the export, see [readBazelDistContent]. [productInfoWithoutRuntime] is `product-info.json` of the export without
- * the bundled runtime, which the product files action writes. [linuxArchive] is the `.tar.gz` of a Linux export, which Bazel
- * writes, or `null` for another OS.
+ * [content] is the runtime module repository layout, see [readBazelDistContent]. [jarChecksums] is the precomputed
+ * SHA-256/SHA-1 table of the jars in [content], written by `dist-installer jar-checksums` directly from
+ * `resolved-layout.json`. [productInfo] and [productInfoWithoutRuntime] are `product-info.json` with and without the
+ * bundled runtime. The remaining fields are the pre-built platform archives and runtime checksums produced by Bazel.
  */
 @ApiStatus.Internal
 class BazelDistExport(
   @JvmField val os: OsFamily,
   @JvmField val arch: JvmArchitecture,
   @JvmField val libc: LibcImpl,
-  @JvmField val export: Path,
-  @JvmField val layout: Path,
   @JvmField val content: Path,
+  @JvmField val productInfo: Path,
   @JvmField val productInfoWithoutRuntime: Path,
+  @JvmField val jarChecksums: Path,
   @JvmField val linuxArchive: Path? = null,
   @JvmField val windowsZip: Path? = null,
   @JvmField val windowsZipWithoutRuntime: Path? = null,
@@ -76,7 +76,7 @@ class BazelDistExport(
 /**
  * The inputs of [buildDistributionsFromBazelDist].
  *
- * [distTool] is the `dist` tool of the build, which stages a home.
+ * [crossPlatformZip] is the Bazel-built cross-platform portable `.zip`, or `null` when the product builds none.
  * [publishedPlugins] is the output directory of `ide_published_plugins` of `build/ide_installers.bzl`, or `null` when
  * the build publishes no plugin. [artifacts] is the artifact directory of Bazel, or `null`: the files that the build
  * publishes beside the installers, with their artifact names.
@@ -84,7 +84,7 @@ class BazelDistExport(
 @ApiStatus.Internal
 class BazelDistInstallerInputs(
   @JvmField val exports: List<BazelDistExport>,
-  @JvmField val distTool: Path,
+  @JvmField val crossPlatformZip: Path? = null,
   @JvmField val artifacts: Path? = null,
   @JvmField val publishedPlugins: Path? = null,
 )
@@ -117,8 +117,8 @@ fun readBazelDistInstallerInputs(): BazelDistInstallerInputs {
  * Reads the [BazelDistInstallerInputs] from the inputs manifest [manifest] that `ide_installer_inputs` writes. [resolve] gives
  * the file of a `$(rlocationpath)`.
  *
- * Each entry of `exports` names a platform of [SUPPORTED_DISTRIBUTIONS], its export, launch metadata, content and
- * `product-info.json` without the runtime, and for Linux its archive. The published plugins and the artifact directory are optional.
+ * Each entry of `exports` names a platform of [SUPPORTED_DISTRIBUTIONS], its content, jar checksums, `product-info.json`
+ * (with and without runtime), and platform archives. The cross-platform zip, published plugins, and artifact directory are optional.
  */
 internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> Path): BazelDistInstallerInputs {
   val root = JSON.std.mapFrom(Files.readString(manifest))
@@ -139,9 +139,9 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
       os = os,
       arch = arch,
       libc = libc,
-      export = resolve(required(export, "export", owner)),
-      layout = localLayoutFile(resolve(required(export, "launch", owner))),
       content = resolve(required(export, "content", owner)),
+      jarChecksums = resolve(required(export, "jarChecksums", owner)),
+      productInfo = resolve(required(export, "productInfo", owner)),
       productInfoWithoutRuntime = resolve(required(export, "productInfoWithoutRuntime", owner)),
       linuxArchive = if (os == OsFamily.LINUX) resolve(required(export, "linuxArchive", owner)) else null,
       windowsZip = optional(export, "windowsZip")?.let(resolve),
@@ -157,91 +157,19 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
 
   return BazelDistInstallerInputs(
     exports = exports,
-    distTool = resolve(required(root, "distTool", "The manifest")),
+    crossPlatformZip = optional(root, "crossPlatformZip")?.let(resolve),
     artifacts = optional(root, "artifacts")?.let(resolve),
     publishedPlugins = optional(root, "publishedPlugins")?.let(resolve),
   )
 }
 
-/** `local-layout.json` of the launch metadata [metadata]: below `Contents` for macOS, else directly in it. */
-private fun localLayoutFile(metadata: Path): Path {
-  val macLayout = metadata.resolve(MAC_HOME_DIR_NAME).resolve("local-layout.json")
-  return if (Files.isRegularFile(macLayout)) macLayout else metadata.resolve("local-layout.json")
-}
-
 /**
- * The IDE home directory inside [export]: `Contents` on macOS, or [BazelDistExport.export] itself elsewhere.
- */
-internal fun bazelExportHome(export: BazelDistExport): Path {
-  return if (export.os == OsFamily.MACOS) export.export.resolve(MAC_HOME_DIR_NAME) else export.export
-}
-
-/**
- * Whether [export] still requires a writable staged home on disk before OS artifact assembly.
- * Linux `.tar.gz`, macOS `.mac.zip`, and Windows `.win.zip` + `.exe` (plus any required without-runtime zips)
- * need no staging when provided by Bazel.
- */
-internal fun needsStagedHome(
-  export: BazelDistExport,
-  skipWindowsExeInstaller: Boolean = false,
-  needMacWithoutRuntime: Boolean = false,
-  needWindowsWithoutRuntime: Boolean = false,
-): Boolean {
-  return when (export.os) {
-    OsFamily.LINUX -> false
-    OsFamily.MACOS -> export.macZip == null || (needMacWithoutRuntime && export.macZipWithoutRuntime == null)
-    OsFamily.WINDOWS -> export.windowsZip == null ||
-                        (!skipWindowsExeInstaller && export.windowsExe == null) ||
-                        (needWindowsWithoutRuntime && export.windowsZipWithoutRuntime == null)
-    else -> true
-  }
-}
-
-/**
- * Copies [export] into [targetDir] using hard links where possible, skipping Bazel dev-only root metadata files
- * (`core-classpath.txt`, `fingerprint.txt`) so integrity manifests match the packaged installer contents.
- */
-internal fun copyExportWithoutDevMetadata(export: Path, targetDir: Path) {
-  val skippedRootFiles = setOf("core-classpath.txt", "fingerprint.txt")
-  Files.walk(export).use { stream ->
-    for (source in stream) {
-      if (source == export) continue
-      val relative = export.relativize(source)
-      if (relative.nameCount == 1 && relative.toString() in skippedRootFiles) {
-        continue
-      }
-      val destination = targetDir.resolve(relative)
-      when {
-        Files.isSymbolicLink(source) -> {
-          Files.createDirectories(destination.parent)
-          Files.createSymbolicLink(destination, Files.readSymbolicLink(source))
-        }
-        Files.isDirectory(source) -> {
-          Files.createDirectories(destination)
-        }
-        else -> {
-          Files.createDirectories(destination.parent)
-          try {
-            Files.createLink(destination, source)
-          }
-          catch (_: Exception) {
-            Files.copy(source, destination, StandardCopyOption.COPY_ATTRIBUTES)
-          }
-        }
-      }
-    }
-  }
-}
-
-/**
- * One prepared export: [exportHome] is the IDE home directly inside the Bazel export (used for Linux publishing and SBOM
- * checksums), [stagedHome] is the writable staged home when [needsStagedHome] is true, and [content] maps each jar of the
- * export to its modules and libraries.
+ * One prepared platform input: [virtualHome] is a synthetic path used to key jar entries in [SoftwareBillOfMaterialsImpl],
+ * and [content] maps each jar of the platform to its modules and libraries.
  */
 private class PreparedExport(
   @JvmField val export: BazelDistExport,
-  @JvmField val exportHome: Path,
-  @JvmField val stagedHome: Path?,
+  @JvmField val virtualHome: Path,
   @JvmField val content: BazelDistContent,
 ) {
   val os: OsFamily
@@ -249,29 +177,16 @@ private class PreparedExport(
   val arch: JvmArchitecture
     get() = export.arch
 
-  override fun toString(): String = "${bazelDistPlatform(os, arch)} (${stagedHome ?: exportHome})"
+  override fun toString(): String = bazelDistPlatform(os, arch)
 }
 
 /**
- * Builds the installers of the product from the Bazel distribution exports [inputs]. The exports hold the content, and the
- * build scripts run only the installer steps.
+ * Publishes the installers of the product from the pre-built Bazel installer inputs [inputs].
  *
- * The content of each export, its jars with their modules and libraries, comes from Bazel too, see [BazelDistContent].
- *
- * The steps run in this order:
- * 1. the steps of every distribution build, see [prepareDistributionBuild];
- * 2. a staged home for each export in its OS and architecture directory, by `dist stage-home`; the export holds the final
- *    bytes, also `bin/brokenPlugins.db` and the IJent executables that a CI build gives to Bazel;
- * 3. the files of the artifact directory of Bazel, such as the built-in modules and the ZKM logs, see [publishBazelArtifacts];
- * 4. the published plugins of Bazel, signed, see [buildPublishedPlugins];
- * 5. the installers of each macOS and Windows home, the Linux archive of Bazel with its signed checksums, the software bill
- *    of materials, the sources archive and the Maven artifacts.
- *
- * Bazel signs every native file (inside jars and loose files) and validates signatures and junk files on each export. The
- * Linux archive holds the jars of the export, see [LinuxDistributionBuilder.publishBazelArchive]. The build of each other
- * product keeps [buildDistributions].
- *
- * An export keeps every file of the runtime, so the product must exclude no runtime path.
+ * Bazel builds all platform archives, Windows NSIS installers, cross-platform portable zip, jar checksums, and runs all
+ * validations (junk files, class files, native signatures) directly from zero-copy `resolved-layout.json` manifests.
+ * This entry point runs only the thin agent publishing steps: macOS `.dmg`/notarization, Linux Snap, GPG signing and
+ * checksums, SBOM emission, optional sources/Maven artifacts, and TeamCity artifact notifications.
  */
 @ApiStatus.Internal
 fun buildDistributionsFromBazelDist(
@@ -279,7 +194,7 @@ fun buildDistributionsFromBazelDist(
   inputs: BazelDistInstallerInputs = readBazelDistInstallerInputs(),
 ): Unit = block("build distributions from Bazel dist") {
   check(context.productProperties.excludedRuntimePaths.isEmpty()) {
-    "A Bazel distribution export keeps every runtime file, and the product excludes ${context.productProperties.excludedRuntimePaths}"
+    "A Bazel distribution keeps every runtime file, and the product excludes ${context.productProperties.excludedRuntimePaths}"
   }
   prepareDistributionBuild(context)
 
@@ -303,23 +218,22 @@ fun buildDistributionsFromBazelDist(
 
     if (context.productProperties.buildCrossPlatformDistribution) {
       if (hasAllSupportedDistributions(distributions)) {
-        fork("build cross-platform distribution") {
-          context.executeStep(spanBuilder("build cross-platform distribution"), BuildOptions.CROSS_PLATFORM_DISTRIBUTION_STEP) {
-            val bootClassPathJarNames = exports.firstOrNull()?.export?.productInfoWithoutRuntime
-              ?.let(::readBootClassPathJarNames)
-              ?.takeIf { it.isNotEmpty() }
-              ?: context.bootClassPathJarNames
-            buildCrossPlatformZip(
-              distResults = distributions,
-              context = context,
-              builtinModules = readBazelBuiltinModules(context),
-              bootClassPathJarNames = bootClassPathJarNames,
-            )
+        fork("publish cross-platform distribution") {
+          context.executeStep(spanBuilder("publish cross-platform distribution"), BuildOptions.CROSS_PLATFORM_DISTRIBUTION_STEP) {
+            val sourceZip = checkNotNull(inputs.crossPlatformZip) {
+              "Cross-platform distribution is enabled, and Bazel supplied no crossPlatformZip in the inputs manifest"
+            }
+            val zipFileName = context.productProperties.getCrossPlatformZipFileName(context.applicationInfo, context.buildNumber)
+            val targetFile = context.paths.artifactDir.resolve(zipFileName)
+            Files.createDirectories(targetFile.parent)
+            Files.copy(sourceZip, targetFile, StandardCopyOption.REPLACE_EXISTING)
+            validateProductJson(targetFile, pathInArchive = "", context)
+            context.notifyArtifactBuilt(targetFile)
           }
         }
       }
       else {
-        Span.current().addEvent("skip building cross-platform distribution because some OS/arch-specific distributions were skipped")
+        Span.current().addEvent("skip publishing cross-platform distribution because some OS/arch-specific distributions were skipped")
       }
     }
 
@@ -334,7 +248,7 @@ fun buildDistributionsFromBazelDist(
 
 /**
  * Checks whether [distributions] contains every OS/arch/libc entry of [SUPPORTED_DISTRIBUTIONS],
- * required to assemble a cross-platform portable distribution.
+ * required to publish a cross-platform portable distribution.
  */
 internal fun hasAllSupportedDistributions(distributions: List<DistributionForOsTaskResult>): Boolean {
   return SUPPORTED_DISTRIBUTIONS.all { (os, arch, libc) ->
@@ -366,8 +280,7 @@ internal fun readBootClassPathJarNames(productInfoFile: Path): List<String> {
 }
 
 /**
- * Prepares each requested export: loads its runtime content manifest and stages a writable home only for platforms where
- * [needsStagedHome] is true (skipping Linux, whose `.tar.gz` is already built by Bazel).
+ * Loads the runtime content manifest of each requested platform without staging any `.dist` directory.
  */
 private fun prepareExports(inputs: BazelDistInstallerInputs, context: BuildContext): List<PreparedExport> {
   val exports = inputs.exports.filter { context.shouldBuildDistributionForOS(it.os, it.arch) }
@@ -377,47 +290,12 @@ private fun prepareExports(inputs: BazelDistInstallerInputs, context: BuildConte
     "The build targets ${missing.joinToString { bazelDistPlatform(it.os, it.arch) }}, and no Bazel distribution export is given for it"
   }
 
-  val skipWindowsExeInstaller = context.isStepSkipped(BuildOptions.WINDOWS_EXE_INSTALLER_STEP)
-  val needMacWithoutRuntime = context.macDistributionCustomizer?.buildArtifactWithoutRuntime == true
-  val needWindowsWithoutRuntime = !context.isStepSkipped(BuildOptions.WINDOWS_ZIP_STEP) &&
-                                  context.windowsDistributionCustomizer?.buildZipArchiveWithoutBundledJre == true
-  return spanBuilder("stage the homes of the Bazel distribution exports").use {
-    taskScope {
-      val tasks = exports.map { export ->
-        fork("prepare ${bazelDistPlatform(export.os, export.arch)}") {
-          val stagedHome = if (needsStagedHome(
-              export = export,
-              skipWindowsExeInstaller = skipWindowsExeInstaller,
-              needMacWithoutRuntime = needMacWithoutRuntime,
-              needWindowsWithoutRuntime = needWindowsWithoutRuntime,
-            )
-          ) {
-            val dir = getOsAndArchSpecificDistDirectory(osFamily = export.os, arch = export.arch, libc = export.libc, context = context)
-            NioFiles.deleteRecursively(dir)
-            runProcess(
-              args = listOf(
-                inputs.distTool.toString(),
-                "--export=${export.export}",
-                "--layout=${export.layout}",
-                "--out=$dir",
-              ),
-              inheritOut = true,
-            )
-            if (export.os == OsFamily.MACOS) dir.resolve(MAC_HOME_DIR_NAME) else dir
-          }
-          else {
-            null
-          }
-          PreparedExport(
-            export = export,
-            exportHome = bazelExportHome(export),
-            stagedHome = stagedHome,
-            content = readBazelDistContent(export.content),
-          )
-        }
-      }
-      join { tasks.map { it.get() } }
-    }
+  return exports.map { export ->
+    PreparedExport(
+      export = export,
+      virtualHome = Path.of("bazel-dist-home", bazelDistPlatform(export.os, export.arch)),
+      content = readBazelDistContent(export.content),
+    )
   }
 }
 
@@ -540,12 +418,10 @@ internal fun resolvePublishedPluginZips(repositoryDir: Path, zips: List<Publishe
 }
 
 /**
- * Builds the artifacts of each export, see [OsSpecificDistributionBuilder.buildArtifactsFromHome]. Bazel already signed all
- * native binaries (inside jars and loose files). A Linux export publishes the archive of Bazel directly without staging a
- * home, see [LinuxDistributionBuilder.publishBazelArchive].
+ * Publishes the pre-built Bazel artifacts of each platform and runs agent-bound OS steps (macOS `.dmg`/notarization,
+ * Linux Snap, GPG signing/checksums, repair utility manifests).
  */
 private fun buildArtifactsFromExports(context: BuildContext, exports: List<PreparedExport>): List<DistributionForOsTaskResult> {
-  val skipWindowsExeInstaller = context.isStepSkipped(BuildOptions.WINDOWS_EXE_INSTALLER_STEP)
   return context.executeStep(spanBuilder("build OS-specific distributions from the Bazel exports"), BuildOptions.OS_SPECIFIC_DISTRIBUTIONS_STEP) {
     val tasks = exports.mapNotNull { prepared ->
       val builder = getOsDistributionBuilder(os = prepared.os, libcImpl = prepared.export.libc, context = context) ?: return@mapNotNull null
@@ -557,52 +433,36 @@ private fun buildArtifactsFromExports(context: BuildContext, exports: List<Prepa
 
       fork("$stepId build step") {
         spanBuilder(stepId).use {
-          when {
-            builder is LinuxDistributionBuilder -> {
+          when (builder) {
+            is LinuxDistributionBuilder -> {
               val archive = checkNotNull(prepared.export.linuxArchive) { "The Linux export $prepared has no archive" }
-              builder.publishBazelArchive(archive = archive, export = prepared.exportHome, arch = prepared.arch)
+              builder.publishBazelArchive(archive = archive, productInfo = prepared.export.productInfo, arch = prepared.arch)
             }
-            builder is MacDistributionBuilder && prepared.export.macZip != null -> {
+            is MacDistributionBuilder -> {
+              val macZip = checkNotNull(prepared.export.macZip) { "The macOS export $prepared has no macZip" }
               builder.publishBazelZip(
-                bazelMacZip = prepared.export.macZip,
+                bazelMacZip = macZip,
                 bazelMacZipWithoutRuntime = prepared.export.macZipWithoutRuntime,
-                export = prepared.exportHome,
-                stagedHome = prepared.stagedHome,
-                arch = prepared.arch,
+                productInfo = prepared.export.productInfo,
                 productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime,
+                arch = prepared.arch,
               )
             }
-            builder is WindowsDistributionBuilder &&
-            prepared.export.windowsZip != null &&
-            (skipWindowsExeInstaller || prepared.export.windowsExe != null) -> {
+            is WindowsDistributionBuilder -> {
+              val winZip = checkNotNull(prepared.export.windowsZip) { "The Windows export $prepared has no windowsZip" }
               builder.publishBazelArtifacts(
-                export = prepared.exportHome,
-                stagedHome = prepared.stagedHome,
-                arch = prepared.arch,
+                productInfo = prepared.export.productInfo,
                 productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime,
-                bazelZip = prepared.export.windowsZip,
+                arch = prepared.arch,
+                bazelZip = winZip,
                 bazelZipWithoutRuntime = prepared.export.windowsZipWithoutRuntime,
                 bazelExe = prepared.export.windowsExe,
                 bazelUninstaller = prepared.export.windowsUninstaller,
               )
             }
-            builder is WindowsDistributionBuilder -> {
-              val stagedHome = checkNotNull(prepared.stagedHome) { "The export $prepared has no staged home" }
-              builder.buildArtifactsFromHome(
-                home = stagedHome,
-                arch = prepared.arch,
-                productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime,
-                bazelZip = prepared.export.windowsZip,
-                bazelZipWithoutRuntime = prepared.export.windowsZipWithoutRuntime,
-              )
-            }
-            else -> {
-              val stagedHome = checkNotNull(prepared.stagedHome) { "The export $prepared has no staged home" }
-              builder.buildArtifactsFromHome(home = stagedHome, arch = prepared.arch, productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime)
-            }
+            else -> error("Unsupported OS distribution builder for Bazel dist: ${builder::class.java.name}")
           }
-          // the Bazel export home directly, decoupled from staged homes: SBOM reads jar checksums relative to it
-          DistributionForOsTaskResult(builder = builder, arch = prepared.arch, libc = prepared.export.libc, outDir = prepared.exportHome)
+          DistributionForOsTaskResult(builder = builder, arch = prepared.arch, libc = prepared.export.libc, outDir = prepared.virtualHome)
         }
       }
     }
@@ -612,9 +472,9 @@ private fun buildArtifactsFromExports(context: BuildContext, exports: List<Prepa
 }
 
 /**
- * Writes the software bill of materials of each export of [exports] that has a distribution in [distributions], from the jars
- * of the Bazel export home and their modules and libraries, see [contentFileEntries]. Each export gets its own documents,
- * independent of staged homes. A build without distributions writes none.
+ * Writes the software bill of materials of each export of [exports] that has a distribution in [distributions], using
+ * Bazel-precomputed jar checksums (`jar-checksums.json`) and runtime archive checksums (`archive-checksums.json`).
+ * Reads no `.dist` tree and loads no `bazel-targets.json`.
  */
 private fun generateSoftwareBillOfMaterials(context: BuildContext, exports: List<PreparedExport>, distributions: List<DistributionForOsTaskResult>) {
   if (distributions.isEmpty()) {
@@ -630,11 +490,13 @@ private fun generateSoftwareBillOfMaterials(context: BuildContext, exports: List
       val checksums = readRuntimeArchiveChecksums(file)
       mapOf(checksums.archiveName to checksums)
     } ?: emptyMap()
+    val jarChecksums = readJarChecksums(prepared.export.jarChecksums)
     SoftwareBillOfMaterialsImpl(
       context = context,
       distributions = exportDistributions,
       distributionFiles = contentFileEntries(prepared, context),
       runtimeArchiveChecksums = runtimeArchiveChecksums,
+      precomputedJarChecksums = jarChecksums,
     ).generate()
   }
 }
@@ -666,144 +528,259 @@ internal fun readRuntimeArchiveChecksums(file: Path): SoftwareBillOfMaterialsImp
 }
 
 /**
+ * Reads the precomputed jar SHA-256 and SHA-1 checksums written by `dist-installer jar-checksums` (`jar-checksums.json`).
+ */
+internal fun readJarChecksums(file: Path): Map<String, SoftwareBillOfMaterialsImpl.JarChecksums> {
+  val root = JSON.std.mapFrom(Files.readString(file))
+  val version = (root["version"] as? Number)?.toInt()
+  check(version == 1) { "Unsupported jar checksums version '$version' in $file" }
+  val jars = root["jars"] as? Map<*, *> ?: error("The 'jars' field of $file is missing or not an object")
+  val result = LinkedHashMap<String, SoftwareBillOfMaterialsImpl.JarChecksums>(jars.size)
+  for ((rawPath, rawEntry) in jars) {
+    val jarPath = rawPath as? String ?: error("Non-string jar path '$rawPath' in $file")
+    val entry = rawEntry as? Map<*, *> ?: error("Invalid checksum entry for '$jarPath' in $file")
+    val sha256 = (entry["sha256"] as? String)?.lowercase() ?: error("Missing 'sha256' for '$jarPath' in $file")
+    val sha1 = (entry["sha1"] as? String)?.lowercase() ?: error("Missing 'sha1' for '$jarPath' in $file")
+    check(sha256.length == 64 && sha256.all { it in '0'..'9' || it in 'a'..'f' }) {
+      "Invalid SHA-256 '$sha256' for '$jarPath' in $file"
+    }
+    check(sha1.length == 40 && sha1.all { it in '0'..'9' || it in 'a'..'f' }) {
+      "Invalid SHA-1 '$sha1' for '$jarPath' in $file"
+    }
+    result[jarPath] = SoftwareBillOfMaterialsImpl.JarChecksums(sha256sum = sha256, sha1sum = sha1)
+  }
+  return result
+}
+
+private class ResolvedJpsLibrary(
+  @JvmField val kind: BazelDistContentEntry.Kind,
+  @JvmField val ownerName: String,
+  @JvmField val library: JpsLibrary,
+  @JvmField val file: Path,
+)
+
+private fun normalizeLibraryLookupKey(name: String): String {
+  val sb = StringBuilder(name.length)
+  for (ch in name) {
+    sb.append(if (ch.isLetterOrDigit()) ch.lowercaseChar() else '-')
+  }
+  return sb.toString()
+}
+
+/**
  * The entries of the content of [prepared], in the form that [SoftwareBillOfMaterialsImpl] reads: a [ModuleOutputEntry] for
- * each module of a jar, and a [LibraryFileEntry] for each file of each library of a jar. The path of an entry is the jar in
- * [PreparedExport.exportHome]. The library file is the file of the library in the project model.
+ * each module of a jar, and a [LibraryFileEntry] for each library file of a jar.
  *
- * A library entry of the content names the file name of its library file, so each entry gives the one library file that
- * the jar holds, as `JarPackager` reports it. A module library entry names the owning module only, and the file name
- * picks the library of that module. The bill takes a library only when a module of the home depends on it at run time.
+ * Resolves library entries directly against the JPS production runtime libraries of the included modules without loading
+ * `bazel-targets.json` or inspecting `.dist` directories on disk.
  */
 private fun contentFileEntries(prepared: PreparedExport, context: BuildContext): List<DistributionFileEntry> {
+  return resolveContentFileEntries(
+    content = prepared.content,
+    virtualHome = prepared.virtualHome,
+    project = context.project,
+    outputProvider = context.outputProvider,
+  )
+}
+
+internal fun resolveContentFileEntries(
+  content: BazelDistContent,
+  virtualHome: Path,
+  project: JpsProject,
+  outputProvider: ModuleOutputProvider,
+): List<DistributionFileEntry> {
   val result = ArrayList<DistributionFileEntry>()
   val seenFiles = HashSet<List<String?>>()
-  val entries = prepared.content.plugins.flatMap { it.entries }
+  val entries = content.plugins.flatMap { it.entries }.toList()
   val jarModules = entries.filter { it.kind == BazelDistContentEntry.Kind.MODULE }.groupBy({ it.path }, { it.name })
-  val libraries by lazy { JpsLibraryIndex(BazelTargetsInfo.loadBazelTargetsJson(context.paths.projectHome)) }
-  for (layoutEntry in entries) {
-    val label = layoutEntry.label
-    val entry = if (layoutEntry.kind == BazelDistContentEntry.Kind.MODULE || label == null) {
-      layoutEntry
+  val usedModuleNames = entries.asSequence()
+    .filter { it.kind == BazelDistContentEntry.Kind.MODULE || it.kind == BazelDistContentEntry.Kind.MODULE_LIBRARY }
+    .mapTo(HashSet()) { it.name }
+
+  val projectLibraryList = project.libraryCollection.libraries.sortedBy { it.name }
+  val projectLibrariesSet = projectLibraryList.toHashSet()
+  val projectLibrariesByExactName = projectLibraryList.associateBy { it.name }
+  val projectLibrariesByNormalizedName = HashMap<String, MutableList<JpsLibrary>>()
+  for (library in projectLibraryList) {
+    projectLibrariesByNormalizedName.computeIfAbsent(normalizeLibraryLookupKey(library.name)) { ArrayList() }.add(library)
+  }
+
+  val rootsCache = HashMap<JpsLibrary, List<Path>>()
+  fun rootsOf(library: JpsLibrary): List<Path> = rootsCache.computeIfAbsent(library) { getLibraryRoots(it, outputProvider) }
+
+  val byFileName = HashMap<String, MutableList<ResolvedJpsLibrary>>()
+  val indexedKeys = HashSet<Pair<JpsLibrary, String?>>()
+  fun indexLibrary(library: JpsLibrary, ownerModuleName: String?) {
+    if (!indexedKeys.add(library to ownerModuleName)) {
+      return
     }
-    else {
-      libraries.jpsEntry(layoutEntry, label, jarModules.get(layoutEntry.path) ?: emptyList())
+    val kind = if (ownerModuleName == null) BazelDistContentEntry.Kind.PROJECT_LIBRARY else BazelDistContentEntry.Kind.MODULE_LIBRARY
+    val ownerName = ownerModuleName ?: library.name
+    for (root in rootsOf(library)) {
+      byFileName.computeIfAbsent(root.fileName.toString()) { ArrayList() }
+        .add(ResolvedJpsLibrary(kind = kind, ownerName = ownerName, library = library, file = root))
     }
-    val path = prepared.exportHome.resolve(entry.path)
+  }
+
+  for (library in projectLibraryList) {
+    indexLibrary(library, null)
+  }
+
+  val modulesByName = project.modules.associateBy { it.name }
+  val moduleOwnLibraries = HashMap<String, List<JpsLibrary>>()
+  val moduleRuntimeLibraries = HashMap<String, List<JpsLibrary>>()
+  for (moduleName in usedModuleNames.sorted()) {
+    val module = modulesByName[moduleName] ?: continue
+    val ownLibs = module.libraryCollection.libraries.sortedBy { it.name }
+    moduleOwnLibraries[moduleName] = ownLibs
+    for (library in ownLibs) {
+      indexLibrary(library, moduleName)
+    }
+    val runtimeLibs = JpsJavaExtensionService.dependencies(module)
+      .includedIn(JpsJavaClasspathKind.PRODUCTION_RUNTIME)
+      .libraries
+      .sortedBy { it.name }
+    moduleRuntimeLibraries[moduleName] = runtimeLibs
+    for (library in runtimeLibs) {
+      val ownerModule = if (library in projectLibrariesSet) null else moduleName
+      indexLibrary(library, ownerModule)
+    }
+  }
+
+  for (list in byFileName.values) {
+    list.sortWith(compareBy<ResolvedJpsLibrary>({ it.kind.id }, { it.ownerName }, { it.library.name }))
+  }
+
+  fun findProjectLibrariesByName(entryName: String): List<JpsLibrary> {
+    val stripped = entryName.removePrefix("lib.")
+    projectLibrariesByExactName[entryName]?.let { return listOf(it) }
+    projectLibrariesByExactName[stripped]?.let { return listOf(it) }
+    return projectLibrariesByNormalizedName[normalizeLibraryLookupKey(stripped)].orEmpty()
+  }
+
+  fun resolveEntry(entry: BazelDistContentEntry): List<ResolvedJpsLibrary> {
+    val fileName = entry.libraryFile
+    when (entry.kind) {
+      BazelDistContentEntry.Kind.PROJECT_LIBRARY -> {
+        val byName = findProjectLibrariesByName(entry.name)
+        if (byName.isNotEmpty()) {
+          if (fileName == null) {
+            return byName.flatMap { lib ->
+              rootsOf(lib).map { root ->
+                ResolvedJpsLibrary(BazelDistContentEntry.Kind.PROJECT_LIBRARY, lib.name, lib, root)
+              }
+            }
+          }
+          val matchedByFile = byName.flatMap { lib ->
+            rootsOf(lib).filter { it.fileName.toString() == fileName }.map { root ->
+              ResolvedJpsLibrary(BazelDistContentEntry.Kind.PROJECT_LIBRARY, lib.name, lib, root)
+            }
+          }
+          if (matchedByFile.isNotEmpty()) {
+            return listOf(matchedByFile.first())
+          }
+        }
+        if (fileName != null) {
+          val candidates = byFileName[fileName].orEmpty()
+          val picked = candidates.firstOrNull { it.kind == BazelDistContentEntry.Kind.PROJECT_LIBRARY }
+            ?: candidates.firstOrNull()
+          if (picked != null) {
+            return listOf(picked)
+          }
+        }
+        if (byName.isNotEmpty() && fileName == null) {
+          return emptyList()
+        }
+        error("Cannot resolve project library '${entry.name}' (file='$fileName', label='${entry.label}') of '${entry.path}' in JPS project")
+      }
+      BazelDistContentEntry.Kind.MODULE_LIBRARY -> {
+        val ownLibs = moduleOwnLibraries[entry.name].orEmpty()
+        val runtimeLibs = moduleRuntimeLibraries[entry.name].orEmpty()
+        if (fileName == null) {
+          if (ownLibs.isNotEmpty()) {
+            return ownLibs.flatMap { lib ->
+              rootsOf(lib).map { root ->
+                ResolvedJpsLibrary(BazelDistContentEntry.Kind.MODULE_LIBRARY, entry.name, lib, root)
+              }
+            }
+          }
+          if (modulesByName[entry.name] != null) {
+            return emptyList()
+          }
+          error("Cannot resolve module library of module '${entry.name}' (file='null', label='${entry.label}') of '${entry.path}' in JPS project")
+        }
+        for (lib in ownLibs) {
+          val root = rootsOf(lib).firstOrNull { it.fileName.toString() == fileName }
+          if (root != null) {
+            return listOf(ResolvedJpsLibrary(BazelDistContentEntry.Kind.MODULE_LIBRARY, entry.name, lib, root))
+          }
+        }
+        for (lib in runtimeLibs) {
+          val root = rootsOf(lib).firstOrNull { it.fileName.toString() == fileName }
+          if (root != null) {
+            val isProject = lib in projectLibrariesSet
+            val kind = if (isProject) BazelDistContentEntry.Kind.PROJECT_LIBRARY else BazelDistContentEntry.Kind.MODULE_LIBRARY
+            val ownerName = if (isProject) lib.name else entry.name
+            return listOf(ResolvedJpsLibrary(kind, ownerName, lib, root))
+          }
+        }
+        val candidates = byFileName[fileName].orEmpty()
+        val modulesInJar = jarModules[entry.path].orEmpty()
+        val picked = candidates.firstOrNull { it.kind == BazelDistContentEntry.Kind.MODULE_LIBRARY && it.ownerName == entry.name }
+          ?: candidates.firstOrNull { it.kind == BazelDistContentEntry.Kind.MODULE_LIBRARY && it.ownerName in modulesInJar }
+          ?: candidates.firstOrNull { it.kind == BazelDistContentEntry.Kind.PROJECT_LIBRARY }
+          ?: candidates.firstOrNull()
+        if (picked != null) {
+          return listOf(picked)
+        }
+        error("Cannot resolve module library of module '${entry.name}' (file='$fileName', label='${entry.label}') of '${entry.path}' in JPS project")
+      }
+      BazelDistContentEntry.Kind.MODULE -> error("unreachable")
+    }
+  }
+
+  for (entry in entries) {
+    val path = virtualHome.resolve(entry.path)
     val relativeOutputFile = entry.path.substringAfterLast('/')
-    if (entry.kind != BazelDistContentEntry.Kind.MODULE && !seenFiles.add(listOf(entry.path, entry.kind.id, entry.name, entry.libraryFile))) {
+    if (entry.kind == BazelDistContentEntry.Kind.MODULE) {
+      val owner = ModuleItem(moduleName = entry.name, relativeOutputFile = relativeOutputFile, reason = null)
+      result.add(ModuleOutputEntry(path = path, owner = owner, size = 0, hash = 0, relativeOutputFile = relativeOutputFile))
       continue
     }
-    when (entry.kind) {
-      BazelDistContentEntry.Kind.MODULE -> {
-        val owner = ModuleItem(moduleName = entry.name, relativeOutputFile = relativeOutputFile, reason = null)
-        result.add(ModuleOutputEntry(path = path, owner = owner, size = 0, hash = 0, relativeOutputFile = relativeOutputFile))
+
+    for (resolved in resolveEntry(entry)) {
+      if (!seenFiles.add(listOf(entry.path, resolved.kind.id, resolved.ownerName, resolved.file.fileName.toString()))) {
+        continue
       }
-      BazelDistContentEntry.Kind.PROJECT_LIBRARY -> {
-        val library = checkNotNull(context.project.libraryCollection.findLibrary(entry.name)) {
-          "The project library ${entry.name} of ${entry.path} is not in the project"
-        }
-        val data = ProjectLibraryData(libraryName = entry.name, reason = null, owner = null)
-        for (file in libraryFiles(library, entry, context)) {
+      when (resolved.kind) {
+        BazelDistContentEntry.Kind.PROJECT_LIBRARY -> {
+          val data = ProjectLibraryData(libraryName = resolved.ownerName, reason = null, owner = null)
           result.add(ProjectLibraryEntry(
             path = path,
             data = data,
-            libraryFile = file,
+            libraryFile = resolved.file,
             canonicalLibraryPath = null,
             hash = 0,
             size = 0,
             relativeOutputFile = relativeOutputFile,
           ))
         }
-      }
-      BazelDistContentEntry.Kind.MODULE_LIBRARY -> {
-        val module = context.outputProvider.findRequiredModule(entry.name)
-        val libraries = if (entry.libraryFile == null) {
-          module.libraryCollection.libraries
+        BazelDistContentEntry.Kind.MODULE_LIBRARY -> {
+          result.add(ModuleLibraryFileEntry(
+            path = path,
+            moduleName = resolved.ownerName,
+            libraryName = getLibraryFileName(resolved.library),
+            libraryFile = resolved.file,
+            canonicalLibraryPath = null,
+            size = 0,
+            hash = 0,
+            relativeOutputFile = relativeOutputFile,
+            owner = null,
+          ))
         }
-        else {
-          val library = module.libraryCollection.libraries.firstOrNull { library ->
-            getLibraryRoots(library, context.outputProvider).any { it.fileName.toString() == entry.libraryFile }
-          }
-          listOf(checkNotNull(library) {
-            "No module library of ${entry.name} has the file ${entry.libraryFile} that ${entry.path} holds"
-          })
-        }
-        for (library in libraries) {
-          for (file in libraryFiles(library, entry, context)) {
-            result.add(ModuleLibraryFileEntry(
-              path = path,
-              moduleName = entry.name,
-              libraryName = getLibraryFileName(library),
-              libraryFile = file,
-              canonicalLibraryPath = null,
-              size = 0,
-              hash = 0,
-              relativeOutputFile = relativeOutputFile,
-              owner = null,
-            ))
-          }
-        }
+        BazelDistContentEntry.Kind.MODULE -> error("unreachable")
       }
     }
   }
   return result
-}
-
-/**
- * Maps the Bazel label of a library container to its library in the project model, through `bazel-targets.json`.
- *
- * The runtime module repository names a library by its label, and its entry kind says only whether the library folds into a
- * module. The bill of materials names the library of the project model, as the JPS build does.
- */
-internal class JpsLibraryIndex(targets: BazelTargetsInfo.TargetsFile) {
-  private class JpsLibrary(@JvmField val kind: BazelDistContentEntry.Kind, @JvmField val name: String)
-
-  private val byLabel = HashMap<String, JpsLibrary>()
-  private val byJarLabel = HashMap<String, MutableList<JpsLibrary>>()
-
-  init {
-    // Sorted, so two libraries with one label resolve the same way on every run.
-    for ((name, library) in targets.projectLibraries.toSortedMap()) {
-      add(JpsLibrary(BazelDistContentEntry.Kind.PROJECT_LIBRARY, name), library)
-    }
-    for ((moduleName, module) in targets.modules.toSortedMap()) {
-      for (library in module.moduleLibraries.values) {
-        add(JpsLibrary(BazelDistContentEntry.Kind.MODULE_LIBRARY, moduleName), library)
-      }
-    }
-  }
-
-  private fun add(library: JpsLibrary, description: BazelTargetsInfo.LibraryDescription) {
-    byLabel.put(description.target, library)
-    for (jarLabel in description.jarTargets) {
-      byJarLabel.computeIfAbsent(jarLabel) { ArrayList() }.add(library)
-    }
-  }
-
-  /**
-   * The entry with the kind and the name of the library of [label]: its container, or else its jar. A jar that several libraries
-   * hold resolves to the module library of one of [jarModules], the modules of the jar, as the JPS build packs a module library
-   * with its module.
-   */
-  fun jpsEntry(entry: BazelDistContentEntry, label: String, jarModules: List<String>): BazelDistContentEntry {
-    val library = byLabel.get(label) ?: run {
-      val candidates = checkNotNull(byJarLabel.get(label)) { "The library $label of ${entry.path} is not in bazel-targets.json" }
-      candidates.singleOrNull()
-      ?: candidates.filter { it.kind == BazelDistContentEntry.Kind.MODULE_LIBRARY && it.name in jarModules }.distinctBy { it.name }.singleOrNull()
-      ?: error("The jar $label of ${entry.path} belongs to ${candidates.size} libraries of bazel-targets.json, and no one module library of its jar")
-    }
-    return BazelDistContentEntry(kind = library.kind, name = library.name, path = entry.path, libraryFile = entry.libraryFile, label = label)
-  }
-}
-
-/**
- * The files of [library] that the jar of [entry] holds: the file that [BazelDistContentEntry.libraryFile] names, or every
- * file of the library when the entry names none.
- */
-private fun libraryFiles(library: JpsLibrary, entry: BazelDistContentEntry, context: BuildContext): List<Path> {
-  val roots = getLibraryRoots(library, context.outputProvider)
-  val name = entry.libraryFile ?: return roots
-  return listOf(checkNotNull(roots.firstOrNull { it.fileName.toString() == name }) {
-    "The library ${getLibraryFileName(library)} of ${entry.path} has no file $name"
-  })
 }

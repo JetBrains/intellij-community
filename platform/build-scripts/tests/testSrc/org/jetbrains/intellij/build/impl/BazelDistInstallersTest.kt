@@ -30,10 +30,20 @@ import org.jetbrains.intellij.build.ResolvedDownload
 import org.jetbrains.intellij.build.classPath.PluginBuildDescriptor
 import org.jetbrains.intellij.build.classPath.PluginBuildResult
 import org.jetbrains.intellij.build.executeStep
+import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleLibraryFileEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
+import org.jetbrains.intellij.build.impl.projectStructureMapping.ProjectLibraryEntry
 import org.jetbrains.intellij.build.impl.sbom.SoftwareBillOfMaterialsImpl
+import org.jetbrains.intellij.build.impl.sbom.resolveDistributionFileChecksums
 import org.jetbrains.intellij.build.impl.sbom.resolveRuntimeArchiveChecksums
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
+import org.jetbrains.jps.model.JpsElementFactory
+import org.jetbrains.jps.model.java.JpsJavaDependencyScope
+import org.jetbrains.jps.model.java.JpsJavaExtensionService
+import org.jetbrains.jps.model.java.JpsJavaLibraryType
+import org.jetbrains.jps.model.java.JpsJavaModuleType
+import org.jetbrains.jps.model.library.JpsOrderRootType
+import org.jetbrains.jps.util.JpsPathUtil
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -55,109 +65,29 @@ class BazelDistInstallersTest {
   }
 
   @Test
-  fun `Linux exports skip staging and export home resolves Contents on macOS`(@TempDir tempDir: Path) {
-    val macExport = BazelDistExport(
-      os = OsFamily.MACOS,
-      arch = JvmArchitecture.aarch64,
-      libc = org.jetbrains.intellij.build.MacLibcImpl.DEFAULT,
-      export = tempDir.resolve("mac.dist"),
-      layout = tempDir.resolve("mac.json"),
-      content = tempDir.resolve("mac-content.json"),
-      productInfoWithoutRuntime = tempDir.resolve("mac-pi.json"),
-    )
-    val linuxExport = BazelDistExport(
-      os = OsFamily.LINUX,
-      arch = JvmArchitecture.x64,
-      libc = org.jetbrains.intellij.build.LinuxLibcImpl.GLIBC,
-      export = tempDir.resolve("linux.dist"),
-      layout = tempDir.resolve("linux.json"),
-      content = tempDir.resolve("linux-content.json"),
-      productInfoWithoutRuntime = tempDir.resolve("linux-pi.json"),
-      linuxArchive = tempDir.resolve("linux.tar.gz"),
-    )
-    val windowsExport = BazelDistExport(
-      os = OsFamily.WINDOWS,
-      arch = JvmArchitecture.x64,
-      libc = org.jetbrains.intellij.build.WindowsLibcImpl.DEFAULT,
-      export = tempDir.resolve("win.dist"),
-      layout = tempDir.resolve("win.json"),
-      content = tempDir.resolve("win-content.json"),
-      productInfoWithoutRuntime = tempDir.resolve("win-pi.json"),
-    )
+  fun `jar checksums table is parsed and validated`(@TempDir tempDir: Path) {
+    val file = tempDir.resolve("jar-checksums.json")
+    val sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+    val sha1 = "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3"
+    file.writeText("""
+      {
+        "version": 1,
+        "jars": {
+          "lib/app.jar": {"sha256": "${sha256.uppercase()}", "sha1": "${sha1.uppercase()}"}
+        }
+      }
+    """.trimIndent())
 
-    assertThat(bazelExportHome(macExport)).isEqualTo(tempDir.resolve("mac.dist/Contents"))
-    assertThat(bazelExportHome(linuxExport)).isEqualTo(tempDir.resolve("linux.dist"))
-    assertThat(bazelExportHome(windowsExport)).isEqualTo(tempDir.resolve("win.dist"))
+    val checksums = readJarChecksums(file)
+    assertThat(checksums).containsOnlyKeys("lib/app.jar")
+    assertThat(checksums["lib/app.jar"]!!.sha256sum).isEqualTo(sha256)
+    assertThat(checksums["lib/app.jar"]!!.sha1sum).isEqualTo(sha1)
 
-    assertThat(needsStagedHome(linuxExport)).isFalse()
-    assertThat(needsStagedHome(macExport)).isTrue()
-    val macWithZip = BazelDistExport(
-      os = OsFamily.MACOS,
-      arch = JvmArchitecture.aarch64,
-      libc = org.jetbrains.intellij.build.MacLibcImpl.DEFAULT,
-      export = tempDir.resolve("mac.dist"),
-      layout = tempDir.resolve("mac.json"),
-      content = tempDir.resolve("mac-content.json"),
-      productInfoWithoutRuntime = tempDir.resolve("mac-pi.json"),
-      macZip = tempDir.resolve("mac.zip"),
-    )
-    assertThat(needsStagedHome(macWithZip)).isFalse()
-    assertThat(needsStagedHome(macWithZip, needMacWithoutRuntime = true)).isTrue()
-    val macWithBothZips = BazelDistExport(
-      os = OsFamily.MACOS,
-      arch = JvmArchitecture.aarch64,
-      libc = org.jetbrains.intellij.build.MacLibcImpl.DEFAULT,
-      export = tempDir.resolve("mac.dist"),
-      layout = tempDir.resolve("mac.json"),
-      content = tempDir.resolve("mac-content.json"),
-      productInfoWithoutRuntime = tempDir.resolve("mac-pi.json"),
-      macZip = tempDir.resolve("mac.zip"),
-      macZipWithoutRuntime = tempDir.resolve("mac-no-jdk.zip"),
-    )
-    assertThat(needsStagedHome(macWithBothZips, needMacWithoutRuntime = true)).isFalse()
+    file.writeText("""{"version": 2, "jars": {}}""")
+    assertThatThrownBy { readJarChecksums(file) }.hasMessageContaining("Unsupported jar checksums version")
 
-    assertThat(needsStagedHome(windowsExport)).isTrue()
-    val windowsWithZip = BazelDistExport(
-      os = OsFamily.WINDOWS,
-      arch = JvmArchitecture.x64,
-      libc = org.jetbrains.intellij.build.WindowsLibcImpl.DEFAULT,
-      export = tempDir.resolve("win.dist"),
-      layout = tempDir.resolve("win.json"),
-      content = tempDir.resolve("win-content.json"),
-      productInfoWithoutRuntime = tempDir.resolve("win-pi.json"),
-      windowsZip = tempDir.resolve("win.zip"),
-    )
-    assertThat(needsStagedHome(windowsWithZip)).isTrue()
-    assertThat(needsStagedHome(windowsWithZip, skipWindowsExeInstaller = true)).isFalse()
-    assertThat(needsStagedHome(windowsWithZip, skipWindowsExeInstaller = true, needWindowsWithoutRuntime = true)).isTrue()
-    val windowsWithZipAndExe = BazelDistExport(
-      os = OsFamily.WINDOWS,
-      arch = JvmArchitecture.x64,
-      libc = org.jetbrains.intellij.build.WindowsLibcImpl.DEFAULT,
-      export = tempDir.resolve("win.dist"),
-      layout = tempDir.resolve("win.json"),
-      content = tempDir.resolve("win-content.json"),
-      productInfoWithoutRuntime = tempDir.resolve("win-pi.json"),
-      windowsZip = tempDir.resolve("win.zip"),
-      windowsExe = tempDir.resolve("win.exe"),
-      windowsUninstaller = tempDir.resolve("Uninstall.exe"),
-    )
-    assertThat(needsStagedHome(windowsWithZipAndExe)).isFalse()
-    assertThat(needsStagedHome(windowsWithZipAndExe, needWindowsWithoutRuntime = true)).isTrue()
-    val windowsWithAllArtifacts = BazelDistExport(
-      os = OsFamily.WINDOWS,
-      arch = JvmArchitecture.x64,
-      libc = org.jetbrains.intellij.build.WindowsLibcImpl.DEFAULT,
-      export = tempDir.resolve("win.dist"),
-      layout = tempDir.resolve("win.json"),
-      content = tempDir.resolve("win-content.json"),
-      productInfoWithoutRuntime = tempDir.resolve("win-pi.json"),
-      windowsZip = tempDir.resolve("win.zip"),
-      windowsZipWithoutRuntime = tempDir.resolve("win-no-jbr.zip"),
-      windowsExe = tempDir.resolve("win.exe"),
-      windowsUninstaller = tempDir.resolve("Uninstall.exe"),
-    )
-    assertThat(needsStagedHome(windowsWithAllArtifacts, needWindowsWithoutRuntime = true)).isFalse()
+    file.writeText("""{"version": 1, "jars": {"lib/app.jar": {"sha256": "short", "sha1": "$sha1"}}}""")
+    assertThatThrownBy { readJarChecksums(file) }.hasMessageContaining("Invalid SHA-256")
   }
 
   @Test
@@ -258,19 +188,15 @@ class BazelDistInstallersTest {
   @Test
   fun `the inputs manifest names each export in the order of the supported distributions`(@TempDir tempDir: Path) {
     val runfiles = tempDir.resolve("runfiles")
-    runfiles.resolve("_main/build/light_installer_launch_darwin_aarch64.metadata/Contents").createDirectories()
-    runfiles.resolve("_main/build/light_installer_launch_darwin_aarch64.metadata/Contents/local-layout.json").writeText("{}")
-    runfiles.resolve("_main/build/light_installer_launch_linux_x64.metadata").createDirectories()
-    runfiles.resolve("_main/build/light_installer_launch_windows_x64.metadata").createDirectories()
     val manifest = tempDir.resolve("inputs.json")
     manifest.writeText("""
       {
-        "distTool": "_main/build/dist-tools/bins/dist/dist_opt",
         "artifacts": "_main/build/light_installer_artifacts",
+        "crossPlatformZip": "_main/build/light_installer_cross_platform_zip.zip",
         "exports": [
-          {"platform": "darwin_aarch64", "export": "_main/build/darwin.dist", "launch": "_main/build/light_installer_launch_darwin_aarch64.metadata", "content": "_main/build/darwin.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macZip": "_main/build/darwin.mac.zip", "macZipWithoutRuntime": "_main/build/darwin-no-jdk.mac.zip", "runtimeChecksums": "+platform_downloads+jbr_runtime_darwin_aarch64_extracted/archive-checksums.json"},
-          {"platform": "linux_x64", "export": "_main/build/linux.dist", "launch": "_main/build/light_installer_launch_linux_x64.metadata", "content": "_main/build/linux.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz", "runtimeChecksums": "+platform_downloads+jbr_runtime_linux_x64_extracted/archive-checksums.json"},
-          {"platform": "windows_x64", "export": "_main/build/win.dist", "launch": "_main/build/light_installer_launch_windows_x64.metadata", "content": "_main/build/win.json", "productInfoWithoutRuntime": "_main/build/win-product-info.json", "windowsZip": "_main/build/win.zip", "windowsZipWithoutRuntime": "_main/build/win-no-jbr.zip", "windowsExe": "_main/build/win.exe", "windowsUninstaller": "_main/build/win.Uninstall.exe"}
+          {"platform": "darwin_aarch64", "content": "_main/build/darwin.json", "jarChecksums": "_main/build/darwin.jar-checksums.json", "productInfo": "_main/build/darwin-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macZip": "_main/build/darwin.mac.zip", "macZipWithoutRuntime": "_main/build/darwin-no-jdk.mac.zip", "runtimeChecksums": "+platform_downloads+jbr_runtime_darwin_aarch64_extracted/archive-checksums.json"},
+          {"platform": "linux_x64", "content": "_main/build/linux.json", "jarChecksums": "_main/build/linux.jar-checksums.json", "productInfo": "_main/build/linux-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz", "runtimeChecksums": "+platform_downloads+jbr_runtime_linux_x64_extracted/archive-checksums.json"},
+          {"platform": "windows_x64", "content": "_main/build/win.json", "jarChecksums": "_main/build/win.jar-checksums.json", "productInfo": "_main/build/win-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/win-product-info.json", "windowsZip": "_main/build/win.zip", "windowsZipWithoutRuntime": "_main/build/win-no-jbr.zip", "windowsExe": "_main/build/win.exe", "windowsUninstaller": "_main/build/win.Uninstall.exe"}
         ],
         "publishedPlugins": "_main/build/light_installer_published_plugins"
       }
@@ -280,13 +206,15 @@ class BazelDistInstallersTest {
 
     assertThat(inputs.exports.map { bazelDistPlatform(it.os, it.arch) }).containsExactly("windows_x64", "darwin_aarch64", "linux_x64")
     val (win, mac, linux) = inputs.exports
-    assertThat(mac.layout).isEqualTo(runfiles.resolve("_main/build/light_installer_launch_darwin_aarch64.metadata/Contents/local-layout.json"))
+    assertThat(mac.jarChecksums).isEqualTo(runfiles.resolve("_main/build/darwin.jar-checksums.json"))
+    assertThat(mac.productInfo).isEqualTo(runfiles.resolve("_main/build/darwin-product-info-with-runtime.json"))
     assertThat(mac.linuxArchive).isNull()
     assertThat(mac.macZip).isEqualTo(runfiles.resolve("_main/build/darwin.mac.zip"))
     assertThat(mac.macZipWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/darwin-no-jdk.mac.zip"))
     assertThat(mac.runtimeChecksums).isEqualTo(runfiles.resolve("+platform_downloads+jbr_runtime_darwin_aarch64_extracted/archive-checksums.json"))
     assertThat(mac.productInfoWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/darwin-product-info.json"))
-    assertThat(linux.layout).isEqualTo(runfiles.resolve("_main/build/light_installer_launch_linux_x64.metadata/local-layout.json"))
+    assertThat(linux.jarChecksums).isEqualTo(runfiles.resolve("_main/build/linux.jar-checksums.json"))
+    assertThat(linux.productInfo).isEqualTo(runfiles.resolve("_main/build/linux-product-info-with-runtime.json"))
     assertThat(linux.linuxArchive).isEqualTo(runfiles.resolve("_main/build/linux.tar.gz"))
     assertThat(linux.runtimeChecksums).isEqualTo(runfiles.resolve("+platform_downloads+jbr_runtime_linux_x64_extracted/archive-checksums.json"))
     assertThat(win.windowsZip).isEqualTo(runfiles.resolve("_main/build/win.zip"))
@@ -294,52 +222,21 @@ class BazelDistInstallersTest {
     assertThat(win.windowsZipWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/win-no-jbr.zip"))
     assertThat(win.windowsExe).isEqualTo(runfiles.resolve("_main/build/win.exe"))
     assertThat(win.windowsUninstaller).isEqualTo(runfiles.resolve("_main/build/win.Uninstall.exe"))
-    assertThat(inputs.distTool).isEqualTo(runfiles.resolve("_main/build/dist-tools/bins/dist/dist_opt"))
+    assertThat(inputs.crossPlatformZip).isEqualTo(runfiles.resolve("_main/build/light_installer_cross_platform_zip.zip"))
     assertThat(inputs.artifacts).isEqualTo(runfiles.resolve("_main/build/light_installer_artifacts"))
     assertThat(inputs.publishedPlugins).isEqualTo(runfiles.resolve("_main/build/light_installer_published_plugins"))
 
-    manifest.writeText("""{"distTool": "_main/dist", "exports": [{"platform": "linux_x64", "export": "a", "launch": "b", "content": "c"}]}""")
+    manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "productInfo": "p", "productInfoWithoutRuntime": "d", "linuxArchive": "a"}]}""")
+    assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'jarChecksums'")
+
+    manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "jarChecksums": "j", "productInfo": "p"}]}""")
     assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'productInfoWithoutRuntime'")
 
-    manifest.writeText("""{"distTool": "_main/dist", "exports": [{"platform": "linux_x64", "export": "a", "launch": "b", "content": "c", "productInfoWithoutRuntime": "d"}]}""")
+    manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "jarChecksums": "j", "productInfo": "p", "productInfoWithoutRuntime": "d"}]}""")
     assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'linuxArchive'")
 
-    manifest.writeText("""{"distTool": "_main/dist", "exports": [], "publishedPlugins": "_main/published"}""")
+    manifest.writeText("""{"exports": [], "publishedPlugins": "_main/published"}""")
     assertThat(readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) }.publishedPlugins).isEqualTo(runfiles.resolve("_main/published"))
-  }
-
-  @Test
-  fun `the bill of materials maps the label of a library entry to its library in the project model`() {
-    fun library(target: String, vararg jarTargets: String) =
-      BazelTargetsInfo.LibraryDescription(target = target, jars = emptyList(), jarTargets = jarTargets.toList(), sourceJars = emptyList())
-
-    fun module(vararg libraries: Pair<String, BazelTargetsInfo.LibraryDescription>) = BazelTargetsInfo.TargetsFileModuleDescription(
-      productionTargets = emptyList(), productionJars = emptyList(), testTargets = emptyList(), testJars = emptyList(), moduleLibraries = mapOf(*libraries),
-    )
-
-    val index = JpsLibraryIndex(BazelTargetsInfo.TargetsFile(
-      modules = mapOf(
-        "m.a" to module("shared" to library("@lib//:m-a-shared", "@lib//:shared.jar")),
-        "m.b" to module("shared" to library("@lib//:m-b-shared", "@lib//:shared.jar"), "own" to library("@lib//:m-b-own", "@lib//:own.jar")),
-      ),
-      projectLibraries = mapOf("kotlin-stdlib" to library("@lib//:kotlin-stdlib", "@lib//:kotlin-stdlib.jar")),
-      pluginDistributionTargets = emptyMap(),
-    ))
-    fun map(label: String, jarModules: List<String> = emptyList()): Pair<BazelDistContentEntry.Kind, String> {
-      val entry = BazelDistContentEntry(kind = BazelDistContentEntry.Kind.PROJECT_LIBRARY, name = "lib.id", path = "lib/x.jar", libraryFile = "x.jar", label = label)
-      val mapped = index.jpsEntry(entry, label, jarModules)
-      assertThat(listOf(mapped.path, mapped.libraryFile, mapped.label)).containsExactly("lib/x.jar", "x.jar", label)
-      return mapped.kind to mapped.name
-    }
-
-    // The label of the container, then the label of a jar of one library.
-    assertThat(map("@lib//:kotlin-stdlib")).isEqualTo(BazelDistContentEntry.Kind.PROJECT_LIBRARY to "kotlin-stdlib")
-    assertThat(map("@lib//:m-b-own")).isEqualTo(BazelDistContentEntry.Kind.MODULE_LIBRARY to "m.b")
-    assertThat(map("@lib//:kotlin-stdlib.jar")).isEqualTo(BazelDistContentEntry.Kind.PROJECT_LIBRARY to "kotlin-stdlib")
-    // A jar of several libraries resolves to the module library of a module of the same jar.
-    assertThat(map("@lib//:shared.jar", listOf("m.b"))).isEqualTo(BazelDistContentEntry.Kind.MODULE_LIBRARY to "m.b")
-    assertThatThrownBy { map("@lib//:shared.jar", listOf("m.c")) }.hasMessageContaining("belongs to 2 libraries")
-    assertThatThrownBy { map("@lib//:unknown") }.hasMessageContaining("is not in bazel-targets.json")
   }
 
   @Test
@@ -809,6 +706,143 @@ class BazelDistInstallersTest {
       )
       assertThat(readBazelBuiltinModules(skipBuiltinContext)).isNull()
     }
+  }
+
+  @Test
+  fun `resolveContentFileEntries matches project and module libraries deterministically and handles null libraryFile`(@TempDir tempDir: Path) {
+    val model = JpsElementFactory.getInstance().createModel()
+    val project = model.project
+
+    val projectSharedJar = tempDir.resolve("proj/shared-1.0.jar").apply { parent.createDirectories(); writeBytes(byteArrayOf(1)) }
+    val multiRootA = tempDir.resolve("multi/a-1.0.jar").apply { parent.createDirectories(); writeBytes(byteArrayOf(2)) }
+    val multiRootB = tempDir.resolve("multi/b-1.0.jar").apply { parent.createDirectories(); writeBytes(byteArrayOf(3)) }
+    val alphaSharedJar = tempDir.resolve("alpha/shared-1.0.jar").apply { parent.createDirectories(); writeBytes(byteArrayOf(4)) }
+    val betaSharedJar = tempDir.resolve("beta/shared-1.0.jar").apply { parent.createDirectories(); writeBytes(byteArrayOf(5)) }
+
+    val projSharedLib = project.addLibrary("kotlin-stdlib", JpsJavaLibraryType.INSTANCE)
+    projSharedLib.addRoot(JpsPathUtil.pathToUrl(projectSharedJar.toString()), JpsOrderRootType.COMPILED)
+
+    val multiRootLib = project.addLibrary("multi-root-lib", JpsJavaLibraryType.INSTANCE)
+    multiRootLib.addRoot(JpsPathUtil.pathToUrl(multiRootA.toString()), JpsOrderRootType.COMPILED)
+    multiRootLib.addRoot(JpsPathUtil.pathToUrl(multiRootB.toString()), JpsOrderRootType.COMPILED)
+
+    val alphaModule = project.addModule("mod.alpha", JpsJavaModuleType.INSTANCE)
+    val alphaLib = alphaModule.libraryCollection.addLibrary("alpha-lib", JpsJavaLibraryType.INSTANCE)
+    alphaLib.addRoot(JpsPathUtil.pathToUrl(alphaSharedJar.toString()), JpsOrderRootType.COMPILED)
+    alphaModule.dependenciesList.addLibraryDependency(alphaLib).also {
+      JpsJavaExtensionService.getInstance().getOrCreateDependencyExtension(it).scope = JpsJavaDependencyScope.COMPILE
+    }
+    alphaModule.dependenciesList.addLibraryDependency(projSharedLib).also {
+      JpsJavaExtensionService.getInstance().getOrCreateDependencyExtension(it).scope = JpsJavaDependencyScope.COMPILE
+    }
+
+    val betaModule = project.addModule("mod.beta", JpsJavaModuleType.INSTANCE)
+    val betaLib = betaModule.libraryCollection.addLibrary("beta-lib", JpsJavaLibraryType.INSTANCE)
+    betaLib.addRoot(JpsPathUtil.pathToUrl(betaSharedJar.toString()), JpsOrderRootType.COMPILED)
+    betaModule.dependenciesList.addLibraryDependency(betaLib).also {
+      JpsJavaExtensionService.getInstance().getOrCreateDependencyExtension(it).scope = JpsJavaDependencyScope.COMPILE
+    }
+
+    val outputProvider = JpsModuleOutputProvider(
+      project = project,
+      useTestCompilationOutput = false,
+    )
+    val virtualHome = tempDir.resolve("non-existent-home")
+    val content = BazelDistContent(
+      core = BazelDistPlugin(
+        mainModule = "mod.alpha",
+        entries = listOf(
+          BazelDistContentEntry(BazelDistContentEntry.Kind.MODULE, "mod.alpha", "lib/app.jar"),
+          BazelDistContentEntry(BazelDistContentEntry.Kind.MODULE, "mod.beta", "lib/app.jar"),
+          BazelDistContentEntry(BazelDistContentEntry.Kind.PROJECT_LIBRARY, "lib.kotlin-stdlib", "lib/app.jar", libraryFile = "shared-1.0.jar"),
+          BazelDistContentEntry(BazelDistContentEntry.Kind.PROJECT_LIBRARY, "lib.multi-root-lib", "lib/multi.jar", libraryFile = null),
+          BazelDistContentEntry(BazelDistContentEntry.Kind.MODULE_LIBRARY, "mod.beta", "lib/app.jar", libraryFile = "shared-1.0.jar"),
+          BazelDistContentEntry(BazelDistContentEntry.Kind.MODULE_LIBRARY, "mod.alpha", "lib/app.jar", libraryFile = "shared-1.0.jar"),
+        ),
+      ),
+      bundledPlugins = emptyList(),
+    )
+
+    val resolved = resolveContentFileEntries(content, virtualHome, project, outputProvider)
+
+    val projEntries = resolved.filterIsInstance<ProjectLibraryEntry>()
+    assertThat(projEntries.map { it.data.libraryName to it.libraryFile }).containsExactly(
+      "kotlin-stdlib" to projectSharedJar,
+      "multi-root-lib" to multiRootA,
+      "multi-root-lib" to multiRootB,
+    )
+    val modEntries = resolved.filterIsInstance<ModuleLibraryFileEntry>()
+    assertThat(modEntries.map { it.moduleName to it.libraryFile }).containsExactly(
+      "mod.beta" to betaSharedJar,
+      "mod.alpha" to alphaSharedJar,
+    )
+
+    val unresolvedContent = BazelDistContent(
+      core = BazelDistPlugin(
+        mainModule = "mod.alpha",
+        entries = listOf(
+          BazelDistContentEntry(BazelDistContentEntry.Kind.PROJECT_LIBRARY, "lib.unknown", "lib/app.jar", libraryFile = "missing.jar"),
+        ),
+      ),
+      bundledPlugins = emptyList(),
+    )
+    assertThatThrownBy { resolveContentFileEntries(unresolvedContent, virtualHome, project, outputProvider) }
+      .hasMessageContaining("Cannot resolve project library 'lib.unknown'")
+  }
+
+  @Test
+  fun `SBOM uses precomputed jar checksums without reading dist files and fails clearly on missing jar key`(@TempDir tempDir: Path) {
+    val virtualHome = tempDir.resolve("does-not-exist-on-disk")
+    val distAll = tempDir.resolve("dist-all-does-not-exist")
+    val tempSubdir = tempDir.resolve("tmp")
+    assertThat(Files.exists(virtualHome)).isFalse()
+
+    val appJar = virtualHome.resolve("lib/app.jar")
+    val dummyLibraryFile = tempDir.resolve("dummy-lib.jar").apply { writeBytes(byteArrayOf(0)) }
+    val entries = listOf(
+      ProjectLibraryEntry(
+        path = appJar,
+        data = ProjectLibraryData(libraryName = "kotlin-stdlib", reason = null, owner = null),
+        libraryFile = dummyLibraryFile,
+        canonicalLibraryPath = null,
+        hash = 0,
+        size = 0,
+        relativeOutputFile = "app.jar",
+      )
+    )
+    val sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+    val sha1 = "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3"
+
+    var diskCalls = 0
+    val resolved = resolveDistributionFileChecksums(
+      distributionFiles = entries,
+      distributionDir = virtualHome,
+      distAllDir = distAll,
+      tempDir = tempSubdir,
+      precomputedJarChecksums = mapOf("lib/app.jar" to SoftwareBillOfMaterialsImpl.JarChecksums(sha256sum = sha256, sha1sum = sha1)),
+      computeFromDisk = {
+        diskCalls++
+        error("must not read dist files from disk when precomputedJarChecksums are provided")
+      },
+    ).toMap()
+
+    assertThat(diskCalls).isEqualTo(0)
+    val checksum = checkNotNull(resolved[appJar])
+    assertThat(checksum.relativePath.toString().replace('\\', '/')).isEqualTo("lib/app.jar")
+    assertThat(checksum.sha256sum).isEqualTo(sha256)
+    assertThat(checksum.sha1sum).isEqualTo(sha1)
+    assertThat(Files.exists(virtualHome)).isFalse()
+
+    assertThatThrownBy {
+      resolveDistributionFileChecksums(
+        distributionFiles = entries,
+        distributionDir = virtualHome,
+        distAllDir = distAll,
+        tempDir = tempSubdir,
+        precomputedJarChecksums = mapOf("lib/other.jar" to SoftwareBillOfMaterialsImpl.JarChecksums(sha256sum = sha256, sha1sum = sha1)),
+        computeFromDisk = { error("must not read dist files from disk") },
+      )
+    }.hasMessageContaining("Missing precomputed jar checksum for 'lib/app.jar'")
   }
 }
 

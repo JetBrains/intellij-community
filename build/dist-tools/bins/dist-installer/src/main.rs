@@ -4,6 +4,7 @@
 
 mod class_files;
 mod commands;
+mod jar_checksums;
 mod junk_files;
 mod native_signatures;
 mod overlay_cache;

@@ -13,6 +13,7 @@ use serde_json::Value;
 pub(crate) struct LaunchModel {
     pub(crate) base_file_name: Option<String>,
     pub(crate) product_code: Option<String>,
+    pub(crate) language_server: bool,
     pub(crate) mac_root_directory_name: Option<String>,
     pub(crate) windows_installer: Option<WindowsInstallerModel>,
 }
@@ -45,6 +46,7 @@ fn parse_launch_model(value: &Value) -> Result<LaunchModel> {
     };
     let base_file_name = optional_string(object, "baseFileName")?;
     let product_code = optional_string(object, "productCode")?;
+    let language_server = optional_bool(object, "languageServer", false)?;
 
     let mac_root_directory_name = match object.get("macBundle") {
         None | Some(Value::Null) => None,
@@ -61,6 +63,7 @@ fn parse_launch_model(value: &Value) -> Result<LaunchModel> {
     Ok(LaunchModel {
         base_file_name,
         product_code,
+        language_server,
         mac_root_directory_name,
         windows_installer,
     })

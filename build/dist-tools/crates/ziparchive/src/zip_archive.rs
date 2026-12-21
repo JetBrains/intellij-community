@@ -809,6 +809,35 @@ fn parse_zip64_extra(extra: &[u8], uncompressed_size: &mut u64, compressed_size:
     bail!("ZIP64 sentinel value without ZIP64 extra field");
 }
 
+/// Reads and decompresses `entry` inside an already-open ZIP `zip_file`.
+pub fn read_zip_entry(zip_file: &mut File, archive: &Path, entry: &ZipEntryLocation) -> Result<Vec<u8>> {
+    zip_file.seek(SeekFrom::Start(entry.local_header_offset))?;
+    let mut lfh = [0u8; 30];
+    zip_file.read_exact(&mut lfh)?;
+    if read_u32(&lfh, 0) != LOCAL_FILE_HEADER_SIG {
+        bail!("invalid local file header for {} in {}", entry.name, archive.display());
+    }
+    let lfh_name_len = u64::from(read_u16(&lfh, 26));
+    let lfh_extra_len = u64::from(read_u16(&lfh, 28));
+    let data_offset = entry.local_header_offset + 30 + lfh_name_len + lfh_extra_len;
+    zip_file.seek(SeekFrom::Start(data_offset))?;
+
+    let mut out = Vec::new();
+    let bounded = zip_file.take(entry.compressed_size);
+    match entry.method {
+        METHOD_STORED => {
+            let mut reader = bounded;
+            reader.read_to_end(&mut out)?;
+        }
+        METHOD_DEFLATED => {
+            let mut decoder = DeflateDecoder::new(bounded);
+            decoder.read_to_end(&mut out)?;
+        }
+        other => bail!("unsupported ZIP compression method {other} for {}", entry.name),
+    }
+    Ok(out)
+}
+
 /// Returns `true` if `reader` yields byte-identical contents to `entry` inside an already-open ZIP `zip_file`.
 pub fn zip_entry_matches_reader(zip_file: &mut File, archive: &Path, entry: &ZipEntryLocation, reader: impl std::io::Read) -> Result<bool> {
     zip_file.seek(SeekFrom::Start(entry.local_header_offset))?;

@@ -190,10 +190,9 @@ class MacDistributionBuilder(
   internal fun publishBazelZip(
     bazelMacZip: Path,
     bazelMacZipWithoutRuntime: Path?,
-    export: Path,
-    stagedHome: Path? = null,
-    arch: JvmArchitecture,
+    productInfo: Path,
     productInfoWithoutRuntime: Path,
+    arch: JvmArchitecture,
   ) {
     context.executeStep(spanBuilder("build macOS artifacts").setAttribute("arch", arch.name), BuildOptions.MAC_ARTIFACTS_STEP) {
       val baseName = context.productProperties.getBaseArtifactName(context.applicationInfo, context.buildNumber)
@@ -203,8 +202,7 @@ class MacDistributionBuilder(
       val macZipWithoutRuntime = macZip.resolveSibling(macZip.nameWithoutExtension + NO_RUNTIME_SUFFIX + ".zip")
       val macZipWithoutRuntimeProductInfoJson = macZipWithoutRuntime.resolveProductInfoJsonSibling()
       val zipRoot = getMacZipRoot(customizer, context)
-      val productInfoPath = "${productInfoPathPrefix}${PRODUCT_INFO_FILE_NAME}"
-      val productJson = Files.readString(export.resolve(productInfoPath))
+      val productJson = Files.readString(productInfo)
       val productJsonWithoutRuntime = Files.readString(productInfoWithoutRuntime)
 
       Files.createDirectories(macZip.parent)
@@ -217,25 +215,11 @@ class MacDistributionBuilder(
       }
 
       if (customizer.buildArtifactWithoutRuntime) {
-        if (bazelMacZipWithoutRuntime != null) {
-          Files.copy(bazelMacZipWithoutRuntime, macZipWithoutRuntime, StandardCopyOption.REPLACE_EXISTING)
-          validateProductJson(macZipWithoutRuntime, pathInArchive = "${zipRoot}/${productInfoPathPrefix}", context)
+        val noRuntimeZip = checkNotNull(bazelMacZipWithoutRuntime) {
+          "macOS ${arch.name} requires a Bazel-built without-runtime zip when buildArtifactWithoutRuntime is enabled"
         }
-        else {
-          // Never feed the raw Bazel export into stageHomeWithoutRuntime: it contains dev-only root metadata files
-          // (core-classpath.txt, fingerprint.txt) that fail buildMacZip's Contents root check.
-          val sourceHome = stagedHome ?: context.paths.tempDir.resolve("mac.export-clean.${arch.name}").also { cleanExport ->
-            NioFiles.deleteRecursively(cleanExport)
-            copyExportWithoutDevMetadata(export, cleanExport)
-          }
-          val stage = context.paths.tempDir.resolve("mac.home-without-runtime.${arch.name}")
-          val stagedWithoutRuntime = stageHomeWithoutRuntime(sourceHome, productInfoPath, productInfoWithoutRuntime, stage, context.options.buildDateInSeconds)
-          val compressionLevel = if (publishSitArchive || publishZipOnly) Deflater.DEFAULT_COMPRESSION else Deflater.BEST_SPEED
-          buildMacZip(
-            this@MacDistributionBuilder, macZipWithoutRuntime, zipRoot, arch, productJsonWithoutRuntime,
-            listOf(stagedWithoutRuntime), emptyList(), includeRuntime = false, compressionLevel, fromHome = true,
-          )
-        }
+        Files.copy(noRuntimeZip, macZipWithoutRuntime, StandardCopyOption.REPLACE_EXISTING)
+        validateProductJson(macZipWithoutRuntime, pathInArchive = "${zipRoot}/${productInfoPathPrefix}", context)
       }
 
       if (publishZipOnly) {
