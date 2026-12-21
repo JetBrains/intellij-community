@@ -52,7 +52,7 @@ class OutdatedTableOfContentsInspection: LocalInspectionTool() {
     }
 
     override fun getFamilyName(): String {
-      return MarkdownBundle.message("markdown.inspection.group.ruby.name")
+      return MarkdownBundle.message("markdown.inspection.group.name")
     }
 
     override fun applyFix(project: Project, descriptor: ProblemDescriptor) {
