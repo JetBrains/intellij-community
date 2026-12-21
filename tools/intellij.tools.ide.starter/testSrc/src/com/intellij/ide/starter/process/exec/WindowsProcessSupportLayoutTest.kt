@@ -78,7 +78,10 @@ internal class WindowsProcessSupportLayoutTest {
     assertEquals(0x0001, WindowsProcessSupport.THREAD_TERMINATE)
     assertEquals(3, WindowsProcessSupport.JOB_OBJECT_BASIC_PROCESS_ID_LIST_CLASS)
     assertEquals(9, WindowsProcessSupport.JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS)
+    assertEquals(0x00000800, WindowsProcessSupport.JOB_OBJECT_LIMIT_BREAKAWAY_OK)
     assertEquals(0x00002000, WindowsProcessSupport.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
+    assertEquals(0x00002800, WindowsProcessSupport.ATTACHED_JOB_LIMIT_FLAGS)
+    assertEquals(0x00000800, WindowsProcessSupport.DETACHED_JOB_LIMIT_FLAGS)
     assertEquals(234, WindowsProcessSupport.ERROR_MORE_DATA)
     assertEquals(1168, WindowsProcessSupport.ERROR_NOT_FOUND)
   }

@@ -36,8 +36,17 @@ internal object WindowsProcessSupport {
   /** `JOBOBJECTINFOCLASS::JobObjectExtendedLimitInformation` */
   const val JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS: Int = 9
 
+  /** `JOB_OBJECT_LIMIT_BREAKAWAY_OK` */
+  const val JOB_OBJECT_LIMIT_BREAKAWAY_OK: Int = 0x00000800
+
   /** `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` */
   const val JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: Int = 0x00002000
+
+  /** Limit flags for an attached job: kill remaining members on close, and allow explicit breakaway. */
+  const val ATTACHED_JOB_LIMIT_FLAGS: Int = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE or JOB_OBJECT_LIMIT_BREAKAWAY_OK
+
+  /** Limit flags for a detached job: stop killing on close, and keep explicit breakaway allowed. */
+  const val DETACHED_JOB_LIMIT_FLAGS: Int = JOB_OBJECT_LIMIT_BREAKAWAY_OK
 
   /** `ERROR_MORE_DATA` */
   const val ERROR_MORE_DATA: Int = 234
@@ -274,7 +283,7 @@ internal class WindowsProcessJob private constructor(private val handle: MemoryS
     }
   }
 
-  /** Clears `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and closes the handle without terminating members. */
+  /** Clears `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, keeps `JOB_OBJECT_LIMIT_BREAKAWAY_OK`, and closes the handle without terminating members. */
   fun detachAndClose() {
     synchronized(lock) {
       if (closed) return
@@ -350,6 +359,7 @@ internal class WindowsProcessJob private constructor(private val handle: MemoryS
       Arena.ofConfined().use { arena ->
         val callState = arena.allocate(WindowsKernel32.CALL_STATE)
         val limits = arena.allocate(WindowsProcessSupport.JOBOBJECT_EXTENDED_LIMIT_INFORMATION)
+        limits.set(JAVA_INT, WindowsProcessSupport.LIMIT_FLAGS_OFFSET, WindowsProcessSupport.DETACHED_JOB_LIMIT_FLAGS)
         val updated = WindowsProcessSupport.Handles.SET_INFORMATION_JOB_OBJECT.invokeExact(
           callState,
           handle,
@@ -379,7 +389,8 @@ internal class WindowsProcessJob private constructor(private val handle: MemoryS
     private const val MAX_PID_LIST_CAPACITY: Int = 16384
 
     /**
-     * Creates a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and assigns [process] to it.
+     * Creates a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and `JOB_OBJECT_LIMIT_BREAKAWAY_OK`,
+     * then assigns [process] to it.
      *
      * Returns `null` outside 64-bit Windows, if [process] already exited, or if attachment fails.
      */
@@ -401,7 +412,7 @@ internal class WindowsProcessJob private constructor(private val handle: MemoryS
           var assigned = false
           try {
             val limits = arena.allocate(WindowsProcessSupport.JOBOBJECT_EXTENDED_LIMIT_INFORMATION)
-            limits.set(JAVA_INT, WindowsProcessSupport.LIMIT_FLAGS_OFFSET, WindowsProcessSupport.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
+            limits.set(JAVA_INT, WindowsProcessSupport.LIMIT_FLAGS_OFFSET, WindowsProcessSupport.ATTACHED_JOB_LIMIT_FLAGS)
             val configured = WindowsProcessSupport.Handles.SET_INFORMATION_JOB_OBJECT.invokeExact(
               callState,
               jobHandle,
