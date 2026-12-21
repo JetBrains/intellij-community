@@ -6,6 +6,7 @@ import com.intellij.codeInsight.multiverse.CodeInsightContextManager;
 import com.intellij.codeInsight.multiverse.CodeInsightContexts;
 import com.intellij.codeInsight.multiverse.LightFileCodeInsightContexts;
 import com.intellij.diagnostic.PluginException;
+import com.intellij.ide.plugins.CurrentProductMode;
 import com.intellij.injected.editor.DocumentWindow;
 import com.intellij.injected.editor.VirtualFileWindow;
 import com.intellij.lang.injection.InjectedLanguageManager;
@@ -27,6 +28,7 @@ import com.intellij.openapi.util.Segment;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.LiteralTextEscaper;
+import com.intellij.psi.PsiCodeFragment;
 import com.intellij.psi.PsiConsistencyAssertions;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
@@ -37,6 +39,7 @@ import com.intellij.psi.impl.source.PsiFileImpl;
 import com.intellij.psi.impl.source.tree.injected.InjectedLanguageEditorUtil;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtilBase;
+import com.intellij.testFramework.LightVirtualFileBase;
 import com.intellij.util.FileContentUtilCore;
 import com.intellij.util.indexing.DumbModeAccessType;
 import org.jetbrains.annotations.ApiStatus;
@@ -265,7 +268,8 @@ public final class CompletionInitializationUtil {
     final VirtualFile virtualFile = file.getVirtualFile();
     // we don't want to cache code fragment copies even if they appear to be physical
     boolean mayCacheCopy = file.isPhysical() &&
-                           virtualFile != null && virtualFile.isInLocalFileSystem();
+                           virtualFile != null &&
+                           (virtualFile.isInLocalFileSystem() || isFrontendFileOutsideLocalFileSystem(file, virtualFile));
     if (mayCacheCopy) {
       final Pair<PsiFile, Document> cached = dereference(file.getUserData(FILE_COPY_KEY));
       if (cached != null && isCopyUpToDate(cached.second, cached.first, file)) {
@@ -298,6 +302,13 @@ public final class CompletionInitializationUtil {
       file.putUserData(FILE_COPY_KEY, new SoftReference<>(Pair.create(copy, document)));
     }
     return copy;
+  }
+
+  /** The split-mode frontend keeps the files of the backend in its own file system, which is not local. */
+  private static boolean isFrontendFileOutsideLocalFileSystem(@NotNull PsiFile file, @NotNull VirtualFile virtualFile) {
+    return CurrentProductMode.INSTANCE.getValue().isFrontendProcess() &&
+           !(file instanceof PsiCodeFragment) &&
+           !(virtualFile instanceof LightVirtualFileBase);
   }
 
   private static final Key<SoftReference<Pair<PsiFile, Document>>> FILE_COPY_KEY = Key.create("CompletionFileCopy");
