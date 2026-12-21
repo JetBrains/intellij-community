@@ -16,6 +16,7 @@ import com.intellij.terminal.emulator.TerminalSize
 import com.intellij.terminal.emulator.createTerminalEmulator
 import com.intellij.terminal.frontend.session.TerminalClipboardWriter
 import com.intellij.terminal.frontend.session.TerminalShellIntegrationController
+import com.intellij.terminal.frontend.session.createStandardStateAwareTerminalSession
 import com.intellij.terminal.frontend.session.ghostty.GhosttyEmulatorConfiguration
 import com.intellij.terminal.frontend.session.ghostty.GhosttyTerminalSession
 import com.intellij.terminal.tests.reworked.util.TerminalOutputEventCollector
@@ -32,12 +33,18 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.replaceService
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
@@ -47,16 +54,21 @@ import org.jetbrains.plugins.terminal.TerminalProcessOutput
 import org.jetbrains.plugins.terminal.block.reworked.TerminalShellIntegrationEventsListener
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalShellIntegrationState
 import org.jetbrains.plugins.terminal.session.TerminalGridSize
+import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.jetbrains.plugins.terminal.session.impl.TerminalClearBufferEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCommandFinishedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCommandStartedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalInitialStateEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalOutputEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalPromptFinishedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalPromptStartedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalResizeEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSetColorSchemeEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSetDefaultCursorShapeEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalSessionTerminatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalShellIntegrationEvent
+import org.jetbrains.plugins.terminal.session.impl.TerminalStartupOptionsImpl
 import org.jetbrains.plugins.terminal.session.impl.TerminalStateChangedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
 import org.jetbrains.plugins.terminal.session.impl.dto.CellPixelSizeDto
@@ -353,6 +365,93 @@ internal class GhosttyTerminalSessionSnapshotTest {
       // Not `TerminalSessionTerminatedEvent`: the end cancels the scope of the collector, so the collector can miss the event.
       while (!session.isClosed) {
         delay(10.milliseconds)
+      }
+    }
+
+  @Test
+  fun `a late subscriber to a closed session receives TerminalSessionTerminatedEvent`() =
+    runSnapshotTest { session, connector, _ ->
+      connector.close()
+      while (!session.isClosed) {
+        delay(10.milliseconds)
+      }
+
+      val batches = session.getOutputFlow().toList()
+      assertThat(batches).containsExactly(listOf(TerminalSessionTerminatedEvent))
+    }
+
+  @Test
+  fun `StateAwareTerminalSession wrapping an already closed delegate cancels its scope and emits TerminalSessionTerminatedEvent`() =
+    runSnapshotTest { session, connector, _ ->
+      connector.close()
+      while (!session.isClosed) {
+        delay(10.milliseconds)
+      }
+
+      coroutineScope {
+        val stateAwareScope = childScope("StateAwareTerminalSession", Dispatchers.Default)
+        val stateAware = createStandardStateAwareTerminalSession(
+          delegate = session,
+          startupOptions = TerminalStartupOptionsImpl(
+            shellCommand = listOf("/bin/sh"),
+            workingDirectory = "/tmp",
+            envVariables = emptyMap(),
+            processType = TerminalProcessType.NON_SHELL,
+            pid = null,
+            processWorkingDirectory = "/tmp",
+          ),
+          scope = stateAwareScope,
+        )
+        stateAwareScope.coroutineContext.job.join()
+        assertThat(stateAware.isClosed).isTrue()
+        assertThat(stateAware.getOutputFlow().toList()).containsExactly(listOf(TerminalSessionTerminatedEvent))
+      }
+    }
+
+  @Test
+  fun `StateAwareTerminalSession emits TerminalSessionTerminatedEvent once when its delegate terminates`() =
+    runSnapshotTest { session, connector, _ ->
+      coroutineScope {
+        val stateAwareScope = childScope("StateAwareTerminalSession", Dispatchers.Default)
+        val stateAware = createStandardStateAwareTerminalSession(
+          delegate = session,
+          startupOptions = TerminalStartupOptionsImpl(
+            shellCommand = listOf("/bin/sh"),
+            workingDirectory = "/tmp",
+            envVariables = emptyMap(),
+            processType = TerminalProcessType.NON_SHELL,
+            pid = null,
+            processWorkingDirectory = "/tmp",
+          ),
+          scope = stateAwareScope,
+        )
+        val initialStateReceived = CompletableDeferred<Unit>()
+        val terminatedReceived = CompletableDeferred<Unit>()
+        val terminatedEvents = CopyOnWriteArrayList<TerminalOutputEvent>()
+        val collectorJob = launch(Dispatchers.Default) {
+          stateAware.getOutputFlow().collect { events ->
+            if (events.any { it is TerminalInitialStateEvent }) {
+              initialStateReceived.complete(Unit)
+            }
+            for (event in events) {
+              if (event is TerminalSessionTerminatedEvent) {
+                terminatedEvents.add(event)
+                terminatedReceived.complete(Unit)
+              }
+            }
+          }
+        }
+        try {
+          initialStateReceived.await()
+          connector.close()
+          stateAwareScope.coroutineContext.job.join()
+          terminatedReceived.await()
+          delay(50.milliseconds)
+          assertThat(terminatedEvents).containsExactly(TerminalSessionTerminatedEvent)
+        }
+        finally {
+          collectorJob.cancelAndJoin()
+        }
       }
     }
 

@@ -47,16 +47,25 @@ internal class TerminalSessionController(
 
   fun handleEvents(session: TerminalSession) {
     coroutineScope.launch(CoroutineName("Output flow collection")) {
+      var terminated = false
       // Get output flow again even if it was terminated.
       // It can happen in case of RemDev if there were any connection problems and backend decided to terminate the flow.
       while (!session.isClosed) {
         // Wrap the flow collection into `durable` call to retry in case of connection issues.
         durable {
           session.getOutputFlow().collect { events ->
+            if (events.any { it is TerminalSessionTerminatedEvent }) {
+              terminated = true
+            }
             withContext(uiContext) {
               doHandleEvents(events)
             }
           }
+        }
+      }
+      if (!terminated && session.isClosed) {
+        withContext(uiContext) {
+          doHandleEvents(listOf(TerminalSessionTerminatedEvent))
         }
       }
     }

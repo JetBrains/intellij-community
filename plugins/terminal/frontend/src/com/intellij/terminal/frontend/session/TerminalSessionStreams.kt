@@ -4,10 +4,11 @@ package com.intellij.terminal.frontend.session
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import org.jetbrains.plugins.terminal.session.impl.TerminalInputEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalOutputEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
+import org.jetbrains.plugins.terminal.session.impl.TerminalSessionTerminatedEvent
 
 /**
  * Returns [inputChannel] of the session, or a closed channel when the session is closed.
@@ -20,11 +21,11 @@ internal fun TerminalSession.inputChannelUnlessClosed(inputChannel: SendChannel<
 }
 
 /**
- * Returns [outputFlow] of the session, or an empty flow when the session is closed.
+ * Returns [outputFlow] of the session, or a flow emitting [TerminalSessionTerminatedEvent] when the session is closed.
  */
 internal fun TerminalSession.outputFlowUnlessClosed(outputFlow: Flow<List<TerminalOutputEvent>>): Flow<List<TerminalOutputEvent>> {
   if (isClosed) {
-    return emptyFlow()
+    return flowOf(listOf(TerminalSessionTerminatedEvent))
   }
   return outputFlow
 }

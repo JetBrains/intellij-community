@@ -109,14 +109,24 @@ internal class StateAwareTerminalSession(
     blocksModel = TerminalBlocksModelImpl(outputModel, sessionModel, coroutineScope.asDisposable())
 
     coroutineScope.launch(CoroutineName("StateAwareTerminalSession: models updating")) {
+      var terminated = false
       delegate.getOutputFlow().collect { events ->
         try {
           outputFlowProducer.handleUpdate(events)
         }
         finally {
           if (events.any { it is TerminalSessionTerminatedEvent }) {
+            terminated = true
             coroutineScope.cancel()
           }
+        }
+      }
+      if (!terminated && delegate.isClosed) {
+        try {
+          outputFlowProducer.handleUpdate(listOf(TerminalSessionTerminatedEvent))
+        }
+        finally {
+          coroutineScope.cancel()
         }
       }
     }
@@ -127,20 +137,22 @@ internal class StateAwareTerminalSession(
   }
 
   override suspend fun getOutputFlow(): Flow<List<TerminalOutputEvent>> {
-    return channelFlow {
-      try {
-        outputFlowProducer.getIncrementalUpdateFlow().collect { events ->
-          withTimeout(3.seconds) {
-            send(events)
+    return outputFlowUnlessClosed(
+      channelFlow {
+        try {
+          outputFlowProducer.getIncrementalUpdateFlow().collect { events ->
+            withTimeout(3.seconds) {
+              send(events)
+            }
           }
         }
-      }
-      catch (_: TimeoutCancellationException) {
-        // Downstream consumer is too slow, ending the flow to unblock the original session output flow processing.
-        // The collector should request a new flow and receive a state snapshot
-        LOG.info("Failed to emit output to the collector in 3 seconds, is there a connection problem? Terminating the output flow.")
-      }
-    }.buffer(Channel.RENDEZVOUS)
+        catch (_: TimeoutCancellationException) {
+          // Downstream consumer is too slow, ending the flow to unblock the original session output flow processing.
+          // The collector should request a new flow and receive a state snapshot
+          LOG.info("Failed to emit output to the collector in 3 seconds, is there a connection problem? Terminating the output flow.")
+        }
+      }.buffer(Channel.RENDEZVOUS)
+    )
   }
 
   override val eelDescriptor: EelDescriptor
