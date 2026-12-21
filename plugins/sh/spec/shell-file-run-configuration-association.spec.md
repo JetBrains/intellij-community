@@ -39,8 +39,9 @@ This specification covers standalone `.sh` files with or without a shebang.
   [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`an untrusted shell file gets no configuration`)
 - The file must have a parent directory.
   [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a shell file without a parent directory gets no configuration`)
-- The file must exist on disk.
+- The file must exist on disk. For a file in memory, the IDE hides the gutter icon, **Run**, and **Modify Run Configuration**. It also creates no configuration.
   [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`an in-memory shell file gets no configuration`)
+  [@test] ../core/tests/com/intellij/sh/run/ShRunFileActionTest.kt (`a file in memory gets no gutter icon, no gutter actions, and no configuration`)
 - A shebang is optional.
   [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a standalone trusted shell file on disk gets a configuration`; `a shell file without a shebang gets the default shell`)
 

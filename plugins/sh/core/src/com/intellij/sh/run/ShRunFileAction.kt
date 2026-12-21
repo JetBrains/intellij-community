@@ -32,6 +32,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.sh.ShBundle
 import com.intellij.sh.parser.ShShebangParserUtil
 import com.intellij.sh.psi.ShFile
+import com.intellij.testFramework.LightVirtualFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -122,7 +123,9 @@ class ShRunFileAction : DumbAwareAction(), ActionRemoteBehaviorSpecification.Bac
       if (e.project == null) return false
       val file = e.getData(CommonDataKeys.PSI_FILE) ?: return false
       val virtualFile = file.virtualFile
-      if (virtualFile != null && !TrustedFiles.isTrusted(virtualFile, file.project)) return false
+      // A run needs the path of a file on disk, and a file in memory has none.
+      if (virtualFile == null || virtualFile is LightVirtualFile) return false
+      if (!TrustedFiles.isTrusted(virtualFile, file.project)) return false
       if (ApplicationManager.getApplication().getService(ShRunner::class.java) == null) return false
       if (ShRunnerAdditionalCondition.EP.extensionsIfPointIsRegistered.any { it.isRunningProhibitedForFile(file) }) return false
       return file is ShFile || startsWithShebang(file)

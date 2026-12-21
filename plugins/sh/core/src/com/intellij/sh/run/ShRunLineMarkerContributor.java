@@ -7,6 +7,7 @@ import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.ide.productMode.IdeProductMode;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -14,6 +15,7 @@ import com.intellij.psi.impl.source.tree.LeafElement;
 import com.intellij.psi.templateLanguages.OuterLanguageElementImpl;
 import com.intellij.sh.ShBundle;
 import com.intellij.sh.psi.ShFile;
+import com.intellij.testFramework.LightVirtualFile;
 import com.intellij.util.containers.ContainerUtil;
 import kotlin.jvm.functions.Function1;
 import org.jetbrains.annotations.ApiStatus;
@@ -37,6 +39,9 @@ public final class ShRunLineMarkerContributor implements RunLineMarkerContributo
     if (contributionProhibited) return null;
     PsiFile psiFile = element.getContainingFile();
     if (!(psiFile instanceof ShFile) && !StringUtil.startsWith(leaf.getChars(), "#!")) return null;
+    // A run needs the path of a file on disk, and a file in memory has none. ShRunFileAction hides Run for the same file.
+    VirtualFile virtualFile = psiFile.getVirtualFile();
+    if (virtualFile == null || virtualFile instanceof LightVirtualFile) return null;
 
     ActionManager actionManager = ActionManager.getInstance();
     AnAction action = actionManager.getAction(ShRunFileAction.ID);

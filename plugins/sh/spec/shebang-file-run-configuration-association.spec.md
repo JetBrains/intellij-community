@@ -38,8 +38,8 @@ The rules apply when no language plugin claims the file. For example, with the P
   [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a file of another language without a shebang gets no configuration`; `a file of another language without a shebang opens no editor dialog`)
 - The shebang must name an interpreter. For a file with an empty shebang (`#!`), **Run** runs the file directly, and **Modify Run Configuration** is hidden.
   [@test] ../core/tests/com/intellij/sh/run/ShRunFileActionTest.kt (`Modify Run Configuration is hidden when the file has no applicable configuration`)
-- The file must exist on disk. For a file in memory, the IDE hides **Modify Run Configuration**.
-  [@test] ../core/tests/com/intellij/sh/run/ShRunFileActionTest.kt (`Modify Run Configuration is hidden when the file has no applicable configuration`)
+- The file must exist on disk. For a file in memory, the IDE hides the gutter icon, **Run**, and **Modify Run Configuration**. It also creates no configuration.
+  [@test] ../core/tests/com/intellij/sh/run/ShRunFileActionTest.kt (`a file in memory gets no gutter icon, no gutter actions, and no configuration`)
 - The file must have a parent directory.
   [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a file of another language without a parent directory gets no configuration`)
 - The file must be trusted. For an untrusted file, the IDE hides the gutter actions.
