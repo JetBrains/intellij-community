@@ -51,6 +51,7 @@ import com.intellij.psi.impl.source.tree.injected.InjectedLanguageUtilBase;
 import com.intellij.psi.util.PsiUtilCore;
 import com.intellij.util.CommonProcessors;
 import com.intellij.util.concurrency.ThreadingAssertions;
+import com.intellij.util.concurrency.annotations.RequiresEdt;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
@@ -68,8 +69,7 @@ import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlow
 
 public final class ShowIntentionsPass extends TextEditorHighlightingPass implements DumbAware {
   private static final Logger LOG = Logger.getInstance(ShowIntentionsPass.class);
-  private static final TechnologyAwareExtensionPointName<IntentionMenuContributor> MENU_CONTRIBUTORS =
-    new TechnologyAwareExtensionPointName<>(IntentionMenuContributor.EP_NAME);
+  private static final TechnologyAwareExtensionPointName<IntentionMenuContributor> MENU_CONTRIBUTORS = new TechnologyAwareExtensionPointName<>(IntentionMenuContributor.EP_NAME);
 
   private final Editor myEditor;
 
@@ -78,6 +78,8 @@ public final class ShowIntentionsPass extends TextEditorHighlightingPass impleme
   private final @NotNull ProperTextRange myVisibleRange;
   private volatile CachedIntentions myCachedIntentions;
   private volatile boolean myActionsChanged;
+  private boolean myShowIntentionsPassInFlight;
+  private volatile boolean myShowIntentionsPassRequestedAgain;
 
   /**
    *
@@ -242,8 +244,7 @@ public final class ShowIntentionsPass extends TextEditorHighlightingPass impleme
       return myIsFromInspection;
     }
 
-    @ApiStatus.Internal
-    public void setIsFromInspection(boolean isFromInspection) {
+    void setIsFromInspection(boolean isFromInspection) {
       myIsFromInspection = isFromInspection;
     }
 
@@ -280,8 +281,27 @@ public final class ShowIntentionsPass extends TextEditorHighlightingPass impleme
     }
   }
 
+  @RequiresEdt
+  boolean trySchedule() {
+    if (myShowIntentionsPassInFlight) {
+      myShowIntentionsPassRequestedAgain = true;
+      return false;
+    }
+    myShowIntentionsPassInFlight = true;
+    return true;
+  }
+
+  @RequiresEdt
+  boolean finishAndCheckForRerun() {
+    myShowIntentionsPassInFlight = false;
+    return myShowIntentionsPassRequestedAgain;
+  }
+
   @Override
   public void doCollectInformation(@NotNull ProgressIndicator progress) {
+    // This collection covers all requests up to this point.
+    myShowIntentionsPassRequestedAgain = false;
+    myActionsChanged = false;
     TemplateState state = TemplateManagerImpl.getTemplateState(myEditor);
     if (state != null && !state.isFinished() || myEditor.isDisposed() || InlinePrompt.isInlinePromptShown(myEditor)) {
       return;

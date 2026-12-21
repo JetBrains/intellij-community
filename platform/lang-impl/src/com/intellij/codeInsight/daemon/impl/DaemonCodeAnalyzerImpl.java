@@ -195,7 +195,7 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
     mySettings = DaemonCodeAnalyzerSettings.getInstance();
 
     myFileStatusMap = new FileStatusMap(project);
-    myPassExecutorService = new PassExecutorService(project);
+    myPassExecutorService = new PassExecutorService(project, this);
     boolean constructed = false;
     try {
       Disposer.register(this, myPassExecutorService);
@@ -1555,7 +1555,7 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
           stopAndRestartMyProcess(progress, null, " no passes created");
           return;
         }
-        myPassExecutorService.submitPasses(document, context[0], virtualFile, psiFile, fileEditor, passes, progress);
+        myPassExecutorService.submitPasses(context[0], psiFile, fileEditor, passes, progress);
         //clearObsoleteRangeHighlightersManagedToSneakInAllTheSame(document, myProject);
         ProgressManager.checkCanceled();
       }), progress);

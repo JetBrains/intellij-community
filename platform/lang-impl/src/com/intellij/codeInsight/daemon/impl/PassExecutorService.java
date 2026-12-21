@@ -6,9 +6,9 @@ import com.intellij.codeHighlighting.EditorBoundHighlightingPass;
 import com.intellij.codeHighlighting.HighlightingPass;
 import com.intellij.codeHighlighting.TextEditorHighlightingPass;
 import com.intellij.codeHighlighting.TextEditorHighlightingPassRegistrar;
-import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer;
 import com.intellij.codeInsight.multiverse.CodeInsightContext;
 import com.intellij.codeWithMe.ClientId;
+import com.intellij.concurrency.ConcurrentCollectionFactory;
 import com.intellij.concurrency.Job;
 import com.intellij.concurrency.JobLauncher;
 import com.intellij.concurrency.JobLauncherImpl;
@@ -51,6 +51,7 @@ import com.intellij.util.Functions;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.concurrency.ThreadingAssertions;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
+import com.intellij.util.concurrency.annotations.RequiresEdt;
 import com.intellij.util.concurrency.annotations.RequiresReadLockAbsence;
 import com.intellij.util.containers.CollectionFactory;
 import com.intellij.util.containers.ContainerUtil;
@@ -73,7 +74,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.Future;
@@ -88,13 +88,15 @@ public final class PassExecutorService implements Disposable {
   static final Key<Boolean> SKIPPED_EDITOR_BOUND_PASS = Key.create("daemon.skipped.editor.bound.pass");
   private static final boolean CHECK_CONSISTENCY = ApplicationManager.getApplication() != null && ApplicationManager.getApplication().isUnitTestMode();
 
-  private final AtomicReference<@NotNull Map<ScheduledPass, Job>> mySubmittedPasses = new AtomicReference<>(new ConcurrentHashMap<>());
+  private final AtomicReference<@NotNull Map<ScheduledPass, Job>> mySubmittedPasses = new AtomicReference<>(ConcurrentCollectionFactory.createConcurrentIdentityMap());
   private final Project myProject;
+  private final DaemonCodeAnalyzerImpl myDaemonCodeAnalyzer;
   private volatile boolean isDisposed;
   private static final ThreadLocal<AtomicInteger> PASS_RUNNING = ThreadLocal.withInitial(() -> new AtomicInteger());
 
-  PassExecutorService(@NotNull Project project) {
+  PassExecutorService(@NotNull Project project, @NotNull DaemonCodeAnalyzerImpl daemonCodeAnalyzer) {
     myProject = project;
+    myDaemonCodeAnalyzer = daemonCodeAnalyzer;
   }
 
   private int getNextAvailablePassId() {
@@ -124,7 +126,7 @@ public final class PassExecutorService implements Disposable {
       ThreadingAssertions.assertBackgroundThread();
     }
     // there's a bug in CHM which leads to very slow .clear() after many puts (see e.g. IJPL-163472 Freeze in DaemonListeners$MyApplicationListener.writeActionFinished). So we toss the old CHM and replace with the new
-    Map<? extends ScheduledPass, ? extends Job> submittedPasses = mySubmittedPasses.getAndSet(new ConcurrentHashMap<>());
+    Map<ScheduledPass, Job> submittedPasses = mySubmittedPasses.getAndSet(ConcurrentCollectionFactory.createConcurrentIdentityMap());
     try {
       for (Map.Entry<? extends ScheduledPass, ? extends Job> entry : submittedPasses.entrySet()) {
         Job job = entry.getValue();
@@ -151,9 +153,7 @@ public final class PassExecutorService implements Disposable {
   // Do not acquire the read lock while the pass graph uses the registrar monitor.
   @RequiresBackgroundThread
   @RequiresReadLockAbsence
-  void submitPasses(@NotNull Document document,
-                    @NotNull CodeInsightContext context,
-                    @NotNull VirtualFile virtualFile,
+  void submitPasses(@NotNull CodeInsightContext context,
                     @NotNull PsiFile psiFile,
                     @NotNull FileEditor fileEditor,
                     HighlightingPass @NotNull [] passes,
@@ -161,7 +161,7 @@ public final class PassExecutorService implements Disposable {
     ThreadingAssertions.assertBackgroundThread();
     ThreadingAssertions.assertNoReadAccess();
     if (isDisposed()) {
-      ((DaemonCodeAnalyzerImpl)DaemonCodeAnalyzer.getInstance(myProject)).stopAndRestartMyProcess(updateProgress, null, "PES is disposed");
+      myDaemonCodeAnalyzer.stopAndRestartMyProcess(updateProgress, null, "PES is disposed");
       return;
     }
 
@@ -188,13 +188,21 @@ public final class PassExecutorService implements Disposable {
         }
         else {
           // generic HighlightingPass, run all of them concurrently
-          freePasses.add(new ScheduledPass(fileEditor, pass, updateProgress, threadsToStartCountdown));
+          freePasses.add(new ScheduledPass(this, fileEditor, pass, updateProgress, threadsToStartCountdown, null));
         }
       }
 
       sortById(documentBoundPasses);
-      for (TextEditorHighlightingPass pass : ContainerUtil.concat(documentBoundPasses, editorBoundPasses)) {
-        createScheduledPass(fileEditor, document, context, virtualFile, psiFile, pass, toBeSubmitted, id2Pass, freePasses, dependentPasses, updateProgress, threadsToStartCountdown);
+      List<TextEditorHighlightingPass> textPasses = ContainerUtil.concat(documentBoundPasses, editorBoundPasses);
+      ScheduledPass intentionsPass = null;
+      if (fileEditor instanceof TextEditor text && ContainerUtil.exists(textPasses, pass -> pass.isRunIntentionPassAfter())) {
+        ShowIntentionsPass ip = new ShowIntentionsPass(psiFile, text.getEditor(), false);
+        ip.setContext(context);
+        assignUniqueId(ip, id2Pass);
+        intentionsPass = new ScheduledPass(this, text, ip, updateProgress, threadsToStartCountdown, null);
+      }
+      for (TextEditorHighlightingPass pass : textPasses) {
+        createScheduledPass(fileEditor, pass, toBeSubmitted, id2Pass, freePasses, dependentPasses, updateProgress, threadsToStartCountdown, intentionsPass);
       }
     }
 
@@ -231,9 +239,9 @@ public final class PassExecutorService implements Disposable {
     }
   }
 
-  private void assertConsistency(@NotNull List<ScheduledPass> freePasses,
-                                 @NotNull Int2ObjectMap<ScheduledPass> toBeSubmitted,
-                                 @NotNull AtomicInteger threadsToStartCountdown) {
+  private static void assertConsistency(@NotNull List<ScheduledPass> freePasses,
+                                        @NotNull Int2ObjectMap<ScheduledPass> toBeSubmitted,
+                                        @NotNull AtomicInteger threadsToStartCountdown) {
     assert threadsToStartCountdown.get() == toBeSubmitted.size();
     Map<ScheduledPass, Pair<ScheduledPass, Integer>> id2Visits = CollectionFactory.createCustomHashingStrategyMap(new HashingStrategy<>() {
       @Override
@@ -268,7 +276,7 @@ public final class PassExecutorService implements Disposable {
     assert id2Visits.size() == threadsToStartCountdown.get() : "Expected "+threadsToStartCountdown+" but got "+id2Visits.size()+": "+id2Visits;
   }
 
-  private void checkConsistency(@NotNull ScheduledPass pass, @NotNull Map<ScheduledPass, Pair<ScheduledPass, Integer>> id2Visits) {
+  private static void checkConsistency(@NotNull ScheduledPass pass, @NotNull Map<ScheduledPass, Pair<ScheduledPass, Integer>> id2Visits) {
     for (ScheduledPass successor : ContainerUtil.concat(pass.mySuccessorsOnCompletion, pass.mySuccessorsOnSubmit)) {
       Pair<ScheduledPass, Integer> pair = id2Visits.get(successor);
       if (pair == null) {
@@ -285,85 +293,46 @@ public final class PassExecutorService implements Disposable {
   }
 
   private @NotNull ScheduledPass createScheduledPass(@NotNull FileEditor fileEditor,
-                                                     @NotNull Document document,
-                                                     @NotNull CodeInsightContext context,
-                                                     @NotNull VirtualFile virtualFile,
-                                                     @NotNull PsiFile psiFile,
                                                      @NotNull TextEditorHighlightingPass pass,
                                                      @NotNull Int2ObjectMap<ScheduledPass> toBeSubmitted,
                                                      @NotNull Int2ObjectMap<TextEditorHighlightingPass> id2Pass,
-                                                     @NotNull List<ScheduledPass> freePasses,
-                                                     @NotNull List<ScheduledPass> dependentPasses,
+                                                     @NotNull List<? super ScheduledPass> freePasses,
+                                                     @NotNull List<? super ScheduledPass> dependentPasses,
                                                      @NotNull DaemonProgressIndicator updateProgress,
-                                                     @NotNull AtomicInteger threadsToStartCountdown) {
+                                                     @NotNull AtomicInteger threadsToStartCountdown,
+                                                     @Nullable ScheduledPass intentionsPass) {
     ProgressManager.checkCanceled();
     int passId = pass.getId();
     ScheduledPass scheduledPass = toBeSubmitted.get(passId);
     if (scheduledPass != null) {
       return scheduledPass;
     }
-    scheduledPass = new ScheduledPass(fileEditor, pass, updateProgress, threadsToStartCountdown, Context.current());
+    scheduledPass = new ScheduledPass(this, fileEditor, pass, updateProgress, threadsToStartCountdown,
+                                      pass.isRunIntentionPassAfter() ? intentionsPass : null);
     threadsToStartCountdown.incrementAndGet();
     toBeSubmitted.put(passId, scheduledPass);
     for (int predecessorId : pass.getCompletionPredecessorIds()) {
-      ScheduledPass predecessor = findOrCreatePredecessorPass(fileEditor, document, context, virtualFile, psiFile, toBeSubmitted, id2Pass, freePasses, dependentPasses,
-                                                              updateProgress, threadsToStartCountdown, predecessorId,
-                                                              toBeSubmitted, id2Pass);
+      TextEditorHighlightingPass predecessor = id2Pass.get(predecessorId);
       if (predecessor != null) {
-        predecessor.addSuccessorOnCompletion(scheduledPass);
+        createScheduledPass(fileEditor, predecessor, toBeSubmitted, id2Pass, freePasses, dependentPasses,
+                            updateProgress, threadsToStartCountdown, intentionsPass).addSuccessorOnCompletion(scheduledPass);
       }
     }
     for (int predecessorId : pass.getStartingPredecessorIds()) {
-      ScheduledPass predecessor = findOrCreatePredecessorPass(fileEditor, document, context, virtualFile, psiFile, toBeSubmitted, id2Pass, freePasses, dependentPasses,
-                                                              updateProgress, threadsToStartCountdown, predecessorId,
-                                                              toBeSubmitted, id2Pass);
+      TextEditorHighlightingPass predecessor = id2Pass.get(predecessorId);
       if (predecessor != null) {
-        predecessor.addSuccessorOnSubmit(scheduledPass);
+        createScheduledPass(fileEditor, predecessor, toBeSubmitted, id2Pass, freePasses, dependentPasses,
+                            updateProgress, threadsToStartCountdown, intentionsPass).addSuccessorOnSubmit(scheduledPass);
       }
     }
-    if (scheduledPass.myRunningPredecessorsCount.get() == 0 && !freePasses.contains(scheduledPass)) {
+    if (scheduledPass.myRunningPredecessorsCount.get() == 0) {
       freePasses.add(scheduledPass);
     }
-    else if (!dependentPasses.contains(scheduledPass)) {
+    else {
       dependentPasses.add(scheduledPass);
     }
 
-    if (pass.isRunIntentionPassAfter() && fileEditor instanceof TextEditor text) {
-      ProgressManager.checkCanceled();
-      Editor editor = text.getEditor();
-      ShowIntentionsPass ip = new ShowIntentionsPass(psiFile, editor, false);
-      ip.setContext(context);
-      assignUniqueId(ip, id2Pass);
-      ip.setCompletionPredecessorIds(new int[]{passId});
-      createScheduledPass(fileEditor, document, context, virtualFile, psiFile, ip, toBeSubmitted, id2Pass, freePasses, dependentPasses, updateProgress, threadsToStartCountdown);
-    }
-
     return scheduledPass;
-  }
-
-  private ScheduledPass findOrCreatePredecessorPass(@NotNull FileEditor fileEditor,
-                                                    @NotNull Document document,
-                                                    @NotNull CodeInsightContext context,
-                                                    @NotNull VirtualFile virtualFile,
-                                                    @NotNull PsiFile psiFile,
-                                                    @NotNull Int2ObjectMap<ScheduledPass> toBeSubmitted,
-                                                    @NotNull Int2ObjectMap<TextEditorHighlightingPass> id2Pass,
-                                                    @NotNull List<ScheduledPass> freePasses,
-                                                    @NotNull List<ScheduledPass> dependentPasses,
-                                                    @NotNull DaemonProgressIndicator updateProgress,
-                                                    @NotNull AtomicInteger myThreadsToStartCountdown,
-                                                    int predecessorId,
-                                                    @NotNull Int2ObjectMap<ScheduledPass> thisEditorId2ScheduledPass,
-                                                    @NotNull Int2ObjectMap<? extends TextEditorHighlightingPass> thisEditorId2Pass) {
-    ScheduledPass predecessor = thisEditorId2ScheduledPass.get(predecessorId);
-    if (predecessor == null) {
-      TextEditorHighlightingPass textEditorPass = thisEditorId2Pass.get(predecessorId);
-      predecessor = textEditorPass == null ? null : createScheduledPass(fileEditor, document, context,
-                                                                        virtualFile, psiFile, textEditorPass, toBeSubmitted,
-                                                                        id2Pass, freePasses,
-                                                                        dependentPasses, updateProgress, myThreadsToStartCountdown);
-    }
-    return predecessor;
   }
 
   private void submit(@NotNull ScheduledPass pass) {
@@ -388,33 +357,24 @@ public final class PassExecutorService implements Disposable {
     }
   }
 
-  private final class ScheduledPass implements Runnable {
-    private final FileEditor myFileEditor;
-    private final HighlightingPass myPass;
-    private final AtomicInteger myThreadsToStartCountdown;
-    private final AtomicInteger myRunningPredecessorsCount = new AtomicInteger(0);
-    private final List<ScheduledPass> mySuccessorsOnCompletion = new ArrayList<>();
-    private final List<ScheduledPass> mySuccessorsOnSubmit = new ArrayList<>();
-    private final @NotNull DaemonProgressIndicator myUpdateProgress;
-    private final @NotNull Context myOpenTelemetryContext;
-
-    private ScheduledPass(@NotNull FileEditor fileEditor,
-                          @NotNull HighlightingPass pass,
-                          @NotNull DaemonProgressIndicator progressIndicator,
-                          @NotNull AtomicInteger threadsToStartCountdown) {
-      this(fileEditor, pass, progressIndicator, threadsToStartCountdown,  Context.current());
-    }
-
-    private ScheduledPass(@NotNull FileEditor fileEditor,
+  private record ScheduledPass(@NotNull PassExecutorService myExecutor,
+                               @NotNull FileEditor myFileEditor,
+                               @NotNull HighlightingPass myPass,
+                               @NotNull DaemonProgressIndicator myUpdateProgress,
+                               @NotNull AtomicInteger myThreadsToStartCountdown,
+                               @Nullable ScheduledPass myShowIntentionsPass,
+                               @NotNull AtomicInteger myRunningPredecessorsCount,
+                               @NotNull List<ScheduledPass> mySuccessorsOnCompletion,
+                               @NotNull List<ScheduledPass> mySuccessorsOnSubmit,
+                               @NotNull Context myOpenTelemetryContext) implements Runnable {
+    private ScheduledPass(@NotNull PassExecutorService executor,
+                          @NotNull FileEditor fileEditor,
                           @NotNull HighlightingPass pass,
                           @NotNull DaemonProgressIndicator progressIndicator,
                           @NotNull AtomicInteger threadsToStartCountdown,
-                          @NotNull Context openTelemetryContext) {
-      myFileEditor = fileEditor;
-      myPass = pass;
-      myThreadsToStartCountdown = threadsToStartCountdown;
-      myUpdateProgress = progressIndicator;
-      myOpenTelemetryContext = openTelemetryContext;
+                          @Nullable ScheduledPass showIntentionsPass) {
+      this(executor, fileEditor, pass, progressIndicator, threadsToStartCountdown, showIntentionsPass,
+           new AtomicInteger(), new ArrayList<>(), new ArrayList<>(), Context.current());
     }
 
     @Override
@@ -450,18 +410,19 @@ public final class PassExecutorService implements Disposable {
       for (ScheduledPass successor : mySuccessorsOnSubmit) {
         int predecessorsToRun = successor.myRunningPredecessorsCount.decrementAndGet();
         if (predecessorsToRun == 0) {
-          submit(successor);
+          myExecutor.submit(successor);
         }
       }
 
       ProgressManager.getInstance().executeProcessUnderProgress(() -> {
         boolean success = ApplicationManagerEx.getApplicationEx().tryRunReadAction(() -> {
           try {
-            if (!DumbService.getInstance(myProject).isUsableInCurrentContext(myPass)) {
+            Project project = myExecutor.myProject;
+            if (!DumbService.getInstance(project).isUsableInCurrentContext(myPass)) {
               return;
             }
 
-            if (!myUpdateProgress.isCanceled() && !myProject.isDisposed()) {
+            if (!myUpdateProgress.isCanceled() && !project.isDisposed()) {
               String fileName = myFileEditor.getFile().getName();
               String passClassName = myPass.getClass().getSimpleName();
               try (Scope _ = myOpenTelemetryContext.makeCurrent()) {
@@ -492,8 +453,8 @@ public final class PassExecutorService implements Disposable {
             log(myUpdateProgress, myPass, "Canceled ");
             if (!myUpdateProgress.isCanceled()) {
               //in case some smart asses throw PCE just for fun
-              ((DaemonCodeAnalyzerImpl)DaemonCodeAnalyzer.getInstance(myProject)).stopAndRestartMyProcess(myUpdateProgress,
-                                                                                                          ObjectUtils.notNull(e.getCause(), e), "PCE was thrown by pass");
+              myExecutor.myDaemonCodeAnalyzer.stopAndRestartMyProcess(myUpdateProgress, ObjectUtils.notNull(e.getCause(), e),
+                                                                      "PCE was thrown by pass");
               if (LOG.isDebugEnabled()) {
                 LOG.debug("PCE was thrown by " + myPass.getClass(), new RuntimeException(e));
               }
@@ -514,19 +475,35 @@ public final class PassExecutorService implements Disposable {
       log(myUpdateProgress, myPass, "Finished. ");
 
       if (!myUpdateProgress.isCanceled()) {
-        applyInformationToEditorsLater(myFileEditor, myPass, myUpdateProgress, myThreadsToStartCountdown, ()-> {
-          for (ScheduledPass successor : mySuccessorsOnCompletion) {
-            int predecessorsToRun = successor.myRunningPredecessorsCount.decrementAndGet();
-            if (predecessorsToRun == 0) {
-              submit(successor);
-            }
-          }
-        });
+        myExecutor.applyInformationToEditorsLater(myFileEditor, myPass, myUpdateProgress, myThreadsToStartCountdown, this::onApplied);
+      }
+    }
+
+    @RequiresEdt
+    private void submitScheduledPass() {
+      if (myPass instanceof ShowIntentionsPass pass && pass.trySchedule()) {
+        myThreadsToStartCountdown.incrementAndGet();
+        myExecutor.submit(this);
+      }
+    }
+
+    @RequiresEdt
+    private void onApplied() {
+      if (myPass instanceof ShowIntentionsPass pass && pass.finishAndCheckForRerun()) {
+        submitScheduledPass();
+      }
+      else if (myShowIntentionsPass != null) {
+        myShowIntentionsPass.submitScheduledPass();
+      }
+      for (ScheduledPass successor : mySuccessorsOnCompletion) {
+        if (successor.myRunningPredecessorsCount.decrementAndGet() == 0) {
+          myExecutor.submit(successor);
+        }
       }
     }
 
     @Override
-    public @NonNls String toString() {
+    public @NonNls @NotNull String toString() {
       return "SP: " + myPass;
     }
 
@@ -589,6 +566,7 @@ public final class PassExecutorService implements Disposable {
           log(updateProgress, pass, (message = "Exception while applying information to " + fileEditor + "(" + fileType + ")") + e);
           throw new RuntimeException(message, e);
         }
+        callbackOnApplied.run();
         if (threadsToStartCountdown.decrementAndGet() == 0) {
           HighlightingSessionImpl.waitForAllSessionsHighlightInfosApplied(updateProgress);
           if (LOG.isTraceEnabled()) {
@@ -605,7 +583,6 @@ public final class PassExecutorService implements Disposable {
         else {
           log(updateProgress, pass, "Finished but there are passes in the queue: " + threadsToStartCountdown.get());
         }
-        callbackOnApplied.run();
       }, updateProgress.getModalityState());
     }
     catch (ProcessCanceledException ignored) {
@@ -637,7 +614,7 @@ public final class PassExecutorService implements Disposable {
   }
 
   private static void sortById(@NotNull List<? extends TextEditorHighlightingPass> result) {
-    ContainerUtil.quickSort(result, Comparator.comparingInt(TextEditorHighlightingPass::getId));
+    ContainerUtil.quickSort(result, Comparator.comparingInt(pass -> pass.getId()));
   }
 
   static void log(@Nullable ProgressIndicator progressIndicator, @Nullable HighlightingPass pass, @NonNls Object @NotNull ... info) {
