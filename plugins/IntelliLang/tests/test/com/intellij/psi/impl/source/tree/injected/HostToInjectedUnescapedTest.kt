@@ -47,6 +47,9 @@ private const val PREFIX_LENGTH = 4
 // A host text that starts with this marker gets an escaper that decodes the two-char sequence backslash-n.
 private const val ESCAPE_AWARE_MARKER = "ESCX"
 
+// The injector splits a host at this char into two injection places.
+private const val PLACE_SEPARATOR = '|'
+
 @TestApplication
 class HostToInjectedUnescapedTest {
   companion object {
@@ -89,6 +92,16 @@ class HostToInjectedUnescapedTest {
       6 to 0,
       8 to 1,
       10 to 2,
+    )
+    // Two injection places in one host. Each place has its own range inside the host.
+    assertHostToInjected("${ESCAPE_AWARE_MARKER}\\na${PLACE_SEPARATOR}b\\nc",
+      4 to 0,
+      6 to 1,
+      7 to 2,
+      8 to 2,
+      9 to 3,
+      11 to 4,
+      12 to 5,
     )
   }
 
@@ -268,7 +281,14 @@ private class FixedPrefixInjector : MultiHostInjector {
     if (context !is FixedPrefixHost) return
     if (context.textLength <= PREFIX_LENGTH) return
     registrar.startInjecting(PlainTextLanguage.INSTANCE)
-    registrar.addPlace(null, null, context, TextRange(PREFIX_LENGTH, context.textLength))
+    val separator = context.text.indexOf(PLACE_SEPARATOR)
+    if (separator < 0) {
+      registrar.addPlace(null, null, context, TextRange(PREFIX_LENGTH, context.textLength))
+    }
+    else {
+      registrar.addPlace(null, null, context, TextRange(PREFIX_LENGTH, separator))
+      registrar.addPlace(null, null, context, TextRange(separator + 1, context.textLength))
+    }
     registrar.doneInjecting()
   }
 
