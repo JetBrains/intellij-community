@@ -101,6 +101,7 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
             diagnostics.collectFileDiagnostics()
         }
 
+        diagnostics.recordCompilationErrors()
         diagnostics
     }
 
@@ -120,21 +121,24 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
          */
         private var fileDiagnostics: Map<PsiElement, List<HighlightInfo.Builder>> = emptyMap()
 
+        /**
+         * The factory names of the errors which [convertDiagnostics] saw, including the errors that the highlighting does not show.
+         */
+        private val errorFactoryNames = mutableListOf<String>()
+
         context(session: KaSession)
         fun collectFileDiagnostics() {
-            val analysis = file.diagnostics()
-
             // psi elements in the list can duplicate, but infrequently
             val destination = HashMap<PsiElement, List<HighlightInfo.Builder>>()
-            convertDiagnostics(analysis) { psiElement, builders ->
+            convertDiagnostics(file.diagnostics()) { psiElement, builders ->
                 destination.compute(psiElement) { _, oldList -> if (oldList == null) builders else oldList + builders }
             }
 
             fileDiagnostics = destination
+        }
 
-            KotlinCompilationErrorFrequencyStatsCollector.recordCompilationErrorsHappened(
-                analysis.filter { it.severity == KaSeverity.ERROR }.mapNotNull(KaDiagnosticWithPsi<*>::factoryName), file
-            )
+        fun recordCompilationErrors() {
+            KotlinCompilationErrorFrequencyStatsCollector.recordCompilationErrorsHappened(errorFactoryNames.asSequence(), file)
         }
 
         fun visit(element: PsiElement) {
@@ -150,6 +154,11 @@ internal class KotlinDiagnosticHighlightVisitor : HighlightVisitor, HighlightRan
             consumer: (PsiElement, List<HighlightInfo.Builder>) -> Unit,
         ) {
             val filteredDiagnostics = diagnostics
+                .onEach { diagnostic ->
+                    if (diagnostic.severity == KaSeverity.ERROR) {
+                        errorFactoryNames += diagnostic.factoryName
+                    }
+                }
                 .filterOutCodeFragmentVisibilityErrors(file)
                 .filterOutUnusedExpressionWarnings()
 
