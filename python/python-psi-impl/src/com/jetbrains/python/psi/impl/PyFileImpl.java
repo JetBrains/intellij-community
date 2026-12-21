@@ -120,13 +120,10 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
   private volatile @NotNull SoftReference<TopLevelChildren> myTopLevelChildren = new SoftReference<>(null);
 
   private final class ExportedNameCache {
-    private final long myFileModificationStamp;
     private final Map<String, List<PsiNamedElement>> myNamedElements = Maps.newHashMap();
     private final List<PyImportedNameDefiner> myImportedNameDefiners = new ArrayList<>();
 
-    private ExportedNameCache(long fileModificationStamp) {
-      myFileModificationStamp = fileModificationStamp;
-
+    private ExportedNameCache() {
       final StubElement<?> stub = getStub();
       LanguageLevel languageLevel = getEffectiveLanguageLevel();
       processDeclarations(PyFileImpl.this, stub, languageLevel, element -> {
@@ -213,10 +210,6 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
         return resultList;
       }
       return Collections.emptyList();
-    }
-
-    public long getFileModificationStamp() {
-      return myFileModificationStamp;
     }
   }
 
@@ -480,13 +473,8 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
 
   private ExportedNameCache getExportedNameCache() {
     ExportedNameCache cache = myExportedNameCache.get();
-    final long fileModificationStamp = getModificationStamp();
-    if (cache != null && fileModificationStamp != cache.getFileModificationStamp()) {
-      myExportedNameCache.clear();
-      cache = null;
-    }
     if (cache == null) {
-      cache = new ExportedNameCache(fileModificationStamp);
+      cache = new ExportedNameCache();
       myExportedNameCache = new SoftReference<>(cache);
     }
     return cache;
