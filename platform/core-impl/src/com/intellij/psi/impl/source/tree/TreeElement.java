@@ -617,7 +617,7 @@ public abstract class TreeElement extends ElementBase implements ASTNode, Repars
         // a non-versioned tree element already has erased offsetInParent; we can safely abort the loop
         break;
       } else if (cur.creationVersion != -1 &&
-                 PsiVersionedField.isErasedFor(myStartOffsetInParentAccessor.getVolatile(cur), cur.creationVersion, version)) {
+                 PsiVersionedField.isErasedFor(cur.myStartOffsetInParent, cur.creationVersion, version)) {
         // offsetInParent is explicitly erased for this version, and so are the offsets of the next elements.
         // a reader at an older version cannot fill it for this version, so we can abort here also.
         break;
