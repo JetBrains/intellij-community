@@ -76,6 +76,8 @@ export const clippyCrateCopies = {
       "shared/air-agent-routing",
       "shared/air-groups",
       "shared/air-identities",
+      "shared/air-messenger-gui",
+      "shared/air-messenger-state",
       "shared/air-moves",
       "host/pi/air-pi-catalog",
       "shared/air-presets",
