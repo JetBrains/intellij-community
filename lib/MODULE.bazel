@@ -10788,31 +10788,31 @@ http_file(
 )
 
 http_file(
-    name = "com_miglayout-miglayout-swing-11_5_2_http",
-    downloaded_file_path = "miglayout-swing-11.5.2.jar",
-    sha256 = "f7e1f78da60b5a2abc4f7d00cdb5eaaa7a7425cf46a4c5d6ad7922d298f626db",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-swing/11.5.2/miglayout-swing-11.5.2.jar",
+    name = "com_miglayout-miglayout-swing-11_4_3_http",
+    downloaded_file_path = "miglayout-swing-11.4.3.jar",
+    sha256 = "7ccbda5d8475995f7e9c403e2b7339e912d70e118d164cd15926d0530c069125",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-swing/11.4.3/miglayout-swing-11.4.3.jar",
 )
 
 http_file(
-    name = "com_miglayout-miglayout-core-11_5_2_http",
-    downloaded_file_path = "miglayout-core-11.5.2.jar",
-    sha256 = "c2cfbbd26d08de283183af4ebfbb1e629c284e72e8cd577014672ab8e6e43756",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-core/11.5.2/miglayout-core-11.5.2.jar",
+    name = "com_miglayout-miglayout-core-11_4_3_http",
+    downloaded_file_path = "miglayout-core-11.4.3.jar",
+    sha256 = "760bc0ca994603ea436b24612977d367b837374676779dc8e6ec441d38727936",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-core/11.4.3/miglayout-core-11.4.3.jar",
 )
 
 http_file(
-    name = "com_miglayout-miglayout-swing-11_5_2-sources_http",
-    downloaded_file_path = "miglayout-swing-11.5.2-sources.jar",
-    sha256 = "27e16ecc2697da44e5cfa230db5392c62f00f603db332c369c78a982848286ab",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-swing/11.5.2/miglayout-swing-11.5.2-sources.jar",
+    name = "com_miglayout-miglayout-swing-11_4_3-sources_http",
+    downloaded_file_path = "miglayout-swing-11.4.3-sources.jar",
+    sha256 = "100960cf806523a9904ddcad3b6da8d0cb5ad85aec2d721c69b61d3dc948404f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-swing/11.4.3/miglayout-swing-11.4.3-sources.jar",
 )
 
 http_file(
-    name = "com_miglayout-miglayout-core-11_5_2-sources_http",
-    downloaded_file_path = "miglayout-core-11.5.2-sources.jar",
-    sha256 = "f2283ff2b0ce55bb10eacd85aa8077cd648a2ef45368e753ca9dbe80e07f0dee",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-core/11.5.2/miglayout-core-11.5.2-sources.jar",
+    name = "com_miglayout-miglayout-core-11_4_3-sources_http",
+    downloaded_file_path = "miglayout-core-11.4.3-sources.jar",
+    sha256 = "b60e6e8005ca3639636f9f181a663c335f725aea52c1347b740d708b4838472a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/miglayout/miglayout-core/11.4.3/miglayout-core-11.4.3-sources.jar",
 )
 
 http_file(
