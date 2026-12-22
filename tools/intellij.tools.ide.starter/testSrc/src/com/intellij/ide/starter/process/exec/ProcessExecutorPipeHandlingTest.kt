@@ -172,10 +172,10 @@ class ProcessExecutorPipeHandlingTest {
           stderrRedirect = stderr,
           silent = true,
           cleanUpDescendantsOnExit = true,
+          shouldPreserveDescendantsOnExit = { true },
         ).apply {
           descendantGraceTimeout = 1.seconds
           ioDrainTimeout = 2.seconds
-          shouldPreserveDescendantsOnExit = { true }
         }.startCancellable()
       }
 

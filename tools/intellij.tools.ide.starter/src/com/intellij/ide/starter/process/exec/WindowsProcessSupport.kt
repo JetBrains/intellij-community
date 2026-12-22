@@ -229,13 +229,6 @@ internal class WindowsProcessJob private constructor(private val handle: MemoryS
     activeProcessIdsLocked()
   }
 
-  /** Returns `true` when any live process in this Job Object matches one of [processNames] (case-insensitive). */
-  fun hasProcessNamed(processNames: Set<String>): Boolean {
-    if (processNames.isEmpty()) return false
-    val normalizedNames = processNames.mapTo(HashSet()) { it.lowercase() }
-    return activeProcessIds().any { pid -> processExecutableName(pid)?.lowercase() in normalizedNames }
-  }
-
   /**
    * Terminates remaining descendants and closes the Job Object, or detaches without killing when preserved.
    *
@@ -246,12 +239,11 @@ internal class WindowsProcessJob private constructor(private val handle: MemoryS
     preserveProcessNames: Set<String> = emptySet(),
     shouldPreserve: () -> Boolean = { false },
   ): Boolean {
-    val normalizedPreserveNames = preserveProcessNames.mapTo(HashSet()) { it.lowercase() }
     synchronized(lock) {
       if (closed) return false
       val pids = activeProcessIdsLocked()
       val preserve = shouldPreserve() ||
-                     (normalizedPreserveNames.isNotEmpty() && pids.any { processExecutableName(it)?.lowercase() in normalizedPreserveNames })
+                     (pids.isNotEmpty() && hasProcessNamed(pids, preserveProcessNames))
       if (preserve) {
         if (pids.isNotEmpty()) {
           logOutput(
@@ -387,10 +379,22 @@ internal class WindowsProcessJob private constructor(private val handle: MemoryS
   companion object {
     private const val INITIAL_PID_LIST_CAPACITY: Int = 64
     private const val MAX_PID_LIST_CAPACITY: Int = 16384
+    private const val MAX_DESCRIBED_PROCESSES: Int = 20
+
+    /** Returns `true` when any PID in [pids] matches one of [processNames] (case-insensitive). */
+    fun hasProcessNamed(pids: Iterable<Long>, processNames: Set<String>): Boolean {
+      if (processNames.isEmpty()) return false
+      val normalizedNames = processNames.mapTo(HashSet()) { it.lowercase() }
+      return pids.any { pid -> processExecutableName(pid)?.lowercase() in normalizedNames }
+    }
 
     /**
      * Creates a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and `JOB_OBJECT_LIMIT_BREAKAWAY_OK`,
      * then assigns [process] to it.
+     *
+     * Because Java's `ProcessBuilder` starts [process] before this call attaches the Job Object, a child spawned in
+     * that startup window is outside the job. [ProcessExecutor] still avoids hanging on such a child via
+     * `CancelSynchronousIo` and bounded stream closing.
      *
      * Returns `null` outside 64-bit Windows, if [process] already exited, or if attachment fails.
      */
@@ -480,10 +484,13 @@ internal class WindowsProcessJob private constructor(private val handle: MemoryS
       return runCatching { Path.of(command).fileName?.toString() }.getOrNull()
     }
 
-    private fun describeProcesses(pids: List<Long>): String =
-      pids.joinToString(", ") { pid ->
+    private fun describeProcesses(pids: List<Long>): String {
+      val described = pids.take(MAX_DESCRIBED_PROCESSES).joinToString(", ") { pid ->
         val name = processExecutableName(pid) ?: "unknown"
         "$pid ($name)"
       }
+      val omittedCount = pids.size - MAX_DESCRIBED_PROCESSES
+      return if (omittedCount > 0) "$described, and $omittedCount more" else described
+    }
   }
 }

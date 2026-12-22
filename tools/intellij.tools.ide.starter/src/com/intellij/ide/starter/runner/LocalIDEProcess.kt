@@ -139,14 +139,13 @@ class LocalIDEProcess : IDEProcess {
             expectedExitCode = expectedExitCode,
             analyzeProcessExit = analyzeProcessExit,
             cleanUpDescendantsOnExit = testContext.cleanUpDescendantsOnExit,
-          ).apply {
             // Preserve the restarter and the newly launched IDE when the IDE restarts itself.
             shouldPreserveDescendantsOnExit = {
               runCatching {
                 restarterLog.exists() && Files.getLastModifiedTime(restarterLog) != restarterLogLastModifiedBefore
               }.getOrDefault(false)
-            }
-          }.startCancellable()
+            },
+          ).startCancellable()
         }
         span.end()
         logOutput("IDE run $contextName completed in $executionTime")

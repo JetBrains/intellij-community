@@ -54,10 +54,10 @@ class ProcessExecutor(
   val analyzeProcessExit: Boolean = true,
   val silent: Boolean = false,
   val cleanUpDescendantsOnExit: Boolean = false,
+  val shouldPreserveDescendantsOnExit: () -> Boolean = { false },
 ) {
   internal var ioDrainTimeout: Duration = DEFAULT_IO_DRAIN_TIMEOUT
   internal var descendantGraceTimeout: Duration = DEFAULT_DESCENDANT_GRACE_TIMEOUT
-  internal var shouldPreserveDescendantsOnExit: () -> Boolean = { false }
 
   private class IoThreadHandle(
     val name: String,
@@ -94,6 +94,8 @@ class ProcessExecutor(
 
     fun requestStop() {
       stopRequested = true
+      // Best effort: interrupt() does not unblock a native ReadFile or read call.
+      // Windows relies on CancelSynchronousIo, and Unix relies on background stream close.
       try {
         thread.interrupt()
       }
@@ -444,9 +446,17 @@ class ProcessExecutor(
   }
 
   private fun waitForJobToEmptyUntil(windowsJob: WindowsProcessJob, deadline: ComparableTimeMark) {
+    val checkedNonMatchingPids = HashSet<Long>()
     while (deadline.hasNotPassedNow()) {
-      if (windowsJob.activeProcessIds().isEmpty()) return
-      if (shouldPreserveDescendantsOnExit() || windowsJob.hasProcessNamed(RESTARTER_PROCESS_NAMES)) return
+      val pids = windowsJob.activeProcessIds()
+      if (pids.isEmpty()) return
+      if (shouldPreserveDescendantsOnExit()) return
+      checkedNonMatchingPids.retainAll(pids.toSet())
+      val uncheckedPids = pids.filter { it !in checkedNonMatchingPids }
+      if (uncheckedPids.isNotEmpty()) {
+        if (WindowsProcessJob.hasProcessNamed(uncheckedPids, RESTARTER_PROCESS_NAMES)) return
+        checkedNonMatchingPids.addAll(uncheckedPids)
+      }
       val remainingMillis = (deadline - TimeSource.Monotonic.markNow()).inWholeMilliseconds
       if (remainingMillis <= 0L) return
       Thread.sleep(minOf(JOB_POLL_INTERVAL.inWholeMilliseconds, remainingMillis))
