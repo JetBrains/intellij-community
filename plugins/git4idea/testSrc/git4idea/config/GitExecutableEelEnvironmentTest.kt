@@ -14,7 +14,6 @@ import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
-import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
@@ -74,12 +73,14 @@ internal class GitExecutableEelEnvironmentTest {
   fun `a directory wins over the project when the executable is chosen`() {
     enableEelForAllEnvironments()
     val (_, _, second) = projects()
+    val manager = GitExecutableManager.getInstance()
 
-    val forDirectory = GitExecutableDetector.getGitExecutableForDirectory("git", tempDir)
+    val forDirectory = manager.getExecutableForDirectory(second, tempDir)
+    val forObsoletePair = manager.getExecutable(second, tempDir)
 
-    assertNotSame(GitEelExecutableDetectionHelper.tryGetEelDescriptorForProject(second),
-                  GitEelExecutableDetectionHelper.tryGetEelDescriptorForDirectory(tempDir))
+    assertSame(secondEnvironment, GitEelExecutableDetectionHelper.tryGetEelDescriptorForProject(second))
     assertSame(LocalEelDescriptor, (forDirectory as GitExecutable.Eel).eel.descriptor)
+    assertSame(LocalEelDescriptor, (forObsoletePair as GitExecutable.Eel).eel.descriptor)
   }
 
   @Test
