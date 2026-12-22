@@ -10,7 +10,9 @@ import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Brings the IDE in line with the project files that a test context cache rewound with plain file-system calls.
@@ -48,7 +50,23 @@ internal class SyncRestoredProjectFilesCommand(text: String, line: Int) : Perfor
     withContext(Dispatchers.IO) {
       VfsUtil.markDirtyAndRefresh(false, true, true, projectDir)
     }
-    StoreReloadManager.getInstance(project).reloadChangedStorageFiles()
+    reloadChangedStorageFiles(project)
+  }
+
+  /**
+   * Reloads the changed settings files when no other VFS refresh or save of the settings blocks the reload.
+   * A blocked reload does nothing and reports no error.
+   */
+  private suspend fun reloadChangedStorageFiles(project: Project) {
+    val storeReloadManager = StoreReloadManager.getInstance(project)
+    while (!project.isDisposed) {
+      if (!storeReloadManager.isReloadBlocked()) {
+        storeReloadManager.reloadChangedStorageFiles()
+        // a block that started before the reload can make it do nothing
+        if (!storeReloadManager.isReloadBlocked()) return
+      }
+      delay(50.milliseconds)
+    }
   }
 
   override fun getName(): String = NAME
