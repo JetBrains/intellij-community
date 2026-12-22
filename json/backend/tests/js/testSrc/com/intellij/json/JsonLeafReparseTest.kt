@@ -193,6 +193,22 @@ class JsonLeafReparseTest {
   }
 
   /**
+   * Makes random scenarios of replacements of many chars and commits in the samples, and compares each tree with a new parse.
+   */
+  @Test
+  fun testRandomReplacementsGiveTheTreeOfAFullParse() = onEdt(timeout = 2.minutes) {
+    val support = ChildrenReparseTestSupport(myFixture.project, open = { text, fileName -> createFileWithDocument(myFixture.project, fileName, text) },
+                                             editor = { myFixture.editor }, defaultFileName = "a.json")
+    val samples = listOf(
+      """{"a": "b\n", "c": [1.5e3, -2]} // x""" to "a.json",
+      """{"a" 1, "b": {"c": "d"}, "e": /* f */ "g"}""" to "a.json",
+      """{key: 'v', n: +Infinity, h: 0x1F, // c""" + "\n" + """m: "a\""" + "\n" + """b"}""" to "a.json5",
+    )
+    val result = support.randomReplacements(samples, chars = "a1\"' \\/*}\n")
+    assertTrue(result.count(ChildrenReparseTestSupport.LEAF) > 0, "no leaf reparse: ${result.kinds}")
+  }
+
+  /**
    * A bulk change makes the commit replace the reparsed leaf as a whole.
    * This replace does not mark the file, so the next commit reparses the file incrementally.
    */
