@@ -2160,6 +2160,7 @@ c:com.intellij.openapi.actionSystem.impl.MenuItemPresentationFactory
 - <init>(Z):V
 c:com.intellij.openapi.actionSystem.impl.MoreActionGroup
 - com.intellij.openapi.actionSystem.DefaultActionGroup
+- com.intellij.openapi.project.DumbAware
 - <init>():V
 f:com.intellij.openapi.actionSystem.impl.MouseGestureManager
 - s:getInstance():com.intellij.openapi.actionSystem.impl.MouseGestureManager

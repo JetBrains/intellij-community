@@ -8,8 +8,9 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.ex.ActionUtil
+import com.intellij.openapi.project.DumbAware
 
-open class MoreActionGroup : DefaultActionGroup() {
+open class MoreActionGroup : DefaultActionGroup(), DumbAware {
   init {
     templatePresentation.isPopupGroup = true
     @Suppress("UnresolvedPluginConfigReference") // "fake" group
