@@ -99,6 +99,7 @@ They MUST retain spaces before the cursor and non-space suffixes.
 #### Scenario: A suffix contains text
 - **WHEN** text after the cursor contains spaces followed by a non-space character
 - **THEN** prediction retains those spaces and that character
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/reworked/frontend/typeAhead/TerminalTypeAheadUtilsTest.kt (`trimTrailingSpacesAfterCursor retains significant characters`)
 
 #### Scenario: Enter completes a line with an erased tail
 - **WHEN** real output confirms an Enter prediction with trailing spaces beyond the cursor before Enter
@@ -111,6 +112,7 @@ Rollback MUST restore the original real text, cursor, styles, and hyperlinks, in
 #### Scenario: A shown prediction is flushed
 - **WHEN** a shown prediction is flushed after real output contains a styled trailing space beyond the cursor
 - **THEN** rollback restores that space with its original style and hyperlink
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/reworked/frontend/typeAhead/TerminalTypeAheadUtilsTest.kt (`prepareRealLineRestore retains real trailing spaces and their metadata`)
 
 ## User Experience
 
@@ -126,8 +128,9 @@ New predictions and processed updates reschedule it; it does not measure the old
 
 ## Testing / Local Run
 
-There is no permanent V3 suite for these requirements.
-Existing lifecycle suites and temporary V3 checks do not replace dedicated coverage.
+The dedicated helper suite covers trailing spaces, region extraction, cursor padding, restoration, and style and hyperlink offsets.
+It calls the V3 helpers directly.
+Controller and lifecycle coverage for these requirements remains separate work.
 
 For a manual check, enable `terminal.type.ahead.v3` in the frontend and create a new terminal tab.
 The production V3 check permits prediction in split mode; selecting V3 alone does not enable prediction in monolith.
