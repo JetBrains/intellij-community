@@ -24,6 +24,7 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -68,10 +69,10 @@ public final class NewNativeFileWatcherImpl extends PluggableFileWatcher {
     }
     else if (myExecutable == null) {
       if (OS.CURRENT == OS.Windows || OS.CURRENT == OS.macOS || OS.CURRENT == OS.Linux && (CpuArch.isIntel64() || CpuArch.isArm64())) {
-        notifyOnFailure(IdeCoreBundle.message("watcher.exe.not.found"));
+        notifyOnFailure(IdeCoreBundle.message("watcher.exe.missing"));
       }
       else {
-        notifyOnFailure(IdeCoreBundle.message("watcher.exe.not.exists"));
+        notifyOnFailure(IdeCoreBundle.message("watcher.exe.unsupported"));
       }
       NativeFileWatcherCollector.cannotStart();
     }
@@ -172,13 +173,16 @@ public final class NewNativeFileWatcherImpl extends PluggableFileWatcher {
   private static @Nullable Path getExecutable() {
     var customPath = System.getProperty(PROPERTY_WATCHER_EXECUTABLE_PATH);
     if (customPath != null) {
+      LOG.info("custom path: " + customPath);
       var customFile = PathManager.findBinFile(customPath);
-      return customFile == null ? Path.of(customPath) : customFile;
+      if (customFile != null) return customFile;
+      customFile = Path.of(customPath);
+      if (Files.isRegularFile(customFile)) return customFile;
+      return null;
     }
-    if (OS.CURRENT == OS.Windows || OS.CURRENT == OS.macOS || OS.CURRENT == OS.Linux && (CpuArch.isIntel64() || CpuArch.isArm64())) {
+    else {
       return PathManager.findBinFile(System.mapLibraryName("fsnotifier"));
     }
-    return null;
   }
 
   private void notifyOnFailure(@NlsContexts.NotificationContent String cause) {
