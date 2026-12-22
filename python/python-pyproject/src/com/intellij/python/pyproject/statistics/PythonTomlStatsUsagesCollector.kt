@@ -168,9 +168,17 @@ internal class PythonTomlStatsUsagesCollector : ProjectUsagesCollector() {
    */
   private suspend fun modelStructureMetrics(project: Project): Set<MetricEvent> {
     val snapshot = EvoPyProjectModel.getInstance(project).snapshot()
-    return setOf(PYTHON_PYPROJECT_MODEL_STRUCTURE.metric(snapshot.evoPyProjects.count(), snapshot.workspaces.size))
+    return setOf(PYTHON_PYPROJECT_MODEL_STRUCTURE.metric(snapshot.pyProjectCount(), snapshot.workspaces.size))
   }
 }
+
+/**
+ * The number of Python projects in this snapshot. The event `python.pyproject.model.structure` reports it in the field
+ * `py_projects`. A feedback survey that selects its users by this number must call this function, so that FUS can count
+ * the users of the survey.
+ */
+@ApiStatus.Internal
+fun EvoPyProjectModel.Snapshot.pyProjectCount(): Int = evoPyProjects.count()
 
 @ApiStatus.Internal
 object PyProjectTomlCollector {
