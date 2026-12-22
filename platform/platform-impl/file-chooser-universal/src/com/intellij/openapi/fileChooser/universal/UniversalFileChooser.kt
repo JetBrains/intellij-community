@@ -1619,23 +1619,35 @@ object UniversalFileChooser {
         return true
       }
 
+      /**
+       * Deletes the selected file after the user confirms it. Call it on the EDT.
+       * The file checks and the deletion run with pure NIO on [Dispatchers.IO].
+       * The confirmation shows on the EDT in the modality of the caller.
+       */
+      @RequiresEdt
       internal fun deleteSelectedFile() {
         val selected = fileTree.getSelectedFile() ?: return
-        val confirmMessage = if (Files.isDirectory(selected) && !runCatching { Files.list(selected).use { it.findAny().isPresent } }.getOrElse { false }) {
-          IdeBundle.message("universal.file.chooser.action.delete.confirm.directory", selected.name)
-        }
-        else {
-          IdeBundle.message("universal.file.chooser.action.delete.confirm", selected.name)
-        }
-        if (Messages.showYesNoDialog(
-            confirmMessage,
-            IdeBundle.message("universal.file.chooser.action.delete.text"),
-            Messages.getWarningIcon()
-          ) != Messages.YES) return
-
         val nextSelection = fileTree.computeSelectionAfterDeletion()
 
-        scope.launch {
+        scope.launch(ModalityState.defaultModalityState().asContextElement()) {
+          val isEmptyDirectory = withContext(Dispatchers.IO) {
+            Files.isDirectory(selected) && !runCatching { Files.list(selected).use { it.findAny().isPresent } }.getOrElse { false }
+          }
+          val confirmMessage = if (isEmptyDirectory) {
+            IdeBundle.message("universal.file.chooser.action.delete.confirm.directory", selected.name)
+          }
+          else {
+            IdeBundle.message("universal.file.chooser.action.delete.confirm", selected.name)
+          }
+          val confirmed = withContext(Dispatchers.EDT) {
+            Messages.showYesNoDialog(
+              confirmMessage,
+              IdeBundle.message("universal.file.chooser.action.delete.text"),
+              Messages.getWarningIcon()
+            ) == Messages.YES
+          }
+          if (!confirmed) return@launch
+
           var failure: Exception? = null
           try {
             withBackgroundProgress(project, IdeBundle.message("universal.file.chooser.action.delete.progress.title", selected.name)) {
