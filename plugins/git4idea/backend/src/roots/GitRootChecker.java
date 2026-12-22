@@ -36,8 +36,8 @@ final class GitRootChecker extends VcsRootChecker {
 
   @Override
   public boolean validateRoot(@NotNull Project project, @NotNull VirtualFile file) {
-    // A registered mapping outside the Eel targets of the project can never start a Git process there (IJPL-263161).
-    return belongsToProjectTarget(project, file) && validateRoot(file);
+    // A registered mapping outside the Eel environments of the project can never start a Git process there (IJPL-263161).
+    return belongsToProjectEnvironment(project, file) && validateRoot(file);
   }
 
   @Override
@@ -57,8 +57,8 @@ final class GitRootChecker extends VcsRootChecker {
 
   @Override
   public boolean isIgnored(@NotNull Project project, VirtualFile root, @NotNull VirtualFile checkForIgnore) {
-    if (!belongsToProjectTarget(project, root)) {
-      // Git cannot start with a working directory outside the Eel targets of the project (IJPL-263161).
+    if (!belongsToProjectEnvironment(project, root)) {
+      // Git cannot start with a working directory outside the Eel environments of the project (IJPL-263161).
       // Treat the candidate as ignored so the caller does not register it as a VCS root.
       return true;
     }
@@ -71,7 +71,7 @@ final class GitRootChecker extends VcsRootChecker {
     return Git.getInstance().runCommand(handler).success();
   }
 
-  private static boolean belongsToProjectTarget(@NotNull Project project, @NotNull VirtualFile root) {
+  private static boolean belongsToProjectEnvironment(@NotNull Project project, @NotNull VirtualFile root) {
     EelDescriptor rootDescriptor = EelProviderUtil.getEelDescriptor(root.toNioPath());
     return GitRootEnvironmentKt.isInEelEnvironmentOf(project, rootDescriptor);
   }

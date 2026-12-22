@@ -85,7 +85,7 @@ public class GitExecutableManager {
   private @Nullable String getPathToGitForDirectory(@Nullable Project settingsProject, @NotNull Path gitDirectory) {
     boolean isNonLocalEnvironment = GitEelExecutableDetectionHelper.isNonLocalEelEnvironmentOfDirectory(gitDirectory);
     boolean isProjectEnvironment =
-      settingsProject != null && GitEelExecutableDetectionHelper.isInEnvironmentOfProject(gitDirectory, settingsProject);
+      settingsProject != null && GitEelExecutableDetectionHelper.isInOwnEnvironmentOfProject(gitDirectory, settingsProject);
     String path = getConfiguredPathToGit(isProjectEnvironment ? settingsProject : null, isNonLocalEnvironment);
     return path != null ? path : myExecutableDetector.getExecutablePathForDirectory(gitDirectory, true);
   }

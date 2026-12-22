@@ -234,10 +234,12 @@ internal class GitEelExecutableDetectionHelper private constructor(private val s
     fun tryGetEelDescriptorForLocal(): EelDescriptor? = applyRegistryGates(LocalEelDescriptor)
 
     /**
-     * @return `true` if [gitDirectory] is in the environment of [project].
+     * @return `true` if [gitDirectory] is in the environment of the own descriptor of [project].
+     * A host project of a workspace counts only its own local descriptor here, not the environments of its members.
+     * The roots of a host follow another rule, see [git4idea.roots.isInEelEnvironmentOf].
      */
     @JvmStatic
-    fun isInEnvironmentOfProject(gitDirectory: Path, project: Project): Boolean {
+    fun isInOwnEnvironmentOfProject(gitDirectory: Path, project: Project): Boolean {
       return gitDirectory.getEelDescriptor().equalsMayBeUsingMachine(project.getEelDescriptor())
     }
   }

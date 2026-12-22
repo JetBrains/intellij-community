@@ -7,10 +7,13 @@ import com.intellij.openapi.workspace.workspaceOrNull
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.provider.equalsMayBeUsingMachine
 import com.intellij.platform.eel.provider.getEelDescriptor
+import git4idea.config.GitEelExecutableDetectionHelper
 
 /**
  * Tells whether a VCS root with [rootDescriptor] is in an Eel environment that [project] works with.
  * The function compares by machine.
+ * The Git path in the settings of a project follows another rule.
+ * See [GitEelExecutableDetectionHelper.Companion.isInOwnEnvironmentOfProject].
  */
 internal fun isInEelEnvironmentOf(project: Project, rootDescriptor: EelDescriptor): Boolean {
   val members = getOpenMembersOfHostProject(project)
