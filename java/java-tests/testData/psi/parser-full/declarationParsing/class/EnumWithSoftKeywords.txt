@@ -1,0 +1,50 @@
+PsiJavaFile:EnumWithSoftKeywords.java
+  PsiImportList
+    <empty list>
+  PsiClass:Monger
+    PsiModifierList:
+      <empty list>
+    PsiKeyword:enum('enum')
+    PsiWhiteSpace(' ')
+    PsiIdentifier:Monger('Monger')
+    PsiTypeParameterList
+      <empty list>
+    PsiReferenceList
+      <empty list>
+    PsiReferenceList
+      <empty list>
+    PsiWhiteSpace(' ')
+    PsiJavaToken:LBRACE('{')
+    PsiWhiteSpace('\n  ')
+    PsiEnumConstant:fish
+      PsiModifierList:
+        <empty list>
+      PsiIdentifier:fish('fish')
+      PsiExpressionList
+        <empty list>
+    PsiJavaToken:COMMA(',')
+    PsiWhiteSpace('\n  ')
+    PsiEnumConstant:value
+      PsiModifierList:
+        <empty list>
+      PsiIdentifier:value('value')
+      PsiExpressionList
+        <empty list>
+    PsiJavaToken:COMMA(',')
+    PsiWhiteSpace('\n  ')
+    PsiEnumConstant:sealed
+      PsiModifierList:
+        <empty list>
+      PsiIdentifier:sealed('sealed')
+      PsiExpressionList
+        <empty list>
+    PsiJavaToken:COMMA(',')
+    PsiWhiteSpace('\n  ')
+    PsiEnumConstant:war
+      PsiModifierList:
+        <empty list>
+      PsiIdentifier:war('war')
+      PsiExpressionList
+        <empty list>
+    PsiWhiteSpace('\n')
+    PsiJavaToken:RBRACE('}')

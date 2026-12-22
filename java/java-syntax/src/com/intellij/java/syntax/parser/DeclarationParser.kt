@@ -8,6 +8,7 @@ import com.intellij.java.syntax.element.JavaSyntaxTokenType
 import com.intellij.java.syntax.element.SyntaxElementTypes.CLASS_KEYWORD_BIT_SET
 import com.intellij.java.syntax.element.SyntaxElementTypes.KEYWORD_BIT_SET
 import com.intellij.java.syntax.element.SyntaxElementTypes.MODIFIER_BIT_SET
+import com.intellij.java.syntax.element.SyntaxElementTypes.NO_SOFT_MODIFIER_SET
 import com.intellij.java.syntax.element.SyntaxElementTypes.PRIMITIVE_TYPE_BIT_SET
 import com.intellij.platform.syntax.SyntaxElementType
 import com.intellij.platform.syntax.SyntaxElementTypeSet
@@ -158,7 +159,7 @@ open class DeclarationParser(private val myParser: JavaParser) {
   fun parseEnumConstant(builder: SyntaxTreeBuilder): SyntaxTreeBuilder.Marker? {
     val constant = builder.mark()
 
-    parseModifierList(builder)
+    parseModifierList(builder, NO_SOFT_MODIFIER_SET)
 
     if (builder.expect(JavaSyntaxTokenType.IDENTIFIER)) {
       if (builder.tokenType === JavaSyntaxTokenType.LPARENTH) {
