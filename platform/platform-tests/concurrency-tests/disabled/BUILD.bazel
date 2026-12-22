@@ -2,6 +2,17 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+jps_test(
+    name = "disabled_test",
+    env_inherit = [
+        "LANG",
+        "SHELL",
+    ],
+    tags = ["concurrency-tests"],
+    runtime_deps = [":disabled_test_lib"],
+)
+### skip generation section `test intellij.platform.tests.concurrency.disabled`
+
 ### auto-generated section `build intellij.platform.tests.concurrency.disabled` start
 jvm_library(
     name = "disabled_test_lib",
@@ -38,10 +49,3 @@ jps_module(
     target = "disabled_test_lib",
 )
 ### auto-generated section `iml intellij.platform.tests.concurrency.disabled` end
-
-### auto-generated section `test intellij.platform.tests.concurrency.disabled` start
-jps_test(
-    name = "disabled_test",
-    runtime_deps = [":disabled_test_lib"],
-)
-### auto-generated section `test intellij.platform.tests.concurrency.disabled` end

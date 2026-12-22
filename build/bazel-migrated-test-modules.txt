@@ -383,6 +383,7 @@ intellij.platform.testFramework.tests
 intellij.platform.testRunner.tests
 intellij.platform.tests
 intellij.platform.tests.concurrency
+intellij.platform.tests.concurrency.disabled
 intellij.platform.tests.debugger
 intellij.platform.tests.jcef
 intellij.platform.threadDumpParser.tests
