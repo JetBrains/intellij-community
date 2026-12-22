@@ -261,6 +261,7 @@ private fun runSetupScript(project: Project, setupScript: Path, startTestScript:
   val testScriptStart = CompletableFuture<Any?>()
   CommandsRunner.setActionCallback(testScriptStart)
   val setupCallback = runScript(project, setupScript)
+  CommandsRunner.setSetupCallback(setupCallback)
   registerOnFinishRunnables(future = setupCallback, mustExitOnFailure = true)
   setupCallback.whenComplete { _, error ->
     if (error == null) {

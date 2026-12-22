@@ -39,6 +39,9 @@ open class BackgroundRun(
 
   internal open val ownedProcesses: List<IDEHandle> get() = listOf(process)
 
+  /** The run whose IDE runs the setup script. In split mode, it is the run of the backend. */
+  internal open val setupScriptRun: BackgroundRun get() = this
+
   val driver: Driver by lazy {
     if (!driverWithoutAwaitedConnection.isConnected) {
       runCatching {
@@ -239,6 +242,7 @@ open class BackgroundRun(
 
 /**
  * Refreshes the VFS when a restore of [com.intellij.ide.starter.testContextCache.newTestContextFromCache] still owes one, and takes that need.
+ * Before the refresh, it waits for the setup script, which reloads the restored project files. See [waitForSetupScript].
  *
  * `ProjectFilesRestorer` rewinds the project directory with plain file-system calls, so the IDE does not see them.
  * The restore runs before the test starts an IDE, so the cache entry carries the need across.
@@ -253,6 +257,7 @@ open class BackgroundRun(
  */
 internal fun BackgroundRun.syncVfsAfterProjectFilesRestore() {
   if (TestContextCache.consumeProjectFilesVfsRefresh(runContext.testContext)) {
+    setupScriptRun.waitForSetupScript()
     syncVfsWithRestoredProjectFiles()
   }
 }

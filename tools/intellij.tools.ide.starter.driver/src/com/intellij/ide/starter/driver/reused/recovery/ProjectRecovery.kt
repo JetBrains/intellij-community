@@ -15,6 +15,7 @@ import com.intellij.driver.sdk.ui.IdeEventQueue
 import com.intellij.driver.sdk.ui.ProjectUtil
 import com.intellij.driver.sdk.waitFor
 import com.intellij.driver.sdk.waitForOne
+import com.intellij.ide.starter.driver.engine.CommandsRunner
 import com.intellij.tools.ide.util.common.logOutput
 import java.nio.file.Path
 import kotlin.time.Duration
@@ -303,11 +304,6 @@ private fun Driver.pendingIndexingWorkProbe(project: Project): () -> String? {
 private fun Driver.updateLastProjectPath() {
   logOutput("[ReusedRecovery] Updating RecentProjectsManager last project path")
   utility<RecentProjectsManagerBase>().getInstanceEx().updateLastProjectPath()
-}
-
-@Remote("com.jetbrains.performancePlugin.CommandsRunner", plugin = "com.jetbrains.performancePlugin", rdTarget = RdTarget.BACKEND)
-private interface CommandsRunner {
-  fun haveCommandsFinished(): Boolean
 }
 
 @Remote("com.intellij.platform.backend.observation.Observation", rdTarget = RdTarget.BACKEND)

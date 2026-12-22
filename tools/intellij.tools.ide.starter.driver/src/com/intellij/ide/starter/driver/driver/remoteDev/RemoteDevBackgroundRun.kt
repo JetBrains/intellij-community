@@ -27,6 +27,7 @@ open class RemoteDevBackgroundRun(
                   process = frontendProcess,
                   runContext = frontendRunContext) {
   override val ownedProcesses: List<IDEHandle> get() = backendRun.ownedProcesses + process
+  override val setupScriptRun: BackgroundRun get() = backendRun
 
   override fun <R> useDriverAndCloseIde(closeIdeTimeout: Duration, takeScreenshot: Boolean, shutdownHook: Driver.() -> Unit, block: Driver.() -> R): IDEStartResult {
     val testError = runCatching {

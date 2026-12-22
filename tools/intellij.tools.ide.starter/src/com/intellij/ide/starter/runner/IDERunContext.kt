@@ -68,6 +68,8 @@ private const val KILL_MEMORY_DUMP_FILE_PREFIX: String = "memoryDump-before-kill
  * index counted from one again and its own link on CI. That is what a copy standing for another IDE process wants; a copy meant to be the
  * same run would report itself twice, so copy only to start something.
  *
+ * @property commandLine gives the command line of this run. Starter calls it more than once for one run, so it must have no side effects
+ * and must give the same result for each call.
  * @property setupCommands the commands that prepare the IDE for the test, such as `%setupSDK`. The IDE runs them right after
  * the project opens, and [commands] after them.
  */

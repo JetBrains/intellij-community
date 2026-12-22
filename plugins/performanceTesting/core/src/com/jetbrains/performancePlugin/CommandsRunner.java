@@ -3,6 +3,7 @@ package com.jetbrains.performancePlugin;
 
 import com.intellij.openapi.project.ProjectManager;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -10,6 +11,7 @@ public final class CommandsRunner {
   private static CommandsRunner myCommandsRunner;
 
   private CompletableFuture<?> actionCallback;
+  private volatile CompletableFuture<?> setupCallback;
 
   static synchronized CommandsRunner getInstance() {
     if (myCommandsRunner == null) {
@@ -37,6 +39,29 @@ public final class CommandsRunner {
       return !ProjectLoadedKt.hasStartupScriptCommands();
     }
     return actionCallback.isDone();
+  }
+
+  static void setSetupCallback(@NotNull CompletableFuture<?> setupCallback) {
+    getInstance().setupCallback = setupCallback;
+  }
+
+  /**
+   * Returns whether the setup script has ended. Before the script starts, it returns {@code false}.
+   * Unlike {@link #haveCommandsFinished()}, it does not include the test script.
+   *
+   * @throws IllegalStateException if the setup script failed. The IDE then exits.
+   */
+  public static boolean hasSetupScriptFinished() {
+    if (ProjectLoaded.SETUP_SCRIPT_FILE_PATH == null) return true;
+    return hasSucceeded(getInstance().setupCallback);
+  }
+
+  static boolean hasSucceeded(@Nullable CompletableFuture<?> setupCallback) {
+    if (setupCallback == null || !setupCallback.isDone()) return false;
+    Throwable failure = setupCallback.handle((result, error) -> error).join();
+    // The Driver sends the exception to the test process, which may not have the class of the failure.
+    if (failure != null) throw new IllegalStateException("The setup script failed: " + failure);
+    return true;
   }
 
   public static boolean haveCommandsFinishedSuccessfully() {
