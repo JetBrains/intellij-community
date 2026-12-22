@@ -149,6 +149,7 @@ public class GitExecutableManager {
    * A host project of a workspace has no tooling of its own. Use {@link #getExecutableForDirectory} with a directory there.
    */
   public @NotNull GitExecutable getExecutableForProject(@NotNull Project project) {
+    if (project.isDefault()) return getLocalExecutableWithSettings(project);
     String path = pathOrDefault(getPathToGitForProject(project, true));
     return GitExecutableDetector.getGitExecutableForProject(path, project);
   }
@@ -163,10 +164,6 @@ public class GitExecutableManager {
   private @NotNull GitExecutable getLocalExecutableWithSettings(@Nullable Project settingsProject) {
     String path = pathOrDefault(getPathToGitLocal(settingsProject, true));
     return GitExecutableDetector.getLocalGitExecutable(path);
-  }
-
-  private @NotNull GitExecutable getExecutableOfProjectOrLocal(@NotNull Project project) {
-    return project.isDefault() ? getLocalExecutableWithSettings(project) : getExecutableForProject(project);
   }
 
   /**
@@ -288,7 +285,7 @@ public class GitExecutableManager {
   @RequiresEdt
   public @NotNull GitVersion getVersionUnderModalProgressOrCancel(@NotNull Project project) throws ProcessCanceledException {
     return ProgressManager.getInstance().runProcessWithProgressSynchronously(() -> {
-      GitExecutable executable = getExecutableOfProjectOrLocal(project);
+      GitExecutable executable = getExecutableForProject(project);
       GitVersion version;
       try {
         version = identifyVersion(project, executable);
@@ -304,7 +301,7 @@ public class GitExecutableManager {
   public @Nullable GitVersion tryGetVersion(@NotNull Project project) {
     return runUnderProgressIfNeeded(project, GitBundle.message("git.executable.version.progress.title"), () -> {
       try {
-        GitExecutable executable = getExecutableOfProjectOrLocal(project);
+        GitExecutable executable = getExecutableForProject(project);
         return identifyVersion(project, executable);
       }
       catch (ProcessCanceledException | GitVersionIdentificationException e) {
@@ -403,7 +400,7 @@ public class GitExecutableManager {
    */
   @RequiresBackgroundThread
   public boolean testGitExecutableVersionValid(@NotNull Project project) {
-    GitExecutable executable = getExecutableOfProjectOrLocal(project);
+    GitExecutable executable = getExecutableForProject(project);
     GitVersion version = identifyVersionOrDisplayError(project, executable);
     if (version == null) return false;
 
