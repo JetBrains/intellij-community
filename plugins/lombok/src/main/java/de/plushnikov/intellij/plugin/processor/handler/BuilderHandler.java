@@ -354,7 +354,7 @@ public class BuilderHandler {
   PsiType getReturnTypeOfBuildMethod(@NotNull PsiClass psiClass, @Nullable PsiMethod psiMethod) {
     final PsiType result;
     if (null == psiMethod || psiMethod.isConstructor()) {
-      result = PsiClassUtil.getTypeWithGenerics(psiClass);
+      result = JavaPsiFacade.getElementFactory(psiClass.getProject()).createType(psiClass, PsiSubstitutor.EMPTY);
     }
     else {
       result = psiMethod.getReturnType();
@@ -474,7 +474,8 @@ public class BuilderHandler {
                                                             @NotNull PsiAnnotation psiAnnotation) {
     final String builderMethodName = getBuilderMethodName(psiAnnotation);
     if (!builderMethodName.isEmpty() && !hasStaticMethod(containingClass, builderMethodName)) {
-      final PsiType psiTypeWithGenerics = PsiClassUtil.getTypeWithGenerics(builderPsiClass);
+      final PsiType psiTypeWithGenerics =
+        JavaPsiFacade.getElementFactory(builderPsiClass.getProject()).createType(builderPsiClass, PsiSubstitutor.EMPTY);
 
       final String blockText = String.format("return new %s();", psiTypeWithGenerics.getCanonicalText(false));
       final LombokLightMethodBuilder methodBuilder = new LombokLightMethodBuilder(containingClass.getManager(), builderMethodName)
@@ -513,7 +514,8 @@ public class BuilderHandler {
       psiTypeWithGenerics = calculateResultType(builderInfos, builderPsiClass, containingClass);
     }
     else {
-      psiTypeWithGenerics = PsiClassUtil.getTypeWithGenerics(builderPsiClass);
+      psiTypeWithGenerics =
+        JavaPsiFacade.getElementFactory(builderPsiClass.getProject()).createType(builderPsiClass, PsiSubstitutor.EMPTY);
     }
 
     final LombokLightMethodBuilder methodBuilder = new LombokLightMethodBuilder(containingClass.getManager(), TO_BUILDER_METHOD_NAME)

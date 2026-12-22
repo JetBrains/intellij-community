@@ -174,7 +174,9 @@ public class SuperBuilderHandler extends BuilderHandler {
       .withModifier(PsiModifier.STATIC);
     addTypeParameters(containingClass, null, methodBuilder);
 
-    final String blockText = String.format("return new %s();", PsiClassUtil.getTypeWithGenerics(builderImplClass).getCanonicalText(false));
+    final PsiClassType builderImplType =
+      JavaPsiFacade.getElementFactory(builderImplClass.getProject()).createType(builderImplClass, PsiSubstitutor.EMPTY);
+    final String blockText = String.format("return new %s();", builderImplType.getCanonicalText(false));
     methodBuilder.withBodyText(blockText);
 
     createRelevantNonNullAnnotation(containingClass, methodBuilder);
@@ -197,9 +199,9 @@ public class SuperBuilderHandler extends BuilderHandler {
       .withNavigationElement(psiAnnotation)
       .withModifier(PsiModifier.PUBLIC);
 
-    final String blockText = String.format("return new %s().%s(this);",
-                                           PsiClassUtil.getTypeWithGenerics(builderImplClass).getCanonicalText(false),
-                                           FILL_VALUES_METHOD_NAME);
+    final PsiClassType builderImplType =
+      JavaPsiFacade.getElementFactory(builderImplClass.getProject()).createType(builderImplClass, PsiSubstitutor.EMPTY);
+    final String blockText = String.format("return new %s().%s(this);", builderImplType.getCanonicalText(false), FILL_VALUES_METHOD_NAME);
     methodBuilder.withBodyText(blockText);
 
     createRelevantNonNullAnnotation(containingClass, methodBuilder);
@@ -237,15 +239,15 @@ public class SuperBuilderHandler extends BuilderHandler {
 
     final List<String> typeParamNames = ContainerUtil.map(psiClass.getTypeParameters(), PsiTypeParameter::getName);
 
+    final PsiElementFactory factory = JavaPsiFacade.getElementFactory(psiClass.getProject());
     final LightTypeParameterBuilder c = new LightTypeParameterBuilder(selectNonClashingNameFor("C", typeParamNames), baseClassBuilder, 0);
-    c.getExtendsList().addReference(PsiClassUtil.getTypeWithGenerics(psiClass));
+    c.getExtendsList().addReference(factory.createType(psiClass, PsiSubstitutor.EMPTY));
     baseClassBuilder.withParameterType(c);
 
     final LightTypeParameterBuilder b = new LightTypeParameterBuilder(selectNonClashingNameFor("B", typeParamNames), baseClassBuilder, 1);
     baseClassBuilder.withParameterType(b);
-    b.getExtendsList().addReference(PsiClassUtil.getTypeWithGenerics(baseClassBuilder));
+    b.getExtendsList().addReference(factory.createType(baseClassBuilder, PsiSubstitutor.EMPTY));
 
-    final PsiElementFactory factory = JavaPsiFacade.getElementFactory(psiClass.getProject());
     final PsiClassType bType = factory.createType(b);
     final PsiClassType cType = factory.createType(c);
 
@@ -346,7 +348,8 @@ public class SuperBuilderHandler extends BuilderHandler {
       // precalculate obtainVia
       builderInfos.forEach(BuilderInfo::withObtainVia);
 
-      final PsiClassType typeWithGenerics = PsiClassUtil.getTypeWithGenerics(psiClass);
+      final PsiClassType typeWithGenerics =
+        JavaPsiFacade.getElementFactory(psiClass.getProject()).createType(psiClass, PsiSubstitutor.EMPTY);
       final PsiClassType typeWithWildcardsForSuperBuilderTypeParameters =
         getTypeWithWildcardsForSuperBuilderTypeParameters(baseClassBuilder);
       if (!BuilderHandler.matchMethodWithParams(existingMethodsWithParameters, STATIC_FILL_VALUES_METHOD_NAME,
@@ -435,9 +438,10 @@ public class SuperBuilderHandler extends BuilderHandler {
       .withModifier(PsiModifier.STATIC)
       .withModifier(PsiModifier.FINAL);
 
+    final PsiElementFactory factory = JavaPsiFacade.getElementFactory(psiClass.getProject());
     final PsiClassType extendsType = getTypeWithSpecificTypeParameters(psiBaseBuilderClass,
-                                                                       PsiClassUtil.getTypeWithGenerics(psiClass),
-                                                                       PsiClassUtil.getTypeWithGenerics(implClassBuilder));
+                                                                       factory.createType(psiClass, PsiSubstitutor.EMPTY),
+                                                                       factory.createType(implClassBuilder, PsiSubstitutor.EMPTY));
     implClassBuilder.withExtends(extendsType);
 
     if (hasValidJacksonizedAnnotation(psiClass, null)) {
@@ -474,8 +478,10 @@ public class SuperBuilderHandler extends BuilderHandler {
 
     if (!existedMethodNames.contains(SELF_METHOD)) {
       // create 'self' method
+      final PsiClassType selfType =
+        JavaPsiFacade.getElementFactory(implBuilderClass.getProject()).createType(implBuilderClass, PsiSubstitutor.EMPTY);
       final LombokLightMethodBuilder selfMethod = new LombokLightMethodBuilder(psiManager, SELF_METHOD)
-        .withMethodReturnType(PsiClassUtil.getTypeWithGenerics(implBuilderClass))
+        .withMethodReturnType(selfType)
         .withContainingClass(implBuilderClass)
         .withNavigationElement(psiClass)
         .withModifier(PsiModifier.PROTECTED)
@@ -495,8 +501,9 @@ public class SuperBuilderHandler extends BuilderHandler {
         .withContainingClass(implBuilderClass)
         .withNavigationElement(psiClass)
         .withModifier(PsiModifier.PUBLIC);
-      final String buildCodeBlockText =
-        String.format("return new %s(this);", PsiClassUtil.getTypeWithGenerics(psiClass).getCanonicalText(false));
+      final PsiClassType builtType =
+        JavaPsiFacade.getElementFactory(psiClass.getProject()).createType(psiClass, PsiSubstitutor.EMPTY);
+      final String buildCodeBlockText = String.format("return new %s(this);", builtType.getCanonicalText(false));
       buildMethod.withBodyText(buildCodeBlockText);
 
       createRelevantNonNullAnnotation(psiClass, buildMethod);

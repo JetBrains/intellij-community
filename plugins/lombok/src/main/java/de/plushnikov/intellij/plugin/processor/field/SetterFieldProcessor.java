@@ -3,6 +3,7 @@ package de.plushnikov.intellij.plugin.processor.field;
 
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.CommonClassNames;
+import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiAnnotation;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
@@ -10,6 +11,7 @@ import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiParameter;
+import com.intellij.psi.PsiSubstitutor;
 import com.intellij.psi.PsiType;
 import com.intellij.psi.PsiTypes;
 import com.intellij.util.containers.ContainerUtil;
@@ -26,7 +28,6 @@ import de.plushnikov.intellij.plugin.thirdparty.LombokCopyableAnnotations;
 import de.plushnikov.intellij.plugin.thirdparty.LombokUtils;
 import de.plushnikov.intellij.plugin.util.LombokProcessorUtil;
 import de.plushnikov.intellij.plugin.util.PsiAnnotationSearchUtil;
-import de.plushnikov.intellij.plugin.util.PsiClassUtil;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -196,7 +197,7 @@ public final class SetterFieldProcessor extends AbstractFieldProcessor {
     if (!psiField.hasModifierProperty(PsiModifier.STATIC) && isChained) {
       final PsiClass fieldClass = psiField.getContainingClass();
       if (null != fieldClass) {
-        result = PsiClassUtil.getTypeWithGenerics(fieldClass);
+        result = JavaPsiFacade.getElementFactory(fieldClass.getProject()).createType(fieldClass, PsiSubstitutor.EMPTY);
       }
     }
     return result;

@@ -14,6 +14,7 @@ import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiModifier;
+import com.intellij.psi.PsiSubstitutor;
 import com.intellij.psi.PsiType;
 import com.intellij.psi.search.GlobalSearchScope;
 import de.plushnikov.intellij.plugin.lombokconfig.ConfigDiscovery;
@@ -94,7 +95,8 @@ public final class FieldNameConstantsHandler {
     lazyClassBuilder.withMethodSupplier((thisPsiClass)-> {
       //add enum methods like here:  ClassInnerStuffCache.calcMethods
       final PsiManager psiManager = containingClass.getManager();
-      final PsiClassType enumClassType = PsiClassUtil.getTypeWithGenerics(thisPsiClass);
+      final PsiClassType enumClassType =
+        JavaPsiFacade.getElementFactory(thisPsiClass.getProject()).createType(thisPsiClass, PsiSubstitutor.EMPTY);
 //    "public static " + myClass.getName() + "[] values() { }"
       final LombokLightMethodBuilder valuesEnumMethod = new LombokLightMethodBuilder(psiManager, "values")
         .withModifier(PsiModifier.PUBLIC)

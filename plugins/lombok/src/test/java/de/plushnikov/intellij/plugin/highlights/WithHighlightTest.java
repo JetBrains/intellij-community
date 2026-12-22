@@ -28,4 +28,8 @@ public class WithHighlightTest {
     inspectionFixture.get().doTest();
   }
 
+  @Test
+  public void testWithOnInnerOfGenericClass() {
+    inspectionFixture.get().doTest();
+  }
 }

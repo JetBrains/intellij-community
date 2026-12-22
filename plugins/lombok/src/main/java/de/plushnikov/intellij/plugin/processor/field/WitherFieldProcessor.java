@@ -1,12 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package de.plushnikov.intellij.plugin.processor.field;
 
+import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiAnnotation;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
+import com.intellij.psi.PsiSubstitutor;
 import com.intellij.psi.PsiType;
 import com.intellij.psi.PsiTypes;
 import de.plushnikov.intellij.plugin.LombokClassNames;
@@ -198,7 +200,8 @@ public final class WitherFieldProcessor extends AbstractFieldProcessor {
     final PsiClass psiFieldContainingClass = psiField.getContainingClass();
     if (psiFieldContainingClass != null) {
       final String witherName = LombokUtils.getWitherName(psiField, accessorsInfo);
-      final PsiType returnType = PsiClassUtil.getTypeWithGenerics(psiFieldContainingClass);
+      final PsiType returnType =
+        JavaPsiFacade.getElementFactory(psiFieldContainingClass.getProject()).createType(psiFieldContainingClass, PsiSubstitutor.EMPTY);
 
       methodBuilder = new LombokLightMethodBuilder(psiField.getManager(), witherName)
         .withMethodReturnType(returnType)

@@ -5,6 +5,7 @@ import com.intellij.java.syntax.parser.JavaKeywords;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.Strings;
 import com.intellij.psi.CommonClassNames;
+import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiAnnotation;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
@@ -12,6 +13,7 @@ import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiPrimitiveType;
+import com.intellij.psi.PsiSubstitutor;
 import com.intellij.psi.PsiType;
 import com.intellij.psi.PsiTypes;
 import com.intellij.psi.PsiVariable;
@@ -171,7 +173,8 @@ public final class WithByFieldProcessor extends AbstractFieldProcessor {
       final String withByName = LombokUtils.getWithByName(psiField, accessorsInfo);
       if (nameHint != null && !nameHint.equals(withByName)) return null;
 
-      final PsiType returnType = PsiClassUtil.getTypeWithGenerics(psiFieldContainingClass);
+      final PsiType returnType =
+        JavaPsiFacade.getElementFactory(psiFieldContainingClass.getProject()).createType(psiFieldContainingClass, PsiSubstitutor.EMPTY);
 
       methodBuilder = new LombokLightMethodBuilder(psiField.getManager(), withByName)
         .withMethodReturnType(returnType)

@@ -22,7 +22,6 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * @author Plushnikov Michail
@@ -112,20 +111,6 @@ public final class PsiClassUtil {
   }
 
   /**
-   * Creates a PsiType for a PsiClass enriched with generic substitution information if available
-   */
-  public static @NotNull PsiClassType getTypeWithGenerics(@NotNull PsiClass psiClass) {
-    final PsiElementFactory factory = JavaPsiFacade.getElementFactory(psiClass.getProject());
-    if (psiClass.hasTypeParameters()) {
-      final PsiType[] psiTypes = Stream.of(psiClass.getTypeParameters()).map(factory::createType).toArray(PsiType[]::new);
-      return factory.createType(psiClass, psiTypes);
-    }
-    else {
-      return factory.createType(psiClass);
-    }
-  }
-
-  /**
    * Workaround to get inner class of the psiClass, without calling PsiAugmentProvider infinitely
    *
    * @param psiClass psiClass to search for inner class
@@ -134,9 +119,5 @@ public final class PsiClassUtil {
   public static Optional<PsiClass> getInnerClassInternByName(@NotNull PsiClass psiClass, @NotNull String className) {
     Collection<PsiClass> innerClasses = collectInnerClassesIntern(psiClass);
     return innerClasses.stream().filter(innerClass -> className.equals(innerClass.getName())).findAny();
-  }
-
-  public static Collection<String> getNames(Collection<? extends PsiMember> psiMembers) {
-    return psiMembers.stream().map(PsiMember::getName).collect(Collectors.toSet());
   }
 }

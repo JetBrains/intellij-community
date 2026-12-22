@@ -4,6 +4,7 @@ package de.plushnikov.intellij.plugin.processor.handler;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.CommonClassNames;
+import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiAnnotation;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiClassType;
@@ -31,7 +32,6 @@ import de.plushnikov.intellij.plugin.thirdparty.CapitalizationStrategy;
 import de.plushnikov.intellij.plugin.thirdparty.LombokUtils;
 import de.plushnikov.intellij.plugin.util.PsiAnnotationSearchUtil;
 import de.plushnikov.intellij.plugin.util.PsiAnnotationUtil;
-import de.plushnikov.intellij.plugin.util.PsiClassUtil;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
@@ -127,7 +127,8 @@ public class BuilderInfo {
 
   public BuilderInfo withBuilderClass(@NotNull PsiClass builderClass) {
     this.builderClass = builderClass;
-    this.builderClassType = PsiClassUtil.getTypeWithGenerics(builderClass);
+    this.builderClassType =
+      JavaPsiFacade.getElementFactory(builderClass.getProject()).createType(builderClass, PsiSubstitutor.EMPTY);
     return this;
   }
 

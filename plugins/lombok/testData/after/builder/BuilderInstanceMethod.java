@@ -27,7 +27,7 @@ class BuilderInstanceMethod<T> {
 		 * @return {@code this}.
 		 */
 		@java.lang.SuppressWarnings("all")
-		public BuilderInstanceMethod.StringBuilder show(final int show) {
+		public BuilderInstanceMethod<T>.StringBuilder show(final int show) {
 			this.show = show;
 			return this;
 		}
@@ -36,7 +36,7 @@ class BuilderInstanceMethod<T> {
 		 * @return {@code this}.
 		 */
 		@java.lang.SuppressWarnings("all")
-		public BuilderInstanceMethod.StringBuilder yes(final int yes) {
+		public BuilderInstanceMethod<T>.StringBuilder yes(final int yes) {
 			this.yes = yes;
 			return this;
 		}
@@ -45,7 +45,7 @@ class BuilderInstanceMethod<T> {
 		 * @return {@code this}.
 		 */
 		@java.lang.SuppressWarnings("all")
-		public BuilderInstanceMethod.StringBuilder also(final List<T> also) {
+		public BuilderInstanceMethod<T>.StringBuilder also(final List<T> also) {
 			this.also = also;
 			return this;
 		}
@@ -54,7 +54,7 @@ class BuilderInstanceMethod<T> {
 		 * @return {@code this}.
 		 */
 		@java.lang.SuppressWarnings("all")
-		public BuilderInstanceMethod.StringBuilder $andMe(final int $andMe) {
+		public BuilderInstanceMethod<T>.StringBuilder $andMe(final int $andMe) {
 			this.$andMe = $andMe;
 			return this;
 		}
@@ -73,7 +73,7 @@ class BuilderInstanceMethod<T> {
 
 	@java.lang.SuppressWarnings("all")
   // added 'BuilderInstanceMethod.' because Builder-class is not static
-	public BuilderInstanceMethod.StringBuilder builder() {
-		return new BuilderInstanceMethod.StringBuilder();
+	public BuilderInstanceMethod<T>.StringBuilder builder() {
+		return new BuilderInstanceMethod<T>.StringBuilder();
 	}
 }
