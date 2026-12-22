@@ -23,7 +23,7 @@ private const val ROW_LEFT_INSET = 8
 /**
  * The tree painter of a section tree: the Agent Sessions tree of Air and the Workspace tree of JetBrains Focus.
  *
- * The painter uses one fixed geometry. So the platform `Tree.leftChildIndent`, `Tree.rightChildIndent`, and the compact
+ * By default, the painter uses one fixed geometry. So the platform `Tree.leftChildIndent`, `Tree.rightChildIndent`, and the compact
  * indent setting do not change it. Each row starts with a scaled 8px inset. Its chevron follows the inset and its indent,
  * and its leading icon follows the chevron after one icon slot and the icon-label gap. A row that cannot expand keeps the
  * chevron slot empty, so its icon stays in the column of the icon of an expandable row. One indent level is the distance
@@ -43,6 +43,9 @@ private const val ROW_LEFT_INSET = 8
  * While [topLevelRowsReserveChevronSlot] gives `false`, no top-level row can expand. A top-level row then has no chevron
  * slot either, so a flat list starts its icons at the row inset.
  *
+ * While [followsIndentSettings] is `true`, the compact indent setting makes each indent level narrower, and both looks
+ * paint the indent guides while the platform setting is on.
+ *
  * A row can carry its own indent level and top inset in a [SectionTreeRowControl]. Without it, the depth of the row gives
  * the indent level. The painter reads each function for each layout and each paint.
  */
@@ -52,15 +55,17 @@ class SectionTreePainter(
   private val collapseTopLevelChildIndent: () -> Boolean = { true },
   private val topLevelChevronOnHover: () -> Boolean = { false },
   private val topLevelRowsReserveChevronSlot: () -> Boolean = { true },
+  private val followsIndentSettings: Boolean = false,
 ) : Control.Painter {
   private val inset: Int get() = JBUI.scale(ROW_LEFT_INSET)
   private val slot: Int get() = JBUI.scale(SECTION_TREE_ROW_ICON_SIZE)
 
-  /**
-   * The distance from the chevron of a row to its leading icon, and the width of one indent level: one icon slot and the
-   * icon-label gap.
-   */
-  private val indentStep: Int get() = slot + JBUI.scale(SECTION_TREE_ICON_TEXT_GAP)
+  /** The distance from the chevron of a row to its leading icon: one icon slot and the icon-label gap. */
+  private val iconOffset: Int get() = slot + JBUI.scale(SECTION_TREE_ICON_TEXT_GAP)
+
+  /** The width of one indent level: [iconOffset], or half an icon slot for compact indents. */
+  private val indentStep: Int
+    get() = if (followsIndentSettings && UISettings.instanceOrNull?.compactTreeIndents == true) slot / 2 else iconOffset
 
   /** The 0-based indent level of the row. */
   private fun levelOf(control: Control, depth: Int): Int {
@@ -86,7 +91,7 @@ class SectionTreePainter(
   override fun getRendererOffset(control: Control, depth: Int, leaf: Boolean): Int {
     if (depth < 0) return -1
     if (hasNoChevronSlot(depth)) return inset
-    return chevronX(levelOf(control, depth)) + indentStep
+    return chevronX(levelOf(control, depth)) + iconOffset
   }
 
   override fun paint(
@@ -112,7 +117,7 @@ class SectionTreePainter(
   }
 
   private fun paintsIndentGuides(): Boolean {
-    if (!classic()) return false
+    if (!classic() && !followsIndentSettings) return false
     return UIManager.getBoolean("Tree.paintLines") || UISettings.instanceOrNull?.showTreeIndentGuides == true
   }
 
