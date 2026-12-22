@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.codeInsight.gradle.completion
 
+import com.intellij.codeInsight.CodeInsightSettings
 import com.intellij.gradle.testFramework.annotations.BaseGradleVersionSource
 import com.intellij.gradle.testFramework.annotations.GradleTestSource
 import com.intellij.gradle.testFramework.fixtures.application.GradleProjectTestApplication
@@ -263,15 +264,14 @@ class KotlinGradleCompletionTest : AbstractGradleCodeInsightTest() {
         verifyCompletion(gradleVersion)
     }
 
-    /**
-     * This test is incompatible with Gradle 9.0.
-     * KTIJ-34791
-     */
     @ParameterizedTest
-    @GradleTestSource("8.14.5")
+    @BaseGradleVersionSource
     @TestMetadata("buildSrcDir/suggestionsInsideLambdaInBuildGradleKtsInBuildSrc.test")
     fun testSuggestionsInsideLambdaInBuildGradleKtsInBuildSrc(gradleVersion: GradleVersion) {
-        verifyCompletion(gradleVersion)
+        CodeInsightSettings.runWithTemporarySettings<_, Error> { settings ->
+            settings.AUTOCOMPLETE_ON_CODE_COMPLETION = false
+            verifyCompletion(gradleVersion)
+        }
     }
 
     @ParameterizedTest
