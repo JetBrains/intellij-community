@@ -1,6 +1,5 @@
 package com.intellij.ide.starter.wsl
 
-import com.intellij.execution.wsl.WslDistributionManager
 import com.intellij.openapi.projectRoots.impl.jdkDownloader.JdkPredicate
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.tools.ide.util.common.logOutput
@@ -31,7 +30,6 @@ class WslDistributionNotFoundException(private val jdkPredicate: JdkPredicate? =
         appendLine("\n")
         appendLine("Can't run test on WSL")
         appendLine("Current OS: ${SystemInfo.OS_NAME} ${SystemInfo.OS_VERSION}")
-        appendLine("WSL distributions installed: ${WslDistributionManager.getInstance().installedDistributions}")
         jdkPredicate?.let { appendLine(jdkPredicate) }
       }
     }

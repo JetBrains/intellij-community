@@ -6,7 +6,7 @@ import com.intellij.execution.wsl.WSLCommandLineOptions
 import com.intellij.execution.wsl.WSLDistribution
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.registry.Registry
+import com.intellij.platform.ijent.IjentRegistry
 import com.intellij.platform.ijent.IjentExecFileProvider
 import com.intellij.platform.ijent.IjentLogger.CONN_MGR_LOG
 import com.intellij.platform.ijent.IjentSession
@@ -32,6 +32,7 @@ class WslIjentDeployingStrategy(
   private val distribution: WSLDistribution,
   private val project: Project?,
   private val wslCommandLineOptionsModifier: (WSLCommandLineOptions) -> Unit = {},
+  override val ijentExecFileProvider: IjentExecFileProvider = service(),
 ) : IjentDeployingOverShellProcessStrategy.JavaProcessBasedStrategy(scope, currentDispatcher, ijentLabel) {
   override suspend fun mapPath(path: Path): String? =
     distribution.getWslPath(path)
@@ -57,7 +58,7 @@ class WslIjentDeployingStrategy(
   override suspend fun createIjentSession(provider: IjentSessionProvider): IjentSession.Posix {
     val ijentSession = super.createIjentSession(provider) as IjentSession.Posix
 
-    if (Registry.`is`("ijent.multiple.connections.mode")) {
+    if (IjentRegistry.getInstance().isEnabled("ijent.multiple.connections.mode")) {
       if (System.getProperty("ijent.wait.for.transport.initialization") == "true") {
         withContext(IjentThreadPool.coroutineContext) {
           initMultipleTransports(ijentSession)
@@ -81,7 +82,7 @@ class WslIjentDeployingStrategy(
   }
 
   private fun canUseHyperV(): Boolean =
-    Registry.`is`("ijent.allow.hyperv.connection") && distribution.version == 2
+    IjentRegistry.getInstance().isEnabled("ijent.allow.hyperv.connection", true) && distribution.version == 2
 
   @OptIn(DelicateCoroutinesApi::class)
   private suspend fun initMultipleTransports(ijentSession: IjentSession.Posix) {
@@ -97,6 +98,4 @@ class WslIjentDeployingStrategy(
                         " It will work, but significantly slower than it could.")
     }
   }
-
-  override val ijentExecFileProvider: IjentExecFileProvider = service()
 }
