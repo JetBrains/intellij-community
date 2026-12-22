@@ -5,6 +5,7 @@ style: plain-1
 targets:
   - ../src/com/intellij/settingsSync/core/SettingsProvider.kt
   - ../src/com/intellij/settingsSync/core/SettingsSyncBridge.kt
+  - ../src/com/intellij/settingsSync/core/SettingsSyncFiltering.kt
   - ../src/com/intellij/settingsSync/core/SettingsChangeListener.kt
   - ../src/com/intellij/settingsSync/core/SettingsSyncIdeMediator.kt
   - ../src/com/intellij/settingsSync/core/SettingsSyncIdeMediatorImpl.kt
@@ -44,6 +45,11 @@ Settings Sync providers store and sync state that the standard component mechani
 - An unknown provider or a provider with no state must not change the recorded state.
 - For a provider conflict, Settings Sync must pass the IDE state as the newer state.
 - On a remote development host, Settings Sync must apply plugin state and sync settings, but not other files or provider values.
+- On a remote development host, Settings Sync must send only plugin state and `settingsSync.xml`. See [ADR 01S62X](../adr/01S62X-a-remote-development-host-sends-only-the-plugin-state-and-the-sync-settings-to-the-account.md).
+  [@test] ../tests/com/intellij/settingsSync/core/SettingsProviderTest.kt
+- On a remote development host, Settings Sync must not ask a provider for its state.
+- On a remote development host, the snapshot at the start of the sync must hold only plugin state.
+- Settings Sync must drop a local change that has nothing left to send, and it must log no error.
 - On a remote development host, the settings page must allow changes only to plugin sync settings.
 
 ## Error Handling
@@ -52,12 +58,12 @@ Settings Sync providers store and sync state that the standard component mechani
 
 ## Open Questions / Risks
 
-- A host still sends XML files and provider states. [IJPL-265178](https://youtrack.jetbrains.com/issue/IJPL-265178) tracks the core fix and relates to [IJPL-190838](https://youtrack.jetbrains.com/issue/IJPL-190838).
+- The local settings log of a host can hold XML states from earlier sessions. Settings Sync does not remove them.
 - The settings v2 provider blocks its own outgoing values. See [the Settings v2 bridge spec](../../settings.v2/spec/settings-sync.spec.md).
-- The owners must decide whether a host may send `settingsSync.xml`.
 
 ## References
 
 - [ADR 00R5XI](../adr/00R5XI-settings-sync-carries-the-application-values-of-the-keys-with-a-sync-category.md)
 - [ADR 00R5XJ](../adr/00R5XJ-settings-sync-carries-no-value-between-the-xml-storage-and-the-key-storage-of-one-setting.md)
+- [ADR 01S62X](../adr/01S62X-a-remote-development-host-sends-only-the-plugin-state-and-the-sync-settings-to-the-account.md)
 - [Settings v2 bridge spec](../../settings.v2/spec/settings-sync.spec.md)

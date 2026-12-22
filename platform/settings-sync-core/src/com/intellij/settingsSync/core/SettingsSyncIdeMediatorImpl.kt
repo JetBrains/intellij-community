@@ -136,6 +136,12 @@ internal class SettingsSyncIdeMediatorImpl(private val componentStore: Component
   }
 
   override fun getInitialSnapshot(appConfigPath: Path, lastSavedSnapshot: SettingsSnapshot): SettingsSnapshot {
+    if (IdeProductMode.isBackend) {
+      // a remote development host sends only the plugin state
+      val pluginsState = SettingsSyncPluginManager.getInstance().updateStateFromIdeOnStart(lastSavedSnapshot.plugins)
+      return SettingsSnapshot(MetaInfo(Instant.now(), getLocalApplicationInfo()), emptySet(), pluginsState, emptyMap(), emptySet())
+    }
+
     val exportableItems = getExportableComponentsMap(isComputePresentableNames = false, componentStore.storageManager,
                                                      withExportable = false)
       .filterKeys { isSyncCategoryEnabled(it.rawFileSpec) }
@@ -159,6 +165,7 @@ internal class SettingsSyncIdeMediatorImpl(private val componentStore: Component
   }
 
   override fun collectProviderSettings(providerId: String, lastSavedSnapshot: SettingsSnapshot): SettingsSnapshot? {
+    if (IdeProductMode.isBackend) return null
     val provider = SettingsProvider.SETTINGS_PROVIDER_EP.findFirstSafe(Predicate { it.id == providerId })
     if (provider == null) {
       LOG.warn("Couldn't find provider for id '$providerId'")

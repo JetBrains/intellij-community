@@ -483,7 +483,7 @@ class SettingsSyncBridge(
           withLockHolderStage("pending event $event") {
             when (event) {
               is SyncSettingsEvent.IdeChange -> {
-                settingsLog.applyIdeState(event.snapshot, "Local changes made in the IDE")
+                applyLocalIdeState(event.snapshot)
               }
               is SyncSettingsEvent.CloudChange -> {
                 settingsLog.applyCloudState(event.snapshot, "Remote changes")
@@ -493,7 +493,7 @@ class SettingsSyncBridge(
                 // the provider is asked only now, when the IDE already has the changes of all the events before this one
                 val snapshot = ideMediator.collectProviderSettings(event.providerId, settingsLog.collectCurrentSnapshot())
                 if (snapshot != null) {
-                  settingsLog.applyIdeState(snapshot, "Local changes made in the IDE")
+                  applyLocalIdeState(snapshot)
                 }
               }
               is SyncSettingsEvent.LogCurrentSettings -> {
@@ -533,6 +533,15 @@ class SettingsSyncBridge(
     catch (th: Throwable) {
       LOG.error("Error occurred while processing pending events", th)
     }
+  }
+
+  private fun applyLocalIdeState(snapshot: SettingsSnapshot) {
+    val outgoing = snapshot.toOutgoingSnapshot()
+    if (outgoing == null) {
+      LOG.debug("Skipping local changes: a remote development host sends only the plugin state")
+      return
+    }
+    settingsLog.applyIdeState(outgoing, "Local changes made in the IDE")
   }
 
   private suspend fun deleteServerData(afterDeleting: (DeleteServerDataResult) -> Unit) {

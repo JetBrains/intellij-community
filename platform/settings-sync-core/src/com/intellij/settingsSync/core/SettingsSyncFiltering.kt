@@ -3,6 +3,7 @@ package com.intellij.settingsSync.core
 import com.intellij.configurationStore.getPerOsSettingsStorageFolderName
 import com.intellij.configurationStore.schemeManager.SchemeManagerFactoryBase
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.components.ComponentCategorizer
 import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.components.PersistentStateComponent
@@ -10,8 +11,22 @@ import com.intellij.openapi.components.SettingsCategory
 import com.intellij.openapi.components.State
 import com.intellij.openapi.editor.colors.impl.AppEditorFontOptions
 import com.intellij.openapi.options.SchemeManagerFactory
+import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.settingsSync.core.config.EDITOR_FONT_SUBCATEGORY_ID
 import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Returns the part of this local snapshot that the IDE may send to the account, or `null` if nothing is left to send.
+ * A remote development host sends only the plugin state and `settingsSync.xml`, so the plugin toggles of the host apply to the account.
+ * Another IDE sends the full snapshot.
+ */
+internal fun SettingsSnapshot.toOutgoingSnapshot(): SettingsSnapshot? {
+  if (!IdeProductMode.isBackend) return this
+  val settingsSyncFile = "${PathManager.OPTIONS_DIRECTORY}/${SettingsSyncSettings.FILE_SPEC}"
+  val outgoing = SettingsSnapshot(metaInfo, fileStates.filterTo(HashSet()) { it.file == settingsSyncFile }, plugins,
+                                  settingsFromProviders = emptyMap(), additionalFiles = emptySet())
+  return if (outgoing.isEmpty()) null else outgoing
+}
 
 internal fun isSyncCategoryEnabled(fileSpec: String): Boolean {
   val rawFileSpec = removeOsPrefix(fileSpec)

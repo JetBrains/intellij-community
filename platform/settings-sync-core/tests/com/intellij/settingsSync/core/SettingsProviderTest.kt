@@ -1,17 +1,22 @@
 package com.intellij.settingsSync.core
 
 import com.intellij.ide.GeneralSettings
+import com.intellij.platform.ide.productMode.IdeProductMode
+import com.intellij.platform.productMode.ProductMode
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.registerExtension
+import com.intellij.testFramework.replaceService
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.path.div
+import kotlin.io.path.exists
 
 internal class SettingsProviderTest : SettingsSyncRealIdeTestBase() {
 
@@ -46,6 +51,50 @@ internal class SettingsProviderTest : SettingsSyncRealIdeTestBase() {
       }
       provided(settingsProvider.id, ideState)
     }
+  }
+
+  @Test
+  fun `a remote development host sends only settingsSync xml of all files and no provider settings`() = timeoutRunBlockingAndStopBridge {
+    application.replaceService(IdeProductMode::class.java, object : IdeProductMode {
+      override val currentMode: ProductMode = ProductMode.BACKEND
+    }, disposable)
+    settingsProvider.settings = TestState("IDE value")
+    initModifyAndSave(GeneralSettings.getInstance()) {
+      autoSaveFiles = false
+    }
+
+    initSettingsSync()
+    // the same event as the one of an XML write and of RiderBackendSettingsProvider
+    syncSettingsAndWait(SyncSettingsEvent.IdeChange(settingsSnapshot {
+      fileState("options/editor.xml", "<application />")
+      fileState("options/settingsSync.xml", """
+        <application>
+          <component name="SettingsSyncSettings">
+            <option name="disabledSubcategories">
+              <map>
+                <entry key="PLUGINS">
+                  <value>
+                    <list>
+                      <option value="org.vlang" />
+                    </list>
+                  </value>
+                </entry>
+              </map>
+            </option>
+            <option name="syncEnabled" value="true" />
+          </component>
+        </application>
+      """.trimIndent())
+      provided(settingsProvider.id, TestState("Rider value"))
+    }))
+    syncSettingsAndWait(SyncSettingsEvent.ProviderChange(settingsProvider.id))
+
+    val pushedSnapshot = remoteCommunicator.getVersionOnServer()
+    assertNotNull(pushedSnapshot, "Nothing has been pushed")
+    assertEquals(setOf("options/settingsSync.xml"), pushedSnapshot!!.fileStates.mapTo(HashSet()) { it.file })
+    assertTrue(pushedSnapshot.settingsFromProviders.isEmpty()) { "The host has pushed ${pushedSnapshot.settingsFromProviders}" }
+    val providerFile = settingsSyncStorage / ".metainfo" / settingsProvider.id / settingsProvider.fileName
+    assertTrue(!providerFile.exists()) { "The settings log has $providerFile" }
   }
 
   @Test
