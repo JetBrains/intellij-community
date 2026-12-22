@@ -40,7 +40,7 @@ sealed class TechnologyAwareExtensions<T : Any>(@JvmField val pointName: BaseExt
 
   /** The extensions that apply to [project], in the loading order. */
   fun extensionList(project: Project): List<T> {
-    if (!TechnologyFilter.getInstance().isRestricted(project)) {
+    if (TechnologyFilter.getInstance().isEveryModuleApplicable(project)) {
       // every extension applies: the cached list of the point
       return point(project).extensionList
     }
@@ -58,7 +58,7 @@ sealed class TechnologyAwareExtensions<T : Any>(@JvmField val pointName: BaseExt
   fun filterableLazySequence(project: Project): Sequence<LazyExtension<T>> {
     val point = point(project)
     val filter = TechnologyFilter.getInstance()
-    if (!filter.isRestricted(project)) {
+    if (filter.isEveryModuleApplicable(project)) {
       return point.filterableLazySequence()
     }
     return point.filterableLazySequence().filter { filter.isApplicable(it.pluginDescriptor, project) }

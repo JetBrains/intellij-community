@@ -132,7 +132,7 @@ final class AnnotatorRunner {
     @NotNull @Unmodifiable Map<Annotator, Set<Language>> supportedLanguages,
     @NotNull Project project
   ) {
-    if (!TechnologyFilter.getInstance().isRestricted(project)) {
+    if (TechnologyFilter.getInstance().isEveryModuleApplicable(project)) {
       return Map.of();
     }
     Map<Class<? extends Annotator>, Set<Language>> result = new HashMap<>();

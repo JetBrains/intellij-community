@@ -252,7 +252,7 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
   /** `false` when [providerClass] is the class of an extension that does not apply to the project, see [TechnologyFilter]. */
   private fun isApplicable(providerClass: Class<out LspIntegrationProvider>): Boolean {
     val filter = TechnologyFilter.getInstance()
-    if (!filter.isRestricted(project)) return true
+    if (filter.isEveryModuleApplicable(project)) return true
     val ep = LspIntegrationProvider.lazyExtensions().firstOrNull { it.implementationClassName == providerClass.name } ?: return true
     return filter.isApplicable(ep.pluginDescriptor, project)
   }

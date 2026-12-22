@@ -429,7 +429,7 @@ public final class ShowIntentionsPass extends TextEditorHighlightingPass impleme
     Project project = hostFile.getProject();
     DumbService dumbService = DumbService.getInstance(project);
     TechnologyFilter technologyFilter = TechnologyFilter.getInstance();
-    boolean restricted = technologyFilter.isRestricted(project);
+    boolean restricted = !technologyFilter.isEveryModuleApplicable(project);
     for (IntentionAction action : availableIntentions) {
       ProgressManager.checkCanceled();
       if (!dumbService.isUsableInCurrentContext(action, hostFile.getVirtualFile())) {

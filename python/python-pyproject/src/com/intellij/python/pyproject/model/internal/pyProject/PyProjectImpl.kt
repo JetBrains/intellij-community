@@ -1,11 +1,12 @@
 package com.intellij.python.pyproject.model.internal.pyProject
 
-import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.ide.plugins.cl.PluginAwareClassLoader
+import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.project.Project
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
+import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.python.pyproject.model.evolution.namesInterpreter
 import com.intellij.python.pyproject.model.internal.workspaceBridge.pyProjectTomlEntity
 import com.intellij.util.PlatformUtils
@@ -13,7 +14,6 @@ import com.intellij.workspaceModel.ide.toPath
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.isBaseDir
 import com.jetbrains.python.sdk.internal.PYTHON_MODULE_ID
-import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
 
@@ -31,7 +31,7 @@ private fun isMainModuleWithPythonTechnology(moduleEntity: ModuleEntity, project
 /** Whether the Python technology is on in [project]. A product without technologies, such as PyCharm, has no such project. */
 private fun isPythonTechnologyOn(project: Project): Boolean {
   val filter = TechnologyFilter.getInstance()
-  if (!filter.hasTechnologies()) return false
+  if (!filter.supportsTechnologies()) return false
   val pythonModule = pythonModuleDescriptor ?: return false
   return filter.isApplicable(pythonModule, project)
 }

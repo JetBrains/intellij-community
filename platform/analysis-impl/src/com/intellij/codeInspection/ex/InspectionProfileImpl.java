@@ -613,7 +613,7 @@ public class InspectionProfileImpl extends NewInspectionProfile {
     // The inspections are application-level extensions, applicable to a project when the project has their techs enabled.
     // A profile of one project holds only the applicable tools. A shared profile holds every tool, see `getReadFilterProject`.
     Project ownerProject = getDefaultProject();
-    if (ownerProject != null && TechnologyFilter.getInstance().isRestricted(ownerProject)) {
+    if (ownerProject != null && !TechnologyFilter.getInstance().isEveryModuleApplicable(ownerProject)) {
       tools = ContainerUtil.filter(tools, tool -> isApplicableToProject(tool, ownerProject));
     }
 
@@ -681,7 +681,7 @@ public class InspectionProfileImpl extends NewInspectionProfile {
    */
   private @Nullable Project getReadFilterProject(@Nullable Project project) {
     if (project == null || getDefaultProject() != null) return null;
-    return TechnologyFilter.getInstance().isRestricted(project) ? project : null;
+    return TechnologyFilter.getInstance().isEveryModuleApplicable(project) ? null : project;
   }
 
   /** Whether {@code toolWrapper} is a {@link DynamicGroupTool} that can have children. */

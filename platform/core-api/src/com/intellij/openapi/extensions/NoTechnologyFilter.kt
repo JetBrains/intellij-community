@@ -8,9 +8,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** The filter of a product without technologies. Every extension applies to every project. */
 internal class NoTechnologyFilter : TechnologyFilter {
-  override fun hasTechnologies(): Boolean = false
+  override fun supportsTechnologies(): Boolean = false
 
-  override fun isRestricted(project: Project): Boolean = false
+  override fun isEveryModuleApplicable(project: Project): Boolean = true
 
   override fun isApplicable(module: PluginDescriptor, project: Project): Boolean = true
 
@@ -21,7 +21,7 @@ internal class NoTechnologyFilter : TechnologyFilter {
 
   override fun isLoaded(project: Project): Boolean = true
 
-  override fun hasBackendTechnology(project: Project): StateFlow<Boolean> = ALWAYS_TRUE
+  override fun needsBackendFlow(project: Project): StateFlow<Boolean> = ALWAYS_TRUE
 }
 
 private val ALWAYS_TRUE: StateFlow<Boolean> = MutableStateFlow(true).asStateFlow()

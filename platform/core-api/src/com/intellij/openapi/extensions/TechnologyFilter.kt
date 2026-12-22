@@ -16,20 +16,22 @@ import org.jetbrains.annotations.ApiStatus
 interface TechnologyFilter {
   /**
    * Whether the product supports technologies.
+   * It is `true` also while no module declares a technology.
    */
-  fun hasTechnologies(): Boolean
+  fun supportsTechnologies(): Boolean
 
   /**
-   * `false` when every extension applies to [project].
+   * `true` when the extensions of every module apply to [project], see [isApplicable].
    * The callers then take their unfiltered path, for example the cached extension list of a point.
+   * `false` does not tell that the extensions of a module do not apply.
    */
-  fun isRestricted(project: Project): Boolean
+  fun isEveryModuleApplicable(project: Project): Boolean
 
   /** Whether the extensions of [module] apply to [project]. [module] is a plugin or a content module. */
   fun isApplicable(module: PluginDescriptor, project: Project): Boolean
 
   /**
-   * Grows after each change of a result of [isRestricted] or [isApplicable] for [project].
+   * Grows after each change of a result of [isEveryModuleApplicable] or [isApplicable] for [project].
    */
   fun getModificationCount(project: Project): Long
 
@@ -43,11 +45,12 @@ interface TechnologyFilter {
   fun isLoaded(project: Project): Boolean
 
   /**
-   * Returns a flow that tells whether [project] has an enabled technology that needs the backend.
+   * Returns a flow that tells whether [project] needs the backend.
+   * A project needs it when it has an enabled technology that needs the backend.
    * The flow holds `false` until the stored settings of [project] are loaded. The flow holds `true` when the product
    * declares no technology, or when [project] can have no enabled technology.
    */
-  fun hasBackendTechnology(project: Project): StateFlow<Boolean>
+  fun needsBackendFlow(project: Project): StateFlow<Boolean>
 
   companion object {
     /**

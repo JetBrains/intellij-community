@@ -160,7 +160,7 @@ public class KeyedExtensionCollector<T, KeyT> implements ModificationTracker {
   @ApiStatus.Experimental
   public final @NotNull @Unmodifiable List<T> forKey(@NotNull KeyT key, @NotNull Project project) {
     TechnologyFilter filter = TechnologyFilter.getInstance();
-    if (!filter.isRestricted(project)) {
+    if (filter.isEveryModuleApplicable(project)) {
       return forKey(key);
     }
     return forKeyWithModules(key).forProject(project, filter);
@@ -411,7 +411,7 @@ public class KeyedExtensionCollector<T, KeyT> implements ModificationTracker {
         return instances;
       }
       TechnologyFilter filter = TechnologyFilter.getInstance();
-      return filter.isRestricted(project) ? forProject(project, filter) : instances;
+      return filter.isEveryModuleApplicable(project) ? instances : forProject(project, filter);
     }
 
     /** The extensions that apply to {@code project}, a project that {@code filter} restricts. */

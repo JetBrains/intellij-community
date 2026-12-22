@@ -150,7 +150,7 @@ public final class IntentionActionWrapper implements IntentionAction, ShortcutPr
   @ApiStatus.Internal
   public static boolean isApplicableToProject(@NotNull IntentionAction action, @NotNull Project project) {
     TechnologyFilter filter = TechnologyFilter.getInstance();
-    return !filter.isRestricted(project) || isApplicableToProject(filter, action, project);
+    return filter.isEveryModuleApplicable(project) || isApplicableToProject(filter, action, project);
   }
 
   /** The same as {@link #isApplicableToProject(IntentionAction, Project)}, for a loop that gets the filter once. */

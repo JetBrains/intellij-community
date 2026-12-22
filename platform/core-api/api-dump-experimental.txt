@@ -287,11 +287,11 @@ c:com.intellij.openapi.editor.markup.UnmodifiableTextAttributes
 - a:awaitLoaded(com.intellij.openapi.project.Project,kotlin.coroutines.Continuation):java.lang.Object
 - *s:getInstance():com.intellij.openapi.extensions.TechnologyFilter
 - a:getModificationCount(com.intellij.openapi.project.Project):J
-- a:hasBackendTechnology(com.intellij.openapi.project.Project):kotlinx.coroutines.flow.StateFlow
-- a:hasTechnologies():Z
 - a:isApplicable(com.intellij.openapi.extensions.PluginDescriptor,com.intellij.openapi.project.Project):Z
+- a:isEveryModuleApplicable(com.intellij.openapi.project.Project):Z
 - a:isLoaded(com.intellij.openapi.project.Project):Z
-- a:isRestricted(com.intellij.openapi.project.Project):Z
+- a:needsBackendFlow(com.intellij.openapi.project.Project):kotlinx.coroutines.flow.StateFlow
+- a:supportsTechnologies():Z
 *f:com.intellij.openapi.extensions.TechnologyFilter$Companion
 - f:getInstance():com.intellij.openapi.extensions.TechnologyFilter
 a:com.intellij.openapi.fileEditor.FileDocumentManager

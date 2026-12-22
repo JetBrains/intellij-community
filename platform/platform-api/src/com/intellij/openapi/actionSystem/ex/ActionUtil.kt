@@ -775,7 +775,7 @@ object ActionUtil {
   fun isDisabledByTech(action: AnAction, project: Project?): Boolean {
     if (project == null) return false
     val technologyFilter = TechnologyFilter.getInstance()
-    if (!technologyFilter.isRestricted(project)) return false
+    if (technologyFilter.isEveryModuleApplicable(project)) return false
     val pluginDescriptor = getDelegateChainRootAction(action).templatePresentation.getClientProperty(ACTION_PLUGIN_DESCRIPTOR) ?: return false
     return !technologyFilter.isApplicable(pluginDescriptor, project)
   }

@@ -54,7 +54,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
@@ -252,28 +251,28 @@ open class DumbServiceImpl @NonInjectable @VisibleForTesting constructor(
     // The tests rely on it: IndexingTestUtil and ProjectRecovery look at the queue right after they set the flag.
     scope.launch(start = CoroutineStart.UNDISPATCHED) {
       val technology = async(start = CoroutineStart.UNDISPATCHED) {
-        TechnologyFilter.getInstance().hasBackendTechnology(project).also { state -> state.first { it } }
+        TechnologyFilter.getInstance().needsBackendFlow(project).also { state -> state.first { it } }
       }
       // Without the hold, the end of another dumb task during the wait makes the project smart with no scan.
       // The initial dumb task releases the hold.
       val hold = if (technology.isCompleted) null else holdDumbMode()
-      val hasBackendTechnology = technology.await()
+      val needsBackend = technology.await()
       queueTask(InitialDumbTaskRequiredForSmartMode(project, hold))
-      holdDumbModeWithoutBackendTechnology(hasBackendTechnology)
+      holdDumbModeWithoutBackendTechnology(needsBackend)
     }
   }
 
   /**
-   * Makes the project dumb again while [hasBackendTechnology] holds `false`, with a [DumbModeHold].
+   * Makes the project dumb again while [needsBackend] holds `false`, with a [DumbModeHold].
    * The hold queues no task, so it shows no progress, and a cancel of the dumb tasks does not end it.
    */
-  private suspend fun holdDumbModeWithoutBackendTechnology(hasBackendTechnology: StateFlow<Boolean>) {
-    if (!TechnologyFilter.getInstance().hasTechnologies()) return
+  private suspend fun holdDumbModeWithoutBackendTechnology(needsBackend: StateFlow<Boolean>) {
+    if (!TechnologyFilter.getInstance().supportsTechnologies()) return
     while (true) {
-      hasBackendTechnology.first { !it }
+      needsBackend.first { !it }
       val hold = holdDumbMode()
       try {
-        hasBackendTechnology.first { it }
+        needsBackend.first { it }
       }
       finally {
         hold.release()

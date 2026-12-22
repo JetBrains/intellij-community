@@ -491,7 +491,7 @@ private fun registerEpListeners(manager: ToolWindowManagerImpl) {
   }
 
   // registerEpListeners is registered late, and we might have missed some events
-  if (TechnologyFilter.getInstance().isRestricted(manager.project)) {
+  if (!TechnologyFilter.getInstance().isEveryModuleApplicable(manager.project)) {
     manager.coroutineScope.launch(Dispatchers.EDT) {
       updateToolWindowsOfTechs(manager)
     }
