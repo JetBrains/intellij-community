@@ -16,8 +16,14 @@ pub const ACCOUNT_NAME: &str = "SERVICE_ACCOUNT_NAME";
 pub const ACCOUNT_TOKEN: &str = "SERVICE_ACCOUNT_TOKEN";
 pub const SERVICE_URL: &str = "SERVICE_URL";
 
-pub const MAX_ATTEMPTS: usize = 4;
-pub const RETRY_BASE_DELAYS: [Duration; MAX_ATTEMPTS - 1] = [Duration::from_secs(2), Duration::from_secs(5), Duration::from_secs(10)];
+pub const MAX_ATTEMPTS: usize = 6;
+pub const RETRY_BASE_DELAYS: [Duration; MAX_ATTEMPTS - 1] = [
+    Duration::from_secs(2),
+    Duration::from_secs(5),
+    Duration::from_secs(10),
+    Duration::from_secs(20),
+    Duration::from_secs(40),
+];
 pub const MAX_RETRY_JITTER_MS: u64 = 500;
 
 const TRANSIENT_PHRASES: &[&str] = &[

@@ -14,7 +14,7 @@ use crate::{
     retry_delay,
 };
 #[cfg(unix)]
-use crate::{SignFileRequest, SignUninstallerRequest, sign_file_with_sleep, sign_uninstaller_with_sleep};
+use crate::{MAX_ATTEMPTS, SignFileRequest, SignUninstallerRequest, sign_file_with_sleep, sign_uninstaller_with_sleep};
 
 #[test]
 fn credentials_read_validates_fields_and_never_leaks_token() {
@@ -366,7 +366,7 @@ fn sign_file_fails_fast_on_401_unauthorized() {
 
 #[cfg(unix)]
 #[test]
-fn sign_file_exhausts_four_attempts_and_reports_diagnostics() {
+fn sign_file_exhausts_max_attempts_and_reports_diagnostics() {
     let dir = TempDir::new();
     let counter = dir.path().join("attempts");
     let client = dir.path().join("codesign-client");
@@ -404,12 +404,13 @@ fn sign_file_exhausts_four_attempts_and_reports_diagnostics() {
 
     let message = format!("{error:#}");
     assert!(
-        message.contains("after 4 attempts") && message.contains("attempt 4: 503 Service Unavailable"),
+        message.contains(&format!("after {MAX_ATTEMPTS} attempts"))
+            && message.contains(&format!("attempt {MAX_ATTEMPTS}: 503 Service Unavailable")),
         "{message}"
     );
-    assert_eq!(fs::read_to_string(&counter).unwrap(), "4");
+    assert_eq!(fs::read_to_string(&counter).unwrap(), MAX_ATTEMPTS.to_string());
     let recorded = delays.into_inner().unwrap();
-    assert_eq!(recorded.len(), 3);
+    assert_eq!(recorded.len(), RETRY_BASE_DELAYS.len());
     for (index, delay) in recorded.into_iter().enumerate() {
         assert_delay_matches_retry(delay, index);
     }
