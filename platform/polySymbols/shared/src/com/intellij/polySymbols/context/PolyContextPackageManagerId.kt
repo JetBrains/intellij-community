@@ -5,7 +5,7 @@ package com.intellij.polySymbols.context
  * The typed identity of a package manager, for example `node-packages`.
  *
  * The plugin that supports the package manager declares the id as a constant.
- * The [id] is also the key of the package manager in the context rules and in a `.ws-context` override.
+ * The [id] is also the key of the package manager in the context rules and in a `.jb-context` override.
  * The [versionFactory] builds a [PolyContextPackageVersion] from its raw version, its install state and its dependency kind.
  * It must be available in each process that reads a package version, also on the split-mode frontend.
  * Two ids are equal if their [id] values are equal.

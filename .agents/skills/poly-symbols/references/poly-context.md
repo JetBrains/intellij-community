@@ -48,9 +48,9 @@ called very often — **cache them** (`CachedValuesManager`).
 
 | Method | Location | Order |
 |---|---|---|
-| `getContextName(PsiFile)` | a parsed file | first, before `.ws-context` |
-| `getContextName(Project, VirtualFile)` | a file before parsing | second, before `.ws-context` |
-| `getContextNames(Project, VirtualFile)` | a directory: a proximity for each name, the lowest wins | after `.ws-context` and the file-name rules |
+| `getContextName(PsiFile)` | a parsed file | first, before `.jb-context` |
+| `getContextName(Project, VirtualFile)` | a file before parsing | second, before `.jb-context` |
+| `getContextNames(Project, VirtualFile)` | a directory: a proximity for each name, the lowest wins | after `.jb-context` and the file-name rules |
 | `isForbidden(VirtualFile, Project)` | forbids each name that the directory gives for the file | |
 
 ```kotlin
@@ -176,9 +176,11 @@ To add a package manager, implement `PolyContextPackageManager` and register it 
 each found package. Return `modificationTrackers` also for an empty result. Keep the tracker count
 minimal, because the trackers feed **every** `PolyContext.get()` call.
 
-## `.ws-context` — user override file
+## `.jb-context` — user override file
 
-Since 2024.1.2, users can force context values with a `.ws-context` JSON file:
+Since 2024.1.2, users can force context values with a JSON file. The name of the file is
+`.jb-context` (`PolyContext.POLY_CONTEXT_FILE`) since 2027.1. The legacy name `.ws-context` still
+works. In a folder with both files, `.jb-context` wins. The file has these entries:
 - `<context kind>` → `<context name>` — direct top-level assignment (implicitly applies to `/**`).
 - `<GLOB path>` → nested context-details object — GLOB supports only `*` in the final segment;
   `**` matches nested directories.

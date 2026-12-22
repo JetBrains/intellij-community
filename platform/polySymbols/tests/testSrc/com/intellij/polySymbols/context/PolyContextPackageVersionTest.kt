@@ -119,20 +119,20 @@ class PolyContextPackageVersionTest(testInfo: TestInfo) {
   }
 
   @Test
-  fun `a ws-context override wins over the package manager`() : Unit = timeoutRunBlocking {
+  fun `a context file override wins over the package manager`() : Unit = timeoutRunBlocking {
     registerManager()
     PolyContextPackage.register(project, pkg, disposable)
     manager.set("pkg", TestVersion("1.2.3", false))
-    writeWsContext("""{ "${managerId.id}:pkg": "9.9.9" }""")
+    writeContextFile("""{ "${managerId.id}:pkg": "9.9.9" }""")
     assertEquals(TestVersion("9.9.9", true), getVersion())
   }
 
   @Test
-  fun `a null ws-context override hides the package`() : Unit = timeoutRunBlocking {
+  fun `a null context file override hides the package`() : Unit = timeoutRunBlocking {
     registerManager()
     PolyContextPackage.register(project, pkg, disposable)
     manager.set("pkg", TestVersion("1.2.3", true))
-    writeWsContext("""{ "${managerId.id}:pkg": null }""")
+    writeContextFile("""{ "${managerId.id}:pkg": null }""")
     assertNull(getVersion())
   }
 
@@ -254,10 +254,10 @@ class PolyContextPackageVersionTest(testInfo: TestInfo) {
     PolyContextPackageManager.EP_NAME.point.registerExtension(manager, disposable)
   }
 
-  private suspend fun writeWsContext(content: String) {
+  private suspend fun writeContextFile(content: String) {
     val dir = sourceRootFixture.get().virtualFile
     edtWriteAction {
-      VfsUtil.saveText(dir.createChildData(this, PolyContext.POLY_SYMBOLS_CONTEXT_FILE), content)
+      VfsUtil.saveText(dir.createChildData(this, PolyContext.POLY_CONTEXT_FILE), content)
     }
   }
 
