@@ -27,7 +27,11 @@ interface TechnologyFilter {
    */
   fun isEveryModuleApplicable(project: Project): Boolean
 
-  /** Whether the extensions of [module] apply to [project]. [module] is a plugin or a content module. */
+  /**
+   * Whether the extensions of [module] apply to [project]. [module] is a plugin or a content module.
+   * The result is `false` for a module that needs a technology until the stored settings of [project] are loaded,
+   * because [project] has no enabled technology before the load.
+   */
   fun isApplicable(module: PluginDescriptor, project: Project): Boolean
 
   /**
