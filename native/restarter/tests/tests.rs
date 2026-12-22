@@ -2,13 +2,10 @@
 
 #[cfg(test)]
 mod tests {
-    use std::env;
     use std::path::PathBuf;
 
     fn restarter_path() -> PathBuf {
-        let test_file = env::current_exe().unwrap();
-        let bin_dir = test_file.parent().unwrap().parent().unwrap();
-        let restarter_file = bin_dir.join(if cfg!(target_os = "windows") { "restarter.exe" } else { "restarter" });
+        let restarter_file = PathBuf::from(env!("CARGO_BIN_EXE_restarter"));
         if !restarter_file.exists() {
             panic!("Does not exist: {restarter_file:?}");
         }
@@ -42,7 +39,7 @@ mod tests {
         use std::io::{BufRead, BufReader};
         use std::process::{Command, Stdio};
 
-        extern "C" {
+        unsafe extern "C" {
             fn responsibility_get_pid_responsible_for_pid(pid: libc::pid_t) -> libc::pid_t;
         }
 
