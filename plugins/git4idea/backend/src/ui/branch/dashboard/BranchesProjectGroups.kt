@@ -10,7 +10,10 @@ import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.wm.ToolWindowId
+import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.workspace.workspaceOrNull
+import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.ui.tree.TreeUtil
 import git4idea.repo.GitRepository
@@ -118,13 +121,40 @@ internal object BranchesProjectGroups {
 
   /**
    * The ids of [groups] whose project rows the tree expands at the start. The tree expands the row of one group, and
-   * otherwise the rows of the projects whose rows the Workspace tree expands, see [expandedInWorkspace]. While
-   * [expandedInWorkspace] is `null`, the tree knows no such row and expands each row.
+   * otherwise the rows of the projects whose rows the Workspace tree expands, see [expandedInWorkspace]. The result is
+   * `null` while [expandedInWorkspace] is `null`. Then the project rows keep their state.
    */
   @VisibleForTesting
-  fun initiallyExpanded(groups: List<BranchesProjectGroup>, expandedInWorkspace: Collection<String>?): Set<String> {
-    if (groups.size == 1 || expandedInWorkspace == null) return groups.mapTo(HashSet()) { it.id }
+  fun initiallyExpanded(groups: List<BranchesProjectGroup>, expandedInWorkspace: Collection<String>?): Set<String>? {
+    if (groups.size == 1) return setOf(groups.single().id)
+    if (expandedInWorkspace == null) return null
     return groups.filter { group -> expandedInWorkspace.any { FileUtil.pathsEqual(it, group.id) } }.mapTo(HashSet()) { it.id }
+  }
+
+  /**
+   * Expands the project rows of [tree] that [initiallyExpanded] gives, and collapses the other ones. As for a collapse by
+   * the user, the advanced setting `ide.tree.collapse.recursively` tells whether the rows below collapse too.
+   *
+   * A project row that holds the selection stays expanded. A collapse moves the selection to the project row, and the
+   * selection can set the branch filter of the log.
+   */
+  @RequiresEdt
+  fun expandProjectRows(tree: Tree, expandedInWorkspace: Collection<String>?) {
+    val model = tree.model ?: return
+    val root = model.root ?: return
+    val projectRows = (0 until model.getChildCount(root)).mapNotNull { index ->
+      val child = model.getChild(root, index) as? BranchTreeNode ?: return@mapNotNull null
+      val descriptor = child.getNodeDescriptor() as? BranchNodeDescriptor.Project ?: return@mapNotNull null
+      TreePath(arrayOf(root, child)) to descriptor.group
+    }
+    if (projectRows.isEmpty()) return
+
+    val expanded = initiallyExpanded(projectRows.map { it.second }, expandedInWorkspace) ?: return
+    val selection = tree.selectionPaths.orEmpty()
+    projectRows.forEach { (path, group) ->
+      val holdsSelection = selection.any { it != path && path.isDescendant(it) }
+      if (group.id in expanded || holdsSelection) tree.expandPath(path) else tree.collapsePath(path)
+    }
   }
 
   /**
@@ -158,6 +188,20 @@ internal object BranchesProjectGroups {
    */
   @RequiresEdt
   fun workspaceTree(project: Project): JTree? = ProjectView.getInstance(project).getProjectViewPaneById(ProjectViewPane.ID)?.tree
+
+  /**
+   * Whether [project] is the host of a workspace of member projects, see [membersOfHost]. Its tree can show project rows
+   * at once or after more members open.
+   */
+  fun isHost(project: Project): Boolean = project.workspaceOrNull?.let { project !in it.projects } ?: false
+
+  /**
+   * Whether the tool window of the Workspace tree of [project] is hidden. It is not hidden before the IDE registers the
+   * tool window.
+   */
+  @RequiresEdt
+  fun isWorkspaceHidden(project: Project): Boolean =
+    ToolWindowManager.getInstance(project).getToolWindow(ToolWindowId.PROJECT_VIEW)?.isVisible == false
 
   /** Whether the workspace of [project] holds several projects, so the tree may show project rows, see [compute]. */
   fun hasSeveralProjects(project: Project): Boolean = members(project) != null

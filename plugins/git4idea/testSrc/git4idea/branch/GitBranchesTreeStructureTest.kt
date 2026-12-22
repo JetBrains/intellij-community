@@ -401,8 +401,67 @@ class GitBranchesTreeStructureTest {
     assertEquals(setOf("/ws/b"), BranchesProjectGroups.initiallyExpanded(listOf(a, b), setOf("/ws/b", "/ws/other")),
                  "Only the rows of the projects that the Workspace tree expands are expanded")
     assertEquals(emptySet<String>(), BranchesProjectGroups.initiallyExpanded(listOf(a, b), emptySet()))
-    assertEquals(setOf("/ws/a", "/ws/b"), BranchesProjectGroups.initiallyExpanded(listOf(a, b), null),
-                 "Without the Workspace tree, each row is expanded")
+    assertEquals(null, BranchesProjectGroups.initiallyExpanded(listOf(a, b), null),
+                 "Without the Workspace tree, the rows keep their state")
+  }
+
+  @Test
+  fun `test project rows take the expanded rows of the workspace`() = branchesTreeTest(project, groupByDirectories = false) {
+    showTwoProjects()
+
+    BranchesProjectGroups.expandProjectRows(tree, setOf("/b"))
+
+    assertTree("""
+      |-ROOT
+      | +PROJECT:/a
+      | -PROJECT:/b
+      |  HEAD
+      |  -LOCAL
+      |   BRANCH:other
+    """.trimMargin())
+  }
+
+  @Test
+  fun `test project rows keep their state while the workspace shows no project`() = branchesTreeTest(project, groupByDirectories = false) {
+    showTwoProjects()
+    BranchesProjectGroups.expandProjectRows(tree, setOf("/b"))
+    val before = printTree()
+
+    BranchesProjectGroups.expandProjectRows(tree, null)
+
+    assertTree(before)
+  }
+
+  @Test
+  fun `test a project row that holds the selection stays expanded`() = branchesTreeTest(project, groupByDirectories = false) {
+    showTwoProjects()
+    selectBranch("main")
+
+    BranchesProjectGroups.expandProjectRows(tree, emptySet())
+
+    assertTree("""
+      |-ROOT
+      | -PROJECT:/a
+      |  HEAD
+      |  -LOCAL
+      |   [BRANCH:main]
+      | +PROJECT:/b
+    """.trimMargin())
+  }
+
+  private fun GitBranchesTreeTestContext.showTwoProjects() {
+    projectGroups = listOf(
+      BranchesProjectGroup("/a", "a", "~/a", listOf(repo1)),
+      BranchesProjectGroup("/b", "b", "~/b", listOf(repo2)),
+    )
+    setRawState(
+      localBranches = listOf(
+        branchInfo(GitLocalBranch("main"), repositories = listOf(repo1)),
+        branchInfo(GitLocalBranch("other"), repositories = listOf(repo2)),
+      ),
+      remoteBranches = emptyList(),
+      expanded = true,
+    )
   }
 
   @Test

@@ -204,7 +204,8 @@ internal class BranchesTreeComponent(project: Project) : DnDAwareTree() {
         return
       }
       // The painter of the look places the renderer, so the renderer adds no padding on the left.
-      ipad = JBUI.insets(defaultIpad.top + topInset, 0, defaultIpad.bottom, defaultIpad.right)
+      // Not `JBUI.insets`: these values are scaled already.
+      ipad = Insets(defaultIpad.top + topInset, 0, defaultIpad.bottom, defaultIpad.right)
       // The scale can change after the renderer was made.
       iconTextGap = JBUI.scale(SECTION_TREE_ICON_TEXT_GAP)
     }
@@ -344,15 +345,20 @@ internal class FilteringBranchesTree(
   private var restoreInitialTreeState = true
 
   /**
-   * Whether the project rows still take the expanded project rows of the Workspace tree, see
-   * [expandProjectRowsAsInWorkspace]. It holds only at the start: the tree stops it once it expanded its project rows
-   * after the Workspace tree restored its state, or when the user expands or collapses a row of this tree. A project
-   * that joins or leaves the workspace later does not change the other rows.
+   * Whether the project rows take the expanded project rows of the Workspace tree, see [expandProjectRowsAsInWorkspace].
+   * It holds in the host of a workspace until the user expands or collapses a row of this tree. It does not hold when the
+   * Workspace tool window is hidden at the start, so this tree keeps its rows when the user shows that window later.
    */
-  private var followWorkspaceTree = true
+  private var followWorkspaceTree = BranchesProjectGroups.isHost(project)
 
   /** Whether the Workspace tree has restored its expanded rows, see [BranchesWorkspaceTreeRestore]. */
   private var workspaceTreeRestored = false
+
+  /**
+   * The folders of the expanded project rows of the Workspace tree after it restored its state, or `null` before that.
+   * A later change of the Workspace tree does not change this tree.
+   */
+  private var restoredWorkspaceRows: Set<String>? = null
 
   /** Stops to hear the Workspace tree, see [watchWorkspaceTree]. */
   private var stopWatchingWorkspaceTree: () -> Unit = {}
@@ -429,7 +435,8 @@ internal class FilteringBranchesTree(
 
   private fun updateTree() {
     runPreservingTreeState {
-      searchModel.updateStructure()
+      // The update clears the selection, and that is no action of the user.
+      applyingTreeState { searchModel.updateStructure() }
     }
   }
 
@@ -450,9 +457,7 @@ internal class FilteringBranchesTree(
         initDefaultTreeExpandState()
       }
     }
-    if (followWorkspaceTree) {
-      expandProjectRowsAsInWorkspace()
-    }
+    expandProjectRowsAsInWorkspace()
   }
 
   /**
@@ -462,6 +467,7 @@ internal class FilteringBranchesTree(
    * state. The Project View creates the Workspace tree when it shows the pane, so this tree finds it then.
    */
   private fun watchWorkspaceTree() {
+    if (!followWorkspaceTree) return
     workspaceTreeRestored = BranchesWorkspaceTreeRestore.getInstance(project).isRestored
     if (workspaceTreeRestored) return
 
@@ -501,7 +507,7 @@ internal class FilteringBranchesTree(
   private fun onWorkspaceRowToggled(path: TreePath?) {
     // Only a project row is a child of the root.
     if (path != null && path.pathCount != 2) return
-    if (followWorkspaceTree) expandProjectRowsAsInWorkspace()
+    expandProjectRowsAsInWorkspace()
   }
 
   /** Stops to take the expanded rows of the Workspace tree, see [followWorkspaceTree]. */
@@ -511,43 +517,35 @@ internal class FilteringBranchesTree(
   }
 
   /**
-   * Expands the project rows that the tree shows at the start, see [BranchesProjectGroups.initiallyExpanded], and
-   * collapses the other ones. A row below a project row keeps its state.
-   *
-   * Once the Workspace tree has restored its state, these rows are the start state of the tree, and a later rebuild keeps
-   * the state of the rows as the user leaves it.
+   * Expands the project rows as the Workspace tree does while [followWorkspaceTree] holds, see
+   * [BranchesProjectGroups.expandProjectRows]. It runs after each rebuild, because a rebuild applies the saved state of
+   * this tree.
    */
   private fun expandProjectRowsAsInWorkspace() {
-    val model = tree.model ?: return
-    val root = model.root ?: return
-    val projectRows = (0 until model.getChildCount(root)).mapNotNull { index ->
-      val child = model.getChild(root, index) as? BranchTreeNode ?: return@mapNotNull null
-      val descriptor = child.getNodeDescriptor() as? BranchNodeDescriptor.Project ?: return@mapNotNull null
-      TreePath(arrayOf(root, child)) to descriptor.group
+    if (!followWorkspaceTree) return
+    val expandedInWorkspace = restoredWorkspaceRows ?: BranchesProjectGroups.expandedInWorkspace(project)
+    applyingTreeState { BranchesProjectGroups.expandProjectRows(tree, expandedInWorkspace) }
+    if (expandedInWorkspace == null) {
+      if (BranchesProjectGroups.isWorkspaceHidden(project)) stopFollowingWorkspaceTree()
     }
-    if (projectRows.isEmpty()) return
-
-    val expanded = BranchesProjectGroups.initiallyExpanded(projectRows.map { it.second }, BranchesProjectGroups.expandedInWorkspace(project))
-    isApplyingTreeState = true
-    try {
-      for ((path, group) in projectRows) {
-        if (group.id in expanded) tree.expandPath(path) else tree.collapsePath(path)
-      }
-    }
-    finally {
-      isApplyingTreeState = false
-    }
-    if (workspaceTreeRestored) {
-      restoreInitialTreeState = false
-      stopFollowingWorkspaceTree()
+    else if (workspaceTreeRestored && restoredWorkspaceRows == null) {
+      restoredWorkspaceRows = expandedInWorkspace
+      stopWatchingWorkspaceTree()
     }
   }
 
   private fun applyTreeState(treeState: TreeState) {
-    isApplyingTreeState = true
-    try {
+    applyingTreeState {
       tree.clearSelection()
       treeState.applyTo(tree)
+    }
+  }
+
+  /** Runs [action], which changes the rows or the selection for the tree and not for the user. */
+  private inline fun applyingTreeState(action: () -> Unit) {
+    isApplyingTreeState = true
+    try {
+      action()
     }
     finally {
       isApplyingTreeState = false
@@ -555,6 +553,11 @@ internal class FilteringBranchesTree(
   }
 
   private fun initDefaultTreeExpandState() {
+    // While the tree follows the Workspace tree, the default expansion must not look like an action of the user.
+    if (followWorkspaceTree) applyingTreeState { expandByDefault() } else expandByDefault()
+  }
+
+  private fun expandByDefault() {
     // expanding lots of nodes is a slow operation (and result is not very useful)
     if (TreeUtil.hasManyNodes(tree, 30000)) {
       TreeUtil.collapseAll(tree, 1)
