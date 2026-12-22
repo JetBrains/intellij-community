@@ -598,6 +598,7 @@ intellij.python.pixi.tests
 intellij.python.pyproject.tests.junit5
 intellij.python.pyproject.tests.performance
 intellij.python.junit5Tests.junit5Env
+intellij.python.community.tests.disabled
 intellij.python.community.tests.junit5Env
 intellij.python.community.impl.conda.tests
 intellij.python.community.impl.pipenv.tests
