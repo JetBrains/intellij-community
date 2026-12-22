@@ -15,6 +15,7 @@ import com.intellij.codeInsight.documentation.DocumentationHtmlUtil
 import com.intellij.codeInsight.documentation.ToggleShowDocsOnHoverAction
 import com.intellij.codeInsight.hint.HintManagerImpl.ActionToIgnore
 import com.intellij.codeInsight.hint.PopupLayoutConstraints
+import com.intellij.icons.AllIcons
 import com.intellij.lang.documentation.ide.actions.AdjustFontSizeAction
 import com.intellij.lang.documentation.ide.actions.EDIT_SOURCE_ACTION_ID
 import com.intellij.lang.documentation.ide.actions.NAVIGATION_GROUP_ID
@@ -48,7 +49,6 @@ import com.intellij.platform.ide.hint.popups.HorizontalSeparator
 import com.intellij.platform.ide.hint.popups.contentBoundedMinSize
 import com.intellij.ui.components.JBHtmlPaneStyleConfiguration
 import com.intellij.ui.popup.AbstractPopup
-import com.intellij.util.ui.EmptyIcon
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import org.jetbrains.compose.swing.components.layout.rememberScrollState
@@ -267,7 +267,7 @@ private class OpenInToolwindowAction(
 ) : AnAction(
   CodeInsightBundle.messagePointer("action.Documentation.OpenInToolWindow.text"),
   CodeInsightBundle.messagePointer("action.Documentation.OpenInToolWindow.description"),
-  ToolWindowManager.getInstance(project).getLocationIcon(TOOL_WINDOW_ID, EmptyIcon.ICON_16),
+  ToolWindowManager.getInstance(project).getLocationIcon(TOOL_WINDOW_ID, AllIcons.Actions.MoveToRightBottom),
 ), ActionToIgnore {
   init {
     shortcutSet = ActionManager.getInstance().getAction(IdeActions.ACTION_QUICK_JAVADOC).shortcutSet

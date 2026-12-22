@@ -1126,7 +1126,8 @@ open class ToolWindowManagerImpl @NonInjectable @TestOnly internal constructor(
   }
 
   override fun getLocationIcon(id: String, fallbackIcon: Icon): Icon {
-    val info = layoutState.getInfo(id) ?: return fallbackIcon
+    val frameOwnerManager = getInstance(IdeFrameGuests.frameOwnerOf(project)) as? ToolWindowManagerImpl ?: this
+    val info = frameOwnerManager.layoutState.getInfo(id) ?: return fallbackIcon
     val type = info.type
     if (type == ToolWindowType.FLOATING || type == ToolWindowType.WINDOWED) {
       return AllIcons.Actions.MoveToWindow
