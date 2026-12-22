@@ -4,9 +4,7 @@ package com.intellij.openapi.extensions
 import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.project.Project
 import com.intellij.util.messages.Topic
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -19,7 +17,7 @@ interface TechnologyFilter {
   /**
    * Whether the product supports technologies.
    */
-  fun hasTechnologies(): Boolean = true
+  fun hasTechnologies(): Boolean
 
   /**
    * `false` when every extension applies to [project].
@@ -39,17 +37,17 @@ interface TechnologyFilter {
    * Returns when the stored settings of [project] are loaded and [project] has an enabled technology.
    * Returns at once when the product declares no technology, or when [project] can have no enabled technology.
    */
-  suspend fun awaitLoaded(project: Project) {}
+  suspend fun awaitLoaded(project: Project)
 
   /** `true` when [awaitLoaded] returns at once for [project]. The read takes no lock. */
-  fun isLoaded(project: Project): Boolean = true
+  fun isLoaded(project: Project): Boolean
 
   /**
    * Returns a flow that tells whether [project] has an enabled technology that needs the backend.
    * The flow holds `false` until the stored settings of [project] are loaded. The flow holds `true` when the product
    * declares no technology, or when [project] can have no enabled technology.
    */
-  fun hasBackendTechnology(project: Project): StateFlow<Boolean> = ALWAYS_TRUE
+  fun hasBackendTechnology(project: Project): StateFlow<Boolean>
 
   companion object {
     /**
@@ -61,22 +59,8 @@ interface TechnologyFilter {
     val TOPIC: Topic<TechnologyFilterListener> = Topic(TechnologyFilterListener::class.java, Topic.BroadcastDirection.NONE, true)
 
     @JvmStatic
-    fun getInstance(): TechnologyFilter = serviceOrNull<TechnologyFilter>() ?: NoRestriction()
+    fun getInstance(): TechnologyFilter = serviceOrNull<TechnologyFilter>() ?: NoTechnologyFilter()
   }
-}
-
-/** The value of [TechnologyFilter.hasBackendTechnology] for a project that the technologies do not restrict. */
-private val ALWAYS_TRUE: StateFlow<Boolean> = MutableStateFlow(true).asStateFlow()
-
-/** The filter of a product without technologies. Every extension applies to every project. */
-internal class NoRestriction : TechnologyFilter {
-  override fun hasTechnologies(): Boolean = false
-
-  override fun isRestricted(project: Project): Boolean = false
-
-  override fun isApplicable(module: PluginDescriptor, project: Project): Boolean = true
-
-  override fun getModificationCount(project: Project): Long = 0
 }
 
 /** A listener of [TechnologyFilter.TOPIC]. */

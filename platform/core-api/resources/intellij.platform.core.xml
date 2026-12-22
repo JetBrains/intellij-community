@@ -125,7 +125,7 @@
                         serviceImplementation="com.intellij.util.messages.impl.MessageBusFactoryImpl"/>
     <applicationService serviceImplementation="com.intellij.ide.debug.ApplicationStateDebugSupport" preload="true"/>
     <applicationService serviceInterface="com.intellij.openapi.extensions.TechnologyFilter"
-                        serviceImplementation="com.intellij.openapi.extensions.NoRestriction"
+                        serviceImplementation="com.intellij.openapi.extensions.NoTechnologyFilter"
                         open="true"/>
   </extensions>
   <applicationListeners>

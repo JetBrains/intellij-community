@@ -284,13 +284,13 @@ c:com.intellij.openapi.editor.markup.UnmodifiableTextAttributes
 *:com.intellij.openapi.extensions.TechnologyFilter
 - *sf:Companion:com.intellij.openapi.extensions.TechnologyFilter$Companion
 - sf:TOPIC:com.intellij.util.messages.Topic
-- awaitLoaded(com.intellij.openapi.project.Project,kotlin.coroutines.Continuation):java.lang.Object
+- a:awaitLoaded(com.intellij.openapi.project.Project,kotlin.coroutines.Continuation):java.lang.Object
 - *s:getInstance():com.intellij.openapi.extensions.TechnologyFilter
 - a:getModificationCount(com.intellij.openapi.project.Project):J
-- hasBackendTechnology(com.intellij.openapi.project.Project):kotlinx.coroutines.flow.StateFlow
-- hasTechnologies():Z
+- a:hasBackendTechnology(com.intellij.openapi.project.Project):kotlinx.coroutines.flow.StateFlow
+- a:hasTechnologies():Z
 - a:isApplicable(com.intellij.openapi.extensions.PluginDescriptor,com.intellij.openapi.project.Project):Z
-- isLoaded(com.intellij.openapi.project.Project):Z
+- a:isLoaded(com.intellij.openapi.project.Project):Z
 - a:isRestricted(com.intellij.openapi.project.Project):Z
 *f:com.intellij.openapi.extensions.TechnologyFilter$Companion
 - f:getInstance():com.intellij.openapi.extensions.TechnologyFilter
