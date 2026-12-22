@@ -186,6 +186,14 @@ class LeafReparseTest {
     assertTrue(result.count(ChildrenReparseTestSupport.LEAF) > 50) { "too few leaf reparses: ${result.kinds}" }
   }
 
+  @Test
+  fun randomReplacementsGiveTheTreeOfAFullParse() = onEdt {
+    val support = ChildrenReparseTestSupport(project, open = { text, _ -> createFile(text) }, editor = { error("no editor") },
+                                             defaultFileName = "a.words")
+    val result = support.randomReplacements(listOf("ab (1 cd)#e\nf2 3", "a1(b)c #\n#d", "x\"a\" r\"b\""), chars = "a1r\" (#\n")
+    assertTrue(result.count(ChildrenReparseTestSupport.LEAF) > 0) { "no leaf reparse: ${result.kinds}" }
+  }
+
   private fun createFile(text: String): PsiFile {
     val file = createFileWithDocument(project, "a.words", text)
     assertEquals(WordLanguage, file.language)
