@@ -6,6 +6,7 @@ import com.intellij.navigation.ItemPresentation;
 import com.intellij.navigation.ItemPresentationProviders;
 import com.intellij.openapi.diagnostic.Attachment;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.progress.ProgressIndicatorProvider;
 import com.intellij.openapi.ui.Queryable;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.JavaElementVisitor;
@@ -257,18 +258,18 @@ public class PsiFieldImpl extends JavaStubPsiElement<PsiFieldStub> implements Ps
   private PsiField findFirstFieldByTree() {
     CompositeElement treeElement = getNode();
 
-    ASTNode modifierList = treeElement.findChildByRole(ChildRole.MODIFIER_LIST);
-    if (modifierList == null) {
-      ASTNode prevField = treeElement.getTreePrev();
+    // A declaration can have hundreds of fields, so get the PSI only for the result.
+    CompositeElement firstField = treeElement;
+    while (firstField.findChildByRole(ChildRole.MODIFIER_LIST) == null) {
+      ProgressIndicatorProvider.checkCanceled();
+      ASTNode prevField = firstField.getTreePrev();
       while (prevField != null && prevField.getElementType() != JavaElementType.FIELD) {
         prevField = prevField.getTreePrev();
       }
-      if (prevField == null) return this;
-      return ((PsiFieldImpl)SourceTreeToPsiMap.treeElementToPsi(prevField)).findFirstFieldInDeclaration();
+      if (prevField == null) break;
+      firstField = (CompositeElement)prevField;
     }
-    else {
-      return this;
-    }
+    return firstField == treeElement ? this : (PsiField)SourceTreeToPsiMap.treeElementToPsi(firstField);
   }
 
   @Override

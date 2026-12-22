@@ -49,6 +49,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.lang.ref.Reference
 import kotlin.time.Duration.Companion.minutes
 
 @TestApplication
@@ -549,6 +550,36 @@ class B {}"""
           }
         }
       """.trimIndent()) { it.innerClasses.single().innerClasses.single() }
+  }
+
+  @Test
+  fun testFieldsOfOneDeclarationShareModifierList(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
+    val file = configureFile(
+      """
+        class A {
+          public String first;
+          void method() {}
+          private int a, /* comment */ b[], c = 1;
+        }
+      """.trimIndent())
+    readAction {
+      val (first, a, b, c) = file.classes.single().fields
+
+      fun check() {
+        assertSame(a.modifierList, b.modifierList)
+        assertSame(a.modifierList, c.modifierList)
+        assertSame(a.typeElement, c.typeElement)
+        assertTrue(c.hasModifierProperty(PsiModifier.PRIVATE))
+        assertTrue(first.hasModifierProperty(PsiModifier.PUBLIC))
+        assertEquals("int[]", b.type.canonicalText)
+        assertEquals("int", c.type.canonicalText)
+      }
+
+      check()
+      val stubTree = (file as PsiFileImpl).calcStubTree()
+      check()
+      Reference.reachabilityFence(stubTree)
+    }
   }
 
   private suspend fun doTestSuperClassSubstitutorAfterStubTreeLoad(
