@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.codeInsight.template.postfix.templates;
 
+import com.intellij.codeInsight.completion.CompletionType;
+import com.intellij.codeInsight.completion.LightModCompletionServiceImpl;
 import com.intellij.codeInsight.template.impl.TemplateManagerImpl;
 import com.intellij.codeInsight.template.postfix.templates.JavaPostfixTemplateProvider;
 import com.intellij.codeInsight.template.postfix.templates.PostfixLiveTemplate;
@@ -13,10 +15,14 @@ import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
+import com.intellij.testFramework.junit5.RegistryKey;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
@@ -121,6 +127,21 @@ public class JavaPostfixTemplateInCodeFragmentTest {
       String text = myFixture.getEditor().getDocument().getText();
       assertTrue(text.contains("System.out.println"),
                  "Expected 'System.out.println' in result, got: " + text);
+    });
+  }
+
+  @Test
+  @RegistryKey(key = "postfix.template.mod.completion.enabled", value = "true")
+  public void testModCompletionGivesPostfixItemInCodeFragment() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    PsiElement context = getContextElement();
+    PsiFile fragment = JavaCodeFragmentFactory.getInstance(myFixture.getProject())
+      .createCodeBlockCodeFragment("\"hello\".pa", context, true);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      List<String> items = new ArrayList<>();
+      LightModCompletionServiceImpl.getItems(fragment, fragment.getTextLength(), 1, CompletionType.BASIC,
+                                             item -> items.add(item.mainLookupString()));
+      assertTrue(items.contains("par"), "Expected the '.par' postfix item, got: " + items);
     });
   }
 

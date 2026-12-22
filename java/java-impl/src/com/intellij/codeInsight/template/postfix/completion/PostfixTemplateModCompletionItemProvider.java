@@ -30,6 +30,8 @@ import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.text.MarkupText;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.psi.PsiCodeFragment;
+import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.util.PsiUtilCore;
@@ -63,10 +65,7 @@ public final class PostfixTemplateModCompletionItemProvider implements ModComple
       if (key == null) continue;
 
       int newOffset = offset - key.length();
-      StringBuilder contentWithoutKey = new StringBuilder();
-      contentWithoutKey.append(fileContent.subSequence(0, newOffset));
-      contentWithoutKey.append(fileContent.subSequence(offset, fileContent.length()));
-      PsiFile copyFile = PostfixLiveTemplate.copyFile(file, contentWithoutKey);
+      PsiFile copyFile = copyWithoutKey(file, fileContent, newOffset, offset);
       provider.prepareCopyForModCommand(copyFile, newOffset);
 
       Document copyDocument = copyFile.getFileDocument();
@@ -85,6 +84,25 @@ public final class PostfixTemplateModCompletionItemProvider implements ModComple
         sink.accept(new PostfixModCompletionItem(provider, template, key));
       }
     }
+  }
+
+  /**
+   * A copy of {@code file} with the text {@code fileContent} without the range from {@code start} to {@code end}.
+   * <p>
+   * The copy of a code fragment is a code fragment with the same kind and context.
+   */
+  private static @NotNull PsiFile copyWithoutKey(@NotNull PsiFile file, @NotNull CharSequence fileContent, int start, int end) {
+    StringBuilder contentWithoutKey = new StringBuilder();
+    contentWithoutKey.append(fileContent.subSequence(0, start));
+    contentWithoutKey.append(fileContent.subSequence(end, fileContent.length()));
+    if (file instanceof PsiCodeFragment) {
+      PsiFile copy = (PsiFile)file.copy();
+      Document copyDocument = copy.getFileDocument();
+      copyDocument.setText(contentWithoutKey);
+      PsiDocumentManager.getInstance(file.getProject()).commitDocument(copyDocument);
+      return copy;
+    }
+    return PostfixLiveTemplate.copyFile(file, contentWithoutKey);
   }
 
   private static boolean isDumbEnough(@NotNull PostfixTemplate template, @NotNull PsiElement context) {
