@@ -396,57 +396,63 @@ open class ExecutionManagerImpl(private val project: Project, coroutineScope: Co
                 return@invokeLaterIfProjectAlive
               }
 
-              val entry = RunningConfigurationEntry(descriptor, environment, executor)
-              if (descriptor.id == null) {
-                // Assign tool window id on the happy execution path in the monolith,
-                // which is used by the Services tool window.
-                // In the split mode this id is assigned on the backend side when the mock run content descriptor is created.
-                descriptor.id = descriptor.storeGlobally(descriptor.coroutineScope)
-              }
-              descriptor.runConfigurationName = environment.runProfile.name
-              descriptor.runConfigurationTypeId = (environment.runProfile as? RunConfiguration)?.type?.id
-
-              runningConfigurations.add(entry)
-              Disposer.register(descriptor, Disposable { runningConfigurations.remove(entry) })
-
-              project.getMessageBus()
-                .syncPublisher(RUN_CONTENT_DESCRIPTOR_LIFECYCLE_TOPIC).beforeContentShown(descriptor, executor)
-              if (!descriptor.isHiddenContent && !environment.isHeadless) {
-                RunContentManager.getInstance(project).showRunContent(executor, descriptor, environment.contentToReuse)
-                project.getMessageBus()
-                  .syncPublisher(RUN_CONTENT_DESCRIPTOR_LIFECYCLE_TOPIC).afterContentShown(descriptor, executor)
-              }
-              activity?.stageStarted(UI_SHOWN_STAGE)
-              environment.contentToReuse = descriptor
-
-              val processHandler = descriptor.processHandler
-              if (processHandler != null) {
-                if (!processHandler.isStartNotified) {
-                  project.messageBus.syncPublisher(EXECUTION_TOPIC).processStarting(executor.id, environment, processHandler)
-                  processHandler.startNotify()
+              try {
+                val entry = RunningConfigurationEntry(descriptor, environment, executor)
+                if (descriptor.id == null) {
+                  // Assign tool window id on the happy execution path in the monolith,
+                  // which is used by the Services tool window.
+                  // In the split mode this id is assigned on the backend side when the mock run content descriptor is created.
+                  descriptor.id = descriptor.storeGlobally(descriptor.coroutineScope)
                 }
-                inProgress.update { it - inProgressEntry }
-                project.messageBus.syncPublisher(EXECUTION_TOPIC).processStarted(executor.id, environment, processHandler)
+                descriptor.runConfigurationName = environment.runProfile.name
+                descriptor.runConfigurationTypeId = (environment.runProfile as? RunConfiguration)?.type?.id
 
-                val listener = ProcessExecutionListener(project, executor.id, environment, descriptor, activity)
-                processHandler.addProcessListener(listener)
+                runningConfigurations.add(entry)
+                Disposer.register(descriptor, Disposable { runningConfigurations.remove(entry) })
 
-                // Since we cannot guarantee that the listener is added before process handled is start notified,
-                // we have to make sure the process termination events are delivered to the clients.
-                // Here we check the current process state and manually deliver events, while
-                // the ProcessExecutionListener guarantees each such event is only delivered once
-                // either by this code, or by the ProcessHandler.
-                val terminating = processHandler.isProcessTerminating
-                val terminated = processHandler.isProcessTerminated
-                if (terminating || terminated) {
-                  listener.processWillTerminate(ProcessEvent(processHandler), false /* doesn't matter */)
-                  if (terminated) {
-                    val exitCode = if (processHandler.isStartNotified) processHandler.exitCode ?: -1 else -1
-                    listener.processTerminated(ProcessEvent(processHandler, exitCode))
+                project.getMessageBus()
+                  .syncPublisher(RUN_CONTENT_DESCRIPTOR_LIFECYCLE_TOPIC).beforeContentShown(descriptor, executor)
+                if (!descriptor.isHiddenContent && !environment.isHeadless) {
+                  RunContentManager.getInstance(project).showRunContent(executor, descriptor, environment.contentToReuse)
+                  project.getMessageBus()
+                    .syncPublisher(RUN_CONTENT_DESCRIPTOR_LIFECYCLE_TOPIC).afterContentShown(descriptor, executor)
+                }
+                activity?.stageStarted(UI_SHOWN_STAGE)
+                environment.contentToReuse = descriptor
+
+                val processHandler = descriptor.processHandler
+                if (processHandler != null) {
+                  if (!processHandler.isStartNotified) {
+                    project.messageBus.syncPublisher(EXECUTION_TOPIC).processStarting(executor.id, environment, processHandler)
+                    processHandler.startNotify()
+                  }
+                  inProgress.update { it - inProgressEntry }
+                  project.messageBus.syncPublisher(EXECUTION_TOPIC).processStarted(executor.id, environment, processHandler)
+
+                  val listener = ProcessExecutionListener(project, executor.id, environment, descriptor, activity)
+                  processHandler.addProcessListener(listener)
+
+                  // Since we cannot guarantee that the listener is added before process handled is start notified,
+                  // we have to make sure the process termination events are delivered to the clients.
+                  // Here we check the current process state and manually deliver events, while
+                  // the ProcessExecutionListener guarantees each such event is only delivered once
+                  // either by this code, or by the ProcessHandler.
+                  val terminating = processHandler.isProcessTerminating
+                  val terminated = processHandler.isProcessTerminated
+                  if (terminating || terminated) {
+                    listener.processWillTerminate(ProcessEvent(processHandler), false /* doesn't matter */)
+                    if (terminated) {
+                      val exitCode = if (processHandler.isStartNotified) processHandler.exitCode ?: -1 else -1
+                      listener.processTerminated(ProcessEvent(processHandler, exitCode))
+                    }
                   }
                 }
               }
-              releaseEnvironmentDataContext(environment)
+              finally {
+                // after a start that ends off the EDT, nothing catches an exception here, such as one of the process handler,
+                // and it must not keep the UI of the start in memory
+                releaseEnvironmentDataContext(environment)
+              }
             }
           }
           .onError(::handleError)
@@ -593,6 +599,14 @@ open class ExecutionManagerImpl(private val project: Project, coroutineScope: Co
             SwingUtilities.invokeLater(onCancelRunnable)
           }
           throw pce
+        }
+        catch (e: Throwable) {
+          // without the cancel callback, the start would stay in progress and keep its data context
+          LOG.error("Before launch task '$task' failed, cancelling execution", e)
+          if (onCancelRunnable != null) {
+            SwingUtilities.invokeLater(onCancelRunnable)
+          }
+          return@executeOnPooledThread
         }
       }
 

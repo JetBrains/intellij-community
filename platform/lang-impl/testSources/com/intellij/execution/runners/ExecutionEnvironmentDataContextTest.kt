@@ -2,11 +2,18 @@
 package com.intellij.execution.runners
 
 import com.intellij.concurrency.installThreadContext
+import com.intellij.execution.BeforeRunTask
+import com.intellij.execution.BeforeRunTaskProvider
+import com.intellij.execution.ExecutionManager
 import com.intellij.execution.RunManager
+import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.impl.ExecutionManagerImpl
 import com.intellij.execution.impl.FakeConfigurationFactory
 import com.intellij.execution.impl.FakeProgramRunner
+import com.intellij.execution.process.NopProcessHandler
+import com.intellij.execution.process.ProcessHandler
+import com.intellij.execution.ui.RunContentDescriptor
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
@@ -17,29 +24,42 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ex.ProjectManagerEx
+import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.drainUncaughtExceptions
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.concurrency.createChildContextIgnoreStructuredConcurrency
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import org.jetbrains.concurrency.await
+import kotlinx.coroutines.withTimeoutOrNull
 import org.assertj.core.api.Assertions.assertThat
+import org.jetbrains.concurrency.AsyncPromise
+import org.jetbrains.concurrency.Promise
+import org.jetbrains.concurrency.await
+import org.jetbrains.concurrency.resolvedPromise
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.swing.JPanel
 import kotlin.coroutines.CoroutineContext
 import kotlin.io.path.createDirectories
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The data context of an [ExecutionEnvironment] gives the project of the environment and the base directory of that project,
  * when the context that starts the environment comes from another project.
  * A context without a project stays as it is.
  * When the start ends, the context keeps only the project, the project directory, the module and the file.
+ * The start context is released also when the end of the start or a before-launch task fails.
  */
 @TestApplication
 internal class ExecutionEnvironmentDataContextTest {
@@ -178,6 +198,73 @@ internal class ExecutionEnvironmentDataContextTest {
   }
 
   @Test
+  fun `an exception at the end of the start does not keep the start context`(): Unit = timeoutRunBlocking {
+    val project = openProject("project")
+    val environment = environment(project) { startContext(project) }
+    val startNotified = AtomicBoolean()
+    val processHandler = object : NopProcessHandler() {
+      override fun startNotify() {
+        startNotified.set(true)
+        throw IllegalStateException(START_FAILURE)
+      }
+    }
+    val descriptor = hiddenDescriptor(processHandler)
+    try {
+      // A start that ends in the background runs the end of the start in a later event of the EDT.
+      // Nothing there catches the exception, unlike on the EDT, where the promise of the start gets it.
+      val started = AsyncPromise<RunContentDescriptor?>()
+      val starter: () -> Promise<RunContentDescriptor?> = { started }
+      LoggedErrorProcessor.executeWith(IGNORE_ERRORS).use {
+        withContext(Dispatchers.EDT) {
+          ExecutionManager.getInstance(project).startRunProfile(environment, starter)
+        }
+        withContext(Dispatchers.Default) {
+          started.setResult(descriptor)
+        }
+        withContext(Dispatchers.EDT) {
+          runCatching { PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue() }
+        }
+        assertThat(startNotified).describedAs("The start reaches the process handler").isTrue()
+        assertStartContextReleased(environment)
+      }
+    }
+    finally {
+      // the EDT reports the exception of the end of the start as uncaught
+      drainUncaughtExceptions { e -> generateSequence(e) { it.cause }.any { it.message == START_FAILURE } }
+      processHandler.destroyProcess()
+      Disposer.dispose(descriptor)
+    }
+  }
+
+  @Test
+  fun `an exception of a before-launch task does not keep the start context`(): Unit = timeoutRunBlocking {
+    val project = openProject("project")
+    val environment = environment(project) { startContext(project) }
+    val configuration = environment.runnerAndConfigurationSettings!!.configuration
+    configuration.beforeRunTasks = listOf(FailingBeforeRunTask().also { it.isEnabled = true })
+    val executionManager = ExecutionManagerImpl.getInstance(project)
+    val disposable = Disposer.newDisposable()
+    try {
+      @Suppress("UNCHECKED_CAST")
+      BeforeRunTaskProvider.EP_NAME.getPoint(project)
+        .registerExtension(FailingBeforeRunTaskProvider() as BeforeRunTaskProvider<BeforeRunTask<*>>, disposable)
+      executionManager.forceCompilationInTests = true
+
+      val starter: () -> Promise<RunContentDescriptor?> = { resolvedPromise(null) }
+      LoggedErrorProcessor.executeWith(IGNORE_ERRORS).use {
+        withContext(Dispatchers.EDT) {
+          executionManager.startRunProfile(environment, starter)
+        }
+        assertStartContextReleased(environment)
+      }
+    }
+    finally {
+      executionManager.forceCompilationInTests = false
+      Disposer.dispose(disposable)
+    }
+  }
+
+  @Test
   fun `the disposal drops the context`(): Unit = timeoutRunBlocking {
     val project = openProject("project")
     val environment = environment(project) { SimpleDataContext.getProjectContext(project) }
@@ -194,6 +281,25 @@ internal class ExecutionEnvironmentDataContextTest {
    */
   private suspend fun environmentContext(project: Project, context: () -> DataContext): DataContext {
     return checkNotNull(environment(project, context).dataContext) { "The environment has no data context" }
+  }
+
+  /** Waits for the background copy of the release, while the EDT runs the end of the start. */
+  private suspend fun assertStartContextReleased(environment: ExecutionEnvironment) {
+    val released = withTimeoutOrNull(10.seconds) {
+      while (UI_KEY.getData(checkNotNull(environment.dataContext)) != null) {
+        withContext(Dispatchers.EDT) { PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue() }
+        delay(10)
+      }
+      true
+    }
+    assertThat(released).describedAs("The environment keeps the start context").isTrue()
+  }
+
+  /** A descriptor of a hidden content, as the debugger gives for its session. */
+  private fun hiddenDescriptor(processHandler: ProcessHandler): RunContentDescriptor {
+    return object : RunContentDescriptor(null, processHandler, JPanel(), "test") {
+      override fun isHiddenContent(): Boolean = true
+    }
   }
 
   /** A data context of a start of [project] that also holds the UI data of the start. */
@@ -232,8 +338,31 @@ internal class ExecutionEnvironmentDataContextTest {
     directoryFixture.get().resolve(name).createDirectories()
   }
 
+  private class FailingBeforeRunTask : BeforeRunTask<FailingBeforeRunTask>(FAILING_TASK_ID)
+
+  private class FailingBeforeRunTaskProvider : BeforeRunTaskProvider<FailingBeforeRunTask>() {
+    override fun getId(): Key<FailingBeforeRunTask> = FAILING_TASK_ID
+
+    override fun getName(): String = "Failing task"
+
+    override fun createTask(runConfiguration: RunConfiguration): FailingBeforeRunTask = FailingBeforeRunTask()
+
+    override fun executeTask(context: DataContext, configuration: RunConfiguration, environment: ExecutionEnvironment, task: FailingBeforeRunTask): Boolean {
+      throw IllegalStateException("A before-launch task fails")
+    }
+  }
+
   private companion object {
     /** A key that stands for the UI data of the start, such as an editor. */
     val UI_KEY: DataKey<String> = DataKey.create("ExecutionEnvironmentDataContextTest.ui")
+
+    const val START_FAILURE: String = "The process handler fails to start"
+
+    val FAILING_TASK_ID: Key<FailingBeforeRunTask> = Key.create("ExecutionEnvironmentDataContextTest.failingTask")
+
+    /** The test expects the error that it causes. */
+    val IGNORE_ERRORS: LoggedErrorProcessor = object : LoggedErrorProcessor() {
+      override fun processError(category: String, message: String, details: Array<String>, t: Throwable?): Set<Action> = Action.NONE
+    }
   }
 }
