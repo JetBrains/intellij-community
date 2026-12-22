@@ -12,6 +12,7 @@ import com.intellij.terminal.tests.reworked.util.TerminalOutputPattern
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
 import com.intellij.terminal.tests.reworked.util.assertMatches
 import com.intellij.terminal.tests.reworked.util.outputPattern
+import com.intellij.terminal.tests.reworked.util.toContentEvent
 import com.intellij.terminal.tests.reworked.util.updateContent
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -26,7 +27,6 @@ import org.jetbrains.plugins.terminal.session.ShellName
 import org.jetbrains.plugins.terminal.session.impl.Osc8Hyperlink
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCursorPositionChangedEvent
-import org.jetbrains.plugins.terminal.session.impl.dto.toDto
 import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModel
 import org.jetbrains.plugins.terminal.view.shellIntegration.impl.TerminalShellIntegrationImpl
@@ -1105,21 +1105,7 @@ internal class TerminalTypeAheadTest {
     patternString: String,
     startLine: Long = 0,
   ): TerminalContentUpdatedEvent {
-    val pattern = outputPattern(patternString)
-    val cursorOffset = pattern.cursorOffset ?: pattern.text.length
-    val textBeforeCursor = pattern.text.substring(0, cursorOffset)
-    val cursorLineOffset = textBeforeCursor.count { it == '\n' }
-    val cursorCol = cursorOffset - (textBeforeCursor.lastIndexOf('\n') + 1)
-    return TerminalContentUpdatedEvent(
-      text = pattern.text,
-      styles = pattern.styles.map { it.toDto() },
-      startLineLogicalIndex = startLine,
-      cursorLogicalLineIndex = startLine + cursorLineOffset,
-      cursorColumnIndex = cursorCol,
-      // These cases report the whole buffer, so the screen starts where the update does.
-      screenTopLogicalLineIndex = startLine,
-      screenTopColumnIndex = 0,
-    )
+    return outputPattern(patternString).toContentEvent(startLine)
   }
 
   /** Applies the server content [patternString] and asserts that the model shows exactly this content. */

@@ -7,6 +7,8 @@ import com.jediterm.terminal.TextStyle
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.session.impl.Osc8Hyperlink
 import org.jetbrains.plugins.terminal.session.impl.StyleRange
+import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
+import org.jetbrains.plugins.terminal.session.impl.dto.toDto
 import org.jetbrains.plugins.terminal.view.TerminalLineIndex
 import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModel
@@ -219,6 +221,22 @@ internal fun MutableTerminalOutputModel.updateContent(absoluteLineIndex: Long, p
     val lineStartOffset = getStartOfLine(TerminalLineIndex.of(absoluteLineIndex))
     updateCursorPosition(lineStartOffset + pattern.cursorOffset.toLong())
   }
+}
+
+/** Creates a content event. An omitted cursor defaults to the end of the text. */
+internal fun TerminalOutputPattern.toContentEvent(startLine: Long = 0): TerminalContentUpdatedEvent {
+  val cursor = cursorOffset ?: text.length
+  val textBeforeCursor = text.substring(0, cursor)
+  return TerminalContentUpdatedEvent(
+    text = text,
+    styles = styles.map { it.toDto() },
+    osc8Hyperlinks = osc8Hyperlinks.map { it.toDto() },
+    startLineLogicalIndex = startLine,
+    cursorLogicalLineIndex = startLine + textBeforeCursor.count { it == '\n' },
+    cursorColumnIndex = cursor - (textBeforeCursor.lastIndexOf('\n') + 1),
+    screenTopLogicalLineIndex = startLine,
+    screenTopColumnIndex = 0,
+  )
 }
 
 internal fun MutableTerminalOutputModel.replaceContent(

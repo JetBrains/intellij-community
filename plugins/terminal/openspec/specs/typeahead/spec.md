@@ -91,10 +91,12 @@ They MUST retain spaces before the cursor and non-space suffixes.
 - **WHEN** a Backspace prediction contains `ab` at column 2 and real output contains `ab ` at column 2
 - **THEN** the prediction matches and the editable end becomes column 2
 - **AND** the next typed character replaces the erased tail without an extra space
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/reworked/frontend/typeAhead/TerminalTypeAheadOutputModelControllerV3Test.kt (`primary backspace confirmation ignores erased trailing cells`)
 
 #### Scenario: The user types a space
 - **WHEN** the user types a space and the cursor advances past it
 - **THEN** that space remains part of the predicted text and the editable end
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/reworked/frontend/typeAhead/TerminalTypeAheadOutputModelControllerV3Test.kt (`primary confirmation retains spaces before the cursor`)
 
 #### Scenario: A suffix contains text
 - **WHEN** text after the cursor contains spaces followed by a non-space character
@@ -104,6 +106,7 @@ They MUST retain spaces before the cursor and non-space suffixes.
 #### Scenario: Enter completes a line with an erased tail
 - **WHEN** real output confirms an Enter prediction with trailing spaces beyond the cursor before Enter
 - **THEN** matching ignores only those trailing spaces on the completed line
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/reworked/frontend/typeAhead/TerminalTypeAheadOutputModelControllerV3Test.kt (`Enter confirmation accepts erased spaces on the completed line`)
 
 ### Requirement: Primary: Rollback retains real trailing spaces
 
@@ -113,6 +116,7 @@ Rollback MUST restore the original real text, cursor, styles, and hyperlinks, in
 - **WHEN** a shown prediction is flushed after real output contains a styled trailing space beyond the cursor
 - **THEN** rollback restores that space with its original style and hyperlink
   [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/reworked/frontend/typeAhead/TerminalTypeAheadUtilsTest.kt (`prepareRealLineRestore retains real trailing spaces and their metadata`)
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/reworked/frontend/typeAhead/TerminalTypeAheadOutputModelControllerV3Test.kt (`flush restores trailing spaces with their styles and hyperlinks`)
 
 ## User Experience
 
@@ -130,7 +134,9 @@ New predictions and processed updates reschedule it; it does not measure the old
 
 The dedicated helper suite covers trailing spaces, region extraction, cursor padding, restoration, and style and hyperlink offsets.
 It calls the V3 helpers directly.
-Controller and lifecycle coverage for these requirements remains separate work.
+The controller suite covers tentative predictions, confirmation, mismatch recovery, explicit flushes, and timeout rollback.
+It also covers primary Enter, trailing spaces, alternate boundaries, and state isolation between controller instances.
+View and session integration for buffer switches and resize events remains separate work.
 
 For a manual check, enable `terminal.type.ahead.v3` in the frontend and create a new terminal tab.
 The production V3 check permits prediction in split mode; selecting V3 alone does not enable prediction in monolith.
