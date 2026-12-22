@@ -285,7 +285,7 @@ abstract class GradleNewProjectWizardStep<ParentStep>(parent: ParentStep) :
   }
 
   private fun ValidationInfoBuilder.validateJavaSdk(withDialog: Boolean): ValidationInfo? {
-    val javaVersion = getJdkVersion()
+    val javaVersion = jdkIntent.javaVersion
     if (javaVersion == null) {
       return null
     }
@@ -383,7 +383,7 @@ abstract class GradleNewProjectWizardStep<ParentStep>(parent: ParentStep) :
   ): ValidationInfo? = null
 
   private fun validateJdkCompatibility(gradleVersion: GradleVersion): Boolean {
-    val javaVersion = getJdkVersion()
+    val javaVersion = jdkIntent.javaVersion
     return javaVersion == null || GradleJvmSupportMatrix.isSupported(gradleVersion, javaVersion)
   }
 
@@ -392,7 +392,7 @@ abstract class GradleNewProjectWizardStep<ParentStep>(parent: ParentStep) :
    * an appropriate error message if not.
    */
   private fun ValidationInfoBuilder.validateJdkCompatibility(gradleVersion: GradleVersion, withDialog: Boolean): ValidationInfo? {
-    val javaVersion = getJdkVersion()
+    val javaVersion = jdkIntent.javaVersion
     if (javaVersion == null || GradleJvmSupportMatrix.isSupported(gradleVersion, javaVersion)) return null
     return validationWithDialog(
       withDialog = withDialog,
@@ -483,10 +483,6 @@ abstract class GradleNewProjectWizardStep<ParentStep>(parent: ParentStep) :
     return validateGradleVersion(gradleVersion, withDialog)
   }
 
-  private fun getJdkVersion(): JavaVersion? {
-    return JavaVersion.tryParse(jdkIntent.versionString)
-  }
-
   private fun suggestDistributionType(): DistributionTypeItem {
     val defaultDistributionType = DistributionTypeItem.valueOf(GradleDefaultProjectSettings.getInstance().distributionType)
     if (distributionTypes.contains(defaultDistributionType)) {
@@ -498,7 +494,7 @@ abstract class GradleNewProjectWizardStep<ParentStep>(parent: ParentStep) :
   private fun suggestGradleVersion(): String {
     val gradleVersion = suggestGradleVersion {
       withProject(context.project)
-      withJavaVersionFilter(getJdkVersion())
+      withJavaVersionFilter(jdkIntent.javaVersion)
       withFilter {
         validateJdkCompatibility(it) && validateGradleVersion(it)
       }
