@@ -1079,8 +1079,15 @@ public class InspectionProfileTest {
     assertEquals("""
                    <profile version="1.0" is_locked="true">
                      <option name="myName" value="Foo" />
-                     <inspection_tool class="bar" enabled="false" level="ERROR" enabled_by_default="false" />
-                     <inspection_tool class="disabled" enabled="false" level="ERROR" enabled_by_default="false" />
+                     <inspection_tool class="foo" enabled="true" level="ERROR" enabled_by_default="true" />
+                   </profile>""", serialize(profile));
+
+    // a tool that the user enables is written
+    profile.enableTool("bar", projectFixture.get());
+    assertEquals("""
+                   <profile version="1.0" is_locked="true">
+                     <option name="myName" value="Foo" />
+                     <inspection_tool class="bar" enabled="true" level="ERROR" enabled_by_default="true" />
                      <inspection_tool class="foo" enabled="true" level="ERROR" enabled_by_default="true" />
                    </profile>""", serialize(profile));
   }

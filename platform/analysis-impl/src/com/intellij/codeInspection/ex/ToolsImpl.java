@@ -52,6 +52,7 @@ public final class ToolsImpl implements Tools {
   private List<ScopeToolState> myTools;
   private boolean myEnabled;
   private @Nullable OriginalSettings myOriginalSettings;
+  private boolean myUnlistedInLockedProfile;
 
   record OriginalSettings(@NotNull Element element, @NotNull ToolsImpl tools) { }
 
@@ -280,6 +281,19 @@ public final class ToolsImpl implements Tools {
       if (!states.get(i).getScopeName().equals(originalStates.get(i).getScopeName())) return null;
     }
     return original.element();
+  }
+
+  /**
+   * Marks that the load disabled this tool because the stored locked profile does not list it.
+   * See {@link InspectionProfileImpl#addTool}.
+   */
+  void markUnlistedInLockedProfile() {
+    myUnlistedInLockedProfile = true;
+  }
+
+  /** Whether the load disabled this tool as a tool that the stored locked profile does not list. */
+  boolean isUnlistedInLockedProfile() {
+    return myUnlistedInLockedProfile;
   }
 
   void resetOriginalSettings() {
@@ -704,6 +718,7 @@ public final class ToolsImpl implements Tools {
       }
     }
     copy.setEnabled(myEnabled);
+    copy.myUnlistedInLockedProfile = myUnlistedInLockedProfile;
     return copy;
   }
 

@@ -351,11 +351,16 @@ public class InspectionProfileImpl extends NewInspectionProfile {
   /**
    * Adds to {@code element} what the profile saves for {@code toolList}: its settings, or the marker of a merge.
    * Adds nothing when a load restores the settings without them. {@code isChanged} tells that the settings differ from the base profile.
+   * So a locked profile writes no tool that its file does not list and that keeps the state of such a tool.
    */
   private void writeToolSettings(@NotNull String toolName, @NotNull ToolsImpl toolList, boolean isChanged, @NotNull Element element) {
     var unchangedSettings = toolList.getUnchangedSettings();
     if (unchangedSettings != null) {
       element.addContent(unchangedSettings.clone());
+      return;
+    }
+
+    if (myLockedProfile && isDefaultOfLockedProfile(toolList)) {
       return;
     }
 
@@ -817,12 +822,25 @@ public class InspectionProfileImpl extends NewInspectionProfile {
     return new ToolsImpl(toolWrapper, level, !myLockedProfile && enabled, enabled, null);
   }
 
-  /** Disables a tool that the stored locked profile does not list, see IDEA-158936. */
+  /** Disables a tool that the stored locked profile does not list, see IDEA-158936. The mark tells that the file does not list it. */
   private static void disableInLockedProfile(@NotNull ToolsImpl tools) {
     tools.setEnabled(false);
     if (tools.getNonDefaultTools() == null) {
       tools.getDefaultState().setEnabled(false);
     }
+    tools.markUnlistedInLockedProfile();
+  }
+
+  /**
+   * Whether a locked profile can leave {@code tools} out of its file. Only the load marks a tool that the file does not list,
+   * and the tool must still have the state that the mark goes with. Each other load, for example of a merge
+   * or of a child of a dynamic group tool, leaves no mark, so the profile keeps the entry of the tool.
+   */
+  private boolean isDefaultOfLockedProfile(@NotNull ToolsImpl tools) {
+    if (!tools.isUnlistedInLockedProfile()) return false;
+    ToolsImpl defaultTools = createDefaultTools(tools.getTool().createCopy());
+    disableInLockedProfile(defaultTools);
+    return tools.equals(defaultTools);
   }
 
   public final void addTool(@Nullable Project project,

@@ -73,6 +73,26 @@ public class NonStaticInnerClassInSecureContextElementMergerTest {
   }
 
   @Test
+  public void testNotMergedInLockedProfile() throws IOException, JDOMException {
+    final Element in = JDOMUtil.load(
+      """
+        <profile version="1.0" is_locked="true">
+          <option name="myName" value="Test" />
+          <inspection_tool class="NonStaticInnerClassInSecureContext" enabled="true" level="WARNING" enabled_by_default="true" />
+        </profile>""");
+    myProfile.readExternal(in);
+    assertTrue(myProfile.getToolsOrNull("PrivateMemberAccessBetweenOuterAndInnerClass", null).isEnabled());
+    myProfile.setToolEnabled("PrivateMemberAccessBetweenOuterAndInnerClass", false);
+    final Element out = new Element("profile");
+    myProfile.writeExternal(out);
+
+    // a locked profile writes no marker of the merge, so it must write the tool that the user disabled
+    InspectionProfileImpl reloaded = new InspectionProfileImpl("Test", InspectionToolRegistrar.getInstance(), new InspectionProfileImpl("base"));
+    reloaded.readExternal(out);
+    assertFalse(reloaded.getToolsOrNull("PrivateMemberAccessBetweenOuterAndInnerClass", null).isEnabled());
+  }
+
+  @Test
   public void testMerged() throws IOException, JDOMException {
     final Element in = JDOMUtil.load(
       """
