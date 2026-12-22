@@ -80,6 +80,7 @@ object MarkdownLinkNavigationResolver {
    * project rather than the document.
    */
   private suspend fun resolveLinkAsFile(link: String, document: VirtualFile?): VirtualFile? {
+    if (link.startsWith('#')) return document?.takeIf { it.isValid }
     val projectRoot = document
       ?.let { guessProjectForFile(it) }
       ?.let { BaseProjectDirectories.getInstance(it).getBaseDirectoryFor(document) }

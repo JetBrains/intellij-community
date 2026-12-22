@@ -17,6 +17,8 @@ import com.intellij.openapi.editor.actionSystem.EditorActionHandler
 import com.intellij.openapi.editor.event.CaretEvent
 import com.intellij.openapi.editor.event.CaretListener
 import com.intellij.openapi.editor.event.EditorMouseEvent
+import com.intellij.openapi.editor.event.EditorMouseListener
+import com.intellij.openapi.editor.event.EditorMouseMotionListener
 import com.intellij.openapi.editor.event.VisibleAreaListener
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.ex.util.EditorScrollingPositionKeeper
@@ -35,6 +37,8 @@ import org.intellij.plugins.markdown.editor.findTableLines
 import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpec
 import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpec.TableRowKind
 import org.intellij.plugins.markdown.editor.livepreview.toTextRange
+import org.intellij.plugins.markdown.ui.preview.accessor.MarkdownLinkOpener
+import java.awt.Cursor
 import java.awt.Font
 import java.awt.Point
 import javax.swing.SwingUtilities
@@ -56,6 +60,7 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
   private var picturesByLinesStamp = -1L
   /** The presentation of [picturesByLines]. New specs of the same document can conceal other ranges. */
   private var picturesByLinesPresentation: MarkdownLivePreviewPresentation? = null
+  private val linksByOffset = HashMap<Int, MarkdownLivePreviewSpec.Conceal>()
   /** The state of the editor at the last alignment refresh for the revealed tables. */
   private var alignedState: Any? = null
   /** The fold of a clicked pictured table. The table shows its source before the caret moves into it. */
@@ -68,6 +73,31 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
 
   init {
     editor.putUserData(TABLE_RENDERER, this)
+    editor.addEditorMouseListener(object : EditorMouseListener {
+      private var pressedLink: TableHit? = null
+
+      override fun mousePressed(event: EditorMouseEvent) {
+        pressedLink = event.singleClickHit()?.takeIf { it.link != null }
+        if (pressedLink != null) event.consume()
+      }
+
+      override fun mouseReleased(event: EditorMouseEvent) {
+        val hit = pressedLink ?: return
+        pressedLink = null
+        event.consume()
+        if (!SwingUtilities.isLeftMouseButton(event.mouseEvent) || event.tableHit() != hit) return
+        MarkdownLinkOpener.getInstance().openLink(editor.project, hit.link?.linkDestination ?: return, editor.virtualFile)
+      }
+
+      override fun mouseExited(event: EditorMouseEvent) {
+        hoveredInlay = null
+      }
+    }, this)
+    editor.addEditorMouseMotionListener(object : EditorMouseMotionListener {
+      override fun mouseMoved(event: EditorMouseEvent) {
+        hoveredInlay = if (event.tableHit()?.link != null) event.inlay else null
+      }
+    }, this)
     editor.caretModel.addCaretListener(object : CaretListener {
       override fun caretPositionChanged(event: CaretEvent) {
         heldReveals = emptySet()
@@ -82,22 +112,47 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
     }, this)
   }
 
+  private var hoveredInlay: Inlay<*>? = null
+    set(value) {
+      if (field === value) return
+      field = value
+      editor.setCustomCursor(this, if (value != null) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) else null)
+    }
+
+  private fun removeInlay(inlay: Inlay<*>) {
+    if (inlay === hoveredInlay) hoveredInlay = null
+    Disposer.dispose(inlay)
+  }
+
+  private data class TableHit(val fold: FoldRegion, val offset: Int, val link: MarkdownLivePreviewSpec.Conceal?)
+
+  private fun EditorMouseEvent.singleClickHit(): TableHit? {
+    val mouse = mouseEvent
+    if (isConsumed || !SwingUtilities.isLeftMouseButton(mouse) || mouse.clickCount != 1 || mouse.isShiftDown) return null
+    return tableHit()
+  }
+
+  private fun EditorMouseEvent.tableHit(): TableHit? {
+    val target = inlay ?: return null
+    val table = pictures.firstOrNull { it.inlay == target && it.fold.isValid } ?: return null
+    val bounds = target.bounds ?: return null
+    val hit = table.picture.hitAt(Point(mouseEvent.x - bounds.x, mouseEvent.y - bounds.y))
+    val link = hit?.linkOffset?.let { linksByOffset[table.lines.startOffset + it] }
+    return TableHit(table.fold, hit?.offset ?: 0, link)
+  }
+
   /**
-   * A click on a pictured table moves the caret to the source of the clicked cell, so the table shows its source.
+   * A click outside a link moves the caret to the source of the clicked cell.
    * The table shows its source first, and then the caret moves.
    * The scrolling keeper of the reconciler holds the caret line in place.
    * A caret inside the fold has the y of the line above the table, so a caret that moves first scrolls the editor.
    * The fold follows the edits, so it gives the start of the table lines also before the next spec set.
    */
   fun moveCaretToClickedCell(event: EditorMouseEvent) {
-    val mouse = event.mouseEvent
-    if (event.isConsumed || !SwingUtilities.isLeftMouseButton(mouse) || mouse.clickCount != 1 || mouse.isShiftDown) return
-    val inlay = event.inlay ?: return
-    val pictured = pictures.firstOrNull { it.inlay == inlay && it.fold.isValid } ?: return
-    val bounds = inlay.bounds ?: return
-    val offset = pictured.picture.offsetAt(Point(mouse.x - bounds.x, mouse.y - bounds.y)) ?: 0
+    val hit = event.singleClickHit() ?: return
+    if (hit.link != null) return
     event.consume()
-    moveCaretToCell(pictured.fold, offset)
+    moveCaretToCell(hit.fold, hit.offset)
   }
 
   private fun moveCaretToCell(fold: FoldRegion, offset: Int) {
@@ -130,7 +185,7 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
     val pictured = pictures.firstOrNull { it.fold == fold && fold.isValid } ?: return
     pictures = pictures - pictured
     EditorScrollingPositionKeeper.perform(editor, false) {
-      Disposer.dispose(pictured.inlay)
+      removeInlay(pictured.inlay)
       editor.foldingModel.runBatchFoldingOperation({ editor.foldingModel.removeFoldRegion(fold) }, false, false)
     }
   }
@@ -251,7 +306,7 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
     val update = preparePictures(presentation)
     pendingUpdate = update
     // The inlays change outside the folding batch, so the inlays of the obsolete pictures go before their folds.
-    update.obsolete.forEach { Disposer.dispose(it.inlay) }
+    update.obsolete.forEach { removeInlay(it.inlay) }
     return pictureFoldChanges(update)
   }
 
@@ -289,7 +344,14 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
     val sameDocument = picturesByLinesStamp == document.modificationStamp && picturesByLinesPresentation === presentation
     picturesByLinesStamp = document.modificationStamp
     picturesByLinesPresentation = presentation
-    if (!sameDocument) picturesByLines.clear()
+    if (!sameDocument) {
+      picturesByLines.clear()
+      linksByOffset.clear()
+      for (element in presentation?.elements.orEmpty()) {
+        val spec = element.spec as? MarkdownLivePreviewSpec.Conceal ?: continue
+        if (!spec.linkDestination.isNullOrBlank()) linksByOffset[spec.range.startOffset] = spec
+      }
+    }
     val tableSpecs = presentation?.elements.orEmpty().mapNotNull { it.spec as? MarkdownLivePreviewSpec.Table }
     val tableLines = tableSpecs.associateWith { table ->
       val start = document.getLineNumber(table.rows.first().range.startOffset)
@@ -485,6 +547,7 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
   }
 
   override fun dispose() {
+    if (!editor.isDisposed) hoveredInlay = null
     if (editor.getUserData(TABLE_RENDERER) === this) {
       editor.putUserData(TABLE_RENDERER, null)
       editor.putUserData(LIVE_PREVIEW_TABLES_WRAP, null)

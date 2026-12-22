@@ -117,6 +117,7 @@ sealed interface MarkdownLivePreviewSpec {
   data class Conceal(
     override val range: MarkdownLivePreviewRange,
     val conceals: List<MarkdownLivePreviewRange>,
+    val linkDestination: String? = null,
   ) : MarkdownLivePreviewSpec
 
   /**

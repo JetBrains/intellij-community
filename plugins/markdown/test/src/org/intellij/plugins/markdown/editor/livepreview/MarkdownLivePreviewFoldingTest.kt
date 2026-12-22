@@ -54,6 +54,7 @@ import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.fileEditor.FileEditorStateLevel
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.registry.Registry
@@ -71,6 +72,7 @@ import com.intellij.testFramework.fixtures.EditorMouseFixture
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.replaceService
 import com.intellij.util.DocumentUtil
 import com.intellij.util.ui.JBUI
 import kotlinx.coroutines.CoroutineScope
@@ -85,6 +87,7 @@ import org.intellij.plugins.markdown.editor.tables.ui.alignment.TablePadRenderer
 import org.intellij.plugins.markdown.editor.fence.MarkdownAlertPaddingRenderer
 import org.intellij.plugins.markdown.highlighting.MarkdownHighlighterColors
 import org.intellij.plugins.markdown.publishSpecsAndWait
+import org.intellij.plugins.markdown.ui.preview.accessor.MarkdownLinkOpener
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -95,6 +98,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.awt.Color
+import java.awt.Cursor
 import java.awt.Dimension
 import java.awt.Font
 import java.awt.Graphics
@@ -1903,6 +1907,71 @@ class MarkdownLivePreviewFoldingTest {
     assertEquals(listOf("bold", "both"), runs(StyledText.BOLD))
     assertEquals(listOf("gone"), runs(StyledText.STRIKETHROUGH))
     assertEquals(listOf("code"), runs(StyledText.CODE))
+  }
+
+  @Test
+  fun testTablePicturePaintsInlineLinkTextInTheLinkColor(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    configure("before\n\n| Site |\n|---|\n| [Example](https://example.org) |\n\nafter<caret>")
+    showTablePictures()
+    assertEquals(listOf(listOf("Example")), shownCellTexts())
+    val inlay = tablePictures().single()
+    val bitmap = BufferedImage(inlay.widthInPixels, inlay.heightInPixels, BufferedImage.TYPE_INT_ARGB)
+    val graphics = bitmap.createGraphics()
+    try {
+      inlay.renderer.paint(inlay, graphics, Rectangle2D.Double(0.0, 0.0, bitmap.width.toDouble(), bitmap.height.toDouble()), TextAttributes())
+    }
+    finally {
+      graphics.dispose()
+    }
+    val linkColor = myFixture.editor.colorsScheme.getAttributes(MarkdownHighlighterColors.LINK_TEXT).foregroundColor
+    assertTrue((0 until bitmap.height).any { y ->
+      (0 until bitmap.width).any { x -> bitmap.getRGB(x, y) == linkColor.rgb }
+    }, "The table must paint the link title in the link color")
+  }
+
+  @Test
+  fun testTableLinksChangeCursorAndOpenOnRelease(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val row = "| [`String!`](#string) plain [Example][id] |"
+    configure("before\n\n| Type |\n|---|\n$row\n\n[id]: https://example.org<caret>")
+    showTablePictures()
+    val editor = myFixture.editor as EditorImpl
+    val opened = mutableListOf<String>()
+    val opener = object : MarkdownLinkOpener by MarkdownLinkOpener.getInstance() {
+      override fun openLink(project: Project?, link: String, sourceFile: VirtualFile?) {
+        assertEquals(myFixture.file.virtualFile, sourceFile)
+        opened.add(link)
+      }
+    }
+    ApplicationManager.getApplication().replaceService(MarkdownLinkOpener::class.java, opener, disposable)
+    val picture = tablePictures().single()
+    val bounds = picture.bounds!!
+    val y = bounds.y + bounds.height * 3 / 4
+    val first = bounds.x + JBUI.scale(12)
+    val last = bounds.x + bounds.width - JBUI.scale(12)
+    val mouse = EditorMouseFixture(editor)
+    mouse.moveToXY(first, y)
+    assertEquals(Cursor.HAND_CURSOR, editor.contentComponent.cursor.type)
+    mouse.clickAtXY(first, y)
+    mouse.moveToXY(bounds.centerX.toInt(), y)
+    assertNotEquals(Cursor.HAND_CURSOR, editor.contentComponent.cursor.type)
+    mouse.pressAtXY(first, y).dragTo(0, 0).release()
+    mouse.clickAtXY(last, y)
+    myFixture.type("/new")
+    highlight()
+    waitForCurrentSpecs()
+    assertSame(picture, tablePictures().single())
+    mouse.clickAtXY(last, y)
+    assertEquals(listOf("#string", "https://example.org", "https://example.org/new"), opened)
+  }
+
+  @Test
+  fun testTablePictureLimitsLinkStyleToLinkText(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val row = "| [**bold**](url) plain [ref][id] <https://example.org> ![image](image.png) `[code](url)` |"
+    configure("before\n\n| Links |\n|---|\n$row\n\n[id]: https://example.org\n\nafter<caret>")
+    showTablePictures()
+    val cell = (tablePictures().single().renderer as MarkdownLivePreviewTablePicture).cellTexts()[1][0]
+    assertEquals(listOf("bold", "ref", "https://example.org"), cell.runs(StyledText.LINK).map { cell.text.substring(it) })
+    assertEquals(listOf("bold"), cell.runs(StyledText.BOLD).map { cell.text.substring(it) })
   }
 
   @Test

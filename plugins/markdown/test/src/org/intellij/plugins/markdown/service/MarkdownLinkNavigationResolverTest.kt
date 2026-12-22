@@ -37,6 +37,16 @@ class MarkdownLinkNavigationResolverTest {
   }
 
   @Test
+  fun `test an anchor without a path finds the heading in the current file`(): Unit = timeoutRunBlocking {
+    val source = myFixture.addFileToProject("index.md", "[String](#string)\n\n# String\n")
+
+    val data = MarkdownLinkNavigationResolver.resolve("#string", source.virtualFile, MarkdownLinkNavigationResolver::collectHeadersFromPsi)
+
+    assertTrue(data.uri.endsWith("/index.md#string"), "uri was ${data.uri}")
+    assertEquals(listOf("# String"), data.headers?.map { it.headerText })
+  }
+
+  @Test
   fun `test an encoded anchor finds its header and stays encoded in the uri`(): Unit = timeoutRunBlocking {
     myFixture.addFileToProject("docs/other.md", "# тест\n")
     val source = myFixture.addFileToProject("index.md", "[link](docs/other.md#%D1%82%D0%B5%D1%81%D1%82)\n")
