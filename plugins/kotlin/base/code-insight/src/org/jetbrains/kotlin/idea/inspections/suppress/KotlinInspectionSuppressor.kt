@@ -10,7 +10,6 @@ import com.intellij.codeInspection.RedundantSuppressionDetector
 import com.intellij.codeInspection.SuppressQuickFix
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
-import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.isAncestor
 import com.intellij.psi.util.parentOfType
@@ -21,6 +20,8 @@ import org.jetbrains.kotlin.idea.base.psi.findSingleLiteralStringTemplateText
 import org.jetbrains.kotlin.idea.base.psi.textRangeIn
 import org.jetbrains.kotlin.psi.KtAnnotated
 import org.jetbrains.kotlin.psi.KtAnnotatedExpression
+import org.jetbrains.kotlin.psi.KtStringTemplateExpression
+import org.jetbrains.kotlin.psi.psiUtil.getContentRange
 import org.jetbrains.kotlin.utils.KotlinExceptionWithAttachments
 
 class KotlinInspectionSuppressor : InspectionSuppressor, RedundantSuppressionDetector {
@@ -65,8 +66,14 @@ class KotlinInspectionSuppressor : InspectionSuppressor, RedundantSuppressionDet
     override fun getHighlightingRange(elementWithSuppression: PsiElement, toolId: String): TextRange? {
         val annotated = elementWithSuppression as? KtAnnotated ?: return null
         val suppressAnnotationEntry = KotlinPsiHeuristics.findSuppressAnnotation(annotated) ?: return null
-        val index = StringUtil.indexOfIgnoreCase(suppressAnnotationEntry.text, toolId, 0).takeIf { it >= 0 } ?: return null
-        return TextRange(index, index + toolId.length).shiftRight(suppressAnnotationEntry.textRangeIn(annotated).startOffset)
+        val argument = suppressAnnotationEntry.valueArguments.find {
+            it.findSingleLiteralStringTemplateText().equals(toolId, ignoreCase = true)
+        } ?: return null
+
+        val expression = argument.getArgumentExpression() as? KtStringTemplateExpression ?: return null
+        val expressionOffset = expression.textRangeIn(annotated).startOffset
+
+        return expression.getContentRange().shiftRight(expressionOffset)
     }
 }
 

@@ -108,6 +108,29 @@ abstract class K2SharedQuickFixTestGenerated {
 
         @TestApplication
         @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
+        @TestMetadata("testData/quickfix/redundantDiagnosticSuppress")
+        class RedundantDiagnosticSuppress : AbstractK2SharedQuickFixTest() {
+            @Test
+            @TestMetadata("duplicateId.kt")
+            fun testDuplicateId() {
+                runTest("testData/quickfix/redundantDiagnosticSuppress/duplicateId.kt")
+            }
+
+            @Test
+            @TestMetadata("multipleIdsFixAll.kt")
+            fun testMultipleIdsFixAll() {
+                runTest("testData/quickfix/redundantDiagnosticSuppress/multipleIdsFixAll.kt")
+            }
+
+            @Test
+            @TestMetadata("prefixId.kt")
+            fun testPrefixId() {
+                runTest("testData/quickfix/redundantDiagnosticSuppress/prefixId.kt")
+            }
+        }
+
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
         @TestMetadata("testData/quickfix/redundantSemicolon")
         class RedundantSemicolon : AbstractK2SharedQuickFixTest() {
             @Test
