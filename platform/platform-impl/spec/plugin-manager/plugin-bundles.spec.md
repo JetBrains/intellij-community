@@ -2,6 +2,7 @@
 name: Plugin Bundles
 description: Behavior of plugin bundles in the Plugin Manager.
 targets:
+  - ../../src/com/intellij/ide/plugins/PluginBundleCatalog.kt
   - ../../src/com/intellij/ide/plugins/PluginBundleDescriptor.kt
   - ../../src/com/intellij/ide/plugins/PluginBundleDescriptorFile.kt
   - ../../src/com/intellij/ide/plugins/PluginBundleDescriptorReader.kt
@@ -19,12 +20,14 @@ targets:
   - ../../src/com/intellij/ide/plugins/marketplace/RepositoryContentHandler.java
   - ../../src/com/intellij/ide/plugins/marketplace/utils/MarketplaceUrls.kt
   - ../../src/com/intellij/ide/plugins/unified/PluginBundleInstallDialog.kt
+  - ../../src/com/intellij/ide/plugins/unified/PluginBundleInstallFlow.kt
   - ../../src/com/intellij/ide/plugins/unified/PluginBundleReviewUi.kt
   - ../../src/com/intellij/ide/plugins/unified/PluginBundleUninstallDialog.kt
   - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginBundleActions.kt
   - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginBundleView.kt
   - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginMarketplaceDataProvider.kt
   - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginsPageView.kt
+  - ../../testSrc/com/intellij/ide/plugins/PluginBundleCatalogTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleDescriptorReaderTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallPlannerTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleRegistryTest.kt
@@ -318,9 +321,50 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
 - Keep the bundle registered until Apply or OK removes its descriptor and update source. Reset and Cancel discard the pending bundle removal.
   [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`bundle starts plugin install and uninstall before Apply`)
 
+### Bundle Catalog
+
+- The application bundle catalog sends no request before its first load request. A second request starts no second load.
+- The catalog holds the installed bundles and the compatible bundles of the configured custom repositories and of the Marketplace, by bundle ID.
+- An installed bundle gives the name. The first repository that lists a bundle ID gives its repository record.
+- A custom repository comes before the Marketplace, so it keeps a bundle ID that both list.
+- The load fails only when each source fails. The Marketplace is one source. After a failed load, the catalog holds only the installed bundles.
+- Log each failed source. The other sources still give their bundles.
+- Read the installed records again after an install outside the Plugins page.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleCatalogTest.kt (
+    `an installed bundle gives the name and the first repository of an id gives the repository entry`
+  )
+
+### Install Outside the Plugins Page
+
+- In the suggestion mode, plan a bundle also when it has an installed record.
+- In the suggestion mode, enable each included plugin that the user disabled. Such a plugin then does not require the review dialog.
+- An installed plugin loads after the install when it does not load only because the user disabled an included plugin.
+  Such an included plugin does not require the review dialog, and such a required dependency is no dependency problem.
+- An included plugin that is installed and does not load for another reason stays skipped, and it requires the review dialog.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallPlannerTest.kt (
+    `a suggestion plans a bundle with an installed record and enables disabled included plugins`;
+    `a suggestion does not enable an included plugin that the user did not disable`;
+    `a suggestion counts on the plugins that it enables`
+  )
+- Load the descriptor and the plan under a modal progress. Show the error of the bundle install when the preparation fails.
+- Show the review dialog under the same rules as Install Bundle. A cancel installs nothing.
+- Install the plan and enable the disabled included plugins with the installer of the plugin advertiser.
+- Enable the disabled included plugins before the installer runs, so the installer does not ask to enable them.
+- Show the error of the bundle install when the install runs and reports a failure.
+- Log the reason when the install does not start. The installer then asked the user, or an administrator policy blocks it.
+- After the install, check what it achieved. A plugin of the plan that arrived, a plugin that the install enabled, or an
+  included plugin that already loads, each count as a result.
+- Register the bundle when it has no installed record and the install achieved a result.
+- Notify the user with the names of the plugins of the plan that are still absent, and of the plugins that stay disabled.
+- Notify the user and register nothing when the install achieved no result.
+- An enable takes effect at once, and the plugin loads only after a restart. The disabled state of the plugin tells the result.
+
+Untested: The install outside the Plugins page.
+
 ## Verification
 
 ```shell
+./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleCatalogTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleDescriptorReaderTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleInstallPlannerTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleRepositoryTest
