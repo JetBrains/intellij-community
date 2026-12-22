@@ -83,6 +83,15 @@ internal fun PsiFile.getComposeResourceType(
   return ResourceType.fromPath(filePath)
 }
 
+/** Returns `true` when the parent directory of the file is a `values` directory directly in a Compose resources root. */
+internal fun PsiFile.isInComposeResourcesValuesDirectory(): Boolean {
+  val parentDirectory = parent ?: return false
+  if (!parentDirectory.name.isValidInnerComposeResourcesDirNameFor(setOf(VALUES_DIRNAME))) return false
+
+  val composeData = ComposeResourcesDataProvider.findProviderForProject(project)?.getComposeDataForResourceFile(this) ?: return false
+  return parentDirectory.parent?.virtualFile?.toNioPathOrNull() == composeData.directoryPath
+}
+
 /** Return the nameOfResClass for the given [Module] */
 private fun Module.getNameOfResClass(): String? =
   ComposeResourcesDataProvider.findProviderForProject(project)

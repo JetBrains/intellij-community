@@ -3,15 +3,13 @@ package com.intellij.compose.ide.plugin.resources.inspections
 
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.ProblemsHolder
-import com.intellij.compose.ide.plugin.resources.ComposeResourcesDataProvider
 import com.intellij.compose.ide.plugin.resources.ResourceType
-import com.intellij.compose.ide.plugin.resources.VALUES_DIRNAME
+import com.intellij.compose.ide.plugin.resources.isInComposeResourcesValuesDirectory
 import com.intellij.compose.ide.plugin.shared.ComposeIdeBundle
 import com.intellij.modcommand.ModPsiUpdater
 import com.intellij.modcommand.PsiUpdateModCommandQuickFix
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.XmlElementVisitor
@@ -34,7 +32,7 @@ private val THREE_DOTS_REGEX = Regex("""(?<!\.)\.\.\.(?!\.)""")
 internal class ComposeResourcesEllipsisInspection : LocalInspectionTool() {
   override fun buildVisitor(holder: ProblemsHolder, isOnTheFly: Boolean): PsiElementVisitor {
     val file = holder.file
-    if (file !is XmlFile || !file.isInValuesDirectory()) return PsiElementVisitor.EMPTY_VISITOR
+    if (file !is XmlFile || !file.isInComposeResourcesValuesDirectory()) return PsiElementVisitor.EMPTY_VISITOR
 
     return object : XmlElementVisitor() {
       override fun visitXmlText(text: XmlText) {
@@ -48,18 +46,6 @@ internal class ComposeResourcesEllipsisInspection : LocalInspectionTool() {
         )
       }
     }
-  }
-
-  /**
-   * Returns `true` when the parent directory of the file is a `values` directory directly in the Compose resources root.
-   * The check finds the root by the path of the file, so it also finds a custom directory outside the source set directory.
-   */
-  private fun XmlFile.isInValuesDirectory(): Boolean {
-    val parentDirectory = parent ?: return false
-    if (!parentDirectory.name.startsWith(VALUES_DIRNAME)) return false
-
-    val composeData = ComposeResourcesDataProvider.findProviderForProject(project)?.getComposeDataForResourceFile(this) ?: return false
-    return parentDirectory.parent?.virtualFile?.toNioPathOrNull() == composeData.directoryPath
   }
 
   private fun XmlText.isInStringResource(): Boolean {
