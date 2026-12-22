@@ -1630,10 +1630,10 @@ object UniversalFileChooser {
         val nextSelection = fileTree.computeSelectionAfterDeletion()
 
         scope.launch(ModalityState.defaultModalityState().asContextElement()) {
-          val isEmptyDirectory = withContext(Dispatchers.IO) {
-            Files.isDirectory(selected) && !runCatching { Files.list(selected).use { it.findAny().isPresent } }.getOrElse { false }
+          val isNonEmptyDirectory = withContext(Dispatchers.IO) {
+            Files.isDirectory(selected) && runCatching { Files.list(selected).use { it.findAny().isPresent } }.getOrElse { false }
           }
-          val confirmMessage = if (isEmptyDirectory) {
+          val confirmMessage = if (isNonEmptyDirectory) {
             IdeBundle.message("universal.file.chooser.action.delete.confirm.directory", selected.name)
           }
           else {
