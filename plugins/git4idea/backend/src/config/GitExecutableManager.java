@@ -122,7 +122,7 @@ public class GitExecutableManager {
    *
    * @return the string that the user typed, or {@code null} if there is none. The string has no known format.
    */
-  private @Nullable String getConfiguredPathToGit(@Nullable Project settingsProject, boolean isNonLocalEnvironment) {
+  private static @Nullable String getConfiguredPathToGit(@Nullable Project settingsProject, boolean isNonLocalEnvironment) {
     String path = null;
     if (settingsProject != null && (settingsProject.isDefault() || TrustedProjects.isProjectTrusted(settingsProject))) {
       path = GitVcsSettings.getInstance(settingsProject).getPathToGit();
