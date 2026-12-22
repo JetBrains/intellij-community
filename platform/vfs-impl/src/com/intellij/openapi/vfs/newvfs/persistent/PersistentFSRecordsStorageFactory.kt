@@ -94,6 +94,10 @@ abstract class PersistentFSRecordsStorageFactory(val id: Int) : StorageFactory<P
 
         recordsStorage
       }
+
+    override fun toString(): String {
+      return "OverMMappedFile(pageSize: $pageSize, acquireStorageOwnership: $acquireStorageOwnership, fsyncOnOpen: $fsyncOnOpen)"
+    }
   }
 
   /** For testing/benchmarking: serves as a reference point. Not a prod-level implementation! */
