@@ -82,11 +82,16 @@ import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ThrowableRunnable
 import com.intellij.util.containers.ContainerUtil
 import com.intellij.util.containers.MultiMap
+import com.intellij.xdebugger.XTestEvaluationCallback
+import com.intellij.xdebugger.XTestValueNode
 import com.intellij.xdebugger.frame.XNamedValue
 import com.intellij.xdebugger.frame.XStackFrame
+import com.intellij.xdebugger.frame.XValuePlace
 import com.intellij.xdebugger.impl.XSourcePositionImpl
+import com.intellij.xdebugger.impl.breakpoints.XExpressionImpl
 import com.intellij.xdebugger.impl.frame.HiddenFramesStackFrame
 import com.intellij.xdebugger.impl.frame.XStackFrameWithSeparatorAbove
+import com.intellij.xdebugger.impl.ui.XDebuggerUIConstants
 import com.sun.jdi.VirtualMachine
 import org.jetbrains.annotations.TestOnly
 import org.jetbrains.idea.maven.aether.ArtifactKind
@@ -98,6 +103,7 @@ import org.jetbrains.kotlin.config.JvmTarget
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.config.LanguageVersion
 import org.jetbrains.kotlin.fileClasses.JvmFileClassUtil
+import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.idea.artifacts.TestKotlinArtifacts
 import org.jetbrains.kotlin.idea.base.codeInsight.KotlinMainFunctionDetector
 import org.jetbrains.kotlin.idea.base.psi.classIdIfNonLocal
@@ -107,9 +113,12 @@ import org.jetbrains.kotlin.idea.compiler.configuration.KotlinCommonCompilerArgu
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinCompilerSettings
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinPluginLayout
 import org.jetbrains.kotlin.idea.debugger.KotlinPositionManager
+import org.jetbrains.kotlin.idea.debugger.core.CodeFragmentContextTuner
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.InlineStackTraceCalculator
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.KotlinStackFrame
 import org.jetbrains.kotlin.idea.debugger.core.stepping.KotlinSteppingCommandProvider
+import org.jetbrains.kotlin.idea.debugger.coroutine.data.CoroutineStackFrame
+import org.jetbrains.kotlin.idea.debugger.evaluate.DebugContextProvider
 import org.jetbrains.kotlin.idea.debugger.evaluate.KotlinEvaluator
 import org.jetbrains.kotlin.idea.debugger.getContainingMethod
 import org.jetbrains.kotlin.idea.debugger.stepping.smartStepInto.KotlinSmartStepIntoHandler
@@ -162,6 +171,8 @@ import java.io.StringWriter
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import java.util.Collections
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import kotlin.io.path.absolutePathString
 
 private const val MULTI_MODULES = "multiModules"
@@ -1418,15 +1429,19 @@ class KotlinDebuggerTestFixture internal constructor(
   /**
    * At the next pause of the session, prints the context and the frames of the active execution stack, then resumes.
    * It replaces `KotlinDescriptorTestCaseWithStackFrames.printStackTrace`.
+   *
+   * With [printSpilledVariableValues], it also prints the values of the spilled variables of each coroutine frame.
+   * The [expressions] are evaluated in the first coroutine frame that the debugger restores from a continuation.
    */
-  fun printStackTrace() {
+  fun printStackTrace(printSpilledVariableValues: Boolean = false, expressions: List<String> = emptyList()) {
     debugger.doWhenXSessionPausedThenResume {
       debugger.printContext(debugProcess.debuggerContext)
       val suspendContext = debuggerSession.xDebugSession?.suspendContext as? SuspendContextImpl
       val executionStack = suspendContext?.activeExecutionStack
       if (executionStack != null) {
         try {
-          printStackTrace(executionStack)
+          val framePrinter = if (printSpilledVariableValues) FramePrinter(suspendContext) else null
+          printStackTrace(executionStack, suspendContext, framePrinter, expressions)
         }
         catch (e: Throwable) {
           val writer = StringWriter()
@@ -1441,14 +1456,24 @@ class KotlinDebuggerTestFixture internal constructor(
     }
   }
 
-  private fun printStackTrace(executionStack: JavaExecutionStack) {
+  private fun printStackTrace(
+    executionStack: JavaExecutionStack,
+    suspendContext: SuspendContextImpl,
+    framePrinter: FramePrinter?,
+    expressions: List<String>,
+  ) {
     out("Thread stack trace:")
-    for (frame in XDebuggerTestUtil.collectFrames(executionStack)) {
-      printStackFrame(frame)
+    val frames = XDebuggerTestUtil.collectFrames(executionStack)
+    val evaluationFrame = frames.firstOrNull { it.javaClass == CoroutineStackFrame::class.java } as? JavaStackFrame
+    for (frame in frames) {
+      printStackFrame(frame, framePrinter)
+      if (frame === evaluationFrame) {
+        outExpressionValues(evaluationFrame, suspendContext, expressions)
+      }
     }
   }
 
-  private fun printStackFrame(frame: XStackFrame?) {
+  private fun printStackFrame(frame: XStackFrame?, framePrinter: FramePrinter?) {
     if (frame == null) return
     if (frame is XStackFrameWithSeparatorAbove && frame.hasSeparatorAbove()) {
       out(0, frame.captionAboveOf)
@@ -1464,7 +1489,76 @@ class KotlinDebuggerTestFixture internal constructor(
         .sorted()
         .toList()
       out(INDENT_VARIABLES, "(${variables.joinToString()})")
+      if (framePrinter != null) {
+        outSpilledVariableValues(frame, framePrinter)
+      }
     }
+  }
+
+  /**
+   * Prints the values of the spilled variables of a coroutine frame that the debugger restores from a continuation.
+   * Other variables can show values of library internals, so the output shows only their names.
+   */
+  private fun outSpilledVariableValues(stackFrame: XStackFrame, framePrinter: FramePrinter) {
+    if (stackFrame.javaClass != CoroutineStackFrame::class.java) return
+    framePrinter.printTopVariables(stackFrame).lines().filter { "[continuation]" in it }.forEach {
+      out(INDENT_VARIABLES, it.trim())
+    }
+  }
+
+  /** Evaluates [expressions] in [stackFrame] and prints the results. */
+  private fun outExpressionValues(stackFrame: JavaStackFrame, suspendContext: SuspendContextImpl, expressions: List<String>) {
+    if (expressions.isEmpty()) return
+    supplyTestDebugContext(stackFrame, suspendContext)
+    for (expression in expressions) {
+      val callback = XTestEvaluationCallback()
+      val evaluator = stackFrame.evaluator ?: error("The frame has no evaluator")
+      evaluator.evaluate(XExpressionImpl(expression, KotlinLanguage.INSTANCE, null), callback, stackFrame.sourcePosition)
+      val evaluationResult = callback.waitFor(XDebuggerTestUtil.TIMEOUT_MS.toLong())
+      val value = evaluationResult.first
+      val result = if (value != null) {
+        val node = XTestValueNode()
+        value.computePresentation(node, XValuePlace.TREE)
+        // The first presentation can come before the value is ready
+        do {
+          node.waitFor(XDebuggerTestUtil.TIMEOUT_MS.toLong())
+        }
+        while (node.myValue == XDebuggerUIConstants.getCollectingDataMessage())
+        node.myValue
+      }
+      else {
+        evaluationResult.second
+      }
+      out(INDENT_VARIABLES, "$expression = $result")
+    }
+  }
+
+  /**
+   * Gives the debugger context of [stackFrame] to the Kotlin evaluator.
+   * In a test, the evaluator gets the debugger context from the context element, see [DebugContextProvider].
+   */
+  private fun supplyTestDebugContext(stackFrame: JavaStackFrame, suspendContext: SuspendContextImpl) {
+    val frameProxy = stackFrame.stackFrameProxy
+    val done = CompletableFuture<Unit>()
+    suspendContext.managerThread.schedule(object : SuspendContextCommandImpl(suspendContext) {
+      override fun contextAction(suspendContext: SuspendContextImpl) {
+        val debuggerContext =
+          DebuggerContextImpl.createDebuggerContext(debuggerSession, suspendContext, frameProxy.threadProxy(), frameProxy)
+        debuggerContext.initCaches()
+        runReadAction {
+          val contextElement = debuggerContext.getContextElement() ?: error("The frame has no context element")
+          DebugContextProvider.supplyTestDebugContext(contextElement, debuggerContext)
+          CodeFragmentContextTuner.getInstance().tuneContextElement(contextElement)
+            ?.let { DebugContextProvider.supplyTestDebugContext(it, debuggerContext) }
+        }
+        done.complete(Unit)
+      }
+
+      override fun commandCancelled() {
+        done.completeExceptionally(IllegalStateException("The command was cancelled"))
+      }
+    })
+    done.get(XDebuggerTestUtil.TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
   }
 
   private data class BazelDependencyLabel(val type: OrderRootType, val label: String) {
