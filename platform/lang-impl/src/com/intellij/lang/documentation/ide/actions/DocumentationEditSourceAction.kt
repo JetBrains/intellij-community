@@ -8,12 +8,13 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.project.DumbAware
 import com.intellij.platform.backend.documentation.DocumentationTarget
 import com.intellij.util.OpenSourceUtil
 import com.intellij.util.concurrency.AppExecutorUtil
 import java.util.concurrent.Callable
 
-internal class DocumentationEditSourceAction : AnAction() {
+internal class DocumentationEditSourceAction : AnAction(), DumbAware {
 
   override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
