@@ -82,12 +82,12 @@ public class GitExecutableManager {
    * The detected path is an absolute string that {@link Path#of} accepts. A string that is not absolute is a bare name.
    * {@code null} means the detection is not finished.
    */
-  private @Nullable String getPathToGitForDirectory(@Nullable Project settingsProject, @NotNull Path gitDirectory, boolean detectIfNeeded) {
+  private @Nullable String getPathToGitForDirectory(@Nullable Project settingsProject, @NotNull Path gitDirectory) {
     boolean isNonLocalEnvironment = GitEelExecutableDetectionHelper.isNonLocalEelEnvironmentOfDirectory(gitDirectory);
     boolean isProjectEnvironment =
       settingsProject != null && GitEelExecutableDetectionHelper.isInEnvironmentOfProject(gitDirectory, settingsProject);
     String path = getConfiguredPathToGit(isProjectEnvironment ? settingsProject : null, isNonLocalEnvironment);
-    return path != null ? path : myExecutableDetector.getExecutablePathForDirectory(gitDirectory, detectIfNeeded);
+    return path != null ? path : myExecutableDetector.getExecutablePathForDirectory(gitDirectory, true);
   }
 
   /**
@@ -136,7 +136,7 @@ public class GitExecutableManager {
    * @param settingsProject the project that supplies the Git path from its settings, or {@code null} for no project settings.
    */
   public @NotNull GitExecutable getExecutableForDirectory(@Nullable Project settingsProject, @NotNull Path gitDirectory) {
-    String path = pathOrDefault(getPathToGitForDirectory(settingsProject, gitDirectory, true));
+    String path = pathOrDefault(getPathToGitForDirectory(settingsProject, gitDirectory));
     return GitExecutableDetector.getGitExecutableForDirectory(path, gitDirectory);
   }
 
