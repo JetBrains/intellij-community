@@ -27,6 +27,13 @@ jps_test(
 )
 ### skip generation section `test intellij.maven.tests`
 
+jps_test(
+    name = "maven-tests-main_test",
+    tags = ["community-aggregator"],
+    runtime_deps = [":maven-tests-main_test_lib"],
+)
+### skip generation section `test intellij.maven.tests.main`
+
 ### auto-generated section `build intellij.maven.tests` start
 jvm_library(
     name = "maven-tests_test_lib",
@@ -122,10 +129,3 @@ jps_module(
     target = "maven-tests-main_test_lib",
 )
 ### auto-generated section `iml intellij.maven.tests.main` end
-
-### auto-generated section `test intellij.maven.tests.main` start
-jps_test(
-    name = "maven-tests-main_test",
-    runtime_deps = [":maven-tests-main_test_lib"],
-)
-### auto-generated section `test intellij.maven.tests.main` end

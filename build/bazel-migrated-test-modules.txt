@@ -244,6 +244,7 @@ intellij.maven.server.eventListener.tests
 intellij.maven.server.tests
 intellij.maven.testFramework.tests
 intellij.maven.tests
+intellij.maven.tests.main
 intellij.mcpserver.terminal.frontend.tests
 intellij.mcpserver.terminal.tests
 intellij.mcpserver.tests
