@@ -9,7 +9,6 @@ import com.intellij.codeInspection.LocalInspectionEP
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.extensions.PluginId
@@ -21,12 +20,13 @@ import com.intellij.profile.codeInspection.BaseInspectionProfileManager
 import com.intellij.profile.codeInspection.InspectionProfileManager
 import com.intellij.profile.codeInspection.PROJECT_DEFAULT_PROFILE_NAME
 import com.intellij.profile.codeInspection.ProjectInspectionProfileManager
-import com.intellij.testFramework.FakeTechnologyFilterBase
+import com.intellij.testFramework.FakeTechnologyFilter
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.installTechnologyFilter
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
-import com.intellij.testFramework.registerOrReplaceServiceInstance
+import com.intellij.testFramework.publishTechnologyChange
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -83,12 +83,12 @@ internal class InspectionProfileTechsTest {
     assertEquals(setOf(PLAIN_TOOL), shortNames(profile.tools))
     assertNull(profile.getToolsOrNull(JAVA_TOOL, project))
 
-    filter.applicable = setOf(plainModule.pluginId, javaModule.pluginId)
+    filter.restrict(project, setOf(plainModule.pluginId, javaModule.pluginId))
     publishFilterChange(project)
     assertEquals(setOf(PLAIN_TOOL, JAVA_TOOL), shortNames(profile.tools))
 
     // a change of another project does nothing to the profile
-    filter.applicable = setOf(plainModule.pluginId)
+    filter.restrict(project, setOf(plainModule.pluginId))
     publishFilterChange(otherProject)
     assertEquals(setOf(PLAIN_TOOL, JAVA_TOOL), shortNames(profile.tools))
   }
@@ -99,11 +99,11 @@ internal class InspectionProfileTechsTest {
     val profile = projectProfile(listOf(extensionTool(PLAIN_TOOL, plainModule), extensionTool(JAVA_TOOL, javaModule)))
     profile.setErrorLevel(HighlightDisplayKey.find(JAVA_TOOL)!!, HighlightDisplayLevel.ERROR, project)
 
-    filter.applicable = setOf(plainModule.pluginId)
+    filter.restrict(project, setOf(plainModule.pluginId))
     publishFilterChange(project)
     assertNull(profile.getToolsOrNull(JAVA_TOOL, project))
 
-    filter.applicable = setOf(plainModule.pluginId, javaModule.pluginId)
+    filter.restrict(project, setOf(plainModule.pluginId, javaModule.pluginId))
     publishFilterChange(project)
     assertEquals(HighlightDisplayLevel.ERROR, profile.getTools(JAVA_TOOL, project).level)
   }
@@ -128,7 +128,7 @@ internal class InspectionProfileTechsTest {
     assertEquals(setOf(PLAIN_TOOL, JAVA_TOOL), profile.getDefaultStates(otherProject).mapTo(HashSet()) { it.tool.shortName })
 
     // a read follows the filter without an event
-    filter.applicable = setOf(plainModule.pluginId, javaModule.pluginId)
+    filter.restrict(project, setOf(plainModule.pluginId, javaModule.pluginId))
     assertNotNull(profile.getToolsOrNull(JAVA_TOOL, project))
     assertEquals(setOf(PLAIN_TOOL, JAVA_TOOL), shortNames(profile.getAllEnabledInspectionTools(project)))
   }
@@ -187,7 +187,7 @@ internal class InspectionProfileTechsTest {
     val profile = projectProfile(listOf(extensionTool(PLAIN_TOOL, plainModule), providerTool))
     assertEquals(setOf(PLAIN_TOOL), shortNames(profile.tools))
 
-    filter.applicable = setOf(plainModule.pluginId, javaModule.pluginId)
+    filter.restrict(project, setOf(plainModule.pluginId, javaModule.pluginId))
     publishFilterChange(project)
     assertEquals(setOf(PLAIN_TOOL, PROVIDER_TOOL), shortNames(profile.tools))
   }
@@ -200,11 +200,11 @@ internal class InspectionProfileTechsTest {
     assertEquals(setOf(PLAIN_TOOL, GROUP_TOOL, GROUP_CHILD), shortNames(profile.tools))
     profile.setErrorLevel(HighlightDisplayKey.find(GROUP_CHILD)!!, HighlightDisplayLevel.ERROR, project)
 
-    filter.applicable = setOf(plainModule.pluginId)
+    filter.restrict(project, setOf(plainModule.pluginId))
     publishFilterChange(project)
     assertEquals(setOf(PLAIN_TOOL), shortNames(profile.tools))
 
-    filter.applicable = setOf(plainModule.pluginId, javaModule.pluginId)
+    filter.restrict(project, setOf(plainModule.pluginId, javaModule.pluginId))
     publishFilterChange(project)
     assertEquals(setOf(PLAIN_TOOL, GROUP_TOOL, GROUP_CHILD), shortNames(profile.tools))
     assertEquals(HighlightDisplayLevel.ERROR, profile.getTools(GROUP_CHILD, project).level)
@@ -240,19 +240,16 @@ internal class InspectionProfileTechsTest {
     return LocalInspectionToolWrapper(extension)
   }
 
-  private fun installFilter(applicable: Set<PluginId>): FakeFilter {
-    val filter = FakeFilter(project, applicable)
-    ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, testDisposable)
-    return filter
+  /** Installs a filter that restricts the project to the modules of [applicable]. */
+  private fun installFilter(applicable: Set<PluginId>): FakeTechnologyFilter {
+    val filter = FakeTechnologyFilter()
+    filter.restrict(project, applicable)
+    return installTechnologyFilter(filter, testDisposable)
   }
 
-  /** Publishes the change as the technology module does: in a write action on the EDT. */
   private fun publishFilterChange(changedProject: Project) {
-    val publisher = ApplicationManager.getApplication().messageBus.syncPublisher(TechnologyFilter.TOPIC)
     timeoutRunBlocking {
-      edtWriteAction {
-        publisher.applicabilityChanged(changedProject)
-      }
+      publishTechnologyChange(changedProject)
     }
   }
 
@@ -264,22 +261,6 @@ private const val JAVA_TOOL = "TechsJavaTool"
 private const val PROVIDER_TOOL = "TechsProviderTool"
 private const val GROUP_TOOL = "TechsGroupTool"
 private const val GROUP_CHILD = "TechsGroupChild"
-
-/** Restricts [project] to the modules of [applicable]. A new value of [applicable] grows the modification count. */
-private class FakeFilter(private val project: Project, applicable: Set<PluginId>) : FakeTechnologyFilterBase() {
-  @Volatile
-  var applicable: Set<PluginId> = applicable
-    set(value) {
-      field = value
-      incModificationCount()
-    }
-
-  override fun isRestricted(project: Project): Boolean = project === this.project
-
-  override fun isApplicable(module: PluginDescriptor, project: Project): Boolean {
-    return project !== this.project || module.pluginId in applicable
-  }
-}
 
 private class PlainTool : LocalInspectionTool()
 

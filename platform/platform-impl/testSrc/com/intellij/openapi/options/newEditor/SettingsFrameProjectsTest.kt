@@ -20,7 +20,6 @@ import com.intellij.openapi.extensions.DefaultPluginDescriptor
 import com.intellij.openapi.extensions.ExtensionPoint
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.extensions.PluginId
-import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.extensions.impl.ExtensionPointImpl
 import com.intellij.openapi.extensions.impl.ExtensionsAreaImpl
 import com.intellij.openapi.options.Configurable
@@ -50,6 +49,7 @@ import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.publishTechnologyChangeNow
 import com.intellij.ui.ComponentUtil
 import com.intellij.ui.components.JBPanelWithEmptyText
 import com.intellij.ui.tabs.impl.SingleHeightTabs
@@ -387,7 +387,7 @@ internal class SettingsFrameProjectsTest {
     // a tech change gives other pages to the project and fires no event of the extension point
     maskProjectPage(guest, hasPage = true, fireEvents = false)
 
-    publishTechnologyChange(guest)
+    publishTechnologyChangeNow(guest)
 
     assertThat(updates).describedAs("The tech change of the frame guest tells the group").isGreaterThan(0)
     assertThat(projectPage(group).projectsWithPage).containsExactly(owner, guest)
@@ -395,7 +395,7 @@ internal class SettingsFrameProjectsTest {
     group.forget(guest)
     projects.remove(guest)
     val updatesAfterClose = updates
-    publishTechnologyChange(guest)
+    publishTechnologyChangeNow(guest)
 
     assertThat(updates).describedAs("The group listens to no tech change of a closed project").isEqualTo(updatesAfterClose)
   }
@@ -1166,10 +1166,6 @@ internal class SettingsFrameProjectsTest {
     }
     val point = Configurable.PROJECT_CONFIGURABLE.getPoint(project) as ExtensionPointImpl<ConfigurableEP<Configurable>>
     point.maskAll(if (hasPage) listOfNotNull(projectPage, childPage.takeIf { withChildPage }) else emptyList(), mask, fireEvents)
-  }
-
-  private fun publishTechnologyChange(project: Project) {
-    ApplicationManager.getApplication().messageBus.syncPublisher(TechnologyFilter.TOPIC).applicabilityChanged(project)
   }
 
   /** Makes `owner` a frame owner without project-level settings of its own, as the host of a JetBrains Focus workspace. */

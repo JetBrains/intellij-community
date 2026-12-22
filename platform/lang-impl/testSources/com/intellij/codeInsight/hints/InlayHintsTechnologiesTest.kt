@@ -1,21 +1,20 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.hints
 
+import com.intellij.codeInsight.daemon.impl.ParameterHintsPresentationManager
 import com.intellij.codeInsight.hints.declarative.HintFormat
 import com.intellij.codeInsight.hints.declarative.InlayTreeSink
 import com.intellij.codeInsight.hints.declarative.InlineInlayPosition
 import com.intellij.codeInsight.hints.declarative.SharedBypassCollector
 import com.intellij.codeInsight.hints.declarative.impl.DeclarativeHintsSettingsProvider
 import com.intellij.codeInsight.hints.declarative.impl.inlineDeclarativeHintInlays
+import com.intellij.codeInsight.hints.presentation.PresentationFactory
 import com.intellij.codeInsight.hints.settings.InlaySettingsProvider
 import com.intellij.codeInsight.hints.settings.language.ParameterInlayProviderSettingsModel
 import com.intellij.codeInsight.hints.settings.providers.NewInlaySettingsProvider
 import com.intellij.codeInsight.hints.settings.providers.ParameterInlaySettingsProvider
-import com.intellij.codeInsight.daemon.impl.ParameterHintsPresentationManager
-import com.intellij.codeInsight.hints.presentation.PresentationFactory
 import com.intellij.lang.LanguageExtensionPoint
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
@@ -25,9 +24,11 @@ import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiPlainText
+import com.intellij.testFramework.FakeTechnologyFilter
 import com.intellij.testFramework.IndexingTestUtil.Companion.suspendUntilIndexesAreReady
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
+import com.intellij.testFramework.installTechnologyFilter
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.editorFixture
@@ -35,7 +36,7 @@ import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.psiFileFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
-import com.intellij.testFramework.registerOrReplaceServiceInstance
+import com.intellij.testFramework.publishTechnologyChange
 import com.intellij.util.ArrayUtilRt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -46,8 +47,8 @@ import javax.swing.JPanel
 import kotlin.time.Duration.Companion.seconds
 import com.intellij.codeInsight.hints.declarative.InlayHintsCollector as DeclarativeInlayHintsCollector
 import com.intellij.codeInsight.hints.declarative.InlayHintsProvider as DeclarativeInlayHintsProvider
-import com.intellij.codeInsight.hints.declarative.InlayHintsProviderFactory as DeclarativeInlayHintsProviderFactory
 import com.intellij.codeInsight.hints.declarative.InlayHintsProviderExtensionBean as DeclarativeInlayHintsProviderExtensionBean
+import com.intellij.codeInsight.hints.declarative.InlayHintsProviderFactory as DeclarativeInlayHintsProviderFactory
 
 /** The inlay passes run the inlay providers that apply to the project of the file, see [TechnologyFilter]. */
 @TestApplication
@@ -144,10 +145,12 @@ internal class InlayHintsTechnologiesTest {
     }
   }
 
-  private fun installFilter(disposable: Disposable): OneModuleTechnologyFilter {
-    val filter = OneModuleTechnologyFilter(project, providerModule)
-    ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, disposable)
-    return filter
+  private fun installFilter(disposable: Disposable): FakeTechnologyFilter = installTechnologyFilter(FakeTechnologyFilter(), disposable)
+
+  /** Changes the answer for the provider module in the project, and publishes the change as the product does. */
+  private suspend fun FakeTechnologyFilter.changeApplicable(value: Boolean) {
+    setApplicable(providerModule, value, project)
+    publishTechnologyChange(project)
   }
 
   /** The ids of the models that the settings page shows for plain text in the project. */

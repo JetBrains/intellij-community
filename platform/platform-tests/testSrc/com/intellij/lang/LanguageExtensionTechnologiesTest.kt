@@ -13,10 +13,10 @@ import com.intellij.openapi.extensions.impl.ExtensionsAreaImpl
 import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.FakeTechnologyFilterBase
+import com.intellij.testFramework.FakeTechnologyFilter
+import com.intellij.testFramework.installTechnologyFilter
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
-import com.intellij.testFramework.registerOrReplaceServiceInstance
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -81,7 +81,7 @@ internal class LanguageExtensionTechnologiesTest {
     // The callers without a project see every extension: the extensions are the same for every project.
     assertThat(classesOf(extension.allForLanguage(language))).containsExactly(Plain::class.java, OfJava::class.java)
 
-    filter.applicable = setOf(plainModule)
+    filter.restrict(setOf(plainModule))
     assertThat(classesOf(extension.allForLanguageOrAny(language, project))).containsExactly(Plain::class.java)
   }
 
@@ -110,7 +110,7 @@ internal class LanguageExtensionTechnologiesTest {
     val firstOfKey = extension.forKey(language, project)
     assertThat(extension.forKey(language, project)).isSameAs(firstOfKey)
 
-    filter.applicable = setOf(plainModule, javaModule)
+    filter.restrict(setOf(plainModule, javaModule))
     assertThat(classesOf(extension.allForLanguage(language, project))).containsExactly(Plain::class.java, OfJava::class.java)
     assertThat(classesOf(extension.forKey(language, project))).containsExactly(Plain::class.java, OfJava::class.java)
   }
@@ -135,10 +135,15 @@ internal class LanguageExtensionTechnologiesTest {
     assertThat(extension.allForLanguage(language, project)).containsExactly(explicit)
   }
 
-  private fun installFilter(applicable: Set<PluginDescriptor>): FakeFilter {
-    val filter = FakeFilter(project, applicable)
-    ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, disposable)
-    return filter
+  private fun installFilter(applicable: Set<PluginDescriptor>): FakeTechnologyFilter {
+    val filter = FakeTechnologyFilter()
+    filter.restrict(applicable)
+    return installTechnologyFilter(filter, disposable)
+  }
+
+  /** Restricts the project to the modules of [applicable]. */
+  private fun FakeTechnologyFilter.restrict(applicable: Set<PluginDescriptor>) {
+    restrict(project, applicable.map { it.pluginId })
   }
 
   /** A bean of [module], as the point creates it for a declaration. */
@@ -150,20 +155,6 @@ internal class LanguageExtensionTechnologiesTest {
 }
 
 private const val POINT_NAME = "test.technologyAware.languageExtension"
-
-/** Restricts [project] to the modules of [applicable]. A new value of [applicable] grows the modification count. */
-private class FakeFilter(private val project: Project, applicable: Set<PluginDescriptor>) : FakeTechnologyFilterBase() {
-  @Volatile
-  var applicable: Set<PluginDescriptor> = applicable
-    set(value) {
-      field = value
-      incModificationCount()
-    }
-
-  override fun isRestricted(project: Project): Boolean = project === this.project
-
-  override fun isApplicable(module: PluginDescriptor, project: Project): Boolean = project !== this.project || module in applicable
-}
 
 private class Plain
 

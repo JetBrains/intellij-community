@@ -12,19 +12,18 @@ import com.intellij.ide.actions.runAnything.handlers.RunAnythingCommandHandler
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.FakeTechnologyFilterBase
+import com.intellij.testFramework.FakeTechnologyFilter
 import com.intellij.testFramework.LightVirtualFile
+import com.intellij.testFramework.installTechnologyFilter
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
-import com.intellij.testFramework.registerOrReplaceServiceInstance
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -53,7 +52,7 @@ internal class RunAnythingTechnologyFilterTest {
 
   @BeforeEach
   fun restrictProject() {
-    installFilter(ExcludingFilter(project, excludedModule))
+    installFilter(excluded = excludedModule)
   }
 
   @Test
@@ -67,7 +66,7 @@ internal class RunAnythingTechnologyFilterTest {
   @Test
   fun providersIncludeProviderWithoutRestriction() {
     val provider = registerExcluded(RunAnythingProvider.EP_NAME, excludedProvider())
-    installFilter(ExcludingFilter(project, null))
+    installFilter(excluded = null)
 
     assertThat(RunAnythingUtil.getProviders(dataContext())).contains(provider)
   }
@@ -145,8 +144,13 @@ internal class RunAnythingTechnologyFilterTest {
 
   private fun dataContext(): DataContext = SimpleDataContext.getProjectContext(project)
 
-  private fun installFilter(filter: TechnologyFilter) {
-    ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, testDisposable)
+  /** Installs a filter that excludes the extensions of [excluded] from the project. A `null` value means no restriction. */
+  private fun installFilter(excluded: PluginDescriptor?) {
+    val filter = FakeTechnologyFilter()
+    if (excluded != null) {
+      filter.setApplicable(excluded, false, project)
+    }
+    installTechnologyFilter(filter, testDisposable)
   }
 
   private fun <T : Any, E : T> registerExcluded(pointName: ExtensionPointName<T>, extension: E): E {
@@ -176,15 +180,6 @@ private fun excludedProvider(): TestProvider = TestProvider(EXCLUDED_COMMAND, EX
 private fun applicableProvider(): TestProvider = TestProvider(APPLICABLE_COMMAND, APPLICABLE_HELP_TITLE, APPLICABLE_COMPLETION_TITLE)
 
 private fun helpGroup(title: String): RunAnythingHelpGroup<RunAnythingProvider<*>> = RunAnythingHelpGroup(title, emptyList())
-
-/** Excludes the extensions of [excluded] from [project]. A `null` value means no restriction. */
-private class ExcludingFilter(private val project: Project, private val excluded: PluginDescriptor?) : FakeTechnologyFilterBase() {
-  override fun isRestricted(project: Project): Boolean = project === this.project && excluded != null
-
-  override fun isApplicable(module: PluginDescriptor, project: Project): Boolean {
-    return project !== this.project || module.pluginId != excluded?.pluginId
-  }
-}
 
 private class TestProvider(
   private val command: String,

@@ -2,10 +2,8 @@
 package com.intellij.ide
 
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
-import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.fileTypes.PlainTextFileType
@@ -14,12 +12,13 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileFactory
-import com.intellij.testFramework.FakeTechnologyFilterBase
+import com.intellij.testFramework.FakeTechnologyFilter
 import com.intellij.testFramework.LightVirtualFile
+import com.intellij.testFramework.installTechnologyFilter
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
-import com.intellij.testFramework.registerOrReplaceServiceInstance
+import com.intellij.testFramework.publishTechnologyChangeNow
 import com.intellij.ui.IconDeferrer
 import com.intellij.util.PsiIconUtil
 import com.intellij.util.ui.EmptyIcon
@@ -111,35 +110,18 @@ internal class IconProviderTechnologiesTest {
     return runReadAction { FileIconUtil.patchIconByIconPatchers(icon, file, 0, project) }
   }
 
-  private fun installFilter(disposable: Disposable): FakeFilter {
-    val filter = FakeFilter(project, iconModule)
-    ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, disposable)
-    return filter
+  private fun installFilter(disposable: Disposable): FakeTechnologyFilter = installTechnologyFilter(FakeTechnologyFilter(), disposable)
+
+  /** Changes the answer for the icon module in the project, and tells the listeners. */
+  private fun FakeTechnologyFilter.changeApplicable(value: Boolean) {
+    setApplicable(iconModule, value, project)
+    publishTechnologyChangeNow(project)
   }
 }
 
 private const val MARKED_FILE_NAME = "marked-by-technology-test.txt"
 
 private val MARKED_ICON: Icon = EmptyIcon.create(7)
-
-/** Decides if [module] applies to [project]. Every other module applies. */
-private class FakeFilter(private val project: Project, private val module: PluginDescriptor) : FakeTechnologyFilterBase() {
-  @Volatile
-  private var applicable = true
-
-  override fun isRestricted(project: Project): Boolean = project === this.project
-
-  override fun isApplicable(module: PluginDescriptor, project: Project): Boolean {
-    return project !== this.project || module !== this.module || applicable
-  }
-
-  /** Changes the answer for [module] and tells the listeners, as the filter of a product does. */
-  fun changeApplicable(value: Boolean) {
-    applicable = value
-    incModificationCount()
-    ApplicationManager.getApplication().messageBus.syncPublisher(TechnologyFilter.TOPIC).applicabilityChanged(project)
-  }
-}
 
 /** Gives [MARKED_ICON] to the file named [MARKED_FILE_NAME]. */
 private class MarkingIconProvider : IconProvider() {

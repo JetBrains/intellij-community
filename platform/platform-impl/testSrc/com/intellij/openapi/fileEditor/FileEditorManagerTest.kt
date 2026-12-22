@@ -38,7 +38,6 @@ import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.extensions.PluginId
-import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
 import com.intellij.openapi.fileEditor.ex.toEditorOpenRequest
@@ -102,7 +101,7 @@ import com.intellij.psi.impl.FakePsiElement
 import com.intellij.testFramework.BinaryLightVirtualFile
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.EditorTestUtil
-import com.intellij.testFramework.FakeTechnologyFilterBase
+import com.intellij.testFramework.FakeTechnologyFilter
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.TestActionEvent
@@ -112,10 +111,11 @@ import com.intellij.testFramework.awaitPendingEditorOpen
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.executeSomeCoroutineTasksAndDispatchAllInvocationEvents
+import com.intellij.testFramework.installTechnologyFilter
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
-import com.intellij.testFramework.registerOrReplaceServiceInstance
+import com.intellij.testFramework.publishTechnologyChangeNow
 import com.intellij.testFramework.replaceService
 import com.intellij.util.io.write
 import kotlinx.coroutines.CancellationException
@@ -1573,7 +1573,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     IndexingTestUtil.suspendUntilIndexesAreReady(project)
     val filter = installTechnologyFilter()
     registerProvider(MyDumbAwareProvider())
-    registerProvider(MockFileEditorProvider("ofTech", "of tech", FileEditorPolicy.PLACE_AFTER_DEFAULT_EDITOR), module = filter.module)
+    registerProvider(MockFileEditorProvider("ofTech", "of tech", FileEditorPolicy.PLACE_AFTER_DEFAULT_EDITOR), module = TECH_MODULE)
     val file = createTempFooBar()
     assertThat(manager.openFile(file, false)).hasSize(2)
 
@@ -1638,7 +1638,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     val filter = installTechnologyFilter()
     // both dumb-aware: the dumb mode of a previous test must not decide which editors open
     registerProvider(MyDumbAwareProvider())
-    registerProvider(MyDumbAwareProvider("ofTech", "of tech", FileEditorPolicy.PLACE_AFTER_DEFAULT_EDITOR), module = filter.module)
+    registerProvider(MyDumbAwareProvider("ofTech", "of tech", FileEditorPolicy.PLACE_AFTER_DEFAULT_EDITOR), module = TECH_MODULE)
     val file = createTempFooBar()
     assertThat(manager.openFile(file, false)).hasSize(2)
 
@@ -3085,11 +3085,18 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     })
   }
 
-  /** Replaces the technology filter until the end of the test, see [TechnologyFilterForTest]. */
-  private fun installTechnologyFilter(): TechnologyFilterForTest {
-    val filter = TechnologyFilterForTest(project)
-    ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, disposable)
-    return filter
+  /** Replaces the technology filter until the end of the test. */
+  private fun installTechnologyFilter(): FakeTechnologyFilter = installTechnologyFilter(FakeTechnologyFilter(), disposable)
+
+  /**
+   * Keeps [TECH_MODULE] from the project while [blocked] holds.
+   * A change publishes [TechnologyFilter.TOPIC] in a write action on the EDT, as the product filter does.
+   */
+  private fun FakeTechnologyFilter.setBlocked(blocked: Boolean) {
+    setApplicable(TECH_MODULE, !blocked, project)
+    runWriteAction {
+      publishTechnologyChangeNow(project)
+    }
   }
 
   private fun selectedEditorName(file: VirtualFile): String {
@@ -3268,29 +3275,9 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
   }
 }
 
-/**
- * A [TechnologyFilter] that keeps [module] from [project] while it is blocked, see [setBlocked].
- * A change publishes [TechnologyFilter.TOPIC] in a write action on the EDT, as the product filter does.
- */
-private class TechnologyFilterForTest(private val project: Project) : FakeTechnologyFilterBase() {
-  val module: PluginDescriptor = DefaultPluginDescriptor(PluginId.getId("test.file.editor.tech"), FileEditorManagerTest::class.java.classLoader)
-
-  @Volatile
-  private var isBlocked = false
-
-  override fun isRestricted(project: Project): Boolean = isBlocked && project === this.project
-
-  override fun isApplicable(module: PluginDescriptor, project: Project): Boolean = !isRestricted(project) || module !== this.module
-
-  fun setBlocked(blocked: Boolean) {
-    isBlocked = blocked
-    incModificationCount()
-    val publisher = ApplicationManager.getApplication().messageBus.syncPublisher(TechnologyFilter.TOPIC)
-    runWriteAction {
-      publisher.applicabilityChanged(project)
-    }
-  }
-}
+/** The module of the editor provider that the technology tests block. */
+private val TECH_MODULE: PluginDescriptor =
+  DefaultPluginDescriptor(PluginId.getId("test.file.editor.tech"), FileEditorManagerTest::class.java.classLoader)
 
 private fun renameInCommand(file: VirtualFile, newName: String) {
   WriteCommandAction.writeCommandAction(null).run<IOException> { file.rename(file, newName) }

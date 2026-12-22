@@ -7,24 +7,22 @@ import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
-import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.fileTypes.PlainTextLanguage
-import com.intellij.openapi.project.Project
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiPlainText
-import com.intellij.testFramework.FakeTechnologyFilterBase
+import com.intellij.testFramework.FakeTechnologyFilter
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.installTechnologyFilter
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
-import com.intellij.testFramework.registerOrReplaceServiceInstance
+import com.intellij.testFramework.publishTechnologyChangeNow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
@@ -53,16 +51,17 @@ internal class AnnotatorTechnologiesTest {
       val bean = LanguageExtensionPoint<Annotator>(PlainTextLanguage.INSTANCE.id, MarkingAnnotator())
       bean.pluginDescriptor = annotatorModule
       LanguageAnnotators.EP_NAME.point.registerExtension(bean, annotatorModule, disposable)
-      val filter = FakeFilter(project, annotatorModule)
-      ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, disposable)
+      val filter = installTechnologyFilter(FakeTechnologyFilter(), disposable)
 
       codeInsightFixture.configureByText("test.txt", "some text")
       assertThat(problems()).contains(PROBLEM_DESCRIPTION)
 
-      filter.changeApplicable(false)
+      filter.setApplicable(annotatorModule, false, project)
+      publishTechnologyChangeNow(project)
       assertThat(problems()).doesNotContain(PROBLEM_DESCRIPTION)
 
-      filter.changeApplicable(true)
+      filter.setApplicable(annotatorModule, true, project)
+      publishTechnologyChangeNow(project)
       assertThat(problems()).contains(PROBLEM_DESCRIPTION)
     }
   }
@@ -73,25 +72,6 @@ internal class AnnotatorTechnologiesTest {
 }
 
 private const val PROBLEM_DESCRIPTION = "problem of the test annotator"
-
-/** Decides if [module] applies to [project]. Every other module applies. */
-private class FakeFilter(private val project: Project, private val module: PluginDescriptor) : FakeTechnologyFilterBase() {
-  @Volatile
-  private var applicable = true
-
-  override fun isRestricted(project: Project): Boolean = project === this.project
-
-  override fun isApplicable(module: PluginDescriptor, project: Project): Boolean {
-    return project !== this.project || module !== this.module || applicable
-  }
-
-  /** Changes the answer for [module] and tells the listeners, as the filter of a product does. */
-  fun changeApplicable(value: Boolean) {
-    applicable = value
-    incModificationCount()
-    ApplicationManager.getApplication().messageBus.syncPublisher(TechnologyFilter.TOPIC).applicabilityChanged(project)
-  }
-}
 
 /** Marks the text of a plain text file as an error. The daemon creates the instances by reflection. */
 private class MarkingAnnotator : Annotator {

@@ -1,12 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.codeVision
 
-import com.intellij.codeInsight.codeVision.ui.model.TextCodeVisionEntry
 import com.intellij.codeInsight.codeVision.settings.CodeVisionInlaySettingProvider
-import com.intellij.codeInsight.hints.OneModuleTechnologyFilter
+import com.intellij.codeInsight.codeVision.ui.model.TextCodeVisionEntry
 import com.intellij.lang.Language
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Editor
@@ -21,17 +19,19 @@ import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.refactoring.RefactoringCodeVisionSupport
-import com.intellij.util.ArrayUtilRt
+import com.intellij.testFramework.FakeTechnologyFilter
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
+import com.intellij.testFramework.installTechnologyFilter
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.psiFileFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
-import com.intellij.testFramework.registerOrReplaceServiceInstance
+import com.intellij.testFramework.publishTechnologyChange
+import com.intellij.util.ArrayUtilRt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -56,8 +56,7 @@ internal class CodeVisionTechnologiesTest {
     timeoutRunBlocking(60.seconds) {
       Registry.get("editor.codeVision.new").setValue(true, disposable)
       CodeVisionProvider.providersExtensionPoint.point.registerExtension(MarkingCodeVisionProvider(), providerModule, disposable)
-      val filter = OneModuleTechnologyFilter(project, providerModule)
-      ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, disposable)
+      val filter = installTechnologyFilter(FakeTechnologyFilter(), disposable)
       AppCodeVisionInitializationHost.getInstance().runForProjectIfNotInitialized(project)
       val fileEditorManager = FileEditorManager.getInstance(project)
       val editor = withContext(Dispatchers.EDT) {
@@ -89,13 +88,12 @@ internal class CodeVisionTechnologiesTest {
     timeoutRunBlocking(60.seconds) {
       Registry.get("editor.codeVision.new").setValue(true, disposable)
       CodeVisionProvider.providersExtensionPoint.point.registerExtension(MarkingCodeVisionProvider(), providerModule, disposable)
-      val filter = OneModuleTechnologyFilter(project, providerModule)
-      ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, disposable)
+      val filter = installTechnologyFilter(FakeTechnologyFilter(), disposable)
       val settingProvider = CodeVisionInlaySettingProvider()
 
       assertThat(settingProvider.createModels(project, Language.ANY).map { it.id }).contains(MARKING_PROVIDER_ID)
 
-      filter.changeApplicable(false)
+      changeApplicable(filter, false)
       assertThat(settingProvider.createModels(project, Language.ANY).map { it.id }).doesNotContain(MARKING_PROVIDER_ID)
     }
   }
@@ -104,22 +102,22 @@ internal class CodeVisionTechnologiesTest {
   fun `the refactoring lenses skip a support of a module that does not apply to the project`(@TestDisposable disposable: Disposable) {
     timeoutRunBlocking(60.seconds) {
       RefactoringCodeVisionSupport.EP_NAME.point.registerExtension(PlainTextRefactoringCodeVisionSupport(), providerModule, disposable)
-      val filter = OneModuleTechnologyFilter(project, providerModule)
-      ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, disposable)
+      val filter = installTechnologyFilter(FakeTechnologyFilter(), disposable)
       val fileType = PlainTextFileType.INSTANCE
 
       assertThat(RefactoringCodeVisionSupport.isRenameCodeVisionEnabled(fileType, project)).isTrue()
       assertThat(RefactoringCodeVisionSupport.isChangeSignatureCodeVisionEnabled(fileType, project)).isTrue()
 
-      filter.changeApplicable(false)
+      changeApplicable(filter, false)
       assertThat(RefactoringCodeVisionSupport.isRenameCodeVisionEnabled(fileType, project)).isFalse()
       assertThat(RefactoringCodeVisionSupport.isChangeSignatureCodeVisionEnabled(fileType, project)).isFalse()
     }
   }
 
   /** Changes the tech of the project, then waits for the refresh that the listener queues on the EDT. */
-  private suspend fun changeApplicable(filter: OneModuleTechnologyFilter, value: Boolean) {
-    filter.changeApplicable(value)
+  private suspend fun changeApplicable(filter: FakeTechnologyFilter, value: Boolean) {
+    filter.setApplicable(providerModule, value, project)
+    publishTechnologyChange(project)
     withContext(Dispatchers.EDT) {
       PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     }

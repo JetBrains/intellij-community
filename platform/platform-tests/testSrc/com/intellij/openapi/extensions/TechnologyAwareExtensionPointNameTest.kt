@@ -7,11 +7,12 @@ import com.intellij.openapi.extensions.impl.ExtensionPointImpl
 import com.intellij.openapi.extensions.impl.ExtensionsAreaImpl
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.FakeTechnologyFilterBase
+import com.intellij.testFramework.FakeTechnologyFilter
+import com.intellij.testFramework.installTechnologyFilter
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
-import com.intellij.testFramework.registerOrReplaceServiceInstance
+import com.intellij.testFramework.publishTechnologyChangeNow
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -65,28 +66,28 @@ internal class TechnologyAwareExtensionPointNameTest {
 
   @Test
   fun `a project without a restriction gets the cached list of the point`() {
-    installFilter(FakeFilter(project, applicable = null))
+    installFilter(applicable = null)
 
     assertThat(technologyAware.extensionList(project)).isSameAs(point.extensionList)
   }
 
   @Test
   fun `a restricted project gets the extensions of the applicable modules only`() {
-    val filter = installFilter(FakeFilter(project, applicable = setOf(plainModule.pluginId)))
+    val filter = installFilter(applicable = setOf(plainModule.pluginId))
 
     assertThat(classesOf(technologyAware.extensionList(project))).containsExactly(Plain::class.java, AlsoPlain::class.java)
     assertThat(classesOf(technologyAware.lazySequence(project).toList())).containsExactly(Plain::class.java, AlsoPlain::class.java)
 
-    filter.applicable = emptySet()
+    filter.restrict(project, emptySet())
     assertThat(technologyAware.extensionList(project)).isEmpty()
 
-    filter.applicable = setOf(plainModule.pluginId, javaModule.pluginId)
+    filter.restrict(project, setOf(plainModule.pluginId, javaModule.pluginId))
     assertThat(classesOf(technologyAware.extensionList(project))).containsExactly(Plain::class.java, AlsoPlain::class.java, OfJava::class.java)
   }
 
   @Test
   fun `the safe helpers see only the applicable extensions`() {
-    installFilter(FakeFilter(project, applicable = setOf(plainModule.pluginId)))
+    installFilter(applicable = setOf(plainModule.pluginId))
 
     val visited = ArrayList<Class<*>>()
     technologyAware.forEachExtensionSafe(project) { visited.add(it.javaClass) }
@@ -104,7 +105,7 @@ internal class TechnologyAwareExtensionPointNameTest {
     technologyAware.addChangeListener(testDisposable) { notified.add(it?.name ?: "all") }
 
     // a change of the filter gives the project of the change
-    ApplicationManager.getApplication().messageBus.syncPublisher(TechnologyFilter.TOPIC).applicabilityChanged(project)
+    publishTechnologyChangeNow(project)
     assertThat(notified).containsExactly(project.name)
 
     // an extension that is registered or unregistered (a plugin load or unload) gives no project: every project is affected
@@ -127,10 +128,10 @@ internal class TechnologyAwareExtensionPointNameTest {
 
       val notified = ArrayList<Project?>()
       projectTechnologyAware.addChangeListener(project, testDisposable) { notified.add(it) }
-      installFilter(FakeFilter(project, applicable = setOf(plainModule.pluginId)))
+      installFilter(applicable = setOf(plainModule.pluginId))
       assertThat(classesOf(projectTechnologyAware.extensionList(project))).containsExactly(Plain::class.java)
 
-      ApplicationManager.getApplication().messageBus.syncPublisher(TechnologyFilter.TOPIC).applicabilityChanged(project)
+      publishTechnologyChangeNow(project)
       assertThat(notified).containsExactly(project)
     }
     finally {
@@ -138,9 +139,11 @@ internal class TechnologyAwareExtensionPointNameTest {
     }
   }
 
-  private fun installFilter(filter: FakeFilter): FakeFilter {
-    ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, testDisposable)
-    return filter
+  /** Installs a filter that restricts the project to the modules of [applicable]. A `null` value means no restriction. */
+  private fun installFilter(applicable: Set<PluginId>?): FakeTechnologyFilter {
+    val filter = FakeTechnologyFilter()
+    filter.restrict(project, applicable)
+    return installTechnologyFilter(filter, testDisposable)
   }
 
   private fun extension(implementation: Class<*>): ExtensionDescriptor {
@@ -152,23 +155,6 @@ internal class TechnologyAwareExtensionPointNameTest {
 }
 
 private const val POINT_NAME = "test.technologyAware.point"
-
-/** Restricts [project] to the modules of [applicable]. A `null` value means no restriction. A new value grows the modification count. */
-private class FakeFilter(private val project: Project, applicable: Set<PluginId>?) : FakeTechnologyFilterBase() {
-  @Volatile
-  var applicable: Set<PluginId>? = applicable
-    set(value) {
-      field = value
-      incModificationCount()
-    }
-
-  override fun isRestricted(project: Project): Boolean = project === this.project && applicable != null
-
-  override fun isApplicable(module: PluginDescriptor, project: Project): Boolean {
-    val applicable = applicable
-    return project !== this.project || applicable == null || module.pluginId in applicable
-  }
-}
 
 private class Plain
 
