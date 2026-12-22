@@ -393,6 +393,32 @@ class ParentChildReferenceTest {
   }
 
   @Test
+  fun `detached child that is twice in children list of stored parent clears entity links`() {
+    val builder = MutableEntityStorage.create()
+    val parentEntity = ParentMultipleEntity("ParentData", MySource)
+    parentEntity as ModifiableWorkspaceEntityBase<ParentMultipleEntity, *>
+    builder.addEntity(parentEntity)
+
+    val childEntity = ChildMultipleEntity("ChildData", MySource) {
+      this.parentEntity = parentEntity
+    }
+    childEntity as ModifiableWorkspaceEntityBase<ChildMultipleEntity, *>
+    childEntity.parentEntity = parentEntity
+
+    val childrenLinks = parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<*>?
+    assertNotNull(childrenLinks)
+    assertEquals(2, childrenLinks.size)
+
+    builder.addEntity(childEntity)
+
+    assertNull(parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)])
+    assertNull(childEntity.entityLinks[EntityLink(false, CHILDREN_CONNECTION_ID)])
+
+    val parentEntityFromStore = builder.entities(ParentMultipleEntity::class.java).single()
+    assertEquals(listOf("ChildData"), parentEntityFromStore.children.map { it.childData })
+  }
+
+  @Test
   fun `children list changes before its key is processed`() {
     val builder = MutableEntityStorage.create()
 

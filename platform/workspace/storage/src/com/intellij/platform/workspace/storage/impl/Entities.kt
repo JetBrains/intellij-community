@@ -601,10 +601,12 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
           val remoteData = data.entityLinks[key.remote]
           if (remoteData != null) {
             if (remoteData is List<*>) {
-              if (remoteData.size > 1) {
-                data.entityLinks[key.remote] = remoteData.filterNot { it === this }
-              } else {
+              val remaining = remoteData.filterNot { it === this }
+              if (remaining.isEmpty()) {
                 data.entityLinks.remove(key.remote)
+              }
+              else {
+                data.entityLinks[key.remote] = remaining
               }
             }
             else {
