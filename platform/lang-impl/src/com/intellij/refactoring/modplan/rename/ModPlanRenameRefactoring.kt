@@ -13,6 +13,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.pom.PomTargetPsiElement
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFileSystemItem
+import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiFileRange
@@ -96,18 +97,21 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
   override fun chain(chainBuilder: ModPlanChainBuilder): RenameChain {
     val subject = chainBuilder.request.subjects().first()
     val newName = chainBuilder.request.optionValues().get(ModPlanRenameOptions.NEW_NAME)
-    val element = subject.element()
-    // A vetoed element is not renamable, as the legacy rename action is not available for it. The action checks the element that the user
-    // picks, before the substitution. With no substitution, the caller gives an element after it, as the legacy dialog and quick fix do.
-    val substitutes = chainBuilder.request.optionValues().get(ModPlanRenameOptions.SUBSTITUTE_TARGET)
-    if (element == null || substitutes && PsiElementRenameHandler.isVetoed(element)) {
-      return endChainWithRefusedPlan(chainBuilder, RefusedReason.NOT_APPLICABLE, subject)
-    }
-    // The owner of the requested element. With no owner the run is refused as not supported,
-    // and the interactive rename runs the legacy one.
+    val element = subject.element() ?: return endChainWithRefusedPlan(chainBuilder, RefusedReason.NOT_APPLICABLE, subject)
+    // The owner of the requested element.
     //   a Java method     -> the provider of the Java methods
     //   an element of Go  -> no owner, Go is not a supported language
-    val owner = findOwner(subject) ?: return endChainWithRefusedPlan(chainBuilder, RefusedReason.NOT_SUPPORTED, subject)
+    val owner = findOwner(subject)
+    // The legacy rename action checks the veto of the element that the user picks, before the substitution. With no substitution, the
+    // caller gives an element after it, as the legacy dialog and quick fix do.
+    val substitutes = chainBuilder.request.optionValues().get(ModPlanRenameOptions.SUBSTITUTE_TARGET)
+    if (substitutes && PsiElementRenameHandler.isVetoed(element) && !canRenameInline(element, owner)) {
+      return endChainWithRefusedPlan(chainBuilder, RefusedReason.NOT_APPLICABLE, subject)
+    }
+    // With no owner the run is refused as not supported, and the interactive rename runs the legacy one.
+    if (owner == null) {
+      return endChainWithRefusedPlan(chainBuilder, RefusedReason.NOT_SUPPORTED, subject)
+    }
     // The owner may replace the element, such as an override by its base method.
     // A null substitution refuses the run.
     //   Sub.run, the user chooses the base method  -> the target is Worker.run
@@ -445,6 +449,28 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
       }
       if (searchScope == null) return ModPlanRequest(project, subjects, values)
       return ModPlanRequest(project, subjects, values, ModPlanRequest.searchScopeSupplier(searchScope))
+    }
+
+    /**
+     * Whether the rename of [target] is refused before any question, because it has no name or a `vetoRenameCondition` vetoes it. As in the
+     * IDE, a vetoed element that the inline rename can edit is renamed: the inline rename handlers do not check the veto.
+     *
+     * For example, `values()` of a Java enum is vetoed and has no inline rename, so it is refused. A key of `application.properties` is
+     * vetoed too, but the inline rename can edit it, so it is renamed.
+     */
+    @ApiStatus.Internal
+    @RequiresReadLock
+    fun isVetoed(target: PsiElement): Boolean {
+      return PsiElementRenameHandler.isVetoed(target) && !canRenameInline(target, findOwner(SymbolPointer.of(target)))
+    }
+
+    /** Whether the inline rename can edit the name of [target], whose owner is [owner]. */
+    private fun canRenameInline(target: PsiElement, owner: ModPlanRenameProvider?): Boolean {
+      // No name in the code to edit.
+      //   an implicit class of Java  -> no identifier, its name is the name of its file
+      //   values() of a Java enum    -> a light identifier with no range
+      if (target is PsiNameIdentifierOwner && target.nameIdentifier?.textRange == null) return false
+      return owner != null && owner.isInlineRenameAvailable(target, null)
     }
 
     /**

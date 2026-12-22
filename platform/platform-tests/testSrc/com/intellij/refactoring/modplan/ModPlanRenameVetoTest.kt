@@ -1,9 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.modplan
 
+import com.intellij.lang.LanguageRefactoringSupport
+import com.intellij.lang.refactoring.RefactoringSupportProvider
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.openapi.util.Condition
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
@@ -16,8 +19,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * The ModPlan rename refuses an element that a `vetoRenameCondition` vetoes, as the legacy rename action is not available for it. With no
- * substitution, the veto is not checked, as the legacy dialog and quick fix do not check it.
+ * The ModPlan rename refuses an element that a `vetoRenameCondition` vetoes, if the inline rename cannot edit it, as the legacy rename
+ * action is not available for it. With no substitution, the veto is not checked, as the legacy dialog and quick fix do not check it.
  */
 @TestApplication
 class ModPlanRenameVetoTest {
@@ -53,6 +56,19 @@ class ModPlanRenameVetoTest {
 
     assertTrue(plan is ModPlan.RefusedPlan && plan.reason == ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, plan.toString())
     assertEquals("a.txt", file.name)
+  }
+
+  @Test
+  fun testVetoedElementWithInlineRenameIsRenamed() {
+    val file = myFixture.addFileToProject("a.txt", "text")
+    vetoRenameCondition.point.registerExtension(Condition { it == file }, disposable)
+    LanguageRefactoringSupport.getInstance().addExplicitExtension(PlainTextLanguage.INSTANCE, object : RefactoringSupportProvider() {
+      override fun isInplaceRenameAvailable(element: PsiElement, context: PsiElement?): Boolean = true
+    }, disposable)
+
+    val plan = planOf(file)
+
+    assertTrue(plan is ModPlan.AcceptedPlan, plan.toString())
   }
 
   @Test
