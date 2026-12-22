@@ -323,16 +323,22 @@ internal class WindowsDistributionBuilder(
         }
       }
 
-      val exeJob = context.executeStep(spanBuilder("build Windows installer").setAttribute("arch", arch.dirName), BuildOptions.WINDOWS_EXE_INSTALLER_STEP) {
-        val content = exeContent()
-        validateProductJson(jsonText = content.productJsonFile.readText(), content.directories, context)
-        fork("build Windows ${arch.dirName} installer") {
-          buildNsisInstaller(content.directories, content.productJsonFile, suffix(arch), customizer, context, arch)?.also {
-            createChecksumAndGpgSignFiles(context) {
-              it
+      val exeInstallerArch = context.options.windowsExeInstallerArch
+      val exeJob = if (exeInstallerArch == null || exeInstallerArch == arch) {
+        context.executeStep(spanBuilder("build Windows installer").setAttribute("arch", arch.dirName), BuildOptions.WINDOWS_EXE_INSTALLER_STEP) {
+          val content = exeContent()
+          validateProductJson(jsonText = content.productJsonFile.readText(), content.directories, context)
+          fork("build Windows ${arch.dirName} installer") {
+            buildNsisInstaller(content.directories, content.productJsonFile, suffix(arch), customizer, context, arch)?.also {
+              createChecksumAndGpgSignFiles(context) {
+                it
+              }
             }
           }
         }
+      }
+      else {
+        null
       }
 
       // the forks end inside the step, so both paths are known here

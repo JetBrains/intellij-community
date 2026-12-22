@@ -448,6 +448,11 @@ data class BuildOptions(
    */
   var targetArch: JvmArchitecture? = null
 
+  /**
+   * Specifies for which arch the Windows `.exe` installer should be built. `null` means each arch that [targetArch] allows.
+   */
+  var windowsExeInstallerArch: JvmArchitecture? = null
+
   fun setTargetOsAndArchToCurrent() {
     targetOs = persistentListOf(OsFamily.currentOs)
     targetArch = JvmArchitecture.currentJvmArch
