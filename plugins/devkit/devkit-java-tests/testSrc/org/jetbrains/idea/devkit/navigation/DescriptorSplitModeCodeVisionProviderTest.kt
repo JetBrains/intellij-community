@@ -66,7 +66,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
 
     testCodeVision(
       "test.module", "test.module.xml", """
-      <idea-plugin>/*<# [LightFrontend content module] #>*/
+      <idea-plugin>/*<# [Light Frontend content module] #>*/
         <dependencies>
           <module name="intellij.platform.frontend"/>
         </dependencies>
@@ -89,7 +89,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
 
     testCodeVision(
       "test.module", "test.module.xml", """
-      <idea-plugin>/*<# [LightBackend content module] #>*/
+      <idea-plugin>/*<# [Light Backend content module] #>*/
         <dependencies>
           <module name="intellij.platform.backend.baseline"/>
         </dependencies>
@@ -99,6 +99,30 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
         descriptorKind = "content module",
         compatibilityTarget = "backend IDE, monolith IDE, and local JetBrains Light",
         reason = "Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'test.module.xml' in module 'test.module'",
+      ),
+    )
+  }
+
+  @Test
+  fun testLightMonolithContentModule() {
+    createDeclaringModule()
+
+    testCodeVision(
+      "test.module", "test.module.xml", """
+      <idea-plugin>/*<# [Light Monolith content module] #>*/
+        <dependencies>
+          <module name="intellij.platform.backend.baseline"/>
+          <module name="intellij.platform.frontend"/>
+        </dependencies>
+      </idea-plugin>
+      """.trimIndent(),
+      expectedTooltip = expectedTooltip(
+        descriptorKind = "content module",
+        compatibilityTarget = "monolith IDE and local JetBrains Light",
+        reason = """
+          Frontend dependency 'intellij.platform.frontend' from descriptor 'test.module.xml' in module 'test.module'
+          Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'test.module.xml' in module 'test.module'
+        """.trimIndent(),
       ),
     )
   }
@@ -316,7 +340,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
     codeInsightFixture.configureFromTempProjectFile("test.module/test.module.xml")
 
     assertEquals(
-      "LightFrontend content module Can be installed into: light frontend IDE " +
+      "Light Frontend content module Can be installed into: light frontend IDE " +
       "Frontend dependency: " +
       "test.module (current) " +
       "\u2193 depends on " +
@@ -341,7 +365,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
 
     val reasonHtml = computeReasonHtml()
     assertEquals(
-      "LightBackend content module Can be installed into: backend IDE, monolith IDE, and local JetBrains Light " +
+      "Light Backend content module Can be installed into: backend IDE, monolith IDE, and local JetBrains Light " +
       "Backend baseline dependency: " +
       "test.module (current) " +
       "↓ depends on " +
@@ -398,7 +422,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
 
     (val html, val icons) = computeReasonHtml()
     assertEquals(
-      "LightFrontend content module Can be installed into: light frontend IDE " +
+      "Light Frontend content module Can be installed into: light frontend IDE " +
       "Frontend dependency: " +
       "test.module (current) " +
       "\u2193 depends on " +

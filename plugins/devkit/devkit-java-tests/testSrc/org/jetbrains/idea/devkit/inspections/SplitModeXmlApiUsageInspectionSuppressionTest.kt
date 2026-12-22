@@ -163,7 +163,7 @@ Backend dependency 'intellij.platform.backend' from descriptor 'plugin.xml' in m
             <module name="intellij.platform.rpc"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.localInspection' should be used in 'backend or lightBackend' module type. Actual module type is 'frontend'.
+            <<warning descr="'com.intellij.localInspection' should be used in 'backend or Light Backend' module type. Actual module type is 'frontend'.
 
 Computed module kind reasoning:
 

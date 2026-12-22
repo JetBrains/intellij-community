@@ -62,8 +62,8 @@ internal object SplitModeInspectionUtil {
     val baseMessage = DevKitBundle.message(
       "inspection.api.usage.restricted.to.module.type.default.message",
       apiName,
-      expectedModuleKind.id,
-      actualModuleKind.kind.id,
+      expectedModuleKind.presentableName,
+      actualModuleKind.kind.presentableName,
     )
     return "$baseMessage."
   }
