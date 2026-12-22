@@ -392,6 +392,35 @@ $BACKEND_BASELINE_REASONING">AnnotatedBackendApi</warning>.getInstance()
   }
 
   @Test
+  fun testBackendApiInLightBackendModule() {
+    configurePluginXml(
+      """
+      <idea-plugin>
+        <dependencies>
+          <module name="intellij.platform.backend.baseline"/>
+        </dependencies>
+      </idea-plugin>
+    """.trimIndent()
+    )
+
+    myFixture.configureByText(
+      "LightBackendService.kt", """
+      package com.example.backend.baseline
+
+      import com.intellij.openapi.vfs.VirtualFileManager
+
+      class LightBackendService {
+        fun doStuff() {
+          VirtualFileManager.getInstance()
+        }
+      }
+    """.trimIndent()
+    )
+
+    myFixture.checkHighlighting()
+  }
+
+  @Test
   fun testCodeInspectionIsSkippedForPluginIdWithPredefinedModuleKind() {
     configurePluginXml(
       """
@@ -439,7 +468,7 @@ $BACKEND_BASELINE_REASONING">AnnotatedBackendApi</warning>.getInstance()
 
       class SharedLangModule {
         fun test() {
-          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'backend' module type. Actual module type is 'shared'.
+          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'backend or lightBackend' module type. Actual module type is 'shared'.
 
 Computed module kind reasoning:
 
@@ -479,7 +508,7 @@ Predefined module kind for plugin/module id 'com.intellij.modules.lang'">Virtual
 
       class FrontendService {
         fun doStuff() {
-          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'backend' module type. Actual module type is 'frontend'.
+          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'backend or lightBackend' module type. Actual module type is 'frontend'.
 
 Computed module kind reasoning:
 
@@ -516,7 +545,7 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in
 
       class FrontendFileIndexService(private val project: Project) {
         fun doStuff() {
-          <warning descr="'com.intellij.openapi.roots.ProjectFileIndex' should be used in 'backend' module type. Actual module type is 'frontend'.
+          <warning descr="'com.intellij.openapi.roots.ProjectFileIndex' should be used in 'backend or lightBackend' module type. Actual module type is 'frontend'.
 
 Computed module kind reasoning:
 
@@ -524,19 +553,19 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in
         }
       }
 
-      class FrontendFileIndex : <warning descr="'com.intellij.openapi.roots.FileIndex' should be used in 'backend' module type. Actual module type is 'frontend'.
+      class FrontendFileIndex : <warning descr="'com.intellij.openapi.roots.FileIndex' should be used in 'backend or lightBackend' module type. Actual module type is 'frontend'.
 
 Computed module kind reasoning:
 
 Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in module 'light_idea_test_case'">FileIndex</warning>
 
-      class FrontendProjectFileIndex : <warning descr="'com.intellij.openapi.roots.ProjectFileIndex' should be used in 'backend' module type. Actual module type is 'frontend'.
+      class FrontendProjectFileIndex : <warning descr="'com.intellij.openapi.roots.ProjectFileIndex' should be used in 'backend or lightBackend' module type. Actual module type is 'frontend'.
 
 Computed module kind reasoning:
 
 Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in module 'light_idea_test_case'">ProjectFileIndex</warning>
 
-      class FrontendModuleFileIndex : <warning descr="'com.intellij.openapi.roots.ModuleFileIndex' should be used in 'backend' module type. Actual module type is 'frontend'.
+      class FrontendModuleFileIndex : <warning descr="'com.intellij.openapi.roots.ModuleFileIndex' should be used in 'backend or lightBackend' module type. Actual module type is 'frontend'.
 
 Computed module kind reasoning:
 
@@ -650,7 +679,7 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in
 
       import com.intellij.openapi.project.ProjectManagerListener
 
-      class FrontendProjectManagerListener : <warning descr="'com.intellij.openapi.project.ProjectManagerListener' should be used in 'backend' module type. Actual module type is 'frontend'.
+      class FrontendProjectManagerListener : <warning descr="'com.intellij.openapi.project.ProjectManagerListener' should be used in 'backend or lightBackend' module type. Actual module type is 'frontend'.
 
 Computed module kind reasoning:
 
@@ -688,7 +717,7 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in
 
       class FrontendService {
         fun doStuff() {
-          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'backend' module type. Actual module type is 'frontend'.
+          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'backend or lightBackend' module type. Actual module type is 'frontend'.
 
 Computed module kind reasoning:
 
@@ -798,7 +827,7 @@ No frontend or backend dependencies were found for module 'light_idea_test_case'
         }
         
         fun testBackendApi() {
-          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'backend' module type. Actual module type is 'shared'.
+          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'backend or lightBackend' module type. Actual module type is 'shared'.
 
 Computed module kind reasoning:
 
@@ -829,7 +858,7 @@ No frontend or backend dependencies were found for module 'light_idea_test_case'
 
       import com.intellij.ide.plugins.DynamicPluginListener
 
-      class SharedDynamicPluginListener : <warning descr="'com.intellij.ide.plugins.DynamicPluginListener' should be used in 'frontend or backend' module type. Actual module type is 'shared'.
+      class SharedDynamicPluginListener : <warning descr="'com.intellij.ide.plugins.DynamicPluginListener' should be used in 'frontend or backend or lightBackend' module type. Actual module type is 'shared'.
 
 Plugin lists are different on frontend and backend, prefer listening to them explicitly in desired IDE part
 
