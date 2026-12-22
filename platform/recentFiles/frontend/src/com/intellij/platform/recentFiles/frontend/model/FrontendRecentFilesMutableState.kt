@@ -2,6 +2,7 @@
 package com.intellij.platform.recentFiles.frontend.model
 
 import com.intellij.icons.AllIcons
+import com.intellij.ide.ui.UISettings
 import com.intellij.ide.vfs.virtualFile
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
@@ -19,8 +20,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * [newestOrder] is the newest order of the workspace. The states of one workspace share it.
  */
 internal class FrontendRecentFilesMutableState(private val project: Project, private val newestOrder: AtomicInteger = AtomicInteger()) {
-  private val capacity = Registry.intValue("editor.navigation.history.stack.size").coerceIn(100, 1000)
-  private val lists = RecentFileKind.entries.associateWith { FileList(capacity) }
+  private val minCapacity = Registry.intValue("editor.navigation.history.stack.size").coerceIn(100, 1000)
+  private val lists = RecentFileKind.entries.associateWith { FileList(minCapacity) }
 
   /** For each kind, the files whose local add still waits for the `ItemsAdded` echo of the model, with the count of the adds. */
   private val echoes = RecentFileKind.entries.associateWith { HashMap<VirtualFile, Int>() }
@@ -33,7 +34,7 @@ internal class FrontendRecentFilesMutableState(private val project: Project, pri
 
   private enum class Removal { LOCAL, BACKEND }
 
-  private class FileList(private val capacity: Int) {
+  private class FileList(private val minCapacity: Int) {
     val entries = LinkedHashMap<VirtualFile, Entry>()
     val removed = WeakHashMap<VirtualFile, Removal>()
     var reset = false
@@ -41,7 +42,10 @@ internal class FrontendRecentFilesMutableState(private val project: Project, pri
     fun put(file: VirtualFile, entry: Entry) {
       removed.remove(file)
       entries[file] = entry
-      if (entries.size > capacity) entries.pollFirstEntry()
+      // The full popup lists `recentFilesLimit + 1` files, and a file with no entry gets a row with no presentation.
+      // The user can change the limit while the project is open.
+      val capacity = maxOf(minCapacity, UISettings.getInstance().recentFilesLimit + 1)
+      while (entries.size > capacity) entries.pollFirstEntry()
     }
 
     fun remove(file: VirtualFile, origin: Removal) {

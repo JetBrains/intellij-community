@@ -3,6 +3,7 @@
 
 package com.intellij.platform.recentFiles.frontend
 
+import com.intellij.icons.AllIcons
 import com.intellij.ide.ui.UISettings
 import com.intellij.ide.vfs.rpcId
 import com.intellij.openapi.actionSystem.CommonDataKeys
@@ -524,6 +525,36 @@ internal class WorkspaceRecentFilesModelTest {
         assertEquals(listOf(three, two), rows.map { it.virtualFile })
         model.hideFiles(RECENTLY_OPENED, listOf(rows.first()))
         assertEquals(listOf(two, one), model.getRecentFiles(RECENTLY_OPENED).map { it.virtualFile })
+      }
+      finally {
+        settings.recentFilesLimit = limit
+      }
+    }
+  }
+
+  @Test
+  @RegistryKey(key = "editor.navigation.history.stack.size", value = "100")
+  fun `a limit of recent files above the history stack size keeps the presentation of every row`(): Unit = timeoutRunBlocking {
+    val setup = fixture.get()
+    val a = setup.members[0]
+    val count = 120
+    val files = List(count) { setup.createFile(a, "file$it.txt") }
+    val history = setup.workspace.service<WorkspaceEditorHistory>()
+    val state = FrontendRecentFilesMutableState(a)
+    // as the reply to `FetchFiles`: the newest file first, each with its position in the workspace history
+    val reply = readAction { files.withIndex().reversed().map { (index, file) -> createRecentFileViewModel(file, a, index).toRpcModel() } }
+    withContext(Dispatchers.EDT) {
+      val settings = UISettings.getInstance()
+      val limit = settings.recentFilesLimit
+      try {
+        settings.recentFilesLimit = count
+        files.forEach { history.moveToTop(a, it) }
+        state.applyEvent(RECENTLY_OPENED, RecentFilesEvent.AllItemsRemoved())
+        state.applyEvent(RECENTLY_OPENED, RecentFilesEvent.ItemsAdded(reply))
+        val rows = WorkspaceRecentFiles(setup.workspace, mapOf(a to state)).rows(RECENTLY_OPENED)
+        assertEquals(files.asReversed(), rows.map { it.virtualFile })
+        // a row with no presentation of the model shows this icon
+        assertTrue(rows.none { it.icon === AllIcons.FileTypes.Unknown })
       }
       finally {
         settings.recentFilesLimit = limit
