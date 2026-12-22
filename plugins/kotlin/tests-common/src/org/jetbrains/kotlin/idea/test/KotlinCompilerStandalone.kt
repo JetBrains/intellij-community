@@ -176,7 +176,8 @@ class KotlinCompilerStandalone @JvmOverloads constructor(
 
         args += listOf("-d", target.absolutePath)
         if (hasJavaFiles) {
-            args += "-Xjava-source-roots=" + sources.joinToString(File.pathSeparator) { it.absolutePath }
+            // The compiler splits this argument at a comma, not at the path separator.
+            args += "-Xjava-source-roots=" + sources.joinToString(",") { it.absolutePath }
         }
 
         KotlinCliCompilerFacade.runJvmCompiler(args)
