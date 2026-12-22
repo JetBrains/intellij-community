@@ -1,4 +1,4 @@
-# Classes loaded between the project frame creation and the first editor paint of the JetBrains Light startup test
+# Classes loaded between the project frame creation and the first editor paint of the JetBrains Focus startup test
 # (class-vmtrace.txt of build 5464, 520 to 1050 ms), platform and library classes only, without lambda and hidden classes.
 # The first block is the recorded EDT list; the rest widens it to the whole window because 28 cores load them in the background.
 # The list leaves out the classes of editor-classes.txt in com/intellij/openapi/editor/impl/warmup, because the preloader loads that list too.

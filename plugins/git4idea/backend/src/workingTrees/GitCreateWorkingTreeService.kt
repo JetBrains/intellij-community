@@ -314,7 +314,7 @@ class GitCreateWorkingTreeService(private val coroutineScope: CoroutineScope) {
    * Searches, starting from [repository]'s own root, for a directory that doesn't lie under any of [project]'s roots.
    * Anchors on [repository] rather than on [project]'s own guessed directory: that guess can be unrelated to
    * [repository] whenever a project's content doesn't line up with the repository being worktree'd - e.g. a
-   * JetBrains Light host shows every member's repositories but holds no content root of its own (IJPL-263751).
+   * JetBrains Focus host shows every member's repositories but holds no content root of its own (IJPL-263751).
    * [repository]'s root is always a real, on-disk location that actually belongs to the repository in question.
    *
    * Falls back to [defaultParentDir] when the search fails to leave [systemTempDir], e.g. when [repository] itself is

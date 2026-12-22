@@ -1172,7 +1172,7 @@ internal class SettingsFrameProjectsTest {
     ApplicationManager.getApplication().messageBus.syncPublisher(TechnologyFilter.TOPIC).applicabilityChanged(project)
   }
 
-  /** Makes `owner` a frame owner without project-level settings of its own, as the host of a JetBrains Light workspace. */
+  /** Makes `owner` a frame owner without project-level settings of its own, as the host of a JetBrains Focus workspace. */
   private fun suppressSettingsOfOwner(disposable: Disposable) {
     ExtensionTestUtil.maskExtensions(
       ProjectFrameCapabilitiesService.EP_NAME,

@@ -96,9 +96,9 @@ pub(crate) fn after_long_help() -> String {
 pub(crate) const PROJECT_EXAMPLES: &str = "Examples:
   The start-up to the built Air composer, with a hold for a class count at the quit:
     ./community/tools/vm.cmd bench project markdown --arm empty-editor --runs 3 --hold 15s
-  The Find in Files searches of JetBrains Light on this checkout:
+  The Find in Files searches of JetBrains Focus on this checkout:
     ./community/tools/vm.cmd bench project . --in-place --arm find-in-files \\
-      --target //build:jetbrains_light_all_plugins_dist \\
+      --target //build:jetbrains_focus_all_plugins_dist \\
       --context-plugins //platform/unified:performance_testing_plugin_dir \\
       --query createSearcher --query FindModel --directory platform";
 
@@ -142,7 +142,7 @@ pub(crate) enum BenchVerb {
     /// %findInFiles of the performance plugin then searches the project scope for each --query in turn. The gate is the
     /// end of the span `findInFiles#search: <query>` of each query. The metric findInFiles.search is the sum of their
     /// durations, and each span is a metric with its duration and its result count. The IDE needs the performance
-    /// plugin: JetBrains Light gets it through --context-plugins. --in-place opens a large tree, such as a checkout,
+    /// plugin: JetBrains Focus gets it through --context-plugins. --in-place opens a large tree, such as a checkout,
     /// where it is.
     #[command(after_long_help = PROJECT_EXAMPLES)]
     Project(ProjectArgs),
@@ -620,7 +620,7 @@ pub(crate) struct ProjectArgs {
     #[arg(long)]
     pub(crate) in_place: bool,
     /// The label of a `context_plugin_dir`, such as //platform/unified:performance_testing_plugin_dir. The session builds it from
-    /// the working tree, also with --generation, and each sandbox holds its plugin directories. JetBrains Light does
+    /// the working tree, also with --generation, and each sandbox holds its plugin directories. JetBrains Focus does
     /// not bundle the performance plugin that the find-in-files arm needs.
     #[arg(long, value_name = "LABEL", value_parser = flag_value)]
     pub(crate) context_plugins: Option<String>,

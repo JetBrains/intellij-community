@@ -255,7 +255,7 @@ The `frontend` descriptor keeps its content. Only the generated dependency list 
 
 - The distributed model test drives the frontend model and the shared model in one process.
   [@test] ../tests/testSrc/com/intellij/platform/recentFiles/backend/RecentFilesDistributedModelTest.kt
-- The light check needs a real run. Start the `JetBrains Light (Light, All Plugins)` run
+- The light check needs a real run. Start the `JetBrains Focus (Light, All Plugins)` run
   configuration, open a directory, open two files, and press `Ctrl+E`. The popup must list both
   files, and a file with an error must show the problem mark.
 - Then upgrade the session to a backend and open the popup again. The list must survive, and the

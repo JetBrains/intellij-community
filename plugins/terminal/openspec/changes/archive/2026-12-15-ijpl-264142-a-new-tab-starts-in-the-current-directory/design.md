@@ -2,7 +2,7 @@
 
 ## Context
 
-New Tab and the predefined-session dropdown opened a new tab in the Start directory. In a JetBrains Light workspace
+New Tab and the predefined-session dropdown opened a new tab in the Start directory. In a JetBrains Focus workspace
 with many projects, no single Start directory fits. The issue is https://youtrack.jetbrains.com/issue/IJPL-264142.
 The [startup spec](../../../specs/startup/spec.md) states the behavior.
 
@@ -29,7 +29,7 @@ and on macOS it runs `lsof`. The Classic engine is obsolete. See
 ## Alternatives rejected
 
 - **D1:**
-  - **Only in a JetBrains Light workspace.** A usual IDE has the same need.
+  - **Only in a JetBrains Focus workspace.** A usual IDE has the same need.
   - **New Tab only.** A shell of the dropdown is a new tab too.
 - **D3:**
   - **The Classic engine too.** Each new Classic tab can freeze the UI for up to 2 s.

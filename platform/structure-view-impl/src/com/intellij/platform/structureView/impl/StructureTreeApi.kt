@@ -36,7 +36,7 @@ interface StructureTreeApi : RemoteApi<Unit> {
 
   companion object {
     /**
-     * The remote API of the backend, or the local service of the backend module in a monolith and in JetBrains Light.
+     * The remote API of the backend, or the local service of the backend module in a monolith and in JetBrains Focus.
      * A monolith takes the local service when no RPC provider is loaded.
      */
     suspend fun getInstance(): StructureTreeApi {

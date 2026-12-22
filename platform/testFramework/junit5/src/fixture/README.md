@@ -637,7 +637,7 @@ Representative usage:
 It opens a workspace in one frame record: a host project that owns the frame, and one member project for each member
 name. Each project has a real `FileEditorManagerImpl`, and the `WorkspaceFileEditorManager` of the workspace answers
 from these managers.
-As in a JetBrains Light workspace, `Workspace.projects` lists the open members in the order of the names, not the host.
+As in a JetBrains Focus workspace, `Workspace.projects` lists the open members in the order of the names, not the host.
 The host is the active project at the start.
 A test opens a file without the focus and calls `activate(project)` to change the active project.
 

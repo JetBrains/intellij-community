@@ -43,7 +43,7 @@ project is the only root.**
 
 - A client light session has a context factory, and a file under the base directory of its project gets a file
   context.
-- JetBrains Light, the standalone light mode, anchors on the base directory too. It does not read the roots of
+- JetBrains Focus, the standalone light mode, anchors on the base directory too. It does not read the roots of
   the project model. So a file under a content root outside the base directory gets the project context there, and
   a project with several roots has one anchor.
 - A client light session has no backend, so its anchor is a url of its own. The rule that a frontend anchors on the

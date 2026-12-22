@@ -42,7 +42,7 @@ private const val PROJECTS_DIR_NAME = "projects"
 
 /**
  * Opens the project at [path] the way lightweight IDE products
- * (the JetBrains Client frontend and JetBrains Light) do:
+ * (the JetBrains Client frontend and JetBrains Focus) do:
  * the project settings are stored in a separate directory derived from [projectStoreSeed]
  * (see [createLightProjectStoreDir]), the project is hidden from the recent projects list,
  * and closing its window does not show the welcome frame.

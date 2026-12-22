@@ -91,7 +91,7 @@ internal fun isLoadedFromCacheButHasNoModules(project: Project): Boolean {
 
 /**
  * A project opens with no module: directory project configurators do not run, and JPS files do not contribute modules.
- * JetBrains Light opens every project this way until it advances to the smart mode, see [IdeProductMode.isMonolithLight].
+ * JetBrains Focus opens every project this way until it advances to the smart mode, see [IdeProductMode.isMonolithLight].
  */
 @Internal
 fun isProjectOpenWithoutModule(): Boolean = Registry.`is`("ide.project.open.without.module") || IdeProductMode.isMonolithLight

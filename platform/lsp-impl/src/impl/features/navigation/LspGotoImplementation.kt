@@ -155,7 +155,7 @@ private fun wordAt(psiFile: PsiFile, offsetInFile: Int): String? {
  * A server that streams partial results fills the popup row by row.
  *
  * [DumbAware] because the server needs no index. Without the mark, [QueryExecutorBase.execute] waits for the smart
- * mode, which never comes in JetBrains Light.
+ * mode, which never comes in JetBrains Focus.
  */
 internal class LspDefinitionsScopedSearcher : QueryExecutorBase<PsiElement, DefinitionsScopedSearch.SearchParameters>(true), DumbAware {
   override fun processQuery(queryParameters: DefinitionsScopedSearch.SearchParameters, consumer: Processor<in PsiElement>) {

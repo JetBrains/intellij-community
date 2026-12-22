@@ -98,7 +98,7 @@ class ProjectWorkspaceFixture internal constructor(
  * [memberNames]. Each project has a real [FileEditorManagerImpl], and the [WorkspaceFileEditorManager] of the workspace
  * answers from these managers. The host is the active project at the start.
  *
- * As in a JetBrains Light workspace, `Workspace.projects` lists the open members in the order of [memberNames], and it
+ * As in a JetBrains Focus workspace, `Workspace.projects` lists the open members in the order of [memberNames], and it
  * does not list the host. With no member name, the workspace has no project. A test that closes a member removes it
  * from the projects of the workspace.
  */

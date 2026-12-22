@@ -47,8 +47,8 @@ JAVA_TEST_ARGS = [
 C1_ONLY_JVM_FLAGS = ["-XX:TieredStopAtLevel=1", "-XX:ReservedCodeCacheSize=240m"]
 
 # The JVM of an Air test uses the fonts of the JBR without a version check against the fonts of the system. On macOS, the
-# check asks CoreText about each JBR font when the first editor of the JVM creates the font manager. JetBrains Light
-# ships the same flag. The first metaspace collection of an Air test JVM comes at 256 MB, as in JetBrains Light. At the
+# check asks CoreText about each JBR font when the first editor of the JVM creates the font manager. JetBrains Focus
+# ships the same flag. The first metaspace collection of an Air test JVM comes at 256 MB, as in JetBrains Focus. At the
 # default mark of 21 MB, the JVM collects again and again while it loads the classes of the application. Each Air test JVM
 # sees 4 processors, so concurrent test JVMs do not scale GC and ForkJoin worker pools by the core count of the host.
 # Four processors still leave enough Dispatchers.Default workers to avoid AsyncEditorLoader modal-progress starvation.

@@ -27,7 +27,7 @@ private val logger = Logger.getInstance("#com.intellij.ide.lightProducts.LightPr
 /**
  * Unregisters application-level extensions that the JetBrains Client light session does not need, and disables tips on startup.
  *
- * The standalone JetBrains Light product does not call this function. It starts in `ProductMode.LIGHT_MONOLITH`,
+ * The standalone JetBrains Focus product does not call this function. It starts in `ProductMode.LIGHT_MONOLITH`,
  * and that mode leaves the backend modules out of the plugin set.
  * Product-specific deregistrations stay in `com.intellij.platform.frontend.split.baseline.core.ThinClientAppExtensionsConfigurator`.
  */

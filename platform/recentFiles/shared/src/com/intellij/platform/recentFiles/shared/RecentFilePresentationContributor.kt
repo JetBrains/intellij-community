@@ -12,7 +12,7 @@ import org.jetbrains.annotations.ApiStatus
  *
  * The recent files model builds every other field itself, so it works without a contributor. The contributor of the
  * backend module needs the file name index, so it answers only in a process with a backend. A product can register a
- * contributor that needs no index, as JetBrains Light does.
+ * contributor that needs no index, as JetBrains Focus does.
  */
 @ApiStatus.Internal
 interface RecentFilePresentationContributor {

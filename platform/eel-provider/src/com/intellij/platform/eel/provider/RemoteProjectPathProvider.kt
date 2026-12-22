@@ -74,7 +74,7 @@ fun Project.getRemoteProjectBaseNioPath(): Path? {
  * Same as [getRemoteProjectBaseNioPath], but [whenNothingStored] gives the answer for a project with no stored base
  * directory, in place of [Project.guessProjectDir].
  *
- * A JetBrains Client and the JetBrains Light product open the project on a local store directory, so
+ * A JetBrains Client and the JetBrains Focus product open the project on a local store directory, so
  * [Project.getBasePath] names that store directory and not the directory that the user opened. They store the user's
  * directory with [setRemoteProjectBaseNioPath], or an empty string when the project has no directory on the host. A
  * regular IDE and a remote development backend store nothing.

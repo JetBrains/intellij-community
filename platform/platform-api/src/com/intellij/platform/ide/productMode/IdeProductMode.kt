@@ -46,7 +46,7 @@ interface IdeProductMode {
       get() = getInstance().currentMode.isLight
 
     /**
-     * Returns `true` in the standalone JetBrains Light product before its upgrade, that is in [ProductMode.LIGHT_MONOLITH].
+     * Returns `true` in the standalone JetBrains Focus product before its upgrade, that is in [ProductMode.LIGHT_MONOLITH].
      * It becomes `false` once the process advances to [ProductMode.MONOLITH].
      */
     @JvmStatic

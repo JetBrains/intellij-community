@@ -44,8 +44,8 @@ names its interpreter, where the facts live, and which API to use.
 This rule is for all teams and all production code in `community/python/` and `python/`, Django and jupyter-py
 included.
 
-JetBrains Light has no `ModuleManager`, no module listeners and no `ModuleRootManager`. Read the Python projects, their
-roots and their changes only through the facade, so that only the facade changes for JetBrains Light:
+JetBrains Focus has no `ModuleManager`, no module listeners and no `ModuleRootManager`. Read the Python projects, their
+roots and their changes only through the facade, so that only the facade changes for JetBrains Focus:
 
 | Do not use | Use |
 | --- | --- |

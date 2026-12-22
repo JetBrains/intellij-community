@@ -38,11 +38,11 @@ import kotlin.time.Duration.Companion.minutes
  *
  * With `-headless`, the command opens no popup: each search runs [FindInProjectUtil.findUsages] with the model to its
  * last usage, and the dialog span is left out. A product whose popup search does not finish in a test run, such as
- * JetBrains Light, which holds the dumb mode, measures the search engines this way.
+ * JetBrains Focus, which holds the dumb mode, measures the search engines this way.
  *
  * With `-project=<path>`, the command searches in the open project whose base path is `<path>`. It waits for the project
  * to open and for its project directories, see [FindInProjectDirectoriesProvider]. Without it, the command searches in
- * the project of the script. JetBrains Light opens a folder as a member project of a workspace, after the host project,
+ * the project of the script. JetBrains Focus opens a folder as a member project of a workspace, after the host project,
  * and the script starts in the host. A search there is not a search of the product, because the frame gives the member
  * project to Find in Files.
  */
@@ -123,7 +123,7 @@ private val PROJECT_OPEN_TIMEOUT = 2.minutes
  * The open and initialized project whose base path is [path]. The call waits for it, and then for its project
  * directories, each at most [PROJECT_OPEN_TIMEOUT].
  *
- * A [FindInProjectDirectoriesProvider] can give no directory for a project that has just opened: JetBrains Light gives
+ * A [FindInProjectDirectoriesProvider] can give no directory for a project that has just opened: JetBrains Focus gives
  * the directories of a member project only after the workspace takes it into the frame. A search before that walks
  * another path, so the call waits until the provider gives a directory, or leaves the project to the platform search.
  * After the timeout, the search runs as the project is.

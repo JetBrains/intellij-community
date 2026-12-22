@@ -8,7 +8,7 @@ These tests start a real IDE and drive it with the Driver SDK. The LSP client, t
 - `testSrc/.../fakeServer/`: the fake server and the scenario API (`FakeLspIntegration.scenario { }`).
 - `testSrc/.../util/`: the shared IDE (`SharedLspIde`), the editor helpers, and the choice of the product (`LspFunctionalTestEnvironment`).
 - `idePlugin/`: the test-only plugin that the tests add to the IDE. It has the LSP integration that starts the fake server, the test language, and `LspFunctionalTestService`, which a test calls through a `@Remote` interface.
-- The ultimate checkout has `platform/lsp-impl/functionalTests`, which runs the same tests in JetBrains Light.
+- The ultimate checkout has `platform/lsp-impl/functionalTests`, which runs the same tests in JetBrains Focus.
 
 ## How a scenario test reaches the server
 
@@ -26,7 +26,7 @@ These tests start a real IDE and drive it with the Driver SDK. The LSP client, t
 - The test body is blocking. Handlers of expectations are suspend lambdas. Wait for a `Deferred` with `awaitBlocking`.
 - The client sends some requests right after `didOpen`. Expect them on `unstartedServerSession()` before the file opens.
 - Check what the editor shows: `waitForHighlighting` for errors and warnings, `waitForTextAttributes` for other highlighters.
-- Pass `waitForCodeAnalysis = false` when a file is opened through the Driver SDK directly. JetBrains Light stays in dumb mode, so that wait never ends there.
+- Pass `waitForCodeAnalysis = false` when a file is opened through the Driver SDK directly. JetBrains Focus stays in dumb mode, so that wait never ends there.
 - A lambda of the test can't configure the client, because the client runs in the IDE process. A client-side customization needs a named entry in `FakeLspClientCustomization` of the test plugin, and its name in `ClientCustomization`.
 - Calls into the test plugin pass strings and primitives only.
 
@@ -66,7 +66,7 @@ USE_DOCKER_CONTAINER=true ./tests.cmd --module intellij.platform.lsp.impl.functi
   --test 'com.intellij.platform.lsp.functionalTests.fakeScenario.*'
 ```
 
-In the ultimate checkout, JetBrains Light. `USE_DOCKER_CONTAINER=true` works here the same way:
+In the ultimate checkout, JetBrains Focus. `USE_DOCKER_CONTAINER=true` works here the same way:
 
 ```
 ./tests.cmd --module intellij.platform.lsp.impl.functionalTests.ultimate \
@@ -74,6 +74,6 @@ In the ultimate checkout, JetBrains Light. `USE_DOCKER_CONTAINER=true` works her
 ```
 
 - The suite class selects the tests by package. A new directory for another kind of server needs an entry in `LspFunctionalUltimateTestSuite`.
-- JetBrains Light runs with `ijlight.workspace.memberProjects=false`. With member projects on, two projects are open in one frame, and the Driver SDK calls that look for the single open project fail.
+- JetBrains Focus runs with `ijlight.workspace.memberProjects=false`. With member projects on, two projects are open in one frame, and the Driver SDK calls that look for the single open project fail.
 - The logs of a run are in `out/ide-tests/tests/<IDE>/<class in kebab case>/<test>/log/`: `idea.log`, screenshots and a screen recording.
 - A killed run can leave its container behind. Stop the `ide-image-for-tests` container before the next run.

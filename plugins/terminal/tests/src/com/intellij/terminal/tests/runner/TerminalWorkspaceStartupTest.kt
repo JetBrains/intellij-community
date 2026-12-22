@@ -34,7 +34,7 @@ import kotlin.io.path.deleteExisting
 
 /**
  * The start of a new tab in a workspace of several projects: the start directory and the context project. As in
- * JetBrains Light, the host is not a project of the workspace.
+ * JetBrains Focus, the host is not a project of the workspace.
  */
 @TestApplication
 internal class TerminalWorkspaceStartupTest {

@@ -2,7 +2,7 @@
 
 ## Context
 
-A JetBrains Light workspace shows several member projects in one frame. Its host project owns the Terminal tool
+A JetBrains Focus workspace shows several member projects in one frame. Its host project owns the Terminal tool
 window, and it has no folder of the user. A tab of the host took the start options of the active member, and the host
 and the hidden guest had checks of their own. The issue is https://youtrack.jetbrains.com/issue/IJPL-263507.
 The [startup spec](../../../specs/startup/spec.md) states the behavior. The
@@ -14,7 +14,7 @@ give the start options that a tab reads.
 ### D1. One order finds the start directory of a tab with no requested directory, in every workspace.
 
 The contextual directory comes first, then the Start directory, as in a usual project before. So one rule holds in
-every product, and the contextual directory works in a JetBrains Light workspace too. The order is a function next to
+every product, and the contextual directory works in a JetBrains Focus workspace too. The order is a function next to
 `LocalOptionsConfigurer`, not a member of the service of the start options, because it uses the editors too. See
 [the default order](../../../specs/startup/spec.md#requirement-the-default-start-directory-the-first-existing-directory-of-the-order-wins).
 
@@ -49,4 +49,4 @@ works on, also when it belongs to the second member. See
 
 - `TerminalToolWindowTabsManager` and `TerminalToolWindowManager` still give the manager of the frame owner. Their move
   to workspace services is a later change.
-- A tab of the files project of a JetBrains Light workspace follows the order of the workspace, not the user home.
+- A tab of the files project of a JetBrains Focus workspace follows the order of the workspace, not the user home.

@@ -318,7 +318,7 @@ internal class LspFindReferencesTest {
         emptyList()
       }
 
-      // The target must be dumb-aware: the dumb mode drops every other search target, and JetBrains Light never leaves it
+      // The target must be dumb-aware: the dumb mode drops every other search target, and JetBrains Focus never leaves it
       val searchTarget = lspSearchTargets().single()
       assertTrue(DumbService.isDumbAware(searchTarget))
 

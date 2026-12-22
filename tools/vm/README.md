@@ -276,10 +276,10 @@ The lock of a session and of `gc` is `<runtime root>/bench/session.lock`.
 A run of the find-in-files arm writes the script `find-in-files.ijperf` of the performance plugin into its run
 directory. The script is the line `%findInFiles -headless -project=<project> <query>;<query>`, and
 `-Dtestscript.filename` names it. `-Dperformance.execute.script.right.after.ide.opened=true` runs it once the first
-project opened: JetBrains Light holds the dumb mode, and the plugin would wait for the smart mode. `-headless` runs each
-search to its last usage without the popup, because the popup search of JetBrains Light does not finish in a bench run.
+project opened: JetBrains Focus holds the dumb mode, and the plugin would wait for the smart mode. `-headless` runs each
+search to its last usage without the popup, because the popup search of JetBrains Focus does not finish in a bench run.
 `-project=<project>` runs the searches in the project of the project directory, after it opened and its
-`FindInProjectDirectoriesProvider` gave its directories. JetBrains Light opens the project as a member project of a
+`FindInProjectDirectoriesProvider` gave its directories. JetBrains Focus opens the project as a member project of a
 workspace, because the workspace feature is on by default. It opens the host project of the workspace first, and the
 script starts there, but the frame gives the member project to Find in Files. The gate is the span
 `findInFiles#search: <query>` of each query. The metric `findInFiles.search` is the sum of the searches. `--directory

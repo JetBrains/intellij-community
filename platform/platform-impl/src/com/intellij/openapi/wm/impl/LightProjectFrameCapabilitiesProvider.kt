@@ -9,7 +9,7 @@ import com.intellij.openapi.wm.ex.WelcomeScreenProjectProvider
 import com.intellij.platform.ide.productMode.IdeProductMode
 
 /**
- * Declares that a project frame of JetBrains Light becomes interactive when its restored editor is shown.
+ * Declares that a project frame of JetBrains Focus becomes interactive when its restored editor is shown.
  * The welcome frame of the product keeps its own capabilities.
  */
 internal class LightProjectFrameCapabilitiesProvider : ProjectFrameCapabilitiesProvider {

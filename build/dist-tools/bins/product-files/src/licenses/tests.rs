@@ -27,7 +27,7 @@ fn declarations() -> Vec<(PathBuf, String)> {
         .collect()
 }
 
-/// The golden pair is a cut of `license/third-party-libraries.{json,html}` of the JetBrains Light installer of build
+/// The golden pair is a cut of `license/third-party-libraries.{json,html}` of the JetBrains Focus installer of build
 /// 271.4375: its first two entries, an entry with null fields, and the last entry. `plan-table.json` is the same cut as
 /// the plan generator writes it, with a library name in place of the first and the last version.
 #[test]

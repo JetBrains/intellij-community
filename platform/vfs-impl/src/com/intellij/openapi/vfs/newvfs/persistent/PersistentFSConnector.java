@@ -115,7 +115,7 @@ public final class PersistentFSConnector {
   }
 
   /**
-   * JetBrains Light has no file-based index, so a VFS rebuild costs it only a lazy re-population of the file tree.
+   * JetBrains Focus has no file-based index, so a VFS rebuild costs it only a lazy re-population of the file tree.
    * The not-closed-properly scan of a large VFS costs seconds, so Light skips the scan and rebuilds the VFS instead.
    */
   private static @NotNull List<VFSRecoverer> recoverers() {

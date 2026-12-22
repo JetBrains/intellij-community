@@ -102,7 +102,7 @@ async fn a_live_run_builds_the_live_descriptor_and_another_run_the_one_of_the_la
     run_builds(&fixture, &["--lane", "ui"], &receipt, avl_wire::daemon::LINUX_GUEST_LABEL).await;
 }
 
-// A run of the light lane builds the descriptor of JetBrains Light, and a run of another lane builds the one of the
+// A run of the light lane builds the descriptor of JetBrains Focus, and a run of another lane builds the one of the
 // lanes. The distribution is a target and not a build option, so neither build needs an option of its own.
 #[tokio::test]
 async fn a_light_run_builds_the_light_descriptor_and_another_run_the_one_of_the_lanes() {
@@ -149,7 +149,7 @@ fn a_plan_of_the_light_lane_beside_another_lane_is_refused() {
     );
     assert_eq!(
         refused.message,
-        "the selection reaches the lane ui-light, which runs JetBrains Light, and the lanes ui, which run IDEA; one run \
+        "the selection reaches the lane ui-light, which runs JetBrains Focus, and the lanes ui, which run IDEA; one run \
          builds one IDE, so run the selection twice: `vm run ... --lane ui-light`, then the same run with --lane and \
          each other lane"
     );

@@ -9,10 +9,10 @@ private const val NAME_ATTRIBUTE = "name"
 
 /**
  * Keeps the custom iml components of a module that cannot store settings,
- * for example the transient root module of a JetBrains Light workspace member.
+ * for example the transient root module of a JetBrains Focus workspace member.
  * [CustomImlComponentServiceImpl] writes here when
  * [com.intellij.openapi.module.Module.canStoreSettings] is false, so the values survive a restart.
- * A JetBrains Light member redirects the workspace file into the configuration directory,
+ * A JetBrains Focus member redirects the workspace file into the configuration directory,
  * so the component adds no file to the project directory there.
  */
 @Service(Service.Level.PROJECT)

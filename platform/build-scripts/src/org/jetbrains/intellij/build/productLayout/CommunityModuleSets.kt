@@ -94,7 +94,7 @@ object CommunityModuleSets {
     module("intellij.platform.ide.updateChecker")
 
     module("intellij.platform.eel.tcp")
-    // the path formats and Eel descriptors of containers; JetBrains Light and the Docker plugin both use them
+    // the path formats and Eel descriptors of containers; JetBrains Focus and the Docker plugin both use them
     module("intellij.platform.containerEngine")
     module("intellij.platform.containerEngine.docker")
     module("intellij.platform.containerEngine.podman")

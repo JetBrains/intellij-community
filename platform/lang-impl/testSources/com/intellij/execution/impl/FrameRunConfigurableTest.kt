@@ -708,7 +708,7 @@ internal class FrameRunConfigurableTest {
     }
   }
 
-  /** Makes the dialog show only the configurations of [type], as the Shell Script customizer of JetBrains Light does. */
+  /** Makes the dialog show only the configurations of [type], as the Shell Script customizer of JetBrains Focus does. */
   private fun showOnlyType(type: ConfigurationType) {
     val customizer = object : EditConfigurationsDialogCustomizer {
       override fun getTitle(): String = "Run Configuration"
@@ -722,7 +722,7 @@ internal class FrameRunConfigurableTest {
 
   /**
    * Makes the Run button start only the Run executor. The Run button of the dialog of a new configuration takes the place of OK,
-   * and it is the default button. The Shell Script customizer of JetBrains Light does the same.
+   * and it is the default button. The Shell Script customizer of JetBrains Focus does the same.
    */
   private fun makeRunOnly() {
     val customizer = object : EditConfigurationsDialogCustomizer {
@@ -898,7 +898,7 @@ internal class FrameRunConfigurableTest {
     return configuration
   }
 
-  /** Makes [owner] a frame owner without run configurations of its own, as the workspace host of JetBrains Light. */
+  /** Makes [owner] a frame owner without run configurations of its own, as the workspace host of JetBrains Focus. */
   private fun suppressRunConfigurationsOf(owner: Project) {
     ExtensionTestUtil.maskExtensions(ProjectFrameCapabilitiesService.EP_NAME, listOf(object : ProjectFrameCapabilitiesProvider {
       override fun getCapabilities(project: Project): Set<ProjectFrameCapability> {

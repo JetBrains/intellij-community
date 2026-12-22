@@ -199,7 +199,7 @@ internal class LspGoToImplementationTest {
     }
 
     /**
-     * JetBrains Light holds every project in the dumb mode, see `UnifiedIdeDumbModeService`. The action is [com.intellij.openapi.project.DumbAware],
+     * JetBrains Focus holds every project in the dumb mode, see `UnifiedIdeDumbModeService`. The action is [com.intellij.openapi.project.DumbAware],
      * so the action system keeps it enabled there, and the index-free LSP search still answers.
      */
     @Test

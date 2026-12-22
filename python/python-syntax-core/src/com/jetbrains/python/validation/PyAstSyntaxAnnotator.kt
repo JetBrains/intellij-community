@@ -5,7 +5,7 @@ import com.intellij.openapi.project.DumbAware
 import com.intellij.psi.PsiElement
 
 /**
- * Runs the syntax checks that need only the AST. It is `DumbAware`, so the light mode of JetBrains Light and the JetBrains
+ * Runs the syntax checks that need only the AST. It is `DumbAware`, so the light mode of JetBrains Focus and the JetBrains
  * Client frontend report them without the backend modules. A check that needs resolve, a quick fix from
  * `intellij.python.psi.impl`, or the console context stays in `PySyntaxAnnotator` there.
  */

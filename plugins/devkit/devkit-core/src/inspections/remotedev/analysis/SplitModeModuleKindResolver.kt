@@ -180,7 +180,7 @@ private class DependencyAnalysis(
 
   val hasMixedDependencies: Boolean = hasOwnFrontendEvidence && hasOwnBackendEvidence
 
-  /** The marker with a frontend dependency loads only in the monolith IDE and in the local JetBrains Light. */
+  /** The marker with a frontend dependency loads only in the monolith IDE and in the local JetBrains Focus. */
   val hasLightMonolithDependencies: Boolean = ownBackendBaselineEvidence != null
                                               && hasOwnFrontendEvidence
                                               && !hasOwnBackendEvidence

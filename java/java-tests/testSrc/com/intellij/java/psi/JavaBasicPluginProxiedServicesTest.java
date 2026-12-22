@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * JetBrains Light moves between the light and the smart mode without a restart, and the Java plugin then overrides the open defaults
+ * JetBrains Focus moves between the light and the smart mode without a restart, and the Java plugin then overrides the open defaults
  * of the basic Java modules. A caller can keep a default from the light mode. A proxy forwards that default to the override.
  * The checks make sure that each default is in {@code proxied-services.list} and that the generator can make a proxy for each key.
  * {@link CoreJavaDirectoryServiceProxyTest} checks that the Core code reaches its default through a proxy.

@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * JetBrains Light loads the Java PSI without the Java backend, so the project has no {@link NullableNotNullManager}.
+ * JetBrains Focus loads the Java PSI without the Java backend, so the project has no {@link NullableNotNullManager}.
  * The field annotation has the TYPE_USE target and one more target, so the prototype code asks the manager about it.
  */
 @TestApplication

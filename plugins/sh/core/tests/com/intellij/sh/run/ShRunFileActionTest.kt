@@ -87,7 +87,7 @@ internal class ShRunFileActionTest {
   }
 
   @Test
-  fun `in JetBrains Light, the file runs through the run configuration`(): Unit = timeoutRunBlocking {
+  fun `in JetBrains Focus, the file runs through the run configuration`(): Unit = timeoutRunBlocking {
     setProductMode(ProductMode.LIGHT_MONOLITH, disposable)
     val starter = installStarter(fits = true)
 

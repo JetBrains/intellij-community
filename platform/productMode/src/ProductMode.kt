@@ -48,7 +48,7 @@ enum class ProductMode(val id: @NonNls String) {
   LIGHT_WITH_RD_CONNECTION("light_with_rd_connection"),
 
   /**
-   * Indicates that this process is the standalone JetBrains Light product before it gains the full
+   * Indicates that this process is the standalone JetBrains Focus product before it gains the full
    * IDE features. It has no backend process and no remote API. It moves to [MONOLITH] without a restart.
    */
   @ApiStatus.Internal

@@ -18,7 +18,7 @@ private val LSP_CALL_HIERARCHY_CLIENT_KEY = Key.create<LspClientImpl>("lsp.call.
 
 /**
  * [DumbAware] because the server needs no index. The hierarchy actions use only the dumb-aware providers
- * in the dumb mode, which in JetBrains Light never ends.
+ * in the dumb mode, which in JetBrains Focus never ends.
  */
 internal class LspCallHierarchyProvider : HierarchyProvider, DumbAware {
   override fun getTarget(dataContext: DataContext): PsiElement? =

@@ -161,7 +161,7 @@ The model builds the presentation and sends it to the user interface:
 - The `backend` module must register an extension for the path text.
   It needs the file name index, and a light session has no index.
 - A product may register another extension after the extension of the `backend` module.
-  Such an extension needs no index, so it also answers in a light session. JetBrains Light registers one.
+  Such an extension needs no index, so it also answers in a light session. JetBrains Focus registers one.
 
 Rules for the path text of the `backend` extension:
 

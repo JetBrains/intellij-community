@@ -49,15 +49,15 @@ pub const LINUX_GUEST_LABEL: &str = "//plugins/air/tests/integration/ui:ui_daemo
 /// needs an option of its own.
 pub const LINUX_GUEST_LIVE_LABEL: &str = "//plugins/air/tests/integration/ui:ui_daemon_linux_guest_live";
 
-/// The lane that runs JetBrains Light. Its descriptors name the JetBrains Light distribution in place of the IDEA one, so a
+/// The lane that runs JetBrains Focus. Its descriptors name the JetBrains Focus distribution in place of the IDEA one, so a
 /// run that holds this lane builds [`LIGHT_LABEL`] or [`LINUX_GUEST_LIGHT_LABEL`], and no other lane.
 pub const LIGHT_LANE: &str = "ui-light";
 
-/// The performance lane. It runs JetBrains Light too, so the IDE of a measurement loads no module that a user of Light
+/// The performance lane. It runs JetBrains Focus too, so the IDE of a measurement loads no module that a user of Light
 /// does not have. A run that holds it builds the descriptor of [`LIGHT_LANE`].
 pub const PERF_LANE: &str = "ui-perf";
 
-/// Whether `lane` runs JetBrains Light: [`LIGHT_LANE`] or [`PERF_LANE`].
+/// Whether `lane` runs JetBrains Focus: [`LIGHT_LANE`] or [`PERF_LANE`].
 pub fn runs_light(lane: &str) -> bool {
     lane == LIGHT_LANE || lane == PERF_LANE
 }

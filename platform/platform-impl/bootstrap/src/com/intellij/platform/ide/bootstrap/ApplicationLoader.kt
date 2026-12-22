@@ -136,7 +136,7 @@ internal suspend fun loadApp(
   initAwtToolkitAndEventQueueJob: Job,
 ): ApplicationStarter {
   return span("app initialization") {
-    // JetBrains Light sets the property; the other products keep the old order of the frame initialization
+    // JetBrains Focus sets the property; the other products keep the old order of the frame initialization
     if (isStartupUiGateEnabled()) {
       StartupUiGate.arm()
       StartUpMeasurer.addInstantEvent("startup UI gate armed")

@@ -31,7 +31,7 @@ internal sealed interface ModuleKindReason {
 
   /**
    * The descriptor has a frontend dependency and the dependency on `intellij.platform.backend.baseline`.
-   * Nothing excludes JetBrains Light.
+   * Nothing excludes JetBrains Focus.
    */
   data class LightMonolith(val frontendEvidence: KindEvidence?, val backendBaselineEvidence: KindEvidence?) : ModuleKindReason
 
@@ -43,7 +43,7 @@ internal sealed interface ModuleKindReason {
  * A dependency of the [kind] side and the path to it.
  * The [kind] is [ModuleKind.FRONTEND], [ModuleKind.BACKEND], [ModuleKind.LIGHT_BACKEND], or [ModuleKind.MONOLITH].
  *
- * @property lightExclusion the path to `intellij.platform.rpc`, which never loads in JetBrains Light.
+ * @property lightExclusion the path to `intellij.platform.rpc`, which never loads in JetBrains Focus.
  * It turns a [ModuleKind.LIGHT_BACKEND] dependency into backend evidence.
  */
 internal data class KindEvidence(

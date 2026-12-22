@@ -156,7 +156,7 @@ pub(crate) const CARGO_SYNC_PROPERTIES: [&str; 2] = [
 pub(crate) const TEST_SCRIPT_PROPERTY: &str = "testscript.filename";
 
 /// The property of the performance plugin that runs the script once the project opened. Without it, the plugin waits
-/// for the smart mode, and JetBrains Light holds the dumb mode, so the script never starts there.
+/// for the smart mode, and JetBrains Focus holds the dumb mode, so the script never starts there.
 pub(crate) const SCRIPT_AT_OPEN_PROPERTY: &str = "performance.execute.script.right.after.ide.opened=true";
 
 /// The property of a twin arm without a plugin, see [`Twin::Without`]. The IDE reads it as a list of plugin ids at the

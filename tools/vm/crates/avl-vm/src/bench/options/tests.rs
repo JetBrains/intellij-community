@@ -221,12 +221,12 @@ fn project_takes_markdown_or_a_directory() {
         "--runs",
         "7",
         "--target",
-        "//build:jetbrains_light_all_plugins_dist",
+        "//build:jetbrains_focus_all_plugins_dist",
     ]) else {
         panic!("expected project");
     };
     assert_eq!((args.project.as_str(), args.runs), ("docs", 7));
-    assert_eq!(args.launch.target, "//build:jetbrains_light_all_plugins_dist");
+    assert_eq!(args.launch.target, "//build:jetbrains_focus_all_plugins_dist");
 }
 
 /// `bench project` runs the project arm by default. `--arm` adds the empty-editor arm or runs it alone, and only the

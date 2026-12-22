@@ -72,7 +72,7 @@ final class CheckRequiredPluginsWorker {
   }
 
   public static void runCheck(@NotNull Project project, @NotNull ExternalDependenciesManager dependencyManager) {
-    // A light session loads no plugin yet, and JetBrains Light does not support required plugins in the smart mode either
+    // A light session loads no plugin yet, and JetBrains Focus does not support required plugins in the smart mode either
     if (IdeProductMode.isLight() || isJetBrainsLight()) return;
     if (!TrustedProjects.isProjectTrusted(project)) return;
 

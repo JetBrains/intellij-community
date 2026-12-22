@@ -34,7 +34,7 @@ class EditorTabGroupingProviderTest {
   private var savedGroupByDirectory: Boolean = false
 
   @Test
-  fun `only JetBrains Light uses the project grouping preference`() {
+  fun `only JetBrains Focus uses the project grouping preference`() {
     val settings = EditorTabGroupingSettings()
     assertTrue(settings.groupByProjectFor(PlatformUtils.LIGHT_PREFIX))
     settings.groupByProject = false

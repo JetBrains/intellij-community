@@ -2,7 +2,7 @@
 
 ## Context
 
-A JetBrains Light workspace shows several member projects in one frame. Its host project owns the Terminal tool
+A JetBrains Focus workspace shows several member projects in one frame. Its host project owns the Terminal tool
 window, and it has no folder of the user. Each project had its own Start directory and shell path in
 `TerminalProjectOptionsProvider`. The issue is https://youtrack.jetbrains.com/issue/IJPL-263507.
 The [settings spec](../../../specs/settings/spec.md) states the behavior. The
@@ -44,7 +44,7 @@ macros are per project.
 ### D4. A shell command line of the workspace applies only when each project of the workspace is trusted.
 
 A usual project keeps the workspace store in a file of its folder. That file can come with the project from another
-person, and an untrusted project must not choose the shell (IDEA-283824). A JetBrains Light workspace keeps its store
+person, and an untrusted project must not choose the shell (IDEA-283824). A JetBrains Focus workspace keeps its store
 in a folder of the IDE, and its members pass the trust check before they join. So the check needs no access to the host
 project. See
 [the trust](../../../specs/settings/spec.md#requirement-the-trust-a-shell-command-line-of-the-workspace-applies-only-in-a-trusted-workspace).
@@ -52,7 +52,7 @@ project. See
 ### D5. At its first load, the workspace of a standalone project copies the old start options of the project.
 
 The platform does not move a state to the workspace. A usual project keeps its values this way. The copy runs once.
-A JetBrains Light workspace copies nothing, because the old values belong to one project, not to the workspace. The
+A JetBrains Focus workspace copies nothing, because the old values belong to one project, not to the workspace. The
 default project copies nothing, because its workspace must store nothing. The provider keeps its old fields with the
 values from before the update, and the fields are deprecated. The platform has no public check for the workspace of a
 standalone project, so the storage checks for `WorkspaceAsProject`. See
@@ -120,7 +120,7 @@ detected its default value this way. See
   - **The old state name for the state component.** A state name must be unique across the project and the workspace
     containers, and the provider keeps the environment variables under that name.
   - **No copy.** Each user of a usual IDE loses the configured Start directory and shell path.
-  - **A copy from the first member of a JetBrains Light workspace.** The workspace then shows values that the user set
+  - **A copy from the first member of a JetBrains Focus workspace.** The workspace then shows values that the user set
     for one project, suddenly and only at some starts.
 - **D7:**
   - **Blocking getters with a cache for each project.** A getter on the EDT still waits for the first value, and the

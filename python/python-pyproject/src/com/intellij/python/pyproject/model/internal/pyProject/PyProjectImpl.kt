@@ -21,7 +21,7 @@ private val log = fileLogger()
 
 /**
  * Whether [moduleEntity] is the main module of [project], at its base path, in a project where the Python technology is on.
- * Only a product with technologies, such as JetBrains Light, has such a project. There a folder with Python code needs no
+ * Only a product with technologies, such as JetBrains Focus, has such a project. There a folder with Python code needs no
  * `pyproject.toml` and no interpreter to be a Python project, so the automatic setup can give it the virtual environment of
  * the folder. The main module is the module of [PyProject.isMain].
  */

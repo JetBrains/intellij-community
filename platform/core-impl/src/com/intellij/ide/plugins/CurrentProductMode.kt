@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * The initial mode comes from the `intellij.platform.product.mode` system property.
  * A process may then move to another mode without a restart. The JetBrains Client light session moves
- * `LIGHT_REMOTE -> LIGHT_WITH_RD_CONNECTION -> FRONTEND`, and the standalone JetBrains Light product
+ * `LIGHT_REMOTE -> LIGHT_WITH_RD_CONNECTION -> FRONTEND`, and the standalone JetBrains Focus product
  * moves `LIGHT_MONOLITH -> MONOLITH` and back.
  * [transitionTo] performs the move, and [allowedTargets] declares which moves are legal.
  *
@@ -33,7 +33,7 @@ object CurrentProductMode {
 
   /**
    * The modes that [from] may move to in one step, in a process that started in [initial].
-   * [TRANSITIONS] holds the forward moves. The standalone JetBrains Light product also returns from
+   * [TRANSITIONS] holds the forward moves. The standalone JetBrains Focus product also returns from
    * [ProductMode.MONOLITH] to [ProductMode.LIGHT_MONOLITH], the mode it started in. A process that
    * started in another mode has no light mode to return to.
    */
@@ -90,8 +90,8 @@ object CurrentProductMode {
       return mode
     }
     // No property, so infer the mode. A distribution that uses the modular loader always sets the property
-    // for every mode except JetBrains Light's, so most products reach this branch only in a dev build or a
-    // run from sources. JetBrains Light sets no property at all, so this inference is its only source of the
+    // for every mode except JetBrains Focus's, so most products reach this branch only in a dev build or a
+    // run from sources. JetBrains Focus sets no property at all, so this inference is its only source of the
     // mode: a remote dev host launch, such as `serverMode`, makes it a BACKEND, and any other launch makes it
     // LIGHT_MONOLITH.
     val mode = when {

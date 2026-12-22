@@ -17,7 +17,7 @@ api module and a shared implementation module only. So it got a backend module,
 `intellij.platform.settings.v2.backend`, for the project-scoped machinery and the file layer provider. That module
 depends on `intellij.platform.backend`, so it loads in the monolith and in a remote-development backend only.
 
-JetBrains Light starts in the light monolith mode. It leaves every backend module out, so it had no context factory,
+JetBrains Focus starts in the light monolith mode. It leaves every backend module out, so it had no context factory,
 no project load and no project close flush. The light mode opens a folder with no indexes and no scan of the project
 content. The project-scoped machinery needs neither: it reads one known file per scope. The file layer provider needs
 the file name index ([ADR 0163](./0163-the-file-layer-finds-the-directory-configs-through-the-file-name-index.md)).
@@ -38,7 +38,7 @@ engine stay shared.
 
 ## Consequences
 
-- JetBrains Light reads and writes the application and the project settings. The vault starts there at the
+- JetBrains Focus reads and writes the application and the project settings. The vault starts there at the
   application load, as everywhere.
 - The file layer joins at the move to the smart mode, when the backend module loads
   ([ADR 0164](./0164-file-settings-are-off-in-the-light-mode-until-the-move-to-the-full-mode.md)).
@@ -73,5 +73,5 @@ over RPC. The vault, contexts, provider base classes and the cache engine stay s
 Its consequences: the split has a seam, though what moves across it is not finished. Whether the app-level cache
 stays shared, and where the VFS-touching parts land, are open.
 
-It changed because JetBrains Light loads no backend module, so the project-scoped machinery did not work there. The
+It changed because JetBrains Focus loads no backend module, so the project-scoped machinery did not work there. The
 decision above moves that machinery to the baseline module and keeps the file layer provider in the backend module.

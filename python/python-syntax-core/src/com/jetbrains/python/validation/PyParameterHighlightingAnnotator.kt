@@ -20,7 +20,7 @@ import org.jetbrains.annotations.ApiStatus
 /**
  * Highlights the parameters of a function, the references to them, and the keyword arguments from the AST. The first
  * parameter of a method gets the color of `self`. It runs in dumb mode, so a process without indexes, such as
- * JetBrains Light before the smart mode, gets the colors too.
+ * JetBrains Focus before the smart mode, gets the colors too.
  */
 @ApiStatus.Internal
 class PyParameterHighlightingAnnotator : PyAnnotatorBase(), DumbAware {

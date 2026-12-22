@@ -48,8 +48,8 @@ class DevKitMcpToolset : McpToolset {
       |Returns the effective kind and the reasoning used to compute it.
       |Possible kinds include `shared`, `frontend`, `lightFrontend`, `backend`, `lightBackend`, `lightMonolith`, `monolith`, and `mixed`.
       |`lightFrontend` means a frontend module without a dependency on `intellij.platform.rpc`.
-      |`lightBackend` means a module behind `intellij.platform.backend.baseline`: it loads in a backend, in a monolith, and in the local JetBrains Light.
-      |`lightMonolith` means a module behind `intellij.platform.backend.baseline` with a frontend dependency: it loads only in a monolith and in the local JetBrains Light.
+      |`lightBackend` means a module behind `intellij.platform.backend.baseline`: it loads in a backend, in a monolith, and in the local JetBrains Focus.
+      |`lightMonolith` means a module behind `intellij.platform.backend.baseline` with a frontend dependency: it loads only in a monolith and in the local JetBrains Focus.
     """
   )
   @Suppress("unused", "FunctionName")

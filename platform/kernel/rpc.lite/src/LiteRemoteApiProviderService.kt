@@ -14,9 +14,9 @@ import org.jetbrains.annotations.VisibleForTesting
  * [com.intellij.platform.rpc.RemoteApiProviderService] that allows handling backend-less environments.
  *
  * The provider comes from [RemoteApiProvider.EP_NAME]. The extension is present at the start of a process that owns
- * an RPC backend. It appears when such a module loads without a restart, which is how the JetBrains Light moves to
+ * an RPC backend. It appears when such a module loads without a restart, which is how the JetBrains Focus moves to
  * the monolith mode and to the frontend mode. The extension goes away when that module unloads, which is how
- * JetBrains Light moves back to the light mode. The service is then not connected again. A process with no
+ * JetBrains Focus moves back to the light mode. The service is then not connected again. A process with no
  * extension is not connected: [tryResolve] returns `null` and [awaitConnectionAndResolve] waits for the extension.
  * `awaitWithLocalFallback` is the way around that.
  */

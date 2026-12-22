@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * The modifier of a method on the AST-only PSI, as JetBrains Light sees a file. The tests mask the stub-based factory.
+ * The modifier of a method on the AST-only PSI, as JetBrains Focus sees a file. The tests mask the stub-based factory.
  */
 @Subsystems.CodeInsight
 @Layers.Functional

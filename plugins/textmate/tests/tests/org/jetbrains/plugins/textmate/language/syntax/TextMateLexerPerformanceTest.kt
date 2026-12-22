@@ -119,7 +119,7 @@ class TextMateLexerPerformanceTest {
 
   /**
    * The lex of a large Kotlin file with empty caches, the case of IJPL-263626.
-   * JetBrains Light highlights Kotlin with the bundled grammar. The editor waits for this lex before it shows the file.
+   * JetBrains Focus highlights Kotlin with the bundled grammar. The editor waits for this lex before it shows the file.
    *
    * Each attempt wires a new matcher as `TextMateSyntaxHighlighterFactory` wires it, so the regex cache starts empty.
    * The editor shares one matcher across all files, so the cache is empty only at the first TextMate lex after the start.

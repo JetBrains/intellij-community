@@ -20,7 +20,7 @@ internal const val STARTUP_UI_CLASSES_PATH: String = "com/intellij/ide/startup/i
 
 /**
  * Tells whether the application start arms [com.intellij.util.StartupUiGate],
- * JetBrains Light does
+ * JetBrains Focus does
  */
 @ApiStatus.Internal
 fun isStartupUiGateEnabled(): Boolean = !AppMode.isHeadless() && System.getProperty("ide.startup.ui.gate").toBoolean()

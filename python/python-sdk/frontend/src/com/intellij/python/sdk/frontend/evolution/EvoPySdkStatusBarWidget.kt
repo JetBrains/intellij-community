@@ -390,7 +390,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    * surface that answers on its own rule names an interpreter another surface does not (PY-90174).
    *
    * Where there is a module model, it is the authority: a file in no module, also a file in an excluded root, takes
-   * the fallback, as in `Snapshot.forFile`. A JetBrains Client and JetBrains Light have no module model,
+   * the fallback, as in `Snapshot.forFile`. A JetBrains Client and JetBrains Focus have no module model,
    * their silence is no answer, and the question goes to the content roots the backend sent — [pyProjectForPath], which
    * states that rule and is where a unit test reaches it (PY-94235).
    */

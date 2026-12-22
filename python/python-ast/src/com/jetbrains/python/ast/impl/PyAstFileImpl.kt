@@ -13,7 +13,7 @@ import org.jetbrains.annotations.ApiStatus
 
 /**
  * The AST-only Python file: the PSI of a `.py` or `.pyi` file in a process without the stub-based Python PSI,
- * such as the JetBrains Client frontend or JetBrains Light before the smart mode.
+ * such as the JetBrains Client frontend or JetBrains Focus before the smart mode.
  */
 @ApiStatus.Internal
 open class PyAstFileImpl(viewProvider: FileViewProvider, language: Language, private val fileType: FileType)

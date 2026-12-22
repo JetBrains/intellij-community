@@ -123,7 +123,7 @@
     <fileType extensions="snippet" name="JSHELL" language="JShellLanguage" fieldName="INSTANCE"
               implementationClass="com.intellij.ide.highlighter.JShellFileType"/>
 
-    <!-- The defaults for a process without a Java backend, such as JetBrains Light. The Java plugin overrides each of them. -->
+    <!-- The defaults for a process without a Java backend, such as JetBrains Focus. The Java plugin overrides each of them. -->
     <applicationService serviceInterface="com.intellij.psi.JavaDirectoryService"
                         serviceImplementation="com.intellij.core.CoreJavaDirectoryService" open="true"/>
     <applicationService serviceInterface="com.intellij.psi.impl.file.PsiPackageImplementationHelper"

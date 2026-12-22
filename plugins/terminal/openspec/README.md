@@ -68,7 +68,7 @@ A markdown link stays relative to the spec file. A delta writes it from the fold
 | [`hyperlinks`](specs/hyperlinks/spec.md) | A plugin opens the file of a clicked file hyperlink of a Reworked terminal in place of the terminal. |
 | [`persistent-sessions`](specs/persistent-sessions/spec.md) | The backend keeps the shell process of a Reworked terminal tab in Remote Development, and a client attaches to it. |
 | [`settings`](specs/settings/spec.md) | The start options of a terminal tab in a workspace: their default values, their storage, their trust and the Settings window. |
-| [`startup`](specs/startup/spec.md) | Where and with which shell the process of a new terminal tab starts, for each entry point, in a project and in a JetBrains Light workspace. |
+| [`startup`](specs/startup/spec.md) | Where and with which shell the process of a new terminal tab starts, for each entry point, in a project and in a JetBrains Focus workspace. |
 | [`startup-metrics`](specs/startup-metrics/spec.md) | The times from the user action that opens a Reworked terminal tab to its startup events, in FUS and in two OpenTelemetry spans. |
 
 The other areas of the Terminal have no spec yet.

@@ -91,7 +91,7 @@ class TerminalWorkspaceOptionsProviderImpl(private val workspace: Workspace) : T
 
   /**
    * A shell command line of an untrusted project must not start a process (IDEA-283824). In a workspace of one project,
-   * the folder of that project holds the store. A JetBrains Light workspace keeps its store in a folder of the IDE, and
+   * the folder of that project holds the store. A JetBrains Focus workspace keeps its store in a folder of the IDE, and
    * its members are trusted. See decision 2026-12-15-ijpl-263507-the-workspace-keeps-the-start-options, D4.
    */
   private fun isStoreTrusted(): Boolean = workspace.projects.all { TrustedProjects.isProjectTrusted(it) }

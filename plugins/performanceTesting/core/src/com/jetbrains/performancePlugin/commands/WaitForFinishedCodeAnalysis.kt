@@ -110,7 +110,7 @@ class WaitForFinishedCodeAnalysis(text: String, line: Int) : PerformanceCommandC
 class CodeAnalysisStateListener(val project: Project, val cs: CoroutineScope) {
   companion object {
     /**
-     * A product that holds the project in dumb mode on purpose, such as JetBrains Light, highlights in dumb mode only.
+     * A product that holds the project in dumb mode on purpose, such as JetBrains Focus, highlights in dumb mode only.
      * When this system property is `true`, a daemon pass that finishes in dumb mode counts as the complete highlighting.
      */
     const val DUMB_MODE_HIGHLIGHTING_IS_FINAL_PROPERTY: String = "performance.testing.dumb.mode.highlighting.is.final"

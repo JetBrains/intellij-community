@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * JetBrains Light moves between the light and the smart mode without a restart, and {@code PythonCore} then overrides the open defaults
+ * JetBrains Focus moves between the light and the smart mode without a restart, and {@code PythonCore} then overrides the open defaults
  * of the basic Python modules. A caller can keep a default from the light mode. A proxy forwards that default to the override.
  * The checks make sure that each default is in {@code proxied-services.list} and that the generator can make a proxy for each key.
  * The test is in Java, because the proxy generator and the default classes are Kotlin {@code internal} declarations of other modules.

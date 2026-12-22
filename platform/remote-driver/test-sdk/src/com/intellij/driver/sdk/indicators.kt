@@ -64,7 +64,7 @@ fun Driver.waitForProjectOpen(timeout: Duration = 1.minutes) {
  * Method waits till a project is opened and there are no indicators for 10 seconds.
  *
  * [ignoreDumbMode] treats a project in dumb mode as idle. A product that holds a project in dumb mode on purpose,
- * such as JetBrains Light, never leaves it, so a wait for smart mode there never ends.
+ * such as JetBrains Focus, never leaves it, so a wait for smart mode there never ends.
  */
 @ManualWaitForIndicators
 fun Driver.waitForIndicators(project: Project, timeout: Duration, waitSmartLongEnough: Boolean = true, ignoreDumbMode: Boolean = false) {
@@ -75,7 +75,7 @@ fun Driver.waitForIndicators(project: Project, timeout: Duration, waitSmartLongE
  * Method waits till a project is opened and there are no indicators for 10 seconds.
  *
  * [ignoreDumbMode] treats a project in dumb mode as idle. A product that holds a project in dumb mode on purpose,
- * such as JetBrains Light, never leaves it, so a wait for smart mode there never ends.
+ * such as JetBrains Focus, never leaves it, so a wait for smart mode there never ends.
  */
 @ManualWaitForIndicators
 fun Driver.waitForIndicators(timeout: Duration, waitSmartLongEnough: Boolean = true, ignoreDumbMode: Boolean = false) {

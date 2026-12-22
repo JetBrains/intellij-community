@@ -10,7 +10,7 @@ import org.jetbrains.annotations.ApiStatus
  * Defines the project of a Find in Files search as a set of directories.
  *
  * The platform searches the project through the indexable file providers and a traversal of the non-indexable files.
- * A product whose project is a set of directories, such as JetBrains Light, gives them here instead. The search then
+ * A product whose project is a set of directories, such as JetBrains Focus, gives them here instead. The search then
  * walks them with a [com.intellij.find.DirectorySearchEngine], the way it walks a directory the user named, and a
  * reliable [com.intellij.find.FindInProjectSearchEngine] that covers them skips the walk.
  *

@@ -36,14 +36,14 @@ pub(crate) fn lane_environment_digest(environment: &BTreeMap<String, String>) ->
 }
 
 /// Which daemon descriptor a build builds: the one of the lanes, the one of the live lane, which adds its CLIs, or the one
-/// of the light lane, which names the JetBrains Light distribution.
+/// of the light lane, which names the JetBrains Focus distribution.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum DaemonTarget {
     #[default]
     Lanes,
     /// A run that holds the live lane. Only a Linux guest runs it, and a run refuses it on a macOS guest before the build.
     LiveLane,
-    /// A run that holds a lane that [`runs_light`]. Its IDE is JetBrains Light, so a run refuses this lane beside another
+    /// A run that holds a lane that [`runs_light`]. Its IDE is JetBrains Focus, so a run refuses this lane beside another
     /// lane.
     LightLane,
 }
@@ -61,7 +61,7 @@ impl DaemonTarget {
 }
 
 /// The daemon target of a guest: one target per guest OS and per [`DaemonTarget`], because the guest, the live CLIs and
-/// the JetBrains Light distribution are targets and not build options. An option of its own would discard the analysis
+/// the JetBrains Focus distribution are targets and not build options. An option of its own would discard the analysis
 /// of the shared Bazel server. A macOS guest runs no live lane.
 pub(crate) const fn daemon_label(guest_os: GuestOs, target: DaemonTarget) -> &'static str {
     match (guest_os, target) {

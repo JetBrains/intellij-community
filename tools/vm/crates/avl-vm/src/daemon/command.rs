@@ -37,7 +37,7 @@ const DAEMON_LOG_TIMEOUT: Duration = Duration::from_secs(10);
 /// The daemon target of the light lane, [`DaemonTarget::LightLane`], for a plan whose every iteration runs that lane, and
 /// the one of the lanes for a plan that does not hold it.
 ///
-/// One build names one IDE distribution, and the light lane runs JetBrains Light while every other lane runs IDEA. So a
+/// One build names one IDE distribution, and the light lane runs JetBrains Focus while every other lane runs IDEA. So a
 /// plan that holds the light lane beside another lane is refused before the build, and the refusal names the two runs
 /// that take the same selection apart.
 fn light_lane_target(plan: &RunPlan, program: &str) -> Result<DaemonTarget, Refusal> {
@@ -56,7 +56,7 @@ fn light_lane_target(plan: &RunPlan, program: &str) -> Result<DaemonTarget, Refu
             "light_lane_beside_other_lanes",
             Exit::USAGE,
             format!(
-                "the selection reaches the lane {light}, which runs JetBrains Light, and the lanes {}, which run IDEA; one \
+                "the selection reaches the lane {light}, which runs JetBrains Focus, and the lanes {}, which run IDEA; one \
                  run builds one IDE, so run the selection twice: `{program} run ... --lane {light}`, then the same run with \
                  --lane and each other lane",
                 other.join(", ")
@@ -265,7 +265,7 @@ impl Host {
     /// descriptor of the live lane, which adds its CLIs. Such a plan is refused when its run lacks the run input of the
     /// Central login, and on a macOS guest. The check reads the committed lane documents, so a refusal costs no build
     /// and no lease. A plan of `--lane` alone reads no checkout, so the host paths resolve here first. A plan that holds
-    /// the light lane builds the descriptor of JetBrains Light; see [`light_lane_target`].
+    /// the light lane builds the descriptor of JetBrains Focus; see [`light_lane_target`].
     async fn plan_run_with(&self, ctx: &Ctx, args: &RunArgs, secrets: &RunSecrets) -> Result<(RunPlan, DaemonTarget), Refusal> {
         let plan = self.plan_run(ctx, args).await?;
         ensure_host_paths(ctx, &self.runner, &self.settings).await?;

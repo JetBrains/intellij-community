@@ -430,7 +430,7 @@ fn the_environment_digest_is_by_name() {
     );
 }
 
-/// The guest, the live CLIs and the JetBrains Light distribution are targets and not build options, so each guest OS has
+/// The guest, the live CLIs and the JetBrains Focus distribution are targets and not build options, so each guest OS has
 /// its own daemon target, one more for the light lane, and a Linux guest has one more for a run that holds the live
 /// lane. A macOS guest runs no live lane.
 #[test]
@@ -443,7 +443,7 @@ fn each_guest_builds_its_own_daemon_target() {
     assert_eq!(daemon_label(GuestOs::Linux, DaemonTarget::LightLane), LINUX_GUEST_LIGHT_LABEL);
 }
 
-/// Only the light lane and the performance lane build the descriptor of JetBrains Light. A selection of no lane builds the
+/// Only the light lane and the performance lane build the descriptor of JetBrains Focus. A selection of no lane builds the
 /// one of the lanes.
 #[test]
 fn only_the_light_lane_and_the_performance_lane_build_the_light_descriptor() {

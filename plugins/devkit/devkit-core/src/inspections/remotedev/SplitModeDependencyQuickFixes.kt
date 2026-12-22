@@ -562,8 +562,8 @@ private fun addRuntimeDependencyToRemovalPlan(
 
 /**
  * A frontend-only or a backend-only module must not depend on `intellij.platform.backend.baseline`.
- * With the marker, a frontend dependency makes the module load only in the monolith IDE and in the local JetBrains Light.
- * A backend-only module does not load in JetBrains Light, so the marker has no effect in it.
+ * With the marker, a frontend dependency makes the module load only in the monolith IDE and in the local JetBrains Focus.
+ * A backend-only module does not load in JetBrains Focus, so the marker has no effect in it.
  */
 private fun isBackendBaselineDependencyToRemove(
   dependencyName: String,

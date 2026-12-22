@@ -54,7 +54,7 @@ internal fun Driver.singleProjectOrNull(rdTarget: RdTarget = RdTarget.DEFAULT): 
 /**
  * The only open project, else the frame guest of two open projects, else `null`.
  *
- * A workspace of JetBrains Light with one folder opens two projects: the host owns the frame, and the folder is its frame guest.
+ * A workspace of JetBrains Focus with one folder opens two projects: the host owns the frame, and the folder is its frame guest.
  * The folder holds the files of the test, so the guest is the project of the test.
  */
 internal fun Driver.singleOpenProjectOrNull(rdTarget: RdTarget): Project? {

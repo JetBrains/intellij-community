@@ -179,7 +179,7 @@ class SeSearchProjectsTest {
   fun theHolderOfASearchProjectAsksNoSearchProjectsOfItsOwn() = timeoutRunBlocking {
     val factory = TestContributorFactory(contributorProjects) { it === popupProject }
     ExtensionTestUtil.maskExtensions(SearchEverywhereContributor.EP_NAME, listOf(factory), disposable)
-    // The product answers for each search project, as JetBrains Light does for each member project.
+    // The product answers for each search project, as JetBrains Focus does for each member project.
     val searchProjects = TestSearchProjects(listOf(popupProject, otherProject), WRAPPED_ID)
     maskSearchProjects { searchProjects }
     maskFactories()

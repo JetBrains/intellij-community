@@ -87,7 +87,7 @@ internal class LiteRemoteApiProviderServiceTest {
   }
 
   /**
-   * The move of JetBrains Light back to the light mode: the module that contributes the provider unloads, and the
+   * The move of JetBrains Focus back to the light mode: the module that contributes the provider unloads, and the
    * extension goes with it. The mask hides the extension of `intellij.platform.rpc` the way the unload removes it,
    * and the mask disposal brings it back the way a new upgrade does.
    */

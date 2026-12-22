@@ -120,7 +120,7 @@ fn every_arm_is_an_integration_test_and_a_project_start_trusts_its_project() {
         assert_eq!(
             options.contains(&"-Dperformance.execute.script.right.after.ide.opened=true".to_owned()),
             arm.kind == ArmKind::FindInFiles,
-            "the script of JetBrains Light, which holds the dumb mode, starts at the open: {arm:?}"
+            "the script of JetBrains Focus, which holds the dumb mode, starts at the open: {arm:?}"
         );
         assert_eq!(
             options.contains(&"-Dllm.show.ai.promotion.window.on.start=false".to_owned()),

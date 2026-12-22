@@ -118,7 +118,7 @@ class LspOptimizeImportsTest {
     }
 
     /**
-     * JetBrains Light holds every project in the dumb mode, see `UnifiedIdeDumbModeService`.
+     * JetBrains Focus holds every project in the dumb mode, see `UnifiedIdeDumbModeService`.
      * The action and [com.intellij.platform.lsp.impl.features.formatter.LspImportOptimizer] are [com.intellij.openapi.project.DumbAware],
      * so the action stays enabled there and applies the edit of the server.
      */

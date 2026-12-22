@@ -9,7 +9,7 @@ import fleet.rpc.remoteApiDescriptor
 /**
  * Serves [ShRunConfigurationStarterApi] to a frontend.
  * The implementation is an application service of `intellij.sh.execution`.
- * The provider is in this module, because JetBrains Light does not load `intellij.platform.rpc.backend`.
+ * The provider is in this module, because JetBrains Focus does not load `intellij.platform.rpc.backend`.
  */
 internal class ShRunConfigurationStarterApiProvider : RemoteApiProvider {
   override fun RemoteApiProvider.Sink.remoteApis() {

@@ -239,7 +239,7 @@ fn a_session_below_three_valid_runs_or_without_the_modal_arm_has_no_delta_and_sa
     assert!(comparison.text().contains("\n  welcomeBecameVisible  "), "{}", comparison.text());
 }
 
-/// Two sessions without the modal arm, such as two JetBrains Light sessions, take the noise from the non-modal arm.
+/// Two sessions without the modal arm, such as two JetBrains Focus sessions, take the noise from the non-modal arm.
 #[test]
 fn sessions_without_the_modal_arm_take_the_noise_from_the_first_arm_that_both_have() {
     let root = tempfile::tempdir().expect("a temporary root");

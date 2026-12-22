@@ -20,7 +20,7 @@ import org.jetbrains.annotations.ApiStatus
  * Light. With it on, a section tree shows the classic look of [SectionTreePainter]. The setting is one for the
  * application, so each section tree of each frame follows it.
  *
- * Air changes it with [ClassicTreeViewToggleAction] in the menu of its tree. JetBrains Light shows it as an advanced
+ * Air changes it with [ClassicTreeViewToggleAction] in the menu of its tree. JetBrains Focus shows it as an advanced
  * setting.
  */
 @Service(Service.Level.APP)

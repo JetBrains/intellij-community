@@ -1198,7 +1198,7 @@ internal class FrameGuestToolWindowPresentationTest {
       // no plugin of the test declares the action, so the registration of the tool window creates it
       Disposer.register(disposable) { actionManager.unregisterAction(runActionId) }
     }
-    // as JetBrains Light: the Run tool window shows the debugger, and no project has a Debug tool window
+    // as JetBrains Focus: the Run tool window shows the debugger, and no project has a Debug tool window
     val run = managers.of(first).registerToolWindow(RegisterToolWindowTask(id = ToolWindowId.RUN, anchor = ToolWindowAnchor.BOTTOM))
     assertThat((run as ToolWindowImpl).isPresented).isTrue()
 
@@ -1841,7 +1841,7 @@ internal class FrameGuestToolWindowPresentationTest {
     return layoutManager
   }
 
-  /** Makes [owner] a frame owner without tool window content of its own, as the host of a JetBrains Light workspace. */
+  /** Makes [owner] a frame owner without tool window content of its own, as the host of a JetBrains Focus workspace. */
   private fun suppressOwnContentOfOwner() {
     ExtensionTestUtil.maskExtensions(
       ProjectFrameCapabilitiesService.EP_NAME,

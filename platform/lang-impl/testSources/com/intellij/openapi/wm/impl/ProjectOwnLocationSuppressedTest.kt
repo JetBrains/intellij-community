@@ -37,7 +37,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * A project with no location for the user shows its directory in no text of the UI and offers it as no location, see
- * [ProjectOwnLocationSuppressor]. A project below [INTERNAL_DIR] has no location here, as the host of a JetBrains Light
+ * [ProjectOwnLocationSuppressor]. A project below [INTERNAL_DIR] has no location here, as the host of a JetBrains Focus
  * workspace has none.
  */
 @TestApplication

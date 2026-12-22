@@ -10,8 +10,8 @@
 //   "hint": "Extra guidance shown by the inspection"             // Optional. Added to the text user/agent sees when an error is reported by inspections
 // }
 //
-// "lightBackend" allows the API in a module behind intellij.platform.backend.baseline, which also loads in JetBrains Light.
-// List it after "backend" for each backend API that works in JetBrains Light. An API that reads or registers an IDE index lists only "backend".
+// "lightBackend" allows the API in a module behind intellij.platform.backend.baseline, which also loads in JetBrains Focus.
+// List it after "backend" for each backend API that works in JetBrains Focus. An API that reads or registers an IDE index lists only "backend".
 // A DevKit build without "lightBackend" fails on the value.
 //
 // APIs with "restrictionKind": "ui" are forbidden in modules with the backendWithNonUiApiPermit policy, others are allowed. These modules are rider and clion specific backend modules

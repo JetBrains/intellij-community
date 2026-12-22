@@ -64,7 +64,7 @@ class SplitModeApiRestrictionsService(
 
   /**
    * The split-mode kind of a module.
-   * A `light<X>` kind ([LIGHT_FRONTEND], [LIGHT_BACKEND], [LIGHT_MONOLITH]) loads where the kind `X` loads, and also in JetBrains Light.
+   * A `light<X>` kind ([LIGHT_FRONTEND], [LIGHT_BACKEND], [LIGHT_MONOLITH]) loads where the kind `X` loads, and also in JetBrains Focus.
    *
    * @property id the name of the kind in the data files and in the answers of the MCP tools.
    */
@@ -92,8 +92,8 @@ class SplitModeApiRestrictionsService(
 
     /**
      * The kind of a module behind the marker module `intellij.platform.backend.baseline`.
-     * The module loads where a backend module loads, and also in the local JetBrains Light, the product mode `ProductMode.LIGHT_MONOLITH`.
-     * The local JetBrains Light has no IDE indexes.
+     * The module loads where a backend module loads, and also in the local JetBrains Focus, the product mode `ProductMode.LIGHT_MONOLITH`.
+     * The local JetBrains Focus has no IDE indexes.
      * An API restriction allows the kind only when its `targetModules` list `lightBackend`.
      * An API that reads or registers an IDE index never lists it.
      *
@@ -110,10 +110,10 @@ class SplitModeApiRestrictionsService(
 
     /**
      * The kind of a module behind the marker module `intellij.platform.backend.baseline` that also has a frontend dependency.
-     * The module loads only in the monolith IDE and in the local JetBrains Light.
+     * The module loads only in the monolith IDE and in the local JetBrains Focus.
      * The kind is not the product mode `ProductMode.LIGHT_MONOLITH`: a module of this kind also loads in the monolith IDE.
      * The split-mode rules do not apply to it.
-     * The rules of JetBrains Light apply: a backend API is allowed only when its `targetModules` list `lightBackend`.
+     * The rules of JetBrains Focus apply: a backend API is allowed only when its `targetModules` list `lightBackend`.
      */
     object LIGHT_MONOLITH : ModuleKind("lightMonolith") {
       override val presentableName: String

@@ -30,7 +30,7 @@ abstract class ProjectConfigurationFileScanner(private val fileNameSuffix: Strin
 
 @ApiStatus.Internal
 fun loadProjectConfigurationFiles(project: Project, fileNameSuffix: String): List<String> {
-  // A process without the indexing backend, such as a frontend or JetBrains Light, has no FileBasedIndex.
+  // A process without the indexing backend, such as a frontend or JetBrains Focus, has no FileBasedIndex.
   if (project.isDefault || FileBasedIndex.getInstance() == null) return listOf()
   return FilenameIndex.getAllFilesByExt(project, fileNameSuffix.removePrefix("."), ProjectScope.getContentScope(project))
     .filter { isProjectConfigurationFile(it, fileNameSuffix) }.map { it.path }

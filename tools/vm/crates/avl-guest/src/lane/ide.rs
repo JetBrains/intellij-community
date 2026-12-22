@@ -1168,7 +1168,7 @@ impl IdeOwner {
 
 /// Unmounts each FUSE mount that the ended IDE left in its context `root`, and notes it.
 ///
-/// JetBrains Light starts the document portal of the desktop through D-Bus. Without `XDG_RUNTIME_DIR`, the portal
+/// JetBrains Focus starts the document portal of the desktop through D-Bus. Without `XDG_RUNTIME_DIR`, the portal
 /// mounts a FUSE file system at `.cache/doc` of the home of the context, and the mount outlives the IDE. The context is
 /// inside the output tree of the Bazel test, so the next Bazel command of the build fails on the dead mount when it
 /// prepares its symlink forest. A lazy unmount frees the path at once. Only Linux has such mounts.

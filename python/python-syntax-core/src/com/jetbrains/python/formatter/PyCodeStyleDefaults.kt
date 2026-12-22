@@ -36,7 +36,7 @@ fun isPyNewFormatterDefaultsActive(): Boolean =
  * Holds the per-installation rollout state (flag 2), the value of the [PY_NEW_FORMATTER_DEFAULTS_SETTING_ID] advanced setting.
  *
  * The Python plugin registers the implementation and declares the advanced setting.
- * The light mode of JetBrains Light and a light test application do not load that plugin, so the new defaults are off there.
+ * The light mode of JetBrains Focus and a light test application do not load that plugin, so the new defaults are off there.
  */
 @ApiStatus.Internal
 interface PyNewFormatterDefaultsSettings {

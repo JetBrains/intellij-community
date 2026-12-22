@@ -628,14 +628,14 @@ data. The daemon does not, and the next section states how that is asserted. Eac
 the guest agent's supervisor, so after the IDE stop the controller asks the supervisor about every IDE
 context. A run that is not finished refuses the remount as `daemon_remount_ide_running`.
 
-### The JetBrains Light lane
+### The JetBrains Focus lane
 
-The lane `ui-light` runs JetBrains Light, not IDEA, in the light mode `light_monolith` that a user starts in. JetBrains
+The lane `ui-light` runs JetBrains Focus, not IDEA, in the light mode `light_monolith` that a user starts in. JetBrains
 Light is the main product of the Air UI lanes: every suite that needs no part of IDEA runs here. A suite whose feature
 needs a backend module states the variant `UPGRADED`. It runs in the same lane run, on a second IDE in the product mode
-`monolith`, the mode of an upgraded JetBrains Light. The lanes `ui` and `gui-chat` keep the suites that need IDEA, such as Kotlin, the
+`monolith`, the mode of an upgraded JetBrains Focus. The lanes `ui` and `gui-chat` keep the suites that need IDEA, such as Kotlin, the
 AI Assistant, the Database plugin, the start-up budget of IDEA, or the attached folders of the Agent Sessions window. Some suites check the
-frame model of Air in a workspace host frame of JetBrains Light. Use the lane for a change of
+frame model of Air in a workspace host frame of JetBrains Focus. Use the lane for a change of
 `plugins/air/frontend/session/unifiedIde/`,
 `plugins/air/frontend/session/toolwindow.unifiedIde/` or `platform/unified/workspace/`. The suite `light-accio` checks
 Go to File and Find in Files of the accio plugin against the accio of the guest, so use the lane for a change of
@@ -643,7 +643,7 @@ Go to File and Find in Files of the accio plugin against the accio of the guest,
 
 The lane has two descriptors of its own: `//plugins/air/tests/integration/ui:ui_daemon_linux_guest_light` on the
 default guest and `:ui_daemon_light` on a macOS guest. They name the distribution
-`//build:jetbrains_light_dist_linux_guest` and `//build:jetbrains_light_dist`. JetBrains Light does not bundle the
+`//build:jetbrains_light_dist_linux_guest` and `//build:jetbrains_focus_dist`. JetBrains Focus does not bundle the
 performance plugin, which the bridge needs for its robot, the MCP server plugin, or the accio plugin, which JetBrains
 Light publishes. So the IDE context gets these three plugins beside the bridge. The descriptors
 declare the accio that `community/tools/accio.cmd` pins as a CLI runtime, so the guest puts it on the PATH of the IDE.

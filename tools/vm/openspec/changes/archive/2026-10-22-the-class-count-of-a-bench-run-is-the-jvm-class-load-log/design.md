@@ -2,7 +2,7 @@
 
 ## Context
 
-A bench run must answer two class questions of JetBrains Light. Which plugin classes load in a project that has no
+A bench run must answer two class questions of JetBrains Focus. Which plugin classes load in a project that has no
 file type of the plugin? How many named classes load before the first highlighting?
 
 The start-up report gives `classLoading.count`, which is `ClassPath.classRequests`. That is a request count, not a
@@ -52,7 +52,7 @@ every run. The README section [The bench](../../../../README.md#the-bench) lists
   classes and no time.
 - **Repair `open-project` for the project run.** The second-project path has no span, and the question is the start of
   the IDE on a project.
-- **Run JetBrains Light through `//build:jetbrains_light_all_plugins_dist`.** It bundles CLion Nova, which needs a .NET
+- **Run JetBrains Focus through `//build:jetbrains_light_all_plugins_dist`.** It bundles CLion Nova, which needs a .NET
   backend and fails every project open.
 - **Add the `timemillis` decorator to `-Xlog`.** The old sessions lack it, and the main class gives the same 1 ms.
 - **Correct `jvm.loadingTime` by a fixed offset.** The error differs by about 25 ms between the runs of one session.
@@ -62,7 +62,7 @@ every run. The README section [The bench](../../../../README.md#the-bench) lists
 
 - `classLoading.count` of the report is the metric `classLoading.requests`.
 - `--profile` charges a stack that defines a class to the nearest Java frame above the loader frames.
-- A JetBrains Light session has no modal arm, so the noise check of `compare` uses the first arm both sessions have.
+- A JetBrains Focus session has no modal arm, so the noise check of `compare` uses the first arm both sessions have.
 - A run directory with a colon in its path fails, because the `-Xlog` option cannot carry one.
 - A replay of an older session computes the anchor counts again on the clock of the main class.
 - `--span` reads the class logs of each run, so it is slower than the other reading verbs.

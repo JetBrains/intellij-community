@@ -48,7 +48,7 @@ internal class ScopeWalker(
   /** The directories of the model: one named directory, or the directories a [FindInProjectDirectoriesProvider] gives for the project. */
   private val directoriesToSearchIn: List<VirtualFile>,
   private val withSubdirectories: Boolean,
-  /** True when [directoriesToSearchIn] stand for the whole project, whose files are then all non-indexable, as in JetBrains Light. */
+  /** True when [directoriesToSearchIn] stand for the whole project, whose files are then all non-indexable, as in JetBrains Focus. */
   private val directoryStandsForProject: Boolean,
   private val customScope: GlobalSearchScope?,
   /**

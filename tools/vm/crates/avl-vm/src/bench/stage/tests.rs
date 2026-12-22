@@ -43,7 +43,7 @@ fn reads_a_dist_config_with_the_home_below_the_dist_directory() {
 #[test]
 fn reads_the_additional_modules_of_a_dist_config() {
     let config = parse_config(
-        "home.path=jetbrains_light_all_plugins_dist.dist\nmain.class.name=com.intellij.idea.Main\nadditional.modules=intellij.markdown, intellij.json,,intellij.yaml \n",
+        "home.path=jetbrains_focus_all_plugins_dist.dist\nmain.class.name=com.intellij.idea.Main\nadditional.modules=intellij.markdown, intellij.json,,intellij.yaml \n",
     )
     .expect("a config");
     assert_eq!(

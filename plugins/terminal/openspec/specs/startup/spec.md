@@ -1,6 +1,6 @@
 ---
 name: Startup
-description: Where and with which shell the process of a new terminal tab starts, for each entry point, in a project and in a JetBrains Light workspace.
+description: Where and with which shell the process of a new terminal tab starts, for each entry point, in a project and in a JetBrains Focus workspace.
 style: openspec-1
 targets:
   - community/plugins/terminal/src/org/jetbrains/plugins/terminal/runner/LocalOptionsConfigurer.java
@@ -22,7 +22,7 @@ Date: 2026-12-16
 
 The process of a new terminal tab starts in a start directory with a shell command line. The entry point of the tab
 can request both. Without a request, the Terminal finds them from the start options of the workspace. A good start
-directory saves the user a `cd` in each new tab, also in a JetBrains Light workspace with many projects. The issue is
+directory saves the user a `cd` in each new tab, also in a JetBrains Focus workspace with many projects. The issue is
 https://youtrack.jetbrains.com/issue/IJPL-264142 and https://youtrack.jetbrains.com/issue/IJPL-263507.
 
 ## Non-goals
@@ -177,7 +177,7 @@ user home.
 - **THEN** a tab starts in the folder of the primary project
   [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/TerminalWorkspaceStartupTest.kt (`a deleted Start directory gives the folder of the primary project`)
 
-#### Scenario: A JetBrains Light workspace
+#### Scenario: A JetBrains Focus workspace
 - **WHEN** the host is not a project of the workspace, and the user set no Start directory
 - **THEN** a tab starts in the folder of the primary project, not in the folder of the host
   [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/TerminalWorkspaceStartupTest.kt (`a new tab starts in the folder of the primary project, not of the host`)

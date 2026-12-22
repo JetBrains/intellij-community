@@ -53,7 +53,7 @@ class AlwaysSmartModeProvider : SmartModeProvider {
 
 /**
  * Reports dumb mode at all times.
- * JetBrains Light registers it with `order="last"`, so a runnable waits for the upgrade, and the provider of the new mode wins.
+ * JetBrains Focus registers it with `order="last"`, so a runnable waits for the upgrade, and the provider of the new mode wins.
  */
 @Internal
 class AlwaysDumbModeProvider : SmartModeProvider {

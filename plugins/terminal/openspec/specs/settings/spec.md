@@ -19,7 +19,7 @@ Date: 2026-12-16
 ## Purpose
 
 The start options are the Start directory and the shell command line of Settings | Tools | Terminal. A new terminal
-tab reads them, see the [startup spec](../startup/spec.md). A JetBrains Light workspace shows several projects in one
+tab reads them, see the [startup spec](../startup/spec.md). A JetBrains Focus workspace shows several projects in one
 frame, and it has one set of start options for all of them. The trust of the projects decides whether a stored shell
 command line can start a process. The issue is https://youtrack.jetbrains.com/issue/IJPL-263507.
 
@@ -31,7 +31,7 @@ command line can start a process. The issue is https://youtrack.jetbrains.com/is
 ## Concepts
 
 - **A workspace** shows one or more projects in one frame, see `Workspace`. A usual project has a workspace of one
-  project. A JetBrains Light workspace lists its member projects in the workspace order. Its host project owns the
+  project. A JetBrains Focus workspace lists its member projects in the workspace order. Its host project owns the
   frame and the Terminal tool window. `Workspace.projects` does not list the host.
 - **The primary project** of a workspace is the first project of `Workspace.projects`.
 - **The start options** are the Start directory and the shell command line. The workspace service
@@ -47,7 +47,7 @@ command line can start a process. The issue is https://youtrack.jetbrains.com/is
   environment, the workspace stores it. The internal `getShellCommandLine(eelDescriptor)` gives the value of an
   environment without the Start directory.
 - **The store of a workspace** is the store of its host project. A usual project keeps it in its `.idea/workspace.xml`.
-  A JetBrains Light workspace keeps it in a folder of the IDE configuration.
+  A JetBrains Focus workspace keeps it in a folder of the IDE configuration.
 - **The default project** is the project of File | New Projects Setup | Settings for New Projects.
 
 ## Requirements
@@ -85,7 +85,7 @@ it SHALL be the local user home.
 - **THEN** the default value of the Start directory stays the value of the default customizers
   [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/settings/TerminalWorkspaceOptionsProviderTest.kt (`a contextual directory is not the default Start directory`)
 
-#### Scenario: A JetBrains Light workspace
+#### Scenario: A JetBrains Focus workspace
 - **WHEN** the host is not a project of the workspace
 - **THEN** the default value is the folder of the primary project
   [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/settings/TerminalWorkspaceOptionsProviderTest.kt (`the primary project of a workspace gives the default Start directory`)
@@ -104,7 +104,7 @@ The store of the workspace SHALL keep the Start directory and the shell command 
 - **THEN** the `.idea/workspace.xml` of the project keeps them
   [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/settings/TerminalWorkspaceOptionsProviderTest.kt (`a usual project keeps the start options in its workspace file`)
 
-#### Scenario: A JetBrains Light workspace
+#### Scenario: A JetBrains Focus workspace
 - **WHEN** the user sets the start options of a workspace whose host is not a project of it
 - **THEN** the store of the host keeps them, and the store of no member keeps them
   [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/settings/TerminalWorkspaceOptionsProviderTest.kt (`a workspace keeps the start options in the store of its host, and no member stores them`)

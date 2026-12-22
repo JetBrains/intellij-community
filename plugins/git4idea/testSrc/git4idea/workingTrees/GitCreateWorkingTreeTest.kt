@@ -27,7 +27,7 @@ internal class GitCreateWorkingTreeTest {
   private val contextFixture = gitSingleRepoContextFixture()
   private val context: GitSingleRepoContext get() = contextFixture.get()
 
-  // stands for the host project of a JetBrains Light workspace, whose own directory is unrelated to the repository (IJPL-263751)
+  // stands for the host project of a JetBrains Focus workspace, whose own directory is unrelated to the repository (IJPL-263751)
   private val otherProjectFixture = projectFixture(openAfterCreation = true)
 
   @Test

@@ -224,7 +224,7 @@ abstract class WelcomeScreenProjectProvider {
 
   /**
    * Return true if [project] takes the place of the welcome project now. [project] is not the welcome project. For
-   * example, a welcome workspace of JetBrains Light takes that place while it holds no project. The answer can change
+   * example, a welcome workspace of JetBrains Focus takes that place while it holds no project. The answer can change
    * while [project] is open.
    */
   protected open fun doShowsWelcomeScreen(project: Project): Boolean = false

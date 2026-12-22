@@ -105,7 +105,7 @@ because the fast path removes the scans on every line. The control case swings b
 per lexer step.
 
 **Why it was slow.** The expiry policy reads the clock, checks the expiry and writes the access time on each read.
-IJPL-263626 shows the cost in JetBrains Light. A synchronous open of `FileEditorManagerImpl.kt` (3260 lines) waits
+IJPL-263626 shows the cost in JetBrains Focus. A synchronous open of `FileEditorManagerImpl.kt` (3260 lines) waits
 for the first lex of the file. The IDE spends 1.5 to 4.7 s in that lex. In a test JVM the same lex takes about 2 s
 with `-Xint`. So the slow IDE lex is probably interpreted code shortly after the start.
 A JFR profile of that `-Xint` lex gives 14 % to the Caffeine bookkeeping and 11 % to joni.

@@ -978,7 +978,7 @@ elements:
             name: technology
             renderContexts: [doc_provider]
             description: |
-              Declares a technology of JetBrains Light, for example a language ecosystem.
+              Declares a technology of JetBrains Focus, for example a language ecosystem.
               A plugin or a content module can contain multiple `<technology>` elements.
               The key `technology.<id>.name` of the [`<resource-bundle>`](#element:idea-plugin__resource-bundle) of the module
               wins over the `name` attribute. The key `technology.<id>.description` wins over the `description` attribute.
@@ -1029,7 +1029,7 @@ elements:
             name: technology-neutral
             renderContexts: [doc_provider]
             description: |
-              Makes the plugin or the content module technology-neutral in JetBrains Light.
+              Makes the plugin or the content module technology-neutral in JetBrains Focus.
               The module gets no technology from its dependencies or from its plugin.
               It needs only the technologies that it declares with [`<technology>`](#element:idea-plugin__technology).
               A module that depends on it gets no technology of the dependencies of the neutral module through it.

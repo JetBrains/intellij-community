@@ -21,7 +21,7 @@ const val SECTION_TREE_ICON_TEXT_GAP: Int = 4
 private const val ROW_LEFT_INSET = 8
 
 /**
- * The tree painter of a section tree: the Agent Sessions tree of Air and the Workspace tree of JetBrains Light.
+ * The tree painter of a section tree: the Agent Sessions tree of Air and the Workspace tree of JetBrains Focus.
  *
  * The painter uses one fixed geometry. So the platform `Tree.leftChildIndent`, `Tree.rightChildIndent`, and the compact
  * indent setting do not change it. Each row starts with a scaled 8px inset. Its chevron follows the inset and its indent,

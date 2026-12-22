@@ -3,7 +3,7 @@ package com.jetbrains.python.debugger
 import com.jetbrains.python.ast.PyAstFunction
 
 /**
- * Holds no signature. It serves a process without the Python debugger: the JetBrains Client frontend, and JetBrains Light
+ * Holds no signature. It serves a process without the Python debugger: the JetBrains Client frontend, and JetBrains Focus
  * before the smart mode.
  */
 internal class PyEmptySignatureCacheManager : PySignatureCacheManager() {

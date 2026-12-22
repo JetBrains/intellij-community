@@ -2,7 +2,7 @@
 
 //! The native files of the signing tests: Mach-O and PE files around a CMS signature, and three real CMS signatures.
 //!
-//! `signatures/mac-signature.p7` is the CMS blob of `libjnidispatch.jnilib` of a JetBrains Light build for macOS, and
+//! `signatures/mac-signature.p7` is the CMS blob of `libjnidispatch.jnilib` of a JetBrains Focus build for macOS, and
 //! `signatures/windows-signature.p7` the PKCS #7 signature of `jnidispatch.dll` of its Windows build.
 //! `signatures/windows-other-signature.p7` is the signature of `symsrv.dll` of async-profiler, of Microsoft.
 
