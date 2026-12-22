@@ -6,7 +6,7 @@ import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUt
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.io.PathPrefixTree
-import com.intellij.platform.backend.workspace.toVirtualFileUrl
+import com.intellij.platform.backend.workspace.storeAndGet
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.ContentRootEntity
 import com.intellij.platform.workspace.jps.entities.ModuleId
@@ -17,21 +17,22 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
 import com.intellij.psi.PsiManager
 import com.intellij.util.containers.prefixTree.map.MutablePrefixTreeMap
 import com.intellij.workspaceModel.ide.toPath
+import org.jetbrains.kotlin.gradle.scripting.definition.GradleScriptDefinition
 import org.jetbrains.kotlin.gradle.scripting.importing.GradleScriptModel
 import org.jetbrains.kotlin.gradle.scripting.workspaceModel.GradleKotlinScriptEntitySource
 import org.jetbrains.kotlin.gradle.scripting.workspaceModel.GradleScriptDefinitionEntity
-import org.jetbrains.kotlin.gradle.scripting.definition.GradleScriptDefinition
 import org.jetbrains.kotlin.idea.core.script.asEntity
 import org.jetbrains.kotlin.idea.core.script.configurations.sdkId
 import org.jetbrains.kotlin.idea.core.script.configurations.toVirtualFileUrl
 import org.jetbrains.kotlin.idea.core.script.definitions.templateFingerprint
 import org.jetbrains.kotlin.idea.core.script.getOrCreateScriptConfigurationId
+import org.jetbrains.kotlin.idea.core.script.indexSourceRootsEagerly
 import org.jetbrains.kotlin.idea.core.script.modules.KotlinScriptEntity
 import org.jetbrains.kotlin.idea.core.script.modules.KotlinScriptLibraryEntity
+import org.jetbrains.kotlin.idea.core.script.modules.KotlinScriptLibraryEntityBuilder
 import org.jetbrains.kotlin.idea.core.script.modules.KotlinScriptLibraryEntityId
 import org.jetbrains.kotlin.idea.core.script.modules.map
 import org.jetbrains.kotlin.idea.core.script.modules.modifyKotlinScriptLibraryEntity
-import org.jetbrains.kotlin.idea.core.script.indexSourceRootsEagerly
 import org.jetbrains.kotlin.idea.core.script.scriptingInfoLog
 import org.jetbrains.kotlin.idea.core.script.scriptingWarnLog
 import org.jetbrains.kotlin.psi.KtFile
@@ -100,7 +101,7 @@ internal suspend fun addScripts(
     for (model in models) {
         val sourceCode = VirtualFileScriptSource(model.virtualFile)
         val definition = definitions.firstOrNull { it.isScript(sourceCode) } ?: continue
-        val scriptUrl = model.virtualFile.toVirtualFileUrl(urlManager)
+        val scriptUrl = urlManager.storeAndGet(model.virtualFile)
         if (storage.getVirtualFileUrlIndex().findEntitiesByUrl(scriptUrl).any { it is KotlinScriptEntity }) continue
 
         val result = resolveConfiguration(project, model, sourceCode, definition, javaHome) ?: continue
@@ -114,6 +115,7 @@ internal suspend fun addScripts(
             this.relatedModuleIds = getRelatedModules(model, sourceRootIndex, contentRootIndex).toMutableList()
         }
     }
+    libraries.flush()
 }
 
 private fun getRelatedModules(
@@ -173,7 +175,10 @@ private fun ScriptCompilationConfiguration.Builder.withResolvedJdk(project: Proj
     scriptingInfoLog("resolved gradle javaHome=$javaHome")
 }
 
-/** Registers the library entities of one script and returns their ids. Equal class roots of one project share one entity. */
+/**
+ * Collects the library entities of the scripts and returns their ids. Equal class roots of one project share one entity.
+ * The entities go into the storage only on [flush], this way each entity causes one storage change, not one change per script.
+ */
 internal class ScriptLibraries(
     private val storage: MutableEntityStorage,
     private val entitySource: GradleKotlinScriptEntitySource,
@@ -181,6 +186,7 @@ internal class ScriptLibraries(
     private val attachSources: Boolean,
 ) {
     private val scope = "Gradle (${entitySource.projectPath})"
+    private val pending = LinkedHashMap<KotlinScriptLibraryEntityId, KotlinScriptLibraryEntityBuilder>()
 
     fun register(scriptUrl: VirtualFileUrl, classPath: List<File>, sourcePath: List<File>): List<KotlinScriptLibraryEntityId> {
         val classes = classPath.sorted().mapTo(mutableSetOf()) { it.path.toVirtualFileUrl(urlManager) }
@@ -214,18 +220,28 @@ internal class ScriptLibraries(
 
     private fun addLibrary(scriptUrl: VirtualFileUrl, classes: List<VirtualFileUrl>, sources: Collection<VirtualFileUrl>): KotlinScriptLibraryEntityId {
         val id = KotlinScriptLibraryEntityId(scope, classes)
-        val existing = storage.resolve(id)
-        if (existing == null) {
-            storage addEntity KotlinScriptLibraryEntity(scope = scope, classes = classes, usedInScripts = setOf(scriptUrl), entitySource = entitySource) {
-                this.sources += sources
-            }
-        } else {
-            storage.modifyKotlinScriptLibraryEntity(existing) {
-                this.sources += sources
-                this.usedInScripts += scriptUrl
+        val library = pending.getOrPut(id) {
+            KotlinScriptLibraryEntity(scope = scope, classes = classes, usedInScripts = emptySet(), entitySource = entitySource)
+        }
+        library.sources += sources
+        library.usedInScripts += scriptUrl
+        return id
+    }
+
+    /** Writes the collected library entities to the storage. Merges each entity with an equal library that is in the storage already. */
+    fun flush() {
+        for ([id, library] in pending) {
+            val existing = storage.resolve(id)
+            if (existing == null) {
+                storage addEntity library
+            } else {
+                storage.modifyKotlinScriptLibraryEntity(existing) {
+                    this.sources += library.sources
+                    this.usedInScripts += library.usedInScripts
+                }
             }
         }
-        return id
+        pending.clear()
     }
 
     private fun <T> MutableCollection<T>.extract(predicate: (T) -> Boolean): List<T> = filter(predicate).also { removeAll(it) }
