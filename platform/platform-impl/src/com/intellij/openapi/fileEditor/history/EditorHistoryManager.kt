@@ -90,6 +90,11 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
       return project.service()
     }
 
+    @JvmStatic
+    fun getInstanceIfCreated(project: Project): EditorHistoryManager? {
+      return project.serviceIfCreated()
+    }
+
     suspend fun getInstanceAsync(project: Project): EditorHistoryManager = project.serviceAsync()
 
     /**

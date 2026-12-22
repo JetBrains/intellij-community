@@ -3,19 +3,19 @@ package com.intellij.openapi.wm.impl.headertoolbar
 
 import com.intellij.codeWithMe.ClientId
 import com.intellij.ide.impl.ProjectUtil
+import com.intellij.ide.setToolTipText
 import com.intellij.ide.ui.UISettings
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.actionSystem.remoting.ActionRemoteBehaviorSpecification
-import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerEvent
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.FileEditorOpenRequest
-import com.intellij.openapi.fileEditor.history.EditorHistoryManager.Companion.getInstance
+import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
@@ -27,6 +27,7 @@ import com.intellij.openapi.util.IconLoader
 import com.intellij.openapi.util.Iconable
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.NlsSafe
+import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.FileStatusManager
 import com.intellij.openapi.vfs.VirtualFile
@@ -47,19 +48,20 @@ import java.awt.event.MouseEvent
 import javax.swing.Icon
 import javax.swing.JComponent
 
-/**
- * @author Konstantin Bulenkov
- */
 class FilenameToolbarWidgetAction : ExpandableComboAction(), DumbAware, ActionRemoteBehaviorSpecification.Frontend {
 
   override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
   override fun update(e: AnActionEvent) {
     e.presentation.isEnabledAndVisible = false
+
     val uiSettings = UISettings.getInstance()
     if (uiSettings.editorTabPlacement != UISettings.TABS_NONE && !(uiSettings.fullPathsInWindowHeader)) return
     val project = e.project ?: return
     val (fileProject, file) = selectedFileOf(project) ?: return
+
+    if (EditorHistoryManager.getInstanceIfCreated(fileProject) == null) return // editor history is not yet ready
+
     updatePresentationFromFile(fileProject, file, e.presentation)
   }
 
@@ -109,7 +111,7 @@ class FilenameToolbarWidgetAction : ExpandableComboAction(), DumbAware, ActionRe
 
   override fun createPopup(event: AnActionEvent): JBPopup? {
     val project = event.project ?: return null
-    val recentFiles = getInstance(project).fileList.asReversed()
+    val recentFiles = EditorHistoryManager.getInstance(project).fileList.asReversed()
     if (recentFiles.size > 1) {
       val files = recentFiles.subList(1, recentFiles.lastIndex + 1)
       return JBPopupFactory.getInstance().createListPopup(RecentFilesListPopupStep(project, files))
@@ -148,7 +150,7 @@ class FilenameToolbarWidgetAction : ExpandableComboAction(), DumbAware, ActionRe
       isOpaque = false
       if (leftIcons.firstOrNull() != presentation.icon) leftIcons = listOf(presentation.icon!!)
       foreground = presentation.getClientProperty(FILE_COLOR)
-      toolTipText = presentation.description
+      setToolTipText(HtmlChunk.text(presentation.description ?: ""))
       val path = presentation.getClientProperty(FILE_FULL_PATH)
       text = if (path != null) "${presentation.textWithMnemonic} [$path]" else presentation.textWithMnemonic
       if (text.isNullOrEmpty()) {
@@ -156,7 +158,6 @@ class FilenameToolbarWidgetAction : ExpandableComboAction(), DumbAware, ActionRe
         // as the action system goes out of its way to make the action visible until the first update.
         isVisible = false
       }
-
     }
 
     override fun installListeners(project: Project?, disposable: Disposable) {
@@ -194,4 +195,3 @@ class FilenameToolbarWidgetAction : ExpandableComboAction(), DumbAware, ActionRe
 
 private val FILE_COLOR: Key<Color> = Key.create("FILENAME_WIDGET_FILE_COLOR")
 private val FILE_FULL_PATH: Key<String?> = Key.create("FILENAME_WIDGET_FILE_PATH")
-private val LOG = logger<FilenameToolbarWidgetAction>()
