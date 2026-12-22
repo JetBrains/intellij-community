@@ -42,6 +42,12 @@ class K2IdeK2CodeContinuationStackTraceTestGenerated : AbstractK2IdeK2CodeContin
     }
 
     @Test
+    @TestMetadata("suspendFunWithInlineClassParameters.kt")
+    fun testSuspendFunWithInlineClassParameters() {
+        runTest("../testData/continuation/suspendFunWithInlineClassParameters.kt")
+    }
+
+    @Test
     @TestMetadata("suspendFunWithInner.kt")
     fun testSuspendFunWithInner() {
         runTest("../testData/continuation/suspendFunWithInner.kt")
