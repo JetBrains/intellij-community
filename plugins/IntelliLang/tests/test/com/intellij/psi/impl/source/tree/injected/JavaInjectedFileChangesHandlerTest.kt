@@ -1432,6 +1432,43 @@ class JavaInjectedFileChangesHandlerTest {
     }
   }
 
+  @Test
+  fun `injector that returns nothing on the EDT keeps its window and the injected editor gets a typed bracket`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.EDT) { checkEdtLookupKeepsWindow(silentOnEdt = true) }
+
+  @Test
+  fun `injector that answers on each thread keeps its window and the injected editor gets a typed bracket`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.EDT) { checkEdtLookupKeepsWindow(silentOnEdt = false) }
+
+  private suspend fun checkEdtLookupKeepsWindow(silentOnEdt: Boolean) {
+    with(myFixture) {
+      val injector = AffixJsonInjector()
+      injector.silentOnEdt = silentOnEdt
+      // the text has no caret marker, so no lookup on the EDT caches an empty result at the literal before the background lookup
+      val hostFile = configureAffixHost(injector, "class A {\n  String s = \"[1]\";\n}")
+      editor.caretModel.moveToOffset(hostFile.text.indexOf("]"))
+
+      // the highlighting creates the window on a background thread
+      val documentWindow = withContext(Dispatchers.Default) {
+        readAction { InjectedLanguageUtil.getDocumentWindow(findInjectedFileAtCaret(hostFile))!! }
+      }
+
+      // the user types a bracket before the highlighting runs again
+      type("2")
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      type("[")
+      assertEquals("class A {\n  String s = \"[12[]]\";\n}", editor.document.text, "only the injected editor inserts the closing bracket")
+
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      val injectedManager = InjectedLanguageManager.getInstance(project)
+      assertEquals(silentOnEdt, injectedManager.findInjectedElementAt(hostFile, editor.caretModel.offset) == null,
+                   "only the silent injector gives an empty lookup on the EDT")
+      val cachedWindows = injectedManager.getCachedInjectedDocumentsInRange(hostFile, hostFile.textRange)
+      assertTrue(cachedWindows.any { it === documentWindow }, "the lookup on the EDT must keep the cached window")
+      assertTrue(documentWindow.isValid)
+    }
+  }
+
   private fun checkInjectionReplacedOnAffixChange(changeAffix: (AffixJsonInjector) -> Unit) {
     with(myFixture) {
       val injector = AffixJsonInjector()
@@ -1467,11 +1504,11 @@ class JavaInjectedFileChangesHandlerTest {
     InjectedLanguageManager.getInstance(project).findInjectedElementAt(hostFile, myFixture.editor.caretModel.offset)!!.containingFile
 
   /**
-   * Registers [injector], opens [AFFIX_HOST_TEXT] in the editor, and puts the caret on `1` inside the injected JSON.
+   * Registers [injector], opens [text] in the editor, and puts the caret on `1` inside the injected JSON.
    */
-  private fun configureAffixHost(injector: AffixJsonInjector): PsiFile {
+  private fun configureAffixHost(injector: AffixJsonInjector, text: String = AFFIX_HOST_TEXT): PsiFile {
     InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, myFixture.testRootDisposable)
-    val hostFile = myFixture.configureByText("classA.java", AFFIX_HOST_TEXT)
+    val hostFile = myFixture.configureByText("classA.java", text)
     myFixture.editor.caretModel.moveToOffset(hostFile.text.indexOf("1"))
     return hostFile
   }
@@ -1549,7 +1586,11 @@ private class AffixJsonInjector : MultiHostInjector {
   var suffix: String = ""
   var languageId: String = "JSON"
 
+  /** When true, the injector returns no injection on the EDT and the JSON injection on each other thread. */
+  var silentOnEdt: Boolean = false
+
   override fun getLanguagesToInject(registrar: MultiHostRegistrar, context: PsiElement) {
+    if (silentOnEdt && ApplicationManager.getApplication().isDispatchThread) return
     if (context !is PsiLiteralExpression || context.value !is String) return
     registrar.startInjecting(Language.findLanguageByID(languageId)!!)
       .addPlace(prefix, suffix, context as PsiLanguageInjectionHost, ElementManipulators.getValueTextRange(context))
