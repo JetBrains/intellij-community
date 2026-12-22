@@ -36,6 +36,7 @@ class PyreflyLspClientDescriptor(
     get() = project.service<PyreflyConfiguration>()
 
   override val lspCustomization: PyLspToolCustomization = object : PyLspToolCustomization(toolConfig, pyTool, project) {
+    override val completionCustomizer = super.completionCustomizer.withPyreflyPresentation()
     override val foldingRangeCustomizer: LspFoldingRangeCustomizer = LspFoldingRangeDisabled
   }
 
