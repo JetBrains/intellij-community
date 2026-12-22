@@ -404,6 +404,7 @@ class NetworkntErrorMapper(
       "enum" -> mapEnumError(error)
       "const" -> mapConstError(error)
       "not" -> mapNotError(error)
+      "false" -> mapFalseSchemaError(error)
       "minLength", "maxLength", "pattern", "format" -> mapStringError(error)
       "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf" -> mapNumericError(error)
       "minItems", "maxItems" -> mapArrayLengthError(error)
@@ -628,6 +629,18 @@ class NetworkntErrorMapper(
       FixableIssueKind.None,
       null,
       JsonErrorPriority.NOT_SCHEMA
+    )
+  }
+
+  private fun mapFalseSchemaError(error: Error): Pair<PsiElement, JsonValidationError>? {
+    val instancePath = error.instanceLocation ?: return null
+    val psiElement = locationIndex.resolve(instancePath) ?: return null
+
+    return psiElement to JsonValidationError(
+      JsonBundle.message("schema.validation.constant.schema"),
+      FixableIssueKind.None,
+      null,
+      JsonErrorPriority.LOW_PRIORITY
     )
   }
 

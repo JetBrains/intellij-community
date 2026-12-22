@@ -838,6 +838,17 @@ class NetworkntErrorMapperTest {
   }
 
   @Test
+  fun `test false schema of a conditional has the message of the legacy validator`() {
+    val mapped = validateAndMap(
+      """{"properties": {"a": {"if": {"type": "object"}, "else": false}}}""",
+      """{"a": "text"}""",
+    )
+    val (element, error) = mapped.entries.single()
+    assertThat(runReadActionBlocking { element.text }).isEqualTo("\"text\"")
+    assertThat(error.message).isEqualTo("Property is not allowed")
+  }
+
+  @Test
   fun `test const violation`() {
     val schema = """{"type": "object", "properties": {"version": {"const": "1.0"}}}"""
     val mapped = validateAndMap(schema, """{"version": "2.0"}""")
