@@ -2,13 +2,10 @@
 package org.jetbrains.kotlin.idea.k2.debugger.test
 
 import org.jetbrains.kotlin.idea.debugger.base.util.decodeValueClassVariableName
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
 class ValueClassVariableNamesTest {
     @Test
     fun `parameter`() {
