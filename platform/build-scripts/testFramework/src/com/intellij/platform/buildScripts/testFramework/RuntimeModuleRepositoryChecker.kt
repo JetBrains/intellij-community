@@ -18,6 +18,7 @@ import org.jetbrains.intellij.build.impl.SUPPORTED_DISTRIBUTIONS
 import org.jetbrains.intellij.build.impl.getOsAndArchSpecificDistDirectory
 import org.jetbrains.intellij.build.impl.moduleRepository.MODULE_DESCRIPTORS_COMPACT_PATH
 import java.io.IOException
+import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.io.path.pathString
 
@@ -34,8 +35,13 @@ class RuntimeModuleRepositoryChecker private constructor(
   private val repository by lazy(runtimeModuleRepositoryReader)
 
   companion object {
-    fun checkProductModules(productModulesModule: String, context: BuildContext, softly: SoftAssertions) {
-      createCheckers(context).forEach {
+    fun checkProductModules(
+      productModulesModule: String,
+      context: BuildContext,
+      softly: SoftAssertions,
+      repositoryFiles: List<Path> = findRepositoryFiles(context),
+    ) {
+      createCheckers(context, repositoryFiles).forEach {
         it.checkProductModules(productModulesModule, softly)
       }
     }
@@ -43,8 +49,14 @@ class RuntimeModuleRepositoryChecker private constructor(
     /**
      * Verifies that the bundled plugins specified in product-modules.xml file in [productModulesModule] are present in the distribution.
      */
-    fun checkBundledPluginsArePresent(productModulesModule: String, context: BuildContext, isEmbeddedVariant: Boolean, softly: SoftAssertions) {
-      createCheckers(context).forEach {
+    fun checkBundledPluginsArePresent(
+      productModulesModule: String,
+      context: BuildContext,
+      isEmbeddedVariant: Boolean,
+      softly: SoftAssertions,
+      repositoryFiles: List<Path> = findRepositoryFiles(context),
+    ) {
+      createCheckers(context, repositoryFiles).forEach {
         it.checkBundledPluginsArePresent(productModulesModule, softly, isEmbeddedVariant)
       }
     }
@@ -54,8 +66,13 @@ class RuntimeModuleRepositoryChecker private constructor(
      * separate product: JARs referenced from its modules must not include resources from modules not included to the product, or they are
      * split by packages in a way that the class-loader may load relevant classes only.
      */
-    fun checkIntegrityOfEmbeddedFrontend(productModulesModule: String, context: BuildContext, softly: SoftAssertions) {
-      createCheckers(context).forEach {
+    fun checkIntegrityOfEmbeddedFrontend(
+      productModulesModule: String,
+      context: BuildContext,
+      softly: SoftAssertions,
+      repositoryFiles: List<Path> = findRepositoryFiles(context),
+    ) {
+      createCheckers(context, repositoryFiles).forEach {
         it.checkIntegrityOfEmbeddedFrontend(productModulesModule, softly)
       }
     }
@@ -75,26 +92,31 @@ class RuntimeModuleRepositoryChecker private constructor(
       checker.checkBundledPluginsArePresent(productModulesModule, softly, isEmbeddedVariant = true)
     }
 
-    private fun createCheckers(context: BuildContext): List<RuntimeModuleRepositoryChecker> {
-      val moduleOutputProvider = context.outputProvider
-      val bundledPluginDirectoriesToSkip = context.options.bundledPluginDirectoriesToSkip
-      val presentableProductName = context.applicationInfo.shortProductName
+    private fun createCheckers(context: BuildContext, repositoryFiles: List<Path>): List<RuntimeModuleRepositoryChecker> {
+      return repositoryFiles.map { file ->
+        RuntimeModuleRepositoryChecker(
+          moduleOutputProvider = context.outputProvider,
+          bundledPluginDirectoriesToSkip = context.options.bundledPluginDirectoriesToSkip,
+          presentableProductName = context.applicationInfo.shortProductName,
+        ) {
+          RuntimeModuleRepository.create(file)
+        }
+      }
+    }
+
+    /**
+     * Returns the runtime module repositories that the build scripts wrote: the common one, or one for each distribution.
+     */
+    internal fun findRepositoryFiles(context: BuildContext): List<Path> {
       val commonModuleRepositoryPath = context.paths.distAllDir.resolve(MODULE_DESCRIPTORS_COMPACT_PATH)
       if (commonModuleRepositoryPath.exists()) {
-        return listOf(RuntimeModuleRepositoryChecker(moduleOutputProvider, bundledPluginDirectoriesToSkip, presentableProductName) {
-          RuntimeModuleRepository.create(commonModuleRepositoryPath)
-        })
+        return listOf(commonModuleRepositoryPath)
       }
       return SUPPORTED_DISTRIBUTIONS
         .mapNotNull { distribution ->
-          val osSpecificDistPath = getOsAndArchSpecificDistDirectory(distribution.os, distribution.arch, distribution.libcImpl, context)
-          val osSpecificModuleRepositoryPath = osSpecificDistPath.resolve(MODULE_DESCRIPTORS_COMPACT_PATH)
-          if (osSpecificModuleRepositoryPath.exists()) {
-            RuntimeModuleRepositoryChecker(moduleOutputProvider, bundledPluginDirectoriesToSkip, presentableProductName) {
-              RuntimeModuleRepository.create(osSpecificModuleRepositoryPath)
-            }
-          }
-          else null
+          getOsAndArchSpecificDistDirectory(distribution.os, distribution.arch, distribution.libcImpl, context)
+            .resolve(MODULE_DESCRIPTORS_COMPACT_PATH)
+            .takeIf { it.exists() }
         }
     }
   }

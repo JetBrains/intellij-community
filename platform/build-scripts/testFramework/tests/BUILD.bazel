@@ -30,6 +30,7 @@ jvm_library(
     associates = ["//platform/build-scripts/testFramework"],
     kotlinc_opts = ":custom_tests",
     visibility = ["//visibility:public"],
+    runtime_deps = ["//libraries/byte-buddy"],
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",

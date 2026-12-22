@@ -6,7 +6,9 @@ import com.intellij.platform.productMode.ProductMode
 import com.intellij.util.xml.dom.readXmlAsModel
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.SoftAssertions
+import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.intellij.build.BuildContext
+import org.jetbrains.intellij.build.ContentModuleFilter
 import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.ProprietaryBuildTools
 import org.jetbrains.intellij.build.impl.readBuiltinModulesFile
@@ -14,7 +16,7 @@ import org.junit.jupiter.api.TestInfo
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipInputStream
-import kotlin.io.path.name
+import kotlin.io.path.invariantSeparatorsPathString
 
 /**
  * Checks that frontend distribution (ex JetBrains Client) described by [frontendProperties] can be built successfully.
@@ -32,28 +34,63 @@ fun runTestBuildForFrontend(
     buildTools = buildTools,
     testInfo = testInfo,
     onSuccess = { context ->
-      verifyBuiltInModules(context.paths.artifactDir.resolve("${context.applicationInfo.productCode}-builtinModules.json"))
-      assertThat(context.useModularLoader)
-        .withFailMessage { "Frontend distribution must use the modular loader, but $frontendProperties doesn't use it" }
-        .isTrue()
-      if (!frontendProperties.loadAllBundledPluginsWithModularLoader) {
-        val rootModule = frontendProperties.rootModuleForModularLoader
-        assertThat(rootModule)
-          .withFailMessage { "Root module for the modular loader is not specified in $frontendProperties" }
-          .isNotNull()
-        RuntimeModuleRepositoryChecker.checkProductModules(rootModule!!, context, softly)
-        RuntimeModuleRepositoryChecker.checkBundledPluginsArePresent(rootModule, context, isEmbeddedVariant = false, softly)
-      }
-      checkRefusedModulesStayInDescriptorWithoutJar(context, softly)
+      checkFrontendDistribution(
+        context = context,
+        artifactDir = context.paths.artifactDir,
+        repositoryFiles = RuntimeModuleRepositoryChecker.findRepositoryFiles(context),
+        // a plugin of one operating system is not under dist.all
+        pluginFiles = { directoryName -> listFiles(context.paths.distAllDir.resolve("plugins").resolve(directoryName)) },
+        softly = softly,
+      )
     }
   )
+}
+
+/**
+ * Checks a built frontend distribution.
+ *
+ * [artifactDir] holds `builtinModules.json`, and [repositoryFiles] are the runtime module repositories of the distribution.
+ * [pluginFiles] returns the files of a plugin directory by their path in it. The map is empty if the distribution has no such plugin.
+ */
+fun checkFrontendDistribution(
+  context: BuildContext,
+  artifactDir: Path,
+  repositoryFiles: List<Path>,
+  pluginFiles: (directoryName: String) -> Map<String, Path>,
+  softly: SoftAssertions,
+) {
+  val frontendProperties = context.productProperties
+  verifyBuiltInModules(artifactDir.resolve("${context.applicationInfo.productCode}-builtinModules.json"))
+  assertThat(context.useModularLoader)
+    .withFailMessage { "Frontend distribution must use the modular loader, but $frontendProperties doesn't use it" }
+    .isTrue()
+  if (!frontendProperties.loadAllBundledPluginsWithModularLoader) {
+    val rootModule = frontendProperties.rootModuleForModularLoader
+    assertThat(rootModule)
+      .withFailMessage { "Root module for the modular loader is not specified in $frontendProperties" }
+      .isNotNull()
+    RuntimeModuleRepositoryChecker.checkProductModules(rootModule!!, context, softly, repositoryFiles)
+    RuntimeModuleRepositoryChecker.checkBundledPluginsArePresent(rootModule, context, isEmbeddedVariant = false, softly, repositoryFiles)
+  }
+  checkRefusedModulesStayInDescriptorWithoutJar(context, pluginFiles, softly)
+}
+
+private fun listFiles(directory: Path): Map<String, Path> {
+  if (!Files.isDirectory(directory)) return emptyMap()
+  return Files.walk(directory).use { stream ->
+    stream.filter { Files.isRegularFile(it) }.toList().associateBy { directory.relativize(it).invariantSeparatorsPathString }
+  }
 }
 
 /**
  * A content module the product mode refuses stays in the built `plugin.xml` with its body, and the plugin holds no jar of it.
  * The run time excludes the module from its descriptor, so the distribution needs the descriptor and not the jar.
  */
-private fun checkRefusedModulesStayInDescriptorWithoutJar(context: BuildContext, softly: SoftAssertions) {
+private fun checkRefusedModulesStayInDescriptorWithoutJar(
+  context: BuildContext,
+  pluginFiles: (directoryName: String) -> Map<String, Path>,
+  softly: SoftAssertions,
+) {
   if (context.productProperties.productMode == ProductMode.MONOLITH) {
     return
   }
@@ -62,29 +99,42 @@ private fun checkRefusedModulesStayInDescriptorWithoutJar(context: BuildContext,
   var checked = 0
   for (layout in context.productProperties.productLayout.pluginLayouts.value) {
     if (layout.mainModule !in bundled) continue
-    val pluginDir = context.paths.distAllDir.resolve("plugins").resolve(layout.directoryName)
-    val mainJar = pluginDir.resolve("lib").resolve(layout.getMainJarName())
-    // a plugin of one operating system is not under dist.all
-    if (!Files.exists(mainJar)) continue
+    val files = pluginFiles(layout.directoryName)
+    val mainJar = files.get("lib/${layout.getMainJarName()}") ?: continue
     val pluginXml = readZipEntry(mainJar, "META-INF/plugin.xml") ?: continue
-    val jars = Files.walk(pluginDir).use { stream -> stream.map { it.name }.filter { it.endsWith(".jar") }.toList() }.toHashSet()
-    for (content in readXmlAsModel(pluginXml).children("content")) {
-      for (module in content.children("module")) {
-        val name = module.getAttributeValue("name") ?: continue
-        val loading = module.getAttributeValue("loading")
-        if (loading == "required" || loading == "embedded") continue
-        if (filter.isOptionalModuleIncluded(moduleName = name.substringBeforeLast('/'), pluginMainModuleName = layout.mainModule)) continue
-        checked++
-        if (module.content.isNullOrBlank()) {
-          softly.fail<Unit>("'$name' of '${layout.mainModule}' is refused by $filter, and its <module/> in the built plugin.xml has no embedded body. The run time needs the body to exclude the module.")
-        }
-        if ("$name.jar" in jars) {
-          softly.fail<Unit>("'$name' of '${layout.mainModule}' is refused by $filter, and the plugin directory still holds $name.jar.")
-        }
+    checked += checkRefusedModules(
+      mainModule = layout.mainModule,
+      pluginXml = pluginXml,
+      jarNames = files.keys.asSequence().map { it.substringAfterLast('/') }.filter { it.endsWith(".jar") }.toHashSet(),
+      filter = filter,
+      softly = softly,
+    )
+  }
+  softly.assertThat(checked).withFailMessage { "the frontend build refused no plugin module, so the check ran over nothing" }.isGreaterThan(0)
+}
+
+/**
+ * Checks the content modules that [filter] refuses in the built [pluginXml] of [mainModule], and returns their number.
+ */
+@VisibleForTesting
+fun checkRefusedModules(mainModule: String, pluginXml: ByteArray, jarNames: Set<String>, filter: ContentModuleFilter, softly: SoftAssertions): Int {
+  var checked = 0
+  for (content in readXmlAsModel(pluginXml).children("content")) {
+    for (module in content.children("module")) {
+      val name = module.getAttributeValue("name") ?: continue
+      val loading = module.getAttributeValue("loading")
+      if (loading == "required" || loading == "embedded") continue
+      if (filter.isOptionalModuleIncluded(moduleName = name.substringBeforeLast('/'), pluginMainModuleName = mainModule)) continue
+      checked++
+      if (module.content.isNullOrBlank()) {
+        softly.fail<Unit>("'$name' of '$mainModule' is refused by $filter, and its <module/> in the built plugin.xml has no embedded body. The run time needs the body to exclude the module.")
+      }
+      if ("$name.jar" in jarNames) {
+        softly.fail<Unit>("'$name' of '$mainModule' is refused by $filter, and the plugin directory still holds $name.jar.")
       }
     }
   }
-  softly.assertThat(checked).withFailMessage { "the frontend build refused no plugin module, so the check ran over nothing" }.isGreaterThan(0)
+  return checked
 }
 
 private fun readZipEntry(jar: Path, entryName: String): ByteArray? {
@@ -93,7 +143,8 @@ private fun readZipEntry(jar: Path, entryName: String): ByteArray? {
   }
 }
 
-private fun verifyBuiltInModules(file: Path) {
+@VisibleForTesting
+fun verifyBuiltInModules(file: Path) {
   val data = readBuiltinModulesFile(file)
   assertThat(data.fileExtensions).isEmpty()
   val modules = data.layout.asSequence().filter { it.kind == ProductInfoLayoutItemKind.pluginAlias }.map { it.name }.toHashSet()
