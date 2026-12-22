@@ -64,6 +64,7 @@ intellij.ultimate.wslTests
 intellij.ultimate.wslTests.sync
 intellij.vcs.git.backend.split.tests
 intellij.vcs.git.backend.tests
+intellij.vcs.git.backend.tests.disabled
 intellij.vcs.git.coverage.tests
 intellij.vcs.git.terminal.tests
 intellij.vcs.github.ultimate.cron.tests
