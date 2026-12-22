@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.sdk.inspections
 
+import com.intellij.ide.lightEdit.LightEdit
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.project.DumbService
@@ -21,6 +22,7 @@ import com.intellij.ui.EditorNotifications
  */
 internal class PyInterpreterNotificationFileOpenedListener : FileEditorManagerListener {
   override fun fileOpened(source: FileEditorManager, file: VirtualFile) {
+    if (LightEdit.owns(source.project)) return
     if (file.name !in relevantNonPythonFiles()) return
     DumbService.getInstance(source.project).runWhenSmart {
       EditorNotifications.getInstance(source.project).updateNotifications(file)
