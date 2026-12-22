@@ -195,7 +195,7 @@ public class PullUpProcessor extends BaseRefactoringProcessor implements PullUpD
       myMovedMembers.add(info.getMember());
     }
 
-    final PsiSubstitutor substitutor = RefactoringUtil.createSuperClassDownUpSubstitutor(myProject, mySourceClass, myTargetSuperClass);
+    final PsiSubstitutor substitutor = RefactoringUtil.createSuperClassDownUpSubstitutor(mySourceClass, myTargetSuperClass);
 
     for (MemberInfo info : myMembersToMove) {
       PullUpHelper<MemberInfo> processor = getProcessor(info);

@@ -226,8 +226,12 @@ public final class JavaIntroduceParameterMethodUsagesProcessor implements Introd
     final PsiClass containingClass = method.getContainingClass();
     final PsiSubstitutor substitutor = superClass != null && containingClass != null ? TypeConversionUtil.getSuperClassSubstitutor(superClass, containingClass, PsiSubstitutor.EMPTY)
                                                                                      : PsiSubstitutor.EMPTY;
-    PsiParameter parameter = factory.createParameter(data.getParameterName(), substitutor.substitute(
-      findTypeInSuperClass(data.getForcedType(), data.getMethodToReplaceIn().getContainingClass(), superClass)));
+    final PsiClass sourceClass = data.getMethodToReplaceIn().getContainingClass();
+    PsiType parameterType = data.getForcedType();
+    if (superClass != null && sourceClass != null) {
+      parameterType = RefactoringUtil.createSuperClassDownUpSubstitutor(sourceClass, superClass).substitute(parameterType);
+    }
+    PsiParameter parameter = factory.createParameter(data.getParameterName(), substitutor.substitute(parameterType));
     PsiUtil.setModifierProperty(parameter, PsiModifier.FINAL, data.isDeclareFinal());
 
     final PsiParameterList parameterList = method.getParameterList();
@@ -257,13 +261,6 @@ public final class JavaIntroduceParameterMethodUsagesProcessor implements Introd
     fieldConflictsResolver.fix();
 
     return false;
-  }
-
-  private static @NotNull PsiType findTypeInSuperClass(@NotNull PsiType type, @Nullable PsiClass subClass, @Nullable PsiClass superClass) {
-    if (superClass == null || subClass == null || superClass.getManager().areElementsEquivalent(superClass, subClass)) {
-      return type;
-    }
-    return RefactoringUtil.createSuperClassDownUpSubstitutor(superClass.getProject(), subClass, superClass).substitute(type);
   }
 
   public static @Nullable PsiParameter getAnchorParameter(PsiMethod methodToReplaceIn) {

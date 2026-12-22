@@ -636,12 +636,11 @@ public final class RefactoringUtil {
    * the substitutor maps {@code U} to {@code T} and {@code V} to {@code null}. It changes {@code List<U>} to {@code List<T>},
    * {@code Map<U, V>} to the raw {@code Map}, and {@code V} to {@code Object}.
    * <p>
-   * If {@code sourceClass} is {@code targetClass}, the substitutor maps each type parameter to {@code null}.
+   * If {@code sourceClass} is equivalent to {@code targetClass}, the substitutor is empty and keeps each type as it is.
    */
   @ApiStatus.Internal
-  public static @NotNull PsiSubstitutor createSuperClassDownUpSubstitutor(@NotNull Project project,
-                                                                          @NotNull PsiClass sourceClass,
-                                                                          @NotNull PsiClass targetClass) {
+  public static @NotNull PsiSubstitutor createSuperClassDownUpSubstitutor(@NotNull PsiClass sourceClass, @NotNull PsiClass targetClass) {
+    if (sourceClass.getManager().areElementsEquivalent(sourceClass, targetClass)) return PsiSubstitutor.EMPTY;
     PsiSubstitutor substitutor = PsiSubstitutor.EMPTY;
     for (PsiTypeParameter parameter : PsiUtil.typeParametersIterable(sourceClass)) {
       substitutor = substitutor.put(parameter, null);
@@ -652,7 +651,7 @@ public final class RefactoringUtil {
       final PsiType type = substitutionMap.get(parameter);
       final PsiClass resolvedClass = PsiUtil.resolveClassInClassTypeOnly(type);
       if (resolvedClass instanceof PsiTypeParameter typeParameter) {
-        substitutor = substitutor.put(typeParameter, JavaPsiFacade.getElementFactory(project).createType(parameter));
+        substitutor = substitutor.put(typeParameter, JavaPsiFacade.getElementFactory(sourceClass.getProject()).createType(parameter));
       }
     }
     return substitutor;

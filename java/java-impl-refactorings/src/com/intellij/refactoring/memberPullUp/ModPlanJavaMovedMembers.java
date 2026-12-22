@@ -43,7 +43,7 @@ final class ModPlanJavaMovedMembers {
    * @return the keys of the members that the processor tells the listeners about
    */
   static @NotNull List<Key> createKeys(@NotNull List<MemberInfo> infos, @NotNull PsiClass sourceClass, @NotNull PsiClass targetClass) {
-    PsiSubstitutor substitutor = RefactoringUtil.createSuperClassDownUpSubstitutor(sourceClass.getProject(), sourceClass, targetClass);
+    PsiSubstitutor substitutor = RefactoringUtil.createSuperClassDownUpSubstitutor(sourceClass, targetClass);
     List<Key> keys = new ArrayList<>();
     for (MemberInfo info : infos) {
       PsiMember member = info.getMember();
