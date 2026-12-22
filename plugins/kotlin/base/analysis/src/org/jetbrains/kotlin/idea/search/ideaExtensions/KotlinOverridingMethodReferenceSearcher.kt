@@ -35,6 +35,8 @@ import org.jetbrains.kotlin.psi.KtProperty
 
 class KotlinOverridingMethodReferenceSearcher : MethodUsagesSearcher() {
     override fun processQuery(p: MethodReferencesSearch.SearchParameters, consumer: Processor<in PsiReference>) {
+        if (p is KotlinMethodReferencesSearchParameters && !p.searchInKotlinFiles) return
+
         val method = p.method
         val canOverride = p.project.runReadActionInSmartMode { method.canHaveOverride }
         if (!canOverride) {

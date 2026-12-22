@@ -8,6 +8,3 @@ fun test() {
     val a = A<caret>(1)
     val b = a.copy(n = 42)
 }
-
-// IGNORE_PLATFORM_JS: Java-specific code
-// IGNORE_PLATFORM_NATIVE: Java-specific code

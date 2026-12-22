@@ -54,6 +54,7 @@
 
       <classesWithAnnotatedMembersSearch implementation="org.jetbrains.kotlin.idea.search.ideaExtensions.KotlinClassesWithAnnotatedMembersSearcher"/>
       <methodReferencesSearch implementation="org.jetbrains.kotlin.idea.search.ideaExtensions.DefaultAnnotationMethodKotlinImplicitReferenceSearcher"/>
+      <referencesSearch implementation="org.jetbrains.kotlin.idea.search.ideaExtensions.DefaultAnnotationParameterKotlinImplicitReferenceSearcher"/>
 
     <lang.findUsagesProvider language="kotlin" implementationClass="org.jetbrains.kotlin.idea.base.searching.usages.KotlinFindUsagesProviderBase"/>
   </extensions>

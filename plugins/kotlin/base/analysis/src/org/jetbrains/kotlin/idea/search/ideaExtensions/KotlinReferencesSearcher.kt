@@ -45,6 +45,7 @@ import org.jetbrains.kotlin.asJava.elements.KtLightMember
 import org.jetbrains.kotlin.asJava.elements.KtLightMethod
 import org.jetbrains.kotlin.asJava.elements.KtLightParameter
 import org.jetbrains.kotlin.asJava.namedUnwrappedElement
+import org.jetbrains.kotlin.asJava.syntheticAccessors
 import org.jetbrains.kotlin.asJava.toLightClass
 import org.jetbrains.kotlin.asJava.toLightElements
 import org.jetbrains.kotlin.idea.KotlinFileType
@@ -125,7 +126,8 @@ class KotlinMethodReferencesSearchParameters(
     elementToSearch: PsiMethod,
     scope: SearchScope = runReadAction { elementToSearch.project.allScope() },
     strictSignatureSearch: Boolean = true,
-    override val kotlinOptions: KotlinReferencesSearchOptions = Empty
+    override val kotlinOptions: KotlinReferencesSearchOptions = Empty,
+    val searchInKotlinFiles: Boolean = true
 ) : MethodReferencesSearch.SearchParameters(elementToSearch, scope, strictSignatureSearch), KotlinAwareReferencesSearchParameters
 
 class KotlinAliasedImportedElementSearcher : QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters>() {
@@ -437,6 +439,27 @@ class KotlinReferencesSearcher : QueryExecutorBase<PsiReference, ReferencesSearc
                 .flatMap { getLightClassMethods(it) }
 
             searchMethodReferences(psiMethods)
+
+            val kotlinNames = when (element) {
+                is KtNamedFunction -> psiMethods.flatMap { it.syntheticAccessors }.map { it.asString() }.distinct()
+                is KtPrimaryConstructor -> if (element.containingClass()?.isData() == true) listOf("copy") else emptyList()
+                else -> emptyList()
+            }
+            if (kotlinNames.isNotEmpty()) {
+                val syntheticNameOptions = kotlinOptions.copy(acceptOverloads = false, acceptExtensionsOfDeclarationClass = false)
+                val pointer = element.createSmartPointer()
+                queryParameters.optimizer.searchCustom {
+                    val collector = SearchRequestCollector(queryParameters.optimizer.searchSession)
+                    runReadAction {
+                        pointer.element?.let { target ->
+                            kotlinNames.forEach { name ->
+                                searchNamedElement(target, name, collector, syntheticNameOptions) { it.restrictToKotlinSources() }
+                            }
+                        }
+                    }
+                    PsiSearchHelper.getInstance(queryParameters.project).processRequests(collector, consumer)
+                }
+            }
         }
 
         @RequiresReadLock
@@ -446,9 +469,11 @@ class KotlinReferencesSearcher : QueryExecutorBase<PsiReference, ReferencesSearc
                 queryParameters.optimizer.searchCustom {
                     val method = runReadAction { pointer.element } ?: return@searchCustom true
                     MethodReferencesSearch.search(
-                        method,
-                        runReadAction { queryParameters.effectiveSearchScope(method) },
-                        true
+                        KotlinMethodReferencesSearchParameters(
+                            method,
+                            runReadAction { queryParameters.effectiveSearchScope(method) },
+                            searchInKotlinFiles = false
+                        )
                     ).forEach(consumer)
                 }
             }
@@ -590,6 +615,8 @@ class KotlinReferencesSearcher : QueryExecutorBase<PsiReference, ReferencesSearc
         private fun searchNamedElement(
             element: PsiNamedElement?,
             name: String? = null,
+            collector: SearchRequestCollector = queryParameters.optimizer,
+            options: KotlinReferencesSearchOptions = kotlinOptions,
             modifyScope: ((SearchScope) -> SearchScope)? = null
         ) {
             ApplicationManager.getApplication().assertReadAccessAllowed()
@@ -601,9 +628,9 @@ class KotlinReferencesSearcher : QueryExecutorBase<PsiReference, ReferencesSearc
             val resultProcessor = KotlinRequestResultProcessor(
                 element,
                 queryParameters.elementToSearch.namedUnwrappedElement ?: element,
-                options = kotlinOptions
+                options = options
             )
-            queryParameters.optimizer.searchWord(
+            collector.searchWord(
                 nameToUse,
                 if (element !is KtElement) scope.excludeFileTypes(element.project, KotlinFileType.INSTANCE) else scope,
                 context.toShort(),

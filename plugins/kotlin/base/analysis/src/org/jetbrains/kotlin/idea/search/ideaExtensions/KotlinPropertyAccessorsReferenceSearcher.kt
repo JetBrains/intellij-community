@@ -19,6 +19,8 @@ import org.jetbrains.kotlin.psi.KtProperty
 
 class KotlinPropertyAccessorsReferenceSearcher : QueryExecutorBase<PsiReference, MethodReferencesSearch.SearchParameters>() {
     override fun processQuery(queryParameters: MethodReferencesSearch.SearchParameters, consumer: Processor<in PsiReference>) {
+        if (queryParameters is KotlinMethodReferencesSearchParameters && !queryParameters.searchInKotlinFiles) return
+
         runReadAction {
             val method = queryParameters.method
             val onlyKotlinFiles = queryParameters.effectiveSearchScope.restrictToKotlinSources()
