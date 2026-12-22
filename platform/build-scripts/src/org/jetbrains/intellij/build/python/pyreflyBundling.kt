@@ -105,10 +105,17 @@ fun PluginLayout.PluginLayoutSpec.withBundledPyrefly() {
 
 fun PluginLayout.PluginLayoutSpec.withPublishedPyrefly(dist: SupportedDistribution) {
   val (os, arch, _) = dist
-  withGeneratedResources(LayoutAssetSpec.OMITTED) { targetDir, context ->
+  withGeneratedResources(PYREFLY_LICENSE_DEV_SPEC.withoutConditions()) { targetDir, context ->
     copyPyreflyLicenseReport(targetDir, context)
+  }
+  withGeneratedResources(pyreflyBinaryDevSpec(os, arch).withoutConditions()) { targetDir, context ->
     copyPyreflyBinary(targetDir, context, os, arch)
   }
+}
+
+/** A published plugin holds the pyrefly files always, also when [PYREFLY_BUNDLED_CONDITION] is false. */
+private fun LayoutAssetSpec.withoutConditions(): LayoutAssetSpec {
+  return copy(sources = sources.map { if (it is LayoutAssetSource.BazelTarget) it.copy(condition = null) else it })
 }
 
 fun isPyreflyBundlingEnabled(): Boolean = System.getProperty(PYREFLY_BUNDLE_ENABLED_PROPERTY).toBoolean()
