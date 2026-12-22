@@ -169,30 +169,7 @@ class DistInstallerChecksTest {
     signNativeJarWithDistInstaller(
       tool = tool,
       library = archive,
-      out = archive,
-      overlay = false,
-      signClient = client,
-      signOptions = options,
-      signCredentials = credentials,
-      allowUnsigned = true,
-    )
-    assertThat(argsLog.readLines()).containsExactly(
-      "sign-native-jar",
-      "--library=$archive",
-      "--out=$archive",
-      "--sign-client=$client",
-      "--sign-options=$options",
-      "--sign-credentials=$credentials",
-      "--kinds=mac",
-      "--allow-unsigned",
-      "--format=json",
-    )
-
-    signNativeJarWithDistInstaller(
-      tool = tool,
-      library = archive,
       out = overlay,
-      overlay = true,
       signClient = client,
       signOptions = options,
       signCredentials = credentials,
@@ -213,11 +190,10 @@ class DistInstallerChecksTest {
       tool = tool,
       library = archive,
       out = overlay,
-      overlay = true,
       signClient = client,
       signOptions = options,
       signCredentials = credentials,
-      allowUnsigned = false,
+      allowUnsigned = true,
       cacheDir = cacheDir,
     )
     assertThat(argsLog.readLines()).containsExactly(
@@ -228,6 +204,7 @@ class DistInstallerChecksTest {
       "--sign-options=$options",
       "--sign-credentials=$credentials",
       "--kinds=mac",
+      "--allow-unsigned",
       "--cache-dir=$cacheDir",
       "--format=json",
     )

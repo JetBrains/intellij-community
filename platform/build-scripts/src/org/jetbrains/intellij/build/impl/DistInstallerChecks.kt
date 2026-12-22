@@ -151,26 +151,23 @@ fun checkJunkFiles(tool: Path, root: Path) {
 
 /**
  * Signs unsigned macOS binaries inside [library] with `dist-installer sign-native-jar --kinds=mac`.
- * When [overlay] is `true`, [out] receives only the signed entries and an optional [cacheDir] enables disk caching.
- * Otherwise, [out] receives the repacked archive.
+ * Writes an overlay archive with only the signed entries to [out]; an optional [cacheDir] enables disk caching.
  */
 @ApiStatus.Internal
 fun signNativeJarWithDistInstaller(
   tool: Path,
   library: Path,
   out: Path,
-  overlay: Boolean,
   signClient: Path,
   signOptions: Path,
   signCredentials: Path,
   allowUnsigned: Boolean,
   cacheDir: Path? = null,
 ) {
-  require(cacheDir == null || overlay) { "cacheDir is supported only when overlay is true" }
   withDistInstallerTempDirectory { directory ->
     val arguments = buildList {
       add("--library=$library")
-      add(if (overlay) "--overlay=$out" else "--out=$out")
+      add("--overlay=$out")
       add("--sign-client=$signClient")
       add("--sign-options=$signOptions")
       add("--sign-credentials=$signCredentials")

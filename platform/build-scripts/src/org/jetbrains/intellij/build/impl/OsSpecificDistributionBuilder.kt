@@ -3,7 +3,6 @@ package org.jetbrains.intellij.build.impl
 
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.FileUtilRt
-import com.intellij.openapi.util.io.NioFiles
 import com.intellij.util.text.nullize
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.intellij.build.BuildContext
@@ -21,18 +20,11 @@ import org.jetbrains.intellij.build.io.runProcess
 import org.jetbrains.intellij.build.isLanguageServer
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
-import java.nio.file.FileSystemException
 import java.nio.file.FileSystems
-import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.PathMatcher
-import java.nio.file.SimpleFileVisitor
-import java.nio.file.StandardCopyOption
-import java.nio.file.attribute.BasicFileAttributes
-import java.nio.file.attribute.FileTime
 import java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE
-import java.util.concurrent.TimeUnit
 import java.util.function.Predicate
 import kotlin.io.path.isDirectory
 import kotlin.io.path.name
@@ -135,24 +127,6 @@ interface OsSpecificDistributionBuilder {
   }
 
   fun buildArtifacts(osAndArchSpecificDistPath: Path, arch: JvmArchitecture)
-
-  /**
-   * Writes the artifacts of this OS and [arch] from [home], as [buildArtifacts] does: the same files, checksums and signatures.
-   * macOS and Windows implement it. Bazel writes the Linux archive, see [LinuxDistributionBuilder.publishBazelArchive].
-   *
-   * [home] is a staged IDE home with the final content. It holds the launcher, `product-info.json` and the runtime in
-   * [HOME_RUNTIME_DIR_NAME]. On macOS, it is the content of `Contents`. The method does not call [copyFilesForOsDistribution],
-   * and it reads neither [org.jetbrains.intellij.build.BuildPaths.distAllDir] nor the bundled runtime of the build.
-   *
-   * [home] has the modes of the export and keeps every runtime file. The method changes [home] in
-   * place: it sets the file times. A Windows or a macOS build also signs the binaries of [home].
-   *
-   * [productInfoWithoutRuntime] is `product-info.json` of [home] without the runtime, which the product files action of
-   * Bazel writes. The artifacts without a runtime hold it.
-   */
-  fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture, productInfoWithoutRuntime: Path) {
-    throw UnsupportedOperationException("${targetOs.osName} has no artifacts from an IDE home")
-  }
 
   /**
    * Writes `product-info.json` of this OS and [arch] below [targetDir] and returns it. Without [withRuntime], the launch names
@@ -278,65 +252,8 @@ interface OsSpecificDistributionBuilder {
   }
 }
 
-/** The directory of the bundled runtime in an IDE home, for [OsSpecificDistributionBuilder.buildArtifactsFromHome]. */
+/** The directory of the bundled runtime in an IDE home. */
 internal const val HOME_RUNTIME_DIR_NAME: String = "jbr"
-
-/**
- * Stages [home] without the runtime into [targetDir], for an artifact without a runtime, and returns [targetDir].
- *
- * The stage holds a hard link to each file of [home], or a copy when the file system cannot link. It keeps each symbolic link.
- * It has no [HOME_RUNTIME_DIR_NAME] directory. In place of the file [productInfoPath] of [home], the stage gets a copy of
- * [productInfoWithoutRuntime], which the product files action of Bazel writes. Thus, a change in the stage does not change [home].
- *
- * Call it after the last change of [home]: a file that a later step replaces keeps its old content in the stage.
- */
-internal fun stageHomeWithoutRuntime(
-  home: Path,
-  productInfoPath: String,
-  productInfoWithoutRuntime: Path,
-  targetDir: Path,
-  buildDateInSeconds: Long,
-): Path {
-  val runtimeDir = home.resolve(HOME_RUNTIME_DIR_NAME)
-  val productInfoFile = home.resolve(productInfoPath)
-  NioFiles.deleteRecursively(targetDir)
-  Files.walkFileTree(home, object : SimpleFileVisitor<Path>() {
-    override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
-      if (dir == runtimeDir) {
-        return FileVisitResult.SKIP_SUBTREE
-      }
-      Files.createDirectories(targetDir.resolve(home.relativize(dir).toString()))
-      return FileVisitResult.CONTINUE
-    }
-
-    override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-      val target = targetDir.resolve(home.relativize(file).toString())
-      when {
-        file == productInfoFile -> {}
-        attrs.isSymbolicLink -> Files.createSymbolicLink(target, Files.readSymbolicLink(file))
-        else -> linkOrCopyFile(file, target)
-      }
-      return FileVisitResult.CONTINUE
-    }
-  })
-  val productInfoCopy = targetDir.resolve(productInfoPath)
-  Files.createDirectories(productInfoCopy.parent)
-  Files.copy(productInfoWithoutRuntime, productInfoCopy)
-  Files.setLastModifiedTime(productInfoCopy, FileTime.from(buildDateInSeconds, TimeUnit.SECONDS))
-  return targetDir
-}
-
-private fun linkOrCopyFile(file: Path, target: Path) {
-  try {
-    Files.createLink(target, file)
-  }
-  catch (_: UnsupportedOperationException) {
-    Files.copy(file, target, StandardCopyOption.COPY_ATTRIBUTES)
-  }
-  catch (_: FileSystemException) {
-    Files.copy(file, target, StandardCopyOption.COPY_ATTRIBUTES)
-  }
-}
 
 private fun reportExecutablePermissions(distribution: Path, patterns: Map<PathMatcher, String>, matchedFiles: List<MatchedFile>, context: BuildContext) {
   val notValid = matchedFiles.filterNot { it.isValid }

@@ -474,11 +474,6 @@ data class BuildOptions(
   var useLocalJetbrainsDaemon: Boolean = getBooleanProperty("intellij.build.local.jetbrainsd", false)
 
   /**
-   * When `true`, cross-platform distribution will be packed using zip64 in AlwaysWithCompatibility mode.
-   */
-  var useZip64ForCrossPlatformDistribution: Boolean = getBooleanProperty("intellij.build.cross.platform.dist.zip64", false)
-
-  /**
    * Pass `true` to this system property to produce .snap packages. Requires Docker.
    */
   var buildUnixSnaps: Boolean = getBooleanProperty("intellij.build.unix.snaps", false)

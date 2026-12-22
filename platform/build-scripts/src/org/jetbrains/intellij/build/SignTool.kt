@@ -32,10 +32,9 @@ interface SignTool {
   fun commandLineClient(context: BuildContext, os: OsFamily, arch: JvmArchitecture): Path?
 
   /**
-   * Signs unsigned macOS native binaries inside [library] and writes the result to [out].
-   * When [overlay] is `true`, [out] receives only the signed entries. Otherwise, [out] receives the repacked archive.
+   * Signs unsigned macOS native binaries inside [library] and writes an overlay archive with the signed entries to [out].
    */
-  fun signNativeJar(library: Path, out: Path, overlay: Boolean, context: BuildContext) {
+  fun signNativeJar(library: Path, out: Path, context: BuildContext) {
     throw UnsupportedOperationException("${this::class.java.name} does not support signNativeJar")
   }
 

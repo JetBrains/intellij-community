@@ -988,7 +988,7 @@ internal class NativeFileHandlerImpl(private val context: BuildContext) : Native
     val overlay = Files.createTempFile(context.paths.tempDir, "native-overlay-", ".zip")
     try {
       Files.deleteIfExists(overlay)
-      context.proprietaryBuildTools.signTool.signNativeJar(library = sourceFile, out = overlay, overlay = true, context = context)
+      context.proprietaryBuildTools.signTool.signNativeJar(library = sourceFile, out = overlay, context = context)
       if (!Files.exists(overlay)) {
         return emptyMap()
       }
