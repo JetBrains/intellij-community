@@ -15,7 +15,6 @@ import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.ReadAction;
-import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.application.ex.ApplicationManagerEx;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
 import com.intellij.openapi.application.impl.TestOnlyThreading;
@@ -134,7 +133,7 @@ public final class TestDaemonCodeAnalyzerImpl {
     });
     assert associatedDocument == document : "Expected document " + document + " but the passed PsiFile points to a different document: " + associatedDocument;
 
-    WriteAction.run(()->PsiDocumentManager.getInstance(myProject).commitAllDocuments());
+    PsiDocumentManager.getInstance(myProject).commitAllDocuments();
     waitForAllThingsBeforeDaemonStart(document, mustWaitForSmartMode, 10_000);
     myDaemonCodeAnalyzer.clearReferences();
     // previous passes can be canceled but still in flight. wait for them to avoid interference
