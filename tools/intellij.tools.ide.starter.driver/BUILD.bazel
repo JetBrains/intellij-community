@@ -87,7 +87,11 @@ jvm_library(
         ["testData/**/*"],
     ),
     visibility = ["//visibility:public"],
-    runtime_deps = ["//platform/testFramework/junit5"],
+    runtime_deps = [
+        # do not sort,
+        "//tools/intellij.tools.ide.starter.dockerized:ide-starter-dockerized",
+        "//platform/testFramework/junit5",
+    ],
     deps = [
         # do not sort,
         "//platform/remote-driver/client",

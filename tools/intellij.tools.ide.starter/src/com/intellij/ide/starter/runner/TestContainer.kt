@@ -2,6 +2,8 @@ package com.intellij.ide.starter.runner
 
 import com.intellij.ide.starter.ci.CIServer
 import com.intellij.ide.starter.config.ConfigurationStorage
+import com.intellij.ide.starter.config.useDockerContainer
+import com.intellij.ide.starter.di.di
 import com.intellij.ide.starter.ide.IDETestContext
 import com.intellij.ide.starter.ide.InstalledIde
 import com.intellij.ide.starter.ide.setProjectTrusted
@@ -18,6 +20,8 @@ import com.intellij.ide.starter.utils.PortUtil
 import com.intellij.ide.starter.utils.ReportingPathUtils
 import com.intellij.tools.ide.starter.bus.EventsBus
 import com.intellij.tools.ide.util.common.logOutput
+import org.kodein.di.direct
+import org.kodein.di.instance
 import java.nio.file.Path
 import kotlin.io.path.div
 
@@ -42,6 +46,10 @@ interface TestContainer {
     }
 
     fun resolveIDE(ideInfo: IdeInfo): Pair<String, InstalledIde> {
+      check(!ConfigurationStorage.useDockerContainer() || di.direct.instance<IDEProcess>() !is LocalIDEProcess) {
+        "USE_DOCKER_CONTAINER is on, but Starter cannot start the IDE in Docker. " +
+        "Add dependency on intellij.tools.ide.starter.dockerized module."
+      }
       return ideInfo.getInstaller(ideInfo).install(ideInfo)
     }
 

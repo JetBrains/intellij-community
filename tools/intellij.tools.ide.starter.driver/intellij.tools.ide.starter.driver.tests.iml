@@ -40,6 +40,7 @@
     <orderEntry type="module" module-name="intellij.tools.ide.starter" scope="TEST" />
     <orderEntry type="module" module-name="intellij.tools.ide.starter.driver" scope="TEST" />
     <orderEntry type="module" module-name="intellij.tools.ide.starter.build.server" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.tools.ide.starter.dockerized" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.tools.ide.starter.junit5" scope="TEST" />
     <orderEntry type="module" module-name="intellij.tools.ide.performanceTesting.commands" scope="TEST" />
     <orderEntry type="module" module-name="intellij.tools.ide.util.common" scope="TEST" />
