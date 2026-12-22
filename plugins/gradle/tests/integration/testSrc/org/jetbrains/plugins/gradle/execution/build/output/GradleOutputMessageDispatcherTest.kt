@@ -81,25 +81,22 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
       }
     parser.assertEndOfOutput()
 
-    assertEvents(
-      expectedEvents {
-        root {
-          event(startBuildEvent)
-          rootOutput("> Task :task\n")
-          rootOutput("task output\n")
-          event(finishBuildEvent)
-        }
-        node(startBuildEvent.id) {
-          event(startEvent)
-          event(finishEvent)
-        }
-        node(startEvent.id) {
-          taskOutput("> Task :task\n")
-          taskOutput("task output\n")
-        }
-      },
-      multicaster.events
-    )
+    multicaster.assertEvents {
+      root {
+        event(startBuildEvent)
+        rootOutput("> Task :task\n")
+        rootOutput("task output\n")
+        event(finishBuildEvent)
+      }
+      node(startBuildEvent.id) {
+        event(startEvent)
+        event(finishEvent)
+      }
+      node(startEvent.id) {
+        taskOutput("> Task :task\n")
+        taskOutput("task output\n")
+      }
+    }
   }
 
   @Test
@@ -135,33 +132,30 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
       }
     parser.assertEndOfOutput()
 
-    assertEvents(
-      expectedEvents {
-        root {
-          event(startBuildEvent)
-          rootOutput("> Task :task1\n")
-          rootOutput("task1 output\n")
-          rootOutput("> Task :task2\n")
-          rootOutput("task2 output\n")
-          event(finishBuildEvent)
-        }
-        node(startBuildEvent.id) {
-          event(startEvent1)
-          event(startEvent2)
-          event(finishEvent1)
-          event(finishEvent2)
-        }
-        node(startEvent1.id) {
-          taskOutput("> Task :task1\n")
-          taskOutput("task1 output\n")
-        }
-        node(startEvent2.id) {
-          taskOutput("> Task :task2\n")
-          taskOutput("task2 output\n")
-        }
-      },
-      multicaster.events
-    )
+    multicaster.assertEvents {
+      root {
+        event(startBuildEvent)
+        rootOutput("> Task :task1\n")
+        rootOutput("task1 output\n")
+        rootOutput("> Task :task2\n")
+        rootOutput("task2 output\n")
+        event(finishBuildEvent)
+      }
+      node(startBuildEvent.id) {
+        event(startEvent1)
+        event(startEvent2)
+        event(finishEvent1)
+        event(finishEvent2)
+      }
+      node(startEvent1.id) {
+        taskOutput("> Task :task1\n")
+        taskOutput("task1 output\n")
+      }
+      node(startEvent2.id) {
+        taskOutput("> Task :task2\n")
+        taskOutput("task2 output\n")
+      }
+    }
   }
 
   @Test
@@ -188,25 +182,22 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
       }
     parser.assertEndOfOutput()
 
-    assertEvents(
-      expectedEvents {
-        root {
-          event(startBuildEvent)
-          rootOutput("> Task :task\n")
-          rootOutput("output after finish event\n")
-          event(finishBuildEvent)
-        }
-        node(startBuildEvent.id) {
-          event(startEvent)
-          event(finishEvent)
-        }
-        node(startEvent.id) {
-          taskOutput("> Task :task\n")
-          taskOutput("output after finish event\n")
-        }
-      },
-      multicaster.events
-    )
+    multicaster.assertEvents {
+      root {
+        event(startBuildEvent)
+        rootOutput("> Task :task\n")
+        rootOutput("output after finish event\n")
+        event(finishBuildEvent)
+      }
+      node(startBuildEvent.id) {
+        event(startEvent)
+        event(finishEvent)
+      }
+      node(startEvent.id) {
+        taskOutput("> Task :task\n")
+        taskOutput("output after finish event\n")
+      }
+    }
   }
 
   @Test
@@ -228,19 +219,16 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
       }
     parser.assertEndOfOutput()
 
-    assertEvents(
-      expectedEvents {
-        root {
-          event(startBuildEvent)
-          event(finishBuildEvent)
-        }
-        node(startBuildEvent.id) {
-          event(startEvent)
-          event(finishEvent)
-        }
-      },
-      multicaster.events
-    )
+    multicaster.assertEvents {
+      root {
+        event(startBuildEvent)
+        event(finishBuildEvent)
+      }
+      node(startBuildEvent.id) {
+        event(startEvent)
+        event(finishEvent)
+      }
+    }
   }
 
   @Test
@@ -275,33 +263,30 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
       }
     parser.assertEndOfOutput()
 
-    assertEvents(
-      expectedEvents {
-        root {
-          event(startBuildEvent)
-          rootOutput("> Task :task\n")
-          rootOutput("first run\n")
-          rootOutput("> Task :task\n")
-          rootOutput("second run\n")
-          event(finishBuildEvent)
-        }
-        node(startBuildEvent.id) {
-          event(startEvent1)
-          event(finishEvent1)
-          event(startEvent2)
-          event(finishEvent2)
-        }
-        node(startEvent1.id) {
-          taskOutput("> Task :task\n")
-          taskOutput("first run\n")
-        }
-        node(startEvent2.id) {
-          taskOutput("> Task :task\n")
-          taskOutput("second run\n")
-        }
-      },
-      multicaster.events
-    )
+    multicaster.assertEvents {
+      root {
+        event(startBuildEvent)
+        rootOutput("> Task :task\n")
+        rootOutput("first run\n")
+        rootOutput("> Task :task\n")
+        rootOutput("second run\n")
+        event(finishBuildEvent)
+      }
+      node(startBuildEvent.id) {
+        event(startEvent1)
+        event(finishEvent1)
+        event(startEvent2)
+        event(finishEvent2)
+      }
+      node(startEvent1.id) {
+        taskOutput("> Task :task\n")
+        taskOutput("first run\n")
+      }
+      node(startEvent2.id) {
+        taskOutput("> Task :task\n")
+        taskOutput("second run\n")
+      }
+    }
   }
 
   @Test
@@ -321,16 +306,13 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
       }
     parser.assertEndOfOutput()
 
-    assertEvents(
-      expectedEvents {
-        root {
-          event(startBuildEvent)
-          rootOutput("root output\n")
-          event(finishBuildEvent)
-        }
-      },
-      multicaster.events
-    )
+    multicaster.assertEvents {
+      root {
+        event(startBuildEvent)
+        rootOutput("root output\n")
+        event(finishBuildEvent)
+      }
+    }
   }
 
   @Test
@@ -361,27 +343,24 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
       }
     parser.assertEndOfOutput()
 
-    assertEvents(
-      expectedEvents {
-        root {
-          event(startBuildEvent)
-          rootOutput("> Task :task\n")
-          rootOutput("task output\n")
-          rootOutput("BUILD SUCCESSFUL in 1s\n")
-          rootOutput("2 actionable tasks: 2 executed\n")
-          event(finishBuildEvent)
-        }
-        node(startBuildEvent.id) {
-          event(startEvent)
-          event(finishEvent)
-        }
-        node(startEvent.id) {
-          taskOutput("> Task :task\n")
-          taskOutput("task output\n")
-        }
-      },
-      multicaster.events
-    )
+    multicaster.assertEvents {
+      root {
+        event(startBuildEvent)
+        rootOutput("> Task :task\n")
+        rootOutput("task output\n")
+        rootOutput("BUILD SUCCESSFUL in 1s\n")
+        rootOutput("2 actionable tasks: 2 executed\n")
+        event(finishBuildEvent)
+      }
+      node(startBuildEvent.id) {
+        event(startEvent)
+        event(finishEvent)
+      }
+      node(startEvent.id) {
+        taskOutput("> Task :task\n")
+        taskOutput("task output\n")
+      }
+    }
   }
 
   @Test
@@ -412,26 +391,23 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
       dispatcher.notifyBuildEvent(finishBuildEvent)
     }
 
-    assertEvents(
-      expectedEvents {
-        root {
-          event(startBuildEvent)
-          rootOutput("> Task :task\n")
-          rootOutput("task output\n")
-          event(finishBuildEvent)
-        }
-        node(startBuildEvent.id) {
-          event(startEvent)
-          event(finishEvent)
-        }
-        node(startEvent.id) {
-          taskOutput("> Task :task\n")
-          taskOutput("task output\n")
-          messageEvent(MessageEvent.Kind.ERROR, "message")
-        }
-      },
-      multicaster.events
-    )
+    multicaster.assertEvents {
+      root {
+        event(startBuildEvent)
+        rootOutput("> Task :task\n")
+        rootOutput("task output\n")
+        event(finishBuildEvent)
+      }
+      node(startBuildEvent.id) {
+        event(startEvent)
+        event(finishEvent)
+      }
+      node(startEvent.id) {
+        taskOutput("> Task :task\n")
+        taskOutput("task output\n")
+        messageEvent(MessageEvent.Kind.ERROR, "message")
+      }
+    }
   }
 
   @Test
@@ -452,25 +428,22 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
       dispatcher.notifyBuildEvent(finishBuildEvent)
     }
 
-    assertEvents(
-      expectedEvents {
-        root {
-          event(startBuildEvent)
-          rootOutput("> Task :task\n")
-          rootOutput("task output\n")
-          event(finishBuildEvent)
-        }
-        node(startBuildEvent.id) {
-          event(startEvent)
-          event(finishEvent)
-        }
-        node(startEvent.id) {
-          taskOutput("> Task :task\n")
-          taskOutput("task output\n")
-        }
-      },
-      multicaster.events
-    )
+    multicaster.assertEvents {
+      root {
+        event(startBuildEvent)
+        rootOutput("> Task :task\n")
+        rootOutput("task output\n")
+        event(finishBuildEvent)
+      }
+      node(startBuildEvent.id) {
+        event(startEvent)
+        event(finishEvent)
+      }
+      node(startEvent.id) {
+        taskOutput("> Task :task\n")
+        taskOutput("task output\n")
+      }
+    }
   }
 
   @Test
@@ -501,27 +474,24 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
       }
     parser.assertEndOfOutput()
 
-    assertEvents(
-      expectedEvents {
-        root {
-          event(startBuildEvent)
-          rootOutput("> Task :task\n")
-          rootOutput("task output\n")
-          rootOutput("> Configure project :project\n")
-          rootOutput("configure output\n")
-          event(finishBuildEvent)
-        }
-        node(startBuildEvent.id) {
-          event(startEvent)
-          event(finishEvent)
-        }
-        node(startEvent.id) {
-          taskOutput("> Task :task\n")
-          taskOutput("task output\n")
-        }
-      },
-      multicaster.events
-    )
+    multicaster.assertEvents {
+      root {
+        event(startBuildEvent)
+        rootOutput("> Task :task\n")
+        rootOutput("task output\n")
+        rootOutput("> Configure project :project\n")
+        rootOutput("configure output\n")
+        event(finishBuildEvent)
+      }
+      node(startBuildEvent.id) {
+        event(startEvent)
+        event(finishEvent)
+      }
+      node(startEvent.id) {
+        taskOutput("> Task :task\n")
+        taskOutput("task output\n")
+      }
+    }
   }
 
   @Test
@@ -552,24 +522,21 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
       }
     parser.assertEndOfOutput()
 
-    assertEvents(
-      expectedEvents {
-        root {
-          event(startBuildEvent)
-          event(finishBuildEvent)
-        }
-        node(startBuildEvent.id) {
-          event(startEvent)
-          event(finishEvent)
-        }
-        node(startEvent.id) {
-          taskOutput("> Task :test\n")
-          // no <ijLog>
-          taskOutput("task output\n")
-        }
-      },
-      multicaster.events
-    )
+    multicaster.assertEvents {
+      root {
+        event(startBuildEvent)
+        event(finishBuildEvent)
+      }
+      node(startBuildEvent.id) {
+        event(startEvent)
+        event(finishEvent)
+      }
+      node(startEvent.id) {
+        taskOutput("> Task :test\n")
+        // no <ijLog>
+        taskOutput("task output\n")
+      }
+    }
   }
 
   @Test
@@ -606,20 +573,17 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     }
 
     assertEquals(listOf("root output 1", "root output 2"), parserLines)
-    assertEvents(
-      expectedEvents {
-        root {
-          event(startBuildEvent)
-          rootOutput("root output 1\n")
-          rootOutput("root output 2\n")
-          event(finishBuildEvent)
-        }
-        node(startBuildEvent.id) {
-          messageEvent(MessageEvent.Kind.ERROR, "late message")
-        }
-      },
-      multicaster.events
-    )
+    multicaster.assertEvents {
+      root {
+        event(startBuildEvent)
+        rootOutput("root output 1\n")
+        rootOutput("root output 2\n")
+        event(finishBuildEvent)
+      }
+      node(startBuildEvent.id) {
+        messageEvent(MessageEvent.Kind.ERROR, "late message")
+      }
+    }
   }
 
   @Test
@@ -647,16 +611,13 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     parser.assertEndOfOutput()
 
     assertEquals(1, completionCounter.get())
-    assertEvents(
-      expectedEvents {
-        root {
-          event(startBuildEvent)
-          rootOutput("root output\n")
-          event(finishBuildEvent)
-        }
-      },
-      multicaster.events
-    )
+    multicaster.assertEvents {
+      root {
+        event(startBuildEvent)
+        rootOutput("root output\n")
+        event(finishBuildEvent)
+      }
+    }
   }
 
   sealed class TestBuildOutputParser : BuildOutputParser {
@@ -806,12 +767,16 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
     }
   }
 
-  private class RecordingBuildEventMulticaster : EventMulticaster {
+  private inner class RecordingBuildEventMulticaster : EventMulticaster {
 
-    val events = CopyOnWriteArrayList<BuildEvent>()
+    private val events = CopyOnWriteArrayList<BuildEvent>()
 
     override fun notifyBuildEvent(event: BuildEvent) {
       events.add(event)
+    }
+
+    fun assertEvents(configure: ExpectedEventsBuilder.() -> Unit) {
+      assertEquals(expectedEvents(configure), events.toCollectedEvents())
     }
   }
 
@@ -896,10 +861,6 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
           parserProviders.map { parserProvider -> Arguments.of(numBuilds, numTasks, parserProvider()) }
         }
       }
-    }
-
-    private fun assertEvents(expected: Map<Any?, List<CollectedEvent>>, actual: List<BuildEvent>) {
-      assertEquals(expected, actual.toCollectedEvents())
     }
 
     private fun List<BuildEvent>.toCollectedEvents(): Map<Any?, List<CollectedEvent>> {
