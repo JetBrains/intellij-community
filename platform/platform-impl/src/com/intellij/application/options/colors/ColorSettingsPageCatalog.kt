@@ -95,6 +95,18 @@ object ColorSettingsPageCatalog {
   fun getEntries(): List<ColorSettingsPageEntry> =
     buildEntries(ColorSettingsPageEP.EP_NAME.extensionList, legacyPages())
 
+  @JvmStatic
+  fun getEntriesDeclarationsFirst(): List<ColorSettingsPageEntry> =
+    declarationsFirst(getEntries())
+
+  /** Returns declared entries before object entries and keeps the order within each group. */
+  @VisibleForTesting
+  fun declarationsFirst(entries: List<ColorSettingsPageEntry>): List<ColorSettingsPageEntry> {
+    val declarations = entries.filterIsInstance<DeclaredPageEntry>()
+    val objectEntries = entries.filterNot { it is DeclaredPageEntry }
+    return declarations + objectEntries
+  }
+
   /** The rule of the three sources, with the two extension points behind a parameter. */
   @VisibleForTesting
   fun buildEntries(

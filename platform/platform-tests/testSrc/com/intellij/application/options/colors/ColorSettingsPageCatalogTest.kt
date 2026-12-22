@@ -47,6 +47,33 @@ internal class ColorSettingsPageCatalogTest {
       .containsExactly(TestPage::class.java.name, "com.example.DeclaredPage")
   }
 
+  /** The declaration gets the inspection group first and does not create its page. */
+  @Test
+  fun `the declared inspection page answers before a legacy page`() {
+    DeclaredInspectionPage.instantiated = false
+    val legacyPage = InspectionTestPage()
+    val legacy = LegacyPageStub(legacyPage.javaClass.name, legacyPage)
+    val declaredClassName = DeclaredInspectionPage::class.java.name
+    val declared = declaration(declaredClassName, displayName = "A declared page")
+    val entries = ColorSettingsPageCatalog.buildEntries(listOf(declared), sequenceOf(legacy))
+    val orderedEntries = ColorSettingsPageCatalog.declarationsFirst(entries)
+
+    assertThat(ColorSettingsUtil.isInspectionColorsPage(declaredClassName, orderedEntries)).isTrue()
+    assertThat(ColorSettingsUtil.isInspectionColorsPage(legacyPage.javaClass.name, orderedEntries)).isFalse()
+    assertThat(DeclaredInspectionPage.instantiated).isFalse()
+  }
+
+  /** The legacy page gets the inspection group when no declaration has the marker. */
+  @Test
+  fun `a legacy inspection page answers when no declaration has the marker`() {
+    val legacyPage = InspectionTestPage()
+    val legacy = LegacyPageStub(legacyPage.javaClass.name, legacyPage)
+    val entries = ColorSettingsPageCatalog.buildEntries(emptyList(), sequenceOf(legacy))
+    val orderedEntries = ColorSettingsPageCatalog.declarationsFirst(entries)
+
+    assertThat(ColorSettingsUtil.isInspectionColorsPage(legacyPage.javaClass.name, orderedEntries)).isTrue()
+  }
+
   /** Rule 2. One plugin archive may carry both declarations, so the new one answers and the class stays unloaded. */
   @Test
   fun `a declaration of the new point beats a declaration of the old point`() {
@@ -233,7 +260,7 @@ internal class ColorSettingsPageCatalogTest {
       }
   }
 
-  private class TestPage(private val pageId: String, private val name: String) : ColorSettingsPage {
+  private open class TestPage(private val pageId: String, private val name: String) : ColorSettingsPage {
     override fun getIcon(): Icon? = null
 
     override fun getHighlighter(): SyntaxHighlighter = PlainSyntaxHighlighter()
@@ -249,5 +276,17 @@ internal class ColorSettingsPageCatalogTest {
     override fun getDisplayName(): String = name
 
     override fun getId(): String = pageId
+  }
+
+  private class InspectionTestPage : TestPage("inspection-id", "An inspection page"), InspectionColorSettingsPage
+
+  private class DeclaredInspectionPage : TestPage("declared-id", "A declared page"), InspectionColorSettingsPage {
+    init {
+      instantiated = true
+    }
+
+    companion object {
+      var instantiated = false
+    }
   }
 }

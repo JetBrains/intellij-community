@@ -14,9 +14,11 @@ import com.intellij.openapi.options.colors.ColorSettingsPage;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.text.StringUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -57,14 +59,16 @@ public final class ColorSettingsUtil {
   }
 
   private static boolean isInspectionColorsPage(ColorAndFontDescriptorsProvider provider) {
-    // the first registered page implementing InspectionColorSettingsPage
-    // gets the inspection attribute descriptors added to its list
     if (!(provider instanceof InspectionColorSettingsPage)) return false;
-    // the catalog, and not the extension point, because a page of a declaration is not in that point
-    for (ColorSettingsPageEntry entry : ColorSettingsPageCatalog.getEntries()) {
-      ColorSettingsPage settingsPage = entry.getPage();
-      if (settingsPage == provider) break;
-      if (settingsPage instanceof InspectionColorSettingsPage) return false;
+    return isInspectionColorsPage(provider.getClass().getName(), ColorSettingsPageCatalog.getEntriesDeclarationsFirst());
+  }
+
+  @ApiStatus.Internal
+  @VisibleForTesting
+  public static boolean isInspectionColorsPage(@NotNull String providerClassName, @NotNull List<ColorSettingsPageEntry> entries) {
+    for (ColorSettingsPageEntry entry : entries) {
+      if (providerClassName.equals(entry.getImplementationClassName())) return true;
+      if (InspectionColorSettingsPage.class.isAssignableFrom(entry.getPageClass())) return false;
     }
     return true;
   }
