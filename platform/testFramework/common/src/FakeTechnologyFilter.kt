@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicLong
  * A cache keeps a result of a filter with the count only, so a new filter never gets a result of an old filter.
  *
  * The filter supports technologies and loads every project at once. Each project needs the backend.
+ * [isApplicableFlow] follows [TechnologyFilter.TOPIC], so a test publishes each change there.
  */
 @TestOnly
 @ApiStatus.Internal
@@ -66,6 +67,10 @@ open class FakeTechnologyFilter : TechnologyFilter {
   override fun isLoaded(project: Project): Boolean = true
 
   override fun needsBackendFlow(project: Project): StateFlow<Boolean> = ALWAYS_TRUE
+
+  override fun isApplicableFlow(module: PluginDescriptor, project: Project): StateFlow<Boolean> {
+    return TopicApplicabilityFlow(module, project)
+  }
 
   override fun isEveryModuleApplicable(project: Project): Boolean {
     val state = state

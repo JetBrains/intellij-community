@@ -56,6 +56,16 @@ interface TechnologyFilter {
    */
   fun needsBackendFlow(project: Project): StateFlow<Boolean>
 
+  /**
+   * Returns a flow that tells whether the extensions of [module] apply to [project].
+   * The flow holds the result of [isApplicable].
+   * The flow keeps no state: [StateFlow.value] asks the filter, and each collector follows the changes on its own.
+   * A close of [project] sends no change, so a collector runs in a coroutine scope of [project].
+   *
+   * Use it for work that must follow an enable and a disable, for example a state that [project] stores.
+   */
+  fun isApplicableFlow(module: PluginDescriptor, project: Project): StateFlow<Boolean>
+
   companion object {
     /**
      * Tells that the result of [isApplicable] changed for a project.

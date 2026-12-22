@@ -22,6 +22,8 @@ internal class NoTechnologyFilter : TechnologyFilter {
   override fun isLoaded(project: Project): Boolean = true
 
   override fun needsBackendFlow(project: Project): StateFlow<Boolean> = ALWAYS_TRUE
+
+  override fun isApplicableFlow(module: PluginDescriptor, project: Project): StateFlow<Boolean> = ALWAYS_TRUE
 }
 
 private val ALWAYS_TRUE: StateFlow<Boolean> = MutableStateFlow(true).asStateFlow()
