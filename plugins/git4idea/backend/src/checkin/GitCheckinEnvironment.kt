@@ -19,7 +19,6 @@ import com.intellij.openapi.util.Computable
 import com.intellij.openapi.util.Couple
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.SystemInfo
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.CheckinProjectPanel
 import com.intellij.openapi.vcs.FilePath
@@ -43,9 +42,6 @@ import com.intellij.openapi.vcs.impl.LineStatusTrackerManager
 import com.intellij.openapi.vcs.impl.PartialChangesUtil
 import com.intellij.openapi.vcs.ui.RefreshableOnComponent
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.platform.eel.provider.getEelDescriptor
-import com.intellij.platform.eel.provider.toEelApiBlocking
-import com.intellij.platform.eel.provider.utils.EelFileSystemApiBlocking
 import com.intellij.platform.vcs.impl.shared.commit.EditedCommitDetails
 import com.intellij.util.ArrayUtil
 import com.intellij.util.ThrowableConsumer
@@ -66,13 +62,13 @@ import git4idea.GitVcs
 import git4idea.checkin.GitCheckinExplicitMovementProvider.Movement
 import git4idea.commit.GitMergeCommitMessageReader
 import git4idea.config.GitConfigUtil
-import git4idea.config.GitEelExecutableDetectionHelper
 import git4idea.i18n.GitBundle
 import git4idea.index.GitIndexUtil
 import git4idea.index.GitIndexUtil.StagedFile
 import git4idea.repo.GitCommitTemplateTracker
 import git4idea.repo.GitRepository
 import git4idea.repo.isSubmodule
+import git4idea.roots.createTemporaryFileInEnvironmentOf
 import git4idea.util.GitFileUtils
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.concurrency.CancellablePromise
@@ -888,16 +884,7 @@ class GitCheckinEnvironment(private val myProject: Project) : CheckinEnvironment
     @Throws(IOException::class)
     fun createCommitMessageFile(project: Project, root: VirtualFile, message: @NonNls String): File {
       // filter comment lines
-      val file = if (GitEelExecutableDetectionHelper.canUseEel()) {
-        val eelApi = root.toNioPath().getEelDescriptor().toEelApiBlocking()
-        EelFileSystemApiBlocking.createTemporaryFile(eelApi, GIT_COMMIT_MSG_FILE_PREFIX, GIT_COMMIT_MSG_FILE_EXT, true)
-      }
-      else {
-        FileUtil.createTempFile(GIT_COMMIT_MSG_FILE_PREFIX, GIT_COMMIT_MSG_FILE_EXT).also {
-          @Suppress("SSBasedInspection")
-          it.deleteOnExit()
-        }.toPath()
-      }
+      val file = createTemporaryFileInEnvironmentOf(root, GIT_COMMIT_MSG_FILE_PREFIX, GIT_COMMIT_MSG_FILE_EXT)
 
       val encoding = GitConfigUtil.getCommitEncodingCharsetCached(project, root)
 

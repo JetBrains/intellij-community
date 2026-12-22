@@ -6,14 +6,10 @@ import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
-import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vcs.VcsNotifier;
 import com.intellij.openapi.vfs.CharsetToolkit;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.platform.eel.EelApi;
-import com.intellij.platform.eel.provider.EelProviderUtil;
-import com.intellij.platform.eel.provider.utils.EelFileSystemApiBlocking;
 import com.intellij.ui.DocumentAdapter;
 import com.intellij.ui.components.JBScrollPane;
 import com.intellij.uiDesigner.core.GridConstraints;
@@ -24,9 +20,9 @@ import git4idea.commands.Git;
 import git4idea.commands.GitCommand;
 import git4idea.commands.GitCommandResult;
 import git4idea.commands.GitLineHandler;
-import git4idea.config.GitEelExecutableDetectionHelper;
 import git4idea.i18n.GitBundle;
 import git4idea.repo.GitRepository;
+import git4idea.roots.GitRootEnvironmentKt;
 import git4idea.util.GitUIUtil;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
@@ -287,15 +283,7 @@ public class GitTagDialog extends DialogWrapper {
     final Path messageFile;
     if (hasMessage) {
       try {
-        if (GitEelExecutableDetectionHelper.canUseEel()) {
-          EelApi eelApi = EelProviderUtil.toEelApiBlocking(EelProviderUtil.getEelDescriptor(getGitRoot().toNioPath()));
-          messageFile = EelFileSystemApiBlocking.createTemporaryFile(eelApi, MESSAGE_FILE_PREFIX, MESSAGE_FILE_SUFFIX, true);
-        }
-        else {
-          var file = FileUtil.createTempFile(MESSAGE_FILE_PREFIX, MESSAGE_FILE_SUFFIX);
-          file.deleteOnExit();
-          messageFile = file.toPath();
-        }
+        messageFile = GitRootEnvironmentKt.createTemporaryFileInEnvironmentOf(getGitRoot(), MESSAGE_FILE_PREFIX, MESSAGE_FILE_SUFFIX);
 
         try (Writer out = new OutputStreamWriter(Files.newOutputStream(messageFile), MESSAGE_FILE_ENCODING)) {
           out.write(message);

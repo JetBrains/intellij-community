@@ -23,9 +23,6 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vcs.FilePath;
 import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.platform.eel.EelApi;
-import com.intellij.platform.eel.provider.EelProviderUtil;
-import com.intellij.platform.eel.provider.utils.EelFileSystemApiBlocking;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.vcs.log.Hash;
 import com.intellij.vcs.log.impl.HashImpl;
@@ -38,7 +35,6 @@ import git4idea.GitUtil;
 import git4idea.GitWorkingTree;
 import git4idea.branch.GitRebaseParams;
 import git4idea.config.GitConfigUtil;
-import git4idea.config.GitEelExecutableDetectionHelper;
 import git4idea.config.GitExecutable;
 import git4idea.config.GitExecutableManager;
 import git4idea.config.GitVersion;
@@ -52,6 +48,7 @@ import git4idea.rebase.GitRebaseUtils;
 import git4idea.repo.GitRemote;
 import git4idea.repo.GitRepository;
 import git4idea.reset.GitResetMode;
+import git4idea.roots.GitRootEnvironmentKt;
 import git4idea.workingTrees.GitWorktreeListParser;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
@@ -980,13 +977,8 @@ public class GitImpl extends GitImplBase {
     }
     else {
       try {
-        if (GitEelExecutableDetectionHelper.canUseEel()) {
-          EelApi eelApi = EelProviderUtil.toEelApiBlocking(EelProviderUtil.getEelDescriptor(repository.getRoot().toNioPath()));
-          stdinFile = EelFileSystemApiBlocking.createTemporaryFile(eelApi, HOOK_STDIN_FILE_PREFIX, HOOK_STDIN_FILE_SUFFIX, true);
-        }
-        else {
-          stdinFile = Files.createTempFile(HOOK_STDIN_FILE_PREFIX, HOOK_STDIN_FILE_SUFFIX);
-        }
+        stdinFile =
+          GitRootEnvironmentKt.createTemporaryFileInEnvironmentOf(repository.getRoot(), HOOK_STDIN_FILE_PREFIX, HOOK_STDIN_FILE_SUFFIX);
         Files.write(stdinFile, stdinLines, StandardCharsets.UTF_8);
       }
       catch (IOException e) {
