@@ -124,6 +124,12 @@ final class FileTrees {
     return myTreeElementPointer.dereference();
   }
 
+  /** Does the same as {@link #derefTreeElement()} for the PSI version {@code psiVersion}. */
+  @Nullable
+  FileElement derefTreeElement(long psiVersion) {
+    return myTreeElementPointer.dereference(psiVersion);
+  }
+
   /**
    * Transitions all tracked spine PSI from {@link SpineRef} to strong AST-node references.
    * Called by {@link PsiFileImpl#beforeAstChange()} before the AST is mutated, so that

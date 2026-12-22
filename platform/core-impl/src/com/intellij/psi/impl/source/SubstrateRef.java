@@ -56,6 +56,15 @@ public abstract class SubstrateRef {
   public abstract @NotNull ASTNode getNode();
 
   /**
+   * Does the same as {@link #getNode()}, but does not read the current PSI version again.
+   *
+   * @param psiVersion the current PSI version, which the caller has already read
+   */
+  public @NotNull ASTNode getNode(long psiVersion) {
+    return getNode();
+  }
+
+  /**
    * Returns the stub for this element, or {@code null} if the element is currently backed by AST.
    * Delegates to {@link PsiFileImpl#getStubTree()}, which returns {@code null} once the AST is
    * loaded — callers that need stubs even when AST is present should use {@link #getGreenStub()}.

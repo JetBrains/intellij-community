@@ -108,7 +108,6 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -183,6 +182,10 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
 
   private @NotNull FileTrees getTrees() {
     return PsiVersionedField.getRequired(myTrees, this, myCreationVersion);
+  }
+
+  private @NotNull FileTrees getTrees(long psiVersion) {
+    return PsiVersionedField.getRequired(myTrees, this, myCreationVersion, psiVersion);
   }
 
   protected void init(@NotNull IElementType elementType, @NotNull IElementType contentElementType) {
@@ -1138,6 +1141,17 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
   public final @NotNull FileElement calcTreeElement() {
     FileElement treeElement = getTreeElement();
     return treeElement != null ? treeElement : loadTreeElement();
+  }
+
+  /**
+   * Does the same as {@link #calcTreeElement()}, but does not read the current PSI version again for a loaded tree.
+   * It also skips {@link FileElement#assertPsiIdentity} for a loaded tree, because each {@link SpineRef} resolution calls this method.
+   *
+   * @param psiVersion the current PSI version, which the caller has already read
+   */
+  final @NotNull FileElement calcTreeElement(long psiVersion) {
+    FileElement treeElement = getTrees(psiVersion).derefTreeElement(psiVersion);
+    return treeElement != null ? treeElement : calcTreeElement();
   }
 
   @Override

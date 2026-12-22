@@ -18,6 +18,11 @@ import java.util.function.Supplier
 sealed interface ConcreteAstPointer {
     fun dereference(): FileElement?
 
+    /**
+     * Does the same as [dereference] for the PSI version [psiVersion].
+     */
+    fun dereference(psiVersion: Long): FileElement?
+
     fun updateWith(supplier: Supplier<out FileElement?>?): ConcreteAstPointer
 
     companion object {
@@ -47,6 +52,10 @@ sealed interface ConcreteAstPointer {
           return supplier?.get()
       }
 
+      override fun dereference(psiVersion: Long): FileElement? {
+          return ref.get(psiVersion)?.get()
+      }
+
       override fun updateWith(supplier: Supplier<out FileElement?>?): ConcreteAstPointer {
           val forkedRef = ref.fork()
           forkedRef.set(supplier)
@@ -61,6 +70,10 @@ sealed interface ConcreteAstPointer {
   class NonVersionedAstPointer(val ref: Supplier<out FileElement?>?) : ConcreteAstPointer {
       override fun dereference(): FileElement? {
           return ref?.get()
+      }
+
+      override fun dereference(psiVersion: Long): FileElement? {
+          return dereference()
       }
 
       override fun updateWith(supplier: Supplier<out FileElement?>?): ConcreteAstPointer {

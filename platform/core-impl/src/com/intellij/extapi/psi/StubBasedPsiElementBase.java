@@ -51,7 +51,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * A base class for PSI elements that support both stub and AST substrates. The purpose of stubs is to hold the most important information
@@ -134,6 +133,10 @@ public class StubBasedPsiElementBase<T extends StubElement> extends ASTDelegateP
     return PsiVersionedField.getRequired(mySubstrateRef, this, myCreationVersion);
   }
 
+  private @NotNull SubstrateRef getSubstrateRef(long version) {
+    return PsiVersionedField.getRequired(mySubstrateRef, this, myCreationVersion, version);
+  }
+
   /**
    * Ensures this element is AST-based. This is an expensive operation that might take significant time and allocate lots of objects,
    * so it should be to be avoided if possible.
@@ -144,23 +147,33 @@ public class StubBasedPsiElementBase<T extends StubElement> extends ASTDelegateP
    */
   @Override
   public @NotNull ASTNode getNode() {
-    if (SubstrateRef.isStubRef(getSubstrateRef())) {
-      ApplicationManager.getApplication().assertReadAccessAllowed();
-      PsiFileImpl file = (PsiFileImpl)getContainingFile();
-      if (!file.isValid()) throw new PsiInvalidElementAccessException(file);
+    long version = InternalPsiVersioning.getCurrentPsiVersion();
+    return getNode(getSubstrateRef(version), version);
+  }
 
-      FileElement treeElement = file.getTreeElement();
-      if (treeElement != null && SubstrateRef.isStubRef(getSubstrateRef())) {
-        return notBoundInExistingAst(file, treeElement);
-      }
+  private @NotNull ASTNode getNode(@NotNull SubstrateRef ref, long version) {
+    if (SubstrateRef.isStubRef(ref)) {
+      return getNodeFromStub();
+    }
+    return ref.getNode(version);
+  }
 
-      treeElement = file.calcTreeElement();
-      if (SubstrateRef.isStubRef(getSubstrateRef())) {
-        return failedToBindStubToAst(file, treeElement);
-      }
+  private @NotNull ASTNode getNodeFromStub() {
+    ApplicationManager.getApplication().assertReadAccessAllowed();
+    PsiFileImpl file = (PsiFileImpl)getContainingFile();
+    if (!file.isValid()) throw new PsiInvalidElementAccessException(file);
+
+    FileElement treeElement = file.getTreeElement();
+    if (treeElement != null && SubstrateRef.isStubRef(getSubstrateRef())) {
+      return notBoundInExistingAst(file, treeElement);
     }
 
-    return getSubstrateRef().getNode();
+    treeElement = file.calcTreeElement();
+    SubstrateRef ref = getSubstrateRef();
+    if (SubstrateRef.isStubRef(ref)) {
+      return failedToBindStubToAst(file, treeElement);
+    }
+    return ref.getNode();
   }
 
   private ASTNode failedToBindStubToAst(@NotNull PsiFileImpl file, final @NotNull FileElement fileElement) {
@@ -416,7 +429,11 @@ public class StubBasedPsiElementBase<T extends StubElement> extends ASTDelegateP
    * @return a child of the specified type, taken from stubs (if this element is currently stub-based) or AST (otherwise).
    */
   public final @Nullable PsiElement getStubOrPsiChild(@NotNull IElementType elementType) {
-    T stub = getGreenStub();
+    ProgressIndicatorProvider.checkCanceled(); // Hope, this is called often
+    long version = InternalPsiVersioning.getCurrentPsiVersion();
+    SubstrateRef ref = getSubstrateRef(version);
+    //noinspection unchecked
+    T stub = (T)ref.getGreenStub();
     if (stub != null) {
       StubElement<?> element = stub.findChildStubByElementType(elementType);
       if (element != null) {
@@ -424,7 +441,7 @@ public class StubBasedPsiElementBase<T extends StubElement> extends ASTDelegateP
       }
     }
     else {
-      ASTNode childNode = getNode().findChildByType(elementType);
+      ASTNode childNode = getNode(ref, version).findChildByType(elementType);
       if (childNode != null) {
         return childNode.getPsi();
       }
@@ -461,13 +478,17 @@ public class StubBasedPsiElementBase<T extends StubElement> extends ASTDelegateP
    * @return children of specified type, taken from stubs (if this element is currently stub-based) or AST (otherwise).
    */
   public final <Psi extends PsiElement> Psi @NotNull [] getStubOrPsiChildren(@NotNull IElementType elementType, @NotNull ArrayFactory<? extends Psi> f) {
-    T stub = getGreenStub();
+    ProgressIndicatorProvider.checkCanceled(); // Hope, this is called often
+    long version = InternalPsiVersioning.getCurrentPsiVersion();
+    SubstrateRef ref = getSubstrateRef(version);
+    //noinspection unchecked
+    T stub = (T)ref.getGreenStub();
     if (stub != null) {
       //noinspection unchecked
       return (Psi[])stub.getChildrenByType(elementType, f);
     }
     else {
-      final ASTNode[] nodes = SharedImplUtil.getChildrenOfType(getNode(), elementType);
+      final ASTNode[] nodes = SharedImplUtil.getChildrenOfType(getNode(ref, version), elementType);
       Psi[] psiElements = f.create(nodes.length);
       for (int i = 0; i < nodes.length; i++) {
         //noinspection unchecked
@@ -481,13 +502,17 @@ public class StubBasedPsiElementBase<T extends StubElement> extends ASTDelegateP
    * @return children of specified type, taken from stubs (if this element is currently stub-based) or AST (otherwise).
    */
   public final <Psi extends PsiElement> Psi @NotNull [] getStubOrPsiChildren(@NotNull IElementType elementType, Psi @NotNull [] array) {
-    T stub = getGreenStub();
+    ProgressIndicatorProvider.checkCanceled(); // Hope, this is called often
+    long version = InternalPsiVersioning.getCurrentPsiVersion();
+    SubstrateRef ref = getSubstrateRef(version);
+    //noinspection unchecked
+    T stub = (T)ref.getGreenStub();
     if (stub != null) {
       //noinspection unchecked
       return (Psi[])stub.getChildrenByType(elementType, array);
     }
     else {
-      final ASTNode[] nodes = SharedImplUtil.getChildrenOfType(getNode(), elementType);
+      final ASTNode[] nodes = SharedImplUtil.getChildrenOfType(getNode(ref, version), elementType);
       Psi[] psiElements = ArrayUtil.newArray(ArrayUtil.getComponentType(array), nodes.length);
       for (int i = 0; i < nodes.length; i++) {
         //noinspection unchecked
@@ -501,13 +526,17 @@ public class StubBasedPsiElementBase<T extends StubElement> extends ASTDelegateP
    * @return children of specified type, taken from stubs (if this element is currently stub-based) or AST (otherwise).
    */
   public <Psi extends PsiElement> Psi @NotNull [] getStubOrPsiChildren(@NotNull TokenSet filter, Psi @NotNull [] array) {
-    T stub = getGreenStub();
+    ProgressIndicatorProvider.checkCanceled(); // Hope, this is called often
+    long version = InternalPsiVersioning.getCurrentPsiVersion();
+    SubstrateRef ref = getSubstrateRef(version);
+    //noinspection unchecked
+    T stub = (T)ref.getGreenStub();
     if (stub != null) {
       //noinspection unchecked
       return (Psi[])stub.getChildrenByType(filter, array);
     }
     else {
-      final ASTNode[] nodes = getNode().getChildren(filter);
+      final ASTNode[] nodes = getNode(ref, version).getChildren(filter);
       Psi[] psiElements = ArrayUtil.newArray(ArrayUtil.getComponentType(array), nodes.length);
       for (int i = 0; i < nodes.length; i++) {
         //noinspection unchecked
@@ -521,13 +550,17 @@ public class StubBasedPsiElementBase<T extends StubElement> extends ASTDelegateP
    * @return children of specified type, taken from stubs (if this element is currently stub-based) or AST (otherwise).
    */
   public <Psi extends PsiElement> Psi @NotNull [] getStubOrPsiChildren(@NotNull TokenSet filter, @NotNull ArrayFactory<? extends Psi> f) {
-    T stub = getGreenStub();
+    ProgressIndicatorProvider.checkCanceled(); // Hope, this is called often
+    long version = InternalPsiVersioning.getCurrentPsiVersion();
+    SubstrateRef ref = getSubstrateRef(version);
+    //noinspection unchecked
+    T stub = (T)ref.getGreenStub();
     if (stub != null) {
       //noinspection unchecked
       return (Psi[])stub.getChildrenByType(filter, f);
     }
     else {
-      final ASTNode[] nodes = getNode().getChildren(filter);
+      final ASTNode[] nodes = getNode(ref, version).getChildren(filter);
       Psi[] psiElements = f.create(nodes.length);
       for (int i = 0; i < nodes.length; i++) {
         //noinspection unchecked

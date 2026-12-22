@@ -3,6 +3,7 @@ package com.intellij.psi.impl.source;
 
 import com.intellij.lang.ASTNode;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning;
 import com.intellij.psi.stubs.Stub;
 import com.intellij.psi.stubs.StubTree;
 import org.jetbrains.annotations.NotNull;
@@ -45,7 +46,12 @@ final class SpineRef extends SubstrateRef {
   /** Forces AST loading if needed and returns the AST node at this spine position. */
   @Override
   public @NotNull ASTNode getNode() {
-    return myFile.calcTreeElement().getStubbedSpine().getSpineNodes().get(myIndex);
+    return getNode(InternalPsiVersioning.getCurrentPsiVersion());
+  }
+
+  @Override
+  public @NotNull ASTNode getNode(long psiVersion) {
+    return myFile.calcTreeElement(psiVersion).getStubbedSpine(psiVersion).getSpineNodes().get(myIndex);
   }
 
   /** Returns the stub at this spine position, or {@code null} if no stub tree is loaded (AST-only state). */

@@ -199,7 +199,20 @@ public class FileElement extends LazyParseableElement implements FileASTNode {
 
   @ApiStatus.Internal
   public final @NotNull AstSpine getStubbedSpine() {
-    long version = getVersionForReading();
+    return getOrCalcStubbedSpine(getVersionForReading());
+  }
+
+  /**
+   * Does the same as {@link #getStubbedSpine()}, but does not read the current PSI version again.
+   *
+   * @param psiVersion the current PSI version, which the caller has already read
+   */
+  @ApiStatus.Internal
+  public final @NotNull AstSpine getStubbedSpine(long psiVersion) {
+    return getOrCalcStubbedSpine(isVersioned() ? psiVersion : -1);
+  }
+
+  private @NotNull AstSpine getOrCalcStubbedSpine(long version) {
     AstSpine result = doGetMyStubbedSpine(version);
     if (result == null) {
       PsiFileImpl file = (PsiFileImpl)getPsi();
