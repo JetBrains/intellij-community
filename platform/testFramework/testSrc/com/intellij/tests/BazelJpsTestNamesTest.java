@@ -305,7 +305,7 @@ class BazelJpsTestNamesTest {
     }
   }
 
-  /** As `@RunInMonolithAndSplitMode`: the display name of a method has no `()`. */
+  /** The display name of a method has no `()`. */
   @DisplayNameGeneration(DisplayNameGenerator.Simple.class)
   @Disabled(SCENARIO_DISABLED_REASON)
   static class SimpleDisplayNamesScenario {

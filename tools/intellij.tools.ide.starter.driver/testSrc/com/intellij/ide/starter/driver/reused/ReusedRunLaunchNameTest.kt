@@ -19,6 +19,8 @@ class ReusedRunLaunchNameTest {
   fun `launch name is hyphenated from display name`() {
     assertEquals("1", "1".hyphenateTestName())
     assertEquals("custom-display-name", "custom display name".hyphenateTestName())
+    assertEquals("test-foo", "testFoo()".hyphenateTestName())
+    assertEquals("custom-display-name", "custom display name()".hyphenateTestName())
   }
 
   @Test
@@ -33,11 +35,11 @@ class ReusedRunLaunchNameTest {
       ReusedRun::class.java.getAnnotation(DisplayNameGeneration::class.java).value.java,
     )
     assertEquals(
-      "display name sample",
+      "display name sample()",
       generator.generateDisplayNameForMethod(emptyList(), javaClass, driverMethod),
     )
     assertEquals(
-      "display name sample",
+      "display name sample()",
       generator.generateDisplayNameForMethod(emptyList(), javaClass, backgroundRunAndDriverMethod),
     )
     assertEquals(
@@ -52,7 +54,7 @@ class ReusedRunLaunchNameTest {
     val stringAndDriverMethod = displayNameSampleMethod(String::class.java, Driver::class.java)
 
     assertEquals(
-      "display name sample",
+      "display name sample()",
       generator.generateDisplayNameForMethod(emptyList(), StringInjectingSample::class.java, stringAndDriverMethod),
     )
   }

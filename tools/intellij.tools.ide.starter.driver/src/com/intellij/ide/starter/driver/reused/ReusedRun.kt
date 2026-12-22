@@ -34,6 +34,8 @@ annotation class ReusedRun(
 /**
  * Hides framework-injected parameters from JUnit display names for [ReusedRun] tests.
  *
+ * The name keeps the form of [DisplayNameGenerator.Standard]: a method with only injected parameters is `testFoo()`.
+ *
  * The [ReusedSessionStrategy.injectedParameterTypes] of the test class tell which parameters to hide.
  */
 class ReusedDisplayNameGenerator : DisplayNameGenerator.Standard() {
@@ -49,9 +51,6 @@ class ReusedDisplayNameGenerator : DisplayNameGenerator.Standard() {
   private fun generateDisplayName(testClass: Class<*>, testMethod: Method): String {
     val injectedParameterTypes = sessionStrategyOf(testClass).injectedParameterTypes()
     val displayParameterTypes = testMethod.parameterTypes.filterNot { it in injectedParameterTypes }
-    if (displayParameterTypes.isEmpty()) {
-      return testMethod.name
-    }
     return testMethod.name + displayParameterTypes.joinToString(prefix = "(", postfix = ")") { it.simpleName }
   }
 }
