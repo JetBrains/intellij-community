@@ -806,6 +806,25 @@ public class InspectionProfileImpl extends NewInspectionProfile {
     }
   }
 
+  /** The tools of {@code toolWrapper} before the profile reads their settings. The base profile gives the defaults. */
+  private @NotNull ToolsImpl createDefaultTools(@NotNull InspectionToolWrapper<?, ?> toolWrapper) {
+    // the base profile gives the defaults of the tool, whatever the techs of the project
+    ToolsImpl baseTools = myBaseProfile != null ? myBaseProfile.getToolsOrNull(toolWrapper.getShortName(), null) : null;
+    HighlightDisplayLevel baseLevel = baseTools != null ? baseTools.getLevel() : HighlightDisplayLevel.DO_NOT_SHOW;
+    HighlightDisplayLevel defaultLevel = toolWrapper.getDefaultLevel();
+    HighlightDisplayLevel level = baseLevel.getSeverity().compareTo(defaultLevel.getSeverity()) > 0 ? baseLevel : defaultLevel;
+    boolean enabled = baseTools != null ? baseTools.isEnabled(null) : toolWrapper.isEnabledByDefault();
+    return new ToolsImpl(toolWrapper, level, !myLockedProfile && enabled, enabled, null);
+  }
+
+  /** Disables a tool that the stored locked profile does not list, see IDEA-158936. */
+  private static void disableInLockedProfile(@NotNull ToolsImpl tools) {
+    tools.setEnabled(false);
+    if (tools.getNonDefaultTools() == null) {
+      tools.getDefaultState().setEnabled(false);
+    }
+  }
+
   public final void addTool(@Nullable Project project,
                             @NotNull InspectionToolWrapper<?, ?> toolWrapper,
                             @Nullable Map<? super String, List<String>> dependencies) {
@@ -815,13 +834,7 @@ public class InspectionProfileImpl extends NewInspectionProfile {
       return;
     }
 
-    // the base profile gives the defaults of the tool, whatever the techs of `project`
-    ToolsImpl baseTools = myBaseProfile != null ? myBaseProfile.getToolsOrNull(shortName, null) : null;
-    HighlightDisplayLevel baseLevel = baseTools != null ? baseTools.getLevel() : HighlightDisplayLevel.DO_NOT_SHOW;
-    HighlightDisplayLevel defaultLevel = toolWrapper.getDefaultLevel();
-    HighlightDisplayLevel level = baseLevel.getSeverity().compareTo(defaultLevel.getSeverity()) > 0 ? baseLevel : defaultLevel;
-    boolean enabled = baseTools != null ? baseTools.isEnabled(null) : toolWrapper.isEnabledByDefault();
-    ToolsImpl toolsList = new ToolsImpl(toolWrapper, level, !myLockedProfile && enabled, enabled, null);
+    ToolsImpl toolsList = createDefaultTools(toolWrapper);
     Element element = myUninitializedSettings.remove(shortName);
     try {
       if (element != null) {
@@ -830,19 +843,14 @@ public class InspectionProfileImpl extends NewInspectionProfile {
         toolsList.readExternal(element, myProfileManager, dependencies);
         toolsList.rememberOriginalSettings(element);
       }
-      else if (!myUninitializedSettings.containsKey(InspectionElementsMergerBase.getMergedMarkerName(shortName))) {
-        InspectionElementsMergerBase merger = getMerger(shortName);
-        Element merged = merger == null ? null : merger.merge(myUninitializedSettings);
+      else if (!isMarkedMerged(shortName)) {
+        Element merged = mergeSettings(shortName);
         if (merged != null) {
           getPathMacroManager().expandPaths(merged);
           toolsList.readExternal(merged, myProfileManager, dependencies);
         }
         else if (isProfileLocked()) {
-          // https://youtrack.jetbrains.com/issue/IDEA-158936
-          toolsList.setEnabled(false);
-          if (toolsList.getNonDefaultTools() == null) {
-            toolsList.getDefaultState().setEnabled(false);
-          }
+          disableInLockedProfile(toolsList);
         }
       }
     }
@@ -850,6 +858,17 @@ public class InspectionProfileImpl extends NewInspectionProfile {
       LOG.error("Can't read settings for " + toolWrapper, e);
     }
     myTools.put(shortName, toolsList);
+  }
+
+  /** Whether the stored profile has the marker that the settings of the tool were merged before. */
+  private boolean isMarkedMerged(@NotNull String shortName) {
+    return myUninitializedSettings.containsKey(InspectionElementsMergerBase.getMergedMarkerName(shortName));
+  }
+
+  /** The settings of the tool that its merger makes from the settings of the old tools, or null. */
+  private @Nullable Element mergeSettings(@NotNull String shortName) {
+    InspectionElementsMergerBase merger = getMerger(shortName);
+    return merger == null ? null : merger.merge(myUninitializedSettings);
   }
 
   private static @Nullable HighlightDisplayKey getHighlightDisplayKey(@NotNull InspectionToolWrapper<?, ?> toolWrapper, @NotNull String shortName) {
