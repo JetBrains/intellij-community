@@ -4,7 +4,6 @@ package com.intellij.openapi.wm.impl;
 import com.intellij.ide.DataManager;
 import com.intellij.ide.impl.ProjectUtil;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
-import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
@@ -51,11 +50,16 @@ public final class WindowWatcher implements PropertyChangeListener {
 
   WindowWatcher() {}
 
+  private static @Nullable Project frameOwnerOf(@Nullable Project project) {
+    return project == null ? null : IdeFrameGuests.frameOwnerOf(project);
+  }
+
+  @SuppressWarnings("SwitchStatementWithTooFewBranches")
   private static @Nullable Project projectOf(@NotNull Window window) {
-    if (window instanceof IdeFrame frame) {
-      return frame.getProject();
-    }
-    return CommonDataKeys.PROJECT.getData(DataManager.getInstance().getDataContext(window));
+    return frameOwnerOf(switch (window) {
+      case IdeFrame frame -> frame.getProject();
+      default -> CommonDataKeys.PROJECT.getData(DataManager.getInstance().getDataContext(window));
+    });
   }
 
   /**
@@ -311,11 +315,7 @@ public final class WindowWatcher implements PropertyChangeListener {
           continue outer;
         }
       }
-      final DataContext dataContext = DataManager.getInstance().getDataContext(window);
-      Project windowProject = CommonDataKeys.PROJECT.getData(dataContext);
-      // the frame of a project with frame guests gives its active project, so the owners of the two frames are compared
-      if (project == windowProject ||
-          (project != null && windowProject != null && IdeFrameGuests.frameOwnerOf(project) == IdeFrameGuests.frameOwnerOf(windowProject))) {
+      if (frameOwnerOf(project) == projectOf(window)) {
         return window;
       }
     }
