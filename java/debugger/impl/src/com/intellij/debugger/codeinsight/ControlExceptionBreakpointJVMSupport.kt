@@ -67,6 +67,7 @@ open class ControlExceptionBreakpointJVMSupport : ControlExceptionBreakpointSupp
 
   override fun findExceptionReference(project: Project, element: PsiElement): ExceptionReference? {
     val clazz = findClassReference(element) ?: return null
+    if (!clazz.isValid) return null
     if (!InheritanceUtil.isInheritor(clazz, CommonClassNames.JAVA_LANG_THROWABLE)) return null
     val qualifiedName = clazz.qualifiedName ?: return null
     val displayName = clazz.name ?: qualifiedName
