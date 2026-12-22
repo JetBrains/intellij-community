@@ -17,6 +17,7 @@ import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.util.BuildNumber
 import com.intellij.platform.pluginSystem.testFramework.PluginSetTestBuilder
+import com.intellij.platform.testFramework.plugins.depends
 import com.intellij.platform.testFramework.plugins.installAt
 import com.intellij.platform.testFramework.plugins.plugin
 import com.intellij.platform.testFramework.plugins.pluginAlias
@@ -179,6 +180,82 @@ internal class PluginBundleInstallPlannerTest {
     assertThat(plan.additional.single().plugin).isSameAs(helper)
     assertThat(plan.pluginsInInstallOrder()).containsExactly(helper, root)
     assertThat(preview.canInstallFromBundleSource(BUNDLE_REPOSITORY, plan)).isTrue()
+  }
+
+  @Test
+  fun `a suggestion plans a bundle with an installed record and enables disabled included plugins`() {
+    val installed = bundle(included = listOf("disabled", "root"))
+    assertThat(registry.registerIfAbsent(installed)).isTrue()
+    val root = model("root", BUNDLE_REPOSITORY)
+    val planner = planner(TestSources(root), inventory("disabled", disabled = listOf("disabled")))
+
+    val preview = planner.preview(installed.descriptor, includeRecommended = false, suggestion = true) as PluginBundleInstallPreview.Ready
+    val plan = planner.resolveSelection(preview, preview.defaultSelection)
+
+    assertThat(preview.toEnable.map { it.pluginId }).containsExactly(id("disabled"))
+    assertThat(plan.selected).containsExactly(root)
+    assertThat(preview.canInstallFromBundleSource(BUNDLE_REPOSITORY, plan)).isTrue()
+    val pageView = planner.preview(bundle(bundleId = "other", included = listOf("disabled")).descriptor) as PluginBundleInstallPreview.Ready
+    assertThat(pageView.toEnable).isEmpty()
+  }
+
+  @Test
+  fun `a suggestion does not enable an included plugin that the user did not disable`() {
+    val installed = bundle(included = listOf("broken"))
+    assertThat(registry.registerIfAbsent(installed)).isTrue()
+    // The plugin is installed and it does not load. The predicate reports no disable of the user, as for an absent
+    // required dependency.
+    val plugins = inventory("broken", disabled = listOf("broken"))
+    val unresolved = PluginBundleInstallPlanner(registry, plugins, build, BUNDLE_REPOSITORY, TestSources()) { false }
+
+    val preview = unresolved.preview(installed.descriptor, includeRecommended = false, suggestion = true)
+                  as PluginBundleInstallPreview.Ready
+    val entry = preview.entries.single()
+
+    assertThat(entry.status).isEqualTo(PluginBundleEntryStatus.DISABLED)
+    assertThat(entry.userDisabled).isFalse()
+    assertThat(preview.toEnable).isEmpty()
+    // The review dialog must open, so the user reads that the install skips the plugin.
+    val plan = unresolved.resolveSelection(preview, preview.defaultSelection)
+    assertThat(preview.canInstallFromBundleSource(BUNDLE_REPOSITORY, plan)).isFalse()
+  }
+
+  @Test
+  fun `a suggestion counts on the plugins that it enables`() {
+    val plugins = Files.createDirectory(directory.resolve("installed-plugins"))
+    plugin("core") { name = "core" }.installAt(plugins)
+    plugin("dependent") {
+      name = "dependent"
+      depends("core")
+    }.installAt(plugins)
+    plugin("broken") {
+      name = "broken"
+      depends("core")
+      depends("absent")
+    }.installAt(plugins)
+    val inventory = PluginSetTestBuilder.fromPath(plugins).withDisabledPlugins("core").build(configureClassLoaders = false)
+    val root = model("root", BUNDLE_REPOSITORY, "core")
+    val planner = planner(TestSources(root), inventory)
+
+    val preview = planner.preview(bundle(included = listOf("core", "dependent", "root")).descriptor, includeRecommended = false,
+                                  suggestion = true) as PluginBundleInstallPreview.Ready
+    val plan = planner.resolveSelection(preview, preview.defaultSelection)
+
+    assertThat(preview.toEnable.map { it.pluginId }).containsExactly(id("core"))
+    assertThat(preview.entries.single { it.id == id("dependent") }.loadsAfterEnable).isTrue()
+    assertThat(plan.problems).isEmpty()
+    assertThat(preview.canInstallFromBundleSource(BUNDLE_REPOSITORY, plan)).isTrue()
+
+    // The plugin also requires an absent plugin, so the enable does not make it load.
+    val broken = planner.preview(bundle(included = listOf("core", "broken")).descriptor, includeRecommended = false,
+                                 suggestion = true) as PluginBundleInstallPreview.Ready
+    assertThat(broken.entries.single { it.id == id("broken") }.loadsAfterEnable).isFalse()
+    assertThat(broken.canInstallFromBundleSource(BUNDLE_REPOSITORY, planner.resolveSelection(broken, broken.defaultSelection))).isFalse()
+
+    // The Plugins page enables no plugin, so the disabled dependency stays a problem.
+    val pageView = planner.preview(bundle(included = listOf("root")).descriptor, includeRecommended = false) as PluginBundleInstallPreview.Ready
+    assertThat(planner.resolveSelection(pageView, pageView.defaultSelection).problems.map { it.status })
+      .containsExactly(PluginBundleDependencyStatus.DISABLED)
   }
 
   @Test
@@ -448,7 +525,7 @@ internal class PluginBundleInstallPlannerTest {
   }
 
   private fun planner(sources: TestSources, plugins: PluginSet = emptyPluginSet()): PluginBundleInstallPlanner =
-    PluginBundleInstallPlanner(registry, plugins, build, BUNDLE_REPOSITORY, sources)
+    PluginBundleInstallPlanner(registry, plugins, build, BUNDLE_REPOSITORY, sources, plugins.initContext::isPluginDisabled)
 
   private fun emptyPluginSet(): PluginSet = PluginSetTestBuilder.fromDescriptors { emptyList() }.build(configureClassLoaders = false)
 

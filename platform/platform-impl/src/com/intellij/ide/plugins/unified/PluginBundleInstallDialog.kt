@@ -38,6 +38,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.Nls
+import org.jetbrains.annotations.PropertyKey
 import java.awt.event.ItemEvent
 import java.net.URI
 import javax.swing.JCheckBox
@@ -53,7 +54,7 @@ internal class PluginBundleInstallDialog @RequiresEdt constructor(
   private val resolvePlan: suspend (Map<PluginId, String?>) -> PluginBundleInstallSelection,
 ) : DialogWrapper(parent, true) {
   private val controls = LinkedHashMap<PluginId, Choice>()
-  private val hasInstalledIncluded = preview.entries.any { it.status == PluginBundleEntryStatus.INSTALLED }
+  private val hasInstalledIncluded = preview.entries.any { it.status == PluginBundleEntryStatus.INSTALLED } || preview.toEnable.isNotEmpty()
   private var reviewedSelection = preview.defaultSelection
   private var reviewedPlan = defaultPlan
   private var resolution: Job? = null
@@ -102,7 +103,10 @@ internal class PluginBundleInstallDialog @RequiresEdt constructor(
     )).apply { isVisible = text.isNotEmpty() }
     val iconDescriptor = entry.installed ?: candidate?.getDescriptor() ?: PluginNode(entry.id)
     if (candidate == null) {
-      bundleReviewPluginRow(iconDescriptor, name, details, bundleReviewSecondaryLabel(IdeBundle.message(entryStatusKey(entry.status))))
+      val statusKey: @PropertyKey(resourceBundle = IdeBundle.BUNDLE) String =
+        if (preview.enables(entry)) "plugin.bundles.member.enable"
+        else entryStatusKey(entry.status)
+      bundleReviewPluginRow(iconDescriptor, name, details, bundleReviewSecondaryLabel(IdeBundle.message(statusKey)))
       return
     }
 
@@ -217,7 +221,14 @@ internal class PluginBundleInstallDialog @RequiresEdt constructor(
       if (selection.values.any { it != bundleRepositoryUrl } || plan?.additional?.any { it.plugin.repositoryName != bundleRepositoryUrl } == true) {
         add(IdeBundle.message("plugin.bundles.install.review.alternative.sources"))
       }
-      if (preview.entries.any { it.status == PluginBundleEntryStatus.DISABLED || it.status == PluginBundleEntryStatus.UNAVAILABLE }) {
+      val skipped = preview.entries.any { entry ->
+        when (entry.status) {
+          PluginBundleEntryStatus.DISABLED -> !preview.enables(entry)
+          PluginBundleEntryStatus.UNAVAILABLE -> true
+          PluginBundleEntryStatus.INSTALLED, PluginBundleEntryStatus.AVAILABLE -> false
+        }
+      }
+      if (skipped) {
         add(IdeBundle.message("plugin.bundles.install.review.skipped"))
       }
       if (plan?.problems?.isNotEmpty() == true) {
@@ -286,7 +297,7 @@ internal class PluginBundleInstallDialog @RequiresEdt constructor(
   internal data class SourceOption(val url: String?)
 }
 
-private fun entryStatusKey(status: PluginBundleEntryStatus): String = when (status) {
+private fun entryStatusKey(status: PluginBundleEntryStatus): @PropertyKey(resourceBundle = IdeBundle.BUNDLE) String = when (status) {
   PluginBundleEntryStatus.INSTALLED -> "plugin.bundles.member.installed"
   PluginBundleEntryStatus.DISABLED -> "plugin.bundles.member.disabled"
   PluginBundleEntryStatus.UNAVAILABLE -> "plugin.bundles.member.unavailable"

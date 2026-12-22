@@ -17,13 +17,21 @@ internal class PluginBundleInstallPlanner(
   private val build: BuildNumber,
   private val bundleRepositoryUrl: String?,
   private val sources: PluginBundleInstallSources = RepositoryBundleInstallSources(build, null),
+  /** Tells if the user disabled the plugin. An install can enable such a plugin, see [PluginBundleInstallEntry.userDisabled]. */
+  private val isDisabled: (PluginId) -> Boolean = PluginManagerCore::isDisabled,
 ) {
   private val installed = AmbiguousPluginSet.build(pluginSet.allPlugins.toList())
+  private val resolved = pluginSet.resolvedPluginSet
   private val installedById = pluginSet.allPlugins.associateBy { it.pluginId }
 
+  /**
+   * Plans the install of [bundle]. By default, an installed record of [bundle] gives [PluginBundleInstallPreview.AlreadyInstalled],
+   * and the install skips a disabled included plugin. With [suggestion], the planner plans also a bundle with an installed
+   * record, and the install enables each disabled included plugin, see [PluginBundleInstallPreview.Ready.toEnable].
+   */
   @RequiresBackgroundThread
-  fun preview(bundle: PluginBundleDescriptor, includeRecommended: Boolean = true): PluginBundleInstallPreview {
-    registry[bundle.id]?.let { return PluginBundleInstallPreview.AlreadyInstalled(it) }
+  fun preview(bundle: PluginBundleDescriptor, includeRecommended: Boolean = true, suggestion: Boolean = false): PluginBundleInstallPreview {
+    if (!suggestion) registry[bundle.id]?.let { return PluginBundleInstallPreview.AlreadyInstalled(it) }
     if (!bundle.isCompatibleWith(build)) return PluginBundleInstallPreview.IncompatibleBuild
 
     val recommended = if (includeRecommended) bundle.recommended else emptyList()
@@ -33,9 +41,13 @@ internal class PluginBundleInstallPlanner(
       for (id in bundle.included) add(entry(id, included = true, candidates[id].orEmpty()))
       for (id in recommended) add(entry(id, included = false, candidates[id].orEmpty()))
     }
-    return PluginBundleInstallPreview.Ready(entries)
+    return PluginBundleInstallPreview.Ready(if (suggestion) markLoadsAfterEnable(entries) else entries, enablesDisabled = suggestion)
   }
 
+  /**
+   * Resolves the required dependencies of [selection]. A dependency on a plugin of [PluginBundleInstallPreview.Ready.toEnable]
+   * is no problem when the plugin loads after the enable.
+   */
   @RequiresBackgroundThread
   fun resolveSelection(
     preview: PluginBundleInstallPreview.Ready,
@@ -49,6 +61,7 @@ internal class PluginBundleInstallPlanner(
     }
     require(selected.size == selection.size) { "The selection contains an entry outside the bundle" }
 
+    val enabled = preview.toEnable.mapTo(HashSet()) { it.pluginId }
     val planned = selected.associateByTo(LinkedHashMap()) { it.pluginId }
     val pending = ArrayDeque(selected)
     val additional = ArrayList<PluginBundleDependencyInstall>()
@@ -59,7 +72,8 @@ internal class PluginBundleInstallPlanner(
       for (reference in plugin.requiredDependencies()) {
         if (reference.isProvidedBy(planned)) continue
         val local = installed.resolveReference(reference).toList()
-        if (local.any(pluginSet.resolvedPluginSet::isResolved)) continue
+        if (local.any(resolved::isResolved)) continue
+        if (enabled.isNotEmpty() && resolved.candidateSet.resolveReference(reference)?.let { loadsAfterEnable(it, enabled) } == true) continue
 
         if (local.isNotEmpty()) {
           unresolved[plugin.pluginId to reference] = PluginBundleDependencyStatus.DISABLED
@@ -84,15 +98,59 @@ internal class PluginBundleInstallPlanner(
     return PluginBundleInstallSelection(selected, additional, problems)
   }
 
+  /** Sets [PluginBundleInstallEntry.loadsAfterEnable] of each included plugin that loads after the enable of the install. */
+  private fun markLoadsAfterEnable(entries: List<PluginBundleInstallEntry>): List<PluginBundleInstallEntry> {
+    val enabled = entries.filter { it.included && it.userDisabled }.mapTo(HashSet()) { it.id }
+    if (enabled.isEmpty()) return entries
+    return entries.map { entry ->
+      val loads = entry.included && entry.status == PluginBundleEntryStatus.DISABLED && !entry.userDisabled &&
+                  resolved.candidateSet.resolvePluginId(entry.id)?.let { loadsAfterEnable(it, enabled) } == true
+      if (loads) entry.copy(loadsAfterEnable = true) else entry
+    }
+  }
+
+  /**
+   * Tells if [module] loads after an enable of the plugins [enabled]. Each module that [module] requires must load
+   * already, or must not load only because the user disabled a plugin of [enabled].
+   */
+  private fun loadsAfterEnable(module: PluginModuleDescriptor, enabled: Set<PluginId>): Boolean {
+    val visited = HashSet<PluginModuleDescriptor>()
+    val pending = ArrayDeque<PluginModuleDescriptor>()
+    fun schedule(next: PluginModuleDescriptor) {
+      if (visited.add(next)) pending.addLast(next)
+    }
+    schedule(module)
+    while (pending.isNotEmpty()) {
+      val current = pending.removeFirst()
+      if (resolved.isResolved(current)) continue
+      when (val reason = resolved.getExclusionReason(current)) {
+        is PluginIsMarkedDisabled -> if (reason.descriptor.pluginId !in enabled) return false
+        is ChainedExclusion -> Unit
+        else -> return false
+      }
+      for (reference in PluginDependencyAnalysis.sequenceStrictDependencies(current)) {
+        schedule(resolved.candidateSet.resolveReference(reference) ?: return false)
+      }
+      if (current is PluginMainDescriptor) {
+        PluginDependencyAnalysis.sequenceRequiredModules(resolved.initContext, current).forEach(::schedule)
+      }
+      else if (current is ContentModuleDescriptor) {
+        schedule(current.parent)
+      }
+    }
+    return true
+  }
+
   private fun entry(id: PluginId, included: Boolean, candidates: List<PluginUiModel>): PluginBundleInstallEntry {
     val installed = installedById[id]
     val status = when {
-      installed != null && pluginSet.resolvedPluginSet.isResolved(installed) -> PluginBundleEntryStatus.INSTALLED
+      installed != null && resolved.isResolved(installed) -> PluginBundleEntryStatus.INSTALLED
       installed != null -> PluginBundleEntryStatus.DISABLED
       candidates.isNotEmpty() -> PluginBundleEntryStatus.AVAILABLE
       else -> PluginBundleEntryStatus.UNAVAILABLE
     }
-    return PluginBundleInstallEntry(id, included, status, installed, candidates)
+    val userDisabled = status == PluginBundleEntryStatus.DISABLED && isDisabled(id)
+    return PluginBundleInstallEntry(id, included, status, installed, candidates, userDisabled)
   }
 
   private fun findCandidates(
@@ -132,7 +190,19 @@ internal sealed interface PluginBundleInstallPreview {
   data class AlreadyInstalled(val descriptor: PluginBundleDescriptor) : PluginBundleInstallPreview
   data object IncompatibleBuild : PluginBundleInstallPreview
 
-  data class Ready(val entries: List<PluginBundleInstallEntry>) : PluginBundleInstallPreview {
+  /** @property enablesDisabled `true` when the install enables each disabled included plugin, see [toEnable] */
+  data class Ready(val entries: List<PluginBundleInstallEntry>, val enablesDisabled: Boolean = false) : PluginBundleInstallPreview {
+    /**
+     * The disabled included plugins that the install enables. It holds only a plugin that the user disabled. A plugin
+     * that does not load for another reason stays out, because an enable does not make it load.
+     */
+    val toEnable: List<PluginMainDescriptor>
+      get() = if (enablesDisabled) entries.filter { it.included && it.userDisabled }.mapNotNull { it.installed } else emptyList()
+
+    /** Tells if the install enables the plugin of [entry], or makes it load with the enable of [toEnable]. */
+    fun enables(entry: PluginBundleInstallEntry): Boolean =
+      enablesDisabled && entry.included && (entry.userDisabled || entry.loadsAfterEnable)
+
     val defaultSelection: Map<PluginId, String?>
       get() = entries.filter { it.included && it.candidates.isNotEmpty() }.associate { it.id to it.candidates.first().repositoryName }
 
@@ -142,7 +212,8 @@ internal sealed interface PluginBundleInstallPreview {
         when (entry.status) {
           PluginBundleEntryStatus.INSTALLED -> true
           PluginBundleEntryStatus.AVAILABLE -> entry.candidates.first().repositoryName == repositoryUrl
-          PluginBundleEntryStatus.DISABLED, PluginBundleEntryStatus.UNAVAILABLE -> false
+          PluginBundleEntryStatus.DISABLED -> enables(entry)
+          PluginBundleEntryStatus.UNAVAILABLE -> false
         }
       } && plan.problems.isEmpty() && plan.additional.all { it.plugin.repositoryName == repositoryUrl }
     }
@@ -151,12 +222,22 @@ internal sealed interface PluginBundleInstallPreview {
 
 internal enum class PluginBundleEntryStatus { INSTALLED, DISABLED, AVAILABLE, UNAVAILABLE }
 
+/**
+ * @property userDisabled `true` when the plugin is installed and the user disabled it. Only such a plugin becomes
+ *   enabled by an install. A plugin with the status [PluginBundleEntryStatus.DISABLED] and `false` here does not load
+ *   for another reason, for example an absent required dependency.
+ * @property loadsAfterEnable `true` when the user did not disable the installed plugin, and the plugin does not load only
+ *   because the user disabled an included plugin of the bundle. The install of a suggestion enables that plugin, see
+ *   [PluginBundleInstallPreview.Ready.toEnable], and this plugin then loads after a restart.
+ */
 internal data class PluginBundleInstallEntry(
   val id: PluginId,
   val included: Boolean,
   val status: PluginBundleEntryStatus,
   val installed: PluginMainDescriptor?,
   val candidates: List<PluginUiModel>,
+  val userDisabled: Boolean = false,
+  val loadsAfterEnable: Boolean = false,
 )
 
 internal data class PluginBundleInstallSelection(
