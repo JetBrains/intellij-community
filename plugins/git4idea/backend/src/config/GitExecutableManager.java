@@ -57,7 +57,7 @@ public class GitExecutableManager {
    */
   @ApiStatus.Obsolete
   public @NotNull String getPathToGit(@Nullable Project project) {
-    return pathOrDefault(getPathToGit(project, null, true));
+    return pathOrDefault(getPathToGit(project, true));
   }
 
   /**
@@ -71,9 +71,9 @@ public class GitExecutableManager {
   /**
    * The one place where the order of the sources applies to a path.
    */
-  private @Nullable String getPathToGit(@Nullable Project project, @Nullable Path gitDirectory, boolean detectIfNeeded) {
+  private @Nullable String getPathToGit(@Nullable Project project, boolean detectIfNeeded) {
     return GitExecutableDetector.chooseEnvironmentSource(
-      project, gitDirectory,
+      project, null,
       directory -> getPathToGitForDirectory(project, directory, detectIfNeeded),
       nonDefaultProject -> getPathToGitForProject(nonDefaultProject, detectIfNeeded),
       () -> getPathToGitLocal(project, detectIfNeeded));
@@ -257,7 +257,7 @@ public class GitExecutableManager {
    */
   @CalledInAny
   public @NotNull GitVersion getVersion(@NotNull Project project) {
-    String pathToGit = getPathToGit(project, null, false);
+    String pathToGit = getPathToGit(project, false);
     if (pathToGit == null) return GitVersion.NULL;
 
     GitExecutable executable = getExecutable(project, pathToGit);
