@@ -403,8 +403,7 @@ class KotlinReferencesSearcher : QueryExecutorBase<PsiReference, ReferencesSearc
                     searchPropertyAccessorMethods(element)
                     if (element.getStrictParentOfType<KtPrimaryConstructor>() != null) {
                         // Simple parameters without val and var shouldn't be processed here because of local search scope
-                        val parameterDeclarations = getLightClassPropertyMethods(element).allDeclarations
-                        parameterDeclarations.filterDataClassComponentsIfDisabled(kotlinOptions).forEach(::searchNamedElement)
+                        getLightClassPropertyMethods(element).backingField?.let(::searchNamedElement)
                     }
                 }
 
@@ -516,7 +515,8 @@ class KotlinReferencesSearcher : QueryExecutorBase<PsiReference, ReferencesSearc
                     is KtParameter -> {
                         val componentMethodName = element.dataClassComponentMethodName ?: return@Runnable
 
-                        searchNamedElement(element, componentMethodName)
+                        // Java calls are found through searchPropertyAccessorMethods() via light methods
+                        searchNamedElement(element, componentMethodName) { it.restrictToKotlinSources() }
 
                         if (kotlinOptions.searchForComponentConventions) {
                             scheduleConventionSearch { conventionCollector ->
