@@ -78,10 +78,14 @@ class ReusedModeRestartBeforeEachTest {
     val second = RestartBeforeEachRunRegistry.secondTestProcessId
     assertEquals(
       listOf(
-        "beforeAllOnIde:$first", "beforeEachOnIde:$first", "beforeEach:first", "first", "afterEachOnIde:$first",
-        "beforeAllOnIde:$second", "beforeEachOnIde:$second", "beforeEach:second", "second",
+        "waitUntilReady:$first", "beforeAllOnIde:$first", "beforeEachOnIde:$first", "beforeEach:first", "first", "afterEachOnIde:$first",
+        "waitUntilReady:$second", "beforeAllOnIde:$second", "beforeEachOnIde:$second", "beforeEach:second", "second",
       ),
       RestartBeforeEachRunRegistry.events,
+    )
+    assertTrue(
+      checkNotNull(RestartBeforeEachRunRegistry.readinessMarker).exists(),
+      "The baseline must hold the config file that the first waitUntilReady wrote",
     )
   }
 }
@@ -93,6 +97,7 @@ private object RestartBeforeEachRunRegistry {
   var secondBeforeEachProcessId: String? = null
   var secondTestProcessId: String? = null
   var nonReloadableSettingsFile: Path? = null
+  var readinessMarker: Path? = null
   val events = mutableListOf<String>()
 
   fun reset() {
@@ -102,12 +107,25 @@ private object RestartBeforeEachRunRegistry {
     secondBeforeEachProcessId = null
     secondTestProcessId = null
     nonReloadableSettingsFile = null
+    readinessMarker = null
     events.clear()
   }
 }
 
-/** Records the IDE-side lifecycle calls, so the test can see that the IDE recovery started gets `beforeAll` too. */
+/**
+ * Records the lifecycle calls, so the test can see that the IDE that recovery started gets them too.
+ *
+ * The first `waitUntilReady` writes a config file. The restart deletes it unless the baseline capture comes after that call.
+ */
 internal class RestartBeforeEachRecordingStrategy : ReusedSessionStrategy {
+  override fun waitUntilReady(context: ExtensionContext, bgRun: BackgroundRun) {
+    RestartBeforeEachRunRegistry.events += "waitUntilReady:${bgRun.process.id}"
+    if (RestartBeforeEachRunRegistry.readinessMarker == null) {
+      val configDir = Path.of(bgRun.driver.utility<PathManagerRemote>().getConfigPath())
+      RestartBeforeEachRunRegistry.readinessMarker = configDir.resolve("wait-until-ready-marker.txt").apply { writeText("ready") }
+    }
+  }
+
   override fun beforeAllOnIde(context: ExtensionContext, bgRun: BackgroundRun) {
     RestartBeforeEachRunRegistry.events += "beforeAllOnIde:${bgRun.process.id}"
   }

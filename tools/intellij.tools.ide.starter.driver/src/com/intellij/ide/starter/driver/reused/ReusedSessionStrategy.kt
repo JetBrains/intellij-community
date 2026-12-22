@@ -60,6 +60,14 @@ interface ReusedSessionStrategy {
   }
 
   /**
+   * Waits until the IDE of the product is ready for a test, for example until the project model is loaded.
+   *
+   * The session calls it on each IDE start, after the project opens and before the capture of the state that recovery
+   * restores. The wait runs without the pause on indicators, and its failure closes the IDE. The default does nothing.
+   */
+  fun waitUntilReady(context: ExtensionContext, bgRun: BackgroundRun) {}
+
+  /**
    * Runs the IDE-side `beforeAll` of [context]'s test class on [bgRun].
    *
    * The session calls it once for each IDE, before the first test on that IDE. Recovery can replace the IDE

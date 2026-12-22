@@ -290,6 +290,6 @@ private fun IDETestContext.createProjectFile(relativePath: String, content: Stri
 }
 
 /** A new cache entry over [context]. A new configuration instance is a new entry, so no test shares it. */
-private fun cachedTestContextOf(context: IDETestContext): CachedTestContext {
+internal fun cachedTestContextOf(context: IDETestContext): CachedTestContext {
   return TestContextCache.getOrCreate(cachedProjectConfiguration(context.resolvedProjectHome), contextDiscriminator = null) { _, _ -> context }
 }

@@ -38,9 +38,9 @@ A framework with its own launch flow passes a `ReusedSessionStrategy` with `@Reu
    the cached context, and it shares the `system` directory of the cached context.
 2. Before the first start, the project files go back to the prepared state of the cache entry. A test that starts
    its own IDE can share the cache entry and leave its files behind.
-3. When the project has opened and indexed, the first start captures the baseline from that same IDE. The baseline
-   holds `config`, `plugins`, `system/projects`, the open projects, the visible windows, and the project files.
-   Every session over one cache entry shares the baseline.
+3. When the project has opened and indexed, and `ReusedSessionStrategy.waitUntilReady` has returned, the first start
+   captures the baseline from that same IDE. The baseline holds `config`, `plugins`, `system/projects`, the open
+   projects, the visible windows, and the project files. Every session over one cache entry shares the baseline.
 4. Before each next test, recovery restores the baseline. A class with one test has no recovery.
 
 Recovery tries the cheapest safe option first:

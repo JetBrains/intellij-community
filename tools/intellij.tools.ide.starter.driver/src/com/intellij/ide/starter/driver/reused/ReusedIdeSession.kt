@@ -1,6 +1,7 @@
 package com.intellij.ide.starter.driver.reused
 
 import com.intellij.driver.sdk.step
+import com.intellij.driver.sdk.withoutPauseOnIndicators
 import com.intellij.ide.starter.driver.engine.BackgroundRun
 import com.intellij.ide.starter.driver.reused.recovery.IdeStateRecovery
 import org.jetbrains.annotations.ApiStatus
@@ -25,7 +26,8 @@ internal class ReusedIdeSession(
   /** The IDE that got the IDE-side `beforeAll` of the class. Recovery can replace [currentRun] with an IDE that did not. */
   private var beforeAllRun: BackgroundRun? = null
 
-  private var beforeEachDelivered = false
+  /** The IDE that got the IDE-side `beforeEach` of the current test. It is `null` after the `afterEach` and during [restartInTest]. */
+  private var beforeEachRun: BackgroundRun? = null
 
   /** Restores what the previous test left. A class with one test has no next test, and [close] runs instead. */
   fun recoverForNextTest() {
@@ -47,34 +49,48 @@ internal class ReusedIdeSession(
       beforeAllRun = currentRun
     }
     strategy.beforeEachOnIde(context, currentRun)
-    beforeEachDelivered = true
+    beforeEachRun = currentRun
   }
 
   /**
    * Restarts [currentRun] in the middle of a test, and runs the IDE-side `beforeAll` and `beforeEach` on the new IDE.
+   * When the new IDE does not get ready, this closes it, and the recovery for the next test starts another one.
    *
    * @param context the context of the running test
    * @param close closes the current IDE before the new one starts
    * @return the new IDE, which is now [currentRun]
    */
   fun restartInTest(context: ExtensionContext, close: BackgroundRun.() -> Unit): BackgroundRun {
+    // A failed restart leaves a closed IDE in currentRun, and a closed IDE gets no after-callback.
+    beforeAllRun = null
+    beforeEachRun = null
     currentRun = currentRun.restart(close = close)
+    try {
+      withoutPauseOnIndicators {
+        recovery.waitForStartedIde(currentRun)
+        strategy.waitUntilReady(context, currentRun)
+      }
+    }
+    catch (failure: Throwable) {
+      runCatching { this.close() }.onFailure(failure::addSuppressed)
+      throw failure
+    }
     beforeTestOnIde(context)
     return currentRun
   }
 
-  /** Runs the IDE-side `afterEach` on [currentRun] when the IDE-side `beforeEach` of the test succeeded. */
+  /** Runs the IDE-side `afterEach` on [currentRun] when the IDE-side `beforeEach` of the test succeeded on it. */
   fun afterTestOnIde(context: ExtensionContext) {
-    if (!beforeEachDelivered) {
+    if (beforeEachRun !== currentRun) {
       return
     }
-    beforeEachDelivered = false
+    beforeEachRun = null
     strategy.afterEachOnIde(context, currentRun)
   }
 
-  /** Runs the IDE-side `afterAll` on [currentRun] when an IDE of this session got the IDE-side `beforeAll`. */
-  private fun afterAllOnIde(context: ExtensionContext) {
-    if (beforeAllRun != null) {
+  /** Runs the IDE-side `afterAll` on [currentRun] when the IDE-side `beforeAll` succeeded on it. */
+  fun afterAllOnIde(context: ExtensionContext) {
+    if (beforeAllRun === currentRun) {
       strategy.afterAllOnIde(context, currentRun)
     }
   }

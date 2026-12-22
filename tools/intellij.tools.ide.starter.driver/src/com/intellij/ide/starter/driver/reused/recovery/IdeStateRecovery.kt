@@ -235,11 +235,11 @@ internal class IdeStateRecovery(
     val bgRun = start()
     startedRuns.add(bgRun)
     try {
-      waitUntilReadyForTest(bgRun)
-      bgRun.driver.waitForStartupWorkFinished()
+      waitForStartedIde(bgRun)
       if (projectFilesRestored) {
         bgRun.syncVfsWithRestoredProjectFiles()
       }
+      strategy.waitUntilReady(extensionContext, bgRun)
       if (!hasBaseline) {
         captureBaseline(bgRun)
       }
@@ -257,10 +257,12 @@ internal class IdeStateRecovery(
     }
   }
 
-  private fun waitUntilReadyForTest(bgRun: BackgroundRun) {
+  /** Waits until [bgRun] has opened the configured project and has no startup work. Call it once after each IDE start. */
+  fun waitForStartedIde(bgRun: BackgroundRun) {
     val projects = getOrOpenInitialProjects(bgRun)
     bgRun.waitForIdeFrameIfNeeded()
     bgRun.driver.waitForProjectsInitialized(projects)
+    bgRun.driver.waitForStartupWorkFinished()
   }
 
   private fun captureBaseline(bgRun: BackgroundRun) {
