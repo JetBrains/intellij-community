@@ -52,7 +52,9 @@ internal class OhosDistributionBuilder(
   override val targetLibcImpl: LibcImpl = OhosLibcImpl.DEFAULT
 
   override fun copyNativeBinFiles(binDir: Path, arch: JvmArchitecture): List<Path> {
-    return nativeBinFiles(context.paths.communityHomeDir, OsFamily.OHOS, arch).map { copyNativeBinFileToDir(it, binDir) }
+    val fileWatcher = context.paths.projectHome.resolve("ohos/bin/libfsnotifier.so")
+    check(Files.isRegularFile(fileWatcher)) { "OHOS file watcher '$fileWatcher' not found" }
+    return listOf(copyNativeBinFileToDir(fileWatcher, binDir))
   }
 
   override fun copyFilesForOsDistribution(targetPath: Path, arch: JvmArchitecture) {
@@ -60,6 +62,7 @@ internal class OhosDistributionBuilder(
       .setAttribute("os", targetOs.osName)
       .setAttribute("arch", arch.name).use {
         val distBinDir = targetPath.resolve("bin").createDirectories()
+        copyNativeBinFiles(distBinDir, arch)
         writeVmOptions(distBinDir)
         copyDeclaredOsSpecificFiles(targetPath, arch, context.distributionState().platformLayout, context)
         generateBuildTxt(targetPath, context)
@@ -204,6 +207,7 @@ internal class OhosDistributionBuilder(
 
   private val ohosVmOptions: List<String>
     get() = listOf(
+      "-Dvfs.new.fsnotifier.implementation=true",
       "-Didea.config.path=$configDir",
       "-Didea.plugins.path=$configDir/plugins",
       "-Didea.system.path=$systemDir",
