@@ -76,7 +76,7 @@ internal object SplitModeInspectionUtil {
     hint: @Nls String? = null,
   ): String {
     val shortMessage = buildModuleKindMismatchShortMessage(apiName, expectedModuleKind, actualModuleKind)
-    return buildDetailedPlainTextMessage(shortMessage, withModuleKindHint(hint, expectedModuleKind, actualModuleKind), actualModuleKind.reasoning)
+    return buildDetailedPlainTextMessage(shortMessage, hint, actualModuleKind.reasoning)
   }
 
   fun buildModuleKindMismatchTooltipMessage(
@@ -86,26 +86,7 @@ internal object SplitModeInspectionUtil {
     hint: @Nls String? = null,
   ): String {
     val shortMessage = buildModuleKindMismatchShortMessage(apiName, expectedModuleKind, actualModuleKind)
-    return buildDetailedHtmlMessage(shortMessage, withModuleKindHint(hint, expectedModuleKind, actualModuleKind), actualModuleKind.reasoning)
-  }
-
-  /**
-   * Adds the hint of the [SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND] rule after the [hint] of the API entry, with an empty line between them.
-   * The rule applies to a module behind `intellij.platform.backend.baseline` and to an API that a backend module may use.
-   * The hint does not apply to a frontend or a shared API, because `lightBackend` in its entry does not help.
-   */
-  private fun withModuleKindHint(
-    hint: @Nls String?,
-    expectedModuleKind: SplitModeApiRestrictionsService.ModuleKind,
-    actualModuleKind: ResolvedModuleKind,
-  ): @Nls String? {
-    val isBehindMarker = actualModuleKind.kind == SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND
-                         || actualModuleKind.kind == SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH
-    if (!isBehindMarker || !expectedModuleKind.accepts(SplitModeApiRestrictionsService.ModuleKind.BACKEND)) {
-      return hint
-    }
-    val moduleKindHint = DevKitBundle.message("inspection.remote.dev.light.backend.hint")
-    return if (hint.isNullOrBlank()) moduleKindHint else "$hint\n\n$moduleKindHint"
+    return buildDetailedHtmlMessage(shortMessage, hint, actualModuleKind.reasoning)
   }
 
   private fun buildDetailedPlainTextMessage(

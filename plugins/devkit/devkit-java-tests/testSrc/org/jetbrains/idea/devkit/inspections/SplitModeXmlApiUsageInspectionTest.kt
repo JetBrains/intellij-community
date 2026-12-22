@@ -1005,8 +1005,6 @@ No frontend or backend dependencies were found for descriptor 'plugin.xml' in mo
           <extensions defaultExtensionNs="com.intellij">
             <<warning descr="'com.intellij.fileBasedIndex' should be used in 'Backend' module type. Actual module type is 'Unified IDE Backend'.
 
-$LIGHT_BACKEND_HINT
-
 Computed module kind reasoning:
 
 Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'plugin.xml' in module 'unique.module.name.101'">fileBasedIndex</warning>/>
@@ -1119,8 +1117,3 @@ Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor
     return createdDescriptorFile!!
   }
 }
-
-private const val LIGHT_BACKEND_HINT: String =
-  "The module depends on intellij.platform.backend.baseline, so it also loads in JetBrains Light. " +
-  "An API is allowed in such a module only when its entry in ApiRestrictions.json5 lists lightBackend. " +
-  "An API that reads or registers an IDE index never lists it."

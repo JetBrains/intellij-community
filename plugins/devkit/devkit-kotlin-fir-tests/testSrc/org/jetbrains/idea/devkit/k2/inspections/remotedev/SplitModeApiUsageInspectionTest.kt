@@ -367,14 +367,10 @@ Backend dependency 'intellij.platform.backend' from descriptor 'plugin.xml' in m
         fun doStuff() {
           <warning descr="'com.intellij.psi.stubs.StubIndex' should be used in 'Backend' module type. Actual module type is 'Unified IDE Backend'.
 
-$LIGHT_BACKEND_HINT
-
 Computed module kind reasoning:
 
 $BACKEND_BASELINE_REASONING">StubIndex</warning>.getInstance()
           <warning descr="'com.example.annotated.AnnotatedBackendApi' should be used in 'Backend' module type. Actual module type is 'Unified IDE Backend'.
-
-$LIGHT_BACKEND_HINT
 
 Computed module kind reasoning:
 
@@ -385,10 +381,6 @@ $BACKEND_BASELINE_REASONING">AnnotatedBackendApi</warning>.getInstance()
     )
 
     myFixture.checkHighlighting()
-
-    val stubIndexReport = myFixture.doHighlighting().single { it.description?.startsWith("'com.intellij.psi.stubs.StubIndex'") == true }
-    val toolTip = stubIndexReport.toolTip
-    assertTrue(toolTip != null && toolTip.contains("<br><br>$LIGHT_BACKEND_HINT<br><br>"), "Unexpected tooltip: $toolTip")
   }
 
   @Test
@@ -1163,11 +1155,6 @@ No frontend or backend dependencies were found for module 'light_idea_test_case'
     }
   }
 }
-
-private const val LIGHT_BACKEND_HINT: String =
-  "The module depends on intellij.platform.backend.baseline, so it also loads in JetBrains Light. " +
-  "An API is allowed in such a module only when its entry in ApiRestrictions.json5 lists lightBackend. " +
-  "An API that reads or registers an IDE index never lists it."
 
 private const val BACKEND_BASELINE_REASONING: String =
   "Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'plugin.xml' in module 'light_idea_test_case'"
