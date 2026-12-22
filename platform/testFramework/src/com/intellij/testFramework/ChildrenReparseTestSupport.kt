@@ -8,6 +8,7 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileFactory
@@ -28,7 +29,8 @@ import org.jetbrains.jetCheck.PropertyChecker
  *
  * A test opens a file in an editor with [configure], and changes its document with [checkTyping] or [checkStep].
  * Before the commit of a change, the support asks the platform which reparse it takes, see [reparseKind].
- * After the commit, it compares the tree with a new parse of the text and checks the file structure.
+ * After the commit, it compares the tree with a new parse of the text, checks the file structure,
+ * and checks that the tree change event of the commit gives the old text, see [TreeChangeEventChecker].
  * [bruteForce] makes each one-char insertion and deletion of a char set in a few samples, and collects the wrong trees.
  * [randomReplacements] makes random scenarios of replacements of many chars and commits, and shrinks the first failing one.
  *
@@ -51,7 +53,10 @@ class ChildrenReparseTestSupport(
    */
   private val nodeKind: (ASTNode) -> Char = { if (it is LeafElement) LEAF else NODE },
 ) {
-  /** The tree after a change differs from a new parse of the text. [kind] is the reparse that the platform took. */
+  /**
+   * The tree after a change differs from a new parse of the text, or the tree change event of the commit does not give the old text.
+   * [kind] is the reparse that the platform took.
+   */
   class WrongTreeException(val kind: Char, message: String) : AssertionError(message)
 
   /** The result of [bruteForce] and [randomReplacements]. [kinds] has the reparse kind of each step, and [wrongTrees] lists the steps with a wrong tree. */
@@ -103,10 +108,10 @@ class ChildrenReparseTestSupport(
 
   /**
    * Applies [change] to the document of [file] and commits it.
-   * After the commit, it compares the tree with a new parse and checks the file structure.
+   * After the commit, it compares the tree with a new parse, checks the file structure, and checks the tree change event of the commit.
    *
    * @return the kind of the reparse that the platform took, see [reparseKind]
-   * @throws WrongTreeException when the tree differs from a new parse
+   * @throws WrongTreeException when the tree differs from a new parse, or the event does not give the old text
    */
   fun checkStep(file: PsiFile, name: String = "the change", change: (Document) -> Unit): Char {
     val document = PsiDocumentManager.getInstance(project).getDocument(file)!!
@@ -121,8 +126,17 @@ class ChildrenReparseTestSupport(
    */
   fun commitAndCheck(file: PsiFile, name: String): Char {
     val document = PsiDocumentManager.getInstance(project).getDocument(file)!!
-    val kind = ReadAction.compute<Char, Throwable> { reparseKind(file, document.immutableCharSequence) }
-    PsiDocumentManager.getInstance(project).commitDocument(document)
+    val (kind, eventChecker) = ReadAction.compute<Pair<Char, TreeChangeEventChecker>, Throwable> {
+      reparseKind(file, document.immutableCharSequence) to TreeChangeEventChecker(file)
+    }
+    val disposable = Disposer.newDisposable("ChildrenReparseTestSupport.commitAndCheck")
+    try {
+      eventChecker.listen(disposable)
+      PsiDocumentManager.getInstance(project).commitDocument(document)
+    }
+    finally {
+      Disposer.dispose(disposable)
+    }
     ReadAction.run<Throwable> {
       val freshTree = treeText(freshParse(file))
       val committedTree = treeText(file)
@@ -130,6 +144,10 @@ class ChildrenReparseTestSupport(
         throw WrongTreeException(kind, "the tree after $name, reparse: $kind\n--- a new parse\n$freshTree--- after the commit\n$committedTree")
       }
       PsiTestUtil.checkFileStructure(file)
+      val eventProblems = eventChecker.check()
+      if (eventProblems != null) {
+        throw WrongTreeException(kind, "the tree change event after $name, reparse: $kind\n$eventProblems")
+      }
     }
     return kind
   }
