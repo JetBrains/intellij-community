@@ -11,7 +11,7 @@ owner 'IJPL Editor'
 /src/com/intellij/openapi/vfs/newvfs/persistent/recovery/**
 /src/com/intellij/openapi/editor/impl/multiverse/**
 /src/com/intellij/openapi/vfs/impl/http/**
-owner 'IJPL Code Platform'
+owner 'Code Engine Language Servers Engineering'
 
 /src/com/intellij/openapi/progress/**
 /src/com/intellij/openapi/application/rw/**

@@ -15,7 +15,7 @@ owner 'IJPL UI'
 /testSrc/com/intellij/openapi/vfs/**
 /testSrc/com/intellij/util/io/**
 /testSrc/com/intellij/openapi/util/io/**
-owner 'IJPL Code Platform'
+owner 'Code Engine Language Servers Engineering'
 
 /testSrc/com/intellij/codeStyle/**
 /testSrc/com/intellij/formatting/**

@@ -1,6 +1,6 @@
-owner 'IJPL Code Platform'
+owner 'Code Engine Language Servers Engineering'
 
 # Backported from 'master' branch, community/platform/projectModel-api/gen/OWNERSHIP, review class 'generated'
 /gen/**/impl/*Impl.kt
 # review-class: generated
-owner 'IJPL Code Platform'
+owner 'Code Engine Language Servers Engineering'
