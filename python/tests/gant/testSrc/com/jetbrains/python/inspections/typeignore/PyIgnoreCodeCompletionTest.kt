@@ -3,6 +3,12 @@ package com.jetbrains.python.inspections.typeignore
 
 import com.intellij.codeInsight.editorActions.TypedHandlerDelegate
 import com.intellij.idea.TestFor
+import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.components.service
+import com.intellij.psi.PsiDocumentManager
+import com.intellij.psi.impl.source.tree.injected.EndedInjectionCheck
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.CompletionAutoPopupTester
 import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.PythonFileType
@@ -11,6 +17,7 @@ import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -93,6 +100,23 @@ class PyIgnoreCodeCompletionTest : PyCodeInsightTestCase() {
   @Test
   fun `comma opens the popup`() = assertEquals(TypedHandlerDelegate.Result.STOP, typed(',', "x = 1  # pycharm: ignore[bad-return<caret>"))
 
+  /** The auto-popup after `# type: i` injects a type hint. The bracket must not go into that injection. */
+  @Test
+  @TestFor(issues = ["PY-95176"])
+  fun `bracket after a typed comment opens the popup and adds no closing bracket`() = checkPopupAfterTypedComment(
+    inserted = "",
+    typed = "[",
+    after = "x = 1  # type: ignore[<caret>\n",
+  )
+
+  @Test
+  @TestFor(issues = ["PY-95176"])
+  fun `comma after a typed comment opens the popup`() = checkPopupAfterTypedComment(
+    inserted = "[PyTypeChecker",
+    typed = ",",
+    after = "x = 1  # type: ignore[PyTypeChecker,<caret>\n",
+  )
+
   @Test
   fun `bracket in a string does not open the popup`() =
     assertEquals(TypedHandlerDelegate.Result.CONTINUE, typed('[', "print('# type: ignore<caret>')"))
@@ -120,6 +144,27 @@ class PyIgnoreCodeCompletionTest : PyCodeInsightTestCase() {
   private fun typed(char: Char, text: String): TypedHandlerDelegate.Result = runInEdtAndGet {
     myFixture.configureByText(PythonFileType.INSTANCE, text)
     PyIgnoreCodeTypedHandler().checkAutoPopup(char, myFixture.project, myFixture.editor, myFixture.file)
+  }
+
+  /** Types `# type: ignore` letter by letter, inserts [inserted] at the caret, and then types [typed]. */
+  private fun checkPopupAfterTypedComment(inserted: String, typed: String, after: String) {
+    val tester = CompletionAutoPopupTester(myFixture)
+    tester.runWithAutoPopupEnabled {
+      runInEdtAndWait { myFixture.configureByText(PythonFileType.INSTANCE, "x = 1  <caret>\n") }
+      tester.typeWithPauses("# type: ignore")
+      runInEdtAndWait {
+        WriteCommandAction.runWriteCommandAction(myFixture.project) {
+          val offset = myFixture.caretOffset
+          myFixture.editor.document.insertString(offset, inserted)
+          myFixture.editor.caretModel.moveToOffset(offset + inserted.length)
+        }
+        PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
+      }
+      timeoutRunBlocking { myFixture.project.service<EndedInjectionCheck>().awaitChecks() }
+      tester.typeWithPauses(typed)
+      assertNotNull(tester.lookup)
+      runInEdtAndWait { myFixture.checkResult(after) }
+    }
   }
 
   private fun checkCompletion(before: String, after: String) = runInEdtAndWait {

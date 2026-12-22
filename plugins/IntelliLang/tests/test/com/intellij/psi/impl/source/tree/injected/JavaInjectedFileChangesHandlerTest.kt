@@ -3,6 +3,7 @@ package com.intellij.psi.impl.source.tree.injected
 
 import com.intellij.codeInsight.intention.impl.QuickEditAction
 import com.intellij.ide.highlighter.JavaFileType
+import com.intellij.injected.editor.DocumentWindow
 import com.intellij.injected.editor.EditorWindow
 import com.intellij.lang.Language
 import com.intellij.lang.injection.InjectedLanguageManager
@@ -27,6 +28,7 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.event.CaretListener
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
+import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
@@ -34,8 +36,10 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.ElementManipulators
 import com.intellij.psi.FileThreadingContracts
+import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiField
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiLanguageInjectionHost
@@ -45,6 +49,7 @@ import com.intellij.psi.codeStyle.CodeStyleManager
 import com.intellij.psi.impl.ResolveScopeManager
 import com.intellij.psi.injection.Injectable
 import com.intellij.psi.util.parentOfType
+import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.LeakHunter
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.LoggedErrorProcessor
@@ -70,9 +75,11 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -1469,6 +1476,170 @@ class JavaInjectedFileChangesHandlerTest {
     }
   }
 
+  @Test
+  fun `commit replaces the window of an injection that the injector no longer makes`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    with(myFixture) {
+      val injector = AffixJsonInjector()
+      val hostFile = configureAffixHost(injector)
+      val documentWindow = InjectedLanguageUtil.getDocumentWindow(findInjectedFileAtCaret(hostFile))!!
+
+      injector.enabled = false
+      typeAndAwaitCheck("2")
+      assertFalse(isCachedWindow(hostFile, documentWindow), "the check must remove the window that no injector makes")
+
+      type("3")
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      assertFalse(documentWindow.isValid)
+    }
+  }
+
+  @Test
+  fun `commit replaces the ended window of a host that keeps another injection`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    with(myFixture) {
+      InjectedLanguageManager.getInstance(project).registerMultiHostInjector(BracesJsonInjector(), testRootDisposable)
+      val hostFile = configureByText("classA.java", "class A {\n  String s = \"{1} {2}\";\n}")
+      val windows = listOf("1", "2").map {
+        editor.caretModel.moveToOffset(hostFile.text.indexOf(it))
+        InjectedLanguageUtil.getDocumentWindow(findInjectedFileAtCaret(hostFile))!!
+      }
+
+      typeAndAwaitCheck("x")
+      assertTrue(isCachedWindow(hostFile, windows[0]), "the injector still makes the first window")
+      assertFalse(isCachedWindow(hostFile, windows[1]), "the injector no longer makes the second window")
+    }
+  }
+
+  @Test
+  fun `check runs again after an injector throws a cancellation`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    with(myFixture) {
+      val injector = AffixJsonInjector()
+      val hostFile = configureAffixHost(injector)
+      val documentWindow = InjectedLanguageUtil.getDocumentWindow(findInjectedFileAtCaret(hostFile))!!
+
+      injector.canceled = true
+      var errors = 0
+      val errorProcessor = object : LoggedErrorProcessor() {
+        override fun processError(category: String, message: String, details: Array<out String>, t: Throwable?): Set<Action> {
+          errors++
+          return Action.NONE
+        }
+      }
+      LoggedErrorProcessor.executeWith(errorProcessor).use { typeAndAwaitCheck("2") }
+      assertEquals(1, errors)
+      assertTrue(isCachedWindow(hostFile, documentWindow))
+
+      injector.canceled = false
+      injector.enabled = false
+      typeAndAwaitCheck("3")
+      assertFalse(isCachedWindow(hostFile, documentWindow))
+    }
+  }
+
+  @Test
+  fun `commit keeps the window that an injector of another host makes`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    with(myFixture) {
+      InjectedLanguageManager.getInstance(project).registerMultiHostInjector(TwoFieldsJsonInjector(), testRootDisposable)
+      val hostFile = configureByText("classA.java", """
+        class A {
+          String first = "[1,";
+          String second = "2]";
+        }
+      """.trimIndent())
+      editor.caretModel.moveToOffset(hostFile.text.indexOf("2"))
+      val documentWindow = InjectedLanguageUtil.getDocumentWindow(findInjectedFileAtCaret(hostFile))!!
+      assertEquals("[1,2]", documentWindow.text)
+      editor.caretModel.moveToOffset(hostFile.text.indexOf("1"))
+
+      // no injector runs for the first literal or its parents
+      typeAndAwaitCheck("3")
+      assertEquals("[31,2]", documentWindow.text)
+      assertTrue(isCachedWindow(hostFile, documentWindow), "the check must ask the injector of the last host")
+    }
+  }
+
+  @Test
+  fun `commit keeps the window that an injector of a parent makes`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    with(myFixture) {
+      InjectedLanguageManager.getInstance(project).registerMultiHostInjector(FieldJsonInjector(), testRootDisposable)
+      val hostFile = configureByText("classA.java", AFFIX_HOST_TEXT)
+      editor.caretModel.moveToOffset(hostFile.text.indexOf("1"))
+      val documentWindow = InjectedLanguageUtil.getDocumentWindow(findInjectedFileAtCaret(hostFile))!!
+
+      typeAndAwaitCheck("2")
+      assertTrue(isCachedWindow(hostFile, documentWindow), "the check must ask the injectors of the parents")
+    }
+  }
+
+  @Test
+  fun `commit keeps the window after a lookup on the EDT with no result`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    with(myFixture) {
+      val injector = AffixJsonInjector()
+      val hostFile = configureAffixHost(injector)
+      val documentWindow = InjectedLanguageUtil.getDocumentWindow(findInjectedFileAtCaret(hostFile))!!
+      injector.silentOnEdt = true
+
+      // the write action stops the check, so the lookup caches its empty result first
+      WriteCommandAction.runWriteCommandAction(project) {
+        editor.document.insertString(editor.caretModel.offset, "2")
+        PsiDocumentManager.getInstance(project).commitAllDocuments()
+        assertNull(InjectedLanguageManager.getInstance(project).findInjectedElementAt(hostFile, editor.caretModel.offset))
+      }
+      project.service<EndedInjectionCheck>().awaitChecks()
+      assertTrue(isCachedWindow(hostFile, documentWindow), "the check must not use the empty result of the EDT")
+    }
+  }
+
+  @Test
+  fun `check uses the result of a lookup right after the commit`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    with(myFixture) {
+      val injector = AffixJsonInjector()
+      val hostFile = configureAffixHost(injector)
+      findInjectedFileAtCaret(hostFile)
+      WriteCommandAction.runWriteCommandAction(project) { editor.document.insertString(editor.caretModel.offset, "2") }
+
+      injector.calls.set(0)
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      // gives a check that does not wait for the end of this EDT event the time to run
+      Thread.sleep(300)
+      assertEquals(0, injector.calls.get(), "the check must wait for the end of the EDT event of the commit")
+
+      findInjectedFileAtCaret(hostFile)
+      project.service<EndedInjectionCheck>().awaitChecks()
+      assertEquals(1, injector.calls.get(), "the check must use the cached result of the lookup")
+    }
+  }
+
+  @Test
+  fun `commit in dumb mode keeps the window of an injector that is not dumb-aware`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    with(myFixture) {
+      val hostFile = configureAffixHost(AffixJsonInjector())
+      val documentWindow = InjectedLanguageUtil.getDocumentWindow(findInjectedFileAtCaret(hostFile))!!
+
+      val dumbTask = DumbModeTestUtils.startEternalDumbModeTask(project)
+      try {
+        type("2")
+        PsiDocumentManager.getInstance(project).commitAllDocuments()
+        // gives a check that does not wait for smart mode the time to run
+        delay(300.milliseconds)
+        assertTrue(isCachedWindow(hostFile, documentWindow), "the check must wait for smart mode")
+      }
+      finally {
+        DumbModeTestUtils.endEternalDumbModeTaskAndWaitForSmartMode(project, dumbTask)
+      }
+      project.service<EndedInjectionCheck>().awaitChecks()
+      assertTrue(isCachedWindow(hostFile, documentWindow), "the check in smart mode must keep the window")
+    }
+  }
+
+  private suspend fun typeAndAwaitCheck(text: String) {
+    myFixture.type(text)
+    PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
+    myFixture.project.service<EndedInjectionCheck>().awaitChecks()
+  }
+
+  private fun isCachedWindow(hostFile: PsiFile, documentWindow: DocumentWindow): Boolean =
+    InjectedLanguageManagerImpl.getCachedInjectedDocumentsForTest(hostFile).any { it === documentWindow }
+
   private fun checkInjectionReplacedOnAffixChange(changeAffix: (AffixJsonInjector) -> Unit) {
     with(myFixture) {
       val injector = AffixJsonInjector()
@@ -1585,19 +1756,67 @@ private class AffixJsonInjector : MultiHostInjector {
   var prefix: String = ""
   var suffix: String = ""
   var languageId: String = "JSON"
+  var enabled: Boolean = true
+  val calls: AtomicInteger = AtomicInteger()
+
+  /** When true, the injector throws a cancellation on each thread other than the EDT. No write action causes it. */
+  var canceled: Boolean = false
 
   /** When true, the injector returns no injection on the EDT and the JSON injection on each other thread. */
   var silentOnEdt: Boolean = false
 
   override fun getLanguagesToInject(registrar: MultiHostRegistrar, context: PsiElement) {
+    calls.incrementAndGet()
     if (silentOnEdt && ApplicationManager.getApplication().isDispatchThread) return
-    if (context !is PsiLiteralExpression || context.value !is String) return
+    if (canceled && !ApplicationManager.getApplication().isDispatchThread) throw ProcessCanceledException()
+    if (!enabled || context !is PsiLiteralExpression || context.value !is String) return
     registrar.startInjecting(Language.findLanguageByID(languageId)!!)
       .addPlace(prefix, suffix, context as PsiLanguageInjectionHost, ElementManipulators.getValueTextRange(context))
       .doneInjecting()
   }
 
   override fun elementsToInjectIn() = listOf(PsiLiteralExpression::class.java)
+}
+
+/** Injects JSON into the literals of all fields, but only when it runs for the literal of the last field. */
+private class TwoFieldsJsonInjector : MultiHostInjector {
+  override fun getLanguagesToInject(registrar: MultiHostRegistrar, context: PsiElement) {
+    val literals = context.parentOfType<PsiClass>()?.fields?.map { it.initializer as PsiLiteralExpression } ?: return
+    if (context !== literals.last()) return
+    registrar.startInjecting(Language.findLanguageByID("JSON")!!)
+    for (literal in literals) {
+      registrar.addPlace(null, null, literal as PsiLanguageInjectionHost, ElementManipulators.getValueTextRange(literal))
+    }
+    registrar.doneInjecting()
+  }
+
+  override fun elementsToInjectIn() = listOf(PsiLiteralExpression::class.java)
+}
+
+/** Injects JSON into each number in braces of a literal. */
+private class BracesJsonInjector : MultiHostInjector {
+  override fun getLanguagesToInject(registrar: MultiHostRegistrar, context: PsiElement) {
+    for (match in Regex("\\{(\\d+)}").findAll(context.text)) {
+      val range = match.groups[1]!!.range
+      registrar.startInjecting(Language.findLanguageByID("JSON")!!)
+        .addPlace(null, null, context as PsiLanguageInjectionHost, TextRange(range.first, range.last + 1))
+        .doneInjecting()
+    }
+  }
+
+  override fun elementsToInjectIn() = listOf(PsiLiteralExpression::class.java)
+}
+
+/** Injects JSON into the literal of a field when it runs for the field. */
+private class FieldJsonInjector : MultiHostInjector {
+  override fun getLanguagesToInject(registrar: MultiHostRegistrar, context: PsiElement) {
+    val literal = (context as? PsiField)?.initializer as? PsiLiteralExpression ?: return
+    registrar.startInjecting(Language.findLanguageByID("JSON")!!)
+      .addPlace(null, null, literal as PsiLanguageInjectionHost, ElementManipulators.getValueTextRange(literal))
+      .doneInjecting()
+  }
+
+  override fun elementsToInjectIn() = listOf(PsiField::class.java)
 }
 
 private class JsonMultiInjector : MultiHostInjector {

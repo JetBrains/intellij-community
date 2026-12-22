@@ -46,6 +46,8 @@ import com.intellij.reference.SoftReference;
 import com.intellij.testFramework.LightVirtualFile;
 import com.intellij.util.InjectionUtils;
 import com.intellij.util.ObjectUtils;
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
+import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import com.intellij.util.containers.ConcurrentList;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -296,6 +298,67 @@ public class InjectedLanguageUtilBase {
     }
   }
 
+  /**
+   * Asks the injectors at each host of {@code window} and at the parents of the host.
+   * Replaces the window when no injector makes it. Does nothing for a window that is invalid or not in the cached injected documents.
+   */
+  @RequiresReadLock
+  @RequiresBackgroundThread
+  static void replaceIfInjectionEnded(@NotNull Project project, @NotNull DocumentWindow window) {
+    PsiFile injectedFile = window.isValid() ? PsiDocumentManager.getInstance(project).getCachedPsiFile(window) : null;
+    if (injectedFile == null || !injectedFile.isValid() ||
+        !(InjectedLanguageManager.getInstance(project) instanceof InjectedLanguageManagerImpl injectedManager)) {
+      return;
+    }
+    PsiFile registrationFile = null;
+    for (PsiLanguageInjectionHost.Shred shred : getShreds(window)) {
+      PsiLanguageInjectionHost host = shred.getHost();
+      if (host == null || canBeInjected(host, injectedFile.getViewProvider(), injectedManager)) return;
+      registrationFile = PsiUtilCore.getTemplateLanguageFile(host.getContainingFile());
+    }
+    // an injector can return nothing instead of a cancellation when a write action waits
+    ProgressManager.checkCanceled();
+    if (registrationFile != null && ContainerUtil.containsIdentity(getCachedInjectedDocuments(registrationFile), window)) {
+      replaceCachedInjectedDocument(registrationFile, window, injectedFile);
+    }
+  }
+
+  /**
+   * Returns {@code false} when no injector makes the injected file of {@code injectedProvider} at {@code host} and its parents.
+   * An injector that makes a live window again returns its old file.
+   * A cached result without the file is computed again, because it can come from a lookup on the EDT,
+   * where some injectors return nothing for a live injection.
+   */
+  private static boolean canBeInjected(@NotNull PsiLanguageInjectionHost host,
+                                       @NotNull FileViewProvider injectedProvider,
+                                       @NotNull InjectedLanguageManagerImpl injectedManager) {
+    PsiFile hostFile = host.getContainingFile();
+    boolean injectionFound = false;
+    for (PsiElement current = host; current != null && current != hostFile; current = current.getParent()) {
+      ProgressManager.checkCanceled();
+      // a lookup stops at an EL element, so it tells nothing about the parents
+      if ("EL".equals(current.getLanguage().getID())) return true;
+      InjectionResult cached = SoftReference.deref(current.getUserData(INJECTED_PSI));
+      if (cached != null && cached.isModCountUpToDate() && cached.isValid() && containsFile(cached, injectedProvider)) return true;
+      InjectionResult result = injectedManager.processInPlaceInjectorsFor(hostFile, current);
+      if (result == null) continue;
+      // the registrar returns an empty result when it cannot make an injection now
+      if (result.isEmpty()) return true;
+      preventResultFromGCWhileInjectedPsiIsReachable(result);
+      // the first injection is the result of a lookup from the host
+      if (!injectionFound) {
+        cacheResults(host, current.getParent(), hostFile, result);
+        injectionFound = true;
+      }
+      if (containsFile(result, injectedProvider)) return true;
+    }
+    return false;
+  }
+
+  private static boolean containsFile(@NotNull InjectionResult result, @NotNull FileViewProvider injectedProvider) {
+    return result.files != null && ContainerUtil.exists(result.files, file -> file.getViewProvider() == injectedProvider);
+  }
+
   private static void cacheResults(@NotNull PsiElement from, @Nullable PsiElement upUntil, @NotNull PsiFile hostFile, @Nullable InjectionResult result) {
     Supplier<InjectionResult> cachedRef = result == null || result.isEmpty() ? getEmptyInjectionResult(hostFile) : new SoftReference<>(result);
     for (PsiElement e = from; e != upUntil && e != null; e = e.getParent()) {
@@ -462,7 +525,7 @@ public class InjectedLanguageUtilBase {
   private static final Key<Boolean> REPLACED_INJECTED_FILE_KEY = Key.create("REPLACED_INJECTED_FILE_KEY");
 
   /**
-   * Keeps {@code documentWindow}, which a new overlapping injection replaced, valid until a clear under write access,
+   * Keeps the replaced {@code documentWindow} valid until a clear under write access,
    * or until the next commit of {@code hostPsiFile} that no other reader can see ({@link InjectedLanguageManagerImpl#clearInjectionsAtCommit}).
    * Schedules a {@link ReplacedInjectedWindowCleanup}, so a host with no commit does not keep the window.
    * The host file and the cleanup keep the window weakly, so the window stays only while other objects use it.
@@ -484,8 +547,9 @@ public class InjectedLanguageUtilBase {
   }
 
   /**
-   * Removes {@code documentWindow}, whose reparse at a commit of {@code hostPsiFile} failed, from the cached injected documents,
+   * Removes {@code documentWindow} from the cached injected documents of {@code hostPsiFile},
    * and keeps it as a replaced window (see {@link #addReplacedInjectedDocument}).
+   * Call it for a window whose reparse at a commit failed, or that no injector makes any more.
    * So no lookup returns the stale tree of {@code injectedFile}, and the next lookup computes the injection again.
    */
   static void replaceCachedInjectedDocument(@NotNull PsiFile hostPsiFile, @NotNull DocumentWindow documentWindow, @NotNull PsiFile injectedFile) {
@@ -513,7 +577,7 @@ public class InjectedLanguageUtilBase {
   }
 
   /**
-   * Returns {@code true} when a new overlapping injection replaced {@code injectedFile}.
+   * Returns {@code true} when {@code injectedFile} is the file of a replaced window (see {@link #addReplacedInjectedDocument}).
    * Such a file stays valid for its current readers, but a new injection lookup must not return it.
    */
   static boolean isReplacedInjectedFile(@NotNull PsiFile injectedFile) {

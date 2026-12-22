@@ -3,6 +3,7 @@
 package com.intellij.psi.impl.source.tree.injected;
 
 import com.intellij.extapi.psi.PsiFileBase;
+import com.intellij.ide.lightEdit.LightEdit;
 import com.intellij.injected.editor.DocumentWindow;
 import com.intellij.injected.editor.EditorWindow;
 import com.intellij.injected.editor.VirtualFileWindow;
@@ -37,6 +38,7 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiLanguageInjectionHost;
 import com.intellij.psi.impl.BooleanRunnable;
 import com.intellij.psi.util.PsiUtilCore;
+import com.intellij.psi.util.PsiVersioningService;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import org.jetbrains.annotations.ApiStatus;
@@ -345,6 +347,7 @@ public final class InjectedLanguageUtil extends InjectedLanguageUtilBase {
   /**
    * Returns the runnable that applies the reparse of {@code injectedPsiFile} at the commit of {@code hostDocument}.
    * When the reparse fails, the runnable removes {@code injectedDocument} from the cache, so no lookup returns its stale tree.
+   * When it succeeds, the runnable schedules an {@link EndedInjectionCheck}, because the reparse does not ask the injectors.
    */
   @ApiStatus.Internal
   public static @NotNull BooleanRunnable reparse(@NotNull PsiFile injectedPsiFile,
@@ -366,13 +369,38 @@ public final class InjectedLanguageUtil extends InjectedLanguageUtilBase {
                (DocumentEx)hostDocument,
                indicator, oldRoot, newRoot, documentManager);
     if (runnable != null) {
-      return runnable;
+      return () -> {
+        boolean success = runnable.run();
+        if (success) {
+          scheduleEndedInjectionCheck(hostPsiFile, injectedDocument);
+        }
+        return success;
+      };
     }
     InjectedEditorWindowTracker.getInstance().disposeEditorFor(injectedDocument);
     return () -> {
       InjectedLanguageUtilBase.replaceCachedInjectedDocument(hostPsiFile, injectedDocument, injectedPsiFile);
       return true;
     };
+  }
+
+  /**
+   * Skips a commit in a frozen PSI version, because the cached injected documents are not versioned.
+   * Skips a host with no PSI events, such as a completion copy, because its owner can commit it during a background read action.
+   * Skips the LightEdit project, because it has no smart mode to wait for.
+   */
+  private static void scheduleEndedInjectionCheck(@NotNull PsiFile hostPsiFile, @NotNull DocumentWindow injectedDocument) {
+    Project project = hostPsiFile.getProject();
+    if (PsiVersioningService.isInsideVersioningButNotLocks() ||
+        !hostPsiFile.getViewProvider().isEventSystemEnabled() ||
+        LightEdit.owns(project)) {
+      return;
+    }
+    // a mock project of a parser test has no check
+    EndedInjectionCheck check = project.getService(EndedInjectionCheck.class);
+    if (check != null) {
+      check.schedule(injectedDocument);
+    }
   }
 
   public static void processTokens(@NotNull PsiFile injectedPsi,
