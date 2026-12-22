@@ -230,6 +230,36 @@ class FindWorkQueueTest {
   }
 
   @Test
+  fun `no item runs when the project is already disposed`() {
+    val runs = AtomicInteger()
+    val queue = FindWorkQueue(ProgressIndicatorBase(), 1, isObsolete = { true }) {
+      runs.incrementAndGet()
+      true
+    }
+
+    assertThat(phaseFailure(queue)).isInstanceOf(ProcessCanceledException::class.java)
+    assertThat(runs.get()).describedAs("runs of the item").isEqualTo(0)
+  }
+
+  @Test
+  fun `an item that the dispose of the project interrupts does not run again`() {
+    val disposed = AtomicBoolean()
+    val runs = AtomicInteger()
+    val queue = FindWorkQueue(ProgressIndicatorBase(), 1, isObsolete = { disposed.get() }) {
+      if (runs.incrementAndGet() == 1) {
+        // the dispose runs in a write action, which cancels this read action
+        ApplicationManager.getApplication().executeOnPooledThread { WriteAction.runAndWait<RuntimeException> { disposed.set(true) } }
+        spinUntil { false }
+        error("the write action did not cancel the read action")
+      }
+      true
+    }
+
+    assertThat(phaseFailure(queue)).isInstanceOf(ProcessCanceledException::class.java)
+    assertThat(runs.get()).describedAs("runs of the item").isEqualTo(1)
+  }
+
+  @Test
   fun `a plain CancellationException of an item fails the search and keeps its type`() {
     val thrown = CancellationException("plain")
     assertThat(workerFailure(thrown)).isSameAs(thrown)
@@ -303,10 +333,14 @@ class FindWorkQueueTest {
   }
 
   private fun workerFailure(thrown: Throwable): Throwable? {
-    val queue = FindWorkQueue(ProgressIndicatorBase(), 2) { throw thrown }
-    val abort = timeoutRunBlocking {
+    return phaseFailure(FindWorkQueue(ProgressIndicatorBase(), 2) { throw thrown })
+  }
+
+  /** Runs one phase of one item; @return the unwrapped failure of the search, or null when the phase returned. */
+  private fun phaseFailure(queue: FindWorkQueue): Throwable? {
+    val abort = timeoutRunBlocking(30.seconds) {
       try {
-        queue.run { queue.phase { queue.offer(item("failing")) } }
+        queue.run { queue.phase { queue.offer(item("item")) } }
         null
       }
       catch (e: FindAbort) {
