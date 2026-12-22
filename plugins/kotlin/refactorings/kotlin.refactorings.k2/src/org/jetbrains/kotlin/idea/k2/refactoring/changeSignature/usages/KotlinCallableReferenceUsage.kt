@@ -49,7 +49,11 @@ internal sealed interface CallableReferenceFix {
     data class Conflict(val message: String) : CallableReferenceFix
 }
 
-internal class KotlinCallableReferenceUsage(expression: KtCallableReferenceExpression, internal val fix: CallableReferenceFix) :
+internal class KotlinCallableReferenceUsage(
+    expression: KtCallableReferenceExpression,
+    internal val fix: CallableReferenceFix,
+    private val changeInfo: KotlinChangeInfoBase? = null
+) :
     UsageInfo(expression),
     KotlinBaseChangeSignatureUsage {
 
@@ -59,7 +63,7 @@ internal class KotlinCallableReferenceUsage(expression: KtCallableReferenceExpre
             expression: KtCallableReferenceExpression,
             changeInfo: KotlinChangeInfoBase,
         ): KotlinCallableReferenceUsage =
-            KotlinCallableReferenceUsage(expression, classify(expression, changeInfo))
+            KotlinCallableReferenceUsage(expression, classify(expression, changeInfo), changeInfo)
     }
 
     override fun processUsage(
@@ -68,11 +72,12 @@ internal class KotlinCallableReferenceUsage(expression: KtCallableReferenceExpre
         allUsages: Array<out UsageInfo>
     ): KtElement? {
         val expression = element as? KtCallableReferenceExpression ?: return null
-        val newName = if (changeInfo.isNameChanged) changeInfo.newName else expression.callableReference.text
+        val usageChangeInfo = this.changeInfo ?: changeInfo
+        val newName = if (usageChangeInfo.isNameChanged) usageChangeInfo.newName else expression.callableReference.text
         val newText = when (val fix = fix) {
             is SetQualifier -> "${fix.prefix}::${newName}"
             None -> {
-                if (!changeInfo.isNameChanged) return null
+                if (!usageChangeInfo.isNameChanged) return null
                 val qualifier = expression.receiverExpression?.text.orEmpty()
                 "${qualifier}::${newName}"
             }

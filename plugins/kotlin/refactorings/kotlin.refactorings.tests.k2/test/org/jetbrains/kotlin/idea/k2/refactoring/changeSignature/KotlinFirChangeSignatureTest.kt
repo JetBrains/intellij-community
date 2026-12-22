@@ -1405,6 +1405,11 @@ public @interface NotNull {
     }
 
     @Test
+    fun testChangeConstructorPropertyWithChildCallableReferences(): Unit = doTest {
+        newParameters[0].name = "b"
+    }
+
+    @Test
     fun testChangeConstructorPropertyWithChild2(): Unit = doTest {
         val parameterInfo = newParameters[0]
         parameterInfo.name = "b"

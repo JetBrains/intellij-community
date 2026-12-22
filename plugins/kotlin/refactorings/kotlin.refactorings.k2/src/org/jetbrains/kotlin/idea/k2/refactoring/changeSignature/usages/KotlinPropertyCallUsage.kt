@@ -42,7 +42,7 @@ internal class KotlinPropertyCallUsage(
       allUsages: Array<out UsageInfo>
     ): KtElement? {
         if (element !is KtSimpleNameExpression) return null
-        element.updateSimpleName(changeInfo)
+        element.updateSimpleName(this.changeInfo)
         return updateReceiver(element)
     }
 
