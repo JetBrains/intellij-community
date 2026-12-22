@@ -9,9 +9,10 @@
 //! `code-rules.toml` in its directory, over the `checkScopes` of the facts. accio decides each failure and prints it:
 //! TeamCity tests when `TEAMCITY_VERSION` is set, and text otherwise. The command passes the exit code of accio on.
 //! Under TeamCity, a violation fails a test and accio exits 0. In text, a violation exits 4 and an answer without a
-//! verdict exits 5. `--changed` limits the copy-paste check to the change of the checkout, as
-//! `accio duplicates --changed` decides: a clone fails it only when a line of the change is in one of its places.
-//! `--base` names the commit that the change starts from, see the `change` module.
+//! verdict exits 5. `--changed` limits the copy-paste check and, when `code-rules.toml` exists in the system directory,
+//! the accio check to the change of the checkout: a clone fails only when a line of the change is in one of its places,
+//! and `accio check --changed` checks the files of the change. Both checks run independently, and the command exits 0
+//! only when both pass. `--base` names the commit that the change starts from, see the `change` module.
 //!
 //! `--unused` runs the unused check, see the `unused` module, and prints the failure of each case. `--index` runs no
 //! check: it builds the accio index of the system for CI and prints its measures, see the `index` module. The accio
@@ -37,6 +38,9 @@ use std::path::{Path, PathBuf};
 /// The exit code of a run that could not check anything, as the polyglot wrappers use it.
 pub(crate) const INFRA_EXIT: i32 = 78;
 
+/// The exit code of an accio check that found a violation in text format.
+const VIOLATION_EXIT: i32 = 4;
+
 /// The variable that names the checkout root.
 const ROOT_ENV_VAR: &str = "BUILD_WORKSPACE_DIRECTORY";
 
@@ -55,8 +59,9 @@ const USAGE: &str = "usage: code-gates.cmd <directory of a code-gates.json, rela
 pub(crate) enum Gate {
     /// The copy-paste check, the default.
     CopyPaste,
-    /// The copy-paste check of the change since `base`, `--changed`, or since the merge base with `origin/master`.
-    CopyPasteOfChange { base: Option<String> },
+    /// The copy-paste check and, when the system has a rules file, the accio check of the change since `base`,
+    /// `--changed`, or since the merge base with `origin/master`.
+    Changed { base: Option<String> },
     /// The unused check, `--unused`.
     Unused,
     /// The accio check, `--check`.
@@ -113,7 +118,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Request, String> {
             flag @ ("--changed" | "--unused" | "--check" | "--index") if gate != Gate::CopyPaste => {
                 return Err(format!("one check only, got also {flag}\n{USAGE}"));
             }
-            "--changed" => gate = Gate::CopyPasteOfChange { base: None },
+            "--changed" => gate = Gate::Changed { base: None },
             "--unused" => gate = Gate::Unused,
             "--check" => gate = Gate::Check,
             "--index" => gate = Gate::Index,
@@ -129,7 +134,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Request, String> {
     }
     let system = system.filter(|system| !system.is_empty()).ok_or_else(|| USAGE.to_owned())?;
     if let Some(base) = base {
-        let Gate::CopyPasteOfChange { base: slot } = &mut gate else {
+        let Gate::Changed { base: slot } = &mut gate else {
             return Err(format!("--base goes with --changed\n{USAGE}"));
         };
         *slot = Some(base);
@@ -157,8 +162,18 @@ pub(crate) fn run(args: &[String]) -> Result<i32, Box<dyn Error>> {
     };
     match &request.gate {
         Gate::CopyPaste => duplicates(None),
-        Gate::CopyPasteOfChange { base } => duplicates(Some(&change::base(&root, base.as_deref())?)),
-        Gate::Check => Accio::of_system(&wrapper, &root, index, &facts).run(&check_args(&system, &facts, index, format)),
+        Gate::Changed { base } => {
+            let base = change::base(&root, base.as_deref())?;
+            let duplicates_code = duplicates(Some(&base))?;
+            if system.join(RULES_FILE_NAME).is_file() {
+                let check_code =
+                    Accio::of_system(&wrapper, &root, index, &facts).run(&check_args(&system, &facts, Some(&base), index, format))?;
+                Ok(combine_exit_codes(duplicates_code, check_code))
+            } else {
+                Ok(duplicates_code)
+            }
+        }
+        Gate::Check => Accio::of_system(&wrapper, &root, index, &facts).run(&check_args(&system, &facts, None, index, format)),
         Gate::Unused => {
             let cases = unused_cases(&Accio::of_system(&wrapper, &root, index, &facts), &system, &facts);
             let passed = finish(&request.system, &request.system, &cases)?;
@@ -190,15 +205,30 @@ pub(crate) fn duplicates_args(scope: &Scope, guide: &str, base: Option<&str>, fo
     args
 }
 
-/// The arguments of `accio check` for the system in the directory `system`: its rules file and the `checkScopes` of
-/// its facts. The prebuilt index of CI needs its library tier, so an index without one gives no verdict.
-pub(crate) fn check_args(system: &Path, facts: &Facts, index: IndexSource, format: Format) -> Vec<String> {
+/// Combines the exit codes of two independent checks: `0` only when both return `0`; any non-zero, non-violation
+/// exit code takes precedence over [`VIOLATION_EXIT`].
+pub(crate) fn combine_exit_codes(first: i32, second: i32) -> i32 {
+    match (first, second) {
+        (0, 0) => 0,
+        (code, _) if code != 0 && code != VIOLATION_EXIT => code,
+        (_, code) if code != 0 && code != VIOLATION_EXIT => code,
+        _ => VIOLATION_EXIT,
+    }
+}
+
+/// The arguments of `accio check` for the system in the directory `system`: its rules file, the `checkScopes` of
+/// its facts, and the change since `base` when there is one. The prebuilt index of CI needs its library tier, so an
+/// index without one gives no verdict.
+pub(crate) fn check_args(system: &Path, facts: &Facts, base: Option<&str>, index: IndexSource, format: Format) -> Vec<String> {
     let mut args = vec![
         "check".to_owned(),
         "--rules".to_owned(),
         system.join(RULES_FILE_NAME).display().to_string(),
     ];
     args.extend(scope_args(system, &facts.check_scopes));
+    if let Some(base) = base {
+        args.extend(["--changed".to_owned(), "--base".to_owned(), base.to_owned()]);
+    }
     if index == IndexSource::Prebuilt {
         args.extend(["--libraries", "required"].map(str::to_owned));
     }

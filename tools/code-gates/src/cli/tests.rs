@@ -1,6 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-use super::{Format, Gate, Request, check_args, duplicates_args, parse, tools_dir};
+use super::{Format, Gate, Request, check_args, combine_exit_codes, duplicates_args, parse, tools_dir};
 use crate::accio::IndexSource;
 use crate::facts::Facts;
 use crate::scope::Scope;
@@ -33,11 +33,11 @@ fn the_system_and_the_flag_are_read_in_either_order() {
 fn the_check_of_a_change_takes_an_optional_base() {
     assert_eq!(
         parse(&args(&["--changed", "plugins/air"])),
-        Ok(request(Gate::CopyPasteOfChange { base: None }))
+        Ok(request(Gate::Changed { base: None }))
     );
     assert_eq!(
         parse(&args(&["plugins/air", "--base", "abc123", "--changed"])),
-        Ok(request(Gate::CopyPasteOfChange {
+        Ok(request(Gate::Changed {
             base: Some("abc123".to_owned())
         }))
     );
@@ -113,13 +113,32 @@ fn the_accio_check_reads_the_rules_of_the_system_and_needs_libraries_on_the_preb
     let common = "check --rules /c/build/rust-tools/code-rules.toml --scope /c/build/rust-tools --scope /c/build/dist-tools \
                   --scope !**/testdata/**";
     assert_eq!(
-        check_args(system, &facts, IndexSource::Prebuilt, Format::TeamCity).join(" "),
+        check_args(system, &facts, None, IndexSource::Prebuilt, Format::TeamCity).join(" "),
         format!("{common} --libraries required --format teamcity")
     );
     assert_eq!(
-        check_args(system, &facts, IndexSource::Shared, Format::Text).join(" "),
+        check_args(system, &facts, None, IndexSource::Shared, Format::Text).join(" "),
         format!("{common} --limit 100000 --format text")
     );
+    assert_eq!(
+        check_args(system, &facts, Some("abc123"), IndexSource::Shared, Format::Text).join(" "),
+        format!("{common} --changed --base abc123 --limit 100000 --format text")
+    );
+}
+
+#[test]
+fn combined_exit_codes_prefer_errors_over_violations() {
+    assert_eq!(combine_exit_codes(0, 0), 0);
+    assert_eq!(combine_exit_codes(0, 4), 4);
+    assert_eq!(combine_exit_codes(4, 0), 4);
+    assert_eq!(combine_exit_codes(4, 4), 4);
+    assert_eq!(combine_exit_codes(5, 0), 5);
+    assert_eq!(combine_exit_codes(0, 5), 5);
+    assert_eq!(combine_exit_codes(5, 4), 5);
+    assert_eq!(combine_exit_codes(4, 5), 5);
+    assert_eq!(combine_exit_codes(78, 4), 78);
+    assert_eq!(combine_exit_codes(4, 78), 78);
+    assert_eq!(combine_exit_codes(1, 5), 1);
 }
 
 #[test]
