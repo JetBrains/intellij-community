@@ -19,9 +19,11 @@ intellij.gradle.completion.toml.tests
 intellij.gradle.java.coverage.tests
 intellij.gradle.java.tests.integration
 intellij.gradle.java.tests.integration.eel
+intellij.gradle.java.tests.quarantine
 intellij.gradle.properties.tests.integration
 intellij.gradle.tests.integration
 intellij.gradle.tests.integration.eel
+intellij.gradle.tests.quarantine
 intellij.gradle.toolingExtension.tests
 intellij.gradle.toolingExtension.tests.integration
 intellij.gradle.toolingProxy.tests

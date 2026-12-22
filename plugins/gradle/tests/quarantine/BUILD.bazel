@@ -2,6 +2,13 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+jps_test(
+    name = "quarantine_test",
+    tags = ["gradle-quarantine-tests"],
+    runtime_deps = [":quarantine_test_lib"],
+)
+### skip generation section `test intellij.gradle.tests.quarantine`
+
 ### auto-generated section `build intellij.gradle.tests.quarantine` start
 jvm_library(
     name = "quarantine_test_lib",
@@ -80,10 +87,3 @@ jps_module(
     target = "quarantine_test_lib",
 )
 ### auto-generated section `iml intellij.gradle.tests.quarantine` end
-
-### auto-generated section `test intellij.gradle.tests.quarantine` start
-jps_test(
-    name = "quarantine_test",
-    runtime_deps = [":quarantine_test_lib"],
-)
-### auto-generated section `test intellij.gradle.tests.quarantine` end
