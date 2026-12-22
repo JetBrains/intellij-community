@@ -14,6 +14,7 @@ import com.intellij.util.io.ZipUtil
 import com.intellij.vcs.log.Hash
 import com.intellij.vcs.log.impl.HashImpl
 import git4idea.GitReference
+import git4idea.config.GitVersion
 import git4idea.test.GitPlatformTestContext
 import git4idea.test.TestDataUtil
 import git4idea.test.gitPlatformContextFixture
@@ -57,7 +58,7 @@ class GitRepositoryReaderTest {
     val repositoryReader = GitRepositoryReader(project, GitRepositoryFiles.createInstance(rootDir, virtualGitDir))
 
     val remotes = GitConfig.read(project, projectNioRoot).parseRemotes()
-    val state = repositoryReader.readState(remotes)
+    val state = repositoryReader.readState(remotes, readGitVersionOfRoot(project, rootDir) ?: GitVersion.NULL)
 
     assertThat(state.currentRevision).describedAs("HEAD revision is incorrect").isEqualTo(readHead(tempDir))
     val currentBranch = readCurrentBranch(tempDir)

@@ -42,7 +42,6 @@ import com.intellij.util.ui.UIUtil
 import git4idea.GitBranch
 import git4idea.GitRevisionNumber
 import git4idea.GitTag
-import git4idea.GitVcs
 import git4idea.branch.GitBranchUtil
 import git4idea.branch.GitRebaseParams
 import git4idea.config.GitRebaseSettings
@@ -59,7 +58,7 @@ import git4idea.merge.dialog.GitOptionsPopupBuilder
 import git4idea.merge.dialog.OptionInfo
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryManager
-import git4idea.repo.gitVersionOfRoot
+import git4idea.repo.getGitVersionOfRoot
 import git4idea.ui.ComboBoxWithAutoCompletion
 import java.awt.Insets
 import java.awt.event.ActionEvent
@@ -507,8 +506,7 @@ internal class GitRebaseDialog(private val project: Project,
 
   private fun hasSeparatorAbove(option: GitRebaseOption): Boolean = option == GitRebaseOption.INTERACTIVE
 
-  private fun getGitVersion(): GitVersion =
-    rootField.item?.gitVersionOfRoot ?: GitVcs.getInstance(project).version
+  private fun getGitVersion(): GitVersion = getGitVersionOfRoot(project, rootField.item)
 
   private fun rebaseMergesAvailable() = REBASE_MERGES_REPLACES_PRESERVE_MERGES.existsIn(getGitVersion())
 

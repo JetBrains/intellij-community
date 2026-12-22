@@ -13,6 +13,7 @@ import git4idea.GitStandardRemoteBranch
 import git4idea.commands.Git
 import git4idea.commands.GitCommand
 import git4idea.commands.GitLineHandler
+import git4idea.config.GitVersion
 import git4idea.config.GitVersionSpecialty
 import git4idea.test.GitSingleRepoContext
 import git4idea.test.TestDataUtil
@@ -60,7 +61,7 @@ internal class GitConfigTest {
     val rootDir = StandardFileSystems.local().refreshAndFindFileByPath(File(projectPath).absolutePath)
     val gitDir = StandardFileSystems.local().refreshAndFindFileByPath(File(projectPath, ".git").absolutePath)
     val reader = GitRepositoryReader(project, GitRepositoryFiles.createInstance(rootDir!!, gitDir!!))
-    val state = reader.readState(config.parseRemotes())
+    val state = reader.readState(config.parseRemotes(), readGitVersionOfRoot(project, rootDir) ?: GitVersion.NULL)
     val trackInfos = config.parseTrackInfos(state.localBranches.keys, state.remoteBranches.keys)
     assertThat(trackInfos)
       .describedAs("Couldn't find correct a#branch tracking information")

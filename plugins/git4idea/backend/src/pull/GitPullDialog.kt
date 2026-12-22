@@ -33,9 +33,7 @@ import git4idea.GitRemoteBranch
 import git4idea.GitUtil
 import git4idea.GitVcs
 import git4idea.branch.GitBranchUtil
-import git4idea.config.GitExecutableManager
 import git4idea.config.GitPullSettings
-import git4idea.config.GitVersion
 import git4idea.config.GitVersionSpecialty.NO_VERIFY_SUPPORTED
 import git4idea.fetch.GitFetchSupport
 import git4idea.i18n.GitBundle
@@ -51,7 +49,7 @@ import git4idea.merge.validateBranchExists
 import git4idea.repo.GitRemote
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryManager
-import git4idea.repo.gitVersionOfRoot
+import git4idea.repo.getGitVersionOfRoot
 import git4idea.ui.ComboBoxWithAutoCompletion
 import net.miginfocom.layout.AC
 import net.miginfocom.layout.CC
@@ -290,10 +288,7 @@ class GitPullDialog(private val project: Project,
     }
   }
 
-  private fun isNoVerifySupported(): Boolean = NO_VERIFY_SUPPORTED.existsIn(getGitVersion())
-
-  private fun getGitVersion(): GitVersion =
-    getSelectedRepository()?.gitVersionOfRoot ?: GitExecutableManager.getInstance().getVersion(project)
+  private fun isNoVerifySupported(): Boolean = NO_VERIFY_SUPPORTED.existsIn(getGitVersionOfRoot(project, getSelectedRepository()))
 
   private fun removeUnsupportedNoVerify() {
     if (!isNoVerifySupported() && selectedOptions.remove(GitPullOption.NO_VERIFY)) {

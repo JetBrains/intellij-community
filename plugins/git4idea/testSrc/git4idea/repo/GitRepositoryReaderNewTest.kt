@@ -279,7 +279,7 @@ abstract class GitRepositoryReaderNewTest(private val usingReftable: Boolean) {
 
       repo.update()
 
-      assertThat(repo.gitVersionOfRoot).describedAs("The Git of the root").isEqualTo(version)
+      assertThat(getGitVersionOfRoot(project, repo)).describedAs("The Git of the root").isEqualTo(version)
     }
   }
 
@@ -362,7 +362,7 @@ abstract class GitRepositoryReaderNewTest(private val usingReftable: Boolean) {
   private fun GitPlatformTestContext.readState(): GitBranchState {
     val config = GitConfig.read(project, projectNioRoot)
     val reader = GitRepositoryReader(project, repo.repositoryFiles)
-    return reader.readState(config.parseRemotes())
+    return reader.readState(config.parseRemotes(), readGitVersionOfRoot(project, repo.root) ?: GitVersion.NULL)
   }
 }
 

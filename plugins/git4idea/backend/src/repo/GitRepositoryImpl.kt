@@ -224,17 +224,17 @@ class GitRepositoryImpl private constructor(
       span.setAttribute("repository", DvcsUtil.getShortRepositoryName(this))
 
       repositoryFiles.updateCustomPaths(config.core)
-      readGitVersionOfRoot()?.let { gitVersionOfRoot = it }
+      readGitVersionOfRoot(project, root)?.let { gitVersionOfRoot = it }
 
       val remotes = config.parseRemotes()
-      val state = repositoryReader.readState(remotes)
+      val state = repositoryReader.readState(remotes, gitVersionOfRoot)
       val isShallow = repositoryReader.hasShallowCommits()
 
       val remoteBranches = state.remoteBranches
       val localBranches = state.localBranches
       val trackInfos = config.parseTrackInfos(state.localBranches.keys, state.remoteBranches.keys)
 
-      val hooksInfo = repositoryReader.readHooksInfo(config)
+      val hooksInfo = repositoryReader.readHooksInfo(config, gitVersionOfRoot)
       val submoduleFile = root.toNioPath().resolve(".gitmodules")
       val submodules = GitModulesFileReader().read(submoduleFile)
       recentCheckoutBranches = collectRecentCheckoutBranches(project, root) { branch: GitLocalBranch -> localBranches.containsKey(branch) }
@@ -249,15 +249,6 @@ class GitRepositoryImpl private constructor(
                   hooksInfo = hooksInfo,
                   isShallow = isShallow)
     }
-  }
-
-  /**
-   * Gives `null` when the identification of the version did not finish. The repository then keeps the version that it has.
-   */
-  private fun readGitVersionOfRoot(): GitVersion? {
-    val executableManager = GitExecutableManager.getInstance()
-    val executable = executableManager.getExecutableForDirectory(project, root.toNioPath())
-    return executableManager.tryGetVersion(project, executable)
   }
 
   override fun dispose() {
@@ -323,8 +314,19 @@ class GitRepositoryImpl private constructor(
 }
 
 /**
- * The version of the Git that runs the commands in the root of this repository. It starts no process and is safe on the EDT.
- * For a repository that is not a [GitRepositoryImpl], it is the version of the Git of the project.
+ * The version of the Git that runs the commands in the root of [repository]. It starts no process and is safe on the EDT.
+ * Without a [GitRepositoryImpl], it is the version of the Git of [project].
  */
-internal val GitRepository.gitVersionOfRoot: GitVersion
-  get() = (this as? GitRepositoryImpl)?.gitVersionOfRoot ?: GitExecutableManager.getInstance().getVersion(project)
+internal fun getGitVersionOfRoot(project: Project, repository: GitRepository?): GitVersion =
+  (repository as? GitRepositoryImpl)?.gitVersionOfRoot ?: GitExecutableManager.getInstance().getVersion(project)
+
+/**
+ * Identifies the version of the Git that runs the commands in [root]. Call it on a background thread.
+ *
+ * @return `null` when the identification of the version did not finish.
+ */
+internal fun readGitVersionOfRoot(project: Project, root: VirtualFile): GitVersion? {
+  val executableManager = GitExecutableManager.getInstance()
+  val executable = executableManager.getExecutableForDirectory(project, root.toNioPath())
+  return executableManager.tryGetVersion(project, executable)
+}

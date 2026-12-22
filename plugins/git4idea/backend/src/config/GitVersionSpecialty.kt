@@ -7,6 +7,7 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vcs.AbstractVcs
 import com.intellij.openapi.vfs.VirtualFile
 import git4idea.repo.GitRepository
+import git4idea.repo.readGitVersionOfRoot
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -186,7 +187,7 @@ enum class GitVersionSpecialty(val version: GitVersion) {
    * This method should not be called from [com.intellij.openapi.actionSystem.AnAction.update],
    * use [existsIn] and [GitExecutableManager.getVersion] instead
    * (it will not execute an external process).
-   * A caller that has a repository can use `GitRepository.gitVersionOfRoot` for the version of the Git of its root.
+   * A caller that has a repository can use `getGitVersionOfRoot` for the version of the Git of its root.
    *
    * The answer is for the Git executable of the project. The host project of a workspace has no repository of its own.
    * For a command in a repository root, use the overload with a root or with a repository.
@@ -212,13 +213,12 @@ enum class GitVersionSpecialty(val version: GitVersion) {
    * The lookup of the executable runs on the thread of the caller. Call this function on a background thread.
    */
   @ApiStatus.Internal
-  fun existsIn(project: Project, root: VirtualFile): Boolean {
-    val executable = GitExecutableManager.getInstance().getExecutableForDirectory(project, root.toNioPath())
-    return existsIn(project, executable)
-  }
+  fun existsIn(project: Project, root: VirtualFile): Boolean = existsIn(readGitVersionOfRoot(project, root) ?: GitVersion.NULL)
 
   /**
    * Checks the version of the Git executable that runs a command in the root of [repository].
+   *
+   * The lookup of the executable runs on the thread of the caller. Call this function on a background thread.
    */
   fun existsIn(repository: GitRepository): Boolean = existsIn(repository.project, repository.root)
 
