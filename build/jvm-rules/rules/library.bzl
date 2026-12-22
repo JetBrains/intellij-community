@@ -205,25 +205,27 @@ _jvm_resource_jar = rule(
     cfg = jvm_platform_transition,
 )
 
-def _jvm_resource_group_jars_impl(ctx):
-    jars = []
-    for index, target in enumerate(ctx.attr.resource_jars):
-        files = target[DefaultInfo].files.to_list()
-        gives_jars = len(files) > 0 and all([file.extension == "jar" for file in files])
-        if ResourceGroupInfo in target and not gives_jars:
-            jar = ctx.actions.declare_file("%s_%d.jar" % (ctx.label.name, index))
-            _pack_resource_jar(ctx, jar, [target[ResourceGroupInfo]], [])
-            files = [jar]
-        jars.extend(files)
-    return [DefaultInfo(files = depset(jars))]
+def _jvm_resource_group_jar_impl(ctx):
+    target = ctx.attr.resource_jar
+    group = target[ResourceGroupInfo]
+    files = target[DefaultInfo].files.to_list()
+    gives_jars = len(files) > 0 and all([file.extension == "jar" for file in files])
+    if not gives_jars:
+        jar = ctx.actions.declare_file(ctx.label.name + ".jar")
+        _pack_resource_jar(ctx, jar, [group], [])
+        files = [jar]
+    return [DefaultInfo(files = depset(files)), group]
 
-_jvm_resource_group_jars = rule(
-    doc = """Gives each resource group of a `jvm_library` as jars. The rules_kotlin backend merges the `resource_jars` as jar files.""",
-    implementation = _jvm_resource_group_jars_impl,
+_jvm_resource_group_jar = rule(
+    doc = """Gives one resource group of a `jvm_library` as jars. The rules_kotlin backend merges the `resource_jars` as jar files.
+    The target returns the `ResourceGroupInfo` of the group too, so a reader of the module finds the group on both backends.""",
+    implementation = _jvm_resource_group_jar_impl,
     attrs = {
-        "resource_jars": attr.label_list(
-            doc = """The resource groups. The rule packs a `ResourceGroupInfo` group by path when its default outputs are not jars.
-            It gives the default outputs of each other target.""",
+        "resource_jar": attr.label(
+            doc = """The resource group, one target of `resource_jars`. The rule packs the group by path when its default outputs are
+            not jars.""",
+            mandatory = True,
+            providers = [ResourceGroupInfo],
         ),
         "_singlejar": attr.label(
             default = Label("@rules_java//toolchains:singlejar"),
@@ -273,8 +275,8 @@ def jvm_library(
     The macro also declares `<name>_resource_jar`. Its output `<name>_resource_jar.jar` holds the resource entries
     of the module jar and no classes. A target without resources gets a jar with only a manifest.
 
-    On the rules_kotlin backend, a target with `resource_jars` also gets `<name>_resource_group_jars`. It gives each
-    resource group as jars, because that backend merges jar files only.
+    On the rules_kotlin backend, a target with `resource_jars` also gets `<name>_resource_group_jars_<index>` for each
+    resource group. It gives the resource group as jars, because that backend merges jar files only.
 
     On both backends, `<name>` has the jvm platform transition. So a module is on the jvm platform for each dependent.
 
@@ -337,25 +339,27 @@ def jvm_library(
         # A sourceless module's plain dependencies are runtime-visible to dependents but not
         # compile-visible, both in IntelliJ/JPS (only exported dependencies of a sourceless
         # module reach dependents' compile classpath, which the generator emits as `exports`)
-        # and in rules_kotlin (which rejects deps without srcs). Spell them as runtime_deps.
+        # and in rules_kotlin (which rejects deps without srcs). Spell them as runtime_deps. They go
+        # first, so the dependencies of the module keep the order of the JPS backend: deps, then runtime_deps.
         effective_deps = deps
         effective_runtime_deps = runtime_deps
         if type(kt_srcs) == "list" and not kt_srcs and deps:
-            effective_runtime_deps = runtime_deps + [d for d in deps if d not in runtime_deps]
+            effective_runtime_deps = deps + [d for d in runtime_deps if d not in deps]
             effective_deps = []
 
         # rules_kotlin merges the files of `resource_jars` as jars, and a resource group can give a directory.
-        # This target gives each resource group as jars.
-        effective_resource_jars = resource_jars
-        if resource_jars:
-            _jvm_resource_group_jars(
-                name = name + "_resource_group_jars",
-                resource_jars = resource_jars,
+        # One target for each resource group gives the group as jars.
+        effective_resource_jars = []
+        for index, resource_jar in enumerate(resource_jars):
+            group_jars = "%s_resource_group_jars_%d" % (name, index)
+            _jvm_resource_group_jar(
+                name = group_jars,
+                resource_jar = resource_jar,
                 tags = ["manual"],
                 testonly = kwargs.get("testonly", False),
                 visibility = ["//visibility:private"],
             )
-            effective_resource_jars = [":" + name + "_resource_group_jars"]
+            effective_resource_jars.append(":" + group_jars)
 
         kt_jvm_library(
             name = name,
