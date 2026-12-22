@@ -1,0 +1,11 @@
+-InheritedPrivateMembers.kt
+ -Child
+  equals(Any?): Boolean location=→Any
+  hashCode(): Int location=→Any
+  protectedMember(): Unit location=→Parent
+  publicMember(): Unit location=→Parent
+  toString(): String location=→Any
+ -Parent
+  privateMember(): Unit
+  protectedMember(): Unit
+  publicMember(): Unit
