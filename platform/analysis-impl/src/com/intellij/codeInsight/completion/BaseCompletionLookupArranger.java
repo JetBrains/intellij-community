@@ -33,6 +33,7 @@ import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.JBIterable;
 import com.intellij.util.containers.MultiMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -69,6 +70,13 @@ public class BaseCompletionLookupArranger extends LookupArranger implements Comp
   public static final Key<Object> FORCE_MIDDLE_MATCH = Key.create("FORCE_MIDDLE_MATCH");
 
   private final List<LookupElement> myFrozenItems = new ArrayList<>();
+  /**
+   * The top {@link #MAX_PREFERRED_COUNT} items of each {@link #arrangeItems()} call with no lookup.
+   * {@link #trimToHalfLimit} keeps them, because the frontend lookup can show them.
+   * The set holds at most a quarter of the limit, so the trim can still reach half of the limit.
+   * When the set is full, it drops the items that were in the top of the oldest calls.
+   */
+  private final ReferenceLinkedOpenHashSet<LookupElement> myTrimRetainedItems = new ReferenceLinkedOpenHashSet<>();
   private final int myLimit = Registry.intValue("ide.completion.variant.limit");
   private boolean myOverflow;
 
@@ -271,6 +279,8 @@ public class BaseCompletionLookupArranger extends LookupArranger implements Comp
       retainedSet.addAll(getPrefixItems(true));
       retainedSet.addAll(getPrefixItems(false));
       retainedSet.addAll(myFrozenItems);
+      myTrimRetainedItems.removeIf(element -> !element.isValid());
+      retainedSet.addAll(myTrimRetainedItems);
 
       int halfLimit = myLimit / 2;
       if (retainedSet.size() < halfLimit) {
@@ -374,10 +384,26 @@ public class BaseCompletionLookupArranger extends LookupArranger implements Comp
 
       @Override
       public boolean isShown() {
-        return true;
+        return false;
       }
     };
-    return doArrangeItems(dummyListPresenter, false);
+    synchronized (this) {
+      Pair<List<LookupElement>, Integer> result = doArrangeItems(dummyListPresenter, false);
+      retainTopItemsOnTrim(result.first);
+      return result;
+    }
+  }
+
+  private void retainTopItemsOnTrim(@NotNull List<LookupElement> listModel) {
+    Set<LookupElement> modelItems = new ReferenceOpenHashSet<>(listModel);
+    myTrimRetainedItems.removeIf(element -> !element.isValid() || !modelItems.contains(element));
+    for (int i = Math.min(MAX_PREFERRED_COUNT, listModel.size()) - 1; i >= 0; i--) {
+      myTrimRetainedItems.addAndMoveToLast(listModel.get(i));
+    }
+    int maxSize = myLimit / 4;
+    while (myTrimRetainedItems.size() > maxSize) {
+      myTrimRetainedItems.removeFirst();
+    }
   }
 
   @Override
@@ -714,6 +740,7 @@ public class BaseCompletionLookupArranger extends LookupArranger implements Comp
   public synchronized void prefixChanged(@NotNull String newAdditionalPrefix) {
     myPrefixChanges++;
     myFrozenItems.clear();
+    myTrimRetainedItems.clear();
     super.prefixChanged(newAdditionalPrefix);
   }
 
