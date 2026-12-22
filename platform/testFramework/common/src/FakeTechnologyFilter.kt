@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicLong
  * All filters of the tests share one modification count, and each new filter grows it.
  * A cache keeps a result of a filter with the count only, so a new filter never gets a result of an old filter.
  *
- * The filter supports technologies and loads every project at once. Each project needs the backend.
+ * The filter supports technologies. Each project has an enabled technology at once, and each project needs the backend.
  * [isApplicableFlow] follows [TechnologyFilter.TOPIC], so a test publishes each change there.
  */
 @TestOnly
@@ -61,10 +61,7 @@ open class FakeTechnologyFilter : TechnologyFilter {
 
   override fun supportsTechnologies(): Boolean = true
 
-  override suspend fun awaitLoaded(project: Project) {
-  }
-
-  override fun isLoaded(project: Project): Boolean = true
+  override fun hasEnabledTechnologyFlow(project: Project): StateFlow<Boolean> = ALWAYS_TRUE
 
   override fun needsBackendFlow(project: Project): StateFlow<Boolean> = ALWAYS_TRUE
 

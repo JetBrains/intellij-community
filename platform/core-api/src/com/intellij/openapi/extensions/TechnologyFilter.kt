@@ -40,13 +40,13 @@ interface TechnologyFilter {
   fun getModificationCount(project: Project): Long
 
   /**
-   * Returns when the stored settings of [project] are loaded and [project] has an enabled technology.
-   * Returns at once when the product declares no technology, or when [project] can have no enabled technology.
+   * Returns a flow that tells whether [project] has an enabled technology.
+   * The flow holds `false` until the stored settings of [project] are loaded. The flow holds `true` when the product
+   * declares no technology, or when [project] can have no enabled technology.
+   * The flow keeps no state: [StateFlow.value] asks the filter and takes no lock, and each collector follows the changes
+   * on its own.
    */
-  suspend fun awaitLoaded(project: Project)
-
-  /** `true` when [awaitLoaded] returns at once for [project]. The read takes no lock. */
-  fun isLoaded(project: Project): Boolean
+  fun hasEnabledTechnologyFlow(project: Project): StateFlow<Boolean>
 
   /**
    * Returns a flow that tells whether [project] needs the backend.

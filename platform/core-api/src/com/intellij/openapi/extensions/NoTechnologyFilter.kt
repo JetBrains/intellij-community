@@ -16,10 +16,7 @@ internal class NoTechnologyFilter : TechnologyFilter {
 
   override fun getModificationCount(project: Project): Long = 0
 
-  override suspend fun awaitLoaded(project: Project) {
-  }
-
-  override fun isLoaded(project: Project): Boolean = true
+  override fun hasEnabledTechnologyFlow(project: Project): StateFlow<Boolean> = ALWAYS_TRUE
 
   override fun needsBackendFlow(project: Project): StateFlow<Boolean> = ALWAYS_TRUE
 
