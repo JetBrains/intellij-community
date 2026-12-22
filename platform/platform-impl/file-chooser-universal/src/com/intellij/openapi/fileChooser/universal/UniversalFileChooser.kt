@@ -459,6 +459,8 @@ object UniversalFileChooser {
 
     private val renameAction = RenameFileAction(::getActiveFileView)
 
+    private val deleteAction = DeleteFileAction(::getActiveFileView)
+
     /**
      * Access on EDT only. Allows to cancel outdated scheduled [preselect] requests
      */
@@ -677,22 +679,6 @@ object UniversalFileChooser {
               Messages.getErrorIcon()
             )
           }
-        }
-      }
-
-      val deleteAction = object : AnAction(
-        IdeBundle.message("universal.file.chooser.action.delete.text"),
-        IdeBundle.message("universal.file.chooser.action.delete.description"),
-        AllIcons.General.Delete
-      ) {
-        override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
-
-        override fun update(e: AnActionEvent) {
-          e.presentation.isEnabled = getActiveFileView()?.canDeleteSelectedFile() == true
-        }
-
-        override fun actionPerformed(e: AnActionEvent) {
-          getActiveFileView()?.deleteSelectedFile()
         }
       }
 
