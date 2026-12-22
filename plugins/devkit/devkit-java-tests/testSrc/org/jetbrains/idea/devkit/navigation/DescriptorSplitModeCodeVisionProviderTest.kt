@@ -66,7 +66,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
 
     testCodeVision(
       "test.module", "test.module.xml", """
-      <idea-plugin>/*<# [Light Frontend content module] #>*/
+      <idea-plugin>/*<# [Unified IDE Frontend content module] #>*/
         <dependencies>
           <module name="intellij.platform.frontend"/>
         </dependencies>
@@ -89,7 +89,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
 
     testCodeVision(
       "test.module", "test.module.xml", """
-      <idea-plugin>/*<# [Light Backend content module] #>*/
+      <idea-plugin>/*<# [Unified IDE Backend content module] #>*/
         <dependencies>
           <module name="intellij.platform.backend.baseline"/>
         </dependencies>
@@ -109,7 +109,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
 
     testCodeVision(
       "test.module", "test.module.xml", """
-      <idea-plugin>/*<# [Light Monolith content module] #>*/
+      <idea-plugin>/*<# [Unified IDE Monolith content module] #>*/
         <dependencies>
           <module name="intellij.platform.backend.baseline"/>
           <module name="intellij.platform.frontend"/>
@@ -340,7 +340,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
     codeInsightFixture.configureFromTempProjectFile("test.module/test.module.xml")
 
     assertEquals(
-      "Light Frontend content module Can be installed into: light frontend IDE " +
+      "Unified IDE Frontend content module Can be installed into: light frontend IDE " +
       "Frontend dependency: " +
       "test.module (current) " +
       "\u2193 depends on " +
@@ -365,7 +365,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
 
     val reasonHtml = computeReasonHtml()
     assertEquals(
-      "Light Backend content module Can be installed into: backend IDE, monolith IDE, and local JetBrains Light " +
+      "Unified IDE Backend content module Can be installed into: backend IDE, monolith IDE, and local JetBrains Light " +
       "Backend baseline dependency: " +
       "test.module (current) " +
       "↓ depends on " +
@@ -422,7 +422,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
 
     (val html, val icons) = computeReasonHtml()
     assertEquals(
-      "Light Frontend content module Can be installed into: light frontend IDE " +
+      "Unified IDE Frontend content module Can be installed into: light frontend IDE " +
       "Frontend dependency: " +
       "test.module (current) " +
       "\u2193 depends on " +

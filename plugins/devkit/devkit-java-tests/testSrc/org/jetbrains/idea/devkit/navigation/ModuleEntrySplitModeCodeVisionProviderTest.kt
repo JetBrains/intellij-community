@@ -71,7 +71,7 @@ internal class ModuleEntrySplitModeCodeVisionProviderTest {
     testCodeVision("root.plugin", "plugin.xml", """
       <idea-plugin>
         <content>
-          <module name="baseline.module"/>/*<# [Light Backend] #>*/
+          <module name="baseline.module"/>/*<# [Unified IDE Backend] #>*/
         </content>
       </idea-plugin>
       """.trimIndent())

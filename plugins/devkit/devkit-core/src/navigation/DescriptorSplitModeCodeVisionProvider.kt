@@ -14,7 +14,6 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.TextRange
-import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.PsiFile
 import com.intellij.psi.xml.XmlFile
 import org.jetbrains.annotations.Nls
@@ -147,7 +146,7 @@ private fun normalizeTooltipReasoning(reasoning: String): String {
 }
 
 internal fun getPresentableModuleKind(kind: ModuleKind): @NlsSafe String {
-  val presentableName = when (kind) {
+  return when (kind) {
     ModuleKind.FRONTEND,
     ModuleKind.BACKEND,
     ModuleKind.LIGHT_BACKEND,
@@ -160,7 +159,6 @@ internal fun getPresentableModuleKind(kind: ModuleKind): @NlsSafe String {
     ModuleKind.MIXED,
       -> ModuleKind.MONOLITH.presentableName
   }
-  return StringUtil.capitalize(presentableName)
 }
 
 private fun getCompatibilityTarget(kind: ModuleKind): String {

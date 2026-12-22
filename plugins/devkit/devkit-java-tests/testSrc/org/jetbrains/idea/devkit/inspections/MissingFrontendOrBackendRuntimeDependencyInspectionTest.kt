@@ -296,5 +296,6 @@ private fun CodeInsightTestFixture.addXmlFile(relativePath: String, @Language("X
 }
 
 private fun addRuntimeDependencyFixName(frontendOrBackend: String): String {
-  return "Make module 'intellij.test.feature.$frontendOrBackend' work in '$frontendOrBackend' only"
+  val kindName = frontendOrBackend.replaceFirstChar { it.uppercaseChar() }
+  return "Make module 'intellij.test.feature.$frontendOrBackend' work in '$kindName' only"
 }

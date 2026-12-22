@@ -159,7 +159,7 @@ internal fun DependencyTrace.toPlainText(): @NlsSafe String {
         is DependencyTraceStep.ViaDependency -> append("\nvia dependency '").append(step.dependencyName).append("' -> ")
         is DependencyTraceStep.ContentModule -> append(step.loadingRule.value).append(" content module ")
         is DependencyTraceStep.Predefined -> append(step.reasoning)
-        is DependencyTraceStep.ImpliedRpc -> append("\nvia predefined ${step.kind.id} dependency '${step.dependencyName}'")
+        is DependencyTraceStep.ImpliedRpc -> append("\nvia predefined ${step.kind.presentableName} dependency '${step.dependencyName}'")
       }
     }
     if (steps.any { it is DependencyTraceStep.ViaDependency } && !endsWith('.')) {

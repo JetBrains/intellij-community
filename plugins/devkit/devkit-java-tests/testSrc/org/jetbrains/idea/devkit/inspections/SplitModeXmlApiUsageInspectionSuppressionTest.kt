@@ -163,7 +163,7 @@ Backend dependency 'intellij.platform.backend' from descriptor 'plugin.xml' in m
             <module name="intellij.platform.rpc"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.localInspection' should be used in 'backend or Light Backend' module type. Actual module type is 'frontend'.
+            <<warning descr="'com.intellij.localInspection' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -188,7 +188,7 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in
             <module name="intellij.platform.backend"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.typedHandler' should be used in 'shared' module type. Actual module type is 'backend'.
+            <<warning descr="'com.intellij.typedHandler' should be used in 'Shared' module type. Actual module type is 'Backend'.
 
 Computed module kind reasoning:
 

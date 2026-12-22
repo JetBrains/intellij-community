@@ -14,6 +14,7 @@ import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.SimpleModificationTracker
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.psi.PsiModifierListOwner
 import com.intellij.psi.xml.XmlFile
@@ -70,11 +71,12 @@ class SplitModeApiRestrictionsService(
   @SafeTypeForPreview
   sealed class ModuleKind(val id: String) {
     /**
-     * The name of the kind in a text for the user.
-     * A `light<X>` kind has a name of two words, for example "Light Backend". Each other kind shows its [id].
+     * The name of the kind in a text for the user. Each word of the name starts with a capital letter.
+     * A `light<X>` kind has the name "Unified IDE X", for example "Unified IDE Backend".
+     * Each other kind shows its [id] with a capital first letter.
      */
     open val presentableName: @NlsSafe String
-      get() = id
+      get() = StringUtil.capitalize(id)
 
     /**
      * The split-mode rules do not apply to [MIXED] and [MONOLITH], so this kind accepts them.
