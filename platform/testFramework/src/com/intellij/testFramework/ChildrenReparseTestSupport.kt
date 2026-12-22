@@ -106,6 +106,16 @@ class ChildrenReparseTestSupport(
   fun checkStep(file: PsiFile, name: String = "the change", change: (Document) -> Unit): Char {
     val document = PsiDocumentManager.getInstance(project).getDocument(file)!!
     WriteCommandAction.runWriteCommandAction(project) { change(document) }
+    return commitAndCheck(file, name)
+  }
+
+  /**
+   * Commits the document of [file] and makes the checks of [checkStep].
+   *
+   * @return the kind of the reparse that the platform took, see [reparseKind]
+   */
+  fun commitAndCheck(file: PsiFile, name: String): Char {
+    val document = PsiDocumentManager.getInstance(project).getDocument(file)!!
     val kind = ReadAction.compute<Char, Throwable> { reparseKind(file, document.immutableCharSequence) }
     PsiDocumentManager.getInstance(project).commitDocument(document)
     ReadAction.run<Throwable> {
