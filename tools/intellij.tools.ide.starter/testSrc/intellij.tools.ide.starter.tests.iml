@@ -44,7 +44,6 @@
     <orderEntry type="module" module-name="intellij.platform.util.jdom" scope="TEST" />
     <orderEntry type="module" module-name="intellij.tools.ide.starter.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.projectModel" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.lang.impl" scope="TEST" />
   </component>
   <component name="TestModuleProperties" production-module="intellij.tools.ide.starter" />
 </module>
