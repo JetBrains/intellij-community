@@ -80,14 +80,14 @@ internal class ParentWithLinkToAbstractChildImpl(private val dataSource: ParentW
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var child: AbstractChildWithLinkToParentEntityBuilder<out AbstractChildWithLinkToParentEntity>?
       @Suppress("UNCHECKED_CAST")
       get() = getChild(CHILD_CONNECTION_ID) as? AbstractChildWithLinkToParentEntityBuilder<out AbstractChildWithLinkToParentEntity>?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        addChangedProperty("child")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ParentWithLinkToAbstractChild> = ParentWithLinkToAbstractChild::class.java

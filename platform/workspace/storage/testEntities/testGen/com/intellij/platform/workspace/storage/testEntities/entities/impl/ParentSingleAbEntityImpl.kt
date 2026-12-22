@@ -70,7 +70,7 @@ internal class ParentSingleAbEntityImpl(private val dataSource: ParentSingleAbEn
       get() = getChild(CHILD_CONNECTION_ID) as? ChildSingleAbstractBaseEntityBuilder<out ChildSingleAbstractBaseEntity>?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        addChangedProperty("child")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ParentSingleAbEntity> = ParentSingleAbEntity::class.java

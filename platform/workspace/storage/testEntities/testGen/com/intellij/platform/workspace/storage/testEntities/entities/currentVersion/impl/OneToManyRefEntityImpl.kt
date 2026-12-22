@@ -80,13 +80,13 @@ internal class OneToManyRefEntityImpl(private val dataSource: OneToManyRefEntity
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someData = value
-        addChangedProperty("someData")
+        propertyChanged()
       }
     override var anotherEntity: AnotherOneToManyRefEntityBuilder?
       get() = getChild(ANOTHERENTITY_CONNECTION_ID) as? AnotherOneToManyRefEntityBuilder?
       set(value) {
         changeChild(value, ANOTHERENTITY_CONNECTION_ID)
-        addChangedProperty("anotherEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<OneToManyRefEntity> = OneToManyRefEntity::class.java

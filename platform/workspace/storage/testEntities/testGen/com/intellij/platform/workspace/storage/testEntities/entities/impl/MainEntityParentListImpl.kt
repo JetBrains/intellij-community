@@ -79,14 +79,14 @@ internal class MainEntityParentListImpl(private val dataSource: MainEntityParent
       set(value) {
         checkModificationAllowed()
         getEntityData(true).x = value
-        addChangedProperty("x")
+        propertyChanged()
       }
     override var children: List<AttachedEntityParentListBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<AttachedEntityParentListBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        addChangedProperty("children")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<MainEntityParentList> = MainEntityParentList::class.java

@@ -108,28 +108,28 @@ internal class DependencySubstitutionEntityImpl(private val dataSource: Dependen
       get() = getParent(OWNER_CONNECTION_ID) as? ModuleEntityBuilder ?: error("owner is null for DependencySubstitutionEntity")
       set(value) {
         changeParentOfMany(value, OWNER_CONNECTION_ID)
-        addChangedProperty("owner")
+        propertyChanged()
       }
     override var library: LibraryId
       get() = getEntityData().library
       set(value) {
         checkModificationAllowed()
         getEntityData(true).library = value
-        addChangedProperty("library")
+        propertyChanged()
       }
     override var module: ModuleId
       get() = getEntityData().module
       set(value) {
         checkModificationAllowed()
         getEntityData(true).module = value
-        addChangedProperty("module")
+        propertyChanged()
       }
     override var scope: DependencyScope
       get() = getEntityData().scope
       set(value) {
         checkModificationAllowed()
         getEntityData(true).scope = value
-        addChangedProperty("scope")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<DependencySubstitutionEntity> = DependencySubstitutionEntity::class.java

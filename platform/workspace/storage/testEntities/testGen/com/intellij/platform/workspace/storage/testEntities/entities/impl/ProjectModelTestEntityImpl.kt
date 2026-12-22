@@ -101,34 +101,34 @@ internal class ProjectModelTestEntityImpl(private val dataSource: ProjectModelTe
       set(value) {
         checkModificationAllowed()
         getEntityData(true).info = value
-        addChangedProperty("info")
+        propertyChanged()
       }
     override var descriptor: Descriptor
       get() = getEntityData().descriptor
       set(value) {
         checkModificationAllowed()
         getEntityData(true).descriptor = value
-        addChangedProperty("descriptor")
+        propertyChanged()
       }
     override var parentEntity: ProjectModelTestEntityBuilder?
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? ProjectModelTestEntityBuilder?
               ?: error("parentEntity is null for ProjectModelTestEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
     override var childrenEntities: List<ProjectModelTestEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDRENENTITIES_CONNECTION_ID) as List<ProjectModelTestEntityBuilder>
       set(value) {
         changeChildren(value, CHILDRENENTITIES_CONNECTION_ID)
-        addChangedProperty("childrenEntities")
+        propertyChanged()
       }
     override var contentRoot: ContentRootTestEntityBuilder?
       get() = getChild(CONTENTROOT_CONNECTION_ID) as? ContentRootTestEntityBuilder?
       set(value) {
         changeChild(value, CONTENTROOT_CONNECTION_ID)
-        addChangedProperty("contentRoot")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ProjectModelTestEntity> = ProjectModelTestEntity::class.java

@@ -58,6 +58,7 @@ internal class WithSealedEntityImpl(private val dataSource: WithSealedEntityData
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_classes = getEntityData().classes
       if (collection_classes is MutableWorkspaceList<*>) {
         collection_classes.cleanModificationUpdateAction()
@@ -77,7 +78,7 @@ internal class WithSealedEntityImpl(private val dataSource: WithSealedEntityData
     }
 
     private val classesUpdater: (value: List<MySealedClass>) -> Unit = { value ->
-      addChangedProperty("classes")
+      propertyChanged()
     }
     override var classes: MutableList<MySealedClass>
       get() {
@@ -97,7 +98,7 @@ internal class WithSealedEntityImpl(private val dataSource: WithSealedEntityData
         classesUpdater.invoke(value)
       }
     private val interfacesUpdater: (value: List<MySealedInterface>) -> Unit = { value ->
-      addChangedProperty("interfaces")
+      propertyChanged()
     }
     override var interfaces: MutableList<MySealedInterface>
       get() {

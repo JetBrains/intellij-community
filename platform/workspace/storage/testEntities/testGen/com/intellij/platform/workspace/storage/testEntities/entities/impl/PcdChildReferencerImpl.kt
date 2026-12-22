@@ -71,14 +71,14 @@ internal class PcdChildReferencerImpl(private val dataSource: PcdChildReferencer
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var relatedChildEntity: PCDIdChild
       get() = getEntityData().relatedChildEntity
       set(value) {
         checkModificationAllowed()
         getEntityData(true).relatedChildEntity = value
-        addChangedProperty("relatedChildEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<PcdChildReferencer> = PcdChildReferencer::class.java

@@ -58,7 +58,7 @@ internal class AttachedEntityParentListImpl(private val dataSource: AttachedEnti
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<AttachedEntityParentList> = AttachedEntityParentList::class.java

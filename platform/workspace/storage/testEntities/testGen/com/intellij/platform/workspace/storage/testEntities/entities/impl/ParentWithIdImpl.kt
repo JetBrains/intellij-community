@@ -86,20 +86,20 @@ internal class ParentWithIdImpl(private val dataSource: ParentWithIdData) : Pare
       set(value) {
         checkModificationAllowed()
         getEntityData(true).myId = value
-        addChangedProperty("myId")
+        propertyChanged()
       }
     override var parent: GrandParentWithIdBuilder
       get() = getParent(PARENT_CONNECTION_ID) as? GrandParentWithIdBuilder ?: error("parent is null for ParentWithId")
       set(value) {
         changeParentOfMany(value, PARENT_CONNECTION_ID)
-        addChangedProperty("parent")
+        propertyChanged()
       }
     override var children: List<ChildWithIdBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<ChildWithIdBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        addChangedProperty("children")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ParentWithId> = ParentWithId::class.java

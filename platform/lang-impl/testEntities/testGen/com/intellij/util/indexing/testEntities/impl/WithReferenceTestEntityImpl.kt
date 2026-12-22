@@ -64,6 +64,7 @@ internal class WithReferenceTestEntityImpl(private val dataSource: WithReference
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_references = getEntityData().references
       if (collection_references is MutableWorkspaceList<*>) {
         collection_references.cleanModificationUpdateAction()
@@ -83,10 +84,10 @@ internal class WithReferenceTestEntityImpl(private val dataSource: WithReference
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     private val referencesUpdater: (value: List<DependencyItem>) -> Unit = { value ->
-      addChangedProperty("references")
+      propertyChanged()
     }
     override var references: MutableList<DependencyItem>
       get() {

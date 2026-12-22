@@ -71,6 +71,7 @@ internal class ChangedPropsOrderEntityImpl(private val dataSource: ChangedPropsO
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_list = getEntityData().list
       if (collection_list is MutableWorkspaceList<*>) {
         collection_list.cleanModificationUpdateAction()
@@ -92,24 +93,24 @@ internal class ChangedPropsOrderEntityImpl(private val dataSource: ChangedPropsO
       set(value) {
         checkModificationAllowed()
         getEntityData(true).version = value
-        addChangedProperty("version")
+        propertyChanged()
       }
     override var string: String
       get() = getEntityData().string
       set(value) {
         checkModificationAllowed()
         getEntityData(true).string = value
-        addChangedProperty("string")
+        propertyChanged()
       }
     override var data: ChangedPropsOrderDataClass
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     private val listUpdater: (value: List<Set<Int>>) -> Unit = { value ->
-      addChangedProperty("list")
+      propertyChanged()
     }
     override var list: MutableList<Set<Int>>
       get() {

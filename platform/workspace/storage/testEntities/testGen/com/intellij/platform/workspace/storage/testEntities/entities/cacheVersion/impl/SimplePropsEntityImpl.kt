@@ -79,6 +79,7 @@ internal class SimplePropsEntityImpl(private val dataSource: SimplePropsEntityDa
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_list = getEntityData().list
       if (collection_list is MutableWorkspaceList<*>) {
         collection_list.cleanModificationUpdateAction()
@@ -105,10 +106,10 @@ internal class SimplePropsEntityImpl(private val dataSource: SimplePropsEntityDa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).text = value
-        addChangedProperty("text")
+        propertyChanged()
       }
     private val listUpdater: (value: List<Int>) -> Unit = { value ->
-      addChangedProperty("list")
+      propertyChanged()
     }
     override var list: MutableList<Int>
       get() {
@@ -128,7 +129,7 @@ internal class SimplePropsEntityImpl(private val dataSource: SimplePropsEntityDa
         listUpdater.invoke(value)
       }
     private val setUpdater: (value: Set<List<String>>) -> Unit = { value ->
-      addChangedProperty("set")
+      propertyChanged()
     }
     override var set: MutableSet<List<String>>
       get() {
@@ -152,14 +153,14 @@ internal class SimplePropsEntityImpl(private val dataSource: SimplePropsEntityDa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).map = value
-        addChangedProperty("map")
+        propertyChanged()
       }
     override var bool: Boolean
       get() = getEntityData().bool
       set(value) {
         checkModificationAllowed()
         getEntityData(true).bool = value
-        addChangedProperty("bool")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SimplePropsEntity> = SimplePropsEntity::class.java

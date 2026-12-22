@@ -76,13 +76,13 @@ internal class ParentSubEntityImpl(private val dataSource: ParentSubEntityData) 
       set(value) {
         checkModificationAllowed()
         getEntityData(true).parentData = value
-        addChangedProperty("parentData")
+        propertyChanged()
       }
     override var child: ChildSubEntityBuilder?
       get() = getChild(CHILD_CONNECTION_ID) as? ChildSubEntityBuilder?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        addChangedProperty("child")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ParentSubEntity> = ParentSubEntity::class.java

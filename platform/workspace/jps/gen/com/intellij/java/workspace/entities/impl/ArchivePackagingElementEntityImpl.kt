@@ -96,27 +96,27 @@ internal class ArchivePackagingElementEntityImpl(private val dataSource: Archive
               ?: error("parentEntity is null for PackagingElementEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
     override var artifact: ArtifactEntityBuilder?
       get() = getParent(ARTIFACT_CONNECTION_ID) as? ArtifactEntityBuilder? ?: error("artifact is null for CompositePackagingElementEntity")
       set(value) {
         changeParent(value, ARTIFACT_CONNECTION_ID)
-        addChangedProperty("artifact")
+        propertyChanged()
       }
     override var children: List<PackagingElementEntityBuilder<out PackagingElementEntity>>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<PackagingElementEntityBuilder<out PackagingElementEntity>>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        addChangedProperty("children")
+        propertyChanged()
       }
     override var fileName: String
       get() = getEntityData().fileName
       set(value) {
         checkModificationAllowed()
         getEntityData(true).fileName = value
-        addChangedProperty("fileName")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ArchivePackagingElementEntity> = ArchivePackagingElementEntity::class.java

@@ -90,20 +90,20 @@ internal class ParentWithSymbolicIdImpl(private val dataSource: ParentWithSymbol
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var child: ExtensionChildWithSymbolicIdBuilder?
       get() = getChild(CHILD_CONNECTION_ID) as? ExtensionChildWithSymbolicIdBuilder?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        addChangedProperty("child")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ParentWithSymbolicId> = ParentWithSymbolicId::class.java

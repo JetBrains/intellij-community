@@ -54,7 +54,7 @@ internal class BooleanEntityImpl(private val dataSource: BooleanEntityData) : Bo
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<BooleanEntity> = BooleanEntity::class.java

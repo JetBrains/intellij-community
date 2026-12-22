@@ -59,6 +59,7 @@ internal class NotNullToNullEntityImpl(private val dataSource: NotNullToNullEnti
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_notNullList = getEntityData().notNullList
       if (collection_notNullList is MutableWorkspaceList<*>) {
         collection_notNullList.cleanModificationUpdateAction()
@@ -79,17 +80,17 @@ internal class NotNullToNullEntityImpl(private val dataSource: NotNullToNullEnti
       set(value) {
         checkModificationAllowed()
         getEntityData(true).nullInt = value
-        addChangedProperty("nullInt")
+        propertyChanged()
       }
     override var notNullString: String?
       get() = getEntityData().notNullString
       set(value) {
         checkModificationAllowed()
         getEntityData(true).notNullString = value
-        addChangedProperty("notNullString")
+        propertyChanged()
       }
     private val notNullListUpdater: (value: List<Int>) -> Unit = { value ->
-      addChangedProperty("notNullList")
+      propertyChanged()
     }
     override var notNullList: MutableList<Int>
       get() {

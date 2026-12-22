@@ -89,21 +89,21 @@ internal class AnotherOneToManyRefEntityImpl(private val dataSource: AnotherOneT
               ?: error("parentEntity is null for AnotherOneToManyRefEntity")
       set(value) {
         changeParent(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
     override var version: Int
       get() = getEntityData().version
       set(value) {
         checkModificationAllowed()
         getEntityData(true).version = value
-        addChangedProperty("version")
+        propertyChanged()
       }
     override var someData: OneToManyRefDataClass
       get() = getEntityData().someData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someData = value
-        addChangedProperty("someData")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<AnotherOneToManyRefEntity> = AnotherOneToManyRefEntity::class.java

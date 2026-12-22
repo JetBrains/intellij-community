@@ -69,6 +69,7 @@ internal class VFUEntity2Impl(private val dataSource: VFUEntity2Data) : VFUEntit
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_notNullRoots = getEntityData().notNullRoots
       if (collection_notNullRoots is MutableWorkspaceList<*>) {
         collection_notNullRoots.cleanModificationUpdateAction()
@@ -98,33 +99,24 @@ internal class VFUEntity2Impl(private val dataSource: VFUEntity2Data) : VFUEntit
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var filePath: VirtualFileUrl?
       get() = getEntityData().filePath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).filePath = value
-        addChangedProperty("filePath")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
     override var directoryPath: VirtualFileUrl
       get() = getEntityData().directoryPath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).directoryPath = value
-        addChangedProperty("directoryPath")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
     private val notNullRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      if (inDiff()) {
-        index(this, collectVirtualFileUrls())
-      }
-      addChangedProperty("notNullRoots")
+      propertyChanged(true)
     }
     override var notNullRoots: MutableList<VirtualFileUrl>
       get() {

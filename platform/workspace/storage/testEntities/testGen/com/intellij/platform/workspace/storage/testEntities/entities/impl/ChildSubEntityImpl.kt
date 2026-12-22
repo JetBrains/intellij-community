@@ -75,13 +75,13 @@ internal class ChildSubEntityImpl(private val dataSource: ChildSubEntityData) : 
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? ParentSubEntityBuilder ?: error("parentEntity is null for ChildSubEntity")
       set(value) {
         changeParent(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
     override var child: ChildSubSubEntityBuilder?
       get() = getChild(CHILD_CONNECTION_ID) as? ChildSubSubEntityBuilder?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        addChangedProperty("child")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChildSubEntity> = ChildSubEntity::class.java

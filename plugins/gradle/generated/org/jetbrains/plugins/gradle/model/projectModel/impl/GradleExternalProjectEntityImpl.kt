@@ -83,14 +83,14 @@ internal class GradleExternalProjectEntityImpl(private val dataSource: GradleExt
               ?: error("externalProject is null for GradleExternalProjectEntity")
       set(value) {
         changeParent(value, EXTERNALPROJECT_CONNECTION_ID)
-        addChangedProperty("externalProject")
+        propertyChanged()
       }
     override var gradleVersion: String
       get() = getEntityData().gradleVersion
       set(value) {
         checkModificationAllowed()
         getEntityData(true).gradleVersion = value
-        addChangedProperty("gradleVersion")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<GradleExternalProjectEntity> = GradleExternalProjectEntity::class.java

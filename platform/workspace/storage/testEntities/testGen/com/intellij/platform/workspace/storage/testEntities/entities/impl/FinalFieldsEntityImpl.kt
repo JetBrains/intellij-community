@@ -62,21 +62,21 @@ internal class FinalFieldsEntityImpl(private val dataSource: FinalFieldsEntityDa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).descriptor = value
-        addChangedProperty("descriptor")
+        propertyChanged()
       }
     override var description: String
       get() = getEntityData().description
       set(value) {
         checkModificationAllowed()
         getEntityData(true).description = value
-        addChangedProperty("description")
+        propertyChanged()
       }
     override var anotherVersion: Int
       get() = getEntityData().anotherVersion
       set(value) {
         checkModificationAllowed()
         getEntityData(true).anotherVersion = value
-        addChangedProperty("anotherVersion")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<FinalFieldsEntity> = FinalFieldsEntity::class.java

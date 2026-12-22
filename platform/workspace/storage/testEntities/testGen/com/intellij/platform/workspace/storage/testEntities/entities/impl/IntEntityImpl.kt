@@ -53,7 +53,7 @@ internal class IntEntityImpl(private val dataSource: IntEntityData) : IntEntity,
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<IntEntity> = IntEntity::class.java

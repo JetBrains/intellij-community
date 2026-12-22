@@ -60,14 +60,14 @@ get() = getEntityData().keyField
 set(value){
 checkModificationAllowed()
 getEntityData(true).keyField = value
-addChangedProperty("keyField")
+propertyChanged()
 }
 override var notKeyField: String
 get() = getEntityData().notKeyField
 set(value){
 checkModificationAllowed()
 getEntityData(true).notKeyField = value
-addChangedProperty("notKeyField")
+propertyChanged()
 }
 override fun getEntityClass(): Class<EntityWithKeyField> = EntityWithKeyField::class.java
 }

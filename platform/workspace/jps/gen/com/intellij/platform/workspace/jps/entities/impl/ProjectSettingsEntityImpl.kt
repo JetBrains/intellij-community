@@ -58,7 +58,7 @@ internal class ProjectSettingsEntityImpl(private val dataSource: ProjectSettings
       set(value) {
         checkModificationAllowed()
         getEntityData(true).projectSdk = value
-        addChangedProperty("projectSdk")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ProjectSettingsEntity> = ProjectSettingsEntity::class.java

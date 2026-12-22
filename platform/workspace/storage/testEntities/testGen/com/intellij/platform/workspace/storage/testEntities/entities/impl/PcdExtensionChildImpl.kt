@@ -85,13 +85,13 @@ internal class PcdExtensionChildImpl(private val dataSource: PcdExtensionChildDa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var parent: PcdParent1EntityBuilder
       get() = getParent(PARENT_CONNECTION_ID) as? PcdParent1EntityBuilder ?: error("parent is null for PcdExtensionChild")
       set(value) {
         changeParentOfMany(value, PARENT_CONNECTION_ID)
-        addChangedProperty("parent")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<PcdExtensionChild> = PcdExtensionChild::class.java

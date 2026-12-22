@@ -95,34 +95,28 @@ internal class EntityWithUnindexedVfuImpl(private val dataSource: EntityWithUnin
       set(value) {
         checkModificationAllowed()
         getEntityData(true).indexedVfu = value
-        addChangedProperty("indexedVfu")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
     override var unindexedVfu: VirtualFileUrl
       get() = getEntityData().unindexedVfu
       set(value) {
         checkModificationAllowed()
         getEntityData(true).unindexedVfu = value
-        addChangedProperty("unindexedVfu")
+        propertyChanged()
       }
     override var indexedDataClass: DataClassWithVfus
       get() = getEntityData().indexedDataClass
       set(value) {
         checkModificationAllowed()
         getEntityData(true).indexedDataClass = value
-        addChangedProperty("indexedDataClass")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
     override var unindexedDataClass: DataClassWithVfus
       get() = getEntityData().unindexedDataClass
       set(value) {
         checkModificationAllowed()
         getEntityData(true).unindexedDataClass = value
-        addChangedProperty("unindexedDataClass")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<EntityWithUnindexedVfu> = EntityWithUnindexedVfu::class.java

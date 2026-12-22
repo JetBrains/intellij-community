@@ -58,7 +58,7 @@ internal class GrandParentWithIdImpl(private val dataSource: GrandParentWithIdDa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).myId = value
-        addChangedProperty("myId")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<GrandParentWithId> = GrandParentWithId::class.java

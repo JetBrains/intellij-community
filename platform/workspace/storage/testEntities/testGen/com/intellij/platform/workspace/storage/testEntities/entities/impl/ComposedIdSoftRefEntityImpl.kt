@@ -73,14 +73,14 @@ internal class ComposedIdSoftRefEntityImpl(private val dataSource: ComposedIdSof
       set(value) {
         checkModificationAllowed()
         getEntityData(true).myName = value
-        addChangedProperty("myName")
+        propertyChanged()
       }
     override var link: NameId
       get() = getEntityData().link
       set(value) {
         checkModificationAllowed()
         getEntityData(true).link = value
-        addChangedProperty("link")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ComposedIdSoftRefEntity> = ComposedIdSoftRefEntity::class.java

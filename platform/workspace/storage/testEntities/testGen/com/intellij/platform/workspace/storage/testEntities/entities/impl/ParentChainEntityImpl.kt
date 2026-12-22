@@ -69,7 +69,7 @@ internal class ParentChainEntityImpl(private val dataSource: ParentChainEntityDa
       get() = getChild(ROOT_CONNECTION_ID) as? CompositeAbstractEntityBuilder<out CompositeAbstractEntity>?
       set(value) {
         changeChild(value, ROOT_CONNECTION_ID)
-        addChangedProperty("root")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ParentChainEntity> = ParentChainEntity::class.java

@@ -71,6 +71,7 @@ internal class KotlinScriptLibraryEntityImpl(private val dataSource: KotlinScrip
         }
 
         override fun afterModification() {
+            super.afterModification()
             val collection_classes = getEntityData().classes
             if (collection_classes is MutableWorkspaceList<*>) {
                 collection_classes.cleanModificationUpdateAction()
@@ -108,13 +109,10 @@ internal class KotlinScriptLibraryEntityImpl(private val dataSource: KotlinScrip
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).scope = value
-                addChangedProperty("scope")
+                propertyChanged()
             }
         private val classesUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-            if (inDiff()) {
-                index(this, collectVirtualFileUrls())
-            }
-            addChangedProperty("classes")
+            propertyChanged(true)
         }
         override var classes: MutableList<VirtualFileUrl>
             get() {
@@ -133,10 +131,7 @@ internal class KotlinScriptLibraryEntityImpl(private val dataSource: KotlinScrip
                 classesUpdater.invoke(value)
             }
         private val usedInScriptsUpdater: (value: Set<VirtualFileUrl>) -> Unit = { value ->
-            if (inDiff()) {
-                index(this, collectVirtualFileUrls())
-            }
-            addChangedProperty("usedInScripts")
+            propertyChanged(true)
         }
         override var usedInScripts: MutableSet<VirtualFileUrl>
             get() {
@@ -155,10 +150,7 @@ internal class KotlinScriptLibraryEntityImpl(private val dataSource: KotlinScrip
                 usedInScriptsUpdater.invoke(value)
             }
         private val sourcesUpdater: (value: Set<VirtualFileUrl>) -> Unit = { value ->
-            if (inDiff()) {
-                index(this, collectVirtualFileUrls())
-            }
-            addChangedProperty("sources")
+            propertyChanged(true)
         }
         override var sources: MutableSet<VirtualFileUrl>
             get() {

@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.workspace.storage.tests
 
 import com.intellij.platform.workspace.storage.MutableEntityStorage
@@ -12,6 +12,7 @@ import com.intellij.platform.workspace.storage.testEntities.entities.modifyParen
 import com.intellij.platform.workspace.storage.toBuilder
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -131,7 +132,7 @@ class ParentAndChildTest {
     val builder = MutableEntityStorage.create()
     builder.addEntity(entity)
 
-    assertTrue((entity as ModifiableWorkspaceEntityBase<*, *>).changedProperty.isEmpty())
+    assertFalse((entity as ModifiableWorkspaceEntityBase<*, *>).anyChanges)
   }
 
   @Test

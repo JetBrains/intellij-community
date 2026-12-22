@@ -62,21 +62,21 @@ internal class DefaultValueEntityImpl(private val dataSource: DefaultValueEntity
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     override var isGenerated: Boolean
       get() = getEntityData().isGenerated
       set(value) {
         checkModificationAllowed()
         getEntityData(true).isGenerated = value
-        addChangedProperty("isGenerated")
+        propertyChanged()
       }
     override var anotherName: String
       get() = getEntityData().anotherName
       set(value) {
         checkModificationAllowed()
         getEntityData(true).anotherName = value
-        addChangedProperty("anotherName")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<DefaultValueEntity> = DefaultValueEntity::class.java

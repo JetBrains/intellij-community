@@ -79,13 +79,13 @@ internal class ChildSourceEntityImpl(private val dataSource: ChildSourceEntityDa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var parentEntity: SourceEntityBuilder
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? SourceEntityBuilder ?: error("parentEntity is null for ChildSourceEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChildSourceEntity> = ChildSourceEntity::class.java

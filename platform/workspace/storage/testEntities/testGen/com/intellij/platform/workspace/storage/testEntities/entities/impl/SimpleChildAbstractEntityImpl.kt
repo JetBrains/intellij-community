@@ -72,7 +72,7 @@ internal class SimpleChildAbstractEntityImpl(private val dataSource: SimpleChild
               ?: error("parentInList is null for SimpleAbstractEntity")
       set(value) {
         changeParentOfMany(value, PARENTINLIST_CONNECTION_ID)
-        addChangedProperty("parentInList")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SimpleChildAbstractEntity> = SimpleChildAbstractEntity::class.java

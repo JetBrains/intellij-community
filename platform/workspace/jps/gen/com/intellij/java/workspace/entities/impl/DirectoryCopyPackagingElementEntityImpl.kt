@@ -86,17 +86,14 @@ internal class DirectoryCopyPackagingElementEntityImpl(private val dataSource: D
               ?: error("parentEntity is null for PackagingElementEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
     override var filePath: VirtualFileUrl
       get() = getEntityData().filePath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).filePath = value
-        addChangedProperty("filePath")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
 
     override fun getEntityClass(): Class<DirectoryCopyPackagingElementEntity> = DirectoryCopyPackagingElementEntity::class.java

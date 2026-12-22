@@ -71,14 +71,14 @@ internal class LinkedListEntityImpl(private val dataSource: LinkedListEntityData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).myName = value
-        addChangedProperty("myName")
+        propertyChanged()
       }
     override var next: LinkedListEntityId
       get() = getEntityData().next
       set(value) {
         checkModificationAllowed()
         getEntityData(true).next = value
-        addChangedProperty("next")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<LinkedListEntity> = LinkedListEntity::class.java

@@ -80,14 +80,14 @@ internal class XChildWithOptionalParentEntityImpl(private val dataSource: XChild
       set(value) {
         checkModificationAllowed()
         getEntityData(true).childProperty = value
-        addChangedProperty("childProperty")
+        propertyChanged()
       }
     override var optionalParent: XParentEntityBuilder?
       get() = getParent(OPTIONALPARENT_CONNECTION_ID) as? XParentEntityBuilder?
               ?: error("optionalParent is null for XChildWithOptionalParentEntity")
       set(value) {
         changeParentOfMany(value, OPTIONALPARENT_CONNECTION_ID)
-        addChangedProperty("optionalParent")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<XChildWithOptionalParentEntity> = XChildWithOptionalParentEntity::class.java

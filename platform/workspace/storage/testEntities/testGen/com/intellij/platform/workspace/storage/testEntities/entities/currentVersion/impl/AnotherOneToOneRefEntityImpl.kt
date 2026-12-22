@@ -88,21 +88,21 @@ internal class AnotherOneToOneRefEntityImpl(private val dataSource: AnotherOneTo
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someString = value
-        addChangedProperty("someString")
+        propertyChanged()
       }
     override var boolean: Boolean
       get() = getEntityData().boolean
       set(value) {
         checkModificationAllowed()
         getEntityData(true).boolean = value
-        addChangedProperty("boolean")
+        propertyChanged()
       }
     override var parentEntity: OneToOneRefEntityBuilder
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? OneToOneRefEntityBuilder
               ?: error("parentEntity is null for AnotherOneToOneRefEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<AnotherOneToOneRefEntity> = AnotherOneToOneRefEntity::class.java

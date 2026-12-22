@@ -70,7 +70,7 @@ internal class OptionalOneToOneParentEntityImpl(private val dataSource: Optional
       get() = getChild(CHILD_CONNECTION_ID) as? OptionalOneToOneChildEntityBuilder?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        addChangedProperty("child")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<OptionalOneToOneParentEntity> = OptionalOneToOneParentEntity::class.java

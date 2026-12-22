@@ -73,6 +73,7 @@ internal class ExcludeUrlOrderEntityImpl(private val dataSource: ExcludeUrlOrder
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_order = getEntityData().order
       if (collection_order is MutableWorkspaceList<*>) {
         collection_order.cleanModificationUpdateAction()
@@ -87,7 +88,7 @@ internal class ExcludeUrlOrderEntityImpl(private val dataSource: ExcludeUrlOrder
     }
 
     private val orderUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      addChangedProperty("order")
+      propertyChanged()
     }
     override var order: MutableList<VirtualFileUrl>
       get() {
@@ -110,7 +111,7 @@ internal class ExcludeUrlOrderEntityImpl(private val dataSource: ExcludeUrlOrder
       get() = getParent(CONTENTROOT_CONNECTION_ID) as? ContentRootEntityBuilder ?: error("contentRoot is null for ExcludeUrlOrderEntity")
       set(value) {
         changeParent(value, CONTENTROOT_CONNECTION_ID)
-        addChangedProperty("contentRoot")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ExcludeUrlOrderEntity> = ExcludeUrlOrderEntity::class.java

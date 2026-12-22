@@ -71,6 +71,7 @@ internal class FacetsOrderEntityImpl(private val dataSource: FacetsOrderEntityDa
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_orderOfFacets = getEntityData().orderOfFacets
       if (collection_orderOfFacets is MutableWorkspaceList<*>) {
         collection_orderOfFacets.cleanModificationUpdateAction()
@@ -85,7 +86,7 @@ internal class FacetsOrderEntityImpl(private val dataSource: FacetsOrderEntityDa
     }
 
     private val orderOfFacetsUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("orderOfFacets")
+      propertyChanged()
     }
     override var orderOfFacets: MutableList<String>
       get() {
@@ -108,7 +109,7 @@ internal class FacetsOrderEntityImpl(private val dataSource: FacetsOrderEntityDa
       get() = getParent(MODULEENTITY_CONNECTION_ID) as? ModuleEntityBuilder ?: error("moduleEntity is null for FacetsOrderEntity")
       set(value) {
         changeParent(value, MODULEENTITY_CONNECTION_ID)
-        addChangedProperty("moduleEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<FacetsOrderEntity> = FacetsOrderEntity::class.java

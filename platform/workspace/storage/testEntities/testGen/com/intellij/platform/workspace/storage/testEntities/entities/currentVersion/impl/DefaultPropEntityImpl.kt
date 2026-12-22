@@ -61,6 +61,7 @@ internal class DefaultPropEntityImpl(private val dataSource: DefaultPropEntityDa
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_someList = getEntityData().someList
       if (collection_someList is MutableWorkspaceList<*>) {
         collection_someList.cleanModificationUpdateAction()
@@ -81,10 +82,10 @@ internal class DefaultPropEntityImpl(private val dataSource: DefaultPropEntityDa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someString = value
-        addChangedProperty("someString")
+        propertyChanged()
       }
     private val someListUpdater: (value: List<Int>) -> Unit = { value ->
-      addChangedProperty("someList")
+      propertyChanged()
     }
     override var someList: MutableList<Int>
       get() {
@@ -108,7 +109,7 @@ internal class DefaultPropEntityImpl(private val dataSource: DefaultPropEntityDa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).constInt = value
-        addChangedProperty("constInt")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<DefaultPropEntity> = DefaultPropEntity::class.java

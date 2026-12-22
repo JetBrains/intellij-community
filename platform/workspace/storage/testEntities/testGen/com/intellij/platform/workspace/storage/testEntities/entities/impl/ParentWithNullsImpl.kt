@@ -76,13 +76,13 @@ internal class ParentWithNullsImpl(private val dataSource: ParentWithNullsData) 
       set(value) {
         checkModificationAllowed()
         getEntityData(true).parentData = value
-        addChangedProperty("parentData")
+        propertyChanged()
       }
     override var child: ChildWithNullsBuilder?
       get() = getChild(CHILD_CONNECTION_ID) as? ChildWithNullsBuilder?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        addChangedProperty("child")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ParentWithNulls> = ParentWithNulls::class.java

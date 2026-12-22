@@ -62,6 +62,7 @@ internal class ChangedValueTypeEntityImpl(private val dataSource: ChangedValueTy
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_text = getEntityData().text
       if (collection_text is MutableWorkspaceList<*>) {
         collection_text.cleanModificationUpdateAction()
@@ -82,17 +83,17 @@ internal class ChangedValueTypeEntityImpl(private val dataSource: ChangedValueTy
       set(value) {
         checkModificationAllowed()
         getEntityData(true).type = value
-        addChangedProperty("type")
+        propertyChanged()
       }
     override var someKey: Int
       get() = getEntityData().someKey
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someKey = value
-        addChangedProperty("someKey")
+        propertyChanged()
       }
     private val textUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("text")
+      propertyChanged()
     }
     override var text: MutableList<String>
       get() {

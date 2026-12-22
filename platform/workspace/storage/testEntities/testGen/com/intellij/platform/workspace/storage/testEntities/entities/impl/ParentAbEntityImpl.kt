@@ -69,7 +69,7 @@ internal class ParentAbEntityImpl(private val dataSource: ParentAbEntityData) : 
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<ChildAbstractBaseEntityBuilder<out ChildAbstractBaseEntity>>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        addChangedProperty("children")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ParentAbEntity> = ParentAbEntity::class.java

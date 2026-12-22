@@ -54,6 +54,7 @@ internal class ComputablePropEntityImpl(private val dataSource: ComputablePropEn
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_list = getEntityData().list
       if (collection_list is MutableWorkspaceList<*>) {
         collection_list.cleanModificationUpdateAction()
@@ -69,7 +70,7 @@ internal class ComputablePropEntityImpl(private val dataSource: ComputablePropEn
     }
 
     private val listUpdater: (value: List<Map<List<Int?>, String>>) -> Unit = { value ->
-      addChangedProperty("list")
+      propertyChanged()
     }
     override var list: MutableList<Map<List<Int?>, String>>
       get() {
@@ -93,7 +94,7 @@ internal class ComputablePropEntityImpl(private val dataSource: ComputablePropEn
       set(value) {
         checkModificationAllowed()
         getEntityData(true).value = value
-        addChangedProperty("value")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ComputablePropEntity> = ComputablePropEntity::class.java

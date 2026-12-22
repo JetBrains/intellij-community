@@ -63,10 +63,7 @@ internal class ExcludedTestEntityImpl(private val dataSource: ExcludedTestEntity
       set(value) {
         checkModificationAllowed()
         getEntityData(true).root = value
-        addChangedProperty("root")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
 
     override fun getEntityClass(): Class<ExcludedTestEntity> = ExcludedTestEntity::class.java

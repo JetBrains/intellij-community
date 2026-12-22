@@ -92,27 +92,27 @@ internal class XChildEntityImpl(private val dataSource: XChildEntityData) : XChi
       set(value) {
         checkModificationAllowed()
         getEntityData(true).childProperty = value
-        addChangedProperty("childProperty")
+        propertyChanged()
       }
     override var dataClass: DataClassX?
       get() = getEntityData().dataClass
       set(value) {
         checkModificationAllowed()
         getEntityData(true).dataClass = value
-        addChangedProperty("dataClass")
+        propertyChanged()
       }
     override var parentEntity: XParentEntityBuilder
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? XParentEntityBuilder ?: error("parentEntity is null for XChildEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
     override var childChild: List<XChildChildEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDCHILD_CONNECTION_ID) as List<XChildChildEntityBuilder>
       set(value) {
         changeChildren(value, CHILDCHILD_CONNECTION_ID)
-        addChangedProperty("childChild")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<XChildEntity> = XChildEntity::class.java

@@ -50,6 +50,7 @@ internal class ScratchRootsEntityImpl(private val dataSource: ScratchRootsEntity
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_roots = getEntityData().roots
       if (collection_roots is MutableWorkspaceList<*>) {
         collection_roots.cleanModificationUpdateAction()
@@ -64,7 +65,7 @@ internal class ScratchRootsEntityImpl(private val dataSource: ScratchRootsEntity
     }
 
     private val rootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      addChangedProperty("roots")
+      propertyChanged()
     }
     override var roots: MutableList<VirtualFileUrl>
       get() {

@@ -80,14 +80,14 @@ internal class ChildWithNullsOppositeMultipleImpl(private val dataSource: ChildW
       set(value) {
         checkModificationAllowed()
         getEntityData(true).childData = value
-        addChangedProperty("childData")
+        propertyChanged()
       }
     override var parentEntity: ParentWithNullsOppositeMultipleBuilder?
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? ParentWithNullsOppositeMultipleBuilder?
               ?: error("parentEntity is null for ChildWithNullsOppositeMultiple")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChildWithNullsOppositeMultiple> = ChildWithNullsOppositeMultiple::class.java

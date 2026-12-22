@@ -63,10 +63,7 @@ internal class NonIndexableTestEntityImpl(private val dataSource: NonIndexableTe
       set(value) {
         checkModificationAllowed()
         getEntityData(true).root = value
-        addChangedProperty("root")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
 
     override fun getEntityClass(): Class<NonIndexableTestEntity> = NonIndexableTestEntity::class.java

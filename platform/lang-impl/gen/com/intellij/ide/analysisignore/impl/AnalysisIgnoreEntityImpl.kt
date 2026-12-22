@@ -60,6 +60,7 @@ internal class AnalysisIgnoreEntityImpl(private val dataSource: AnalysisIgnoreEn
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_patterns = getEntityData().patterns
       if (collection_patterns is MutableWorkspaceList<*>) {
         collection_patterns.cleanModificationUpdateAction()
@@ -79,10 +80,10 @@ internal class AnalysisIgnoreEntityImpl(private val dataSource: AnalysisIgnoreEn
       set(value) {
         checkModificationAllowed()
         getEntityData(true).baseDir = value
-        addChangedProperty("baseDir")
+        propertyChanged()
       }
     private val patternsUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("patterns")
+      propertyChanged()
     }
     override var patterns: MutableList<String>
       get() {

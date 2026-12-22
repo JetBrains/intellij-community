@@ -72,20 +72,20 @@ get() = getEntityData().version
 set(value){
 checkModificationAllowed()
 getEntityData(true).version = value
-addChangedProperty("version")
+propertyChanged()
 }
 override var name: String
 get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-addChangedProperty("name")
+propertyChanged()
 }
 override var contentRoot: ContentRootEntityBuilder?
 get() = getChild(CONTENTROOT_CONNECTION_ID) as? ContentRootEntityBuilder?
 set(value){
 changeChild(value, CONTENTROOT_CONNECTION_ID)
-addChangedProperty("contentRoot")
+propertyChanged()
 }
 override fun getEntityClass(): Class<ReferredEntity> = ReferredEntity::class.java
 }

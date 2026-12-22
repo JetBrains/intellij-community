@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.devkit.workspaceModel
 
+import com.intellij.devkit.workspaceModel.AbstractAllIntellijEntitiesGenerationTest.Companion.UPDATE_PROPERTY_KEY
 import com.intellij.devkit.workspaceModel.codegen.writer.CodeWriter
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.java.workspace.entities.JavaSourceRootPropertiesEntity
@@ -29,6 +30,7 @@ import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.junit5.fixture.testNameFixture
+import com.intellij.util.SystemProperties
 import com.intellij.util.io.assertMatches
 import com.intellij.util.io.directoryContentOf
 import com.intellij.workspaceModel.ide.NonPersistentEntitySource
@@ -40,6 +42,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.nio.file.Files
 import java.nio.file.Path
 
 abstract class AbstractEntityCodeGenTest {
@@ -318,6 +321,19 @@ abstract class AbstractEntityCodeGenTest {
     FileDocumentManager.getInstance().saveAllDocuments()
     //Flush pending VFS tasks before comparing files using Path API:
     PlatformTestUtil.flushAllPendingVFSUpdates()
+
+    if (SystemProperties.getBooleanProperty(UPDATE_PROPERTY_KEY, false)) {
+      val expectedGenPath = testDataDirectory.resolve("after/gen")
+      expectedGenPath.toFile().deleteRecursively()
+      val actualGenPath = Path.of(actualGenRoot.path)
+      Files.walk(actualGenPath).use { generatedFiles ->
+        generatedFiles.forEach { source ->
+          val target = expectedGenPath.resolve(actualGenPath.relativize(source))
+          if (Files.isDirectory(source)) Files.createDirectories(target)
+          else Files.copy(source, target)
+        }
+      }
+    }
 
     Path.of(actualGenRoot.path).assertMatches(directoryContentOf(testDataDirectory.resolve("after/gen")))
   }

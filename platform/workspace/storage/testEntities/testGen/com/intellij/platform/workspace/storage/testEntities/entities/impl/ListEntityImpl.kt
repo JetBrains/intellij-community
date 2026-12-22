@@ -47,6 +47,7 @@ internal class ListEntityImpl(private val dataSource: ListEntityData) : ListEnti
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_data = getEntityData().data
       if (collection_data is MutableWorkspaceList<*>) {
         collection_data.cleanModificationUpdateAction()
@@ -61,7 +62,7 @@ internal class ListEntityImpl(private val dataSource: ListEntityData) : ListEnti
     }
 
     private val dataUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("data")
+      propertyChanged()
     }
     override var data: MutableList<String>
       get() {

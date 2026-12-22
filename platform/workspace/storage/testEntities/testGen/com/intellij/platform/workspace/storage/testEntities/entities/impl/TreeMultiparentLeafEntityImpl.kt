@@ -91,28 +91,28 @@ internal class TreeMultiparentLeafEntityImpl(private val dataSource: TreeMultipa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var mainParent: TreeMultiparentRootEntityBuilder?
       get() = getParent(MAINPARENT_CONNECTION_ID) as? TreeMultiparentRootEntityBuilder?
               ?: error("mainParent is null for TreeMultiparentLeafEntity")
       set(value) {
         changeParentOfMany(value, MAINPARENT_CONNECTION_ID)
-        addChangedProperty("mainParent")
+        propertyChanged()
       }
     override var leafParent: TreeMultiparentLeafEntityBuilder?
       get() = getParent(LEAFPARENT_CONNECTION_ID) as? TreeMultiparentLeafEntityBuilder?
               ?: error("leafParent is null for TreeMultiparentLeafEntity")
       set(value) {
         changeParentOfMany(value, LEAFPARENT_CONNECTION_ID)
-        addChangedProperty("leafParent")
+        propertyChanged()
       }
     override var children: List<TreeMultiparentLeafEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<TreeMultiparentLeafEntityBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        addChangedProperty("children")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<TreeMultiparentLeafEntity> = TreeMultiparentLeafEntity::class.java

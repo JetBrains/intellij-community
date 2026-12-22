@@ -80,13 +80,13 @@ internal class ChildMultipleEntityImpl(private val dataSource: ChildMultipleEnti
       set(value) {
         checkModificationAllowed()
         getEntityData(true).childData = value
-        addChangedProperty("childData")
+        propertyChanged()
       }
     override var parentEntity: ParentMultipleEntityBuilder
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? ParentMultipleEntityBuilder ?: error("parentEntity is null for ChildMultipleEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChildMultipleEntity> = ChildMultipleEntity::class.java

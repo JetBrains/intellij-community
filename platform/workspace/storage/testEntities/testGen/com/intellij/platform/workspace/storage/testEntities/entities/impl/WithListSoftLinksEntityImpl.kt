@@ -63,6 +63,7 @@ internal class WithListSoftLinksEntityImpl(private val dataSource: WithListSoftL
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_links = getEntityData().links
       if (collection_links is MutableWorkspaceList<*>) {
         collection_links.cleanModificationUpdateAction()
@@ -82,10 +83,10 @@ internal class WithListSoftLinksEntityImpl(private val dataSource: WithListSoftL
       set(value) {
         checkModificationAllowed()
         getEntityData(true).myName = value
-        addChangedProperty("myName")
+        propertyChanged()
       }
     private val linksUpdater: (value: List<NameId>) -> Unit = { value ->
-      addChangedProperty("links")
+      propertyChanged()
     }
     override var links: MutableList<NameId>
       get() {

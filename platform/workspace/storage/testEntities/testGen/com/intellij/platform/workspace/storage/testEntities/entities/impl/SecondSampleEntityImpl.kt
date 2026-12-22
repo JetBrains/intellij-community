@@ -55,7 +55,7 @@ internal class SecondSampleEntityImpl(private val dataSource: SecondSampleEntity
       set(value) {
         checkModificationAllowed()
         getEntityData(true).intProperty = value
-        addChangedProperty("intProperty")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SecondSampleEntity> = SecondSampleEntity::class.java

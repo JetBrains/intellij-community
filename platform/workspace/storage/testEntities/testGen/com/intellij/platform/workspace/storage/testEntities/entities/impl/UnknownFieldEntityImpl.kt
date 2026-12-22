@@ -59,7 +59,7 @@ internal class UnknownFieldEntityImpl(private val dataSource: UnknownFieldEntity
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<UnknownFieldEntity> = UnknownFieldEntity::class.java

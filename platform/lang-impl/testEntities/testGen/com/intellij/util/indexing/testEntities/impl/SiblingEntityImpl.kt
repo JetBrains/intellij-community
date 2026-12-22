@@ -78,14 +78,14 @@ internal class SiblingEntityImpl(private val dataSource: SiblingEntityData) : Si
       get() = getParent(PARENT_CONNECTION_ID) as? ParentTestEntityBuilder ?: error("parent is null for SiblingEntity")
       set(value) {
         changeParent(value, PARENT_CONNECTION_ID)
-        addChangedProperty("parent")
+        propertyChanged()
       }
     override var customSiblingProperty: String
       get() = getEntityData().customSiblingProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).customSiblingProperty = value
-        addChangedProperty("customSiblingProperty")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SiblingEntity> = SiblingEntity::class.java

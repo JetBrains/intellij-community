@@ -111,33 +111,33 @@ internal class FacetEntityImpl(private val dataSource: FacetEntityData) : FacetE
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     override var module: ModuleEntityBuilder
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for ModuleSettingsFacetBridgeEntity")
       set(value) {
         changeParentOfMany(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
     override var typeId: FacetEntityTypeId
       get() = getEntityData().typeId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).typeId = value
-        addChangedProperty("typeId")
+        propertyChanged()
       }
     override var configurationXmlTag: String?
       get() = getEntityData().configurationXmlTag
       set(value) {
         checkModificationAllowed()
         getEntityData(true).configurationXmlTag = value
-        addChangedProperty("configurationXmlTag")
+        propertyChanged()
       }
     override var underlyingFacet: FacetEntityBuilder?
       get() = getParent(UNDERLYINGFACET_CONNECTION_ID) as? FacetEntityBuilder? ?: error("underlyingFacet is null for FacetEntity")
       set(value) {
         changeParentOfMany(value, UNDERLYINGFACET_CONNECTION_ID)
-        addChangedProperty("underlyingFacet")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<FacetEntity> = FacetEntity::class.java

@@ -59,7 +59,7 @@ internal class SymbolicIdEntityImpl(private val dataSource: SymbolicIdEntityData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SymbolicIdEntity> = SymbolicIdEntity::class.java

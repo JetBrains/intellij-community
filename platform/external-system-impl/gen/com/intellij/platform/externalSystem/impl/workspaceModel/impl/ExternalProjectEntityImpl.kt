@@ -62,7 +62,7 @@ internal class ExternalProjectEntityImpl(private val dataSource: ExternalProject
       set(value) {
         checkModificationAllowed()
         getEntityData(true).externalProjectPath = value
-        addChangedProperty("externalProjectPath")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ExternalProjectEntity> = ExternalProjectEntity::class.java

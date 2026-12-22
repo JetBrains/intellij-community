@@ -165,6 +165,7 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_manyLinks = getEntityData().manyLinks
       if (collection_manyLinks is MutableWorkspaceList<*>) {
         collection_manyLinks.cleanModificationUpdateAction()
@@ -212,10 +213,10 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
       set(value) {
         checkModificationAllowed()
         getEntityData(true).link = value
-        addChangedProperty("link")
+        propertyChanged()
       }
     private val manyLinksUpdater: (value: List<OneSymbolicId>) -> Unit = { value ->
-      addChangedProperty("manyLinks")
+      propertyChanged()
     }
     override var manyLinks: MutableList<OneSymbolicId>
       get() {
@@ -239,24 +240,24 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
       set(value) {
         checkModificationAllowed()
         getEntityData(true).optionalLink = value
-        addChangedProperty("optionalLink")
+        propertyChanged()
       }
     override var inContainer: Container
       get() = getEntityData().inContainer
       set(value) {
         checkModificationAllowed()
         getEntityData(true).inContainer = value
-        addChangedProperty("inContainer")
+        propertyChanged()
       }
     override var inOptionalContainer: Container?
       get() = getEntityData().inOptionalContainer
       set(value) {
         checkModificationAllowed()
         getEntityData(true).inOptionalContainer = value
-        addChangedProperty("inOptionalContainer")
+        propertyChanged()
       }
     private val inContainerListUpdater: (value: List<Container>) -> Unit = { value ->
-      addChangedProperty("inContainerList")
+      propertyChanged()
     }
     override var inContainerList: MutableList<Container>
       get() {
@@ -276,7 +277,7 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
         inContainerListUpdater.invoke(value)
       }
     private val deepContainerUpdater: (value: List<TooDeepContainer>) -> Unit = { value ->
-      addChangedProperty("deepContainer")
+      propertyChanged()
     }
     override var deepContainer: MutableList<TooDeepContainer>
       get() {
@@ -300,10 +301,10 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
       set(value) {
         checkModificationAllowed()
         getEntityData(true).sealedContainer = value
-        addChangedProperty("sealedContainer")
+        propertyChanged()
       }
     private val listSealedContainerUpdater: (value: List<SealedContainer>) -> Unit = { value ->
-      addChangedProperty("listSealedContainer")
+      propertyChanged()
     }
     override var listSealedContainer: MutableList<SealedContainer>
       get() {
@@ -327,17 +328,17 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
       set(value) {
         checkModificationAllowed()
         getEntityData(true).justProperty = value
-        addChangedProperty("justProperty")
+        propertyChanged()
       }
     override var justNullableProperty: String?
       get() = getEntityData().justNullableProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).justNullableProperty = value
-        addChangedProperty("justNullableProperty")
+        propertyChanged()
       }
     private val justListPropertyUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("justListProperty")
+      propertyChanged()
     }
     override var justListProperty: MutableList<String>
       get() {
@@ -361,14 +362,14 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
       set(value) {
         checkModificationAllowed()
         getEntityData(true).deepSealedClass = value
-        addChangedProperty("deepSealedClass")
+        propertyChanged()
       }
     override var children: List<SoftLinkReferencedChildBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<SoftLinkReferencedChildBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        addChangedProperty("children")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<EntityWithSoftLinks> = EntityWithSoftLinks::class.java

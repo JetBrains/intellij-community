@@ -60,7 +60,7 @@ internal class GradleTestEntityImpl(private val dataSource: GradleTestEntityData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).phase = value
-        addChangedProperty("phase")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<GradleTestEntity> = GradleTestEntity::class.java

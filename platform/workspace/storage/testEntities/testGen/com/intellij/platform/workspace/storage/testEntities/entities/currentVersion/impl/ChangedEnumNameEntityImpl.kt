@@ -59,7 +59,7 @@ internal class ChangedEnumNameEntityImpl(private val dataSource: ChangedEnumName
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someEnum = value
-        addChangedProperty("someEnum")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChangedEnumNameEntity> = ChangedEnumNameEntity::class.java

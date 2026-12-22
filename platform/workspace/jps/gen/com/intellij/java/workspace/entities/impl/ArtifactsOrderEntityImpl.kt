@@ -48,6 +48,7 @@ internal class ArtifactsOrderEntityImpl(private val dataSource: ArtifactsOrderEn
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_orderOfArtifacts = getEntityData().orderOfArtifacts
       if (collection_orderOfArtifacts is MutableWorkspaceList<*>) {
         collection_orderOfArtifacts.cleanModificationUpdateAction()
@@ -62,7 +63,7 @@ internal class ArtifactsOrderEntityImpl(private val dataSource: ArtifactsOrderEn
     }
 
     private val orderOfArtifactsUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("orderOfArtifacts")
+      propertyChanged()
     }
     override var orderOfArtifacts: MutableList<String>
       get() {

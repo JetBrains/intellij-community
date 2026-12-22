@@ -83,14 +83,14 @@ internal class OoChildForParentWithPidEntityImpl(private val dataSource: OoChild
       set(value) {
         checkModificationAllowed()
         getEntityData(true).childProperty = value
-        addChangedProperty("childProperty")
+        propertyChanged()
       }
     override var parentEntity: OoParentWithPidEntityBuilder
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? OoParentWithPidEntityBuilder
               ?: error("parentEntity is null for OoChildForParentWithPidEntity")
       set(value) {
         changeParent(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<OoChildForParentWithPidEntity> = OoChildForParentWithPidEntity::class.java

@@ -71,7 +71,7 @@ internal class OoChildWithNullableParentEntityImpl(private val dataSource: OoChi
               ?: error("parentEntity is null for OoChildWithNullableParentEntity")
       set(value) {
         changeParent(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<OoChildWithNullableParentEntity> = OoChildWithNullableParentEntity::class.java

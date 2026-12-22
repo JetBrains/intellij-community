@@ -70,17 +70,14 @@ internal class VFUEntityImpl(private val dataSource: VFUEntityData) : VFUEntity,
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var fileProperty: VirtualFileUrl
       get() = getEntityData().fileProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).fileProperty = value
-        addChangedProperty("fileProperty")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
 
     override fun getEntityClass(): Class<VFUEntity> = VFUEntity::class.java

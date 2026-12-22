@@ -55,7 +55,7 @@ internal class AssertConsistencyEntityImpl(private val dataSource: AssertConsist
       set(value) {
         checkModificationAllowed()
         getEntityData(true).passCheck = value
-        addChangedProperty("passCheck")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<AssertConsistencyEntity> = AssertConsistencyEntity::class.java

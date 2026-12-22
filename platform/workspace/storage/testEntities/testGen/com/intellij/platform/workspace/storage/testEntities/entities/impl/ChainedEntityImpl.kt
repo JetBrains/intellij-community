@@ -84,25 +84,25 @@ internal class ChainedEntityImpl(private val dataSource: ChainedEntityData) : Ch
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var parent: ChainedEntityBuilder?
       get() = getParent(PARENT_CONNECTION_ID) as? ChainedEntityBuilder? ?: error("parent is null for ChainedEntity")
       set(value) {
         changeParent(value, PARENT_CONNECTION_ID)
-        addChangedProperty("parent")
+        propertyChanged()
       }
     override var child: ChainedEntityBuilder?
       get() = getChild(CHILD_CONNECTION_ID) as? ChainedEntityBuilder?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        addChangedProperty("child")
+        propertyChanged()
       }
     override var generalParent: ChainedParentEntityBuilder?
       get() = getParent(GENERALPARENT_CONNECTION_ID) as? ChainedParentEntityBuilder? ?: error("generalParent is null for ChainedEntity")
       set(value) {
         changeParentOfMany(value, GENERALPARENT_CONNECTION_ID)
-        addChangedProperty("generalParent")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChainedEntity> = ChainedEntity::class.java

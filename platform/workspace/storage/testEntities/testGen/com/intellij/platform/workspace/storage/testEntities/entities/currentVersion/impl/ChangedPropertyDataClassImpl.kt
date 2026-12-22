@@ -68,14 +68,14 @@ internal class ChangedPropertyDataClassImpl(private val dataSource: ChangedPrope
       set(value) {
         checkModificationAllowed()
         getEntityData(true).text = value
-        addChangedProperty("text")
+        propertyChanged()
       }
     override var propertyToChange: SpecialDataClass
       get() = getEntityData().propertyToChange
       set(value) {
         checkModificationAllowed()
         getEntityData(true).propertyToChange = value
-        addChangedProperty("propertyToChange")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChangedPropertyDataClass> = ChangedPropertyDataClass::class.java

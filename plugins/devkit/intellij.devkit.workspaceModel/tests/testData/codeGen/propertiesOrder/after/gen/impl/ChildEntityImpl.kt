@@ -104,49 +104,49 @@ get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-addChangedProperty("name")
+propertyChanged()
 }
 override var moduleId: SimpleId
 get() = getEntityData().moduleId
 set(value){
 checkModificationAllowed()
 getEntityData(true).moduleId = value
-addChangedProperty("moduleId")
+propertyChanged()
 }
 override var aBaseEntityProperty: String
 get() = getEntityData().aBaseEntityProperty
 set(value){
 checkModificationAllowed()
 getEntityData(true).aBaseEntityProperty = value
-addChangedProperty("aBaseEntityProperty")
+propertyChanged()
 }
 override var dBaseEntityProperty: String
 get() = getEntityData().dBaseEntityProperty
 set(value){
 checkModificationAllowed()
 getEntityData(true).dBaseEntityProperty = value
-addChangedProperty("dBaseEntityProperty")
+propertyChanged()
 }
 override var bBaseEntityProperty: String
 get() = getEntityData().bBaseEntityProperty
 set(value){
 checkModificationAllowed()
 getEntityData(true).bBaseEntityProperty = value
-addChangedProperty("bBaseEntityProperty")
+propertyChanged()
 }
 override var sealedDataClassProperty: BaseDataClass
 get() = getEntityData().sealedDataClassProperty
 set(value){
 checkModificationAllowed()
 getEntityData(true).sealedDataClassProperty = value
-addChangedProperty("sealedDataClassProperty")
+propertyChanged()
 }
 override var cChildEntityProperty: String
 get() = getEntityData().cChildEntityProperty
 set(value){
 checkModificationAllowed()
 getEntityData(true).cChildEntityProperty = value
-addChangedProperty("cChildEntityProperty")
+propertyChanged()
 }
 override fun getEntityClass(): Class<ChildEntity> = ChildEntity::class.java
 }

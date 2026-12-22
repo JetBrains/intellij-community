@@ -68,17 +68,14 @@ internal class NullableVFUEntityImpl(private val dataSource: NullableVFUEntityDa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var fileProperty: VirtualFileUrl?
       get() = getEntityData().fileProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).fileProperty = value
-        addChangedProperty("fileProperty")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
 
     override fun getEntityClass(): Class<NullableVFUEntity> = NullableVFUEntity::class.java

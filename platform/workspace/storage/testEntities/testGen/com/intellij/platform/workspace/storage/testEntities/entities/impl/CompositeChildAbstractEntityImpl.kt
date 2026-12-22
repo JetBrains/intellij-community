@@ -88,21 +88,21 @@ internal class CompositeChildAbstractEntityImpl(private val dataSource: Composit
               ?: error("parentInList is null for SimpleAbstractEntity")
       set(value) {
         changeParentOfMany(value, PARENTINLIST_CONNECTION_ID)
-        addChangedProperty("parentInList")
+        propertyChanged()
       }
     override var children: List<SimpleAbstractEntityBuilder<out SimpleAbstractEntity>>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<SimpleAbstractEntityBuilder<out SimpleAbstractEntity>>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        addChangedProperty("children")
+        propertyChanged()
       }
     override var parentEntity: ParentChainEntityBuilder?
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? ParentChainEntityBuilder?
               ?: error("parentEntity is null for CompositeAbstractEntity")
       set(value) {
         changeParent(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<CompositeChildAbstractEntity> = CompositeChildAbstractEntity::class.java

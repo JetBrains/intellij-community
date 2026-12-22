@@ -90,28 +90,28 @@ internal class GradleScriptDefinitionEntityImpl(private val dataSource: GradleSc
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).definitionId = value
-                addChangedProperty("definitionId")
+                propertyChanged()
             }
         override var compilationConfigurationData: ScriptCompilationConfigurationData
             get() = getEntityData().compilationConfigurationData
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).compilationConfigurationData = value
-                addChangedProperty("compilationConfigurationData")
+                propertyChanged()
             }
         override var hostConfiguration: ScriptingHostConfigurationEntity
             get() = getEntityData().hostConfiguration
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).hostConfiguration = value
-                addChangedProperty("hostConfiguration")
+                propertyChanged()
             }
         override var evaluationConfiguration: ScriptEvaluationConfigurationEntity?
             get() = getEntityData().evaluationConfiguration
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).evaluationConfiguration = value
-                addChangedProperty("evaluationConfiguration")
+                propertyChanged()
             }
 
         override fun getEntityClass(): Class<GradleScriptDefinitionEntity> = GradleScriptDefinitionEntity::class.java

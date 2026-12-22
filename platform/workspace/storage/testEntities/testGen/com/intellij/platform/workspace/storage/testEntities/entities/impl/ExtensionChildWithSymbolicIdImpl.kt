@@ -70,14 +70,14 @@ internal class ExtensionChildWithSymbolicIdImpl(private val dataSource: Extensio
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ExtensionChildWithSymbolicId> = ExtensionChildWithSymbolicId::class.java

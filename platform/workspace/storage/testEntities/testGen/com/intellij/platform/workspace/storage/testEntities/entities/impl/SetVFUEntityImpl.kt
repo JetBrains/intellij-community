@@ -57,6 +57,7 @@ internal class SetVFUEntityImpl(private val dataSource: SetVFUEntityData) : SetV
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_fileProperty = getEntityData().fileProperty
       if (collection_fileProperty is MutableWorkspaceSet<*>) {
         collection_fileProperty.cleanModificationUpdateAction()
@@ -80,13 +81,10 @@ internal class SetVFUEntityImpl(private val dataSource: SetVFUEntityData) : SetV
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     private val filePropertyUpdater: (value: Set<VirtualFileUrl>) -> Unit = { value ->
-      if (inDiff()) {
-        index(this, collectVirtualFileUrls())
-      }
-      addChangedProperty("fileProperty")
+      propertyChanged(true)
     }
     override var fileProperty: MutableSet<VirtualFileUrl>
       get() {

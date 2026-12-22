@@ -108,6 +108,7 @@ internal class SampleEntityImpl(private val dataSource: SampleEntityData) : Samp
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_stringListProperty = getEntityData().stringListProperty
       if (collection_stringListProperty is MutableWorkspaceList<*>) {
         collection_stringListProperty.cleanModificationUpdateAction()
@@ -132,17 +133,17 @@ internal class SampleEntityImpl(private val dataSource: SampleEntityData) : Samp
       set(value) {
         checkModificationAllowed()
         getEntityData(true).booleanProperty = value
-        addChangedProperty("booleanProperty")
+        propertyChanged()
       }
     override var stringProperty: String
       get() = getEntityData().stringProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).stringProperty = value
-        addChangedProperty("stringProperty")
+        propertyChanged()
       }
     private val stringListPropertyUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("stringListProperty")
+      propertyChanged()
     }
     override var stringListProperty: MutableList<String>
       get() {
@@ -166,35 +167,35 @@ internal class SampleEntityImpl(private val dataSource: SampleEntityData) : Samp
       set(value) {
         checkModificationAllowed()
         getEntityData(true).stringMapProperty = value
-        addChangedProperty("stringMapProperty")
+        propertyChanged()
       }
     override var fileProperty: VirtualFileUrl
       get() = getEntityData().fileProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).fileProperty = value
-        addChangedProperty("fileProperty")
+        propertyChanged()
       }
     override var children: List<ChildSampleEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<ChildSampleEntityBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        addChangedProperty("children")
+        propertyChanged()
       }
     override var nullableData: String?
       get() = getEntityData().nullableData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).nullableData = value
-        addChangedProperty("nullableData")
+        propertyChanged()
       }
     override var randomUUID: UUID?
       get() = getEntityData().randomUUID
       set(value) {
         checkModificationAllowed()
         getEntityData(true).randomUUID = value
-        addChangedProperty("randomUUID")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SampleEntity> = SampleEntity::class.java

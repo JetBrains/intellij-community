@@ -71,28 +71,28 @@ get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-addChangedProperty("name")
+propertyChanged()
 }
 override var hasSuper: Boolean
 get() = getEntityData().hasSuper
 set(value){
 checkModificationAllowed()
 getEntityData(true).hasSuper = value
-addChangedProperty("hasSuper")
+propertyChanged()
 }
 override var hasSuperSuper: Boolean
 get() = getEntityData().hasSuperSuper
 set(value){
 checkModificationAllowed()
 getEntityData(true).hasSuperSuper = value
-addChangedProperty("hasSuperSuper")
+propertyChanged()
 }
 override var something: String
 get() = getEntityData().something
 set(value){
 checkModificationAllowed()
 getEntityData(true).something = value
-addChangedProperty("something")
+propertyChanged()
 }
 override fun getEntityClass(): Class<CustomEntity> = CustomEntity::class.java
 }

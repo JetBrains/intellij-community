@@ -141,18 +141,32 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
   internal val entityLinks: MutableMap<EntityLink, Any?> = HashMap()
   internal var diff: MutableEntityStorageInstrumentation? = null
   internal val modifiable: ThreadLocal<Boolean> = ThreadLocal.withInitial { false }
-  internal val changedProperty: MutableSet<String> = mutableSetOf()
+  internal var changed: Int = 0 // 1 -- entity source changed, 2 -- entity data changed, 4 -- VirtualFileUrls changed
+  internal val entitySourceChanged: Boolean 
+    get() = changed and 1 != 0
+  internal val vfusChanged: Boolean 
+    get() = changed and 4 != 0
+  internal val anyChanges: Boolean 
+    get() = changed != 0
+  internal fun clearChanges() {
+    changed = 0 
+  }
 
   override var entitySource: EntitySource
     get() = getEntityData().entitySource
     set(value) {
       checkModificationAllowed()
       getEntityData(true).entitySource = value
-      changedProperty.add("entitySource")
+      changed = changed or 1
     }
 
   protected fun addChangedProperty(propertyName: String) {
-    changedProperty.add(propertyName)
+    changed = changed or 2
+  }
+
+  protected fun propertyChanged(withVfu: Boolean = false) {
+    val vfuBit = if (withVfu) 4 else 0
+    changed = changed or 2 or vfuBit
   }
 
   public fun outOfDiffOrModifiable(): Boolean = diff == null || modifiable.get()
@@ -541,7 +555,11 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
     return emptySet()
   }
 
-  public open fun afterModification() { }
+  public open fun afterModification() {
+    if (vfusChanged) {
+      index()
+    }
+  }
 
   public fun processLinkedEntities(builder: MutableEntityStorage) {
     val parentKeysToRemove = ArrayList<EntityLink>()

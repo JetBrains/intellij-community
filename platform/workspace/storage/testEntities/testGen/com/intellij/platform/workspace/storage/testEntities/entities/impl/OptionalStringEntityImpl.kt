@@ -55,7 +55,7 @@ internal class OptionalStringEntityImpl(private val dataSource: OptionalStringEn
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<OptionalStringEntity> = OptionalStringEntity::class.java

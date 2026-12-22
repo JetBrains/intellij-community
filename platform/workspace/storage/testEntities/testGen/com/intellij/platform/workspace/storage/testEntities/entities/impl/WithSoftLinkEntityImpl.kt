@@ -62,7 +62,7 @@ internal class WithSoftLinkEntityImpl(private val dataSource: WithSoftLinkEntity
       set(value) {
         checkModificationAllowed()
         getEntityData(true).link = value
-        addChangedProperty("link")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<WithSoftLinkEntity> = WithSoftLinkEntity::class.java

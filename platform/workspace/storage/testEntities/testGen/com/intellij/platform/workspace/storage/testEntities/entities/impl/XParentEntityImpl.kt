@@ -90,28 +90,28 @@ internal class XParentEntityImpl(private val dataSource: XParentEntityData) : XP
       set(value) {
         checkModificationAllowed()
         getEntityData(true).parentProperty = value
-        addChangedProperty("parentProperty")
+        propertyChanged()
       }
     override var children: List<XChildEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<XChildEntityBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        addChangedProperty("children")
+        propertyChanged()
       }
     override var optionalChildren: List<XChildWithOptionalParentEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(OPTIONALCHILDREN_CONNECTION_ID) as List<XChildWithOptionalParentEntityBuilder>
       set(value) {
         changeChildren(value, OPTIONALCHILDREN_CONNECTION_ID)
-        addChangedProperty("optionalChildren")
+        propertyChanged()
       }
     override var childChild: List<XChildChildEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDCHILD_CONNECTION_ID) as List<XChildChildEntityBuilder>
       set(value) {
         changeChildren(value, CHILDCHILD_CONNECTION_ID)
-        addChangedProperty("childChild")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<XParentEntity> = XParentEntity::class.java

@@ -58,6 +58,7 @@ internal class IndexingTestEntityImpl(private val dataSource: IndexingTestEntity
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_roots = getEntityData().roots
       if (collection_roots is MutableWorkspaceList<*>) {
         collection_roots.cleanModificationUpdateAction()
@@ -84,10 +85,7 @@ internal class IndexingTestEntityImpl(private val dataSource: IndexingTestEntity
     }
 
     private val rootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      if (inDiff()) {
-        index(this, collectVirtualFileUrls())
-      }
-      addChangedProperty("roots")
+      propertyChanged(true)
     }
     override var roots: MutableList<VirtualFileUrl>
       get() {
@@ -107,10 +105,7 @@ internal class IndexingTestEntityImpl(private val dataSource: IndexingTestEntity
         rootsUpdater.invoke(value)
       }
     private val excludedRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      if (inDiff()) {
-        index(this, collectVirtualFileUrls())
-      }
-      addChangedProperty("excludedRoots")
+      propertyChanged(true)
     }
     override var excludedRoots: MutableList<VirtualFileUrl>
       get() {

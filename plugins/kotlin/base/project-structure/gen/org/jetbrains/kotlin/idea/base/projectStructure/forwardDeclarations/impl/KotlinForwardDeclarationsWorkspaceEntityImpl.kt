@@ -78,6 +78,7 @@ internal class KotlinForwardDeclarationsWorkspaceEntityImpl(private val dataSour
         }
 
         override fun afterModification() {
+            super.afterModification()
             val collection_forwardDeclarationRoots = getEntityData().forwardDeclarationRoots
             if (collection_forwardDeclarationRoots is MutableWorkspaceSet<*>) {
                 collection_forwardDeclarationRoots.cleanModificationUpdateAction()
@@ -93,7 +94,7 @@ internal class KotlinForwardDeclarationsWorkspaceEntityImpl(private val dataSour
         }
 
         private val forwardDeclarationRootsUpdater: (value: Set<VirtualFileUrl>) -> Unit = { value ->
-            addChangedProperty("forwardDeclarationRoots")
+            propertyChanged()
         }
         override var forwardDeclarationRoots: MutableSet<VirtualFileUrl>
             get() {
@@ -116,7 +117,7 @@ internal class KotlinForwardDeclarationsWorkspaceEntityImpl(private val dataSour
                 ?: error("library is null for KotlinForwardDeclarationsWorkspaceEntity")
             set(value) {
                 changeParent(value, LIBRARY_CONNECTION_ID)
-                addChangedProperty("library")
+                propertyChanged()
             }
 
         override fun getEntityClass(): Class<KotlinForwardDeclarationsWorkspaceEntity> =

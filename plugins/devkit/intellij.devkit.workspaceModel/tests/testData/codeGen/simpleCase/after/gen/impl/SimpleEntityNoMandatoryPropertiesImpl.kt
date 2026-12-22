@@ -47,7 +47,7 @@ get() = getEntityData().optionalProperty
 set(value){
 checkModificationAllowed()
 getEntityData(true).optionalProperty = value
-addChangedProperty("optionalProperty")
+propertyChanged()
 }
 override fun getEntityClass(): Class<SimpleEntityNoMandatoryProperties> = SimpleEntityNoMandatoryProperties::class.java
 }

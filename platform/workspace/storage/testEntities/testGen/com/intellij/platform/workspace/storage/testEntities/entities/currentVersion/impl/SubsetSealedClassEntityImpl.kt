@@ -59,7 +59,7 @@ internal class SubsetSealedClassEntityImpl(private val dataSource: SubsetSealedC
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someData = value
-        addChangedProperty("someData")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SubsetSealedClassEntity> = SubsetSealedClassEntity::class.java

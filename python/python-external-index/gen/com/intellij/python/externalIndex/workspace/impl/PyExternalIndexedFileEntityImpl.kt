@@ -64,10 +64,7 @@ internal class PyExternalIndexedFileEntityImpl(private val dataSource: PyExterna
       set(value) {
         checkModificationAllowed()
         getEntityData(true).file = value
-        addChangedProperty("file")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
 
     override fun getEntityClass(): Class<PyExternalIndexedFileEntity> = PyExternalIndexedFileEntity::class.java

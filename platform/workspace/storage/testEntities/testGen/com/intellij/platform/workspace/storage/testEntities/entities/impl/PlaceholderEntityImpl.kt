@@ -57,7 +57,7 @@ internal class PlaceholderEntityImpl(private val dataSource: PlaceholderEntityDa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).myId = value
-        addChangedProperty("myId")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<PlaceholderEntity> = PlaceholderEntity::class.java

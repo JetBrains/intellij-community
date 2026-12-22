@@ -82,14 +82,14 @@ internal class ModuleOutputPackagingElementEntityImpl(private val dataSource: Mo
               ?: error("parentEntity is null for PackagingElementEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
     override var module: ModuleId?
       get() = getEntityData().module
       set(value) {
         checkModificationAllowed()
         getEntityData(true).module = value
-        addChangedProperty("module")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ModuleOutputPackagingElementEntity> = ModuleOutputPackagingElementEntity::class.java

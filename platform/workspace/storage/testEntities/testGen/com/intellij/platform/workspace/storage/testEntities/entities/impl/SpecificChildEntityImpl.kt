@@ -83,13 +83,13 @@ internal class SpecificChildEntityImpl(private val dataSource: SpecificChildEnti
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var parent: ParentWithExtensionEntityBuilder
       get() = getParent(PARENT_CONNECTION_ID) as? ParentWithExtensionEntityBuilder ?: error("parent is null for AbstractChildEntity")
       set(value) {
         changeParent(value, PARENT_CONNECTION_ID)
-        addChangedProperty("parent")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SpecificChildEntity> = SpecificChildEntity::class.java

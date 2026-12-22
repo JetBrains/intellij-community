@@ -60,7 +60,7 @@ internal class OneEntityWithSymbolicIdImpl(private val dataSource: OneEntityWith
       set(value) {
         checkModificationAllowed()
         getEntityData(true).myName = value
-        addChangedProperty("myName")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<OneEntityWithSymbolicId> = OneEntityWithSymbolicId::class.java

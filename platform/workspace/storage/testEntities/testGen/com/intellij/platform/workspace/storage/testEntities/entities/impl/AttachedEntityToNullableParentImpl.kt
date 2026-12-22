@@ -59,7 +59,7 @@ internal class AttachedEntityToNullableParentImpl(private val dataSource: Attach
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<AttachedEntityToNullableParent> = AttachedEntityToNullableParent::class.java

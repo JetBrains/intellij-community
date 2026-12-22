@@ -73,6 +73,7 @@ internal class SourceRootOrderEntityImpl(private val dataSource: SourceRootOrder
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_orderOfSourceRoots = getEntityData().orderOfSourceRoots
       if (collection_orderOfSourceRoots is MutableWorkspaceList<*>) {
         collection_orderOfSourceRoots.cleanModificationUpdateAction()
@@ -87,7 +88,7 @@ internal class SourceRootOrderEntityImpl(private val dataSource: SourceRootOrder
     }
 
     private val orderOfSourceRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      addChangedProperty("orderOfSourceRoots")
+      propertyChanged()
     }
     override var orderOfSourceRoots: MutableList<VirtualFileUrl>
       get() {
@@ -111,7 +112,7 @@ internal class SourceRootOrderEntityImpl(private val dataSource: SourceRootOrder
               ?: error("contentRootEntity is null for SourceRootOrderEntity")
       set(value) {
         changeParent(value, CONTENTROOTENTITY_CONNECTION_ID)
-        addChangedProperty("contentRootEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SourceRootOrderEntity> = SourceRootOrderEntity::class.java

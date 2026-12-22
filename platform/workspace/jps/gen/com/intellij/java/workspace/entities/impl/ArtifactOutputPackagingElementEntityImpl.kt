@@ -82,14 +82,14 @@ internal class ArtifactOutputPackagingElementEntityImpl(private val dataSource: 
               ?: error("parentEntity is null for PackagingElementEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
     override var artifact: ArtifactId?
       get() = getEntityData().artifact
       set(value) {
         checkModificationAllowed()
         getEntityData(true).artifact = value
-        addChangedProperty("artifact")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ArtifactOutputPackagingElementEntity> = ArtifactOutputPackagingElementEntity::class.java

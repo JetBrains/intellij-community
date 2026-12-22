@@ -60,14 +60,14 @@ get() = getEntityData().info
 set(value){
 checkModificationAllowed()
 getEntityData(true).info = value
-addChangedProperty("info")
+propertyChanged()
 }
 override var descriptor: Descriptor
 get() = getEntityData().descriptor
 set(value){
 checkModificationAllowed()
 getEntityData(true).descriptor = value
-addChangedProperty("descriptor")
+propertyChanged()
 }
 override fun getEntityClass(): Class<SimpleEntity> = SimpleEntity::class.java
 }

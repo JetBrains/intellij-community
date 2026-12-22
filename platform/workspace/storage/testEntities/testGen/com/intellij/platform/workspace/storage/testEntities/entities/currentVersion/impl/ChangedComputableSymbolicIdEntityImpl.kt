@@ -61,7 +61,7 @@ internal class ChangedComputableSymbolicIdEntityImpl(private val dataSource: Cha
       set(value) {
         checkModificationAllowed()
         getEntityData(true).text = value
-        addChangedProperty("text")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChangedComputableSymbolicIdEntity> = ChangedComputableSymbolicIdEntity::class.java

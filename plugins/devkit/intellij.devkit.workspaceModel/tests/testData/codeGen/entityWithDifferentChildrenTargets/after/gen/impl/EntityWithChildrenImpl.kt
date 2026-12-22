@@ -71,19 +71,19 @@ get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-addChangedProperty("name")
+propertyChanged()
 }
 override var propertyChild: ChildEntityType1Builder?
 get() = getChild(PROPERTYCHILD_CONNECTION_ID) as? ChildEntityType1Builder?
 set(value){
 changeChild(value, PROPERTYCHILD_CONNECTION_ID)
-addChangedProperty("propertyChild")
+propertyChanged()
 }
 override var typeChild: ChildEntityType2Builder?
 get() = getChild(TYPECHILD_CONNECTION_ID) as? ChildEntityType2Builder?
 set(value){
 changeChild(value, TYPECHILD_CONNECTION_ID)
-addChangedProperty("typeChild")
+propertyChanged()
 }
 override fun getEntityClass(): Class<EntityWithChildren> = EntityWithChildren::class.java
 }

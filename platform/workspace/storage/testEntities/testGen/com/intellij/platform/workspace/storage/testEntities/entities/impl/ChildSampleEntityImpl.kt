@@ -76,13 +76,13 @@ internal class ChildSampleEntityImpl(private val dataSource: ChildSampleEntityDa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var parentEntity: SampleEntityBuilder?
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? SampleEntityBuilder? ?: error("parentEntity is null for ChildSampleEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChildSampleEntity> = ChildSampleEntity::class.java

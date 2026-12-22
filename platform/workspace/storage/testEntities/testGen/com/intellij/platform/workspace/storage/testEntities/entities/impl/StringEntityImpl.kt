@@ -57,7 +57,7 @@ internal class StringEntityImpl(private val dataSource: StringEntityData) : Stri
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<StringEntity> = StringEntity::class.java

@@ -50,6 +50,7 @@ internal class MavenProjectsTreeSettingsEntityImpl(private val dataSource: Maven
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_importedFilePaths = getEntityData().importedFilePaths
       if (collection_importedFilePaths is MutableWorkspaceList<*>) {
         collection_importedFilePaths.cleanModificationUpdateAction()
@@ -64,7 +65,7 @@ internal class MavenProjectsTreeSettingsEntityImpl(private val dataSource: Maven
     }
 
     private val importedFilePathsUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("importedFilePaths")
+      propertyChanged()
     }
     override var importedFilePaths: MutableList<String>
       get() {

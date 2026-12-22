@@ -58,7 +58,7 @@ internal class EnumPropsEntityImpl(private val dataSource: EnumPropsEntityData) 
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someEnum = value
-        addChangedProperty("someEnum")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<EnumPropsEntity> = EnumPropsEntity::class.java

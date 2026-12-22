@@ -81,28 +81,28 @@ get() = getEntityData().version
 set(value){
 checkModificationAllowed()
 getEntityData(true).version = value
-addChangedProperty("version")
+propertyChanged()
 }
 override var name: String
 get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-addChangedProperty("name")
+propertyChanged()
 }
 override var related: SimpleId
 get() = getEntityData().related
 set(value){
 checkModificationAllowed()
 getEntityData(true).related = value
-addChangedProperty("related")
+propertyChanged()
 }
 override var sealedClassWithLinks: SealedClassWithLinks
 get() = getEntityData().sealedClassWithLinks
 set(value){
 checkModificationAllowed()
 getEntityData(true).sealedClassWithLinks = value
-addChangedProperty("sealedClassWithLinks")
+propertyChanged()
 }
 override fun getEntityClass(): Class<SimpleSymbolicIdEntity> = SimpleSymbolicIdEntity::class.java
 }

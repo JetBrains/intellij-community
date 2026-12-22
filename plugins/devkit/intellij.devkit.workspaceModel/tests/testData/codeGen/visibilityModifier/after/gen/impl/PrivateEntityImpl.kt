@@ -50,7 +50,7 @@ get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-addChangedProperty("name")
+propertyChanged()
 }
 override fun getEntityClass(): Class<PrivateEntity> = PrivateEntity::class.java
 }

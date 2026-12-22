@@ -101,6 +101,7 @@ internal class ModuleEntityImpl(private val dataSource: ModuleEntityData) : Modu
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_dependencies = getEntityData().dependencies
       if (collection_dependencies is MutableWorkspaceList<*>) {
         collection_dependencies.cleanModificationUpdateAction()
@@ -121,17 +122,17 @@ internal class ModuleEntityImpl(private val dataSource: ModuleEntityData) : Modu
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     override var type: ModuleTypeId?
       get() = getEntityData().type
       set(value) {
         checkModificationAllowed()
         getEntityData(true).type = value
-        addChangedProperty("type")
+        propertyChanged()
       }
     private val dependenciesUpdater: (value: List<ModuleDependencyItem>) -> Unit = { value ->
-      addChangedProperty("dependencies")
+      propertyChanged()
     }
     override var dependencies: MutableList<ModuleDependencyItem>
       get() {
@@ -155,14 +156,14 @@ internal class ModuleEntityImpl(private val dataSource: ModuleEntityData) : Modu
       get() = getChildren(CONTENTROOTS_CONNECTION_ID) as List<ContentRootEntityBuilder>
       set(value) {
         changeChildren(value, CONTENTROOTS_CONNECTION_ID)
-        addChangedProperty("contentRoots")
+        propertyChanged()
       }
     override var moduleSettings: List<ModuleSettingsFacetBridgeEntityBuilder<out ModuleSettingsFacetBridgeEntity>>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(MODULESETTINGS_CONNECTION_ID) as List<ModuleSettingsFacetBridgeEntityBuilder<out ModuleSettingsFacetBridgeEntity>>
       set(value) {
         changeChildren(value, MODULESETTINGS_CONNECTION_ID)
-        addChangedProperty("moduleSettings")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ModuleEntity> = ModuleEntity::class.java

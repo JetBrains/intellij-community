@@ -90,6 +90,7 @@ internal class ContentRootEntityImpl(private val dataSource: ContentRootEntityDa
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_excludedPatterns = getEntityData().excludedPatterns
       if (collection_excludedPatterns is MutableWorkspaceList<*>) {
         collection_excludedPatterns.cleanModificationUpdateAction()
@@ -113,13 +114,10 @@ internal class ContentRootEntityImpl(private val dataSource: ContentRootEntityDa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        addChangedProperty("url")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
     private val excludedPatternsUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("excludedPatterns")
+      propertyChanged()
     }
     override var excludedPatterns: MutableList<String>
       get() {
@@ -142,21 +140,21 @@ internal class ContentRootEntityImpl(private val dataSource: ContentRootEntityDa
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for ContentRootEntity")
       set(value) {
         changeParentOfMany(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
     override var sourceRoots: List<SourceRootEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(SOURCEROOTS_CONNECTION_ID) as List<SourceRootEntityBuilder>
       set(value) {
         changeChildren(value, SOURCEROOTS_CONNECTION_ID)
-        addChangedProperty("sourceRoots")
+        propertyChanged()
       }
     override var excludedUrls: List<ExcludeUrlEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(EXCLUDEDURLS_CONNECTION_ID) as List<ExcludeUrlEntityBuilder>
       set(value) {
         changeChildren(value, EXCLUDEDURLS_CONNECTION_ID)
-        addChangedProperty("excludedUrls")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ContentRootEntity> = ContentRootEntity::class.java

@@ -64,7 +64,7 @@ internal class SelfLinkedEntityImpl(private val dataSource: SelfLinkedEntityData
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? SelfLinkedEntityBuilder? ?: error("parentEntity is null for SelfLinkedEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SelfLinkedEntity> = SelfLinkedEntity::class.java

@@ -60,7 +60,7 @@ internal class FirstEntityWithPIdImpl(private val dataSource: FirstEntityWithPId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<FirstEntityWithPId> = FirstEntityWithPId::class.java

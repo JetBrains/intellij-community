@@ -78,14 +78,14 @@ internal class MiddleEntityImpl(private val dataSource: MiddleEntityData) : Midd
               ?: error("parentEntity is null for BaseEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
     override var property: String
       get() = getEntityData().property
       set(value) {
         checkModificationAllowed()
         getEntityData(true).property = value
-        addChangedProperty("property")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<MiddleEntity> = MiddleEntity::class.java

@@ -81,14 +81,14 @@ internal class ModuleMavenCoordinateEntityImpl(private val dataSource: ModuleMav
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for ModuleMavenCoordinateEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
     override var coordinates: MavenCoordinates
       get() = getEntityData().coordinates
       set(value) {
         checkModificationAllowed()
         getEntityData(true).coordinates = value
-        addChangedProperty("coordinates")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ModuleMavenCoordinateEntity> = ModuleMavenCoordinateEntity::class.java
