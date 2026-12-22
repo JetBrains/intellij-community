@@ -370,7 +370,7 @@ public final class InjectedLanguageUtil extends InjectedLanguageUtilBase {
     }
     InjectedEditorWindowTracker.getInstance().disposeEditorFor(injectedDocument);
     return () -> {
-      InjectedLanguageUtilBase.replaceFailedInjectedDocument(hostPsiFile, injectedDocument, injectedPsiFile);
+      InjectedLanguageUtilBase.replaceCachedInjectedDocument(hostPsiFile, injectedDocument, injectedPsiFile);
       return true;
     };
   }

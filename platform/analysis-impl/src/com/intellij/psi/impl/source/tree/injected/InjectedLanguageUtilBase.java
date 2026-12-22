@@ -488,7 +488,7 @@ public class InjectedLanguageUtilBase {
    * and keeps it as a replaced window (see {@link #addReplacedInjectedDocument}).
    * So no lookup returns the stale tree of {@code injectedFile}, and the next lookup computes the injection again.
    */
-  static void replaceFailedInjectedDocument(@NotNull PsiFile hostPsiFile, @NotNull DocumentWindow documentWindow, @NotNull PsiFile injectedFile) {
+  static void replaceCachedInjectedDocument(@NotNull PsiFile hostPsiFile, @NotNull DocumentWindow documentWindow, @NotNull PsiFile injectedFile) {
     synchronized (InjectedLanguageManagerImpl.ourInjectionPsiLock) {
       removeCachedInjectedDocument(hostPsiFile, documentWindow);
       addReplacedInjectedDocument(hostPsiFile, documentWindow, injectedFile);
