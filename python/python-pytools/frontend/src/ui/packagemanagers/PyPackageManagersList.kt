@@ -25,6 +25,7 @@ import com.intellij.python.pytools.frontend.ui.configuration.checkNoPathErrors
 import com.intellij.python.pytools.frontend.ui.configuration.fixedWidthPanel
 import com.intellij.python.pytools.frontend.ui.configuration.headerText
 import com.intellij.python.pytools.frontend.ui.configuration.loadVersion
+import com.intellij.python.pytools.frontend.ui.configuration.pathOrNull
 import com.intellij.python.pytools.frontend.ui.configuration.probeVersion
 import com.intellij.ui.ClientProperty
 import com.intellij.ui.JBColor
@@ -91,7 +92,7 @@ internal class PyPackageManagersList(
   override fun isUpgradeAvailable(row: ToolRow): Boolean = uv.isUpgradeAvailable(row)
   override fun upgradeTargetVersion(row: ToolRow): Version? = uv.latestVersionFor(row)
   override fun browsePath(row: ToolRow) {
-    browseExecutablePath(project, view) { chosen -> setCustomPath(row, chosen) }
+    browseExecutablePath(project, view, row.pathFieldValue.pathOrNull()) { chosen -> setCustomPath(row, chosen) }
   }
   override fun installOnPath(row: ToolRow): Unit = uv.installTool(row, PyToolActionSource.SETTINGS_TABLE)
   override fun upgradeOnPath(row: ToolRow): Unit = uv.upgradeTool(row, PyToolActionSource.SETTINGS_TABLE)

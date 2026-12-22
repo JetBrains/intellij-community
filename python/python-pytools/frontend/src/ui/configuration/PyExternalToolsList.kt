@@ -142,7 +142,7 @@ internal class PyExternalToolsList(
   }
 
   override fun browsePath(row: ToolRow) {
-    browseExecutablePath(project, view) { chosen -> setCustomPath(row, chosen) }
+    browseExecutablePath(project, view, row.pathFieldValue.pathOrNull()) { chosen -> setCustomPath(row, chosen) }
   }
 
   override fun installOnPath(row: ToolRow): Unit = uv.installTool(row, PyToolActionSource.SETTINGS_TABLE)

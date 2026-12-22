@@ -7,6 +7,8 @@ import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.UnnamedConfigurable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Version
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.refreshAndFindVirtualFileOrDirectory
 import com.intellij.platform.project.projectId
 import com.intellij.python.pytools.common.PyToolApi
 import com.intellij.python.pytools.common.PyToolConfigurationDto
@@ -28,6 +30,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.awt.Component
+import java.nio.file.Files
+import java.nio.file.InvalidPathException
+import java.nio.file.Path
 import javax.swing.Icon
 
 /**
@@ -343,7 +348,7 @@ private fun formatVersion(v: Version): String =
   if (v.bugfix > 0) "${v.major}.${v.minor}.${v.bugfix}" else "${v.major}.${v.minor}"
 
 /**
- * Open a single-file picker preselected to the row's current path (custom or auto-detected),
+ * Open a single-file picker preselected to [currentPath], the row's current path (custom or auto-detected),
  * and on confirmation hand the chosen path off to [onPathChosen]. The caller is responsible
  * for routing the result back into the row's `staged.customPath` (typically via the path
  * column's `setValueAt` so the standard cell-edit flow — re-probe, validation, repaint —
@@ -352,6 +357,7 @@ private fun formatVersion(v: Version): String =
 internal fun browseExecutablePath(
   project: Project,
   parent: Component?,
+  currentPath: String?,
   onPathChosen: (String) -> Unit,
 ) {
   val descriptor = FileChooserDescriptorFactory.singleFile()
@@ -361,9 +367,31 @@ internal fun browseExecutablePath(
   // VfsUtil.findFile) inside its EDT-bound modal loop, which trips the slow-ops assertion.
   // The lookup is unavoidable for converting the picked file back to a VirtualFile, and the
   // chooser keeps the EDT busy by design, so wrap the call in a known-issue suppression.
+  // The lookup of the file to preselect is the same kind of VFS call, so it goes in the same block.
   SlowOperations.knownIssue("PY-89945").use {
-    FileChooser.chooseFile(descriptor, parent, project, null)?.let { file ->
+    FileChooser.chooseFile(descriptor, parent, project, findChooserStartFile(currentPath))?.let { file ->
       onPathChosen(file.path)
     }
   }
+}
+
+/**
+ * The file a path chooser preselects for [path]: the file itself, or its nearest existing parent directory when
+ * the file is gone (a custom path to a deleted executable). `null` for a blank or malformed path, and when only the
+ * file-system root exists, so that the chooser opens at its own default rather than at the root.
+ */
+fun findChooserStartFile(path: String?): VirtualFile? {
+  if (path.isNullOrBlank()) return null
+  var current: Path? = try {
+    Path.of(path)
+  }
+  catch (e: InvalidPathException) {
+    return null
+  }
+  while (current?.parent != null && !Files.exists(current)) {
+    current = current.parent
+  }
+  val start = current ?: return null
+  if (start.parent == null) return null
+  return start.refreshAndFindVirtualFileOrDirectory()
 }
