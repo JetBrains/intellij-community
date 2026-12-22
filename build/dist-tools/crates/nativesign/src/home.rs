@@ -42,7 +42,9 @@ pub enum MaterializeSource<'a> {
 ///   (`plugins/`, `lib/`, `jbr/`, etc.).
 ///
 /// Symbolic links are not followed, nested `.jar` files inside `.jar` files are not opened, and `.class` files are
-/// skipped. Each zip stores each unique candidate once as `<SHA-256 of the bytes>/<file name>`. Each index has one
+/// skipped. A loose Windows file of a framework is skipped too, see [`nativesig::is_in_framework`].
+///
+/// Each zip stores each unique candidate once as `<SHA-256 of the bytes>/<file name>`. Each index has one
 /// `<relative path>\t<candidate>` line per file (or `<jar>!/<entry>\t<candidate>` per jar entry), in path order.
 pub fn select(home: &Path, stable_candidates: &Path, stable_index: &Path, bin_candidates: &Path, bin_index: &Path) -> anyhow::Result<()> {
     if !home.is_dir() {
@@ -202,7 +204,7 @@ pub struct SignHomeSummary {
 /// Signs unsigned (and forced) native binaries in place across `request.dirs`.
 ///
 /// - For [`KindFilter::Mac`], scans loose Mach-O files and `.jar`/`.zip` archives.
-/// - For [`KindFilter::Windows`], scans loose `.exe`/`.dll` and `bin/**/*.ps1` (plus forced `.ps1` files).
+/// - For [`KindFilter::Windows`], scans loose `.exe`/`.dll` and `bin/**/*.ps1` outside frameworks (plus forced files).
 /// - Deduplicates unique candidates by `(kind, SHA-256, file name)` across all directories.
 /// - Signs unique candidates in parallel with retry and optional single-flight disk caching in `request.cache_dir`.
 /// - Verifies signed outputs via [`nativesig::state`] when `request.verify_signed` is true.

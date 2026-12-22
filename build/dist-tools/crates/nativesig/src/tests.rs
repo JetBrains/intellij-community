@@ -7,7 +7,10 @@ use testkit::native::{
     universal, windows_signature,
 };
 
-use crate::{HEAD_LENGTH, Kind, State, candidate_kind, home_kind, kind, may_have_home_kind, may_have_kind, signer_fingerprint, state};
+use crate::{
+    HEAD_LENGTH, Kind, State, candidate_kind, home_kind, is_in_framework, kind, may_have_home_kind, may_have_kind, signer_fingerprint,
+    state,
+};
 
 #[test]
 fn the_fingerprint_is_the_one_of_the_signer_certificate() {
@@ -80,6 +83,42 @@ fn the_content_decides_a_macos_file_and_the_name_a_windows_file() {
         candidate_kind("defender-exclusions.ps1", b"Write-Host ok").unwrap(),
         Some(Kind::PowerShell)
     );
+}
+
+#[test]
+fn a_framework_holds_no_windows_file() {
+    let framework = "bin/lldb/mac/aarch64/Python.framework";
+    for file in [
+        "lib/python3.12/venv/scripts/common/Activate.ps1",
+        "lib/t64.exe",
+        "lib/tool.dll",
+        "tool.exe",
+    ] {
+        let path = format!("{framework}/{file}");
+        assert_eq!(home_kind(&path, &pe(None)).unwrap(), None, "{path}");
+        assert!(!may_have_home_kind(&path, b"MZ\x90\0"), "{path}");
+    }
+
+    // Apple refuses an unsigned Mach-O binary, so a framework keeps its Mach-O candidates. The content decides them.
+    let binary = mach_o(MH_DYLIB, &MachOSignature::None);
+    for file in ["Python", "lib/tool.dll"] {
+        let path = format!("{framework}/{file}");
+        assert_eq!(home_kind(&path, &binary).unwrap(), Some(Kind::Mac), "{path}");
+        assert!(may_have_home_kind(&path, &binary[..HEAD_LENGTH]), "{path}");
+    }
+
+    // Only a directory whose name ends with `.framework` is a framework.
+    for path in [
+        "bin/defender-exclusions.ps1",
+        "bin/framework/a.ps1",
+        "bin/a.framework.d/a.ps1",
+        "bin/a.framework.ps1",
+    ] {
+        assert_eq!(home_kind(path, b"Write-Host ok").unwrap(), Some(Kind::PowerShell), "{path}");
+        assert!(may_have_home_kind(path, b"Writ"), "{path}");
+    }
+    assert!(is_in_framework("Python.framework/tool.exe"));
+    assert!(!is_in_framework("lib/Python.framework"));
 }
 
 #[test]

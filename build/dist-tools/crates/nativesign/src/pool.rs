@@ -19,7 +19,8 @@ use crate::candidates::{CandidateBucket, LooseKindMode, unsigned_files};
 ///
 /// A candidate is a loose file of the pool or an entry of a jar of the pool that a signing client signs and that carries
 /// no signature, as [`nativesig::kind`] and [`nativesig::state`] decide it: a Mach-O binary by its content, and a `.exe`
-/// or a `.dll` file by its name. The tool does not open a jar inside a jar, and it skips each `.class` file, because a
+/// or a `.dll` file by its name. A loose Windows file of a framework is no candidate, see
+/// [`nativesig::is_in_framework`]. The tool does not open a jar inside a jar, and it skips each `.class` file, because a
 /// class file starts with the magic of a universal binary.
 ///
 /// The zip holds each candidate once, as `<SHA-256 of the bytes>/<file name>`. So a stamp, a code change or a scramble
