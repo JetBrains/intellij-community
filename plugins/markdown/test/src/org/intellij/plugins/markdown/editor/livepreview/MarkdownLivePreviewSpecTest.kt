@@ -14,8 +14,6 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.assertj.core.api.Assertions.assertThat
 import org.intellij.plugins.markdown.MarkdownBundle
 import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpec.AlertType
-import org.jsoup.Jsoup
-import org.jsoup.nodes.Element
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -363,80 +361,40 @@ class MarkdownLivePreviewSpecTest {
     val headings = headings(content)
 
     assertEquals((1..6).toList(), headings.map { it.level })
-    assertEquals(listOf("One", "Two", "Three", "Four", "Five", "Six"), headings.map { it.body().text() })
     assertEquals(content.lines(), headings.map { content.substring(it.range.startOffset, it.range.endOffset) })
   }
 
   @Test
-  fun testHeadingHtmlHidesMarkersIndentAndLinkDestinations() {
+  fun testHeadingLinkRangesCoverTheLinksOfTheHeading() {
     val content = "before\n  ### [visible](https://example.org) text ###  \n\nafter"
     val heading = headings(content).single()
 
     assertEquals("  ### [visible](https://example.org) text ###  ", content.substring(heading.range.startOffset, heading.range.endOffset))
-    assertEquals("visible text", heading.body().text())
-    assertEquals("https://example.org", heading.body().select("a").attr("href"))
+    assertEquals(listOf("[visible](https://example.org)"), heading.linkRanges.map { content.substring(it.startOffset, it.endOffset) })
   }
 
   @Test
-  fun testHeadingHtmlRendersInlineStyles() {
-    val body = headings("# **bold** *em* `code` ~~gone~~ [link](https://example.org)").single().body()
+  fun testHeadingLinkRangesCoverEveryKindOfLink() {
+    val content = "# [inline](https://a.org) <https://b.org> https://c.org [full][label] [label] ![logo](logo.png) <name@example.org>" +
+                  "\n\n[label]: https://d.org"
+    val links = headings(content).single().linkRanges.map { content.substring(it.startOffset, it.endOffset) }
 
-    assertEquals("bold", body.select("strong").text())
-    assertEquals("em", body.select("em").text())
-    assertEquals("code", body.select("code").text())
-    assertEquals("gone", body.select(".user-del").text())
-    assertEquals("link", body.select("a").text())
-    assertEquals("bold em code gone link", body.text())
+    assertEquals(
+      listOf("[inline](https://a.org)", "<https://b.org>", "https://c.org", "[full][label]", "[label]", "![logo](logo.png)", "<name@example.org>"),
+      links,
+    )
   }
 
   @Test
-  fun testHeadingHtmlMarksHighlightWithASpanClass() {
-    val body = headings("# a ==marked== b").single().body()
-
-    assertEquals("marked", body.select(".user-mark").text())
-    assertThat(body.select("mark")).isEmpty()
-    assertEquals("a marked b", body.text())
+  fun testHeadingWithoutLinksHasNoLinkRanges() {
+    assertThat(headings("# **bold** *em* `code` ~~gone~~ ==marked==").single().linkRanges).isEmpty()
   }
 
   @Test
-  fun testHeadingKeepsRawHtmlAndMathAsText() {
-    val content = $$"# Use <kbd>Ctrl</kbd> if $a<b$"
-    val body = headings(content).single().body()
-
-    assertThat(body.select("kbd")).isEmpty()
-    val tag = body.select("span[md-src-pos]").first { it.wholeText() == "<kbd>" }
-    val [start, end] = tag.attr("md-src-pos").split("..").map(String::toInt)
-    assertEquals("<kbd>", content.substring(start, end))
-    assertTrue(body.text().startsWith("Use <kbd>Ctrl</kbd> if "), body.text())
-    assertTrue(body.text().contains("a<b"), body.text())
-  }
-
-  @Test
-  fun testHeadingDropsImagesAndKeepsTheImageSpec() {
+  fun testHeadingImageKeepsTheImageSpec() {
     val content = "# ![logo](logo.png) Title"
 
-    assertEquals("Title", headings(content).single().body().text())
-    assertThat(headings(content).single().body().select("img")).isEmpty()
     assertEquals(1, images(content).size)
-  }
-
-  @Test
-  fun testHeadingSpansCoverTheirSource() {
-    val content = "before\n# Hello **big** (world): *yes* & \\*no\\*"
-    val heading = headings(content).single()
-    val line = content.substring(heading.range.startOffset, heading.range.endOffset)
-    val spans = heading.body().select("span[md-src-pos]")
-
-    assertEquals("Hello big (world): yes & *no*", spans.joinToString("") { it.wholeText() })
-    for (span in spans.filter { it.wholeText().none { char -> char == '&' || char == '*' } }) {
-      val [start, end] = span.attr("md-src-pos").split("..").map(String::toInt)
-      assertEquals(span.wholeText(), line.substring(start, end), span.toString())
-    }
-  }
-
-  @Test
-  fun testHeadingHtmlDoesNotDependOnTheTextBeforeTheHeading() {
-    assertEquals(headings("# Hello **big**").single().html, headings("some text\n\n# Hello **big**").single().html)
   }
 
   @Test
@@ -447,7 +405,6 @@ class MarkdownLivePreviewSpecTest {
 
     assertEquals(listOf(1, 2, 1), headings.map { it.level })
     assertEquals(listOf("One", "Two", "Three *text*"), headings.map { content.substring(it.range.startOffset, it.range.endOffset) })
-    assertEquals(listOf("One", "Two", "Three text"), headings.map { it.body().text() })
     assertEquals(listOf("===", "---", "====="), rules.map { content.substring(it.range.startOffset, it.range.endOffset) })
   }
 
@@ -456,21 +413,6 @@ class MarkdownLivePreviewSpecTest {
   fun testMultiLineSetextContentIsNotAHeading() {
     assertThat(headings("Multi\nline\n=====")).isEmpty()
     assertThat(headings("Multi\nline\n-----")).isEmpty()
-  }
-
-  @Test
-  fun testSetextHeadingSpansCoverTheirSource() {
-    val content = "before\n\n  Hello **big** (world)\n---"
-    val heading = headings(content).single()
-    val lines = content.substring(heading.range.startOffset, heading.range.endOffset)
-    val spans = heading.body().select("span[md-src-pos]")
-
-    assertEquals("  Hello **big** (world)", lines)
-    assertEquals("Hello big (world)", spans.joinToString("") { it.wholeText() }.trim())
-    for (span in spans) {
-      val [start, end] = span.attr("md-src-pos").split("..").map(String::toInt)
-      assertEquals(span.wholeText(), lines.substring(start, end), span.toString())
-    }
   }
 
   @Test
@@ -516,13 +458,6 @@ class MarkdownLivePreviewSpecTest {
 
     assertEquals(listOf("> # one", "> > ## two", "  >### three", "> Quoted *four*"), lines)
     assertEquals(listOf(1, 2, 3, 2), headings.map { it.level })
-    assertEquals(listOf("one", "two", "three", "Quoted four"), headings.map { it.body().text() })
-    for ([heading, line] in headings.zip(lines)) {
-      for (span in heading.body().select("span[md-src-pos]")) {
-        val [start, end] = span.attr("md-src-pos").split("..").map(String::toInt)
-        assertEquals(span.wholeText(), line.substring(start, end), span.toString())
-      }
-    }
   }
 
   @Test
@@ -938,17 +873,15 @@ class MarkdownLivePreviewSpecTest {
   }
 
   @Test
-  fun testHeadingKeepsTheImageSourceAsTextWhenImagesAreProhibited() {
+  fun testProhibitedImageInAHeadingIsALinkRangeAndHasNoImageSpec() {
     val content = "# ![logo](logo.png) Title"
     val noImages = MarkdownLivePreviewConfiguration.DEFAULT_LIVE_PREVIEW_CONFIGURATION.copy(
       prohibited = setOf(MarkdownLivePreviewConfiguration.IMAGES)
     )
-    val body = headings(content, noImages).single().body()
+    val heading = headings(content, noImages).single()
 
-    assertEquals("![logo](logo.png) Title", body.text())
-    val image = body.select("span[md-src-pos]").first { it.wholeText() == "![logo](logo.png)" }
-    val [start, end] = image.attr("md-src-pos").split("..").map(String::toInt)
-    assertEquals("![logo](logo.png)", content.substring(start, end))
+    assertEquals(listOf("![logo](logo.png)"), heading.linkRanges.map { content.substring(it.startOffset, it.endOffset) })
+    assertThat(images(content, noImages)).isEmpty()
   }
 
   @Test
@@ -1123,7 +1056,6 @@ class MarkdownLivePreviewSpecTest {
   ) =
     elements(content, configuration).filterIsInstance<MarkdownLivePreviewSpec.Heading>()
 
-  private fun MarkdownLivePreviewSpec.Heading.body(): Element = Jsoup.parseBodyFragment(html).body()
 
   private fun imageRanges(content: String): List<String> =
     images(content).map { content.substring(it.range.startOffset, it.range.endOffset) }

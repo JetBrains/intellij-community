@@ -40,9 +40,11 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.TextRange
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.concurrency.annotations.RequiresEdt
+import com.intellij.util.text.CharArrayUtil
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpec
 import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpecSet
 import org.intellij.plugins.markdown.editor.livepreview.isLivePreviewEnabled
 import org.jetbrains.annotations.ApiStatus
@@ -112,6 +114,7 @@ class MarkdownLivePreviewReconciler private constructor(
           return
         }
         if (!SwingUtilities.isLeftMouseButton(event.mouseEvent)) return
+        if (event.mouseEvent.clickCount != 2) selectHiddenHeadingMarkers() // a double click selects a word
         isMouseSelecting = false
         if (event.area == EditorMouseEventArea.EDITING_AREA) {
           caretMoved = true
@@ -333,6 +336,59 @@ class MarkdownLivePreviewReconciler private constructor(
     updateCaretPainting()
     scheduleReconcile()
   }
+
+  /**
+   * Extends the mouse selection to the hidden `#` markers of each heading at its ends, if it holds all visible text of the heading.
+   * Other hidden markup at the ends of the heading text, such as `**`, joins the selection too.
+   * A selection of a part of the heading text stays as it is. A column selection and several carets also stay.
+   */
+  private fun selectHiddenHeadingMarkers() {
+    val caret = editor.caretModel.allCarets.singleOrNull()?.takeIf { it.hasSelection() } ?: return
+    val presentation = currentPresentation() ?: return
+    val text = editor.document.immutableCharSequence
+    val oldStart = caret.selectionStart
+    val oldEnd = caret.selectionEnd
+    var start = oldStart
+    var end = oldEnd
+    for (element in intersecting(presentation, oldStart, oldEnd)) {
+      if (element.spec !is MarkdownLivePreviewSpec.Heading) continue
+      val markers = element.folds.map { it.range }
+      if (markers.isEmpty() || markers.any { ownedRegions[it]?.region?.isValid != true }) continue
+      val opening = markers.first()
+      val closing = markers.drop(1).lastOrNull()
+      val lineEnd = element.spec.range.endOffset
+      val textEnd = closing?.startOffset ?: (CharArrayUtil.shiftBackward(text, opening.endOffset, lineEnd - 1, " \t") + 1)
+      if (oldStart > skipHiddenMarkup(opening.endOffset, textEnd) || oldEnd < skipHiddenMarkupBackward(textEnd, opening.endOffset)) continue
+      start = minOf(start, opening.startOffset)
+      end = maxOf(end, lineEnd)
+    }
+    if (start == oldStart && end == oldEnd) return
+    val caretAtStart = caret.leadSelectionOffset == oldEnd
+    caret.moveToOffset(if (caretAtStart) start else end)
+    caret.setSelection(start, end)
+  }
+
+  /** Gives the offset of the first visible character from [start] to [end]. */
+  private fun skipHiddenMarkup(start: Int, end: Int): Int {
+    var offset = start
+    while (offset < end) {
+      offset = hiddenMarkupAt(offset)?.endOffset ?: return offset
+    }
+    return offset
+  }
+
+  /** Gives the offset after the last visible character from [start] to [end]. */
+  private fun skipHiddenMarkupBackward(end: Int, start: Int): Int {
+    var offset = end
+    while (offset > start) {
+      offset = hiddenMarkupAt(offset - 1)?.startOffset ?: return offset
+    }
+    return offset
+  }
+
+  /** Gives the collapsed fold at [offset] that shows nothing in place of its text. */
+  private fun hiddenMarkupAt(offset: Int): FoldRegion? =
+    editor.foldingModel.getCollapsedRegionAtOffset(offset)?.takeIf { it.placeholderText.isEmpty() }
 
   private fun updateCaretPainting() {
     val hide = !caretMoved && editor.caretModel.allCarets.any { isOnOwnedFold(it.offset) }

@@ -19,6 +19,7 @@ import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.editor.event.EditorFactoryEvent
 import com.intellij.openapi.editor.event.EditorFactoryListener
 import com.intellij.openapi.editor.ex.EditorEx
+import com.intellij.openapi.editor.markup.HighlighterLayer
 import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
@@ -30,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.intellij.plugins.markdown.highlighting.MarkdownHighlighterColors
 import org.junit.jupiter.api.BeforeEach
+import java.awt.Font
 import java.awt.Rectangle
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -69,8 +71,25 @@ abstract class MarkdownLivePreviewTestBase {
     return enabled
   }
 
-  protected fun headingFolds(): List<CustomFoldRegion> =
-    myFixture.editor.foldingModel.allFoldRegions.filterIsInstance<CustomFoldRegion>().sortedBy { it.startOffset }
+  /**
+   * The folds that hide the opening `#` markers of the headings.
+   */
+  protected fun headingFolds(): List<FoldRegion> {
+    val text = myFixture.editor.document.charsSequence
+    return myFixture.editor.foldingModel.allFoldRegions
+      .filter { it !is CustomFoldRegion && !it.isExpanded && it.placeholderText.isEmpty() && text[it.startOffset] == '#' }
+      .sortedBy { it.startOffset }
+  }
+
+  /**
+   * The highlighters that show the heading text in bold and in the heading font size.
+   */
+  protected fun headingHighlighters(): List<RangeHighlighter> =
+    myFixture.editor.markupModel.allHighlighters
+      .filter {
+        it.layer == HighlighterLayer.ADDITIONAL_SYNTAX + 1 && it.textAttributesKey == null && it.getTextAttributes(null)?.fontType == Font.BOLD
+      }
+      .sortedBy { it.startOffset }
 
   protected suspend fun configure(content: String) {
     myFixture.configureByText("test.md", content)

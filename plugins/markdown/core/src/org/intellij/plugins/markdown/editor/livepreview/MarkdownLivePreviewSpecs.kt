@@ -66,6 +66,12 @@ private val LeafAutolinkTypes: Set<IElementType> = setOf(
   MarkdownTokenTypes.GFM_AUTOLINK,
 )
 
+private val HeadingLinkTypes: TokenSet = TokenSet.orSet(
+  MarkdownTokenTypeSets.LINKS,
+  MarkdownTokenTypeSets.REFERENCE_LINK_SET,
+  TokenSet.create(MarkdownElementTypes.IMAGE),
+)
+
 private val CodeFontTokenTypes: TokenSet = TokenSet.create(
   MarkdownTokenTypes.CODE_FENCE_START,
   MarkdownTokenTypes.FENCE_LANG,
@@ -340,13 +346,31 @@ private fun MarkdownHeader.toHeadingSpec(
   val content = contentElement
   if (content == null || configuration.isProhibited(MarkdownLivePreviewConfiguration.HEADINGS)) return null
   if (!isTopLevelOrQuoted(configuration.isEnabled(MarkdownLivePreviewConfiguration.BLOCK_QUOTES))) return null
-  val range = logicalLineRange(editor)
-  val html = HeadingHtmlGenerator.generate(
-    content,
-    range.startOffset,
-    configuration.isEnabled(MarkdownLivePreviewConfiguration.IMAGES),
-  )
-  return MarkdownLivePreviewSpec.Heading(range.toMarkdownLivePreviewRange(), level, html)
+  return MarkdownLivePreviewSpec.Heading(logicalLineRange(editor).toMarkdownLivePreviewRange(), level, linkRanges(content))
+}
+
+/**
+ * Gives the ranges of the outermost links in [content]: inline links, reference links, autolinks and images.
+ */
+private fun linkRanges(content: PsiElement): List<MarkdownLivePreviewRange> {
+  return SyntaxTraverser.psiTraverser(content)
+    .expand { PsiUtilCore.getElementType(it) !in HeadingLinkTypes }
+    .filter { PsiUtilCore.getElementType(it) in HeadingLinkTypes }
+    .map { it.linkRange().toMarkdownLivePreviewRange() }
+    .toList()
+}
+
+/**
+ * Gives the range of this link with its markup. A flat autolink, such as `<name@example.org>`, takes its sibling brackets.
+ */
+private fun PsiElement.linkRange(): TextRange {
+  if (PsiUtilCore.getElementType(this) in LeafAutolinkTypes) {
+    val conceal = toAutolinkSpecs()
+    if (conceal != null) {
+      return conceal.range.toTextRange()
+    }
+  }
+  return textRange
 }
 
 private fun PsiElement.isTopLevelOrQuoted(quotes: Boolean): Boolean =

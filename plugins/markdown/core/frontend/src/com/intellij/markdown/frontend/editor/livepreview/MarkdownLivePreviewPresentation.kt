@@ -118,7 +118,6 @@ internal const val INLAY_BATCH_THRESHOLD: Int = 100
 /** Adapts backend elements to editor presentations and owns resources that survive source reveal. */
 internal class MarkdownLivePreviewPresentationFactory(project: Project, editor: EditorEx) : Disposable {
   private val tableRenderer = MarkdownLivePreviewTableRenderer(editor)
-  private val headingRenderer = MarkdownLivePreviewHeadingRenderer(editor)
   private val elementRenderers: Map<Class<out MarkdownLivePreviewSpec>, MarkdownLivePreviewElementRenderer> = mapOf(
     MarkdownLivePreviewSpec.Table::class.java to tableRenderer,
     MarkdownLivePreviewSpec.CodeFont::class.java to MarkdownLivePreviewCodeFontRenderer(editor),
@@ -132,7 +131,7 @@ internal class MarkdownLivePreviewPresentationFactory(project: Project, editor: 
     MarkdownLivePreviewSpec.HorizontalRule::class.java to MarkdownLivePreviewHorizontalRuleRenderer(editor),
     MarkdownLivePreviewSpec.TaskCheckbox::class.java to MarkdownLivePreviewCheckboxRenderer(project, editor),
     MarkdownLivePreviewSpec.Image::class.java to MarkdownLivePreviewImageRenderer(project, editor),
-    MarkdownLivePreviewSpec.Heading::class.java to headingRenderer,
+    MarkdownLivePreviewSpec.Heading::class.java to MarkdownLivePreviewHeadingRenderer(editor),
     MarkdownLivePreviewSpec.CodeFence::class.java to MarkdownLivePreviewCodeFenceRenderer(project, editor),
     MarkdownLivePreviewSpec.CodeFenceLayout::class.java to MarkdownLivePreviewCodeFenceLayoutRenderer(editor),
   )
@@ -155,7 +154,6 @@ internal class MarkdownLivePreviewPresentationFactory(project: Project, editor: 
 
   fun moveCaretToClick(event: EditorMouseEvent) {
     tableRenderer.moveCaretToClickedCell(event)
-    headingRenderer.moveCaretToClickedSource(event)
   }
 
   /** The fold changes of the renderers, see [MarkdownLivePreviewElementRenderer.prepareFolds]. */

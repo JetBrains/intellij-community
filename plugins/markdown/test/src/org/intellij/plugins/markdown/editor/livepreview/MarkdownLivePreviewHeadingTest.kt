@@ -7,17 +7,14 @@ import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.WriteCommandAction.writeCommandAction
 import com.intellij.openapi.editor.CustomFoldRegion
-import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.FoldRegion
-import com.intellij.openapi.editor.InlayModel
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.impl.EditorColorsManagerImpl
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.impl.FoldingKeys
 import com.intellij.openapi.editor.impl.view.IterationState
-import com.intellij.openapi.editor.markup.RangeHighlighter
-import com.intellij.openapi.editor.markup.TextAttributes
+import com.intellij.openapi.editor.markup.FontSizeEm
 import com.intellij.openapi.fileEditor.FileEditorStateLevel
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
 import com.intellij.openapi.util.Disposer
@@ -29,34 +26,50 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.DocumentUtil
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
+import org.intellij.plugins.markdown.MarkdownTestingUtil
 import org.intellij.plugins.markdown.highlighting.MarkdownHighlighterColors
 import org.intellij.plugins.markdown.publishSpecsAndWait
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.awt.Color
-import java.awt.geom.Rectangle2D
-import java.awt.image.BufferedImage
+import java.awt.Rectangle
 import kotlin.math.abs
 
 @TestApplication
 class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
   @Test
-  fun testTopLevelHeadingsUseHtmlHeadingStyles(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun testHeadingsShowLargerBoldTextWithoutMarkers(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val content = (1..6).joinToString("\n") { "#".repeat(it) + " title" } + "\n\nbody\nmore body"
     configure("$content<caret>")
-
     val document = myFixture.editor.document
-    val folds = headingFolds()
-    assertEquals((0..5).map { document.getLineStartOffset(it) }, folds.map { it.startOffset })
-    assertEquals((0..5).map { document.getLineEndOffset(it) }, folds.map { it.endOffset })
-    val heights = folds.map { it.heightInPixels }
+    assertEquals((0..5).map { document.getLineStartOffset(it) }, headingFolds().map { it.startOffset })
+    assertEquals((0..5).map { document.getLineStartOffset(it) + it + 2 }, headingFolds().map { it.endOffset })
+    assertEquals("title\n".repeat(6) + "\nbody\nmore body", visibleText())
+    val heights = (0..5).map { lineBoxHeight(document.getLineStartOffset(it)) }
     assertEquals(heights.sortedDescending(), heights)
-    assertTrue(heights.first() > heights.last(), "The HTML h1 style must be larger than the h6 style")
+    assertTrue(heights.first() > heights.last(), "The h1 line must be taller than the h6 line")
+    assertEquals(myFixture.editor.lineHeight, heights.last(), "An h6 has the body font size")
+    assertEquals(6, headingHighlighters().size)
     assertEquals(content, document.text)
+  }
+
+  @Test
+  fun testClosingMarkersAreHiddenAndAHashInTheTextStays(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    configure("# Title ##\n## C#\n\ntail<caret>")
+    assertEquals("Title\nC#\n\ntail", visibleText())
+  }
+
+  @Test
+  fun testAHashAtTheStartOfASetextHeadingStays(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    for (heading in listOf("#hashtag", "#1 item ##")) {
+      configure("$heading\n===\n\ntail<caret>")
+      assertEquals(1, headingHighlighters().size, heading)
+      assertEquals(heading, visibleText().lines().first())
+    }
   }
 
   @Test
@@ -64,9 +77,10 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
     val heading = "# A **bold** heading ###"
     val content = "before\n$heading\n\nafter"
     configure("$content<caret>")
-    val renderer = headingFolds().single().renderer
+    val highlighter = headingHighlighters().single()
     val beforeY = myFixture.editor.offsetToXY(0).y
     val afterY = myFixture.editor.offsetToXY(content.indexOf("after")).y
+    assertTrue(lineBoxHeight(content.indexOf('#')) > myFixture.editor.lineHeight, "The heading line must be taller than a line")
     for (offset in "before\n".length..content.indexOf("\n\n")) {
       myFixture.editor.caretModel.moveToOffset(offset)
       assertThat(headingFolds()).describedAs("The source must appear immediately").isEmpty()
@@ -74,7 +88,8 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
       assertEquals(beforeY, myFixture.editor.offsetToXY(0).y)
       assertEquals(afterY, myFixture.editor.offsetToXY(content.indexOf("after")).y)
       moveCaretTo(content.length)
-      assertEquals(renderer, headingFolds().single().renderer)
+      assertEquals(1, headingFolds().size)
+      assertSame(highlighter, headingHighlighters().single())
       assertEquals(afterY, myFixture.editor.offsetToXY(content.indexOf("after")).y)
     }
   }
@@ -89,7 +104,7 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
 
     MarkdownLivePreviewReconciler.getExisting(editor)!!.publishSpecsAndWait(specs)
 
-    assertTrue(headingFolds().single().heightInPixels > editor.lineHeight, "The heading must be taller than a line")
+    assertTrue(lineBoxHeight(0) > editor.lineHeight, "The heading must be taller than a line")
     assertEquals(0, editor.scrollingModel.verticalScrollOffset)
   }
 
@@ -105,7 +120,7 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
 
     MarkdownLivePreviewReconciler.getExisting(editor)!!.publishSpecsAndWait(specs)
 
-    assertTrue(headingFolds().single().heightInPixels > editor.lineHeight, "The heading must be taller than a line")
+    assertTrue(lineBoxHeight(0) > editor.lineHeight, "The heading must be taller than a line")
     assertEquals(caretScreenY, editor.visualLineToY(caretLine) - editor.scrollingModel.verticalScrollOffset)
   }
 
@@ -166,7 +181,7 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
     assertEquals(3, headingFolds().size)
     assertTrue(section.isValid)
     val heading = editor.foldingModel.getCollapsedRegionAtOffset(0)
-    assertTrue(heading is CustomFoldRegion)
+    assertSame(headingFolds().first(), heading)
     editor.foldingModel.runBatchFoldingOperation { section.isExpanded = false }
     assertSame(section, editor.foldingModel.getCollapsedRegionAtOffset(0))
     editor.foldingModel.runBatchFoldingOperation { section.isExpanded = true }
@@ -200,7 +215,8 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
   fun testHeadingBulkUpdateReplacesItsResources(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     configure("# title\n\ntail<caret>")
     moveCaretTo(0)
-    val spacer = myFixture.editor.inlayModel.getBlockElementsInRange(0, 7).single()
+    val highlighters = headingHighlighters()
+    assertEquals(1, highlighters.size)
     writeCommandAction(myFixture.project).run<RuntimeException> {
       DocumentUtil.executeInBulk(myFixture.editor.document, true) {
         myFixture.editor.document.setText("plain\n\ntail")
@@ -209,7 +225,8 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
     highlight()
     waitForCurrentSpecs()
     assertThat(headingFolds()).isEmpty()
-    assertFalse(spacer.isValid)
+    assertThat(highlighters).noneMatch { it.isValid }
+    assertThat(headingHighlighters()).isEmpty()
   }
 
   @Test
@@ -312,21 +329,112 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
     val editor = myFixture.editor as EditorImpl
     EditorTestUtil.setEditorVisibleSize(editor, 80, 12)
     val fold = headingFolds().single()
-    val location = fold.location!!
-    val mouse = EditorMouseFixture(editor).pressAtXY(location.x + 5, location.y + fold.heightInPixels / 2)
-    val selection = "# title\n\naft"
+    val location = editor.offsetToXY(fold.startOffset)
+    val mouse = EditorMouseFixture(editor).pressAtXY(location.x, location.y + editor.lineHeight / 2)
     try {
       assertThat(headingFolds()).containsExactly(fold)
       mouse.dragTo(2, 3)
       PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
       assertThat(headingFolds()).containsExactly(fold)
-      assertEquals(selection, editor.selectionModel.selectedText)
+      assertEquals("title\n\naft", editor.selectionModel.selectedText)
     }
     finally {
       mouse.release()
     }
     assertThat(headingFolds()).isEmpty()
-    assertEquals(selection, editor.selectionModel.selectedText)
+    assertEquals("# title\n\naft", editor.selectionModel.selectedText)
+  }
+
+  @Test
+  fun testMouseSelectionOfTheWholeHeadingTextIncludesTheHiddenMarkers(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content = "before\n\n## two words ##\n\nafter\n\ntail"
+    val textStart = content.indexOf("two")
+    val textEnd = textStart + "two words".length
+
+    assertEquals("## two words ##", dragSelection(content, textStart, textEnd))
+    assertEquals(content.indexOf("##") + "## two words ##".length, myFixture.editor.caretModel.offset)
+    assertEquals("## two words ##", dragSelection(content, textEnd, textStart))
+    assertEquals(content.indexOf("##"), myFixture.editor.caretModel.offset)
+    assertEquals("## two words ##\n\naft", dragSelection(content, content.indexOf("after") + 3, textStart))
+    assertEquals("ore\n\n## two words ##", dragSelection(content, 3, textEnd))
+  }
+
+  @Test
+  fun testMouseSelectionOfTheWholeHeadingTextIncludesTheHiddenInlineMarkup(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val headings = listOf(
+      Triple("# **Title**", "Title", "Title"),
+      Triple("# `code` text", "code", "text"),
+      Triple("# [docs](https://example.org) text", "docs", "text"),
+      Triple("# text [**docs**](https://example.org) #", "text", "docs"),
+      Triple("# Title  ", "Title", "Title"),
+    )
+    for ([heading, first, last] in headings) {
+      val content = "$heading\n\nafter\n\ntail"
+      val textStart = content.indexOf(first)
+      val textEnd = content.indexOf(last) + last.length
+      assertEquals(heading, dragSelection(content, textStart, textEnd))
+      assertEquals(heading, dragSelection(content, textEnd, textStart))
+      assertEquals("$heading\n\naft", dragSelection(content, textStart, content.indexOf("after") + 3))
+    }
+    val partial = dragSelection("# **Title**\n\nafter\n\ntail", "# **Ti".length, "# **Titl".length)
+    assertEquals("tl", partial)
+  }
+
+  @Test
+  fun testMouseSelectionOfAPartOfTheHeadingTextExcludesTheOpeningMarker(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content = "before\n\n## two words ##\n\nafter\n\ntail"
+    val textStart = content.indexOf("two")
+
+    assertEquals("two", dragSelection(content, textStart, textStart + 3))
+    assertEquals("wo wor", dragSelection(content, textStart + 1, textStart + 7))
+    assertEquals("words ##", dragSelection(content, textStart + 4, textStart + 9), "A drag to the line end includes the closing marker")
+    assertEquals("wo words ##\n\naft", dragSelection(content, textStart + 1, content.indexOf("after") + 3))
+  }
+
+  @Test
+  fun testMouseSelectionInARevealedHeadingExcludesTheVisibleMarkers(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content = "# title\n\nafter"
+    configure("# ti<caret>tle\n\nafter")
+    val editor = myFixture.editor as EditorImpl
+    EditorTestUtil.setEditorVisibleSize(editor, 80, 12)
+    moveCaretTo(4)
+    assertThat(headingFolds()).isEmpty()
+
+    drag(editor, 2, content.indexOf("\n"))
+    assertEquals("title", editor.selectionModel.selectedText)
+  }
+
+  @Test
+  fun testDoubleClickInAHeadingSelectsTheWordAndTripleClickSelectsTheLine(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    configure("# title\n\nafter\n\ntail<caret>")
+    val editor = myFixture.editor as EditorImpl
+    EditorTestUtil.setEditorVisibleSize(editor, 80, 12)
+    EditorMouseFixture(editor).doubleClickAt(0, 2)
+    assertEquals("title", editor.selectionModel.selectedText)
+
+    configure("# title\n\nafter\n\ntail<caret>")
+    val tripleClickEditor = myFixture.editor as EditorImpl
+    EditorTestUtil.setEditorVisibleSize(tripleClickEditor, 80, 12)
+    EditorMouseFixture(tripleClickEditor).tripleClickAt(0, 2)
+    assertEquals("# title", tripleClickEditor.selectionModel.selectedText?.trimEnd())
+  }
+
+  /** Drags the mouse from the offset [from] to the offset [to] in a new editor with [content], and gives the selected text. */
+  private suspend fun dragSelection(content: String, from: Int, to: Int): String? {
+    configure("$content<caret>")
+    val editor = myFixture.editor as EditorImpl
+    EditorTestUtil.setEditorVisibleSize(editor, 80, 12)
+    assertThat(headingFolds()).hasSize(1)
+    drag(editor, from, to)
+    return editor.selectionModel.selectedText
+  }
+
+  private fun drag(editor: EditorImpl, from: Int, to: Int) {
+    val start = editor.offsetToXY(from)
+    val end = editor.offsetToXY(to)
+    EditorMouseFixture(editor).pressAtXY(start.x, start.y + editor.lineHeight / 2)
+      .dragToXY(end.x, end.y + editor.lineHeight / 2)
+      .release()
   }
 
   @Test
@@ -359,9 +467,9 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
     configure("$content<caret>")
     val editor = myFixture.editor as EditorImpl
     EditorTestUtil.setEditorVisibleSize(editor, 80, 12)
-    val fold = headingFolds().single()
-    val location = fold.location!!
-    EditorMouseFixture(editor).clickAtXY(location.x + 5, location.y + fold.heightInPixels / 2)
+    assertEquals(1, headingFolds().size)
+    val title = editor.offsetToXY(content.indexOf("title") + 2)
+    EditorMouseFixture(editor).clickAtXY(title.x, title.y + editor.lineHeight / 2)
     assertThat(headingFolds()).isEmpty()
     assertTrue(editor.caretModel.offset in content.indexOf('#')..content.indexOf("\n\n"))
     moveCaretTo(0)
@@ -397,85 +505,166 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
   fun testHeadingRendererSurvivesUnrelatedEditsAndRejectsStaleSpecs(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val content = "before\n# title\n\nafter"
     configure("$content<caret>")
-    val renderer = headingFolds().single().renderer
+    val fold = headingFolds().single()
+    val highlighter = headingHighlighters().single()
     val stale = computeLivePreviewSpecs(myFixture.file, myFixture.editor, configuration)
     moveCaretTo(0)
     myFixture.type("more ")
     highlight()
     waitForCurrentSpecs()
-    assertSame(renderer, headingFolds().single().renderer)
+    assertSame(fold, headingFolds().single())
+    assertSame(highlighter, headingHighlighters().single())
     MarkdownLivePreviewReconciler.getExisting(myFixture.editor)!!.publishSpecsAndWait(stale)
-    assertSame(renderer, headingFolds().single().renderer)
+    assertSame(fold, headingFolds().single())
+    assertSame(highlighter, headingHighlighters().single())
     assertTrue(MarkdownLivePreviewReconciler.getExisting(myFixture.editor)!!.hasCurrentSpecs())
   }
 
   @Test
-  fun testHeadingSpacerIsDisposedWhenPreviewIsDisabled(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun testEnterAtTheHeadingEndGivesTheNewLineTheBodyFontSize(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content = "before\n# title\n\nafter"
+    configure("$content<caret>")
+    moveCaretTo(content.indexOf("\n\n"))
+    myFixture.type("\nx")
+    assertEquals("before\n# title\nx\n\nafter", myFixture.editor.document.text)
+    assertHeadingStaysOnItsLine(headingStart = content.indexOf('#'), newLineOffset = content.indexOf("\n\n") + 1)
+  }
+
+  @Test
+  fun testEnterInsideTheHeadingGivesTheNewLineTheBodyFontSize(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content = "before\n# title [link](https://example.com) end\n\nafter"
+    configure("$content<caret>")
+    val split = content.indexOf("tle")
+    moveCaretTo(split)
+    myFixture.type("\n")
+    assertHeadingStaysOnItsLine(headingStart = content.indexOf('#'), newLineOffset = split + 1)
+  }
+
+  @Test
+  fun testEnterOverASelectionWithALinkGivesTheNewLineTheBodyFontSize(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val heading = "# title [link](https://example.org) end"
+    configure("$heading\n\ntail<caret>")
+    myFixture.editor.caretModel.moveToOffset(heading.length)
+    select(heading.indexOf("[link"), heading.length)
+    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+    myFixture.type("new")
+    val text = myFixture.editor.document.text
+    assertThat(text).startsWith("# title \nnew\n")
+    assertThat(fontSizeAt(text.indexOf("title"))).isNotNull()
+    assertThat(fontSizeAt(text.indexOf("new"))).isNull()
+  }
+
+  @Test
+  fun testEnterAtTheHeadingStartMovesTheHeadingToTheNextLine(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content = "before\n# title\n\nafter"
+    configure("$content<caret>")
+    val headingStart = content.indexOf('#')
+    moveCaretTo(headingStart)
+    myFixture.type("\n")
+    assertHeadingStaysOnItsLine(headingStart = headingStart + 1, newLineOffset = headingStart)
+  }
+
+  @Test
+  fun testHeadingHighlightersAreDisposedWhenPreviewIsDisabled(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     configure("# title\n\ntail<caret>")
-    moveCaretTo(0)
-    val inlay = myFixture.editor.inlayModel.getBlockElementsInRange(0, 7).single()
+    val highlighters = headingHighlighters()
+    assertEquals(1, highlighters.size)
     myFixture.editor.setLivePreviewEnabledness(false, configuration)
     MarkdownLivePreviewReconciler.getExisting(myFixture.editor)!!.reconcileNow()
-    assertFalse(inlay.isValid)
+    assertThat(highlighters).noneMatch { it.isValid }
     assertThat(headingFolds()).isEmpty()
   }
 
   @Test
-  fun testManyHeadingSpacersUseBatchInlayUpdates(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val headings = (1..101).joinToString("\n") { "# heading $it" }
-    val content = "$headings\n\nbody"
-    val specs = configureWithLateSpecs(content, content.length)
+  fun testRevealingAHeadingKeepsTheScrollPosition(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val before = "line\n".repeat(30)
+    configure("$before# title\n<caret>\n" + "line\n".repeat(30))
     val editor = myFixture.editor
-    editor.caretModel.moveToOffset(0)
-    for (line in 1..100) {
-      editor.caretModel.addCaret(editor.offsetToVisualPosition(editor.document.getLineStartOffset(line)))
-    }
-    var batchModeStarted = false
-    editor.inlayModel.addListener(object : InlayModel.Listener {
-      override fun onBatchModeStart(editor: Editor) {
-        batchModeStarted = true
-      }
-    }, myFixture.testRootDisposable)
-
-    MarkdownLivePreviewReconciler.getExisting(editor)!!.publishSpecsAndWait(specs)
-
-    assertTrue(batchModeStarted, "Heading spacers must use batch inlay updates")
+    EditorTestUtil.setEditorVisibleSize(editor, 80, 12)
+    val headingStart = before.length
+    editor.scrollingModel.disableAnimation()
+    editor.scrollingModel.scrollVertically(editor.offsetToXY(headingStart).y - 5 * editor.lineHeight)
+    val scrollOffset = editor.scrollingModel.verticalScrollOffset
+    val lineAboveY = editor.offsetToXY(headingStart - 1).y
+    moveCaretTo(headingStart + "# ti".length)
     assertThat(headingFolds()).isEmpty()
-    assertEquals(101, editor.inlayModel.getBlockElementsInRange(0, content.length).size)
-    assertEquals(content, editor.document.text)
+    assertEquals(scrollOffset, editor.scrollingModel.verticalScrollOffset)
+    assertEquals(lineAboveY, editor.offsetToXY(headingStart - 1).y)
   }
 
   @Test
-  fun testHeadingFoldRefreshesAfterEditorFontChange(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun testHeadingTextHasTheHeadingFontSizeInBothStates(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content = "title\n# title\n\nafter"
+    configure("$content<caret>")
+    val editor = myFixture.editor
+    val plainWidth = editor.offsetToXY("title".length).x - editor.offsetToXY(0).x
+    val titleStart = content.indexOf("title", 1)
+    val foldedBox = lineBox(titleStart).toList()
+    assertThat(foldedBox[1] - foldedBox[0]).isGreaterThan(editor.lineHeight)
+    fun titleWidthRatio() = (editor.offsetToXY(titleStart + "title".length).x - editor.offsetToXY(titleStart).x).toDouble() / plainWidth
+    assertThat(titleWidthRatio()).isBetween(1.9, 2.6)
+    moveCaretTo(titleStart + 2)
+    assertThat(headingFolds()).isEmpty()
+    assertThat(titleWidthRatio()).isBetween(1.9, 2.6)
+    assertEquals(foldedBox, lineBox(titleStart).toList())
+  }
+
+  /**
+   * Checks that a link of a heading has the heading font size, with its text and its markup, while folds hide the markup
+   * and while a caret reveals it.
+   */
+  @Test
+  fun testLinkOfAHeadingHasTheHeadingFontSize(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val heading = "# Title [docs](https://example.org) [![Build Status](badge.svg)](https://example.org/build) <name@example.org>"
+    configure("$heading\n\nafter<caret>")
+    val headingSize = fontSizeAt(heading.indexOf("Title"))
+    assertThat(headingSize).isNotNull()
+    for (caret in listOf(myFixture.editor.document.textLength, heading.indexOf("docs"), heading.indexOf("Build"), heading.indexOf("name"))) {
+      moveCaretTo(caret)
+      for (offset in heading.indices) {
+        assertEquals(headingSize, fontSizeAt(offset), "The offset $offset with the caret at $caret")
+      }
+    }
+  }
+
+  /**
+   * Checks that the sticky line of a heading paints its text while folds hide the markers, while a caret reveals them,
+   * and while the heading wraps.
+   */
+  @Test
+  fun testStickyLineOfAHeadingPaintsItsText(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content = "# " + "word ".repeat(30).trim() + "\n\ntail"
+    configure("$content<caret>")
+    val editor = myFixture.editor as EditorImpl
+    editor.settings.isCaretRowShown = false
+    assertThat(stickyTextPixels(editor)).describedAs("The sticky line with hidden markers").isGreaterThan(50)
+    moveCaretTo(2)
+    assertThat(headingFolds()).isEmpty()
+    assertThat(stickyTextPixels(editor)).describedAs("The sticky line with revealed markers").isGreaterThan(50)
+    moveCaretTo(content.length)
+    EditorTestUtil.configureSoftWraps(editor, 300, 1000, 10)
+    assertThat(editor.softWrapModel.getSoftWrapsForLine(0)).describedAs("The soft wraps of the heading").isNotEmpty()
+    assertThat(stickyTextPixels(editor)).describedAs("The sticky line of the wrapped heading").isGreaterThan(50)
+  }
+
+  @Test
+  fun testHeadingLineGrowsWithTheEditorFont(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val content = "before\n# title\n\nafter"
     configure("$content<caret>")
     val editor = myFixture.editor as EditorImpl
-    val oldHeight = headingFolds().single().heightInPixels
+    val heading = content.indexOf('#')
+    val oldHeight = lineBoxHeight(heading)
 
     editor.fontSize = editor.colorsScheme.editorFontSize + 4
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
 
-    assertTrue(headingFolds().single().heightInPixels > oldHeight)
+    assertTrue(lineBoxHeight(heading) > oldHeight)
     assertHeadingHeightIsStable(content)
   }
 
   @Test
-  fun testHeadingFoldRefreshesAfterEditorFontNameChange(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    configure("before\n# title\n\nafter<caret>")
-    val scheme = myFixture.editor.colorsScheme
-    val fontName = EditorColorsManager.getInstance().globalScheme.editorFontName
-    assertFalse(scheme.editorFontName == fontName, "The test needs another font name")
-    val renderer = headingFolds().single().renderer
-
-    scheme.editorFontName = fontName
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
-
-    assertNotSame(renderer, headingFolds().single().renderer)
-  }
-
-  @Test
-  fun testHeadingPaintsWithLightAndDarkEditorSchemes(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val content = "before\n# **bold** *italic* `code` ~~gone~~ [link](https://example.org)\n\nafter"
+  fun testHeadingTextHasTheDefaultForegroundAndItsLinkKeepsTheLinkColor(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content = "before\n# title **bold** *italic* `code` ~~gone~~ [link](https://example.org)\n\nafter"
     configure("$content<caret>")
     val manager = EditorColorsManager.getInstance() as EditorColorsManagerImpl
     val originalScheme = manager.globalScheme
@@ -484,21 +673,15 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
       val scheme = manager.getScheme(name)!!
       manager.setGlobalScheme(scheme, processChangeSynchronously = true)
       PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
-      val bitmap = paintHeading(headingFolds().single(), scheme.defaultBackground)
-      val pixels = bitmap.getRGB(0, 0, bitmap.width, bitmap.height, null, 0, bitmap.width)
-      assertTrue(pixels.count { it != scheme.defaultBackground.rgb } > 100, "The heading must paint text in $name")
+      myFixture.doHighlighting()
+      waitForCurrentSpecs()
+      val defaultForeground = myFixture.editor.colorsScheme.defaultForeground
+      for (word in listOf("#", "title", "bold", "italic", "code", "gone")) {
+        assertEquals(defaultForeground, foregroundAt(content.indexOf(word)), "$word in $name")
+      }
+      assertNotEquals(defaultForeground, foregroundAt(content.indexOf("link")), "link in $name")
       assertHeadingHeightIsStable(content)
     }
-  }
-
-  @Test
-  fun testHeadingPaintsTheHighlightBackground(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    configure("# ==marked==\n\ntail<caret>")
-    val editor = myFixture.editor
-    val highlight = editor.colorsScheme.getAttributes(MarkdownHighlighterColors.HIGHLIGHT).backgroundColor
-    val bitmap = paintHeading(headingFolds().single(), editor.colorsScheme.defaultBackground)
-    val pixels = bitmap.getRGB(0, 0, bitmap.width, bitmap.height, null, 0, bitmap.width)
-    assertTrue(pixels.count { it == highlight.rgb } > 100, "The heading must paint the highlight background")
   }
 
   @Test
@@ -515,56 +698,6 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
   }
 
   @Test
-  fun testStickyLineOfRevealedHeadingPaintsTheHeading(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val content = "# title\n\ntail"
-    configure("$content<caret>")
-    val renderer = headingFolds().single().renderer
-    moveCaretTo(0)
-    assertThat(headingFolds()).isEmpty()
-
-    val editor = myFixture.editor as EditorImpl
-    EditorTestUtil.setEditorVisibleSize(editor, 80, 12)
-    val highlighter = editor.markupModel.allHighlighters.single { it.customRenderer != null }
-    assertSame(renderer, highlighter.customRenderer)
-    assertTrue(
-      paintStickyLine(editor, highlighter, sticky = false).all { it == Color.RED.rgb },
-      "Only a sticky line paints the heading"
-    )
-
-    val pixels = paintStickyLine(editor, highlighter, sticky = true)
-    assertTrue(
-      pixels.count { it != Color.RED.rgb && it != editor.backgroundColor.rgb } > 50,
-      "The sticky line must paint the heading text"
-    )
-    moveCaretTo(content.length)
-    assertFalse(highlighter.isValid)
-  }
-
-  @Test
-  fun testStickyLineOfWrappedHeadingPaintsOneLine(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    configure("# " + "word ".repeat(30).trim() + "\n\ntail<caret>")
-    val editor = myFixture.editor as EditorImpl
-    EditorTestUtil.configureSoftWraps(editor, 300, 1000, 10)
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
-    val fold = headingFolds().single()
-    assertTrue(fold.heightInPixels > 2 * editor.lineHeight, "The heading must wrap")
-    val background = editor.colorsScheme.defaultBackground
-    val wrappedRows = paintHeading(fold, background).paintedRows(background)
-
-    editor.isStickyLinePainting = true
-    try {
-      val rows = paintHeading(fold, background).paintedRows(background)
-      val columns = paintedHeadingColumns()
-      assertTrue(rows.last < editor.lineHeight, "The sticky line must paint within one line: $rows")
-      assertTrue(columns.last > fold.widthInPixels * 3 / 4, "The sticky line must paint up to the fold end: $columns")
-    }
-    finally {
-      editor.isStickyLinePainting = false
-    }
-    assertEquals(wrappedRows, paintHeading(fold, background).paintedRows(background), "The editor must paint the wrapped heading again")
-  }
-
-  @Test
   fun testHeadingAtDocumentEnd(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     configure("<caret>before\n## last")
     assertEquals(1, headingFolds().size)
@@ -575,39 +708,39 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
   }
 
   @Test
-  fun testSetextHeadingFoldsItsContentLineAndTheUnderlineIsARule(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun testSetextHeadingIsLargerTextAndTheUnderlineIsARule(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val content = "before\n\nTitle\n===\n\nafter"
     configure("$content<caret>")
     val contentStart = content.indexOf("Title")
     val underline = content.indexOf("===")
 
-    val fold = headingFolds().single()
-    assertEquals(contentStart, fold.startOffset)
-    assertEquals(underline - 1, fold.endOffset)
+    assertThat(headingFolds()).isEmpty()
+    val highlighter = headingHighlighters().single()
+    assertEquals(contentStart to underline - 1, highlighter.startOffset to highlighter.endOffset)
     assertEquals(listOf(underline), thematicBreakHighlighters().map { it.startOffset })
     assertEquals(content, myFixture.editor.document.text)
 
     moveCaretTo(contentStart)
-    assertThat(headingFolds()).isEmpty()
     assertEquals(1, thematicBreakHighlighters().size)
+    assertSame(highlighter, headingHighlighters().single())
 
     moveCaretTo(underline)
-    assertEquals(1, headingFolds().size)
     assertThat(thematicBreakHighlighters()).isEmpty()
 
     moveCaretTo(content.length)
-    assertEquals(1, headingFolds().size)
     assertEquals(1, thematicBreakHighlighters().size)
+    assertSame(highlighter, headingHighlighters().single())
   }
 
   @Test
   fun testSetextHeadingIsTheWholeDocument(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     configure("Title\n---<caret>")
-    assertEquals(1, headingFolds().size)
+    assertEquals(1, headingHighlighters().size)
+    assertThat(headingFolds()).isEmpty()
 
     moveCaretTo(0)
-    assertThat(headingFolds()).isEmpty()
     assertEquals(1, thematicBreakHighlighters().size)
+    assertEquals(1, headingHighlighters().size)
   }
 
   @Test
@@ -620,115 +753,20 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
     assertFalse(section is CustomFoldRegion)
 
     moveCaretTo(content.length)
-    assertEquals(listOf(0, content.indexOf("Next")), headingFolds().map { it.startOffset })
+    assertEquals(listOf(0, content.indexOf("Next")), headingHighlighters().map { it.startOffset })
     assertTrue(section.isValid)
     assertEquals(content, editor.document.text)
   }
 
   @Test
-  fun testClickOnARenderedSetextHeadingPlacesTheCaretAtTheClickedSource(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val content = "before\n\nHello **big** world\n===\n\nafter"
-    configure("$content<caret>")
-    EditorTestUtil.setEditorVisibleSize(myFixture.editor, 80, 12)
-    val start = content.indexOf("Hello")
-    val end = content.indexOf("\n===")
-    val text = paintedHeadingColumns()
-
-    assertEquals(start, clickHeading { 1 })
-    val last = clickHeading { text.last }
-    assertTrue(last in end - 1..end, "$last")
-  }
-
-  @Test
-  fun testHtmlHeadingElementsKeepInlineSourceMapping(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val content = "before\n## Hello **big** world\n\nafter"
-    configure("$content<caret>")
-    EditorTestUtil.setEditorVisibleSize(myFixture.editor, 80, 12)
-    val start = content.indexOf("Hello")
-
-    assertEquals(start, clickHeading { 1 })
-  }
-
-  @Test
-  fun testClickOnAHighlightedHeadingPlacesTheCaretInTheMarkedText(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val content = "before\n# ==marked==\n\nafter"
-    configure("$content<caret>")
-    EditorTestUtil.setEditorVisibleSize(myFixture.editor, 80, 12)
-    val start = content.indexOf("marked")
-    val text = paintedHeadingColumns()
-
-    val middle = clickHeading { (text.first + text.last) / 2 }
-    assertTrue(middle in start..start + "marked".length, "$middle")
-  }
-
-  @Test
-  fun testClickOnARenderedHeadingPlacesTheCaretAtTheClickedSource(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val content = "before\n# Hello **big** world\n\nafter"
-    configure("$content<caret>")
-    EditorTestUtil.setEditorVisibleSize(myFixture.editor, 80, 12)
-    val start = content.indexOf("Hello")
-    val end = content.indexOf("\n\n")
-    val text = paintedHeadingColumns()
-
-    assertEquals(start, clickHeading { 1 })
-    val middle = clickHeading { (text.first + text.last) / 2 }
-    assertTrue(middle in start + 1 until end, "$middle")
-    val last = clickHeading { text.last }
-    assertTrue(last in end - 1..end, "$last")
-  }
-
-  @Test
-  fun testClickOnRenderedCodePlacesTheCaretInsideTheCode(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val content = "before\n# `code`\n\nafter"
-    configure("$content<caret>")
-    EditorTestUtil.setEditorVisibleSize(myFixture.editor, 80, 12)
-    val start = content.indexOf("code")
-    val code = paintedHeadingColumns()
-
-    assertEquals(start, clickHeading { 1 })
-    val middle = clickHeading { (code.first + code.last) / 2 }
-    assertTrue(middle in start + 1 until start + "code".length, "$middle")
-    // A click right of the code text puts the caret after the code text, before the closing backtick.
-    assertEquals(start + "code".length, clickHeading { it.widthInPixels - 1 })
-  }
-
-  @Test
-  fun testBodySizeHeadingTextSitsInItsLineAsRegularText(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val content = "###### Title\nTitle\n\ntail"
-    configure("$content<caret>")
-    val editor = myFixture.editor as EditorImpl
-    val fold = headingFolds().single()
-    val background = editor.colorsScheme.defaultBackground
-    val headingRows = paintHeading(fold, background).paintedRows(background)
-    val lineY = editor.offsetToXY(content.indexOf("\nTitle") + 1).y
-    val editorImage = BufferedImage(fold.widthInPixels, lineY + editor.lineHeight, BufferedImage.TYPE_INT_RGB)
-    val graphics = editorImage.createGraphics()
-    try {
-      editor.contentComponent.setSize(editorImage.width, editorImage.height)
-      editor.contentComponent.paint(graphics)
-    }
-    finally {
-      graphics.dispose()
-    }
-    val lineRows = editorImage.getSubimage(0, lineY, editorImage.width, editor.lineHeight).paintedRows(background)
-
-    assertEquals(editor.lineHeight, fold.heightInPixels, "An h6 has the body font size, so it takes one line")
-    assertTrue(abs(headingRows.first - lineRows.first) <= 1 && abs(headingRows.last - lineRows.last) <= 1,
-               "The heading paints rows $headingRows, the line below paints rows $lineRows")
-  }
-
-  @Test
   fun testQuotedHeadingTextStartsWhereQuotedTextStarts(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    configure("# Title\n\ntail<caret>")
-    val bearing = paintedHeadingColumns().first
     val content = "> # Title\n> text\n\ntail"
     configure("$content<caret>")
     val editor = myFixture.editor
-    val fold = headingFolds().single()
+    assertEquals(content.indexOf('#'), headingFolds().single().startOffset)
+    assertEquals(content.indexOf('#'), headingHighlighters().single().startOffset)
+    val headingX = editor.offsetToXY(content.indexOf("Title")).x - editor.offsetToXY(0).x
     val textX = editor.offsetToXY(content.indexOf("text")).x - editor.offsetToXY(content.indexOf("> text")).x
-    val headingX = paintedHeadingColumns().first - bearing
-
-    assertEquals(0 to content.indexOf('\n'), fold.startOffset to fold.endOffset)
     assertTrue(abs(headingX - textX) <= 1, "The heading text starts at $headingX, the quoted text at $textX")
   }
 
@@ -748,23 +786,9 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
   }
 
   @Test
-  fun testClickOnAQuotedHeadingPlacesTheCaretAtTheClickedSource(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val content = "before\n> > # Title\n\nafter"
-    configure("$content<caret>")
-    EditorTestUtil.setEditorVisibleSize(myFixture.editor, 80, 12)
-    val text = paintedHeadingColumns()
-
-    assertEquals(content.indexOf("Title"), clickHeading { text.first + 1 })
-    val last = clickHeading { text.last }
-    assertTrue(last in content.indexOf("\n\n") - 1..content.indexOf("\n\n"), "$last")
-  }
-
-  @Test
   fun testQuoteRuleCoversTheWholeHeadingHeight(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     configure("> # Title\n\ntail<caret>")
-    val fold = headingFolds().single()
-
-    assertEquals(fold.heightInPixels, paintedRules().values.single().height + 1)
+    assertEquals(lineBoxHeight(0), paintedRules().values.single().height + 1)
   }
 
   @Test
@@ -773,8 +797,7 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
     val content = "before\n\n# Parent ![image1](image.png)\n\ntail"
     configureProjectFile(content)
     val imageY = waitForImageInlay().bounds!!.y
-    val fold = headingFolds().single()
-    assertEquals(fold.location!!.y + fold.heightInPixels, imageY)
+    assertEquals(lineBox(content.indexOf('#'))[1], imageY)
 
     moveCaretTo(content.indexOf("Parent"))
 
@@ -782,81 +805,43 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
     assertEquals(imageY, imageInlays().single().bounds!!.y)
   }
 
+  /**
+   * Checks that the first row of a wrapped heading shows heading text at each width, and not only the hidden marker.
+   * A sticky line of the heading shows this row.
+   */
   @Test
-  fun testWrappedHeadingRelayoutsItsRegionWhenTheEditorNarrows(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+  fun testFirstRowOfAWrappedHeadingShowsItsText(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content = "# Spring PetClinic Sample Application [![Build Status](https://example.com/build.svg)](https://example.com/build)\n\nafter"
+    configure("$content<caret>")
+    val editor = myFixture.editor
+    val textStart = headingFolds().single().endOffset
+    for (width in 200..900 step 3) {
+      EditorTestUtil.configureSoftWraps(editor, width, 1000, 10)
+      val firstWrap = editor.softWrapModel.getSoftWrapsForLine(0).firstOrNull()?.start
+      assertNotEquals(textStart, firstWrap, "The first row at the width $width shows only the hidden marker")
+    }
+  }
+
+  @Test
+  fun testRevealedMarkerOfAWrappedHeadingAddsAtMostOneLine(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val content = "before\n# " + "word ".repeat(30).trim() + "\n\nafter"
     configure("$content<caret>")
     val editor = myFixture.editor
+    val heading = content.indexOf('#')
+    val headingEnd = content.indexOf("\n\n")
     EditorTestUtil.configureSoftWraps(editor, 2000, 1000, 10)
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
-    val region = headingFolds().single()
-    val wideHeight = region.heightInPixels
+    val wideLines = editor.offsetToVisualLine(headingEnd, false) - editor.offsetToVisualLine(heading, false)
 
     EditorTestUtil.configureSoftWraps(editor, 300, 1000, 10)
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
 
-    assertSame(region, headingFolds().single())
-    assertTrue(region.heightInPixels > wideHeight, "${region.heightInPixels} > $wideHeight")
-    assertHeadingHeightIsStable(content)
-  }
-
-  /**
-   * The x range, relative to the single heading fold, where the heading paints its text.
-   * Live preview soft-wraps the heading, so the fold is as wide as the editor, and the text fills only a part of it.
-   */
-  private fun paintedHeadingColumns(): IntRange {
-    val background = myFixture.editor.colorsScheme.defaultBackground
-    val bitmap = paintHeading(headingFolds().single(), background)
-    val columns = (0 until bitmap.width).filter { x -> (0 until bitmap.height).any { y -> bitmap.getRGB(x, y) != background.rgb } }
-    assertThat(columns).isNotEmpty()
-    return columns.first()..columns.last()
-  }
-
-  private fun BufferedImage.paintedRows(background: Color): IntRange {
-    val rows = (0 until height).filter { y -> (0 until width).any { x -> getRGB(x, y) != background.rgb } }
-    assertThat(rows).isNotEmpty()
-    return rows.first()..rows.last()
-  }
-
-  private fun paintHeading(fold: CustomFoldRegion, background: Color): BufferedImage {
-    val bitmap = BufferedImage(fold.widthInPixels, fold.heightInPixels, BufferedImage.TYPE_INT_RGB)
-    val graphics = bitmap.createGraphics()
-    try {
-      graphics.color = background
-      graphics.fillRect(0, 0, bitmap.width, bitmap.height)
-      fold.renderer.paint(fold, graphics, Rectangle2D.Double(0.0, 0.0, bitmap.width.toDouble(), bitmap.height.toDouble()), TextAttributes())
-    }
-    finally {
-      graphics.dispose()
-    }
-    return bitmap
-  }
-
-  private fun paintStickyLine(editor: EditorImpl, highlighter: RangeHighlighter, sticky: Boolean): IntArray {
-    val bitmap = BufferedImage(editor.scrollingModel.visibleArea.width, editor.lineHeight, BufferedImage.TYPE_INT_RGB)
-    val graphics = bitmap.createGraphics()
-    editor.isStickyLinePainting = sticky
-    try {
-      graphics.color = Color.RED
-      graphics.fillRect(0, 0, bitmap.width, bitmap.height)
-      graphics.translate(0, -editor.visualLineToY(0))
-      highlighter.customRenderer!!.paint(editor, highlighter, graphics)
-    }
-    finally {
-      editor.isStickyLinePainting = false
-      graphics.dispose()
-    }
-    return bitmap.getRGB(0, 0, bitmap.width, bitmap.height, null, 0, bitmap.width)
-  }
-
-  /** Clicks the folded heading at the x that [x] gives, and returns the caret offset after the click. */
-  private fun clickHeading(x: (CustomFoldRegion) -> Int): Int {
-    moveCaretTo(myFixture.editor.document.textLength)
-    val fold = headingFolds().single()
-    val location = fold.location!!
-    EditorMouseFixture(myFixture.editor as EditorImpl).clickAtXY(location.x + x(fold), location.y + fold.heightInPixels / 2)
+    val narrowLines = editor.offsetToVisualLine(headingEnd, false) - editor.offsetToVisualLine(heading, false)
+    assertTrue(narrowLines > wideLines, "$narrowLines > $wideLines")
+    val foldedY = editor.offsetToXY(content.indexOf("after")).y
+    moveCaretTo(heading + 3)
     assertThat(headingFolds()).isEmpty()
-    return myFixture.editor.caretModel.offset
+    assertThat(editor.offsetToXY(content.indexOf("after")).y - foldedY).isIn(0, lineBoxHeight(heading))
   }
 
   private fun assertHeadingHeightIsStable(content: String) {
@@ -876,6 +861,55 @@ class MarkdownLivePreviewHeadingTest : MarkdownLivePreviewTestBase() {
   /** The background that the editor paints under the character at [offset], merged from all of its highlighters. */
   private fun backgroundAt(offset: Int): Color? =
     IterationState(myFixture.editor as EditorEx, offset, offset + 1, null, false, false, false, false).mergedAttributes.backgroundColor
+
+  private fun foregroundAt(offset: Int): Color? =
+    IterationState(myFixture.editor as EditorEx, offset, offset + 1, null, false, false, false, false).mergedAttributes.foregroundColor
+
+  private fun fontSizeAt(offset: Int): FontSizeEm? =
+    IterationState(myFixture.editor as EditorEx, offset, offset + 1, null, false, false, false, false).mergedAttributes.fontSizeEm
+
+  /**
+   * The y range of the line box of the visual line at [offset].
+   */
+  private fun lineBox(offset: Int): IntArray =
+    myFixture.editor.visualLineToYRange(myFixture.editor.offsetToVisualLine(offset, false))
+
+  private fun lineBoxHeight(offset: Int): Int = lineBox(offset).let { it[1] - it[0] }
+
+  /**
+   * Paints the first visual line as the sticky lines panel does: in a clip of one line height at the top of its text row.
+   * Gives the number of the pixels of the clip that differ from the editor background.
+   */
+  private fun stickyTextPixels(editor: EditorImpl): Int {
+    val top = editor.visualLineToY(0)
+    val width = editor.contentComponent.preferredSize.width
+    val clip = Rectangle(0, top, width, editor.lineHeight)
+    editor.isStickyLinePainting = true
+    val image = try {
+      MarkdownTestingUtil.paintEditor(editor, clip)
+    } finally {
+      editor.isStickyLinePainting = false
+    }
+    val background = editor.backgroundColor.rgb
+    return (0 until minOf(width, image.width)).sumOf { x ->
+      (top until top + editor.lineHeight).count { y -> image.getRGB(x, y) != background }
+    }
+  }
+
+  /**
+   * Checks that the heading text stays on the line of [headingStart] before the next highlighting pass.
+   * The line at [newLineOffset] must keep the body font size, and the heading line must stay tall.
+   */
+  private fun assertHeadingStaysOnItsLine(headingStart: Int, newLineOffset: Int) {
+    val document = myFixture.editor.document
+    val headingLine = document.getLineNumber(headingStart)
+    assertEquals(myFixture.editor.lineHeight, lineBoxHeight(newLineOffset), "A new line must have the body font size")
+    assertTrue(lineBoxHeight(headingStart) > myFixture.editor.lineHeight, "The heading line must stay taller than a line")
+    assertThat(headingHighlighters()).isNotEmpty().allSatisfy {
+      assertEquals(headingLine, document.getLineNumber(it.startOffset))
+      assertEquals(headingLine, document.getLineNumber(it.endOffset))
+    }
+  }
 
   /**
    * Shows [content] as source in a small viewport with the caret at [caretOffset], as an editor does before its specs arrive.

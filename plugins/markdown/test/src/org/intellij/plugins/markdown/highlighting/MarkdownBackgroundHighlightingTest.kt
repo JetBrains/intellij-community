@@ -10,7 +10,11 @@ import com.intellij.openapi.editor.colors.EditorColors
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.ex.EditorEx
+import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.impl.IndentsModelImpl
+import com.intellij.openapi.editor.markup.FontSizeEm
+import com.intellij.openapi.editor.markup.HighlighterLayer
+import com.intellij.openapi.editor.markup.HighlighterTargetArea
 import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.util.TextRange
@@ -293,6 +297,23 @@ class MarkdownBackgroundHighlightingTest {
   }
 
   @Test
+  fun `test a code span background in a heading of larger text covers the whole line`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val text = "# Title `x    y`"
+      val editor = configureEditor(text, MarkdownHighlighterColors.CODE_SPAN)
+      makeTextLarger(editor, 0, text.length)
+      val [lineTop, lineBottom] = editor.visualLineToYRange(0)
+      assertTrue(lineTop < editor.visualLineToY(0), "The heading line must be taller than its text row")
+
+      val image = paintEditor(editor)
+      val space = editor.offsetToXY(text.indexOf("    ") + 2).x
+
+      assertEquals(Color.RED, getPixel(image, space, lineTop + 1))
+      assertEquals(Color.RED, getPixel(image, space, lineBottom - 2))
+    }
+  }
+
+  @Test
   fun `test only an outermost quote or alert has a background`() {
     val text = """
       |> lazy line
@@ -404,6 +425,21 @@ class MarkdownBackgroundHighlightingTest {
   }
 
   @Test
+  fun `test a quote background covers the whole line of a heading of larger text on its first line`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val text = "> # Title\n> text"
+      val editor = configureEditor(text, MarkdownHighlighterColors.BLOCK_QUOTE)
+      makeTextLarger(editor, text.indexOf("#"), text.indexOf("\n"))
+      val lineTop = editor.visualLineToYRange(0)[0]
+      assertTrue(lineTop < editor.visualLineToY(0), "The heading line must be taller than its text row")
+
+      val image = paintEditor(editor)
+
+      assertEquals(Color.RED, getPixel(image, editor.offsetToXY(0).x, lineTop + 1))
+    }
+  }
+
+  @Test
   fun `test a new highlighting keeps the highlighter of an unchanged background`(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.md", "`a` `b<caret>`")
     myFixture.doHighlighting()
@@ -471,6 +507,19 @@ class MarkdownBackgroundHighlightingTest {
     EditorTestUtil.setEditorVisibleSize(editor, 80, 10)
     withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     return editor
+  }
+
+  /**
+   * Makes the text from [startOffset] to [endOffset] two times larger, as a heading of the live preview does.
+   * The editor applies the change at once, so the line is taller when the function returns.
+   */
+  private fun makeTextLarger(editor: Editor, startOffset: Int, endOffset: Int) {
+    val attributes = TextAttributes()
+    attributes.fontSizeEm = FontSizeEm.of(2f)
+    editor.markupModel.addRangeHighlighter(
+      startOffset, endOffset, HighlighterLayer.ADDITIONAL_SYNTAX, attributes, HighlighterTargetArea.EXACT_RANGE,
+    )
+    (editor as EditorImpl).applyPendingHighlighterChanges()
   }
 
   private fun select(editor: Editor, startOffset: Int, endOffset: Int) {

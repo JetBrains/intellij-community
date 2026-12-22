@@ -133,7 +133,7 @@ class MarkdownLivePreviewBlockTest : MarkdownLivePreviewTestBase() {
     val headingFold = headingFolds().single()
     assertFalse(textFold.isValid)
     assertFalse(rule.isValid)
-    assertEquals(listOf("# abc"), concealed())
+    assertEquals(listOf("# "), concealed())
 
     writeCommandAction(myFixture.project).run<RuntimeException> {
       myFixture.editor.document.replaceString(0, 5, "-----")
@@ -154,7 +154,7 @@ class MarkdownLivePreviewBlockTest : MarkdownLivePreviewTestBase() {
     assertEquals(listOf("`---`", "`---`", "---"), computeLivePreviewSpecs(myFixture.file, myFixture.editor, configuration).elements
       .filterNot { it is MarkdownLivePreviewSpec.CodeFont }
       .map { content.substring(it.range.startOffset, it.range.endOffset) })
-    assertEquals(content.indexOf('\n'), headingFolds().single().endOffset)
+    assertEquals(content.indexOf('\n'), headingHighlighters().single().endOffset)
     assertEquals(listOf(content.lastIndexOf("---")), thematicBreakHighlighters().map { it.startOffset })
     assertEquals("---", concealed().last())
   }

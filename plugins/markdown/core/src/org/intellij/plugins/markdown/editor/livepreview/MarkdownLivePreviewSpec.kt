@@ -162,15 +162,14 @@ sealed interface MarkdownLivePreviewSpec {
   /**
    * Renders a top-level ATX or Setext heading over its full logical line.
    * The range of a Setext heading excludes its underline. A separate [HorizontalRule] covers the underline.
-   * The frontend uses [level] to select the HTML heading element.
-   * [html] is inline HTML. Each text run in it is a span with its `md-src-pos` source range.
-   * The source ranges are relative to the start of [range].
+   * The frontend uses [level] to select the font size of the heading.
+   * [linkRanges] are the links and the images of the heading, in document offsets. Their text keeps its link color.
    */
   @Serializable
   data class Heading(
     override val range: MarkdownLivePreviewRange,
     val level: Int,
-    val html: String,
+    val linkRanges: List<MarkdownLivePreviewRange>,
   ) : MarkdownLivePreviewSpec
 
   /**
