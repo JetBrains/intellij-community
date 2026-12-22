@@ -68,7 +68,12 @@ public final class NewNativeFileWatcherImpl extends PluggableFileWatcher {
       LOG.info("Native file watcher is disabled");
     }
     else if (myExecutable == null) {
-      if (OS.CURRENT == OS.Windows || OS.CURRENT == OS.macOS || OS.CURRENT == OS.Linux && (CpuArch.isIntel64() || CpuArch.isArm64())) {
+      if (
+        OS.CURRENT == OS.Windows ||
+        OS.CURRENT == OS.macOS ||
+        OS.CURRENT == OS.Linux && (CpuArch.isIntel64() || CpuArch.isArm64()) ||
+        OS.CURRENT == OS.OHOS
+      ) {
         notifyOnFailure(IdeCoreBundle.message("watcher.exe.missing"));
       }
       else {
