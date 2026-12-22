@@ -1,5 +1,7 @@
 package com.intellij.ide.starter.ide
 
+import com.intellij.ide.starter.config.ConfigurationStorage
+import com.intellij.ide.starter.config.cleanUpWindowsDescendantsOnExit
 import com.intellij.ide.starter.starterTestContext
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -9,29 +11,48 @@ import java.nio.file.Path
 
 class IDETestContextDescendantCleanupTest {
   @Test
-  fun `cleanUpDescendantsOnExit defaults to true and survives copy`(@TempDir tempDir: Path) {
+  fun `cleanUpDescendantsOnExit defaults to false and survives copy`(@TempDir tempDir: Path) {
     val context = starterTestContext(tempDir.resolve("monolith"), "descendant-cleanup")
-    assertTrue(context.cleanUpDescendantsOnExit)
+    assertFalse(context.cleanUpDescendantsOnExit)
 
-    context.cleanUpDescendantsOnExit = false
+    context.cleanUpDescendantsOnExit = true
     val copied = context.copy()
-    assertFalse(copied.cleanUpDescendantsOnExit)
+    assertTrue(copied.cleanUpDescendantsOnExit)
+  }
+
+  @Test
+  fun `cleanUpDescendantsOnExit follows ConfigurationStorage default`(@TempDir tempDir: Path) {
+    try {
+      ConfigurationStorage.cleanUpWindowsDescendantsOnExit(true)
+      val enabledContext = starterTestContext(tempDir.resolve("enabled"), "descendant-cleanup-enabled")
+      assertTrue(enabledContext.cleanUpDescendantsOnExit)
+
+      enabledContext.cleanUpDescendantsOnExit = false
+      assertFalse(enabledContext.copy().cleanUpDescendantsOnExit)
+    }
+    finally {
+      ConfigurationStorage.instance().resetToDefault()
+    }
+
+    val restoredContext = starterTestContext(tempDir.resolve("restored"), "descendant-cleanup-restored")
+    assertFalse(restoredContext.cleanUpDescendantsOnExit)
   }
 
   @Test
   fun `IDERemDevTestContext preserves backend and frontend cleanUpDescendantsOnExit across from and copy`(@TempDir tempDir: Path) {
     val backend = starterTestContext(tempDir.resolve("backend"), "descendant-cleanup-backend").apply {
-      cleanUpDescendantsOnExit = false
+      cleanUpDescendantsOnExit = true
     }
     val frontend = starterTestContext(tempDir.resolve("frontend"), "descendant-cleanup-frontend", isFrontend = true)
 
     val remDev = IDERemDevTestContext.from(backend, frontend)
-    assertFalse(remDev.cleanUpDescendantsOnExit)
-    assertTrue(remDev.frontendIDEContext.cleanUpDescendantsOnExit)
+    assertTrue(remDev.cleanUpDescendantsOnExit)
+    assertFalse(remDev.frontendIDEContext.cleanUpDescendantsOnExit)
 
-    remDev.frontendIDEContext.cleanUpDescendantsOnExit = false
+    remDev.cleanUpDescendantsOnExit = false
+    remDev.frontendIDEContext.cleanUpDescendantsOnExit = true
     val copied = remDev.copy() as IDERemDevTestContext
     assertFalse(copied.cleanUpDescendantsOnExit)
-    assertFalse(copied.frontendIDEContext.cleanUpDescendantsOnExit)
+    assertTrue(copied.frontendIDEContext.cleanUpDescendantsOnExit)
   }
 }

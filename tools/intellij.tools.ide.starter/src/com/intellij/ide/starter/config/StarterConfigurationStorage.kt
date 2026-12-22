@@ -22,6 +22,7 @@ private const val ENV_COROUTINE_SCOPES_CANCEL_TIMEOUT_MS = "COROUTINE_SCOPES_CAN
 private const val ENV_DEBUG_LOGGING_ENABLED = "DEBUG_LOGGING_ENABLED"
 private const val ENV_SCREEN_RECORDING_ENABLED = "SCREEN_RECORDING_ENABLED"
 private const val ENV_DRIVER_INFO_OVERLAYS_ENABLED = "DRIVER_INFO_OVERLAYS_ENABLED"
+private const val ENV_CLEAN_UP_WINDOWS_DESCENDANTS_ON_EXIT = "STARTER_CLEAN_UP_WINDOWS_DESCENDANTS_ON_EXIT"
 
 val starterConfigurationStorageDefaults = mapOf<String, String>(
   ENV_ENABLE_CLASS_FILE_VERIFICATION to System.getenv(ENV_ENABLE_CLASS_FILE_VERIFICATION),
@@ -40,6 +41,7 @@ val starterConfigurationStorageDefaults = mapOf<String, String>(
   ENV_DEBUG_LOGGING_ENABLED to System.getenv().getOrDefault(ENV_DEBUG_LOGGING_ENABLED, "false"),
   ENV_SCREEN_RECORDING_ENABLED to System.getenv().getOrDefault(ENV_SCREEN_RECORDING_ENABLED, "false"),
   ENV_DRIVER_INFO_OVERLAYS_ENABLED to System.getenv(ENV_DRIVER_INFO_OVERLAYS_ENABLED),
+  ENV_CLEAN_UP_WINDOWS_DESCENDANTS_ON_EXIT to System.getenv().getOrDefault(ENV_CLEAN_UP_WINDOWS_DESCENDANTS_ON_EXIT, "false"),
 ).filter { entry ->
   @Suppress("SENSELESS_COMPARISON")
   entry.value != null
@@ -142,3 +144,12 @@ var ConfigurationStorage.Companion.coroutineScopesCancellationTimeout: Duration
 var ConfigurationStorage.Companion.starterDebugEnabled: Boolean
   get() = instance().get(ENV_DEBUG_LOGGING_ENABLED).toBoolean()
   set(value) = instance().put(ENV_DEBUG_LOGGING_ENABLED, value)
+
+/**
+ * Whether local IDE runs terminate leftover Windows descendants after a normal IDE exit by default.
+ */
+fun ConfigurationStorage.Companion.cleanUpWindowsDescendantsOnExit(): Boolean =
+  instance().getBoolean(ENV_CLEAN_UP_WINDOWS_DESCENDANTS_ON_EXIT)
+
+fun ConfigurationStorage.Companion.cleanUpWindowsDescendantsOnExit(value: Boolean) =
+  instance().put(ENV_CLEAN_UP_WINDOWS_DESCENDANTS_ON_EXIT, value)

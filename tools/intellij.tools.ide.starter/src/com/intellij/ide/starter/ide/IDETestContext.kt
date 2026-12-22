@@ -4,6 +4,8 @@ package com.intellij.ide.starter.ide
 
 import com.intellij.ide.starter.buildTool.BuildTool
 import com.intellij.ide.starter.ci.CIServer
+import com.intellij.ide.starter.config.ConfigurationStorage
+import com.intellij.ide.starter.config.cleanUpWindowsDescendantsOnExit
 import com.intellij.ide.starter.di.di
 import com.intellij.ide.starter.frameworks.Framework
 import com.intellij.ide.starter.models.IDEStartResult
@@ -123,9 +125,10 @@ open class IDETestContext(
 
   /**
    * Whether local IDE runs terminate leftover Windows descendants after a normal IDE exit.
+   * Defaults to [ConfigurationStorage.Companion.cleanUpWindowsDescendantsOnExit] (`false` unless configured).
    * Set this flag to `false` when a test verifies a descendant that outlives the IDE.
    */
-  var cleanUpDescendantsOnExit: Boolean = true
+  var cleanUpDescendantsOnExit: Boolean = ConfigurationStorage.cleanUpWindowsDescendantsOnExit()
 
   open fun copy(ide: InstalledIde? = null, resolvedProjectHome: Path? = null, sdk: SdkObject? = testCase.sdk): IDETestContext {
     require(sdk == null || testCase.projectInfo != NoProject) { "project must be specified to setup project SDK" }
