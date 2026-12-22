@@ -48,7 +48,7 @@ internal class GitExecutableSelectorPanel(val project: Project, val disposable: 
       GitExecutableListener { runInEdt(getModalityState()) { resetPathSelector() } })
 
     BackgroundTaskUtil.executeOnPooledThread(disposable) {
-      detectedExecutable(project, true) // detect executable if needed
+      GitExecutableManager.getInstance().getDetectedExecutableForProject(project, true) // detect executable if needed
     }
   }
 
@@ -80,7 +80,7 @@ internal class GitExecutableSelectorPanel(val project: Project, val disposable: 
   }
 
   private fun resetPathSelector() {
-    pathSelector.setAutoDetectedPath(detectedExecutable(project, false))
+    pathSelector.setAutoDetectedPath(GitExecutableManager.getInstance().getDetectedExecutableForProject(project, false))
     pathSelector.reset(
       applicationSettings.savedPathToGit,
       projectSettings.pathToGit != null,
@@ -158,7 +158,7 @@ internal class GitExecutableSelectorPanel(val project: Project, val disposable: 
     override fun resetGitExecutable() {
       super.resetGitExecutable()
 
-      detectedExecutable(project, true) // populate cache
+      GitExecutableManager.getInstance().getDetectedExecutableForProject(project, true) // populate cache
       invokeAndWaitIfNeeded(modalityState) {
         resetPathSelector()
       }
@@ -173,14 +173,5 @@ internal class GitExecutableSelectorPanel(val project: Project, val disposable: 
     override fun testExecutable(executable: String) {
       testGitExecutable(executable)
     }
-  }
-}
-private fun detectedExecutable(project: Project, detectIfNeeded: Boolean): String? {
-  val executableManager = GitExecutableManager.getInstance()
-  return if (project.isDefault) {
-    executableManager.getDetectedLocalExecutable(detectIfNeeded)
-  }
-  else {
-    executableManager.getDetectedExecutableForProject(project, detectIfNeeded)
   }
 }

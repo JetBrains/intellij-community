@@ -110,6 +110,9 @@ internal class GitExecutableEelEnvironmentTest {
       val local = manager.getLocalExecutable()
       assertEquals(local, manager.getExecutable(null, manager.getPathToGit()), "enabled=$enabled")
       assertEquals(local, manager.getExecutable(defaultProject, manager.getPathToGit()), "enabled=$enabled")
+      assertEquals(local, manager.getExecutableForProject(defaultProject), "enabled=$enabled")
+      assertEquals(manager.getDetectedLocalExecutable(true), manager.getDetectedExecutableForProject(defaultProject, true),
+                   "enabled=$enabled")
     }
   }
 
