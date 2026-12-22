@@ -3,12 +3,15 @@ package com.intellij.openapi.fileChooser.universal
 
 import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeBundle
+import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
 import com.intellij.openapi.actionSystem.impl.ProxyShortcutSet
 import com.intellij.openapi.fileChooser.universal.UniversalFileChooser.Panel.FileView
+import javax.swing.text.JTextComponent
 
 /**
  * Deletes the file that the active tab selects.
@@ -18,6 +21,7 @@ import com.intellij.openapi.fileChooser.universal.UniversalFileChooser.Panel.Fil
  *
  * The action takes the shortcut of the platform Delete action, so it follows the active keymap.
  * A caller must still register the action on a component with [registerCustomShortcutSet].
+ * The shortcut does not apply in a text component, so the Delete key still edits the text there.
  */
 internal class DeleteFileAction(private val activeFileView: () -> FileView?) : AnAction(
   IdeBundle.message("universal.file.chooser.action.delete.text"),
@@ -32,6 +36,10 @@ internal class DeleteFileAction(private val activeFileView: () -> FileView?) : A
   override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
   override fun update(e: AnActionEvent) {
+    if (e.place == ActionPlaces.KEYBOARD_SHORTCUT && e.getData(PlatformCoreDataKeys.CONTEXT_COMPONENT) is JTextComponent) {
+      e.presentation.isEnabled = false
+      return
+    }
     e.presentation.isEnabled = activeFileView()?.canDeleteSelectedFile() == true
   }
 

@@ -573,8 +573,9 @@ object UniversalFileChooser {
       }
 
       registerFocusPathAction(disposable)
-      // The action already holds the shortcut of the platform Rename action.
+      // The actions already hold the shortcuts of the platform Rename and Delete actions.
       renameAction.registerCustomShortcutSet(this, disposable)
+      deleteAction.registerCustomShortcutSet(this, disposable)
     }
 
     private fun registerFocusPathAction(disposable: Disposable) {
@@ -1300,17 +1301,6 @@ object UniversalFileChooser {
         }
 
         PopupHandler.installPopupMenu(tree, popupActionGroup, "UniversalFileChooserTreePopup")
-
-        tree.addKeyListener(object : KeyAdapter() {
-          override fun keyPressed(e: KeyEvent) {
-            if (e.isConsumed) return
-            if (e.modifiersEx != 0) return
-            if (e.keyCode == KeyEvent.VK_DELETE && canDeleteSelectedFile()) {
-              deleteSelectedFile()
-              e.consume()
-            }
-          }
-        })
 
         val loadingPanel = JPanel(VerticalLayout(JBUI.scale(4), SwingConstants.CENTER)).apply {
           add(loadingLabel)
