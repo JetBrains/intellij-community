@@ -9,9 +9,10 @@ import kotlinx.coroutines.flow.produceIn
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import java.nio.file.Path
 
 @TestApplication
-class AirTabProjectsTest {
+class AirTabSourceTest {
   @Test
   fun `the open tab follows the live draft and then the launched session`(): Unit = timeoutRunBlocking {
     val file = Session()
@@ -39,8 +40,18 @@ class AirTabProjectsTest {
   }
 
   @Test
-  fun `an unknown Air layout keeps the owning project`(): Unit = timeoutRunBlocking {
+  fun `an unknown Air layout names no folder`(): Unit = timeoutRunBlocking {
     assertNull(airTabPaths(Any()).first())
+    assertEquals(TabSource.Unavailable, airTabSources(Any()).first())
+  }
+
+  @Test
+  fun `a session names its folder and a draft with no selection names none`(): Unit = timeoutRunBlocking {
+    val file = Session()
+    file.sessionWorkspaceId = WorkspaceId(localPath("/a"))
+    assertEquals(TabSource.Known(scope = Path.of(localPath("/a"))), airTabSources(file).first())
+    file.draftContentState.content.value = Draft(Host(Card(Palette(Controller(Selector(MutableStateFlow(Choice(null))))))))
+    assertEquals(TabSource.Unavailable, airTabSources(file).first())
   }
 
   private class Session {
@@ -58,5 +69,5 @@ class AirTabProjectsTest {
   private class Palette(val sessionController: Controller)
   private class Controller(val projectSelectorViewModel: Selector)
   private class Selector(val viewState: MutableStateFlow<Choice> = MutableStateFlow(Choice("/a")))
-  private class Choice(val selectedPath: String)
+  private class Choice(val selectedPath: String?)
 }

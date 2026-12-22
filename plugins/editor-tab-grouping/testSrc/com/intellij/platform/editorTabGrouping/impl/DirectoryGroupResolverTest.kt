@@ -13,7 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 
@@ -87,8 +86,8 @@ class DirectoryGroupResolverTest {
     while (withContext(Dispatchers.EDT) { controller.group(tab)?.key } != expected) published.receive()
     edtWriteAction { file.move(this@DirectoryGroupResolverTest, outside) }
     awaitName(null)
-    val resolved = DirectoryGroupResolver().resolve(listOf(tab), byProject = false)
-    assertNull(resolved[tab])
+    val resolved = DirectoryGroupResolver().resolve(listOf(tab), frame = null)
+    assertEquals(TabMembership.Ungrouped, resolved[tab])
     withContext(Dispatchers.EDT) {
       controller.refresh(emptySet(), true)
       assertEquals(0, controller.retainedFileCount)

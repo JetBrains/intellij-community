@@ -3,16 +3,11 @@ package com.intellij.platform.editorTabGrouping.impl
 
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.diagnostic.fileLogger
-import com.intellij.openapi.project.Project
-import com.intellij.openapi.workspace.Workspace
-import com.intellij.openapi.workspace.WorkspaceMembersListener
-import com.intellij.openapi.workspace.workspace
+import com.intellij.openapi.util.io.toNioPathOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -22,43 +17,22 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.lang.reflect.InvocationTargetException
 
 private val LOG = fileLogger()
 
-/** Air is optional. Only session tabs expose a workspace and a live draft selector. */
-internal fun airTabProjects(tab: TabFile): Flow<Project>? {
-  if (tab.file.javaClass.name != AIR_SESSION_FILE) return null
-  return flow {
-    val workspace = tab.project.workspace
-    val paths = tab.file.javaClass.classLoader.loadClass("com.intellij.air.shared.core.AirProjectPathsKt")
-    val basePath = paths.getMethod("airProjectBasePath", Project::class.java, Function1::class.java)
-    val localPath: (Project) -> String? = Project::getBasePath
-    val projects = airTabPaths(tab.file).combine(workspace.memberChanges()) { path, _ ->
-      if (path == null) return@combine tab.project
-      workspace.projects.firstOrNull { !it.isDisposed && basePath.invoke(null, it, localPath) == path } ?: tab.project
-    }
-    emitAll(projects.distinctUntilChanged())
-  }.catch { error ->
+/** The project folder of the Air session tab of [file]. Air is an optional plugin, so this reads the file by reflection. */
+internal fun airTabSources(file: Any): Flow<TabSource> = flow { emitAll(airTabPaths(file)) }
+  .map { path -> path?.toNioPathOrNull()?.let { TabSource.Known(scope = it) } ?: TabSource.Unavailable }
+  .catch { thrown ->
+    // A failure of Air itself is not an unknown layout of the file.
+    val error = (thrown as? InvocationTargetException)?.targetException ?: thrown
     if (error !is ReflectiveOperationException && error !is LinkageError) throw error
     LOG.debug("Cannot read the Air session project", error)
-    emit(tab.project)
+    emit(TabSource.Unavailable)
   }
-}
 
-private fun Workspace.memberChanges(): Flow<Unit> = callbackFlow {
-  messageBus.connect(this).subscribe(WorkspaceMembersListener.TOPIC, object : WorkspaceMembersListener {
-    override fun memberAdded(project: Project) {
-      trySend(Unit)
-    }
-
-    override fun memberRemoved(project: Project) {
-      trySend(Unit)
-    }
-  })
-  trySend(Unit)
-  awaitClose()
-}
-
+/** The folder that the project selector of a draft shows, then the folder of the launched session. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun airTabPaths(file: Any): Flow<String?> {
   val revisions = file.field("snapshotRevision") as? StateFlow<*> ?: return flowOf(null)
@@ -72,7 +46,7 @@ internal fun airTabPaths(file: Any): Flow<String?> {
     path to draft.takeIf { pending }
   }.distinctUntilChanged().flatMapLatest { (path, draft) ->
     val selection = draft?.let { draftSelection(it) }
-    selection?.map { it?.javaClass?.getMethod("getSelectedPath")?.invoke(it) as? String ?: path } ?: flowOf(path)
+    selection?.map { it?.javaClass?.getMethod("getSelectedPath")?.invoke(it) as? String } ?: flowOf(path)
   }.distinctUntilChanged()
 }
 

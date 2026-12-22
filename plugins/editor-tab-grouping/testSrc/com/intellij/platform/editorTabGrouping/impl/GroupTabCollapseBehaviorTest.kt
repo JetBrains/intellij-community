@@ -30,11 +30,14 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -623,7 +626,7 @@ class GroupTabCollapseBehaviorTest {
     withContext(Dispatchers.EDT) {
       var byProject = true
       val tabs = TestGroupingJBEditorTabs(project, tabsDisposable, this, TabListOptions(), true) { byProject }
-      val info = tab("File.kt", "/project/Alpha/File.kt").setTooltipText(HtmlChunk.text("Original"))
+      val info = localTab("File.kt", "/project/Alpha/File.kt").setTooltipText(HtmlChunk.text("Original"))
       val suffix = "  ${project.name}"
       info.append(suffix, SimpleTextAttributes.GRAYED_ATTRIBUTES)
       tabs.addTabSilently(info, 0)
@@ -651,25 +654,43 @@ class GroupTabCollapseBehaviorTest {
   @Test
   fun `only the collapsed project has a group tooltip`(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
-      val tabs = TestGroupingJBEditorTabs(project, tabsDisposable, this, TabListOptions(), true) { true }
-      val first = tab("New Session", "/project/Alpha/New")
-      first.append("  ${project.name}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
-      val other = object : MockProjectEx(disposable) {
-        override fun getProjectFilePath(): String = "/other/project"
-        override fun getName(): String = "Other"
+      withTabScope { scope ->
+        val other = TestMember("Other", "/other/project", disposable)
+        val frame = frameOf("/project" to project, "/other" to other)
+        val tabs = TestGroupingJBEditorTabs(project, tabsDisposable, scope, TabListOptions(), true, frameRoots = { flowOf(frame) }) { true }
+        val first = localTab("New Session", "/project/Alpha/New")
+        first.append("  ${project.name}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+        val outside = TabInfo(JLabel()).setObject(TestEditorTabKey(LocalTestFile("/other/File.kt"), other)).setText("Other.kt")
+        tabs.addTabSilently(first, 0)
+        tabs.addTabSilently(localTab("File.kt", "/project/Alpha/File.kt"), 1)
+        tabs.addTabSilently(outside, 2)
+        tabs.awaitGroupResolution()
+        tabs.select(outside, false)
+        val key = checkNotNull(tabs.groupFor(first)).key
+        val collapsed = checkNotNull(tabs.collapsedGroupTabForTest(false, key))
+        assertEquals("Tab Group: ${project.name}<br/>New Session<br/>File.kt", collapsed.tabLabel!!.toolTipText)
+        tabs.select(collapsed, false)
+        assertNull(collapsed.tabLabel!!.toolTipText)
+        assertTrue("New Session" in tabs.visibleLabelTexts())
       }
-      val outside = TabInfo(JLabel()).setObject(TestEditorTabKey(makeFile("/other/File.kt"), other)).setText("Other.kt")
-      tabs.addTabSilently(first, 0)
-      tabs.addTabSilently(tab("File.kt", "/project/Alpha/File.kt"), 1)
-      tabs.addTabSilently(outside, 2)
-      tabs.awaitGroupResolution()
-      tabs.select(outside, false)
-      val key = checkNotNull(tabs.groupFor(first)).key
-      val collapsed = checkNotNull(tabs.collapsedGroupTabForTest(false, key))
-      assertEquals("Tab Group: ${project.name}<br/>New Session<br/>File.kt", collapsed.tabLabel!!.toolTipText)
-      tabs.select(collapsed, false)
-      assertNull(collapsed.tabLabel!!.toolTipText)
-      assertTrue("New Session" in tabs.visibleLabelTexts())
+    }
+  }
+
+  @Test
+  fun `a selected tab that still loads lets the other groups collapse`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      withTabScope { scope ->
+        val view = LightVirtualFile("View")
+        val tabs = TestGroupingJBEditorTabs(project, tabsDisposable, scope, TabListOptions(), true,
+                                            sourcesOf = { flowOf(TabSource.Loading).takeIf { _ -> it === view } }) { true }
+        val loading = TabInfo(JLabel()).setObject(view).setText("View")
+        tabs.addTabSilently(localTab("A.kt", "/project/A.kt"), 0)
+        tabs.addTabSilently(localTab("B.kt", "/project/B.kt"), 1)
+        tabs.addTabSilently(loading, 2)
+        tabs.awaitGroupResolution()
+        tabs.select(loading, false)
+        assertNotNull(tabs.collapsedGroupTabForTest(false, EditorTabGroupingProvider.projectGroup(project).key))
+      }
     }
   }
 
@@ -734,6 +755,9 @@ class GroupTabCollapseBehaviorTest {
 
   private fun tab(name: String, path: String): TabInfo =
     TabInfo(JLabel(name)).setObject(makeFile(path)).apply { setText(name) }
+
+  private fun localTab(name: String, path: String): TabInfo =
+    TabInfo(JLabel(name)).setObject(LocalTestFile(path)).apply { setText(name) }
 
   private fun GroupingJBEditorTabs.tabByText(name: String): TabInfo =
     tabs.first { it.text == name }
