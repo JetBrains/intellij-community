@@ -220,6 +220,7 @@ jvm_library(
         "//platform/execution",
         "//platform/structure-view-impl/frontend",
         "//platform/testFramework",
+        "//platform/testFramework/teamCity",
     ],
 )
 ### auto-generated section `build intellij.platform.testFramework.tests` end

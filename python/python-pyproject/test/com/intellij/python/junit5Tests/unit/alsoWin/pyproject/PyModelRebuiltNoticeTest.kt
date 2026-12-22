@@ -8,7 +8,7 @@ import com.intellij.python.pyproject.model.api.ModelRebuiltListener
 import com.intellij.python.pyproject.model.api.cleanupPyProjectBasedModules
 import com.intellij.python.pyproject.model.internal.MODEL_REBUILD
 import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
-import com.intellij.python.pyproject.model.internal.host.ModuleHostReader
+import com.intellij.python.pyproject.model.internal.host.module.ModuleHost
 import com.intellij.python.pyproject.model.internal.platformBridge.rebuildPyProjectModelForTest
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -74,7 +74,7 @@ internal class PyModelRebuiltNoticeTest {
     val notices = CopyOnWriteArrayList<Notice>()
     project.messageBus.connect(disposable).subscribe(MODEL_REBUILD, ModelRebuiltListener {
       val published = PyProjectGraphService.getInstance(project).graph.value
-      val current = ModuleHostReader(project).read()
+      val current = ModuleHost(project).currentSnapshot.read()
       notices += Notice(published != null && published.isSameAs(current), published?.graph?.projects.orEmpty().map { it.name })
     })
     return notices

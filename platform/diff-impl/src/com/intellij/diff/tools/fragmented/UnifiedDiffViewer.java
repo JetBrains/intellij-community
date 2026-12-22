@@ -300,10 +300,13 @@ public class UnifiedDiffViewer extends ListenerDiffViewerBase implements EditorD
     List<AnAction> diffActions = new ArrayList<>();
     myEditorSettingsAction.setSettingsActions(diffActions, myTextDiffProvider.getDiffSettingsActions());
 
-    List<AnAction> group = new ArrayList<>(myTextDiffProvider.getToolbarActions());
-    group.add(new MyToggleExpandByDefaultAction());
-    group.add(myEditorSettingsAction);
-    return group;
+    return List.of(new MyToggleExpandByDefaultAction(), myEditorSettingsAction);
+  }
+
+  @Override
+  @RequiresEdt
+  protected @NotNull List<AnAction> createRightToolbarActionsBeforeDiffToolChooser() {
+    return myTextDiffProvider.getToolbarActions();
   }
 
   @Override

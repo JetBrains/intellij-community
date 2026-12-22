@@ -281,7 +281,7 @@ class SplitModeApiUsageInspectionTest {
       import com.intellij.openapi.vfs.VirtualFileManager
       import com.intellij.openapi.fileEditor.FileEditorManager;
       
-      class CustomToolWindowFactory: <warning descr="'com.intellij.openapi.wm.ToolWindowFactory' should be used in 'frontend' module type. Actual module type is 'backend'.
+      class CustomToolWindowFactory: <warning descr="'com.intellij.openapi.wm.ToolWindowFactory' should be used in 'Frontend' module type. Actual module type is 'Backend'.
 
 Computed module kind reasoning:
 
@@ -292,7 +292,7 @@ Backend dependency 'intellij.platform.backend' from descriptor 'plugin.xml' in m
           // no warning here expected
           VirtualFileManager.getInstance()
           
-          <warning descr="'com.intellij.openapi.fileEditor.FileEditorManager.getFocusedEditor' should be used in 'frontend' module type. Actual module type is 'backend'.
+          <warning descr="'com.intellij.openapi.fileEditor.FileEditorManager.getFocusedEditor' should be used in 'Frontend' module type. Actual module type is 'Backend'.
 
 Computed module kind reasoning:
 
@@ -365,16 +365,12 @@ Backend dependency 'intellij.platform.backend' from descriptor 'plugin.xml' in m
 
       class LightBackendService {
         fun doStuff() {
-          <warning descr="'com.intellij.psi.stubs.StubIndex' should be used in 'backend' module type. Actual module type is 'lightBackend'.
-
-$LIGHT_BACKEND_HINT
+          <warning descr="'com.intellij.psi.stubs.StubIndex' should be used in 'Backend' module type. Actual module type is 'Unified IDE Backend'.
 
 Computed module kind reasoning:
 
 $BACKEND_BASELINE_REASONING">StubIndex</warning>.getInstance()
-          <warning descr="'com.example.annotated.AnnotatedBackendApi' should be used in 'backend' module type. Actual module type is 'lightBackend'.
-
-$LIGHT_BACKEND_HINT
+          <warning descr="'com.example.annotated.AnnotatedBackendApi' should be used in 'Backend' module type. Actual module type is 'Unified IDE Backend'.
 
 Computed module kind reasoning:
 
@@ -385,10 +381,35 @@ $BACKEND_BASELINE_REASONING">AnnotatedBackendApi</warning>.getInstance()
     )
 
     myFixture.checkHighlighting()
+  }
 
-    val stubIndexReport = myFixture.doHighlighting().single { it.description?.startsWith("'com.intellij.psi.stubs.StubIndex'") == true }
-    val toolTip = stubIndexReport.toolTip
-    assertTrue(toolTip != null && toolTip.contains("<br><br>$LIGHT_BACKEND_HINT<br><br>"), "Unexpected tooltip: $toolTip")
+  @Test
+  fun testBackendApiInLightBackendModule() {
+    configurePluginXml(
+      """
+      <idea-plugin>
+        <dependencies>
+          <module name="intellij.platform.backend.baseline"/>
+        </dependencies>
+      </idea-plugin>
+    """.trimIndent()
+    )
+
+    myFixture.configureByText(
+      "LightBackendService.kt", """
+      package com.example.backend.baseline
+
+      import com.intellij.openapi.vfs.VirtualFileManager
+
+      class LightBackendService {
+        fun doStuff() {
+          VirtualFileManager.getInstance()
+        }
+      }
+    """.trimIndent()
+    )
+
+    myFixture.checkHighlighting()
   }
 
   @Test
@@ -439,7 +460,7 @@ $BACKEND_BASELINE_REASONING">AnnotatedBackendApi</warning>.getInstance()
 
       class SharedLangModule {
         fun test() {
-          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'backend' module type. Actual module type is 'shared'.
+          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Shared'.
 
 Computed module kind reasoning:
 
@@ -479,7 +500,7 @@ Predefined module kind for plugin/module id 'com.intellij.modules.lang'">Virtual
 
       class FrontendService {
         fun doStuff() {
-          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'backend' module type. Actual module type is 'frontend'.
+          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -516,7 +537,7 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in
 
       class FrontendFileIndexService(private val project: Project) {
         fun doStuff() {
-          <warning descr="'com.intellij.openapi.roots.ProjectFileIndex' should be used in 'backend' module type. Actual module type is 'frontend'.
+          <warning descr="'com.intellij.openapi.roots.ProjectFileIndex' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -524,19 +545,19 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in
         }
       }
 
-      class FrontendFileIndex : <warning descr="'com.intellij.openapi.roots.FileIndex' should be used in 'backend' module type. Actual module type is 'frontend'.
+      class FrontendFileIndex : <warning descr="'com.intellij.openapi.roots.FileIndex' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
 Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in module 'light_idea_test_case'">FileIndex</warning>
 
-      class FrontendProjectFileIndex : <warning descr="'com.intellij.openapi.roots.ProjectFileIndex' should be used in 'backend' module type. Actual module type is 'frontend'.
+      class FrontendProjectFileIndex : <warning descr="'com.intellij.openapi.roots.ProjectFileIndex' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
 Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in module 'light_idea_test_case'">ProjectFileIndex</warning>
 
-      class FrontendModuleFileIndex : <warning descr="'com.intellij.openapi.roots.ModuleFileIndex' should be used in 'backend' module type. Actual module type is 'frontend'.
+      class FrontendModuleFileIndex : <warning descr="'com.intellij.openapi.roots.ModuleFileIndex' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -590,7 +611,7 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in
 
       import com.intellij.openapi.fileEditor.FileEditorManagerListener
 
-      class BackendFileEditorListener : <warning descr="'com.intellij.openapi.fileEditor.FileEditorManagerListener' should be used in 'frontend' module type. Actual module type is 'backend'.
+      class BackendFileEditorListener : <warning descr="'com.intellij.openapi.fileEditor.FileEditorManagerListener' should be used in 'Frontend' module type. Actual module type is 'Backend'.
 
 Computed module kind reasoning:
 
@@ -620,7 +641,7 @@ Backend dependency 'intellij.platform.backend' from descriptor 'plugin.xml' in m
 
       import com.intellij.lang.ParserDefinition
 
-      class FrontendParserDefinition : <warning descr="'com.intellij.lang.ParserDefinition' should be used in 'shared' module type. Actual module type is 'frontend'.
+      class FrontendParserDefinition : <warning descr="'com.intellij.lang.ParserDefinition' should be used in 'Shared' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -650,7 +671,7 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in
 
       import com.intellij.openapi.project.ProjectManagerListener
 
-      class FrontendProjectManagerListener : <warning descr="'com.intellij.openapi.project.ProjectManagerListener' should be used in 'backend' module type. Actual module type is 'frontend'.
+      class FrontendProjectManagerListener : <warning descr="'com.intellij.openapi.project.ProjectManagerListener' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -688,7 +709,7 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in
 
       class FrontendService {
         fun doStuff() {
-          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'backend' module type. Actual module type is 'frontend'.
+          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -722,7 +743,7 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'light_idea_tes
       
       class FrontendService {
         fun doStuff() {
-          <warning descr="'com.example.annotated.AnnotatedBackendApi' should be used in 'backend' module type. Actual module type is 'frontend'.
+          <warning descr="'com.example.annotated.AnnotatedBackendApi' should be used in 'Backend' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -755,7 +776,7 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in
       
       class BackendService {
         fun doStuff() {
-          <warning descr="'com.example.annotated.AnnotatedFrontendApi' should be used in 'frontend' module type. Actual module type is 'backend'.
+          <warning descr="'com.example.annotated.AnnotatedFrontendApi' should be used in 'Frontend' module type. Actual module type is 'Backend'.
 
 Computed module kind reasoning:
 
@@ -790,7 +811,7 @@ Backend dependency 'intellij.platform.backend' from descriptor 'plugin.xml' in m
       // both warnings are expected in a shared module
       class SharedService {
         fun testFrontendApi() {
-          class MyToolWindow: <warning descr="'com.intellij.openapi.wm.ToolWindowFactory' should be used in 'frontend' module type. Actual module type is 'shared'.
+          class MyToolWindow: <warning descr="'com.intellij.openapi.wm.ToolWindowFactory' should be used in 'Frontend' module type. Actual module type is 'Shared'.
 
 Computed module kind reasoning:
 
@@ -798,7 +819,7 @@ No frontend or backend dependencies were found for module 'light_idea_test_case'
         }
         
         fun testBackendApi() {
-          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'backend' module type. Actual module type is 'shared'.
+          <warning descr="'com.intellij.openapi.vfs.VirtualFileManager' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Shared'.
 
 Computed module kind reasoning:
 
@@ -829,7 +850,7 @@ No frontend or backend dependencies were found for module 'light_idea_test_case'
 
       import com.intellij.ide.plugins.DynamicPluginListener
 
-      class SharedDynamicPluginListener : <warning descr="'com.intellij.ide.plugins.DynamicPluginListener' should be used in 'frontend or backend' module type. Actual module type is 'shared'.
+      class SharedDynamicPluginListener : <warning descr="'com.intellij.ide.plugins.DynamicPluginListener' should be used in 'Frontend or Backend or Unified IDE Backend' module type. Actual module type is 'Shared'.
 
 Plugin lists are different on frontend and backend, prefer listening to them explicitly in desired IDE part
 
@@ -972,7 +993,7 @@ No frontend or backend dependencies were found for module 'light_idea_test_case'
     """.trimIndent()
     )
 
-    val intention = myFixture.findSingleIntention("Make module 'light_idea_test_case' work in 'frontend' only")
+    val intention = myFixture.findSingleIntention("Make module 'light_idea_test_case' work in 'Frontend' only")
     assertNull(myFixture.getIntentionPreviewText(intention))
     launchActionAndWait(intention) {
       getModuleDependencyNames().contains("intellij.platform.frontend")
@@ -1014,7 +1035,7 @@ No frontend or backend dependencies were found for module 'light_idea_test_case'
     )
     addCurrentModuleDependencies("intellij.platform.backend", "com.jetbrains.remoteDevelopment")
 
-    val intention = myFixture.findSingleIntention("Make module 'light_idea_test_case' work in 'monolith' only")
+    val intention = myFixture.findSingleIntention("Make module 'light_idea_test_case' work in 'Monolith' only")
     myFixture.launchAction(intention)
 
     val pluginXml = myFixture.findFileInTempDir("resources/META-INF/plugin.xml")
@@ -1058,7 +1079,7 @@ No frontend or backend dependencies were found for module 'light_idea_test_case'
     )
     addCurrentModuleDependencies("intellij.platform.frontend", "com.intellij.jetbrains.client")
 
-    val intention = myFixture.findSingleIntention("Make module 'light_idea_test_case' work in 'monolith' only")
+    val intention = myFixture.findSingleIntention("Make module 'light_idea_test_case' work in 'Monolith' only")
     myFixture.launchAction(intention)
 
     val pluginXml = myFixture.findFileInTempDir("resources/META-INF/plugin.xml")
@@ -1101,7 +1122,7 @@ No frontend or backend dependencies were found for module 'light_idea_test_case'
     )
     addCurrentModuleDependencies("intellij.platform.frontend")
 
-    val intention = myFixture.findSingleIntention("Make module 'light_idea_test_case' work in 'backend' only")
+    val intention = myFixture.findSingleIntention("Make module 'light_idea_test_case' work in 'Backend' only")
     launchActionAndWait(intention) {
       !getModuleDependencyNames().contains("intellij.platform.frontend")
     }
@@ -1134,11 +1155,6 @@ No frontend or backend dependencies were found for module 'light_idea_test_case'
     }
   }
 }
-
-private const val LIGHT_BACKEND_HINT: String =
-  "The module depends on intellij.platform.backend.baseline, so it also loads in JetBrains Light. " +
-  "An API is allowed in such a module only when its entry in ApiRestrictions.json5 lists lightBackend. " +
-  "An API that reads or registers an IDE index never lists it."
 
 private const val BACKEND_BASELINE_REASONING: String =
   "Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'plugin.xml' in module 'light_idea_test_case'"

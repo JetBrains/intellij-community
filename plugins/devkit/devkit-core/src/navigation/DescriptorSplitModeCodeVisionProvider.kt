@@ -14,7 +14,6 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.TextRange
-import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.PsiFile
 import com.intellij.psi.xml.XmlFile
 import org.jetbrains.annotations.Nls
@@ -147,19 +146,19 @@ private fun normalizeTooltipReasoning(reasoning: String): String {
 }
 
 internal fun getPresentableModuleKind(kind: ModuleKind): @NlsSafe String {
-  val presentableId = when (kind) {
-    ModuleKind.FRONTEND -> ModuleKind.FRONTEND.id
-    ModuleKind.BACKEND -> ModuleKind.BACKEND.id
-    ModuleKind.LIGHT_BACKEND -> ModuleKind.LIGHT_BACKEND.id
-    ModuleKind.LIGHT_MONOLITH -> ModuleKind.LIGHT_MONOLITH.id
-    ModuleKind.LIGHT_FRONTEND -> ModuleKind.LIGHT_FRONTEND.id
-    ModuleKind.SHARED -> ModuleKind.SHARED.id
+  return when (kind) {
+    ModuleKind.FRONTEND,
+    ModuleKind.BACKEND,
+    ModuleKind.LIGHT_BACKEND,
+    ModuleKind.LIGHT_MONOLITH,
+    ModuleKind.LIGHT_FRONTEND,
+    ModuleKind.SHARED,
+    is ModuleKind.Composite,
+      -> kind.presentableName
     ModuleKind.MONOLITH,
     ModuleKind.MIXED,
-      -> ModuleKind.MONOLITH.id
-    is ModuleKind.Composite -> kind.id
+      -> ModuleKind.MONOLITH.presentableName
   }
-  return StringUtil.capitalize(presentableId)
 }
 
 private fun getCompatibilityTarget(kind: ModuleKind): String {

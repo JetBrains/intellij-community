@@ -60,7 +60,7 @@ internal class SecondEntityWithPIdImpl(private val dataSource: SecondEntityWithP
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SecondEntityWithPId> = SecondEntityWithPId::class.java

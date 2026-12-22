@@ -26,7 +26,6 @@ import com.intellij.python.pyproject.model.evolution.interpreterSourceRootUrls
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterDetails
 import com.intellij.python.sdk.backend.buildInterpreterForTests
-import com.intellij.python.sdk.backend.setPythonSdkForTests
 import com.intellij.python.venv.sdk.flavors.VirtualEnvSdkFlavor
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
@@ -41,6 +40,7 @@ import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.jetbrains.python.PythonPluginDisposable
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.fixtures.addMockPythonInterpreterForTests
 import com.jetbrains.python.fixtures.awaitPythonInterpreters
 import com.jetbrains.python.fixtures.syncPythonInterpreterLibraries
 import com.jetbrains.python.psi.LanguageLevel
@@ -85,7 +85,7 @@ internal class PySdkPathsTest {
   @Test
   fun sysPathEntryIsExcludedPath() {
     val (module, _) = createModule()
-    val sdk = PythonMockSdk.create().also { module.setPythonSdkForTests(it) }
+    val sdk = PythonMockSdk.create().also { addMockPythonInterpreterForTests(module, it) }
 
     val excluded = createInSdkRoot(sdk, "my_excluded")
     val included = createInSdkRoot(sdk, "my_included")
@@ -109,14 +109,8 @@ internal class PySdkPathsTest {
 
     mockPythonPluginDisposable()
 
-    val sdk = PythonMockSdk.create().also {
-      // The owner is part of the interpreter's key, so it is set before the module gets the interpreter.
-      it.associateWith(moduleRoot)
-      module.setPythonSdkForTests(it)
-    }
+    val sdk = PythonMockSdk.create().also { addMockPythonInterpreterForTests(module, it) }
 
-    // Associated like its sibling `sysPathEntryIsModuleRoot`, because `updateSdkPaths` classifies a path against the
-    // roots of the module the SDK names, and a mock SDK names none.
     setAddedPaths(sdk, setOf(moduleRoot))
 
     updateSdkPaths(sdk)
@@ -131,12 +125,9 @@ internal class PySdkPathsTest {
    */
   @Test
   fun aChangeOfTheInterpreterRootsGivesTheStructureANewNumber() {
-    val (module, moduleRoot) = createModule()
+    val (module, _) = createModule()
     mockPythonPluginDisposable()
-    val sdk = PythonMockSdk.create().also {
-      it.associateWith(moduleRoot)
-      module.setPythonSdkForTests(it)
-    }
+    val sdk = PythonMockSdk.create().also { addMockPythonInterpreterForTests(module, it) }
     updateSdkPaths(sdk)
     val added = StandardFileSystems.local().refreshAndFindFileByPath(FileUtil.createTempDirectory("added", "path", false).absolutePath)!!
       .also { deleteOnTearDown(it) }
@@ -168,11 +159,7 @@ internal class PySdkPathsTest {
   fun sysPathEntryIsModuleRoot() {
     val (module, moduleRoot) = createModule()
 
-    val sdk = PythonMockSdk.create().also {
-      // The owner is part of the interpreter's key, so it is set before the module gets the interpreter.
-      it.associateWith(moduleRoot)
-      module.setPythonSdkForTests(it)
-    }
+    val sdk = PythonMockSdk.create().also { addMockPythonInterpreterForTests(module, it) }
     sdk.putUserData(PythonMockSdkKeys.SYS_PATH, listOf(sdk.homePath!!, moduleRoot.path))
 
     mockPythonPluginDisposable()
@@ -193,9 +180,7 @@ internal class PySdkPathsTest {
     val pythonVersion = LanguageLevel.getLatest().toPythonVersion()
     val sdk = PythonMockSdk.create(sdkPath)
     sdk.putUserData(PythonMockSdkKeys.VERSION, pythonVersion)
-    // The owner is part of the interpreter's key, so it is set before the module gets the interpreter.
-    sdk.associateWith(moduleRoot)
-    module.setPythonSdkForTests(sdk)
+    addMockPythonInterpreterForTests(module, sdk)
 
     mockPythonPluginDisposable()
     setAddedPaths(sdk, setOf(userAddedPath))
@@ -206,7 +191,7 @@ internal class PySdkPathsTest {
 
     val simpleSdk = PythonMockSdk.create().also {
       removeTransferredRoots(module, sdk)
-      module.setPythonSdkForTests(it)
+      addMockPythonInterpreterForTests(module, it)
     }
 
     updateSdkPaths(simpleSdk)
@@ -222,11 +207,7 @@ internal class PySdkPathsTest {
 
     val entryPath = createSubdir(moduleRoot)
 
-    val sdk = PythonMockSdk.create(sdkPath).also {
-      // The owner is part of the interpreter's key, so it is set before the module gets the interpreter.
-      it.associateWith(moduleRoot)
-      module.setPythonSdkForTests(it)
-    }
+    val sdk = PythonMockSdk.create(sdkPath).also { addMockPythonInterpreterForTests(module, it) }
     sdk.putUserData(PythonMockSdkKeys.SYS_PATH, listOf(sdk.homePath!!, entryPath.path))
 
     mockPythonPluginDisposable()
@@ -239,7 +220,7 @@ internal class PySdkPathsTest {
 
     val simpleSdk = PythonMockSdk.create().also {
       removeTransferredRoots(module, sdk)
-      module.setPythonSdkForTests(it)
+      addMockPythonInterpreterForTests(module, it)
     }
 
     updateSdkPaths(simpleSdk)
@@ -256,9 +237,7 @@ internal class PySdkPathsTest {
     val userAddedPath = createSubdir(sdkDir)
 
     val pythonVersion = LanguageLevel.getLatest().toPythonVersion()
-    val sdk = venvMockSdk(sdkDir).also {
-      module.setPythonSdkForTests(it)
-    }
+    val sdk = venvMockSdk(sdkDir).also { addMockPythonInterpreterForTests(module, it) }
     sdk.putUserData(PythonMockSdkKeys.VERSION, pythonVersion)
     mockPythonPluginDisposable()
 
@@ -277,9 +256,7 @@ internal class PySdkPathsTest {
 
     val entryPath = createSubdir(sdkDir)
 
-    val sdk = venvMockSdk(sdkDir).also {
-      module.setPythonSdkForTests(it)
-    }
+    val sdk = venvMockSdk(sdkDir).also { addMockPythonInterpreterForTests(module, it) }
     sdk.putUserData(PythonMockSdkKeys.SYS_PATH, listOf(sdk.homePath!!, entryPath.path))
 
     updateSdkPaths(sdk)
@@ -295,11 +272,7 @@ internal class PySdkPathsTest {
     val entryPath1 = createSubdir(moduleRoot1)
     val entryPath2 = createSubdir(moduleRoot2)
 
-    val sdk = venvMockSdk(createVenvStructureInModule(moduleRoot1)).also {
-      // The owner is part of the interpreter's key, so it is set before the module gets the interpreter.
-      it.associateWith(moduleRoot1)
-      module1.setPythonSdkForTests(it)
-    }
+    val sdk = venvMockSdk(createVenvStructureInModule(moduleRoot1)).also { addMockPythonInterpreterForTests(module1, it) }
     sdk.putUserData(PythonMockSdkKeys.SYS_PATH, listOf(sdk.homePath!!, entryPath1.path, entryPath2.path))
 
     mockPythonPluginDisposable()
@@ -325,10 +298,7 @@ internal class PySdkPathsTest {
     }
     val entryPath = createSubdir(outerRoot)
 
-    val sdk = venvMockSdk(createVenvStructureInModule(outerRoot)).also {
-      it.associateWith(outerRoot)
-      outer.setPythonSdkForTests(it)
-    }
+    val sdk = venvMockSdk(createVenvStructureInModule(outerRoot)).also { addMockPythonInterpreterForTests(outer, it) }
     sdk.putUserData(PythonMockSdkKeys.SYS_PATH, listOf(sdk.homePath!!, nestedRoot.path, nestedRoot.path, entryPath.path))
 
     mockPythonPluginDisposable()
@@ -342,10 +312,7 @@ internal class PySdkPathsTest {
   fun excludedSysPathEntryIsNoSourceRoot() {
     val (module, moduleRoot) = createModule()
     val entryPath = createSubdir(moduleRoot)
-    val sdk = PythonMockSdk.create(createVenvStructureInModule(moduleRoot).path).also {
-      it.associateWith(moduleRoot)
-      module.setPythonSdkForTests(it)
-    }
+    val sdk = PythonMockSdk.create(createVenvStructureInModule(moduleRoot).path).also { addMockPythonInterpreterForTests(module, it) }
     sdk.putUserData(PythonMockSdkKeys.SYS_PATH, listOf(sdk.homePath!!, entryPath.path))
     mockPythonPluginDisposable()
     updateSdkPaths(sdk)
@@ -362,10 +329,7 @@ internal class PySdkPathsTest {
   fun interpreterSourceRootsLeaveTheRootModelUnchanged() {
     val (module, moduleRoot) = createModule()
     val entryPath = createSubdir(moduleRoot)
-    val sdk = PythonMockSdk.create(createVenvStructureInModule(moduleRoot).path).also {
-      it.associateWith(moduleRoot)
-      module.setPythonSdkForTests(it)
-    }
+    val sdk = PythonMockSdk.create(createVenvStructureInModule(moduleRoot).path).also { addMockPythonInterpreterForTests(module, it) }
     sdk.putUserData(PythonMockSdkKeys.SYS_PATH, listOf(sdk.homePath!!, entryPath.path))
 
     mockPythonPluginDisposable()
@@ -393,9 +357,7 @@ internal class PySdkPathsTest {
     val (module1, moduleRoot1) = createModule("m1")
     val (module2, moduleRoot2) = createModule("m2")
 
-    val sdk = venvMockSdk(createVenvStructureInModule(moduleRoot1)).also {
-      module1.setPythonSdkForTests(it)
-    }
+    val sdk = venvMockSdk(createVenvStructureInModule(moduleRoot1)).also { addMockPythonInterpreterForTests(module1, it) }
     mockPythonPluginDisposable()
 
     sdk.putUserData(PythonMockSdkKeys.SYS_PATH, listOf(moduleRoot2.path))
@@ -472,7 +434,7 @@ internal class PySdkPathsTest {
       runWriteActionAndWait { commit() }
     }
     IndexingTestUtil.waitUntilIndexesAreReady(project)
-    module.setPythonSdkForTests(sdk)
+    addMockPythonInterpreterForTests(module, sdk)
 
     updateSdkPaths(sdk)
 
@@ -498,15 +460,6 @@ internal class PySdkPathsTest {
       }
     }
     return sdk
-  }
-
-  private fun Sdk.associateWith(moduleDir: VirtualFile) {
-    runWriteActionAndWait {
-      sdkModificator.apply {
-        (sdkAdditionalData as PythonSdkAdditionalData).associatedModulePath = moduleDir.path
-        commitChanges()
-      }
-    }
   }
 
   private fun createModule(name: String = "module"): Pair<Module, VirtualFile> {

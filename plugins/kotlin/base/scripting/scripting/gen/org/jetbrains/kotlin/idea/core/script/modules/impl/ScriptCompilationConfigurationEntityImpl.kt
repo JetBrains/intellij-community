@@ -73,14 +73,14 @@ internal class ScriptCompilationConfigurationEntityImpl(private val dataSource: 
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).data = value
-                addChangedProperty("data")
+                propertyChanged()
             }
         override var identity: ScriptCompilationConfigurationId
             get() = getEntityData().identity
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).identity = value
-                addChangedProperty("identity")
+                propertyChanged()
             }
 
         override fun getEntityClass(): Class<ScriptCompilationConfigurationEntity> = ScriptCompilationConfigurationEntity::class.java

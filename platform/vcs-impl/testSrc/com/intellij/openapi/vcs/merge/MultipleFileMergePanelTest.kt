@@ -31,6 +31,7 @@ import com.intellij.ui.dsl.builder.components.DslLabel
 import com.intellij.ui.render.RenderingUtil
 import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.UIUtil
+import com.intellij.util.ui.tree.TreeUtil
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +53,7 @@ import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JRootPane
 import javax.swing.UIManager
+import javax.swing.tree.DefaultMutableTreeNode
 
 @TestApplication
 @Suppress("DEPRECATION")
@@ -332,6 +334,25 @@ internal class MultipleFileMergePanelTest {
     assertFalse(panel.showsInlineAcceptButton(unacceptable))
   }
 
+  @Test
+  @RunMethodInEdt
+  fun groupingChangeKeepsTheSelectedFiles() {
+    val files = (1..3).map { LightVirtualFile("conflicts/file$it.txt", "text") }
+    val state = MutableStateFlow(createState(*files.toTypedArray()))
+    val panel = createPanel(state)
+    val tree = panel.table.tree
+    val selectedFiles = listOf(files[2], files[0])
+    tree.selectionPaths = selectedFiles
+      .map { file -> TreeUtil.getPathFromRoot(TreeUtil.findNodeWithObject(tree.model.root as DefaultMutableTreeNode, file)!!) }
+      .toTypedArray()
+
+    state.update { it.copy(isGroupedByDirectory = true) }
+    // A headless panel never shows, so only a change of the selection renders it
+    panel.onSelectionChanged(panel.table.selectedFiles)
+
+    assertEquals(selectedFiles.toSet(), panel.table.selectedFiles.toSet())
+  }
+
   /** Creates a model that runs no operation in these tests. */
   private fun createModel(disposable: Disposable, file: VirtualFile, provider: MergeProvider = EmptyMergeProvider): MultipleFileMergeModel =
     MultipleFileMergeModel(project = project,
@@ -368,6 +389,7 @@ internal class MultipleFileMergePanelTest {
     acceptSideForSelection = { _, _, _ -> },
     revertResolution = { false },
     showMergeViewers = { _, _ -> },
+    preloadFirstFileToOpen = {},
     resolveAutomatically = {},
     setGroupedByDirectory = {},
   )

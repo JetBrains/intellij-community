@@ -84,21 +84,21 @@ internal class ArtifactPropertiesEntityImpl(private val dataSource: ArtifactProp
       get() = getParent(ARTIFACT_CONNECTION_ID) as? ArtifactEntityBuilder ?: error("artifact is null for ArtifactPropertiesEntity")
       set(value) {
         changeParentOfMany(value, ARTIFACT_CONNECTION_ID)
-        addChangedProperty("artifact")
+        propertyChanged()
       }
     override var providerType: String
       get() = getEntityData().providerType
       set(value) {
         checkModificationAllowed()
         getEntityData(true).providerType = value
-        addChangedProperty("providerType")
+        propertyChanged()
       }
     override var propertiesXmlTag: String?
       get() = getEntityData().propertiesXmlTag
       set(value) {
         checkModificationAllowed()
         getEntityData(true).propertiesXmlTag = value
-        addChangedProperty("propertiesXmlTag")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ArtifactPropertiesEntity> = ArtifactPropertiesEntity::class.java

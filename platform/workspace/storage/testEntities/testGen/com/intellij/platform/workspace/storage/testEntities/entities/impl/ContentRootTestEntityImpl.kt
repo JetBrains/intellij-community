@@ -86,20 +86,20 @@ internal class ContentRootTestEntityImpl(private val dataSource: ContentRootTest
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleTestEntityBuilder ?: error("module is null for ContentRootTestEntity")
       set(value) {
         changeParentOfMany(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
     override var sourceRootOrder: SourceRootTestOrderEntityBuilder?
       get() = getChild(SOURCEROOTORDER_CONNECTION_ID) as? SourceRootTestOrderEntityBuilder?
       set(value) {
         changeChild(value, SOURCEROOTORDER_CONNECTION_ID)
-        addChangedProperty("sourceRootOrder")
+        propertyChanged()
       }
     override var sourceRoots: List<SourceRootTestEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(SOURCEROOTS_CONNECTION_ID) as List<SourceRootTestEntityBuilder>
       set(value) {
         changeChildren(value, SOURCEROOTS_CONNECTION_ID)
-        addChangedProperty("sourceRoots")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ContentRootTestEntity> = ContentRootTestEntity::class.java

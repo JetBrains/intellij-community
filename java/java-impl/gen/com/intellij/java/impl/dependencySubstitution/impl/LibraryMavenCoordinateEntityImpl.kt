@@ -83,14 +83,14 @@ internal class LibraryMavenCoordinateEntityImpl(private val dataSource: LibraryM
       get() = getParent(LIBRARY_CONNECTION_ID) as? LibraryEntityBuilder ?: error("library is null for LibraryMavenCoordinateEntity")
       set(value) {
         changeParent(value, LIBRARY_CONNECTION_ID)
-        addChangedProperty("library")
+        propertyChanged()
       }
     override var coordinates: MavenCoordinates
       get() = getEntityData().coordinates
       set(value) {
         checkModificationAllowed()
         getEntityData(true).coordinates = value
-        addChangedProperty("coordinates")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<LibraryMavenCoordinateEntity> = LibraryMavenCoordinateEntity::class.java

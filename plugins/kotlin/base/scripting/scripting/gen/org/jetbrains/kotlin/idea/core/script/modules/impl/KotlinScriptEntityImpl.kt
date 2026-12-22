@@ -91,6 +91,7 @@ internal class KotlinScriptEntityImpl(private val dataSource: KotlinScriptEntity
         }
 
         override fun afterModification() {
+            super.afterModification()
             val collection_dependencies = getEntityData().dependencies
             if (collection_dependencies is MutableWorkspaceList<*>) {
                 collection_dependencies.cleanModificationUpdateAction()
@@ -129,13 +130,10 @@ internal class KotlinScriptEntityImpl(private val dataSource: KotlinScriptEntity
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).virtualFileUrl = value
-                addChangedProperty("virtualFileUrl")
-                if (inDiff()) {
-                    index(this, collectVirtualFileUrls())
-                }
+                propertyChanged(true)
             }
         private val dependenciesUpdater: (value: List<KotlinScriptLibraryEntityId>) -> Unit = { value ->
-            addChangedProperty("dependencies")
+            propertyChanged()
         }
         override var dependencies: MutableList<KotlinScriptLibraryEntityId>
             get() {
@@ -158,31 +156,31 @@ internal class KotlinScriptEntityImpl(private val dataSource: KotlinScriptEntity
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).definitionId = value
-                addChangedProperty("definitionId")
+                propertyChanged()
             }
         override var definitionFingerprint: Long
             get() = getEntityData().definitionFingerprint
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).definitionFingerprint = value
-                addChangedProperty("definitionFingerprint")
+                propertyChanged()
             }
         override var sdkId: SdkId?
             get() = getEntityData().sdkId
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).sdkId = value
-                addChangedProperty("sdkId")
+                propertyChanged()
             }
         override var configurationId: ScriptCompilationConfigurationId?
             get() = getEntityData().configurationId
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).configurationId = value
-                addChangedProperty("configurationId")
+                propertyChanged()
             }
         private val relatedModuleIdsUpdater: (value: List<ModuleId>) -> Unit = { value ->
-            addChangedProperty("relatedModuleIds")
+            propertyChanged()
         }
         override var relatedModuleIds: MutableList<ModuleId>
             get() {
@@ -201,7 +199,7 @@ internal class KotlinScriptEntityImpl(private val dataSource: KotlinScriptEntity
                 relatedModuleIdsUpdater.invoke(value)
             }
         private val reportsUpdater: (value: List<ScriptDiagnosticData>) -> Unit = { value ->
-            addChangedProperty("reports")
+            propertyChanged()
         }
         override var reports: MutableList<ScriptDiagnosticData>
             get() {

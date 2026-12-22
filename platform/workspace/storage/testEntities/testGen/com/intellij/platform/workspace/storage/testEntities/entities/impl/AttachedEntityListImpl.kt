@@ -76,14 +76,14 @@ internal class AttachedEntityListImpl(private val dataSource: AttachedEntityList
       get() = getParent(REF_CONNECTION_ID) as? MainEntityListBuilder? ?: error("ref is null for AttachedEntityList")
       set(value) {
         changeParentOfMany(value, REF_CONNECTION_ID)
-        addChangedProperty("ref")
+        propertyChanged()
       }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<AttachedEntityList> = AttachedEntityList::class.java

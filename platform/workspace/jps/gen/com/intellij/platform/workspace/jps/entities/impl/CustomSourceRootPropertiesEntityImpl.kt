@@ -84,14 +84,14 @@ internal class CustomSourceRootPropertiesEntityImpl(private val dataSource: Cust
       set(value) {
         checkModificationAllowed()
         getEntityData(true).propertiesXmlTag = value
-        addChangedProperty("propertiesXmlTag")
+        propertyChanged()
       }
     override var sourceRoot: SourceRootEntityBuilder
       get() = getParent(SOURCEROOT_CONNECTION_ID) as? SourceRootEntityBuilder
               ?: error("sourceRoot is null for CustomSourceRootPropertiesEntity")
       set(value) {
         changeParent(value, SOURCEROOT_CONNECTION_ID)
-        addChangedProperty("sourceRoot")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<CustomSourceRootPropertiesEntity> = CustomSourceRootPropertiesEntity::class.java

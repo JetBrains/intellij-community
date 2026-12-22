@@ -77,20 +77,20 @@ internal class TreeEntityImpl(private val dataSource: TreeEntityData) : TreeEnti
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var children: List<TreeEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<TreeEntityBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        addChangedProperty("children")
+        propertyChanged()
       }
     override var parentEntity: TreeEntityBuilder?
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? TreeEntityBuilder? ?: error("parentEntity is null for TreeEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<TreeEntity> = TreeEntity::class.java

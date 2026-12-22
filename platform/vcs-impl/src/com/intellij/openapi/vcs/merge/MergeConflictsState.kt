@@ -16,6 +16,9 @@ import com.intellij.openapi.vfs.VirtualFile
  * @property message the message for the user, or null.
  * @property isGroupedByDirectory true when the table groups the files by their directories. The operations take the files in the order
  *   of the table.
+ *
+ * Each derived value walks all the files, and an operation publishes a state for each step of each file. So a state computes a derived
+ * value only when something reads it.
  */
 internal data class MergeConflictsState(
   val files: List<ConflictFileState>,
@@ -25,22 +28,23 @@ internal data class MergeConflictsState(
   val message: MergeConflictsMessage? = null,
   val isGroupedByDirectory: Boolean = false,
 ) {
-  private val filesByVirtualFile: Map<VirtualFile, ConflictFileState> = files.associateBy { it.file }
+  private val filesByVirtualFile: Map<VirtualFile, ConflictFileState> by lazy { files.associateBy { it.file } }
 
-  val unprocessedFiles: List<ConflictFileState> = files.filterNot { it.isProcessed }
+  val unprocessedFiles: List<ConflictFileState> by lazy { files.filterNot { it.isProcessed } }
 
   /** The files that the merge session resolved, in the order of the dialog. */
-  val processedFiles: List<VirtualFile> = files.filter { it.isProcessed }.map { it.file }
+  val processedFiles: List<VirtualFile> by lazy { files.filter { it.isProcessed }.map { it.file } }
 
   /** True when each file that waits for a resolution has a merge model without unresolved changes. */
-  val areUnprocessedFilesResolved: Boolean = unprocessedFiles.all { it.isResolved }
+  val areUnprocessedFilesResolved: Boolean by lazy { unprocessedFiles.all { it.isResolved } }
 
   /** True when each file that waits for a resolution is resolved, and the user saw it in the merge viewer. */
-  val areUnprocessedFilesResolvedAndReviewed: Boolean = unprocessedFiles.all { it.isResolved && it.changes?.isReviewed == true }
+  val areUnprocessedFilesResolvedAndReviewed: Boolean by lazy { unprocessedFiles.all { it.isResolved && it.changes?.isReviewed == true } }
 
   /** True when a file has some resolved changes and some unresolved changes. Closing the dialog then loses work. */
-  val hasPartiallyResolvedFiles: Boolean =
+  val hasPartiallyResolvedFiles: Boolean by lazy {
     files.any { val changes = it.changes; changes != null && changes.resolved > 0 && changes.unresolved > 0 }
+  }
 
   operator fun get(file: VirtualFile): ConflictFileState? = filesByVirtualFile[file]
 }

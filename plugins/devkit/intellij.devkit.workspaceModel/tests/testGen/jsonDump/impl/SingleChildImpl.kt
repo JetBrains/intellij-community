@@ -79,13 +79,13 @@ internal class SingleChildImpl(private val dataSource: SingleChildData) : Single
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someData = value
-        addChangedProperty("someData")
+        propertyChanged()
       }
     override var parent: BaseTestEntityBuilder
       get() = getParent(PARENT_CONNECTION_ID) as? BaseTestEntityBuilder ?: error("parent is null for SingleChild")
       set(value) {
         changeParent(value, PARENT_CONNECTION_ID)
-        addChangedProperty("parent")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SingleChild> = SingleChild::class.java

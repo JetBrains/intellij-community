@@ -71,5 +71,6 @@
     <orderEntry type="module" module-name="intellij.libraries.kotlinx.collections.immutable" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.caffeine" />
     <orderEntry type="module" module-name="intellij.platform.welcomeScreen" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.productMode" />
   </component>
 </module>

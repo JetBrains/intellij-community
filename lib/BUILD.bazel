@@ -13173,17 +13173,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "com.miglayout/miglayout-swing-11.5.2.jar_copy",
-    src = "@com_miglayout-miglayout-swing-11_5_2_http//file",
-    out = "com.miglayout/miglayout-swing-11.5.2.jar",
+    name = "com.miglayout/miglayout-swing-11.4.3.jar_copy",
+    src = "@com_miglayout-miglayout-swing-11_4_3_http//file",
+    out = "com.miglayout/miglayout-swing-11.4.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.miglayout/miglayout-core-11.5.2.jar_copy",
-    src = "@com_miglayout-miglayout-core-11_5_2_http//file",
-    out = "com.miglayout/miglayout-core-11.5.2.jar",
+    name = "com.miglayout/miglayout-core-11.4.3.jar_copy",
+    src = "@com_miglayout-miglayout-core-11_4_3_http//file",
+    out = "com.miglayout/miglayout-core-11.4.3.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -13193,21 +13193,21 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":com_miglayout-miglayout-swing-11_5_2_http_import",
-        ":com_miglayout-miglayout-core-11_5_2_http_import",
+        ":com_miglayout-miglayout-swing-11_4_3_http_import",
+        ":com_miglayout-miglayout-core-11_4_3_http_import",
     ],
 )
 
 jvm_import(
-    name = "com_miglayout-miglayout-swing-11_5_2_http_import",
-    jar = "@com_miglayout-miglayout-swing-11_5_2_http//file",
-    source_jar = "@com_miglayout-miglayout-swing-11_5_2-sources_http//file",
+    name = "com_miglayout-miglayout-swing-11_4_3_http_import",
+    jar = "@com_miglayout-miglayout-swing-11_4_3_http//file",
+    source_jar = "@com_miglayout-miglayout-swing-11_4_3-sources_http//file",
 )
 
 jvm_import(
-    name = "com_miglayout-miglayout-core-11_5_2_http_import",
-    jar = "@com_miglayout-miglayout-core-11_5_2_http//file",
-    source_jar = "@com_miglayout-miglayout-core-11_5_2-sources_http//file",
+    name = "com_miglayout-miglayout-core-11_4_3_http_import",
+    jar = "@com_miglayout-miglayout-core-11_4_3_http//file",
+    source_jar = "@com_miglayout-miglayout-core-11_4_3-sources_http//file",
 )
 
 copy_file(

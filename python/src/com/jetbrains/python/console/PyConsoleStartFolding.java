@@ -93,15 +93,10 @@ class PyConsoleStartFolding implements ConsoleCommunicationListener, FoldingList
           }
         }
 
-        if (!doNotAddFoldingAgain) {
-          for (String prefix : lastLinePrefix) {
-            if (lineText.startsWith(prefix) && (!prefix.equals("[") || isFirstLineOfTwoLineBanner(prevLineText))) {
-              finish = document.getLineEndOffset(line);
-              finishLine = line;
-              doNotAddFoldingAgain = myAddOnce;
-              break;
-            }
-          }
+        if (!doNotAddFoldingAgain && isLastStartLine(lineText, prevLineText)) {
+          finish = document.getLineEndOffset(line);
+          finishLine = line;
+          doNotAddFoldingAgain = myAddOnce;
         }
       }
 
@@ -115,6 +110,23 @@ class PyConsoleStartFolding implements ConsoleCommunicationListener, FoldingList
         myStartFoldRegion = foldRegion;
       }
     });
+  }
+
+  /**
+   * Whether {@code line} can end the start lines: the start message of the PyDev console, the IPython banner, a banner of
+   * one line, or the second line of a banner of two lines. A fold that ends on its own first line is skipped.
+   */
+  private boolean isLastStartLine(@NotNull String line, @Nullable String prevLine) {
+    if (isOneLineBanner(line)) return true;
+    for (String prefix : lastLinePrefix) {
+      if (line.startsWith(prefix) && (!prefix.equals("[") || isFirstLineOfTwoLineBanner(prevLine))) return true;
+    }
+    return false;
+  }
+
+  /** Whether {@code line} is a banner of one line, as the {@code sys.version} of Python 3.12 and later gives. */
+  private static boolean isOneLineBanner(@NotNull String line) {
+    return line.startsWith(PYTHON_PREFIX) && line.contains("[");
   }
 
   /**

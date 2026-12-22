@@ -66,14 +66,14 @@ get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-addChangedProperty("name")
+propertyChanged()
 }
 override var childrenEntitiesCollection: List<SimpleEntityBuilder>
 @Suppress("UNCHECKED_CAST")
 get() = getChildren(CHILDRENENTITIESCOLLECTION_CONNECTION_ID) as List<SimpleEntityBuilder>
 set(value){
 changeChildren(value, CHILDRENENTITIESCOLLECTION_CONNECTION_ID)
-addChangedProperty("childrenEntitiesCollection")
+propertyChanged()
 }
 override fun getEntityClass(): Class<ChildrenCollectionFieldEntity> = ChildrenCollectionFieldEntity::class.java
 }

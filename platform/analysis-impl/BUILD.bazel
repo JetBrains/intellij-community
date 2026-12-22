@@ -84,6 +84,7 @@ jvm_library(
         "//platform/backend/workspace",
         "//platform/workspace/storage",
         "//libraries/caffeine",
+        "//platform/productMode",
     ],
 )
 ### auto-generated section `build intellij.platform.analysis.impl` end
@@ -138,6 +139,7 @@ jvm_library(
         "//platform/editor-ui-api:editor-ui",
         "//platform/editor-ui-ex:editor-ex",
         "//platform/core-impl",
+        "//platform/productMode",
     ],
 )
 ### auto-generated section `build intellij.platform.analysis.impl.tests` end

@@ -6,9 +6,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.util.coroutines.childScope
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.project
 import org.jetbrains.annotations.ApiStatus
-import com.jetbrains.python.project.project
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import java.util.concurrent.ConcurrentHashMap
@@ -32,14 +30,15 @@ class PyModuleEditorScopes(private val projectScope: CoroutineScope) {
 
   fun scopeFor(pyProject: PyProject): CoroutineScope =
     byPyProject.computeIfAbsent(pyProject) {
-      val module = pyProject.residesOnModule
-      val child = projectScope.childScope("PyModuleEditorScope(${module.name})")
+      val child = projectScope.childScope("PyModuleEditorScope(${pyProject.name})")
       // Platform cancels the project scope on project dispose. The module can die earlier, so hook
       // the module Disposer too: `cancel()` propagates to launched coroutines, `remove` keeps the
-      // map from leaking entries across settings reopens.
-      Disposer.register(module) {
-        byPyProject.remove(pyProject)
-        child.cancel()
+      // map from leaking entries across settings reopens. A project without a module lives as long as the project.
+      pyProject.platformModule?.let { module ->
+        Disposer.register(module) {
+          byPyProject.remove(pyProject)
+          child.cancel()
+        }
       }
       child
     }

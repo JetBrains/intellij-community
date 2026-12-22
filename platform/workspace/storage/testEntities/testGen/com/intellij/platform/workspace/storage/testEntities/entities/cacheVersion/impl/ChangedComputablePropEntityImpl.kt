@@ -59,7 +59,7 @@ internal class ChangedComputablePropEntityImpl(private val dataSource: ChangedCo
       set(value) {
         checkModificationAllowed()
         getEntityData(true).text = value
-        addChangedProperty("text")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChangedComputablePropEntity> = ChangedComputablePropEntity::class.java

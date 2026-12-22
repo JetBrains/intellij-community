@@ -9,6 +9,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.ui.tabs.JBTabsPosition
@@ -16,10 +17,12 @@ import com.intellij.ui.tabs.TabInfo
 import com.intellij.ui.tabs.impl.TabListOptions
 import java.awt.Dimension
 import java.awt.image.BufferedImage
+import java.nio.file.Path
 import javax.swing.JLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -78,7 +81,7 @@ class GroupingTabsPerformanceTest {
       val tabs = TestGroupingJBEditorTabs(project, tabsDisposable, this, TabListOptions(), isIslandsTheme = true) { byProject }
       tabs.size = Dimension(800, 400)
       tabs.font = JLabel().font
-      val single = tab("single", "/project/Alpha/File.kt")
+      val single = TabInfo(JLabel("single")).setObject(LocalTestFile("/project/Alpha/File.kt")).setText("single")
       tabs.setTabsFromWindow(listOf(single))
       tabs.doLayout()
       paintOnce(tabs)
@@ -95,6 +98,54 @@ class GroupingTabsPerformanceTest {
       assertFalse(tabs.isGroupingActive())
       assertTrue(tabs.labelPaints.isEmpty())
       assertEquals("Alpha", tabs.groupFor(single)?.name)
+    }
+  }
+
+  @Test
+  fun `a match probes only the parents of the path at every member count`() {
+    for (memberCount in listOf(1, 10, 100)) {
+      val members = (1..memberCount).associate { index ->
+        val member = TestMember("Member$index", "/members/$index/project", disposable)
+        Path.of(localPath("/members/$index")) to FrameRootMatch.Owner(member, EditorTabGroupingProvider.projectGroup(member))
+      }
+      val roots = CountingRoots(members)
+      val lookup = FrameRootLookup(roots, excluded = emptySet())
+      val paths = (0 until 1000).map { Path.of(localPath("/members/${it % memberCount + 1}/src/File$it.kt")) }
+      val start = System.nanoTime()
+      for (path in paths) assertTrue(lookup.find(path) is FrameRootMatch.Owner)
+      println("Project match: members=$memberCount tabs=1000 durationNs=${System.nanoTime() - start} probes=${roots.probes}")
+      assertEquals(3 * 1000, roots.probes, "The file, its folder and the folder of the member")
+    }
+  }
+
+  @Test
+  fun `project tabs resolve one time and a repaint or a repeated refresh resolves none`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      withTabScope { scope ->
+        val count = 1000
+        val members = (0 until 10).map { TestMember("Member$it", "/members/$it/project", disposable) }
+        val frames = MutableStateFlow<FrameRootLookup?>(frameOf(*members.mapIndexed { index, member -> "/members/$index" to member }.toTypedArray()))
+        val tabs = TestGroupingJBEditorTabs(project, tabsDisposable, scope, TabListOptions(), true,
+                                            frameRoots = { frames }) { true }
+        tabs.size = Dimension(800, 400)
+        tabs.font = JLabel().font
+        tabs.setTabsFromWindow((0 until count).map { index ->
+          TabInfo(JLabel()).setObject(LocalTestFile("/members/${index % 10}/File$index.kt")).setText("File$index")
+        })
+        tabs.awaitGroupResolution()
+        assertEquals(count, tabs.resolvedTabCount)
+        tabs.doLayout()
+        paintOnce(tabs)
+        tabs.tabsChanged()
+        tabs.awaitGroupResolution()
+        assertEquals(count, tabs.resolvedTabCount)
+
+        frames.value = frameOf("/members/0" to members[0])
+        waitUntil { tabs.groupFor(tabs.getTabAt(tabs.tabCount - 1)) == null || tabs.resolvedTabCount > count }
+        tabs.awaitGroupResolution()
+        assertEquals(2 * count, tabs.resolvedTabCount, "One new set of folders matches each tab one time")
+        assertEquals(0, fileIndex.contentRootCallCount)
+      }
     }
   }
 
@@ -162,8 +213,8 @@ class GroupingTabsPerformanceTest {
   @Test
   fun `production resolver queries the index away from EDT`(): Unit = timeoutRunBlocking {
     val files = withContext(Dispatchers.EDT) { listOf(TabFile(makeFile("/project/Alpha/a.kt"), project)) }
-    val resolved = DirectoryGroupResolver().resolve(files, byProject = false)
-    assertEquals("Alpha", resolved.getValue(files.single())?.name)
+    val resolved = DirectoryGroupResolver().resolve(files, frame = null)
+    assertEquals("Alpha", (resolved.getValue(files.single()) as TabGroup).name)
     assertEquals(0, fileIndex.edtLookupCount)
   }
 
@@ -476,5 +527,18 @@ class GroupingTabsPerformanceTest {
       override fun isDirectory(): Boolean = false
       override fun getParent(): VirtualFile = parent
     }
+  }
+}
+
+/** Counts the probes, and refuses each walk over the members. */
+private class CountingRoots(private val roots: Map<Path, FrameRootMatch>) : AbstractMap<Path, FrameRootMatch>() {
+  var probes: Int = 0
+    private set
+
+  override val entries: Set<Map.Entry<Path, FrameRootMatch>> get() = error("A match must not visit each member")
+
+  override fun get(key: Path): FrameRootMatch? {
+    probes++
+    return roots[key]
   }
 }

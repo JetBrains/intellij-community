@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 
@@ -25,14 +26,14 @@ import org.junit.jupiter.api.Timeout
 class TabGroupingControllerTest {
   private val project = projectFixture()
 
-  private class Request {
-    val result = CompletableDeferred<Map<TabFile, TabGroup?>>()
+  private class Request(val files: List<TabFile>) {
+    val result = CompletableDeferred<Map<TabFile, TabMembership>>()
   }
 
   private class Resolver(private val ignoreCancellation: Boolean = false) : DirectoryGroupResolver() {
     val requests = Channel<Request>(Channel.UNLIMITED)
-    override suspend fun resolve(files: List<TabFile>, byProject: Boolean): Map<TabFile, TabGroup?> {
-      val request = Request()
+    override suspend fun resolve(files: List<TabFile>, frame: TabFrameSnapshot?): Map<TabFile, TabMembership> {
+      val request = Request(files)
       requests.send(request)
       return if (ignoreCancellation) withContext(NonCancellable) { request.result.await() } else request.result.await()
     }
@@ -51,17 +52,87 @@ class TabGroupingControllerTest {
   }
 
   @Test
-  fun `project grouping skips file paths and ignores directory moves`(): Unit = timeoutRunBlocking {
-    val file = object : LightVirtualFile("file") {
-      override fun getPath(): String = error("Project grouping must not read the file path")
+  fun `a new source of one tab does not stop the request of another tab`(): Unit = timeoutRunBlocking {
+    val project = project.get()
+    val first = TabFile(LocalTestFile("/a/First.kt"), project)
+    val second = TabFile(LocalTestFile("/a/Second.kt"), project)
+    val resolver = Resolver()
+    val published = Channel<Unit>(Channel.UNLIMITED)
+    val scope = this
+    val controller = withContext(Dispatchers.EDT) {
+      TabGroupingController(scope, resolver) { published.trySend(Unit) }.also {
+        it.frameChanged(frameOf("/a" to project))
+        it.refresh(listOf(first, second), true, groupByProject = true)
+      }
     }
-    val tab = TabFile(file, project.get())
-    val controller = TabGroupingController(this, DirectoryGroupResolver()) {}
-    withContext(Dispatchers.EDT) { controller.refresh(setOf(tab), true, groupByProject = true) }
+    val both = resolver.requests.receive()
+    assertEquals(listOf(first, second), both.files)
+    val changed = second.copy(source = TabSource.Known())
+    withContext(Dispatchers.EDT) { controller.sourcesChanged(listOf(first, changed)) }
+    val one = resolver.requests.receive()
+    assertEquals(listOf(changed), one.files)
+    both.result.complete(mapOf(first to TabGroup("A", "a"), second to TabGroup("Old", "old")))
+    published.receive()
+    withContext(Dispatchers.EDT) {
+      assertEquals("a", controller.group(first)?.key)
+      assertNull(controller.group(changed))
+      assertFalse(controller.isResolved(changed))
+    }
+    one.result.complete(mapOf(changed to TabGroup("New", "new")))
+    published.receive()
+    withContext(Dispatchers.EDT) { assertEquals("new", controller.group(changed)?.key) }
+  }
+
+  @Test
+  fun `a loading source clears the group at once and needs no request`(): Unit = timeoutRunBlocking {
+    val project = project.get()
+    val tab = TabFile(LocalTestFile("/a/File.kt"), project)
+    var publications = 0
+    val controller = TabGroupingController(this, DirectoryGroupResolver()) { publications++ }
+    withContext(Dispatchers.EDT) {
+      controller.frameChanged(frameOf("/a" to project))
+      controller.refresh(listOf(tab), true, groupByProject = true)
+    }
     controller.awaitResolution()
     withContext(Dispatchers.EDT) {
-      controller.invalidate(listOf("/moved"))
-      assertEquals(tab.project.name, controller.group(tab)?.name)
+      assertEquals(EditorTabGroupingProvider.projectGroup(project), controller.group(tab))
+      assertEquals(1, publications)
+      val loading = tab.copy(source = TabSource.Loading)
+      controller.sourcesChanged(listOf(loading))
+      assertNull(controller.group(loading))
+      assertTrue(controller.isResolved(loading), "A long load must not hold the collapse of the other groups")
+      assertEquals(2, publications)
+      controller.frameChanged(frameOf("/a" to project, "/b" to project))
+      assertEquals(2, publications, "The same answer needs no publication")
+    }
+  }
+
+  @Test
+  fun `the tabs wait for the folders of the frame and lose their groups with them`(): Unit = timeoutRunBlocking {
+    val project = project.get()
+    val tab = TabFile(LocalTestFile("/a/File.kt"), project)
+    var publications = 0
+    val gate = CompletableDeferred<Unit>()
+    val controller = TabGroupingController(this, TestGroupResolver().also { it.gate = gate }) { publications++ }
+    withContext(Dispatchers.EDT) {
+      val loading = TabFile(LocalTestFile("/a/Loading.kt"), project, source = TabSource.Loading)
+      controller.refresh(listOf(tab, loading), true, groupByProject = true)
+      assertFalse(controller.isResolved(tab))
+      assertFalse(controller.isResolved(loading))
+      controller.frameChanged(frameOf("/a" to project))
+      assertFalse(controller.isResolved(tab))
+      assertTrue(controller.isResolved(loading))
+      assertEquals(1, publications, "The tab that loads has its answer")
+    }
+    gate.complete(Unit)
+    controller.awaitResolution()
+    withContext(Dispatchers.EDT) {
+      assertEquals(project.name, controller.group(tab)?.name)
+      controller.frameChanged(null)
+      assertNull(controller.group(tab))
+      controller.refresh(emptyList(), true, groupByProject = true)
+      assertEquals(0, controller.retainedFileCount)
+      assertEquals(0, controller.observedPathCount)
     }
   }
 

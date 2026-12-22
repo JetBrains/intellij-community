@@ -25,6 +25,8 @@ import com.intellij.python.sdk.backend.PythonInterpreterDetails
 import com.jetbrains.python.PYTHONPATH
 import com.jetbrains.python.facet.LibraryContributingFacet
 import com.jetbrains.python.library.PythonLibraryType
+import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.dependencies
 import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.project.sourceRoots
@@ -68,6 +70,34 @@ fun collectPythonPath(project: Project,
                       shouldAddSourceRoots: Boolean
 ): Collection<TargetEnvironmentFunction<String>> =
   collectPythonPath(Context(project, interpreter, pathMapper), module, shouldAddContentRoots, shouldAddSourceRoots)
+
+/**
+ * The `PYTHONPATH` roots of [pyProject]. A project on a module gets the roots of its module, see [collectPythonPath].
+ * A project without a module gets its own content and source roots, and the ones of its dependencies.
+ */
+@ApiStatus.Internal
+fun collectPyProjectPythonPath(project: Project,
+                               pyProject: PyProject?,
+                               interpreter: PythonInterpreter?,
+                               pathMapper: PyRemotePathMapper?,
+                               shouldAddContentRoots: Boolean,
+                               shouldAddSourceRoots: Boolean
+): Collection<TargetEnvironmentFunction<String>> {
+  val module = pyProject?.platformModule
+  if (pyProject == null || module != null) {
+    return collectPythonPath(project, module, interpreter, pathMapper, shouldAddContentRoots, shouldAddSourceRoots)
+  }
+  val context = Context(project, interpreter, pathMapper)
+  val pythonPathList: MutableCollection<TargetEnvironmentFunction<String>> = LinkedHashSet()
+  val pyProjects = listOf(pyProject) + pyProject.dependencies
+  if (shouldAddContentRoots) {
+    for (each in pyProjects) addRoots(context, pythonPathList, each.contentRoots.toTypedArray())
+  }
+  if (shouldAddSourceRoots) {
+    for (each in pyProjects) addRoots(context, pythonPathList, each.sourceRoots().toTypedArray())
+  }
+  return pythonPathList
+}
 
 private fun collectPythonPath(context: Context,
                               module: Module?,

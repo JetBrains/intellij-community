@@ -62,21 +62,21 @@ get() = getEntityData().version
 set(value){
 checkModificationAllowed()
 getEntityData(true).version = value
-addChangedProperty("version")
+propertyChanged()
 }
 override var name: String
 get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-addChangedProperty("name")
+propertyChanged()
 }
 override var isSimple: Boolean
 get() = getEntityData().isSimple
 set(value){
 checkModificationAllowed()
 getEntityData(true).isSimple = value
-addChangedProperty("isSimple")
+propertyChanged()
 }
 override fun getEntityClass(): Class<InternalEntity> = InternalEntity::class.java
 }

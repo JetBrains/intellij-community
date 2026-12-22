@@ -2,14 +2,15 @@ package com.intellij.python.pyproject.model.internal
 
 import com.intellij.openapi.module.Module
 import com.intellij.python.pytools.common.FusId
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.venvReader.Directory
 
 
 sealed interface SuggestedSdk {
   /**
-   * Part of workspace with [parentModule] as a root
+   * Part of workspace with [root] as a root
    */
-  class SameAs internal constructor(val parentModule: Module, val accordingTo: FusId) : SuggestedSdk
+  class SameAs internal constructor(val root: PyProject, val accordingTo: FusId) : SuggestedSdk
 
   /**
    * Standalone module. When possible, use one of [preferTools] to configure it.
@@ -20,9 +21,7 @@ sealed interface SuggestedSdk {
 
 
 /**
- * Suggests how to configure SDK for a certain module.
- * `null` means this module is not `pyproject.toml` based
+ * Suggests how to configure SDK for this project.
+ * `null` means this project is not `pyproject.toml` based
  */
-suspend fun Module.suggestSdk(): SuggestedSdk? = suggestSdkImpl(this)
-
-
+fun PyProject.suggestSdk(): SuggestedSdk? = suggestSdkImpl(this)

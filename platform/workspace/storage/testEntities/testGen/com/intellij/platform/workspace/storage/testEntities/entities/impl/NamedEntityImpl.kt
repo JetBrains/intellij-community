@@ -84,21 +84,21 @@ internal class NamedEntityImpl(private val dataSource: NamedEntityData) : NamedE
       set(value) {
         checkModificationAllowed()
         getEntityData(true).myName = value
-        addChangedProperty("myName")
+        propertyChanged()
       }
     override var additionalProperty: String?
       get() = getEntityData().additionalProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).additionalProperty = value
-        addChangedProperty("additionalProperty")
+        propertyChanged()
       }
     override var children: List<NamedChildEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<NamedChildEntityBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        addChangedProperty("children")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<NamedEntity> = NamedEntity::class.java

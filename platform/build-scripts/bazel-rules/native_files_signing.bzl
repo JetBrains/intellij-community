@@ -342,10 +342,10 @@ def sign_pool(ctx, signing, manifest, files, prefix):
     """Declares the signing of the native files of a published plugin pool, which `dist plugin-repository` applies.
 
     One action selects the signing candidates of the pool: each native file and each native entry of a jar of the pool
-    that carries no signature. It writes them into a zip under names from their content, and an index from each pool
-    path to its candidate. It signs nothing. A `SignNativeFiles` action signs the candidates, and a check checks the
-    signed overlay. A stamp, a code change or a ZKM seed changes the pool but not the candidates, so the remote cache
-    keeps the signed overlay.
+    that carries no signature. A loose Windows file below a `*.framework/` directory is no candidate. The action writes
+    the candidates into a zip under names from their content, and an index from each pool path to its candidate. It
+    signs nothing. A `SignNativeFiles` action signs the candidates, and a check checks the signed overlay. A stamp, a
+    code change or a ZKM seed changes the pool but not the candidates, so the remote cache keeps the signed overlay.
 
     Args:
         ctx: the context of a rule with `NATIVE_FILES_SIGNING_ATTRS` and the `_native_files` tool.
@@ -390,7 +390,8 @@ def sign_home(ctx, signing, home, home_path, prefix, runtime_files = None):
 
     One local action selects the unsigned native files below `home_path`. It selects loose Mach-O binaries, `.exe`,
     `.dll`, and `bin/**/*.ps1` files, and unsigned native entries inside `.jar` files, without following links or
-    opening nested jars. It writes two content-addressed candidate zips:
+    opening nested jars. Below a `*.framework/` directory, it selects only loose Mach-O binaries, because a Windows
+    signature makes the signature of the framework invalid. It writes two content-addressed candidate zips:
     - `bin` (`bin/` and `MacOS/`): holds launchers whose bytes change on each build number;
     - `stable` (all other paths, such as `plugins/`, `lib/`, and `jbr/`, including `.jar` entries): stays stable across
       build numbers so the remote cache keeps its signed overlay.

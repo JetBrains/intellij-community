@@ -25,7 +25,6 @@ import com.jetbrains.python.PyBundle
 import com.jetbrains.python.PythonFileType
 import com.jetbrains.python.packaging.PyPackageUtil
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.project
 import com.jetbrains.python.project.sourceAndContentRoots
 import com.jetbrains.python.project.sourceRoots
 import com.jetbrains.python.psi.resolve.PackageAvailabilitySpec

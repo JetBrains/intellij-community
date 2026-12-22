@@ -9,7 +9,7 @@ import com.jetbrains.python.configuration.interpreter.PyModuleDependenciesPresen
 import com.jetbrains.python.configuration.interpreter.PyModuleDependenciesPresenter.OrderEntrySlot
 import com.intellij.python.pyproject.model.usePyprojectToml
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.name
+import com.jetbrains.python.project.dependencies
 
 /**
  * Workspace-model port for [PyModuleDependenciesPane]. Encapsulates every `ModifiableRootModel` /
@@ -37,34 +37,43 @@ internal interface PyModuleDependenciesModel {
   fun syncBaselineFromWorkspace()
 }
 
-/** Production port backed by `ModuleRootModificationUtil` on the subject [PyProject]'s module. */
+/**
+ * Production port backed by `ModuleRootModificationUtil` on the subject [PyProject]'s module. A project without a module
+ * shows the dependencies of the Python project model, and the user cannot change them.
+ */
 internal class PyModuleDependenciesModelImpl(
-  subject: PyProject,
+  private val subject: PyProject,
   candidatePyProjects: List<PyProject>,
-  initialDependencies: Set<PyProject>,
 ) : PyModuleDependenciesModel {
 
-  private val module: Module = subject.residesOnModule
-  private val project = module.project
-  private val candidatesById: Map<DependencyId, Module> =
-    candidatePyProjects.associate { DependencyId(it.name) to it.residesOnModule }
+  private val module: Module? = subject.platformModule
+  private val project = subject.project
+  private val candidatesById: Map<DependencyId, PyProject> = candidatePyProjects.associateBy { DependencyId(it.name) }
 
-  private val presenter: PyModuleDependenciesPresenter<Module> = PyModuleDependenciesPresenter(
+  private val presenter: PyModuleDependenciesPresenter<PyProject> = PyModuleDependenciesPresenter(
     candidates = candidatesById,
-    initialDependencies = initialDependencies.mapTo(HashSet()) { DependencyId(it.name) },
-    isEditableProvider = { !project.usePyprojectToml },
+    initialDependencies = liveDependencies(),
+    isEditableProvider = { module != null && !project.usePyprojectToml },
   )
 
   override val candidates: List<DependencyId> get() = presenter.candidates
   override val initialDependencies: Set<DependencyId> get() = presenter.initialDependencies
   override val isEditable: Boolean get() = presenter.isEditable
 
-  override fun liveDependencies(): Set<DependencyId> =
-    ModuleRootManager.getInstance(module).dependencies.mapTo(HashSet()) { DependencyId(it.name) }
+  /**
+   * The candidates that the module of the subject depends on. A module dependency that is no candidate, such as a
+   * module of another language, is no project link: the pane does not show it, so an apply must not remove it.
+   */
+  override fun liveDependencies(): Set<DependencyId> {
+    val names = module?.let { ModuleRootManager.getInstance(it).dependencies.map { dependency -> dependency.name } }
+                ?: subject.dependencies.map { it.name }
+    return names.mapTo(HashSet(), ::DependencyId).apply { retainAll(candidatesById.keys) }
+  }
 
   override fun isModified(uiChecked: Set<DependencyId>): Boolean = presenter.isModified(uiChecked)
 
   override fun apply(uiChecked: Set<DependencyId>): Boolean {
+    val module = module ?: return false
     if (!presenter.isEditable) return false
     var mutated = false
     ModuleRootModificationUtil.updateModel(module) { model ->
@@ -76,7 +85,7 @@ internal class PyModuleDependenciesModelImpl(
           else OrderEntrySlot.NonModule
         },
         removeEntry = model::removeOrderEntry,
-        addModule = { model.addModuleOrderEntry(it) },
+        addModule = { pyProject -> pyProject.platformModule?.let(model::addModuleOrderEntry) },
       )
     }
     presenter.markApplied(uiChecked)

@@ -20,18 +20,17 @@ import javax.swing.JPanel
  * Dependencies tab. Dumb UI: owns no workspace-model / Module access — [PyModuleDependenciesModel]
  * does. Read-only mode driven by [PyModuleDependenciesModel.isEditable].
  *
- * Candidates + initial dependencies are preloaded off-EDT by the caller (see `PyModuleDetailsPane`
- * construction in `PyWorkspaceStructureConfigurable`), so the pane renders its final state from
- * the first paint — no empty-then-populated flash.
+ * The caller preloads the candidates off-EDT (see the construction of `PyModuleDetailsPane` in
+ * `PyWorkspaceStructureConfigurable`), and the model reads the links at its creation. So the pane renders its final
+ * state from the first paint.
  */
 @ApiStatus.Internal
 class PyModuleDependenciesPane(
   subject: PyProject,
   candidates: List<PyProject>,
-  initialDependencies: Set<PyProject>,
 ) {
 
-  private val model: PyModuleDependenciesModel = PyModuleDependenciesModelImpl(subject, candidates, initialDependencies)
+  private val model: PyModuleDependenciesModel = PyModuleDependenciesModelImpl(subject, candidates)
   private val listModel: DefaultListModel<DependencyId> = DefaultListModel()
   private val list: CheckBoxList<DependencyId> = CheckBoxList(listModel)
   private val header: JBLabel = JBLabel().apply {

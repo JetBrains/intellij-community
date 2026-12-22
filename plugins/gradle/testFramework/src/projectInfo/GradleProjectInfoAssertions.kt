@@ -88,7 +88,6 @@ object GradleProjectInfoAssertions {
     Assertions.assertFalse(projectSettings.isResolveExternalAnnotations)
     Assertions.assertTrue(projectSettings.delegatedBuild)
     Assertions.assertEquals(TestRunner.GRADLE, projectSettings.testRunner)
-    Assertions.assertTrue(projectSettings.isUseQualifiedModuleNames)
   }
 
   fun assertBuildFiles(testRoot: Path, projectInfo: GradleProjectInfo) {

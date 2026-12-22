@@ -79,6 +79,7 @@ internal class JavaCompilerProjectSettingsEntityImpl(private val dataSource: Jav
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_additionalOptions = getEntityData().additionalOptions
       if (collection_additionalOptions is MutableWorkspaceList<*>) {
         collection_additionalOptions.cleanModificationUpdateAction()
@@ -103,10 +104,10 @@ internal class JavaCompilerProjectSettingsEntityImpl(private val dataSource: Jav
               ?: error("projectSettings is null for JavaCompilerProjectSettingsEntity")
       set(value) {
         changeParent(value, PROJECTSETTINGS_CONNECTION_ID)
-        addChangedProperty("projectSettings")
+        propertyChanged()
       }
     private val additionalOptionsUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("additionalOptions")
+      propertyChanged()
     }
     override var additionalOptions: MutableList<String>
       get() {
@@ -130,35 +131,35 @@ internal class JavaCompilerProjectSettingsEntityImpl(private val dataSource: Jav
       set(value) {
         checkModificationAllowed()
         getEntityData(true).preferTargetJdkCompiler = value
-        addChangedProperty("preferTargetJdkCompiler")
+        propertyChanged()
       }
     override var debuggingInfo: Boolean
       get() = getEntityData().debuggingInfo
       set(value) {
         checkModificationAllowed()
         getEntityData(true).debuggingInfo = value
-        addChangedProperty("debuggingInfo")
+        propertyChanged()
       }
     override var generateNoWarnings: Boolean
       get() = getEntityData().generateNoWarnings
       set(value) {
         checkModificationAllowed()
         getEntityData(true).generateNoWarnings = value
-        addChangedProperty("generateNoWarnings")
+        propertyChanged()
       }
     override var deprecation: Boolean
       get() = getEntityData().deprecation
       set(value) {
         checkModificationAllowed()
         getEntityData(true).deprecation = value
-        addChangedProperty("deprecation")
+        propertyChanged()
       }
     override var maximumHeapSize: Int
       get() = getEntityData().maximumHeapSize
       set(value) {
         checkModificationAllowed()
         getEntityData(true).maximumHeapSize = value
-        addChangedProperty("maximumHeapSize")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<JavaCompilerProjectSettingsEntity> = JavaCompilerProjectSettingsEntity::class.java

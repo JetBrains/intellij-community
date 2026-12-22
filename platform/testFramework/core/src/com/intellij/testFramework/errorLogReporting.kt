@@ -44,6 +44,7 @@ internal fun logAsTeamcityTestFailure(error: LoggedError) {
   val syntheticTestName = TeamCityReporter.reportTestLifecycle(testName, TeamCityReporter.TestOutcome.FAILED, message ?: "",
                                                                stackTraceContent,
                                                                syntheticTestKind = TeamCityReporter.SyntheticTestKind.IDE_EXCEPTION)
+  writeLoggedErrorRecord(error, message.orEmpty(), syntheticTestName)
   recordSyntheticTestLocation(syntheticTestName)
 }
 

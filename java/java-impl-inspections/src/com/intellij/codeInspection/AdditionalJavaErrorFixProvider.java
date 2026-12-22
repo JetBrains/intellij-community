@@ -25,6 +25,7 @@ import com.intellij.codeInsight.daemon.impl.quickfix.OrderEntryFix;
 import com.intellij.codeInsight.daemon.impl.quickfix.QualifyStaticConstantFix;
 import com.intellij.codeInsight.daemon.impl.quickfix.RenameUnderscoreFix;
 import com.intellij.codeInsight.daemon.impl.quickfix.RenameWrongRefFix;
+import com.intellij.codeInsight.daemon.impl.quickfix.ReplaceMapOfWithMapOfEntriesFix;
 import com.intellij.codeInsight.daemon.impl.quickfix.StaticImportConstantFix;
 import com.intellij.codeInsight.daemon.impl.quickfix.SurroundWithQuotesAnnotationParameterValueFix;
 import com.intellij.codeInsight.daemon.impl.quickfix.VariableAccessFromInnerClassJava10Fix;
@@ -126,6 +127,7 @@ public final class AdditionalJavaErrorFixProvider extends AbstractJavaErrorFixPr
     };
     fixes(JavaErrorKinds.CALL_AMBIGUOUS_NO_MATCH, (error, sink) -> registerReferenceFixes(error.psi().getMethodExpression(), sink));
     fixes(JavaErrorKinds.CALL_UNRESOLVED, (error, sink) -> registerReferenceFixes(error.psi().getMethodExpression(), sink));
+    fix(JavaErrorKinds.CALL_UNRESOLVED, error -> ReplaceMapOfWithMapOfEntriesFix.create(error.psi()));
     fixes(ACCESS_PRIVATE, accessFix);
     fixes(ACCESS_PROTECTED, accessFix);
     fixes(ACCESS_PACKAGE_LOCAL, accessFix);

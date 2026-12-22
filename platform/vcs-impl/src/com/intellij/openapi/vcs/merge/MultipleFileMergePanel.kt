@@ -52,7 +52,9 @@ import com.intellij.util.ui.initOnShow
 import com.intellij.util.ui.launchOnShow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.VisibleForTesting
 import java.awt.event.ActionEvent
@@ -67,6 +69,7 @@ import javax.swing.JRootPane
 import javax.swing.table.AbstractTableModel
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.TreeNode
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Shows the [state] of the conflicts, and sends each action of the user to a callback. It changes no state of the conflicts itself.
@@ -85,6 +88,7 @@ internal class MultipleFileMergePanel(
   acceptSideForSelection: (List<VirtualFile>, Side, SideAppliedFrom) -> Unit,
   private val revertResolution: (List<VirtualFile>) -> Boolean,
   private val showMergeViewers: (List<VirtualFile>, FileOpenedFrom) -> Unit,
+  private val preloadFirstFileToOpen: (List<VirtualFile>) -> Unit,
   private val resolveAutomatically: () -> Unit,
   private val setGroupedByDirectory: (Boolean) -> Unit,
 ) {
@@ -273,17 +277,27 @@ internal class MultipleFileMergePanel(
   fun onSelectionChanged(selectedFiles: List<VirtualFile>) {
     this.selectedFiles = selectedFiles
     render(state.value)
+    preloadFirstFileToOpen(selectedFiles)
   }
 
   /**
    * Renders each state of the conflicts. It renders also during a modal progress of the dialog, so that the panel shows the run of
    * Resolve All Simple Conflicts.
+   *
+   * While an operation runs, the panel renders at most once in [OPERATION_RENDER_INTERVAL], and at once when the operation ends. An
+   * operation changes the state for each file, and a render builds the tree again when a file moves to another group. The state flow
+   * keeps only the last state.
    */
   @VisibleForTesting
   suspend fun renderStateChanges() {
     // The render updates the actions of the resolve providers, and an action can read the model
     withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
-      state.collect { render(it) }
+      state.collect {
+        render(it)
+        if (it.isOperationRunning) {
+          withTimeoutOrNull(OPERATION_RENDER_INTERVAL) { state.first { next -> !next.isOperationRunning } }
+        }
+      }
     }
   }
 
@@ -545,3 +559,5 @@ private class ResolveStatusLabel : JPanel(null) {
     return textPane.preferredSize.height
   }
 }
+
+private val OPERATION_RENDER_INTERVAL = 100.milliseconds

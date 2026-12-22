@@ -79,14 +79,14 @@ internal class ChildWpidSampleEntityImpl(private val dataSource: ChildWpidSample
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var parentEntity: SampleWithSymbolicIdEntityBuilder?
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? SampleWithSymbolicIdEntityBuilder?
               ?: error("parentEntity is null for ChildWpidSampleEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChildWpidSampleEntity> = ChildWpidSampleEntity::class.java

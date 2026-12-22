@@ -84,21 +84,21 @@ internal class ModuleTestEntityImpl(private val dataSource: ModuleTestEntityData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     override var contentRoots: List<ContentRootTestEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CONTENTROOTS_CONNECTION_ID) as List<ContentRootTestEntityBuilder>
       set(value) {
         changeChildren(value, CONTENTROOTS_CONNECTION_ID)
-        addChangedProperty("contentRoots")
+        propertyChanged()
       }
     override var facets: List<FacetTestEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(FACETS_CONNECTION_ID) as List<FacetTestEntityBuilder>
       set(value) {
         changeChildren(value, FACETS_CONNECTION_ID)
-        addChangedProperty("facets")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ModuleTestEntity> = ModuleTestEntity::class.java

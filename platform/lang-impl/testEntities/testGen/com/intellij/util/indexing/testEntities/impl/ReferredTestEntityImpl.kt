@@ -74,17 +74,14 @@ internal class ReferredTestEntityImpl(private val dataSource: ReferredTestEntity
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     override var file: VirtualFileUrl
       get() = getEntityData().file
       set(value) {
         checkModificationAllowed()
         getEntityData(true).file = value
-        addChangedProperty("file")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
 
     override fun getEntityClass(): Class<ReferredTestEntity> = ReferredTestEntity::class.java

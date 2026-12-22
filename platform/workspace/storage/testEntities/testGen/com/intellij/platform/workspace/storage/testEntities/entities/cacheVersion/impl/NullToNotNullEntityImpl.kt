@@ -67,21 +67,21 @@ internal class NullToNotNullEntityImpl(private val dataSource: NullToNotNullEnti
       set(value) {
         checkModificationAllowed()
         getEntityData(true).nullString = value
-        addChangedProperty("nullString")
+        propertyChanged()
       }
     override var notNullBoolean: Boolean
       get() = getEntityData().notNullBoolean
       set(value) {
         checkModificationAllowed()
         getEntityData(true).notNullBoolean = value
-        addChangedProperty("notNullBoolean")
+        propertyChanged()
       }
     override var notNullInt: Int
       get() = getEntityData().notNullInt
       set(value) {
         checkModificationAllowed()
         getEntityData(true).notNullInt = value
-        addChangedProperty("notNullInt")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<NullToNotNullEntity> = NullToNotNullEntity::class.java

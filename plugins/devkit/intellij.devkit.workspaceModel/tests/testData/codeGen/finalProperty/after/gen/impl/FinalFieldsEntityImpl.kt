@@ -52,7 +52,7 @@ get() = getEntityData().descriptor
 set(value){
 checkModificationAllowed()
 getEntityData(true).descriptor = value
-addChangedProperty("descriptor")
+propertyChanged()
 }
 override fun getEntityClass(): Class<FinalFieldsEntity> = FinalFieldsEntity::class.java
 }

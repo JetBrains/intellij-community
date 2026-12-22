@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.awt.Color
+import java.nio.file.Path
 import java.util.Collections
 import java.util.IdentityHashMap
 
@@ -143,10 +144,12 @@ class EditorTabGroupingProviderTest {
 
   @Test
   fun `an agent session joins the project only in project mode`() {
-    val session = TabFile(LightVirtualFile("session"), project, isAgent = true)
-    val file = TabFile(LightVirtualFile("File.kt"), project)
-    assertEquals(EditorTabGroupingProvider.resolveGroup(file, true), EditorTabGroupingProvider.resolveGroup(session, true))
-    assertEquals(agentsTabGroup(), EditorTabGroupingProvider.resolveGroup(session, false))
+    val session = TabFile(LightVirtualFile("session"), project, isAgent = true, source = TabSource.Known(scope = Path.of(localPath("/project"))))
+    val file = TabFile(LocalTestFile("/project/File.kt"), project)
+    val frame = TabFrameSnapshot(frameOf("/project" to project), listOf(session, file).associateWith { it.sourcePaths() })
+    assertEquals(EditorTabGroupingProvider.projectGroup(project), EditorTabGroupingProvider.resolveMembership(file, frame))
+    assertEquals(EditorTabGroupingProvider.projectGroup(project), EditorTabGroupingProvider.resolveMembership(session, frame))
+    assertEquals(agentsTabGroup(), EditorTabGroupingProvider.resolveMembership(session, frame = null))
     assertEquals(0, fileIndex.contentRootCallCount)
   }
 

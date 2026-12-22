@@ -117,6 +117,7 @@ internal class EclipseProjectPropertiesEntityImpl(private val dataSource: Eclips
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_eclipseUrls = getEntityData().eclipseUrls
       if (collection_eclipseUrls is MutableWorkspaceList<*>) {
         collection_eclipseUrls.cleanModificationUpdateAction()
@@ -149,17 +150,17 @@ internal class EclipseProjectPropertiesEntityImpl(private val dataSource: Eclips
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for EclipseProjectPropertiesEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
     override var variablePaths: Map<String, String>
       get() = getEntityData().variablePaths
       set(value) {
         checkModificationAllowed()
         getEntityData(true).variablePaths = value
-        addChangedProperty("variablePaths")
+        propertyChanged()
       }
     private val eclipseUrlsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      addChangedProperty("eclipseUrls")
+      propertyChanged()
     }
     override var eclipseUrls: MutableList<VirtualFileUrl>
       get() {
@@ -179,7 +180,7 @@ internal class EclipseProjectPropertiesEntityImpl(private val dataSource: Eclips
         eclipseUrlsUpdater.invoke(value)
       }
     private val unknownConsUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("unknownCons")
+      propertyChanged()
     }
     override var unknownCons: MutableList<String>
       get() {
@@ -199,7 +200,7 @@ internal class EclipseProjectPropertiesEntityImpl(private val dataSource: Eclips
         unknownConsUpdater.invoke(value)
       }
     private val knownConsUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("knownCons")
+      propertyChanged()
     }
     override var knownCons: MutableList<String>
       get() {
@@ -223,21 +224,21 @@ internal class EclipseProjectPropertiesEntityImpl(private val dataSource: Eclips
       set(value) {
         checkModificationAllowed()
         getEntityData(true).forceConfigureJdk = value
-        addChangedProperty("forceConfigureJdk")
+        propertyChanged()
       }
     override var expectedModuleSourcePlace: Int
       get() = getEntityData().expectedModuleSourcePlace
       set(value) {
         checkModificationAllowed()
         getEntityData(true).expectedModuleSourcePlace = value
-        addChangedProperty("expectedModuleSourcePlace")
+        propertyChanged()
       }
     override var srcPlace: Map<String, Int>
       get() = getEntityData().srcPlace
       set(value) {
         checkModificationAllowed()
         getEntityData(true).srcPlace = value
-        addChangedProperty("srcPlace")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<EclipseProjectPropertiesEntity> = EclipseProjectPropertiesEntity::class.java

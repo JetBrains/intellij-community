@@ -107,6 +107,17 @@ class MarkdownSoftWrapTest {
     )
   }
 
+  /**
+   * The long URL or word hides the previous space from the ten-character fast path, so the Markdown strategy gives the position.
+   */
+  @Test
+  fun `test soft wrap goes after a space of a heading`(): Unit = timeoutRunBlocking {
+    assertSoftWraps(
+      "# Since we changed direction to the plan, see ⏎https://git.example.com/group/project/-/merge_requests/1234",
+      "### We changed the plan, so we start the migration again with an ⏎internationalization",
+    )
+  }
+
   @Test
   fun `test soft wrap goes in front of a link token`(): Unit = timeoutRunBlocking {
     assertSoftWraps(

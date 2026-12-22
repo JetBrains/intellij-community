@@ -69,21 +69,21 @@ internal class SampleEntity2Impl(private val dataSource: SampleEntity2Data) : Sa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var boolData: Boolean
       get() = getEntityData().boolData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).boolData = value
-        addChangedProperty("boolData")
+        propertyChanged()
       }
     override var optionalData: String?
       get() = getEntityData().optionalData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).optionalData = value
-        addChangedProperty("optionalData")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SampleEntity2> = SampleEntity2::class.java

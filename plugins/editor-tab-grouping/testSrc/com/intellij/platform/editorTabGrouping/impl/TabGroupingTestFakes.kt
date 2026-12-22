@@ -10,16 +10,19 @@ import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ContentIterator
 import com.intellij.openapi.roots.OrderEntry
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.impl.RootDescriptor
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileFilter
 import com.intellij.openapi.workspace.workspace
 import com.intellij.platform.workspace.jps.entities.LibraryEntity
 import com.intellij.platform.workspace.jps.entities.SdkEntity
+import com.intellij.testFramework.LightVirtualFile
 import com.intellij.ui.SimpleColoredComponent
 import com.intellij.ui.tabs.JBTabsBorder
 import com.intellij.ui.tabs.TabInfo
@@ -28,10 +31,17 @@ import com.intellij.util.ui.JBUI
 import java.awt.Component
 import java.awt.Graphics
 import java.awt.Insets
+import java.nio.file.Path
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
 import org.jetbrains.jps.model.module.JpsModuleSourceRootType
 
 /**
@@ -130,10 +140,50 @@ internal fun createTestEditorWindow(project: MockProjectEx, parentDisposable: Di
 internal class TestGroupResolver : DirectoryGroupResolver() {
   var gate: CompletableDeferred<Unit>? = null
 
-  override suspend fun resolve(files: List<TabFile>, byProject: Boolean): Map<TabFile, TabGroup?> {
+  /** Counts the tabs of all requests. */
+  var resolvedTabCount: Int = 0
+    private set
+
+  override suspend fun resolve(files: List<TabFile>, frame: TabFrameSnapshot?): Map<TabFile, TabMembership> {
     gate?.await()
-    return files.associateWith { EditorTabGroupingProvider.resolveGroup(it, byProject) }
+    resolvedTabCount += files.size
+    return files.associateWith { EditorTabGroupingProvider.resolveMembership(it, frame) }
   }
+}
+
+/** Runs [action] with a scope of tabs that group by project. Such tabs follow their frame until the scope ends. */
+internal suspend fun withTabScope(action: suspend (CoroutineScope) -> Unit) {
+  val context = currentCoroutineContext()
+  val job = Job(context.job)
+  try {
+    action(CoroutineScope(context + job))
+  }
+  finally {
+    job.cancelAndJoin()
+  }
+}
+
+/** Turns [path] into an absolute path of the current OS. */
+internal fun localPath(path: String): String = if (SystemInfoRt.isWindows) "C:$path" else path
+
+/** The lookup of a frame with [members], each at its folder. */
+internal fun frameOf(vararg members: Pair<String, Project>): FrameRootLookup =
+  FrameRootLookup.of(members.map { (path, project) -> FrameRoot(Path.of(localPath(path)), project) })
+
+/** A file of the local file system at [path]. */
+internal open class LocalTestFile(path: String) : LightVirtualFile(path.substringAfterLast('/')) {
+  private val filePath = localPath(path)
+  private val parentPath = path.substringBeforeLast('/')
+
+  override fun getPath(): String = filePath
+  override fun isInLocalFileSystem(): Boolean = true
+  override fun getParent(): VirtualFile? = if (parentPath.isEmpty()) null else LocalTestFile(parentPath)
+}
+
+/** A project with its own [name][memberName] and identity. */
+internal class TestMember(private val memberName: String, private val path: String, disposable: Disposable) : MockProjectEx(disposable) {
+  override fun getName(): String = memberName
+  override fun getProjectFilePath(): String = path
 }
 
 /**
@@ -149,11 +199,15 @@ internal class TestGroupingJBEditorTabs private constructor(
   isIslandsTheme: Boolean,
   private val testResolver: TestGroupResolver,
   groupByProject: () -> Boolean,
+  frameRoots: () -> Flow<FrameRootLookup?>,
+  sourcesOf: (VirtualFile) -> Flow<TabSource>?,
 ) : GroupingJBEditorTabs(
   project, parentDisposable, coroutineScope, tabListOptions, createTestEditorWindow(project, parentDisposable),
   isIslandsTheme = { isIslandsTheme },
   resolver = testResolver,
   groupByProject = groupByProject,
+  frameRoots = frameRoots,
+  sourcesOf = { file, _ -> sourcesOf(file) },
 ) {
   constructor(
     project: MockProjectEx,
@@ -161,8 +215,13 @@ internal class TestGroupingJBEditorTabs private constructor(
     coroutineScope: CoroutineScope,
     tabListOptions: TabListOptions,
     isIslandsTheme: Boolean,
+    frameRoots: () -> Flow<FrameRootLookup?> = { flowOf(frameOf("/project" to project)) },
+    sourcesOf: (VirtualFile) -> Flow<TabSource>? = { null },
     groupByProject: () -> Boolean = { false },
-  ) : this(project, parentDisposable, coroutineScope, tabListOptions, isIslandsTheme, TestGroupResolver(), groupByProject)
+  ) : this(project, parentDisposable, coroutineScope, tabListOptions, isIslandsTheme, TestGroupResolver(), groupByProject, frameRoots, sourcesOf)
+
+  /** The number of tabs that the resolver got. */
+  val resolvedTabCount: Int get() = testResolver.resolvedTabCount
 
   /** While it is set and not complete, the groups of new tabs stay unresolved, as they do in the IDE for a moment. */
   var resolutionGate: CompletableDeferred<Unit>?

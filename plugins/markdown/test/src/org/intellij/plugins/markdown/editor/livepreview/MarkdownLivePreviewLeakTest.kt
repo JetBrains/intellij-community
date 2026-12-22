@@ -3,7 +3,6 @@ package org.intellij.plugins.markdown.editor.livepreview
 
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewImageInlayRenderer
 import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewReconciler
-import com.intellij.openapi.editor.CustomFoldRegion
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.impl.EditorImpl
@@ -77,7 +76,7 @@ internal class MarkdownLivePreviewLeakTest {
   private fun isShown(editor: Editor): Boolean {
     val length = editor.document.textLength
     return MarkdownLivePreviewReconciler.getExisting(editor)?.hasCurrentSpecs() == true &&
-           editor.foldingModel.allFoldRegions.any { it is CustomFoldRegion } &&
+           editor.foldingModel.allFoldRegions.any { !it.isExpanded && editor.document.charsSequence[it.startOffset] == '#' } &&
            editor.inlayModel.getBlockElementsInRange(0, length, MarkdownLivePreviewImageInlayRenderer::class.java).isNotEmpty()
   }
 

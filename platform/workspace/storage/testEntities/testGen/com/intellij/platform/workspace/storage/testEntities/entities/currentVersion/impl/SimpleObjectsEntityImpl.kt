@@ -59,7 +59,7 @@ internal class SimpleObjectsEntityImpl(private val dataSource: SimpleObjectsEnti
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someData = value
-        addChangedProperty("someData")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SimpleObjectsEntity> = SimpleObjectsEntity::class.java

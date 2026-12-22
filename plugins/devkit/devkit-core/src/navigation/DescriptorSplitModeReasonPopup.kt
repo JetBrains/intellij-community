@@ -329,7 +329,7 @@ private class ReasonHtmlBuilder(
         is DependencyTraceStep.ImpliedRpc -> rows.add(ChainRow.Edge(edgeLabel(
           "inlay.split.mode.reason.popup.edge.implied.rpc",
           code(step.dependencyName),
-          text(step.kind.id),
+          text(step.kind.presentableName),
         )))
       }
     }

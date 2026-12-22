@@ -7,7 +7,11 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.RecursionManager
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.codeInsight.PyCodeInsightCounters
+import com.jetbrains.python.codeInsight.PyCodeInsightCounters.Counter
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
+import com.jetbrains.python.performance.PyGrowth
+import com.jetbrains.python.performance.assertGrowth
 import com.jetbrains.python.psi.PyFile
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -40,7 +44,7 @@ class PyStarImportCycleResolveTest : PyCodeInsightTestCase() {
     """, *modules)
 
   @Test
-  @TestCaseOptions(assertRecursionPrevention = false)
+  @TestCaseOptions(assertRecursionPrevention = false, assertMissedCache = false)
   fun `mutual star imports keep the names of both modules`() = test("""
     from mod_a import A_NAME, B_NAME
 
@@ -64,22 +68,42 @@ class PyStarImportCycleResolveTest : PyCodeInsightTestCase() {
   }
 
   @Test
+  @TestFor(issues = ["PY-92765"])
   fun `module level resolve in the second module after the cycle was entered from the first module`() {
-    // FIXME: [1, 1], because 'b' star-imports 'NAME' from 'a'
-    assertEquals(listOf(1, 0), resolveCounts("a", "b"))
+    assertEquals(listOf(1, 1), resolveCounts("a", "b"))
+  }
+
+  @Test
+  @TestFor(issues = ["PY-92765"])
+  fun `absent name in a ring of star imports resolves each star import once`() {
+    assertGrowth("star import ring/star import resolves", listOf(6, 12, 24), PyGrowth.LINEAR) { size ->
+      val names = List(size) { "g${size}_m$it" }
+      for ((index, name) in names.withIndex()) {
+        myFixture.addFileToProject("$name.py", "from ${names[(index + 1) % size]} import *\nfrom ${names[(index + 2) % size]} import *")
+      }
+      withoutRecursionAssertions {
+        PyCodeInsightCounters.countOnCurrentThread {
+          runReadActionBlocking { module(names.first()).multiResolveName("ABSENT") }
+        }.getValue(Counter.STAR_IMPORT_RESOLVES)
+      }
+    }
   }
 
   private fun resolveCounts(vararg moduleNames: String): List<Int> {
     for ((name, text) in modules) myFixture.addFileToProject(name, text.trimIndent())
+    return withoutRecursionAssertions {
+      runReadActionBlocking { moduleNames.map { module(it).multiResolveName("NAME").size } }
+    }
+  }
+
+  private fun module(name: String): PyFile = myFixture.psiManager.findFile(myFixture.findFileInTempDir("$name.py"))!! as PyFile
+
+  private fun <T> withoutRecursionAssertions(action: () -> T): T {
     val disposable = Disposer.newDisposable()
     RecursionManager.disableAssertOnRecursionPrevention(disposable)
+    RecursionManager.disableMissedCacheAssertions(disposable)
     try {
-      return runReadActionBlocking {
-        moduleNames.map { moduleName ->
-          val file = myFixture.psiManager.findFile(myFixture.findFileInTempDir("$moduleName.py"))!! as PyFile
-          file.multiResolveName("NAME").size
-        }
-      }
+      return action()
     }
     finally {
       Disposer.dispose(disposable)

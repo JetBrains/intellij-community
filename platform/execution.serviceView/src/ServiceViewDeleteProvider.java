@@ -7,16 +7,13 @@ import com.intellij.execution.services.ServiceViewDefaultDeleteProvider;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.DataContext;
-import com.intellij.openapi.actionSystem.PlatformCoreDataKeys;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.Pair;
 import com.intellij.platform.execution.serviceView.ServiceModel.ServiceViewItem;
 import com.intellij.util.containers.ContainerUtil;
-import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 
-import javax.swing.JComponent;
 import java.util.List;
 
 final class ServiceViewDeleteProvider implements ServiceViewDefaultDeleteProvider {
@@ -58,10 +55,8 @@ final class ServiceViewDeleteProvider implements ServiceViewDefaultDeleteProvide
     if (!ContainerUtil.exists(selectedItems, item -> item.getViewDescriptor().getRemover() != null)) {
       return false;
     }
-    ServiceView selectedView = ServiceViewActionProvider.getSelectedView(dataContext);
-    if (selectedView == null) return false;
-    JComponent detailsComponent = selectedView.getUi().getDetailsComponent();
-    return detailsComponent == null || !UIUtil.isAncestor(detailsComponent, dataContext.getData(PlatformCoreDataKeys.CONTEXT_COMPONENT));
+    if (ServiceViewActionProvider.getSelectedView(dataContext) == null) return false;
+    return !ServiceViewActionProvider.isContextInDetailsComponent(dataContext);
   }
 
   private static @NotNull List<Pair<ServiceViewItem, Runnable>> filterChildren(List<? extends Pair<ServiceViewItem, Runnable>> items) {

@@ -9,6 +9,10 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 public interface MergeProvider {
+  /**
+   * Loads the revisions of the conflict of the {@code file}.
+   * The Conflicts dialog can call it for several files at the same time, so an implementation must allow parallel calls.
+   */
   @NotNull
   MergeData loadRevisions(@NotNull VirtualFile file) throws VcsException;
 

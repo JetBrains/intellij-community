@@ -117,7 +117,7 @@ internal fun ModuleKindReason.toPlainText(): @NlsSafe String {
 private fun KindEvidence.toPlainText(): String {
   val text = "${getEvidenceKindName(kind)} dependency '${dependency.name}' from ${dependency.trace.toPlainText()}"
   val exclusion = lightExclusion ?: return text
-  return "$text\nThe dependency on '${exclusion.name}' from ${exclusion.trace.toPlainText()} excludes JetBrains Light"
+  return "$text\nThe dependency on '${exclusion.name}' from ${exclusion.trace.toPlainText()} excludes Unified IDE"
 }
 
 /**
@@ -159,7 +159,7 @@ internal fun DependencyTrace.toPlainText(): @NlsSafe String {
         is DependencyTraceStep.ViaDependency -> append("\nvia dependency '").append(step.dependencyName).append("' -> ")
         is DependencyTraceStep.ContentModule -> append(step.loadingRule.value).append(" content module ")
         is DependencyTraceStep.Predefined -> append(step.reasoning)
-        is DependencyTraceStep.ImpliedRpc -> append("\nvia predefined ${step.kind.id} dependency '${step.dependencyName}'")
+        is DependencyTraceStep.ImpliedRpc -> append("\nvia predefined ${step.kind.presentableName} dependency '${step.dependencyName}'")
       }
     }
     if (steps.any { it is DependencyTraceStep.ViaDependency } && !endsWith('.')) {

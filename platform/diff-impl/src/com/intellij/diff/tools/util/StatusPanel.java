@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.diff.tools.util;
 
+import com.intellij.ide.ui.UISettings;
 import com.intellij.openapi.diff.DiffBundle;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.util.ui.AnimatedIcon;
@@ -26,6 +27,7 @@ public class StatusPanel extends JPanel {
   public StatusPanel() {
     super(new GridBagLayout());
     myTextLabel = new JLabel("");
+    UISettings.setupFractionalMetrics(myTextLabel);
     myTextLabel.setVisible(false);
     myBusySpinner = new AsyncProcessIcon("StatusPanelSpinner");
     myBusySpinner.setVisible(false);

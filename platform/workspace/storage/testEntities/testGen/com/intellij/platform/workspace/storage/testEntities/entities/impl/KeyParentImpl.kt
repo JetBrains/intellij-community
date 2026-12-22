@@ -84,21 +84,21 @@ internal class KeyParentImpl(private val dataSource: KeyParentData) : KeyParent,
       set(value) {
         checkModificationAllowed()
         getEntityData(true).keyField = value
-        addChangedProperty("keyField")
+        propertyChanged()
       }
     override var notKeyField: String
       get() = getEntityData().notKeyField
       set(value) {
         checkModificationAllowed()
         getEntityData(true).notKeyField = value
-        addChangedProperty("notKeyField")
+        propertyChanged()
       }
     override var children: List<KeyChildBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<KeyChildBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        addChangedProperty("children")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<KeyParent> = KeyParent::class.java

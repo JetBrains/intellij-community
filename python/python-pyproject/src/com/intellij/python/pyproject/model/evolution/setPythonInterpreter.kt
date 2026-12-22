@@ -25,8 +25,6 @@ import com.intellij.python.sdk.backend.TargetPythonInterpreter
 import com.intellij.python.sdk.backend.evolution.EvoWorkspace
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.name
-import com.jetbrains.python.project.project
 import com.jetbrains.python.sdk.writePythonInterpreter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,23 +33,19 @@ import com.intellij.python.sdk.backend.PyInterpreterLibraryName
 import com.intellij.python.sdk.backend.interpreterOwnerProjectDir
 import com.intellij.python.sdk.backend.setPyInterpreterDependency
 import com.intellij.python.sdk.backend.pyInterpreterDependency
+import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
 
 private val logger = fileLogger()
 
 /**
- * Makes [interpreter] the interpreter of this project, and returns the interpreter that it then has. It writes the
- * interpreter library entry of the module (see [PyInterpreterLibraryName]), and excludes a virtual environment inside
- * the module. A `null` [interpreter] removes the interpreter.
- *
- * In the interpreter library flow, see [isInterpreterLibraryFlowEnabled], the entry is the only thing that names the
- * interpreter, and this build does not write the SDK reference of the module. In the legacy flow the SDK of the module
- * names the interpreter.
+ * Makes [interpreter] the interpreter of this project, and returns the interpreter that it then has. The host of the
+ * project stores it, see [com.intellij.python.pyproject.model.internal.host.PyProjectHost.writeInterpreter]. A `null`
+ * [interpreter] removes the interpreter.
  *
  * It is the one way to set an interpreter, and the one way to add one to the registry, see
  * [PythonInterpreterRegistry.register]. [interpreter] does not have to belong to this project, see
  * [PythonInterpreter.ownerDir]. A member of a tool workspace uses the interpreter of the workspace root, a module can use
- * the interpreter of its parent, and an importer such as Bazel sets one interpreter on many modules. Tests that cannot
- * use it call `Module.setPythonSdkForTests`.
+ * the interpreter of its parent, and an importer such as Bazel sets one interpreter on many modules.
  *
  * With [waitForSnapshot], it returns only when the snapshot holds [interpreter] for this project. Then a caller that
  * reads the snapshot next sees the new interpreter. Pass `false` when nothing reads the snapshot after the call, such
@@ -60,13 +54,27 @@ private val logger = fileLogger()
 @ApiStatus.Internal
 suspend fun PyProject.setPythonInterpreter(interpreter: PythonInterpreter?, waitForSnapshot: Boolean = true): PyResult<PythonInterpreter?> {
   val set = interpreter?.let { PythonInterpreterRegistry.getInstance(project).register(it).getOr { failure -> return failure } }
+  PyProjectGraphService.getInstance(project).host.writeInterpreter(this, set).getOr { failure -> return failure }
+  if (waitForSnapshot) EvoPyProjectModel.getInstance(project).awaitInterpreterOf(listOf(this))
+  return PyResult.success(set)
+}
+
+/**
+ * Writes [set] to the module of this project, for [com.intellij.python.pyproject.model.internal.host.module.ModuleHost]. It
+ * writes the interpreter library entry of the module (see [PyInterpreterLibraryName]), tells the listeners, and excludes
+ * a virtual environment inside the module.
+ *
+ * In the interpreter library flow, see [isInterpreterLibraryFlowEnabled], the entry is the only thing that names the
+ * interpreter, and this build does not write the SDK reference of the module. In the legacy flow the SDK of the module
+ * names the interpreter.
+ */
+internal suspend fun PyProject.writeInterpreterToModule(set: PythonInterpreter?) {
   val libraryFlow = isInterpreterLibraryFlowEnabled()
-  val name = if (libraryFlow) set?.let { libraryNameOf(it) } else null
-  val previous = residesOnModule.readStoredInterpreter()
+  val previous = readStoredInterpreter()
   // From the entry, so it is known also when the environment is gone and the interpreter does not resolve.
-  val previousHome = residesOnModule.storedInterpreterKey()?.let(::homeOf)
+  val previousHome = storedInterpreterKey()?.let(::homeOf)
   if (libraryFlow) {
-    writeInterpreterLibraryEntry(name)
+    writeInterpreterLibraryEntry(set?.let { libraryNameOf(it) })
   }
   else {
     // An older build reads the SDK of the module.
@@ -75,8 +83,6 @@ suspend fun PyProject.setPythonInterpreter(interpreter: PythonInterpreter?, wait
   residesOnModule.notifyPythonInterpreterChanged(previous, set)
   previousHome?.let { removeGoneEnvExclusion(it) }
   set?.let { excludeInnerVirtualEnv(it) }
-  if (waitForSnapshot) EvoPyProjectModel.getInstance(project).awaitInterpreterOf(listOf(this))
-  return PyResult.success(set)
 }
 
 /**
@@ -94,7 +100,7 @@ suspend fun EvoWorkspace.setOnWorkspace(interpreter: PythonInterpreter): PyResul
 }
 
 /** The name of the library of [interpreter] in this project. A project with a Python project has a directory. */
-private fun PyProject.libraryNameOf(interpreter: PythonInterpreter): PyInterpreterLibraryName =
+internal fun PyProject.libraryNameOf(interpreter: PythonInterpreter): PyInterpreterLibraryName =
   libraryNameOf(checkNotNull(project.interpreterOwnerProjectDir) { "$project has no directory" }, interpreter)
 
 /**

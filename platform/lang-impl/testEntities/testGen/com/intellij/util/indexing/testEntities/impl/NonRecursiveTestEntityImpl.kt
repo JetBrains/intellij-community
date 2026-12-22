@@ -63,10 +63,7 @@ internal class NonRecursiveTestEntityImpl(private val dataSource: NonRecursiveTe
       set(value) {
         checkModificationAllowed()
         getEntityData(true).root = value
-        addChangedProperty("root")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
 
     override fun getEntityClass(): Class<NonRecursiveTestEntity> = NonRecursiveTestEntity::class.java

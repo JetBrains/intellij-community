@@ -95,24 +95,21 @@ internal class ExtractedDirectoryPackagingElementEntityImpl(private val dataSour
               ?: error("parentEntity is null for PackagingElementEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
     override var filePath: VirtualFileUrl
       get() = getEntityData().filePath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).filePath = value
-        addChangedProperty("filePath")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
     override var pathInArchive: String
       get() = getEntityData().pathInArchive
       set(value) {
         checkModificationAllowed()
         getEntityData(true).pathInArchive = value
-        addChangedProperty("pathInArchive")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ExtractedDirectoryPackagingElementEntity> = ExtractedDirectoryPackagingElementEntity::class.java

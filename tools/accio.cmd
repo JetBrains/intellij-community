@@ -17,9 +17,11 @@ GOTO :CMDSCRIPT
 #
 # To bump the pin:
 #   1. gh release download v<version> -R JetBrains/accio, then shasum -a 256 -c each .sha256 asset.
-#   2. Run UnifiedIdeMinimaPublish (ijplatform_master_UnifiedIdeMinimaPublish) manually on refs/tags/v<version> with accio.publish=true.
-#      The build mirrors the six archives to accio/<version>-<short sha>/ in intellij-build-dependencies and GCS.
+#   2. UnifiedIdeMinimaPublish (ijplatform_master_UnifiedIdeMinimaPublish) mirrors the six archives automatically
+#      on each v* tag to accio/<version>-<short sha>/ in intellij-build-dependencies and GCS.
 #      <short sha> is the commit of the tag v<version>.
+#      If the mirror is missing (for example, for an older tag), run the build manually on refs/tags/v<version>
+#      with minima.publish=false, accio.publish=true, and minima.bump=false.
 #   3. Change TOOL_VERSION, ACCIO_ARCHIVE_VERSION and the checksums in both sections. The .sha256 assets hold them.
 #   4. Copy the body of skill/SKILL.md of the tag v<version> into community/.agents/skills/accio/SKILL.md.
 #      Keep the description, the line on the accio.cmd path and the section "In this repository" there.

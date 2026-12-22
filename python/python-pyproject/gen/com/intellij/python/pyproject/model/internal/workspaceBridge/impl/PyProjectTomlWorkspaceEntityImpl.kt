@@ -106,6 +106,7 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_dependencies = getEntityData().dependencies
       if (collection_dependencies is MutableWorkspaceList<*>) {
         collection_dependencies.cleanModificationUpdateAction()
@@ -136,17 +137,17 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
       set(value) {
         checkModificationAllowed()
         getEntityData(true).participatedTools = value
-        addChangedProperty("participatedTools")
+        propertyChanged()
       }
     override var dirWithToml: VirtualFileUrl
       get() = getEntityData().dirWithToml
       set(value) {
         checkModificationAllowed()
         getEntityData(true).dirWithToml = value
-        addChangedProperty("dirWithToml")
+        propertyChanged()
       }
     private val dependenciesUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("dependencies")
+      propertyChanged()
     }
     override var dependencies: MutableList<String>
       get() {
@@ -166,7 +167,7 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
         dependenciesUpdater.invoke(value)
       }
     private val sourceRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      addChangedProperty("sourceRoots")
+      propertyChanged()
     }
     override var sourceRoots: MutableList<VirtualFileUrl>
       get() {
@@ -186,7 +187,7 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
         sourceRootsUpdater.invoke(value)
       }
     private val addedSourceRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      addChangedProperty("addedSourceRoots")
+      propertyChanged()
     }
     override var addedSourceRoots: MutableList<VirtualFileUrl>
       get() {
@@ -209,7 +210,7 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for PyProjectTomlWorkspaceEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<PyProjectTomlWorkspaceEntity> = PyProjectTomlWorkspaceEntity::class.java

@@ -73,21 +73,21 @@ internal class KeyPropEntityImpl(private val dataSource: KeyPropEntityData) : Ke
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someInt = value
-        addChangedProperty("someInt")
+        propertyChanged()
       }
     override var text: String
       get() = getEntityData().text
       set(value) {
         checkModificationAllowed()
         getEntityData(true).text = value
-        addChangedProperty("text")
+        propertyChanged()
       }
     override var url: VirtualFileUrl
       get() = getEntityData().url
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        addChangedProperty("url")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<KeyPropEntity> = KeyPropEntity::class.java

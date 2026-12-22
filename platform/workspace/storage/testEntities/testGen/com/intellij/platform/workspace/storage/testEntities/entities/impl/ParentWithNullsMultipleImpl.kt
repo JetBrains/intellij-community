@@ -79,14 +79,14 @@ internal class ParentWithNullsMultipleImpl(private val dataSource: ParentWithNul
       set(value) {
         checkModificationAllowed()
         getEntityData(true).parentData = value
-        addChangedProperty("parentData")
+        propertyChanged()
       }
     override var children: List<ChildWithNullsMultipleBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<ChildWithNullsMultipleBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        addChangedProperty("children")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ParentWithNullsMultiple> = ParentWithNullsMultiple::class.java

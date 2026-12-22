@@ -66,7 +66,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
 
     testCodeVision(
       "test.module", "test.module.xml", """
-      <idea-plugin>/*<# [LightFrontend content module] #>*/
+      <idea-plugin>/*<# [Unified IDE Frontend content module] #>*/
         <dependencies>
           <module name="intellij.platform.frontend"/>
         </dependencies>
@@ -74,7 +74,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
       """.trimIndent(),
       expectedTooltip = expectedTooltip(
         descriptorKind = "content module",
-        compatibilityTarget = "light frontend IDE",
+        compatibilityTarget = "Unified IDE frontend",
         reason = """
           Frontend dependency 'intellij.platform.frontend' from descriptor 'test.module.xml' in module 'test.module'
           No dependency on 'intellij.platform.rpc' was found
@@ -89,7 +89,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
 
     testCodeVision(
       "test.module", "test.module.xml", """
-      <idea-plugin>/*<# [LightBackend content module] #>*/
+      <idea-plugin>/*<# [Unified IDE Backend content module] #>*/
         <dependencies>
           <module name="intellij.platform.backend.baseline"/>
         </dependencies>
@@ -97,8 +97,32 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
       """.trimIndent(),
       expectedTooltip = expectedTooltip(
         descriptorKind = "content module",
-        compatibilityTarget = "backend IDE, monolith IDE, and local JetBrains Light",
+        compatibilityTarget = "backend IDE, monolith IDE, and Unified IDE",
         reason = "Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'test.module.xml' in module 'test.module'",
+      ),
+    )
+  }
+
+  @Test
+  fun testLightMonolithContentModule() {
+    createDeclaringModule()
+
+    testCodeVision(
+      "test.module", "test.module.xml", """
+      <idea-plugin>/*<# [Unified IDE content module] #>*/
+        <dependencies>
+          <module name="intellij.platform.backend.baseline"/>
+          <module name="intellij.platform.frontend"/>
+        </dependencies>
+      </idea-plugin>
+      """.trimIndent(),
+      expectedTooltip = expectedTooltip(
+        descriptorKind = "content module",
+        compatibilityTarget = "monolith IDE and Unified IDE",
+        reason = """
+          Frontend dependency 'intellij.platform.frontend' from descriptor 'test.module.xml' in module 'test.module'
+          Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'test.module.xml' in module 'test.module'
+        """.trimIndent(),
       ),
     )
   }
@@ -316,12 +340,12 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
     codeInsightFixture.configureFromTempProjectFile("test.module/test.module.xml")
 
     assertEquals(
-      "LightFrontend content module Can be installed into: light frontend IDE " +
+      "Unified IDE Frontend content module Can be installed into: Unified IDE frontend " +
       "Frontend dependency: " +
       "test.module (current) " +
       "\u2193 depends on " +
       "intellij.platform.frontend " +
-      "No dependency on intellij.platform.rpc was found. The module can be installed only into a light frontend.",
+      "No dependency on intellij.platform.rpc was found. The module can be installed only into a Unified IDE frontend.",
       toPlainText(computeReasonHtml().html),
     )
   }
@@ -341,7 +365,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
 
     val reasonHtml = computeReasonHtml()
     assertEquals(
-      "LightBackend content module Can be installed into: backend IDE, monolith IDE, and local JetBrains Light " +
+      "Unified IDE Backend content module Can be installed into: backend IDE, monolith IDE, and Unified IDE " +
       "Backend baseline dependency: " +
       "test.module (current) " +
       "↓ depends on " +
@@ -372,7 +396,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
       "test.module (current) " +
       "↓ depends on " +
       "intellij.platform.backend.baseline " +
-      "The dependency on intellij.platform.rpc excludes JetBrains Light, so this is a backend module: " +
+      "The dependency on intellij.platform.rpc excludes Unified IDE, so this is a backend module: " +
       "test.module (current) " +
       "↓ depends on " +
       "intellij.platform.rpc",
@@ -398,12 +422,12 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
 
     (val html, val icons) = computeReasonHtml()
     assertEquals(
-      "LightFrontend content module Can be installed into: light frontend IDE " +
+      "Unified IDE Frontend content module Can be installed into: Unified IDE frontend " +
       "Frontend dependency: " +
       "test.module (current) " +
       "\u2193 depends on " +
       "intellij.platform.frontend (predefined) " +
-      "No dependency on intellij.platform.rpc was found. The module can be installed only into a light frontend.",
+      "No dependency on intellij.platform.rpc was found. The module can be installed only into a Unified IDE frontend.",
       toPlainText(html),
     )
     assertEquals(setOf("descriptor", "frontend"), icons.keys)

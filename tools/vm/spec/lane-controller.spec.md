@@ -2267,13 +2267,19 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   [@test] ../crates/avl-guest/src/lane/ide/tests.rs (`the_ide_of_a_run_with_a_remote_container_opens_the_routed_path_with_the_ssh_of_its_context`)
   [@test] ../crates/avl-guest/src/ide/launch/tests.rs (`a_launch_on_a_remote_project_needs_no_project_directory_on_this_machine`)
 
-- The fake agent of such an IDE is the file `.air-lane/acp-fake-agent` below the home of the account in the remote
-  container. The context holds no copy of it. Before each decision about the IDE, the guest agent compares the
-  SHA-256 of that file with the pushed input. A staged file and a rename replace a file that differs.
+- The fake agent of the project of such an IDE is the file `.air-lane/acp-fake-agent` below the home of the account
+  in the remote container. Before each decision about the IDE, the guest agent compares the SHA-256 of that file with
+  the pushed input. A staged file and a rename replace a file that differs.
   [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`a_copy_in_the_remote_container_follows_the_bytes_of_its_input`)
 
+- The home of the context of such an IDE holds a second copy of the fake agent at the same relative path. A session of
+  the Scratch workspace has its workspace on the machine of the IDE, so its agent runs there. `acp.json` names the
+  fake agent as `~/.air-lane/acp-fake-agent`. Air expands `~` to the home of the account on the machine that runs the
+  agent. A refresh replaces each copy that differs from the pushed input.
+  [@test] ../crates/avl-guest/src/lane/context/tests.rs (`a_run_with_a_remote_container_names_the_fake_agent_below_the_home_and_keeps_a_copy_on_each_machine`)
+
 - The files that the IDE of such a run reads stay in its context, and they name the paths of the remote container.
-  `acp.json` and `control.json` name the fake agent there. The trusted paths name the project as the IDE opens it.
+  `control.json` names the fake agent there. The trusted paths name the project as the IDE opens it.
   For a lane with a Cloud agent, the `git` of the remote container makes the repository of the project and its
   `origin`. The context gets no launcher of a CLI runtime and no Codex configuration.
 

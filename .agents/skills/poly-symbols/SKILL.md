@@ -166,6 +166,6 @@ Load only when needed:
 - [Case studies](references/case-studies.md) — GDScript, JS/TS/HTML/CSS, Vue, Angular, in depth.
 - [Static web symbols](references/static-web-symbols.md): the Kotlin DSL for the fixed vocabulary of a plugin, in place of a bundled web-types file.
 - [Web Types](references/web-types.md) — static JSON symbol definitions.
-- [PolyContext](references/poly-context.md): feature gating and environment detection with `PolyContext`, `PolyContextProvider`, context rules and `.ws-context`. Read it for an "is feature X relevant here" check, also outside web frameworks.
+- [PolyContext](references/poly-context.md): feature gating and environment detection with `PolyContext`, `PolyContextProvider`, context rules and `.jb-context`. Read it for an "is feature X relevant here" check, also outside web frameworks.
 - [Testing](references/testing.md) — writing tests for a PolySymbols integration: the `PolySymbolsTestCase` hierarchy, the `PolySymbolsTestUtil.kt` cheat sheet, feature-by-feature recipes.
 - [Migration](references/migration.md) — migrating a PSI-based feature to PolySymbols, tests-first: the preliminary-tests-migration recipe, forbidden `CodeInsightTestFixture` methods, the per-kind production migration unit.

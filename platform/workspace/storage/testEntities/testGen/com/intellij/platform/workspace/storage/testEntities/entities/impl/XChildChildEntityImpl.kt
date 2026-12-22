@@ -78,13 +78,13 @@ internal class XChildChildEntityImpl(private val dataSource: XChildChildEntityDa
       get() = getParent(PARENT1_CONNECTION_ID) as? XParentEntityBuilder ?: error("parent1 is null for XChildChildEntity")
       set(value) {
         changeParentOfMany(value, PARENT1_CONNECTION_ID)
-        addChangedProperty("parent1")
+        propertyChanged()
       }
     override var parent2: XChildEntityBuilder
       get() = getParent(PARENT2_CONNECTION_ID) as? XChildEntityBuilder ?: error("parent2 is null for XChildChildEntity")
       set(value) {
         changeParentOfMany(value, PARENT2_CONNECTION_ID)
-        addChangedProperty("parent2")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<XChildChildEntity> = XChildChildEntity::class.java

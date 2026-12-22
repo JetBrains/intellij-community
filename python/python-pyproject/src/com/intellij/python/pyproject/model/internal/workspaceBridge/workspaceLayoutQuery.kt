@@ -1,88 +1,39 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.pyproject.model.internal.workspaceBridge
 
-import com.intellij.openapi.application.readAction
-import com.intellij.openapi.module.Module
-import com.intellij.platform.backend.workspace.workspaceModel
-import com.intellij.platform.workspace.jps.entities.ModuleEntity
-import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.VersionedStorageChange
-import com.intellij.platform.workspace.storage.entities
+import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
+import com.intellij.python.pyproject.model.internal.host.PyProjectHost
 import com.intellij.python.pytools.backend.PyTool
-import com.intellij.workspaceModel.ide.legacyBridge.findModule
-import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.asPyProjectOrCandidate
 import org.jetbrains.annotations.ApiStatus
 
 /**
- * Workspace layout for a given tool.
+ * The Python projects of the [tool] workspace that this project takes part in, as its root or as a member: the root
+ * first, then the members. It reads the current snapshot of the host, see [PyProjectHost.currentSnapshot].
  *
- * Note: a workspace with zero members (root-only, no sub-projects yet) is not
- * distinguished from a non-workspace project — both return `null` from
- * [getToolWorkspaceLayout]. This is acceptable for packaging purposes.
- */
-@ConsistentCopyVisibility
-@ApiStatus.Internal
-data class ToolWorkspaceLayout internal constructor(
-  val rootModule: Module,
-  val memberModules: List<Module>,
-) {
-  /** Every module of the workspace: its root followed by its members. */
-  val allModules: List<Module> get() = listOf(rootModule) + memberModules
-}
-
-/**
- * Returns workspace layout for the given tool if this module participates in a workspace.
- * Works regardless of whether this module is the root or a member.
- * Returns null if the module doesn't participate in a workspace for this tool.
+ * `null` when the project does not take part in a workspace of [tool]. A workspace with zero members (root-only, no
+ * sub-projects yet) is not distinguished from a non-workspace project: both give `null`.
  */
 @ApiStatus.Internal
-fun Module.getToolWorkspaceLayout(tool: PyTool): ToolWorkspaceLayout? =
-  getToolWorkspaceLayout(tool, project.workspaceModel.currentSnapshot)
-
-/**
- * The Python projects of the [tool] workspace that this project takes part in: the root first, then the members. A
- * member without an interpreter is in the list as a candidate, see [asPyProjectOrCandidate]. `null` when
- * [getToolWorkspaceLayout] is `null`.
- */
-@ApiStatus.Internal
-suspend fun PyProject.getToolWorkspacePyProjects(tool: PyTool): List<PyProject>? {
-  @Suppress("DEPRECATION") val module = residesOnModule
-  val layout = readAction { module.getToolWorkspaceLayout(tool) } ?: return null
-  return layout.allModules.mapNotNull { it.asPyProjectOrCandidate() }
-}
-
-/** [getToolWorkspaceLayout], read from [storage]. */
-private fun Module.getToolWorkspaceLayout(tool: PyTool, storage: EntityStorage): ToolWorkspaceLayout? {
+fun PyProject.getToolWorkspacePyProjects(tool: PyTool): List<PyProject>? {
+  val snapshot = PyProjectGraphService.getInstance(project).host.currentSnapshot
   val toolId = tool.fusId
-  val myModuleEntity = findModuleEntity(storage) ?: return null
-  val myEntity = myModuleEntity.pyProjectTomlEntity ?: return null
-
-  if (toolId !in myEntity.participatedTools) return null
-
-  val workspaceRootModuleId = myEntity.participatedTools[toolId]
-  val rootModuleId = workspaceRootModuleId ?: myModuleEntity.symbolicId
-
-  val rootModuleEntity = rootModuleId.resolve(storage) ?: return null
-  val rootModule = rootModuleEntity.findModule(storage) ?: return null
-
-  val members = storage.entities<ModuleEntity>()
-    .filter { entity ->
-      val pyEntity = entity.pyProjectTomlEntity ?: return@filter false
-      pyEntity.participatedTools[toolId] == rootModuleId && entity.symbolicId != rootModuleId
-    }
-    .mapNotNull { it.findModule(storage) }
-    .toList()
-
-  // A workspace with zero members (root-only, no sub-projects added yet) is
-  // indistinguishable from a plain non-workspace project here; both return null.
+  // The node of this project first, so a project outside each workspace of the tool costs no read of all the projects.
+  val node = snapshot.nodeOf(this) ?: return null
+  val membership = node.tools.firstOrNull { it.tool == toolId } ?: return null
+  val rootKey = membership.workspaceRoot ?: node.key
+  val read = snapshot.read()
+  val root = read.pyProjects[rootKey] ?: return null
+  val members = read.graph.projects
+    .filter { member -> member.key != rootKey && member.tools.any { it.tool == toolId && it.workspaceRoot == rootKey } }
+    .mapNotNull { read.pyProjects[it.key] }
   if (members.isEmpty()) return null
-  return ToolWorkspaceLayout(rootModule, members)
+  return listOf(root) + members
 }
 
 /**
- * Whether [this] workspace-model change can have altered any module's [ToolWorkspaceLayout].
+ * Whether [this] workspace-model change can have altered the tool workspace of a project, see [getToolWorkspacePyProjects].
  *
  * A layout is read off [PyProjectTomlWorkspaceEntity.participatedTools], which is internal to this module — so a caller
  * that caches layouts cannot watch that entity itself and has to ask here instead. Membership changes on their own:

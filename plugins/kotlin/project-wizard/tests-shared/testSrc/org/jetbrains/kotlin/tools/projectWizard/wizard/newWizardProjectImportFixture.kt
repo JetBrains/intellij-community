@@ -215,7 +215,6 @@ class NewWizardProjectImportTestFixture internal constructor(
 
         val settings = GradleProjectSettings().apply {
             externalProjectPath = directory.toString()
-            isUseQualifiedModuleNames = true
             gradleJvm = SDK_NAME
             distributionType = distributionTypeSettings
         }

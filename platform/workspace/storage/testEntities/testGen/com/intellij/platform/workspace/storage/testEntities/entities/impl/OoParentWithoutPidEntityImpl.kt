@@ -79,13 +79,13 @@ internal class OoParentWithoutPidEntityImpl(private val dataSource: OoParentWith
       set(value) {
         checkModificationAllowed()
         getEntityData(true).parentProperty = value
-        addChangedProperty("parentProperty")
+        propertyChanged()
       }
     override var childOne: OoChildWithPidEntityBuilder?
       get() = getChild(CHILDONE_CONNECTION_ID) as? OoChildWithPidEntityBuilder?
       set(value) {
         changeChild(value, CHILDONE_CONNECTION_ID)
-        addChangedProperty("childOne")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<OoParentWithoutPidEntity> = OoParentWithoutPidEntity::class.java

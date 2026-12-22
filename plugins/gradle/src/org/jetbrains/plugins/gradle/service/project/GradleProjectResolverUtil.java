@@ -107,14 +107,13 @@ public final class GradleProjectResolverUtil {
   private static final Logger LOG = Logger.getInstance(GradleProjectResolverUtil.class);
   private static final @NonNls String SOURCE_JAR_SUFFIX = "-sources.jar";
   private static final @NonNls String JAVADOC_JAR_SUFFIX = "-javadoc.jar";
+  private static final @NotNull String MODULE_NAME_DELIMITER = ".";
 
   public static @NotNull DataNode<ModuleData> createMainModule(@NotNull ProjectResolverContext resolverCtx,
                                                                @NotNull IdeaModule gradleModule,
                                                                @NotNull DataNode<ProjectData> projectDataNode) {
     GradleProject gradleProject = gradleModule.getGradleProject();
-    final String moduleName = resolverCtx.isUseQualifiedModuleNames()
-                              ? gradleProject.getName()
-                              : gradleModule.getName();
+    final String moduleName = gradleProject.getName();
 
     if (moduleName == null) {
       throw new IllegalStateException("Module with undefined name detected: " + gradleModule);
@@ -262,28 +261,17 @@ public final class GradleProjectResolverUtil {
       }
     }
 
-    String delimiter;
     StringBuilder moduleName = new StringBuilder();
     String rootName = gradleModule.getProject().getName();
     BuildIdentifier buildIdentifier = gradleModule.getGradleProject().getProjectIdentifier().getBuildIdentifier();
     String buildSrcGroup = resolverCtx.getBuildSrcGroup(rootName, buildIdentifier);
-    if (resolverCtx.isUseQualifiedModuleNames()) {
-      delimiter = ".";
-      if (StringUtil.isNotEmpty(buildSrcGroup)) {
-        moduleName.append(buildSrcGroup).append(delimiter);
-      }
-      moduleName.append(gradlePathToQualifiedName(rootName, externalProject.getQName()));
+    if (StringUtil.isNotEmpty(buildSrcGroup)) {
+      moduleName.append(buildSrcGroup).append(MODULE_NAME_DELIMITER);
     }
-    else {
-      delimiter = "_";
-      if (StringUtil.isNotEmpty(buildSrcGroup)) {
-        moduleName.append(buildSrcGroup).append(delimiter);
-      }
-      moduleName.append(gradleModule.getName());
-    }
+    moduleName.append(gradlePathToQualifiedName(rootName, externalProject.getQName()));
     if (sourceSetName != null) {
       assert !sourceSetName.isEmpty();
-      moduleName.append(delimiter);
+      moduleName.append(MODULE_NAME_DELIMITER);
       moduleName.append(sourceSetName);
     }
     return PathUtilRt.suggestFileName(moduleName.toString(), true, false);

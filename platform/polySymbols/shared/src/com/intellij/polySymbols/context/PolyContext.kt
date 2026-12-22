@@ -30,6 +30,18 @@ interface PolyContext {
     @JvmField
     val VALUE_NONE: String = "none"
 
+    /**
+     * The name of the JSON file that sets the context of its folder and of the subfolders.
+     */
+    @JvmField
+    val POLY_CONTEXT_FILE: String = ".jb-context"
+
+    /**
+     * The legacy name of [POLY_CONTEXT_FILE]. The context discovery still reads a file with this name.
+     * In a folder with both files, [POLY_CONTEXT_FILE] wins.
+     */
+    @Deprecated("Use POLY_CONTEXT_FILE. A file with the legacy name still works.",
+                ReplaceWith("PolyContext.POLY_CONTEXT_FILE", "com.intellij.polySymbols.context.PolyContext"))
     @JvmField
     val POLY_SYMBOLS_CONTEXT_FILE: String = ".ws-context"
 
@@ -57,7 +69,7 @@ interface PolyContext {
     /**
      * Gives the version of [pkg] at [location], or `null` if the package is not found.
      *
-     * The version comes from a `.ws-context` override, or from the package manager of [pkg] at the closest proximity.
+     * The version comes from a `.jb-context` override, or from the package manager of [pkg] at the closest proximity.
      * [pkg] must be registered, see [PolyContextPackage].
      * On the split-mode frontend, the version comes from the backend for each open file.
      */

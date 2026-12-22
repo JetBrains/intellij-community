@@ -68,14 +68,14 @@ internal class SimpleSealedClassEntityImpl(private val dataSource: SimpleSealedC
       set(value) {
         checkModificationAllowed()
         getEntityData(true).text = value
-        addChangedProperty("text")
+        propertyChanged()
       }
     override var someData: SimpleSealedClass
       get() = getEntityData().someData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someData = value
-        addChangedProperty("someData")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SimpleSealedClassEntity> = SimpleSealedClassEntity::class.java

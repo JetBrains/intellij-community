@@ -96,28 +96,19 @@ object KotlinModuleUtils {
         resolverCtx: ProjectResolverContext,
         fullName: String
     ): String {
-        val delimiter: String
+        val delimiter = "."
         val moduleName = StringBuilder()
 
         val buildSrcGroup = resolverCtx.buildSrcGroup
-        if (resolverCtx.isUseQualifiedModuleNames) {
-            delimiter = "."
-            if (StringUtil.isNotEmpty(buildSrcGroup)) {
-                moduleName.append(buildSrcGroup).append(delimiter)
-            }
-            moduleName.append(
-                gradlePathToQualifiedName(
-                    gradleModule.project.name,
-                    externalProject.qName
-                )
-            )
-        } else {
-            delimiter = "_"
-            if (StringUtil.isNotEmpty(buildSrcGroup)) {
-                moduleName.append(buildSrcGroup).append(delimiter)
-            }
-            moduleName.append(gradleModule.name)
+        if (StringUtil.isNotEmpty(buildSrcGroup)) {
+            moduleName.append(buildSrcGroup).append(delimiter)
         }
+        moduleName.append(
+            gradlePathToQualifiedName(
+                gradleModule.project.name,
+                externalProject.qName
+            )
+        )
         moduleName.append(delimiter)
         moduleName.append(fullName)
         return PathUtilRt.suggestFileName(moduleName.toString(), true, false)

@@ -16,11 +16,11 @@ import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.psi.KtImportList
 
 class KotlinDiffIgnoredRangeProvider : LangDiffIgnoredRangeProvider() {
-    override fun getDescription(): @Nls(capitalization = Nls.Capitalization.Sentence) String {
+    override fun getDescription(): @Nls(capitalization = Nls.Capitalization.Title) String {
         return KotlinBundle.message("ignore.imports.and.formatting")
     }
 
-    override fun getShortDescription(): @Nls(capitalization = Nls.Capitalization.Sentence) String {
+    override fun getShortDescription(): @Nls(capitalization = Nls.Capitalization.Title) String {
         return KotlinBundle.message("ignore.imports.and.formatting.short")
     }
 

@@ -140,6 +140,26 @@ fn the_candidates_are_the_unsigned_native_files_of_the_pool() {
     assert_eq!(entries(&pool.dir.path().join("candidates.zip")), expected);
 }
 
+/// A Windows file of a framework is no candidate, and a Mach-O binary of a framework is one.
+#[test]
+fn the_windows_files_of_a_framework_are_no_candidates() {
+    let pool = Pool::new();
+    let framework = pool.dir.path().join("pool/tree/Python.framework");
+    write(&framework.join("lib/t64.exe"), &pool.exe);
+    write(&framework.join("lib/tool.dll"), &pool.dll);
+    write(&framework.join("Python"), &pool.helper);
+    pool.select().assert_success();
+
+    let index = fs::read_to_string(pool.dir.path().join("candidates.tsv")).unwrap();
+    let selected: Vec<&str> = index
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .map(|(path, _)| path)
+        .filter(|path| path.contains(".framework/"))
+        .collect();
+    assert_eq!(selected, ["p/helpers/Python.framework/Python"]);
+}
+
 /// The signing of the candidates signs each one, and the check accepts the signed overlay with its list.
 #[cfg(unix)]
 #[test]

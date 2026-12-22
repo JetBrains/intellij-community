@@ -58,14 +58,14 @@ get() = getEntityData().myName
 set(value){
 checkModificationAllowed()
 getEntityData(true).myName = value
-addChangedProperty("myName")
+propertyChanged()
 }
 override var version: Int
 get() = getEntityData().version
 set(value){
 checkModificationAllowed()
 getEntityData(true).version = value
-addChangedProperty("version")
+propertyChanged()
 }
 override fun getEntityClass(): Class<WithCustomToStringEntity> = WithCustomToStringEntity::class.java
 override fun toString()="Custom entity toString: $myName & $version"

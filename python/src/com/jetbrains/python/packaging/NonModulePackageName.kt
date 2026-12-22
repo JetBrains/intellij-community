@@ -3,7 +3,6 @@ package com.jetbrains.python.packaging
 
 import com.intellij.openapi.project.Project
 import com.jetbrains.python.project.pyProjects
-import com.jetbrains.python.project.name
 import org.jetbrains.annotations.ApiStatus
 
 /**

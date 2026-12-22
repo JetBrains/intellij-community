@@ -80,6 +80,7 @@ internal class ExtensionChildEntityImpl(private val dataSource: ExtensionChildEn
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_listOfUrls = getEntityData().listOfUrls
       if (collection_listOfUrls is MutableWorkspaceList<*>) {
         collection_listOfUrls.cleanModificationUpdateAction()
@@ -99,16 +100,16 @@ internal class ExtensionChildEntityImpl(private val dataSource: ExtensionChildEn
       set(value) {
         checkModificationAllowed()
         getEntityData(true).extensionChildName = value
-        addChangedProperty("extensionChildName")
+        propertyChanged()
       }
     override var parent: BaseTestEntityBuilder
       get() = getParent(PARENT_CONNECTION_ID) as? BaseTestEntityBuilder ?: error("parent is null for ExtensionChildEntity")
       set(value) {
         changeParentOfMany(value, PARENT_CONNECTION_ID)
-        addChangedProperty("parent")
+        propertyChanged()
       }
     private val listOfUrlsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      addChangedProperty("listOfUrls")
+      propertyChanged()
     }
     override var listOfUrls: MutableList<VirtualFileUrl>
       get() {

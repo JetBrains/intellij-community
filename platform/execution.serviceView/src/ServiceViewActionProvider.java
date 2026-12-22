@@ -26,9 +26,12 @@ import com.intellij.platform.execution.serviceView.ServiceModel.ServiceViewItem;
 import com.intellij.ui.ClientProperty;
 import com.intellij.ui.PopupHandler;
 import com.intellij.ui.tabs.JBTabs;
+import com.intellij.util.concurrency.annotations.RequiresEdt;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.EmptyIcon;
+import com.intellij.util.ui.UIUtil;
 import com.intellij.util.ui.tree.TreeModelAdapter;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -135,6 +138,20 @@ public final class ServiceViewActionProvider {
 
   static @Nullable ServiceView getSelectedView(@NotNull DataContext dataContext) {
     return getSelectedView(dataContext.getData(PlatformCoreDataKeys.CONTEXT_COMPONENT));
+  }
+
+  /**
+   * Returns {@code true} when the context component of {@code dataContext} is in the details component of a Services view.
+   * A delete provider of the selected services must then ignore the shortcut, because the shortcut belongs to the details.
+   */
+  @ApiStatus.Internal
+  @RequiresEdt
+  public static boolean isContextInDetailsComponent(@NotNull DataContext dataContext) {
+    Component contextComponent = dataContext.getData(PlatformCoreDataKeys.CONTEXT_COMPONENT);
+    ServiceView selectedView = getSelectedView(contextComponent);
+    if (selectedView == null) return false;
+    JComponent detailsComponent = selectedView.getUi().getDetailsComponent();
+    return detailsComponent != null && UIUtil.isAncestor(detailsComponent, contextComponent);
   }
 
   static @NotNull List<ServiceViewItem> getSelectedItems(@NotNull AnActionEvent e) {

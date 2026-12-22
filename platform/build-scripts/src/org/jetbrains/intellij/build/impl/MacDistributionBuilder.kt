@@ -160,28 +160,6 @@ class MacDistributionBuilder(
         directories = directories,
         directoriesWithoutRuntime = { directories.filterNot { it == runtimeDir } },
         extraFiles = context.getDistFiles(OsFamily.MACOS, arch, MacLibcImpl.DEFAULT),
-        fromHome = false,
-      )
-    }
-  }
-
-  override fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture, productInfoWithoutRuntime: Path) {
-    context.executeStep(spanBuilder("build macOS artifacts").setAttribute("arch", arch.name), BuildOptions.MAC_ARTIFACTS_STEP) {
-      setLastModifiedTime(home, context)
-
-      val productInfoPath = "${productInfoPathPrefix}${PRODUCT_INFO_FILE_NAME}"
-      val productJson = Files.readString(home.resolve(productInfoPath))
-      buildMacArchives(
-        arch = arch,
-        productJson = productJson,
-        productJsonWithoutRuntime = Files.readString(productInfoWithoutRuntime),
-        directories = listOf(home),
-        directoriesWithoutRuntime = {
-          val stage = context.paths.tempDir.resolve("mac.home-without-runtime.${arch.name}")
-          listOf(stageHomeWithoutRuntime(home, productInfoPath, productInfoWithoutRuntime, stage, context.options.buildDateInSeconds))
-        },
-        extraFiles = emptyList(),
-        fromHome = true,
       )
     }
   }
@@ -244,8 +222,7 @@ class MacDistributionBuilder(
    * Writes the `.zip` files from [directories], then the `.sit` and `.dmg` files, unless the build skips them.
    *
    * [directoriesWithoutRuntime] gives the content of the `.zip` without a runtime. [productJson] and [productJsonWithoutRuntime]
-   * are the `product-info.json` files of the two archives. When [fromHome] is true, the directories hold `product-info.json`,
-   * so the archive gets no extra copy of it.
+   * are the `product-info.json` files of the two archives.
    */
   private fun buildMacArchives(
     arch: JvmArchitecture,
@@ -254,7 +231,6 @@ class MacDistributionBuilder(
     directories: List<Path>,
     directoriesWithoutRuntime: () -> List<Path>,
     extraFiles: Collection<DistFile>,
-    fromHome: Boolean,
   ) {
     val baseName = context.productProperties.getBaseArtifactName(context.applicationInfo, context.buildNumber)
     val publishZipOnly = !publishSitArchive && context.isStepSkipped(BuildOptions.MAC_DMG_STEP)
@@ -269,12 +245,12 @@ class MacDistributionBuilder(
     macZipProductInfoJson.writeText(productJson)
     macZipWithoutRuntimeProductInfoJson.writeText(productJsonWithoutRuntime)
 
-    buildMacZip(builder, macZip, zipRoot, arch, productJson, directories, extraFiles, includeRuntime = true, compressionLevel, fromHome)
+    buildMacZip(builder, macZip, zipRoot, arch, productJson, directories, extraFiles, includeRuntime = true, compressionLevel)
 
     if (customizer.buildArtifactWithoutRuntime) {
       buildMacZip(
         builder, macZipWithoutRuntime, zipRoot, arch, productJsonWithoutRuntime, directoriesWithoutRuntime(), extraFiles,
-        includeRuntime = false, compressionLevel, fromHome,
+        includeRuntime = false, compressionLevel,
       )
     }
 
@@ -471,7 +447,6 @@ class MacDistributionBuilder(
     extraFiles: Collection<DistFile>,
     includeRuntime: Boolean,
     compressionLevel: Int,
-    fromHome: Boolean,
   ) {
     val executableFileMatchers = macDistributionBuilder.generateExecutableFilesMatchers(includeRuntime, arch)
     spanBuilder("build zip archive for macOS")
@@ -496,10 +471,7 @@ class MacDistributionBuilder(
         val fileFilter: (Path, String) -> Boolean = { sourceFile, relativePath ->
           val isContentDir = !relativePath.contains('/')
           when {
-            // a language server home holds `product-info.json` and `build.txt` at the root
-            isContentDir && fromHome && productInfoPathPrefix.isEmpty() &&
-            (relativePath == PRODUCT_INFO_FILE_NAME || relativePath.endsWith(".txt")) -> true
-            isContentDir && !fromHome && relativePath.endsWith(".txt") -> {
+            isContentDir && relativePath.endsWith(".txt") -> {
               addEntry(ZipSpecEntry(archiveName = "${zipRoot}/${productInfoPathPrefix}${relativePath}", sourceFile = sourceFile.toString()))
               false
             }
@@ -521,16 +493,14 @@ class MacDistributionBuilder(
         }
 
         withDistInstallerTempDirectory { stagingDir ->
-          if (!fromHome) {
-            val productInfoTemp = stagingDir.resolve(PRODUCT_INFO_FILE_NAME)
-            Files.write(productInfoTemp, productJson.encodeToByteArray())
-            addEntry(
-              ZipSpecEntry(
-                archiveName = "${zipRoot}/${productInfoPathPrefix}${PRODUCT_INFO_FILE_NAME}",
-                sourceFile = productInfoTemp.toString(),
-              ),
-            )
-          }
+          val productInfoTemp = stagingDir.resolve(PRODUCT_INFO_FILE_NAME)
+          Files.write(productInfoTemp, productJson.encodeToByteArray())
+          addEntry(
+            ZipSpecEntry(
+              archiveName = "${zipRoot}/${productInfoPathPrefix}${PRODUCT_INFO_FILE_NAME}",
+              sourceFile = productInfoTemp.toString(),
+            ),
+          )
 
           val prefix = "${zipRoot}/"
           for ((index, dir) in directories.withIndex()) {

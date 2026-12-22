@@ -91,28 +91,28 @@ internal class JavaSourceRootPropertiesEntityImpl(private val dataSource: JavaSo
               ?: error("sourceRoot is null for JavaSourceRootPropertiesEntity")
       set(value) {
         changeParentOfMany(value, SOURCEROOT_CONNECTION_ID)
-        addChangedProperty("sourceRoot")
+        propertyChanged()
       }
     override var generated: Boolean
       get() = getEntityData().generated
       set(value) {
         checkModificationAllowed()
         getEntityData(true).generated = value
-        addChangedProperty("generated")
+        propertyChanged()
       }
     override var packagePrefix: String
       get() = getEntityData().packagePrefix
       set(value) {
         checkModificationAllowed()
         getEntityData(true).packagePrefix = value
-        addChangedProperty("packagePrefix")
+        propertyChanged()
       }
     override var packageMatchesDirectory: Boolean
       get() = getEntityData().packageMatchesDirectory
       set(value) {
         checkModificationAllowed()
         getEntityData(true).packageMatchesDirectory = value
-        addChangedProperty("packageMatchesDirectory")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<JavaSourceRootPropertiesEntity> = JavaSourceRootPropertiesEntity::class.java

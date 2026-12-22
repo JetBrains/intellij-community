@@ -73,7 +73,7 @@ internal class SoftLinkReferencedChildImpl(private val dataSource: SoftLinkRefer
               ?: error("parentEntity is null for SoftLinkReferencedChild")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SoftLinkReferencedChild> = SoftLinkReferencedChild::class.java

@@ -58,7 +58,7 @@ internal class ParentWithExtensionEntityImpl(private val dataSource: ParentWithE
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ParentWithExtensionEntity> = ParentWithExtensionEntity::class.java

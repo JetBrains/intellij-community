@@ -61,14 +61,14 @@ get() = getEntityData().data1
 set(value){
 checkModificationAllowed()
 getEntityData(true).data1 = value
-addChangedProperty("data1")
+propertyChanged()
 }
 override var data2: String
 get() = getEntityData().data2
 set(value){
 checkModificationAllowed()
 getEntityData(true).data2 = value
-addChangedProperty("data2")
+propertyChanged()
 }
 override fun getEntityClass(): Class<ParentEntity> = ParentEntity::class.java
 }

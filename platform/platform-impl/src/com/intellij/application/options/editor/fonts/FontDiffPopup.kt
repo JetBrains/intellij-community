@@ -9,6 +9,8 @@ import com.intellij.openapi.editor.colors.EditorColorsScheme
 import com.intellij.openapi.editor.colors.EditorFontType
 import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.openapi.ui.popup.JBPopupFactory
+import com.intellij.openapi.ui.popup.JBPopupListener
+import com.intellij.openapi.ui.popup.LightweightWindowEvent
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.registry.Registry
@@ -42,16 +44,14 @@ internal class FontDiffPopup private constructor(
   private lateinit var tooltipPanel: JPanel
 
   private var popup: JBPopup? = null
-  private var isOverPopup = false
   private var initialShowScheduled = false
 
   private var showTimer: Timer? = null
   private var hideTimer: Timer? = null
-  private var dismissTimer: Timer? = null
 
   fun dispose() {
     hidePopup()
-    cancelShowTimer(); cancelHideTimer(); cancelDismissTimer()
+    cancelShowTimer(); cancelHideTimer()
   }
 
   private fun grayLabel(@NlsContexts.Label text: String): JLabel {
@@ -96,9 +96,10 @@ internal class FontDiffPopup private constructor(
     }
 
     owner.addFocusListener(object: FocusAdapter() {
-      override fun focusGained(e: FocusEvent?) {
-        super.focusGained(e)
-        if (!initialShowScheduled) {
+      override fun focusGained(e: FocusEvent) {
+        if (e.cause == FocusEvent.Cause.TRAVERSAL ||
+            e.cause == FocusEvent.Cause.TRAVERSAL_FORWARD ||
+            e.cause == FocusEvent.Cause.TRAVERSAL_BACKWARD) {
           showPopup(owner, RelativePoint.getCenterOf(owner).originalPoint)
         }
       }
@@ -133,18 +134,14 @@ internal class FontDiffPopup private constructor(
     hideTimer?.stop(); hideTimer = null
   }
 
-  private fun cancelDismissTimer() {
-    dismissTimer?.stop(); dismissTimer = null
-  }
-
   private fun hidePopup() {
     initialShowScheduled = false
     cancelShowTimer()
-    cancelDismissTimer()
     popup?.apply {
       if (!isDisposed && isVisible) cancel()
     }
     popup = null
+    if (shownPopup === this) shownPopup = null
   }
 
   private fun scheduleHide() {
@@ -160,12 +157,10 @@ internal class FontDiffPopup private constructor(
   private fun installPopupHoverTracking(p: JBPopup) {
     val listener = object : MouseAdapter() {
       override fun mouseEntered(e: MouseEvent) {
-        isOverPopup = true
         cancelHideTimer()
       }
 
       override fun mouseExited(e: MouseEvent) {
-        isOverPopup = false
         scheduleHide()
       }
     }
@@ -174,6 +169,8 @@ internal class FontDiffPopup private constructor(
 
   private fun showPopup(owner: JComponent, eventPoint: Point) {
     if (popup != null && popup!!.isVisible && !popup!!.isDisposed) return
+
+    shownPopup?.takeIf { it !== this }?.hidePopup()
 
     val builder = JBPopupFactory.getInstance()
       .createComponentPopupBuilder(tooltipPanel, null)
@@ -186,10 +183,17 @@ internal class FontDiffPopup private constructor(
       .setCancelOnWindowDeactivation(true)
 
     val p = builder.createPopup()
+    p.addListener(object : JBPopupListener {
+      override fun onClosed(event: LightweightWindowEvent) {
+        if (popup === p) popup = null
+        if (shownPopup === this@FontDiffPopup) shownPopup = null
+      }
+    })
     popup = p
 
     val pointOnComponent = Alignment.CURSOR.getPointFor(owner, tooltipPanel.preferredSize, eventPoint)
     p.show(RelativePoint(owner, pointOnComponent))
+    shownPopup = this
 
     installPopupHoverTracking(p)
   }
@@ -207,6 +211,8 @@ internal class FontDiffPopup private constructor(
   }
 
   companion object {
+    private var shownPopup: FontDiffPopup? = null
+
     private val programmingLigatures = listOf(
       "==", "===", "!=", "!==", "!~", "<>", "<=", ">=", "<=>",
       "->", "=>", "<-", "<--", "-->", "<->", "->>", "<<-", "|->", "~>", "<~", "<~>", "<~~", "~~>",

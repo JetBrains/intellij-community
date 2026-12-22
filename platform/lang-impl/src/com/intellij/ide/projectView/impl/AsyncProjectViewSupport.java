@@ -13,6 +13,7 @@ import com.intellij.openapi.util.ActionCallback;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.wm.impl.IdeFrameGuests;
 import com.intellij.psi.PsiElement;
 import com.intellij.ui.tree.AsyncTreeModel;
 import com.intellij.ui.tree.RestoreSelectionListener;
@@ -54,10 +55,12 @@ public final class AsyncProjectViewSupport extends ProjectViewPaneSupport {
         else {
           long time = System.currentTimeMillis();
           LOG.debug("found ", updatedFiles.size(), " changed files");
+          // A tree that shows several projects of one frame has rows for the files of each of them.
+          List<Project> frameProjects = IdeFrameGuests.frameProjectsOf(project);
           TreeCollector<VirtualFile> collector = TreeCollector.VirtualFileRoots.create();
           for (VirtualFile file : updatedFiles) {
             if (!file.isDirectory()) file = file.getParent();
-            if (file != null && ProjectFileNode.findArea(file, project) != null) collector.add(file);
+            if (file != null && isInAnyArea(file, frameProjects)) collector.add(file);
           }
           List<VirtualFile> roots = collector.get();
           LOG.debug("found ", roots.size(), " roots in ", System.currentTimeMillis() - time, "ms");
@@ -66,6 +69,13 @@ public final class AsyncProjectViewSupport extends ProjectViewPaneSupport {
       }
     };
     setupListeners(parent, project, structure);
+  }
+
+  private static boolean isInAnyArea(@NotNull VirtualFile file, @NotNull List<Project> projects) {
+    for (Project project : projects) {
+      if (ProjectFileNode.findArea(file, project) != null) return true;
+    }
+    return false;
   }
 
   public AsyncTreeModel getTreeModel() {

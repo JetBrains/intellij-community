@@ -104,28 +104,28 @@ internal class GradleBuildEntityImpl(private val dataSource: GradleBuildEntityDa
               ?: error("externalProject is null for GradleBuildEntity")
       set(value) {
         changeParentOfMany(value, EXTERNALPROJECT_CONNECTION_ID)
-        addChangedProperty("externalProject")
+        propertyChanged()
       }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     override var url: VirtualFileUrl
       get() = getEntityData().url
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        addChangedProperty("url")
+        propertyChanged()
       }
     override var projects: List<GradleProjectEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(PROJECTS_CONNECTION_ID) as List<GradleProjectEntityBuilder>
       set(value) {
         changeChildren(value, PROJECTS_CONNECTION_ID)
-        addChangedProperty("projects")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<GradleBuildEntity> = GradleBuildEntity::class.java

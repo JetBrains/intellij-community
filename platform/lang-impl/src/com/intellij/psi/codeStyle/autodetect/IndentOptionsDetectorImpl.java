@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.psi.codeStyle.autodetect;
 
 import com.intellij.application.options.CodeStyle;
@@ -76,7 +76,7 @@ public final class IndentOptionsDetectorImpl implements IndentOptionsDetector {
       return null;
     }
 
-    CodeStyleSettings settings = CodeStyle.getSettings(myProject, myFile);
+    CodeStyleSettings settings = CodeStyle.getSettings(psiFile);
     FormattingModelBuilder modelBuilder = LanguageFormatting.INSTANCE.forContext(psiFile);
     if (modelBuilder == null) return null;
 

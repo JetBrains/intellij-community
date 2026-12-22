@@ -57,7 +57,7 @@ internal class MainEntityListImpl(private val dataSource: MainEntityListData) : 
       set(value) {
         checkModificationAllowed()
         getEntityData(true).x = value
-        addChangedProperty("x")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<MainEntityList> = MainEntityList::class.java

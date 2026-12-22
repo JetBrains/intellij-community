@@ -297,16 +297,21 @@ the remote container from that file.
 
 The guest agent then puts each test fixture of the IDE on the machine that uses it
 ([The guest agent puts the project and the fake agent of a lane IDE into the remote container](../openspec/changes/archive/2026-12-17-the-guest-agent-puts-the-project-and-the-fake-agent-into-the-remote-container/design.md)).
-The flag decides the machine, and no fixture is on both machines:
+The flag decides the machine, and only the fake agent binary is on both machines:
 
 | Fixture | Run without the flag | Run with the flag |
 | --- | --- | --- |
 | The project | `project/<name>` of the context | `/home/agent/air-lane-project/<launch key>/<name>` of the remote container |
-| The fake agent binary | `home/.air-lane/acp-fake-agent` of the context | `/home/agent/.air-lane/acp-fake-agent` of the remote container |
+| The fake agent binary | `home/.air-lane/acp-fake-agent` of the context | `/home/agent/.air-lane/acp-fake-agent` of the remote container, and `home/.air-lane/acp-fake-agent` of the context |
 | The Git remote of the project, for a lane with a Cloud agent | beside the project, in the context | beside the project, in the remote container |
-| `acp.json`, `control.json` and the option files | the context, with the paths of the context | the context, with the paths of the remote container |
+| `acp.json`, `control.json` and the option files | the context, with the paths of the context | the context, with the paths of the remote container; `acp.json` names the fake agent as `~/.air-lane/acp-fake-agent` |
 | A declared CLI runtime, such as Codex and Pi | the runfiles of the lane, with the launcher `bin/<name>` of the context | `/home/agent/.air-lane/cli/<name>/<identity>`, with the launcher `/home/agent/.local/bin/<name>` |
 | The Codex configuration | `home/.codex/config.toml` of the context | `/home/agent/.codex/config.toml` of the remote container |
+
+A session of the Scratch workspace has its workspace on the machine of the IDE, so Air runs its agent there. Air
+expands `~` in `acp.json` to the home of the account on the machine that runs the agent. So one entry of `acp.json`
+starts the fake agent on each machine. A controlled fake agent works only in the remote container, because the
+bridge in the IDE sets its control URL to a loopback port of the remote container.
 
 A CLI runtime goes into the remote container as its whole package, and its interpreter when it has one. A package of
 a `node_modules` store goes with the store, and the links of the store stay links. So Node finds the dependencies of

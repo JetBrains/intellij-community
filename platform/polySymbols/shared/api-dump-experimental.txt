@@ -411,6 +411,7 @@
 - sf:PKG_MANAGER_NODE_PACKAGES:java.lang.String
 - sf:PKG_MANAGER_RUBY_GEMS:java.lang.String
 - sf:PKG_MANAGER_SYMFONY_BUNDLES:java.lang.String
+- sf:POLY_CONTEXT_FILE:java.lang.String
 - sf:POLY_SYMBOLS_CONTEXT_EP:com.intellij.openapi.util.KeyedExtensionCollector
 - sf:POLY_SYMBOLS_CONTEXT_FILE:java.lang.String
 - sf:VALUE_NONE:java.lang.String

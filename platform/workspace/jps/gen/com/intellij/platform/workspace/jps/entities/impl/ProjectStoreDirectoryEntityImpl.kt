@@ -62,7 +62,7 @@ internal class ProjectStoreDirectoryEntityImpl(private val dataSource: ProjectSt
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        addChangedProperty("url")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ProjectStoreDirectoryEntity> = ProjectStoreDirectoryEntity::class.java

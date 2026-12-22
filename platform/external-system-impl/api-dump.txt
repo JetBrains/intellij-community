@@ -561,7 +561,6 @@ c:com.intellij.openapi.externalSystem.service.project.IdeModelsProviderImpl
 - getSourceRoots(com.intellij.openapi.module.Module):com.intellij.openapi.vfs.VirtualFile[]
 - getSourceRoots(com.intellij.openapi.module.Module,Z):com.intellij.openapi.vfs.VirtualFile[]
 - getUnloadedModuleDescription(com.intellij.openapi.externalSystem.model.project.ModuleData):com.intellij.openapi.module.UnloadedModuleDescription
-- p:suggestModuleNameCandidates(com.intellij.openapi.externalSystem.model.project.ModuleData):java.lang.Iterable
 c:com.intellij.openapi.externalSystem.service.project.IdeModifiableModelsProviderImpl
 - com.intellij.openapi.externalSystem.service.project.AbstractIdeModifiableModelsProvider
 - sf:LOG:com.intellij.openapi.diagnostic.Logger
@@ -1404,7 +1403,6 @@ c:com.intellij.openapi.externalSystem.view.ProjectNode
 - p:doUpdate(com.intellij.ide.projectView.PresentationData):V
 - getEffectiveRoot():com.intellij.openapi.externalSystem.view.ModuleNode
 - getGroup():com.intellij.openapi.externalSystem.view.ExternalSystemNode
-- getIdeGrouping():java.lang.String
 - p:getMenuId():java.lang.String
 - p:update(com.intellij.ide.projectView.PresentationData):V
 c:com.intellij.openapi.externalSystem.view.RunConfigurationNode

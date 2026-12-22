@@ -26,7 +26,8 @@
 //! [`Machine`] is the remote container as the machine of the project and of the agent. Its commands run through the
 //! launcher of a context, so each of them uses the access that the IDE has. It puts the project of a fresh context,
 //! the fake agent, the declared CLI runtimes and the Codex configuration into the remote container, below the home
-//! of the account. The machine of the IDE gets no copy of them.
+//! of the account. The machine of the IDE gets a copy of the fake agent only, because a session of the Scratch
+//! workspace runs its agent there.
 
 use std::collections::BTreeMap;
 use std::fs;

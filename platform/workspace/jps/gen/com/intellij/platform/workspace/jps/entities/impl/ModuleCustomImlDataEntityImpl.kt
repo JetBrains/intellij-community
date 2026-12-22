@@ -89,20 +89,20 @@ internal class ModuleCustomImlDataEntityImpl(private val dataSource: ModuleCusto
       set(value) {
         checkModificationAllowed()
         getEntityData(true).rootManagerTagCustomData = value
-        addChangedProperty("rootManagerTagCustomData")
+        propertyChanged()
       }
     override var customModuleOptions: Map<String, String>
       get() = getEntityData().customModuleOptions
       set(value) {
         checkModificationAllowed()
         getEntityData(true).customModuleOptions = value
-        addChangedProperty("customModuleOptions")
+        propertyChanged()
       }
     override var module: ModuleEntityBuilder
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for ModuleCustomImlDataEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ModuleCustomImlDataEntity> = ModuleCustomImlDataEntity::class.java

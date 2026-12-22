@@ -173,6 +173,49 @@ fn home_selection_splits_bin_and_stable_buckets_and_selects_unsigned_jar_entries
     assert_eq!(entries(&dir.path().join("bin.zip")), expected_bin);
 }
 
+/// A Windows signature in a signed framework breaks the seal of the framework, so only its Mach-O binaries are candidates.
+#[test]
+fn home_selection_skips_the_windows_files_of_a_framework() {
+    let dir = TempDir::new();
+    let home = dir.path().join("home");
+    let script = powershell_script("Write-Host ok\n", None);
+    let binary = mach_o(MH_DYLIB, &MachOSignature::AdHoc);
+    for root in ["bin/lldb/mac/aarch64", "plugins/python"] {
+        let framework = home.join(root).join("Python.framework");
+        write(&framework.join("lib/python3.12/venv/scripts/common/Activate.ps1"), &script);
+        write(&framework.join("lib/t64.exe"), &pe(None));
+        write(&framework.join("lib/tool.dll"), &pe(None));
+        write(&framework.join("Python"), &binary);
+    }
+    write(&home.join("bin/defender-exclusions.ps1"), &script);
+
+    testkit::run_tool(
+        run,
+        &[
+            format!("--home={}", home.display()),
+            format!("--candidates={}", dir.join("stable.zip")),
+            format!("--candidate-index={}", dir.join("stable.tsv")),
+            format!("--bin-candidates={}", dir.join("bin.zip")),
+            format!("--bin-candidate-index={}", dir.join("bin.tsv")),
+        ],
+    )
+    .assert_success();
+
+    let binary_key = content_name(&binary, "Python");
+    let script_key = content_name(&script, "defender-exclusions.ps1");
+    assert_eq!(
+        fs::read_to_string(dir.path().join("bin.tsv")).unwrap(),
+        format!(
+            "bin/defender-exclusions.ps1\t{script_key}\n\
+             bin/lldb/mac/aarch64/Python.framework/Python\t{binary_key}\n"
+        )
+    );
+    assert_eq!(
+        fs::read_to_string(dir.path().join("stable.tsv")).unwrap(),
+        format!("plugins/python/Python.framework/Python\t{binary_key}\n")
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn home_overlay_signs_powershell_with_powershell_content_type_and_materializes_tree() {

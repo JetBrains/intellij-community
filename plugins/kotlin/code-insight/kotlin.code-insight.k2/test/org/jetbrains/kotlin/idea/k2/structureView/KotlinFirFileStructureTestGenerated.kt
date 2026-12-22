@@ -120,6 +120,12 @@ class KotlinFirFileStructureTestGenerated : AbstractKotlinFirFileStructureTest()
     }
 
     @Test
+    @TestMetadata("InheritedPrivateMembers.kt")
+    fun testInheritedPrivateMembers() {
+        runTest("../../idea/tests/testData/structureView/fileStructure/InheritedPrivateMembers.kt")
+    }
+
+    @Test
     @TestMetadata("InheritedSAMConversion.kt")
     fun testInheritedSAMConversion() {
         runTest("../../idea/tests/testData/structureView/fileStructure/InheritedSAMConversion.kt")

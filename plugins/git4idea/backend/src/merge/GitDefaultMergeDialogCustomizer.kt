@@ -3,6 +3,7 @@ package git4idea.merge
 
 import com.intellij.diff.DiffEditorTitleCustomizer
 import com.intellij.diff.util.DiffUtil
+import com.intellij.dvcs.DvcsUtil
 import com.intellij.dvcs.repo.Repository
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
@@ -23,6 +24,7 @@ import com.intellij.openapi.vcs.changes.committed.CommittedChangesTreeBrowser
 import com.intellij.openapi.vcs.changes.ui.ChangeListViewerDialog
 import com.intellij.openapi.vcs.changes.ui.LoadingCommittedChangeListPanel
 import com.intellij.openapi.vcs.merge.MergeDialogCustomizer
+import com.intellij.openapi.vfs.CharsetToolkit
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.components.ActionLink
 import com.intellij.ui.components.JBCheckBox
@@ -50,6 +52,7 @@ import git4idea.i18n.GitBundleExtensions.html
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryManager
 import org.jetbrains.annotations.Nls
+import java.util.concurrent.ConcurrentHashMap
 import javax.swing.JPanel
 
 private val LOG = logger<GitDefaultMergeDialogCustomizer>()
@@ -57,6 +60,12 @@ private val LOG = logger<GitDefaultMergeDialogCustomizer>()
 internal open class GitDefaultMergeDialogCustomizer(
   private val project: Project
 ) : MergeDialogCustomizer() {
+  /**
+   * The titles of each root. The titles read the revisions of the operation in the root from git, and the conflicted files of a root
+   * share them. So the customizer reads them once for each root, and again only after a change of the HEAD or of the operation.
+   */
+  private val titlesByRoot = ConcurrentHashMap<VirtualFile, RootTitles>()
+
   override fun getMultipleFileMergeDescription(files: Collection<VirtualFile>): @NlsContexts.Label String {
     val repos = getRepositoriesForFiles(project, files)
       .ifEmpty { getRepositories(project).filter { it.stagingAreaHolder.allConflicts.isNotEmpty() } }
@@ -101,15 +110,47 @@ internal open class GitDefaultMergeDialogCustomizer(
 
   override fun getTitleCustomizerList(file: FilePath): DiffEditorTitleCustomizerList {
     val repository = GitRepositoryManager.getInstance(project).getRepositoryForFileQuick(file)
-    return when (repository?.state) {
-      Repository.State.MERGING -> getMergeTitleCustomizerList(repository, file)
-      Repository.State.REBASING -> getRebaseTitleCustomizerList(repository, file)
-      Repository.State.GRAFTING -> getCherryPickTitleCustomizerList(repository, file)
-      else -> null
-    } ?: GitMergeDialogCustomizerHelper.getDefaultCustomizers(project, file)
+                     ?: return GitMergeDialogCustomizerHelper.getDefaultCustomizers(project, file)
+    val head = repository.currentRevision
+    val state = repository.state
+    val operationHead = readOperationHead(repository, state)
+    val revisions = titlesByRoot.compute(repository.root) { _, cached ->
+      cached?.takeIf { it.head == head && it.state == state && it.operationHead == operationHead }
+      ?: RootTitles(head, state, operationHead, readTitleRevisions(repository))
+    }!!.revisions
+    return when (revisions) {
+      is TitleRevisions.Merge -> createMergeTitles(repository, file, revisions)
+      is TitleRevisions.Rebase -> createRebaseTitles(repository, file, revisions)
+      is TitleRevisions.CherryPick -> createCherryPickTitles(repository, file, revisions)
+      null -> GitMergeDialogCustomizerHelper.getDefaultCustomizers(project, file)
+    }
   }
 
-  private fun getCherryPickTitleCustomizerList(repository: GitRepository, file: FilePath): DiffEditorTitleCustomizerList? {
+  /**
+   * Reads the commit that the operation in the [state] applies, as git recorded it in MERGE_HEAD, REBASE_HEAD or CHERRY_PICK_HEAD.
+   * Another operation from the same HEAD applies another commit. Returns null for no operation or when the file does not load.
+   */
+  private fun readOperationHead(repository: GitRepository, state: Repository.State): String? {
+    val files = repository.repositoryFiles
+    val operationHeadFile = when (state) {
+      Repository.State.MERGING -> files.mergeHeadFile
+      Repository.State.REBASING -> files.rebaseHeadFile
+      Repository.State.GRAFTING -> files.cherryPickHead
+      else -> return null
+    }
+    return DvcsUtil.tryLoadFileOrReturn(operationHeadFile, null, CharsetToolkit.UTF8)
+  }
+
+  /** Reads the revisions that the titles show for the operation in the [repository], or null when the titles show no operation. */
+  private fun readTitleRevisions(repository: GitRepository): TitleRevisions? =
+    when (repository.state) {
+      Repository.State.MERGING -> readMergeTitleRevisions(repository)
+      Repository.State.REBASING -> readRebaseTitleRevisions(repository)
+      Repository.State.GRAFTING -> readCherryPickTitleRevisions(repository)
+      else -> null
+    }
+
+  private fun readCherryPickTitleRevisions(repository: GitRepository): TitleRevisions.CherryPick? {
     val cherryPickHead = tryResolveRef(repository, CHERRY_PICK_HEAD) ?: return null
     val mergeBase = GitHistoryUtils.getMergeBase(
       repository.project,
@@ -117,17 +158,25 @@ internal open class GitDefaultMergeDialogCustomizer(
       CHERRY_PICK_HEAD,
       HEAD
     )?.rev ?: return null
+    return TitleRevisions.CherryPick(cherryPickHead, mergeBase)
+  }
+
+  private fun createCherryPickTitles(
+    repository: GitRepository,
+    file: FilePath,
+    revisions: TitleRevisions.CherryPick,
+  ): DiffEditorTitleCustomizerList {
     val leftTitleCustomizer = getTitleWithCommitsRangeDetailsCustomizer(
       GitBundle.message("merge.dialog.diff.left.title.cherry.pick.label.text"),
       repository,
       file,
-      Pair(mergeBase, HEAD)
+      Pair(revisions.mergeBase, HEAD)
     )
     val rightTitleCustomizer = getTitleWithCommitDetailsCustomizer(
-      html("merge.dialog.diff.right.title.cherry.pick.label.text", cherryPickHead.toShortString()),
+      html("merge.dialog.diff.right.title.cherry.pick.label.text", revisions.cherryPickHead.toShortString()),
       repository,
       file,
-      cherryPickHead.asString()
+      revisions.cherryPickHead.asString()
     )
     return GitMergeDialogCustomizerHelper.getCustomizers(project, file, leftTitleCustomizer, rightTitleCustomizer)
   }
@@ -135,59 +184,69 @@ internal open class GitDefaultMergeDialogCustomizer(
   @NlsSafe
   private fun getFirstBranch(branches: Collection<String>): String = branches.first()
 
-  private fun getMergeTitleCustomizerList(repository: GitRepository, file: FilePath): DiffEditorTitleCustomizerList? {
+  private fun readMergeTitleRevisions(repository: GitRepository): TitleRevisions.Merge? {
     val currentBranchHash = getHead(repository) ?: return null
-    val currentBranchPresentable = repository.currentBranchName ?: currentBranchHash.toShortString()
     val mergeRef = resolveMergeRef(repository) ?: return null
-    val mergeHash = mergeRef.hash
     val mergeBase = GitHistoryUtils.getMergeBase(
       repository.project,
       repository.root,
       currentBranchHash.asString(),
-      mergeHash.asString()
+      mergeRef.hash.asString()
     )?.rev ?: return null
+    return TitleRevisions.Merge(currentBranchHash, mergeRef, mergeBase)
+  }
 
+  private fun createMergeTitles(repository: GitRepository, file: FilePath, revisions: TitleRevisions.Merge): DiffEditorTitleCustomizerList {
+    val currentBranchPresentable = repository.currentBranchName ?: revisions.currentBranchHash.toShortString()
     val leftTitleCustomizer = getTitleWithCommitsRangeDetailsCustomizer(
       html("merge.dialog.diff.title.changes.from.branch.label.text", text(currentBranchPresentable).bold()),
       repository,
       file,
-      Pair(mergeBase, currentBranchHash.asString())
+      Pair(revisions.mergeBase, revisions.currentBranchHash.asString())
     )
     val rightTitleCustomizer = getTitleWithCommitsRangeDetailsCustomizer(
-      html("merge.dialog.diff.title.changes.from.branch.label.text", text(mergeRef.presentable).bold()),
+      html("merge.dialog.diff.title.changes.from.branch.label.text", text(revisions.mergeRef.presentable).bold()),
       repository,
       file,
-      Pair(mergeBase, mergeHash.asString())
+      Pair(revisions.mergeBase, revisions.mergeRef.hash.asString())
     )
     return GitMergeDialogCustomizerHelper.getCustomizers(project, file, leftTitleCustomizer, rightTitleCustomizer)
   }
 
-  private fun getRebaseTitleCustomizerList(repository: GitRepository, file: FilePath): DiffEditorTitleCustomizerList? {
+  private fun readRebaseTitleRevisions(repository: GitRepository): TitleRevisions.Rebase? {
     val currentBranchHash = getHead(repository) ?: return null
-    val rebasingBranchPresentable = repository.currentBranchName ?: currentBranchHash.toShortString()
     val ontoRef = resolveRebaseOntoRef(repository) ?: return null
-    val ontoHash = ontoRef.hash
     val rebaseHead = tryResolveRef(repository, REBASE_HEAD) ?: return null
     val mergeBase = GitHistoryUtils.getMergeBase(
       repository.project,
       repository.root,
       REBASE_HEAD,
-      ontoHash.asString()
+      ontoRef.hash.asString()
     )?.rev ?: return null
+    return TitleRevisions.Rebase(currentBranchHash, ontoRef, rebaseHead, mergeBase)
+  }
+
+  private fun createRebaseTitles(
+    repository: GitRepository,
+    file: FilePath,
+    revisions: TitleRevisions.Rebase,
+  ): DiffEditorTitleCustomizerList {
+    val rebasingBranchPresentable = repository.currentBranchName ?: revisions.currentBranchHash.toShortString()
     val leftTitle = html(
       "merge.dialog.diff.left.title.rebase.label.text",
-      rebaseHead.toShortString(),
+      revisions.rebaseHead.toShortString(),
       text(rebasingBranchPresentable).bold()
     )
-    val leftTitleCustomizer = getTitleWithCommitDetailsCustomizer(leftTitle, repository, file, rebaseHead.asString())
+    val leftTitleCustomizer = getTitleWithCommitDetailsCustomizer(leftTitle, repository, file, revisions.rebaseHead.asString())
+    val ontoRefName = revisions.ontoRef.refName
     val rightTitle =
-      if (ontoRef.refName != null) {
-        html("merge.dialog.diff.right.title.rebase.with.branch.label.text", text(ontoRef.refName).bold())
+      if (ontoRefName != null) {
+        html("merge.dialog.diff.right.title.rebase.with.branch.label.text", text(ontoRefName).bold())
       }
       else {
         html("merge.dialog.diff.right.title.rebase.without.branch.label.text")
       }
-    val rightTitleCustomizer = getTitleWithCommitsRangeDetailsCustomizer(rightTitle, repository, file, Pair(mergeBase, HEAD))
+    val rightTitleCustomizer = getTitleWithCommitsRangeDetailsCustomizer(rightTitle, repository, file, Pair(revisions.mergeBase, HEAD))
     return GitMergeDialogCustomizerHelper.getCustomizers(project, file, leftTitleCustomizer, rightTitleCustomizer)
   }
 
@@ -415,6 +474,24 @@ private class MergeConflictMultipleCommitInfoDialog(
     return BorderLayoutPanel().addToCenter(checkbox)
   }
 }
+
+/** The revisions that the titles of the merge viewer show for the operation in a root. */
+private sealed interface TitleRevisions {
+  /** A merge of the [mergeRef] into the [currentBranchHash], with their [mergeBase]. */
+  class Merge(val currentBranchHash: Hash, val mergeRef: RefInfo, val mergeBase: String) : TitleRevisions
+
+  /** A rebase of the [rebaseHead] onto the [ontoRef], with their [mergeBase]. The [currentBranchHash] is the HEAD. */
+  class Rebase(val currentBranchHash: Hash, val ontoRef: RefInfo, val rebaseHead: Hash, val mergeBase: String) : TitleRevisions
+
+  /** A cherry-pick of the [cherryPickHead], with its [mergeBase] with the HEAD. */
+  class CherryPick(val cherryPickHead: Hash, val mergeBase: String) : TitleRevisions
+}
+
+/**
+ * The [revisions] of the titles of a root, read while the repository had the [head] and the [state], and the operation applied the
+ * [operationHead]. Null when the titles show no operation.
+ */
+private class RootTitles(val head: String?, val state: Repository.State, val operationHead: String?, val revisions: TitleRevisions?)
 
 private object CommitMessagePreview {
   private const val MAX_LINES = 3

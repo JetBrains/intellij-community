@@ -55,6 +55,7 @@ internal class OneMoreWithReferenceTestEntityImpl(private val dataSource: OneMor
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_references = getEntityData().references
       if (collection_references is MutableWorkspaceList<*>) {
         collection_references.cleanModificationUpdateAction()
@@ -69,7 +70,7 @@ internal class OneMoreWithReferenceTestEntityImpl(private val dataSource: OneMor
     }
 
     private val referencesUpdater: (value: List<DependencyItem>) -> Unit = { value ->
-      addChangedProperty("references")
+      propertyChanged()
     }
     override var references: MutableList<DependencyItem>
       get() {

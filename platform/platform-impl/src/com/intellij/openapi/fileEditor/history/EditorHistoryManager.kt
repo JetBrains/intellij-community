@@ -15,6 +15,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.extensions.ExtensionNotApplicableException
 import com.intellij.openapi.extensions.ExtensionPointListener
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -29,15 +30,18 @@ import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.pointers.VirtualFilePointerManager
 import com.intellij.openapi.workspace.workspaceOrNull
+import com.intellij.platform.diagnostic.telemetry.impl.span
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.util.PlatformUtils
 import com.intellij.util.SlowOperations
+import com.intellij.util.application
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import org.jdom.Element
@@ -90,6 +94,11 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
       return project.service()
     }
 
+    @JvmStatic
+    fun getInstanceIfCreated(project: Project): EditorHistoryManager? {
+      return project.serviceIfCreated()
+    }
+
     suspend fun getInstanceAsync(project: Project): EditorHistoryManager = project.serviceAsync()
 
     /**
@@ -100,7 +109,9 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
     @ApiStatus.Internal
     @RequiresBackgroundThread
     suspend fun preloadHistory(project: Project) {
-      getInstanceAsync(project)
+      span("preloading editor history") {
+        getInstanceAsync(project)
+      }
     }
   }
 
@@ -512,5 +523,16 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
         }
       }
     }
+  }
+}
+
+// Guarantee that EditorHistoryManager is created at some point regardless opened tabs
+internal class EditorHistoryManagerStartup : ProjectActivity {
+  init {
+    if (application.isHeadlessEnvironment()) throw ExtensionNotApplicableException.create()
+  }
+
+  override suspend fun execute(project: Project) {
+    EditorHistoryManager.preloadHistory(project)
   }
 }

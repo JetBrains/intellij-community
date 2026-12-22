@@ -5,7 +5,6 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.projectRoots.Sdk
 import com.jetbrains.python.module.PyModuleService
 import org.jetbrains.annotations.ApiStatus
 
@@ -14,17 +13,13 @@ import org.jetbrains.annotations.ApiStatus
  * interpreter library entry. The write only keeps the project usable in an older build. It tells
  * [PythonInterpreterListener] nothing: the caller does that, see [notifyPythonInterpreterChanged].
  *
- * Production code calls `PyProject.setPythonInterpreter`, which also writes the entry. Tests call [setPythonSdkForTests].
+ * `PyProject.setPythonInterpreter` calls it in the legacy flow.
  *
  * Must be called under [withSdkConfigurationLock] to prevent concurrent Module/SDK changes.
  */
 @ApiStatus.Internal
 fun Module.writePythonInterpreter(interpreter: PythonInterpreter?) {
-  writePythonSdk(interpreter?.sdk)
-}
-
-/** [writePythonInterpreter] with the SDK of the interpreter, for the test support that holds only an SDK. */
-internal fun Module.writePythonSdk(newSdk: Sdk?) {
+  val newSdk = interpreter?.sdk
   thisLogger.info("Setting PythonSDK $newSdk to module $this")
   // The daemon restarts when the snapshot holds the new interpreter. See EvoPyProjectModel.
   ApplicationManager.getApplication().invokeAndWait {

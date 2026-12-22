@@ -66,13 +66,13 @@ get() = getEntityData().version
 set(value){
 checkModificationAllowed()
 getEntityData(true).version = value
-addChangedProperty("version")
+propertyChanged()
 }
 override var parent: EntityWithChildrenBuilder
 get() = getParent(PARENT_CONNECTION_ID) as? EntityWithChildrenBuilder ?: error("parent is null for ChildEntityType2")
 set(value){
 changeParent(value, PARENT_CONNECTION_ID)
-addChangedProperty("parent")
+propertyChanged()
 }
 override fun getEntityClass(): Class<ChildEntityType2> = ChildEntityType2::class.java
 }

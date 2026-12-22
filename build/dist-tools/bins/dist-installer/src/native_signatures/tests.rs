@@ -94,6 +94,25 @@ fn every_unsigned_native_entry_and_loose_file_is_named() {
 }
 
 #[test]
+fn only_an_unsigned_mach_o_binary_of_a_framework_is_named() {
+    let temporary = TempDir::new();
+    let home = signed_home(&temporary);
+    let framework = home.join("bin/lldb/mac/aarch64/Python.framework");
+    write_file(
+        framework.join("lib/python3.12/venv/scripts/common/Activate.ps1"),
+        powershell_script("Write-Host venv\n", None),
+    );
+    write_file(framework.join("lib/t64.exe"), pe(None));
+    write_file(framework.join("lib/tool.dll"), pe(None));
+    check(&home).unwrap();
+
+    write_file(framework.join("Python"), mach_o(MH_DYLIB, &MachOSignature::AdHoc));
+    let error = format!("{:#}", check(&home).unwrap_err());
+    let expected = "has 1 unsigned native file(s):\nbin/lldb/mac/aarch64/Python.framework/Python";
+    assert!(error.ends_with(expected), "{error}");
+}
+
+#[test]
 fn the_command_writes_its_output_only_when_the_check_passes() {
     let temporary = TempDir::new();
     let home = signed_home(&temporary);

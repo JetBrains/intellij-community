@@ -3,15 +3,22 @@ package com.intellij.openapi.fileChooser.universal
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionGroup
+import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionToolbar
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.Presentation
+import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.actionSystem.ex.CustomComponentAction
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
+import com.intellij.openapi.ui.Messages
+import com.intellij.openapi.ui.TestDialog
+import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -27,8 +34,10 @@ import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.awt.Container
 import java.awt.Dimension
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
@@ -36,6 +45,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.JTabbedPane
+import javax.swing.JTree
 import javax.swing.SwingUtilities
 import kotlin.time.Duration.Companion.seconds
 
@@ -43,12 +53,16 @@ private val TEST_TIMEOUT = 40.seconds
 
 /**
  * Tests that the chooser shows the toolbar actions of a contributor in a row of the tab of the contributor, above the path field.
+ * Also tests the delete action of the panel on a local temporary directory.
  */
 @TestApplication
 class UniversalFileChooserToolbarActionsTest {
   private val projectFixture = projectFixture()
 
   private val disposable: Disposable = Disposer.newDisposable()
+
+  @TempDir
+  lateinit var tempDir: Path
 
   @AfterEach
   fun disposePanel(): Unit = timeoutRunBlocking(TEST_TIMEOUT) {
@@ -105,6 +119,19 @@ class UniversalFileChooserToolbarActionsTest {
       UniversalFileChooserContributor.MountStatus.Permanent
 
     override fun ownsPath(path: Path): Boolean = false
+  }
+
+  /** A contributor with the single root [root] on the local file system. */
+  private class LocalContributor(private val root: Path) : UniversalFileChooserContributor {
+    override val tabTitle: String = "Local"
+
+    override suspend fun getRoots(): List<UniversalFileChooserContributor.Root> =
+      listOf(UniversalFileChooserContributor.asDefaultRoot(root))
+
+    override suspend fun getMountStatus(path: Path): UniversalFileChooserContributor.MountStatus =
+      UniversalFileChooserContributor.MountStatus.Permanent
+
+    override fun ownsPath(path: Path): Boolean = path.startsWith(root)
   }
 
   private suspend fun createPanel(
@@ -296,4 +323,75 @@ class UniversalFileChooserToolbarActionsTest {
       assertThat(hiddenAgainHeight).isEqualTo(0)
       assertThat(hiddenAgainTop).isEqualTo(0)
     }
+
+  /** Makes a panel with the root `root` in [tempDir], and waits until the tree shows the root. */
+  private suspend fun createLocalPanel(): Pair<UniversalFileChooser.Panel, Path> {
+    val root = Files.createDirectories(tempDir.resolve("root"))
+    val panel = createPanel(LocalContributor(root))
+    val tree = withContext(Dispatchers.UI) { UIUtil.findComponentOfType(panel, JTree::class.java)!! }
+    awaitOnEdt("the tree shows the root") { tree.rowCount == 1 && tree.getPathForRow(0).lastPathComponent is NioFileNode }
+    return panel to root
+  }
+
+  private suspend fun selectFile(panel: UniversalFileChooser.Panel, file: Path) {
+    withContext(Dispatchers.UI) { panel.navigateToFile(file) }
+    awaitOnEdt("the panel selects ${file.fileName}") { panel.getSelectedFiles() == listOf(file) }
+  }
+
+  private suspend fun findDeleteAction(panel: UniversalFileChooser.Panel): DeleteFileAction = withContext(Dispatchers.UI) {
+    ActionUtil.getActions(panel).filterIsInstance<DeleteFileAction>().single()
+  }
+
+  /** Updates [action] on a background thread, as the action system does for an action with [ActionUpdateThread.BGT]. */
+  private suspend fun isEnabled(action: AnAction): Boolean = withContext(Dispatchers.Default) {
+    val event = ActionUtil.createEmptyEvent()
+    action.update(event)
+    event.presentation.isEnabled
+  }
+
+  @Test
+  fun `the panel registers the delete action with the shortcut of the platform Delete action`(): Unit = timeoutRunBlocking(TEST_TIMEOUT) {
+    val (panel, _) = createLocalPanel()
+    val action = findDeleteAction(panel)
+    withContext(Dispatchers.UI) {
+      val platformShortcuts = ActionManager.getInstance().getAction(IdeActions.ACTION_DELETE).shortcutSet.shortcuts
+      assertThat(platformShortcuts).isNotEmpty
+      assertThat(action.shortcutSet.shortcuts).containsExactly(*platformShortcuts)
+    }
+  }
+
+  @Test
+  fun `the delete action is enabled for a writable file and disabled for a root`(): Unit = timeoutRunBlocking(TEST_TIMEOUT) {
+    val (panel, root) = createLocalPanel()
+    val file = Files.createFile(root.resolve("file.txt"))
+    val action = findDeleteAction(panel)
+
+    selectFile(panel, file)
+    assertThat(isEnabled(action)).describedAs("the delete action for a writable file").isTrue()
+
+    selectFile(panel, root)
+    assertThat(isEnabled(action)).describedAs("the delete action for a root").isFalse()
+  }
+
+  @Test
+  fun `the delete action deletes the selected file after the confirmation`(): Unit = timeoutRunBlocking(TEST_TIMEOUT) {
+    val (panel, root) = createLocalPanel()
+    val file = Files.createFile(root.resolve("file.txt"))
+    val action = findDeleteAction(panel)
+    selectFile(panel, file)
+
+    val confirmations = AtomicInteger()
+    val testDialog = TestDialog { _ ->
+      confirmations.incrementAndGet()
+      Messages.YES
+    }
+    TestDialogManager.setTestDialog(testDialog, disposable)
+    // The action system calls an action under the write-intent lock, which Dispatchers.UI does not allow.
+    withContext(Dispatchers.EDT) {
+      ActionUtil.performAction(action, ActionUtil.createEmptyEvent())
+    }
+    awaitOnEdt("the action deletes ${file.fileName}") { Files.notExists(file) }
+    assertThat(confirmations.get()).describedAs("the count of the confirmations").isEqualTo(1)
+    assertThat(root).exists()
+  }
 }

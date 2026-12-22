@@ -21,7 +21,6 @@ import com.intellij.python.lsp.core.PyLspToolDescriptor
 import com.intellij.python.lsp.core.isServedInterpreter
 import com.intellij.python.pyrefly.PyreflyUsageCollector
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.name
 import org.eclipse.lsp4j.ConfigurationItem
 import org.eclipse.lsp4j.DidChangeConfigurationParams
 import org.eclipse.lsp4j.InitializeResult
@@ -153,7 +152,7 @@ abstract class AbstractPyreflyLspClientDescriptor(
    * without it would drop the interpreter that [createInitializationOptions] sent.
    */
   override fun getWorkspaceConfiguration(item: ConfigurationItem): Map<String, Any> = buildMap {
-    val scopeProject = servedProjectForScope(item) ?: pyProject.takeUnless { it.residesOnModule.isDisposed }
+    val scopeProject = servedProjectForScope(item) ?: pyProject.takeIf { it.isValid }
     scopeProject?.let(::startedPythonPathOf)?.let { put("pythonPath", it) }
     put("pyrefly", buildPyreflyClientSettings())
     put("analysis", buildPyreflyAnalysisSettings())

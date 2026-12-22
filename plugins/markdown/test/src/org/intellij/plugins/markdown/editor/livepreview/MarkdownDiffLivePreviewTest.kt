@@ -67,7 +67,7 @@ class MarkdownDiffLivePreviewTest {
       val actionManager = ActionManager.getInstance()
       val group = actionManager.getAction(IdeActions.DIFF_VIEWER_RIGHT_TOOLBAR) as DefaultActionGroup
       val children = (diff.toolbarWithGroup.actionGroup as DefaultActionGroup).getChildren(actionManager).filter { it !is Separator }
-      assertEquals(listOf(group), children)
+      assertEquals(group, children.first())
       assertTrue((diff.viewerToolbar.actionGroup as DefaultActionGroup).getChildren(actionManager).isNotEmpty(), "The viewer settings must follow the group")
       assertTrue(action() in group.getChildren(actionManager))
       assertTrue(diff.isActionVisible(), "The action must be visible in a Markdown diff")

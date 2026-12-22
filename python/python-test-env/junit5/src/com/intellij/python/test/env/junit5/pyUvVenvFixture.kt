@@ -13,7 +13,6 @@ import com.intellij.testFramework.junit5.fixture.TestFixtureInitializer
 import com.intellij.testFramework.junit5.fixture.testFixture
 import com.jetbrains.python.getOrThrow
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.project
 import com.jetbrains.python.sdk.ModuleOrProject
 import com.jetbrains.python.sdk.runExecutableWithProgress
 import com.jetbrains.python.sdk.uv.UvMode

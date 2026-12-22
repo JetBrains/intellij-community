@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.pyproject.model.evolution
 
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.python.sdk.backend.PythonInterpreter
@@ -10,7 +9,9 @@ import com.intellij.python.sdk.backend.PythonInterpreterRegistry
 import com.intellij.python.sdk.backend.isInterpreterLibraryFlowEnabled
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.storage.EntityStorage
-import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
+import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
+import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.sdk.legacy.findBySdkName
 import org.jetbrains.annotations.ApiStatus
 import com.intellij.python.sdk.backend.PyInterpreterLibraryName
@@ -55,32 +56,32 @@ internal suspend fun PythonInterpreterRegistry.find(reference: StoredInterpreter
   is StoredInterpreterReference.SdkName -> findBySdkName(reference.name)
 }
 
-/** What this module stores to name its interpreter now, see [StoredInterpreterReference], or `null`. */
-private fun Module.storedInterpreterReference(): StoredInterpreterReference? {
-  if (isDisposed) return null
-  val storage = project.workspaceModel.currentSnapshot
-  val module = findModuleEntity(storage) ?: return null
-  return project.storedInterpreterReferenceOf(module, storage)
-}
+/**
+ * What this project stores to name its interpreter now, see [StoredInterpreterReference], or `null`. It reads the host
+ * at its current version, see [com.intellij.python.pyproject.model.internal.host.PyProjectHost.currentSnapshot], not the
+ * snapshot of the model.
+ */
+private fun PyProject.storedInterpreterReference(): StoredInterpreterReference? =
+  PyProjectGraphService.getInstance(project).host.currentSnapshot.nodeOf(this)?.interpreter
 
 /**
- * The key that the interpreter library entry of this module names, or `null`: the module has no entry, or the legacy
- * flow names the interpreter by its SDK. It reads the module itself, not the snapshot.
+ * The key that the interpreter library entry of this project names, or `null`: the project has no entry, or the legacy
+ * flow names the interpreter by its SDK. It reads the host itself, not the snapshot.
  */
-internal fun Module.storedInterpreterKey(): PythonInterpreterKey? =
+internal fun PyProject.storedInterpreterKey(): PythonInterpreterKey? =
   when (val reference = storedInterpreterReference()) {
     is StoredInterpreterReference.Library -> reference.key
     is StoredInterpreterReference.SdkName, null -> null
   }
 
 /**
- * The interpreter that this module stores now, see [StoredInterpreterReference], or `null`. It reads the module
- * itself, not the snapshot.
+ * The interpreter that this project stores now, see [StoredInterpreterReference], or `null`. It reads the host itself,
+ * not the snapshot.
  *
  * For the code that writes interpreters and builds the project structure from them, such as the registry and the
  * configuration lock, which need the stored value at this instant. Every other caller asks the interpreter of its
  * Python project, `PyProject.getInterpreter`.
  */
 @ApiStatus.Internal
-suspend fun Module.readStoredInterpreter(): PythonInterpreter? =
+suspend fun PyProject.readStoredInterpreter(): PythonInterpreter? =
   storedInterpreterReference()?.let { PythonInterpreterRegistry.getInstance(project).find(it) }

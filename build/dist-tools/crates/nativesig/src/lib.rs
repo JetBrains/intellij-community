@@ -52,8 +52,12 @@ pub fn kind(name: &str, data: &[u8]) -> anyhow::Result<Option<Kind>> {
 /// The kind of a loose file at `relative_path` below an IDE home, with the bytes `data`.
 ///
 /// In addition to [`kind`], `.ps1` scripts under `bin/` are [`Kind::PowerShell`], matching
-/// `WindowsDistributionBuilder.signWindowsBinaries`.
+/// `WindowsDistributionBuilder.signWindowsBinaries`. A file of a framework is [`Kind::Mac`] or has no kind, see
+/// [`is_in_framework`].
 pub fn home_kind(relative_path: &str, data: &[u8]) -> anyhow::Result<Option<Kind>> {
+    if is_in_framework(relative_path) {
+        return kind("", data);
+    }
     if is_bin_powershell(relative_path) {
         return Ok(Some(Kind::PowerShell));
     }
@@ -85,11 +89,23 @@ pub fn may_have_kind(name: &str, head: &[u8]) -> bool {
 
 /// Whether [`home_kind`] can accept the loose home file at `relative_path` whose first bytes are `head`.
 pub fn may_have_home_kind(relative_path: &str, head: &[u8]) -> bool {
+    if is_in_framework(relative_path) {
+        return may_have_kind("", head);
+    }
     if is_bin_powershell(relative_path) {
         return true;
     }
     let name = relative_path.rsplit('/').next().unwrap_or(relative_path);
     may_have_kind(name, head)
+}
+
+/// Whether a directory of the slash path `relative_path` is a macOS framework, `*.framework`.
+///
+/// The signature of a framework seals each file of it. A Windows signature changes the file and makes the signature of
+/// the framework invalid, so a loose `.exe`, `.dll` or `.ps1` file of a framework must stay as it is. A Mach-O binary of
+/// a framework still needs its own signature.
+pub fn is_in_framework(relative_path: &str) -> bool {
+    relative_path.rsplit('/').skip(1).any(|directory| directory.ends_with(".framework"))
 }
 
 fn is_bin_powershell(relative_path: &str) -> bool {

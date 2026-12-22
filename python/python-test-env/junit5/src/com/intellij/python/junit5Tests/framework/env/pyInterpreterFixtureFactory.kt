@@ -14,7 +14,6 @@ import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.TestFixtureInitializer
 import com.intellij.testFramework.junit5.fixture.testFixture
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.project
 import com.intellij.python.pyproject.model.evolution.setPythonInterpreter
 import kotlin.io.path.pathString
 

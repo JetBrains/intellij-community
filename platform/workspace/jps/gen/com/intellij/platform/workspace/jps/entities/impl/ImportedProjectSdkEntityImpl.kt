@@ -64,7 +64,7 @@ internal class ImportedProjectSdkEntityImpl(private val dataSource: ImportedProj
       set(value) {
         checkModificationAllowed()
         getEntityData(true).sdk = value
-        addChangedProperty("sdk")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ImportedProjectSdkEntity> = ImportedProjectSdkEntity::class.java

@@ -2,8 +2,6 @@
 package com.intellij.restructuredtext.python;
 
 import com.intellij.lang.Language;
-import com.intellij.openapi.module.Module;
-import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.NonPhysicalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -19,10 +17,7 @@ final class RestLanguageSubstitutor extends LanguageSubstitutor {
       return null;
     }
 
-    Module module = ModuleUtilCore.findModuleForFile(vFile, project);
-    if (module == null || module.isDisposed()) {
-      return null;
-    }
-    return ReSTService.getInstance(module).txtIsRst() ? RestLanguage.INSTANCE : null;
+    ReSTService service = ReSTService.findInstance(project, vFile);
+    return service != null && service.txtIsRst() ? RestLanguage.INSTANCE : null;
   }
 }

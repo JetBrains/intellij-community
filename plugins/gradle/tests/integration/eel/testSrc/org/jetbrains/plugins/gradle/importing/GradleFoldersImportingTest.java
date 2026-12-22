@@ -923,25 +923,6 @@ public class GradleFoldersImportingTest {
                   "rootName.project1.project3.test");
     importing.assertContentRoots("rootName.project1.project3",
                        FileUtil.toSystemIndependentName(new File(importing.getProjectPath(), "project3").getAbsolutePath()));
-
-
-    importing.getCurrentExternalProjectSettings().setUseQualifiedModuleNames(false);
-    importing.importProject();
-
-    importing.assertModules("rootName",
-                  "project1",
-                  "project2",
-                  "project3",
-                  "project3_main",
-                  "project3_test");
-
-    importing.assertContentRoots("project3",
-                       FileUtil.toSystemIndependentName(new File(importing.getProjectPath(), "project3").getAbsolutePath()));
-
-    importing.assertModuleGroupPath("rootName", "rootName");
-    importing.assertModuleGroupPath("project1", "rootName", "project1");
-    importing.assertModuleGroupPath("project2", "rootName", "project1", "project2");
-    importing.assertModuleGroupPath("project3", "rootName", "project1", "project3");
   }
 
   @Test

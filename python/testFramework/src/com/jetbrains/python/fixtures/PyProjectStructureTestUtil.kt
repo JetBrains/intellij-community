@@ -3,7 +3,6 @@ package com.jetbrains.python.fixtures
 
 import com.intellij.openapi.application.WriteAction
 import com.intellij.python.sdk.backend.languageLevel
-import com.jetbrains.python.project.name
 import com.jetbrains.python.project.asPyProjectCandidate
 import kotlin.time.Duration.Companion.minutes
 import com.jetbrains.python.sdk.add.v2.PathHolder
@@ -167,9 +166,11 @@ fun setPythonInterpreterForTests(module: Module, interpreter: PythonInterpreter?
 }
 
 /**
- * Makes an interpreter of the mock [sdk] the interpreter of the Python project on [module], and returns it. The registry
- * holds it, owned by that Python project, and the SDK is in no SDK table. Pumps the EDT, so a light fixture can call it
- * while it sets up its project.
+ * Makes an interpreter of [sdk] the interpreter of the Python project on [module], and returns it. [sdk] is a mock SDK
+ * or an SDK that the test made itself. The registry holds [sdk] itself, owned by that Python project, so a test that
+ * edits the roots of [sdk] edits the SDK of the interpreter. In the interpreter library flow the SDK is in no SDK table.
+ * Pumps the EDT, so a light fixture can call it while it sets up its project. Remove it with
+ * [removeMockPythonInterpreterForTests].
  */
 @TestOnly
 fun addMockPythonInterpreterForTests(module: Module, sdk: Sdk): PythonInterpreter {
@@ -184,6 +185,22 @@ fun addMockPythonInterpreterForTests(module: Module, sdk: Sdk): PythonInterprete
   }
   job.asPromise().waitForPromiseAndPumpEdt(DEFAULT_TEST_TIMEOUT)
   return checkNotNull(result) { "No interpreter for ${module.name}" }
+}
+
+/**
+ * Removes [interpreter], which [addMockPythonInterpreterForTests] added, from the registry of its project, and waits for
+ * the removal. It does nothing when the project is disposed. Pumps the EDT.
+ */
+@TestOnly
+fun removeMockPythonInterpreterForTests(interpreter: PythonInterpreter) {
+  val project = interpreter.project
+  if (project.isDisposed) return
+  val job = PyPackageCoroutine.getScope(project).launch {
+    withTimeout(DEFAULT_TEST_TIMEOUT) {
+      PythonInterpreterRegistry.getInstance(project).remove(interpreter)
+    }
+  }
+  job.asPromise().waitForPromiseAndPumpEdt(DEFAULT_TEST_TIMEOUT)
 }
 
 /**

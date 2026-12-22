@@ -17,6 +17,7 @@
     <module name="intellij.platform.lang.impl"/>
     <module name="intellij.platform.projectModel"/>
     <module name="intellij.platform.projectModel.impl"/>
+    <module name="intellij.platform.settings.v2"/>
     <module name="intellij.platform.statistics"/>
     <module name="intellij.platform.util.coroutines"/>
     <module name="intellij.platform.util.ui"/>
@@ -50,6 +51,9 @@
                  description="The pyproject.toml model owns its modules: it renames them and syncs all their dependencies and roots"/>
     <registryKey defaultValue="false" key="python.pyproject.model.writes.module.dependencies"
                  description="The pyproject.toml model writes the dependencies of a pyproject.toml as module dependencies"/>
+    <registryKey defaultValue="false" key="python.pyproject.light.host" restartRequired="true"
+                 description="Developer flag. The Python project model keeps its projects in memory, without modules. Code that gives the module of a Python project to the platform fails"/>
+    <settings.v2.keyPromoter implementation="com.intellij.python.pyproject.model.internal.host.light.PyLightKeyPromoter"/>
     <notificationGroup id="PyProject.toml" displayType="STICKY_BALLOON" isLogByDefault="true"
                        bundle="messages.PyProjectTomlBundle" key="pyproject.notification.title"/>
     <backgroundPostStartupActivity implementation="com.intellij.python.pyproject.model.internal.platformBridge.PyProjectSyncActivity"/>

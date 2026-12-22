@@ -6,7 +6,6 @@ import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.serialization.Property;
 import com.intellij.serialization.PropertyMapping;
-import com.intellij.util.ArrayUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -15,9 +14,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
-import static com.intellij.openapi.util.text.StringUtil.join;
-import static com.intellij.openapi.util.text.StringUtil.nullize;
 
 public class ModuleData extends AbstractNamedData implements Named, ExternalConfigPathAware, Identifiable {
   private final @NotNull Map<ExternalSystemSourceType, String> compileOutputPaths = new HashMap<>();
@@ -31,7 +27,6 @@ public class ModuleData extends AbstractNamedData implements Named, ExternalConf
   private @Nullable String version;
   private @Nullable String description;
   private @NotNull List<File> artifacts;
-  private String @Nullable [] ideModuleGroup;
 
   private @Nullable String productionModuleId;
   private @NotNull String moduleName;
@@ -180,23 +175,6 @@ public class ModuleData extends AbstractNamedData implements Named, ExternalConf
     this.artifacts = artifacts;
   }
 
-  public String @Nullable [] getIdeModuleGroup() {
-    return ideModuleGroup;
-  }
-
-  /**
-   * Set or remove explicit module group for this module.
-   *
-   * @deprecated explicit module groups are replaced by automatic module grouping accordingly to qualified names of modules
-   * ([IDEA-166061](https://youtrack.jetbrains.com/issue/IDEA-166061) for details), so this method must not be used anymore, group names
-   * must be prepended to the module name, separated by dots, instead.
-   */
-  @SuppressWarnings("DeprecatedIsStillUsed")
-  @Deprecated
-  public void setIdeModuleGroup(String @Nullable [] ideModuleGroup) {
-    this.ideModuleGroup = ideModuleGroup;
-  }
-
   public @Nullable String getProperty(String key) {
     return properties != null ? properties.get(key) : null;
   }
@@ -217,24 +195,16 @@ public class ModuleData extends AbstractNamedData implements Named, ExternalConf
   }
 
   public @NotNull String getIdeGrouping() {
-    if (ideModuleGroup != null) {
-      return join(ideModuleGroup, ".");
-    } else {
-      return getInternalName();
-    }
+    return getInternalName();
   }
 
   public @Nullable String getIdeParentGrouping() {
-    if (ideModuleGroup != null) {
-      return nullize(join(ArrayUtil.remove(ideModuleGroup, ideModuleGroup.length - 1), "."));
+    final String name = getInternalName();
+    int i = name.lastIndexOf("." + moduleName.replace(".", "_"));
+    if (i > -1) {
+      return name.substring(0, i);
     } else {
-      final String name = getInternalName();
-      int i = name.lastIndexOf("." + moduleName.replace(".", "_"));
-      if (i > -1) {
-        return name.substring(0, i);
-      } else {
-        return null;
-      }
+      return null;
     }
   }
 

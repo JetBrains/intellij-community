@@ -177,7 +177,7 @@ public final class ResolveImportUtil {
       return Collections.emptyList();
     }
     final ResolveModuleParams params = new ResolveModuleParams(qualifiedName, sourceFile, importIsAbsolute, relativeLevel);
-    return PyUtil.getParameterizedCachedValue(sourceFile, params, ResolveImportUtil::calculateResolveModule);
+    return PyUtil.getParameterizedCachedValueOutsideRecursion(sourceFile, params, ResolveImportUtil::calculateResolveModule);
   }
 
   private static @NotNull List<PsiElement> calculateResolveModule(@NotNull ResolveModuleParams params) {

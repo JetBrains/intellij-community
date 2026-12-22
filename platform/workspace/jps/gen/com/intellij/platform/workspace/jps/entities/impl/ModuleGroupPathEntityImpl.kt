@@ -72,6 +72,7 @@ internal class ModuleGroupPathEntityImpl(private val dataSource: ModuleGroupPath
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_path = getEntityData().path
       if (collection_path is MutableWorkspaceList<*>) {
         collection_path.cleanModificationUpdateAction()
@@ -89,10 +90,10 @@ internal class ModuleGroupPathEntityImpl(private val dataSource: ModuleGroupPath
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for ModuleGroupPathEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
     private val pathUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("path")
+      propertyChanged()
     }
     override var path: MutableList<String>
       get() {

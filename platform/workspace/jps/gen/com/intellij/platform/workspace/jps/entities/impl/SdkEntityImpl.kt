@@ -84,6 +84,7 @@ internal class SdkEntityImpl(private val dataSource: SdkEntityData) : SdkEntity,
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_roots = getEntityData().roots
       if (collection_roots is MutableWorkspaceList<*>) {
         collection_roots.cleanModificationUpdateAction()
@@ -114,37 +115,31 @@ internal class SdkEntityImpl(private val dataSource: SdkEntityData) : SdkEntity,
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     override var type: String
       get() = getEntityData().type
       set(value) {
         checkModificationAllowed()
         getEntityData(true).type = value
-        addChangedProperty("type")
+        propertyChanged()
       }
     override var version: String?
       get() = getEntityData().version
       set(value) {
         checkModificationAllowed()
         getEntityData(true).version = value
-        addChangedProperty("version")
+        propertyChanged()
       }
     override var homePath: VirtualFileUrl?
       get() = getEntityData().homePath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).homePath = value
-        addChangedProperty("homePath")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
     private val rootsUpdater: (value: List<SdkRoot>) -> Unit = { value ->
-      if (inDiff()) {
-        index(this, collectVirtualFileUrls())
-      }
-      addChangedProperty("roots")
+      propertyChanged(true)
     }
     override var roots: MutableList<SdkRoot>
       get() {
@@ -168,7 +163,7 @@ internal class SdkEntityImpl(private val dataSource: SdkEntityData) : SdkEntity,
       set(value) {
         checkModificationAllowed()
         getEntityData(true).additionalData = value
-        addChangedProperty("additionalData")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SdkEntity> = SdkEntity::class.java

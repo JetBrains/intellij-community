@@ -92,20 +92,20 @@ internal class GradleVersionCatalogEntityImpl(private val dataSource: GradleVers
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     override var url: VirtualFileUrl
       get() = getEntityData().url
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        addChangedProperty("url")
+        propertyChanged()
       }
     override var build: GradleBuildEntityBuilder
       get() = getParent(BUILD_CONNECTION_ID) as? GradleBuildEntityBuilder ?: error("build is null for GradleVersionCatalogEntity")
       set(value) {
         changeParentOfMany(value, BUILD_CONNECTION_ID)
-        addChangedProperty("build")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<GradleVersionCatalogEntity> = GradleVersionCatalogEntity::class.java

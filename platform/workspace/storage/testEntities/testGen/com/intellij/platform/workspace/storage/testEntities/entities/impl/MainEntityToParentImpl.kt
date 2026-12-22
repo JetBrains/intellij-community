@@ -85,19 +85,19 @@ internal class MainEntityToParentImpl(private val dataSource: MainEntityToParent
       set(value) {
         checkModificationAllowed()
         getEntityData(true).x = value
-        addChangedProperty("x")
+        propertyChanged()
       }
     override var child: AttachedEntityToParentBuilder?
       get() = getChild(CHILD_CONNECTION_ID) as? AttachedEntityToParentBuilder?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        addChangedProperty("child")
+        propertyChanged()
       }
     override var childNullableParent: AttachedEntityToNullableParentBuilder?
       get() = getChild(CHILDNULLABLEPARENT_CONNECTION_ID) as? AttachedEntityToNullableParentBuilder?
       set(value) {
         changeChild(value, CHILDNULLABLEPARENT_CONNECTION_ID)
-        addChangedProperty("childNullableParent")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<MainEntityToParent> = MainEntityToParent::class.java

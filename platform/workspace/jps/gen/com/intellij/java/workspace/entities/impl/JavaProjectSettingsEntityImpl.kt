@@ -91,28 +91,28 @@ internal class JavaProjectSettingsEntityImpl(private val dataSource: JavaProject
               ?: error("projectSettings is null for JavaProjectSettingsEntity")
       set(value) {
         changeParent(value, PROJECTSETTINGS_CONNECTION_ID)
-        addChangedProperty("projectSettings")
+        propertyChanged()
       }
     override var compilerOutput: VirtualFileUrl?
       get() = getEntityData().compilerOutput
       set(value) {
         checkModificationAllowed()
         getEntityData(true).compilerOutput = value
-        addChangedProperty("compilerOutput")
+        propertyChanged()
       }
     override var languageLevelId: String?
       get() = getEntityData().languageLevelId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).languageLevelId = value
-        addChangedProperty("languageLevelId")
+        propertyChanged()
       }
     override var languageLevelDefault: Boolean??
       get() = getEntityData().languageLevelDefault
       set(value) {
         checkModificationAllowed()
         getEntityData(true).languageLevelDefault = value
-        addChangedProperty("languageLevelDefault")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<JavaProjectSettingsEntity> = JavaProjectSettingsEntity::class.java

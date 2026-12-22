@@ -97,6 +97,7 @@ internal class LibraryEntityImpl(private val dataSource: LibraryEntityData) : Li
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_roots = getEntityData().roots
       if (collection_roots is MutableWorkspaceList<*>) {
         collection_roots.cleanModificationUpdateAction()
@@ -128,29 +129,24 @@ internal class LibraryEntityImpl(private val dataSource: LibraryEntityData) : Li
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     override var tableId: LibraryTableId
       get() = getEntityData().tableId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).tableId = value
-        addChangedProperty("tableId")
+        propertyChanged()
       }
     override var typeId: LibraryTypeId?
       get() = getEntityData().typeId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).typeId = value
-        addChangedProperty("typeId")
+        propertyChanged()
       }
     private val rootsUpdater: (value: List<LibraryRoot>) -> Unit = { value ->
-      if (inDiff()) {
-        index(this, collectVirtualFileUrls())
-        val jarDirectories = value.filter { it.inclusionOptions != LibraryRoot.InclusionOptions.ROOT_ITSELF }.mapTo(HashSet()) { it.url }
-        indexJarDirectories(this, jarDirectories)
-      }
-      addChangedProperty("roots")
+      propertyChanged(true)
     }
     override var roots: MutableList<LibraryRoot>
       get() {
@@ -174,7 +170,7 @@ internal class LibraryEntityImpl(private val dataSource: LibraryEntityData) : Li
       get() = getChildren(EXCLUDEDROOTS_CONNECTION_ID) as List<ExcludeUrlEntityBuilder>
       set(value) {
         changeChildren(value, EXCLUDEDROOTS_CONNECTION_ID)
-        addChangedProperty("excludedRoots")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<LibraryEntity> = LibraryEntity::class.java

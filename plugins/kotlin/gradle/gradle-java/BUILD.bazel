@@ -138,6 +138,7 @@ jvm_library(
         "//platform/testRunner",
         "//libraries/kotlinc/allopen-compiler-plugin:libraries-kotlinc-allopen-compiler-plugin",
         "//plugins/kotlin/base/psi",
+        "//libraries/kotlin/import-models:libraries-kotlin-import-models",
     ],
 )
 ### auto-generated section `build kotlin.gradle.gradle-java` end
@@ -188,11 +189,14 @@ jvm_library(
         "//libraries/kotlin/tooling-core:libraries-kotlin-tooling-core",
         "//libraries/kotlin/gradle-plugin-idea:libraries-kotlin-gradle-plugin-idea",
         "//libraries/junit6",
+        "//libraries/kotlin/test:libraries-kotlinTest",
         "//platform/core-api:core",
         "//platform/projectModel-api:projectModel",
         "//platform/external-system-api:externalSystem",
         "//plugins/kotlin/base/platforms",
         "//platform/util",
+        "//libraries/kotlin/import-models:libraries-kotlin-import-models",
+        "//plugins/kotlin/gradle/gradle-tooling/impl",
     ],
 )
 ### auto-generated section `build kotlin.gradle.gradle-java.tests` end

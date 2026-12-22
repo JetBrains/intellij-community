@@ -6,7 +6,10 @@ import com.intellij.ide.ui.UISettings
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.fileEditor.EditorTabKey
+import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.impl.EditorTabs
@@ -14,7 +17,6 @@ import com.intellij.openapi.fileEditor.impl.EditorTabsFactory
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.createEditorTabListOptions
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.ProjectNameListener
 import com.intellij.openapi.roots.ModuleRootEvent
 import com.intellij.openapi.roots.ModuleRootListener
 import com.intellij.openapi.util.ActionCallback
@@ -38,11 +40,12 @@ import java.util.IdentityHashMap
 import java.util.function.Supplier
 import javax.swing.UIManager
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.TestOnly
 
 private const val GROUP_LABEL_EXTRA_PX = 1
@@ -56,7 +59,8 @@ internal open class GroupingJBEditorTabs(
   private val isIslandsTheme: () -> Boolean = IslandsState::isEnabled,
   resolver: DirectoryGroupResolver = DirectoryGroupResolver(),
   private val groupByProject: () -> Boolean = EditorTabGroupingSettings.getInstance()::groupByProject,
-  private val tabProjects: (TabFile) -> Flow<Project>? = ::airTabProjects,
+  private val frameRoots: () -> Flow<FrameRootLookup?> = { project?.let { FrameRootLookupService.getInstance(it).lookups } ?: flowOf(null) },
+  private val sourcesOf: (VirtualFile, () -> Flow<List<FileEditor>?>) -> Flow<TabSource>? = ::tabSources,
 ) : EditorTabs(project, parentDisposable, groupingScope, tabListOptions, window) {
 
   private val groupHeaderFontSize = JBUI.Fonts.miniFont().size.toFloat()
@@ -91,8 +95,15 @@ internal open class GroupingJBEditorTabs(
 
   private val fallbackProject = project
   private val ownerConnections = mutableMapOf<Project, SimpleMessageBusConnection>()
-  private val projectObservers = mutableMapOf<Any, Job>()
   private val tabFiles = mutableMapOf<Any, TabFile>()
+  private val sourceBindings = TabSourceBindings(groupingScope) { key, source ->
+    tabFiles[key]?.let { tabFiles[key] = it.copy(source = source) }
+    scheduleRefresh()
+  }
+
+  /** Runs only while the tabs group by project. */
+  private var projectModeJob: Job? = null
+  private var refreshJob: Job? = null
 
   @Suppress("SplitModeApiUsage")
   private fun subscribeToProject(project: Project): SimpleMessageBusConnection {
@@ -100,11 +111,6 @@ internal open class GroupingJBEditorTabs(
     connection.subscribe(ModuleRootListener.TOPIC, object : ModuleRootListener {
       override fun rootsChanged(event: ModuleRootEvent) {
         controller.scheduleInvalidation(owner = project)
-      }
-    })
-    connection.subscribe(ProjectNameListener.TOPIC, object : ProjectNameListener {
-      override fun nameChanged(newName: String?) {
-        controller.scheduleInvalidation(owner = project, projectNameChanged = true)
       }
     })
     connection.subscribe(FileEditorManagerListener.Before.FILE_EDITOR_MANAGER, object : FileEditorManagerListener.Before {
@@ -150,23 +156,25 @@ internal open class GroupingJBEditorTabs(
       tabs.asSequence().filter { it !== dropInfo }.mapNotNullTo(keys) { it.`object` }
       dragCandidate?.`object`?.let(keys::add)
     }
-    val byProject = groupByProject()
-    projectObservers.entries.removeIf { (key, job) ->
-      if (byProject && key in keys) return@removeIf false
-      job.cancel()
+    val byProject = settings.groupByDirectory && groupByProject()
+    if (byProject != (projectModeJob != null)) {
+      sourceBindings.releaseAll()
+      tabFiles.clear()
+      projectModeJob?.cancel()
+      projectModeJob = null
+    }
+    for (key in tabFiles.keys - keys) {
       tabFiles.remove(key)
-      true
+      sourceBindings.release(key)
     }
-    tabFiles.keys.retainAll(keys)
     for (key in keys) {
-      val tab = tabFiles.getOrPut(key) { resolveTab(key) ?: continue }
-      if (byProject && key !in projectObservers) {
-        tabProjects(tab)?.let { projectObservers[key] = observeTabProject(key, it) }
-      }
+      if (key in tabFiles) continue
+      val tab = resolveTab(key) ?: continue
+      tabFiles[key] = if (byProject) tab.copy(source = bindSource(key, tab)) else tab
     }
-    val files = tabFiles.values.toSet()
-    updateSubscriptions(files)
-    controller.refresh(files, settings.groupByDirectory, byProject)
+    updateSubscriptions(tabFiles.values)
+    if (byProject && projectModeJob == null) projectModeJob = followFrame()
+    controller.refresh(tabFiles.values, settings.groupByDirectory, byProject)
     rebuildSnapshot()
   }
 
@@ -176,22 +184,27 @@ internal open class GroupingJBEditorTabs(
     else -> null
   }
 
-  private fun observeTabProject(key: Any, projects: Flow<Project>): Job {
-    return groupingScope.launch(Dispatchers.Default) {
-      projects.collect { target ->
-        withContext(Dispatchers.EDT) {
-          val current = tabFiles[key] ?: return@withContext
-          if (current.groupingProject === target || target.isDisposed) return@withContext
-          tabFiles[key] = current.copy(groupingProject = target)
-          invalidateGroupCache()
-        }
-      }
+  private fun bindSource(key: Any, tab: TabFile): TabSource? =
+    sourcesOf(tab.file) { window.editorsOf(tab) }?.let { sourceBindings.bind(key, it) }
+
+  private fun followFrame(): Job {
+    val context = Dispatchers.EDT + ModalityState.defaultModalityState().asContextElement()
+    return groupingScope.launch(context, start = CoroutineStart.UNDISPATCHED) {
+      frameRoots().collect(controller::frameChanged)
     }
   }
 
-  private fun updateSubscriptions(files: Set<TabFile>) {
+  /** Brings the groups up to date with [tabFiles]. Changes of many tabs in one event give one refresh. */
+  private fun scheduleRefresh() {
+    if (refreshJob?.isActive == true) return
+    refreshJob = groupingScope.launch(Dispatchers.EDT + ModalityState.defaultModalityState().asContextElement()) {
+      refreshJob = null
+      controller.sourcesChanged(tabFiles.values)
+    }
+  }
+
+  private fun updateSubscriptions(files: Collection<TabFile>) {
     val owners = files.mapTo(mutableSetOf()) { it.project }
-    files.mapTo(owners) { it.groupingProject }
     for (owner in ownerConnections.keys - owners) ownerConnections.remove(owner)?.disconnect()
     for (owner in owners) {
       if (!owner.isDisposed) ownerConnections.getOrPut(owner) { subscribeToProject(owner) }
@@ -212,6 +225,8 @@ internal open class GroupingJBEditorTabs(
     if (text.texts.size != 2 || text.attributes[1] != SimpleTextAttributes.GRAYED_ATTRIBUTES) return null
     val owner = tabFiles[info.`object`]?.project ?: return null
     if (text.texts[1] != "  ${owner.name}") return null
+    // The editor can belong to another project than the content. The group then does not tell the name of the owner.
+    if (groupFor(info)?.key != EditorTabGroupingProvider.projectGroup(owner).key) return null
     return SimpleColoredText(text.texts[0], text.attributes[0])
   }
 

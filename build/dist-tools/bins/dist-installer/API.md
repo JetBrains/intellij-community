@@ -10,10 +10,11 @@ This tool runs installer validation checks and self-contained distribution primi
   follow symbolic links.
 - `native-signatures` reads each loose file and each `.jar` file below the root. It does not follow symbolic links and
   does not open a jar inside a jar. A loose file is a problem when `nativesig::home_kind` gives it a kind (Mach-O,
-  `*.exe`, `*.dll`, or `bin/**/*.ps1`) and `nativesig::state` gives `Unsigned` or refuses it. A jar entry is a problem
-  when `nativesig::kind` gives it a kind and `nativesig::state` gives `Unsigned` or refuses it. The check reads only the
-  head first, and the whole file or entry only when `nativesig::may_have_home_kind` / `nativesig::may_have_kind` accepts
-  the head. It skips `.class` files and entries.
+  `*.exe`, `*.dll`, or `bin/**/*.ps1`) and `nativesig::state` gives `Unsigned` or refuses it. Below a `*.framework/`
+  directory, only a loose Mach-O file has a kind. A jar entry is a problem when `nativesig::kind` gives it a kind and
+  `nativesig::state` gives `Unsigned` or refuses it. The check reads only the head first, and the whole file or entry
+  only when `nativesig::may_have_home_kind` / `nativesig::may_have_kind` accepts the head. It skips `.class` files and
+  entries.
 - `check-class-files` checks `.class`, `.jar`, and `.zip` files below a directory. It follows symbolic links and reads
   nested archives.
 - Each `--rules` value names one JSON file. The files are read in order.
@@ -67,8 +68,8 @@ This tool runs installer validation checks and self-contained distribution primi
 - `unzip` extracts a `.zip` or `.sit` archive (`--archive=<file>`) into `--out=<dir>` in parallel. Optional `--strip-prefix=<prefix>` removes a leading directory prefix. It restores symbolic links and POSIX permissions and refuses path traversal.
 - `untar` extracts a `.tar.gz` archive (`--archive=<file>`) into `--out=<dir>`. It accepts optional `--strip-prefix=<prefix>` or `--strip-components=<n>`, restores symbolic links and POSIX permissions, and refuses path traversal.
 - `sign-home` signs unsigned and forced native binaries in place across one or more `--dir=<dir>` roots.
-  - `--kinds=mac` scans loose Mach-O files and `.jar`/`.zip` archives. `--kinds=windows` scans loose `.exe`/`.dll` files and `bin/**/*.ps1`.
-  - Repeatable `--force-path=<path>` re-signs matching files or directories inside `--dir` even when already signed.
+  - `--kinds=mac` scans loose Mach-O files and `.jar`/`.zip` archives. `--kinds=windows` scans loose `.exe`/`.dll` files and `bin/**/*.ps1`, except below a `*.framework/` directory.
+  - Repeatable `--force-path=<path>` re-signs matching files or directories inside `--dir` even when already signed. It also signs the Windows files of a framework.
   - Unique candidates are deduplicated by SHA-256 and signed in parallel with retries and optional `--cache-dir=<dir>`.
   - Rewritten files are replaced atomically, preserve original Unix permissions, and apply optional `--mtime=<seconds>`. Signed outputs must pass `nativesig::state` unless `--allow-unsigned` is set.
 - `cross-platform-zip` reads a JSON specification (`--spec=<file>`) and writes a deterministic cross-platform portable `.zip` archive to `--out=<file>`.

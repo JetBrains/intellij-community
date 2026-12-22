@@ -44,7 +44,7 @@ class MarkdownLineWrapPositionStrategy : GenericLineWrapPositionStrategy() {
       if (nextPosition <= wrapPosition) return -1
       wrapPosition = nextPosition
     }
-    return if (isWrapForbidden(highlighter, document, wrapPosition)) -1 else wrapPosition
+    return if (isWrapForbidden(highlighter, document, wrapPosition, isSoftWrap)) -1 else wrapPosition
   }
 
   override fun isSoftWrappingAllowed(editor: Editor, offset: Int): Boolean {
@@ -64,13 +64,22 @@ class MarkdownLineWrapPositionStrategy : GenericLineWrapPositionStrategy() {
     return true
   }
 
-  /** Returns true when wrapping at [position] would break Markdown structure. */
-  private fun isWrapForbidden(highlighter: LexerEditorHighlighter, document: Document, position: Int): Boolean {
+  /**
+   * Returns true when wrapping at [position] would break Markdown structure.
+   * A soft wrap does not change the text, so it can go inside a heading.
+   */
+  private fun isWrapForbidden(
+    highlighter: LexerEditorHighlighter,
+    document: Document,
+    position: Int,
+    isSoftWrap: Boolean,
+  ): Boolean {
     val iterator = highlighter.createIterator(position)
     if (iterator.atEnd()) return false
 
     // A table row is one CELL token per cell, links inside included, so every position in it is inside the table.
     if (iterator.tokenType in TABLE_TOKENS) return true
+    if (isSoftWrap) return false
 
     val line = document.getLineNumber(position)
     if (isSetextHeaderContent(highlighter, document, line)) return true

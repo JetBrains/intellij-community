@@ -6,6 +6,7 @@ import com.intellij.idea.TestFor
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.TextRange
 import com.intellij.testFramework.runInEdtAndWait
+import com.jetbrains.python.PyBundle
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
@@ -76,6 +77,20 @@ class PyConsoleStartFoldingTest : PyCodeInsightTestCase() {
     assertThat(foldingModel.isOffsetCollapsed(commandOffset))
       .describedAs("the command after the banner is collapsed, fold regions: %s", foldingModel.allFoldRegions.toList())
       .isFalse()
+  }
+
+  @Test
+  @TestFor(issues = ["PY-94980"])
+  fun `the start lines of the Python Console fold up to a one-line banner`() = withConsole { console ->
+    console.addStartFolding(0)
+    console.printNow("$START_COMMAND\nsys.path.extend(['/project'])\n")
+    val startOffset = console.printNow("PyDev console: starting.\n\n")
+    console.printNow("$ONE_LINE_BANNER\n")
+
+    val commandOffset = console.printNow("first_command = 1\n")
+
+    val regions = console.editor!!.foldingModel.allFoldRegions.map { Triple(it.textRange, it.placeholderText, it.isExpanded) }
+    assertThat(regions).containsExactly(Triple(TextRange(startOffset, commandOffset - 1), PyBundle.message("python.console"), false))
   }
 
   @Test

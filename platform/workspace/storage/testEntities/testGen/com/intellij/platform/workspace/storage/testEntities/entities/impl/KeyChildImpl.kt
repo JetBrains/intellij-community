@@ -78,13 +78,13 @@ internal class KeyChildImpl(private val dataSource: KeyChildData) : KeyChild, Wo
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var parentEntity: KeyParentBuilder
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? KeyParentBuilder ?: error("parentEntity is null for KeyChild")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<KeyChild> = KeyChild::class.java

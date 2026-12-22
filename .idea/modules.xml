@@ -68,7 +68,7 @@
       <module fileurl="file://$PROJECT_DIR$/android/adt-ui-compose/intellij.android.adt.ui.compose.tests.iml" filepath="$PROJECT_DIR$/android/adt-ui-compose/intellij.android.adt.ui.compose.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/android/adt-ui-model/intellij.android.adt.ui.model.iml" filepath="$PROJECT_DIR$/android/adt-ui-model/intellij.android.adt.ui.model.iml" />
       <module fileurl="file://$PROJECT_DIR$/android/adt-ui-model/intellij.android.adt.ui.model.tests.iml" filepath="$PROJECT_DIR$/android/adt-ui-model/intellij.android.adt.ui.model.tests.iml" />
-      <module fileurl="file://$PROJECT_DIR$/android/adt-ui/src/test/intellij.android.adt.ui.tests.iml" filepath="$PROJECT_DIR$/android/adt-ui/src/test/intellij.android.adt.ui.tests.iml" />
+      <module fileurl="file://$PROJECT_DIR$/android/adt-ui/intellij.android.adt.ui.tests.iml" filepath="$PROJECT_DIR$/android/adt-ui/intellij.android.adt.ui.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/android/analytics/intellij.android.analytics.iml" filepath="$PROJECT_DIR$/android/analytics/intellij.android.analytics.iml" />
       <module fileurl="file://$PROJECT_DIR$/android/analytics/intellij.android.analytics.tests.iml" filepath="$PROJECT_DIR$/android/analytics/intellij.android.analytics.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/android/android-material/intellij.android.android-material.iml" filepath="$PROJECT_DIR$/android/android-material/intellij.android.android-material.iml" />
@@ -671,6 +671,7 @@
       <module fileurl="file://$PROJECT_DIR$/grid/impl-ide/intellij.grid.impl.ide.iml" filepath="$PROJECT_DIR$/grid/impl-ide/intellij.grid.impl.ide.iml" />
       <module fileurl="file://$PROJECT_DIR$/grid/json/intellij.grid.json.impl.iml" filepath="$PROJECT_DIR$/grid/json/intellij.grid.json.impl.iml" />
       <module fileurl="file://$PROJECT_DIR$/grid/plugin/intellij.grid.plugin.iml" filepath="$PROJECT_DIR$/grid/plugin/intellij.grid.plugin.iml" />
+      <module fileurl="file://$PROJECT_DIR$/grid/scripting/intellij.grid.scripting.iml" filepath="$PROJECT_DIR$/grid/scripting/intellij.grid.scripting.iml" />
       <module fileurl="file://$PROJECT_DIR$/grid/structureview/intellij.grid.structureview.iml" filepath="$PROJECT_DIR$/grid/structureview/intellij.grid.structureview.iml" />
       <module fileurl="file://$PROJECT_DIR$/grid/types/intellij.grid.types.iml" filepath="$PROJECT_DIR$/grid/types/intellij.grid.types.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/groovy/intellij.groovy.iml" filepath="$PROJECT_DIR$/plugins/groovy/intellij.groovy.iml" />

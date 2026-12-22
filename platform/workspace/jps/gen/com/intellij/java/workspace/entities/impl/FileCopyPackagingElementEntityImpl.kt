@@ -92,24 +92,21 @@ internal class FileCopyPackagingElementEntityImpl(private val dataSource: FileCo
               ?: error("parentEntity is null for PackagingElementEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
     override var filePath: VirtualFileUrl
       get() = getEntityData().filePath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).filePath = value
-        addChangedProperty("filePath")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
     override var renamedOutputFileName: String?
       get() = getEntityData().renamedOutputFileName
       set(value) {
         checkModificationAllowed()
         getEntityData(true).renamedOutputFileName = value
-        addChangedProperty("renamedOutputFileName")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<FileCopyPackagingElementEntity> = FileCopyPackagingElementEntity::class.java

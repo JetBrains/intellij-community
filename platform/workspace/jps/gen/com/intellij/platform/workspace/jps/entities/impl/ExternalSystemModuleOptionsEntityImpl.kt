@@ -119,56 +119,56 @@ internal class ExternalSystemModuleOptionsEntityImpl(private val dataSource: Ext
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for ExternalSystemModuleOptionsEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
     override var externalSystem: String?
       get() = getEntityData().externalSystem
       set(value) {
         checkModificationAllowed()
         getEntityData(true).externalSystem = value
-        addChangedProperty("externalSystem")
+        propertyChanged()
       }
     override var externalSystemModuleVersion: String?
       get() = getEntityData().externalSystemModuleVersion
       set(value) {
         checkModificationAllowed()
         getEntityData(true).externalSystemModuleVersion = value
-        addChangedProperty("externalSystemModuleVersion")
+        propertyChanged()
       }
     override var linkedProjectPath: String?
       get() = getEntityData().linkedProjectPath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).linkedProjectPath = value
-        addChangedProperty("linkedProjectPath")
+        propertyChanged()
       }
     override var linkedProjectId: String?
       get() = getEntityData().linkedProjectId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).linkedProjectId = value
-        addChangedProperty("linkedProjectId")
+        propertyChanged()
       }
     override var rootProjectPath: String?
       get() = getEntityData().rootProjectPath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).rootProjectPath = value
-        addChangedProperty("rootProjectPath")
+        propertyChanged()
       }
     override var externalSystemModuleGroup: String?
       get() = getEntityData().externalSystemModuleGroup
       set(value) {
         checkModificationAllowed()
         getEntityData(true).externalSystemModuleGroup = value
-        addChangedProperty("externalSystemModuleGroup")
+        propertyChanged()
       }
     override var externalSystemModuleType: String?
       get() = getEntityData().externalSystemModuleType
       set(value) {
         checkModificationAllowed()
         getEntityData(true).externalSystemModuleType = value
-        addChangedProperty("externalSystemModuleType")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ExternalSystemModuleOptionsEntity> = ExternalSystemModuleOptionsEntity::class.java

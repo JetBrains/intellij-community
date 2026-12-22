@@ -108,10 +108,11 @@ private const val FOREIGN_RESULTS_KEY = "foreign-results"
 /**
  * Returns the cached results for [key], or computes them with [compute] and caches them.
  * The cache keeps only the results that do not depend on the foothold.
+ * See [PythonPathCache.getOrCompute] for the results that a recursion guard cut short.
  */
 private fun PythonPathCache?.getOrPut(key: QualifiedName, compute: () -> List<PsiElement>): List<PsiElement> {
   if (this == null) return compute()
-  return get(key) ?: compute().also { put(key, it) }
+  return getOrCompute(key, compute)
 }
 
 /**

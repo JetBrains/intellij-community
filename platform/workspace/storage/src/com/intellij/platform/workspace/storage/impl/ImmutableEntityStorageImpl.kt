@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.workspace.storage.impl
 
 import com.intellij.openapi.diagnostic.debug
@@ -261,7 +261,7 @@ public class MutableEntityStorageImpl(
 
       entityToAdd.applyToBuilder(this)
       entityToAdd.afterModification()
-      entityToAdd.changedProperty.clear()
+      entityToAdd.clearChanges()
 
       @Suppress("UNCHECKED_CAST")
       return@addMeasuredTime this.entityDataByIdOrDie(entityToAdd.id).createEntity(this) as T
@@ -340,9 +340,9 @@ public class MutableEntityStorageImpl(
 
       val modifiableEntity = (if (e is WorkspaceEntity.Builder<*>) e else copiedData.wrapAsModifiable(this)) as M
       modifiableEntity as ModifiableWorkspaceEntityBase<*, *>
-      modifiableEntity.changedProperty.clear()
 
       val beforeSymbolicId = if (e is WorkspaceEntityWithSymbolicId) e.symbolicId else null
+      modifiableEntity.clearChanges()
 
       // Execute modification code
       modifiableEntity.allowModifications {
@@ -378,17 +378,18 @@ public class MutableEntityStorageImpl(
       }
 
       changeLog.addReplaceDataEvent(entityId, copiedData, originalEntityData, true)
-      if (modifiableEntity.changedProperty.contains("entitySource")) {
+      if (modifiableEntity.entitySourceChanged) {
         val newSource = copiedData.entitySource
         indexes.entitySourceIndex.index(entityId, newSource)
       }
 
       val updatedEntity = copiedData.createEntity(this)
 
-      if (modifiableEntity.changedProperty.isNotEmpty()) {
+      if (modifiableEntity.anyChanges) {
         this.indexes.updateSymbolicIdIndexes(this, updatedEntity, beforeSymbolicId, copiedData, modifiableEntity)
         trackChangedSoftLinks()
       }
+      modifiableEntity.clearChanges()
 
       updatedEntity
     }

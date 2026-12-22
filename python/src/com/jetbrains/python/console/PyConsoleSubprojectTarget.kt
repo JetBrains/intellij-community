@@ -10,7 +10,6 @@ import com.intellij.python.sdk.backend.evolution.EvoPyProject
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.isMain
-import com.jetbrains.python.project.name
 
 /**
  * The subproject a Python Console runs for, awaiting the project structure and the SDK table when either is still

@@ -58,7 +58,7 @@ internal class SubsetEnumEntityImpl(private val dataSource: SubsetEnumEntityData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someEnum = value
-        addChangedProperty("someEnum")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SubsetEnumEntity> = SubsetEnumEntity::class.java

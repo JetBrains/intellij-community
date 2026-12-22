@@ -9,10 +9,15 @@ import com.intellij.ui.SimpleColoredComponent
 import com.intellij.ui.treeStructure.treetable.DefaultTreeTableExpander
 import com.intellij.ui.treeStructure.treetable.ListTreeTableModelOnColumns
 import com.intellij.ui.treeStructure.treetable.TreeTable
+import com.intellij.ui.treeStructure.treetable.TreeTableModel
+import com.intellij.ui.treeStructure.treetable.TreeTableModelAdapter
 import com.intellij.util.ui.ColumnInfo
 import org.jetbrains.annotations.ApiStatus
 import java.awt.Point
 import java.awt.event.MouseEvent
+import javax.swing.JTable
+import javax.swing.JTree
+import javax.swing.event.TableModelEvent
 import kotlin.math.max
 
 @ApiStatus.Internal
@@ -77,7 +82,51 @@ class MergeConflictsTreeTable(private val tableModel: ListTreeTableModelOnColumn
     sink[PlatformDataKeys.TREE_EXPANDER] = treeExpander
   }
 
+  // The constructor of TreeTable calls it, so it must not use the state of this class
+  override fun adapt(treeTableModel: TreeTableModel): TreeTableModelAdapter =
+    MergeConflictsTableModelAdapter(treeTableModel, tree, this)
+
   companion object {
     private const val FILE_COLUMN_INDEX = 0
   }
+}
+
+/**
+ * Restores the selection after a data change with one change of the table selection for each run of adjacent rows.
+ *
+ * [TreeTableModelAdapter] adds each selected row on its own. After each addition, the tree table selects the paths of all the selected
+ * rows again, and it fires a tree selection event. With many selected rows, this costs O(n²) and fires an event for each row.
+ */
+private class MergeConflictsTableModelAdapter(
+  treeTableModel: TreeTableModel,
+  private val tree: JTree,
+  private val table: JTable,
+) : TreeTableModelAdapter(treeTableModel, tree, table) {
+  override fun fireTableDataChanged() {
+    // The table clears its selection on a data change
+    val selectionPaths = tree.selectionPaths
+    fireTableChanged(TableModelEvent(this))
+    if (selectionPaths.isNullOrEmpty()) return
+
+    val rows = selectionPaths.map(tree::getRowForPath).filter { it >= 0 }
+    val selectionModel = table.selectionModel
+    groupAdjacentRows(rows.sorted()).forEach { run -> selectionModel.addSelectionInterval(run.first, run.last) }
+    // TreeTableModelAdapter makes the row of the last path the anchor and the lead
+    rows.lastOrNull()?.let { selectionModel.addSelectionInterval(it, it) }
+  }
+}
+
+/** Returns the runs of adjacent rows in the [sortedRows]. */
+private fun groupAdjacentRows(sortedRows: List<Int>): List<IntRange> {
+  val runs = mutableListOf<IntRange>()
+  sortedRows.forEach { row ->
+    val last = runs.lastOrNull()
+    if (last != null && row <= last.last + 1) {
+      runs[runs.lastIndex] = last.first..max(last.last, row)
+    }
+    else {
+      runs.add(row..row)
+    }
+  }
+  return runs
 }

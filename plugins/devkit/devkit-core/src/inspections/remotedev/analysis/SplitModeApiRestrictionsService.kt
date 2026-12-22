@@ -14,6 +14,7 @@ import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.SimpleModificationTracker
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.psi.PsiModifierListOwner
 import com.intellij.psi.xml.XmlFile
@@ -29,6 +30,7 @@ import kotlinx.serialization.json.Json
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.TestOnly
+import org.jetbrains.idea.devkit.DevKitBundle
 import org.jetbrains.idea.devkit.dom.IdeaPlugin
 import org.jetbrains.idea.devkit.inspections.remotedev.SplitModeInspectionReloadableResource
 import org.jetbrains.idea.devkit.inspections.remotedev.SplitModeInspectionResourceReadMode
@@ -63,9 +65,19 @@ class SplitModeApiRestrictionsService(
   /**
    * The split-mode kind of a module.
    * A `light<X>` kind ([LIGHT_FRONTEND], [LIGHT_BACKEND], [LIGHT_MONOLITH]) loads where the kind `X` loads, and also in JetBrains Light.
+   *
+   * @property id the name of the kind in the data files and in the answers of the MCP tools.
    */
   @SafeTypeForPreview
   sealed class ModuleKind(val id: String) {
+    /**
+     * The name of the kind in a text for the user. Each word of the name starts with a capital letter.
+     * The kinds [LIGHT_FRONTEND] and [LIGHT_BACKEND] have the names "Unified IDE Frontend" and "Unified IDE Backend".
+     * The kind [LIGHT_MONOLITH] has the name "Unified IDE". Each other kind shows its [id] with a capital first letter.
+     */
+    open val presentableName: @NlsSafe String
+      get() = StringUtil.capitalize(id)
+
     /**
      * The split-mode rules do not apply to [MIXED] and [MONOLITH], so this kind accepts them.
      * A [LIGHT_MONOLITH] module loads in no backend, so each kind except [BACKEND] accepts it.
@@ -88,6 +100,9 @@ class SplitModeApiRestrictionsService(
      * As a target, the kind also accepts a [BACKEND] module, because a backend module loads in a subset of the places of this kind.
      */
     object LIGHT_BACKEND : ModuleKind("lightBackend") {
+      override val presentableName: String
+        get() = DevKitBundle.message("split.mode.module.kind.light.backend")
+
       override fun accepts(actual: ModuleKind): Boolean {
         return actual == BACKEND || super.accepts(actual)
       }
@@ -100,13 +115,20 @@ class SplitModeApiRestrictionsService(
      * The split-mode rules do not apply to it.
      * The rules of JetBrains Light apply: a backend API is allowed only when its `targetModules` list `lightBackend`.
      */
-    object LIGHT_MONOLITH : ModuleKind("lightMonolith")
+    object LIGHT_MONOLITH : ModuleKind("lightMonolith") {
+      override val presentableName: String
+        get() = DevKitBundle.message("split.mode.module.kind.light.monolith")
+    }
 
     /**
      * A frontend module that does not depend on `intellij.platform.rpc`.
      * It can work in any frontend, including a frontend without the regular RPC.
      */
-    object LIGHT_FRONTEND : ModuleKind("lightFrontend")
+    object LIGHT_FRONTEND : ModuleKind("lightFrontend") {
+      override val presentableName: String
+        get() = DevKitBundle.message("split.mode.module.kind.light.frontend")
+    }
+
     object MONOLITH : ModuleKind("monolith")
     object MIXED : ModuleKind("mixed")
     object SHARED : ModuleKind("shared")
@@ -118,6 +140,9 @@ class SplitModeApiRestrictionsService(
         require(moduleKinds.isNotEmpty()) { "Composite module kind must contain at least one module kind" }
         require(moduleKinds.none { it is Composite || it == MIXED }) { "Composite module kind must contain only singular module kinds" }
       }
+
+      override val presentableName: String
+        get() = moduleKinds.joinToString(" or ") { it.presentableName }
 
       override fun accepts(actual: ModuleKind): Boolean {
         return moduleKinds.any { it.accepts(actual) }

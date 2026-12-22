@@ -11,7 +11,6 @@ import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.python.sdk.backend.PythonInterpreterExtKt;
 import com.jetbrains.python.PyNames;
 import com.jetbrains.python.project.PyProject;
-import com.jetbrains.python.project.PyProjectKt;
 import com.jetbrains.python.project.PyProjectRootsKt;
 import org.jetbrains.annotations.NotNull;
 
@@ -40,7 +39,7 @@ public class PythonSpellcheckerGenerateDictionariesAction extends AnAction {
       return;
     }
 
-    final PythonSpellcheckerDictionaryGenerator generator = new PythonSpellcheckerDictionaryGenerator(PyProjectKt.getProject(pyProject),
+    final PythonSpellcheckerDictionaryGenerator generator = new PythonSpellcheckerDictionaryGenerator(pyProject.getProject(),
                                                                                                       contentRoots.get(0).getPath() + "/dicts");
 
     VirtualFile[] roots = PythonInterpreterExtKt.getClassRoots(interpreter);

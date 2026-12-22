@@ -102,6 +102,7 @@ internal class BaseTestEntityImpl(private val dataSource: BaseTestEntityData) : 
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_listOfAbstract = getEntityData().listOfAbstract
       if (collection_listOfAbstract is MutableWorkspaceList<*>) {
         collection_listOfAbstract.cleanModificationUpdateAction()
@@ -131,23 +132,23 @@ internal class BaseTestEntityImpl(private val dataSource: BaseTestEntityData) : 
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     override var children: List<ChildEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<ChildEntityBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        addChangedProperty("children")
+        propertyChanged()
       }
     override var singleChild: SingleChildBuilder?
       get() = getChild(SINGLECHILD_CONNECTION_ID) as? SingleChildBuilder?
       set(value) {
         changeChild(value, SINGLECHILD_CONNECTION_ID)
-        addChangedProperty("singleChild")
+        propertyChanged()
       }
     private val listOfAbstractUpdater: (value: List<AbstractClass>) -> Unit = { value ->
-      addChangedProperty("listOfAbstract")
+      propertyChanged()
     }
     override var listOfAbstract: MutableList<AbstractClass>
       get() {
@@ -167,7 +168,7 @@ internal class BaseTestEntityImpl(private val dataSource: BaseTestEntityData) : 
         listOfAbstractUpdater.invoke(value)
       }
     private val stringListUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("stringList")
+      propertyChanged()
     }
     override var stringList: MutableList<String>
       get() {
@@ -187,7 +188,7 @@ internal class BaseTestEntityImpl(private val dataSource: BaseTestEntityData) : 
         stringListUpdater.invoke(value)
       }
     private val stringSetUpdater: (value: Set<String>) -> Unit = { value ->
-      addChangedProperty("stringSet")
+      propertyChanged()
     }
     override var stringSet: MutableSet<String>
       get() {

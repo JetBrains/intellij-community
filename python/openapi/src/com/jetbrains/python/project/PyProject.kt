@@ -20,8 +20,8 @@ import org.jetbrains.annotations.ApiStatus
 import java.nio.file.Path
 
 /**
- * Python project which currently sits on top of [Module], but that might be changed soon.
- * Create it from a module or a project with [Module.asPyProject] or [Project.getPyProjects].
+ * One Python project: a directory with Python code, its roots, its dependencies and its interpreter.
+ * Get it from a module or a project with [Module.asPyProject] or [Project.getPyProjects].
  * `null` means a module is either non-python or already disposed.
  *
  * The recommended approach is to get [PyProject] as fast, as possible, and build the whole logic on top of it.
@@ -33,16 +33,35 @@ import java.nio.file.Path
 class PyProject @PyInternalExecApi constructor(
   val baseDir: Directory,
 
+  /** The IDE project that holds this Python project. */
+  val project: Project,
+
+  /** The name of this project, unique in [project]. */
+  val name: @NlsSafe String,
+
   /**
-   * Do not use this field unless absolutely necessary.
-   * Use [PyProject.project] extension if you need a project.
-   * Do not check `isDisposed`: this class is guaranteed to be not disposed when used under read action.
-   * Use [baseDir] to get a module root.
-   * [PyProject.name] returns a module name.
+   * The module of the platform that this project resides on, for code that needs its root model, such as its module
+   * dependencies and libraries. `null` when the project has no module of the platform, as with the Python light host.
+   * Do not check `isDisposed`: use [isValid].
+   */
+  @get:ApiStatus.Internal
+  val platformModule: Module?,
+) {
+
+  /**
+   * Do not use this field unless absolutely necessary. Use [project], [name], [baseDir] or [isValid].
+   * It throws for a project without a module of the platform, see [platformModule].
    */
   @Deprecated("Module is deprecated API, do not use it.")
-  val residesOnModule: Module,
-) {
+  val residesOnModule: Module
+    get() = platformModule ?: throw IllegalStateException("The Python project $name at $baseDir has no module of the platform")
+
+  /**
+   * Whether this project is still a project of the Python project model. A project that the model removed is not
+   * valid. A module of the platform that is disposed makes its project not valid.
+   */
+  @get:ApiStatus.Internal
+  val isValid: Boolean get() = service.isValid(this)
 
   companion object {
     /**
@@ -76,6 +95,32 @@ class PyProject @PyInternalExecApi constructor(
 
   override fun hashCode(): Int = baseDir.hashCode()
 }
+
+/**
+ * The identity of a [PyProject] between reads of the model. Two reads give equal [PyProject]s only at the same base dir,
+ * and a module that gets one more content root can get another base dir. So a project on a module of the platform
+ * keeps its identity while the module lives. A module removed and added again gives another identity. A project
+ * without a module keeps its identity at the same base dir.
+ *
+ * A key for a cache or a set that must outlive one read of the model.
+ */
+@ApiStatus.Internal
+class PyProjectIdentity internal constructor(private val pyProject: PyProject) {
+  private val key: Any = pyProject.platformModule ?: pyProject.baseDir
+
+  /** Whether the project of this identity is still a project of the model, see [PyProject.isValid]. */
+  val isValid: Boolean get() = pyProject.isValid
+
+  override fun equals(other: Any?): Boolean = other is PyProjectIdentity && key == other.key
+
+  override fun hashCode(): Int = key.hashCode()
+
+  override fun toString(): String = "PyProjectIdentity(${pyProject.name} at ${pyProject.baseDir})"
+}
+
+/** The identity of this project, see [PyProjectIdentity]. */
+@get:ApiStatus.Internal
+val PyProject.identity: PyProjectIdentity get() = PyProjectIdentity(this)
 
 /**
  * The [PyProject]s of this project as they are now. [PyProject.getPyProjects] waits for the synchronization with the
@@ -150,13 +195,4 @@ val PyProject.eelDescriptor: EelDescriptor get() = project.getEelDescriptor()
 
 @ApiStatus.Internal
 suspend fun PyProject.getEel(): EelApi = eelDescriptor.toEelApi()
-
-
-@Suppress("DEPRECATION") // Temporary workaround
-@get:ApiStatus.Internal
-val PyProject.project: Project get() = residesOnModule.project
-
-@Suppress("DEPRECATION") // Temporary workaround
-@get:ApiStatus.Internal
-val PyProject.name: @NlsSafe String get() = residesOnModule.name
 

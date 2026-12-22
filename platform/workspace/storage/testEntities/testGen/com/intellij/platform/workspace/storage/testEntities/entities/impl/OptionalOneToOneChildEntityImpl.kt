@@ -80,14 +80,14 @@ internal class OptionalOneToOneChildEntityImpl(private val dataSource: OptionalO
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var parent: OptionalOneToOneParentEntityBuilder?
       get() = getParent(PARENT_CONNECTION_ID) as? OptionalOneToOneParentEntityBuilder?
               ?: error("parent is null for OptionalOneToOneChildEntity")
       set(value) {
         changeParent(value, PARENT_CONNECTION_ID)
-        addChangedProperty("parent")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<OptionalOneToOneChildEntity> = OptionalOneToOneChildEntity::class.java

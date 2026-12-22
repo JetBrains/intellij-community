@@ -11,8 +11,8 @@ import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
 import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.buildInterpreterForTestsBlocking
-import com.intellij.python.sdk.backend.setPythonSdkForTests
 import com.intellij.python.test.env.common.PredefinedPyEnvironments
+import com.jetbrains.python.fixtures.setPythonInterpreterForTests
 import com.jetbrains.env.PyExecutionFixtureTestTask
 import com.jetbrains.env.pyTaskRunnerFixture
 import com.jetbrains.python.getOrThrow
@@ -43,7 +43,7 @@ internal class PyPathGeneratorTest {
       override fun runTestOn(sdkHome: String, interpreter: PythonInterpreter?) {
         val module = myFixture.module
         val pythonInterpreter = interpreter ?: createTempSdk(sdkHome, SdkCreationType.EMPTY_SDK).buildInterpreterForTestsBlocking(myFixture.project).getOrThrow()
-        module.setPythonSdkForTests(pythonInterpreter)
+        setPythonInterpreterForTests(module, pythonInterpreter)
 
         var myFile: VirtualFile? = null
         var myDir: VirtualFile? = null

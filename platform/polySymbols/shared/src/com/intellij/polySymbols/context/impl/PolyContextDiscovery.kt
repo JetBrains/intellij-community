@@ -32,6 +32,7 @@ import com.intellij.openapi.vfs.VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS
 import com.intellij.openapi.vfs.findFile
 import com.intellij.openapi.vfs.newvfs.BulkFileListenerBackgroundable
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
+import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
 import com.intellij.polySymbols.PolyContextKind
 import com.intellij.polySymbols.PolyContextName
 import com.intellij.polySymbols.context.PolyContext
@@ -172,7 +173,7 @@ private fun <V : PolyContextPackageVersion> findPackageVersion(pkg: PolyContextP
 }
 
 /**
- * Finds the version of the package of [registration]. [managerId] builds the version of a `.ws-context` override.
+ * Finds the version of the package of [registration]. [managerId] builds the version of a `.jb-context` override.
  * Without [managerId], an override gives an [OverriddenPackageVersion].
  */
 private fun findPackageVersionInDirOrFile(
@@ -449,7 +450,7 @@ private fun loadContextFilesConfiguration(directory: VirtualFile): ContextFileCo
   val dependencies = mutableListOf<Any>(VFS_STRUCTURE_MODIFICATIONS)
   val contexts = generateSequence(Pair(directory, 0)) { (dir, proximity) -> dir.parent?.takeIf { it.isValid }?.let { Pair(it, proximity - 1) } }
     .flatMap { (dir, proximity) ->
-      dir.takeIf { it.isValid }?.findFile(PolyContext.POLY_SYMBOLS_CONTEXT_FILE)
+      dir.takeIf { it.isValid }?.let(::findContextFile)
         ?.let {
           dependencies.add(it)
           PolyContextFileData.getOrCreate(it)
@@ -461,6 +462,19 @@ private fun loadContextFilesConfiguration(directory: VirtualFile): ContextFileCo
     .toList()
   return ContextFileConfigInDir(contexts, dependencies)
 }
+
+@Suppress("DEPRECATION")
+private fun findContextFile(dir: VirtualFile): VirtualFile? =
+  dir.findFile(PolyContext.POLY_CONTEXT_FILE)
+  ?: dir.findFile(PolyContext.POLY_SYMBOLS_CONTEXT_FILE)
+
+@Suppress("DEPRECATION")
+private fun isContextFileName(name: Any?): Boolean =
+  name == PolyContext.POLY_CONTEXT_FILE || name == PolyContext.POLY_SYMBOLS_CONTEXT_FILE
+
+private fun isContextFileEvent(event: VFileEvent): Boolean =
+  isContextFileName(event.file?.name)
+  || (event is VFilePropertyChangeEvent && event.isRename && isContextFileName(event.oldValue))
 
 private class ContextFileConfigInDir(
   val contexts: List<PolyContextFileData.DirectoryContext>,
@@ -634,9 +648,9 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
     })
     messageBus.subscribe(VFS_CHANGES_BG, object : BulkFileListenerBackgroundable {
       override fun after(events: MutableList<out VFileEvent>) {
-        val wsFile = events.find { it.file?.name == PolyContext.POLY_SYMBOLS_CONTEXT_FILE }
-        if (wsFile != null) {
-          thisLogger().info("Notifying that PolyContext may have changed due to changes in ${wsFile.path}.")
+        val contextFileEvent = events.find(::isContextFileEvent)
+        if (contextFileEvent != null) {
+          thisLogger().info("Notifying that PolyContext may have changed due to changes in ${contextFileEvent.path}.")
           cs.launch {
             project.messageBus.syncPublisher(PolyContextChangeListener.TOPIC).contextMayHaveChanged()
           }

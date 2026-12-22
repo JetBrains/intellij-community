@@ -3,16 +3,22 @@ package com.intellij.tools.ide.starter.build.server
 import com.intellij.ide.starter.ci.CIServer
 import com.intellij.ide.starter.di.DISnapshot
 import com.intellij.ide.starter.di.di
+import com.intellij.ide.starter.ide.installer.IdeFromCodeInstaller
+import com.intellij.ide.starter.path.GlobalPaths
 import com.intellij.ide.starter.runner.DevBuildServerRunner
+import com.intellij.ide.starter.utils.catchAll
 import com.intellij.openapi.application.ArchivedCompilationContextUtil
 import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.util.text.Formats
 import com.intellij.platform.bazel.runfiles.BazelRunfiles
 import com.intellij.platform.devIdeConfig.DevIdeConfig
 import com.intellij.tools.ide.util.common.logOutput
 import org.jetbrains.intellij.build.TestingOptions
 import org.junit.platform.launcher.TestExecutionListener
+import org.junit.platform.launcher.TestPlan
 import org.kodein.di.DI
 import org.kodein.di.bindSingleton
+import java.nio.file.Files
 import java.nio.file.Path
 
 fun initStarterDevBuildServerDI() {
@@ -64,8 +70,7 @@ private fun devBuildServerRunner(): DevBuildServerRunner {
     return UndeclaredDevDistRunner
   }
   val reason = legacyRunnerReason(
-    // A CI server can be bound after this listener, so the environment decides too.
-    onCi = System.getenv("TEAMCITY_VERSION") != null || CIServer.instance.isBuildRunningOnCI,
+    onCi = isRunOnCi(),
     testJvmOfBuildScripts = System.getProperty(TestingOptions.TEST_JVM_OF_BUILD_SCRIPTS_PROPERTY).toBoolean(),
     underBazel = underBazel,
   )
@@ -105,7 +110,27 @@ internal fun legacyRunnerReason(onCi: Boolean, testJvmOfBuildScripts: Boolean, u
   }
 }
 
+// A CI server can be bound after this listener, so the environment decides too.
+private fun isRunOnCi(): Boolean = System.getenv("TEAMCITY_VERSION") != null || CIServer.instance.isBuildRunningOnCI
+
+/**
+ * Binds the [DevBuildServerRunner] of the test process, see [initStarterDevBuildServerDI].
+ *
+ * On CI, it deletes the cached installation directories at the end of the test plan. A new test process builds each
+ * IDE again, so a directory of this process only takes the disk space of the agent. An error of the delete goes to the
+ * log. A local run keeps its dev builds, so that you can examine them after the run.
+ */
 class DevBuildServerListener : TestExecutionListener {
+  override fun testPlanExecutionFinished(testPlan: TestPlan) {
+    if (!isRunOnCi()) return
+    catchAll("Deleting the dev builds of the test plan") {
+      IdeFromCodeInstaller.cleanUpAllCachedInstallationDirectoriesBlocking()
+      val devServerDirectory = GlobalPaths.instance.devServerDirectory
+      val usableSpace = Formats.formatFileSize(Files.getFileStore(devServerDirectory).usableSpace)
+      logOutput("Usable disk space after the delete of the dev builds: $usableSpace ($devServerDirectory)")
+    }
+  }
+
   companion object {
     init {
       initStarterDevBuildServerDI()

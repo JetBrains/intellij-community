@@ -81,14 +81,14 @@ internal class CustomImlComponentEntityImpl(private val dataSource: CustomImlCom
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for CustomImlComponentEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
     override var components: Map<String, String>
       get() = getEntityData().components
       set(value) {
         checkModificationAllowed()
         getEntityData(true).components = value
-        addChangedProperty("components")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<CustomImlComponentEntity> = CustomImlComponentEntity::class.java

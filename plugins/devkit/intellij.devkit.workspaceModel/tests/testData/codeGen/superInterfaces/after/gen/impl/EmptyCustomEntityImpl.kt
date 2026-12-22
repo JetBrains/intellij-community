@@ -56,14 +56,14 @@ get() = getEntityData().something
 set(value){
 checkModificationAllowed()
 getEntityData(true).something = value
-addChangedProperty("something")
+propertyChanged()
 }
 override var hasSuper: Boolean
 get() = getEntityData().hasSuper
 set(value){
 checkModificationAllowed()
 getEntityData(true).hasSuper = value
-addChangedProperty("hasSuper")
+propertyChanged()
 }
 override fun getEntityClass(): Class<EmptyCustomEntity> = EmptyCustomEntity::class.java
 }

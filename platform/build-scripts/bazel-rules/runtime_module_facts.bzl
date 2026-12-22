@@ -87,10 +87,12 @@ def _is_content_module(ctx, module_name):
     """Whether a resource root of the module holds `<module_name>.xml`.
 
     The roots are the `resources` under `strip_prefix` and each `resource_jars` group under its own `strip_prefix`, as
-    the JPS backend of `jvm_library` states them.
+    the JPS backend of `jvm_library` states them. The rules_kotlin backend states the strip prefix of the `resources`
+    in `resource_strip_prefix`, and each of its `resource_jars` targets returns the `ResourceGroupInfo` of its group.
     """
     name = module_name + ".xml"
-    if _has_root_file(getattr(ctx.rule.files, "resources", []), getattr(ctx.rule.file, "strip_prefix", None), name):
+    strip_prefix = getattr(ctx.rule.file, "strip_prefix", None) or getattr(ctx.rule.file, "resource_strip_prefix", None)
+    if _has_root_file(getattr(ctx.rule.files, "resources", []), strip_prefix, name):
         return True
     for group in _targets(getattr(ctx.rule.attr, "resource_jars", None)):
         if _ResourceGroupInfo in group and _has_root_file(group[_ResourceGroupInfo].files, group[_ResourceGroupInfo].strip_prefix, name):

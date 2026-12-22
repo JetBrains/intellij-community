@@ -56,7 +56,7 @@ internal class SplitModeXmlApiUsageInspectionTest {
             <module name="intellij.platform.backend"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.typedHandler' should be used in 'shared' module type. Actual module type is 'backend'.
+            <<warning descr="'com.intellij.typedHandler' should be used in 'Shared' module type. Actual module type is 'Backend'.
 
 Computed module kind reasoning:
 
@@ -82,7 +82,7 @@ Backend dependency 'intellij.platform.backend' from descriptor 'plugin.xml' in m
             <module name="intellij.platform.rpc"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.localInspection' should be used in 'backend' module type. Actual module type is 'frontend'.
+            <<warning descr="'com.intellij.localInspection' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -197,12 +197,12 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in
       """
         <idea-plugin>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.typedHandler' should be used in 'shared' module type. Actual module type is 'frontend'.
+            <<warning descr="'com.intellij.typedHandler' should be used in 'Shared' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
 Predefined module kind for module 'intellij.platform.frontend'">typedHandler</warning>/>
-            <<warning descr="'com.intellij.localInspection' should be used in 'backend' module type. Actual module type is 'frontend'.
+            <<warning descr="'com.intellij.localInspection' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -229,12 +229,12 @@ Predefined module kind for module 'intellij.platform.frontend'">localInspection<
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
             <typedHandler/>
-            <<warning descr="'com.intellij.fileEditorProvider' should be used in 'frontend' module type. Actual module type is 'shared'.
+            <<warning descr="'com.intellij.fileEditorProvider' should be used in 'Frontend' module type. Actual module type is 'Shared'.
 
 Computed module kind reasoning:
 
 No frontend or backend dependencies were found for descriptor 'plugin.xml' in module 'unique.module.name.3'">fileEditorProvider</warning>/>
-            <<warning descr="'com.intellij.localInspection' should be used in 'backend' module type. Actual module type is 'shared'.
+            <<warning descr="'com.intellij.localInspection' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Shared'.
 
 Computed module kind reasoning:
 
@@ -261,7 +261,7 @@ No frontend or backend dependencies were found for descriptor 'plugin.xml' in mo
             <module name="intellij.platform.rpc"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.localInspection' should be used in 'backend' module type. Actual module type is 'frontend'.
+            <<warning descr="'com.intellij.localInspection' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -274,9 +274,9 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'unique.module.
 
     myFixture.checkHighlighting()
     assertTrue(
-      myFixture.filterAvailableIntentions("Make module 'unique.module.name.4' work in 'frontend' only").isEmpty()
+      myFixture.filterAvailableIntentions("Make module 'unique.module.name.4' work in 'Frontend' only").isEmpty()
     )
-    myFixture.findSingleIntention("Make module 'unique.module.name.4' work in 'monolith' only")
+    myFixture.findSingleIntention("Make module 'unique.module.name.4' work in 'Monolith' only")
   }
 
   @Test
@@ -302,7 +302,7 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'unique.module.
             <module name="unique.module.name.11"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.typedHandler' should be used in 'shared' module type. Actual module type is 'frontend'.
+            <<warning descr="'com.intellij.typedHandler' should be used in 'Shared' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -340,7 +340,7 @@ via dependency 'unique.module.name.11' -> descriptor 'unique.module.name.11.xml'
             <module name="unique.module.name.23"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.localInspection' should be used in 'backend' module type. Actual module type is 'frontend'.
+            <<warning descr="'com.intellij.localInspection' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -441,7 +441,7 @@ via dependency 'unique.module.name.23' -> descriptor 'unique.module.name.23.xml'
             <module name="intellij.platform.rpc"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.localInspection' should be used in 'backend' module type. Actual module type is 'frontend'.
+            <<warning descr="'com.intellij.localInspection' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -489,7 +489,7 @@ via dependency 'unique.module.name.40' -> required content module Predefined mod
             <module name="unique.module.name.26"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.localInspection' should be used in 'backend' module type. Actual module type is 'frontend'.
+            <<warning descr="'com.intellij.localInspection' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -539,7 +539,7 @@ via dependency 'unique.module.name.26' -> descriptor 'unique.module.name.26.xml'
             <module name="unique.module.name.28" loading="required"/>
           </content>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.typedHandler' should be used in 'shared' module type. Actual module type is 'backend'.
+            <<warning descr="'com.intellij.typedHandler' should be used in 'Shared' module type. Actual module type is 'Backend'.
 
 Computed module kind reasoning:
 
@@ -586,7 +586,7 @@ Backend dependency 'intellij.platform.backend' from required content module desc
             <module name="intellij.platform.backend"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.typedHandler' should be used in 'shared' module type. Actual module type is 'backend'.
+            <<warning descr="'com.intellij.typedHandler' should be used in 'Shared' module type. Actual module type is 'Backend'.
 
 Computed module kind reasoning:
 
@@ -644,7 +644,7 @@ Backend dependency 'intellij.platform.backend' from descriptor 'backend-fragment
             <module name="unique.module.name.41"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.typedHandler' should be used in 'shared' module type. Actual module type is 'backend'.
+            <<warning descr="'com.intellij.typedHandler' should be used in 'Shared' module type. Actual module type is 'Backend'.
 
 Computed module kind reasoning:
 
@@ -742,7 +742,7 @@ via dependency 'unique.module.name.40' -> descriptor 'unique.module.name.40.xml'
       """
         <idea-plugin>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.localInspection' should be used in 'backend' module type. Actual module type is 'shared'.
+            <<warning descr="'com.intellij.localInspection' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Shared'.
 
 Computed module kind reasoning:
 
@@ -846,7 +846,7 @@ No frontend or backend dependencies were found for descriptor 'unique.module.nam
             <module name="intellij.platform.backend"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.lang.parserDefinition' should be used in 'shared' module type. Actual module type is 'backend'.
+            <<warning descr="'com.intellij.lang.parserDefinition' should be used in 'Shared' module type. Actual module type is 'Backend'.
 
 Computed module kind reasoning:
 
@@ -872,7 +872,7 @@ Backend dependency 'intellij.platform.backend' from descriptor 'plugin.xml' in m
             <module name="intellij.platform.rpc"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.lang.parserDefinition' should be used in 'shared' module type. Actual module type is 'frontend'.
+            <<warning descr="'com.intellij.lang.parserDefinition' should be used in 'Shared' module type. Actual module type is 'Frontend'.
 
 Computed module kind reasoning:
 
@@ -965,12 +965,12 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'plugin.xml' in
             <module name="intellij.platform.core"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.fileEditorProvider' should be used in 'frontend' module type. Actual module type is 'shared'.
+            <<warning descr="'com.intellij.fileEditorProvider' should be used in 'Frontend' module type. Actual module type is 'Shared'.
 
 Computed module kind reasoning:
 
 No frontend or backend dependencies were found for descriptor 'plugin.xml' in module 'unique.module.name.68'">fileEditorProvider</warning>/>
-            <<warning descr="'com.intellij.localInspection' should be used in 'backend' module type. Actual module type is 'shared'.
+            <<warning descr="'com.intellij.localInspection' should be used in 'Backend or Unified IDE Backend' module type. Actual module type is 'Shared'.
 
 Computed module kind reasoning:
 
@@ -1003,13 +1003,32 @@ No frontend or backend dependencies were found for descriptor 'plugin.xml' in mo
             <module name="intellij.platform.backend.baseline"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.fileBasedIndex' should be used in 'backend' module type. Actual module type is 'lightBackend'.
-
-$LIGHT_BACKEND_HINT
+            <<warning descr="'com.intellij.fileBasedIndex' should be used in 'Backend' module type. Actual module type is 'Unified IDE Backend'.
 
 Computed module kind reasoning:
 
 Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'plugin.xml' in module 'unique.module.name.101'">fileBasedIndex</warning>/>
+          </extensions>
+        </idea-plugin>
+      """.trimIndent()
+    )
+    myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
+
+    myFixture.checkHighlighting()
+  }
+
+  @Test
+  fun testBackendExtensionInLightBackendModule() {
+    val pluginXml = addModuleWithXmlDescriptor(
+      moduleName = "unique.module.name.104",
+      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
+      """
+        <idea-plugin>
+          <dependencies>
+            <module name="intellij.platform.backend.baseline"/>
+          </dependencies>
+          <extensions defaultExtensionNs="com.intellij">
+            <localInspection/>
           </extensions>
         </idea-plugin>
       """.trimIndent()
@@ -1030,7 +1049,7 @@ Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor
             <module name="intellij.platform.backend.baseline"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.lang.parserDefinition' should be used in 'shared' module type. Actual module type is 'lightBackend'.
+            <<warning descr="'com.intellij.lang.parserDefinition' should be used in 'Shared' module type. Actual module type is 'Unified IDE Backend'.
 
 Computed module kind reasoning:
 
@@ -1055,7 +1074,7 @@ Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor
             <module name="intellij.platform.backend.baseline"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.toolWindow' should be used in 'frontend' module type. Actual module type is 'lightBackend'.
+            <<warning descr="'com.intellij.toolWindow' should be used in 'Frontend' module type. Actual module type is 'Unified IDE Backend'.
 
 Computed module kind reasoning:
 
@@ -1098,8 +1117,3 @@ Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor
     return createdDescriptorFile!!
   }
 }
-
-private const val LIGHT_BACKEND_HINT: String =
-  "The module depends on intellij.platform.backend.baseline, so it also loads in JetBrains Light. " +
-  "An API is allowed in such a module only when its entry in ApiRestrictions.json5 lists lightBackend. " +
-  "An API that reads or registers an IDE index never lists it."

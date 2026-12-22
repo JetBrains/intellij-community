@@ -78,13 +78,13 @@ internal class LibraryPropertiesEntityImpl(private val dataSource: LibraryProper
       set(value) {
         checkModificationAllowed()
         getEntityData(true).propertiesXmlTag = value
-        addChangedProperty("propertiesXmlTag")
+        propertyChanged()
       }
     override var library: LibraryEntityBuilder
       get() = getParent(LIBRARY_CONNECTION_ID) as? LibraryEntityBuilder ?: error("library is null for LibraryPropertiesEntity")
       set(value) {
         changeParent(value, LIBRARY_CONNECTION_ID)
-        addChangedProperty("library")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<LibraryPropertiesEntity> = LibraryPropertiesEntity::class.java

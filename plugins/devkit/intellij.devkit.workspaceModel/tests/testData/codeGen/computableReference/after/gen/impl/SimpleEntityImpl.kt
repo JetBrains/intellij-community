@@ -62,14 +62,14 @@ get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-addChangedProperty("name")
+propertyChanged()
 }
 override var relatedId: SimpleSymbolicId?
 get() = getEntityData().relatedId
 set(value){
 checkModificationAllowed()
 getEntityData(true).relatedId = value
-addChangedProperty("relatedId")
+propertyChanged()
 }
 override fun getEntityClass(): Class<SimpleEntity> = SimpleEntity::class.java
 }

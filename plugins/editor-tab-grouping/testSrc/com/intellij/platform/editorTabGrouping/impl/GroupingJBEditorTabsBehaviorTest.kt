@@ -5,8 +5,6 @@ import com.intellij.ide.ui.UISettings
 import com.intellij.mock.MockProjectEx
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.ProjectNameListener
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
@@ -15,6 +13,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.ui.tabs.JBTabsPosition
 import com.intellij.ui.tabs.TabInfo
@@ -22,12 +21,15 @@ import com.intellij.ui.tabs.impl.DragHelper
 import com.intellij.ui.tabs.impl.TabListOptions
 import java.awt.Dimension
 import java.awt.Point
+import java.nio.file.Path
 import javax.swing.JLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
@@ -116,85 +118,87 @@ class GroupingJBEditorTabsBehaviorTest {
     }
 
     val first = member("/tmp/Aa/Sample")
-    val a = TabFile(makeFile("/project/src/A.kt"), first)
-    val b = TabFile(makeFile("/project/test/B.kt"), first)
-    val other = TabFile(a.file, member("/tmp/BB/Sample"))
-    assertEquals(first.locationHash, other.project.locationHash)
+    val second = member("/tmp/BB/Sample")
+    assertEquals(first.locationHash, second.locationHash)
+    val a = TabFile(LocalTestFile("/tmp/Aa/Sample/src/A.kt"), first)
+    val b = TabFile(LocalTestFile("/tmp/Aa/Sample/test/B.kt"), first)
+    // The window of the first project shows this file, and the file decides.
+    val other = TabFile(LocalTestFile("/tmp/BB/Sample/src/A.kt"), first)
     val files = setOf(a, b, other)
     val controller = TabGroupingController(this, DirectoryGroupResolver()) {}
     withContext(Dispatchers.EDT) { controller.refresh(files, true) }
     controller.awaitResolution()
     withContext(Dispatchers.EDT) {
       assertNotEquals(controller.group(a), controller.group(b))
+      controller.frameChanged(frameOf("/tmp/Aa/Sample" to first, "/tmp/BB/Sample" to second))
       controller.refresh(files, true, groupByProject = true)
     }
     controller.awaitResolution()
     withContext(Dispatchers.EDT) {
       assertEquals("Sample", controller.group(a)?.name)
       assertEquals(controller.group(a), controller.group(b))
+      assertEquals("Sample", controller.group(other)?.name)
       assertNotEquals(controller.group(a)?.key, controller.group(other)?.key)
     }
   }
 
   @Test
-  fun `an open session follows its project without changing its owner`(): Unit = timeoutRunBlocking {
+  fun `a tab with a source follows it and stops with the project mode`(): Unit = timeoutRunBlocking {
     val scope = this
-    val target = object : MockProjectEx(disposable) {
-      override fun getProjectFilePath(): String = "/member/target"
-    }
-    val selection = MutableStateFlow<Project>(project)
+    val target = TestMember("Target", "/target/project", disposable)
+    val sources = MutableStateFlow<TabSource>(TabSource.Loading)
     val session = LightVirtualFile("Session")
+    fun scope(path: String) = TabSource.Known(scope = Path.of(localPath(path)))
     withContext(Dispatchers.EDT) {
-      val window = createTestEditorWindow(project, tabsDisposable)
+      val frame = frameOf("/project" to project, "/target" to target)
       val tabs = GroupingJBEditorTabs(
-        project, tabsDisposable, scope, TabListOptions(), window,
+        project, tabsDisposable, scope, TabListOptions(), createTestEditorWindow(project, tabsDisposable),
         groupByProject = { true },
-        tabProjects = { tab -> selection.takeIf { tab.file === session } },
+        frameRoots = { flowOf(frame) },
+        sourcesOf = { file, _ -> sources.takeIf { file === session } },
       )
       val agent = TabInfo(JLabel()).setObject(TestEditorTabKey(session, project))
-      val other = TabInfo(JLabel()).setObject(TestEditorTabKey(makeFile("/member/File.kt"), target))
+      val other = TabInfo(JLabel()).setObject(TestEditorTabKey(LocalTestFile("/target/File.kt"), project))
       try {
         tabs.setTabsFromWindow(listOf(agent, other))
         tabs.awaitGroupResolution()
         val group = checkNotNull(tabs.groupFor(other))
-        val original = checkNotNull(tabs.groupFor(agent))
-        assertNotEquals(group, original)
-        selection.value = target
+        assertEquals("Target", group.name)
+        assertNull(tabs.groupFor(agent), "A tab that loads has no group")
+        sources.value = scope("/target")
         waitUntil { tabs.groupFor(agent) == group }
-        selection.value = project
-        waitUntil { tabs.groupFor(agent) == original }
+        sources.value = scope("/project")
+        waitUntil { tabs.groupFor(agent) == EditorTabGroupingProvider.projectGroup(project) }
+        sources.value = TabSource.Unavailable
+        waitUntil { tabs.groupFor(agent) == null }
+        assertEquals(group, tabs.groupFor(other))
       }
       finally {
         EditorTabGroupingSettings.getInstance().groupByDirectory = false
         tabs.tabsChanged()
       }
-      selection.subscriptionCount.first { it == 0 }
+      sources.subscriptionCount.first { it == 0 }
     }
   }
 
   @Test
-  fun `a project rename updates an open tab`(): Unit = timeoutRunBlocking {
-    val scope = this
-    var title = "Before"
-    val member = object : MockProjectEx(disposable) {
-      override fun getName(): String = title
-    }
-    val tabs = withContext(Dispatchers.EDT) {
-      val window = createTestEditorWindow(project, tabsDisposable)
-      GroupingJBEditorTabs(project, tabsDisposable, scope, TabListOptions(), window, groupByProject = { true }).also {
-        val key = TestEditorTabKey(makeFile("/member/File.kt"), member)
-        it.setTabsFromWindow(listOf(TabInfo(JLabel()).setObject(key)))
+  fun `the last grouped tab gets its qualifier back when the group goes away`(): Unit = timeoutRunBlocking {
+    val roots = MutableStateFlow<FrameRootLookup?>(frameOf("/project" to project))
+    withContext(Dispatchers.EDT) {
+      withTabScope { scope ->
+        val tabs = TestGroupingJBEditorTabs(project, tabsDisposable, scope, TabListOptions(), true, frameRoots = { roots }) { true }
+        val suffix = "  ${project.name}"
+        val info = TabInfo(JLabel()).setObject(LocalTestFile("/project/File.kt")).setText("File.kt")
+        info.append(suffix, SimpleTextAttributes.GRAYED_ATTRIBUTES)
+        tabs.addTabSilently(info, 0)
+        tabs.awaitGroupResolution()
+        assertEquals(listOf("File.kt"), tabs.visibleLabelTexts())
+        assertTrue(tabs.isGroupingActive())
+        roots.value = frameOf()
+        waitUntil { tabs.groupFor(info) == null }
+        assertEquals(listOf("File.kt$suffix"), tabs.visibleLabelTexts())
+        assertFalse(tabs.isGroupingActive())
       }
-    }
-    tabs.awaitGroupResolution()
-    withContext(Dispatchers.EDT) {
-      assertEquals("Before", tabs.groupFor(tabs.getTabAt(0))?.name)
-      title = "After"
-      member.messageBus.syncPublisher(ProjectNameListener.TOPIC).nameChanged(title)
-    }
-    tabs.awaitGroupResolution()
-    withContext(Dispatchers.EDT) {
-      assertEquals("After", tabs.groupFor(tabs.getTabAt(0))?.name)
     }
   }
 
@@ -971,9 +975,9 @@ class GroupingJBEditorTabsBehaviorTest {
     val resolved = kotlinx.coroutines.CompletableDeferred<Unit>()
     var requests = 0
     val resolver = object : DirectoryGroupResolver() {
-      override suspend fun resolve(files: List<TabFile>, byProject: Boolean): Map<TabFile, TabGroup?> {
+      override suspend fun resolve(files: List<TabFile>, frame: TabFrameSnapshot?): Map<TabFile, TabMembership> {
         if (++requests > 1) resolved.await()
-        return files.associateWith { EditorTabGroupingProvider.resolveGroup(it, byProject) }
+        return files.associateWith { EditorTabGroupingProvider.resolveMembership(it, frame) }
       }
     }
     val scope = this

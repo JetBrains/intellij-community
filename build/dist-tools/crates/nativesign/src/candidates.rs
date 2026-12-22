@@ -43,6 +43,8 @@ impl CandidateBucket {
 }
 
 /// How loose files are classified for signing. Jar entries always use [`nativesig::kind`].
+///
+/// In both modes, only a Mach-O binary of a framework is a candidate, see [`nativesig::is_in_framework`].
 #[derive(Clone, Copy)]
 pub(crate) enum LooseKindMode {
     /// Pool rules: Mach-O and `.exe`/`.dll` only ([`nativesig::kind`]).
@@ -68,8 +70,10 @@ pub(crate) fn unsigned_files(destination: &str, file: &Path, mode: LooseKindMode
         .take(nativesig::HEAD_LENGTH as u64)
         .read_to_end(&mut head)
         .with_context(at_file)?;
+    // Without a name, only the content decides the kind, so a Windows file of a framework has none.
+    let pool_name = if nativesig::is_in_framework(destination) { "" } else { name };
     let may_have_kind = match mode {
-        LooseKindMode::Pool => nativesig::may_have_kind(name, &head),
+        LooseKindMode::Pool => nativesig::may_have_kind(pool_name, &head),
         LooseKindMode::Home => nativesig::may_have_home_kind(destination, &head),
     };
     if !may_have_kind {
@@ -77,7 +81,7 @@ pub(crate) fn unsigned_files(destination: &str, file: &Path, mode: LooseKindMode
     }
     let data = fs::read(file).with_context(at_file)?;
     let kind = match mode {
-        LooseKindMode::Pool => nativesig::kind(name, &data),
+        LooseKindMode::Pool => nativesig::kind(pool_name, &data),
         LooseKindMode::Home => nativesig::home_kind(destination, &data),
     }
     .with_context(|| destination.to_owned())?;
@@ -125,7 +129,8 @@ pub(crate) struct ScannedArchiveEntry {
 
 /// Inspects a loose file at `relative` for in-place home signing under `kinds`.
 ///
-/// When `force` is true, already-signed files (and `.ps1` scripts outside `bin/` for Windows) are still selected.
+/// When `force` is true, already-signed files, `.ps1` scripts outside `bin/` and the Windows files of a framework are
+/// still selected. Without it, only a Mach-O binary of a framework is selected, see [`nativesig::is_in_framework`].
 pub(crate) fn scan_loose_file(relative: &str, file: &Path, kinds: KindFilter, force: bool) -> anyhow::Result<Option<(Kind, Vec<u8>)>> {
     let name = relative.rsplit('/').next().unwrap_or(relative);
     if name.ends_with(".class") {
@@ -156,6 +161,9 @@ pub(crate) fn scan_loose_file(relative: &str, file: &Path, kinds: KindFilter, fo
             return Ok(Some((kind, data)));
         }
         KindFilter::Windows => {
+            if !force && nativesig::is_in_framework(relative) {
+                return Ok(None);
+            }
             if name.ends_with(".exe") || name.ends_with(".dll") {
                 Kind::Windows
             } else if name.ends_with(".ps1") && (force || relative.starts_with("bin/")) {
@@ -171,15 +179,21 @@ pub(crate) fn scan_loose_file(relative: &str, file: &Path, kinds: KindFilter, fo
                 .take(nativesig::HEAD_LENGTH as u64)
                 .read_to_end(&mut head)
                 .with_context(at_file)?;
-            if !(nativesig::may_have_home_kind(relative, &head) || (force && name.ends_with(".ps1"))) {
+            let may_have_kind = if force {
+                name.ends_with(".ps1") || nativesig::may_have_kind(name, &head)
+            } else {
+                nativesig::may_have_home_kind(relative, &head)
+            };
+            if !may_have_kind {
                 return Ok(None);
             }
             let data = fs::read(file).with_context(at_file)?;
-            let kind = if force && name.ends_with(".ps1") {
-                Some(Kind::PowerShell)
+            let kind = if force {
+                nativesig::candidate_kind(name, &data)
             } else {
-                nativesig::home_kind(relative, &data).with_context(|| relative.to_owned())?
-            };
+                nativesig::home_kind(relative, &data)
+            }
+            .with_context(|| relative.to_owned())?;
             let Some(kind) = kind else {
                 return Ok(None);
             };
@@ -245,3 +259,6 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
         text
     })
 }
+
+#[cfg(test)]
+mod tests;

@@ -64,7 +64,6 @@ import com.intellij.workspaceModel.ide.impl.jps.serialization.SerializationConte
 import com.intellij.workspaceModel.ide.impl.jps.serialization.saveAffectedEntities
 import com.intellij.workspaceModel.ide.legacyBridge.impl.java.JAVA_SOURCE_ROOT_ENTITY_TYPE_ID
 import com.maddyhome.idea.copyright.CopyrightProfile
-import org.opentest4j.AssertionFailedError
 import kotlinx.coroutines.runBlocking
 import org.editorconfig.Utils
 import org.editorconfig.configmanagement.extended.EditorConfigCodeStyleSettingsModifier
@@ -78,6 +77,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import org.opentest4j.AssertionFailedError
 import java.io.File
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -374,7 +374,7 @@ abstract class AbstractAllIntellijEntitiesGenerationTest {
   }
 
   companion object {
-    private const val UPDATE_PROPERTY_KEY = "intellij.workspace.model.update.entities"
+    internal const val UPDATE_PROPERTY_KEY = "intellij.workspace.model.update.entities"
 
     /**
      * Optional comma-separated list of module names to scope generation to. When set, only the
@@ -402,6 +402,8 @@ abstract class AbstractAllIntellijEntitiesGenerationTest {
     private val regexToDetectWsmClasses = Regex(mergePatterns(
       // Regex for searching entities that implements `ModuleSettingsFacetBridgeEntity`
       "interface [a-zA-Z0-9]+\\s*:\\s*ModuleSettingsFacetBridgeEntity[a-zA-Z0-9]*",
+      // Regex for searching entities that implements `SwiftPackageProjectEntity`
+      "interface [a-zA-Z0-9]+\\s*:\\s*SwiftPackageProjectEntity[a-zA-Z0-9]*",
       // Regex for searching regular entities in modules
       "interface [a-zA-Z0-9]+\\s*:\\s*WorkspaceEntity[a-zA-Z0-9]*",
       // Regex for searching entity source implementations in modules

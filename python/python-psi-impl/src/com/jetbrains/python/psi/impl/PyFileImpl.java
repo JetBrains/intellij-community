@@ -12,6 +12,7 @@ import com.intellij.navigation.ItemPresentation;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.util.Key;
+import com.intellij.openapi.util.RecursionGuard;
 import com.intellij.openapi.util.RecursionManager;
 import com.intellij.openapi.util.Version;
 import com.intellij.openapi.util.io.FileUtilRt;
@@ -103,6 +104,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 public class PyFileImpl extends PsiFileBase implements PyFile {
@@ -116,18 +118,12 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
   private volatile boolean myLazyModulesCalculated;
   private volatile @NotNull SoftReference<ExportedNameCache> myExportedNameCache = new SoftReference<>(null);
   private volatile @NotNull SoftReference<TopLevelChildren> myTopLevelChildren = new SoftReference<>(null);
-  private final @NotNull PsiModificationTracker myModificationTracker;
 
   private final class ExportedNameCache {
-    private final Set<String> myNameDefinerNegativeCache = new HashSet<>();
-    private long myNameDefinerOOCBModCount = -1;
-    private final long myModificationStamp;
     private final Map<String, List<PsiNamedElement>> myNamedElements = Maps.newHashMap();
     private final List<PyImportedNameDefiner> myImportedNameDefiners = new ArrayList<>();
 
-    private ExportedNameCache(long modificationStamp) {
-      myModificationStamp = modificationStamp;
-
+    private ExportedNameCache() {
       final StubElement<?> stub = getStub();
       LanguageLevel languageLevel = getEffectiveLanguageLevel();
       processDeclarations(PyFileImpl.this, stub, languageLevel, element -> {
@@ -176,19 +172,6 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
     }
 
     private @NotNull List<RatedResolveResult> multiResolve(@NotNull String name) {
-      synchronized (myNameDefinerNegativeCache) {
-        final long modCount = myModificationTracker.getModificationCount();
-        if (modCount != myNameDefinerOOCBModCount) {
-          myNameDefinerNegativeCache.clear();
-          myNameDefinerOOCBModCount = modCount;
-        }
-        else {
-          if (myNameDefinerNegativeCache.contains(name)) {
-            return Collections.emptyList();
-          }
-        }
-      }
-
       final PyResolveProcessor processor = new PyResolveProcessor(name);
       boolean stopped = false;
       if (myNamedElements.containsKey(name)) {
@@ -226,15 +209,7 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
 
         return resultList;
       }
-
-      synchronized (myNameDefinerNegativeCache) {
-        myNameDefinerNegativeCache.add(name);
-      }
       return Collections.emptyList();
-    }
-
-    public long getModificationStamp() {
-      return myModificationStamp;
     }
   }
 
@@ -256,7 +231,6 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
   public PyFileImpl(FileViewProvider viewProvider, Language language) {
     super(viewProvider, language);
     myFutureFeatures = new HashMap<>();
-    myModificationTracker = PsiModificationTracker.getInstance(getProject());
   }
 
   /**
@@ -462,10 +436,18 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
 
   @Override
   public @NotNull List<RatedResolveResult> multiResolveName(@NotNull String name, boolean exported) {
-    final List<RatedResolveResult> results = RecursionManager.doPreventingRecursion(this, false,
-                                                                                    () -> getExportedNameCache().multiResolve(name));
-    if (results != null && !results.isEmpty()) {
-      return results;
+    final Set<String> absentNames = getAbsentNamesCache();
+    if (!absentNames.contains(name)) {
+      final RecursionGuard.StackStamp stamp = RecursionManager.markStack();
+      final List<RatedResolveResult> results =
+        RecursionManager.doPreventingRecursion(this, false, () -> getExportedNameCache().multiResolve(name));
+      if (results != null && !results.isEmpty()) {
+        return results;
+      }
+      // Keep an empty result only when no recursion guard cut the resolve.
+      if (results != null && stamp.mayCacheNow()) {
+        absentNames.add(name);
+      }
     }
     final List<String> allNames = getDunderAll();
     if (allNames != null && !name.contains(".") && allNames.contains(name)) {
@@ -483,15 +465,16 @@ public class PyFileImpl extends PsiFileBase implements PyFile {
     return Collections.emptyList();
   }
 
+  private @NotNull Set<String> getAbsentNamesCache() {
+    return CachedValuesManager.getCachedValue(this, () -> CachedValueProvider.Result.create(
+      ConcurrentHashMap.newKeySet(), this, PsiModificationTracker.MODIFICATION_COUNT)
+    );
+  }
+
   private ExportedNameCache getExportedNameCache() {
     ExportedNameCache cache = myExportedNameCache.get();
-    final long modificationStamp = getModificationStamp();
-    if (cache != null && modificationStamp != cache.getModificationStamp()) {
-      myExportedNameCache.clear();
-      cache = null;
-    }
     if (cache == null) {
-      cache = new ExportedNameCache(modificationStamp);
+      cache = new ExportedNameCache();
       myExportedNameCache = new SoftReference<>(cache);
     }
     return cache;

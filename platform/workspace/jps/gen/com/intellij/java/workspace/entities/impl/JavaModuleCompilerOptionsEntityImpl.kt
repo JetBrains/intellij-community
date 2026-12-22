@@ -74,6 +74,7 @@ internal class JavaModuleCompilerOptionsEntityImpl(private val dataSource: JavaM
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_additionalOptions = getEntityData().additionalOptions
       if (collection_additionalOptions is MutableWorkspaceList<*>) {
         collection_additionalOptions.cleanModificationUpdateAction()
@@ -91,10 +92,10 @@ internal class JavaModuleCompilerOptionsEntityImpl(private val dataSource: JavaM
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for JavaModuleCompilerOptionsEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
     private val additionalOptionsUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("additionalOptions")
+      propertyChanged()
     }
     override var additionalOptions: MutableList<String>
       get() {

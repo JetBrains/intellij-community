@@ -26,12 +26,12 @@ interface DiffLangSpecificProvider {
    * Represents custom ignore option text.
    * @see com.intellij.diff.tools.util.base.TextDiffViewerUtil.IgnorePolicySettingAction
    */
-  val description: @Nls(capitalization = Nls.Capitalization.Sentence) String
+  val description: @Nls(capitalization = Nls.Capitalization.Title) String
 
   /**
    * Represents the text of the ignore option after the "Ignore:" label of the diff toolbar.
    */
-  val shortDescription: @Nls(capitalization = Nls.Capitalization.Sentence) String
+  val shortDescription: @Nls(capitalization = Nls.Capitalization.Title) String
     get() = DiffBundle.message("option.ignore.policy.short.language.specific.changes")
 
   /**

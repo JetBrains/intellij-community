@@ -62,6 +62,7 @@ internal class ChangedComputablePropsOrderEntityImpl(private val dataSource: Cha
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_names = getEntityData().names
       if (collection_names is MutableWorkspaceList<*>) {
         collection_names.cleanModificationUpdateAction()
@@ -82,10 +83,10 @@ internal class ChangedComputablePropsOrderEntityImpl(private val dataSource: Cha
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someKey = value
-        addChangedProperty("someKey")
+        propertyChanged()
       }
     private val namesUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("names")
+      propertyChanged()
     }
     override var names: MutableList<String>
       get() {
@@ -109,7 +110,7 @@ internal class ChangedComputablePropsOrderEntityImpl(private val dataSource: Cha
       set(value) {
         checkModificationAllowed()
         getEntityData(true).value = value
-        addChangedProperty("value")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChangedComputablePropsOrderEntity> = ChangedComputablePropsOrderEntity::class.java

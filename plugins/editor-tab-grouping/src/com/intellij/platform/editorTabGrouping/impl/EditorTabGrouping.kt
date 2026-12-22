@@ -8,7 +8,15 @@ import com.intellij.ui.JBColor
 import org.jetbrains.annotations.TestOnly
 import java.awt.Color
 
-internal data class TabGroup(val name: String, val key: String)
+/** The answer to which group a tab belongs to. */
+internal sealed interface TabMembership {
+  /** The owner is not known yet, and a change will tell it. */
+  data object Pending : TabMembership
+
+  data object Ungrouped : TabMembership
+}
+
+internal data class TabGroup(val name: String, val key: String) : TabMembership
 
 internal const val AGENTS_GROUP_KEY = "air:agents"
 
@@ -45,14 +53,16 @@ internal object EditorTabGroupingProvider {
     JBColor(JBColor.namedColor(light), JBColor.namedColor(dark))
   }
 
-  fun resolveGroup(tab: TabFile, byProject: Boolean): TabGroup? {
-    if (byProject) {
-      val project = tab.groupingProject
-      val identity = project.projectFilePath ?: project.basePath ?: project.locationHash
-      return TabGroup(project.name, "project:$identity")
-    }
+  fun projectGroup(project: Project): TabGroup {
+    val identity = project.projectFilePath ?: project.basePath ?: project.locationHash
+    return TabGroup(project.name, "project:$identity")
+  }
+
+  /** The group of [tab] by its folder, or by its project when [frame] is not `null`. */
+  fun resolveMembership(tab: TabFile, frame: TabFrameSnapshot?): TabMembership {
+    if (frame != null) return frame.lookup.membershipOf(frame.sources.getValue(tab))
     if (tab.isAgent) return agentsTabGroup()
-    return resolveDirectoryGroup(tab.file, tab.project)
+    return resolveDirectoryGroup(tab.file, tab.project) ?: TabMembership.Ungrouped
   }
 
   fun resolveDirectoryGroup(file: VirtualFile, project: Project): TabGroup? {

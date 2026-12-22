@@ -57,6 +57,7 @@ internal class ListVFUEntityImpl(private val dataSource: ListVFUEntityData) : Li
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_fileProperty = getEntityData().fileProperty
       if (collection_fileProperty is MutableWorkspaceList<*>) {
         collection_fileProperty.cleanModificationUpdateAction()
@@ -80,13 +81,10 @@ internal class ListVFUEntityImpl(private val dataSource: ListVFUEntityData) : Li
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     private val filePropertyUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      if (inDiff()) {
-        index(this, collectVirtualFileUrls())
-      }
-      addChangedProperty("fileProperty")
+      propertyChanged(true)
     }
     override var fileProperty: MutableList<VirtualFileUrl>
       get() {

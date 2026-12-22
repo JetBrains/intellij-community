@@ -84,21 +84,21 @@ internal class OneToOneRefEntityImpl(private val dataSource: OneToOneRefEntityDa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).version = value
-        addChangedProperty("version")
+        propertyChanged()
       }
     override var text: String
       get() = getEntityData().text
       set(value) {
         checkModificationAllowed()
         getEntityData(true).text = value
-        addChangedProperty("text")
+        propertyChanged()
       }
     override var anotherEntity: List<AnotherOneToOneRefEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(ANOTHERENTITY_CONNECTION_ID) as List<AnotherOneToOneRefEntityBuilder>
       set(value) {
         changeChildren(value, ANOTHERENTITY_CONNECTION_ID)
-        addChangedProperty("anotherEntity")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<OneToOneRefEntity> = OneToOneRefEntity::class.java

@@ -92,21 +92,21 @@ internal class ChildSingleFirstEntityImpl(private val dataSource: ChildSingleFir
       set(value) {
         checkModificationAllowed()
         getEntityData(true).commonData = value
-        addChangedProperty("commonData")
+        propertyChanged()
       }
     override var parentEntity: ParentSingleAbEntityBuilder
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? ParentSingleAbEntityBuilder
               ?: error("parentEntity is null for ChildSingleAbstractBaseEntity")
       set(value) {
         changeParent(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
     override var firstData: String
       get() = getEntityData().firstData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).firstData = value
-        addChangedProperty("firstData")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChildSingleFirstEntity> = ChildSingleFirstEntity::class.java

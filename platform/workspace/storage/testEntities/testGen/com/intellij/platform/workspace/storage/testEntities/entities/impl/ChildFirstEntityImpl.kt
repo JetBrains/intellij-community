@@ -91,20 +91,20 @@ internal class ChildFirstEntityImpl(private val dataSource: ChildFirstEntityData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).commonData = value
-        addChangedProperty("commonData")
+        propertyChanged()
       }
     override var parentEntity: ParentAbEntityBuilder
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? ParentAbEntityBuilder ?: error("parentEntity is null for ChildAbstractBaseEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
     override var firstData: String
       get() = getEntityData().firstData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).firstData = value
-        addChangedProperty("firstData")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChildFirstEntity> = ChildFirstEntity::class.java

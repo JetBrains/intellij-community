@@ -1266,9 +1266,25 @@ internal class BazelBuildFileGenerator(
 
   private fun Path.containsXmlDescriptors(): Boolean = exists() && walk().any { it.extension == "xml" && it.readText().contains("<idea-plugin") }
 
+  private fun javacExports(module: JpsModule): List<String> {
+    val extraJavacOptions = projectJavacSettings.currentCompilerOptions.ADDITIONAL_OPTIONS_OVERRIDE.get(module.name) ?: ""
+    return addExportsRegex.findAll(extraJavacOptions).map { it.groupValues[1] + "=ALL-UNNAMED" }.toList()
+  }
+
+  private fun hasCustomJavacOptions(module: JpsModule): Boolean {
+    return javacExports(module).isNotEmpty() || projectJavacSettings.getAnnotationProcessingProfile(module).isEnabled
+  }
+
+  private fun customJavacOptionsName(module: ModuleDescriptor, moduleList: ModuleList): String {
+    val firstModuleName = moduleList.allModules.asSequence()
+      .filter { it.bazelBuildFileDir == module.bazelBuildFileDir && hasCustomJavacOptions(it.module) }
+      .minOf { it.module.name }
+    val plainName = "custom-javac-options"
+    return if (firstModuleName == module.module.name) plainName else "$plainName-${module.targetName}"
+  }
+
   private fun BuildFile.computeJavacOptions(module: ModuleDescriptor, jvmTarget: String, moduleList: ModuleList): String? {
-    val extraJavacOptions = projectJavacSettings.currentCompilerOptions.ADDITIONAL_OPTIONS_OVERRIDE.get(module.module.name) ?: ""
-    val exports = addExportsRegex.findAll(extraJavacOptions).map { it.groupValues[1] + "=ALL-UNNAMED" }.toList()
+    val exports = javacExports(module.module)
     val profile = projectJavacSettings.getAnnotationProcessingProfile(module.module)
     if (profile.isEnabled) {
       checkAnnotationProcessingProfile(module = module, profile = profile, moduleList = moduleList)
@@ -1279,7 +1295,7 @@ internal class BazelBuildFileGenerator(
     }
 
     load("@rules_jvm//:jvm.bzl", "kt_javac_options")
-    val customJavacOptionsName = "custom-javac-options"
+    val customJavacOptionsName = customJavacOptionsName(module = module, moduleList = moduleList)
     target("kt_javac_options") {
       option("name", customJavacOptionsName)
       // release is not compatible with --add-exports (*** java)

@@ -27,6 +27,7 @@ import com.intellij.openapi.actionSystem.DataKey;
 import com.intellij.openapi.actionSystem.DataSink;
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys;
 import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
@@ -38,10 +39,12 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
+import org.jetbrains.concurrency.AsyncPromise;
 import org.jetbrains.concurrency.Promise;
 import org.jetbrains.concurrency.Promises;
 
 import java.util.List;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -51,6 +54,8 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class ExecutionEnvironment extends UserDataHolderBase implements Disposable {
   private static final Key<Boolean> AUTO_TRIGGERED = Key.create("AUTO_TRIGGERED");
+
+  private static final Logger LOG = Logger.getInstance(ExecutionEnvironment.class);
 
   private static final AtomicLong myIdHolder = new AtomicLong(1L);
 
@@ -338,8 +343,9 @@ public final class ExecutionEnvironment extends UserDataHolderBase implements Di
    * A rerun of this environment gets the copy.
    * The method reads the values in a background read action, because a data rule can supply a value.
    * The read action ends with the project.
+   * When the copy fails, the context keeps only the project.
    *
-   * @return the promise that resolves when the environment holds the copy
+   * @return the promise that resolves when the environment no longer holds the start context
    */
   @ApiStatus.Internal
   public @NotNull Promise<?> releaseDataContext() {
@@ -347,19 +353,39 @@ public final class ExecutionEnvironment extends UserDataHolderBase implements Di
     if (context == null || context == myRerunDataContext) {
       return Promises.resolvedPromise();
     }
-    return ReadAction.nonBlocking(() -> createRerunDataContext(context))
+    AsyncPromise<Void> released = new AsyncPromise<>();
+    ReadAction.nonBlocking(() -> createRerunDataContext(context))
       .expireWith(myProject)
       .submit(AppExecutorUtil.getAppExecutorService())
-      .then(rerunContext -> {
-        synchronized (this) {
-          // a new start can set a new context, and the disposal clears the context
-          if (myDataContext == context) {
-            myDataContext = rerunContext;
-            myRerunDataContext = rerunContext;
-          }
+      .onSuccess(rerunContext -> {
+        replaceDataContext(context, rerunContext);
+        released.setResult(null);
+      })
+      .onError(e -> {
+        // the start context holds the UI of the start, so a failed copy must not keep it
+        if (!(e instanceof CancellationException)) {
+          LOG.warn("Cannot copy the data context of " + this, e);
         }
-        return null;
+        replaceDataContext(context, createFallbackDataContext());
+        released.setResult(null);
       });
+    return released;
+  }
+
+  private synchronized void replaceDataContext(@NotNull DataContext startContext, @NotNull DataContext rerunContext) {
+    // a new start can set a new context, and the disposal clears the context
+    if (myDataContext == startContext) {
+      myDataContext = rerunContext;
+      myRerunDataContext = rerunContext;
+    }
+  }
+
+  /** The context after a failed copy: only the project, and nothing once the project is disposed. */
+  private @NotNull DataContext createFallbackDataContext() {
+    if (myProject.isDisposed()) {
+      return DataContext.EMPTY_CONTEXT;
+    }
+    return CustomizedDataContext.withSnapshot(DataContext.EMPTY_CONTEXT, sink -> sink.set(CommonDataKeys.PROJECT, myProject));
   }
 
   private static @NotNull DataContext createRerunDataContext(@NotNull DataContext context) {

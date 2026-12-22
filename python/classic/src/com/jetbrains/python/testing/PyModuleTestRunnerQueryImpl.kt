@@ -2,6 +2,7 @@
 package com.jetbrains.python.testing
 
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.python.pyproject.model.evolution.findEvoPyProjectIfReady
 import com.intellij.python.sdk.backend.PythonInterpreter
@@ -10,22 +11,23 @@ import com.jetbrains.python.testing.autoDetectTests.PyAutoDetectionConfiguration
 
 internal class PyModuleTestRunnerQueryImpl : PyModuleTestRunnerQuery {
   override fun isPyTestEnabled(module: Module): Boolean =
-    isPyTestEnabled(module) { module.findEvoPyProjectIfReady()?.interpreter }
+    isPyTestEnabled(TestRunnerService.getInstance(module), module.project) { module.findEvoPyProjectIfReady()?.interpreter }
 
   override fun isPyTestEnabled(anchor: PsiElement): Boolean {
     val evoPyProject = anchor.findEvoPyProjectIfReady(mainForOrphans = false) ?: return false
-    // The test runner is a setting of the module that the Python project resides on.
-    return isPyTestEnabled(evoPyProject.pyProject.residesOnModule) { evoPyProject.interpreter }
+    // The test runner is a setting of the Python project.
+    val service = TestRunnerService.getInstance(evoPyProject.pyProject)
+    return isPyTestEnabled(service, anchor.project) { evoPyProject.interpreter }
   }
 
-  private fun isPyTestEnabled(module: Module, interpreter: () -> PythonInterpreter?): Boolean {
-    val factory = TestRunnerService.getInstance(module).selectedFactory
+  private fun isPyTestEnabled(service: TestRunnerService, project: Project, interpreter: () -> PythonInterpreter?): Boolean {
+    val factory = service.selectedFactory
     // Must be true even if SDK is not set
     if (factory.id == PyTestFactory.id) return true
 
     // Called from code insight, which cannot suspend, so it peeks at the snapshot.
     val detectedInterpreter = interpreter() ?: return false
-    val factoryId = (if (factory is PyAutoDetectionConfigurationFactory) factory.getFactory(detectedInterpreter, module.project) else factory).id
+    val factoryId = (if (factory is PyAutoDetectionConfigurationFactory) factory.getFactory(detectedInterpreter, project) else factory).id
     return factoryId == PyTestFactory.id
   }
 
@@ -36,8 +38,8 @@ internal class PyModuleTestRunnerQueryImpl : PyModuleTestRunnerQuery {
     // Called from code insight, which cannot suspend, so it peeks at the snapshot.
     val evoPyProject = anchor.findEvoPyProjectIfReady(mainForOrphans = false) ?: return true
     val interpreter = evoPyProject.interpreter ?: return true
-    // The test runner is a setting of the module that the Python project resides on.
-    val factory = TestRunnerService.getInstance(evoPyProject.pyProject.residesOnModule).selectedFactory
-    return factory.onlyClassesAreSupported(anchor.project, interpreter)
+    // The test runner is a setting of the Python project.
+    val service = TestRunnerService.getInstance(evoPyProject.pyProject)
+    return service.selectedFactory.onlyClassesAreSupported(anchor.project, interpreter)
   }
 }

@@ -144,6 +144,7 @@
     "intellij.database.dialects.vertica",
     "intellij.database.dialects.vertica.ex",
     "intellij.database.docker",
+    "intellij.database.evaluation",
     "intellij.database.explorer",
     "intellij.database.flameGraphs",
     "intellij.database.grazie",

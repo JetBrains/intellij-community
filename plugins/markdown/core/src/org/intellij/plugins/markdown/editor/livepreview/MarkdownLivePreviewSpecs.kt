@@ -31,6 +31,7 @@ import org.intellij.plugins.markdown.lang.psi.impl.MarkdownCodeSpan
 import org.intellij.plugins.markdown.lang.psi.impl.MarkdownFile
 import org.intellij.plugins.markdown.lang.psi.impl.MarkdownHeader
 import org.intellij.plugins.markdown.lang.psi.impl.MarkdownImage
+import org.intellij.plugins.markdown.lang.psi.impl.MarkdownInlineLink
 import org.intellij.plugins.markdown.lang.psi.impl.MarkdownListItem
 import org.intellij.plugins.markdown.lang.psi.impl.MarkdownTable
 import org.intellij.plugins.markdown.lang.psi.impl.MarkdownTableSeparatorRow
@@ -63,6 +64,12 @@ private val LeafAutolinkTypes: Set<IElementType> = setOf(
   MarkdownTokenTypes.AUTOLINK,
   MarkdownTokenTypes.EMAIL_AUTOLINK,
   MarkdownTokenTypes.GFM_AUTOLINK,
+)
+
+private val HeadingLinkTypes: TokenSet = TokenSet.orSet(
+  MarkdownTokenTypeSets.LINKS,
+  MarkdownTokenTypeSets.REFERENCE_LINK_SET,
+  TokenSet.create(MarkdownElementTypes.IMAGE),
 )
 
 private val CodeFontTokenTypes: TokenSet = TokenSet.create(
@@ -339,13 +346,31 @@ private fun MarkdownHeader.toHeadingSpec(
   val content = contentElement
   if (content == null || configuration.isProhibited(MarkdownLivePreviewConfiguration.HEADINGS)) return null
   if (!isTopLevelOrQuoted(configuration.isEnabled(MarkdownLivePreviewConfiguration.BLOCK_QUOTES))) return null
-  val range = logicalLineRange(editor)
-  val html = HeadingHtmlGenerator.generate(
-    content,
-    range.startOffset,
-    configuration.isEnabled(MarkdownLivePreviewConfiguration.IMAGES),
-  )
-  return MarkdownLivePreviewSpec.Heading(range.toMarkdownLivePreviewRange(), level, html)
+  return MarkdownLivePreviewSpec.Heading(logicalLineRange(editor).toMarkdownLivePreviewRange(), level, linkRanges(content))
+}
+
+/**
+ * Gives the ranges of the outermost links in [content]: inline links, reference links, autolinks and images.
+ */
+private fun linkRanges(content: PsiElement): List<MarkdownLivePreviewRange> {
+  return SyntaxTraverser.psiTraverser(content)
+    .expand { PsiUtilCore.getElementType(it) !in HeadingLinkTypes }
+    .filter { PsiUtilCore.getElementType(it) in HeadingLinkTypes }
+    .map { it.linkRange().toMarkdownLivePreviewRange() }
+    .toList()
+}
+
+/**
+ * Gives the range of this link with its markup. A flat autolink, such as `<name@example.org>`, takes its sibling brackets.
+ */
+private fun PsiElement.linkRange(): TextRange {
+  if (PsiUtilCore.getElementType(this) in LeafAutolinkTypes) {
+    val conceal = toAutolinkSpecs()
+    if (conceal != null) {
+      return conceal.range.toTextRange()
+    }
+  }
+  return textRange
 }
 
 private fun PsiElement.isTopLevelOrQuoted(quotes: Boolean): Boolean =
@@ -546,7 +571,8 @@ private fun PsiElement.toInlineLinkSpecs(): MarkdownLivePreviewSpec.Conceal? {
   if (closeBracket.textRange.startOffset <= openBracket.textRange.endOffset || end <= closeBracket.textRange.startOffset) {
     return null
   }
-  return inlineConceal(openBracket.textRange, TextRange(closeBracket.textRange.startOffset, end))
+  val destination = if (isInsideTable()) (this as? MarkdownInlineLink)?.linkDestination?.text?.markdownDestination() else null
+  return inlineConceal(openBracket.textRange, TextRange(closeBracket.textRange.startOffset, end), linkDestination = destination)
 }
 
 /** Hides the markup of a full, collapsed, or shortcut reference link. */
@@ -562,15 +588,10 @@ private fun PsiElement.toReferenceLinkSpecs(): MarkdownLivePreviewSpec.Conceal? 
   if (PsiUtilCore.getElementType(closeBracket) != MarkdownTokenTypes.RBRACKET) return null
   if (closeBracket.textRange.startOffset <= openBracket.textRange.endOffset) return null
 
-  if (linkText == null) {
-    // The parser stores the empty label of a collapsed link as trailing children.
-    val end = if (children.size > 1) textRange.endOffset else closeBracket.textRange.endOffset
-    return inlineConceal(openBracket.textRange, TextRange(closeBracket.textRange.startOffset, end))
-  }
-
-  val end = textRange.endOffset
+  val end = if (linkText == null && children.size == 1) closeBracket.textRange.endOffset else textRange.endOffset
   if (end <= closeBracket.textRange.startOffset) return null
-  return inlineConceal(openBracket.textRange, TextRange(closeBracket.textRange.startOffset, end))
+  val destination = if (isInsideTable()) LinkDefinitions.findFor(this)?.linkDestination?.text?.markdownDestination() else null
+  return inlineConceal(openBracket.textRange, TextRange(closeBracket.textRange.startOffset, end), linkDestination = destination)
 }
 
 /** Hides the angle brackets of wrapped and flat autolinks. */
@@ -581,6 +602,7 @@ private fun PsiElement.toAutolinkSpecs(): MarkdownLivePreviewSpec.Conceal? {
     return inlineConceal(
       TextRange(range.startOffset, range.startOffset + 1),
       TextRange(range.endOffset - 1, range.endOffset),
+      linkDestination = if (isInsideTable()) text.markdownDestination() else null,
     )
   }
   val openBracket = prevSibling ?: return null
@@ -590,14 +612,20 @@ private fun PsiElement.toAutolinkSpecs(): MarkdownLivePreviewSpec.Conceal? {
   return MarkdownLivePreviewSpec.Conceal(
     range = TextRange(openBracket.textRange.startOffset, closeBracket.textRange.endOffset).toMarkdownLivePreviewRange(),
     conceals = listOf(openBracket.textRange, closeBracket.textRange).map { it.toMarkdownLivePreviewRange() },
+    linkDestination = when {
+      !isInsideTable() -> null
+      PsiUtilCore.getElementType(this) == MarkdownTokenTypes.EMAIL_AUTOLINK -> "mailto:$text"
+      else -> text
+    },
   )
 }
 
-private fun PsiElement.inlineConceal(vararg conceals: TextRange): MarkdownLivePreviewSpec.Conceal? {
+private fun PsiElement.inlineConceal(vararg conceals: TextRange, linkDestination: String? = null): MarkdownLivePreviewSpec.Conceal? {
   val ranges = conceals.filterNot { it.isEmpty }
   return if (ranges.isEmpty()) null else MarkdownLivePreviewSpec.Conceal(
     textRange.toMarkdownLivePreviewRange(),
     ranges.map { it.toMarkdownLivePreviewRange() },
+    linkDestination,
   )
 }
 

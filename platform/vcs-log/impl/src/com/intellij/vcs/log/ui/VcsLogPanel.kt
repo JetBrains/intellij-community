@@ -1,6 +1,7 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.vcs.log.ui
 
+import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.PlatformDataKeys
 import com.intellij.openapi.actionSystem.UiDataProvider
@@ -46,6 +47,8 @@ class VcsLogPanel(private val manager: VcsLogManager, override val vcsLogUi: Vcs
   }
 
   override fun uiDataSnapshot(sink: DataSink) {
+    // The actions of the Log work on the project of its data, not on the active project of a frame with several projects.
+    sink[CommonDataKeys.PROJECT] = vcsLogUi.logData.project
     sink[VcsLogInternalDataKeys.LOG_MANAGER] = manager
     collectLogUiKeys(sink, vcsLogUi)
   }

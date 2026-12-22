@@ -189,7 +189,6 @@ public final class GradleManager
       result.setIdeProjectPath(ideProjectPath);
       if (projectLevelSettings != null) {
         result.setResolveModulePerSourceSet(projectLevelSettings.isResolveModulePerSourceSet());
-        result.setUseQualifiedModuleNames(projectLevelSettings.isUseQualifiedModuleNames());
       }
       boolean delegatedBuildEnabled = GradleProjectSettings.isDelegatedBuildEnabled(project, projectPath);
       result.setDelegatedBuild(delegatedBuildEnabled);

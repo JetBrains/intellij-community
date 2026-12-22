@@ -62,7 +62,7 @@ internal class ComposedLinkEntityImpl(private val dataSource: ComposedLinkEntity
       set(value) {
         checkModificationAllowed()
         getEntityData(true).link = value
-        addChangedProperty("link")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ComposedLinkEntity> = ComposedLinkEntity::class.java

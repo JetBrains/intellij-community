@@ -28,6 +28,7 @@ import org.jetbrains.kotlin.idea.gradle.configuration.KotlinGradleSourceSetData
 import org.jetbrains.kotlin.idea.gradle.configuration.kotlinGradleSourceSetDataNodes
 import org.jetbrains.kotlin.idea.gradle.statistics.KotlinGradleFUSLogger
 import org.jetbrains.kotlin.idea.gradle.utils.KotlinGradleModelFetchProperties
+import org.jetbrains.kotlin.idea.gradleJava.configuration.importModels.KotlinImportModelsFlags
 import org.jetbrains.kotlin.idea.gradleJava.inspections.getDependencyModules
 import org.jetbrains.kotlin.idea.gradleJava.internLargeArguments
 import org.jetbrains.kotlin.idea.gradleJava.interner
@@ -96,6 +97,7 @@ class KotlinGradleProjectResolverExtension : AbstractProjectResolverExtension() 
         return AndroidAwareGradleModelProvider(
             androidPluginIsRequestingVariantSpecificModels = isAndroidPluginRequestingKotlinGradleModel,
             executionMode = KotlinGradleModelFetchProperties.getExecutionMode(),
+            importModelsOptions = KotlinImportModelsFlags.transportOptions(resolverCtx),
         )
     }
 

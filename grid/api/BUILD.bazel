@@ -28,6 +28,7 @@ jvm_library(
         # do not sort,
         "//platform/util",
         "//platform/core-api:core",
+        "//grid/scripting",
     ],
 )
 ### auto-generated section `build intellij.grid` end

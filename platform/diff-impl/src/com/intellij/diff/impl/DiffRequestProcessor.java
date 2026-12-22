@@ -131,6 +131,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Future;
 
 /**
  * Panel implementing a Diff-as-a-JComponent, showing one {@link DiffRequest} at a time.
@@ -250,13 +251,13 @@ public abstract class DiffRequestProcessor
     myDiffToolChooserSeparator.setVisible(false);
     myDiffToolChooser = createDiffToolChooser();
 
-    var headerLayoutPanel = DiffHeaderToolbarUtil.createLayoutPanel(leftToolbarComponent,
-                                                                    myToolbarStatusPanel,
-                                                                    myProgressBar,
-                                                                    rightToolbarBeforeDiffToolChooserComponent,
-                                                                    myDiffToolChooserSeparator,
-                                                                    myDiffToolChooser,
-                                                                    rightToolbarComponent);
+    var headerLayoutPanel = DiffHeaderToolbarUtil.createDiffLayoutPanel(leftToolbarComponent,
+                                                                        myToolbarStatusPanel,
+                                                                        myProgressBar,
+                                                                        myDiffToolChooserSeparator,
+                                                                        rightToolbarBeforeDiffToolChooserComponent,
+                                                                        myDiffToolChooser,
+                                                                        rightToolbarComponent);
     myTopPanel = new DiffHeaderToolbarPanel(new BorderLayout());
     myTopPanel.add(headerLayoutPanel, BorderLayout.CENTER);
     GuiUtils.installVisibilityReferents(myTopPanel,
@@ -659,6 +660,7 @@ public abstract class DiffRequestProcessor
   private static final boolean SHOW_VIEWER_ACTIONS_IN_TOUCHBAR = Boolean.getBoolean("touchbar.diff.show.viewer.actions");
 
   protected void collectToolbarActions(@Nullable List<? extends AnAction> viewerActions,
+                                       @Nullable List<? extends AnAction> rightViewerActionsBeforeDiffToolChooser,
                                        @Nullable List<? extends AnAction> rightViewerActions) {
     myToolbarGroup.removeAll();
     myRightToolbarBeforeDiffToolChooserGroup.removeAll();
@@ -676,6 +678,7 @@ public abstract class DiffRequestProcessor
 
     DiffUtil.addActionBlock(myRightToolbarBeforeDiffToolChooserGroup,
                             ActionManager.getInstance().getAction(IdeActions.DIFF_VIEWER_RIGHT_TOOLBAR));
+    DiffUtil.addActionBlock(myRightToolbarBeforeDiffToolChooserGroup, rightViewerActionsBeforeDiffToolChooser, false);
     DiffUtil.addActionBlock(myRightToolbarGroup, rightViewerActions, true);
 
     if (SystemInfo.isMac) { // collect touchbar actions
@@ -696,8 +699,9 @@ public abstract class DiffRequestProcessor
   }
 
   protected void buildToolbar(@Nullable List<? extends AnAction> viewerActions,
+                              @Nullable List<? extends AnAction> rightViewerActionsBeforeDiffToolChooser,
                               @Nullable List<? extends AnAction> rightViewerActions) {
-    collectToolbarActions(viewerActions, rightViewerActions);
+    collectToolbarActions(viewerActions, rightViewerActionsBeforeDiffToolChooser, rightViewerActions);
 
     ((ActionToolbarImpl)myToolbar).reset(); // do not leak previous DiffViewer via caches
     myToolbar.setTargetComponent(myContentPanel.getTargetComponent());
@@ -1274,6 +1278,15 @@ public abstract class DiffRequestProcessor
       setVisible(hasVisibleActions());
     }
 
+    /**
+     * Updates the actions also while the toolbar is hidden, so an action that becomes visible shows the toolbar again.
+     */
+    @Override
+    public @NotNull Future<?> updateActionsAsync() {
+      if (!isVisible()) update();
+      return super.updateActionsAsync();
+    }
+
     void update() {
       updateActionsImmediately(true);
     }
@@ -1429,7 +1442,7 @@ public abstract class DiffRequestProcessor
       myContentPanel.setContent(myViewer.getComponent());
 
       FrameDiffTool.ToolbarComponents init = myViewer.init();
-      buildToolbar(init.toolbarActions, init.rightToolbarActions);
+      buildToolbar(init.toolbarActions, init.rightToolbarActionsBeforeDiffToolChooser, init.rightToolbarActions);
     }
 
     @Override
@@ -1465,7 +1478,9 @@ public abstract class DiffRequestProcessor
       setTitle(myActiveRequest.getTitle());
 
       FrameDiffTool.ToolbarComponents toolbarComponents = myViewer.init();
-      buildToolbar(toolbarComponents.toolbarActions, toolbarComponents.rightToolbarActions);
+      buildToolbar(toolbarComponents.toolbarActions,
+                   toolbarComponents.rightToolbarActionsBeforeDiffToolChooser,
+                   toolbarComponents.rightToolbarActions);
       buildActionPopup(toolbarComponents.popupActions);
 
       myToolbarStatusPanel.setContent(toolbarComponents.statusPanel);
@@ -1524,6 +1539,8 @@ public abstract class DiffRequestProcessor
       FrameDiffTool.ToolbarComponents toolbarComponents2 = myWrapperViewer.init();
 
       buildToolbar(mergeActions(toolbarComponents1.toolbarActions, toolbarComponents2.toolbarActions),
+                   mergeActions(toolbarComponents1.rightToolbarActionsBeforeDiffToolChooser,
+                                toolbarComponents2.rightToolbarActionsBeforeDiffToolChooser),
                    mergeActions(toolbarComponents1.rightToolbarActions, toolbarComponents2.rightToolbarActions));
       buildActionPopup(mergeActions(toolbarComponents1.popupActions, toolbarComponents2.popupActions));
 

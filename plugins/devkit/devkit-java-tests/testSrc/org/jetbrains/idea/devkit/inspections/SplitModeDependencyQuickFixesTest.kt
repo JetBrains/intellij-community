@@ -72,7 +72,7 @@ internal class SplitModeDependencyQuickFixesTest {
     )
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
 
-    val intention = myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.1' work in 'frontend' only")
+    val intention = myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.1' work in 'Frontend' only")
     timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
       myFixture.checkPreviewAndLaunchAction(intention)
     }
@@ -115,7 +115,7 @@ internal class SplitModeDependencyQuickFixesTest {
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
     addModuleDependencies(pluginXml, "intellij.codeWithMe.abstract.main")
 
-    val intention = myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.2' work in 'frontend' only")
+    val intention = myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.2' work in 'Frontend' only")
     timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
       myFixture.checkPreviewAndLaunchAction(intention)
     }
@@ -163,7 +163,7 @@ internal class SplitModeDependencyQuickFixesTest {
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
     addModuleDependencies(pluginXml, "intellij.platform.backend")
 
-    launchActionAndWait("Make module 'unique.module.name.quick.fix.2' work in 'frontend' only") {
+    launchActionAndWait("Make module 'unique.module.name.quick.fix.2' work in 'Frontend' only") {
       val moduleDependencies = getModuleDependencyNames(pluginXml)
       moduleDependencies.contains("intellij.platform.frontend") && !moduleDependencies.contains("intellij.platform.backend")
     }
@@ -197,7 +197,7 @@ internal class SplitModeDependencyQuickFixesTest {
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
     addModuleDependencies(pluginXml, "intellij.platform.frontend", "intellij.platform.backend")
 
-    launchActionAndWait("Make module 'unique.module.name.quick.fix.3' work in 'frontend' only") {
+    launchActionAndWait("Make module 'unique.module.name.quick.fix.3' work in 'Frontend' only") {
       val moduleDependencies = getModuleDependencyNames(pluginXml)
       moduleDependencies.contains("intellij.platform.frontend") && !moduleDependencies.contains("intellij.platform.backend")
     }
@@ -231,7 +231,7 @@ internal class SplitModeDependencyQuickFixesTest {
     )
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
 
-    val intention = myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.4' work in 'monolith' only")
+    val intention = myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.4' work in 'Monolith' only")
     myFixture.launchAction(intention)
 
     val result = runReadActionBlocking {
@@ -267,7 +267,7 @@ internal class SplitModeDependencyQuickFixesTest {
       "com.jetbrains.remoteDevelopment",
     )
 
-    val intention = myFixture.filterAvailableIntentions("Make module 'unique.module.name.quick.fix.5' work in 'monolith' only").single()
+    val intention = myFixture.filterAvailableIntentions("Make module 'unique.module.name.quick.fix.5' work in 'Monolith' only").single()
     myFixture.launchAction(intention)
 
     val result = runReadActionBlocking {
@@ -321,7 +321,7 @@ internal class SplitModeDependencyQuickFixesTest {
     }
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
 
-    launchActionAndWait("Make module 'unique.module.name.quick.fix.6' work in 'frontend' only") {
+    launchActionAndWait("Make module 'unique.module.name.quick.fix.6' work in 'Frontend' only") {
       runReadActionBlocking {
         myFixture.file.text.contains("<module name=\"intellij.platform.frontend\"/>")
       }
@@ -352,9 +352,9 @@ internal class SplitModeDependencyQuickFixesTest {
     )
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
 
-    myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.7' work in 'frontend' only")
-    myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.7' work in 'backend' only")
-    myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.7' work in 'monolith' only")
+    myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.7' work in 'Frontend' only")
+    myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.7' work in 'Backend' only")
+    myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.7' work in 'Monolith' only")
   }
 
   @Test
@@ -375,7 +375,7 @@ internal class SplitModeDependencyQuickFixesTest {
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
     addModuleDependencies(pluginXml, "intellij.platform.backend.baseline")
 
-    launchActionAndWait("Make module 'unique.module.name.quick.fix.baseline.1' work in 'frontend' only") {
+    launchActionAndWait("Make module 'unique.module.name.quick.fix.baseline.1' work in 'Frontend' only") {
       val moduleDependencies = getModuleDependencyNames(pluginXml)
       moduleDependencies.contains("intellij.platform.frontend") && !moduleDependencies.contains("intellij.platform.backend.baseline")
     }
@@ -404,7 +404,7 @@ internal class SplitModeDependencyQuickFixesTest {
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
     addModuleDependencies(pluginXml, "intellij.platform.backend.baseline", "intellij.platform.frontend", "intellij.platform.rpc")
 
-    launchActionAndWait("Make module 'unique.module.name.quick.fix.baseline.2' work in 'frontend' only") {
+    launchActionAndWait("Make module 'unique.module.name.quick.fix.baseline.2' work in 'Frontend' only") {
       !getModuleDependencyNames(pluginXml).contains("intellij.platform.backend.baseline")
     }
 
@@ -441,9 +441,9 @@ internal class SplitModeDependencyQuickFixesTest {
       )
       myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
       addModuleDependencies(pluginXml, "intellij.platform.frontend", "intellij.platform.rpc")
-      myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.baseline.3' work in 'monolith' only")
+      myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.baseline.3' work in 'Monolith' only")
 
-      launchActionAndWait("Make module 'unique.module.name.quick.fix.baseline.3' work in 'backend' only") {
+      launchActionAndWait("Make module 'unique.module.name.quick.fix.baseline.3' work in 'Backend' only") {
         val moduleDependencies = getModuleDependencyNames(pluginXml)
         moduleDependencies.contains("intellij.platform.backend") && !moduleDependencies.contains("intellij.platform.frontend")
       }
@@ -479,7 +479,7 @@ internal class SplitModeDependencyQuickFixesTest {
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
     addModuleDependencies(pluginXml, "intellij.platform.frontend", "intellij.platform.rpc", baselineDependencyName)
 
-    launchActionAndWait("Make module 'unique.module.name.quick.fix.baseline.4' work in 'frontend' only") {
+    launchActionAndWait("Make module 'unique.module.name.quick.fix.baseline.4' work in 'Frontend' only") {
       !getModuleDependencyNames(pluginXml).contains(baselineDependencyName)
     }
 
@@ -520,7 +520,7 @@ internal class SplitModeDependencyQuickFixesTest {
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
     addModuleDependencies(pluginXml, "intellij.platform.backend", lightMonolithDependencyName)
 
-    launchActionAndWait("Make module 'unique.module.name.quick.fix.baseline.5' work in 'backend' only") {
+    launchActionAndWait("Make module 'unique.module.name.quick.fix.baseline.5' work in 'Backend' only") {
       !getModuleDependencyNames(pluginXml).contains(lightMonolithDependencyName)
     }
 

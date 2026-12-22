@@ -59,6 +59,7 @@ internal class EntityWithDataClassWithVfuImpl(private val dataSource: EntityWith
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_listOfDataClass = getEntityData().listOfDataClass
       if (collection_listOfDataClass is MutableWorkspaceList<*>) {
         collection_listOfDataClass.cleanModificationUpdateAction()
@@ -87,16 +88,10 @@ internal class EntityWithDataClassWithVfuImpl(private val dataSource: EntityWith
       set(value) {
         checkModificationAllowed()
         getEntityData(true).singleDataClass = value
-        addChangedProperty("singleDataClass")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
     private val listOfDataClassUpdater: (value: List<DataClassWithVfus>) -> Unit = { value ->
-      if (inDiff()) {
-        index(this, collectVirtualFileUrls())
-      }
-      addChangedProperty("listOfDataClass")
+      propertyChanged(true)
     }
     override var listOfDataClass: MutableList<DataClassWithVfus>
       get() {

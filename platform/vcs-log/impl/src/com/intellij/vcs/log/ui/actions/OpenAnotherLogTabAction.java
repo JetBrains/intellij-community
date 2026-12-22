@@ -4,7 +4,6 @@ package com.intellij.vcs.log.ui.actions;
 import com.intellij.openapi.actionSystem.ActionPlaces;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
-import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.PlatformDataKeys;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
@@ -38,13 +37,13 @@ public abstract class OpenAnotherLogTabAction extends DumbAwareAction {
 
   @Override
   public void update(@NotNull AnActionEvent e) {
-    Project project = e.getProject();
+    Project project = getLogProject(e);
     if (project == null) {
       e.getPresentation().setEnabledAndVisible(false);
       return;
     }
 
-    VcsLogManager logManager = getMainLogManager(e);
+    VcsLogManager logManager = getMainLogManager(project, e);
     if (logManager == null) {
       e.getPresentation().setEnabledAndVisible(false);
       return;
@@ -55,9 +54,16 @@ public abstract class OpenAnotherLogTabAction extends DumbAwareAction {
     e.getPresentation().setDescription(getDescription(vcsName));
   }
 
-  private static @Nullable IdeVcsLogManager getMainLogManager(@NotNull AnActionEvent e) {
-    Project project = e.getProject();
-    if (project == null) return null;
+  /**
+   * The project whose Log gets the new tab: the project of the tool window in the context, else the project of the context.
+   * In a frame with several projects, the context gives the active project, and the tool window shows the Log of the frame owner.
+   */
+  private static @Nullable Project getLogProject(@NotNull AnActionEvent e) {
+    ToolWindow toolWindow = e.getData(PlatformDataKeys.TOOL_WINDOW);
+    return toolWindow != null ? toolWindow.getProject() : e.getProject();
+  }
+
+  private static @Nullable IdeVcsLogManager getMainLogManager(@NotNull Project project, @NotNull AnActionEvent e) {
     VcsProjectLog projectLog = VcsProjectLog.getInstance(project);
     VcsLogManager mainLogManager = projectLog.getLogManager();
     if (!(mainLogManager instanceof IdeVcsLogManager actualManager)) return null;
@@ -79,9 +85,9 @@ public abstract class OpenAnotherLogTabAction extends DumbAwareAction {
   public void actionPerformed(@NotNull AnActionEvent e) {
     VcsLogUsageTriggerCollector.triggerUsage(e, this);
 
-    Project project = e.getData(CommonDataKeys.PROJECT);
+    Project project = getLogProject(e);
     if (project == null) return;
-    IdeVcsLogManager logManager = getMainLogManager(e);
+    IdeVcsLogManager logManager = getMainLogManager(project, e);
     if (logManager == null) return;
 
     VcsLogFilterCollection filters;

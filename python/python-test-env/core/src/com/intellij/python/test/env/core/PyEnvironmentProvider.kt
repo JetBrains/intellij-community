@@ -13,7 +13,6 @@ import com.intellij.python.sdk.backend.PythonInterpreterRegistry
 import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.project
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus

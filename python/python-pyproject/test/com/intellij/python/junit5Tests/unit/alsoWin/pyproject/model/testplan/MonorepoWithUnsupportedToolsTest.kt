@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.junit5Tests.unit.alsoWin.pyproject.model.testplan
 
+import com.jetbrains.python.project.pyProject
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.modules
@@ -55,9 +56,9 @@ internal abstract class MonorepoWithUnsupportedToolsTest(project: Project) {
   private suspend fun assertUvWorkspaceRootIsUv() {
     val uv = f.moduleNamed("uv")
     for (memberName in listOf("subuv1", "subuv2")) {
-      when (val suggested = f.moduleNamed(memberName).suggestSdk()) {
+      when (val suggested = f.moduleNamed(memberName).pyProject?.suggestSdk()) {
         is SuggestedSdk.SameAs -> {
-          assertThat(suggested.parentModule)
+          assertThat(suggested.root.platformModule)
             .describedAs("'%s' is a member of the workspace that 'uv' declares", memberName)
             .isEqualTo(uv)
           assertThat(suggested.accordingTo.value).isEqualTo("uv")
@@ -66,7 +67,7 @@ internal abstract class MonorepoWithUnsupportedToolsTest(project: Project) {
           error("'$memberName' must be a uv workspace member, got $suggested")
       }
     }
-    assertThat(uv.suggestSdk())
+    assertThat(uv.pyProject?.suggestSdk())
       .describedAs("the workspace root points at no other module")
       .isInstanceOf(SuggestedSdk.PyProjectIndependent::class.java)
   }

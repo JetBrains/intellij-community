@@ -84,14 +84,14 @@ internal class TestModulePropertiesEntityImpl(private val dataSource: TestModule
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for TestModulePropertiesEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
     override var productionModuleId: ModuleId
       get() = getEntityData().productionModuleId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).productionModuleId = value
-        addChangedProperty("productionModuleId")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<TestModulePropertiesEntity> = TestModulePropertiesEntity::class.java

@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.structuralsearch;
 
 import com.intellij.codeInsight.AnnotationUtil;
@@ -90,6 +90,7 @@ import com.intellij.psi.PsiWildcardType;
 import com.intellij.psi.impl.source.JavaDummyHolder;
 import com.intellij.psi.impl.source.PsiCodeFragmentImpl;
 import com.intellij.psi.javadoc.PsiDocComment;
+import com.intellij.psi.javadoc.PsiDocTag;
 import com.intellij.psi.javadoc.PsiDocToken;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtil;
@@ -207,17 +208,20 @@ public final class JavaStructuralSearchProfile extends StructuralSearchProfile {
 
   @Override
   public String getMeaningfulText(@NotNull PsiElement element) {
-    if (element instanceof PsiReferenceExpression && ((PsiReferenceExpression)element).getQualifierExpression() != null) {
-      final PsiElement resolve = ((PsiReferenceExpression)element).resolve();
+    if (element instanceof PsiReferenceExpression referenceExpression && referenceExpression.getQualifierExpression() != null) {
+      final PsiElement resolve = referenceExpression.resolve();
       if (resolve instanceof PsiClass) return element.getText();
 
-      final PsiElement referencedElement = ((PsiReferenceExpression)element).getReferenceNameElement();
+      final PsiElement referencedElement = referenceExpression.getReferenceNameElement();
       final String text = referencedElement != null ? referencedElement.getText() : "";
 
       if (resolve == null && !text.isEmpty() && Character.isUpperCase(text.charAt(0))) {
         return element.getText();
       }
       return text;
+    }
+    if (element instanceof PsiDocTag) {
+      return element.getText();
     }
     return super.getMeaningfulText(element);
   }

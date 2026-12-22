@@ -51,7 +51,7 @@ get() = getEntityData().date
 set(value){
 checkModificationAllowed()
 getEntityData(true).date = value
-addChangedProperty("date")
+propertyChanged()
 }
 override fun getEntityClass(): Class<UnknownPropertyTypeEntity> = UnknownPropertyTypeEntity::class.java
 }

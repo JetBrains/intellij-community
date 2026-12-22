@@ -17,7 +17,6 @@ import com.intellij.python.pytools.backend.runtime.executeTool
 import com.jetbrains.python.orLogException
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProject.Companion.getPyProjects
-import com.jetbrains.python.project.name
 import com.jetbrains.python.sdk.ModuleOrProject
 import kotlinx.coroutines.CoroutineScope
 import org.intellij.lang.annotations.Language

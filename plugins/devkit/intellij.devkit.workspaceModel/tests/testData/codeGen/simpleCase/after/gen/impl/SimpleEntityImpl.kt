@@ -98,63 +98,63 @@ get() = getEntityData().version
 set(value){
 checkModificationAllowed()
 getEntityData(true).version = value
-addChangedProperty("version")
+propertyChanged()
 }
 override var name: String
 get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-addChangedProperty("name")
+propertyChanged()
 }
 override var isSimple: Boolean
 get() = getEntityData().isSimple
 set(value){
 checkModificationAllowed()
 getEntityData(true).isSimple = value
-addChangedProperty("isSimple")
+propertyChanged()
 }
 override var char: Char
 get() = getEntityData().char
 set(value){
 checkModificationAllowed()
 getEntityData(true).char = value
-addChangedProperty("char")
+propertyChanged()
 }
 override var long: Long
 get() = getEntityData().long
 set(value){
 checkModificationAllowed()
 getEntityData(true).long = value
-addChangedProperty("long")
+propertyChanged()
 }
 override var float: Float
 get() = getEntityData().float
 set(value){
 checkModificationAllowed()
 getEntityData(true).float = value
-addChangedProperty("float")
+propertyChanged()
 }
 override var double: Double
 get() = getEntityData().double
 set(value){
 checkModificationAllowed()
 getEntityData(true).double = value
-addChangedProperty("double")
+propertyChanged()
 }
 override var short: Short
 get() = getEntityData().short
 set(value){
 checkModificationAllowed()
 getEntityData(true).short = value
-addChangedProperty("short")
+propertyChanged()
 }
 override var byte: Byte
 get() = getEntityData().byte
 set(value){
 checkModificationAllowed()
 getEntityData(true).byte = value
-addChangedProperty("byte")
+propertyChanged()
 }
 override fun getEntityClass(): Class<SimpleEntity> = SimpleEntity::class.java
 }

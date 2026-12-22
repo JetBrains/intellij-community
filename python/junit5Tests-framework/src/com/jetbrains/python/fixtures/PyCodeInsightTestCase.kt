@@ -466,7 +466,7 @@ abstract class PyCodeInsightTestCase {
       },
       { if (myFixture.module != null) PyNamespacePackagesService.getInstance(myFixture.module).resetAllNamespacePackages() },
       { waitUntilIndexesAreReady(myFixture.project) },
-      { Assertions.assertTrue(testCallCount < 2, "One of `test`, `testQuickFix`, `assertNoQuickFix`, `withCaret` and `completeWithCaret` should be called only once per JUnit test") },
+      { Assertions.assertTrue(testCallCount < 2, "One of `test`, `testQuickFix`, `assertNoQuickFix`, `withCaret`, `completeWithCaret` and `runTestBody` should be called only once per JUnit test") },
     )
   }
 
@@ -672,7 +672,11 @@ abstract class PyCodeInsightTestCase {
     }
   }
 
-  private fun runTestBody(body: () -> Unit) {
+  /**
+   * Runs [body] with the [TestCaseOptions] of the test method, such as the recursion assertions and the registry keys.
+   * [test] and the other helpers call it. Call it directly in a test that has its own body.
+   */
+  protected fun runTestBody(body: () -> Unit) {
     // using the shared `myFixture.projectDisposable` would accumulate flag modifications
     // across all tests and dispose them only at @AfterAll, which can leave them non-nested and
     // trip RecursionManager's "Non-nested assertion flag modifications" check.

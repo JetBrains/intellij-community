@@ -7,26 +7,32 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.python.pyproject.model.internal.getPyProjectTomlFileImpl
 import com.intellij.python.pyproject.model.internal.isPyProjectTomlBasedImpl
 import com.intellij.python.pyproject.model.internal.workspaceBridge.PyProjectTomlDependencyTracker
-import com.intellij.python.pyproject.model.internal.host.ModuleWriter
+import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
 import com.intellij.python.pyproject.model.internal.writeAndNotifyModelRebuilt
-import com.intellij.python.pyproject.model.internal.workspaceBridge.getPythonDependenciesImpl
 import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.pyProject
 import org.jetbrains.annotations.ApiStatus
 
 
-/**
- * If module was generated from `pyproject.toml`
- */
-val Module.isPyProjectTomlBased: Boolean get() = isPyProjectTomlBasedImpl
+/** Whether this project comes from a `pyproject.toml`. */
+val PyProject.isPyProjectTomlBased: Boolean get() = isPyProjectTomlBasedImpl
 
 /**
- * Returns the `pyproject.toml` [VirtualFile] backing this module (via the workspace bridge), or
- * `null` if the module is not pyproject-based or the file is not currently indexed in VFS.
+ * Returns the `pyproject.toml` [VirtualFile] of this project, or `null` if the project is not pyproject-based or the
+ * file is not in the VFS.
  *
  * Acquires a read action internally to guarantee the returned [VirtualFile] is valid
  * (see [VirtualFile.findChild]). Callers do not need to wrap the call in a read action.
  */
-suspend fun Module.getPyProjectTomlFile(): VirtualFile? = getPyProjectTomlFileImpl()
+suspend fun PyProject.getPyProjectTomlFile(): VirtualFile? = getPyProjectTomlFileImpl()
+
+/** [PyProject.isPyProjectTomlBased] of the project of this module. `false` for a module that is no Python project. */
+@Deprecated("Module is deprecated API, use PyProject.isPyProjectTomlBased")
+val Module.isPyProjectTomlBased: Boolean get() = pyProject?.isPyProjectTomlBased == true
+
+/** [PyProject.getPyProjectTomlFile] of the project of this module. `null` for a module that is no Python project. */
+@Deprecated("Module is deprecated API, use PyProject.getPyProjectTomlFile")
+suspend fun Module.getPyProjectTomlFile(): VirtualFile? = pyProject?.getPyProjectTomlFile()
 
 /**
  * Removes every `pyproject.toml`-generated Python module from the workspace. Source roots and
@@ -39,17 +45,8 @@ suspend fun Module.getPyProjectTomlFile(): VirtualFile? = getPyProjectTomlFileIm
  * Then it tells the listeners that the model is rebuilt, so the SDK configurator configures the remaining modules.
  */
 suspend fun cleanupPyProjectBasedModules(project: Project) {
-  writeAndNotifyModelRebuilt(project) { ModuleWriter(project).cleanup() }
+  writeAndNotifyModelRebuilt(project) { PyProjectGraphService.getInstance(project).host.cleanup() }
 }
-
-/**
- * The [PyProject]s this project depends on through its backing module's order entries, intersected
- * with every [PyProject] in the enclosing [Project] — non-python order entries are dropped, so the
- * caller never sees a raw `Module` on this seam.
- *
- * Reads `ModuleRootManager.dependencies` under a `readAction`; callers do not need to wrap this.
- */
-suspend fun PyProject.getPythonDependencies(): Set<PyProject> = getPythonDependenciesImpl()
 
 /**
  * Changes when a `pyproject.toml` of [project] declares other dependencies. The model records them and writes no module

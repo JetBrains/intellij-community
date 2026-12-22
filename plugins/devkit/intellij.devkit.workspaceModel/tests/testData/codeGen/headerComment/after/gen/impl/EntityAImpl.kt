@@ -58,7 +58,7 @@ internal class EntityAImpl(private val dataSource: EntityAData) : EntityA, Works
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).nameA = value
-                addChangedProperty("nameA")
+                propertyChanged()
             }
 
         override fun getEntityClass(): Class<EntityA> = EntityA::class.java

@@ -91,7 +91,8 @@ import java.util.Set;
  *   <li>Duplicates: in a unit test only the answered duplicates are replaced. Legacy replaces all of them with no question.</li>
  *   <li>The flow: the conflicts and the read-only check come after the dialog closes. A cancel of the conflicts asks again, from the
  *   members at the caret.</li>
- *   <li>The fallback form lists every member, and it starts with the nearest base class.</li>
+ *   <li>The fallback form omits a member that no target class can take. The legacy dialog shows it as disabled.</li>
+ *   <li>The fallback form starts with the nearest base class. The legacy dialog prefers the target class of an earlier pull up.</li>
  *   <li>The quick fix {@code PullAsAbstractUpFix} shows the conflicts. It makes no refactoring event, no {@code memberMoved} and no
  *   local history label. Several base classes give the popup of a command, not the target navigator.</li>
  * </ul>

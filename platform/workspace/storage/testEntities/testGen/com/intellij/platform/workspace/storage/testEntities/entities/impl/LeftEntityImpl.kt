@@ -81,20 +81,20 @@ internal class LeftEntityImpl(private val dataSource: LeftEntityData) : LeftEnti
               ?: error("parentEntity is null for BaseEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
     override var children: List<BaseEntityBuilder<out BaseEntity>>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<BaseEntityBuilder<out BaseEntity>>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        addChangedProperty("children")
+        propertyChanged()
       }
     override var parent: HeadAbstractionEntityBuilder?
       get() = getParent(PARENT_CONNECTION_ID) as? HeadAbstractionEntityBuilder? ?: error("parent is null for CompositeBaseEntity")
       set(value) {
         changeParent(value, PARENT_CONNECTION_ID)
-        addChangedProperty("parent")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<LeftEntity> = LeftEntity::class.java

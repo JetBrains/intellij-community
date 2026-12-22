@@ -28,6 +28,7 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.JBUI.CurrentTheme.Popup.Selection.LEFT_RIGHT_INSET
 import com.intellij.util.ui.UIUtil
 import com.jetbrains.python.PyBundle
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.icons.PythonIcons
 import com.jetbrains.python.packaging.PyPackageName
 import com.jetbrains.python.packaging.common.PythonPackage
@@ -52,7 +53,6 @@ import com.jetbrains.python.packaging.toolwindow.model.WorkspaceMember
 import com.jetbrains.python.packaging.toolwindow.ui.PyChangeVersionPopupLauncher
 import com.jetbrains.python.packaging.toolwindow.ui.PyInstallPackageDialogLauncher
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
-import com.jetbrains.python.sdk.ModuleOrProject
 import org.jetbrains.annotations.ApiStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -192,13 +192,12 @@ internal fun classifyPkgRow(
  */
 @ApiStatus.Internal
 class PyPackagesTreePane(
-  private val moduleOrProject: ModuleOrProject.ModuleAndProject,
+  private val pyProject: PyProject,
   parentDisposable: Disposable,
   private val isMultiModuleProvider: () -> Boolean,
 ) {
-  private val project = moduleOrProject.project
-  private val moduleContext = moduleOrProject.module
-  private val preselectModuleName: String = moduleContext.name
+  private val project = pyProject.project
+  private val preselectModuleName: String = pyProject.name
   private val rootNode: DefaultMutableTreeNode = DefaultMutableTreeNode()
   private val treeModel: DefaultTreeModel = DefaultTreeModel(rootNode)
   private val rowActionsState = PkgRowActionsState()
@@ -473,9 +472,10 @@ class PyPackagesTreePane(
     // its name would miss every pyproject workspace member (`cli`, `web`, `lib`, …) because none
     // of them matches that one module name. Drop the filter so the pane shows the same roll-up
     // PPTW shows and both panels stay in sync.
-    val filter = if (isMultiModuleProvider()) WorkspaceMemberName(moduleContext.name) else null
+    val filter = if (isMultiModuleProvider()) WorkspaceMemberName(pyProject.name) else null
     val result = buildDisplayablePackages(
-      moduleOrProject = moduleOrProject,
+      project = project,
+      pyProject = pyProject,
       manager = manager,
       memberFilter = filter,
     )
@@ -524,7 +524,7 @@ class PyPackagesTreePane(
       when (pkg) {
         is WorkspaceMember -> {
           memberNames.add(WorkspaceMemberName(pkg.name))
-          if (pkg.name == moduleContext.name) {
+          if (pkg.name == pyProject.name) {
             // Selected member — surface its own packages as top-level rows (no member header row).
             surfacedMember = WorkspaceMemberName(pkg.name)
             appendConvertedChildren(pkg, memberNames, nodes)

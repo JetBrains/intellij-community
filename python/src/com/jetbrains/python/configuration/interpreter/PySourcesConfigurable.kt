@@ -2,6 +2,15 @@
 package com.jetbrains.python.configuration.interpreter
 
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.util.NlsSafe
+import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.ui.dsl.builder.panel
+import com.jetbrains.python.project.contentRoots
+import com.jetbrains.python.project.excludeRoots
+import com.jetbrains.python.project.sourceRoots
+import com.jetbrains.python.project.testSourceRoots
 import com.intellij.openapi.options.Configurable
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.jetbrains.python.PyBundle
@@ -15,8 +24,11 @@ import java.awt.BorderLayout
 import javax.swing.JComponent
 import javax.swing.JPanel
 
-/** Sources tab (PY-89840). Owns the active [PySourcesModel.Session] + Swing panel. */
-internal class PySourcesConfigurable(pyProject: PyProject) : Configurable {
+/**
+ * Sources tab (PY-89840). Owns the active [PySourcesModel.Session] + Swing panel. A project without a
+ * [platformModule] has no root model to edit, so the tab only shows its roots.
+ */
+internal class PySourcesConfigurable(private val pyProject: PyProject) : Configurable {
   private val model = PySourcesModel(pyProject)
   private val moduleScope = PyModuleEditorScopes.of(pyProject)
   private val topPanel: JPanel = JPanel(BorderLayout())
@@ -30,7 +42,8 @@ internal class PySourcesConfigurable(pyProject: PyProject) : Configurable {
   private var attachJob: Job? = null
 
   /** Lazy — platform may call `createComponent` twice per open (PY-92513). */
-  private val panel: JPanel by lazy {
+  private val panel: JComponent by lazy {
+    if (pyProject.platformModule == null) return@lazy readOnlyRootsPanel(pyProject)
     launchEditorAttach()
     topPanel
   }
@@ -127,5 +140,31 @@ internal class PySourcesConfigurable(pyProject: PyProject) : Configurable {
     topPanel.removeAll()
     topPanel.revalidate()
     topPanel.repaint()
+  }
+}
+
+/** The roots of [pyProject] by their kind, without an editor. */
+private fun readOnlyRootsPanel(pyProject: PyProject): JComponent {
+  val groups = ReadAction.compute<List<Pair<String, List<VirtualFile>>>, RuntimeException> {
+    listOf(
+      PyBundle.message("configurable.PyWorkspaceStructureConfigurable.sources.content.roots") to pyProject.contentRoots,
+      PyBundle.message("configurable.PyWorkspaceStructureConfigurable.sources.source.roots") to pyProject.sourceRoots(includingTests = false),
+      PyBundle.message("configurable.PyWorkspaceStructureConfigurable.sources.test.roots") to pyProject.testSourceRoots,
+      PyBundle.message("configurable.PyWorkspaceStructureConfigurable.sources.excluded.roots") to pyProject.excludeRoots,
+    )
+  }
+  return panel {
+    row { comment(PyBundle.message("configurable.PyWorkspaceStructureConfigurable.sources.read.only")) }
+    for ((title, files) in groups) {
+      group(title) {
+        if (files.isEmpty()) {
+          row { label(PyBundle.message("configurable.PyWorkspaceStructureConfigurable.sources.none")).enabled(false) }
+        }
+        for (file in files) {
+          val path: @NlsSafe String = FileUtil.getLocationRelativeToUserHome(file.presentableUrl)
+          row { label(path) }
+        }
+      }
+    }
   }
 }

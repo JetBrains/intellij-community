@@ -459,6 +459,8 @@ object UniversalFileChooser {
 
     private val renameAction = RenameFileAction(::getActiveFileView)
 
+    private val deleteAction = DeleteFileAction(::getActiveFileView)
+
     /**
      * Access on EDT only. Allows to cancel outdated scheduled [preselect] requests
      */
@@ -571,8 +573,9 @@ object UniversalFileChooser {
       }
 
       registerFocusPathAction(disposable)
-      // The action already holds the shortcut of the platform Rename action.
+      // The actions already hold the shortcuts of the platform Rename and Delete actions.
       renameAction.registerCustomShortcutSet(this, disposable)
+      deleteAction.registerCustomShortcutSet(this, disposable)
     }
 
     private fun registerFocusPathAction(disposable: Disposable) {
@@ -677,22 +680,6 @@ object UniversalFileChooser {
               Messages.getErrorIcon()
             )
           }
-        }
-      }
-
-      val deleteAction = object : AnAction(
-        IdeBundle.message("universal.file.chooser.action.delete.text"),
-        IdeBundle.message("universal.file.chooser.action.delete.description"),
-        AllIcons.General.Delete
-      ) {
-        override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
-
-        override fun update(e: AnActionEvent) {
-          e.presentation.isEnabled = getActiveFileView()?.canDeleteSelectedFile() == true
-        }
-
-        override fun actionPerformed(e: AnActionEvent) {
-          getActiveFileView()?.deleteSelectedFile()
         }
       }
 
@@ -1315,17 +1302,6 @@ object UniversalFileChooser {
 
         PopupHandler.installPopupMenu(tree, popupActionGroup, "UniversalFileChooserTreePopup")
 
-        tree.addKeyListener(object : KeyAdapter() {
-          override fun keyPressed(e: KeyEvent) {
-            if (e.isConsumed) return
-            if (e.modifiersEx != 0) return
-            if (e.keyCode == KeyEvent.VK_DELETE && canDeleteSelectedFile()) {
-              deleteSelectedFile()
-              e.consume()
-            }
-          }
-        })
-
         val loadingPanel = JPanel(VerticalLayout(JBUI.scale(4), SwingConstants.CENTER)).apply {
           add(loadingLabel)
           add(loadingProgressBar)
@@ -1643,23 +1619,35 @@ object UniversalFileChooser {
         return true
       }
 
+      /**
+       * Deletes the selected file after the user confirms it. Call it on the EDT.
+       * The file checks and the deletion run with pure NIO on [Dispatchers.IO].
+       * The confirmation shows on the EDT in the modality of the caller.
+       */
+      @RequiresEdt
       internal fun deleteSelectedFile() {
         val selected = fileTree.getSelectedFile() ?: return
-        val confirmMessage = if (Files.isDirectory(selected) && !runCatching { Files.list(selected).use { it.findAny().isPresent } }.getOrElse { false }) {
-          IdeBundle.message("universal.file.chooser.action.delete.confirm.directory", selected.name)
-        }
-        else {
-          IdeBundle.message("universal.file.chooser.action.delete.confirm", selected.name)
-        }
-        if (Messages.showYesNoDialog(
-            confirmMessage,
-            IdeBundle.message("universal.file.chooser.action.delete.text"),
-            Messages.getWarningIcon()
-          ) != Messages.YES) return
-
         val nextSelection = fileTree.computeSelectionAfterDeletion()
 
-        scope.launch {
+        scope.launch(ModalityState.defaultModalityState().asContextElement()) {
+          val isNonEmptyDirectory = withContext(Dispatchers.IO) {
+            Files.isDirectory(selected) && runCatching { Files.list(selected).use { it.findAny().isPresent } }.getOrElse { false }
+          }
+          val confirmMessage = if (isNonEmptyDirectory) {
+            IdeBundle.message("universal.file.chooser.action.delete.confirm.directory", selected.name)
+          }
+          else {
+            IdeBundle.message("universal.file.chooser.action.delete.confirm", selected.name)
+          }
+          val confirmed = withContext(Dispatchers.EDT) {
+            Messages.showYesNoDialog(
+              confirmMessage,
+              IdeBundle.message("universal.file.chooser.action.delete.text"),
+              Messages.getWarningIcon()
+            ) == Messages.YES
+          }
+          if (!confirmed) return@launch
+
           var failure: Exception? = null
           try {
             withBackgroundProgress(project, IdeBundle.message("universal.file.chooser.action.delete.progress.title", selected.name)) {

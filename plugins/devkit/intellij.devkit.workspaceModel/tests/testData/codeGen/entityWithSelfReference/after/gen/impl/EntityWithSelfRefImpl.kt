@@ -67,20 +67,20 @@ get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-addChangedProperty("name")
+propertyChanged()
 }
 override var parentRef: EntityWithSelfRefBuilder?
 get() = getParent(PARENTREF_CONNECTION_ID) as? EntityWithSelfRefBuilder? ?: error("parentRef is null for EntityWithSelfRef")
 set(value){
 changeParentOfMany(value, PARENTREF_CONNECTION_ID)
-addChangedProperty("parentRef")
+propertyChanged()
 }
 override var children: List<EntityWithSelfRefBuilder>
 @Suppress("UNCHECKED_CAST")
 get() = getChildren(CHILDREN_CONNECTION_ID) as List<EntityWithSelfRefBuilder>
 set(value){
 changeChildren(value, CHILDREN_CONNECTION_ID)
-addChangedProperty("children")
+propertyChanged()
 }
 override fun getEntityClass(): Class<EntityWithSelfRef> = EntityWithSelfRef::class.java
 }

@@ -152,6 +152,7 @@ c:com.intellij.diff.FrameDiffTool$ToolbarComponents
 - needTopToolbarBorder:Z
 - popupActions:java.util.List
 - rightToolbarActions:java.util.List
+- rightToolbarActionsBeforeDiffToolChooser:java.util.List
 - statusPanel:javax.swing.JComponent
 - toolbarActions:java.util.List
 - <init>():V

@@ -62,7 +62,7 @@ internal class ModPlanKotlinPullUpJavaAnalyzer(
     fun createAnalysis(): KotlinPullUpAnalysis? {
         val targetFile = targetClass.containingFile as? PsiJavaFile ?: return null
         val sourceLightClass = sourceClass.findPsiClass() ?: return null
-        val substitutor = RefactoringUtil.createSuperClassDownUpSubstitutor(sourceClass.project, sourceLightClass, targetClass)
+        val substitutor = RefactoringUtil.createSuperClassDownUpSubstitutor(sourceLightClass, targetClass)
         val originalImports = findImportTexts(targetFile)
         val scratchFile = targetFile.copy() as PsiJavaFile
         val scratchTarget = PsiTreeUtil.findSameElementInCopy(targetClass, scratchFile)

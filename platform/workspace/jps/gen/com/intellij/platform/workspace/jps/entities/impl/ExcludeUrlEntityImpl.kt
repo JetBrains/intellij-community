@@ -61,10 +61,7 @@ internal class ExcludeUrlEntityImpl(private val dataSource: ExcludeUrlEntityData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        addChangedProperty("url")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
 
     override fun getEntityClass(): Class<ExcludeUrlEntity> = ExcludeUrlEntity::class.java

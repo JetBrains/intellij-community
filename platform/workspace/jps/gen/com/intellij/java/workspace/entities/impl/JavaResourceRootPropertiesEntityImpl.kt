@@ -88,21 +88,21 @@ internal class JavaResourceRootPropertiesEntityImpl(private val dataSource: Java
               ?: error("sourceRoot is null for JavaResourceRootPropertiesEntity")
       set(value) {
         changeParentOfMany(value, SOURCEROOT_CONNECTION_ID)
-        addChangedProperty("sourceRoot")
+        propertyChanged()
       }
     override var generated: Boolean
       get() = getEntityData().generated
       set(value) {
         checkModificationAllowed()
         getEntityData(true).generated = value
-        addChangedProperty("generated")
+        propertyChanged()
       }
     override var relativeOutputPath: String
       get() = getEntityData().relativeOutputPath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).relativeOutputPath = value
-        addChangedProperty("relativeOutputPath")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<JavaResourceRootPropertiesEntity> = JavaResourceRootPropertiesEntity::class.java

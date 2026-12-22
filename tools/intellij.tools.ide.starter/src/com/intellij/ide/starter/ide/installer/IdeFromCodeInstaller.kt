@@ -27,8 +27,10 @@ import com.intellij.util.JavaModuleOptions
 import com.intellij.util.PlatformUtils
 import com.intellij.util.io.createParentDirectories
 import com.intellij.util.system.OS
+import kotlinx.coroutines.runBlocking
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.ExperimentalPathApi
@@ -37,6 +39,28 @@ import kotlin.io.path.deleteRecursively
 import kotlin.io.path.exists
 import kotlin.io.path.name
 import kotlin.io.path.pathString
+
+/**
+ * Calls [delete] for each directory of [directories], and removes from [directories] each directory that [delete] removed.
+ *
+ * An [IOException] of [delete] keeps the directory in [directories]. The other directories still get [delete], and then
+ * the function throws the first error with the next ones suppressed.
+ */
+internal inline fun deleteEachOrThrowFirstError(directories: MutableSet<Path>, delete: (Path) -> Unit) {
+  var firstError: IOException? = null
+  for (directory in directories.toList()) {
+    try {
+      delete(directory)
+      directories.remove(directory)
+    }
+    catch (e: IOException) {
+      logOutput("Failed to delete the directory $directory: $e")
+      val error = firstError
+      if (error == null) firstError = e else error.addSuppressed(e)
+    }
+  }
+  firstError?.let { throw it }
+}
 
 class IdeFromCodeInstaller(private val useInstallationCache: Boolean = true) : IdeInstaller {
   private val projectRoot by lazy { Path.of(PathManager.getHomePath(false)) }
@@ -218,7 +242,18 @@ class IdeFromCodeInstaller(private val useInstallationCache: Boolean = true) : I
   companion object {
     private val cachedInstallationDirectories = mutableMapOf<InstallationCacheKey, Path>()
 
-    // usually is only needed to save agent's space
+    /** The directories that left [cachedInstallationDirectories] and that a delete has not removed fully yet. */
+    private val pendingDeletes = mutableSetOf<Path>()
+
+    /**
+     * Deletes the cached installation directories that match [filter], when the runner owns them.
+     *
+     * It saves the disk space of a CI agent. On CI, `DevBuildServerListener` deletes all of them at the end of each test
+     * plan, because a new test process builds each IDE again.
+     *
+     * Each call also tries again each directory whose delete failed before, whatever [filter] says. When a delete fails,
+     * the call tries the other directories and then throws the first error, so a retry of the caller can repeat it.
+     */
     @OptIn(ExperimentalPathApi::class)
     suspend fun cleanUpCachedInstallationDirectories(filter: (IdeInfo) -> Boolean = { true }) {
       if (!DevBuildServerRunner.instance.ownsInstallationDirectory) {
@@ -226,14 +261,27 @@ class IdeFromCodeInstaller(private val useInstallationCache: Boolean = true) : I
         logOutput("Keeping ${cachedInstallationDirectories.size} installation directories: they are not this test run's to delete")
         return
       }
-      cachedInstallationDirectories.filter { filter(it.key.ideInfo) }.forEach {
-        logOutput("Cleaning up cached installation directory: ${it.value}")
+      // `install` takes an existing directory as a complete installation, and a failed delete leaves a partial one.
+      val matchingEntries = cachedInstallationDirectories.filter { filter(it.key.ideInfo) }
+      cachedInstallationDirectories.keys.removeAll(matchingEntries.keys)
+      pendingDeletes.addAll(matchingEntries.values)
+
+      deleteEachOrThrowFirstError(pendingDeletes) { directory ->
+        logOutput("Cleaning up cached installation directory: $directory")
         // A child process of the IDE can outlive it and lock files of the directory, as the .NET backend of CLion does on Windows.
-        findAndKillProcessesBySubPathInArguments(it.value.name)
-        // `install` takes an existing directory as a complete installation, and a failed delete leaves a partial one.
-        cachedInstallationDirectories.remove(it.key)
-        it.value.deleteRecursively()
+        findAndKillProcessesBySubPathInArguments(directory.name)
+        directory.deleteRecursively()
       }
+    }
+
+    /**
+     * Deletes all cached installation directories, as [cleanUpCachedInstallationDirectories] does, and blocks the caller.
+     *
+     * Use it from code outside coroutines, such as a JUnit listener at the end of the test plan.
+     */
+    fun cleanUpAllCachedInstallationDirectoriesBlocking() {
+      @Suppress("SSBasedInspection")
+      runBlocking { cleanUpCachedInstallationDirectories() }
     }
   }
 

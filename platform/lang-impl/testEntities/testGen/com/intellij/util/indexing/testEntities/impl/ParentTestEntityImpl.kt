@@ -95,30 +95,27 @@ internal class ParentTestEntityImpl(private val dataSource: ParentTestEntityData
       get() = getChild(CHILD_CONNECTION_ID) as? ChildTestEntityBuilder?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        addChangedProperty("child")
+        propertyChanged()
       }
     override var secondChild: SiblingEntityBuilder?
       get() = getChild(SECONDCHILD_CONNECTION_ID) as? SiblingEntityBuilder?
       set(value) {
         changeChild(value, SECONDCHILD_CONNECTION_ID)
-        addChangedProperty("secondChild")
+        propertyChanged()
       }
     override var customParentProperty: String
       get() = getEntityData().customParentProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).customParentProperty = value
-        addChangedProperty("customParentProperty")
+        propertyChanged()
       }
     override var parentEntityRoot: VirtualFileUrl
       get() = getEntityData().parentEntityRoot
       set(value) {
         checkModificationAllowed()
         getEntityData(true).parentEntityRoot = value
-        addChangedProperty("parentEntityRoot")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
 
     override fun getEntityClass(): Class<ParentTestEntity> = ParentTestEntity::class.java

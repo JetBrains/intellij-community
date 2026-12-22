@@ -4,16 +4,12 @@ package com.jetbrains.python.testing;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
-import com.intellij.openapi.module.Module;
 import com.jetbrains.python.project.PyProject;
-import com.jetbrains.python.project.PyProjectRootsKt;
-import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
+import com.intellij.python.pyproject.model.evolution.EvoPyProjectModelKt;
 import com.intellij.python.sdk.backend.PythonInterpreter;
-import com.intellij.util.Function;
-import com.jetbrains.python.configuration.PyModuleInterpreterReader;
 import com.jetbrains.python.packaging.management.PythonPackageManager;
 import com.jetbrains.python.packaging.management.PythonPackageManagerExt;
 import com.jetbrains.python.packaging.setupPy.SetupPyHelpers;
@@ -30,31 +26,29 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
-final class TestRunnerDetector implements Function<Pair<Module, Collection<VirtualFile>>, TestRunnerService.ServiceState> {
+/** Finds the test runner of a Python project from its files and its interpreter. */
+final class TestRunnerDetector {
   private static final Logger LOG = Logger.getInstance(TestRunnerDetector.class);
 
-  @Override
-  public TestRunnerService.ServiceState fun(@NotNull Pair<Module, Collection<VirtualFile>> pair) {
-    Module module = pair.first;
-    if (module.isDisposed()) {
+  /** The test runner of {@code pyProject}, or {@code null} when nothing shows it. {@code pyFiles} are the Python files of the project. */
+  @Nullable TestRunnerService.ServiceState detect(@NotNull PyProject pyProject, @NotNull Collection<VirtualFile> pyFiles) {
+    if (!pyProject.isValid()) {
       return null;
     }
     ApplicationManager.getApplication().assertIsNonDispatchThread();
     //  //check setup.py
-    String testRunner = ReadAction.compute(() -> detectTestRunnerFromSetupPy(module));
+    String testRunner = ReadAction.compute(() -> detectTestRunnerFromSetupPy(pyProject));
     assert testRunner != null : "detectTestRunnerFromSetupPy can't return null";
     if (!testRunner.isEmpty()) {
-      LOG.debug("Test runner '" + testRunner + "' was discovered from setup.py in the module '" + module.getName() + "'");
+      LOG.debug("Test runner '" + testRunner + "' was discovered from setup.py in the project '" + pyProject.getName() + "'");
       return new TestRunnerService.ServiceState(testRunner);
     }
-
-    final Collection<VirtualFile> pyFiles = pair.second;
 
 
     for (VirtualFile file : pyFiles) {
       if (file.getName().startsWith("test")) {
         //find test runner import
-        testRunner = ReadAction.compute(() -> checkImports(file, module));
+        testRunner = ReadAction.compute(() -> checkImports(file, pyProject));
         if (!testRunner.isEmpty()) {
           LOG.debug("Test runner '" + testRunner + "' was detected from imports in the file '" + file.getPath() + "'");
           return new TestRunnerService.ServiceState(testRunner);
@@ -62,12 +56,12 @@ final class TestRunnerDetector implements Function<Pair<Module, Collection<Virtu
       }
     }
     //check if installed in sdk
-    final PythonInterpreter interpreter = PyModuleInterpreterReader.findModuleInterpreterIfReady(module);
+    final PythonInterpreter interpreter = EvoPyProjectModelKt.getInterpreterIfReady(pyProject);
     if (interpreter != null) {
       PythonPackageManager packageManager = PythonPackageManager.Companion.forPythonInterpreter(interpreter);
       PythonPackageManagerExt.waitInitBlocking(packageManager);
       var factories = PythonTestConfigurationType.getInstance().getTypedFactories();
-      var factory = factories.stream().filter(o -> o.isFrameworkInstalled(module.getProject(), interpreter)).findFirst();
+      var factory = factories.stream().filter(o -> o.isFrameworkInstalled(pyProject.getProject(), interpreter)).findFirst();
       if (factory.isPresent()) {
         testRunner = factory.get().getId();
       }
@@ -79,9 +73,9 @@ final class TestRunnerDetector implements Function<Pair<Module, Collection<Virtu
     return null;
   }
 
-  private static @NotNull String checkImports(@NotNull VirtualFile file, @NotNull Module module) {
+  private static @NotNull String checkImports(@NotNull VirtualFile file, @NotNull PyProject pyProject) {
     ApplicationManager.getApplication().assertReadAccessAllowed();
-    final PsiFile psiFile = PsiManager.getInstance(module.getProject()).findFile(file);
+    final PsiFile psiFile = PsiManager.getInstance(pyProject.getProject()).findFile(file);
     if (psiFile instanceof PyFile) {
       final List<PyImportElement> importTargets = ((PyFile)psiFile).getImportTargets();
       for (PyImportElement importElement : importTargets) {
@@ -105,9 +99,8 @@ final class TestRunnerDetector implements Function<Pair<Module, Collection<Virtu
     return null;
   }
 
-  private static @NotNull String detectTestRunnerFromSetupPy(@NotNull Module module) {
-    final PyProject pyProject = PyProjectRootsKt.getPyProject(module);
-    final PyCallExpression setupCall = pyProject != null ? SetupPyHelpers.findSetupCall(pyProject) : null;
+  private static @NotNull String detectTestRunnerFromSetupPy(@NotNull PyProject pyProject) {
+    final PyCallExpression setupCall = SetupPyHelpers.findSetupCall(pyProject);
     if (setupCall == null) return "";
     for (String argumentName : Arrays.asList("test_loader", "test_suite")) {
       final PyExpression argumentValue = setupCall.getKeywordArgument(argumentName);

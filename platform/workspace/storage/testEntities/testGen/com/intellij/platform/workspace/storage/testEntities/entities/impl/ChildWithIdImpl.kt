@@ -80,13 +80,13 @@ internal class ChildWithIdImpl(private val dataSource: ChildWithIdData) : ChildW
       set(value) {
         checkModificationAllowed()
         getEntityData(true).myId = value
-        addChangedProperty("myId")
+        propertyChanged()
       }
     override var parent: ParentWithIdBuilder
       get() = getParent(PARENT_CONNECTION_ID) as? ParentWithIdBuilder ?: error("parent is null for ChildWithId")
       set(value) {
         changeParentOfMany(value, PARENT_CONNECTION_ID)
-        addChangedProperty("parent")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChildWithId> = ChildWithId::class.java

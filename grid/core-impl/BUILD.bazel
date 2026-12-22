@@ -52,6 +52,7 @@ jvm_library(
         "//platform/analysis-api:analysis",
         "//platform/statistics",
         "//libraries/fastutil",
+        "//grid/scripting",
     ],
 )
 ### auto-generated section `build intellij.grid.core.impl` end

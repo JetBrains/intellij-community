@@ -82,14 +82,14 @@ internal class LibraryFilesPackagingElementEntityImpl(private val dataSource: Li
               ?: error("parentEntity is null for PackagingElementEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        addChangedProperty("parentEntity")
+        propertyChanged()
       }
     override var library: LibraryId?
       get() = getEntityData().library
       set(value) {
         checkModificationAllowed()
         getEntityData(true).library = value
-        addChangedProperty("library")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<LibraryFilesPackagingElementEntity> = LibraryFilesPackagingElementEntity::class.java

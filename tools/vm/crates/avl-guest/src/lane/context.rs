@@ -16,14 +16,19 @@
 //! | `home/.codex/config.toml` | the Codex mock model, when the lane serves it |
 //! | `project/<name>/.git`, `project/<name>-origin.git` | the Git remote of the project, when the lane has a Cloud agent |
 //!
-//! The IDE of a run with a remote container has its project there, and its agents run there ([`Project::Remote`]).
-//! The files that the IDE reads stay in its context, and they name the paths of the remote container: the trusted
-//! path of the project as the IDE names it, the fake agent in `acp.json` and in `control.json`. What an agent process
-//! reads goes into the remote container below the home of its account: the fake agent binary and the Codex
+//! The IDE of a run with a remote container has its project there, and the agents of the project run there
+//! ([`Project::Remote`]). The files that the IDE reads stay in its context, and they name the paths of the remote
+//! container: the trusted path of the project as the IDE names it, and the fake agent in `control.json`. What an agent
+//! process reads goes into the remote container below the home of its account: the fake agent binary and the Codex
 //! configuration at the same relative path as in the home of a context, the Git remote of the project beside the
 //! project, and each declared CLI runtime with its launcher, see [`remote::Machine::place_runtime`]. The context then
-//! holds no project directory, no fake agent, no launcher of a CLI runtime and no Codex configuration, so the IDE
-//! cannot run an agent on its own machine by mistake.
+//! holds no project directory, no launcher of a CLI runtime and no Codex configuration, so the IDE cannot run an
+//! agent of the project on its own machine by mistake.
+//!
+//! The fake agent is the one input of such a run that both machines hold. A session of the Scratch workspace has its
+//! workspace on the machine of the IDE, so its agent runs there. `acp.json` then names the fake agent as
+//! [`FAKE_AGENT`] below `~`. Air expands `~` to the home of the account on the machine that runs the agent. The home
+//! of the context is that home on the machine of the IDE, so each home holds the copy at the same relative path.
 //!
 //! Before the files, the writer deletes each install of a registry agent of the lane that the context holds: its
 //! directories below `system/acp-agents` and its entry in `installed.json`. Every registry agent of a lane is the fake
@@ -365,7 +370,7 @@ impl LaneContext<'_> {
             None => remove_file_if_present(&control)?,
         }
         self.refresh_inputs(home, project)?;
-        if let Some(acp_json) = self.acp_json(&agent) {
+        if let Some(acp_json) = self.acp_json(&project.acp_fake_agent(home)) {
             write_file(&home.join(ACP_JSON), acp_json.as_bytes())?;
         }
         match project {
@@ -396,13 +401,18 @@ impl LaneContext<'_> {
     }
 
     /// Replaces each copy of a lane input whose bytes differ from the pushed input, and answers which copies it
-    /// replaced. The copy of the fake agent is on the machine of `project` and executable by the owner. The copy of the
-    /// jar is below `home`, the home of the context.
+    /// replaced. The copy of the fake agent is on the machine of `project` and executable by the owner. A run with a
+    /// remote container has a second copy below `home`, which a session with its workspace on the machine of the IDE
+    /// runs. The copy of the jar is below `home`, the home of the context.
     pub(crate) fn refresh_inputs(&self, home: &Path, project: &mut Project<'_>) -> Result<RefreshedInputs, AgentRefusal> {
         let agent = project.fake_agent(home);
         let fake_agent = match project {
             Project::Local(_) => replace_copy(self.fake_agent, Path::new(&agent), 0o755, "the fake agent")?,
-            Project::Remote { machine, .. } => machine.replace_copy(self.fake_agent, &agent, 0o755, "the fake agent")?,
+            Project::Remote { machine, .. } => {
+                let remote = machine.replace_copy(self.fake_agent, &agent, 0o755, "the fake agent")?;
+                let local = replace_copy(self.fake_agent, &home.join(FAKE_AGENT), 0o755, "the fake agent")?;
+                remote || local
+            }
         };
         Ok(RefreshedInputs {
             fake_agent,
@@ -469,8 +479,8 @@ impl LaneContext<'_> {
     }
 
     /// `acp.json` with one `agent_servers` entry for each local agent, in document order, or `None` for a lane without
-    /// one. The token of an entry resolves to `agent_binary`, the copy of the fake agent binary on the machine of the
-    /// project. A controlled agent also gets the control environment of its owner.
+    /// one. The token of an entry resolves to `agent_binary`, the fake agent as [`Project::acp_fake_agent`] names it.
+    /// A controlled agent also gets the control environment of its owner.
     fn acp_json(&self, agent_binary: &str) -> Option<String> {
         let entries: Vec<String> = self
             .document
@@ -533,6 +543,17 @@ impl Project<'_> {
         match self {
             Self::Local(_) => home.join(FAKE_AGENT).display().to_string(),
             Self::Remote { machine, .. } => format!("{}/{FAKE_AGENT}", machine.access().home()),
+        }
+    }
+
+    /// The fake agent as `acp.json` names it, where `home` is the home of the context. An IDE with its project in its
+    /// context runs each agent on its own machine, so the name is the path of the copy there. An IDE of a run with a
+    /// remote container runs an agent on the machine of the workspace of its session. So the name is [`FAKE_AGENT`]
+    /// below `~`, which Air expands to the home of the account on that machine.
+    fn acp_fake_agent(&self, home: &Path) -> String {
+        match self {
+            Self::Local(_) => self.fake_agent(home),
+            Self::Remote { .. } => format!("~/{FAKE_AGENT}"),
         }
     }
 

@@ -27,7 +27,7 @@ public interface TextDiffProvider {
   List<AnAction> getDiffSettingsActions();
 
   /**
-   * Returns the actions that the viewer puts in its toolbar, after the viewer switcher.
+   * Returns the actions that the viewer puts in its toolbar, before the diff tool chooser.
    */
   @NotNull
   List<AnAction> getToolbarActions();

@@ -110,55 +110,49 @@ internal class JavaModuleSettingsEntityImpl(private val dataSource: JavaModuleSe
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for JavaModuleSettingsEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
     override var inheritedCompilerOutput: Boolean
       get() = getEntityData().inheritedCompilerOutput
       set(value) {
         checkModificationAllowed()
         getEntityData(true).inheritedCompilerOutput = value
-        addChangedProperty("inheritedCompilerOutput")
+        propertyChanged()
       }
     override var excludeOutput: Boolean
       get() = getEntityData().excludeOutput
       set(value) {
         checkModificationAllowed()
         getEntityData(true).excludeOutput = value
-        addChangedProperty("excludeOutput")
+        propertyChanged()
       }
     override var compilerOutput: VirtualFileUrl?
       get() = getEntityData().compilerOutput
       set(value) {
         checkModificationAllowed()
         getEntityData(true).compilerOutput = value
-        addChangedProperty("compilerOutput")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
     override var compilerOutputForTests: VirtualFileUrl?
       get() = getEntityData().compilerOutputForTests
       set(value) {
         checkModificationAllowed()
         getEntityData(true).compilerOutputForTests = value
-        addChangedProperty("compilerOutputForTests")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
     override var languageLevelId: String?
       get() = getEntityData().languageLevelId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).languageLevelId = value
-        addChangedProperty("languageLevelId")
+        propertyChanged()
       }
     override var manifestAttributes: Map<String, String>
       get() = getEntityData().manifestAttributes
       set(value) {
         checkModificationAllowed()
         getEntityData(true).manifestAttributes = value
-        addChangedProperty("manifestAttributes")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<JavaModuleSettingsEntity> = JavaModuleSettingsEntity::class.java

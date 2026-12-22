@@ -31,6 +31,7 @@ import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.launchOnShow
 import com.jetbrains.python.PyBundle
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.sdk.ModuleOrProject
 import com.jetbrains.python.sdk.collectAddInterpreterActions
 import com.jetbrains.python.sdk.createAddInterpreterActionGroup
@@ -60,7 +61,7 @@ import javax.swing.ListCellRenderer
  * block the EDT, see PY-93821. The button runs the add flow, which sets the new interpreter on the module at once, see
  * [collectAddInterpreterActions].
  *
- * @param module the module whose interpreter the combo picks, or `null` when there is none yet.
+ * @param owner the module or the Python project whose interpreter the combo picks, or `null` when there is none yet.
  * @param navigateToAllInterpreters opens the "All Interpreters" page from the combo. Without it the combo has no row for
  *   that page.
  * @param offerModuleInterpreter adds the row that stands for the interpreter of the module, whichever it is at run time,
@@ -68,13 +69,39 @@ import javax.swing.ListCellRenderer
  * @param offerAdd shows the button that adds an interpreter.
  */
 @ApiStatus.Internal
-class PyInterpreterComboBox @JvmOverloads constructor(
+class PyInterpreterComboBox private constructor(
+  private val owner: () -> Owner?,
   private val project: Project,
-  private val module: () -> Module?,
-  private val navigateToAllInterpreters: ((JComponent) -> Unit)? = null,
-  private val offerModuleInterpreter: Boolean = false,
-  private val offerAdd: Boolean = true,
+  private val navigateToAllInterpreters: ((JComponent) -> Unit)?,
+  private val offerModuleInterpreter: Boolean,
+  private val offerAdd: Boolean,
 ) {
+  /** The combo of [module], which can be `null` when there is none yet. */
+  @JvmOverloads
+  constructor(
+    project: Project,
+    module: () -> Module?,
+    navigateToAllInterpreters: ((JComponent) -> Unit)? = null,
+    offerModuleInterpreter: Boolean = false,
+    offerAdd: Boolean = true,
+  ) : this({ module()?.let(Owner::OfModule) }, project, navigateToAllInterpreters, offerModuleInterpreter, offerAdd)
+
+  /** The combo of [pyProject]. */
+  constructor(pyProject: PyProject, navigateToAllInterpreters: ((JComponent) -> Unit)?) :
+    this({ Owner.OfPyProject(pyProject) }, pyProject.project, navigateToAllInterpreters, offerModuleInterpreter = false, offerAdd = true)
+
+  /** The module or the Python project whose interpreter the combo picks. */
+  private sealed interface Owner {
+    /** The module of the platform that the add flow gives a new interpreter to, or `null` when there is none. */
+    val module: Module?
+
+    data class OfModule(override val module: Module) : Owner
+
+    data class OfPyProject(val pyProject: PyProject) : Owner {
+      override val module: Module? get() = pyProject.platformModule
+    }
+  }
+
   private inner class Model : CollectionComboBoxModel<SdkComboItem<PythonInterpreter>>() {
     // The combo is not editable and holds only its rows, so a selection that is not null is a row.
     override fun setSelectedItem(item: Any?) {
@@ -220,8 +247,8 @@ class PyInterpreterComboBox @JvmOverloads constructor(
           is ReadRequest.Keep, is ReadRequest.ModuleRow -> null
         }
         val kept = listOfNotNull(current, include).distinct()
-        val module = module()
-        val read = withContext(Dispatchers.Default) { read(module, kept) }
+        val owner = owner()
+        val read = withContext(Dispatchers.Default) { read(owner, kept) }
         loaded = read
         val target = when (request) {
           is ReadRequest.Pick -> request.select(read.source.moduleInterpreter)
@@ -272,9 +299,13 @@ class PyInterpreterComboBox @JvmOverloads constructor(
   }
 
   /** Reads what the combo can list from one snapshot. It also reads the presentation of [extra]. */
-  private suspend fun read(module: Module?, extra: List<PythonInterpreter>): Loaded {
+  private suspend fun read(owner: Owner?, extra: List<PythonInterpreter>): Loaded {
     val snapshot = EvoPyProjectModel.getInstance(project).snapshot()
-    val evoPyProject = module?.let { snapshot.forModule(it) }
+    val evoPyProject = when (owner) {
+      is Owner.OfModule -> snapshot.forModule(owner.module)
+      is Owner.OfPyProject -> snapshot.forPyProject(owner.pyProject)
+      null -> null
+    }
     val rootPyProject = evoPyProject?.let { snapshot.workspaceOf(it)?.pyProject ?: it.pyProject }
     val registry = PythonInterpreterRegistry.getInstance(project)
     val own = rootPyProject?.let { registry.interpreters(it) }.orEmpty()
@@ -283,8 +314,10 @@ class PyInterpreterComboBox @JvmOverloads constructor(
     val every = (own + all + listOfNotNull(moduleInterpreter) + extra).distinct()
     val items = withContext(Dispatchers.IO) { every.associateWith { it.asItem() } }
     val owners = every.associateWith { snapshot.ownerNameOf(it) }
-    // A module without a Python project goes in without one, and the add flow gives it one.
-    val addTarget = rootPyProject?.let { ModuleOrProject.ModuleAndProject(it) } ?: module?.let { ModuleOrProject.ModuleAndProject(it) }
+    // A module without a Python project, such as a candidate, goes in without one, and the add flow gives it one. The add
+    // flow needs a module, so a Python project without a module has no add target.
+    val addTarget = rootPyProject?.takeIf { it.platformModule != null }?.let { ModuleOrProject.ModuleAndProject(it) }
+                    ?: owner?.module?.let { ModuleOrProject.ModuleAndProject(it) }
     // Another workspace, by its root: the members of one tool workspace, such as a uv workspace, share its interpreters.
     val hasOtherProjects = snapshot.evoPyProjects.any { (snapshot.workspaceOf(it)?.pyProject ?: it.pyProject) != rootPyProject }
     return Loaded(InterpreterComboSource(moduleInterpreter, own, all, owners, hasOtherProjects), items, addTarget)

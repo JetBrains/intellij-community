@@ -44,6 +44,7 @@ import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.params.ParameterizedClass
 import java.io.FileNotFoundException
 import java.nio.file.Path
+import kotlin.io.path.moveTo
 
 @TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.LINUX, OS.MAC])
 @ParameterizedClass
@@ -81,6 +82,7 @@ abstract class GitMergeProviderTestBase(
   companion object {
     private const val FILE = "file.txt"
     private const val FILE_RENAME = "file_rename.txt"
+    private const val FILE_WITH_SPACES = "a file  with spaces.txt"
     private const val FILE_CONTENT =
       "\nThis\nis\nsome\ncontent\nto\nmake\ngit\ntreat\nthis\nfile\nas\nrename\nrather\nthan\ninsertion\nand\ndeletion\n"
   }
@@ -284,6 +286,37 @@ abstract class GitMergeProviderTestBase(
   fun `test merge - change vs change`() {
     `init branch - change`("A")
     `init branch - change`("B")
+
+    `invoke conflicting operation`("A", "B")
+
+    `assert all revisions and paths loaded`("A", "B")
+  }
+
+  @Test
+  fun `test merge - change vs change of a file with spaces in its name`(): Unit = with(context) {
+    // git reads the name of a file from its input, and a space separates the parts of an input line
+    projectNioRoot.resolve(FILE).moveTo(projectNioRoot.resolve(FILE_WITH_SPACES))
+    git("add -A .")
+    git("commit -m spaces")
+    doInitBranch("A", { overwrite(FILE_WITH_SPACES, "modified: A$FILE_CONTENT") })
+    doInitBranch("B", { overwrite(FILE_WITH_SPACES, "modified: B$FILE_CONTENT") })
+
+    `invoke conflicting operation`("A", "B")
+
+    `assert all revisions and paths loaded`("A", "B")
+  }
+
+  @Test
+  fun `test merge - change vs change of a file whose base holds the batch header of each side`(): Unit = with(context) {
+    // The batch read of the sides splits the output of git at the header of each blob: three control characters, the blob and the path
+    val sideBlobs = listOf("A", "B").map { branch ->
+      overwrite(FILE, "modified: $branch$FILE_CONTENT")
+      git("hash-object $FILE")
+    }
+    overwrite(FILE, "original$FILE_CONTENT" + sideBlobs.joinToString("") { blob -> "\u0001\u0002\u0003$blob$FILE\nafter\n" })
+    git("commit -am headers")
+    doInitBranch("A", { overwrite(FILE, "modified: A$FILE_CONTENT") })
+    doInitBranch("B", { overwrite(FILE, "modified: B$FILE_CONTENT") })
 
     `invoke conflicting operation`("A", "B")
 

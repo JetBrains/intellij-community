@@ -116,48 +116,48 @@ internal class ArtifactEntityImpl(private val dataSource: ArtifactEntityData) : 
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     override var artifactType: String
       get() = getEntityData().artifactType
       set(value) {
         checkModificationAllowed()
         getEntityData(true).artifactType = value
-        addChangedProperty("artifactType")
+        propertyChanged()
       }
     override var includeInProjectBuild: Boolean
       get() = getEntityData().includeInProjectBuild
       set(value) {
         checkModificationAllowed()
         getEntityData(true).includeInProjectBuild = value
-        addChangedProperty("includeInProjectBuild")
+        propertyChanged()
       }
     override var outputUrl: VirtualFileUrl?
       get() = getEntityData().outputUrl
       set(value) {
         checkModificationAllowed()
         getEntityData(true).outputUrl = value
-        addChangedProperty("outputUrl")
+        propertyChanged()
       }
     override var rootElement: CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
       @Suppress("UNCHECKED_CAST")
       get() = getChild(ROOTELEMENT_CONNECTION_ID) as? CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
       set(value) {
         changeChild(value, ROOTELEMENT_CONNECTION_ID)
-        addChangedProperty("rootElement")
+        propertyChanged()
       }
     override var customProperties: List<ArtifactPropertiesEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CUSTOMPROPERTIES_CONNECTION_ID) as List<ArtifactPropertiesEntityBuilder>
       set(value) {
         changeChildren(value, CUSTOMPROPERTIES_CONNECTION_ID)
-        addChangedProperty("customProperties")
+        propertyChanged()
       }
     override var artifactOutputPackagingElement: ArtifactOutputPackagingElementEntityBuilder?
       get() = getChild(ARTIFACTOUTPUTPACKAGINGELEMENT_CONNECTION_ID) as? ArtifactOutputPackagingElementEntityBuilder?
       set(value) {
         changeChild(value, ARTIFACTOUTPUTPACKAGINGELEMENT_CONNECTION_ID)
-        addChangedProperty("artifactOutputPackagingElement")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ArtifactEntity> = ArtifactEntity::class.java

@@ -8,6 +8,7 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.workspaceModel
+import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
 import com.intellij.python.pyproject.model.internal.workspaceBridge.pyProjectTomlEntity
 import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,7 @@ fun pyProjectTomlDependenciesForTest(module: Module): List<String> =
 @ApiStatus.Internal
 suspend fun refreshProjectRootsIntoVfs(project: Project) {
   val localFileSystem = LocalFileSystem.getInstance()
-  val input = ModuleHostInputReader(project).read()
+  val input = PyProjectGraphService.getInstance(project).host.readInput()
   val roots = withContext(Dispatchers.IO) {
     input.roots.mapNotNull { localFileSystem.refreshAndFindFileByNioFile(it) }
   }

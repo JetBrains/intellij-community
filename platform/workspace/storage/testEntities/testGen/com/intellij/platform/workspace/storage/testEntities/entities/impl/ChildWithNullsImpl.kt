@@ -57,7 +57,7 @@ internal class ChildWithNullsImpl(private val dataSource: ChildWithNullsData) : 
       set(value) {
         checkModificationAllowed()
         getEntityData(true).childData = value
-        addChangedProperty("childData")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChildWithNulls> = ChildWithNulls::class.java

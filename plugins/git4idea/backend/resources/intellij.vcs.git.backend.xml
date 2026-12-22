@@ -742,6 +742,9 @@
                  description="Use 'GIT_OPTIONAL_LOCKS' env variable to avoid taking unnecessary locks in git. Ex: to avoid 'git status' to interfere with 'git rebase' process in terminal."/>
     <registryKey key="git.stop.fsmonitor.on.project.close" defaultValue="true"
                  description="Stop Git fsmonitor daemons when a project closes." restartRequired="false"/>
+    <registryKey key="git.merge.load.sides.in.batch" defaultValue="true"
+                 description="Load the three sides of a conflicted file with two 'git cat-file' processes instead of separate processes for each side."
+                 restartRequired="false"/>
     <registryKey key="git.update.project.info.as.log" defaultValue="true"
                  description="If enabled, Update Project for Git is followed by the list of commits, instead of the list of updated files."/>
     <registryKey key="git.enable.stage.line.status.tracker" defaultValue="true"

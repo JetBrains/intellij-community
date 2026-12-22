@@ -8,8 +8,10 @@ import com.intellij.psi.NavigatablePsiElement
 import org.jetbrains.kotlin.analysis.api.scopes.declaredMemberScope
 import org.jetbrains.kotlin.analysis.api.scopes.memberScope
 import org.jetbrains.kotlin.analysis.api.session.analyze
+import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
+import org.jetbrains.kotlin.analysis.api.visibility.isVisibleInClass
 import org.jetbrains.kotlin.psi.KtClassOrObject
 
 class KotlinFirInheritedMembersNodeProvider : InheritedMembersNodeProvider<TreeElement>() {
@@ -27,6 +29,7 @@ class KotlinFirInheritedMembersNodeProvider : InheritedMembersNodeProvider<TreeE
                 .minus(classSymbol.declaredMemberScope.declarations.toSet())
             for (memberSymbol in inheritedMembers) {
                 if (memberSymbol is KaClassSymbol) continue
+                if (memberSymbol is KaCallableSymbol && !memberSymbol.isVisibleInClass(classSymbol)) continue
                 val psi = memberSymbol.psi
                 if (psi is NavigatablePsiElement) {
                     children.add(KotlinFirStructureViewElement(psi, ktClassOrObject, memberSymbol.createPointer(), isInherited = true))

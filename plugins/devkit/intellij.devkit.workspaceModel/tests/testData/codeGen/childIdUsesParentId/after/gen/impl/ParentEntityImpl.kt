@@ -55,7 +55,7 @@ get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-addChangedProperty("name")
+propertyChanged()
 }
 override fun getEntityClass(): Class<ParentEntity> = ParentEntity::class.java
 }

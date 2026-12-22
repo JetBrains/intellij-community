@@ -137,19 +137,20 @@ public final class VcsFacadeImpl extends VcsFacade {
   }
 
   @Override
-  public @NotNull List<Integer> getLinesWithRemovedRangesAfter(@NotNull PsiFile file) {
-    Project project = file.getProject();
-    Document document = PsiDocumentManager.getInstance(project).getDocument(file);
-    if (document == null) return emptyList();
+  public boolean hasLineStatusMarker(@NotNull Project project, @NotNull Document document, int line) {
     LineStatusTracker<?> tracker = LineStatusTrackerManager.getInstance(project).getLineStatusTracker(document);
-    if (tracker == null) return emptyList();
+    List<? extends Range> ranges = tracker != null ? tracker.getRanges() : null;
+    if (ranges == null) return false;
 
-    List<? extends Range> trackerRanges = tracker.getRanges();
-    if (trackerRanges == null) return emptyList();
-    return trackerRanges.stream()
-      .filter(range -> range.getType() == Range.DELETED)
-      .map(range -> range.getLine1())
-      .toList();
+    for (Range range : ranges) {
+      if (range.getType() == Range.DELETED) {
+        if (range.getLine1() == line || range.getLine1() == line + 1) return true;
+      }
+      else if (range.getLine1() <= line && line < range.getLine2()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @Override

@@ -4,13 +4,16 @@ package com.jetbrains.python.configuration.interpreter
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.configuration.interpreter.PyModuleDependenciesPresenter.DependencyId
+import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.pathInProjectFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.io.path.Path
 
 /**
  * Thin integration layer around [PyModuleDependenciesPresenter]. These tests pin only the behaviour
@@ -25,6 +28,11 @@ internal class PyModuleDependenciesModelTest {
   companion object {
     private val projectFixture = projectFixture()
     private val pyProjectFixture = projectFixture.pyProjectFixture()
+
+    // The projects of the links test. No other test changes or reads their modules.
+    private val appFixture = projectFixture.pyProjectFixture(projectFixture.pathInProjectFixture(Path("app")))
+    private val libFixture = projectFixture.pyProjectFixture(projectFixture.pathInProjectFixture(Path("lib")))
+    private val otherFixture = projectFixture.pyProjectFixture(projectFixture.pathInProjectFixture(Path("other")))
   }
 
   private val pyProject get() = pyProjectFixture.get()
@@ -34,7 +42,6 @@ internal class PyModuleDependenciesModelTest {
     val model = PyModuleDependenciesModelImpl(
       subject = pyProject,
       candidatePyProjects = emptyList(),
-      initialDependencies = emptySet(),
     )
 
     assertTrue(model.candidates.isEmpty())
@@ -46,7 +53,6 @@ internal class PyModuleDependenciesModelTest {
     val model = PyModuleDependenciesModelImpl(
       subject = pyProject,
       candidatePyProjects = emptyList(),
-      initialDependencies = emptySet(),
     )
 
     assertFalse(model.isModified(emptySet()))
@@ -57,7 +63,6 @@ internal class PyModuleDependenciesModelTest {
     val model = PyModuleDependenciesModelImpl(
       subject = pyProject,
       candidatePyProjects = emptyList(),
-      initialDependencies = emptySet(),
     )
 
     // Fresh module has no inter-module deps — only SDK + own-sources, which the reader filters out.
@@ -65,11 +70,27 @@ internal class PyModuleDependenciesModelTest {
   }
 
   @Test
+  fun `the links are the module dependencies that are candidates`() {
+    val app = appFixture.get()
+    val lib = libFixture.get()
+    val appModule = checkNotNull(app.platformModule)
+    ModuleRootModificationUtil.addDependency(appModule, checkNotNull(lib.platformModule))
+    ModuleRootModificationUtil.addDependency(appModule, checkNotNull(otherFixture.get().platformModule))
+
+    val model = PyModuleDependenciesModelImpl(subject = app, candidatePyProjects = listOf(lib))
+    val links = setOf(DependencyId(lib.name))
+
+    assertEquals(links, model.initialDependencies)
+    model.syncBaselineFromWorkspace()
+    assertEquals(links, model.initialDependencies, "A reset must not take a dependency that is no candidate into the baseline")
+    assertFalse(model.isModified(links))
+  }
+
+  @Test
   fun `syncBaselineFromWorkspace replaces the baseline with the live snapshot`() {
     val model = PyModuleDependenciesModelImpl(
       subject = pyProject,
       candidatePyProjects = emptyList(),
-      initialDependencies = emptySet(),
     )
 
     model.syncBaselineFromWorkspace()
@@ -82,7 +103,6 @@ internal class PyModuleDependenciesModelTest {
     val model = PyModuleDependenciesModelImpl(
       subject = pyProject,
       candidatePyProjects = emptyList(),
-      initialDependencies = emptySet(),
     )
 
     assertFalse(model.apply(uiChecked = emptySet()))

@@ -159,43 +159,6 @@ internal class WindowsDistributionBuilder(
     )
   }
 
-  override fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture, productInfoWithoutRuntime: Path) {
-    buildArtifactsFromHome(
-      home = home,
-      arch = arch,
-      productInfoWithoutRuntime = productInfoWithoutRuntime,
-      bazelZip = null,
-      bazelZipWithoutRuntime = null,
-    )
-  }
-
-  internal fun buildArtifactsFromHome(
-    home: Path,
-    arch: JvmArchitecture,
-    productInfoWithoutRuntime: Path,
-    bazelZip: Path?,
-    bazelZipWithoutRuntime: Path?,
-  ) {
-    checkBuildNumber()
-    val homeContent = WinContent(directories = listOf(home), productJsonFile = home.resolve(PRODUCT_INFO_FILE_NAME))
-    buildWindowsArtifacts(
-      arch = arch,
-      distDir = home,
-      zipContent = { includeRuntime, zipNameSuffix ->
-        if (includeRuntime) {
-          homeContent
-        }
-        else {
-          val stage = context.paths.tempDir.resolve("win.home-without-runtime${zipNameSuffix}")
-          stageHomeWithoutRuntime(home, PRODUCT_INFO_FILE_NAME, productInfoWithoutRuntime, stage, context.options.buildDateInSeconds)
-          WinContent(directories = listOf(stage), productJsonFile = stage.resolve(PRODUCT_INFO_FILE_NAME))
-        }
-      },
-      exeContent = { homeContent },
-      preBuiltZip = { includeRuntime -> if (includeRuntime) bazelZip else bazelZipWithoutRuntime },
-    )
-  }
-
   /**
    * Publishes pre-built Windows `.zip` and NSIS `.exe` (plus optional `Uninstall.exe`) artifacts produced by Bazel,
    * without staging a writable home or re-running NSIS/7z in JVM.
@@ -333,7 +296,6 @@ internal class WindowsDistributionBuilder(
     distDir: Path,
     zipContent: (includeRuntime: Boolean, zipNameSuffix: String) -> WinContent,
     exeContent: () -> WinContent,
-    preBuiltZip: (includeRuntime: Boolean) -> Path? = { null },
   ) {
     val (zipWithJbrPath, exePath) = context.executeStep(spanBuilder("build Windows artifacts"), stepId = BuildOptions.WINDOWS_ARTIFACTS_STEP) {
       setLastModifiedTime(distDir, context)
@@ -341,13 +303,7 @@ internal class WindowsDistributionBuilder(
       val zipWithJbrJob = if (customizer.buildZipArchiveWithBundledJre && !context.isStepSkipped(BuildOptions.WINDOWS_ZIP_STEP)) {
         val zipNameSuffix = suffix(arch) + customizer.zipArchiveWithBundledJreSuffix
         fork("build Windows ${zipNameSuffix}.zip distribution") {
-          val preBuilt = preBuiltZip(true)
-          val zipWithJbrPath = if (preBuilt != null) {
-            publishPreBuiltWinZip(preBuilt, zipContent(true, zipNameSuffix).productJsonFile, zipNameSuffix, arch)
-          }
-          else {
-            createBuildWinZipTask(zipContent(true, zipNameSuffix), zipNameSuffix, arch)
-          }
+          val zipWithJbrPath = createBuildWinZipTask(zipContent(true, zipNameSuffix), zipNameSuffix, arch)
           createChecksumAndGpgSignFiles(context) {
             zipWithJbrPath
           }
@@ -362,13 +318,7 @@ internal class WindowsDistributionBuilder(
         val zipNameSuffix = suffix(arch) + customizer.zipArchiveWithoutBundledJreSuffix
         fork("build Windows ${zipNameSuffix}.zip distribution") {
           createChecksumAndGpgSignFiles(context) {
-            val preBuilt = preBuiltZip(false)
-            if (preBuilt != null) {
-              publishPreBuiltWinZip(preBuilt, zipContent(false, zipNameSuffix).productJsonFile, zipNameSuffix, arch)
-            }
-            else {
-              createBuildWinZipTask(zipContent(false, zipNameSuffix), zipNameSuffix, arch)
-            }
+            createBuildWinZipTask(zipContent(false, zipNameSuffix), zipNameSuffix, arch)
           }
         }
       }

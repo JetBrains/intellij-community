@@ -247,11 +247,6 @@ public class GradleProjectSettings extends ExternalProjectSettings {
     return GradleProjectSettingsHelper.guessGradleVersion(this);
   }
 
-  public @NotNull GradleProjectSettings withQualifiedModuleNames() {
-    setUseQualifiedModuleNames(true);
-    return this;
-  }
-
   @Override
   public @NotNull GradleProjectSettings clone() {
     GradleProjectSettings result = new GradleProjectSettings();

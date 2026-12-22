@@ -17,6 +17,7 @@ import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpec.
 import org.intellij.plugins.markdown.highlighting.MarkdownHighlighterColors
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
+import java.awt.Color
 import java.awt.Font
 import java.awt.FontMetrics
 import java.awt.Graphics2D
@@ -28,7 +29,6 @@ import java.awt.font.TextMeasurer
 import java.awt.geom.Rectangle2D
 import java.text.AttributedString
 import java.text.BreakIterator
-import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
@@ -126,12 +126,10 @@ class MarkdownLivePreviewTablePicture internal constructor(private val editor: E
           continue
         }
         var x = thickness
-        val rowLines = layout.cells[rowIndex].maxOfOrNull { it.size } ?: 0
         for ((column, width) in layout.columnWidths.withIndex()) {
           val lines = layout.cells[rowIndex].getOrNull(column).orEmpty()
           val cell = measured.cells[rowIndex].getOrNull(column)
-          // A cell with fewer lines than its row is centered vertically, as in the preview.
-          val cellTop = y + thickness + layout.padding + (rowLines - lines.size) * editor.lineHeight / 2
+          val cellTop = y + layout.cellTop(rowIndex, lines.size, editor.lineHeight)
           val textX = x + layout.cellPadding
           for ((lineIndex, line) in lines.withIndex()) {
             val lineTop = cellTop + lineIndex * editor.lineHeight
@@ -172,15 +170,32 @@ class MarkdownLivePreviewTablePicture internal constructor(private val editor: E
     }
   }
 
-  /** The source offset of the cell under [point], relative to the start of the table lines. Null when no cell is there. */
-  internal fun offsetAt(point: Point): Int? {
-    val layout = layout()
+  /** The source offsets of the cell and the link, relative to the start of the table lines. */
+  internal class Hit(val offset: Int, val linkOffset: Int? = null)
+
+  internal fun hitAt(point: Point): Hit? {
+    val measured = measure()
+    val layout = measured.layoutAt(pictureAvailableWidth(editor))
     var y = 0
     val rowIndex = layout.rowHeights.indexOfFirst { y += it; point.y < y }.takeIf { it >= 0 } ?: return null
     var x = 0
     val column = layout.columnWidths.indexOfFirst { x += it + JBUI.scale(1); point.x < x }.takeIf { it >= 0 } ?: return null
     val cell = rows[rowIndex].cells.getOrNull(column) ?: return null
-    return cell.offset
+    val cellText = measured.cells[rowIndex][column]
+    val plain = Hit(cell.offset)
+    if (cellText.styled.links.isEmpty()) return plain
+    val lines = layout.cells[rowIndex][column]
+    val top = y - layout.rowHeights[rowIndex] + layout.cellTop(rowIndex, lines.size, editor.lineHeight)
+    if (point.y < top) return plain
+    val line = lines.getOrNull((point.y - top) / editor.lineHeight) ?: return plain
+    val textX = x - layout.columnWidths[column] + layout.cellPadding
+    val dx = (point.x - textX).toFloat()
+    val text = line.text(cellText.measurer)
+    if (dx < 0 || dx >= text.advance) return plain
+    val index = line.start + text.hitTestChar(dx, 0f).charIndex
+    if (cellText.styled.styles[index] and StyledText.LINK == 0) return plain
+    val link = cellText.styled.links.lastOrNull { it.start <= index } ?: return plain
+    return Hit(cell.offset, cell.offset + link.sourceOffset)
   }
 
   /** The texts of the lines of each cell at the current width, by rows and columns. */
@@ -209,13 +224,16 @@ class MarkdownLivePreviewTablePicture internal constructor(private val editor: E
 
   private var measured: Measured? = null
 
-  /** Measures the text again when a font, the UI scale or the line height changes, for example after a zoom. */
+  /** Refreshes the cached text layouts when the editor appearance changes. */
   private fun measure(): Measured {
     val font = editor.colorsScheme.getFont(EditorFontType.PLAIN)
     val bold = editor.colorsScheme.getFont(EditorFontType.BOLD)
+    val linkColor = editor.colorsScheme.getAttributes(MarkdownHighlighterColors.LINK_TEXT)?.foregroundColor ?: editor.colorsScheme.defaultForeground
     val scale = JBUIScale.scale(1f)
-    measured?.takeIf { it.font == font && it.fonts.bold == bold && it.scale == scale && it.lineHeight == editor.lineHeight }?.let { return it }
-    return Measured(fonts(), font, scale, editor.lineHeight).also { measured = it }
+    measured?.takeIf {
+      it.font == font && it.fonts.bold == bold && it.linkColor == linkColor && it.scale == scale && it.lineHeight == editor.lineHeight
+    }?.let { return it }
+    return Measured(fonts(), font, linkColor, scale, editor.lineHeight).also { measured = it }
   }
 
   private fun fonts(): PictureFonts {
@@ -230,7 +248,7 @@ class MarkdownLivePreviewTablePicture internal constructor(private val editor: E
   }
 
   /** The text of every cell, and the narrowest and the natural widths of each column. */
-  private inner class Measured(val fonts: PictureFonts, val font: Font, val scale: Float, val lineHeight: Int) {
+  private inner class Measured(val fonts: PictureFonts, val font: Font, val linkColor: Color, val scale: Float, val lineHeight: Int) {
     val cellPadding = JBUI.scale(8)
     private val lineBreaks = BreakIterator.getLineInstance()
     private val graphemes = BreakIterator.getCharacterInstance()
@@ -285,7 +303,6 @@ class MarkdownLivePreviewTablePicture internal constructor(private val editor: E
         rowHeights = rowHeights,
         tableWidth = columnWidths.sum() + (columnCount + 1) * thickness,
         tableHeight = rowHeights.sum() + thickness,
-        padding = padding,
         cellPadding = cellPadding,
       )
     }
@@ -301,7 +318,9 @@ class MarkdownLivePreviewTablePicture internal constructor(private val editor: E
       /** The ranges of the inline code, which paints on the code background. */
       val code: List<IntRange> = styled.runs(StyledText.CODE)
       /** Lays out the lines for the paint. Only a painted cell creates it. */
-      val measurer: TextMeasurer by lazy(LazyThreadSafetyMode.NONE) { TextMeasurer(styled.attributed(fonts, header).iterator, fonts.renderContext) }
+      val measurer: TextMeasurer by lazy(LazyThreadSafetyMode.NONE) {
+        TextMeasurer(styled.attributed(fonts, header, linkColor).iterator, fonts.renderContext)
+      }
       /** The offsets where a line can break, from 0 to the text length. */
       private val breaks: IntArray = if (text.isEmpty()) intArrayOf(0) else {
         lineBreaks.setText(text)
@@ -404,9 +423,13 @@ private class PictureLayout(
   val rowHeights: List<Int>,
   val tableWidth: Int,
   val tableHeight: Int,
-  val padding: Int,
   val cellPadding: Int,
-)
+) {
+  fun cellTop(row: Int, lineCount: Int, lineHeight: Int): Int {
+    val border = JBUI.scale(1)
+    return border + (rowHeights[row] - border - lineCount * lineHeight) / 2
+  }
+}
 
 /** One line of a cell: the range of the cell text. The paint lays out the text of the line on the first use. */
 private class CellLine(val start: Int, val end: Int) {
@@ -415,14 +438,18 @@ private class CellLine(val start: Int, val end: Int) {
   fun text(measurer: TextMeasurer): TextLayout = text ?: measurer.getLayout(start, end).also { text = it }
 }
 
-/** The text of a cell as the preview shows it. Each character has its [styles]: the [CODE], [BOLD], [ITALIC] and [STRIKETHROUGH] bits. */
+/** The start of a link in the visible text and in the cell source. */
+internal class PictureLink(val start: Int, val sourceOffset: Int)
+
+/** The text of a cell as the preview shows it. Each character has a set of [styles]. */
 @ApiStatus.Internal
-class StyledText internal constructor(val text: String, internal val styles: IntArray) {
+class StyledText internal constructor(val text: String, internal val styles: IntArray, internal val links: List<PictureLink>) {
   companion object {
     const val CODE: Int = 1
     const val BOLD: Int = 2
     const val ITALIC: Int = 4
     const val STRIKETHROUGH: Int = 8
+    const val LINK: Int = 16
   }
 
   /** The ranges of the characters with [style]. */
@@ -441,8 +468,8 @@ class StyledText internal constructor(val text: String, internal val styles: Int
   }
 }
 
-/** The text with the fonts and the strikethrough. The base direction is left to right, as in the preview. */
-private fun StyledText.attributed(fonts: PictureFonts, header: Boolean): AttributedString {
+/** The styled text uses a left-to-right base direction, as in the preview. */
+private fun StyledText.attributed(fonts: PictureFonts, header: Boolean, linkColor: Color): AttributedString {
   val result = AttributedString(text)
   result.addAttribute(TextAttribute.RUN_DIRECTION, TextAttribute.RUN_DIRECTION_LTR)
   var start = 0
@@ -450,6 +477,10 @@ private fun StyledText.attributed(fonts: PictureFonts, header: Boolean): Attribu
     var end = start + 1
     while (end < text.length && styles[end] == styles[start]) end++
     result.addAttribute(TextAttribute.FONT, fonts.font(styles[start], header), start, end)
+    if (styles[start] and StyledText.LINK != 0) {
+      result.addAttribute(TextAttribute.FOREGROUND, linkColor, start, end)
+      result.addAttribute(TextAttribute.UNDERLINE, TextAttribute.UNDERLINE_ON, start, end)
+    }
     if (styles[start] and StyledText.STRIKETHROUGH != 0) result.addAttribute(TextAttribute.STRIKETHROUGH, TextAttribute.STRIKETHROUGH_ON, start, end)
     start = end
   }
@@ -472,6 +503,7 @@ private fun styledText(text: String, hidden: List<IntRange>): StyledText {
     result.append(shown)
   }
   val hiddenByStart = hidden.associateBy { it.first }
+  val links = ArrayList<PictureLink>()
   /** The ends of the `](url)` tails of the images, by their start. */
   val imageTails = HashMap<Int, Int>()
   var index = 0
@@ -482,7 +514,9 @@ private fun styledText(text: String, hidden: List<IntRange>): StyledText {
     val code = style and StyledText.CODE != 0
     when {
       range != null -> {
-        style = style xor markerStyle(text, range)
+        val marker = markerStyle(text, range)
+        style = style xor marker
+        if (marker == StyledText.LINK && style and StyledText.LINK != 0) links.add(PictureLink(result.length, index))
         index = range.last
       }
       tail != null && !code -> index = tail - 1
@@ -496,12 +530,13 @@ private fun styledText(text: String, hidden: List<IntRange>): StyledText {
     index++
   }
   val length = if (result.endsWith(' ')) result.length - 1 else result.length
-  return StyledText(result.substring(0, length), styles.copyOf(length))
+  return StyledText(result.substring(0, length), styles.copyOf(length), links)
 }
 
-/** The style that a hidden marker run opens or closes: `` ` `` gives code, `*` or `_` italic, a double one bold, and `~` strikethrough. */
+/** The style that a hidden marker opens or closes. The closing bracket can include the link destination. */
 private fun markerStyle(text: String, range: IntRange): Int {
   val marker = text[range.first]
+  if (marker == '[' || marker == ']' || marker == '<' || marker == '>') return StyledText.LINK
   if (range.any { text[it] != marker }) return 0
   return when (marker) {
     '`' -> StyledText.CODE

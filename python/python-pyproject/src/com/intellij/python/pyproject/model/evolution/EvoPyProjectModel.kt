@@ -15,7 +15,6 @@ import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileEditor.FileEditorManagerListener.FILE_EDITOR_MANAGER
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.util.coroutines.flow.zipWithNext
 import com.intellij.psi.PsiElement
@@ -24,6 +23,7 @@ import com.intellij.python.externalIndex.PyExternalFilesIndexService
 import com.intellij.python.pyproject.model.internal.graph.NodeKey
 import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
 import com.intellij.python.pyproject.model.internal.host.HostRead
+import com.intellij.python.pyproject.model.internal.host.FileOwner
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.intellij.python.sdk.backend.isInterpreterLibraryFlowEnabled
@@ -35,7 +35,6 @@ import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProject.Companion.getPyProjects
 import com.jetbrains.python.project.isMain
-import com.jetbrains.python.project.project
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -108,6 +107,11 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
     val interpreterKeys: Set<PythonInterpreterKey>,
     /** The read of the host that this snapshot is computed from. */
     internal val source: HostRead,
+    /**
+     * The entry of [evoPyProjects] for each node of [source]. [forModule] runs for each file that the indexing pushes
+     * properties to, so a scan of [evoPyProjects] per call costs the product of the file count and the project count.
+     */
+    private val byNode: Map<NodeKey, EvoPyProject>,
   ) {
     /**
      * Every `PyProject` of this generation, one workspace after another and each workspace's root first.
@@ -122,52 +126,56 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
     val evoPyProjects: Sequence<EvoPyProject> get() = workspaces.asSequence().flatMap { it.members }
 
     /**
-     * The entry of [evoPyProjects] for each module. [forModule] runs for each file that the indexing pushes
-     * properties to, so a scan of [evoPyProjects] per call costs the product of the file count and the project count.
-     */
-    private val byModule: Map<Module, EvoPyProject> = evoPyProjects.associateBy { it.pyProject.residesOnModule }
-    /**
      * The target [key] addresses, or `null` when this generation has no such `PyProject` — a key the frontend held
      * across a change that removed it.
      *
-     * A disposed module is rejected too: recomputation follows every module change, but a removal can land between
-     * one being published and this being read, and handing a disposed module to a tool provider is not a state any of
-     * them are written for.
+     * A project that is no longer valid is rejected too: recomputation follows every module change, but a removal can
+     * land between one being published and this being read, and handing a disposed module to a tool provider is not a
+     * state any of them are written for.
      */
-    fun forKey(key: String): EvoPyProject? = evoPyProjects.firstOrNull { it.key == key }?.takeUnless { it.pyProject.residesOnModule.isDisposed }
+    fun forKey(key: String): EvoPyProject? = evoPyProjects.firstOrNull { it.key == key }?.takeIf { it.pyProject.isValid }
 
     /**
      * The entry of this generation for [pyProject], or `null` when this generation does not hold it.
      *
-     * A disposed module is rejected, as [forKey] rejects one.
-     *
-     * The match is by module. A module that gets one more content root can get another base dir, so a [PyProject] read
-     * before that change is not equal to the one of this generation.
+     * A disposed module is rejected, as [forKey] rejects one. The match is [HostRead.keyOf]: a [PyProject] read before
+     * its module got another base dir still matches.
      *
      * For a caller that asks about several projects and wants every answer from one generation. A caller that asks
      * about one project calls [getInterpreter] instead.
      */
-    fun forPyProject(pyProject: PyProject): EvoPyProject? = forModule(pyProject.residesOnModule)
+    fun forPyProject(pyProject: PyProject): EvoPyProject? =
+      if (pyProject.platformModule?.isDisposed == true) null else source.keyOf(pyProject)?.let(byNode::get)
 
     /**
      * The `PyProject` of [file]:
-     * * a file in a Python module gets the project of that module;
-     * * a file in no module gets [main] if [mainForOrphans] is set, or if the file is in the external files index;
-     * * a file in a non-Python module gets `null`.
+     * * a file in a Python project gets that project;
+     * * a file in no project and no module gets [main] if [mainForOrphans] is set, or if the file is in the external
+     *   files index;
+     * * a file in a module that is no Python project gets `null`.
      *
      * Clear [mainForOrphans] in code that changes the file, such as an inspection or a quick fix.
      * The frontend widget has a copy of this rule. Keep the two the same (PY-90174).
      */
     @RequiresReadLock
     fun forFile(file: VirtualFile, mainForOrphans: Boolean = true): EvoPyProject? {
-      val module = ProjectFileIndex.getInstance(project).getModuleForFile(file)
-      if (module != null) return forModule(module)
+      when (val owner = graphService.host.currentSnapshot.ownerOf(file)) {
+        is FileOwner.Project -> return source.keyOf(owner.pyProject)?.let(byNode::get)
+        is FileOwner.Module -> return source.keyOf(owner.module)?.let(byNode::get)
+        FileOwner.None -> Unit
+      }
       val fallsBackToMain = mainForOrphans || project.service<PyExternalFilesIndexService>().isFileAddedToNonProjectIndex(file)
       return main.takeIf { fallsBackToMain }
     }
 
-    /** The entry of this generation whose `PyProject` resides on [module], or `null`. A disposed module is rejected. */
-    fun forModule(module: Module): EvoPyProject? = byModule[module]?.takeUnless { module.isDisposed }
+    /**
+     * The entry of this generation whose `PyProject` [module] maps to, or `null`. A disposed module is rejected. A host
+     * without modules maps a module of the platform to the project at one of its content roots.
+     */
+    fun forModule(module: Module): EvoPyProject? {
+      if (module.isDisposed) return null
+      return source.keyOf(module)?.let(byNode::get)
+    }
 
     /** The workspace of this generation that has [evoPyProject] as a member, or `null` when no workspace has it. */
     fun workspaceOf(evoPyProject: EvoPyProject): EvoWorkspace? =
@@ -319,7 +327,7 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
       val registry = PythonInterpreterRegistry.getInstance(project)
       snapshot.interpreterKeys.forEach(registry::ensureRecord)
     }
-    PyInterpreterLibrarySync.getInstance(project).sync(snapshot.evoPyProjects)
+    graphService.host.syncInterpreterLibraries(snapshot.evoPyProjects)
   }
 
   private suspend fun computeSnapshot(read: HostRead): Snapshot {
@@ -335,7 +343,7 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
     val projectsByKey = graph.projects.associate { node ->
       val reference = node.interpreter
       val entryKey = (reference as? StoredInterpreterReference.Library)?.key
-      val pyProject = PyProject(node.baseDir, residesOnModule = read.modules.getValue(node.key))
+      val pyProject = read.pyProjects.getValue(node.key)
       node.key to EvoPyProject(pyProject, reference?.let { registry.find(it) }, entryKey)
     }
 
@@ -350,7 +358,7 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
 
     // One workspace per group, built where its first member appears, so the order follows the host.
     val workspaces = graph.projects.map { it.key }.distinctBy(::workspaceKeyOf).map(::workspaceOf)
-    return Snapshot(workspaces, projectsByKey.values.firstOrNull { it.pyProject.isMain }, interpreterKeys, read)
+    return Snapshot(workspaces, projectsByKey.values.firstOrNull { it.pyProject.isMain }, interpreterKeys, read, projectsByKey)
   }
 
   /**
@@ -375,10 +383,9 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
   suspend fun awaitInterpreterOf(pyProjects: Collection<PyProject>): Snapshot? {
     val read = graphService.awaitCurrentGraph() ?: return null
     // The interpreter each project names in that read. A project that is not in the read, such as a candidate, names none.
-    val referenceByModule = read.graph.projects.associate { node -> read.modules[node.key] to node.interpreter }
     val registry = PythonInterpreterRegistry.getInstance(project)
     val expected = pyProjects.associateWith { pyProject ->
-      when (val reference = referenceByModule[pyProject.residesOnModule]) {
+      when (val reference = read.nodeOf(pyProject)?.interpreter) {
         is StoredInterpreterReference.Library -> registry.findEnsuringRecord(reference.key)
         is StoredInterpreterReference.SdkName -> registry.find(reference)
         null -> null
@@ -397,7 +404,7 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
     }
     // The snapshot coroutine builds the libraries after it publishes. Build them here too, so a caller that resolves
     // next finds the roots. It runs in the context of the caller, so a modal progress of the caller does not block it.
-    PyInterpreterLibrarySync.getInstance(project).sync(agreed.evoPyProjects)
+    graphService.host.syncInterpreterLibraries(agreed.evoPyProjects)
     return agreed
   }
 
@@ -452,7 +459,7 @@ suspend fun Project.evoPyProjects(): Sequence<EvoPyProject> = EvoPyProjectModel.
 /** The module of the first Python project of the snapshot whose interpreter is [interpreter], or `null`. */
 @ApiStatus.Internal
 suspend fun Project.findModuleFor(interpreter: PythonInterpreter): Module? =
-  evoPyProjects().firstOrNull { it.interpreter == interpreter }?.pyProject?.residesOnModule
+  evoPyProjects().firstOrNull { it.interpreter == interpreter }?.pyProject?.platformModule
 
 /**
  * Every interpreter a project of the current snapshot uses. See [EvoPyProjectModel.Snapshot.interpreters].
@@ -530,10 +537,16 @@ suspend fun PyProject.getInterpreter(): PythonInterpreter? =
   EvoPyProjectModel.getInstance(project).snapshot().forPyProject(this)?.interpreter
 
 /**
+ * The entry of this project, by [EvoPyProjectModel.Snapshot.forPyProject]. `null` before the first snapshot. For code
+ * that cannot suspend and holds a [PyProject], such as the start of a run configuration.
+ */
+@ApiStatus.Internal
+fun PyProject.getEvoPyProjectIfReady(): EvoPyProject? = EvoPyProjectModel.getInstance(project).snapshotOrNull()?.forPyProject(this)
+
+/**
  * [getInterpreter] without the wait. `null` before the first snapshot. For code that cannot suspend and holds a
  * [PyProject], such as an action `update` or an inspection.
  */
 @ApiStatus.Internal
-fun PyProject.getInterpreterIfReady(): PythonInterpreter? =
-  EvoPyProjectModel.getInstance(project).snapshotOrNull()?.forPyProject(this)?.interpreter
+fun PyProject.getInterpreterIfReady(): PythonInterpreter? = getEvoPyProjectIfReady()?.interpreter
 

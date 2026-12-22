@@ -42,15 +42,15 @@ private val logger = fileLogger()
  * To be called with [withSdkConfigurationLock] **only**!
  */
 internal suspend fun <T : Any> SdkForModuleConfigInstruction.autoConfigureSdk(controller: AutoConfigurationController<T>): InterpreterConfigurationResult<T> {
-  val outcome = withSdkConfigurationLock(module.project) {
+  val outcome = withSdkConfigurationLock(pyProject.project) {
     // We might have TOCTOU here (sdk might already be created), so we check SDK once again
-    module.readStoredInterpreter()?.let { ConfigOutcome.Configured(it) } ?: autoConfigureSdkImpl(controller)
+    pyProject.readStoredInterpreter()?.let { ConfigOutcome.Configured(it) } ?: autoConfigureSdkImpl(controller)
   }
   return when (outcome) {
     is ConfigOutcome.Configured -> {
       // A parent that `SameAs` configured on the way is written too, so the snapshot must hold it as well.
       val written = listOfNotNull(pyProject, (this as? SdkForModuleConfigInstruction.SameAs)?.parent)
-      val model = EvoPyProjectModel.getInstance(module.project)
+      val model = EvoPyProjectModel.getInstance(pyProject.project)
       // One read: the snapshot that the wait ended on, and not a later one that a sibling configured in parallel may have
       // published. A wait that timed out reported it, and the interpreter that this call wrote stands.
       val snapshot = model.awaitInterpreterOf(written)
@@ -117,8 +117,8 @@ private suspend fun <T : Any> SdkForModuleConfigInstruction.autoConfigureSdkImpl
           // SDK needs to be created
           when (val sdkSetup = controller.onSdkSetupRequired(CreateSdkInfoWithToolBase(r, createSdkInfoWithTool.configurator))) {
             // The files of an untrusted project can put any binary in the place of its environment, and the setup runs it.
-            is SdkSetupCallBack.Accepted if !TrustedProjects.isProjectTrusted(module.project) -> {
-              logger.info("Project ${module.project.name} is not trusted, so ${pyProject.baseDir} gets no interpreter automatically")
+            is SdkSetupCallBack.Accepted if !TrustedProjects.isProjectTrusted(pyProject.project) -> {
+              logger.info("Project ${pyProject.project.name} is not trusted, so ${pyProject.baseDir} gets no interpreter automatically")
               val error = MessageError(PyProjectTomlBundle.message("sdk.auto.config.project.not.trusted"))
               ConfigOutcome.Failed(InterpreterConfigurationResult.NotConfigured(sdkSetup.sdkResultMapper(error)))
             }

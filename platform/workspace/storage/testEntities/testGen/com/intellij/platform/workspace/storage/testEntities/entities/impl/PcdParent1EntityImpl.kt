@@ -84,20 +84,20 @@ internal class PcdParent1EntityImpl(private val dataSource: PcdParent1EntityData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     override var version: Int
       get() = getEntityData().version
       set(value) {
         checkModificationAllowed()
         getEntityData(true).version = value
-        addChangedProperty("version")
+        propertyChanged()
       }
     override var child: PcdChildEntityBuilder?
       get() = getChild(CHILD_CONNECTION_ID) as? PcdChildEntityBuilder?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        addChangedProperty("child")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<PcdParent1Entity> = PcdParent1Entity::class.java

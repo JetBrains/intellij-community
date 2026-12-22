@@ -90,20 +90,20 @@ internal class FacetTestEntityImpl(private val dataSource: FacetTestEntityData) 
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var moreData: String
       get() = getEntityData().moreData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).moreData = value
-        addChangedProperty("moreData")
+        propertyChanged()
       }
     override var module: ModuleTestEntityBuilder
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleTestEntityBuilder ?: error("module is null for FacetTestEntity")
       set(value) {
         changeParentOfMany(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<FacetTestEntity> = FacetTestEntity::class.java

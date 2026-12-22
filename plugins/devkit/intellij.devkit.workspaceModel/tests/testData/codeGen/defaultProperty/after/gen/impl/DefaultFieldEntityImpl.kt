@@ -56,6 +56,7 @@ error("Field DefaultFieldEntity#data should be initialized")
 }
 }
 override fun afterModification(){
+super.afterModification()
 val collection_defaultSet = getEntityData().defaultSet
 if (collection_defaultSet is MutableWorkspaceSet<*>){
 collection_defaultSet.cleanModificationUpdateAction()
@@ -82,31 +83,31 @@ get() = getEntityData().version
 set(value){
 checkModificationAllowed()
 getEntityData(true).version = value
-addChangedProperty("version")
+propertyChanged()
 }
 override var data: TestData
 get() = getEntityData().data
 set(value){
 checkModificationAllowed()
 getEntityData(true).data = value
-addChangedProperty("data")
+propertyChanged()
 }
 override var anotherVersion: Int
 get() = getEntityData().anotherVersion
 set(value){
 checkModificationAllowed()
 getEntityData(true).anotherVersion = value
-addChangedProperty("anotherVersion")
+propertyChanged()
 }
 override var description: String
 get() = getEntityData().description
 set(value){
 checkModificationAllowed()
 getEntityData(true).description = value
-addChangedProperty("description")
+propertyChanged()
 }
-private val defaultSetUpdater: (value: Set<String>) -> Unit = { value ->
-addChangedProperty("defaultSet")
+private val defaultSetUpdater: (value: Set<String>) -> Unit ={value->
+propertyChanged()
 }
 override var defaultSet: MutableSet<String>
 get(){
@@ -125,8 +126,8 @@ checkModificationAllowed()
 getEntityData(true).defaultSet = value
 defaultSetUpdater.invoke(value)
 }
-private val defaultListUpdater: (value: List<String>) -> Unit = { value ->
-addChangedProperty("defaultList")
+private val defaultListUpdater: (value: List<String>) -> Unit ={value->
+propertyChanged()
 }
 override var defaultList: MutableList<String>
 get(){
@@ -150,7 +151,7 @@ get() = getEntityData().defaultMap
 set(value){
 checkModificationAllowed()
 getEntityData(true).defaultMap = value
-addChangedProperty("defaultMap")
+propertyChanged()
 }
 override fun getEntityClass(): Class<DefaultFieldEntity> = DefaultFieldEntity::class.java
 }

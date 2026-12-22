@@ -81,14 +81,14 @@ internal class HeadAbstractionEntityImpl(private val dataSource: HeadAbstraction
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var child: CompositeBaseEntityBuilder<out CompositeBaseEntity>?
       @Suppress("UNCHECKED_CAST")
       get() = getChild(CHILD_CONNECTION_ID) as? CompositeBaseEntityBuilder<out CompositeBaseEntity>?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        addChangedProperty("child")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<HeadAbstractionEntity> = HeadAbstractionEntity::class.java

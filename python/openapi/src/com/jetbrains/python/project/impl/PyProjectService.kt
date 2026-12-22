@@ -3,7 +3,11 @@ package com.jetbrains.python.project.impl
 
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.PsiElement
 import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.PyProjectRootFiles
+import com.jetbrains.python.project.PyProjectSettingsKey
 import kotlinx.coroutines.flow.Flow
 import org.jetbrains.annotations.ApiStatus
 
@@ -32,9 +36,36 @@ interface PyProjectService {
   /** See [com.jetbrains.python.project.dependencies]. */
   fun getDependencies(pyProject: PyProject): List<PyProject>
 
+  /** See [com.jetbrains.python.project.contentRoots] and the other roots of a [PyProject]. */
+  fun getRootFiles(pyProject: PyProject): PyProjectRootFiles
+
+  /** See [com.jetbrains.python.project.pyProject]. */
+  fun findPyProject(element: PsiElement): PyProject?
+
+  /** See [com.jetbrains.python.project.findPyProjectForFile]. */
+  fun findPyProject(project: Project, file: VirtualFile): PyProject?
+
+  /** See [com.jetbrains.python.project.pyProjectCandidate]. */
+  fun findPyProjectCandidate(element: PsiElement): PyProject?
+
+  /** See [com.jetbrains.python.project.findPyProjectCandidateForFile]. */
+  fun findPyProjectCandidate(project: Project, file: VirtualFile): PyProject?
+
   /** See [com.jetbrains.python.project.pyProjectChanges]. */
   fun pyProjectChanges(project: Project): Flow<Unit>
 
+  /** See [PyProject.isValid]. */
+  fun isValid(pyProject: PyProject): Boolean
+
   /** See [com.jetbrains.python.project.pyProjectGraphChanges]. */
   fun pyProjectGraphChanges(project: Project): Flow<Unit>
+
+  /**
+   * A new copy of the state of [key] that [pyProject] stores, or `null` when it stores none. See
+   * [com.jetbrains.python.project.PyProjectSettingsStore.read].
+   */
+  fun <S : Any> readSettings(pyProject: PyProject, key: PyProjectSettingsKey<S>): S?
+
+  /** Stores [state] as the state of [key] for [pyProject]. See [com.jetbrains.python.project.PyProjectSettingsStore.write]. */
+  fun <S : Any> writeSettings(pyProject: PyProject, key: PyProjectSettingsKey<S>, state: S)
 }

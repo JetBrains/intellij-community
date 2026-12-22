@@ -47,7 +47,6 @@ import static com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil.fin
 import static com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil.findAll;
 import static com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil.getChildren;
 import static com.intellij.openapi.util.text.StringUtil.isEmpty;
-import static com.intellij.openapi.util.text.StringUtil.isNotEmpty;
 import static org.jetbrains.plugins.gradle.util.GradleConstants.BUILD_SRC_NAME;
 
 /**
@@ -107,7 +106,7 @@ public final class GradleBuildSrcProjectsResolver {
 
       var buildClasspathNodes = index.buildClasspathNodesMap().getModifiable(Paths.get(buildPath));
       var includedModulesPaths = index.includedModulesPaths();
-      handleBuildSrcProject(mainBuildProjectDataNode, buildName, buildClasspathNodes, includedModulesPaths, buildSrcResolverCtx);
+      handleBuildSrcProject(mainBuildProjectDataNode, buildClasspathNodes, includedModulesPaths, buildSrcResolverCtx);
     }
   }
 
@@ -188,7 +187,6 @@ public final class GradleBuildSrcProjectsResolver {
 
   private void handleBuildSrcProject(
     @NotNull DataNode<ProjectData> resultProjectDataNode,
-    @Nullable String buildName,
     @NotNull Collection<DataNode<BuildScriptClasspathData>> buildClasspathNodes,
     @NotNull Map<String, DataNode<ModuleData>> includedModulesPaths,
     @NotNull DefaultProjectResolverContext buildSrcResolverCtx
@@ -242,14 +240,7 @@ public final class GradleBuildSrcProjectsResolver {
       if (includedModule == null) {
         GradleModuleDataKt.setBuildSrcModule(moduleData);
         resultProjectDataNode.addChild(moduleNode);
-        String[] moduleGroup = getModuleGroup(resultProjectDataNode, buildName, buildSrcResolverCtx, moduleData);
-        if (moduleGroup != null) {
-          moduleData.setIdeModuleGroup(moduleGroup);
-        }
         for (DataNode<GradleSourceSetData> sourceSetNode : getChildren(moduleNode, GradleSourceSetData.KEY)) {
-          if (moduleGroup != null) {
-            sourceSetNode.getData().setIdeModuleGroup(moduleGroup);
-          }
           getChildren(sourceSetNode, ProjectKeys.MODULE_DEPENDENCY).forEach(
             node -> maybeUpdateNonBuildSrcModuleDependencies(includedModulesPaths, node.getData()));
         }
@@ -322,17 +313,6 @@ public final class GradleBuildSrcProjectsResolver {
         moduleDependencyData.setTarget(nonBuildSrcModule.getData());
       }
     }
-  }
-
-  private static String @Nullable [] getModuleGroup(@NotNull DataNode<ProjectData> resultProjectDataNode,
-                                                    @Nullable String buildName,
-                                                    @NotNull DefaultProjectResolverContext buildSrcResolverCtx,
-                                                    ModuleData moduleData) {
-    if (!buildSrcResolverCtx.isUseQualifiedModuleNames() && moduleData.getIdeModuleGroup() != null) {
-      String buildNamePrefix = isNotEmpty(buildName) ? buildName : resultProjectDataNode.getData().getInternalName();
-      return ArrayUtil.prepend(buildNamePrefix, moduleData.getIdeModuleGroup());
-    }
-    return null;
   }
 
   private static void addSourcePaths(Set<String> paths, DataNode<? extends ModuleData> moduleNode) {

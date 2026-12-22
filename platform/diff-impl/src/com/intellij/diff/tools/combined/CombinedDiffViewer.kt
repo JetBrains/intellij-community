@@ -276,6 +276,7 @@ class CombinedDiffViewer(
   fun init(): FrameDiffTool.ToolbarComponents {
     val components = FrameDiffTool.ToolbarComponents()
     components.toolbarActions = createToolbarActions()
+    components.rightToolbarActionsBeforeDiffToolChooser = listOf(combinedEditorSettingsAction.ignorePolicyToolbarSelector)
     components.needTopToolbarBorder = true
     return components
   }
@@ -570,8 +571,7 @@ class CombinedDiffViewer(
   }
 
   private fun createToolbarActions(): List<AnAction> {
-    return listOf(combinedEditorSettingsAction.ignorePolicyToolbarSelector,
-                  CombinedToggleExpandByDefaultAction(TextDiffViewerUtil.getTextSettings(context), ::foldingModels),
+    return listOf(CombinedToggleExpandByDefaultAction(TextDiffViewerUtil.getTextSettings(context), ::foldingModels),
                   combinedEditorSettingsAction)
   }
 

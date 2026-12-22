@@ -625,6 +625,7 @@
     <projectSettings service="com.intellij.platform.OpenProjectSettingsService"/>
     <applicationSettings service="com.intellij.diagnostic.logs.LogLevelConfigurationManager"/>
     <projectSettings service="com.intellij.openapi.fileEditor.history.EditorHistoryManager"/>
+    <postStartupActivity implementation="com.intellij.openapi.fileEditor.history.EditorHistoryManagerStartup"/>
     <applicationSettings service="com.intellij.toolWindow.ButtonsStateService"/>
     <applicationSettings service="com.intellij.toolWindow.ToolWindowDefaultLayoutManager"/>
     <applicationSettings service="com.intellij.notification.impl.RemindLaterManager"/>

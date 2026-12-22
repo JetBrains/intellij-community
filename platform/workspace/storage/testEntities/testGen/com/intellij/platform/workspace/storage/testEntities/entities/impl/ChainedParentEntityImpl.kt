@@ -68,7 +68,7 @@ internal class ChainedParentEntityImpl(private val dataSource: ChainedParentEnti
       get() = getChildren(CHILD_CONNECTION_ID) as List<ChainedEntityBuilder>
       set(value) {
         changeChildren(value, CHILD_CONNECTION_ID)
-        addChangedProperty("child")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ChainedParentEntity> = ChainedParentEntity::class.java

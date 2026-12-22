@@ -79,13 +79,13 @@ get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-addChangedProperty("name")
+propertyChanged()
 }
 override var parentEntity: ParentEntityBuilder
 get() = getParent(PARENTENTITY_CONNECTION_ID) as? ParentEntityBuilder ?: error("parentEntity is null for ChildEntity")
 set(value){
 changeParent(value, PARENTENTITY_CONNECTION_ID)
-addChangedProperty("parentEntity")
+propertyChanged()
 }
 override fun getEntityClass(): Class<ChildEntity> = ChildEntity::class.java
 override fun calculateSymbolicId(){

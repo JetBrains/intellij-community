@@ -12,7 +12,6 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.python.sdk.backend.PythonInterpreterUpdateRequest
 import com.intellij.python.sdk.backend.PythonInterpreterUpdater
-import com.intellij.python.sdk.backend.setPythonSdkForTests
 import com.intellij.testFramework.PlatformTestUtil
 import com.jetbrains.python.packaging.PyPackagingSettings
 import com.jetbrains.python.sdk.internal.PYTHON_MODULE_ID
@@ -62,9 +61,8 @@ fun openProjectWithSdk(projectPath: String,
   try {
     val module = getOrCreateModule(project, projectPath, moduleTypeId)
 
+    // The producer makes the SDK the interpreter of the module, see PySdkTools.createTempSdk.
     val sdk = sdkProducer(project, module)
-
-    module.setPythonSdkForTests(sdk)
 
     if (sdk != null) {
       assert(ModuleRootManager.getInstance(module).orderEntries().classesRoots.isNotEmpty())

@@ -33,7 +33,6 @@ internal class ExternalSystemSettingsCollector : ProjectUsagesCollector() {
       usages.add(NUMBER_OF_LINKED_PROJECT.metric(projects.size, systemId))
 
       for (projectsSetting in projects) {
-        usages.add(USE_QUALIFIED_MODULE_NAMES.metric(projectsSetting.isUseQualifiedModuleNames, systemId))
         usages.add(MODULES_COUNT.metric(projectsSetting.modules.size, systemId))
       }
     }
@@ -48,7 +47,7 @@ internal class ExternalSystemSettingsCollector : ProjectUsagesCollector() {
     return usages
   }
 
-  private val GROUP = EventLogGroup("build.tools.state", 6)
+  private val GROUP = EventLogGroup("build.tools.state", 7)
   private val EXTERNAL_SYSTEM_ID = EventFields.StringValidatedByEnum("externalSystemId", "build_tools")
   private val AUTO_RELOAD_TYPE = GROUP.registerEvent("autoReloadType",
                                                      EventFields.Enum("value",
@@ -57,7 +56,6 @@ internal class ExternalSystemSettingsCollector : ProjectUsagesCollector() {
                                                      },
                                                      EXTERNAL_SYSTEM_ID)
   private val NUMBER_OF_LINKED_PROJECT = GROUP.registerEvent("numberOfLinkedProject", EventFields.Count, EXTERNAL_SYSTEM_ID)
-  private val USE_QUALIFIED_MODULE_NAMES = GROUP.registerEvent("useQualifiedModuleNames", EventFields.Enabled, EXTERNAL_SYSTEM_ID)
   private val MODULES_COUNT = GROUP.registerEvent("modules.count", EventFields.RoundedInt("count_rounded"), EXTERNAL_SYSTEM_ID)
   private val HAS_SHARED_SOURCES = GROUP.registerEvent("has.shared.sources", EventFields.Enabled)
 }

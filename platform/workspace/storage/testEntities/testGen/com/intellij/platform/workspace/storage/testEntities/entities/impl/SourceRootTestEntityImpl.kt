@@ -82,13 +82,13 @@ internal class SourceRootTestEntityImpl(private val dataSource: SourceRootTestEn
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
     override var contentRoot: ContentRootTestEntityBuilder
       get() = getParent(CONTENTROOT_CONNECTION_ID) as? ContentRootTestEntityBuilder ?: error("contentRoot is null for SourceRootTestEntity")
       set(value) {
         changeParentOfMany(value, CONTENTROOT_CONNECTION_ID)
-        addChangedProperty("contentRoot")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SourceRootTestEntity> = SourceRootTestEntity::class.java

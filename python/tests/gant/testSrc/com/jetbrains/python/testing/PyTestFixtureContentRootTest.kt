@@ -4,6 +4,7 @@ package com.jetbrains.python.testing
 import com.intellij.idea.TestFor
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiManager
@@ -112,7 +113,7 @@ class PyTestFixtureContentRootTest : PyCodeInsightTestCase() {
       VfsUtil.saveText(file, TEST_SOURCE)
       file
     }
-    return PsiManager.getInstance(myFixture.project).findFile(created) as PyFile
+    return runReadActionBlocking { PsiManager.getInstance(myFixture.project).findFile(created) as PyFile }
   }
 
   private fun parameterNamed(file: PyFile): PyNamedParameter =

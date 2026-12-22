@@ -60,6 +60,7 @@ error("Field CollectionFieldEntity#manifestAttributes should be initialized")
 }
 }
 override fun afterModification(){
+super.afterModification()
 val collection_versions = getEntityData().versions
 if (collection_versions is MutableWorkspaceSet<*>){
 collection_versions.cleanModificationUpdateAction()
@@ -77,8 +78,8 @@ if (this.names != dataSource.names) this.names = dataSource.names.toMutableList(
 if (this.manifestAttributes != dataSource.manifestAttributes) this.manifestAttributes = dataSource.manifestAttributes.toMutableMap()
 updateChildToParentReferences(parents)
 }
-private val versionsUpdater: (value: Set<Int>) -> Unit = { value ->
-addChangedProperty("versions")
+private val versionsUpdater: (value: Set<Int>) -> Unit ={value->
+propertyChanged()
 }
 override var versions: MutableSet<Int>
 get(){
@@ -97,8 +98,8 @@ checkModificationAllowed()
 getEntityData(true).versions = value
 versionsUpdater.invoke(value)
 }
-private val namesUpdater: (value: List<String>) -> Unit = { value ->
-addChangedProperty("names")
+private val namesUpdater: (value: List<String>) -> Unit ={value->
+propertyChanged()
 }
 override var names: MutableList<String>
 get(){
@@ -122,7 +123,7 @@ get() = getEntityData().manifestAttributes
 set(value){
 checkModificationAllowed()
 getEntityData(true).manifestAttributes = value
-addChangedProperty("manifestAttributes")
+propertyChanged()
 }
 override fun getEntityClass(): Class<CollectionFieldEntity> = CollectionFieldEntity::class.java
 }

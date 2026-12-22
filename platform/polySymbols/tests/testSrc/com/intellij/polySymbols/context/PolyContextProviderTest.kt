@@ -67,17 +67,48 @@ class PolyContextProviderTest(testInfo: TestInfo) {
   }
 
   @Test
-  fun `the name of the file wins over a ws-context file`() = timeoutRunBlocking {
+  fun `the name of the file wins over a context file`() = timeoutRunBlocking {
     registerProvider(fileProvider("file-name"))
-    writeWsContext("ws-context")
+    writeContextFile("context-file")
     assertEquals("file-name", getContext())
   }
 
   @Test
-  fun `a ws-context file wins over the name of the directory`() = timeoutRunBlocking {
+  fun `a context file wins over the name of the directory`() = timeoutRunBlocking {
     registerProvider(directoryProvider("directory" to 0))
-    writeWsContext("ws-context")
-    assertEquals("ws-context", getContext())
+    writeContextFile("context-file")
+    assertEquals("context-file", getContext())
+  }
+
+  @Test
+  fun `a context file with the legacy name wins over the name of the directory`() = timeoutRunBlocking {
+    registerProvider(directoryProvider("directory" to 0))
+    writeContextFile("legacy", LEGACY_CONTEXT_FILE)
+    assertEquals("legacy", getContext())
+  }
+
+  @Test
+  fun `a context file wins over a context file with the legacy name in the same directory`() = timeoutRunBlocking {
+    val legacyFile = writeContextFile("legacy", LEGACY_CONTEXT_FILE)
+    assertEquals("legacy", getContext())
+    val contextFile = writeContextFile("context-file")
+    assertEquals("context-file", getContext())
+    edtWriteAction { contextFile.delete(this) }
+    assertEquals("legacy", getContext())
+    edtWriteAction { legacyFile.delete(this) }
+    assertNull(getContext())
+  }
+
+  @Test
+  fun `a context file with the legacy name in a subdirectory wins over a context file of the parent directory`() = timeoutRunBlocking {
+    writeContextFile("parent")
+    val subdirectory = edtWriteAction { sourceRootFixture.get().virtualFile.createChildDirectory(this, "sub") }
+    val file = edtWriteAction { subdirectory.createChildData(this, "file.txt") }
+    edtWriteAction {
+      subdirectory.createChildData(this, LEGACY_CONTEXT_FILE).setBinaryContent("""{ "$kind": "legacy" }""".toByteArray())
+    }
+    assertEquals("legacy", getContext(file))
+    assertEquals("parent", getContext())
   }
 
   @Test
@@ -155,13 +186,12 @@ class PolyContextProviderTest(testInfo: TestInfo) {
         CachedValueProvider.Result(mapOf(*proximity), ModificationTracker.NEVER_CHANGED)
     }
 
-  private suspend fun writeWsContext(name: String) {
+  private suspend fun writeContextFile(name: String, fileName: String = PolyContext.POLY_CONTEXT_FILE): VirtualFile =
     edtWriteAction {
       sourceRootFixture.get().virtualFile
-        .createChildData(this, PolyContext.POLY_SYMBOLS_CONTEXT_FILE)
-        .setBinaryContent("""{ "$kind": "$name" }""".toByteArray())
+        .createChildData(this, fileName)
+        .also { it.setBinaryContent("""{ "$kind": "$name" }""".toByteArray()) }
     }
-  }
 
   private suspend fun getContext(file: VirtualFile = virtualFile): String? =
     readAction { PolyContext.get(kind, file, project) }
@@ -177,3 +207,6 @@ class PolyContextProviderTest(testInfo: TestInfo) {
       .registerExtension(PolyContextProviderExtensionPoint(kind, name, provider), disposableFixture.get())
   }
 }
+
+@Suppress("DEPRECATION")
+private val LEGACY_CONTEXT_FILE: String = PolyContext.POLY_SYMBOLS_CONTEXT_FILE

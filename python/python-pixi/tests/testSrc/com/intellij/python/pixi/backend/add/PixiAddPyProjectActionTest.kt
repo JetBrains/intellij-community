@@ -22,10 +22,11 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiManager
 import com.intellij.python.junit5Tests.framework.env.pyMockSdkFixture
+import com.intellij.python.junit5Tests.framework.env.pythonInterpreterForTests
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.python.pixi.backend.sdk.PixiSdkFlavor
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
-import com.intellij.python.sdk.backend.setPythonSdkForTests
+import com.intellij.python.pyproject.model.evolution.setPythonInterpreter
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -35,7 +36,6 @@ import com.intellij.ui.EditorNotificationProvider
 import com.intellij.util.ui.UIUtil
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
-import com.jetbrains.python.project.PyProject.Companion.asPyProject
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.flavors.PyFlavorAndData
 import com.jetbrains.python.sdk.flavors.PyFlavorData
@@ -263,12 +263,10 @@ internal class PixiAddPyProjectActionTest {
       )
       modificator.commitChanges()
     }
+    val pyProject = pyProjectFixture.get()
     withSdkConfigurationLock(projectFixture.get()) {
-      withContext(Dispatchers.IO) {
-        module.setPythonSdkForTests(sdk)
-      }
+      pyProject.setPythonInterpreter(sdk.pythonInterpreterForTests(projectFixture.get())).orThrow()
     }
-    EvoPyProjectModel.getInstance(projectFixture.get()).awaitInterpreterOf(listOfNotNull(module.asPyProject()))
   }
 
   private fun selection(selectFile: Boolean): VirtualFile {

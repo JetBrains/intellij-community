@@ -57,7 +57,6 @@ import com.jetbrains.python.packaging.toolwindow.model.WorkspaceMember
 import com.jetbrains.python.packaging.toolwindow.packages.PackagesUnavailableAction
 import com.jetbrains.python.packaging.utils.PyPIPackageRanking
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.sdk.ModuleOrProject
 import com.jetbrains.python.showProcessExecutionErrorDialog
 import com.jetbrains.python.statistics.PythonPackagesIdsHolder.Companion.PYTHON_PACKAGE_DELETED
 import com.jetbrains.python.statistics.PythonPackagesIdsHolder.Companion.PYTHON_PACKAGE_INSTALLED
@@ -653,7 +652,7 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
   }
 
   private suspend fun refreshInstalledPackagesImpl(context: InterpreterContext) {
-    val result = buildDisplayablePackages(ModuleOrProject.ProjectOnly(project), context.manager)
+    val result = buildDisplayablePackages(project, null, context.manager)
     // Drop the write if the bound context moved on while we were building.
     if (interpreterContext?.interpreter != context.interpreter) return
     if (result.unavailable != null) {

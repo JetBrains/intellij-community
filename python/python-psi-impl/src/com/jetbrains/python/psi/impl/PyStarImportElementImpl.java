@@ -4,10 +4,14 @@ package com.jetbrains.python.psi.impl;
 import com.google.common.collect.Lists;
 import com.intellij.lang.ASTNode;
 import com.intellij.navigation.ItemPresentation;
+import com.intellij.openapi.util.Pair;
+import com.intellij.openapi.util.RecursionGuard;
+import com.intellij.openapi.util.RecursionManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.PyElementTypes;
+import com.jetbrains.python.codeInsight.PyCodeInsightCounters;
 import com.jetbrains.python.psi.AccessDirection;
 import com.jetbrains.python.psi.PyElement;
 import com.jetbrains.python.psi.PyElementVisitor;
@@ -34,6 +38,9 @@ import static com.jetbrains.python.psi.PyUtil.as;
 
 @ApiStatus.Internal
 public class PyStarImportElementImpl extends PyBaseElementImpl<PyStarImportElementStub> implements PyStarImportElement {
+  private static final RecursionGuard<Pair<PyStarImportElementImpl, String>> ourResolveGuard =
+    RecursionManager.createGuard("PyStarImportElementImpl.multiResolveName");
+
   public PyStarImportElementImpl(ASTNode astNode) {
     super(astNode);
   }
@@ -61,10 +68,16 @@ public class PyStarImportElementImpl extends PyBaseElementImpl<PyStarImportEleme
 
   @Override
   public @NotNull List<RatedResolveResult> multiResolveName(@NotNull String name) {
-    return PyUtil.getParameterizedCachedValue(this, name, this::calculateMultiResolveName);
+    return PyUtil.getParameterizedCachedValueOutsideRecursion(this, name, n -> {
+      // The cache keeps no answer that a recursion guard cut. The guard memoizes such an answer until the cycle ends.
+      final List<RatedResolveResult> results = ourResolveGuard.doPreventingRecursion(Pair.create(this, n), true,
+                                                                                     () -> calculateMultiResolveName(n));
+      return results != null ? results : Collections.emptyList();
+    });
   }
 
   private @NotNull List<RatedResolveResult> calculateMultiResolveName(@NotNull String name) {
+    PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.STAR_IMPORT_RESOLVES);
     final PsiElement parent = getParentByStub();
     if (parent instanceof PyFromImportStatement fromImportStatement) {
       final List<PsiElement> importedFiles = fromImportStatement.resolveImportSourceCandidates();

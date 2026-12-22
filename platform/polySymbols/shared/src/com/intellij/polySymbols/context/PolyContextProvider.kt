@@ -64,7 +64,7 @@ interface PolyContextProvider {
    * and clear of all caches.
    *
    * The method forbids each name of the registered kind that the directory of the file gives.
-   * The names of the file providers and of a `.ws-context` file stay.
+   * The names of the file providers and of a `.jb-context` file stay.
    * With the deprecated `name` attribute, the method forbids only that name, also when a context rule gives it for the file.
    *
    * Without the deprecated `name` attribute, the [contextFile] can be outside the local file system, for example in memory

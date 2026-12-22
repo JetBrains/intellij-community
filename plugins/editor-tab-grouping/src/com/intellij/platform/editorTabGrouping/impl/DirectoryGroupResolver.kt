@@ -5,13 +5,19 @@ import com.intellij.openapi.application.readAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** The folders of a frame and the source paths of its tabs, both of one moment. */
+internal class TabFrameSnapshot(val lookup: FrameRootLookup, val sources: Map<TabFile, TabSourcePaths>)
+
 /** Resolves tab groups without accessing Swing. */
 internal open class DirectoryGroupResolver {
-  open suspend fun resolve(files: List<TabFile>, byProject: Boolean): Map<TabFile, TabGroup?> = withContext(Dispatchers.Default) {
+  /** Groups [files] by project when [frame] is not `null`, else by folder. */
+  open suspend fun resolve(files: List<TabFile>, frame: TabFrameSnapshot?): Map<TabFile, TabMembership> = withContext(Dispatchers.Default) {
+    // The snapshot holds everything that a match reads, so it needs no read action.
+    if (frame != null) return@withContext files.associateWith { EditorTabGroupingProvider.resolveMembership(it, frame) }
     readAction {
       files.associateWith { tab ->
-        if (!tab.file.isValid || tab.project.isDisposed || tab.groupingProject.isDisposed) null
-        else EditorTabGroupingProvider.resolveGroup(tab, byProject)
+        if (!tab.file.isValid || tab.project.isDisposed) TabMembership.Ungrouped
+        else EditorTabGroupingProvider.resolveMembership(tab, frame = null)
       }
     }
   }

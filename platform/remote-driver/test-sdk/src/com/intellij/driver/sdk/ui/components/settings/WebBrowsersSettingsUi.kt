@@ -49,6 +49,7 @@ class WebBrowsersSettingsPageUi(data: ComponentData) : UiComponent(data) {
 
   /**
    * Renames the browser with the [name] to [newName] in the Name cell of the table.
+   * One click opens the editor of the cell, see `TableView.createDefaultEditors`.
    * The text is set directly, because typing depends on the keyboard layout of the machine.
    * The Family column can have the same text as the Name column, so the lookup takes the Name column only.
    * The change is applied by OK or Apply of Settings.
@@ -57,7 +58,7 @@ class WebBrowsersSettingsPageUi(data: ComponentData) : UiComponent(data) {
     val content = browsersTable.content()
     val row = content.entries.singleOrNull { it.value[NAME_COLUMN] == name }?.key
               ?: error("The table has no browser '$name': ${content.values}")
-    browsersTable.doubleClickCell(row, NAME_COLUMN)
+    browsersTable.clickCell(row, NAME_COLUMN)
     browsersTable.textField("'Name' cell editor") { byType(JTextField::class.java) }.text = newName
     keyboard { enter() }
   }

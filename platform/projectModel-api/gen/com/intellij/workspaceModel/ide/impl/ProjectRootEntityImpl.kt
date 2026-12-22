@@ -64,10 +64,7 @@ internal class ProjectRootEntityImpl(private val dataSource: ProjectRootEntityDa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).root = value
-        addChangedProperty("root")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
 
     override fun getEntityClass(): Class<ProjectRootEntity> = ProjectRootEntity::class.java

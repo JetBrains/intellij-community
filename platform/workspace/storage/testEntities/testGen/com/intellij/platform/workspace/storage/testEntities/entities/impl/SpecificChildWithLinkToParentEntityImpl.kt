@@ -59,7 +59,7 @@ internal class SpecificChildWithLinkToParentEntityImpl(private val dataSource: S
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        addChangedProperty("data")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SpecificChildWithLinkToParentEntity> = SpecificChildWithLinkToParentEntity::class.java

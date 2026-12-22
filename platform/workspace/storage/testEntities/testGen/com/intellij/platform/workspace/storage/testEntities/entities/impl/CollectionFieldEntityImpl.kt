@@ -59,6 +59,7 @@ internal class CollectionFieldEntityImpl(private val dataSource: CollectionField
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_versions = getEntityData().versions
       if (collection_versions is MutableWorkspaceSet<*>) {
         collection_versions.cleanModificationUpdateAction()
@@ -78,7 +79,7 @@ internal class CollectionFieldEntityImpl(private val dataSource: CollectionField
     }
 
     private val versionsUpdater: (value: Set<Int>) -> Unit = { value ->
-      addChangedProperty("versions")
+      propertyChanged()
     }
     override var versions: MutableSet<Int>
       get() {
@@ -98,7 +99,7 @@ internal class CollectionFieldEntityImpl(private val dataSource: CollectionField
         versionsUpdater.invoke(value)
       }
     private val namesUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("names")
+      propertyChanged()
     }
     override var names: MutableList<String>
       get() {

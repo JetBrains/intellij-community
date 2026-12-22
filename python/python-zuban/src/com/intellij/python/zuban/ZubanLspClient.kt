@@ -110,7 +110,7 @@ private class ZubanPackageListener(private val project: Project) : PythonPackage
     if (clients.isEmpty()) return
     project.service<PyLspService>().cs.launch {
       for (client in clients) {
-        if (client.isUsable && client.pyServedProjects.any { !it.residesOnModule.isDisposed && pyLspInterpreterOf(it) == interpreter }) {
+        if (client.isUsable && client.pyServedProjects.any { it.isValid && pyLspInterpreterOf(it) == interpreter }) {
           client.invalidateServerResults()
         }
       }

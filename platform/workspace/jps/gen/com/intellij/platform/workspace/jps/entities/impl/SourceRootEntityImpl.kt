@@ -93,23 +93,20 @@ internal class SourceRootEntityImpl(private val dataSource: SourceRootEntityData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        addChangedProperty("url")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
     override var rootTypeId: SourceRootTypeId
       get() = getEntityData().rootTypeId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).rootTypeId = value
-        addChangedProperty("rootTypeId")
+        propertyChanged()
       }
     override var contentRoot: ContentRootEntityBuilder
       get() = getParent(CONTENTROOT_CONNECTION_ID) as? ContentRootEntityBuilder ?: error("contentRoot is null for SourceRootEntity")
       set(value) {
         changeParentOfMany(value, CONTENTROOT_CONNECTION_ID)
-        addChangedProperty("contentRoot")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<SourceRootEntity> = SourceRootEntity::class.java

@@ -131,48 +131,48 @@ internal class GradleProjectEntityImpl(private val dataSource: GradleProjectEnti
       get() = getParent(BUILD_CONNECTION_ID) as? GradleBuildEntityBuilder ?: error("build is null for GradleProjectEntity")
       set(value) {
         changeParentOfMany(value, BUILD_CONNECTION_ID)
-        addChangedProperty("build")
+        propertyChanged()
       }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        addChangedProperty("name")
+        propertyChanged()
       }
     override var path: String
       get() = getEntityData().path
       set(value) {
         checkModificationAllowed()
         getEntityData(true).path = value
-        addChangedProperty("path")
+        propertyChanged()
       }
     override var identityPath: String
       get() = getEntityData().identityPath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).identityPath = value
-        addChangedProperty("identityPath")
+        propertyChanged()
       }
     override var url: VirtualFileUrl
       get() = getEntityData().url
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        addChangedProperty("url")
+        propertyChanged()
       }
     override var linkedProjectId: String
       get() = getEntityData().linkedProjectId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).linkedProjectId = value
-        addChangedProperty("linkedProjectId")
+        propertyChanged()
       }
     override var module: ModuleEntityBuilder?
       get() = getChild(MODULE_CONNECTION_ID) as? ModuleEntityBuilder?
       set(value) {
         changeChild(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<GradleProjectEntity> = GradleProjectEntity::class.java

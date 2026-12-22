@@ -568,7 +568,7 @@ public class MergeThreesideViewer extends ThreesideTextDiffViewerEx {
 
   protected @NotNull Runnable doPerformRediff() {
     try {
-      MergeRediffResult result = model.rediffBlocking(myCurrentIgnorePolicy, myResolveImportConflicts);
+      MergeRediffResult result = model.computeDiffDataBlocking(myCurrentIgnorePolicy, myResolveImportConflicts);
       if (!(result instanceof MergeRediffResult.Success success)) {
         return applyNotification(MergeRediffResultKt.createRediffFailureNotification((MergeRediffResult.Failure)result));
       }
@@ -579,9 +579,16 @@ public class MergeThreesideViewer extends ThreesideTextDiffViewerEx {
 
       List<@NotNull MergeLineFragment> fragments = mergeDiffData.getFragmentsWithMetadata().getFragments();
 
-      FoldingModelSupport.Data foldingState = myFoldingModel.createState(fragments, getFoldingModelSettings());
-
-      return () -> apply(foldingState);
+      return () -> {
+        // A slow rediff runs this later, and a Cancel in between restored the output already
+        if (isDisposed()) return;
+        if (model.applyDiffData(mergeDiffData) instanceof MergeRediffResult.Failure failure) {
+          applyNotification(MergeRediffResultKt.createRediffFailureNotification(failure)).run();
+          return;
+        }
+        // The folding counts the lines of the output, and the output holds the base only after the apply
+        apply(myFoldingModel.createState(fragments, getFoldingModelSettings()));
+      };
     }
     catch (ProcessCanceledException e) {
       throw e;

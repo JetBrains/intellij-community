@@ -20,7 +20,6 @@ import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.pytools.backend.isEnabledOn
 import com.intellij.python.pytools.backend.pyExecutable
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.project
 import org.eclipse.lsp4j.DidChangeConfigurationParams
 
 /** The pyright-family tools sharing one LSP server, in priority order (basedpyright wins over pyright). */

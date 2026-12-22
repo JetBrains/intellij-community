@@ -1,0 +1,6 @@
+f:com.jetbrains.python.testing.TestRunnerService
+- s:getInstance(com.intellij.openapi.module.Module):com.jetbrains.python.testing.TestRunnerService
+- getProjectConfiguration():java.lang.String
+- getSelectedFactory():com.jetbrains.python.testing.PyAbstractTestFactory
+- setProjectConfiguration(java.lang.String):V
+- setSelectedFactory(com.jetbrains.python.testing.PyAbstractTestFactory):V

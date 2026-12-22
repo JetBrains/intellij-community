@@ -4,16 +4,13 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.platform.backend.workspace.workspaceModel
-import com.intellij.platform.workspace.jps.entities.ModuleId
 import com.intellij.python.community.common.PythonTechnology
 import com.intellij.python.pyproject.model.api.ModelRebuiltListener
-import com.intellij.python.pyproject.model.internal.graph.NodeKey
-import com.intellij.python.pyproject.model.internal.graph.PyProjectGraph
 import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
-import com.intellij.python.pyproject.model.internal.graph.ToolMembership
+import com.intellij.python.pyproject.model.internal.host.HostRead
 import com.intellij.python.pyproject.model.internal.host.HostVersion
 import com.intellij.util.messages.Topic
-import com.intellij.workspaceModel.ide.legacyBridge.findModule
+import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,33 +36,31 @@ internal suspend fun writeAndNotifyModelRebuilt(project: Project, write: suspend
   val before = graphs.awaitCurrentGraph()
   val written = write()
   val after = graphs.awaitGraph(written) ?: graphs.graph.value
-  notifyModelRebuilt(project, modulesWithOtherTools(before?.graph, after?.graph))
+  notifyModelRebuilt(project, pyProjectsWithOtherTools(before, after))
 }
 
-/** The modules whose tools in [after] differ from [before]. An added or a removed module also counts. */
-private fun modulesWithOtherTools(before: PyProjectGraph?, after: PyProjectGraph?): Set<ModuleId> {
-  val toolsBefore = before.toolsByModule()
-  val toolsAfter = after.toolsByModule()
-  return (toolsBefore.keys + toolsAfter.keys).filterTo(HashSet()) { toolsBefore[it] != toolsAfter[it] }
+/**
+ * The projects whose tools in [after] differ from [before]. An added or a removed project also counts. A project comes
+ * from [after], else from [before] when [after] has no such project.
+ */
+private fun pyProjectsWithOtherTools(before: HostRead?, after: HostRead?): Set<PyProject> {
+  val toolsBefore = before?.graph?.projects.orEmpty().associate { it.key to it.tools }
+  val toolsAfter = after?.graph?.projects.orEmpty().associate { it.key to it.tools }
+  return (toolsBefore.keys + toolsAfter.keys)
+    .filter { toolsBefore[it] != toolsAfter[it] }
+    .mapNotNullTo(HashSet()) { key -> after?.pyProjects[key] ?: before?.pyProjects[key] }
 }
-
-private fun PyProjectGraph?.toolsByModule(): Map<ModuleId, List<ToolMembership>> =
-  this?.projects.orEmpty().mapNotNull { node -> (node.key as? NodeKey.Module)?.let { it.id to node.tools } }.toMap()
 
 /**
  * Tell listener that model is rebuilt, so listener (SDK configurator in most cases) might configure SDK automatically.
  *
- * The tools of a module decide which configurator the model prefers for it. So the cached answers of the configurators
- * for [modulesWithOtherTools] are dropped first, and each listener gets answers for the new tools.
+ * The tools of a project decide which configurator the model prefers for it. So the cached answers of the configurators
+ * for [pyProjectsWithOtherTools] are dropped first, and each listener gets answers for the new tools.
  * The listeners get nothing while the Python technology of [project] is off, see [PythonTechnology.isEnabled].
  * They get one notification after the next enable instead.
  */
-internal suspend fun notifyModelRebuilt(project: Project, modulesWithOtherTools: Set<ModuleId>) {
-  if (modulesWithOtherTools.isNotEmpty()) {
-    val storage = project.workspaceModel.currentSnapshot
-    val modules = modulesWithOtherTools.mapNotNull { it.resolve(storage)?.findModule(storage) }
-    PyProjectSdkConfigurationExtension.invalidateCached(project, modules)
-  }
+internal suspend fun notifyModelRebuilt(project: Project, pyProjectsWithOtherTools: Set<PyProject>) {
+  pyProjectsWithOtherTools.forEach(PyProjectSdkConfigurationExtension::invalidateCached)
   if (!PythonTechnology.isEnabled(project)) {
     project.service<ModelRebuiltAfterEnableNotifier>().schedule()
     return
@@ -84,7 +79,7 @@ internal class ModelRebuiltAfterEnableNotifier(private val project: Project, pri
     scope.launch {
       PythonTechnology.awaitEnabled(project)
       scheduled.set(false)
-      notifyModelRebuilt(project, modulesWithOtherTools = emptySet())
+      notifyModelRebuilt(project, pyProjectsWithOtherTools = emptySet())
     }
   }
 }

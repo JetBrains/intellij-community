@@ -47,6 +47,7 @@ import com.siyeh.ig.psiutils.ClassUtils;
 import com.siyeh.ig.psiutils.CommentTracker;
 import com.siyeh.ig.psiutils.ConstructionUtils;
 import com.siyeh.ig.psiutils.ExpressionUtils;
+import com.siyeh.ig.psiutils.MapOfEntriesUtil;
 import com.siyeh.ig.psiutils.MethodCallUtils;
 import com.siyeh.ig.psiutils.VariableAccessUtils;
 import one.util.streamex.IntStreamEx;
@@ -168,7 +169,7 @@ public final class Java9CollectionFactoryInspection extends AbstractBaseJavaLoca
     }
 
     private boolean hasTooManyMapEntries() {
-      return myType.equals("Map") && myContent.size() > 20;
+      return myType.equals("Map") && myContent.size() > 2 * MapOfEntriesUtil.MAP_OF_MAX_PAIRS;
     }
 
     private StreamEx<PsiExpression> keyExpressions() {
@@ -392,10 +393,7 @@ public final class Java9CollectionFactoryInspection extends AbstractBaseJavaLoca
         replacementText = "java.util." + model.myType + "." + typeArgument + "copyOf(" + model.myContent.getFirst().getText() + ")";
       }
       else if (model.hasTooManyMapEntries()) {
-        replacementText = StreamEx.ofSubLists(model.myContent, 2)
-          .map(expr -> ct.commentsBefore(expr.getFirst()) +
-                       "java.util.Map.entry(" + ct.text(expr.getFirst()) + "," + ct.textWithComments(expr.get(1)) + ")")
-          .joining(",", "java.util.Map." + typeArgument + "ofEntries(", ")");
+        replacementText = MapOfEntriesUtil.createMapOfEntriesText(model.myContent, typeArgument, ct);
       }
       else {
         replacementText = StreamEx.of(model.myContent)

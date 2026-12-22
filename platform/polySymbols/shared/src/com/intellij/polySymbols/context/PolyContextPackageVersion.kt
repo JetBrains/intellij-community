@@ -25,7 +25,7 @@ interface PolyContextPackageVersion {
   /**
    * `true` if a manifest of the project declares the package, such as a `package.json` file.
    * `false` if the package manager found the package only as a dependency of another package.
-   * A `.ws-context` override gives a direct dependency.
+   * A `.jb-context` override gives a direct dependency.
    */
   val isDirectDependency: Boolean
 

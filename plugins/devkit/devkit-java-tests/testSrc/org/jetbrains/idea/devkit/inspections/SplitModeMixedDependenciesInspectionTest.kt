@@ -177,7 +177,7 @@ Computed module kind reasoning:
 Frontend dependency 'intellij.platform.frontend' from descriptor 'unique.module.name.102.xml' in module 'unique.module.name.102'
 
 Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'unique.module.name.102.xml' in module 'unique.module.name.102'
-The dependency on 'intellij.platform.rpc' from descriptor 'unique.module.name.102.xml' in module 'unique.module.name.102' excludes JetBrains Light">idea-plugin</error>>
+The dependency on 'intellij.platform.rpc' from descriptor 'unique.module.name.102.xml' in module 'unique.module.name.102' excludes Unified IDE">idea-plugin</error>>
           <dependencies>
             <module name="intellij.platform.backend.baseline"/>
             <module name="intellij.platform.frontend"/>
@@ -314,9 +314,9 @@ via dependency 'unique.module.name.50.frontend.support' -> descriptor 'unique.mo
 
     myFixture.checkHighlighting()
     moveCaretToIdeaPluginTag()
-    myFixture.findSingleIntention("Make module 'unique.module.name.50' work in 'frontend' only")
-    myFixture.findSingleIntention("Make module 'unique.module.name.50' work in 'monolith' only")
-    assertTrue(myFixture.filterAvailableIntentions("Make module 'unique.module.name.50' work in 'backend' only").isEmpty())
+    myFixture.findSingleIntention("Make module 'unique.module.name.50' work in 'Frontend' only")
+    myFixture.findSingleIntention("Make module 'unique.module.name.50' work in 'Monolith' only")
+    assertTrue(myFixture.filterAvailableIntentions("Make module 'unique.module.name.50' work in 'Backend' only").isEmpty())
   }
 
   @Test
@@ -355,9 +355,9 @@ via dependency 'unique.module.name.52.backend.support' -> descriptor 'unique.mod
 
     myFixture.checkHighlighting()
     moveCaretToIdeaPluginTag()
-    myFixture.findSingleIntention("Make module 'unique.module.name.52' work in 'backend' only")
-    myFixture.findSingleIntention("Make module 'unique.module.name.52' work in 'monolith' only")
-    assertTrue(myFixture.filterAvailableIntentions("Make module 'unique.module.name.52' work in 'frontend' only").isEmpty())
+    myFixture.findSingleIntention("Make module 'unique.module.name.52' work in 'Backend' only")
+    myFixture.findSingleIntention("Make module 'unique.module.name.52' work in 'Monolith' only")
+    assertTrue(myFixture.filterAvailableIntentions("Make module 'unique.module.name.52' work in 'Frontend' only").isEmpty())
   }
 
   @Test
