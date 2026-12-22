@@ -234,7 +234,7 @@ class DistRunConfigurationModulesTest {
     write("Light.xml", devMain(
       "Light",
       "-Didea.platform.prefix=idea",
-      programParameters = "unified /\$tcp.ij/\$PROJECT_DIR\$/data &quot;a b&quot; \$USER_HOME\$/x ../relative",
+      programParameters = "ijLight /\$tcp.ij/\$PROJECT_DIR\$/data &quot;a b&quot; \$USER_HOME\$/x ../relative",
     ))
     write("Plain.xml", devMain("Plain", "-Didea.platform.prefix=idea"))
 
