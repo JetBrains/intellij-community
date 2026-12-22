@@ -39,6 +39,7 @@ import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.provider.ValueSource
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -156,6 +157,49 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
         taskOutput("task2 output\n")
       }
     }
+  }
+
+  @Test
+  fun `test task output is not split between parsers when the task header repeats`() {
+    val buildId = BuildId()
+    val startBuildEvent = StartBuildEvent.builder("Build", DefaultBuildDescriptor(buildId, "Build", "/", 0L)).build()
+    val startEvent1 = StartEvent.builder(StartId(), ":task1").withParentId(startBuildEvent.id).build()
+    val startEvent2 = StartEvent.builder(StartId(), ":task2").withParentId(startBuildEvent.id).build()
+    val finishEvent1 = FinishEvent.builder(startEvent1.id, ":task1", SuccessResultImpl()).withParentId(startBuildEvent.id).build()
+    val finishEvent2 = FinishEvent.builder(startEvent2.id, ":task2", SuccessResultImpl()).withParentId(startBuildEvent.id).build()
+    val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "Build", SuccessResultImpl()).build()
+
+    val parserOutputs = ConcurrentHashMap<Any, List<String>>()
+    val parser = BuildOutputParser { line, reader, _ ->
+      parserOutputs[reader.parentEventId] = listOf(line) + reader.readAllLines()
+      // returns once the parser dispatcher is closed
+      true
+    }
+
+    GradleOutputMessageDispatcher(buildId, RecordingBuildEventMulticaster(), listOf(parser), settings)
+      .use { dispatcher ->
+        dispatcher.notifyBuildEvent(startBuildEvent)
+        dispatcher.notifyBuildEvent(startEvent1)
+        dispatcher.notifyBuildEvent(startEvent2)
+        dispatcher.notifyTextAvailable("> Task :task1\n", ProcessOutputType.STDOUT)
+        dispatcher.notifyTextAvailable("task1 output 1\n", ProcessOutputType.STDOUT)
+        dispatcher.notifyTextAvailable("> Task :task2\n", ProcessOutputType.STDOUT)
+        dispatcher.notifyTextAvailable("task2 output\n", ProcessOutputType.STDOUT)
+        dispatcher.notifyTextAvailable("> Task :task1\n", ProcessOutputType.STDOUT)
+        dispatcher.notifyTextAvailable("task1 output 2\n", ProcessOutputType.STDOUT)
+        dispatcher.notifyTextAvailable("> Task :task1 FAILED\n", ProcessOutputType.STDOUT)
+        dispatcher.notifyBuildEvent(finishEvent1)
+        dispatcher.notifyBuildEvent(finishEvent2)
+        dispatcher.notifyBuildEvent(finishBuildEvent)
+      }
+
+    assertEquals(
+      mapOf(
+        TaskNameId(":task1") to listOf("> Task :task1", "task1 output 1", "> Task :task1", "task1 output 2", "> Task :task1 FAILED"),
+        TaskNameId(":task2") to listOf("> Task :task2", "task2 output"),
+      ),
+      parserOutputs
+    )
   }
 
   @Test
@@ -285,6 +329,70 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
       node(startEvent2.id) {
         taskOutput("> Task :task\n")
         taskOutput("second run\n")
+      }
+    }
+  }
+
+  @Test
+  fun `test parser events of two task runs with the same name go to their own nodes`(): Unit = timeoutRunBlocking {
+    val buildId = BuildId()
+    val startBuildEvent = StartBuildEvent.builder("Build", DefaultBuildDescriptor(buildId, "Build", "/", 0L)).build()
+    val startEvent1 = StartEvent.builder(StartId(), ":task").withParentId(startBuildEvent.id).build()
+    val finishEvent1 = FinishEvent.builder(startEvent1.id, ":task", SuccessResultImpl()).withParentId(startBuildEvent.id).build()
+    val startEvent2 = StartEvent.builder(StartId(), ":task").withParentId(startBuildEvent.id).build()
+    val finishEvent2 = FinishEvent.builder(startEvent2.id, ":task", SuccessResultImpl()).withParentId(startBuildEvent.id).build()
+    val finishBuildEvent = FinishBuildEvent.builder(startBuildEvent.id, "Build", SuccessResultImpl()).build()
+
+    // Each run reports its messages before its line is recorded,
+    // so the test controls whether a message comes before or after the next task start event.
+    val taskId = TaskNameId(":task")
+    val parser = RecordingBuildOutputParser()
+    val multicaster = RecordingBuildEventMulticaster()
+    GradleOutputMessageDispatcher(buildId, multicaster, listOf(ReportingBuildOutputParser(), parser), settings)
+      .use { dispatcher ->
+        dispatcher.notifyBuildEvent(startBuildEvent)
+        dispatcher.notifyBuildEvent(startEvent1)
+        dispatcher.notifyTextAvailable("> Task :task\n", ProcessOutputType.STDOUT)
+        parser.assertNextLine(taskId, "> Task :task")
+        dispatcher.notifyTextAvailable("first run\n", ProcessOutputType.STDOUT)
+        parser.assertNextLine(taskId, "first run")
+        dispatcher.notifyBuildEvent(finishEvent1)
+        dispatcher.notifyBuildEvent(startEvent2)
+        dispatcher.notifyTextAvailable("> Task :task\n", ProcessOutputType.STDOUT)
+        parser.assertNextLine(taskId, "> Task :task")
+        dispatcher.notifyTextAvailable("second run\n", ProcessOutputType.STDOUT)
+        parser.assertNextLine(taskId, "second run")
+        dispatcher.notifyBuildEvent(finishEvent2)
+        dispatcher.notifyBuildEvent(finishBuildEvent)
+      }
+    parser.assertEndOfOutput()
+
+    multicaster.assertEvents {
+      root {
+        event(startBuildEvent)
+        rootOutput("> Task :task\n")
+        rootOutput("first run\n")
+        rootOutput("> Task :task\n")
+        rootOutput("second run\n")
+        event(finishBuildEvent)
+      }
+      node(startBuildEvent.id) {
+        event(startEvent1)
+        event(finishEvent1)
+        event(startEvent2)
+        event(finishEvent2)
+      }
+      node(startEvent1.id) {
+        taskOutput("> Task :task\n")
+        messageEvent(MessageEvent.Kind.INFO, "> Task :task")
+        taskOutput("first run\n")
+        messageEvent(MessageEvent.Kind.INFO, "first run")
+      }
+      node(startEvent2.id) {
+        taskOutput("> Task :task\n")
+        messageEvent(MessageEvent.Kind.INFO, "> Task :task")
+        taskOutput("second run\n")
+        messageEvent(MessageEvent.Kind.INFO, "second run")
       }
     }
   }
@@ -763,6 +871,27 @@ class GradleOutputMessageDispatcherTest(useSingleConsole: Boolean) {
       isSingleFlow: Boolean,
     ): Boolean {
       nextLines.send(taskId to line.text)
+      return false
+    }
+  }
+
+  /**
+   * Reports each parsed line as a message under the task of its parser dispatcher and never consumes the line.
+   */
+  private class ReportingBuildOutputParser : BuildOutputLineParserBridge() {
+
+    override suspend fun parse(
+      line: BuildOutputText,
+      reader: BuildOutputReplayableLineReader,
+      taskId: StartId,
+      multicaster: BuildOutputMulticaster,
+      isSingleFlow: Boolean,
+    ): Boolean {
+      multicaster.notifyBuildEvent(
+        MessageEvent.builder(line.text, MessageEvent.Kind.INFO)
+          .withParentId(taskId)
+          .build()
+      )
       return false
     }
   }

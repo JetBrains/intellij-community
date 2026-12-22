@@ -74,15 +74,12 @@ class GradleOutputDispatcherFactory : ExternalSystemOutputDispatcherFactory {
         if (cleanLine.text.startsWith("<ijLog>")) return@BuildOutputLineProcessor
 
         if (cleanLine.text.startsWith("> Task :")) {
-          val taskNameId = TaskNameId(
+          currentTaskId = TaskNameId(
             cleanLine.text
               .removePrefix("> Task ")
               .trim()
               .substringBefore(' ')
           )
-          // multiple invocations of the same task during the build session should flush collected messages
-          parserDispatchers.remove(taskNameId)?.close()
-          currentTaskId = taskNameId
         }
         else if (cleanLine.text.startsWith("Download ") ||
                  cleanLine.text.startsWith("> Configure") ||
