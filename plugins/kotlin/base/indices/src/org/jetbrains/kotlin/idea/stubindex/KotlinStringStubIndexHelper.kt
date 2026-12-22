@@ -45,10 +45,20 @@ abstract class KotlinStringStubIndexHelper<Key : NavigatablePsiElement>(private 
         scope: GlobalSearchScope,
         filter: (Key) -> Boolean = { true },
     ): Sequence<Key> {
+        val results = getAllElementsAsList(filter, key, project, scope)
+        return results.asSequence() // todo move valueFilter out
+    }
+
+    fun getAllElementsAsList(
+        filter: (Key) -> Boolean,
+        key: String,
+        project: Project,
+        scope: GlobalSearchScope
+    ): MutableList<Key> {
         val results = mutableListOf<Key>()
         val processor = cancelableCollectFilterProcessor(results, filter = filter)
         processElements(key, project, scope, null, processor)
-        return results.asSequence() // todo move valueFilter out
+        return results
     }
 
     /**

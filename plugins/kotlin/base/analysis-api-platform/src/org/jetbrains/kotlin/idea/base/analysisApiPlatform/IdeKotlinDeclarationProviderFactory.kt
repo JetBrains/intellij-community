@@ -93,15 +93,16 @@ private class IdeKotlinDeclarationProvider(
     }
 
     override fun getClassLikeDeclarationByClassId(classId: ClassId): KtClassLikeDeclaration? = withRestrictedDataAccess {
+        val classIdAsKey = classId.asStringForIndexes()
         val classOrObject = firstMatchingOrNull(
             stubKey = KotlinFullClassNameIndex.indexKey,
-            key = classId.asStringForIndexes(),
+            key = classIdAsKey,
             filter = { it.getClassId() == classId },
         )
 
         val typeAlias = firstMatchingOrNull(
             stubKey = KotlinFullTypeAliasNameIndex.indexKey,
-            key = classId.asStringForIndexes(),
+            key = classIdAsKey,
             filter = { it.getClassId() == classId },
         )
 
@@ -119,21 +120,21 @@ private class IdeKotlinDeclarationProvider(
     }
 
     override fun getAllClassesByClassId(classId: ClassId): Collection<KtClassOrObject> = withRestrictedDataAccess {
-        KotlinFullClassNameIndex.getAllElements(
+        KotlinFullClassNameIndex.getAllElementsAsList(
             key = classId.asStringForIndexes(),
             project = project,
             scope = scope,
             filter = { it.getClassId() == classId },
-        ).toList()
+        )
     }
 
     override fun getAllTypeAliasesByClassId(classId: ClassId): Collection<KtTypeAlias> = withRestrictedDataAccess {
-        KotlinFullTypeAliasNameIndex.getAllElements(
+        KotlinFullTypeAliasNameIndex.getAllElementsAsList(
             key = classId.asStringForIndexes(),
             project = project,
             scope = scope,
             filter = { it.getClassId() == classId },
-        ).toList()
+        )
     }
 
     override fun getTopLevelCallableNamesInPackage(packageFqName: FqName): Set<Name> = withRestrictedDataAccess {

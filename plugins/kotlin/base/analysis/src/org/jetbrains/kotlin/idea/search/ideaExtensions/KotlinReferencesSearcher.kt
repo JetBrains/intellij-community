@@ -60,6 +60,7 @@ import org.jetbrains.kotlin.idea.search.KOTLIN_NAMED_ARGUMENT_SEARCH_CONTEXT
 import org.jetbrains.kotlin.idea.search.KotlinSearchUsagesSupport.SearchUtils.dataClassComponentMethodName
 import org.jetbrains.kotlin.idea.search.KotlinSearchUsagesSupport.SearchUtils.filterDataClassComponentsIfDisabled
 import org.jetbrains.kotlin.idea.search.KotlinSearchUsagesSupport.SearchUtils.getClassNameForCompanionObject
+import org.jetbrains.kotlin.idea.search.declarationsSearch.isOverridableElement
 import org.jetbrains.kotlin.idea.search.effectiveSearchScope
 import org.jetbrains.kotlin.idea.search.ideaExtensions.KotlinReferencesSearchOptions.Companion.Empty
 import org.jetbrains.kotlin.idea.search.isOnlyKotlinSearch
@@ -102,8 +103,6 @@ data class KotlinReferencesSearchOptions(
     val searchNamedArguments: Boolean = true,
     val searchForExpectedUsages: Boolean = true
 ) {
-    fun anyEnabled(): Boolean = acceptCallableOverrides || acceptOverloads || acceptExtensionsOfDeclarationClass
-
     companion object {
         val Empty: KotlinReferencesSearchOptions = KotlinReferencesSearchOptions()
 
@@ -247,7 +246,12 @@ class KotlinReferencesSearcher : QueryExecutorBase<PsiReference, ReferencesSearc
                     }
 
                     val resultProcessor = KotlinRequestResultProcessor(elementToSearch, filter = refFilter, options = kotlinOptions)
-                    if (kotlinOptions.anyEnabled() || elementToSearch is KtNamedDeclaration && elementToSearch.isExpectDeclaration()) {
+                    if (kotlinOptions.acceptOverloads ||
+                        kotlinOptions.acceptExtensionsOfDeclarationClass ||
+                        kotlinOptions.acceptCallableOverrides && elementToSearch.isOverridableElement() ||
+                        elementToSearch is KtParameter && elementToSearch.dataClassComponentMethodName != null ||
+                        elementToSearch is KtNamedDeclaration && elementToSearch.isExpectDeclaration()
+                    ) {
                         elementToSearch.name?.let { name ->
                             longTasks.add {
                                 // Check difference with default scope
