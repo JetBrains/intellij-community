@@ -117,7 +117,7 @@ internal fun ModuleKindReason.toPlainText(): @NlsSafe String {
 private fun KindEvidence.toPlainText(): String {
   val text = "${getEvidenceKindName(kind)} dependency '${dependency.name}' from ${dependency.trace.toPlainText()}"
   val exclusion = lightExclusion ?: return text
-  return "$text\nThe dependency on '${exclusion.name}' from ${exclusion.trace.toPlainText()} excludes JetBrains Light"
+  return "$text\nThe dependency on '${exclusion.name}' from ${exclusion.trace.toPlainText()} excludes Unified IDE"
 }
 
 /**

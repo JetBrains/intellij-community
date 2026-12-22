@@ -109,6 +109,6 @@ internal class SplitModeLightBackendModuleKindTest : SplitModeModuleKindTestBase
 
   private companion object {
     const val MARKER_LINE = "Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'a.xml' in module 'a'"
-    const val RPC_LINE = "The dependency on 'intellij.platform.rpc' from descriptor 'a.xml' in module 'a' excludes JetBrains Light"
+    const val RPC_LINE = "The dependency on 'intellij.platform.rpc' from descriptor 'a.xml' in module 'a' excludes Unified IDE"
   }
 }

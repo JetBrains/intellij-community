@@ -177,7 +177,7 @@ Computed module kind reasoning:
 Frontend dependency 'intellij.platform.frontend' from descriptor 'unique.module.name.102.xml' in module 'unique.module.name.102'
 
 Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'unique.module.name.102.xml' in module 'unique.module.name.102'
-The dependency on 'intellij.platform.rpc' from descriptor 'unique.module.name.102.xml' in module 'unique.module.name.102' excludes JetBrains Light">idea-plugin</error>>
+The dependency on 'intellij.platform.rpc' from descriptor 'unique.module.name.102.xml' in module 'unique.module.name.102' excludes Unified IDE">idea-plugin</error>>
           <dependencies>
             <module name="intellij.platform.backend.baseline"/>
             <module name="intellij.platform.frontend"/>

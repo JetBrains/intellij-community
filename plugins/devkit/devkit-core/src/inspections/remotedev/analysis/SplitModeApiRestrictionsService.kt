@@ -72,8 +72,8 @@ class SplitModeApiRestrictionsService(
   sealed class ModuleKind(val id: String) {
     /**
      * The name of the kind in a text for the user. Each word of the name starts with a capital letter.
-     * A `light<X>` kind has the name "Unified IDE X", for example "Unified IDE Backend".
-     * Each other kind shows its [id] with a capital first letter.
+     * The kinds [LIGHT_FRONTEND] and [LIGHT_BACKEND] have the names "Unified IDE Frontend" and "Unified IDE Backend".
+     * The kind [LIGHT_MONOLITH] has the name "Unified IDE". Each other kind shows its [id] with a capital first letter.
      */
     open val presentableName: @NlsSafe String
       get() = StringUtil.capitalize(id)
