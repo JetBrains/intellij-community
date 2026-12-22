@@ -951,7 +951,7 @@ LINUX_MUSL_PLATFORMS = {
     "x86_64": "@rules_rs//rs/platforms:x86_64-unknown-linux-musl",
 }
 
-def platform_clippy_tests(os, platforms, targets, target_compatible_with = []):
+def platform_clippy_tests(os, platforms, targets, target_compatible_with = [], arch_tags = {}):
     """Declares `clippy-<os>-<arch>` per entry of `platforms`: clippy over `targets` and the crates they link.
 
     A host compiles only the `cfg` code of its own platform. These tests lint the code of another platform from the
@@ -963,18 +963,20 @@ def platform_clippy_tests(os, platforms, targets, target_compatible_with = []):
       platforms: `{arch: platform}`, such as `LINUX_MUSL_PLATFORMS`.
       targets: the binaries and the libraries to lint, with the crates that they link.
       target_compatible_with: the constraints of the tests, such as `NOT_ON_WINDOWS`.
+      arch_tags: `{arch: tags}`, the tags of the test of an architecture. An architecture without an entry has no tag.
     """
     for arch, platform in platforms.items():
         rust_clippy_test(
             name = "clippy-{}-{}".format(os, arch),
             size = "small",
             platform = platform,
+            tags = arch_tags.get(arch, []),
             target_compatible_with = target_compatible_with + (["@platforms//:incompatible"] if native.repo_name() else []),
             targets = targets,
             transitive = True,
         )
 
-def windows_clippy_tests(targets, compile_checks = {}):
+def windows_clippy_tests(targets, compile_checks = {}, arch_tags = {}):
     """Declares `clippy-windows-x86_64` and `clippy-windows-arm64`: clippy over `targets` and the crates they link.
 
     A macOS or Linux host never compiles the `cfg(windows)` code. These tests lint it from such a host, one test per
@@ -985,6 +987,7 @@ def windows_clippy_tests(targets, compile_checks = {}):
       targets: the binaries and the libraries to lint, with the crates that they link.
       compile_checks: `{name: binary}`. Each entry declares `<name>-windows-x86_64` and `<name>-windows-arm64`: the
         binary, optimized for that platform. They are compile checks that a person builds by hand (`manual`).
+      arch_tags: the tags of the clippy tests, see `platform_clippy_tests`.
     """
     for arch, platform in _WINDOWS_PLATFORMS.items():
         for name, binary in compile_checks.items():
@@ -994,4 +997,4 @@ def windows_clippy_tests(targets, compile_checks = {}):
                 platform = platform,
                 tags = ["manual"],
             )
-    platform_clippy_tests("windows", _WINDOWS_PLATFORMS, targets, NOT_ON_WINDOWS)
+    platform_clippy_tests("windows", _WINDOWS_PLATFORMS, targets, NOT_ON_WINDOWS, arch_tags)
