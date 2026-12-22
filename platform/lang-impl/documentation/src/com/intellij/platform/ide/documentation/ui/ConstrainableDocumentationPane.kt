@@ -25,6 +25,9 @@ import org.jetbrains.annotations.ApiStatus
 import java.awt.Font
 import java.awt.Point
 import java.awt.Rectangle
+import javax.swing.text.FlowView
+import javax.swing.text.View
+import javax.swing.text.html.HTML
 import kotlin.math.abs
 
 @Immutable
@@ -38,6 +41,9 @@ data class SearchMatches(val offsets: List<Int>, val length: Int, val selected: 
 internal const val SEARCH_MATCHES_PROPERTY: String = "documentation.searchMatches"
 
 internal const val DEFINITION_TOGGLE_BOUNDS_PROPERTY: String = "documentation.definitionToggleBounds"
+
+private fun View.descendants(): Sequence<View> =
+  sequenceOf(this) + (0 until viewCount).asSequence().flatMap { getView(it).descendants() }
 
 internal class ConstrainableDocumentationPane(
   val browser: DocumentationBrowser,
@@ -125,10 +131,22 @@ internal class ConstrainableDocumentationPane(
   }
 
   override fun getPreferredWidth(): Int {
-    val width = packedWidth
-    if (width >= 0) return width
-    return getPackedWidth(contentLayout.popupMinWidth(), JBUIScale.scale(PopupLayoutConstraints.MAX_WIDTH))
-      .also { packedWidth = it }
+    if (packedWidth >= 0) return packedWidth
+    val minWidth = contentLayout.popupMinWidth()
+    val maxWidth = JBUIScale.scale(PopupLayoutConstraints.MAX_WIDTH)
+    val width = getPackedWidth(minWidth, maxWidth)
+    val unusedWidth = if (width < maxWidth) 0 else unusedWidthAfterWrap(width)
+    return (width - unusedWidth).coerceAtLeast(minWidth).also { packedWidth = it }
+  }
+
+  private fun unusedWidthAfterWrap(width: Int): Int {
+    getPackedHeight(width)
+    val views = getUI().getRootView(this).descendants().toList()
+    if (views.any { it.element?.name == HTML.Tag.TABLE.toString() }) return 0
+
+    return views.filterIsInstance<FlowView>()
+      .flatMap { flow -> (0 until flow.viewCount).map { flow.getFlowSpan(it) - flow.getView(it).getPreferredSpan(View.X_AXIS) } }
+      .minOrNull()?.toInt()?.coerceAtLeast(0) ?: 0
   }
 
   override fun getPreferredHeight(width: Int): Int {
