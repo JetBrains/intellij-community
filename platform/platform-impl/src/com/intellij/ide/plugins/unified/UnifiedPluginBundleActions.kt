@@ -6,14 +6,10 @@ import com.intellij.ide.IdeBundle
 import com.intellij.ide.plugins.InstalledPluginsState
 import com.intellij.ide.plugins.PluginBundleDescriptorFile
 import com.intellij.ide.plugins.PluginBundleId
-import com.intellij.ide.plugins.PluginBundleInstallPlanner
 import com.intellij.ide.plugins.PluginBundleInstallPreview
-import com.intellij.ide.plugins.PluginBundleInstallSelection
 import com.intellij.ide.plugins.PluginBundleRegistry
-import com.intellij.ide.plugins.PluginBundleRepository
 import com.intellij.ide.plugins.PluginBundleUpdateSources
 import com.intellij.ide.plugins.PluginManagerCore
-import com.intellij.ide.plugins.RepositoryBundleInstallSources
 import com.intellij.ide.plugins.UnifiedPluginBundleItem
 import com.intellij.ide.plugins.isResolved
 import com.intellij.ide.plugins.marketplace.ApplyPluginsStateResult
@@ -31,7 +27,6 @@ import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.PluginId
-import com.intellij.openapi.progress.coroutineToIndicator
 import com.intellij.openapi.ui.Messages
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CoroutineScope
@@ -126,37 +121,18 @@ internal class UnifiedPluginBundleActions(
   }
 
   private suspend fun reviewInstall(item: UnifiedPluginBundleItem): PluginBundleChange.Install? {
-    val entry = item.repositoryEntry ?: return null
-    val (file, planner, preview) = withContext(Dispatchers.IO) {
-      coroutineToIndicator { indicator ->
-        val descriptor = PluginBundleRepository.loadDescriptorFile(entry, indicator)
-        val build = PluginManagerCore.buildNumber
-        val planner = PluginBundleInstallPlanner(registry, PluginManagerCore.getPluginSet(), build, entry.repositoryUrl,
-                                                 RepositoryBundleInstallSources(build, null))
-        Triple(descriptor, planner, planner.preview(descriptor.descriptor, includeRecommended = false))
-      }
-    }
-    val rejection = when (preview) {
+    val flow = PluginBundleInstallFlow.prepare(registry, item.repositoryEntry ?: return null)
+    val preview = when (val preview = flow.preview) {
       is PluginBundleInstallPreview.AlreadyInstalled -> return null
-      PluginBundleInstallPreview.IncompatibleBuild -> IdeBundle.message("plugin.bundles.install.incompatible")
-      is PluginBundleInstallPreview.Ready -> null
+      PluginBundleInstallPreview.IncompatibleBuild -> {
+        showError(IdeBundle.message("plugin.bundles.install.incompatible"))
+        return null
+      }
+      is PluginBundleInstallPreview.Ready -> preview
     }
-    if (rejection != null) {
-      showError(rejection)
-      return null
-    }
-    check(preview is PluginBundleInstallPreview.Ready)
-    suspend fun resolve(selection: Map<PluginId, String?>): PluginBundleInstallSelection =
-      withContext(Dispatchers.IO) { coroutineToIndicator { planner.resolveSelection(preview, selection) } }
-
-    val defaultPlan = resolve(preview.defaultSelection)
-    val plan = if (preview.canInstallFromBundleSource(entry.repositoryUrl, defaultPlan)) defaultPlan
-    else {
-      val dialog = PluginBundleInstallDialog(parent, file.descriptor.name, entry.repositoryUrl, preview, defaultPlan, scope, ::resolve)
-      dialog.show()
-      dialog.confirmedPlan ?: return null
-    }
-    return PluginBundleChange.Install(file, entry.repositoryUrl, plan.selected, plan.pluginsInInstallOrder())
+    val file = flow.file
+    val plan = flow.plan(preview, parent, file.descriptor.name, scope) ?: return null
+    return PluginBundleChange.Install(file, flow.repositoryUrl, plan.selected, plan.pluginsInInstallOrder())
   }
 
   private suspend fun finishInstall(change: PluginBundleChange.Install, session: PluginManagerSession?) {

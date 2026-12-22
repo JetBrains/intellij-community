@@ -3,12 +3,15 @@ package com.intellij.ide.plugins
 
 import com.intellij.ide.plugins.marketplace.BundleSearchResult
 import com.intellij.ide.plugins.marketplace.MarketplaceRequests
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.util.BuildNumber
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresReadLockAbsence
 import com.intellij.util.text.VersionComparatorUtil
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.xml.sax.Attributes
 import org.xml.sax.helpers.AttributesImpl
 import java.io.IOException
@@ -67,6 +70,32 @@ internal object PluginBundleRepository {
     )
   }
 
+  /**
+   * Loads the bundles of the Marketplace, one page of [pageSize] records at a time. The Marketplace sends the build of
+   * the IDE, so it answers only the compatible bundles. An invalid record is logged, and the other records stay.
+   *
+   * It blocks, so call it on a background dispatcher.
+   */
+  @Throws(IOException::class)
+  suspend fun loadMarketplaceBundles(pageSize: Int = MARKETPLACE_PAGE_SIZE): List<PluginBundleRepositoryEntry> = buildList {
+    val marketplace = MarketplaceRequests.getInstance()
+    var offset = 0
+    do {
+      currentCoroutineContext().ensureActive()
+      val page = marketplace.searchBundles(offset = offset, count = pageSize)
+      for (node in page) {
+        try {
+          add(fromMarketplace(node))
+        }
+        catch (e: IllegalArgumentException) {
+          LOG.info("Ignoring invalid Marketplace bundle '${node.bundleId}'", e)
+        }
+      }
+      offset += page.size
+    }
+    while (page.size == pageSize)
+  }
+
   @RequiresBackgroundThread
   @RequiresReadLockAbsence
   @Throws(IOException::class)
@@ -91,6 +120,11 @@ internal object PluginBundleRepository {
       descriptorFile
     }
 }
+
+/** The number of Marketplace bundle records of one page. */
+private const val MARKETPLACE_PAGE_SIZE = 20
+
+private val LOG = logger<PluginBundleRepository>()
 
 internal data class PluginBundleRepositoryResult(val bundles: List<PluginBundleRepositoryEntry>, val errors: List<String>)
 

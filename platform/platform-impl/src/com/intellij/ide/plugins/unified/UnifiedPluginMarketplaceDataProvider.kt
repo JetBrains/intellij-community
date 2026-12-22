@@ -26,8 +26,6 @@ import org.jetbrains.annotations.Nls
 import com.intellij.util.io.URLUtil
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
@@ -148,25 +146,7 @@ internal class DefaultUnifiedPluginMarketplaceDataProvider(
 ) : UnifiedPluginMarketplaceDataProvider {
   private val tracker = PluginManagerUiTracker()
 
-  override suspend fun loadMarketplaceBundles(): List<PluginBundleRepositoryEntry> = buildList {
-    val marketplace = MarketplaceRequests.getInstance()
-    val pageSize = 20
-    var offset = 0
-    do {
-      currentCoroutineContext().ensureActive()
-      val page = marketplace.searchBundles(offset = offset, count = pageSize)
-      for (node in page) {
-        try {
-          add(PluginBundleRepository.fromMarketplace(node))
-        }
-        catch (e: IllegalArgumentException) {
-          LOG.info("Ignoring invalid Marketplace bundle '${node.bundleId}'", e)
-        }
-      }
-      offset += page.size
-    }
-    while (page.size == pageSize)
-  }
+  override suspend fun loadMarketplaceBundles(): List<PluginBundleRepositoryEntry> = PluginBundleRepository.loadMarketplaceBundles()
 
   override suspend fun loadBundleMembers(ids: Set<PluginId>): List<PluginItemState> {
     val models = MarketplaceRequests.loadLastCompatiblePluginModels(ids, throwExceptions = true)
