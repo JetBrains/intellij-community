@@ -15,6 +15,8 @@ import com.intellij.platform.workspace.storage.testEntities.entities.ParentEntit
 import com.intellij.platform.workspace.storage.testEntities.entities.ParentEntityBuilder
 import com.intellij.platform.workspace.storage.testEntities.entities.ParentMultipleEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.SelfLinkedEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.TreeEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.TreeEntityBuilder
 import com.intellij.platform.workspace.storage.testEntities.entities.XChildChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.XChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.XParentEntity
@@ -53,6 +55,22 @@ class ParentChildReferenceTest {
 
     assertFalse(childEntity.entityLinks.containsKey(parentLink))
     assertNull(builder.entities(SelfLinkedEntity::class.java).single().parentEntity)
+  }
+
+  @Test
+  fun `detached self linked child does not return its parent as referrer`() {
+    val parent = TreeEntity("parent", MySource)
+    val child = TreeEntity("child", MySource) {
+      this.parentEntity = parent
+    }
+    parent as ModifiableWorkspaceEntityBase<*, *>
+    child as ModifiableWorkspaceEntityBase<*, *>
+
+    assertEquals(listOf("child"), parent.referrersBuilders<TreeEntity, TreeEntityBuilder>(TreeEntity::class.java, false).map { it.data }.toList())
+    assertEquals(listOf("child"), parent.referrers(TreeEntity::class.java).map { (it as TreeEntityBuilder).data }.toList())
+    assertTrue(child.referrersBuilders<TreeEntity, TreeEntityBuilder>(TreeEntity::class.java, false).none())
+    assertTrue(child.referrers(TreeEntity::class.java).none())
+    assertEquals(listOf("parent"), child.referrersBuilders<TreeEntity, TreeEntityBuilder>(TreeEntity::class.java, true).map { it.data }.toList())
   }
 
   @Test

@@ -432,12 +432,7 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
       getBuilderReferences(myDiff as MutableEntityStorageImpl, entityClass, checkReversedConnection)
     } else emptySequence()
 
-    val entityClassId = entityClass.toClassId()
-    val thisClassId = getEntityClass().toClassId()
-    val link = entityLinks.entries.singleOrNull {
-      it.key.connectionId.parentClass == entityClassId && it.key.connectionId.childClass == thisClassId
-        || it.key.connectionId.parentClass == thisClassId && it.key.connectionId.childClass == entityClassId
-    }
+    val link = findReferrerLink(entityClass, checkReversedConnection)
     val res: Any? = link?.value
     val refsFromLinks: Sequence<M> = if (link == null || res == null) {
       emptySequence()
@@ -453,6 +448,23 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
       }
     }
     return entitiesFromDiff + refsFromLinks
+  }
+
+  /**
+   * Finds the link in [entityLinks] to the referrers of [entityClass].
+   * When the class of this entity links to itself, a referrer is a child, as in [getBuilderReferences].
+   * The parent is a referrer only when [checkReversedConnection] is set and no child link exists.
+   */
+  private fun findReferrerLink(entityClass: Class<out WorkspaceEntity>, checkReversedConnection: Boolean): Map.Entry<EntityLink, Any>? {
+    val entityClassId = entityClass.toClassId()
+    val thisClassId = getEntityClass().toClassId()
+    val candidates = entityLinks.entries.filter {
+      it.key.connectionId.parentClass == entityClassId && it.key.connectionId.childClass == thisClassId
+      || it.key.connectionId.parentClass == thisClassId && it.key.connectionId.childClass == entityClassId
+    }
+    if (entityClassId != thisClassId) return candidates.singleOrNull()
+    return candidates.singleOrNull { it.key.isThisFieldChild }
+           ?: if (checkReversedConnection) candidates.singleOrNull { !it.key.isThisFieldChild } else null
   }
 
   private fun <R : WorkspaceEntity, M : WorkspaceEntity.Builder<R>> getBuilderReferences(
@@ -493,12 +505,7 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
       getReferences(myDiff as MutableEntityStorageImpl, entityClass, checkReversedConnection)
     } else emptySequence()
 
-    val entityClassId = entityClass.toClassId()
-    val thisClassId = getEntityClass().toClassId()
-    val link = entityLinks.entries.singleOrNull {
-      it.key.connectionId.parentClass == entityClassId && it.key.connectionId.childClass == thisClassId
-      || it.key.connectionId.parentClass == thisClassId && it.key.connectionId.childClass == entityClassId
-    }
+    val link = findReferrerLink(entityClass, checkReversedConnection)
     val res = link?.value
     val entitiesFromLinks: Sequence<WorkspaceEntity.Builder<out R>> = if (link == null || res == null) {
       emptySequence()
