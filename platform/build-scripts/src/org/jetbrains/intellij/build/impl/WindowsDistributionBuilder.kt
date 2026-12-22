@@ -28,8 +28,6 @@ import org.jetbrains.intellij.build.impl.productInfo.validateProductJson
 import org.jetbrains.intellij.build.impl.productInfo.writeProductInfoJson
 import org.jetbrains.intellij.build.impl.qodana.generateQodanaLaunchData
 import org.jetbrains.intellij.build.impl.stdioMcpRunner.generateStdioMcpRunnerLaunchData
-import org.jetbrains.intellij.build.impl.support.canBuildRepairUtilityBinaries
-import org.jetbrains.intellij.build.impl.support.generateInstallationIntegrityManifest
 import org.jetbrains.intellij.build.io.AddDirEntriesMode
 import org.jetbrains.intellij.build.io.copyFile
 import org.jetbrains.intellij.build.io.runJava
@@ -212,8 +210,6 @@ internal class WindowsDistributionBuilder(
         }
       }
     }
-
-    bundleRepairUtilityFromZip(bazelZip, arch)
   }
 
   private fun publishPreBuiltWinExe(
@@ -249,26 +245,6 @@ internal class WindowsDistributionBuilder(
         }
         installerFile
       }
-  }
-
-  private fun bundleRepairUtilityFromZip(winZip: Path, arch: JvmArchitecture) {
-    context.executeStep(spanBuilder("bundle repair utility"), BuildOptions.REPAIR_UTILITY_BUNDLE_STEP) {
-      if (!canBuildRepairUtilityBinaries(context)) {
-        return@executeStep
-      }
-      val tempDir = Files.createTempDirectory(context.paths.tempDir, "win-zip-manifest-")
-      try {
-        unzipWithDistInstaller(
-          tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
-          archive = winZip,
-          out = tempDir,
-        )
-        generateInstallationIntegrityManifest(unpackedDistribution = tempDir, os = OsFamily.WINDOWS, arch = arch, context = context)
-      }
-      finally {
-        NioFiles.deleteRecursively(tempDir)
-      }
-    }
   }
 
   private fun checkBuildNumber() {
@@ -350,7 +326,7 @@ internal class WindowsDistributionBuilder(
         Span.current().addEvent("comparing .zip and .exe skipped in development mode")
       }
       else {
-        checkThatExeInstallerAndZipWithJbrAreTheSame(zipWithJbrPath, exePath, arch, context.paths.tempDir, context)
+        checkThatExeInstallerAndZipWithJbrAreTheSame(zipWithJbrPath, exePath, context)
       }
     }
   }
@@ -559,8 +535,6 @@ internal class WindowsDistributionBuilder(
   private fun checkThatExeInstallerAndZipWithJbrAreTheSame(
     zipPath: Path,
     exePath: Path,
-    arch: JvmArchitecture,
-    tempDir: Path,
     context: BuildContext,
   ) = CompareDistributionsSemaphore.withPermit {
     spanBuilder("compare zip and exe contents")
@@ -573,20 +547,6 @@ internal class WindowsDistributionBuilder(
           zip = zipPath,
         )
       }
-    if (!context.options.buildStepsToSkip.contains(BuildOptions.REPAIR_UTILITY_BUNDLE_STEP) && canBuildRepairUtilityBinaries(context)) {
-      val tempUnpacked = Files.createTempDirectory(tempDir, "win-manifest-${arch.dirName}")
-      try {
-        unzipWithDistInstaller(
-          tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
-          archive = zipPath,
-          out = tempUnpacked,
-        )
-        generateInstallationIntegrityManifest(unpackedDistribution = tempUnpacked, os = OsFamily.WINDOWS, arch = arch, context = context)
-      }
-      finally {
-        NioFiles.deleteRecursively(tempUnpacked)
-      }
-    }
   }
 
   private fun writeWindowsVmOptions(distBinDir: Path, context: BuildContext): Path {

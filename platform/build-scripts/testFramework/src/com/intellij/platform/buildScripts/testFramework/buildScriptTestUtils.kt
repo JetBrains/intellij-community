@@ -105,7 +105,6 @@ val packagingContentBuildStepsToSkip: PersistentSet<String> = persistentSetOf(
   BuildOptions.VERIFY_CLASS_FILE_VERSIONS,
   BuildOptions.ARCHIVE_PLUGINS,
   BuildOptions.WINDOWS_EXE_INSTALLER_STEP,
-  BuildOptions.REPAIR_UTILITY_BUNDLE_STEP,
   SoftwareBillOfMaterials.STEP_ID,
   BuildOptions.LINUX_ARTIFACTS_STEP,
   BuildOptions.THIRD_PARTY_LIBRARIES_LIST_STEP,

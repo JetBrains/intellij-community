@@ -4,7 +4,6 @@ package org.jetbrains.intellij.build
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.intellij.build.impl.copyDeclaredDistFiles
-import org.jetbrains.intellij.build.impl.support.bundleRepairUtility
 import java.nio.file.Path
 
 /**
@@ -362,7 +361,6 @@ abstract class WindowsDistributionCustomizer {
    * Override this method to copy additional files to the Windows distribution of the product.
    */
   open fun copyAdditionalFiles(targetDir: Path, arch: JvmArchitecture, context: BuildContext) {
-    bundleRepairUtility(OsFamily.WINDOWS, arch, targetDir, context)
     copyDeclaredDistFiles(templateFiles, launcherCopies, targetDir, OsFamily.WINDOWS, arch, context)
   }
 

@@ -298,11 +298,6 @@ data class BuildOptions(
      */
     const val FUS_METADATA_BUNDLE_STEP: String = "fus_metadata_bundle_step"
 
-    /**
-     * @see org.jetbrains.intellij.build.impl.support.RepairUtilityBuilder
-     */
-    const val REPAIR_UTILITY_BUNDLE_STEP: String = "repair_utility_bundle_step"
-
     const val DOC_AUTHORING_ASSETS_STEP: String = "doc_authoring_assets"
 
     /**
@@ -649,8 +644,6 @@ private fun computeInitialBuiltStepsToSkip(isInDevelopmentMode: Boolean): Set<St
     result.add(BuildOptions.MAC_NOTARIZE_STEP)
     result.add(BuildOptions.WIN_SIGN_STEP)
   }
-  // repair utility is unbundled for all IDEs
-  result.add(BuildOptions.REPAIR_UTILITY_BUNDLE_STEP)
   // IJI-1070
   result.add(BuildOptions.LIBRARY_URL_CHECK_STEP)
   // IJI-725

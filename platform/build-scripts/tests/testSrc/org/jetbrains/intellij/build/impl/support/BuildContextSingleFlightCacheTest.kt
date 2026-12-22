@@ -19,7 +19,7 @@ import org.mockito.Mockito.`when`
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
-internal class RepairUtilityBinaryCacheTest {
+internal class BuildContextSingleFlightCacheTest {
   private val lifetime = BuildLifetime()
 
   @AfterEach

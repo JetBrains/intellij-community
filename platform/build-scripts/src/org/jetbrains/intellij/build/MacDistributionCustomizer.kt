@@ -5,9 +5,7 @@ import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.impl.commonExecutableFilePatterns
-import org.jetbrains.intellij.build.impl.support.RepairUtilityBuilder
 import org.jetbrains.intellij.build.impl.copyDeclaredDistFiles
-import org.jetbrains.intellij.build.impl.support.bundleRepairUtility
 import java.nio.file.Path
 import java.util.UUID
 import java.util.function.Predicate
@@ -450,7 +448,6 @@ open class MacDistributionCustomizer {
    * Override this method to copy additional files to the macOS distribution of the product.
    */
   open fun copyAdditionalFiles(context: BuildContext, targetDir: Path, arch: JvmArchitecture) {
-    bundleRepairUtility(os = OsFamily.MACOS, arch = arch, distributionDir = targetDir, context = context)
     copyDeclaredDistFiles(templateFiles, launcherCopies, targetDir, OsFamily.MACOS, arch, context, macCustomizer = this)
   }
 
@@ -465,8 +462,7 @@ open class MacDistributionCustomizer {
       emptySequence()
     }
 
-    val utilPatters = RepairUtilityBuilder.executableFilesPatterns(context)
-    return basePatterns + rtPatterns + utilPatters + extraExecutables
+    return basePatterns + rtPatterns + extraExecutables
   }
 
   /**

@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl
 
-import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.buildData.productInfo.ProductInfoLaunchData
 import io.opentelemetry.api.trace.Span
 import org.jetbrains.intellij.build.BuildContext
@@ -25,8 +24,6 @@ import org.jetbrains.intellij.build.impl.productInfo.resolveProductInfoJsonSibli
 import org.jetbrains.intellij.build.impl.productInfo.writeProductInfoJson
 import org.jetbrains.intellij.build.impl.qodana.generateQodanaLaunchData
 import org.jetbrains.intellij.build.impl.stdioMcpRunner.generateStdioMcpRunnerLaunchData
-import org.jetbrains.intellij.build.impl.support.canBuildRepairUtilityBinaries
-import org.jetbrains.intellij.build.impl.support.generateInstallationIntegrityManifest
 import org.jetbrains.intellij.build.io.copyFile
 import org.jetbrains.intellij.build.io.moveFileToDir
 import org.jetbrains.intellij.build.io.runProcess
@@ -161,15 +158,12 @@ class LinuxDistributionBuilder(
         }
       }
 
-      if (tarGzPath != null) {
-        bundleRepairUtility(tarGzPath, arch)
-      }
     }
   }
 
   /**
    * Publishes [archive], the `.tar.gz` of a Bazel installer export with the runtime, as the `.tar.gz` of [buildArtifacts]: under
-   * the same name, with `product-info.json` of [export] beside it, the signed checksums, the snaps and the repair utility manifest.
+   * the same name, with `product-info.json` of [export] beside it, the signed checksums and the snaps.
    * [export] is the Bazel export home directory (no separate staged home is needed).
    *
    * Bazel writes the archive with the modes and the links of the export, see `ide_linux_archive` of `build/ide_installers.bzl`.
@@ -211,25 +205,6 @@ class LinuxDistributionBuilder(
         }
       }
 
-      if (tarGzPath != null) {
-        bundleRepairUtility(tarGzPath, arch)
-      }
-    }
-  }
-
-  private fun bundleRepairUtility(tarGzPath: Path, arch: JvmArchitecture) {
-    context.executeStep(spanBuilder("bundle repair utility"), BuildOptions.REPAIR_UTILITY_BUNDLE_STEP) {
-      if (!canBuildRepairUtilityBinaries(context)) {
-        return@executeStep
-      }
-      val tempTar = Files.createTempDirectory(context.paths.tempDir, "tar-")
-      try {
-        unTar(tarGzPath, tempTar)
-        generateInstallationIntegrityManifest(unpackedDistribution = tempTar.resolve(rootDirectoryName), OsFamily.LINUX, arch, context)
-      }
-      finally {
-        NioFiles.deleteRecursively(tempTar)
-      }
     }
   }
 

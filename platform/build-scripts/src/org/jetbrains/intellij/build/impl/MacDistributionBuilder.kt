@@ -27,14 +27,13 @@ import org.jetbrains.intellij.build.impl.OsSpecificDistributionBuilder.Companion
 import org.jetbrains.intellij.build.impl.macOS.MachOUuid
 import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
 import org.jetbrains.intellij.build.impl.productInfo.generateEmbeddedFrontendLaunchData
-import org.jetbrains.intellij.build.impl.productInfo.generateUnifiedIdeLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.generateProductInfoJson
+import org.jetbrains.intellij.build.impl.productInfo.generateUnifiedIdeLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.resolveProductInfoJsonSibling
 import org.jetbrains.intellij.build.impl.productInfo.validateProductJson
 import org.jetbrains.intellij.build.impl.productInfo.writeProductInfoJson
 import org.jetbrains.intellij.build.impl.qodana.generateQodanaLaunchData
 import org.jetbrains.intellij.build.impl.stdioMcpRunner.generateStdioMcpRunnerLaunchData
-import org.jetbrains.intellij.build.impl.support.generateInstallationIntegrityManifest
 import org.jetbrains.intellij.build.io.copyDir
 import org.jetbrains.intellij.build.io.copyFile
 import org.jetbrains.intellij.build.io.runProcess
@@ -52,9 +51,7 @@ import java.nio.file.attribute.BasicFileAttributes
 import java.time.LocalDate
 import java.util.ArrayDeque
 import java.util.zip.Deflater
-import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createDirectories
-import kotlin.io.path.deleteRecursively
 import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.listDirectoryEntries
@@ -676,10 +673,6 @@ class MacDistributionBuilder(
     createChecksumAndGpgSignFiles(context) {
       sitFile
     }
-
-    if (isRuntimeBundled) {
-      generateIntegrityManifest(sitFile, zipRoot, arch, context)
-    }
   }
 
   private fun buildDmg(sitFile: Path, productInfoJson: Path, dmgName: String, staple: Boolean) {
@@ -803,28 +796,6 @@ class MacDistributionBuilder(
       artifactDir.resolve("README.txt").writeText(message)
       context.messages.info(message)
       context.notifyArtifactBuilt(artifactDir)
-    }
-  }
-
-  private fun generateIntegrityManifest(sitFile: Path, sitRoot: String, arch: JvmArchitecture, context: BuildContext) {
-    if (context.options.buildStepsToSkip.contains(BuildOptions.REPAIR_UTILITY_BUNDLE_STEP)) {
-      return
-    }
-
-    val tempSit = Files.createTempDirectory(context.paths.tempDir, "sit-")
-    try {
-      spanBuilder("extracting ${sitFile.name}").use {
-        unzipWithDistInstaller(
-          tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
-          archive = sitFile,
-          out = tempSit,
-        )
-      }
-      generateInstallationIntegrityManifest(tempSit.resolve(sitRoot), OsFamily.MACOS, arch, context)
-    }
-    finally {
-      @OptIn(ExperimentalPathApi::class)
-      tempSit.deleteRecursively()
     }
   }
 }
