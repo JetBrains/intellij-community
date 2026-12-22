@@ -537,10 +537,16 @@ suspend fun PyProject.getInterpreter(): PythonInterpreter? =
   EvoPyProjectModel.getInstance(project).snapshot().forPyProject(this)?.interpreter
 
 /**
+ * The entry of this project, by [EvoPyProjectModel.Snapshot.forPyProject]. `null` before the first snapshot. For code
+ * that cannot suspend and holds a [PyProject], such as the start of a run configuration.
+ */
+@ApiStatus.Internal
+fun PyProject.getEvoPyProjectIfReady(): EvoPyProject? = EvoPyProjectModel.getInstance(project).snapshotOrNull()?.forPyProject(this)
+
+/**
  * [getInterpreter] without the wait. `null` before the first snapshot. For code that cannot suspend and holds a
  * [PyProject], such as an action `update` or an inspection.
  */
 @ApiStatus.Internal
-fun PyProject.getInterpreterIfReady(): PythonInterpreter? =
-  EvoPyProjectModel.getInstance(project).snapshotOrNull()?.forPyProject(this)?.interpreter
+fun PyProject.getInterpreterIfReady(): PythonInterpreter? = getEvoPyProjectIfReady()?.interpreter
 

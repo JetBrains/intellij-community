@@ -68,13 +68,14 @@ import com.intellij.util.execution.ParametersListUtil;
 import com.intellij.python.sdk.backend.PythonInterpreterExtKt;
 import com.jetbrains.python.PyBundle;
 import com.jetbrains.python.PyInternalExecApi;
-import com.jetbrains.python.configuration.PyModuleInterpreterReader;
 import com.jetbrains.python.console.PyDebugConsoleBuilder;
 import com.jetbrains.python.debugger.PyDebuggerOptionsProvider;
 import com.jetbrains.python.debugger.PyEelSdkKt;
 import com.jetbrains.python.debugger.PyTargetPathMapper;
 import com.jetbrains.python.packaging.PyExecutionException;
 import com.jetbrains.python.project.PyProject;
+import com.intellij.python.pyproject.model.evolution.EvoPyProjectModelKt;
+import com.intellij.python.sdk.backend.evolution.EvoPyProject;
 import com.jetbrains.python.project.PyProjectRootsKt;
 import com.jetbrains.python.remote.PyRemotePathMapper;
 import com.jetbrains.python.run.features.PyRunToolParameters;
@@ -444,8 +445,7 @@ public abstract class PythonCommandLineState extends CommandLineState {
     initEnvironment(myConfig.getProject(), pythonExecution, myConfig, createRemotePathMapper(), isDebug(), helpersAwareTargetRequest,
                     shouldAddPyCharmHosted(interpreter));
     customizePythonExecutionEnvironmentVars(helpersAwareTargetRequest, pythonExecution.getEnvs(), myConfig.isPassParentEnvs());
-    Module module = myConfig.getModule();
-    PyProject pyProject = module != null ? PyProjectRootsKt.getPyProject(module) : null;
+    PyProject pyProject = getPyProject(myConfig.getProject(), myConfig);
     PythonScripts.ensureProjectSdkAndModuleDirsAreOnTarget(targetEnvironmentRequest,
                                                            myConfig.getProject(),
                                                            pyProject != null
@@ -888,11 +888,10 @@ public abstract class PythonCommandLineState extends CommandLineState {
                               @NotNull GeneralCommandLine commandLine,
                               @NotNull PythonRunParams config,
                               boolean isDebug) {
-    Module module = getModule(project, config);
     PythonInterpreter interpreter = getPythonInterpreter(project, config);
     if (interpreter == null) return;
     List<String> pathList = new ArrayList<>(getAddedPaths(interpreter));
-    pathList.addAll(collectPythonPath(module, config.shouldAddContentRoots(), config.shouldAddSourceRoots()));
+    pathList.addAll(collectPyProjectPythonPath(getPyProject(project, config), config.shouldAddContentRoots(), config.shouldAddSourceRoots()));
     initPythonPath(commandLine, config.isPassParentEnvs(), pathList, PythonInterpreterExtKt.getBinaryPathString(interpreter));
   }
 
@@ -905,9 +904,10 @@ public abstract class PythonCommandLineState extends CommandLineState {
                               @NotNull TargetEnvironmentRequest targetEnvironmentRequest) {
     PythonInterpreter interpreter = getPythonInterpreter(project, config);
     if (interpreter != null) {
-      Module module = getModule(project, config);
-      buildPythonPath(module, pythonScript, interpreter, pathMapper, config.isPassParentEnvs(),
-                      config.shouldAddContentRoots(), config.shouldAddSourceRoots(), isDebug, targetEnvironmentRequest);
+      List<Function<TargetEnvironment, String>> pathList = new ArrayList<>(TargetedPythonPaths.getAddedPaths(interpreter));
+      pathList.addAll(TargetedPythonPaths.collectPyProjectPythonPath(project, getPyProject(project, config), interpreter, pathMapper,
+                                                                     config.shouldAddContentRoots(), config.shouldAddSourceRoots()));
+      initPythonPath(pythonScript, config.isPassParentEnvs(), pathList, targetEnvironmentRequest);
     }
   }
 
@@ -1016,16 +1016,52 @@ public abstract class PythonCommandLineState extends CommandLineState {
   @VisibleForTesting
   @ApiStatus.Internal
   public static Collection<String> collectPythonPath(Project project, PythonRunParams config) {
-    final Module module = getModule(project, config);
-    return collectPythonPath(module, config.shouldAddContentRoots(), config.shouldAddSourceRoots());
+    return collectPyProjectPythonPath(getPyProject(project, config), config.shouldAddContentRoots(), config.shouldAddSourceRoots());
   }
 
-
-  private static @Nullable Module getModule(Project project, PythonRunParams config) {
+  /**
+   * The Python project that {@code config} names, or {@code null}. A Python project without a module of the platform
+   * runs too. It does not wait for the model, so the roots of the project go to the {@code PYTHONPATH} also before the
+   * first snapshot.
+   */
+  private static @Nullable PyProject getPyProject(Project project, PythonRunParams config) {
     String name = config.getModuleName();
-    PyProject pyProject = StringUtil.isEmpty(name) ? null : PyProjectRootsKt.findPyProjectByName(project, name);
-    @SuppressWarnings("deprecation") Module module = pyProject == null ? null : pyProject.getResidesOnModule();
-    return module;
+    return StringUtil.isEmpty(name) ? null : PyProjectRootsKt.findPyProjectByName(project, name);
+  }
+
+  /** {@link #getPyProject} as the current snapshot of the model states it, with its interpreter, or {@code null}. */
+  private static @Nullable EvoPyProject getEvoPyProject(Project project, PythonRunParams config) {
+    PyProject pyProject = getPyProject(project, config);
+    return pyProject != null ? EvoPyProjectModelKt.getEvoPyProjectIfReady(pyProject) : null;
+  }
+
+  /**
+   * The {@code PYTHONPATH} roots of {@code pyProject}. A project on a module gets the roots of its module, see
+   * {@link #collectPythonPath(Module, boolean, boolean)}. A project without a module gets its own content and source
+   * roots, and the ones of its dependencies.
+   */
+  private static @NotNull Collection<String> collectPyProjectPythonPath(@Nullable PyProject pyProject,
+                                                                        boolean addContentRoots,
+                                                                        boolean addSourceRoots) {
+    Module module = pyProject != null ? pyProject.getPlatformModule() : null;
+    if (pyProject == null || module != null) {
+      return collectPythonPath(module, addContentRoots, addSourceRoots);
+    }
+    Collection<String> pythonPathList = new LinkedHashSet<>();
+    List<PyProject> pyProjects = new ArrayList<>();
+    pyProjects.add(pyProject);
+    pyProjects.addAll(PyProjectRootsKt.getDependencies(pyProject));
+    if (addContentRoots) {
+      for (PyProject each : pyProjects) {
+        addRoots(pythonPathList, PyProjectRootsKt.getContentRoots(each).toArray(VirtualFile.EMPTY_ARRAY));
+      }
+    }
+    if (addSourceRoots) {
+      for (PyProject each : pyProjects) {
+        addRoots(pythonPathList, PyProjectRootsKt.sourceRoots(each, true).toArray(VirtualFile.EMPTY_ARRAY));
+      }
+    }
+    return pythonPathList;
   }
 
   @ApiStatus.Internal
@@ -1119,7 +1155,9 @@ public abstract class PythonCommandLineState extends CommandLineState {
   @ApiStatus.Internal
   public static @Nullable PythonInterpreter getPythonInterpreter(Project project, PythonRunParams config) {
     PythonInterpreter interpreter = config.isUseModuleSdk() ? null : config.getPythonInterpreter();
-    return interpreter != null ? interpreter : PyModuleInterpreterReader.findModuleInterpreterIfReady(getModule(project, config));
+    if (interpreter != null) return interpreter;
+    EvoPyProject evoPyProject = getEvoPyProject(project, config);
+    return evoPyProject != null ? evoPyProject.getInterpreter() : null;
   }
 
   private @NotNull HelpersAwareTargetEnvironmentRequest getPythonTargetInterpreter() throws ExecutionException {
