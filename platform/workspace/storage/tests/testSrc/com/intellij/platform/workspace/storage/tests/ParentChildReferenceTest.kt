@@ -393,6 +393,34 @@ class ParentChildReferenceTest {
   }
 
   @Test
+  fun `adding detached children does not replace stored parent child links`() {
+    val childCount = 1_000
+    val expectedChildData = List(childCount) { index -> "Child$index" }
+    val builder = MutableEntityStorage.create()
+    val parentEntity = ParentMultipleEntity("ParentData", MySource)
+    parentEntity as ModifiableWorkspaceEntityBase<ParentMultipleEntity, *>
+    builder.addEntity(parentEntity)
+
+    val children = expectedChildData.map { childData ->
+      ChildMultipleEntity(childData, MySource) {
+        this.parentEntity = parentEntity
+      }
+    }
+    val childrenLink = EntityLink(true, CHILDREN_CONNECTION_ID)
+    val childrenLinks = parentEntity.entityLinks[childrenLink] as List<*>?
+    assertNotNull(childrenLinks)
+    assertEquals(childCount, childrenLinks.size)
+
+    children.forEach { child ->
+      builder.addEntity(child)
+      assertSame(childrenLinks, parentEntity.entityLinks[childrenLink])
+    }
+
+    assertEquals(expectedChildData, parentEntity.children.map { it.childData })
+    assertNull(parentEntity.entityLinks[childrenLink])
+  }
+
+  @Test
   fun `detached child that is twice in children list of stored parent clears entity links`() {
     val builder = MutableEntityStorage.create()
     val parentEntity = ParentMultipleEntity("ParentData", MySource)
@@ -411,6 +439,7 @@ class ParentChildReferenceTest {
 
     builder.addEntity(childEntity)
 
+    assertEquals(listOf("ChildData"), parentEntity.children.map { it.childData })
     assertNull(parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)])
     assertNull(childEntity.entityLinks[EntityLink(false, CHILDREN_CONNECTION_ID)])
 

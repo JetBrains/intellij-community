@@ -188,8 +188,10 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
   }
   
   protected fun getChildren(connectionId: ConnectionId): List<WorkspaceEntityBuilder<*>> {
+    val entityLink = EntityLink(true, connectionId)
     @Suppress("UNCHECKED_CAST")
-    val fromEntityLinks = this.entityLinks[EntityLink(true, connectionId)] as? List<WorkspaceEntityBuilder<*>> ?: emptyList()
+    val fromEntityLinks = (this.entityLinks[entityLink] as? List<*>)?.let { detachedChildLinks(entityLink, it) } as? List<WorkspaceEntityBuilder<*>>
+                          ?: emptyList()
     val thisDiff = diff
     if (thisDiff == null) return fromEntityLinks
     val fromDiff = thisDiff.getManyChildrenBuilders(connectionId, this).toList()
@@ -257,6 +259,25 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
       else -> emptyList<Any?>().toPersistentList()
     }
     entityLinks[entityLink] = children.add(child)
+  }
+
+  /**
+   * Returns the children in [links] that are not in the storage.
+   * A child that is added to the storage after this entity stays in the list, see [processLinkedEntities].
+   * This function drops such children from the [entityLinks] entry, so the entry is copied one time per read and not one time per child.
+   */
+  private fun detachedChildLinks(entityLink: EntityLink, links: List<*>): List<*> {
+    if (diff == null || links.none { it is ModifiableWorkspaceEntityBase<*, *> && it.diff != null }) return links
+    val detached = links.filterNot { it is ModifiableWorkspaceEntityBase<*, *> && it.diff != null }
+    if (entityLinks[entityLink] === links) {
+      if (detached.isEmpty()) {
+        entityLinks.remove(entityLink)
+      }
+      else {
+        entityLinks[entityLink] = detached
+      }
+    }
+    return detached
   }
 
   @Deprecated("see calculateSymbolicId")
@@ -413,17 +434,18 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
 
     val entityClassId = entityClass.toClassId()
     val thisClassId = getEntityClass().toClassId()
-    val res: Any? = entityLinks.entries.singleOrNull {
+    val link = entityLinks.entries.singleOrNull {
       it.key.connectionId.parentClass == entityClassId && it.key.connectionId.childClass == thisClassId
         || it.key.connectionId.parentClass == thisClassId && it.key.connectionId.childClass == entityClassId
-    }?.value
-    val refsFromLinks: Sequence<M> = if (res == null) {
+    }
+    val res: Any? = link?.value
+    val refsFromLinks: Sequence<M> = if (link == null || res == null) {
       emptySequence()
     }
     else {
       if (res is List<*>) {
         @Suppress("UNCHECKED_CAST")
-        res.asSequence() as Sequence<M>
+        detachedChildLinks(link.key, res).asSequence() as Sequence<M>
       }
       else {
         @Suppress("UNCHECKED_CAST")
@@ -473,16 +495,17 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
 
     val entityClassId = entityClass.toClassId()
     val thisClassId = getEntityClass().toClassId()
-    val res = entityLinks.entries.singleOrNull {
+    val link = entityLinks.entries.singleOrNull {
       it.key.connectionId.parentClass == entityClassId && it.key.connectionId.childClass == thisClassId
       || it.key.connectionId.parentClass == thisClassId && it.key.connectionId.childClass == entityClassId
-    }?.value
-    val entitiesFromLinks: Sequence<WorkspaceEntity.Builder<out R>> = if (res == null) {
+    }
+    val res = link?.value
+    val entitiesFromLinks: Sequence<WorkspaceEntity.Builder<out R>> = if (link == null || res == null) {
       emptySequence()
     }
     else {
       if (res is List<*>) {
-        res.asSequence() as Sequence<WorkspaceEntity.Builder<out R>>
+        detachedChildLinks(link.key, res).asSequence() as Sequence<WorkspaceEntity.Builder<out R>>
       }
       else {
         sequenceOf(res as WorkspaceEntity.Builder<out R>)
@@ -601,12 +624,10 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
           val remoteData = data.entityLinks[key.remote]
           if (remoteData != null) {
             if (remoteData is List<*>) {
-              val remaining = remoteData.filterNot { it === this }
-              if (remaining.isEmpty()) {
+              // The parent is in the storage here, see processLinkedParentEntity.
+              // A longer list stays as it is, and detachedChildLinks drops this entity when the list is read.
+              if (remoteData.size == 1 && remoteData[0] === this) {
                 data.entityLinks.remove(key.remote)
-              }
-              else {
-                data.entityLinks[key.remote] = remaining
               }
             }
             else {
