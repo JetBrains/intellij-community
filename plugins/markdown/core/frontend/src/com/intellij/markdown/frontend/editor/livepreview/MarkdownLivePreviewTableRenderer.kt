@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.markdown.frontend.editor.livepreview
 
+import com.intellij.codeInsight.lookup.LookupManager
 import com.intellij.markdown.frontend.editor.tables.ui.alignment.MarkdownTableAlignmentController
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
@@ -63,11 +64,13 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
   private val linksByOffset = HashMap<Int, MarkdownLivePreviewSpec.Conceal>()
   /** The state of the editor at the last alignment refresh for the revealed tables. */
   private var alignedState: Any? = null
-  /** The fold of a clicked pictured table. The table shows its source before the caret moves into it. */
-  private var clickedFold: FoldRegion? = null
+  /** The folds of the pictured tables that a click or a key reveals. The tables show their source before the caret moves into them. */
+  private var revealingFolds = emptySet<FoldRegion>()
   /** The fold ranges of the tables that show their source after Delete or Backspace at their edges, while the caret and the document stay. */
   private var heldReveals = emptySet<TextRange>()
   private var heldRevealsStamp = -1L
+  /** True while [moveVertically] moves the carets, so the carets keep their [VERTICAL_X]. */
+  private var movingVertically = false
   /** The pictures that [prepareFolds] chose for the next [reconcile]. */
   private var pendingUpdate: PictureUpdate? = null
 
@@ -78,7 +81,13 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
 
       override fun mousePressed(event: EditorMouseEvent) {
         pressedLink = event.singleClickHit()?.takeIf { it.link != null }
-        if (pressedLink != null) event.consume()
+        if (pressedLink != null) {
+          event.consume()
+          return
+        }
+        val mouse = event.mouseEvent
+        if (event.isConsumed || !SwingUtilities.isLeftMouseButton(mouse) || mouse.isShiftDown || event.inlay != null) return
+        moveCaretToClickedLineEnd(event)
       }
 
       override fun mouseReleased(event: EditorMouseEvent) {
@@ -101,6 +110,8 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
     editor.caretModel.addCaretListener(object : CaretListener {
       override fun caretPositionChanged(event: CaretEvent) {
         heldReveals = emptySet()
+        // Only Up and Down keep the x of a caret. A click, another key or an edit drops it.
+        if (!movingVertically) event.caret.putUserData(VERTICAL_X, null)
         if (MarkdownLivePreviewReconciler.getExisting(editor)?.isMouseSelecting != true) revealUnderCaret()
       }
     }, this)
@@ -155,6 +166,37 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
     moveCaretToCell(hit.fold, hit.offset)
   }
 
+  /**
+   * A click to the right of the line above a pictured table would put the caret past the placeholder of the fold.
+   * That is the end of the table. So the caret goes to the end of the line above, and the table keeps its picture.
+   * A double or a triple click there selects nothing in the hidden table.
+   */
+  private fun moveCaretToClickedLineEnd(event: EditorMouseEvent) {
+    val position = event.visualPosition
+    val offset = editor.visualPositionToOffset(position)
+    val fold = pictures.firstOrNull {
+      val fold = it.fold
+      fold.isValid && !fold.isExpanded && fold.startOffset > 0 && fold.endOffset == offset && editor.offsetToVisualLine(fold.startOffset, false) == position.line
+    }?.fold ?: return
+    event.consume()
+    editor.caretModel.removeSecondaryCarets()
+    editor.selectionModel.removeSelection()
+    editor.caretModel.moveToOffset(fold.startOffset)
+  }
+
+  /**
+   * Right at the end of the line above a pictured table would go past the placeholder of the fold, to the end of the table.
+   * So the key shows the source of the table first, and the usual move puts the caret at the start of the table.
+   */
+  fun revealBeforeMoveRight(carets: List<Caret>, withSelection: Boolean) {
+    val folds = carets.mapNotNullTo(LinkedHashSet()) { caret ->
+      // Right without Shift only removes a selection, so the caret stays.
+      if (!withSelection && caret.hasSelection()) return@mapNotNullTo null
+      pictures.firstOrNull { it.fold.isValid && !it.fold.isExpanded && it.fold.startOffset > 0 && it.fold.startOffset == caret.offset }?.fold
+    }
+    if (folds.isNotEmpty()) reveal(folds)
+  }
+
   private fun moveCaretToCell(fold: FoldRegion, offset: Int) {
     val linesStart = foldLines(fold).startOffset
     reveal(fold)
@@ -165,15 +207,18 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
   }
 
   /** Shows the source of the table under [fold] at once. */
-  private fun reveal(fold: FoldRegion) {
-    clickedFold = fold
+  private fun reveal(fold: FoldRegion) = reveal(setOf(fold))
+
+  /** Shows the sources of the tables under [folds] at once, in one reconcile. */
+  private fun reveal(folds: Set<FoldRegion>) {
+    revealingFolds = folds
     try {
       MarkdownLivePreviewReconciler.getExisting(editor)?.reconcileNow()
     }
     finally {
-      clickedFold = null
+      revealingFolds = emptySet()
     }
-    removePicture(fold)
+    folds.forEach(::removePicture)
   }
 
   /**
@@ -195,7 +240,7 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
    * Then the caller scrolls to the caret in the source, and a typed character goes into the visible source.
    */
   private fun revealUnderCaret() {
-    if (clickedFold != null || editor.document.isInEventsHandling || editor.document.isInBulkUpdate) return
+    if (revealingFolds.isNotEmpty() || editor.document.isInEventsHandling || editor.document.isInBulkUpdate) return
     val offset = editor.caretModel.offset
     val fold = pictures.firstOrNull { it.fold.isValid && offset in foldLines(it.fold) && offset != it.fold.startOffset }?.fold ?: return
     reveal(fold)
@@ -239,6 +284,72 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
     if (!withSelection || anchor == fold.startOffset) caret.removeSelection()
     else caret.setSelection(minOf(anchor, fold.startOffset), maxOf(anchor, fold.startOffset))
     return true
+  }
+
+  /**
+   * Up or Down over a pictured table goes into the table, so the key shows the source of the table first.
+   * Then the usual move puts the caret into the last or the first table line, at the same x.
+   * The picture goes below the visual line of its fold, or above the first visual line for a table on the first line.
+   * A picture under another collapsed fold stays as it is. All [carets] reveal their tables in one reconcile.
+   */
+  private fun revealBeforeVerticalMove(carets: List<Caret>, down: Boolean) {
+    val folds = carets.mapNotNullTo(LinkedHashSet()) { caret ->
+      val caretLine = caret.visualPosition.line
+      pictures.firstOrNull {
+        val fold = it.fold
+        if (!fold.isValid || editor.foldingModel.getCollapsedRegionAtOffset(fold.startOffset + 1) != fold) return@firstOrNull false
+        val foldLine = editor.offsetToVisualLine(fold.startOffset, false)
+        when {
+          fold.startOffset == 0 && foldLines(fold).startOffset == 0 -> !down && caretLine == foldLine
+          down -> fold.startOffset > 0 && caretLine == foldLine
+          else -> caretLine == foldLine + 1
+        }
+      }?.fold
+    }
+    if (folds.isNotEmpty()) reveal(folds)
+  }
+
+  /**
+   * Runs the Up or Down [move] of [carets], see [revealBeforeVerticalMove].
+   * Down onto the line above a pictured table can go past the placeholder of the fold, to the end of the table.
+   * So such a caret stops at the end of the line above. The next Up or Down puts the caret at the x that it had before the stop.
+   * Each caret keeps its x over the Up and Down moves, as the editor does, because a stop drops the x of the editor.
+   */
+  fun moveVertically(carets: List<Caret>, down: Boolean, move: () -> Unit) {
+    val before = carets.associateWith { caret ->
+      caret.getUserData(VERTICAL_X)?.takeIf { it.offset == caret.offset } ?: VerticalX(caret.offset, editor.visualPositionToXY(caret.visualPosition).x, stopped = false)
+    }
+    val lines = carets.associateWith { it.visualPosition.line }
+    revealBeforeVerticalMove(carets, down)
+    movingVertically = true
+    try {
+      move()
+      for (caret in carets) {
+        if (!caret.isValid) continue
+        val x = before.getValue(caret)
+        val fold = if (down) pictures.firstOrNull { it.fold.isValid && !it.fold.isExpanded && it.fold.startOffset > 0 && it.fold.endOffset == caret.offset }?.fold else null
+        if (fold != null) {
+          moveKeepingSelection(caret) { caret.moveToOffset(fold.startOffset) }
+          caret.putUserData(VERTICAL_X, VerticalX(caret.offset, x.x, stopped = true))
+          continue
+        }
+        if (x.stopped && caret.visualPosition.line != lines[caret]) {
+          moveKeepingSelection(caret) { caret.moveToVisualPosition(editor.xyToVisualPosition(Point(x.x, editor.visualLineToY(caret.visualPosition.line)))) }
+        }
+        caret.putUserData(VERTICAL_X, VerticalX(caret.offset, x.x, stopped = false))
+      }
+    }
+    finally {
+      movingVertically = false
+    }
+  }
+
+  /** Runs the [move] of [caret]. A selection keeps its other end, and an empty selection goes away. */
+  private fun moveKeepingSelection(caret: Caret, move: () -> Unit) {
+    val anchor = if (caret.hasSelection()) caret.leadSelectionOffset else -1
+    move()
+    if (anchor < 0 || anchor == caret.offset) caret.removeSelection()
+    else caret.setSelection(minOf(anchor, caret.offset), maxOf(anchor, caret.offset))
   }
 
   /** The lines of the table under a picture [fold]. A fold from the document start covers the first line, or the empty first line above the table. */
@@ -383,7 +494,7 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
         }
         byLines[lines] = picture
         val foldRange = pictureFoldRange(lines)
-        val revealed = clickedFold?.textRange == foldRange || foldRange in held || hasCaret(lines)
+        val revealed = revealingFolds.any { it.textRange == foldRange } || foldRange in held || hasCaret(lines)
         if (revealed) revealedPictures[lines] = picture else wantedPictures[lines] = picture
       }
       // After a document change every picture comes by its source text, so the cache keeps only the tables of the document.
@@ -605,6 +716,11 @@ private class TableSpacer(val height: Int) : EditorCustomElementRenderer {
 
 internal val TABLE_RENDERER = Key.create<MarkdownLivePreviewTableRenderer>("markdown.live.preview.table.renderer")
 
+/** The [x] of a caret at the [offset] where its last Up or Down move ended. A caret that [stopped] above a pictured table goes back to the [x]. */
+private class VerticalX(val offset: Int, val x: Int, val stopped: Boolean)
+
+private val VERTICAL_X = Key.create<VerticalX>("markdown.live.preview.table.vertical.x")
+
 /** End and Shift+End on the line above a pictured table stay on that line, see [MarkdownLivePreviewTableRenderer.moveToLineEndAbovePicture]. */
 internal abstract class MarkdownLivePreviewTableLineEndBaseHandler(private val original: EditorActionHandler, private val withSelection: Boolean) : EditorActionHandler() {
   override fun doExecute(editor: Editor, caret: Caret?, dataContext: DataContext?) {
@@ -620,3 +736,40 @@ internal abstract class MarkdownLivePreviewTableLineEndBaseHandler(private val o
 internal class MarkdownLivePreviewTableLineEndHandler(original: EditorActionHandler) : MarkdownLivePreviewTableLineEndBaseHandler(original, withSelection = false)
 
 internal class MarkdownLivePreviewTableLineEndWithSelectionHandler(original: EditorActionHandler) : MarkdownLivePreviewTableLineEndBaseHandler(original, withSelection = true)
+
+/** Up and Down over a pictured table go into the table, see [MarkdownLivePreviewTableRenderer.moveVertically]. */
+internal abstract class MarkdownLivePreviewTableVerticalMoveBaseHandler(private val original: EditorActionHandler, private val down: Boolean) : EditorActionHandler() {
+  override fun doExecute(editor: Editor, caret: Caret?, dataContext: DataContext?) {
+    val renderer = editor.getUserData(TABLE_RENDERER)
+    // The lookup takes Up and Down, so the caret stays.
+    if (renderer == null || LookupManager.getActiveLookup(editor) != null) {
+      original.execute(editor, caret, dataContext)
+      return
+    }
+    renderer.moveVertically(if (caret != null) listOf(caret) else editor.caretModel.allCarets, down) { original.execute(editor, caret, dataContext) }
+  }
+
+  override fun isEnabledForCaret(editor: Editor, caret: Caret, dataContext: DataContext?): Boolean = original.isEnabled(editor, caret, dataContext)
+}
+
+internal class MarkdownLivePreviewTableUpHandler(original: EditorActionHandler) : MarkdownLivePreviewTableVerticalMoveBaseHandler(original, down = false)
+
+internal class MarkdownLivePreviewTableDownHandler(original: EditorActionHandler) : MarkdownLivePreviewTableVerticalMoveBaseHandler(original, down = true)
+
+/** Right at the end of the line above a pictured table goes to the start of the table, see [MarkdownLivePreviewTableRenderer.revealBeforeMoveRight]. */
+internal abstract class MarkdownLivePreviewTableRightBaseHandler(private val original: EditorActionHandler, private val withSelection: Boolean) : EditorActionHandler() {
+  override fun doExecute(editor: Editor, caret: Caret?, dataContext: DataContext?) {
+    val renderer = editor.getUserData(TABLE_RENDERER)
+    // The lookup can take Right, so the table keeps its picture.
+    if (renderer != null && LookupManager.getActiveLookup(editor) == null) {
+      renderer.revealBeforeMoveRight(if (caret != null) listOf(caret) else editor.caretModel.allCarets, withSelection)
+    }
+    original.execute(editor, caret, dataContext)
+  }
+
+  override fun isEnabledForCaret(editor: Editor, caret: Caret, dataContext: DataContext?): Boolean = original.isEnabled(editor, caret, dataContext)
+}
+
+internal class MarkdownLivePreviewTableRightHandler(original: EditorActionHandler) : MarkdownLivePreviewTableRightBaseHandler(original, withSelection = false)
+
+internal class MarkdownLivePreviewTableRightWithSelectionHandler(original: EditorActionHandler) : MarkdownLivePreviewTableRightBaseHandler(original, withSelection = true)
