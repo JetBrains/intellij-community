@@ -18,9 +18,11 @@ import com.intellij.driver.sdk.ui.DEFAULT_FIND_TIMEOUT
 import com.intellij.driver.sdk.ui.Finder
 import com.intellij.driver.sdk.ui.clickForFocus
 import com.intellij.driver.sdk.ui.ensureWindowFocused
+import com.intellij.driver.sdk.ui.hasNativeTitle
 import com.intellij.driver.sdk.ui.ideHasInputFocus
 import com.intellij.driver.sdk.ui.isOwnerlessOrTitled
 import com.intellij.driver.sdk.ui.isFocusOwnerIn
+import com.intellij.driver.sdk.ui.movePointer
 import com.intellij.driver.sdk.ui.components.ComponentData
 import com.intellij.driver.sdk.ui.components.UIComponentsList
 import com.intellij.driver.sdk.ui.components.UiComponent
@@ -33,6 +35,7 @@ import com.intellij.driver.sdk.ui.components.elements.WindowUiComponent
 import com.intellij.driver.sdk.ui.remote.Component
 import com.intellij.driver.sdk.ui.remote.Window
 import com.intellij.driver.sdk.ui.settings.getCurrentUiSettings
+import com.intellij.driver.sdk.ui.titlePoint
 import com.intellij.driver.sdk.ui.ui
 import com.intellij.driver.sdk.waitForIndicators
 import com.intellij.driver.sdk.withoutPauseOnIndicators
@@ -40,6 +43,7 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.tools.ide.util.common.logOutput
 import org.jetbrains.annotations.ApiStatus
 import java.awt.Frame
+import java.awt.Point
 import javax.swing.JFrame
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -91,6 +95,15 @@ fun Driver.ensureIdeFocused() {
  */
 @ApiStatus.Internal
 fun Driver.tryEnsureIdeFocused(): Boolean = focusIde(restoreMinimized = false)
+
+/**
+ * Moves the mouse pointer to an empty place of the active project frame, for the Driver before a test starts.
+ * The previous test can leave the pointer at a place where a component of this test shows a tooltip.
+ * Such a tooltip takes the Escape press.
+ * The pointer stays where it is when the frame has no empty place.
+ */
+@ApiStatus.Internal
+fun Driver.movePointerToEmptyPlace(): Unit = withoutPauseOnIndicators { ui.currentIdeFrame().movePointerToEmptyPlace() }
 
 private fun Driver.focusIde(restoreMinimized: Boolean): Boolean = withoutPauseOnIndicators {
   if (getOpenProjects().isNotEmpty()) {
@@ -306,11 +319,27 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
 
   /** Clicks the frame for the focus at an empty place of the main toolbar, else as each window does. */
   override fun clickForFocus() {
+    val (target, point) = emptyToolbarPlaceOrNull() ?: titlePlace()
+    driver.clickForFocus(target, point, robot)
+  }
+
+  internal fun movePointerToEmptyPlace() {
+    val place = emptyToolbarPlaceOrNull() ?: if (driver.hasNativeTitle(component)) titlePlace() else null
+    if (place == null) {
+      logOutput("The mouse pointer does not move: the frame has no main toolbar with an empty place and no native title")
+      return
+    }
+    val (target, point) = place
+    movePointer(target, point, robot)
+  }
+
+  private fun emptyToolbarPlaceOrNull(): Pair<Component, Point>? {
     val toolbar = mainToolbar
     val freePoint = if (toolbar.present()) toolbar.emptyAreaPointOrNull() else null
-    if (freePoint == null) super.clickForFocus()
-    else driver.clickForFocus(toolbar.component, freePoint, robot)
+    return freePoint?.let { toolbar.component to it }
   }
+
+  private fun titlePlace(): Pair<Component, Point> = component to driver.titlePoint(component)
 
   fun isMinimized(): Boolean = ideaFrameComponent.getState() == Frame.ICONIFIED
 

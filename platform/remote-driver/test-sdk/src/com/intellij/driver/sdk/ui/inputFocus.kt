@@ -39,9 +39,21 @@ internal fun Driver.clickForFocus(component: Component, point: Point, robot: Rob
     window.toFront()
     utility(AppIconRef::class).getInstance().requestFocus(window)
   }
-  if ((robot as? RefWrapper)?.getRef()?.className() == INPUT_EVENTS_ROBOT_FQN) return
-  robot.click(component.getLocationOnScreen().apply { translate(point.x, point.y) }, RemoteMouseButton.LEFT, 1)
+  if (!robot.hasNativePointer()) return
+  robot.click(component.screenPoint(point), RemoteMouseButton.LEFT, 1)
 }
+
+/**
+ * Moves the native pointer to [point] of [component] without a click.
+ * Does nothing with `InputEventsRobot`, as on Wayland: it has no native pointer.
+ */
+internal fun movePointer(component: Component, point: Point, robot: Robot) {
+  if (robot.hasNativePointer()) robot.moveMouse(component.screenPoint(point))
+}
+
+private fun Robot.hasNativePointer(): Boolean = (this as? RefWrapper)?.getRef()?.className() != INPUT_EVENTS_ROBOT_FQN
+
+private fun Component.screenPoint(point: Point): Point = getLocationOnScreen().apply { translate(point.x, point.y) }
 
 /**
  * Gives the focus to [window] with [click] if the focus owner is not in [window] or in a window that [window] owns,
@@ -74,13 +86,22 @@ private fun Robot.hasInputFocusOrUnknown(): Boolean {
   }
 }
 
-/** Gives the focus to [window] with [clickForFocus] at a place where a click starts no action: the middle of the native title, or of the top edge. */
+/** Gives the focus to [window] with [clickForFocus] at [titlePoint]. */
 internal fun Driver.clickTitleForFocus(window: Component, robot: Robot) {
-  clickForFocus(window, Point(window.width / 2, titleHeight(window) / 2), robot)
+  clickForFocus(window, titlePoint(window), robot)
 }
 
+/**
+ * The middle of the native title of [window], where a click starts no action.
+ * Without a native title, it is the middle of the top edge. A component of the IDE can be there, see [hasNativeTitle].
+ */
+internal fun Driver.titlePoint(window: Component): Point = Point(window.width / 2, titleHeight(window) / 2)
+
+/** Reports whether the OS draws the title of [window]. The IDE can draw its main toolbar in the place of the title. */
+internal fun Driver.hasNativeTitle(window: Component): Boolean = titleHeight(window) > 0
+
 /** Reports whether [window] has no owner or has a native title. A popup has an owner and no native title. */
-internal fun Driver.isOwnerlessOrTitled(window: Window): Boolean = window.getOwner() == null || titleHeight(window) > 0
+internal fun Driver.isOwnerlessOrTitled(window: Window): Boolean = window.getOwner() == null || hasNativeTitle(window)
 
 /** The height of the native title of [window], or 0 when the window has no such title. */
 private fun Driver.titleHeight(window: Component): Int {

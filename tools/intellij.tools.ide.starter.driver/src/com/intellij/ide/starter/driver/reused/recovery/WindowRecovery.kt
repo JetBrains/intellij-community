@@ -6,6 +6,7 @@ import com.intellij.driver.client.utility
 import com.intellij.driver.model.LockSemantics
 import com.intellij.driver.model.OnDispatcher
 import com.intellij.driver.sdk.step
+import com.intellij.driver.sdk.ui.components.common.movePointerToEmptyPlace
 import com.intellij.driver.sdk.ui.components.common.tryEnsureIdeFocused
 import com.intellij.driver.sdk.ui.remote.Window
 import com.intellij.driver.sdk.waitFor
@@ -35,14 +36,15 @@ internal fun BackgroundRun.waitForIdeFrameIfNeeded() {
 }
 
 /**
- * Brings the reopened project frame to the front, as the Driver does once after the IDE start.
+ * Brings the reopened project frame to the front and moves the mouse pointer to an empty place of it,
+ * as the Driver does once after the IDE start.
  *
  * The recovery reopens each project in a new frame, and the new frame can open without the focus.
  * A headless IDE, an IDE without a project and a performance test get no request.
  */
 internal fun BackgroundRun.focusReopenedIdeFrameIfNeeded() {
   if (!showsIdeFrame() || CurrentTestMethod.get()?.isPerformanceTest == true) return
-  driver.tryEnsureIdeFocused()
+  if (driver.tryEnsureIdeFocused()) driver.movePointerToEmptyPlace()
 }
 
 internal fun Driver.checkResponsiveForRecovery() {

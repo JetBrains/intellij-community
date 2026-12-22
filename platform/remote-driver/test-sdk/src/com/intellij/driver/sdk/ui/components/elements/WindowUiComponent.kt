@@ -35,7 +35,10 @@ open class WindowUiComponent(data: ComponentData) : UiComponent(data) {
     driver.ensureWindowFocused(component, robot, ::clickForFocus)
   }
 
-  /** Clicks the window for the focus at a place where the click starts no action: the middle of the native title, or of the top edge. */
+  /**
+   * Clicks the window for the focus in the middle of its native title, where the click starts no action.
+   * Without a native title, it clicks the middle of the top edge. A component of the IDE can be there.
+   */
   protected open fun clickForFocus() {
     driver.clickTitleForFocus(component, robot)
   }
