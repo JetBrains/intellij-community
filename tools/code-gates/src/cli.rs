@@ -207,11 +207,10 @@ pub(crate) fn duplicates_args(scope: &Scope, guide: &str, base: Option<&str>, fo
 
 /// Combines the exit codes of two independent checks: `0` only when both return `0`; any non-zero, non-violation
 /// exit code takes precedence over [`VIOLATION_EXIT`].
-pub(crate) fn combine_exit_codes(first: i32, second: i32) -> i32 {
+pub(crate) const fn combine_exit_codes(first: i32, second: i32) -> i32 {
     match (first, second) {
         (0, 0) => 0,
-        (code, _) if code != 0 && code != VIOLATION_EXIT => code,
-        (_, code) if code != 0 && code != VIOLATION_EXIT => code,
+        (code, _) | (_, code) if code != 0 && code != VIOLATION_EXIT => code,
         _ => VIOLATION_EXIT,
     }
 }
