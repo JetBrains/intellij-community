@@ -4,9 +4,12 @@ package org.jetbrains.plugins.gradle.service.task
 import com.intellij.debugger.engine.AsyncStacksUtils
 import com.intellij.execution.CommandLineUtil
 import com.intellij.execution.configurations.JavaParameters
+import com.intellij.gradle.java.testRepeat.rt.GradleTestRepeatRtClass
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskId
 import com.intellij.openapi.externalSystem.rt.execution.ForkedDebuggerHelper
+import com.intellij.openapi.externalSystem.service.execution.ExternalSystemExecutionAware.Companion.getEnvironmentConfigurationProvider
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemRunnableState
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.platform.eel.provider.LocalEelDescriptor
@@ -15,9 +18,12 @@ import com.intellij.util.execution.ParametersListUtil
 import com.intellij.util.text.nullize
 import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.service.debugger.GradleJvmDebuggerBackend
+import org.jetbrains.plugins.gradle.service.execution.GradleTestRepeatMode
+import org.jetbrains.plugins.gradle.service.execution.LocalGradleExecutionAware
 import org.jetbrains.plugins.gradle.service.execution.loadIjTestLoggerInitScript
 import org.jetbrains.plugins.gradle.service.execution.loadJvmDebugInitScript
 import org.jetbrains.plugins.gradle.service.execution.loadJvmOptionsInitScript
+import org.jetbrains.plugins.gradle.service.execution.loadTestRepeatInitScript
 import org.jetbrains.plugins.gradle.settings.GradleExecutionSettings
 
 class JavaGradleTaskManagerExtension : GradleTaskManagerExtension {
@@ -31,6 +37,7 @@ class JavaGradleTaskManagerExtension : GradleTaskManagerExtension {
     configureTestLogger(settings)
     configureJvmDebugger(id, settings)
     configureJvmOptions(settings)
+    configureTestRepeat(settings)
   }
 
   private fun configureTestLogger(settings: GradleExecutionSettings) {
@@ -84,10 +91,24 @@ class JavaGradleTaskManagerExtension : GradleTaskManagerExtension {
     settings.addInitScript(JVM_OPTIONS_SCRIPT_NAME, loadJvmOptionsInitScript(settings.tasks, jvmArgs))
   }
 
+  private fun configureTestRepeat(settings: GradleExecutionSettings) {
+    val repeatMode = settings.getUserData(GradleExecutionSettings.TEST_REPEAT_MODE_KEY) ?: return
+    if (repeatMode == GradleTestRepeatMode.ONCE) return
+    val repeatCount = settings.getUserData(GradleExecutionSettings.TEST_REPEAT_COUNT_KEY) ?: 1
+    // The external process of a local run is a target of the local type, and it can read the jar.
+    val targetTypeId = settings.getEnvironmentConfigurationProvider()?.environmentConfiguration?.typeId
+    val jarPath = when {
+      targetTypeId != null && targetTypeId != LocalGradleExecutionAware.LOCAL_TARGET_TYPE_ID -> null
+      else -> PathManager.getJarPathForClass(GradleTestRepeatRtClass::class.java)
+    }
+    settings.addInitScript(TEST_REPEAT_SCRIPT_NAME, loadTestRepeatInitScript(repeatMode, repeatCount, jarPath))
+  }
+
   companion object {
     private const val TEST_LOGGER_SCRIPT_NAME = "ijTestLogger"
     private const val JVM_DEBUGGER_SCRIPT_NAME = "ijJvmDebugger"
     private const val JVM_OPTIONS_SCRIPT_NAME = "ijJvmOptions"
+    private const val TEST_REPEAT_SCRIPT_NAME = "ijTestRepeat"
 
     private val LOG = Logger.getInstance(JavaGradleTaskManagerExtension::class.java)
   }
