@@ -44,6 +44,8 @@ import com.intellij.psi.util.PsiUtilCore;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -70,6 +72,23 @@ public final class PostfixTemplateModCompletionItemProvider implements ModComple
       String key = PostfixLiveTemplate.computeTemplateKeyWithoutContextChecking(provider, context.getProject(), language, fileContent, offset);
       if (key == null) continue;
 
+      // The checks that do not need the copy of the file come first: without a template for the key, the file is not copied.
+      // The dumb mode check is the first of them: a template that is not dumb-aware can read an index in each of its methods.
+      // The collection of the templates does this check, because a set of templates calls `hashCode` of each of its templates.
+      DumbService dumbService = DumbService.getInstance(context.getProject());
+      List<PostfixTemplate> templates = new ArrayList<>();
+      for (PostfixTemplate template : PostfixTemplatesUtils.getAvailableTemplates(provider, dumbService::isUsableInCurrentContext)) {
+        ProgressManager.checkCanceled();
+        //doesn't support `..`
+        //so no mod command postfix for `..`
+        if (!template.getKey().startsWith(key)) continue;
+        if (!template.isEnabled(provider)) continue;
+        if (!template.isApplicableForModCommand()) continue;
+        if (template.createModExpander() == null) continue;
+        templates.add(template);
+      }
+      if (templates.isEmpty()) continue;
+
       int newOffset = offset - key.length();
       PsiFile copyFile = copyWithoutKey(file, fileContent, newOffset, offset);
       provider.prepareCopyForModCommand(copyFile, newOffset);
@@ -77,16 +96,9 @@ public final class PostfixTemplateModCompletionItemProvider implements ModComple
       Document copyDocument = copyFile.getFileDocument();
       PsiElement copyContext = CustomTemplateCallback.getContext(copyFile, newOffset > 0 ? newOffset - 1 : newOffset);
 
-      for (PostfixTemplate template : PostfixTemplatesUtils.getAvailableTemplates(provider)) {
+      for (PostfixTemplate template : templates) {
         ProgressManager.checkCanceled();
-        if (!isDumbEnough(template, copyContext)) continue;
-        //doesn't support `..`
-        //so no mod command postfix for `..`
-        if (!template.getKey().startsWith(key)) continue;
-        if (!template.isEnabled(provider)) continue;
         if (!template.isApplicable(copyContext, copyDocument, newOffset)) continue;
-        if (!template.isApplicableForModCommand()) continue;
-        if (template.createModExpander() == null) continue;
         sink.accept(new PostfixModCompletionItem(provider, template, key));
       }
     }
@@ -138,11 +150,6 @@ public final class PostfixTemplateModCompletionItemProvider implements ModComple
       return copy;
     }
     return PostfixLiveTemplate.copyFile(file, contentWithoutKey);
-  }
-
-  private static boolean isDumbEnough(@NotNull PostfixTemplate template, @NotNull PsiElement context) {
-    DumbService dumbService = DumbService.getInstance(context.getProject());
-    return dumbService.isUsableInCurrentContext(template);
   }
 
   @VisibleForTesting
