@@ -14,6 +14,7 @@ import com.intellij.ide.plugins.PluginBundleInstallSelection
 import com.intellij.ide.plugins.PluginBundleRegistry
 import com.intellij.ide.plugins.PluginBundleUpdateSources
 import com.intellij.ide.plugins.PluginEnabler
+import com.intellij.ide.plugins.PluginMainDescriptor
 import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.ide.plugins.PluginNode
 import com.intellij.ide.plugins.UnifiedPluginBundleItem
@@ -52,6 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
+import org.jetbrains.annotations.VisibleForTesting
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import javax.swing.JComponent
@@ -327,6 +329,46 @@ private fun registerBundle(registry: PluginBundleRegistry, file: PluginBundleDes
 }
 
 /**
+ * The plugin operations of an install outside the Plugins page. The product uses the installer of the plugin
+ * advertiser and the headless enabler, see [AdvertiserInstallOperations]. A test gives another implementation.
+ */
+internal interface StandaloneInstallOperations {
+  /** Tells if the user disabled the plugin [pluginId]. */
+  fun isDisabled(pluginId: PluginId): Boolean
+
+  /** Enables [plugins] with [enabled] `true`, and disables them with [enabled] `false`. */
+  @RequiresEdt
+  fun setEnabled(plugins: List<PluginMainDescriptor>, enabled: Boolean)
+
+  /**
+   * Starts the install of [downloaders], and gives the result of the install to [onResult]. [customPlugins] holds the
+   * plugins that come from a custom repository.
+   *
+   * It returns `false` when the installer refuses the install. The installer then enables no plugin.
+   */
+  @RequiresEdt
+  fun startInstall(downloaders: List<PluginDownloader>, customPlugins: List<PluginNode>, onResult: (Boolean) -> Unit): Boolean
+}
+
+/** The product implementation of [StandaloneInstallOperations]. */
+private class AdvertiserInstallOperations(private val project: Project) : StandaloneInstallOperations {
+  override fun isDisabled(pluginId: PluginId): Boolean = PluginManagerCore.isDisabled(pluginId)
+
+  override fun setEnabled(plugins: List<PluginMainDescriptor>, enabled: Boolean) {
+    if (enabled) PluginEnabler.HEADLESS.enable(plugins) else PluginEnabler.HEADLESS.disable(plugins)
+  }
+
+  override fun startInstall(
+    downloaders: List<PluginDownloader>,
+    customPlugins: List<PluginNode>,
+    onResult: (Boolean) -> Unit,
+  ): Boolean {
+    val installer = PluginsAdvertiserDialogPluginInstaller(project, downloaders, customPlugins) { onResult(it) }
+    return installer.doInstallPlugins({ true }, ModalityState.nonModal())
+  }
+}
+
+/**
  * Installs a known bundle of the [PluginBundleCatalog] outside the Plugins page. It uses the plan and the review dialog of
  * the bundle install. It installs each absent included plugin with its required dependencies, and it enables each
  * disabled included plugin. It also works for a bundle with an installed record.
@@ -359,7 +401,7 @@ object StandalonePluginBundleInstall {
     val plan = review(project, entry.name, flow, preview) ?: return false
 
     val outcome = try {
-      installPlan(project, plan, preview, PluginManagerCore.buildNumber)
+      installPlan(plan, preview, PluginManagerCore.buildNumber, AdvertiserInstallOperations(project))
     }
     catch (e: Exception) {
       rethrowControlFlowException(e)
@@ -433,12 +475,15 @@ object StandalonePluginBundleInstall {
    * Installs the plugins of [plan] and enables the disabled included plugins of [preview]. It enables them before the
    * installer runs, because the installer asks the user about a disabled dependency. When the installer refuses the
    * install, it enables no plugin, so this method undoes that early enable.
+   *
+   * [operations] gives the installer and the enabler of the plugins.
    */
-  private suspend fun installPlan(
-    project: Project,
+  @VisibleForTesting
+  internal suspend fun installPlan(
     plan: PluginBundleInstallSelection,
     preview: PluginBundleInstallPreview.Ready,
     build: BuildNumber,
+    operations: StandaloneInstallOperations,
   ): InstallOutcome {
     val plugins = plan.pluginsInInstallOrder()
     val downloaders = withContext(Dispatchers.IO) {
@@ -449,24 +494,23 @@ object StandalonePluginBundleInstall {
     val customPlugins = plugins.filter { it.repositoryName != null }.mapNotNull { it.getDescriptor() as? PluginNode }
     val result = CompletableDeferred<Boolean>()
     // The installer asks about each disabled dependency of a downloaded plugin. These plugins need no question.
-    val enableEarly = if (plugins.isEmpty()) emptyList() else preview.toEnable.filter { PluginManagerCore.isDisabled(it.pluginId) }
+    val enableEarly = if (plugins.isEmpty()) emptyList() else preview.toEnable.filter { operations.isDisabled(it.pluginId) }
     val started = withContext(Dispatchers.EDT) {
       if (enableEarly.isNotEmpty()) {
-        PluginEnabler.HEADLESS.enable(enableEarly)
+        operations.setEnabled(enableEarly, enabled = true)
       }
-      val installer = PluginsAdvertiserDialogPluginInstaller(project, downloaders, customPlugins) { result.complete(it) }
-      installer.doInstallPlugins({ true }, ModalityState.nonModal())
+      operations.startInstall(downloaders, customPlugins) { result.complete(it) }
     }
     if (!started) {
       // The installer refused the install, and it enabled no plugin. So the early enable needs an undo.
-      if (enableEarly.isNotEmpty()) withContext(Dispatchers.EDT) { PluginEnabler.HEADLESS.disable(enableEarly) }
+      if (enableEarly.isNotEmpty()) withContext(Dispatchers.EDT) { operations.setEnabled(enableEarly, enabled = false) }
       return InstallOutcome.NOT_STARTED
     }
     return if (result.await()) InstallOutcome.INSTALLED else InstallOutcome.FAILED
   }
 
   /** The result of the install of a plan. */
-  private enum class InstallOutcome {
+  internal enum class InstallOutcome {
     /** The install ran, and it reported a success. */
     INSTALLED,
 
