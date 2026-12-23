@@ -3,6 +3,7 @@
 # Skills
 
 One row per skill in this directory. `SKILL.md` holds the full instructions.
+A row `skill / guide` is a guide of that skill. `GUIDE.md` holds its instructions.
 
 | skill | description |
 | --- | --- |

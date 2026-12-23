@@ -44,6 +44,11 @@ ${generatedHeader}${body}
   writeFileSync(skillPath, content, 'utf8')
 }
 
+/** The size of a skill in the listing: its name, its description and its path. */
+function listingBytesOf(name, description = name) {
+  return `${name}${description}.agents/skills/${name}/SKILL.md`.length
+}
+
 function createFixture() {
   const rootDir = mkdtempSync(join(tmpdir(), 'render-guides-test-'))
 
@@ -526,6 +531,55 @@ describe('render-guides skills', () => {
     }
   })
 
+  it('lists a guide with a description below its skill', async () => {
+    const {rootDir, communitySourceDir, agentsDir} = createFixture()
+
+    try {
+      const testingDir = join(communitySourceDir, 'testing')
+      mkdirSync(join(testingDir, 'writing-tests'), {recursive: true})
+      writeFileSync(join(testingDir, 'writing-tests', 'GUIDE.md'), '---\ndescription: Write tests.\n---\n# Writing\n', 'utf8')
+      mkdirSync(join(testingDir, 'internal'), {recursive: true})
+      writeFileSync(join(testingDir, 'internal', 'GUIDE.md'), '# Internal\n', 'utf8')
+
+      const result = await renderSkills({communitySourceDir, agentsDir, edition: 'ULTIMATE'})
+
+      for (const dir of [agentsDir, communitySourceDir]) {
+        const rows = readFileSync(join(dir, 'INDEX.md'), 'utf8').split('\n').filter(line => line.startsWith('| [testing'))
+        equal(rows.join('\n'), [
+          '| [testing](testing/SKILL.md) | testing |',
+          '| [testing / writing-tests](testing/writing-tests/GUIDE.md) | Write tests. |',
+        ].join('\n'), 'a guide without a description gets no row')
+      }
+      ok(existsSync(join(agentsDir, 'testing', 'writing-tests', 'GUIDE.md')), 'the copy of the skill has the guide')
+      equal(result.descriptionBytes, 'testing'.length + 'platform-deep-dives'.length, 'a guide costs no budget')
+    } finally {
+      rmSync(rootDir, {recursive: true, force: true})
+    }
+  })
+
+  it('rejects a guide whose description is not one line or is too long', async () => {
+    const {rootDir, communitySourceDir, agentsDir} = createFixture()
+
+    try {
+      const guidePath = join(communitySourceDir, 'testing', 'writing-tests', 'GUIDE.md')
+      mkdirSync(dirname(guidePath), {recursive: true})
+
+      writeFileSync(guidePath, '---\ndescription: >\n  Write tests.\n---\n', 'utf8')
+      await rejects(
+        renderSkills({communitySourceDir, agentsDir, edition: 'ULTIMATE'}),
+        /GUIDE\.md: description must be a non-empty single-line YAML value/,
+      )
+
+      writeFileSync(guidePath, `---\ndescription: ${'x'.repeat(161)}\n---\n`, 'utf8')
+      await rejects(
+        renderSkills({communitySourceDir, agentsDir, edition: 'ULTIMATE'}),
+        /description for 'writing-tests' is 161 bytes; maximum is 160/,
+      )
+    } finally {
+      rmSync(rootDir, {recursive: true, force: true})
+    }
+  })
+
   it('points at the optional-skill catalogue beside the index', async () => {
     const {rootDir, communitySourceDir, agentsDir} = createFixture()
 
@@ -720,6 +774,7 @@ describe('render-guides skills', () => {
       const result = await renderSkills({communitySourceDir, agentsDir, edition: 'ULTIMATE'})
 
       equal(result.descriptionBytes, 'testing'.length + 'platform-deep-dives'.length)
+      equal(result.listingBytes, listingBytesOf('testing') + listingBytesOf('platform-deep-dives'))
       ok(readFileSync(join(agentsDir, 'INDEX.md'), 'utf8').includes('[migration]'), 'the index still lists the skill')
     } finally {
       rmSync(rootDir, {recursive: true, force: true})
@@ -758,6 +813,8 @@ describe('render-guides skills', () => {
       // each described by its own name, so the totals are the description lengths of the skills in scope.
       equal((await render('COMMUNITY')).descriptionBytes, 'testing'.length)
       equal((await render('ULTIMATE')).descriptionBytes, 'testing'.length + 'platform-deep-dives'.length)
+      equal((await render('COMMUNITY')).listingBytes, listingBytesOf('testing'))
+      equal((await render('ULTIMATE')).listingBytes, listingBytesOf('testing') + listingBytesOf('platform-deep-dives'))
       equal((await render('ULTIMATE')).edition, 'ULTIMATE')
     } finally {
       rmSync(rootDir, {recursive: true, force: true})
