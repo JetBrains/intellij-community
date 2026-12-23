@@ -18,10 +18,12 @@ import com.intellij.util.SmartList;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.MultiMap;
 import org.jdom.Element;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -57,6 +59,15 @@ public final class PostfixTemplateStorage extends SimpleModificationTracker impl
 
   public @NotNull Set<PostfixTemplate> getTemplates(@NotNull PostfixTemplateProvider provider) {
     return new HashSet<>(myTemplates.get(provider.getId()));
+  }
+
+  /**
+   * The templates of {@link #getTemplates} as a list. Unlike a set, the list asks no template for its hash code.
+   * The hash code of a template calls {@link PostfixTemplate#getDescription()}.
+   */
+  @ApiStatus.Internal
+  public @NotNull List<PostfixTemplate> getTemplateList(@NotNull PostfixTemplateProvider provider) {
+    return new ArrayList<>(myTemplates.get(provider.getId()));
   }
 
   public void setTemplates(@NotNull PostfixTemplateProvider provider, @NotNull Collection<PostfixTemplate> templates) {

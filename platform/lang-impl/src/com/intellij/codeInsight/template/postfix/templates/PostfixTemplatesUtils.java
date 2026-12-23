@@ -30,6 +30,7 @@ import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.text.UniqueNameGenerator;
 import kotlin.LazyKt;
 import org.jdom.Element;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,6 +38,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public final class PostfixTemplatesUtils {
   public static final String CONDITION_TAG = "condition";
@@ -51,12 +53,34 @@ public final class PostfixTemplatesUtils {
    * @return all templates registered in the given provider, including the edited templates and builtin templates in their current state.
    */
   public static @NotNull Set<PostfixTemplate> getAvailableTemplates(@NotNull PostfixTemplateProvider provider) {
-    Set<PostfixTemplate> result = new LinkedHashSet<>(provider.getTemplates());
-    for (PostfixTemplate template : PostfixTemplateStorage.getInstance().getTemplates(provider)) {
-      if (template instanceof PostfixChangedBuiltinTemplate) {
-        result.remove(((PostfixChangedBuiltinTemplate)template).getBuiltinTemplate());
+    return getAvailableTemplates(provider, template -> true);
+  }
+
+  /**
+   * {@link #getAvailableTemplates(PostfixTemplateProvider)} without the templates that the filter rejects.
+   * A rejected template gets no call: the hash code of a template calls {@link PostfixTemplate#getDescription()},
+   * and a template that is not dumb-aware can read an index there.
+   * An edited template that the filter rejects still replaces its builtin template.
+   */
+  @ApiStatus.Internal
+  public static @NotNull Set<PostfixTemplate> getAvailableTemplates(@NotNull PostfixTemplateProvider provider,
+                                                                    @NotNull Predicate<? super PostfixTemplate> filter) {
+    Set<PostfixTemplate> result = new LinkedHashSet<>();
+    for (PostfixTemplate template : provider.getTemplates()) {
+      if (filter.test(template)) {
+        result.add(template);
       }
-      result.add(template);
+    }
+    for (PostfixTemplate template : PostfixTemplateStorage.getInstance().getTemplateList(provider)) {
+      if (template instanceof PostfixChangedBuiltinTemplate changedTemplate) {
+        PostfixTemplate builtinTemplate = changedTemplate.getBuiltinTemplate();
+        if (filter.test(builtinTemplate)) {
+          result.remove(builtinTemplate);
+        }
+      }
+      if (filter.test(template)) {
+        result.add(template);
+      }
     }
     return result;
   }
@@ -123,7 +147,7 @@ public final class PostfixTemplatesUtils {
     for (PostfixTemplate builtinTemplate : provider.getTemplates()) {
       usedIds.add(builtinTemplate.getId());
     }
-    for (PostfixTemplate template : PostfixTemplateStorage.getInstance().getTemplates(provider)) {
+    for (PostfixTemplate template : PostfixTemplateStorage.getInstance().getTemplateList(provider)) {
       usedIds.add(template.getId());
     }
     return UniqueNameGenerator.generateUniqueName(templateKey + "@userDefined", usedIds);
