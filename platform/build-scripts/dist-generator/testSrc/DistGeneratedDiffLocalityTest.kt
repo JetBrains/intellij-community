@@ -60,7 +60,7 @@ class DistGeneratedDiffLocalityTest {
         DistPluginTier.ADDITIONAL to emptyList(),
       )
     }
-    return renderPluginComponents(components, planLabel = { it }, communityProducts = emptySet()) { emptyList() }.lines()
+    return renderPluginComponents(components, planLabel = { it }, communityProducts = emptySet()).lines()
   }
 
   /** The lines that [changed] adds, by the index of the [base] line that follows them. Any other change fails. */

@@ -159,12 +159,6 @@ data class SplitDistribution(
    * no output path of the product folds to a path of the other product. An empty value uses the key.
    */
   @JvmField val caseSafeName: String = "",
-  /**
-   * The bundled plugins the composer writes first, in this order. The order is a byte contract of
-   * `plugins/plugin-classpath.txt`, so a change here is a fingerprint change. An empty order keeps the registration
-   * order. Only a product with a byte contract lists one.
-   */
-  @JvmField val compositionOrder: List<String> = emptyList(),
   /** The plugins the product loads on demand, which a run configuration of the product adds. */
   @JvmField val onDemandPluginModules: List<String> = emptyList(),
   /** The plugins that every distribution of the product adds, beside the modules of its run configurations. */
@@ -336,13 +330,6 @@ internal fun DistHalf.extraPluginModules(product: String, contextPlugins: Map<St
   result.addAll(productContextPlugins)
   return java.util.List.copyOf(result)
 }
-
-/**
- * The bundled plugins of a split product that the composer writes first, the frozen
- * [SplitDistribution.compositionOrder]. Empty for a product that is not split. The bundled tier of
- * `DIST_PLUGIN_COMPONENTS` starts with this list.
- */
-internal fun DistHalf.compositionOrder(product: String): List<String> = splitDistributions.get(product)?.compositionOrder ?: emptyList()
 
 /** The hand-listed extra plugin modules and the [contextPlugins] of every split product of [splitProducts], in map order. */
 internal fun DistHalf.handExtraPopulation(

@@ -89,9 +89,10 @@ def _plugin_component_catalogue(tables, platform_prefix):
 
     The map has two tiers, `bundled` and `additional`, each keyed by the plugin's main module. A plugin is in one tier
     only. It has one component label that serves every platform, or one label per `HOST_PLATFORMS` entry that has
-    the plugin. The bundled tier is in composition order: a distribution composes its neutral entries in list order,
-    then its per-platform entries in list order. The bundled tier of a community product is the community one, see
-    `_component_tiers`.
+    the plugin. The bundled tier of a community product is the community one, see `_component_tiers`.
+
+    Each tier of the result is sorted by main module, so the order of the map has no effect on a distribution. A
+    distribution composes its neutral entries, then its per-platform entries, then its `ij_plugin` entries.
     """
     tiers = _component_tiers(tables, platform_prefix)
     if sorted(tiers.keys()) != sorted(_PLUGIN_COMPONENT_TIERS):
@@ -107,7 +108,7 @@ def _plugin_component_catalogue(tables, platform_prefix):
     labels = {}
     for tier in _PLUGIN_COMPONENT_TIERS:
         entries = _plugin_component_entries(platform_prefix, tier, tiers[tier])
-        by_tier[tier] = entries
+        by_tier[tier] = sorted(entries, key = lambda entry: entry.main_module)
         for entry in entries:
             main_module = entry.main_module
             label = entry.label

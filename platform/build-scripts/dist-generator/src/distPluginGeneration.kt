@@ -975,9 +975,7 @@ internal fun renderGeneratedDistPluginExecutions(
   checkComponentMembership(components)
   return DistPluginExecutionRendering(
     calls = Collections.unmodifiableMap(calls),
-    components = renderPluginComponents(components, planLabel = owner.index::planLabel, communityProducts = communityProducts) { product ->
-      owner.half.compositionOrder(product)
-    },
+    components = renderPluginComponents(components, planLabel = owner.index::planLabel, communityProducts = communityProducts),
     bundledModules = components.mapValues { (_, tiers) -> distBundledModules(tiers.getValue(DistPluginTier.BUNDLED)) },
     testPlugins = distTestPluginModules(owner.pluginRequests, components, communityProducts),
     platformComponents = components.mapValues { (_, tiers) ->
@@ -1169,7 +1167,7 @@ internal class GeneratedPluginComponent(
  * [entries] has every component tier.
  *
  * An entry of another tier, such as [DistPluginTier.REGISTRY], gets no component, and [component] does not read it.
- * The tiers keep the entry order, because the bundled tier is the composition order.
+ * The tiers keep the entry order.
  */
 internal fun <E> groupPluginComponents(
   entries: Iterable<E>,
@@ -1211,11 +1209,9 @@ private fun checkComponentMembership(products: Map<String, Map<DistPluginTier, L
  * platform-specific plugin maps to a dict from host platform to label instead. A plugin is in one tier only. A
  * registry plugin is in no tier.
  *
- * The bundled tier is in composition order: [compositionOrder] first, then the rest in request order. A
- * distribution composes the neutral bundled entries in list order, then the platform-specific entries in list order.
- * The composer writes `plugin-classpath.txt` in that order. The fingerprint hashes that file, so a re-sort is a
- * fingerprint change. A component keeps its label in the recorded form, and [planLabel] spells it for the package of the
- * table, see [DistBazelIndex.planLabel].
+ * Each tier is sorted by the main module, as `orderBundledPluginDescriptors` of the installer build sorts the plugins.
+ * A component keeps its label in the recorded form, and [planLabel] spells it for the package of the table, see
+ * [DistBazelIndex.planLabel].
  *
  * A product of [communityProducts] states only its additional tier. Its distribution composes the bundled tier of the
  * community half, see [distCommunityProducts].
@@ -1223,7 +1219,7 @@ private fun checkComponentMembership(products: Map<String, Map<DistPluginTier, L
  * The text states the map in the compact tables of `plugin_components` in `dist_plugin_components.bzl`, which expands
  * them at load time. The component of a plugin in most products goes into `_LABELS` or `_PLATFORM_STEMS` once, see
  * [ComponentForm]. The `ij_plugin` target of a plugin of [selectIjPluginComponents] goes into `_IJ_PLUGIN_LABELS`,
- * and `plugin_components` marks such a component in its result. A product lists the main modules of each tier in order.
+ * and `plugin_components` marks such a component in its result. A product lists the main modules of each tier.
  * The lists share no part, so a plugin adds one line to each product that has it and moves no other line. The override
  * tables hold each component that differs from the one of the plugin. The caller writes the `load` statement.
  */
@@ -1231,7 +1227,6 @@ internal fun renderPluginComponents(
   products: Map<String, Map<DistPluginTier, List<GeneratedPluginComponent>>>,
   planLabel: (String) -> String,
   communityProducts: Set<String>,
-  compositionOrder: (String) -> List<String>,
 ): String = buildString {
   val tiersByProduct = LinkedHashMap<String, Map<DistPluginTier, List<Pair<String, ComponentForm>>>>()
   val formCounts = LinkedHashMap<String, LinkedHashMap<ComponentForm, Int>>()
@@ -1241,9 +1236,7 @@ internal fun renderPluginComponents(
       if (product in communityProducts && tier == DistPluginTier.BUNDLED) {
         continue
       }
-      val components = tiers.getValue(tier)
-      val ordered = if (tier == DistPluginTier.BUNDLED) composedBundledComponents(product, compositionOrder(product), components) else components
-      stated.put(tier, ordered.map { component ->
+      stated.put(tier, tiers.getValue(tier).sortedBy { it.mainModule }.map { component ->
         val form = componentForm(component, planLabel)
         formCounts.computeIfAbsent(component.mainModule) { LinkedHashMap() }.merge(form, 1, Int::plus)
         component.mainModule to form
@@ -1292,7 +1285,7 @@ internal fun renderPluginComponents(
     }
     append("}\n\n")
   }
-  append("# The main modules of each tier, by product key. The bundled tier is in composition order.\n")
+  append("# The main modules of each tier, by product key. Each tier is sorted.\n")
   append("_PRODUCTS = {\n")
   for ((product, tiers) in tiersByProduct) {
     append("    \"").append(product).append("\": {\n")
@@ -1439,29 +1432,6 @@ internal fun renderTestPlugins(testPlugins: Map<String, List<String>>): String =
     append("    ],\n")
   }
   append("}\n")
-}
-
-/**
- * The bundled components in composition order: [compositionOrder] first, then the rest in entry order. An empty order
- * keeps the registration order. A plan-named plugin is listed once, is a bundled component, and is neutral, because a
- * distribution composes every neutral component before the platform-specific ones.
- */
-internal fun composedBundledComponents(
-  product: String,
-  compositionOrder: List<String>,
-  components: List<GeneratedPluginComponent>,
-): List<GeneratedPluginComponent> {
-  val remaining = components.associateByTo(LinkedHashMap()) { it.mainModule }
-  val result = ArrayList<GeneratedPluginComponent>(components.size)
-  val listed = HashSet<String>()
-  for (mainModule in compositionOrder) {
-    check(listed.add(mainModule)) { "Plan-named plugin '$mainModule' of '$product' is listed twice in the composition order" }
-    val component = checkNotNull(remaining.remove(mainModule)) { "Plan-named plugin '$mainModule' of '$product' is not a bundled component" }
-    check(component.label != null) { "Plan-named plugin '$mainModule' of '$product' is platform-specific and cannot lead the bundled tier" }
-    result.add(component)
-  }
-  result.addAll(remaining.values)
-  return result
 }
 
 /** [facts] answers the platform members of the product of [request] and the fact of a descriptor, see [PluginPlanFacts]. */

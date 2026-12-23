@@ -146,7 +146,7 @@ class DistOwnershipTest {
         DistPluginTier.ADDITIONAL to emptyList(),
       ),
     )
-    val rendered = renderPluginComponents(components, planLabel = { it }, communityProducts = setOf("Idea")) { emptyList() }
+    val rendered = renderPluginComponents(components, planLabel = { it }, communityProducts = setOf("Idea"))
     assertThat(rendered).isEqualTo(
       """
       # The component of each plugin in most products, keyed by main module.
@@ -159,7 +159,7 @@ class DistOwnershipTest {
       _PLATFORM_STEMS = {
       }
 
-      # The main modules of each tier, by product key. The bundled tier is in composition order.
+      # The main modules of each tier, by product key. Each tier is sorted.
       _PRODUCTS = {
           "Idea": {
               "additional": [
@@ -202,7 +202,7 @@ class DistOwnershipTest {
         DistPluginTier.ADDITIONAL to emptyList(),
       ),
     )
-    val rendered = renderPluginComponents(components, planLabel = { it }, communityProducts = emptySet()) { emptyList() }
+    val rendered = renderPluginComponents(components, planLabel = { it }, communityProducts = emptySet())
 
     assertThat(rendered).contains(
       """

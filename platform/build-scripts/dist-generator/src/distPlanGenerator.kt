@@ -4994,8 +4994,8 @@ private fun renderContentSets(
   append("#\n")
   append("# `DIST_PLUGIN_COMPONENTS`, derived from the Product DSL, the layouts and the plugin descriptors: the\n")
   append("# component of every plugin by product key, tier and main module. The tier is `bundled` or `additional`. The\n")
-  append("# value is one label, or a dict from host platform to label for a platform-specific plugin. The bundled tier is\n")
-  append("# in composition order: the generator's frozen list first. A simple plugin's component is its `dev_plugin`\n")
+  append("# value is one label, or a dict from host platform to label for a platform-specific plugin. Each tier is\n")
+  append("# sorted by main module. A simple plugin's component is its `dev_plugin`\n")
   if (half.writesCommunityPackages) {
     append("# target. A complex plugin's component is the component of its `dist_complex_plugin` call. The call sits in\n")
     append("# the `dev` section of the plugin when its own package holds the same plan files and calls. Otherwise it sits in\n")

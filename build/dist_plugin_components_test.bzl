@@ -44,7 +44,7 @@ def _shared_tables_test_impl(ctx):
     }
     asserts.equals(env, expected, actual)
 
-    # A Starlark dict equality ignores the order, and the bundled tier is the composition order.
+    # A Starlark dict equality ignores the order.
     asserts.equals(env, ["z", "c"], list(actual.keys()))
     asserts.equals(env, ["bundled", "additional"], list(actual["z"].keys()))
     asserts.equals(env, ["b", "a"], list(actual["z"]["bundled"].keys()))

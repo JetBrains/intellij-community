@@ -25,7 +25,7 @@ def plugin_components(labels, platform_stems, products, product_labels = {}, pro
     """Returns `DIST_PLUGIN_COMPONENTS`: the component of every plugin by product key, tier and main module.
 
     Most plugins have one component in every product, so the tables state it once per plugin. A product states only
-    the main modules of each tier, in tier order. The bundled tier is in composition order. An override table states
+    the main modules of each tier, sorted. An override table states
     the component of a plugin in one product when it differs.
 
     The value of a plugin in the result is one label, a dict from host platform to label, or
