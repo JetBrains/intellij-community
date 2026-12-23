@@ -28,6 +28,7 @@ import com.intellij.openapi.util.Condition
 import com.intellij.openapi.util.EmptyRunnable
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
+import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.openapi.vfs.VirtualFile
@@ -717,6 +718,12 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
   private val syncedData: ConcurrentMap<VirtualFile, PolyContextSyncedData> = Java11Shim.INSTANCE.createConcurrentWeakMap()
   private val cachedData: ConcurrentMap<VirtualFile, CachedData> = Java11Shim.INSTANCE.createConcurrentWeakMap()
 
+  /**
+   * Counts the changes of the context files. The VFS does not count the creation of a file as a change of the structure
+   * if a scan of the directory found the file on the disk before.
+   */
+  private val contextFileModificationTracker = SimpleModificationTracker()
+
   @Volatile
   private var rulesConfigWithoutDirectory: CachedValue<ContextRulesConfigInDir> = createRulesConfig(project, null)
 
@@ -738,6 +745,7 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
       override fun after(events: MutableList<out VFileEvent>) {
         val contextFileEvents = events.filter(::isContextFileEvent)
         if (contextFileEvents.isNotEmpty()) {
+          contextFileModificationTracker.incModificationCount()
           thisLogger().info("Notifying that PolyContext may have changed due to changes in ${contextFileEvents.first().path}.")
           val directoryPaths = contextFileEvents.map { PathUtil.getParentPath(it.path) }
           cs.launch {
@@ -851,7 +859,7 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
 
   private fun getCachedDataForDir(dir: VirtualFile): CachedData =
     cachedData.computeIfAbsent(dir) {
-      CachedData(project, dir)
+      CachedData(project, dir, contextFileModificationTracker)
     }
 
   override fun dispose() {}
@@ -859,6 +867,7 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
   private class CachedData(
     project: Project,
     private val directory: VirtualFile,
+    contextFileModificationTracker: ModificationTracker,
   ) {
 
     val proximity: MutableMap<PolyContextKind, CachedValue<Map<PolyContextName, Int>>> =
@@ -872,7 +881,7 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
     val filesConfig: CachedValue<ContextFileConfigInDir> =
       CachedValuesManager.getManager(project).createCachedValue {
         val result = loadContextFilesConfiguration(directory)
-        CachedValueProvider.Result.create(result, result.dependencies)
+        CachedValueProvider.Result.create(result, result.dependencies + contextFileModificationTracker)
       }
 
   }

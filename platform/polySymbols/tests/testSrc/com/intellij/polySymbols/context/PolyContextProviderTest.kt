@@ -8,7 +8,12 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootEvent
 import com.intellij.openapi.roots.ModuleRootListener
 import com.intellij.openapi.util.ModificationTracker
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.openapi.vfs.newvfs.BulkFileListener
+import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
+import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.polySymbols.context.impl.PolyContextProviderExtensionPoint
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.testFramework.LightVirtualFile
@@ -19,6 +24,8 @@ import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.psiFileFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.util.application
 import com.intellij.util.concurrency.ThreadingAssertions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +37,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
+import kotlin.io.path.writeText
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -49,6 +57,7 @@ class PolyContextProviderTest(testInfo: TestInfo) {
   private val projectFixture = projectFixture(openAfterCreation = true)
   private val sourceRootFixture = projectFixture.moduleFixture().sourceRootFixture()
   private val fileFixture = sourceRootFixture.psiFileFixture("file.txt", "text")
+  private val directoryOutsideProjectFixture = tempPathFixture()
   private val disposableFixture = disposableFixture()
 
   private val project: Project get() = projectFixture.get()
@@ -128,6 +137,26 @@ class PolyContextProviderTest(testInfo: TestInfo) {
     }
     assertEquals("legacy", getContext(file))
     assertEquals("parent", getContext())
+  }
+
+  /**
+   * A background scan lists the files of a directory. It can find a new file on the disk before the VFS applies the creation event.
+   * The VFS then does not count the creation as a change of the structure.
+   */
+  @Test
+  fun `a context file applies also when a scan finds it before the creation event`() = timeoutRunBlocking {
+    // The VFS lists the files of a directory only one time. No scan lists a directory outside the project before the test does it.
+    val path = directoryOutsideProjectFixture.get()
+    path.resolve("file.txt").writeText("text")
+    val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path.resolve("file.txt"))!!
+    assertNull(getContext(file))
+    application.messageBus.connect(disposableFixture.get()).subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
+      override fun before(events: List<VFileEvent>) {
+        events.filterIsInstance<VFileCreateEvent>().forEach { it.parent.children }
+      }
+    })
+    writeContextFile("context-file", directory = file.parent)
+    assertEquals("context-file", getContext(file))
   }
 
   @Test
