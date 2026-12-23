@@ -7,6 +7,7 @@ import com.intellij.ide.util.treeView.NodeDescriptor;
 import com.intellij.ide.util.treeView.ValidateableNode;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.IndexNotReadyException;
 import com.intellij.openapi.util.Disposer;
@@ -299,6 +300,7 @@ public class StructureTreeModel<Structure extends AbstractTreeStructure>
     return invoker.computeLater(new Supplier<Boolean>() {
       // The invoker restarts cancelled read actions. Resume at the interrupted node.
       private int index;
+      private int lastCancelledNode = -1;
       private boolean indexNotReady;
 
       @Override
@@ -310,11 +312,28 @@ public class StructureTreeModel<Structure extends AbstractTreeStructure>
             invalidateInternal(node, false);
           }
           catch (IndexNotReadyException e) {
-            // Let the caller retry after indexing rather than restarting the batch at this node.
             indexNotReady = true;
           }
-          catch (RuntimeException e) {
+          catch (ProcessCanceledException e) {
+            // A cancelled read action must retry this node, regardless of how often a write interrupts it.
+            ProgressManager.checkCanceled();
+            // Some decorators wrap index failures in cancellation. Other descriptor-local cancellations
+            // get one retry before the invoker resumes at the next node.
+            if (e.getCause() instanceof IndexNotReadyException) {
+              indexNotReady = true;
+              index++;
+            }
+            else if (lastCancelledNode == index) {
+              index++;
+            }
+            else {
+              lastCancelledNode = index;
+            }
+            throw e;
+          }
+          catch (RuntimeException | Error e) {
             rethrowControlFlowException(e);
+            if (e instanceof VirtualMachineError) throw e;
             LOG.warn("Failed to update a tree node presentation", e);
           }
         }

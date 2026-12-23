@@ -189,17 +189,17 @@ public final class AsyncProjectViewSupport extends ProjectViewPaneSupport {
       myPendingPresentationUpdate = true;
       return;
     }
-    new PresentationUpdate(false).updateNextBatch();
+    new PresentationUpdate(null).updateNextBatch();
   }
 
   private final class PresentationUpdate {
     private static final int BATCH_SIZE = 256;
     private final Iterator<List<Object>> batches = myAsyncTreeModel.loadedNodes().split(BATCH_SIZE, false).iterator();
-    private final boolean retry;
+    private final @Nullable Long retryGeneration;
     private boolean indexNotReady;
 
-    private PresentationUpdate(boolean retry) {
-      this.retry = retry;
+    private PresentationUpdate(@Nullable Long retryGeneration) {
+      this.retryGeneration = retryGeneration;
     }
 
     private void updateNextBatch() {
@@ -216,20 +216,22 @@ public final class AsyncProjectViewSupport extends ProjectViewPaneSupport {
         myPendingPresentationUpdate = false;
         updateAllPresentations();
       }
-      else if (indexNotReady && !retry) {
-        retryWhenSmart();
+      else if (indexNotReady) {
+        retryWhenSmart(retryGeneration);
       }
     }
   }
 
-  private void retryWhenSmart() {
+  private void retryWhenSmart(@Nullable Long retryGeneration) {
     if (mySmartRetryScheduled) return;
+    DumbService service = DumbService.getInstance(project);
+    // Indexing can start and finish between batches. Retry at most once per smart period.
+    if (retryGeneration != null && retryGeneration == service.getModificationTracker().getModificationCount()) return;
     mySmartRetryScheduled = true;
-    DumbService.getInstance(project).runWhenSmart(() -> {
+    service.runWhenSmart(() -> {
       mySmartRetryScheduled = false;
       if (myAsyncTreeModel.isDisposed() || myUpdatingPresentations) return;
-      // Retry once even if indexing finished during the pass. A broken descriptor must not cause an endless refresh loop.
-      new PresentationUpdate(true).updateNextBatch();
+      new PresentationUpdate(service.getModificationTracker().getModificationCount()).updateNextBatch();
     });
   }
 
