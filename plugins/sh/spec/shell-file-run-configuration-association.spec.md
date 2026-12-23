@@ -23,7 +23,7 @@ Date: 2026-12-16
 ## Summary
 
 **Run** and **Modify Run Configuration** in the gutter use the same rules to find a Shell Script run configuration for a `.sh` file.
-The context menu also uses these rules for files with a shebang.
+The context menu also uses these rules for a `.sh` file with a shebang.
 
 ## Scope
 

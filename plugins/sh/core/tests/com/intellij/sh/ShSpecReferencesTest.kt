@@ -37,10 +37,6 @@ class ShSpecReferencesTest {
           "Summary",
           "Scope",
           "Current Behavior",
-          "Proposed Behavior",
-          "Association Rules",
-          "Run Configuration Lifecycle",
-          "Open Questions",
         ),
         "air-chat-code-block-run-configuration.spec.md" to setOf(
           "Summary",
@@ -103,7 +99,6 @@ class ShSpecReferencesTest {
           "Modify Run Configuration Dialog",
           "Changes to Files and Configurations",
           "Known Limitations",
-          "Open Questions",
         ),
         "shared-run-configuration.spec.md" to setOf(
           "Scope",

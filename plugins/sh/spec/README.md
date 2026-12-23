@@ -3,11 +3,11 @@
 These specifications define how the Shell Script plugin finds, creates, and runs Shell Script run configurations.
 
 - [Shell File Run Configuration Association](./shell-file-run-configuration-association.spec.md) defines the gutter actions of a `.sh` file: eligibility, the interpreter, the association rules, the lifecycle, and the Modify Run Configuration dialog.
-- [Shebang File Run Configuration Association](./shebang-file-run-configuration-association.spec.md) defines the same behavior for a file of another language with a shebang, such as a `.py` file. It also lists the differences from the UX-3913 design.
-- [Windows Batch File Run Configuration](./windows-batch-file-run-configuration.spec.md) is a draft for the gutter actions of a `.bat` or `.cmd` file on Windows: the current behavior, a minimal command line that leaves the interpretation to cmd, the known security and correctness issues, and the open questions.
+- [Shebang File Run Configuration Association](./shebang-file-run-configuration-association.spec.md) defines the same behavior for a file of another language with a shebang, such as a `.py` file. It also lists the differences from the design.
+- [Windows Batch File Run Configuration](./windows-batch-file-run-configuration.spec.md) defines the gutter actions of a `.bat` or `.cmd` file on Windows: the current behavior, a minimal command line that leaves the interpretation to cmd, and the known correctness issues.
 - [Air Chat Code Block Run Configuration](./air-chat-code-block-run-configuration.spec.md) defines how **Run in Terminal** on a shell code block of an Air chat creates and reuses a command configuration: the shell, the association rules, the name, and the changes.
 - [Markdown Code Block Run Configuration](./markdown-code-block-run-configuration.spec.md) defines how a run of a shell code block in a Markdown file finds or creates a command configuration: the working directory, the terminal tab, the shell, the association rules, the name, and the changes.
-- [Markdown Code Block Line Run Configuration](./markdown-code-block-line-run-configuration.spec.md) is a draft for configurations of individual commands inside a block.
+- [Markdown Code Block Line Run Configuration](./markdown-code-block-line-run-configuration.spec.md) defines how a command from one line of a block runs.
 - [Shared Shell Script Run Configuration Rules](./shared-run-configuration.spec.md) defines the rules that all configuration sources share, such as the buttons of the configuration editor. It also lists the known bugs of the shared run code and the known differences between its run paths.
 
 ## Local Format
@@ -31,7 +31,8 @@ Only a test file names a specification in a backlink comment. A product source f
 
 The backlink path starts at the community root. The test file must be in the `targets` of the specification.
 
-When the IDE differs from the design on purpose, the specification says so and gives the reason.
+When the IDE differs from the design on purpose, the specification describes both in words and gives the reason.
+Do not name an internal design issue, a prototype step, or an approval.
 
 ## Rules
 

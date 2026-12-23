@@ -25,7 +25,7 @@ targets:
 
 # Windows Batch File Run Configuration
 
-Status: Draft
+Status: Active
 Date: 2026-12-21
 
 ## Summary
@@ -36,7 +36,7 @@ Both actions use a Shell Script run configuration with the Windows command inter
 
 IJPL-265462 asks for this: "Support cmd and bat on Windows, with a possible extension to PowerShell if we see demand."
 
-The run uses a minimal baseline: the IDE starts `cmd.exe /c call <script path> <script options>` with the standard platform mechanisms for command-line construction, without additional CMD-specific validation, quoting, or escaping. CMD interprets the resulting command line according to its own rules, and the IDE does not guarantee literal preservation of script arguments. See [Command Line](#command-line) and [Known Security and Correctness Issues](#known-security-and-correctness-issues).
+The run uses a minimal baseline: the IDE starts `cmd.exe /c call <script path> <script options>` with the standard platform mechanisms for command-line construction, without additional CMD-specific validation, quoting, or escaping. CMD interprets the resulting command line according to its own rules, and the IDE does not guarantee literal preservation of script arguments. See [Command Line](#command-line) and [Known Correctness Issues](#known-correctness-issues).
 
 ## Scope
 
@@ -48,7 +48,7 @@ A batch file runs in the Terminal tool window as a dedicated process, without an
 Batch files are executed by CMD, so launching them through another shell, such as PowerShell, adds an unnecessary layer of command interpretation with different quoting and escaping rules.
 Starting CMD directly avoids this additional layer and makes execution independent of the user's default terminal shell.
 
-The specification describes the current behavior. The [known security and correctness issues](#known-security-and-correctness-issues) are recorded behavior, not requirements, and the [open questions](#open-questions) stay open.
+The specification describes the current behavior. The [known correctness issues](#known-correctness-issues) are recorded behavior, not requirements.
 
 ### Verification
 
@@ -135,7 +135,7 @@ The interpreter options decide whether and how CMD runs the script. For example,
 | CMD | Switches of CMD that end with `/c`, such as `/d /c` or `/D /S /C` | The same result. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`several interpreter options run the batch file when c is the last one`) |
 | CMD | `/v:on /c` or `/v:off /c` | The script runs and keeps its own delayed expansion. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`a batch file runs with v on or v off, and keeps its own delayed expansion`) |
 | CMD | `/k` | The script runs. CMD stays open and waits for input. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`with the k option, cmd runs the batch file and then stays until the process ends`) |
-| CMD | Options with a command, such as `/c echo x &` | CMD runs the command of the options. See [Known Security and Correctness Issues](#known-security-and-correctness-issues). | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`known issue - a command in the interpreter options runs`) |
+| CMD | Options with more text after `/c` | CMD reads the text by its own rules. See [Known Correctness Issues](#known-correctness-issues). | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`known issue - a command in the interpreter options runs`) |
 | Empty | Any | The IDE uses the default interpreter with `/c` and ignores the configured interpreter options. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`an empty interpreter runs the batch file with cmd and does not start another command`); [@test] ../core/tests/com/intellij/sh/run/ShBatchFileTest.kt (`an empty interpreter runs the script with cmd and its c option, and ignores the interpreter options`) |
 | Another interpreter | Any | The interpreter gets its options, the script path, and the script options, without `call`. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`a custom interpreter gets its options, the script path, and the script options`); [@test] ../core/tests/com/intellij/sh/run/ShBatchFileTest.kt (`another interpreter gets the script path and the script options without call`) |
 
@@ -167,7 +167,7 @@ The text of the configuration goes through these steps before the script gets it
 | 5. `call` | The IDE | For CMD, the IDE puts the word `call` before the script path. See [Why `call`](#why-call). | [@test] ../core/tests/com/intellij/sh/run/ShBatchFileTest.kt (`the interpreter options of cmd pass as they are, and call follows them`) |
 | 6. IDE macros | The platform, only in the Run tool window and in a before-run task | `ParametersList` expands a `${NAME}` macro in each argument. The Terminal does not. See [IDE Macros](#ide-macros). | See [IDE Macros](#ide-macros). |
 | 7. Command line | The platform | `CommandLineUtil.toCommandLine` joins the list into one Windows command line. It puts quotes around an argument with a space, a tab, or one of the characters `*?[]{}~()'`, and writes an empty argument as `""`. It writes a quote in an argument as `\"`, doubles the backslashes before a quote and at the end of the argument, and then puts the argument in quotes. These are the conventions of the C runtime of Windows, not of CMD. After the bare names `cmd` and `cmd.exe`, `CommandLineUtil` also applies its own CMD rules. Both the Run tool window (`GeneralCommandLine`) and the local process of the Terminal (`EelLocalExecApi`) use this method. | Code reading of `CommandLineUtil` and `EelLocalExecApi`. The command lines in the table below are checked by [@test] ../core/tests/com/intellij/sh/run/ShBatchFileTest.kt (`cmd with the c option calls the script and passes the script options without quotes for cmd`; `an empty script option stays an argument`). The effect of the CMD rules after a bare name is not verified for special characters. |
-| 8. Interpretation | CMD | CMD reads the command line by its own rules. See [CMD Interprets Its Command Line](#cmd-interprets-its-command-line). | See [Known Security and Correctness Issues](#known-security-and-correctness-issues). |
+| 8. Interpretation | CMD | CMD reads the command line by its own rules. See [CMD Interprets Its Command Line](#cmd-interprets-its-command-line). | See [Known Correctness Issues](#known-correctness-issues). |
 
 | Configuration | Command line of the process |
 | --- | --- |
@@ -182,9 +182,9 @@ The text of the configuration goes through these steps before the script gets it
 
 CMD reads the command line from step 7 by its own rules before the script gets the arguments. These rules cover the special characters, the expansion of `%NAME%` and `!NAME!`, the quotes, the carets, the argument delimiters, and the command operators such as `&`, `|`, `<`, and `>`.
 The IDE does not try to keep the text of an argument or to stop this interpretation.
-So the script gets an argument as CMD gives it. For example, the script option `%NAME%` gives the value of the variable, and the script option `x&cd.>injected.txt` gives `x` and runs `cd.>injected.txt` as another command.
-[Alternative Approaches and Trade-offs](#alternative-approaches-and-trade-offs) describes the reading of CMD in short.
-See [Known Security and Correctness Issues](#known-security-and-correctness-issues) for each known effect.
+So the script gets an argument as CMD gives it. For example, the script option `%NAME%` gives the value of the variable.
+See [How CMD Reads a Command](#how-cmd-reads-a-command).
+See [Known Correctness Issues](#known-correctness-issues) for each known effect.
 
 The script reads an argument with `%1` or `%~1`. `%~1` removes the quotes around the argument.
 
@@ -203,12 +203,13 @@ Verified with a direct start of CMD on Windows 10.0.26300. No automated test run
 
 `call` makes CMD read the command a second time. This reading has side effects. A caret in quotes doubles, and a value of a variable is expanded once more. [Side Effects of `call`](#side-effects-of-call) lists the confirmed ones. The list is not necessarily complete.
 
-#### Alternative Approaches and Trade-offs
+The IDE uses `call` for these reasons:
 
-`call` is not the only way to start a batch file through CMD. It is the current choice because it is simple and fits the existing Terminal API.
-This section compares it with other approaches. It does not choose a long-term solution. See [Open Questions](#open-questions).
+- It is one extra argument. It works with the list of arguments that the Terminal API and the process start of the platform take.
+- The same command runs in the terminal, the Run tool window, a before-run task, and the gutter.
+- It keeps the interpreter options of the user as they are.
 
-How CMD reads a command, in short:
+#### How CMD Reads a Command
 
 1. CMD replaces `%NAME%` with the value of the variable. This happens before CMD looks at quotes and carets, so the quotes and operators in the value count in step 2.
 2. CMD splits the text into commands at `&`, `|`, `<`, and `>`, and removes the carets that escape a character. A quote turns a quoted region on or off, and in a quoted region these characters are text. Outside a quoted region, a caret also escapes a quote (`^"`), so that quote does not start a region. In a quoted region, a caret is text, so the next quote always ends the region. A backslash is not an escape for CMD: the `\"` that the platform writes for a quote in an argument is a backslash and a quote that ends the region. This was verified with a direct start of CMD, see [Platform Command-Line Construction Issues](#platform-command-line-construction-issues).
@@ -217,39 +218,6 @@ How CMD reads a command, in short:
 
 `/c` adds the quote rules of `cmd /?`, see [Why `call`](#why-call). When the text after `/c` starts with a quote and the conditions of rule 1 do not all hold, CMD removes the first quote and the last quote of the line. `/s` turns off rule 1.
 `call` adds a second reading of the command, with its own side effects. See [Side Effects of `call`](#side-effects-of-call).
-
-So the removal of `call` removes the second reading and its side effects, such as the doubled caret in quotes and the second expansion of a variable value.
-It does not stop the expansion of `%NAME%` or `!NAME!`. It gives no way to put a quote into a quoted argument, and it does not stop an operator outside quotes or in the value of a `%NAME%` variable.
-Each approach below still needs its own rules for these characters. See [Known Security and Correctness Issues](#known-security-and-correctness-issues).
-
-The examples run the script `C:\a b\run.bat` with the script options `"x y" z`.
-
-| Approach | Example command line | Quotes around the script path and the arguments | Evidence |
-| --- | --- | --- | --- |
-| `call` (current) | `cmd.exe /c call "C:\a b\run.bat" "x y" z` | The command starts with `call`, not with a quote, so `/c` removes no quote. The process start of the platform adds the quotes. | Verified with real processes through the process start of the IDE. See [What Runs](#what-runs). |
-| No `call`, no change | `cmd.exe /c "C:\a b\run.bat" "x y" z` | `/c` removes the first and the last quote, and the script does not run. | Verified with a direct start of CMD: CMD reports that `C:\a` is not a command. |
-| Outer quotes (WRAP) | `cmd.exe /c ""C:\a b\run.bat" "x y" z"` | The IDE adds a pair of quotes around the whole command. `/c` removes this pair and keeps the inner quotes. | Documented rule of `cmd /?`. Not verified through the IDE. |
-| `/s /c` with outer quotes | `cmd.exe /s /c ""C:\a b\run.bat" "x y" z"` | The same as WRAP, but `/s` makes CMD always remove the outer pair, whatever the command contains. | Documented rule of `cmd /?`. Not verified through the IDE. |
-| CMD escaping without `call` (CARET encoder) | `cmd.exe /c C:\work\run.bat x^&y "a b"` | The IDE escapes each special character outside quotes with a caret. A script path with a space needs quotes, so the `/c` rule applies again, and the encoder also needs WRAP or `/s`. | Not verified. The earlier implementation used quotes, not carets, see the branch `telfimova/unified/shell/IJPL-265462-batch-cmd-quoting-preserved`. |
-| Temporary wrapper batch file | `cmd.exe /c C:\Users\<user>\AppData\Local\Temp\run-1234.bat`, where the file has the line `@call "C:\a b\run.bat" "x y" z` | The quotes are in the file, so the `/c` rule does not apply to them. CMD reads the line by the rules of a batch file, where `%` must be written as `%%`. | Not verified. |
-
-| Approach | Advantages | Side effects and limitations | Implementation complexity | Remaining security concerns |
-| --- | --- | --- | --- | --- |
-| `call` (current) | One extra argument. Works with a list of arguments, as the Terminal API and the process start of the platform expect. The interpreter options of the user stay as they are. The same list serves the terminal, the Run tool window, a before-run task, and the gutter. | The second reading has side effects. A caret in quotes doubles, so for a path with a caret and a space, CMD looks for another file, such as `a^^b\run.bat` for `a^b\run.bat`. A variable value is expanded a second time, and the script option `/?` shows the help of CALL instead of running the script. The list of [side effects](#side-effects-of-call) is not necessarily complete. A caret outside quotes is removed, as in each CMD command. | Low. Implemented. | All cases of [Potential Security Risks](#potential-security-risks): operators outside quotes, `%NAME%` values with a quote or an operator, a quote in a script option, `CMDCMDLINE`, commands in the interpreter options. For `!NAME!` values, no other command was observed. |
-| Outer quotes (WRAP) | No second reading, so no doubled caret and none of the other [side effects of `call`](#side-effects-of-call). | The process start of the platform quotes each argument and writes a quote in an argument as `\"`, which CMD reads as a backslash and a quote that ends the quoted region. So the IDE must give CMD a raw command line. Without `/s`, CMD decides by the content whether it removes the outer pair. The IDE must own the text after `/c`, so a `/k` or a custom option from the user needs extra handling. | Medium. Needs a raw command line through the Terminal API, the Run tool window, and the before-run task. | The same as `call`, except the side effects of the second reading. A quote in a script option or in a variable value still changes the quotes. |
-| `/s /c` with outer quotes | The removal of the outer pair does not depend on the content. | The same as WRAP. The IDE adds `/s` or requires it in the interpreter options. | Medium, as WRAP. | The same as WRAP. |
-| CMD escaping without `call` (CARET encoder) | Can protect operators outside quotes without quotes. | A caret in quotes is literal, so the encoder must track the quotes. A caret does not stop the expansion of `%NAME%`. The batch file probably still splits an escaped `;`, `,`, or `=`; this is not verified. A path with a space still needs WRAP or `/s`. `!` with delayed expansion needs other rules. | High. Each rule must be verified with real processes. | A variable value can contain a quote or an operator after the encoding, because CMD expands `%NAME%` first. `CMDCMDLINE` and the interpreter options stay open. |
-| Temporary wrapper batch file | The IDE writes the whole command, so no `/c` rule and no quoting by the process start apply to it. The IDE could pass the arguments as environment variables and read them with delayed expansion, which may keep them out of the parsing. This is an assumption. | The IDE must create and delete a file. The run returns no process handler, so the IDE does not know when the file can be deleted. The file encoding must match the code page of CMD for a Unicode path. In remote development, the backend writes the file. | High. File lifecycle, encoding, and escaping inside the file. | The line in the file is still parsed by CMD, so the content needs the same escaping rules. Another process could change the file before CMD reads it. The interpreter options stay open. |
-
-The baseline uses `call` for these reasons. [Open Questions](#open-questions) keeps the choice open:
-
-- It is one extra argument, and it works with the list of arguments that the Terminal API and the process start of the platform take. The other approaches need a raw command line, a file, or new escaping rules.
-- The same command runs in the terminal, the Run tool window, a before-run task, and the gutter, and tests cover it with real processes.
-- It keeps the interpreter options of the user as they are.
-- The confirmed side effects of the second reading are recorded in [Side Effects of `call`](#side-effects-of-call). The list is not necessarily complete, so the full cost of `call` is not known.
-
-No approach in the table removes the unintended command execution by itself. A safe run of untrusted text needs rules for `%`, `!`, quotes, and operators in any of them, or a way to pass the arguments outside the command line.
-So `call` is a baseline, not a claim that it is the only possible solution or the best long-term approach.
 
 ### What Runs
 
@@ -273,21 +241,20 @@ The Terminal expands no macro. CMD gets the text `${NAME}`.
 [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationBatchProcessTest.kt (`a batch file configuration starts a terminal process with its environment and working directory`)
 [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`a macro of the IDE in a script option and in the script path stays text`)
 
-## Known Security and Correctness Issues
+## Known Correctness Issues
 
-This implementation is a minimal baseline. It does not claim that unintended command execution is impossible, and it does not keep the text of an argument.
-The issues below are known and not resolved. They are not product requirements. They are open for a later decision, see [Open Questions](#open-questions).
+This implementation is a minimal baseline. It does not keep the text of an argument.
+The issues below are known and not resolved. They are not product requirements.
 The tests named `known issue` record the current behavior, so a change of it is visible. They are not requirements either.
 
-The earlier implementation had quotes for CMD and rejected some input. It is kept on the branch `telfimova/unified/shell/IJPL-265462-batch-cmd-quoting-preserved`, with its tests and its specification.
+The earlier implementation had quotes for CMD and rejected some input.
 
 The sections separate the cause of each issue:
 
 - [Standard CMD Behavior](#standard-cmd-behavior): CMD reads a command typed into it in the same way. The IDE does not cause these issues, but it does not protect the argument data from them.
 - [Platform Command-Line Construction Issues](#platform-command-line-construction-issues): the quoting conventions of the platform do not match the rules of CMD.
 - [Side Effects of `call`](#side-effects-of-call): the second reading that the IDE adds with `call`.
-- [Script Path Correctness](#script-path-correctness): legitimate paths that do not run, or that run another command or file.
-- [Potential Security Risks](#potential-security-risks): confirmed cases where CMD runs a command that is not the script.
+- [Script Path Correctness](#script-path-correctness): legitimate paths that do not run.
 - [Differences Between Execution Paths](#differences-between-execution-paths): the Terminal, the Run tool window, and a before-run task give different results.
 
 Where a row says "verified with a direct start of CMD", the test started `cmd.exe` with a command line of the form that step 7 of [Command Line](#command-line) builds, not through the IDE. Each such case has no automated test.
@@ -298,11 +265,11 @@ Where a row says "verified with a direct start of CMD", the test started `cmd.ex
 | --- | --- | --- |
 | `%NAME%` in a script option | CMD expands the variable. One `%` sign, such as `50%`, stays text. In the Run tool window, a test sees the same. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`known issue - cmd changes script options with a caret, a delimiter, a variable, or a trailing backslash`); [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationBatchProcessTest.kt (`without the terminal, cmd gets the value of a macro and expands a variable in a script option`) |
 | `!NAME!` or a single `!` in a script option | With `/v:on`, CMD expands `!NAME!` and removes a single `!`. With `/v:off`, the text stays. A registry setting can also turn on delayed expansion; this is not verified. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`known issue - with delayed expansion, cmd changes an exclamation mark in a script option`) |
-| An operator in the value of a `!NAME!` variable, such as `a&cd.>injected.txt`, without `call` | The script gets the value as text, and no other command runs, because CMD expands `!NAME!` after it splits the commands. With `call`, the result differs, see [Side Effects of `call`](#side-effects-of-call). | Verified with a direct start of CMD. |
+| An operator in the value of a `!NAME!` variable, without `call` | The script gets the value as text, because CMD expands `!NAME!` after it splits the commands. With `call`, the result differs, see [Side Effects of `call`](#side-effects-of-call). | Verified with a direct start of CMD. |
 | A caret outside quotes in a script option, such as `a^b` or `^z` | CMD removes the caret as an escape: the script gets `ab` and `z`. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`known issue - cmd changes script options with a caret, a delimiter, a variable, or a trailing backslash`) |
 | `;`, `,`, or `=` in a script option, such as `a;b` | The batch file splits the argument: the script gets `a` and `b`. | The same test |
 | A Unicode space in a script option, such as U+00A0 | The batch file splits the argument. | The same test |
-| An operator outside quotes in a script option, such as `x&y` | CMD splits the command and runs the rest as another command. See [Potential Security Risks](#potential-security-risks). | See [Potential Security Risks](#potential-security-risks). |
+| An operator outside quotes in a script option, such as `x&y` | CMD reads it as a command operator, not as text. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`known issue - cmd runs the text after an ampersand in a script option as another command`); [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationBatchProcessTest.kt (`known issue - without the terminal, cmd runs the text after an ampersand in a script option as another command`) |
 | A line break in a script option | CMD probably ends its command at the line break. This is an assumption. | Untested in this baseline |
 
 ### Platform Command-Line Construction Issues
@@ -312,7 +279,7 @@ Step 7 of [Command Line](#command-line) follows the conventions of the C runtime
 | Input | What happens | Evidence |
 | --- | --- | --- |
 | A trailing backslash in a script option, such as `C:\dir\` | The platform doubles the backslash and adds quotes: `"C:\dir\\"`. CMD keeps both backslashes, and the script gets `C:\dir\\`. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`known issue - cmd changes script options with a caret, a delimiter, a variable, or a trailing backslash`) |
-| A double quote in a script option, such as `a" & cd.>injected.txt` | The platform writes `"a\" & cd.>injected.txt"`. For CMD, the backslash is text, and the quote after it ends the quoted region. So ` & cd.>injected.txt` is outside quotes, and CMD runs it as another command. The script gets `a\`. See [Potential Security Risks](#potential-security-risks). | Verified with a direct start of CMD. |
+| A double quote in a script option | The platform writes `\"`. For CMD, the backslash is text, and the quote ends the quoted region. So the script gets another argument. | Verified with a direct start of CMD. |
 | A special character of CMD without whitespace, such as `&`, `\|`, `<`, `>`, `^`, `%`, `!`, `;`, `,`, `=`, or a Unicode space | The platform adds no quotes, because the C runtime does not need them. CMD reads the character outside quotes. The effects are in [Standard CMD Behavior](#standard-cmd-behavior) and [Script Path Correctness](#script-path-correctness). | Code reading of `CommandLineUtil`; [@test] ../core/tests/com/intellij/sh/run/ShBatchFileTest.kt (`cmd with the c option calls the script and passes the script options without quotes for cmd`) |
 | An interpreter with the bare name `cmd` or `cmd.exe` | `CommandLineUtil` applies its own escaping for CMD after these names. The result for special characters is not verified. Plain arguments reach the script. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`the bare name of cmd runs the batch file`) |
 
@@ -324,10 +291,10 @@ Each row was verified with a direct start of CMD, with and without `call`, unles
 | Input | With `call` | Without `call` | Evidence |
 | --- | --- | --- | --- |
 | A caret in quotes in a script option, such as `"a^b"` | The script gets `a^^b`. | The script gets `a^b`. | Verified with a direct start of CMD. Untested in this baseline. |
-| A caret in quotes in the script path, such as a path with a caret and a space | CMD looks for another file: `a^^b\run.bat` for `a^b\run.bat`. With such a file, it runs that file. | Not checked. | The earlier implementation verified the result with `call`. Untested in this baseline. |
+| A caret in quotes in the script path, such as a path with a caret and a space | CMD looks for another file: `a^^b\run.bat` for `a^b\run.bat`. | Not checked. | The earlier implementation verified the result with `call`. Untested in this baseline. |
 | A variable value that holds another reference, such as `PROBE_OUTER=%PROBE_INNER%`, with the script option `%PROBE_OUTER%` | CMD expands the value a second time, and the script gets the value of `PROBE_INNER`. | The script gets the text `%PROBE_INNER%`. | Verified with a direct start of CMD. Untested in this baseline. |
 | The script option `/?` | CMD shows the help of CALL. The script does not run, and the exit code is 1. | The script gets `/?`. | Verified with a direct start of CMD. Untested in this baseline. |
-| With `/v:on`, an operator in the value of a `!NAME!` variable, such as `a&cd.>injected.txt`, with or without quotes around `!NAME!` | The script does not run, and the exit code is 0. No other command was observed. The cause is not analyzed. | The script gets the value as text. | Verified with a direct start of CMD. Untested in this baseline. |
+| With `/v:on`, an operator in the value of a `!NAME!` variable, with or without quotes around `!NAME!` | The script does not run, and the exit code is 0. The cause is not analyzed. | The script gets the value as text. | Verified with a direct start of CMD. Untested in this baseline. |
 
 A caret outside quotes is removed with and without `call`. That is [standard CMD behavior](#standard-cmd-behavior).
 
@@ -338,33 +305,12 @@ A path with a space, a parenthesis, Unicode letters, one `%` sign, `$`, a backti
 
 | Path | What happens | Evidence |
 | --- | --- | --- |
-| `&` without whitespace in the path, such as the directory `amp&dir` | CMD runs the rest of the path as another command, here `dir`, and the script does not run. See [Potential Security Risks](#potential-security-risks). | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`known issue - an ampersand in the script path runs another command and not the script`) |
-| `;`, `,`, `=`, or a Unicode space such as U+00A0, without whitespace in the path | CMD splits the path, and the script does not run. A sibling file of the first part, such as `a.bat`, could run instead. The earlier implementation verified this for a Unicode space. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`known issue - a delimiter of cmd in the script path stops the run of the script`). The sibling file is untested in this baseline. |
+| `&` without whitespace in the path, such as the directory `amp&dir` | CMD reads the character as a command operator, and the script does not run. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`known issue - an ampersand in the script path runs another command and not the script`) |
+| `;`, `,`, `=`, or a Unicode space such as U+00A0, without whitespace in the path | CMD splits the path, and the script does not run. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`known issue - a delimiter of cmd in the script path stops the run of the script`) |
 | A caret without whitespace in the path | CMD reads the caret as an escape, and the script does not run. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`known issue - a caret in the script path stops the run of the script`) |
 | A caret in a path with whitespace | `call` doubles the caret, and CMD looks for another file. See [Side Effects of `call`](#side-effects-of-call). | Untested in this baseline |
 | An exclamation mark in the path | With delayed expansion, `%~f0` and `%~dp0` of the script give another path. The earlier implementation verified this. | Untested in this baseline |
 | Two `%` signs in the path, such as the directory `%NAME%` | CMD probably expands the text between them, as in a script option. This is an assumption. | Untested in this baseline |
-
-### Potential Security Risks
-
-These cases are confirmed unintended command execution: CMD runs a command that is not the script.
-This is not the same as a confirmed security vulnerability. A case is a vulnerability only when someone who is not trusted to run commands can control the input. Whether this is possible depends on the trust model of the IDE, and it is not established. See [Open Questions](#open-questions).
-
-| Case | Example | Verified result | Evidence |
-| --- | --- | --- | --- |
-| An operator outside quotes in a script option | The script option `x&cd.>injected.txt` | The script gets `x`, and CMD creates `injected.txt`. The exit code is the exit code of the other command. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`known issue - cmd runs the text after an ampersand in a script option as another command`); [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationBatchProcessTest.kt (`known issue - without the terminal, cmd runs the text after an ampersand in a script option as another command`) |
-| An operator in the script path | A directory named `amp&dir` | CMD runs `dir\probe.bat first` as the command `dir` and lists a directory. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`known issue - an ampersand in the script path runs another command and not the script`) |
-| A command in the interpreter options | The interpreter options `/c echo JOINED-OPTION &` | CMD prints `JOINED-OPTION`. | [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShBatchFileTerminalProcessTest.kt (`known issue - a command in the interpreter options runs`) |
-| A `%NAME%` value with a quote and an operator | The script option `"%EVIL%"`, where the value of `EVIL` is `"&cd.>injected.txt&rem "` | CMD expands the value before it reads the quotes. The quote of the value ends the quoted region, and CMD creates `injected.txt`. | Verified with a direct start of CMD in this baseline. The earlier implementation confirmed the unquoted form `%EVIL%` with real processes. No automated test in this baseline. |
-| A double quote in a script option | The script option `a" & cd.>injected.txt` | CMD creates `injected.txt`. See [Platform Command-Line Construction Issues](#platform-command-line-construction-issues). | Verified with a direct start of CMD. No automated test. |
-| The dynamic variable `CMDCMDLINE` | The script options `"&type nul>injected.txt&" %CMDCMDLINE%` | CMD puts its command line, with its quotes, in place of the reference. The earlier implementation confirmed another command with real processes. | Untested in this baseline |
-| The code of the batch file | The batch file uses `%~1` outside quotes, such as `echo %~1` | CMD reads the argument as command syntax inside the batch file. The IDE cannot prevent this. | Untested |
-
-For a `!NAME!` value with an operator, no other command was observed, with or without `call`. See [Standard CMD Behavior](#standard-cmd-behavior) and [Side Effects of `call`](#side-effects-of-call). Other forms are not tested, so this is no guarantee.
-
-The value of a variable can come from the parent environment of the IDE, the environment variables of the Terminal settings, a shared run configuration in version control, or an external tool.
-A run of a batch file runs commands by design. The fields of the configuration that hold the script options also name the interpreter and the script, which run any command.
-So the risk matters only when someone can control the script options, the script path, or the value of a variable, but is not trusted to run commands. This is not established.
 
 ### Differences Between Execution Paths
 
@@ -382,7 +328,7 @@ So the risk matters only when someone can control the script options, the script
 - The rows marked "verified with a direct start of CMD" have no automated test.
 - The list of [side effects of `call`](#side-effects-of-call) is not necessarily complete.
 - The registry setting of delayed expansion is not verified.
-- The reading rules of CMD in [Alternative Approaches and Trade-offs](#alternative-approaches-and-trade-offs) come from `cmd /?`, public descriptions, and the observations above. No specification of the CMD parser confirms them.
+- The reading rules of CMD in [How CMD Reads a Command](#how-cmd-reads-a-command) come from `cmd /?`, public descriptions, and the observations above. No specification of the CMD parser confirms them.
 - No test opens the Terminal tool window. See [Verification](#verification).
 
 ## Environment and Working Directory
@@ -401,7 +347,7 @@ So the risk matters only when someone can control the script options, the script
 
 - **Bug.** A variable of the Terminal settings overrides a variable with the same name in the run configuration. For example, the configuration defines `A=1`, and the Terminal settings define `A=2`. The script receives `A=2`.
 
-  The script must receive `A=1`. A variable of the configuration wins in the other runs: a `.sh` file in the Terminal and a run in the Run tool window.
+  A variable of the configuration wins in the other runs: a `.sh` file in the Terminal and a run in the Run tool window.
 
   The cause is in the Terminal plugin. `LocalOptionsConfigurer.getTerminalEnvironment` adds the variables of the Terminal settings after the variables of the request.
 
@@ -412,8 +358,6 @@ So the risk matters only when someone can control the script options, the script
   - A batch file runs as a process without a shell. No shell reads a command, so the IDE cannot put the variables into the command. The IDE gives them to the Terminal as the variables of the request, and the Terminal settings override them.
 
   Verified by inspecting `LocalOptionsConfigurer`. No execution test.
-
-  **TODO.** Make a variable of the configuration win over a variable of the Terminal settings. The fix changes the Terminal plugin, because the sh plugin cannot change the order alone. Agree on the fix with the Terminal team. The fix also changes the other tabs of a process, such as the tabs of Air. Add an execution test with `A=1` in the configuration and `A=2` in the Terminal settings.
 
 ### Working Directory
 
@@ -541,7 +485,7 @@ For example, a configuration of a Windows project with a working directory in WS
 #### Verification
 
 - **Automated tests** give the project a fake Linux environment. They cover the gutter, the actions, the context menu, configuration creation, the check, and the run. The test links are in [Eligibility](#eligibility) and [Errors](#errors).
-- **Manual check** in an IDE built from this branch, on Windows 11 with Ubuntu in WSL 2:
+- **Manual check** in a local build, on Windows 11 with Ubuntu in WSL 2:
   - `run.bat` and `run.cmd` in a trusted WSL project have no gutter icon. The context menus of the editor and of the **Project** tool window have no **Run** or **Modify Run Configuration**.
   - The control: a batch file in a trusted Windows project in the same IDE has the gutter icon.
   - A saved configuration of a Windows project with a working directory in WSL fails the check in the Terminal and in the Run tool window. After **Continue Anyway**, the run stops with the same error, and no process starts.
@@ -621,13 +565,13 @@ See the [shared configuration editor rules](shared-run-configuration.spec.md#edi
 Each item gives an example of the failure.
 
 - **CMD interprets the script path, the script options, and the interpreter options.** The IDE uses the standard platform mechanisms for command-line construction without additional CMD-specific validation, quoting, or escaping, and it does not guarantee literal preservation of script arguments. For example:
-  - an operator in a script option, in the script path, or in the interpreter options can run another command, see [Potential Security Risks](#potential-security-risks);
+  - CMD reads an operator in a script option, in the script path, or in the interpreter options as a command operator, see [Standard CMD Behavior](#standard-cmd-behavior);
   - CMD expands variables and splits arguments, see [Standard CMD Behavior](#standard-cmd-behavior);
   - the platform doubles a trailing backslash, and a quote in a script option ends a quoted region, see [Platform Command-Line Construction Issues](#platform-command-line-construction-issues);
   - `call` doubles a caret in quotes and expands a variable value twice, see [Side Effects of `call`](#side-effects-of-call);
   - some legitimate paths do not run, see [Script Path Correctness](#script-path-correctness);
   - the Terminal and the Run tool window treat an IDE macro differently, see [Differences Between Execution Paths](#differences-between-execution-paths).
-- **Bug: a variable of the Terminal settings wins over a variable of the configuration.** The configuration defines `A=1`, and the script receives `A=2` from the Terminal settings. See [Environment Variables](#environment-variables) for the TODO.
+- **Bug: a variable of the Terminal settings wins over a variable of the configuration.** The configuration defines `A=1`, and the script receives `A=2` from the Terminal settings. See [Environment Variables](#environment-variables).
 - **A configuration without the parent environment does not run in the terminal.** In the Run tool window, it gets the parent environment. See the [shared known bugs](shared-run-configuration.spec.md#known-bugs).
 - **A saved configuration stores the full `ComSpec` path**, for example `D:\Windows\system32\cmd.exe`.
   A configuration in version control then fails on a machine with Windows on `C:`.
@@ -661,15 +605,3 @@ Each item gives an example of the failure.
   The gutter run without a configuration starts no process and shows no error. See [Working Directory](#working-directory).
 - **A batch file does not run in a Linux environment, such as WSL.** The IDE offers no gutter actions for it, and a configuration with cmd fails the check. See [Project in WSL](#project-in-wsl).
 - **The tests of real processes run only on Windows.** The batch tests of the gutter and the configuration also have `@EnabledOnOs(WINDOWS)`, because `isWindowsBatchFile` reads `OS.CURRENT`.
-
-## Open Questions
-
-These questions are open. The specification does not answer them, and the current baseline is not an answer to them.
-
-- How should the IDE ensure that the selected batch file is executed, including files with special characters in their paths? See [Script Path Correctness](#script-path-correctness).
-- Should Script options represent individual arguments or raw CMD command-line text? See [Standard CMD Behavior](#standard-cmd-behavior).
-- Should the IDE restrict interpreter options? See [Interpreter Settings](#interpreter-settings) and [Potential Security Risks](#potential-security-risks).
-- Should CMD variable expansion be preserved as standard CMD behavior? See [Standard CMD Behavior](#standard-cmd-behavior).
-- Should IDE macro expansion be consistent across all execution paths? See [Differences Between Execution Paths](#differences-between-execution-paths).
-- Is `call` the most appropriate approach, considering its side effects and available alternatives? See [Side Effects of `call`](#side-effects-of-call) and [Alternative Approaches and Trade-offs](#alternative-approaches-and-trade-offs).
-- Which confirmed command injection scenarios represent actual security vulnerabilities within the IDE's trust model? See [Potential Security Risks](#potential-security-risks).

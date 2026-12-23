@@ -38,8 +38,6 @@ The user can edit the configuration in **Edit Configurations**. The buttons work
 | **Apply** | The IDE applies the edits and keeps the dialog open. If the user added a configuration in the dialog, it appears in the run configuration list. |
 | **Cancel** | The IDE closes the dialog and discards unapplied changes. Changes saved with **Apply** stay in effect. |
 
-The design specifies **Apply** and **Cancel** behavior in UX-3913 under Handoff, Saved configurations. “Apply saves without closing. Cancel discards unapplied changes.”
-
 These tests exercise the shared editor from a `.sh` gutter action.
 
 [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (
@@ -65,7 +63,7 @@ If two configurations of the same type still have the same name, **Apply** shows
 
 ## Modify Run Configuration
 
-The default **Modify Run Configuration** dialog has no **Run** button. Step 9 of the design shows a separate **Run** button. [UX-3913](https://ide-design.labs.jb.gg/platform/UX-3913/overview)
+The default **Modify Run Configuration** dialog has no **Run** button. The design shows a separate **Run** button.
 
 The IDE keeps the dialog without **Run**. The **Modify Run Configuration** dialog of other run configurations, such as Java, also has no **Run** button. All these dialogs must look and work the same, so a Shell Script configuration does not get its own **Run** button.
 
@@ -91,7 +89,7 @@ The table shows the result when the setting is off.
 | A `.sh` file, a file with a shebang, or a script text in the Terminal | The command runs in a shell tab with the environment of the Terminal. The IDE shows no error. | Untested |
 | A Windows batch file in the Terminal | The run stops with an error, and no process starts. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationBatchProcessTest.kt (`a batch file configuration without the parent environment does not run`) |
 
-The process must not get the parent environment. If the run cannot remove it, the IDE must show an error, as for a batch file in the Terminal.
+Issue: [IJPL-265962](https://youtrack.jetbrains.com/issue/IJPL-265962).
 
 Verified by inspecting `ShRunConfigurationProfileState`. Only the batch file run in the Terminal has a test.
 
@@ -102,7 +100,7 @@ A configuration can run a script text instead of a script file. A configuration 
 In the Run tool window or as a before-run task, the script text does not get the environment variables of the configuration. `createCommandLineForScript` does not add them.
 In the Terminal, the script text gets them, because the IDE adds `export NAME=value;` before the text.
 
-The script text must get the variables of the configuration in each run.
+Issue: [IJPL-103043](https://youtrack.jetbrains.com/issue/IJPL-103043).
 
 Verified by inspecting `ShRunConfigurationProfileState`. Untested.
 

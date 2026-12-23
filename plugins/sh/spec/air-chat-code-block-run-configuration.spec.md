@@ -29,7 +29,6 @@ The user can then run the same command again from the run configuration list.
 This specification covers shell code blocks in Air chat messages.
 For `.sh` files, see [Shell File Run Configuration Association](shell-file-run-configuration-association.spec.md).
 For the buttons of the configuration editor, see [Shared Shell Script Run Configuration Rules](shared-run-configuration.spec.md#edit-configurations).
-The UX-3913 design does not show Air chat code blocks.
 
 ## Eligibility
 
@@ -44,7 +43,7 @@ The UX-3913 design does not show Air chat code blocks.
 - The call to the backend must succeed. On a failure, the IDE writes a warning to the log, and the block still runs.
   Untested
 
-The tests in this specification call the configuration API. The action of the Air chat is Untested. The Air plugin must test it.
+The tests in this specification call the configuration API. The action of the Air chat is Untested.
 
 ## Shell
 
@@ -89,7 +88,6 @@ The IDE trims the line and joins its words with one space.
 The name keeps whole words up to 20 characters. When the next word does not fit, the name stops before it and ends with `…`.
 When the first word alone is longer than 20 characters, the name holds its first 20 characters and `…`.
 The lines after the first line do not change the name.
-A block with no text gets the name `RunMarkdown`. The IDE creates no configuration for such a block.
 
 | Block | Name | Tests |
 | --- | --- | --- |
@@ -114,7 +112,7 @@ The example uses a `bash` block with the command `npm test`. The new terminal ta
 | --- | --- | --- | --- |
 | Run the block for the first time. | No match. | The IDE creates a temporary configuration `npm test` with the command `npm test`, the shell `zsh`, and the directory `/project`. The Run widget selects it. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a command gets one temporary configuration with the name, and a second run reuses it`) |
 | Run the same block again. | A configuration matches. | The IDE uses the matching configuration and creates no other configuration. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a command gets one temporary configuration with the name, and a second run reuses it`) |
-| Run the same block from another chat session. | A configuration matches. | The IDE uses the matching configuration. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`matching code block requests reuse one configuration through the frontend API`). The chat action is Untested. The Air plugin must test it. |
+| Run the same block from another chat session. | A configuration matches. | The IDE uses the matching configuration. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`matching code block requests reuse one configuration through the frontend API`). The chat action is Untested. |
 | Set the terminal shell to `bash`, then run the block. | No match. The shell changed. | The IDE creates a temporary configuration `npm test (1)`. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`the same command in another shell gets its own configuration`) |
 
 When the user runs the configuration from the run configuration list, the IDE uses the command, the shell, and the directory stored in that configuration.
@@ -129,8 +127,8 @@ The user changes a chat configuration in **Edit Configurations**. See the [share
 | What changed | Association | Result on the next Run in Terminal | Tests |
 | --- | --- | --- | --- |
 | Run a block with another command. | The command changed. | The IDE uses or creates a configuration for the new command. The old configuration stays in the list. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`another command of the same file gets a unique name`) |
-| Run a block with the same text from another message or chat session. | The configuration still matches. | The IDE uses the same configuration. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`matching code block requests reuse one configuration through the frontend API`). The chat action is Untested. The Air plugin must test it. |
-| Run a block with the same text and another Shell Script fence language. | The configuration still matches. The fence language is not part of the match. | The IDE uses the same configuration while the shell of the tab stays the same. | Untested. The Air plugin must test the chat action. Backend reuse: [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`matching code block requests reuse one configuration through the frontend API`). |
+| Run a block with the same text from another message or chat session. | The configuration still matches. | The IDE uses the same configuration. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`matching code block requests reuse one configuration through the frontend API`). The chat action is Untested. |
+| Run a block with the same text and another Shell Script fence language. | The configuration still matches. The fence language is not part of the match. | The IDE uses the same configuration while the shell of the tab stays the same. | The chat action is Untested. Backend reuse: [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`matching code block requests reuse one configuration through the frontend API`). |
 | Change the terminal shell. | The configuration stops matching when the shell of the configuration changes. | The IDE uses or creates a configuration for the new shell. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`the same command in another shell gets its own configuration`) |
 | Change the start directory of the terminal. | The configuration stops matching. | The IDE uses or creates a configuration for the new directory. The old configuration stays in the list. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`the same command in another working directory gets its own configuration`) |
 | Rename the configuration. | The configuration still matches. The name is not part of the match. | The IDE uses the renamed configuration and keeps its name. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a chat command reuses its renamed configuration`) |
