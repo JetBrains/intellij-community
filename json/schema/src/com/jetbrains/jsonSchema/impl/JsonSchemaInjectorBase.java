@@ -17,6 +17,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Collections;
 import java.util.List;
 
+// WHY: Legacy MultiHostInjector moved from intellij.json.backend; it needs JsonSchemaService in this module.
+@SuppressWarnings("SplitModeApiUsage")
 public abstract class JsonSchemaInjectorBase implements MultiHostInjector {
   public static final class InjectedLanguageData implements Injection {
     InjectedLanguageData(@NotNull Language language, @Nullable String prefix, @Nullable String postfix) {

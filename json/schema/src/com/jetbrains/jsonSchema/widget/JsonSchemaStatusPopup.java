@@ -62,6 +62,8 @@ public final class JsonSchemaStatusPopup {
     }
   };
 
+  // WHY: Legacy status bar widget UI moved from intellij.json.backend; RemDev replaces it on the frontend.
+  @SuppressWarnings("SplitModeApiUsage")
   static ListPopup createPopup(@NotNull JsonSchemaService service,
                                @NotNull Project project,
                                @NotNull VirtualFile virtualFile,

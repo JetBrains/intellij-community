@@ -208,6 +208,8 @@ public final class JsonSchemaMappingsView implements Disposable {
       super();
     }
 
+    // WHY: Legacy settings UI moved from intellij.json.backend; RemDev uses backend-driven configurables.
+    @SuppressWarnings("SplitModeApiUsage")
     @Override
     public void run(AnActionButton button) {
       RelativePoint point = button.getPreferredPopupPoint();

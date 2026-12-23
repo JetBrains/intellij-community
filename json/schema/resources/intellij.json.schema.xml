@@ -101,6 +101,7 @@
     <refactoring.elementListenerProvider implementation="com.jetbrains.jsonSchema.JsonSchemaRefactoringListenerProvider"/>
     <statistics.counterUsagesCollector implementationClass="com.jetbrains.jsonSchema.impl.JsonSchemaUsageTriggerCollector"/>
     <psi.referenceContributor language="JSON" implementation="com.jetbrains.jsonSchema.impl.JsonSchemaReferenceContributor"/>
+    <!--suppress SplitModeXmlApiUsage -->
     <multiHostInjector implementation="com.jetbrains.jsonSchema.impl.JsonSchemaBasedLanguageInjector"/>
     <gotoDeclarationHandler id="JsonSchemaGotoDeclarationHandler"
                             implementation="com.jetbrains.jsonSchema.impl.JsonSchemaGotoDeclarationHandler"/>
@@ -118,12 +119,15 @@
     <statistics.validation.customValidationRule implementation="com.jetbrains.jsonSchema.fus.JsonSchemaIdValidationRule"/>
     <projectSettings service="com.jetbrains.jsonSchema.JsonSchemaCatalogProjectConfiguration"/>
     <projectSettings service="com.jetbrains.jsonSchema.JsonSchemaMappingsProjectConfiguration"/>
+    <!--suppress SplitModeXmlApiUsage -->
     <statusBarWidgetFactory id="JSONSchemaSelector" implementation="com.jetbrains.jsonSchema.widget.JsonSchemaStatusWidgetFactory"
                             order="after CodeStyleStatusBarWidget, before ReadOnlyAttribute"/>
+    <!--suppress SplitModeXmlApiUsage -->
     <projectConfigurable groupId="preferences.externalResources" id="settings.json.schema"
                          bundle="messages.JsonBundle"
                          key="configurable.JsonSchemaMappingsConfigurable.display.name"
                          instance="com.jetbrains.jsonSchema.settings.mappings.JsonSchemaMappingsConfigurable" nonDefaultProject="true"/>
+    <!--suppress SplitModeXmlApiUsage -->
     <projectConfigurable groupId="preferences.externalResources" id="settings.json.schema.catalog"
                          bundle="messages.JsonBundle"
                          key="configurable.JsonSchemaCatalogConfigurable.display.name"
