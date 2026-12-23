@@ -5,6 +5,7 @@ import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.python.sdk.backend.PythonInterpreterExtKt;
 import com.intellij.python.sdk.backend.PyInterpreterLibraryKt;
 import com.intellij.ide.scratch.ScratchUtil;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.project.Project;
@@ -55,10 +56,23 @@ public final class RootVisitorHost {
     }
   }
 
-  @SuppressWarnings("deprecation") // The order entries need the module.
   public static void visitRootsInAllModules(@NotNull Project project, @NotNull RootVisitor visitor) {
     for (PyProject pyProject : PyProjectKt.getPyProjects(project)) {
-      visitRoots(pyProject.getResidesOnModule(), true, false, visitor);
+      Module module = pyProject.getPlatformModule();
+      if (module != null) {
+        visitRoots(module, true, false, visitor);
+      }
+      else {
+        visitRootsWithoutModule(pyProject, visitor);
+      }
+    }
+  }
+
+  /** Visits the roots of [pyProject] that has no module of the platform, and so no order entries. */
+  private static void visitRootsWithoutModule(@NotNull PyProject pyProject, @NotNull RootVisitor visitor) {
+    Set<VirtualFile> roots = ReadAction.computeBlocking(() -> new LinkedHashSet<>(PyProjectRootsKt.getSourceAndContentRoots(pyProject)));
+    for (VirtualFile root : roots) {
+      if (!visitor.visitRoot(root, null, true)) return;
     }
   }
 
