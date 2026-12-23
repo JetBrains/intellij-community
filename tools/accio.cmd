@@ -20,8 +20,8 @@ GOTO :CMDSCRIPT
 #   2. Make sure that the mirror has the six archives in accio/<version>-<short sha>/ of intellij-build-dependencies.
 #      <short sha> is the first 7 characters of the commit of the tag v<version>. A HEAD request to each TOOL_URL_* gives 200.
 #      UnifiedIdeMinimaPublish (ijplatform_master_UnifiedIdeMinimaPublish) mirrors them to Space and GCS on each v* tag.
-#      It waits 2 hours for the release assets and then fails. A later release has no mirror.
-#      If the mirror is missing, wait until the release has its assets, then mirror only accio:
+#      A build waits 45 minutes for the release assets and then fails. TeamCity starts it again up to 6 times.
+#      If the release has its assets but the mirror is missing, and no build runs or waits for a retry, mirror only accio:
 #        teamcity run start ijplatform_master_UnifiedIdeMinimaPublish --branch refs/tags/v<version> \
 #          -P minima.publish=false -P accio.publish=true -P minima.bump=false --watch
 #      This run does not publish minima and does not change minimaVersion.
