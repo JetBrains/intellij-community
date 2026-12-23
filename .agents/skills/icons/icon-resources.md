@@ -14,7 +14,7 @@
    `bt.cmd --module intellij.platform.images.build.tests.smoke --filter org.jetbrains.intellij.build.images.CommunityIconClassesTest`
 3. After applying the generated output, rerun the same test to confirm there are no stale generated icon classes.
 4. Also run the affected module tests or compilation for production call-site changes; the icon-class test validates generated files but does not necessarily compile every icon consumer.
-5. A new or renamed field in a generated icon class changes the public API. Update the API dumps of each module with a changed icon class. In the monorepo, use the `api-dump` skill to run `ApiCheckTest`. For `AllIcons`, update these modules:
+5. A new or renamed field in a generated icon class changes the public API. Update the API dumps of each module with a changed icon class. In the monorepo, use the `api-dump` guide of the `build-and-verify` skill to run `ApiCheckTest`. For `AllIcons`, update these modules:
    - `intellij.platform.util.ui` for `AllIcons`
    - `intellij.platform.icons` for `AllIconDescriptors`
    - `intellij.platform.jewel.ui` for `AllIconsKeys`
