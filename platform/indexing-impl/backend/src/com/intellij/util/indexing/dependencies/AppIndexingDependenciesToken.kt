@@ -9,5 +9,4 @@ interface AppIndexingDependenciesToken {
    * Monotonically increasing number
    */
   fun toInt(): Int
-  fun mergeWith(other: AppIndexingDependenciesToken): AppIndexingDependenciesToken
 }

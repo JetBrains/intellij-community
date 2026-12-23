@@ -19,7 +19,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.io.path.deleteIfExists
-import kotlin.math.max
 
 /**
  * Contains [AppIndexingDependenciesToken] that is updated each time an indexing-affecting event occurs such as
@@ -57,9 +56,6 @@ class AppIndexingDependenciesService @NonInjectable @VisibleForTesting construct
 
   private data class AppIndexingDependenciesTokenImpl(val appIndexingRequestId: Int) : AppIndexingDependenciesToken {
     override fun toInt(): Int = appIndexingRequestId
-    override fun mergeWith(other: AppIndexingDependenciesToken): AppIndexingDependenciesToken {
-      return AppIndexingDependenciesTokenImpl(max(appIndexingRequestId, (other as AppIndexingDependenciesTokenImpl).appIndexingRequestId))
-    }
   }
 
   private val current = AtomicReference(AppIndexingDependenciesTokenImpl(0))
