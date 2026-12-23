@@ -119,11 +119,11 @@ private class SystemPythonToolManager(
 
 /**
  * The interpreter whose environment owns [executable]: the one its launcher names in a shebang, else the one beside
- * it in a virtual environment. `null` when neither applies, rather than a guess — a wrong answer here upgrades
- * something other than what the row shows.
+ * it in a virtual environment, else the base interpreter of the environment that the pip helper made for it. `null`
+ * when none applies, rather than a guess — a wrong answer here upgrades something other than what the row shows.
  */
 internal suspend fun owningInterpreter(executable: Path): Path? = withContext(Dispatchers.IO) {
-  shebangInterpreter(executable) ?: virtualEnvInterpreter(executable)
+  shebangInterpreter(executable) ?: virtualEnvInterpreter(executable) ?: pipHelperCopyInterpreter(executable)
 }
 
 /**
@@ -177,6 +177,50 @@ private fun virtualEnvInterpreter(executable: Path): Path? {
   return INTERPRETER_NAMES.firstNotNullOfOrNull { name -> real.resolveSibling(name).takeIf { it.isExecutable() } }
 }
 
+/**
+ * The base interpreter of the environment that the pip helper made for a tool, when [executable] is the copy of the
+ * launcher in the scripts folder of the helper. On Windows the helper copies `<tool>.exe` to
+ * `%APPDATA%\Python\Scripts` when it cannot make a symlink. No shebang and no `pyvenv.cfg` then leads back to
+ * `%APPDATA%\<tool>\venv`, so this follows the layout of the helper. The `package_env` file marks that environment.
+ *
+ * The base interpreter, not the one in the environment: an upgrade runs the helper, which moves that environment away
+ * while it runs. Windows does not let a program move the folder that it runs from.
+ */
+private fun pipHelperCopyInterpreter(executable: Path): Path? {
+  val scripts = executable.parent ?: return null
+  val python = scripts.parent ?: return null
+  if (!scripts.hasName(PIP_HELPER_SCRIPTS_DIR) || !python.hasName(PIP_HELPER_PYTHON_DIR)) return null
+  val fileName = executable.fileName?.toString() ?: return null
+  val environment = python.parent?.resolve(fileName.removeSuffix(".exe"))?.resolve(PIP_HELPER_ENV_DIR) ?: return null
+  if (!environment.resolve(PIP_HELPER_ENV_MARKER).exists()) return null
+  if (!environment.resolve(PIP_HELPER_SCRIPTS_DIR).resolve(fileName).exists()) return null
+  return baseInterpreter(environment)
+}
+
+/** The interpreter in the `home` folder that the `pyvenv.cfg` of [environment] names. */
+private fun baseInterpreter(environment: Path): Path? {
+  val lines = try {
+    Files.readAllLines(environment.resolve(PYVENV_CFG))
+  }
+  catch (e: IOException) {
+    return null
+  }
+  val home = lines.firstNotNullOfOrNull { line ->
+    val (key, value) = line.split('=', limit = 2).takeIf { it.size == 2 } ?: return@firstNotNullOfOrNull null
+    value.trim().takeIf { key.trim() == "home" }
+  } ?: return null
+  val homeDir = try {
+    Path.of(home)
+  }
+  catch (e: InvalidPathException) {
+    return null
+  }
+  return INTERPRETER_NAMES.firstNotNullOfOrNull { name -> homeDir.resolve(name).takeIf { it.isExecutable() } }
+}
+
+/** Whether the file name of this path is [name], with no regard to case, as Windows compares names. */
+private fun Path.hasName(name: String): Boolean = fileName?.toString().equals(name, ignoreCase = true)
+
 /** Whether the file name looks like a Python interpreter (`python`, `python3`, `python3.13`, `python.exe`). */
 private fun Path.isPython(): Boolean = fileName?.toString()?.substringBefore(".exe")?.startsWith("python") == true
 
@@ -185,6 +229,18 @@ private const val SHEBANG_PROBE_BYTES: Int = 256
 
 /** The file a virtual environment is recognized by. */
 private const val PYVENV_CFG: String = "pyvenv.cfg"
+
+/** The folder of the copied launcher, `%APPDATA%\Python\Scripts`, and the folder of the scripts of a Windows environment. */
+private const val PIP_HELPER_SCRIPTS_DIR: String = "Scripts"
+
+/** The folder above [PIP_HELPER_SCRIPTS_DIR] in the scripts folder of the pip helper. */
+private const val PIP_HELPER_PYTHON_DIR: String = "Python"
+
+/** The folder of the environment in `%APPDATA%\<tool>` that the pip helper makes. */
+private const val PIP_HELPER_ENV_DIR: String = "venv"
+
+/** The file that the pip helper puts in each environment that it makes. */
+private const val PIP_HELPER_ENV_MARKER: String = "package_env"
 
 /** Interpreter file names to look for inside a virtual environment, most specific first. */
 private val INTERPRETER_NAMES: List<String> = listOf("python3", "python", "python.exe")

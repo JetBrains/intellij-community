@@ -69,6 +69,41 @@ class PyOwningInterpreterTest {
     assertThat(owningInterpreter(tool)).isNull()
   }
 
+  /**
+   * The pip helper copies `uv.exe` to `%APPDATA%\Python\Scripts` on Windows when it cannot make a symlink. The upgrade
+   * runs the helper with the base interpreter of `%APPDATA%\uv\venv`, because the helper replaces that environment.
+   */
+  @Test
+  fun `a copy of the pip helper is owned by the base interpreter of its environment`(@TempDir dir: Path): Unit = timeoutRunBlocking {
+    val base = executable((dir / "Python313").createDirectories() / "python.exe")
+    pipHelperEnvironment(dir / "AppData", "uv", home = base.parent)
+    val tool = executable((dir / "AppData" / "Python" / "Scripts").createDirectories() / "uv.exe")
+
+    assertThat(owningInterpreter(tool)).isEqualTo(base)
+  }
+
+  /** The same layout without the `package_env` file is not an environment of the pip helper. */
+  @Test
+  fun `a copy without the marker of the pip helper owns nothing`(@TempDir dir: Path): Unit = timeoutRunBlocking {
+    val base = executable((dir / "Python313").createDirectories() / "python.exe")
+    val environment = pipHelperEnvironment(dir / "AppData", "uv", home = base.parent)
+    (environment / "package_env").toFile().delete()
+    val tool = executable((dir / "AppData" / "Python" / "Scripts").createDirectories() / "uv.exe")
+
+    assertThat(owningInterpreter(tool)).isNull()
+  }
+
+  /** `%APPDATA%\<tool>\venv`, as the pip helper makes it: a marker, a `pyvenv.cfg`, and the launcher of the tool. */
+  private fun pipHelperEnvironment(appData: Path, tool: String, home: Path): Path {
+    val environment = appData / tool / "venv"
+    val scripts = (environment / "Scripts").createDirectories()
+    (environment / "pyvenv.cfg").writeText("home = $home\ninclude-system-site-packages = false\n")
+    (environment / "package_env").writeText("")
+    executable(scripts / "python.exe")
+    executable(scripts / "$tool.exe")
+    return environment
+  }
+
   private fun executable(path: Path, content: String = "binary"): Path {
     path.writeText(content)
     path.toFile().setExecutable(true)
