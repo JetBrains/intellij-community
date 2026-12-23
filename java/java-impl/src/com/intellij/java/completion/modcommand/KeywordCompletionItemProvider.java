@@ -149,6 +149,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import static com.intellij.codeInsight.ModNavigatorTailType.humbleSpaceBeforeWordType;
@@ -374,6 +375,13 @@ final class KeywordCompletionItemProvider extends JavaModCompletionItemProvider 
     private void addKeyword(ModCompletionItem item) {
       if (myKeywordMatcher.prefixMatches(item.mainLookupString())) {
         mySink.accept(item);
+      }
+    }
+
+    /** Adds the item of {@code keyword} if the keyword matches the prefix. In the other case {@code item} is not computed. */
+    private void addKeyword(@NlsSafe String keyword, Supplier<? extends ModCompletionItem> item) {
+      if (myKeywordMatcher.prefixMatches(keyword)) {
+        mySink.accept(item.get());
       }
     }
 
@@ -822,7 +830,7 @@ final class KeywordCompletionItemProvider extends JavaModCompletionItemProvider 
         }
       }
 
-      if (isQualifiedNewContext()) {
+      if (myKeywordMatcher.prefixMatches(JavaKeywords.NEW) && isQualifiedNewContext()) {
         addKeyword(createKeyword(JavaKeywords.NEW));
       }
     }
@@ -1138,7 +1146,7 @@ final class KeywordCompletionItemProvider extends JavaModCompletionItemProvider 
       }
       if (!(PsiTreeUtil.getParentOfType(myPosition, PsiSwitchExpression.class, PsiLambdaExpression.class)
               instanceof PsiSwitchExpression)) {
-        addKeyword(createKeyword(JavaKeywords.RETURN, getReturnTail()));
+        addKeyword(JavaKeywords.RETURN, () -> createKeyword(JavaKeywords.RETURN, getReturnTail()));
       }
       if (psiElement().withText(";").withSuperParent(2, PsiIfStatement.class).accepts(myPrevLeaf) ||
           psiElement().withText("}").withSuperParent(3, PsiIfStatement.class).accepts(myPrevLeaf)) {
