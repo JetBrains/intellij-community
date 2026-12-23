@@ -50,6 +50,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import static com.intellij.codeInspection.options.OptPane.checkbox;
+import static com.intellij.codeInspection.options.OptPane.checkboxList;
 import static com.intellij.codeInspection.options.OptPane.dropdown;
 import static com.intellij.codeInspection.options.OptPane.expandableString;
 import static com.intellij.codeInspection.options.OptPane.group;
@@ -220,13 +221,13 @@ public class UiDslOptPaneRendererTest {
     public boolean makeAbstract = false;
     public boolean bar = true;
     public boolean useGetters = false;
-    public String prefix = "my";
+    public boolean copyJavadoc = false;
 
     @Override
     public @NotNull OptPane getOptionsPane() {
       return pane(
-        group("Members", checkbox("foo", "foo()", checkbox("makeAbstract", "Make abstract")), checkbox("bar", "bar()")),
-        group("Options", checkbox("useGetters", "Use getters"), string("prefix", "Prefix:"))
+        group("Members", checkboxList(checkbox("foo", "foo()", checkbox("makeAbstract", "Make abstract")), checkbox("bar", "bar()"))),
+        group("Options", checkbox("useGetters", "Use getters"), checkbox("copyJavadoc", "Copy Javadoc"))
       );
     }
   }
@@ -234,27 +235,35 @@ public class UiDslOptPaneRendererTest {
   @Test
   public void testSelectAllButtonsUnderListOfCheckboxes() {
     MyCheckboxListInspection inspection = new MyCheckboxListInspection();
-    JComponent component = new UiDslOptPaneRenderer().render(inspection.getOptionController(), inspection::getOptionsPane, myDisposable,
-                                                             ProjectManager.getInstance().getDefaultProject(),
-                                                             OptionPaneRendererSettings.DEFAULT.withSelectAllButtons());
+    JComponent component = render(inspection);
     List<JButton> buttons = UIUtil.findComponentsOfType(component, JButton.class);
     assertEquals(List.of("Select all", "Unselect all"), ContainerUtil.map(buttons, JButton::getText));
 
     buttons.get(0).doClick();
-    assertEquals("foo=true, makeAbstract=false, bar=true, useGetters=false", checkboxValues(inspection));
+    assertEquals("foo=true, makeAbstract=false, bar=true, useGetters=false, copyJavadoc=false", checkboxValues(inspection));
     buttons.get(1).doClick();
-    assertEquals("foo=false, makeAbstract=false, bar=false, useGetters=false", checkboxValues(inspection));
+    assertEquals("foo=false, makeAbstract=false, bar=false, useGetters=false, copyJavadoc=false", checkboxValues(inspection));
+  }
+
+  private static class MySingleCheckboxListInspection extends LocalInspectionTool {
+    public boolean foo = false;
+
+    @Override
+    public @NotNull OptPane getOptionsPane() {
+      return pane(checkboxList(checkbox("foo", "foo()")));
+    }
   }
 
   @Test
-  public void testNoSelectAllButtonsInInspectionSettings() {
-    JComponent component = render(new MyCheckboxListInspection());
+  public void testNoSelectAllButtonsUnderListOfOneCheckbox() {
+    JComponent component = render(new MySingleCheckboxListInspection());
+    assertEquals(1, UIUtil.findComponentsOfType(component, JCheckBox.class).size());
     assertEquals(List.of(), UIUtil.findComponentsOfType(component, JButton.class));
   }
 
   private static @NotNull String checkboxValues(@NotNull MyCheckboxListInspection inspection) {
     return "foo=" + inspection.foo + ", makeAbstract=" + inspection.makeAbstract + ", bar=" + inspection.bar +
-           ", useGetters=" + inspection.useGetters;
+           ", useGetters=" + inspection.useGetters + ", copyJavadoc=" + inspection.copyJavadoc;
   }
 
   private @NotNull JComponent render(InspectionProfileEntry inspection) {

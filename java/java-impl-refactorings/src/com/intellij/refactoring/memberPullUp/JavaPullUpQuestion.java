@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.memberPullUp;
 
+import com.intellij.codeInspection.options.OptCheckbox;
 import com.intellij.codeInspection.options.OptDropdown;
 import com.intellij.codeInspection.options.OptPane;
 import com.intellij.codeInspection.options.OptRegularComponent;
@@ -120,7 +121,7 @@ final class JavaPullUpQuestion implements ModPlanQuestion.Custom {
     @SuppressWarnings("DialogTitleCapitalization")
     String abstractLabel = RefactoringBundle.message("make.abstract");
     List<String> memberKeys = new ArrayList<>();
-    List<OptRegularComponent> memberCheckboxes = new ArrayList<>();
+    List<OptCheckbox> memberCheckboxes = new ArrayList<>();
     // The reason why a target class cannot take a member, by the target value and the member key.
     Map<String, Map<String, String>> rejectReasonsByTarget = new HashMap<>();
     boolean hasAbstractCheckbox = false;
@@ -169,7 +170,7 @@ final class JavaPullUpQuestion implements ModPlanQuestion.Custom {
                                   RefactoringBundle.message("pull.up.members.to", UsageViewUtil.getLongName(sourceClass)),
                                   targets.toArray(new OptDropdown.Option[0])));
     controls.add(OptPane.group(RefactoringBundle.message("members.to.be.pulled.up"),
-                               memberCheckboxes.toArray(new OptRegularComponent[0])));
+                               OptPane.checkboxList(memberCheckboxes.toArray(new OptCheckbox[0]))));
     if (hasAbstractCheckbox) {
       options.add(ModPlanPullUpOptions.ABSTRACT_MEMBERS);
     }

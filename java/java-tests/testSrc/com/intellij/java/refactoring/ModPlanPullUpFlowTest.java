@@ -6,6 +6,7 @@ import com.intellij.codeInsight.daemon.impl.quickfix.PullAsAbstractUpFix;
 import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInspection.options.CustomComponentExtension;
 import com.intellij.codeInspection.options.OptCheckbox;
+import com.intellij.codeInspection.options.OptCheckboxList;
 import com.intellij.codeInspection.options.OptControl;
 import com.intellij.codeInspection.options.OptGroup;
 import com.intellij.codeInspection.options.OptMultiSelector;
@@ -216,11 +217,11 @@ public class ModPlanPullUpFlowTest {
    * {@code members_foo} for the key {@code foo /src/Source.java:1:34}
    */
   private static @NotNull String describeMembers(@NotNull ModPlanQuestion.Form form) {
-    OptGroup members = assertInstanceOf(OptGroup.class, form.pane().components().get(1));
-    return StringUtil.join(members.children(), component -> {
-      OptCheckbox checkbox = assertInstanceOf(OptCheckbox.class, component);
-      return describeCheckbox(checkbox) + StringUtil.join(checkbox.children(), child -> " > " + describeCheckbox((OptCheckbox)child), "");
-    }, "\n");
+    OptGroup group = assertInstanceOf(OptGroup.class, form.pane().components().get(1));
+    assertEquals(1, group.children().size());
+    OptCheckboxList members = assertInstanceOf(OptCheckboxList.class, group.children().getFirst());
+    return StringUtil.join(members.children(), checkbox ->
+      describeCheckbox(checkbox) + StringUtil.join(checkbox.children(), child -> " > " + describeCheckbox((OptCheckbox)child), ""), "\n");
   }
 
   private static @NotNull String describeCheckbox(@NotNull OptCheckbox checkbox) {

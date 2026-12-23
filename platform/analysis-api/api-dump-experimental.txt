@@ -156,6 +156,14 @@ com.intellij.codeInsight.template.TemplateBuilder
 - deserializeData(java.lang.String):java.lang.Object
 - s:find(java.lang.String):com.intellij.codeInspection.options.CustomComponentExtension
 - serializeData(java.lang.Object):java.lang.String
+*f:com.intellij.codeInspection.options.OptCheckboxList
+- java.lang.Record
+- com.intellij.codeInspection.options.OptRegularComponent
+- <init>(java.util.List):V
+- children():java.util.List
+- f:equals(java.lang.Object):Z
+- f:hashCode():I
+- prefix(java.lang.String):com.intellij.codeInspection.options.OptCheckboxList
 *f:com.intellij.codeInspection.options.OptMultiSelector
 - java.lang.Record
 - com.intellij.codeInspection.options.OptControl
@@ -183,6 +191,7 @@ com.intellij.codeInsight.template.TemplateBuilder
 - s:values():com.intellij.codeInspection.options.OptMultiSelector$SelectionMode[]
 f:com.intellij.codeInspection.options.OptPane
 - java.lang.Record
+- *s:checkboxList(com.intellij.codeInspection.options.OptCheckbox[]):com.intellij.codeInspection.options.OptCheckboxList
 - *s:multiSelector(java.lang.String,java.lang.String,java.util.List,com.intellij.codeInspection.options.OptMultiSelector$SelectionMode):com.intellij.codeInspection.options.OptMultiSelector
 com.intellij.codeInspection.options.OptionContainer
 - *:findFormError():com.intellij.codeInspection.options.OptionContainer$FormError

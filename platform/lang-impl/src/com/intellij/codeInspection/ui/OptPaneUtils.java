@@ -75,8 +75,7 @@ public final class OptPaneUtils {
       builder.setHelpId(helpId);
     }
     OptionController controller = data.getOptionController().onValueSet((bindId, value) -> showFormError(builder, data));
-    JComponent component = OptionPaneRenderer.getInstance().render(controller, paneSupplier, builder, project,
-                                                                   OptionPaneRendererSettings.DEFAULT.withSelectAllButtons());
+    JComponent component = OptionPaneRenderer.getInstance().render(controller, paneSupplier, builder, project);
     builder.setCenterPanel(createScrollPane(component));
     JComponent toFocus = UIUtil.uiTraverser(component)
       .filter(JComponent.class)

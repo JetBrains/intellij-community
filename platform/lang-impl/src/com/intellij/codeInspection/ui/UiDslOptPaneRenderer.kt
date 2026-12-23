@@ -7,6 +7,7 @@ import com.intellij.codeInsight.hint.HintUtil
 import com.intellij.codeInspection.options.CustomComponentExtension
 import com.intellij.codeInspection.options.LocMessage
 import com.intellij.codeInspection.options.OptCheckbox
+import com.intellij.codeInspection.options.OptCheckboxList
 import com.intellij.codeInspection.options.OptCheckboxPanel
 import com.intellij.codeInspection.options.OptComponent
 import com.intellij.codeInspection.options.OptControl
@@ -102,12 +103,10 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
 
   /**
    * @param refreshPane renders the whole pane again. See [CustomComponentExtensionWithSwingRenderer.render].
-   * @param selectAllButtons adds "Select all" and "Unselect all" under each list of checkboxes, see [renderSelectAllButtons]
    */
   private data class RendererContext(val controller: OptionController,
                                      val parent: Disposable,
                                      val project: Project,
-                                     val selectAllButtons: Boolean,
                                      val refreshPane: Runnable) {
     /** The checkboxes of the pane by bindId. */
     val checkBoxes: MutableMap<String, JBCheckBox> = HashMap()
@@ -133,13 +132,7 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
   override fun render(controller: OptionController,
                       pane: Supplier<OptPane>,
                       parent: Disposable,
-                      project: Project): JComponent = render(controller, pane, parent, project, OptionPaneRendererSettings.DEFAULT)
-
-  override fun render(controller: OptionController,
-                      pane: Supplier<OptPane>,
-                      parent: Disposable,
-                      project: Project,
-                      settings: OptionPaneRendererSettings): JComponent {
+                      project: Project): JComponent {
     lateinit var contentPlaceholder: Placeholder
     val holder = panel {
       row {
@@ -154,13 +147,11 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
       contentDisposable?.let { Disposer.dispose(it) }
       val disposable = Disposer.newDisposable(parent)
       contentDisposable = disposable
-      val context = RendererContext(controller, disposable, project, settings.hasSelectAllButtons()) { renderContent() }
+      val context = RendererContext(controller, disposable, project) { renderContent() }
       contentPlaceholder.component = panel {
-        val components = pane.get().components
-        components.forEachIndexed { i, component ->
+        pane.get().components.forEachIndexed { i, component ->
           render(component, context, i == 0, component.hasBottomGap)
         }
-        renderSelectAllButtons(components, context)
       }
       context.groupRadioButtons()
     }
@@ -192,7 +183,6 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
             .apply { if (isFirst) topGap(TopGap.SMALL) }
           indent {
             component.children.forEachIndexed { i, child -> render(child, context, i == 0, i == component.children.lastIndex) }
-            renderSelectAllButtons(component.children, context)
           }
         }
       }
@@ -230,6 +220,13 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
             }
           }
         }
+      }
+      is OptCheckboxList -> {
+        val hasButtons = component.children.size > 1
+        component.children.forEachIndexed { i, child ->
+          render(child, context, isFirst && i == 0, withBottomGap && !hasButtons)
+        }
+        if (hasButtons) renderSelectAllButtons(component, context, withBottomGap)
       }
       is OptCheckboxPanel -> {
         row {
@@ -277,30 +274,16 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
     }
   }
 
-  /**
-   * Adds "Select all" and "Unselect all" under [components] when they are a list of checkboxes: two or more checkboxes and nothing else.
-   * The buttons change only these checkboxes. A checkbox under one of them keeps its state.
-   *
-   * For example, the buttons stand under the first group, and not under the second:
-   * ```
-   * Members to be pulled up         Options
-   *   [x] foo()                       [x] Use getters
-   *         [ ] Make abstract         Prefix: [my]
-   *   [ ] bar()
-   * ```
-   * "Select all" chooses `foo()` and `bar()`. It does not change "Make abstract".
-   */
-  private fun Panel.renderSelectAllButtons(components: List<OptRegularComponent>, context: RendererContext) {
-    if (!context.selectAllButtons || components.size < 2 || components.any { it !is OptCheckbox }) return
-    val bindIds = components.map { (it as OptCheckbox).bindId }
+  /** The buttons change only the checkboxes of [list]. A checkbox under one of them keeps its state. */
+  private fun Panel.renderSelectAllButtons(list: OptCheckboxList, context: RendererContext, withBottomGap: Boolean) {
     fun selectAll(selected: Boolean) {
-      bindIds.forEach { context.checkBoxes[it]?.isSelected = selected }
+      list.children.forEach { context.checkBoxes[it.bindId]?.isSelected = selected }
     }
     // No mnemonics: a form can have several lists, and their buttons would have the same mnemonics.
     row {
       button(UIUtil.removeMnemonic(RefactoringBundle.message("select.all.button"))) { selectAll(true) }
       button(UIUtil.removeMnemonic(RefactoringBundle.message("unselect.all.button"))) { selectAll(false) }
-    }
+    }.applyIf(withBottomGap) { bottomGap(BottomGap.SMALL) }
   }
 
   private fun Panel.renderOptRow(component: OptRegularComponent, context: RendererContext, withBottomGap: Boolean = false) {
@@ -592,7 +575,7 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
           cell(customComponent)
         }
 
-        is OptCheckboxPanel, is OptGroup, is OptHorizontalStack, is OptSeparator, is OptTabSet -> { throw IllegalStateException("Unsupported nested component: ${component.javaClass}") }
+        is OptCheckboxList, is OptCheckboxPanel, is OptGroup, is OptHorizontalStack, is OptSeparator, is OptTabSet -> { throw IllegalStateException("Unsupported nested component: ${component.javaClass}") }
     }
   }
 

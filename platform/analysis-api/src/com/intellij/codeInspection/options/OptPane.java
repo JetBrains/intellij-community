@@ -238,6 +238,16 @@ public record OptPane(@NotNull List<@NotNull OptRegularComponent> components, @N
   }
 
   /**
+   * @param checkboxes checkboxes that choose items of one kind
+   * @return a list of the checkboxes, one under another, with "Select all" and "Unselect all" under it
+   */
+  @ApiStatus.Experimental
+  @Contract(pure = true)
+  public static @NotNull OptCheckboxList checkboxList(@NotNull OptCheckbox @NotNull ... checkboxes) {
+    return new OptCheckboxList(List.of(checkboxes));
+  }
+
+  /**
    * @param bindId     identifier of binding variable used by inspection; the corresponding variable is expected to be int or double
    * @param splitLabel label to display around the control
    * @param minValue   minimal allowed value of the variable

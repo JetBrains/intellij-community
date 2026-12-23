@@ -3,6 +3,7 @@ package com.intellij.refactoring.modplan;
 
 import com.intellij.codeInspection.options.CustomComponentExtension;
 import com.intellij.codeInspection.options.OptCheckbox;
+import com.intellij.codeInspection.options.OptCheckboxList;
 import com.intellij.codeInspection.options.OptControl;
 import com.intellij.codeInspection.options.OptCustom;
 import com.intellij.codeInspection.options.OptDropdown;
@@ -289,20 +290,16 @@ public sealed interface ModPlanQuestion {
                                             @NotNull List<ValueRow> rows,
                                             @Nullable Storage storage) {
       // The key null holds the rows without a group.
-      Map<@Nls String, List<OptRegularComponent>> controlsByGroup = new LinkedHashMap<>();
+      Map<@Nls String, List<OptCheckbox>> checkboxesByGroup = new LinkedHashMap<>();
       for (ValueRow row : rows) {
-        controlsByGroup.computeIfAbsent(row.group(), ignored -> new ArrayList<>())
+        checkboxesByGroup.computeIfAbsent(row.group(), ignored -> new ArrayList<>())
           .add(OptPane.checkbox(keyBindId(option, row.key(), CHOSEN_SEPARATOR), row.label(),
                                 OptPane.string(keyBindId(option, row.key(), VALUE_SEPARATOR), valueLabel)));
       }
       List<OptRegularComponent> controls = new ArrayList<>();
-      controlsByGroup.forEach((group, groupControls) -> {
-        if (group == null) {
-          controls.addAll(groupControls);
-        }
-        else {
-          controls.add(OptPane.group(group, groupControls.toArray(OptRegularComponent[]::new)));
-        }
+      checkboxesByGroup.forEach((group, checkboxes) -> {
+        OptCheckboxList list = OptPane.checkboxList(checkboxes.toArray(OptCheckbox[]::new));
+        controls.add(group == null ? list : OptPane.group(group, list));
       });
       OptPane pane = OptPane.pane(OptPane.group(title, controls.toArray(OptRegularComponent[]::new)));
       return new Form(pane, List.of(option), storage);

@@ -46,15 +46,6 @@ public interface OptionPaneRenderer {
                              @NotNull Project project);
 
   /**
-   * Like {@link #render(OptionController, Supplier, Disposable, Project)}, but applies the options in {@code settings}.
-   * A renderer that does not support an option ignores it.
-   */
-  default @NotNull JComponent render(@NotNull OptionController controller, @NotNull Supplier<@NotNull OptPane> pane,
-                                     @NotNull Disposable parent, @NotNull Project project, @NotNull OptionPaneRendererSettings settings) {
-    return render(controller, pane, parent, project);
-  }
-
-  /**
    * @param tool    inspection tool
    * @param parent  parent disposable
    * @param project context project

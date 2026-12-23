@@ -2,6 +2,7 @@
 package com.intellij.refactoring.modplan
 
 import com.intellij.codeInspection.options.OptCheckbox
+import com.intellij.codeInspection.options.OptCheckboxList
 import com.intellij.codeInspection.options.OptControl
 import com.intellij.codeInspection.options.OptCustom
 import com.intellij.codeInspection.options.OptDropdown
@@ -267,14 +268,14 @@ class ModPlanQuestionTest {
 
     assertEquals("Rename variables", group.label().label())
     assertEquals(listOf("A.java", "B.java"), group.children().filterIsInstance<OptGroup>().map { it.label().label() })
-    val fileA = group.children()[0] as OptGroup
-    assertEquals(listOf("renames_a", "renames_c"), fileA.children().map { (it as OptCheckbox).bindId() })
-    val row = fileA.children()[1] as OptCheckbox
+    val fileA = (group.children()[0] as OptGroup).children().single() as OptCheckboxList
+    assertEquals(listOf("renames_a", "renames_c"), fileA.children().map { it.bindId() })
+    val row = fileA.children()[1]
     assertEquals("fooList (line 3)", row.label().label())
     val editBox = row.children().single() as OptString
     assertEquals("renames=c", editBox.bindId())
     assertEquals("New name", editBox.splitLabel().label())
-    assertEquals("renames_d", (group.children()[2] as OptCheckbox).bindId())
+    assertEquals("renames_d", (group.children()[2] as OptCheckboxList).children().single().bindId())
     assertEquals("barList", receivedValues.single().valueOf(renames, "c"))
     assertTrue(receivedValues.single().isChosen(renames, "c"))
   }

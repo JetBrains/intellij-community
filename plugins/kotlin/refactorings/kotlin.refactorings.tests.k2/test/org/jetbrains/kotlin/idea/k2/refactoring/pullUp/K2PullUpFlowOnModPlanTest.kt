@@ -3,6 +3,7 @@ package org.jetbrains.kotlin.idea.k2.refactoring.pullUp
 
 import com.intellij.codeInspection.options.CustomComponentExtension
 import com.intellij.codeInspection.options.OptCheckbox
+import com.intellij.codeInspection.options.OptCheckboxList
 import com.intellij.codeInspection.options.OptGroup
 import com.intellij.modcommand.ModCommand
 import com.intellij.modcommand.ModEditOptions
@@ -324,9 +325,9 @@ class K2PullUpFlowOnModPlanTest {
      * `foo /src/Source.kt:1:20`
      */
     private fun describeMembers(form: ModPlanQuestion.Form): String {
-        val members = form.pane().components()[1] as OptGroup
-        return members.children().joinToString("\n") { component ->
-            val checkbox = component as OptCheckbox
+        val group = form.pane().components()[1] as OptGroup
+        val members = group.children().single() as OptCheckboxList
+        return members.children().joinToString("\n") { checkbox ->
             describeCheckbox(checkbox) + checkbox.children().joinToString("") { child -> " > " + describeCheckbox(child as OptCheckbox) }
         }
     }

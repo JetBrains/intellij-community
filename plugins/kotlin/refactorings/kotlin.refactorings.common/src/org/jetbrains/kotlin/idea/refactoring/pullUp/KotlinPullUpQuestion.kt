@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.refactoring.pullUp
 
+import com.intellij.codeInspection.options.OptCheckbox
 import com.intellij.codeInspection.options.OptPane
 import com.intellij.codeInspection.options.OptRegularComponent
 import com.intellij.model.SymbolPointer
@@ -159,7 +160,7 @@ class KotlinPullUpQuestion(sourceClass: KtClassOrObject) : ModPlanQuestion.Custo
             @Suppress("DialogTitleCapitalization")
             val abstractLabel = RefactoringBundle.message("make.abstract")
             val memberKeys = ArrayList<String>()
-            val memberCheckboxes = ArrayList<OptRegularComponent>()
+            val memberCheckboxes = ArrayList<OptCheckbox>()
             // The reason why a target class cannot take a member, by the target value and the member key.
             val rejectReasonsByTarget = HashMap<String, LinkedHashMap<String, String>>()
             var hasAbstractCheckbox = false
@@ -196,7 +197,9 @@ class KotlinPullUpQuestion(sourceClass: KtClassOrObject) : ModPlanQuestion.Custo
                 RefactoringBundle.message("pull.up.members.to", UsageViewUtil.getLongName(sourceClass)),
                 *targets.map { it.second }.toTypedArray(),
             )
-            controls += OptPane.group(RefactoringBundle.message("members.to.be.pulled.up"), *memberCheckboxes.toTypedArray())
+            controls += OptPane.group(
+                RefactoringBundle.message("members.to.be.pulled.up"), OptPane.checkboxList(*memberCheckboxes.toTypedArray()),
+            )
             if (hasAbstractCheckbox) {
                 options += ModPlanPullUpOptions.ABSTRACT_MEMBERS
             }
