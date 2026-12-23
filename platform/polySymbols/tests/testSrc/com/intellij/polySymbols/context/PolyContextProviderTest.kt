@@ -19,6 +19,7 @@ import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.psiFileFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
+import com.intellij.util.concurrency.ThreadingAssertions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -34,7 +35,8 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Checks how [PolyContext.get] uses the methods of a [PolyContextProvider] registered without a name,
  * and of a provider with the deprecated name.
- * It also checks the rescan of the project after a change of a context file.
+ * It also checks the rescan of the project after a change of a context file,
+ * and that [PolyContext.get] takes a read action itself.
  */
 @TestApplication
 class PolyContextProviderTest(testInfo: TestInfo) {
@@ -68,6 +70,12 @@ class PolyContextProviderTest(testInfo: TestInfo) {
   fun `the provider gives the name of a file in memory`() = timeoutRunBlocking {
     registerProvider(fileProvider("file-name"))
     assertEquals("file-name", getContext(LightVirtualFile("file.txt", "text")))
+  }
+
+  @Test
+  fun `the context of a file is available without a read action on a background thread`() = timeoutRunBlocking {
+    registerProvider(readAccessCheckingProvider("directory-name"))
+    assertEquals("directory-name", withContext(Dispatchers.Default) { PolyContext.get(kind, virtualFile, project) })
   }
 
   @Test
@@ -229,6 +237,17 @@ class PolyContextProviderTest(testInfo: TestInfo) {
     object : PolyContextProvider {
       override fun getContextNames(project: Project, directory: VirtualFile): CachedValueProvider.Result<Map<String, Int>> =
         CachedValueProvider.Result(mapOf(*proximity), ModificationTracker.NEVER_CHANGED)
+    }
+
+  /**
+   * Gives [name] to each directory, and fails without read access.
+   */
+  private fun readAccessCheckingProvider(name: String): PolyContextProvider =
+    object : PolyContextProvider {
+      override fun getContextNames(project: Project, directory: VirtualFile): CachedValueProvider.Result<Map<String, Int>> {
+        ThreadingAssertions.assertReadAccess()
+        return CachedValueProvider.Result(mapOf(name to 1), ModificationTracker.NEVER_CHANGED)
+      }
     }
 
   private suspend fun writeContextFile(

@@ -9,6 +9,7 @@ import com.intellij.polySymbols.PolyContextKind
 import com.intellij.polySymbols.PolyContextName
 import com.intellij.polySymbols.context.impl.PolyContextImpl
 import com.intellij.polySymbols.context.impl.PolyContextProviderExtensionCollector
+import com.intellij.polySymbols.context.impl.computeWithReadAccess
 import com.intellij.polySymbols.context.impl.findPackageVersion
 import com.intellij.polySymbols.context.impl.findPolyContext
 import com.intellij.psi.PsiElement
@@ -57,9 +58,17 @@ interface PolyContext {
     @JvmField
     val PKG_MANAGER_SYMFONY_BUNDLES: String = "symfony-bundles"
 
+    /**
+     * Gives the name of the context [kind] at [location], or `null` if no context applies.
+     *
+     * The method takes a read action when the thread has no read access, so a caller can call it in any context.
+     * On the EDT, the read action is blocking.
+     * On another thread, the read action is cancellable: it throws a [com.intellij.openapi.progress.ProcessCanceledException]
+     * when a write action is pending, so that the caller can try again later.
+     */
     @JvmStatic
     fun get(kind: PolyContextKind, location: VirtualFile, project: Project): PolyContextName? =
-      findPolyContext(kind, location, project)
+      computeWithReadAccess { findPolyContext(kind, location, project) }
 
     @JvmStatic
     @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)

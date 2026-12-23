@@ -8,8 +8,10 @@ import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceIfCreated
@@ -87,6 +89,19 @@ internal fun findPolyContext(kind: PolyContextKind, location: VirtualFile, proje
   forVfsLocation(project, location) {
     findPolyContext(kind, it)
   }
+
+/**
+ * Runs [computation] with read access. It takes a blocking read action on the EDT, and a cancellable read action on
+ * another thread, so a pending write action does not wait for the computation of a context.
+ */
+internal fun <T> computeWithReadAccess(computation: () -> T): T {
+  val application = ApplicationManager.getApplication()
+  return when {
+    application.isReadAccessAllowed -> computation()
+    application.isDispatchThread -> runReadActionBlocking(computation)
+    else -> ReadAction.computeCancellableUnsafe<T, Throwable>(computation)
+  }
+}
 
 @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
 internal fun buildPolyContext(location: PsiElement): PolyContext =
