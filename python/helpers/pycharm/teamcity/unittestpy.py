@@ -252,6 +252,14 @@ class TeamcityTestResult(TextTestResult):
             sys.stdout = self._stdout_buffer
             sys.stderr = self._stderr_buffer
 
+    @staticmethod
+    def _is_interrupted():
+        exc_type = sys.exc_info()[0]
+        if exc_type is None:
+            return False
+        # Python 2 keeps a handled exception, for example a failed assertion, until the function returns.
+        return sys.version_info >= (3,) or issubclass(exc_type, KeyboardInterrupt)
+
     def stopTest(self, test):
         test_id = self.get_test_id_with_description(test)
 
@@ -276,8 +284,7 @@ class TeamcityTestResult(TextTestResult):
             if subtest_failures:
                 self.report_fail(test, "One or more subtests failed", "")
 
-        if sys.exc_info()[0] is not None:
-            # test was interrupted (e.g., SIGINT)
+        if self._is_interrupted():
             self.messages.testStopped(test_id, flowId=test_id)
 
         try:

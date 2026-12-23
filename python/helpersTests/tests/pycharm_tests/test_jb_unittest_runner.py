@@ -166,6 +166,22 @@ class JBUnittestRunnerTest(HelpersTestCase):
             ],
         )
 
+    @python2_only
+    def test_python2_user_args(self):
+        self.assertEqual(
+            build_unittest_args(
+                path=None,
+                targets=["test_some_func.SomeFuncTestCase"],
+                additional_args=["-f"],
+                project_dir="/project_dir",
+            ),
+            [
+                "python -m unittest",
+                "-f",
+                "test_some_func.SomeFuncTestCase",
+            ],
+        )
+
     @python3_only
     def test_rerun_failed_tests(self):
         self.assertEqual(

@@ -63,6 +63,10 @@ def build_unittest_args(
     elif targets:
         subcommand_args = list(targets)
 
+    if targets and not path and sys.version_info < (3, 0):
+        # unittest in py2 reads each argument after the first target as a target
+        return args + additional_args + subcommand_args
+
     args += subcommand_args
     args += additional_args
     return args
