@@ -31,7 +31,7 @@ import javax.swing.tree.TreePath
 
 /**
  * The look of the project rows of the branches tree, see [BranchNodeDescriptor.Project]. A project row looks as the row
- * of a project in the Workspace tree of JetBrains Light, and the tree takes the geometry of that tree,
+ * of a project in the Workspace tree of JetBrains Focus, and the tree takes the geometry of that tree,
  * see [SectionTreePainter]:
  * - A project row has a gap above it, see [SectionTreeRowGaps], and no chevron in the gutter.
  * - A project row shows the closed folder icon, and the open one while it is expanded. While the pointer hovers the row,

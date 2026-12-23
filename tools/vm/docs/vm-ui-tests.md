@@ -643,7 +643,7 @@ Go to File and Find in Files of the accio plugin against the accio of the guest,
 
 The lane has two descriptors of its own: `//plugins/air/tests/integration/ui:ui_daemon_linux_guest_light` on the
 default guest and `:ui_daemon_light` on a macOS guest. They name the distribution
-`//build:jetbrains_light_dist_linux_guest` and `//build:jetbrains_focus_dist`. JetBrains Focus does not bundle the
+`//build:unified_ide_dist_linux_guest` and `//build:jetbrains_focus_dist`. JetBrains Focus does not bundle the
 performance plugin, which the bridge needs for its robot, the MCP server plugin, or the accio plugin, which JetBrains
 Light publishes. So the IDE context gets these three plugins beside the bridge. The descriptors
 declare the accio that `community/tools/accio.cmd` pins as a CLI runtime, so the guest puts it on the PATH of the IDE.

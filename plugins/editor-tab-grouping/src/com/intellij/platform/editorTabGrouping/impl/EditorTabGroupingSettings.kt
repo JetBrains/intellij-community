@@ -10,7 +10,7 @@ import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.util.PlatformUtils
 
-internal fun isJetBrainsLight(prefix: String = PlatformUtils.getPlatformPrefix()): Boolean =
+internal fun isUnifiedIde(prefix: String = PlatformUtils.getPlatformPrefix()): Boolean =
   prefix == PlatformUtils.LIGHT_PREFIX
 
 @Service
@@ -36,7 +36,7 @@ internal class EditorTabGroupingSettings : SimplePersistentStateComponent<Editor
       state.groupByProject = value
     }
 
-  internal fun groupByProjectFor(prefix: String): Boolean = isJetBrainsLight(prefix) && state.groupByProject
+  internal fun groupByProjectFor(prefix: String): Boolean = isUnifiedIde(prefix) && state.groupByProject
 
   var showGroupNames: Boolean
     get() = state.showGroupNames

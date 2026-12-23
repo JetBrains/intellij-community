@@ -75,7 +75,7 @@ pins the slot of a multidimensional setting without changing the context.
 
 - A setting must be readable and writable at a context in every product mode, also in a light product mode and
   after its upgrade. See [ADR 0179](../adr/0179-one-context-factory-serves-every-product-mode-and-an-extension-point-gives-it-the-content-roots.md).
-  [@test] ../../../../platform/unified/integrationTests/testSrc/com/intellij/platform/unified/integrationTests/JetBrainsLightSettingsTest.kt
+  [@test] ../../../../platform/unified/integrationTests/testSrc/com/intellij/platform/unified/integrationTests/UnifiedIdeSettingsTest.kt
   [@test] ../../../../remote-dev/rdct-tests/ijLight/test/com/jetbrains/rdct/ijLight/UnifiedIdeSettingsUpgradeTest.kt
 - The factory must take the anchor roots of a project from the first content roots provider. The monolith and the
   backend supply the roots of the project model.

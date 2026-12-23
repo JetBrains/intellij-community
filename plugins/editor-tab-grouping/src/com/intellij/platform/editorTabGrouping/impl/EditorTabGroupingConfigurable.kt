@@ -20,7 +20,7 @@ internal class EditorTabGroupingConfigurable : EditorTabsOptionsCustomSection {
 
   override fun createComponent(): JComponent {
     val settings = EditorTabGroupingSettings.getInstance()
-    val light = isJetBrainsLight()
+    val light = isUnifiedIde()
     val islandsEnabled = if (IslandsState.isEnabled()) ComponentPredicate.TRUE else ComponentPredicate.FALSE
     return panel {
       group(EditorTabGroupingBundle.message("settings.group.title")) {

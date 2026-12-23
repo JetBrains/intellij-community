@@ -44,7 +44,7 @@ import static java.util.Objects.requireNonNull;
 final class CheckRequiredPluginsWorker {
   private static final Logger LOG = Logger.getInstance(CheckRequiredPluginsWorker.class);
   private static final String NOTIFICATION_GROUP_ID = "Required Plugins";
-  private static final PluginId JETBRAINS_LIGHT_ALIAS = PluginId.getId("com.intellij.modules.jetbrains.unified");
+  private static final PluginId UNIFIED_IDE_ALIAS = PluginId.getId("com.intellij.modules.jetbrains.unified");
 
   CheckRequiredPluginsWorker() {
     if (ApplicationManager.getApplication().isHeadlessEnvironment()) {
@@ -73,7 +73,7 @@ final class CheckRequiredPluginsWorker {
 
   public static void runCheck(@NotNull Project project, @NotNull ExternalDependenciesManager dependencyManager) {
     // A light session loads no plugin yet, and JetBrains Focus does not support required plugins in the smart mode either
-    if (IdeProductMode.isLight() || isJetBrainsLight()) return;
+    if (IdeProductMode.isLight() || isUnifiedIde()) return;
     if (!TrustedProjects.isProjectTrusted(project)) return;
 
     var dependencies = getRequiredPlugins(dependencyManager);
@@ -230,9 +230,9 @@ final class CheckRequiredPluginsWorker {
     return message.toString();
   }
 
-  private static boolean isJetBrainsLight() {
+  private static boolean isUnifiedIde() {
     var pluginSet = PluginManagerCore.getPluginSetOrNull();
-    return pluginSet != null && pluginSet.isPluginEnabled(JETBRAINS_LIGHT_ALIAS);
+    return pluginSet != null && pluginSet.isPluginEnabled(UNIFIED_IDE_ALIAS);
   }
 
   private static boolean enablePlugins(List<IdeaPluginDescriptor> descriptors, PluginEnabler pluginEnabler) {

@@ -2,9 +2,9 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 
-### auto-generated section `build intellij.tools.ide.starter.product.jetbrains.light` start
+### auto-generated section `build intellij.tools.ide.starter.product.unified.ide` start
 create_kotlinc_options(
-    name = "custom_ide-starter-product-jetbrains-light",
+    name = "custom_ide-starter-product-unified-ide",
     opt_in = ["kotlin.time.ExperimentalTime"],
 )
 
@@ -14,7 +14,7 @@ jvm_provided_library(
 )
 
 jvm_library(
-    name = "ide-starter-product-jetbrains-light",
+    name = "ide-starter-product-unified-ide",
     srcs = glob(
         [
             "src/**/*.kt",
@@ -23,8 +23,8 @@ jvm_library(
         ],
         allow_empty = True,
     ),
-    kotlinc_opts = ":custom_ide-starter-product-jetbrains-light",
-    module_name = "intellij.tools.ide.starter.product.jetbrains.light",
+    kotlinc_opts = ":custom_ide-starter-product-unified-ide",
+    module_name = "intellij.tools.ide.starter.product.unified.ide",
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],
@@ -38,11 +38,11 @@ jvm_library(
         ":libraries_kodein-di-jvm_provided",
     ],
 )
-### auto-generated section `build intellij.tools.ide.starter.product.jetbrains.light` end
+### auto-generated section `build intellij.tools.ide.starter.product.unified.ide` end
 
-### auto-generated section `iml intellij.tools.ide.starter.product.jetbrains.light` start
+### auto-generated section `iml intellij.tools.ide.starter.product.unified.ide` start
 jps_module(
-    name = "intellij.tools.ide.starter.product.jetbrains.light",
-    target = "ide-starter-product-jetbrains-light",
+    name = "intellij.tools.ide.starter.product.unified.ide",
+    target = "ide-starter-product-unified-ide",
 )
-### auto-generated section `iml intellij.tools.ide.starter.product.jetbrains.light` end
+### auto-generated section `iml intellij.tools.ide.starter.product.unified.ide` end

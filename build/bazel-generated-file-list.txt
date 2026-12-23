@@ -2319,13 +2319,13 @@ tools/intellij.tools.ide.starter.product.gateway intellij.tools.ide.starter.prod
 tools/intellij.tools.ide.starter.product.goland intellij.tools.ide.starter.product.goland
 tools/intellij.tools.ide.starter.product.idea.community intellij.tools.ide.starter.product.idea.community
 tools/intellij.tools.ide.starter.product.idea.ultimate intellij.tools.ide.starter.product.idea.ultimate
-tools/intellij.tools.ide.starter.product.jetbrains.light intellij.tools.ide.starter.product.jetbrains.light
 tools/intellij.tools.ide.starter.product.phpstorm intellij.tools.ide.starter.product.phpstorm
 tools/intellij.tools.ide.starter.product.pycharm intellij.tools.ide.starter.product.pycharm
 tools/intellij.tools.ide.starter.product.pycharm.community intellij.tools.ide.starter.product.pycharm.community
 tools/intellij.tools.ide.starter.product.rider intellij.tools.ide.starter.product.rider
 tools/intellij.tools.ide.starter.product.rubymine intellij.tools.ide.starter.product.rubymine
 tools/intellij.tools.ide.starter.product.rustrover intellij.tools.ide.starter.product.rustrover
+tools/intellij.tools.ide.starter.product.unified.ide intellij.tools.ide.starter.product.unified.ide
 tools/intellij.tools.ide.starter.product.webstorm intellij.tools.ide.starter.product.webstorm
 tools/intellij.tools.ide.starter/testSrc intellij.tools.ide.starter.tests
 tools/intellij.tools.ide.starter/testSrc/testFramework intellij.tools.ide.starter.testFramework

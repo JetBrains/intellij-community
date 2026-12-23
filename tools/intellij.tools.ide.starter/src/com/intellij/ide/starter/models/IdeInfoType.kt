@@ -27,7 +27,7 @@ enum class IdeInfoType(
   RUSTROVER("RR", "rustrover", "RustRover"),
   RIDER("RD", "rider", "Rider"),
   GATEWAY("GW", "gateway", "Gateway"),
-  JETBRAINS_LIGHT("JB", "jetbrains", "JetBrains Focus");
+  UNIFIED_IDE("JB", "jetbrains", "JetBrains Focus");
 
   companion object {
     fun fromProductCode(productCode: String): IdeInfoType =

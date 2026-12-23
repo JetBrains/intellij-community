@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.tools.ide.starter.product.jetbrains.light
+package com.intellij.tools.ide.starter.product.unified.ide
 
 import com.intellij.ide.starter.di.di
 import com.intellij.ide.starter.models.IdeInfo
@@ -12,11 +12,11 @@ import org.kodein.di.instance
  * JetBrains Focus [IdeInfo] resolved from DI.
  *
  * JetBrains Focus is the standalone light IDE. It opens a directory as a light project, with no project import and no indexing.
- * Tests that need JetBrains Focus should depend on this module `intellij.tools.ide.starter.product.jetbrains.light`.
+ * Tests that need JetBrains Focus should depend on this module `intellij.tools.ide.starter.product.unified.ide`.
  */
-val IdeInfo.Companion.JetBrainsLight: IdeInfo
+val IdeInfo.Companion.UnifiedIde: IdeInfo
   get() {
-    return di.direct.instance<IdeInfo>(tag = IdeInfoType.JETBRAINS_LIGHT)
+    return di.direct.instance<IdeInfo>(tag = IdeInfoType.UNIFIED_IDE)
   }
 
 /**
@@ -25,7 +25,7 @@ val IdeInfo.Companion.JetBrainsLight: IdeInfo
  * JetBrains Focus does not bundle the performance-testing plugin, which carries the driver and the command runner of the starter.
  * A dev build therefore adds it as an additional module, the way the Gateway dev build does.
  */
-internal val DefaultJetBrainsLight = IdeInfo(
+internal val DefaultUnifiedIde = IdeInfo(
   productCode = "JB",
   platformPrefix = "Light",
   executableFileName = "jetbrains",
@@ -36,7 +36,7 @@ internal val DefaultJetBrainsLight = IdeInfo(
 /**
  * Registers JetBrains Focus [IdeInfo] in DI.
  */
-class JetBrainsLightProductInit : IdeProductInit {
-  override val ideInfoType: IdeInfoType = IdeInfoType.JETBRAINS_LIGHT
-  override val ideInfo: IdeInfo = DefaultJetBrainsLight
+class UnifiedIdeProductInit : IdeProductInit {
+  override val ideInfoType: IdeInfoType = IdeInfoType.UNIFIED_IDE
+  override val ideInfo: IdeInfo = DefaultUnifiedIde
 }

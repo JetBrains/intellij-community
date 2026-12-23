@@ -47,7 +47,7 @@ internal object BranchesProjectGroups {
    * The projects of the workspace of [project], each with the repositories of [repositories] that belong to it, or `null`
    * while the workspace holds one project. Then the tree shows the refs of all repositories together.
    *
-   * A frame of several projects, such as a workspace of JetBrains Light, maps the repositories of each member project in
+   * A frame of several projects, such as a workspace of JetBrains Focus, maps the repositories of each member project in
    * its host project, see [com.intellij.openapi.workspace.Workspace]. So the host shows the refs of each member, and a
    * project row tells which project a ref belongs to. A repository belongs to the projects whose VCS mappings have its
    * root, see [group].

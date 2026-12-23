@@ -292,7 +292,7 @@ internal class GitInteractiveRebaseUsingLogTest {
       .describedAs("Entries must include the current HEAD $newHash (got ${freshEntries!!.map { it.commit }})").isTrue()
   }
 
-  // JB Light (LIGHT_MONOLITH) makes VcsLogPersistentIndex.getAvailableIndexers() return no indexer, so its log
+  // Unified IDE (LIGHT_MONOLITH) makes VcsLogPersistentIndex.getAvailableIndexers() return no indexer, so its log
   // always runs in this state: a real data pack, but a permanently empty commit index. This reproduces that
   // exact state in a normal test run (no light product boot needed) and checks that log-based rebase entry
   // generation still matches the git-native result, i.e. it doesn't quietly depend on the index being present.
