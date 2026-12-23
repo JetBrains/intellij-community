@@ -173,8 +173,8 @@ internal class PythonTomlStatsUsagesCollector : ProjectUsagesCollector() {
 }
 
 /**
- * The number of Python projects in this snapshot. The event `python.pyproject.model.structure` reports it in the field
- * `py_projects`. A feedback survey that selects its users by this number must call this function, so that FUS can count
+ * The number of Python projects in this snapshot. The event `python.pyproject.model.structure` of the group
+ * `python.toml.stats` reports it in the field `py_projects`. A feedback survey that selects its users by this number must call this function, so that FUS can count
  * the users of the survey.
  */
 @ApiStatus.Internal
