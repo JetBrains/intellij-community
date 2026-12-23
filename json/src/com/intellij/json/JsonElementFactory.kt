@@ -145,8 +145,14 @@ object JsonElementFactory {
   ) : IReparseableElementType(name, JsonLanguage.INSTANCE), IReparseableChildrenElementType {
     override fun createNode(text: CharSequence?): ASTNode = createNode.invoke(text)
 
-    override fun isSafePoint(container: ASTNode, child: ASTNode): Boolean =
-      if (isClosingToken(child)) child.treeNext == null else isItemSafePoint(child)
+    /**
+     * A container whose last child is not its closing token has no safe point.
+     */
+    override fun isSafePoint(container: ASTNode, child: ASTNode): Boolean {
+      val last = container.lastChildNode ?: return false
+      if (!isClosingToken(last)) return false
+      return child === last || isItemSafePoint(child)
+    }
 
     override fun reparseChildren(
       container: ASTNode,

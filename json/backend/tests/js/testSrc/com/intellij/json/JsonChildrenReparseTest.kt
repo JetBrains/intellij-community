@@ -219,6 +219,27 @@ class JsonChildrenReparseTest {
     support.checkTyping(file, "}", ".")
   }
 
+  /**
+   * The line comment runs to the end of the file, so the object has no closing brace.
+   * The parser reports the missing brace only when no error is before it in the object. The change adds such an error.
+   * The range reparse would keep the old error at the end, so the object has no safe point, and the node reparse runs.
+   */
+  @Test
+  fun testChangeInAnObjectThatALineCommentEnds() = onEdt {
+    val file = configure("{key: 'v', n: +Infinity, h: 0x1F, // c, \\b\"}", "a.json5")
+    val start = file.text.indexOf("n: +I")
+    assertEquals(OTHER, support.checkStep(file) { it.replaceString(start, start + "n: +I".length, "*/") })
+    assertEquals("{key: 'v', */nfinity, h: 0x1F, // c, \\b\"}", file.text)
+  }
+
+  @Test
+  fun testChangeInAnArrayThatALineCommentEnds() = onEdt {
+    val file = configure("[1, +Infinity, 0x1F, // c, \\b\"]", "a.json5")
+    val start = file.text.indexOf("+I")
+    assertEquals(OTHER, support.checkStep(file) { it.replaceString(start, start + "+I".length, "*/") })
+    assertEquals("[1, */nfinity, 0x1F, // c, \\b\"]", file.text)
+  }
+
   @Test
   fun testNewNestedObjectValue() = onEdt {
     val file = configure("[\n  1,<caret>\n  2\n]")
