@@ -103,8 +103,8 @@ Manual files in `.agents/skills/` without that marker are treated as ultimate-on
 A harness loads the name, the description and the path of each skill at the session start, for each developer. So a
 narrow topic is not a skill of its own. Take the first home that fits:
 
-1. **A guide in the skill of its area:** `<skill>/<guide>/GUIDE.md`, with its scripts, `references/` and `OWNERSHIP` beside
-   it. Add a row for it to `SKILL.md` of the area, and put its trigger words into the description of the area. Give the
+1. **A guide in the skill of its area:** `<skill>/<guide>/GUIDE.md`, with its scripts and `references/` beside
+   it. Add an `OWNERSHIP` file only when the owner differs from the owner of the area. Add a row for it to `SKILL.md` of the area, and put its trigger words into the description of the area. Give the
    guide a `description` in its frontmatter, so `INDEX.md` lists it. A guide cannot grant tools: put its `allowed-tools`
    into the `SKILL.md` of the area. A community guide cannot go into an ultimate-only skill, because the community edition
    would lose it.
