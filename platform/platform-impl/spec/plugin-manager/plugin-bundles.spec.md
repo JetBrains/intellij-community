@@ -29,10 +29,12 @@ targets:
   - ../../src/com/intellij/ide/plugins/unified/UnifiedPluginsPageView.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleCatalogTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleDescriptorReaderTest.kt
+  - ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallFlowTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallPlannerTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleRegistryTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleRepositoryTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleUpdateSourcesTest.kt
+  - ../../testSrc/com/intellij/ide/plugins/StandalonePluginBundleInstallTest.kt
   - ../../testSrc/com/intellij/ide/plugins/UnifiedPluginBundleSourceTest.kt
   - ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageFeatureTest.kt
   - ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt
@@ -347,11 +349,31 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
     `a suggestion counts on the plugins that it enables`
   )
 - Load the descriptor and the plan under a modal progress. Show the error of the bundle install when the preparation fails.
+- Take the repository of a bundle without a repository record from the update source of its install. The record of a
+  repository wins over that update source.
+- Give such a bundle no descriptor file, and write no installed record for it.
+  [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleInstallFlowTest.kt (
+    `a bundle with only an installed record takes its repository from the update sources`;
+    `a bundle with an unknown update source goes to Marketplace`;
+    `the repository record gives the descriptor file and its repository`;
+    `a bundle without a repository record and without an installed record fails`;
+    `an installed bundle outside the suggestion mode gives no plan and no message`;
+    `an incompatible bundle reports the error of the install`
+  )
 - Show the review dialog under the same rules as Install Bundle. A cancel installs nothing.
 - Install the plan and enable the disabled included plugins with the installer of the plugin advertiser.
 - Enable the disabled included plugins before the installer runs, so the installer does not ask to enable them.
+  Enable only a plugin that is disabled when the install starts, and enable no plugin for a plan without a download.
+- Disable these plugins again when the installer refuses the install, because the installer then enables no plugin.
 - Show the error of the bundle install when the install runs and reports a failure.
 - Log the reason when the install does not start. The installer then asked the user, or an administrator policy blocks it.
+  [@test] ../../testSrc/com/intellij/ide/plugins/StandalonePluginBundleInstallTest.kt (
+    `a plan without a plugin and without a plugin to enable starts no install`;
+    `the install enables the disabled included plugins before it starts`;
+    `the install undoes the early enable when the installer refuses it`;
+    `a plan without a download enables no plugin before the installer runs`;
+    `the install reports the failure of the installer`
+  )
 - After the install, check what it achieved. A plugin of the plan that arrived, a plugin that the install enabled, or an
   included plugin that already loads, each count as a result.
 - Register the bundle when it has no installed record and the install achieved a result.
@@ -359,17 +381,20 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
 - Notify the user and register nothing when the install achieved no result.
 - An enable takes effect at once, and the plugin loads only after a restart. The disabled state of the plugin tells the result.
 
-Untested: The install outside the Plugins page.
+Untested: The modal progress and the review dialog of the install outside the Plugins page, and the record of the
+result of such an install.
 
 ## Verification
 
 ```shell
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleCatalogTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleDescriptorReaderTest
+./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleInstallFlowTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleInstallPlannerTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleRepositoryTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleRegistryTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleUpdateSourcesTest
+./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.StandalonePluginBundleInstallTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.UnifiedPluginBundleSourceTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.UnifiedPluginsPageFeatureTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.UnifiedPluginsPageSessionTest
