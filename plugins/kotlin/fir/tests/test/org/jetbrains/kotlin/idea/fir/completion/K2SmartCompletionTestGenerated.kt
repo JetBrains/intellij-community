@@ -1086,6 +1086,59 @@ abstract class K2SmartCompletionTestGenerated {
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/fir/tests")
+    @TestMetadata("../../completion/testData/smart/overloads")
+    class Overloads : AbstractK2SmartCompletionTest() {
+        @Test
+        @TestMetadata("CompanionObjectValues.kt")
+        fun testCompanionObjectValues() {
+            runTest("../../completion/testData/smart/overloads/CompanionObjectValues.kt")
+        }
+
+        @Test
+        @TestMetadata("EnumEntries.kt")
+        fun testEnumEntries() {
+            runTest("../../completion/testData/smart/overloads/EnumEntries.kt")
+        }
+
+        @Test
+        @TestMetadata("NamedArgument.kt")
+        fun testNamedArgument() {
+            runTest("../../completion/testData/smart/overloads/NamedArgument.kt")
+        }
+
+        @Test
+        @TestMetadata("SmartCast.kt")
+        fun testSmartCast() {
+            runTest("../../completion/testData/smart/overloads/SmartCast.kt")
+        }
+
+        @Test
+        @TestMetadata("SuperConstructorCall.kt")
+        fun testSuperConstructorCall() {
+            runTest("../../completion/testData/smart/overloads/SuperConstructorCall.kt")
+        }
+
+        @Test
+        @TestMetadata("SuperTypeCallEntry.kt")
+        fun testSuperTypeCallEntry() {
+            runTest("../../completion/testData/smart/overloads/SuperTypeCallEntry.kt")
+        }
+
+        @Test
+        @TestMetadata("This.kt")
+        fun testThis() {
+            runTest("../../completion/testData/smart/overloads/This.kt")
+        }
+
+        @Test
+        @TestMetadata("ThisConstructorCall.kt")
+        fun testThisConstructorCall() {
+            runTest("../../completion/testData/smart/overloads/ThisConstructorCall.kt")
+        }
+    }
+
+    @TestApplication
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/fir/tests")
     @TestMetadata("../../completion/testData/smart/propertyDelegate")
     class PropertyDelegate : AbstractK2SmartCompletionTest() {
         @Test
