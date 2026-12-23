@@ -24,11 +24,7 @@
     "jewel": ["jewel"],
     "kotlin-mpp": ["kmt-tc-duty"],
     "python": ["compare-python-typecheckers", "pycharm-dev-workflow"],
-    "remote-dev": [
-      "investigate-split-completion",
-      "remote-dev",
-      "split-mode-debug-run-config"
-    ],
+    "remote-dev": ["remote-dev"],
     "teamcity": ["fix-project-leak-from-tc-report"],
     "toolbox": ["tbx-update-jetbrainsd"],
     "ui": [
