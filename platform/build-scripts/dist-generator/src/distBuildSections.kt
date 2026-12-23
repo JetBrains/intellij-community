@@ -137,6 +137,7 @@ internal class DistBuildSections private constructor(
   private val droppedContentModuleJarCalls = TreeSet<String>()
   private val renderedResourceFilegroups = TreeMap<String, String>()
   private var resourceStatements: DistResourceStatements? = null
+  private var pluginProductCalls: Map<String, String>? = null
   private val pluginExecutionCalls = TreeMap<String, String>()
   private var pluginExecutionsBound = false
   private val originalDescriptorPlans = descriptorPlans.toList()
@@ -575,6 +576,28 @@ internal class DistBuildSections private constructor(
     }
     pluginExecutionsBound = true
   }
+
+  /**
+   * Binds the `dist_plugin_products` calls of the run, by main module and sorted, see [renderPluginProducts].
+   *
+   * The call of a plugin is in the `products` section of its package. The ultimate half cannot write the package of a
+   * community plugin, so [foreignPluginProducts] gives these calls.
+   */
+  fun bindPluginProducts(calls: Map<String, String>) {
+    check(pluginProductCalls == null) { "The plugin products are already bound" }
+    pluginProductCalls = calls
+  }
+
+  /** Whether the package of the plugin [module] belongs to the other half, so its section cannot have its products. */
+  fun isForeignPlugin(module: String): Boolean = !half.writesCommunityPackages && index.isCommunity(module) == true
+
+  /** The bound `dist_plugin_products` calls of the plugins of the other half. */
+  fun foreignPluginProducts(): Map<String, String> = boundPluginProducts().filterKeys(::isForeignPlugin)
+
+  /** The bound `dist_plugin_products` calls of the plugins of this half. */
+  fun ownPluginProducts(): Map<String, String> = boundPluginProducts().filterKeys { !isForeignPlugin(it) }
+
+  private fun boundPluginProducts(): Map<String, String> = checkNotNull(pluginProductCalls) { "The plugin products are not bound yet" }
 
   /**
    * Whether the section of [module] holds a statement that only this half states: a target of the binder of [half] or a
@@ -1570,7 +1593,7 @@ internal fun writeDistBuildSectionFiles(
 }
 
 /**
- * Edits the `dev <module>` section of every module [index] places, one `BUILD.bazel` at a time.
+ * Edits the `dev <module>` and the `products <module>` section of every module [index] places, one `BUILD.bazel` at a time.
  *
  * A module with a section body gets its section stated. A module without one gets a stale section removed, and so does
  * a module the JSON no longer places. A module whose file carries the `dev` skip marker is left alone. The load lines follow the converter's rule, see
@@ -1601,6 +1624,11 @@ private fun writeDistBuildSections(
     modulesByFile.remove(file)
   }
 
+  val pluginProducts = sections.ownPluginProducts()
+  val unplacedPlugins = pluginProducts.keys - modulesByFile.values.flatten().toSet()
+  check(unplacedPlugins.isEmpty()) { "The plugins $unplacedPlugins have no package that the ${sections.half.name} half writes" }
+  checkPluginModulesAreListed(projectRoot, pluginProducts.keys)
+
   files.preload(modulesByFile.keys)
   val results = ArrayList<DistPlanFileResult>(modulesByFile.size)
   for ((file, modules) in modulesByFile) {
@@ -1611,11 +1639,22 @@ private fun writeDistBuildSections(
       check(owners.isEmpty()) { "$relativePath does not exist, and a plan names the resource filegroup of $owners" }
       val complexPlugins = modules.filter(sections::ownsPluginExecution).sorted()
       check(complexPlugins.isEmpty()) { "$relativePath does not exist, and the complex plugins $complexPlugins state their calls or plan files in it" }
+      val plugins = modules.filter(pluginProducts::containsKey).sorted()
+      check(plugins.isEmpty()) { "$relativePath does not exist, and it states the products of the plugins $plugins" }
       println("WARN: $relativePath does not exist, so the dev sections of ${modules.sorted()} are not written")
       continue
     }
     val loadSymbols = HashMap<String, MutableSet<String>>()
     for (module in modules.sorted()) {
+      val products = pluginProducts.get(module)
+      if (products == null) {
+        editor.removeSection("$PRODUCTS_SECTION_PREFIX$module")
+      }
+      else {
+        editor.setSection(sectionName = "$PRODUCTS_SECTION_PREFIX$module", body = products)
+        val macroFile = index.respellLibraryLabel(DIST_PLUGIN_PRODUCTS_RULE, dependentIsCommunity = sections.half.writesCommunityPackages)
+        loadSymbols.computeIfAbsent(macroFile) { HashSet() }.add("dist_plugin_products")
+      }
       val sectionName = "dev $module"
       if (editor.isSectionSkipped(sectionName)) {
         check(!sections.ownsResourceFilegroup(module)) { "The section `$sectionName` is skipped, and a plan names its resource filegroup" }
@@ -1637,6 +1676,9 @@ private fun writeDistBuildSections(
     val placed = modules.toHashSet()
     for (stale in editor.sectionModules(DEV_SECTION_PREFIX).filterNot { it in placed }) {
       editor.removeSection("$DEV_SECTION_PREFIX$stale")
+    }
+    for (stale in editor.sectionModules(PRODUCTS_SECTION_PREFIX).filterNot { it in placed }) {
+      editor.removeSection("$PRODUCTS_SECTION_PREFIX$stale")
     }
     val newContent = editor.result(loadSymbols)
     results.add(DistPlanFileResult(

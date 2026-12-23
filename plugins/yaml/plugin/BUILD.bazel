@@ -1,6 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 ### auto-generated section `dev intellij.yaml.plugin` start
@@ -16,6 +17,18 @@ dist_plugin(
     module_labels = {"intellij.yaml.plugin": "//plugins/yaml/plugin"},
 )
 ### auto-generated section `dev intellij.yaml.plugin` end
+
+### auto-generated section `products intellij.yaml.plugin` start
+dist_plugin_products(
+    name = "intellij.yaml.plugin",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+        "PyCharmCore",
+    ],
+    component = "//build/dist-descriptors/intellij.yaml.plugin:intellij.yaml.plugin_dev_plugin",
+)
+### auto-generated section `products intellij.yaml.plugin` end
 
 ### auto-generated section `build intellij.yaml.plugin` start
 jvm_library(

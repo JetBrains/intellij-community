@@ -1,5 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 ### auto-generated section `dev intellij.grazie` start
@@ -27,6 +28,18 @@ dist_plugin(
     module_labels = {"intellij.grazie": "//plugins/grazie"},
 )
 ### auto-generated section `dev intellij.grazie` end
+
+### auto-generated section `products intellij.grazie` start
+dist_plugin_products(
+    name = "intellij.grazie",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+        "PyCharmCore",
+    ],
+    component = "//build/dist-descriptors/intellij.grazie:intellij.grazie_dev_plugin",
+)
+### auto-generated section `products intellij.grazie` end
 
 ### auto-generated section `build intellij.grazie` start
 jvm_library(

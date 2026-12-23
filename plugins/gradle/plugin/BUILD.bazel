@@ -2,6 +2,7 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 ### auto-generated section `dev intellij.gradle.plugin` start
@@ -41,6 +42,18 @@ pkg_files(
     srcs = ["@lib//ant/lib:ant"],
     prefix = "lib/ant",
 )
+
+### auto-generated section `products intellij.gradle.plugin` start
+dist_plugin_products(
+    name = "intellij.gradle.plugin",
+    additional = ["PyCharmCore"],
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+    ],
+    component = "//build/dist-descriptors/intellij.gradle.plugin:intellij.gradle.plugin_dev_plugin",
+)
+### auto-generated section `products intellij.gradle.plugin` end
 
 ### auto-generated section `build intellij.gradle.plugin` start
 ij_plugin_module(

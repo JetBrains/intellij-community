@@ -1,5 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
@@ -106,6 +107,17 @@ dev_plugin(
     stamp_class_modes = ["frontend"],
 )
 ### auto-generated section `dev intellij.maven.plugin` end
+
+### auto-generated section `products intellij.maven.plugin` start
+dist_plugin_products(
+    name = "intellij.maven.plugin",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+    ],
+    component = ":intellij.maven.plugin_component",
+)
+### auto-generated section `products intellij.maven.plugin` end
 
 ### auto-generated section `build intellij.maven.plugin` start
 jvm_library(

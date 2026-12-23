@@ -22,7 +22,7 @@ class GenerationSummaryPrinterTest {
       stats = distPlanStats(
         DistPlanFileResult("build/dist_component_inputs.bzl", FileChangeStatus.MODIFIED),
         DistPlanFileResult("build/dist_module_sets.bzl", FileChangeStatus.UNCHANGED),
-        DistPlanFileResult("build/dist_content_sets.bzl", FileChangeStatus.UNCHANGED),
+        DistPlanFileResult("build/dist-content/community-plugins/BUILD.bazel", FileChangeStatus.UNCHANGED),
       ),
       committed = true,
     )

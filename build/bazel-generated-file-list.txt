@@ -3,7 +3,7 @@
 .ownership/runtime-resolver intellij.codeowners.runtime.resolver
 RegExpSupport intellij.regexp intellij.regexp.tests
 aether-dependency-resolver intellij.java.aetherDependencyResolver intellij.java.aetherDependencyResolver.tests
-aether-dependency-resolver/plugin intellij.java.aetherDependencyResolver.plugin
+aether-dependency-resolver/plugin intellij.java.aetherDependencyResolver.plugin*
 android-customization intellij.idea.android.customization
 android/adt-testutils intellij.android.adt.testutils
 android/adt-ui intellij.android.adt.ui intellij.android.adt.ui.tests
@@ -26,7 +26,7 @@ android/android-material intellij.android.android-material intellij.android.andr
 android/android-navigator intellij.android.navigator intellij.android.navigator.testutils
 android/android-npw intellij.android.newProjectWizard intellij.android.newProjectWizard.tests
 android/android-plugin intellij.android.plugin intellij.android.plugin.tests
-android/android-plugin/descriptor intellij.android.plugin.descriptor
+android/android-plugin/descriptor intellij.android.plugin.descriptor*
 android/android-templates intellij.android.templates intellij.android.templates.tests
 android/android-test-framework intellij.android.testFramework
 android/android-transport intellij.android.transport intellij.android.transport.tests
@@ -70,7 +70,7 @@ android/apkanalyzer/apk intellij.android.apkanalyzer.apk
 android/apkanalyzer/gradle intellij.android.apkanalyzer.gradle
 android/apkanalyzer/gradle/integration-tests intellij.android.apkanalyzer.gradle.integration-tests
 android/app-inspection/api intellij.android.app-inspection.api intellij.android.app-inspection.api.tests
-android/app-inspection/ide intellij.android.app-inspection.ide intellij.android.app-inspection.ide.tests
+android/app-inspection/ide intellij.android.app-inspection.ide intellij.android.app-inspection.ide.tests*
 android/app-inspection/ide/gradle intellij.android.app-inspection.ide.gradle
 android/app-inspection/inspector/api intellij.android.app-inspection.inspector.api intellij.android.app-inspection.inspector.api.tests
 android/app-inspection/inspector/ide intellij.android.app-inspection.inspector.ide
@@ -99,16 +99,16 @@ android/cli-server/server intellij.android.cli-server.server intellij.android.cl
 android/codenavigation intellij.android.codenavigation intellij.android.codenavigation.tests
 android/completion intellij.android.completion
 android/compose-designer intellij.android.compose-designer intellij.android.compose-designer.integration intellij.android.compose-designer.testFramework intellij.android.compose-designer.tests
-android/compose-ide-plugin intellij.android.compose-ide-plugin intellij.android.compose-ide-plugin.tests
+android/compose-ide-plugin intellij.android.compose-ide-plugin* intellij.android.compose-ide-plugin.tests
 android/connection-assistant intellij.android.connection-assistant intellij.android.connection-assistant-test
 android/dagger intellij.android.dagger intellij.android.dagger.tests
-android/databinding intellij.android.databinding intellij.android.databinding.tests
+android/databinding intellij.android.databinding intellij.android.databinding.tests*
 android/databinding/gradle intellij.android.databinding.gradle
 android/debuggers intellij.android.debuggers intellij.android.debuggers.tests
 android/deploy intellij.android.deploy intellij.android.deploy.tests
 android/design-plugin intellij.android.design-plugin
-android/design-plugin/descriptor intellij.android.design-plugin.descriptor
-android/designer intellij.android.designer intellij.android.designer.integration intellij.android.designer.testFramework intellij.android.designer.tests
+android/design-plugin/descriptor intellij.android.design-plugin.descriptor*
+android/designer intellij.android.designer intellij.android.designer.integration intellij.android.designer.testFramework intellij.android.designer.tests*
 android/designer-perf-tests intellij.android.designer-perf-tests
 android/designer/gradle intellij.android.designer.gradle
 android/device-explorer intellij.android.device-explorer intellij.android.device-explorer.integration.tests intellij.android.device-explorer.tests
@@ -123,9 +123,9 @@ android/glance-designer intellij.android.glance-designer intellij.android.glance
 android/gmaven intellij.android.gmaven
 android/gradle-declarative-lang intellij.android.gradle.declarative.lang intellij.android.gradle.declarative.lang.tests
 android/gradle-declarative-lang-flags intellij.android.gradle.declarative.lang.flags
-android/gradle-declarative-lang-ide intellij.android.gradle.declarative.lang.ide intellij.android.gradle.declarative.lang.ide.tests
+android/gradle-declarative-lang-ide intellij.android.gradle.declarative.lang.ide* intellij.android.gradle.declarative.lang.ide.tests
 android/gradle-declarative-lang-sync intellij.android.gradle.declarative.lang.sync
-android/gradle-dsl intellij.android.gradle.dsl intellij.android.gradle.dsl.tests intellij.android.gradle.dsl.testutils
+android/gradle-dsl intellij.android.gradle.dsl* intellij.android.gradle.dsl.tests intellij.android.gradle.dsl.testutils
 android/gradle-dsl-android intellij.android.gradle.dsl.android intellij.android.gradle.dsl.android.tests
 android/gradle-dsl-declarative intellij.android.gradle.dsl.declarative
 android/gradle-dsl-flags intellij.android.gradle.dsl.flags
@@ -166,7 +166,7 @@ android/nav/safeargs intellij.android.nav.safeargs
 android/nav/safeargs/common intellij.android.nav.safeargs.common
 android/nav/safeargs/common/gradle intellij.android.nav.safeargs.common.gradle
 android/nav/safeargs/k2 intellij.android.nav.safeargs.k2
-android/nav/safeargs/tests/common intellij.android.nav.safeargs.tests.common
+android/nav/safeargs/tests/common intellij.android.nav.safeargs.tests.common*
 android/nav/safeargs/tests/k2 intellij.android.nav.safeargs.tests.k2
 android/observable intellij.android.observable intellij.android.observable.tests
 android/observable-ui intellij.android.observable.ui intellij.android.observable.ui.tests
@@ -184,7 +184,7 @@ android/profilers-integration intellij.android.profilers.integration
 android/profilers-ui intellij.android.profilers.ui intellij.android.profilers.ui.tests
 android/project-system intellij.android.projectSystem intellij.android.projectSystem.tests
 android/project-system-apk intellij.android.projectSystem.apk
-android/project-system-gradle intellij.android.projectSystem.gradle intellij.android.projectSystem.gradle.tests
+android/project-system-gradle intellij.android.projectSystem.gradle intellij.android.projectSystem.gradle.tests*
 android/project-system-gradle-models intellij.android.projectSystem.gradle.models intellij.android.projectSystem.gradle.models.tests
 android/project-system-gradle-psd intellij.android.projectSystem.gradle.psd intellij.android.projectSystem.gradle.psd.tests
 android/project-system-gradle-repository-search intellij.android.projectSystem.gradle.repositorySearch intellij.android.projectSystem.gradle.repositorySearch.tests
@@ -199,7 +199,7 @@ android/screenshot-testing intellij.android.screenshot-test intellij.android.scr
 android/screenshot-testing/gradle intellij.android.screenshot-test.gradle
 android/sdk-updates intellij.android.sdkUpdates intellij.android.sdkUpdates.tests
 android/server-flags intellij.android.server-flags intellij.android.server-flags.tests
-android/smali intellij.android.smali intellij.android.smali.tests
+android/smali intellij.android.smali* intellij.android.smali.tests
 android/streaming intellij.android.streaming intellij.android.streaming.integration intellij.android.streaming.testUtil intellij.android.streaming.tests
 android/studio-flags intellij.android.studio-flags intellij.android.studio-flags-tests
 android/studio/integration/intellij.android.studio.integration intellij.android.studio.integration
@@ -292,19 +292,19 @@ grid/images intellij.grid.images.impl
 grid/impl intellij.grid.impl
 grid/impl-ide intellij.grid.impl.ide
 grid/json intellij.grid.json.impl
-grid/plugin intellij.grid.plugin
+grid/plugin intellij.grid.plugin*
 grid/scripting intellij.grid.scripting
 grid/structureview intellij.grid.structureview
 grid/types intellij.grid.types
 idea/customization/backend intellij.idea.customization.backend
 idea/customization/base intellij.idea.customization.base
 idea/customization/min intellij.platform.customization.min
-idea/customization/plugin intellij.idea.customization.plugin
-images intellij.platform.images intellij.platform.images.tests
+idea/customization/plugin intellij.idea.customization.plugin*
+images intellij.platform.images* intellij.platform.images.tests
 images/intellij.platform.images.copyright intellij.platform.images.copyright
 images/intellij.platform.images.xdebugger intellij.platform.images.xdebugger
 images/jcef intellij.platform.images.jcef
-java/basic-plugin intellij.java.basic.plugin
+java/basic-plugin intellij.java.basic.plugin*
 java/basic-plugin/frontend intellij.java.basic.frontend
 java/basic-plugin/technology intellij.java.technology
 java/codeserver/core intellij.java.codeserver.core
@@ -336,7 +336,7 @@ java/execution/impl intellij.java.execution.impl
 java/execution/impl/dashboard intellij.java.execution.impl.dashboard
 java/execution/openapi intellij.java.execution
 java/execution/shared intellij.java.execution.impl.shared
-java/ide-customization intellij.java.ide.customization intellij.java.ide.customization.tests
+java/ide-customization intellij.java.ide.customization* intellij.java.ide.customization.tests
 java/ide-customization/backend intellij.java.ide.customization.backend intellij.java.ide.customization.backend.tests
 java/ide-customization/training intellij.java.ide.customization.training
 java/ide-resources intellij.java.ide.resources
@@ -387,7 +387,7 @@ java/manifest intellij.java.manifest intellij.java.manifest.tests
 java/mcp intellij.java.mcp intellij.java.mcp.tests
 java/openapi intellij.java
 java/performancePlugin intellij.java.performancePlugin
-java/plugin intellij.java.plugin
+java/plugin intellij.java.plugin*
 java/remote-servers/api intellij.java.remoteServers
 java/remote-servers/impl intellij.java.remoteServers.impl
 java/structuralsearch-java intellij.java.structuralSearch intellij.java.structuralSearch.tests
@@ -421,7 +421,7 @@ json/backend/tests/js intellij.json.tests.js
 json/backend/tests/testFramework intellij.json.testFramework
 json/networknt.wrapper intellij.json.networknt.wrapper
 json/networknt.wrapper/tests intellij.json.networknt.wrapper.tests
-json/plugin intellij.json.plugin
+json/plugin intellij.json.plugin*
 json/polySymbols intellij.json.polySymbols
 json/schema intellij.json.schema
 json/spellchecker intellij.json.spellchecker
@@ -746,7 +746,7 @@ libraries/zstd-jni intellij.libraries.zstd.jni
 libraries/zxing-core intellij.libraries.zxing.core
 module-set-plugins/generated/intellij.moduleSet.plugin.main intellij.moduleSet.plugin.main
 mps/build intellij.mps.build intellij.mps.build.tests
-mps/build/intellij.mps.resources intellij.mps.resources
+mps/build/intellij.mps.resources intellij.mps.resources*
 notebooks/notebook-ui intellij.notebooks.ui
 notebooks/visualization intellij.notebooks.visualization intellij.notebooks.visualization.tests
 notebooks/visualization/testFramework intellij.notebooks.visualization.testFramework
@@ -762,7 +762,7 @@ platform/bazel-runfiles intellij.platform.bazel.runfiles
 platform/bookmarks intellij.platform.bookmarks
 platform/bookmarks/backend intellij.platform.bookmarks.backend
 platform/bookmarks/frontend intellij.platform.bookmarks.frontend
-platform/bookmarks/plugin intellij.platform.bookmarks.plugin
+platform/bookmarks/plugin intellij.platform.bookmarks.plugin*
 platform/boot intellij.platform.boot
 platform/bootstrap intellij.platform.bootstrap
 platform/bootstrap/coroutine intellij.platform.bootstrap.coroutine
@@ -788,7 +788,7 @@ platform/build-scripts/product-dsl/plugin-graph intellij.platform.pluginGraph in
 platform/build-scripts/runtime-module-repository intellij.platform.buildScripts.runtimeModuleRepository intellij.platform.buildScripts.runtimeModuleRepository.tests
 platform/build-scripts/testFramework intellij.platform.buildScripts.testFramework
 platform/build-scripts/testFramework/tests intellij.platform.buildScripts.testFramework.tests
-platform/build-scripts/testPlugins/testPluginWithMissingDependencies intellij.platform.buildScripts.testPlugins.testPluginWithMissingDependencies
+platform/build-scripts/testPlugins/testPluginWithMissingDependencies intellij.platform.buildScripts.testPlugins.testPluginWithMissingDependencies*
 platform/build-scripts/testPlugins/testPluginWithMissingDependencies/module intellij.platform.buildScripts.testPlugins.testPluginWithMissingDependencies.module
 platform/build-scripts/tests intellij.platform.buildScripts.tests
 platform/build-scripts/usages intellij.platform.buildScripts.usages intellij.platform.buildScripts.usages.tests
@@ -796,7 +796,7 @@ platform/buildData intellij.platform.buildData
 platform/buildView intellij.platform.buildView intellij.platform.buildView.tests
 platform/buildView/backend intellij.platform.buildView.backend
 platform/buildView/frontend intellij.platform.buildView.frontend
-platform/built-in-server intellij.platform.builtInServer.impl intellij.platform.builtInServer.tests
+platform/built-in-server intellij.platform.builtInServer.impl intellij.platform.builtInServer.tests*
 platform/built-in-server-api intellij.platform.builtInServer
 platform/code-style-api intellij.platform.codeStyle
 platform/code-style-impl intellij.platform.codeStyle.impl
@@ -811,7 +811,7 @@ platform/completion/frontend intellij.platform.completion.frontend
 platform/compose intellij.platform.compose intellij.platform.compose.tests
 platform/compose/compiler-plugin intellij.platform.compose.compilerPlugin
 platform/compose/markdown intellij.platform.compose.markdown
-platform/compose/plugin intellij.platform.compose.plugin
+platform/compose/plugin intellij.platform.compose.plugin*
 platform/compose/swing-ui intellij.platform.compose.swing intellij.platform.compose.swing.tests
 platform/configuration-store-impl intellij.platform.configurationStore.impl intellij.platform.configurationStore.tests
 platform/configuration-store-impl/testFramework intellij.platform.configurationStore.testFramework
@@ -880,7 +880,7 @@ platform/execution.dashboard/frontend intellij.platform.execution.dashboard.fron
 platform/execution.serviceView intellij.platform.execution.serviceView
 platform/execution.serviceView/backend intellij.platform.execution.serviceView.backend
 platform/execution.serviceView/frontend intellij.platform.execution.serviceView.frontend
-platform/execution.serviceView/plugin intellij.platform.execution.serviceView.plugin
+platform/execution.serviceView/plugin intellij.platform.execution.serviceView.plugin*
 platform/execution/testFramework intellij.platform.execution.testFramework
 platform/experiment intellij.platform.experiment intellij.platform.experiment.tests
 platform/exploratory-tests intellij.platform.exploratory.tests.main
@@ -956,11 +956,11 @@ platform/locking-impl intellij.platform.locking.impl
 platform/lsp intellij.platform.lsp
 platform/lsp-impl intellij.platform.lsp.impl
 platform/lsp-impl/functionalTests intellij.platform.lsp.impl.functionalTests
-platform/lsp-impl/functionalTests/idePlugin intellij.platform.lsp.impl.functionalTests.idePlugin
+platform/lsp-impl/functionalTests/idePlugin intellij.platform.lsp.impl.functionalTests.idePlugin*
 platform/lsp-impl/problems intellij.platform.lsp.impl.problems
 platform/lsp-impl/problems/tests intellij.platform.lsp.impl.problems.tests
 platform/lsp-impl/structureView intellij.platform.lsp.impl.structureView
-platform/lsp-impl/tests intellij.platform.lsp.impl.tests
+platform/lsp-impl/tests intellij.platform.lsp.impl.tests*
 platform/lsp/testFramework intellij.platform.lsp.testFramework
 platform/lvcs-api intellij.platform.lvcs
 platform/lvcs-impl intellij.platform.lvcs.impl intellij.platform.lvcs.impl.tests
@@ -982,7 +982,7 @@ platform/multiverse-tests intellij.platform.multiverse.tests
 platform/navbar/backend intellij.platform.navbar.backend
 platform/navbar/frontend intellij.platform.navbar.frontend intellij.platform.navbar.frontend.tests
 platform/navbar/monolith intellij.platform.navbar.monolith
-platform/navbar/plugin intellij.platform.navbar.plugin
+platform/navbar/plugin intellij.platform.navbar.plugin*
 platform/navbar/shared intellij.platform.navbar
 platform/navbar/testFramework intellij.platform.navbar.testFramework
 platform/new-ui-onboarding intellij.platform.ide.newUiOnboarding
@@ -1080,7 +1080,7 @@ platform/problemsView/backend intellij.platform.problemView.backend intellij.pla
 platform/problemsView/collector intellij.platform.problemView.collector
 platform/problemsView/core intellij.platform.problemView.core
 platform/problemsView/frontend intellij.platform.problemView.frontend
-platform/problemsView/plugin intellij.platform.problemView.plugin
+platform/problemsView/plugin intellij.platform.problemView.plugin*
 platform/problemsView/rpc.backend intellij.platform.problemView.rpc.backend
 platform/problemsView/security intellij.platform.problemView.security
 platform/problemsView/security/backend intellij.platform.problemView.security.backend
@@ -1101,7 +1101,7 @@ platform/projectView/tests intellij.platform.projectView.tests
 platform/rd-platform-community intellij.platform.rd.community
 platform/recentFiles/backend intellij.platform.recentFiles.backend
 platform/recentFiles/frontend intellij.platform.recentFiles.frontend
-platform/recentFiles/plugin intellij.platform.recentFiles.plugin
+platform/recentFiles/plugin intellij.platform.recentFiles.plugin*
 platform/recentFiles/shared intellij.platform.recentFiles
 platform/recentFiles/tests intellij.platform.recentFiles.tests
 platform/refactoring intellij.platform.refactoring
@@ -1135,7 +1135,7 @@ platform/scopes intellij.platform.scopes
 platform/scopes/backend intellij.platform.scopes.backend
 platform/scratch intellij.platform.scratch
 platform/scratch/backend intellij.platform.scratch.backend
-platform/scratch/plugin intellij.platform.scratch.plugin
+platform/scratch/plugin intellij.platform.scratch.plugin*
 platform/script-debugger/backend intellij.platform.scriptDebugger.backend
 platform/script-debugger/debugger-ui intellij.platform.scriptDebugger.ui
 platform/script-debugger/protocol/protocol-reader intellij.javascript.protocolReader
@@ -1158,13 +1158,13 @@ platform/settings.v2/shared intellij.platform.settings.v2.shared
 platform/settings.v2/shared/essential intellij.platform.settings.v2.shared.essential
 platform/settings.v2/test intellij.platform.settings.v2.test
 platform/settings.v2/testKeys intellij.platform.settings.v2.testKeys
-platform/settings.v2/testKeys/plugin intellij.platform.settings.v2.testKeys.plugin
+platform/settings.v2/testKeys/plugin intellij.platform.settings.v2.testKeys.plugin*
 platform/settings.v2/vcs intellij.platform.settings.v2.vcs
 platform/smRunner intellij.platform.smRunner intellij.platform.smRunner.tests
 platform/smRunner/dashboard intellij.platform.smRunner.dashboard
 platform/smRunner/testFramework intellij.platform.smRunner.testFramework
 platform/smRunner/vcs intellij.platform.smRunner.vcs
-platform/smart-update intellij.smart.update
+platform/smart-update intellij.smart.update*
 platform/sqlite intellij.platform.sqlite intellij.platform.sqlite.tests
 platform/starter intellij.platform.starter
 platform/statistics intellij.platform.statistics intellij.platform.statistics.tests
@@ -1176,13 +1176,13 @@ platform/statistics/envTests intellij.platform.statistics.envTests
 platform/statistics/testFramework intellij.platform.statistics.testFramework
 platform/statistics/uploader intellij.platform.statistics.uploader
 platform/structuralsearch intellij.platform.structuralSearch intellij.platform.structuralSearch.tests
-platform/structuralsearch/plugin intellij.platform.structuralSearch.plugin
+platform/structuralsearch/plugin intellij.platform.structuralSearch.plugin*
 platform/structuralsearch/testFramework intellij.platform.structuralSearch.testFramework
 platform/structure-view-impl intellij.platform.structureView
 platform/structure-view-impl/backend intellij.platform.structureView.backend
 platform/structure-view-impl/frontend intellij.platform.structureView.frontend
 platform/structure-view-impl/intellij.platform.structureView.impl intellij.platform.structureView.impl
-platform/structure-view-impl/plugin intellij.platform.structureView.plugin
+platform/structure-view-impl/plugin intellij.platform.structureView.plugin*
 platform/structure-view-impl/rpc.backend intellij.platform.structureView.rpc.backend
 platform/syntax/syntax-api intellij.platform.syntax intellij.platform.syntax.tests
 platform/syntax/syntax-extensions intellij.platform.syntax.extensions intellij.platform.syntax.extensions.tests
@@ -1194,7 +1194,7 @@ platform/syntax/syntax-tree intellij.platform.syntax.tree
 platform/syntax/syntax-util intellij.platform.syntax.util intellij.platform.syntax.util.tests
 platform/tasks-platform-api intellij.platform.tasks
 platform/tasks-platform-impl intellij.platform.tasks.impl
-platform/tasks-platform-impl/plugin intellij.platform.tasks.plugin
+platform/tasks-platform-impl/plugin intellij.platform.tasks.plugin*
 platform/tasks-platform-impl/tasks.impl.bookmarks intellij.platform.tasks.impl.bookmarks
 platform/tasks-platform-impl/tasks.impl.debugger intellij.platform.tasks.impl.debugger
 platform/terminal intellij.platform.terminal
@@ -1222,14 +1222,14 @@ platform/testFramework/teamCity intellij.platform.testFramework.teamCity
 platform/testIntegration intellij.platform.testIntegration
 platform/testIntegration-ui intellij.platform.testIntegration.ui
 platform/testRunner intellij.platform.testRunner intellij.platform.testRunner.tests
-platform/testRunner/plugin intellij.platform.testRunner.plugin
+platform/testRunner/plugin intellij.platform.testRunner.plugin*
 platform/threadDumpParser intellij.platform.threadDumpParser intellij.platform.threadDumpParser.tests
 platform/todo intellij.platform.todo
 platform/todo/backend intellij.platform.todo.backend
 platform/todo/frontend intellij.platform.todo.frontend
-platform/todo/plugin intellij.platform.todo.plugin
+platform/todo/plugin intellij.platform.todo.plugin*
 platform/tracing intellij.platform.tracing.rt
-platform/tracing-ide intellij.platform.tracing.ide
+platform/tracing-ide intellij.platform.tracing.ide*
 platform/ui.jcef intellij.platform.ui.jcef
 platform/ui.tree intellij.platform.ui.tree
 platform/undo intellij.platform.undo
@@ -1287,7 +1287,7 @@ platform/vcs-log/impl/shared intellij.platform.vcs.log.impl.shared
 platform/vcs-log/impl/testFramework intellij.platform.vcs.log.impl.testFramework
 platform/vcs-tests intellij.platform.vcs.testFramework intellij.platform.vcs.tests intellij.platform.vcs.tests.main
 platform/vcs-tests/eel intellij.platform.vcs.testFramework.eel
-platform/vcs/plugin intellij.platform.vcs.plugin
+platform/vcs/plugin intellij.platform.vcs.plugin*
 platform/versionDownloadManager intellij.platform.versionDownloadManager intellij.platform.versionDownloadManager.tests
 platform/vfs-impl intellij.platform.vfs.impl
 platform/warmup intellij.platform.warmup
@@ -1296,7 +1296,7 @@ platform/welcome-screen intellij.platform.welcomeScreen
 platform/welcome-screen-impl intellij.platform.welcomeScreen.impl
 platform/whatsNew intellij.platform.whatsNew intellij.platform.whatsNew.tests
 platform/workspace/jps intellij.platform.workspace.jps
-platform/workspace/jps/tests intellij.platform.workspace.jps.tests
+platform/workspace/jps/tests intellij.platform.workspace.jps.tests*
 platform/workspace/jps/tests/exploratory intellij.platform.workspace.jps.tests.exploratory
 platform/workspace/jps/tests/testFramework intellij.platform.workspace.jps.testFramework
 platform/workspace/storage intellij.platform.workspace.storage
@@ -1316,31 +1316,31 @@ platform/xdebugger-impl/rpc.backend intellij.platform.debugger.impl.rpc.backend
 platform/xdebugger-impl/shared intellij.platform.debugger.impl.shared
 platform/xdebugger-impl/ui intellij.platform.debugger.impl.ui intellij.platform.debugger.impl.ui.tests
 platform/xdebugger-testFramework intellij.platform.debugger.testFramework
-plugins/ByteCodeViewer intellij.java.byteCodeViewer intellij.java.byteCodeViewer.tests
+plugins/ByteCodeViewer intellij.java.byteCodeViewer* intellij.java.byteCodeViewer.tests
 plugins/IntelliLang intellij.platform.langInjection
 plugins/IntelliLang/backend intellij.platform.langInjection.backend
 plugins/IntelliLang/tests intellij.platform.langInjection.tests
 plugins/IntelliLang/tests/compiler intellij.platform.langInjection.tests.compiler
-plugins/ant intellij.ant intellij.ant.tests
+plugins/ant intellij.ant* intellij.ant.tests
 plugins/ant/jps-plugin intellij.ant.jps intellij.ant.jps.tests
 plugins/built-in-help intellij.builtInHelp intellij.builtInHelp.tests
-plugins/classic-ui intellij.classic.ui
-plugins/color-schemes/all-hallows-eve-color-scheme intellij.color.scheme.all_hallows_eve
-plugins/color-schemes/blackboard-color-scheme intellij.color.scheme.blackboard
-plugins/color-schemes/cobalt-color-scheme intellij.color.scheme.cobalt
-plugins/color-schemes/github-color-scheme intellij.color.scheme.github
-plugins/color-schemes/monokai-color-scheme intellij.color.scheme.monokai
-plugins/color-schemes/rails-casts-color-scheme intellij.color.scheme.rails_casts
-plugins/color-schemes/twilight-color-scheme intellij.color.scheme.twilight
-plugins/color-schemes/vibrant-ink-color-scheme intellij.color.scheme.vibrant_ink
-plugins/color-schemes/warm-neon-color-scheme intellij.color.scheme.warmNeon
-plugins/commander intellij.commander intellij.commander.tests
-plugins/compilation-charts intellij.compilation.charts
+plugins/classic-ui intellij.classic.ui*
+plugins/color-schemes/all-hallows-eve-color-scheme intellij.color.scheme.all_hallows_eve*
+plugins/color-schemes/blackboard-color-scheme intellij.color.scheme.blackboard*
+plugins/color-schemes/cobalt-color-scheme intellij.color.scheme.cobalt*
+plugins/color-schemes/github-color-scheme intellij.color.scheme.github*
+plugins/color-schemes/monokai-color-scheme intellij.color.scheme.monokai*
+plugins/color-schemes/rails-casts-color-scheme intellij.color.scheme.rails_casts*
+plugins/color-schemes/twilight-color-scheme intellij.color.scheme.twilight*
+plugins/color-schemes/vibrant-ink-color-scheme intellij.color.scheme.vibrant_ink*
+plugins/color-schemes/warm-neon-color-scheme intellij.color.scheme.warmNeon*
+plugins/commander intellij.commander* intellij.commander.tests
+plugins/compilation-charts intellij.compilation.charts*
 plugins/compilation-charts/jps-plugin intellij.compilation.charts.jps
-plugins/completion-ml-ranking intellij.completionMlRanking intellij.completionMlRanking.tests
-plugins/completion-ml-ranking-models intellij.completionMlRankingModels intellij.completionMlRankingModels.tests
+plugins/completion-ml-ranking intellij.completionMlRanking* intellij.completionMlRanking.tests
+plugins/completion-ml-ranking-models intellij.completionMlRankingModels* intellij.completionMlRankingModels.tests
 plugins/completion-ml-ranking-models/libraries intellij.completionMlRankingModels.libraries
-plugins/compose intellij.compose.ide.plugin
+plugins/compose intellij.compose.ide.plugin*
 plugins/compose/intellij.compose.ide.plugin.codeInsight intellij.compose.ide.plugin.codeInsight intellij.compose.ide.plugin.codeInsight.tests
 plugins/compose/intellij.compose.ide.plugin.gradleTooling intellij.compose.ide.plugin.gradleTooling.rt
 plugins/compose/intellij.compose.ide.plugin.projectStructureTests intellij.compose.ide.plugin.projectStructureTests
@@ -1348,15 +1348,15 @@ plugins/compose/intellij.compose.ide.plugin.resources intellij.compose.ide.plugi
 plugins/compose/intellij.compose.ide.plugin.resources.android intellij.compose.ide.plugin.resources.android
 plugins/compose/intellij.compose.ide.plugin.shared intellij.compose.ide.plugin.shared intellij.compose.ide.plugin.shared.tests
 plugins/compose/intellij.compose.ide.plugin.tests.main intellij.compose.ide.plugin.tests.main
-plugins/configuration-script intellij.configurationScript intellij.configurationScript.test.java intellij.configurationScript.tests
+plugins/configuration-script intellij.configurationScript* intellij.configurationScript.test.java intellij.configurationScript.tests
 plugins/configuration-script/backend intellij.configurationScript.backend
 plugins/configuration-script/execution intellij.configurationScript.execution
-plugins/copyright intellij.copyright intellij.copyright.tests
+plugins/copyright intellij.copyright* intellij.copyright.tests
 plugins/copyright/vcs intellij.copyright.vcs
-plugins/coverage intellij.java.coverage intellij.java.coverage.tests
+plugins/coverage intellij.java.coverage* intellij.java.coverage.tests
 plugins/coverage-common intellij.platform.coverage intellij.platform.coverage.tests
 plugins/coverage-common/intellij.platform.coverage.agent intellij.platform.coverage.agent
-plugins/coverage-common/plugin intellij.platform.coverage.plugin
+plugins/coverage-common/plugin intellij.platform.coverage.plugin*
 plugins/coverage/coverage_rt intellij.java.coverage.rt
 plugins/coverage/junit intellij.java.coverage.rt.junit
 plugins/coverage/testFramework intellij.java.coverage.testFramework
@@ -1366,7 +1366,7 @@ plugins/cucumber-jvm-formatter3 intellij.cucumber.jvmFormatter3
 plugins/cucumber-jvm-formatter4 intellij.cucumber.jvmFormatter4
 plugins/cucumber-jvm-formatter5 intellij.cucumber.jvmFormatter5
 plugins/dev intellij.dev.noJava.plugin.main intellij.dev.plugin.main
-plugins/dev/intellij.dev intellij.dev
+plugins/dev/intellij.dev intellij.dev*
 plugins/dev/intellij.dev.codeInsight intellij.dev.codeInsight
 plugins/dev/intellij.dev.core intellij.dev.core
 plugins/dev/intellij.dev.frontend intellij.dev.frontend intellij.dev.frontend.tests
@@ -1377,7 +1377,7 @@ plugins/dev/intellij.dev.shared intellij.dev.shared
 plugins/dev/intellij.groovy.dev intellij.groovy.dev
 plugins/dev/intellij.java.dev intellij.java.dev
 plugins/dev/intellij.kotlin.dev intellij.kotlin.dev
-plugins/devkit intellij.devkit intellij.devkit.plugin.main intellij.devkit.plugin.main.noKotlin
+plugins/devkit intellij.devkit* intellij.devkit.plugin.main intellij.devkit.plugin.main.noKotlin
 plugins/devkit/api-dump intellij.devkit.apiDump
 plugins/devkit/api-dump-lang intellij.devkit.apiDump.lang intellij.devkit.apiDump.lang.tests
 plugins/devkit/devkit-core intellij.devkit.core
@@ -1413,29 +1413,29 @@ plugins/devkit/intellij.kotlin.devkit intellij.kotlin.devkit
 plugins/devkit/intellij.kotlin.devkit/k2 intellij.kotlin.devkit.k2
 plugins/devkit/jps-plugin intellij.devkit.jps intellij.devkit.jps.tests
 plugins/devkit/updateFromSources intellij.devkit.updateFromSources intellij.devkit.updateFromSources.tests
-plugins/eclipse intellij.eclipse intellij.eclipse.tests
+plugins/eclipse intellij.eclipse* intellij.eclipse.tests
 plugins/eclipse/common-eclipse-util intellij.eclipse.common
 plugins/eclipse/jps-plugin intellij.eclipse.jps
 plugins/editor-tab-grouping intellij.platform.editorTabGrouping.impl intellij.platform.editorTabGrouping.tests
-plugins/editor-tab-grouping/plugin intellij.platform.editorTabGrouping
-plugins/editorconfig intellij.editorconfig.plugin intellij.editorconfig.plugin.main
+plugins/editor-tab-grouping/plugin intellij.platform.editorTabGrouping*
+plugins/editorconfig intellij.editorconfig.plugin* intellij.editorconfig.plugin.main
 plugins/editorconfig/backend intellij.editorconfig.backend intellij.editorconfig.backend.tests
 plugins/editorconfig/backend.spellchecking intellij.editorconfig.backend.spellchecking
 plugins/editorconfig/common intellij.editorconfig.common
 plugins/editorconfig/frontend intellij.editorconfig.frontend
 plugins/emojipicker intellij.emojipicker
-plugins/env-files-support intellij.dotenv
+plugins/env-files-support intellij.dotenv*
 plugins/env-files-support/java intellij.dotenv.java
 plugins/env-files-support/kotlin intellij.dotenv.kotlin
 plugins/env-files-support/python intellij.dotenv.python
-plugins/execution-multilaunch intellij.execution.multilaunch.plugin
+plugins/execution-multilaunch intellij.execution.multilaunch.plugin*
 plugins/execution-multilaunch/core intellij.execution.multilaunch.core
-plugins/extended-toolwindows-ui intellij.extendedToolWindowsUi
+plugins/extended-toolwindows-ui intellij.extendedToolWindowsUi*
 plugins/extended-toolwindows-ui/frontend intellij.extendedToolWindowsUi.frontend
-plugins/findUsagesMl intellij.findUsagesMl intellij.findUsagesMl.tests
+plugins/findUsagesMl intellij.findUsagesMl* intellij.findUsagesMl.tests
 plugins/git-features-trainer intellij.vcs.git.featuresTrainer intellij.vcs.git.featuresTrainer.tests
-plugins/git-modal-commit intellij.vcs.git.commit.modal
-plugins/git4idea intellij.vcs.git intellij.vcs.git.backend.tests
+plugins/git-modal-commit intellij.vcs.git.commit.modal*
+plugins/git4idea intellij.vcs.git* intellij.vcs.git.backend.tests
 plugins/git4idea/backend intellij.vcs.git.backend
 plugins/git4idea/frontend intellij.vcs.git.frontend
 plugins/git4idea/hosting intellij.vcs.git.hosting
@@ -1447,15 +1447,15 @@ plugins/git4idea/rt intellij.vcs.git.rt
 plugins/git4idea/shared intellij.vcs.git.shared
 plugins/git4idea/terminal intellij.vcs.git.terminal intellij.vcs.git.terminal.tests
 plugins/git4idea/testFramework intellij.vcs.git.testFramework
-plugins/git4idea/testFramework/plugin intellij.vcs.git.testFramework.plugin
+plugins/git4idea/testFramework/plugin intellij.vcs.git.testFramework.plugin*
 plugins/git4idea/tests/disabled intellij.vcs.git.backend.tests.disabled
 plugins/github/github-core intellij.vcs.github intellij.vcs.github.tests
 plugins/github/github-git intellij.vcs.github.git
 plugins/github/github-json intellij.vcs.github.json
 plugins/github/github-tracker intellij.vcs.github.tracker intellij.vcs.github.tracker.tests
-plugins/github/plugin intellij.vcs.github.plugin
+plugins/github/plugin intellij.vcs.github.plugin*
 plugins/github/ultimate-promo intellij.vcs.github.ultimatePromo
-plugins/gitlab intellij.vcs.gitlab
+plugins/gitlab intellij.vcs.gitlab*
 plugins/gitlab/frontend intellij.vcs.gitlab.frontend
 plugins/gitlab/gitlab-core intellij.vcs.gitlab.backend intellij.vcs.gitlab.tests
 plugins/gitlab/gitlab-core/tests/api intellij.vcs.gitlab.tests.api
@@ -1464,7 +1464,7 @@ plugins/gitlab/gitlab-yaml intellij.vcs.gitlab.yaml intellij.vcs.gitlab.yaml.tes
 plugins/gitlab/shared intellij.vcs.gitlab.shared
 plugins/gradle intellij.gradle intellij.gradle.tests intellij.gradle.tests.main
 plugins/gradle-maven intellij.gradle.java.maven intellij.gradle.java.maven.tests
-plugins/gradle-xdl intellij.gradle.xdl intellij.gradle.xdl.tests
+plugins/gradle-xdl intellij.gradle.xdl* intellij.gradle.xdl.tests
 plugins/gradle/backend intellij.gradle.backend intellij.gradle.backend.tests
 plugins/gradle/codeInsight intellij.gradle.codeInsight
 plugins/gradle/codeInsight/backend intellij.gradle.codeInsight.backend
@@ -1499,7 +1499,7 @@ plugins/gradle/java/groovy intellij.gradle.java.groovy
 plugins/gradle/java/groovy/ml intellij.gradle.java.groovy.ml
 plugins/gradle/java/groovy/toml intellij.gradle.java.groovy.toml
 plugins/gradle/java/performance intellij.gradle.java.performance
-plugins/gradle/java/plugin intellij.gradle.java.plugin
+plugins/gradle/java/plugin intellij.gradle.java.plugin*
 plugins/gradle/java/properties intellij.gradle.java.properties
 plugins/gradle/java/testFramework intellij.gradle.java.testFramework
 plugins/gradle/java/tests.benchmark intellij.gradle.java.tests.benchmark
@@ -1514,7 +1514,7 @@ plugins/gradle/jps-plugin intellij.gradle.jps intellij.gradle.jps.tests
 plugins/gradle/kotlin intellij.gradle.kotlin.tests.main
 plugins/gradle/native intellij.gradle.native
 plugins/gradle/native/tooling intellij.gradle.native.tooling intellij.gradle.native.tooling.tests
-plugins/gradle/plugin intellij.gradle.plugin
+plugins/gradle/plugin intellij.gradle.plugin*
 plugins/gradle/properties intellij.gradle.properties intellij.gradle.properties.tests
 plugins/gradle/properties/tests/integration intellij.gradle.properties.tests.integration
 plugins/gradle/settings intellij.gradle.settings
@@ -1534,7 +1534,7 @@ plugins/gradle/tooling-extension-impl/tests/compatibility intellij.gradle.toolin
 plugins/gradle/tooling-extension-impl/tests/integration intellij.gradle.toolingExtension.tests.integration
 plugins/gradle/tooling-extension-impl/tests/util intellij.gradle.toolingExtension.tests.util
 plugins/gradle/tooling-proxy intellij.gradle.toolingProxy intellij.gradle.toolingProxy.tests
-plugins/grazie intellij.grazie
+plugins/grazie intellij.grazie*
 plugins/grazie/backend intellij.grazie.backend
 plugins/grazie/backend-baseline intellij.grazie.backend.baseline
 plugins/grazie/frontend intellij.grazie.frontend
@@ -1551,9 +1551,9 @@ plugins/grazie/todo intellij.grazie.todo
 plugins/grazie/vcs intellij.grazie.vcs
 plugins/grazie/xml intellij.grazie.xml
 plugins/grazie/yaml intellij.grazie.yaml
-plugins/groovy intellij.groovy intellij.groovy.tests intellij.groovy.tests.main
-plugins/groovy-live-templates intellij.groovy.live.templates
-plugins/groovy-scripting intellij.groovy.scripting
+plugins/groovy intellij.groovy* intellij.groovy.tests intellij.groovy.tests.main
+plugins/groovy-live-templates intellij.groovy.live.templates*
+plugins/groovy-scripting intellij.groovy.scripting*
 plugins/groovy/ant intellij.groovy.ant
 plugins/groovy/byteCodeViewer intellij.groovy.byteCodeViewer
 plugins/groovy/compiler-tests intellij.groovy.compiler.tests
@@ -1571,35 +1571,35 @@ plugins/groovy/spock intellij.groovy.spock
 plugins/groovy/spock-rt intellij.groovy.spock.rt
 plugins/groovy/structuralsearch-groovy intellij.groovy.structuralSearch intellij.groovy.structuralSearch.tests
 plugins/groovy/testFramework intellij.groovy.testFramework
-plugins/hg4idea intellij.vcs.hg intellij.vcs.hg.tests
-plugins/htmltools intellij.html.tools intellij.html.tools.tests
+plugins/hg4idea intellij.vcs.hg* intellij.vcs.hg.tests
+plugins/htmltools intellij.html.tools* intellij.html.tools.tests
 plugins/htmltools/backend intellij.html.tools.backend
 plugins/htmltools/tests/refactoring intellij.html.tools.tests.refactoring
-plugins/ide-features-trainer intellij.featuresTrainer intellij.featuresTrainer.tests
+plugins/ide-features-trainer intellij.featuresTrainer* intellij.featuresTrainer.tests
 plugins/ide-features-trainer/onboarding intellij.featuresTrainer.onboarding
 plugins/ide-features-trainer/testFramework intellij.featuresTrainer.testFramework
 plugins/ide-features-trainer/tips intellij.featuresTrainer.tips
 plugins/ide-startup/importSettings intellij.ide.startup.importSettings intellij.ide.startup.importSettings.tests
 plugins/intellij.junit.rt.tests.main intellij.junit.rt.tests.main
 plugins/java-decompiler/engine intellij.java.decompiler.engine intellij.java.decompiler.engine.tests
-plugins/java-decompiler/plugin intellij.java.decompiler intellij.java.decompiler.tests
-plugins/java-i18n intellij.java.i18n intellij.java.i18n.tests
+plugins/java-decompiler/plugin intellij.java.decompiler* intellij.java.decompiler.tests
+plugins/java-i18n intellij.java.i18n* intellij.java.i18n.tests
 plugins/javaFX intellij.javaFX intellij.javaFX.properties intellij.javaFX.tests
 plugins/javaFX/common intellij.javaFX.common
-plugins/javaFX/community intellij.javaFX.community intellij.javaFX.community.tests
+plugins/javaFX/community intellij.javaFX.community* intellij.javaFX.community.tests
 plugins/javaFX/jps intellij.javaFX.jps
 plugins/javaFX/sceneBuilder intellij.javaFX.sceneBuilder
 plugins/jcef/frontend intellij.jcef.frontend
-plugins/jcef/plugin intellij.jcef.plugin
-plugins/jna/plugin intellij.jna.plugin
-plugins/jshell intellij.java.jshell
+plugins/jcef/plugin intellij.jcef.plugin*
+plugins/jna/plugin intellij.jna.plugin*
+plugins/jshell intellij.java.jshell*
 plugins/jshell/console intellij.java.jshell.console intellij.java.jshell.console.tests
 plugins/jshell/execution intellij.java.jshell.execution
 plugins/jshell/frontend intellij.java.jshell.frontend
 plugins/jshell/protocol intellij.java.jshell.protocol intellij.java.jshell.protocol.tests
-plugins/jsonpath intellij.jsonpath intellij.jsonpath.tests
+plugins/jsonpath intellij.jsonpath* intellij.jsonpath.tests
 plugins/jsonpath/scratch intellij.jsonpath.scratch
-plugins/junit intellij.junit
+plugins/junit intellij.junit*
 plugins/junit/core intellij.junit.core
 plugins/junit/dashboard intellij.junit.dashboard
 plugins/junit/groovy-tests intellij.junit.groovy.tests
@@ -1614,16 +1614,16 @@ plugins/junit6_rt intellij.junit.v6.rt
 plugins/junit_rt intellij.junit.rt
 plugins/junit_rt_tests intellij.junit.rt.tests
 plugins/junit_rt_tests/integration intellij.junit.rt.tests.integration
-plugins/keymaps/eclipse-keymap intellij.keymap.eclipse
-plugins/keymaps/netbeans5.6-keymap intellij.keymap.netbeans
-plugins/keymaps/qtcreator-keymap intellij.keymap.qtcreator
-plugins/keymaps/resharper-keymap intellij.keymap.resharper
-plugins/keymaps/visual-assist-keymap intellij.keymap.visualAssist
-plugins/keymaps/visual-studio-for-mac-keymap intellij.keymap.visualStudioForMac
-plugins/keymaps/visual-studio-keymap intellij.keymap.visualStudio
-plugins/keymaps/visual-studio2022-keymap intellij.keymap.visualStudio2022
-plugins/keymaps/vscode-keymap intellij.keymap.vscode
-plugins/keymaps/xcode-keymap intellij.keymap.xcode
+plugins/keymaps/eclipse-keymap intellij.keymap.eclipse*
+plugins/keymaps/netbeans5.6-keymap intellij.keymap.netbeans*
+plugins/keymaps/qtcreator-keymap intellij.keymap.qtcreator*
+plugins/keymaps/resharper-keymap intellij.keymap.resharper*
+plugins/keymaps/visual-assist-keymap intellij.keymap.visualAssist*
+plugins/keymaps/visual-studio-for-mac-keymap intellij.keymap.visualStudioForMac*
+plugins/keymaps/visual-studio-keymap intellij.keymap.visualStudio*
+plugins/keymaps/visual-studio2022-keymap intellij.keymap.visualStudio2022*
+plugins/keymaps/vscode-keymap intellij.keymap.vscode*
+plugins/keymaps/xcode-keymap intellij.keymap.xcode*
 plugins/kotlin intellij.kotlin.plugin.community.main
 plugins/kotlin/all-tests intellij.kotlin.tests
 plugins/kotlin/all-tests-compose kotlin.compose-all-tests.k2
@@ -1662,7 +1662,7 @@ plugins/kotlin/base/scripting/scripting.scratch.definition intellij.kotlin.base.
 plugins/kotlin/base/statistics intellij.kotlin.base.statistics
 plugins/kotlin/base/testFramework intellij.kotlin.base.testFramework
 plugins/kotlin/base/util intellij.kotlin.base.util intellij.kotlin.base.util.tests
-plugins/kotlin/basic-plugin intellij.kotlin.basic.plugin
+plugins/kotlin/basic-plugin intellij.kotlin.basic.plugin*
 plugins/kotlin/build-tools-runtime intellij.kotlin.buildToolsRuntime
 plugins/kotlin/bundled-compiler-plugins-support intellij.kotlin.compilerPlugins.support.bundled
 plugins/kotlin/code-insight/api intellij.kotlin.codeInsight.api
@@ -1814,7 +1814,7 @@ plugins/kotlin/onboarding intellij.kotlin.onboarding intellij.kotlin.onboarding.
 plugins/kotlin/onboarding-gradle intellij.kotlin.onboarding.gradle intellij.kotlin.onboarding.gradle.tests
 plugins/kotlin/onboarding-maven intellij.kotlin.onboarding.maven
 plugins/kotlin/onboarding-promoter intellij.kotlin.onboarding.promoter
-plugins/kotlin/plugin intellij.kotlin.plugin
+plugins/kotlin/plugin intellij.kotlin.plugin*
 plugins/kotlin/plugin-updater intellij.kotlin.plugin.updater
 plugins/kotlin/preferences intellij.kotlin.preferences
 plugins/kotlin/project-configuration intellij.kotlin.projectConfiguration
@@ -1839,7 +1839,7 @@ plugins/kotlin/run-configurations/junit/frameworks intellij.kotlin.runConfigurat
 plugins/kotlin/run-configurations/jvm intellij.kotlin.runConfigurations.jvm
 plugins/kotlin/run-configurations/testng intellij.kotlin.runConfigurations.testng
 plugins/kotlin/scripting kotlin.scripting
-plugins/kotlin/scripting-plugin intellij.kotlin.jsr223.plugin
+plugins/kotlin/scripting-plugin intellij.kotlin.jsr223.plugin*
 plugins/kotlin/spellchecker intellij.kotlin.spellchecker
 plugins/kotlin/test-framework intellij.kotlin.testFramework
 plugins/kotlin/tests-common intellij.kotlin.common.testFramework
@@ -1857,20 +1857,20 @@ plugins/kotlin/util/project-model-updater kotlin.util.project-model-updater
 plugins/kotlin/util/test-generator-all kotlin.util.test-generator-all
 plugins/kotlin/util/test-generator-api kotlin.util.test-generator-api
 plugins/kotlin/util/test-generator-fir kotlin.util.test-generator-fir
-plugins/laf/macos intellij.laf.macos
-plugins/laf/win10 intellij.laf.win10
+plugins/laf/macos intellij.laf.macos*
+plugins/laf/win10 intellij.laf.win10*
 plugins/lombok intellij.lombok intellij.lombok.tests
 plugins/lombok/backend intellij.lombok.backend
 plugins/lombok/compiler intellij.lombok.compiler
 plugins/lombok/generated intellij.lombok.generated
-plugins/lombok/plugin intellij.lombok.plugin
+plugins/lombok/plugin intellij.lombok.plugin*
 plugins/lombok/shared intellij.lombok.shared
 plugins/lombok/testFramework intellij.lombok.testFramework
-plugins/lsp.client.playground intellij.lsp.client.playground
+plugins/lsp.client.playground intellij.lsp.client.playground*
 plugins/lsp.ui/idea.product.modules intellij.lsp.ui.idea.product.modules
 plugins/lsp.ui/lsp.ui.frontend intellij.lsp.ui.frontend
-plugins/lsp.ui/lsp.ui.plugin intellij.lsp.ui.plugin
-plugins/macros/plugin intellij.macros.plugin
+plugins/lsp.ui/lsp.ui.plugin intellij.lsp.ui.plugin*
+plugins/macros/plugin intellij.macros.plugin*
 plugins/macros/shared intellij.macros.shared
 plugins/markdown/compose intellij.markdown.compose.preview
 plugins/markdown/core intellij.markdown
@@ -1889,7 +1889,7 @@ plugins/markdown/jcef intellij.markdown.jcef
 plugins/markdown/jewel intellij.markdown.jewel
 plugins/markdown/jewel/tests intellij.markdown.jewel.tests
 plugins/markdown/model intellij.markdown.model
-plugins/markdown/plugin intellij.markdown.plugin intellij.markdown.plugin.main
+plugins/markdown/plugin intellij.markdown.plugin* intellij.markdown.plugin.main
 plugins/markdown/projectView intellij.markdown.projectView
 plugins/markdown/spellchecker intellij.markdown.spellchecker
 plugins/markdown/test intellij.markdown.tests
@@ -1919,7 +1919,7 @@ plugins/maven/maven36-server-impl intellij.maven.server.m36.impl
 plugins/maven/maven40-server-impl intellij.maven.server.m40
 plugins/maven/model intellij.maven.model
 plugins/maven/performanceTesting intellij.maven.performanceTesting
-plugins/maven/plugin intellij.maven.plugin
+plugins/maven/plugin intellij.maven.plugin*
 plugins/maven/proofreading intellij.maven.proofreading intellij.maven.proofreading.tests
 plugins/maven/src/integrationTest intellij.maven.integration.tests
 plugins/maven/src/integrationTest/docker intellij.maven.integration.tests.docker
@@ -1928,7 +1928,7 @@ plugins/maven/testFramework intellij.maven.testFramework intellij.maven.testFram
 plugins/mcp-server intellij.mcpserver
 plugins/mcp-server/mcpserver.configurables intellij.mcpserver.configurables
 plugins/mcp-server/mcpserver.frontend intellij.mcpserver.frontend
-plugins/mcp-server/mcpserver.plugin intellij.mcpserver.plugin
+plugins/mcp-server/mcpserver.plugin intellij.mcpserver.plugin*
 plugins/mcp-server/mcpserver.skills intellij.mcpserver.skills
 plugins/mcp-server/mcpserver.stdio intellij.mcpserver.stdio
 plugins/mcp-server/mcpserver.terminal intellij.mcpserver.terminal
@@ -1941,20 +1941,20 @@ plugins/mcp-server/mcpserver.toolsets intellij.mcpserver.toolsets
 plugins/mcp-server/mcpserver.toolsets/skills intellij.mcpserver.toolsets.skills intellij.mcpserver.toolsets.skills.tests
 plugins/mcp-server/mcpserver.vcs intellij.mcpserver.vcs
 plugins/mcp-server/tests intellij.mcpserver.tests
-plugins/mermaid intellij.mermaid intellij.mermaid.tests
+plugins/mermaid intellij.mermaid* intellij.mermaid.tests
 plugins/mermaid/frontend intellij.mermaid.frontend
 plugins/mermaid/json intellij.mermaid.json
 plugins/mermaid/markdown intellij.mermaid.markdown
 plugins/mermaid/spellchecker intellij.mermaid.spellchecker
 plugins/minimap/core intellij.minimap.core
-plugins/minimap/plugin intellij.minimap.plugin
-plugins/ml-local-models intellij.ml.models.local
+plugins/minimap/plugin intellij.minimap.plugin*
+plugins/ml-local-models intellij.ml.models.local*
 plugins/ml-local-models/java intellij.ml.models.local.java
 plugins/peek-definition/frontend intellij.peek.definition.frontend
-plugins/peek-definition/plugin intellij.peek.definition.plugin
+plugins/peek-definition/plugin intellij.peek.definition.plugin*
 plugins/performanceTesting/backend intellij.performanceTesting.backend
 plugins/performanceTesting/commands-model intellij.tools.ide.performanceTesting.commands
-plugins/performanceTesting/core intellij.performanceTesting intellij.performanceTesting.tests
+plugins/performanceTesting/core intellij.performanceTesting* intellij.performanceTesting.tests
 plugins/performanceTesting/core/testFramework intellij.performanceTesting.testFramework
 plugins/performanceTesting/debugger intellij.performanceTesting.debugger
 plugins/performanceTesting/event-bus intellij.tools.ide.starter.bus intellij.tools.ide.starter.bus.tests
@@ -1969,52 +1969,52 @@ plugins/performanceTesting/rdct intellij.performanceTesting.rdct
 plugins/performanceTesting/remote-driver intellij.performanceTesting.remoteDriver intellij.performanceTesting.remoteDriver.tests
 plugins/performanceTesting/remote-driver.compose intellij.performanceTesting.remoteDriver.compose
 plugins/performanceTesting/remote-driver.jcef intellij.performanceTesting.remoteDriver.jcef
-plugins/performanceTesting/scripts-ui intellij.performanceTesting.ui intellij.performanceTesting.ui.tests
+plugins/performanceTesting/scripts-ui intellij.performanceTesting.ui* intellij.performanceTesting.ui.tests
 plugins/performanceTesting/structureView intellij.performanceTesting.structureView
 plugins/performanceTesting/todo intellij.performanceTesting.todo
 plugins/performanceTesting/vcs intellij.performanceTesting.vcs
 plugins/properties intellij.properties.backend
 plugins/properties/copyright intellij.properties.copyright
-plugins/properties/plugin intellij.properties.plugin
+plugins/properties/plugin intellij.properties.plugin*
 plugins/properties/properties-common intellij.properties
 plugins/properties/properties-psi-api intellij.properties.psi
 plugins/properties/properties-psi-impl intellij.properties.backend.psi
 plugins/properties/property-tests intellij.properties.propertyBased.tests
 plugins/properties/structuralsearch intellij.properties.structuralSearch
 plugins/properties/tests intellij.properties.tests
-plugins/pty4j/plugin intellij.pty4j.plugin
-plugins/rareJavaRefactorings intellij.java.rareRefactorings intellij.java.rareRefactorings.tests
-plugins/remote-control intellij.remoteControl intellij.remoteControl.tests
+plugins/pty4j/plugin intellij.pty4j.plugin*
+plugins/rareJavaRefactorings intellij.java.rareRefactorings* intellij.java.rareRefactorings.tests
+plugins/remote-control intellij.remoteControl* intellij.remoteControl.tests
 plugins/repository-search/completion intellij.repository.search.completion intellij.repository.search.completion.tests
-plugins/restructuredtext intellij.restructuredtext intellij.restructuredtext.tests
-plugins/search-everywhere-lucene intellij.searchEverywhereLucene.plugin
+plugins/restructuredtext intellij.restructuredtext* intellij.restructuredtext.tests
+plugins/search-everywhere-lucene intellij.searchEverywhereLucene.plugin*
 plugins/search-everywhere-lucene/backend intellij.searchEverywhereLucene.backend intellij.searchEverywhereLucene.backend.tests
 plugins/search-everywhere-lucene/common intellij.searchEverywhereLucene.common
 plugins/search-everywhere-lucene/frontend intellij.searchEverywhereLucene.frontend
 plugins/search-everywhere-lucene/test-commands intellij.searchEverywhereLucene.performanceTesting
-plugins/search-everywhere-ml intellij.searchEverywhereMl intellij.searchEverywhereMl.tests
+plugins/search-everywhere-ml intellij.searchEverywhereMl* intellij.searchEverywhereMl.tests
 plugins/search-everywhere-ml/ranking/core intellij.searchEverywhereMl.ranking.core intellij.searchEverywhereMl.ranking.core.tests
 plugins/search-everywhere-ml/ranking/ext intellij.searchEverywhereMl.ranking.ext
 plugins/search-everywhere-ml/ranking/java intellij.searchEverywhereMl.ranking.java
 plugins/search-everywhere-ml/ranking/vcs intellij.searchEverywhereMl.ranking.vcs
 plugins/search-everywhere-ml/ranking/yaml intellij.searchEverywhereMl.ranking.yaml
 plugins/search-everywhere-ml/typos intellij.searchEverywhereMl.typos intellij.searchEverywhereMl.typos.tests
-plugins/settings-repository intellij.settingsRepository intellij.settingsRepository.tests
-plugins/settings-sync/jba intellij.settingsSync intellij.settingsSync.tests
+plugins/settings-repository intellij.settingsRepository* intellij.settingsRepository.tests
+plugins/settings-sync/jba intellij.settingsSync* intellij.settingsSync.tests
 plugins/settings-sync/settingsSync.performanceTesting intellij.settingsSync.performanceTesting
 plugins/sh/backend intellij.sh.backend
 plugins/sh/copyright intellij.sh.copyright intellij.sh.copyright.tests
 plugins/sh/core intellij.sh.core intellij.sh.tests
 plugins/sh/execution intellij.sh.execution
 plugins/sh/markdown intellij.sh.markdown
-plugins/sh/plugin intellij.sh.plugin intellij.sh.plugin.main
+plugins/sh/plugin intellij.sh.plugin* intellij.sh.plugin.main
 plugins/sh/python intellij.sh.python
 plugins/sh/spellchecker intellij.sh.spellchecker
 plugins/sh/terminal intellij.sh.terminal
 plugins/sh/terminal/frontend intellij.sh.terminal.frontend intellij.sh.terminal.frontend.tests
 plugins/space/jps-plugin intellij.space.java.jps
-plugins/stats-collector intellij.statsCollector intellij.statsCollector.tests
-plugins/stream-debugger intellij.debugger.streams.plugin intellij.java.debugger.streams.tests
+plugins/stats-collector intellij.statsCollector* intellij.statsCollector.tests
+plugins/stream-debugger intellij.debugger.streams.plugin* intellij.java.debugger.streams.tests
 plugins/stream-debugger/backend intellij.debugger.streams.backend
 plugins/stream-debugger/core intellij.debugger.streams.core
 plugins/stream-debugger/java intellij.debugger.streams.java
@@ -2023,10 +2023,10 @@ plugins/stream-debugger/rt intellij.debugger.streams.java.rt
 plugins/stream-debugger/rt/gatherers intellij.debugger.streams.java.rt.gatherers
 plugins/stream-debugger/shared intellij.debugger.streams.shared
 plugins/stream-debugger/testFramework intellij.debugger.streams.testFramework
-plugins/svn4idea intellij.vcs.svn intellij.vcs.svn.tests
+plugins/svn4idea intellij.vcs.svn* intellij.vcs.svn.tests
 plugins/tasks/tasks-api intellij.tasks
 plugins/tasks/tasks-compatibility intellij.tasks.compatibility
-plugins/tasks/tasks-core intellij.tasks.core
+plugins/tasks/tasks-core intellij.tasks.core*
 plugins/tasks/tasks-core/bugzilla intellij.tasks.bugzilla
 plugins/tasks/tasks-core/jira intellij.tasks.jira
 plugins/tasks/tasks-core/libraries intellij.tasks.core.libraries.commonsDiscovery
@@ -2037,7 +2037,7 @@ plugins/tasks/tests/base/testFramework intellij.tasks.testFramework
 plugins/tasks/tests/integration intellij.tasks.tests.integration
 plugins/tasks/tests/live intellij.tasks.tests.live
 plugins/tasks/tests/vcs intellij.tasks.tests.vcs
-plugins/terminal intellij.terminal
+plugins/terminal intellij.terminal*
 plugins/terminal/backend intellij.terminal.backend
 plugins/terminal/backend/vcs intellij.terminal.backend.vcs
 plugins/terminal/backend/vcs/tests intellij.terminal.backend.vcs.tests
@@ -2050,7 +2050,7 @@ plugins/terminal/frontend intellij.terminal.frontend
 plugins/terminal/libraries intellij.terminal.libraries.completionDbWithExtensions
 plugins/terminal/sh intellij.terminal.sh
 plugins/terminal/tests intellij.terminal.tests
-plugins/testng intellij.testng intellij.testng.tests
+plugins/testng intellij.testng* intellij.testng.tests
 plugins/testng/langInjection intellij.testng.langInjection
 plugins/testng_rt intellij.testng.rt
 plugins/testng_rt/tests intellij.testng.rt.tests
@@ -2062,10 +2062,10 @@ plugins/textmate/core intellij.textmate.core
 plugins/textmate/core/testFramework intellij.textmate.core.testFramework
 plugins/textmate/core/tests intellij.textmate.core.tests
 plugins/textmate/joni intellij.textmate.joni intellij.textmate.joni.tests
-plugins/textmate/plugin intellij.textmate.plugin
+plugins/textmate/plugin intellij.textmate.plugin*
 plugins/textmate/tests intellij.textmate.tests
 plugins/tips-of-the-day intellij.tips
-plugins/tips-of-the-day/plugin intellij.tipsOfTheDay.plugin
+plugins/tips-of-the-day/plugin intellij.tipsOfTheDay.plugin*
 plugins/tips-of-the-day/products/appcode intellij.tips.appcode
 plugins/tips-of-the-day/products/big-data-tools intellij.tips.bigDataTools
 plugins/tips-of-the-day/products/clion intellij.tips.clion
@@ -2079,24 +2079,24 @@ plugins/tips-of-the-day/products/pycharm intellij.tips.pycharm
 plugins/tips-of-the-day/products/pycharm-community intellij.tips.pycharmCommunity
 plugins/tips-of-the-day/products/rubymine intellij.tips.rubymine
 plugins/tips-of-the-day/products/webstorm intellij.tips.webstorm
-plugins/toml intellij.toml
+plugins/toml intellij.toml*
 plugins/toml/backend intellij.toml.backend
-plugins/toml/basic-plugin intellij.toml.basic.plugin
+plugins/toml/basic-plugin intellij.toml.basic.plugin*
 plugins/toml/core intellij.toml.core
 plugins/toml/frontend intellij.toml.frontend
 plugins/toml/grazie intellij.toml.grazie
 plugins/toml/json intellij.toml.json
 plugins/toml/tests intellij.toml.tests
-plugins/turboComplete intellij.turboComplete intellij.turboComplete.tests
-plugins/ui-designer intellij.java.guiForms.designer intellij.java.guiForms.designer.tests
+plugins/turboComplete intellij.turboComplete* intellij.turboComplete.tests
+plugins/ui-designer intellij.java.guiForms.designer* intellij.java.guiForms.designer.tests
 plugins/ui-designer-core intellij.uiDesigner
 plugins/ui-designer/jps-plugin intellij.java.guiForms.jps
 plugins/ui-designer/jps-plugin/tests intellij.java.guiForms.jps.tests
-plugins/webp intellij.webp
+plugins/webp intellij.webp*
 plugins/webp/tests intellij.webp.testFramework
-plugins/xpath intellij.xpath intellij.xpath.tests
+plugins/xpath intellij.xpath* intellij.xpath.tests
 plugins/xpath/xslt-rt intellij.xpath.rt
-plugins/xray intellij.xray
+plugins/xray intellij.xray*
 plugins/xray/backend intellij.xray.backend
 plugins/xray/frontend intellij.xray.frontend
 plugins/xray/idea.product.modules intellij.xray.idea.product.modules
@@ -2104,14 +2104,14 @@ plugins/xray/shared intellij.xray.shared
 plugins/yaml intellij.yaml intellij.yaml.tests
 plugins/yaml/backend intellij.yaml.backend intellij.yaml.backend.tests
 plugins/yaml/backend/tests/exploratory intellij.yaml.backend.tests.exploratory
-plugins/yaml/plugin intellij.yaml.plugin
+plugins/yaml/plugin intellij.yaml.plugin*
 plugins/yaml/schema intellij.yaml.schema
 plugins/yaml/spellchecker intellij.yaml.spellchecker
 plugins/yaml/syntax intellij.yaml.syntax
-python intellij.pycharm.community intellij.pycharm.community.customization intellij.pycharm.community.main intellij.python.bundledPyiStubs intellij.python.common.testFramework intellij.python.community.impl intellij.python.community.impl.tests intellij.python.community.plugin.main intellij.python.community.plugin.modules intellij.python.community.tests intellij.python.helpers intellij.python.helpers.tests intellij.python.pydev
+python intellij.pycharm.community intellij.pycharm.community.customization* intellij.pycharm.community.main intellij.python.bundledPyiStubs intellij.python.common.testFramework intellij.python.community.impl intellij.python.community.impl.tests intellij.python.community.plugin.main intellij.python.community.plugin.modules intellij.python.community.tests intellij.python.helpers intellij.python.helpers.tests intellij.python.pydev
 python/IntelliLang-python intellij.python.langInjection
 python/aliasProvider intellij.python.community.aliasProvider
-python/basic-plugin intellij.python.basic.plugin
+python/basic-plugin intellij.python.basic.plugin*
 python/basic-plugin/technology intellij.python.technology
 python/build intellij.pycharm.community.build intellij.pycharm.community.build.tests
 python/build/build-debug-binaries intellij.pycharm.community.build.debugBinaries
@@ -2131,7 +2131,7 @@ python/ide-common/ide-customization intellij.pycharm.community.ide.customization
 python/ide/customization.backend intellij.pycharm.community.customization.backend
 python/ide/customization.frontend intellij.pycharm.community.customization.frontend
 python/ide/customization.scratch intellij.pycharm.community.customization.scratch
-python/ide/customization.shared intellij.pycharm.community.customization.shared
+python/ide/customization.shared intellij.pycharm.community.customization.shared*
 python/ide/impl intellij.pycharm.community.ide.impl intellij.pycharm.community.ide.impl.tests
 python/ide/impl/intellij.pycharm.community.ide.impl.promotion intellij.pycharm.community.ide.impl.promotion
 python/ide/implTraining/intellij.pycharm.community.ide.implTraining intellij.pycharm.community.ide.implTraining
@@ -2150,7 +2150,7 @@ python/pipenv intellij.python.community.impl.pipenv
 python/pipenv/common intellij.python.community.impl.pipenv.common
 python/pipenv/frontend intellij.python.community.impl.pipenv.frontend
 python/pipenv/tests intellij.python.community.impl.pipenv.tests
-python/pluginCore intellij.python.community.plugin
+python/pluginCore intellij.python.community.plugin*
 python/pluginCore/frontend intellij.python.community.plugin.frontend
 python/pluginCore/impl intellij.python.community.plugin.impl
 python/pluginJava intellij.python.community.plugin.java
@@ -2189,7 +2189,7 @@ python/python-parser intellij.python.parser
 python/python-pixi/backend intellij.python.pixi.backend
 python/python-pixi/common intellij.python.pixi.common
 python/python-pixi/frontend intellij.python.pixi.frontend
-python/python-pixi/plugin intellij.python.pixi.plugin
+python/python-pixi/plugin intellij.python.pixi.plugin*
 python/python-pixi/test-env intellij.python.pixi.test.env
 python/python-pixi/tests intellij.python.pixi.tests
 python/python-pixi/tests/junit5Env intellij.python.pixi.tests.junit5Env
@@ -2201,7 +2201,7 @@ python/python-process-output/common intellij.python.processOutput.common
 python/python-process-output/frontend intellij.python.processOutput.frontend intellij.python.processOutput.frontend.tests
 python/python-process-output/frontend/tests/junit5Env intellij.python.processOutput.frontend.tests.junit5Env
 python/python-process-output/lambdaTests intellij.python.processOutput.lambdaTests
-python/python-process-output/lambdaTests/intellij.python.processOutput.lambdaTests.plugin intellij.python.processOutput.lambdaTests.plugin
+python/python-process-output/lambdaTests/intellij.python.processOutput.lambdaTests.plugin intellij.python.processOutput.lambdaTests.plugin*
 python/python-psi-api intellij.python.psi
 python/python-psi-impl intellij.python.psi.impl
 python/python-pyproject intellij.python.pyproject intellij.python.pyproject.tests
@@ -2243,7 +2243,7 @@ python/python-syntax intellij.python.syntax
 python/python-syntax-core intellij.python.syntax.core
 python/python-syntax-core/frontend intellij.python.syntax.core.frontend
 python/python-syntax/lambdaTests intellij.python.syntax.lambdaTests
-python/python-syntax/lambdaTests/intellij.python.syntax.lambdaTests.plugin intellij.python.syntax.lambdaTests.plugin
+python/python-syntax/lambdaTests/intellij.python.syntax.lambdaTests.plugin intellij.python.syntax.lambdaTests.plugin*
 python/python-test-env/common intellij.python.testFramework.common
 python/python-test-env/conda intellij.python.testFramework.conda
 python/python-test-env/core intellij.python.testFramework.core
@@ -2266,11 +2266,11 @@ python/python-venv/frontend intellij.python.venv.frontend
 python/python-zuban intellij.python.zuban
 python/python-zuban/common intellij.python.zuban.common
 python/python-zuban/frontend intellij.python.zuban.frontend
-python/python-zuban/plugin intellij.python.zuban.plugin
+python/python-zuban/plugin intellij.python.zuban.plugin*
 python/services/internal-impl intellij.python.community.services.internal.impl intellij.python.community.services.internal.impl.tests
 python/services/internal-impl/tests/junit5Win intellij.python.community.services.internal.impl.tests.junit5Win
 python/services/shared intellij.python.community.services.shared intellij.python.community.services.shared.tests
-python/services/system-python intellij.python.community.services.systemPython intellij.python.community.services.systemPython.tests
+python/services/system-python intellij.python.community.services.systemPython intellij.python.community.services.systemPython.tests*
 python/terminal intellij.python.terminal.tests
 python/terminal/backend intellij.python.terminal.backend
 python/terminal/frontend intellij.python.terminal.frontend
@@ -2299,11 +2299,11 @@ tools/apiDump/testData intellij.tools.apiDump.testData
 tools/intellij.ide.starter.allure.annotations.scanner intellij.ide.starter.allure.annotations.scanner
 tools/intellij.lambda.sampleTests intellij.lambda.sampleTests
 tools/intellij.lambda.sampleTestsWithFixtures intellij.lambda.sampleTestsWithFixtures
-tools/intellij.lambda.sampleTestsWithFixtures/intellij.lambda.sampleTestsWithFixtures.plugin intellij.lambda.sampleTestsWithFixtures.plugin
+tools/intellij.lambda.sampleTestsWithFixtures/intellij.lambda.sampleTestsWithFixtures.plugin intellij.lambda.sampleTestsWithFixtures.plugin*
 tools/intellij.lambda.sampleTestsWithPlugin intellij.lambda.sampleTestsWithPlugin
-tools/intellij.lambda.sampleTestsWithPlugin/intellij.lambda.sampleTestsWithPlugin.plugin intellij.lambda.sampleTestsWithPlugin.plugin
+tools/intellij.lambda.sampleTestsWithPlugin/intellij.lambda.sampleTestsWithPlugin.plugin intellij.lambda.sampleTestsWithPlugin.plugin*
 tools/intellij.lambda.testFramework intellij.lambda.testFramework
-tools/intellij.lambda.testFramework/plugin intellij.lambda.test.plugin
+tools/intellij.lambda.testFramework/plugin intellij.lambda.test.plugin*
 tools/intellij.tools.ide.metrics.benchmark intellij.tools.ide.metrics.benchmark intellij.tools.ide.metrics.benchmark.tests
 tools/intellij.tools.ide.metrics.collector intellij.tools.ide.metrics.collector intellij.tools.ide.metrics.collector.tests
 tools/intellij.tools.ide.metrics.collector.starter intellij.tools.ide.metrics.collector.starter
@@ -2334,7 +2334,7 @@ tools/intellij.tools.ide.starter/testSrc intellij.tools.ide.starter.tests
 tools/intellij.tools.ide.starter/testSrc/testFramework intellij.tools.ide.starter.testFramework
 tools/intellij.tools.ide.util.common intellij.tools.ide.util.common
 tools/launcher-generator intellij.tools.launcherGenerator
-tools/psi-scip intellij.tools.psiScip
+tools/psi-scip intellij.tools.psiScip*
 tools/reproducibleBuilds.diff intellij.tools.reproducibleBuilds.diff
 tools/testUtil/debugger.ui.test.util intellij.debugger.ui.test.util
 tools/tests intellij.tools.cmd.tests
@@ -2356,7 +2356,7 @@ xml/emmet/shared intellij.xml.emmet.shared
 xml/impl intellij.xml.impl
 xml/langInjection intellij.xml.langInjection
 xml/langInjection/xpath intellij.xml.langInjection.xpath
-xml/plugin intellij.xml.plugin
+xml/plugin intellij.xml.plugin*
 xml/relaxng intellij.relaxng intellij.relaxng.tests
 xml/testFramework intellij.xml.testFramework
 xml/tests intellij.xml.tests

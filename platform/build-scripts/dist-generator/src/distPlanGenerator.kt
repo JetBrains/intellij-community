@@ -210,12 +210,6 @@ private const val DIST_COMPONENT_INPUTS_RELATIVE_PATH: String = "build/dist_comp
 private const val DIST_MODULE_SETS_RELATIVE_PATH: String = "build/dist_module_sets.bzl"
 
 /** The label of every plan file of the half. The corpus test of the plan readers reads each listed file. */
-/**
- * The file of `DIST_PLUGIN_COMPONENTS`, the component label of every plugin. A component of its own packs each
- * plugin, so the platform payload tables name no plugin jar. The `dist_complex_plugin` call of a complex plugin
- * sits beside the plugin, see [DistPluginPlanHome].
- */
-private const val DIST_CONTENT_SETS_RELATIVE_PATH: String = "build/dist-content/dist_content_sets.bzl"
 private const val DEV_SERVER_RUN_CONFIGURATIONS_RELATIVE_PATH: String = "build/dev_server_run_configurations.bzl"
 
 /**
@@ -268,7 +262,7 @@ internal fun distPlanInputExists(projectRoot: Path): Boolean {
  * The plan files and the rendered calls of every complex plugin, see [computeDistPluginExecutions].
  *
  * [files] holds the plan files and the plan home of every complex plugin. [rendering] holds the calls keyed by main
- * module, and the two maps of `dist_content_sets.bzl`.
+ * module, and the components of each product.
  */
 internal class DistPluginExecutions(
   @JvmField val homes: Map<String, DistPluginPlanHome>,
@@ -454,7 +448,9 @@ internal fun computeDistPlan(
       add(DIST_PLAN_RELATIVE_PATH to renderPartition(sortedProducts, half, communityProducts, librariesCatalog))
       add(DIST_COMPONENT_INPUTS_RELATIVE_PATH to renderComponentInputs(sortedProducts, half))
       add(DIST_MODULE_SETS_RELATIVE_PATH to renderModuleSets(moduleSets, upstreamModuleSets, half))
-      add(DIST_CONTENT_SETS_RELATIVE_PATH to renderContentSets(pluginExecutions, half, sections.updatePluginModules))
+      if (!half.writesCommunityPackages) {
+        add("$COMMUNITY_PLUGIN_PRODUCTS_PACKAGE/$BUILD_FILE_NAME" to renderCommunityPluginProducts(sections.foreignPluginProducts(), half))
+      }
       add(DEV_SERVER_RUN_CONFIGURATIONS_RELATIVE_PATH to renderDevServerRunConfigurations(
         rows = runConfigurations,
         splitProducts = splitProducts,
@@ -4983,88 +4979,6 @@ private fun StringBuilder.appendStringDict(name: String, values: Map<String, Str
     append("            \"").append(key).append("\": \"").append(value).append("\",\n")
   }
   append("        },\n")
-}
-
-private fun renderContentSets(
-  pluginExecutions: DistPluginExecutionRendering,
-  half: DistHalf,
-  updatePlugins: Map<String, List<String>>,
-): String = buildString {
-  append(half.generatedByHeader)
-  append("#\n")
-  append("# `DIST_PLUGIN_COMPONENTS`, derived from the Product DSL, the layouts and the plugin descriptors: the\n")
-  append("# component of every plugin by product key, tier and main module. The tier is `bundled` or `additional`. The\n")
-  append("# value is one label, or a dict from host platform to label for a platform-specific plugin. Each tier is\n")
-  append("# sorted by main module. A simple plugin's component is its `dev_plugin`\n")
-  if (half.writesCommunityPackages) {
-    append("# target. A complex plugin's component is the component of its `dist_complex_plugin` call. The call sits in\n")
-    append("# the `dev` section of the plugin when its own package holds the same plan files and calls. Otherwise it sits in\n")
-    append("# `build/dist-descriptors/<main module>/BUILD.bazel`.\n")
-  }
-  else {
-    append("# target. A complex plugin's component is the component of its `dist_complex_plugin` call, which sits beside\n")
-    append("# the plugin: in the `dev` section of an ultimate plugin, or in `build/dist-descriptors/<main module>/BUILD.bazel`\n")
-    append("# for a community plugin.\n")
-  }
-  append("#\n")
-  append("# Labels, not names: a target Bazel cannot resolve is an analysis error, not a component that quietly packs\n")
-  val macrosBzlPath = half.macrosBzl.removePrefix("//").replace(':', '/')
-  append("# less. `").append(macrosBzlPath).append("` loads this file, not a module extension, so nothing here is\n")
-  append("# fail-open and the file does not have to keep its own generator buildable.\n")
-  append("#\n")
-  append("# `plugin_components` expands the compact tables below into the map at load time. A table states the component\n")
-  append("# of a plugin once, and a product names only the main modules of each tier.\n")
-  val communityBuildPackage = if (half.writesCommunityPackages) "//build" else "${COMMUNITY_REPOSITORY_PREFIX}build"
-  append("load(\"").append(communityBuildPackage).append(":dist_plugin_components.bzl\", \"plugin_components\"")
-  if (updatePlugins.isNotEmpty()) {
-    append(", \"update_plugins\"")
-  }
-  append(")\n")
-  append("\n")
-  append(pluginExecutions.components)
-  val testPlugins = renderTestPlugins(pluginExecutions.testPlugins)
-  if (testPlugins.isNotEmpty()) {
-    append("\n")
-    append("# `DIST_TEST_PLUGINS`, derived from the Product DSL test plugins: the main module of every test plugin in the\n")
-    append("# tiers of `DIST_PLUGIN_COMPONENTS`, by product key. The keys and the modules are sorted. A product without\n")
-    append("# a test plugin has no key.\n")
-    append(testPlugins)
-  }
-  if (updatePlugins.isNotEmpty()) {
-    append("\n")
-    append("# `DIST_UPDATE_PLUGINS`, derived from the published plugins of each updater product: the update plugins in\n")
-    append("# the `additional` tier of `DIST_PLUGIN_COMPONENTS`, without the hold-outs, by product key. The modules are\n")
-    append("# sorted. An updater product keeps its key also with no plugin. `update_plugins` computes it at load time from\n")
-    append("# the `additional` tier and `_NOT_UPDATED_PLUGINS`, the sorted plugins of that tier that are not update plugins.\n")
-    append(renderUpdatePlugins(updatePlugins, pluginExecutions.additionalModules))
-  }
-}
-
-/**
- * The `DIST_UPDATE_PLUGINS` dict of [updatePlugins], in the key order of the map: the `_NOT_UPDATED_PLUGINS` table and
- * the `update_plugins` call that subtracts it from the `additional` tier of each product in [additionalModules]. The
- * run fails when an update plugin is not in that tier, as the call could not give it back.
- */
-internal fun renderUpdatePlugins(updatePlugins: Map<String, List<String>>, additionalModules: Map<String, Set<String>>): String = buildString {
-  append("_NOT_UPDATED_PLUGINS = {\n")
-  for ((product, modules) in updatePlugins) {
-    val additional = additionalModules.get(product).orEmpty()
-    val missing = modules.filterNot(additional::contains)
-    check(missing.isEmpty()) { "The update plugins $missing of '$product' are not in its additional tier" }
-    val notUpdated = additional.filterNot(modules.toHashSet()::contains).sorted()
-    if (notUpdated.isEmpty()) {
-      append("    \"").append(product).append("\": [],\n")
-      continue
-    }
-    append("    \"").append(product).append("\": [\n")
-    for (module in notUpdated) {
-      append("        \"").append(module).append("\",\n")
-    }
-    append("    ],\n")
-  }
-  append("}\n")
-  append("\n")
-  append("DIST_UPDATE_PLUGINS = update_plugins(DIST_PLUGIN_COMPONENTS, _NOT_UPDATED_PLUGINS)\n")
 }
 
 /**

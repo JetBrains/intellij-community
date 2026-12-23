@@ -1,5 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 ### auto-generated section `dev intellij.java.aetherDependencyResolver.plugin` start
@@ -15,6 +16,18 @@ dist_plugin(
     module_labels = {"intellij.java.aetherDependencyResolver.plugin": "//aether-dependency-resolver/plugin"},
 )
 ### auto-generated section `dev intellij.java.aetherDependencyResolver.plugin` end
+
+### auto-generated section `products intellij.java.aetherDependencyResolver.plugin` start
+dist_plugin_products(
+    name = "intellij.java.aetherDependencyResolver.plugin",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+        "PyCharmCore",
+    ],
+    component = "//build/dist-descriptors/intellij.java.aetherDependencyResolver.plugin:intellij.java.aetherDependencyResolver.plugin_dev_plugin",
+)
+### auto-generated section `products intellij.java.aetherDependencyResolver.plugin` end
 
 ### auto-generated section `build intellij.java.aetherDependencyResolver.plugin` start
 jvm_library(

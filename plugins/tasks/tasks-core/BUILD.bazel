@@ -1,5 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 ### auto-generated section `dev intellij.tasks.core` start
@@ -41,6 +42,15 @@ dist_plugin(
     module_labels = {"intellij.tasks.core": "//plugins/tasks/tasks-core:core"},
 )
 ### auto-generated section `dev intellij.tasks.core` end
+
+### auto-generated section `products intellij.tasks.core` start
+dist_plugin_products(
+    name = "intellij.tasks.core",
+    additional = ["Idea"],
+    bundled = ["PyCharmCore"],
+    component = ":intellij.tasks.core_dev_plugin",
+)
+### auto-generated section `products intellij.tasks.core` end
 
 ### auto-generated section `build intellij.tasks.core` start
 jvm_library(

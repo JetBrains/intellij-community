@@ -1,6 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin_platforms")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
@@ -25,6 +26,21 @@ dev_plugin_platforms(
     plugin_directory = "plugins/laf-macos",
 )
 ### auto-generated section `dev intellij.laf.macos` end
+
+### auto-generated section `products intellij.laf.macos` start
+dist_plugin_products(
+    name = "intellij.laf.macos",
+    additional = [
+        "Idea",
+        "PyCharmCore",
+    ],
+    component = ":intellij.laf.macos_{platform}_component",
+    platforms = [
+        "darwin_aarch64",
+        "darwin_x64",
+    ],
+)
+### auto-generated section `products intellij.laf.macos` end
 
 ### auto-generated section `build intellij.laf.macos` start
 jvm_library(

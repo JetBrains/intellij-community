@@ -1,5 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin_platforms")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 load(":downloads_test.bzl", "downloads_test_suite")
@@ -99,6 +100,18 @@ exports_files(
 )
 
 downloads_test_suite(name = "downloads_test")
+
+### auto-generated section `products intellij.terminal` start
+dist_plugin_products(
+    name = "intellij.terminal",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+        "PyCharmCore",
+    ],
+    component = ":intellij.terminal_{platform}_component",
+)
+### auto-generated section `products intellij.terminal` end
 
 ### auto-generated section `build intellij.terminal` start
 jvm_provided_library(

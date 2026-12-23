@@ -55,7 +55,8 @@ def jps_modules_layout(modules_xml, generated_file_lists, dev_build_files, layou
     Args:
         modules_xml: The text of `.idea/modules.xml`.
         generated_file_lists: The text of each `bazel-generated-file-list.txt`, by the prefix of its directories. A line
-            holds a directory and the modules that the converter wrote there, separated by spaces.
+            holds a directory and the modules that the converter wrote there, separated by spaces. A plugin module ends
+            with `*`, see `dist_plugins.bzl`.
         dev_build_files: The name and the text of each `dev-build.json`, as pairs.
         layout: A struct with the attributes `repository`, `repositories`, `packages`, `imls` and `build_modules` of the
             rule.
@@ -74,7 +75,7 @@ def jps_modules_layout(modules_xml, generated_file_lists, dev_build_files, layou
         for line in text.splitlines():
             parts = [part for part in line.strip().split(" ") if part]
             if parts:
-                written[prefix + parts[0]] = {name: None for name in parts[1:]}
+                written[prefix + parts[0]] = {name.removesuffix("*"): None for name in parts[1:]}
 
     records = []
     imls = []

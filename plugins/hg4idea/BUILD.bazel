@@ -2,6 +2,7 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 
 jps_test(
     name = "vcs-hg-tests_test",
@@ -9,6 +10,16 @@ jps_test(
     runtime_deps = [":vcs-hg-tests_test_lib"],
 )
 ### skip generation section `test intellij.vcs.hg.tests`
+
+### auto-generated section `products intellij.vcs.hg` start
+dist_plugin_products(
+    name = "intellij.vcs.hg",
+    additional = [
+        "Idea",
+        "PyCharmCore",
+    ],
+)
+### auto-generated section `products intellij.vcs.hg` end
 
 ### auto-generated section `build intellij.vcs.hg` start
 jvm_library(

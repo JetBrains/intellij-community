@@ -557,40 +557,6 @@ class DistIjPluginComponentsTest {
   }
 
   @Test
-  fun `the component map states an ij_plugin component in its own table`() {
-    val components = mapOf(
-      "Idea" to mapOf(
-        DistPluginTier.BUNDLED to listOf(
-          GeneratedPluginComponent("intellij.c", label = "//plugins/c:c_plugin", ijPlugin = true),
-          GeneratedPluginComponent("intellij.d", label = "//plugins/d:intellij.d_dev_plugin"),
-        ),
-        DistPluginTier.ADDITIONAL to emptyList(),
-      ),
-    )
-
-    val text = renderPluginComponents(components, planLabel = { it }, communityProducts = emptySet())
-
-    assertThat(text).contains("_LABELS = {\n    \"intellij.d\": \"//plugins/d:intellij.d_dev_plugin\",\n}\n")
-    assertThat(text).contains("_IJ_PLUGIN_LABELS = {\n    \"intellij.c\": \"//plugins/c:c_plugin\",\n}\n")
-    assertThat(text).contains("            \"intellij.c\",\n            \"intellij.d\",\n")
-    assertThat(text).endsWith("    products = _PRODUCTS,\n    ij_plugin_labels = _IJ_PLUGIN_LABELS,\n)\n")
-  }
-
-  @Test
-  fun `a component map without an ij_plugin component states no ij_plugin table`() {
-    val components = mapOf(
-      "Idea" to mapOf(
-        DistPluginTier.BUNDLED to listOf(GeneratedPluginComponent("intellij.d", label = "//plugins/d:intellij.d_dev_plugin")),
-        DistPluginTier.ADDITIONAL to emptyList(),
-      ),
-    )
-
-    val text = renderPluginComponents(components, planLabel = { it }, communityProducts = emptySet())
-
-    assertThat(text).doesNotContain("\n_IJ_PLUGIN_LABELS = ").doesNotContain("ij_plugin_labels = ")
-  }
-
-  @Test
   fun `the report states one line per plugin and the deviations by count`() {
     val report = renderIjPluginConformanceReport(
       halfName = "ultimate",

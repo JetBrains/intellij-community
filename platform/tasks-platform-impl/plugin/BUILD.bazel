@@ -1,6 +1,18 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
+
+### auto-generated section `products intellij.platform.tasks.plugin` start
+dist_plugin_products(
+    name = "intellij.platform.tasks.plugin",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+        "PyCharmCore",
+    ],
+)
+### auto-generated section `products intellij.platform.tasks.plugin` end
 
 ### auto-generated section `build intellij.platform.tasks.plugin` start
 jvm_library(

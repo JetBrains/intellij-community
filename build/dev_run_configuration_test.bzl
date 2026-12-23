@@ -9,7 +9,7 @@ platform resources and the native launcher read `product-info.json`.
 """
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
-load("//build/dist-content:dist_content_sets.bzl", "DIST_PLUGIN_COMPONENTS")
+load("//build/dist-content:defs.bzl", "DIST_PLUGIN_COMPONENTS")
 load("//platform/build-scripts/bazel-rules:dist_product_files.bzl", "build_txt_destination", "home_prefix", "product_info_destination", "vm_options_file_name")
 load(":dev_server_run_configurations.bzl", "DEV_RUN_CONFIGURATIONS")
 load(":dist_plan.bzl", "DIST_PLANS")

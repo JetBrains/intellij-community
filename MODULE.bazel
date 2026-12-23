@@ -191,6 +191,23 @@ jps_modules(
     repository = "@community//",
 )
 
+# The component of every plugin in every product of the half, read from the `dist_plugin_products` call in the
+# `BUILD.bazel` of each plugin. Only `@dist_plugins_scan_community` runs again after an edit of such a file.
+dist_plugins_scan = use_repo_rule("//build:dist_plugins.bzl", "dist_plugins_scan")
+
+dist_plugins_scan(
+    name = "dist_plugins_scan_community",
+    generated_file_list = "//build:bazel-generated-file-list.txt",
+)
+
+dist_plugins = use_repo_rule("//build:dist_plugins.bzl", "dist_plugins")
+
+dist_plugins(
+    name = "dist_plugins_community",
+    dev_build = "//build:dev-build.json",
+    records = "@dist_plugins_scan_community//:records.json",
+)
+
 kotlin_test_deps = use_repo_rule("//plugins/kotlin:kotlin_test_dependencies.bzl", "kotlin_test_deps")
 
 kotlin_test_deps(name = "kotlin_test_deps")

@@ -865,22 +865,20 @@ internal class DistPluginCallRendering(
 
 /**
  * The rendered plugin executions of one run: the calls of every complex plugin keyed by main module and sorted, and the
- * `DIST_PLUGIN_COMPONENTS` map of `dist_content_sets.bzl`. [bundledModules] are the main modules of the bundled
+ * components of each product and tier, which [renderPluginProducts] states. [bundledModules] are the main modules of the bundled
  * tier of each product, for the distribution index, see [distBundledModules]. [testPlugins] are the main modules of
  * the test plugins of each product, for `DIST_TEST_PLUGINS`, see [distTestPluginModules]. [platformComponents] are the
  * main modules of each product whose component is one label per host platform, sorted. [publishedComponents] holds the
  * label of the published variant of each plugin, keyed by product and then by main module, both sorted, see
- * [DistPluginRequest.published]. The labels are in the recorded form, and no tier names them. [additionalModules] are
- * the main modules of the `additional` tier of each product, sorted.
+ * [DistPluginRequest.published]. The labels are in the recorded form, and no tier names them.
  */
 internal class DistPluginExecutionRendering(
   @JvmField val calls: Map<String, DistPluginCallRendering>,
-  @JvmField val components: String,
+  @JvmField val components: Map<String, Map<DistPluginTier, List<GeneratedPluginComponent>>>,
   @JvmField val bundledModules: Map<String, DistBundledModules>,
   @JvmField val testPlugins: Map<String, List<String>>,
   @JvmField val platformComponents: Map<String, Set<String>> = emptyMap(),
   @JvmField val publishedComponents: Map<String, Map<String, String>> = emptyMap(),
-  @JvmField val additionalModules: Map<String, Set<String>> = emptyMap(),
 )
 
 /**
@@ -975,14 +973,13 @@ internal fun renderGeneratedDistPluginExecutions(
   checkComponentMembership(components)
   return DistPluginExecutionRendering(
     calls = Collections.unmodifiableMap(calls),
-    components = renderPluginComponents(components, planLabel = owner.index::planLabel, communityProducts = communityProducts),
+    components = components,
     bundledModules = components.mapValues { (_, tiers) -> distBundledModules(tiers.getValue(DistPluginTier.BUNDLED)) },
     testPlugins = distTestPluginModules(owner.pluginRequests, components, communityProducts),
     platformComponents = components.mapValues { (_, tiers) ->
       tiers.values.asSequence().flatten().filter { it.label == null }.mapTo(TreeSet()) { it.mainModule }
     },
     publishedComponents = Collections.unmodifiableMap(publishedComponents.mapValues { Collections.unmodifiableMap(it.value) }),
-    additionalModules = components.mapValues { (_, tiers) -> tiers.getValue(DistPluginTier.ADDITIONAL).mapTo(TreeSet()) { it.mainModule } },
   )
 }
 
@@ -1204,187 +1201,7 @@ private fun checkComponentMembership(products: Map<String, Map<DistPluginTier, L
 }
 
 /**
- * `DIST_PLUGIN_COMPONENTS[product]` holds two tiers, `bundled` and `additional`, under the `dev-build.json`
- * product key, see [DIST_COMPONENT_TIERS]. A tier maps a plugin's main module to its component label. A
- * platform-specific plugin maps to a dict from host platform to label instead. A plugin is in one tier only. A
- * registry plugin is in no tier.
- *
- * Each tier is sorted by the main module, as `orderBundledPluginDescriptors` of the installer build sorts the plugins.
- * A component keeps its label in the recorded form, and [planLabel] spells it for the package of the table, see
- * [DistBazelIndex.planLabel].
- *
- * A product of [communityProducts] states only its additional tier. Its distribution composes the bundled tier of the
- * community half, see [distCommunityProducts].
- *
- * The text states the map in the compact tables of `plugin_components` in `dist_plugin_components.bzl`, which expands
- * them at load time. The component of a plugin in most products goes into `_LABELS` or `_PLATFORM_STEMS` once, see
- * [ComponentForm]. The `ij_plugin` target of a plugin of [selectIjPluginComponents] goes into `_IJ_PLUGIN_LABELS`,
- * and `plugin_components` marks such a component in its result. A product lists the main modules of each tier.
- * The lists share no part, so a plugin adds one line to each product that has it and moves no other line. The override
- * tables hold each component that differs from the one of the plugin. The caller writes the `load` statement.
- */
-internal fun renderPluginComponents(
-  products: Map<String, Map<DistPluginTier, List<GeneratedPluginComponent>>>,
-  planLabel: (String) -> String,
-  communityProducts: Set<String>,
-): String = buildString {
-  val tiersByProduct = LinkedHashMap<String, Map<DistPluginTier, List<Pair<String, ComponentForm>>>>()
-  val formCounts = LinkedHashMap<String, LinkedHashMap<ComponentForm, Int>>()
-  for ((product, tiers) in products) {
-    val stated = LinkedHashMap<DistPluginTier, List<Pair<String, ComponentForm>>>()
-    for (tier in DIST_COMPONENT_TIERS) {
-      if (product in communityProducts && tier == DistPluginTier.BUNDLED) {
-        continue
-      }
-      stated.put(tier, tiers.getValue(tier).sortedBy { it.mainModule }.map { component ->
-        val form = componentForm(component, planLabel)
-        formCounts.computeIfAbsent(component.mainModule) { LinkedHashMap() }.merge(form, 1, Int::plus)
-        component.mainModule to form
-      })
-    }
-    tiersByProduct.put(product, stated)
-  }
-  // The form of most products. The first form wins a tie, so the choice follows the product order.
-  val shared = formCounts.mapValuesTo(TreeMap()) { (_, counts) -> counts.entries.maxBy { it.value }.key }
-  // `_IJ_PLUGIN_LABELS` has no override table, so an `ij_plugin` component is the component of every product.
-  for ((mainModule, counts) in formCounts) {
-    check(counts.keys.none { it is ComponentForm.IjPluginLabel } || counts.size == 1) {
-      "The plugin '$mainModule' has its ij_plugin target as the component of some products only: ${counts.keys}"
-    }
-  }
-  val productLabels = LinkedHashMap<String, List<Pair<String, ComponentForm>>>()
-  val productPlatformStems = LinkedHashMap<String, List<Pair<String, ComponentForm>>>()
-  for ((product, tiers) in tiersByProduct) {
-    val differing = tiers.values.flatten().filter { (mainModule, form) -> shared.getValue(mainModule) != form }
-    differing.filter { it.second !is ComponentForm.PlatformStem }.takeIf { it.isNotEmpty() }?.let { productLabels.put(product, it) }
-    differing.filter { it.second is ComponentForm.PlatformStem }.takeIf { it.isNotEmpty() }?.let { productPlatformStems.put(product, it) }
-  }
-
-  append("# The component of each plugin in most products, keyed by main module.\n")
-  append("_LABELS = {\n")
-  for ((mainModule, form) in shared) {
-    if (form !is ComponentForm.PlatformStem && form !is ComponentForm.IjPluginLabel) {
-      appendComponent(mainModule, form, indent = "    ")
-    }
-  }
-  append("}\n\n")
-  append("# The platform stem of each platform-specific plugin in most products, keyed by main module.\n")
-  append("_PLATFORM_STEMS = {\n")
-  for ((mainModule, form) in shared) {
-    if (form is ComponentForm.PlatformStem) {
-      appendComponent(mainModule, form, indent = "    ")
-    }
-  }
-  append("}\n\n")
-  val ijPluginLabels = shared.filterValues { it is ComponentForm.IjPluginLabel }
-  if (ijPluginLabels.isNotEmpty()) {
-    append("# The `ij_plugin` target of each plugin whose component in every product is that target, keyed by main module.\n")
-    append("_IJ_PLUGIN_LABELS = {\n")
-    for ((mainModule, form) in ijPluginLabels) {
-      appendComponent(mainModule, form, indent = "    ")
-    }
-    append("}\n\n")
-  }
-  append("# The main modules of each tier, by product key. Each tier is sorted.\n")
-  append("_PRODUCTS = {\n")
-  for ((product, tiers) in tiersByProduct) {
-    append("    \"").append(product).append("\": {\n")
-    for ((tier, components) in tiers) {
-      append("        \"").append(tier.key).append("\": [")
-      if (components.isNotEmpty()) {
-        append("\n")
-        for ((mainModule, _) in components) {
-          append("            \"").append(mainModule).append("\",\n")
-        }
-        append("        ")
-      }
-      append("],\n")
-    }
-    append("    },\n")
-  }
-  append("}\n\n")
-  if (productLabels.isNotEmpty()) {
-    append("# The component of a plugin that differs in one product from `_LABELS` and `_PLATFORM_STEMS`.\n")
-    appendProductComponents("_PRODUCT_LABELS", productLabels)
-  }
-  if (productPlatformStems.isNotEmpty()) {
-    append("# The platform stem of a plugin that differs in one product from `_LABELS` and `_PLATFORM_STEMS`.\n")
-    appendProductComponents("_PRODUCT_PLATFORM_STEMS", productPlatformStems)
-  }
-  append("DIST_PLUGIN_COMPONENTS = plugin_components(\n")
-  append("    labels = _LABELS,\n")
-  append("    platform_stems = _PLATFORM_STEMS,\n")
-  append("    products = _PRODUCTS,\n")
-  if (productLabels.isNotEmpty()) {
-    append("    product_labels = _PRODUCT_LABELS,\n")
-  }
-  if (productPlatformStems.isNotEmpty()) {
-    append("    product_platform_stems = _PRODUCT_PLATFORM_STEMS,\n")
-  }
-  if (ijPluginLabels.isNotEmpty()) {
-    append("    ij_plugin_labels = _IJ_PLUGIN_LABELS,\n")
-  }
-  append(")\n")
-}
-
-/**
- * The spelled value of one component in the tables of `plugin_components`. A [PlatformStem] stands for the label
- * `<stem>_<platform>_component` of each [HOST_PLATFORMS] entry, which most platform-specific plugins have.
- */
-private sealed interface ComponentForm {
-  data class Label(@JvmField val label: String) : ComponentForm
-
-  /** The `ij_plugin` target of the plugin, which `_IJ_PLUGIN_LABELS` states. */
-  data class IjPluginLabel(@JvmField val label: String) : ComponentForm
-
-  data class PlatformStem(@JvmField val stem: String) : ComponentForm
-
-  data class PlatformLabels(@JvmField val labels: Map<String, String>) : ComponentForm
-}
-
-private fun componentForm(component: GeneratedPluginComponent, planLabel: (String) -> String): ComponentForm {
-  component.label?.let { return if (component.ijPlugin) ComponentForm.IjPluginLabel(planLabel(it)) else ComponentForm.Label(planLabel(it)) }
-  val labels = component.labels.entries.associateTo(TreeMap()) { (platform, label) -> platform to planLabel(label) }
-  if (labels.keys == HOST_PLATFORMS.toSet()) {
-    val (firstPlatform, firstLabel) = labels.firstEntry()
-    val stem = firstLabel.removeSuffix("_${firstPlatform}_component")
-    if (stem != firstLabel && labels.all { (platform, label) -> label == "${stem}_${platform}_component" }) {
-      return ComponentForm.PlatformStem(stem)
-    }
-  }
-  return ComponentForm.PlatformLabels(labels)
-}
-
-private fun StringBuilder.appendComponent(mainModule: String, form: ComponentForm, indent: String) {
-  append(indent).append("\"").append(mainModule).append("\": ")
-  when (form) {
-    is ComponentForm.Label -> append("\"").append(form.label).append("\",\n")
-    is ComponentForm.IjPluginLabel -> append("\"").append(form.label).append("\",\n")
-    is ComponentForm.PlatformStem -> append("\"").append(form.stem).append("\",\n")
-    is ComponentForm.PlatformLabels -> {
-      append("{\n")
-      for ((platform, label) in form.labels) {
-        append(indent).append("    \"").append(platform).append("\": \"").append(label).append("\",\n")
-      }
-      append(indent).append("},\n")
-    }
-  }
-}
-
-private fun StringBuilder.appendProductComponents(name: String, components: Map<String, List<Pair<String, ComponentForm>>>) {
-  append(name).append(" = {\n")
-  for ((product, differing) in components) {
-    append("    \"").append(product).append("\": {\n")
-    for ((mainModule, form) in differing) {
-      appendComponent(mainModule, form, indent = "        ")
-    }
-    append("    },\n")
-  }
-  append("}\n\n")
-}
-
-/**
- * The main modules of the test plugins in the tiers that [renderPluginComponents] states, keyed by product and sorted.
+ * The main modules of the test plugins in the tiers that [renderPluginProducts] states, keyed by product and sorted.
  * A component is a test plugin when a request of [requests] with the same product and main module has a Product DSL test
  * plugin. A product without a test plugin has no key. The bundled tier of a product of [communityProducts] is left out.
  */
@@ -1413,25 +1230,6 @@ internal fun distTestPluginModules(
     }
   }
   return Collections.unmodifiableMap(result)
-}
-
-/**
- * `DIST_TEST_PLUGINS` maps a `dev-build.json` product key to the main modules of its test plugins, see
- * [distTestPluginModules], which sorts the keys and the modules. An empty [testPlugins] renders nothing.
- */
-internal fun renderTestPlugins(testPlugins: Map<String, List<String>>): String = buildString {
-  if (testPlugins.isEmpty()) {
-    return@buildString
-  }
-  append("DIST_TEST_PLUGINS = {\n")
-  for ((product, modules) in testPlugins) {
-    append("    \"").append(product).append("\": [\n")
-    for (module in modules) {
-      append("        \"").append(module).append("\",\n")
-    }
-    append("    ],\n")
-  }
-  append("}\n")
 }
 
 /** [facts] answers the platform members of the product of [request] and the fact of a descriptor, see [PluginPlanFacts]. */

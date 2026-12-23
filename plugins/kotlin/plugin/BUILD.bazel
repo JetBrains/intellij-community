@@ -1,6 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
@@ -450,6 +451,17 @@ dev_plugin(
     stamp_class_modes = ["frontend"],
 )
 ### auto-generated section `dev intellij.kotlin.plugin` end
+
+### auto-generated section `products intellij.kotlin.plugin` start
+dist_plugin_products(
+    name = "intellij.kotlin.plugin",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+    ],
+    component = ":intellij.kotlin.plugin_component",
+)
+### auto-generated section `products intellij.kotlin.plugin` end
 
 ### auto-generated section `build intellij.kotlin.plugin` start
 create_kotlinc_options(

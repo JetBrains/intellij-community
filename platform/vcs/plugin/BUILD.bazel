@@ -1,6 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin_platforms")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 load("//platform/build-scripts/bazel-rules:native_files.bzl", "native_files_select")
@@ -58,6 +59,18 @@ dev_plugin_platforms(
     stamp_class_modes = ["frontend"],
 )
 ### auto-generated section `dev intellij.platform.vcs.plugin` end
+
+### auto-generated section `products intellij.platform.vcs.plugin` start
+dist_plugin_products(
+    name = "intellij.platform.vcs.plugin",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+        "PyCharmCore",
+    ],
+    component = ":intellij.platform.vcs.plugin_{platform}_component",
+)
+### auto-generated section `products intellij.platform.vcs.plugin` end
 
 ### auto-generated section `build intellij.platform.vcs.plugin` start
 ij_plugin_module(

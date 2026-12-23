@@ -4,7 +4,7 @@ The file binds `intellij_dist_declarations` to the generated tables of the commu
 macros. `build/intellij_dev_ultimate.bzl` of the ultimate checkout is the twin of this file.
 """
 
-load("//build/dist-content:dist_content_sets.bzl", "DIST_PLUGIN_COMPONENTS")
+load("//build/dist-content:defs.bzl", "DIST_PLUGIN_COMPONENTS")
 load(":component_names.bzl", "PLATFORM_LIB_COMPONENT", "PLATFORM_RUNTIME_MODULE_REPOSITORY_COMPONENT")
 load(":dist_component_inputs.bzl", "DIST_COMPONENT_INPUTS")
 load(":dist_module_sets.bzl", "DIST_MODULE_SETS")

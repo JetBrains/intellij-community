@@ -41,6 +41,10 @@ data class ProductConfiguration(
    * The dev build applies it once, when it constructs the `ProductProperties`. The product must have a modular loader.
    */
   @JvmField val rootModule: String? = null,
+  /** The groups that have the product. A `dist_plugin_products` call names a group in place of all its products. */
+  @JvmField val groups: List<String> = emptyList(),
+  /** Whether "Update IDE from Sources" or the installer build of the product publishes plugins, see `DIST_UPDATE_PLUGINS`. */
+  @JvmField val updatesPlugins: Boolean = false,
 )
 
 /**

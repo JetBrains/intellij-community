@@ -2,6 +2,7 @@ load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin", "dev_plugin_platforms")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 load(":downloads_test.bzl", "downloads_test_suite")
@@ -1089,6 +1090,15 @@ config_setting(
     flag_values = {":pyrefly_bundle": "true"},
     visibility = ["//visibility:public"],
 )
+
+### auto-generated section `products intellij.python.community.plugin` start
+dist_plugin_products(
+    name = "intellij.python.community.plugin",
+    additional = ["Idea"],
+    bundled = ["PyCharmCore"],
+    component = ":intellij.python.community.plugin_{platform}_component",
+)
+### auto-generated section `products intellij.python.community.plugin` end
 
 ### auto-generated section `build intellij.python.community.plugin` start
 create_kotlinc_options(

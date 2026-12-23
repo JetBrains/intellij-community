@@ -3,6 +3,7 @@ load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin"
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("@community//platform/build-scripts/bazel-rules:unpack_archive.bzl", "unpack_tar_archive")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin", "dev_plugin_platforms")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 load("//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl", "select_for_target_platform")
@@ -91,6 +92,18 @@ LIBWEBP_FILES = select_for_target_platform(
     {platform: [":libwebp-native-files-" + platform] for platform in _LIBWEBP_NATIVES},
     default = [":libwebp-native-files-" + platform for platform in _LIBWEBP_NATIVES],
 )
+
+### auto-generated section `products intellij.webp` start
+dist_plugin_products(
+    name = "intellij.webp",
+    additional = ["PyCharmCore"],
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+    ],
+    component = ":intellij.webp_{platform}_component",
+)
+### auto-generated section `products intellij.webp` end
 
 ### auto-generated section `build intellij.webp` start
 ij_plugin_module(

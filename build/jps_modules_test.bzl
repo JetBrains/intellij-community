@@ -19,7 +19,7 @@ _LAYOUT = struct(
 
 _LISTS = {
     "": "ultimate/a intellij.a intellij.a.tests\nultimate/build intellij.default.build intellij.product.build\n",
-    "community/": "build intellij.custom\nplatform/b intellij.b\n",
+    "community/": "build intellij.custom\nplatform/b intellij.b*\n",
 }
 
 _MODULES_XML = _modules_xml(

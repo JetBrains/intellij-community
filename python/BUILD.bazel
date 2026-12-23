@@ -2,6 +2,7 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 # The files of the home of a split distribution that the product files action renders or copies: the icons and the
@@ -79,6 +80,14 @@ dist_plugin(
     module_labels = {"intellij.pycharm.community.customization": "//python:pycharm-community-customization"},
 )
 ### auto-generated section `dev intellij.pycharm.community.customization` end
+
+### auto-generated section `products intellij.pycharm.community.customization` start
+dist_plugin_products(
+    name = "intellij.pycharm.community.customization",
+    bundled = ["PyCharmCore"],
+    component = ":intellij.pycharm.community.customization_dev_plugin",
+)
+### auto-generated section `products intellij.pycharm.community.customization` end
 
 ### auto-generated section `build intellij.pycharm.community` start
 resourcegroup(

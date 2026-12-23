@@ -273,6 +273,17 @@ internal fun computeDistBazelFiles(
       communityProducts = communityProducts,
     )
   }
+  checkUpdaterProducts(products, updaterProducts = sections.updatePluginModules.keys)
+  sections.bindPluginProducts(renderPluginProducts(
+    components = executions.rendering.components,
+    communityProducts = communityProducts,
+    groups = distProductGroups(products),
+    testPlugins = executions.rendering.testPlugins,
+    updatePlugins = sections.updatePluginModules,
+    callPackage = { module -> if (sections.isForeignPlugin(module)) "//$COMMUNITY_PLUGIN_PRODUCTS_PACKAGE" else pluginPackageLabel(module, index) },
+    pluginPackage = { module -> pluginPackageLabel(module, index) },
+    planLabel = index::planLabel,
+  ))
   val sectionFiles = buildSpan("write distribution build sections") {
     writeDistBuildSectionFiles(projectRoot = root, sections = sections, index = index, files = files, writesPackage = half::ownsPackage)
   }
@@ -300,6 +311,10 @@ internal fun computeDistBazelFiles(
       moduleSets = plan.moduleSets,
     ),
   )
+}
+
+private fun pluginPackageLabel(mainModule: String, index: DistBazelIndex): String {
+  return index.planLabel(checkNotNull(index.bazelPackagePrefix(mainModule)) { "The plugin '$mainModule' has no Bazel package" })
 }
 
 /**

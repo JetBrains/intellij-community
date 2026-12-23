@@ -1,1 +1,1 @@
-module intellij.module
+module intellij.module*

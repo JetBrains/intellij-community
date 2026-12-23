@@ -538,6 +538,8 @@ internal class BazelBuildFileGenerator(
     val generatedBuildFileDirs: Set<Path>,
     /** The modules of each generated BUILD file directory, in the order of the run. */
     val moduleNamesByBuildFileDir: Map<Path, List<String>>,
+    /** The modules of [moduleNamesByBuildFileDir] with a `META-INF/plugin.xml`, see [isPluginModule]. */
+    val pluginModules: Set<String>,
   )
 
   private fun validateCustomModules(list: ModuleList) {
@@ -576,6 +578,7 @@ internal class BazelBuildFileGenerator(
     val existingLoads = mutableMapOf<Path, MutableMap<String, MutableSet<String>>>()
     val moduleLibraries = localLibraries.values.groupBy { it.target.moduleLibraryModuleName }
     val modulesByBuildFileDir = LinkedHashMap<Path, MutableList<String>>()
+    val pluginModules = HashSet<String>()
     // The files that each package exports: by hand, and by the records of the modules that the run wrote before.
     val exportedFilesByBuildFileDir = HashMap<Path, MutableSet<String>>()
 
@@ -602,6 +605,9 @@ internal class BazelBuildFileGenerator(
         val buildSectionSkipped = fileUpdater.isSectionSkipped(buildSectionName)
 
         modulesByBuildFileDir.computeIfAbsent(module.bazelBuildFileDir) { ArrayList() }.add(module.module.name)
+        if (isPluginModule(module)) {
+          pluginModules.add(module.module.name)
+        }
         val imlSectionName = "iml ${module.module.name}"
         val imlTargetsBazel = BuildFile()
         if (fileUpdater.isSectionSkipped(imlSectionName)) {
@@ -691,6 +697,7 @@ internal class BazelBuildFileGenerator(
       moduleTargets = targetsPerModule,
       generatedBuildFileDirs = generatedBuildFileDirs,
       moduleNamesByBuildFileDir = modulesByBuildFileDir,
+      pluginModules = pluginModules,
     )
   }
 

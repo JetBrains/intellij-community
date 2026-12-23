@@ -3,6 +3,7 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 
 jps_test(
     name = "statsCollector-tests_test",
@@ -11,6 +12,16 @@ jps_test(
     runtime_deps = [":statsCollector-tests_test_lib"],
 )
 ### skip generation section `test intellij.statsCollector.tests`
+
+### auto-generated section `products intellij.statsCollector` start
+dist_plugin_products(
+    name = "intellij.statsCollector",
+    additional = [
+        "Idea",
+        "PyCharmCore",
+    ],
+)
+### auto-generated section `products intellij.statsCollector` end
 
 ### auto-generated section `build intellij.statsCollector` start
 ij_plugin_module(

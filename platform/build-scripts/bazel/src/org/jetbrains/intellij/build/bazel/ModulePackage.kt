@@ -106,6 +106,14 @@ internal fun conventionalDescriptorLabels(module: ModuleDescriptor, communityRoo
   return result
 }
 
+/**
+ * Whether a resource root of [module] has a `META-INF/plugin.xml`, so the module can be the main module of a plugin. A
+ * test plugin has the file in a test resource root.
+ */
+internal fun isPluginModule(module: ModuleDescriptor): Boolean {
+  return (module.resources + module.testResources).any { it.root.resolve("META-INF/plugin.xml").isRegularFile() }
+}
+
 /** Writes [content] to [file] unless the file already holds it. Returns whether the file changed. */
 internal fun writeGeneratedFile(file: Path, content: String): Boolean {
   if (file.isRegularFile() && file.readText() == content) {

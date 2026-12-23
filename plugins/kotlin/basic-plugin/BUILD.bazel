@@ -1,5 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 ### auto-generated section `dev intellij.kotlin.basic.plugin` start
@@ -32,6 +33,17 @@ dist_plugin(
     module_labels = {"intellij.kotlin.basic.plugin": "//plugins/kotlin/basic-plugin"},
 )
 ### auto-generated section `dev intellij.kotlin.basic.plugin` end
+
+### auto-generated section `products intellij.kotlin.basic.plugin` start
+dist_plugin_products(
+    name = "intellij.kotlin.basic.plugin",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+    ],
+    component = ":intellij.kotlin.basic.plugin_dev_plugin",
+)
+### auto-generated section `products intellij.kotlin.basic.plugin` end
 
 ### auto-generated section `build intellij.kotlin.basic.plugin` start
 jvm_library(

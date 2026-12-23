@@ -1,5 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 ### auto-generated section `dev intellij.java.plugin` start
@@ -90,6 +91,17 @@ dist_plugin(
     module_labels = {"intellij.java.plugin": "//java/plugin"},
 )
 ### auto-generated section `dev intellij.java.plugin` end
+
+### auto-generated section `products intellij.java.plugin` start
+dist_plugin_products(
+    name = "intellij.java.plugin",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+    ],
+    component = "//build/dist-descriptors/intellij.java.plugin:intellij.java.plugin_dev_plugin",
+)
+### auto-generated section `products intellij.java.plugin` end
 
 ### auto-generated section `build intellij.java.plugin` start
 jvm_library(

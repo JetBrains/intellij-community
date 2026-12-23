@@ -153,6 +153,7 @@ internal class JpsModuleToBazel {
           .sortedBy { communityRoot.relativize(it).invariantSeparatorsPathString }
           .toSet(),
         moduleNames = communityResult.moduleNamesByBuildFileDir,
+        pluginModules = communityResult.pluginModules,
         currentBuildFileDirs = communityResult.moduleBuildFiles.keys,
       )
 
@@ -164,6 +165,7 @@ internal class JpsModuleToBazel {
             .sortedBy { ultimateRoot.relativize(it).invariantSeparatorsPathString }
             .toSet(),
           moduleNames = ultimateResult.moduleNamesByBuildFileDir,
+          pluginModules = ultimateResult.pluginModules,
           currentBuildFileDirs = ultimateResult.moduleBuildFiles.keys,
         )
       }
@@ -473,7 +475,13 @@ internal class JpsModuleToBazel {
   }
 }
 
-private fun deleteOldFiles(projectDir: Path, generatedFiles: Set<Path>, moduleNames: Map<Path, List<String>>, currentBuildFileDirs: Set<Path>) {
+private fun deleteOldFiles(
+  projectDir: Path,
+  generatedFiles: Set<Path>,
+  moduleNames: Map<Path, List<String>>,
+  pluginModules: Set<String>,
+  currentBuildFileDirs: Set<Path>,
+) {
   val fileListFile = projectDir.resolve(BAZEL_GENERATED_FILE_LIST_RELATIVE_PATH)
   // `plugin-model-tool` owns the cross-half descriptor packages and deletes an absent one itself, so an old entry of that
   // directory is neither deleted nor carried into the new list.
@@ -500,14 +508,16 @@ private fun deleteOldFiles(projectDir: Path, generatedFiles: Set<Path>, moduleNa
 
   fileListFile.parent.createDirectories()
   Files.writeString(fileListFile, generatedFiles.joinToString("\n") { dir ->
-    (listOf(projectDir.relativize(dir).invariantSeparatorsPathString) + moduleNames.get(dir).orEmpty().sorted()).joinToString(" ")
+    val names = moduleNames.get(dir).orEmpty().sorted().map { if (it in pluginModules) "$it*" else it }
+    (listOf(projectDir.relativize(dir).invariantSeparatorsPathString) + names).joinToString(" ")
   })
 }
 
 /**
  * Which directories one repository half's last conversion generated, one project-relative directory per line, followed
  * by the modules whose records the conversion wrote there, separated by spaces. The `jps_modules` repository rule reads
- * the module names to tell a module without a record.
+ * the module names to tell a module without a record. A plugin module ends with `*`, see [isPluginModule]. The
+ * `dist_plugins_scan` repository rule reads the `BUILD.bazel` of each directory with a plugin module.
  */
 internal const val BAZEL_GENERATED_FILE_LIST_RELATIVE_PATH: String = "build/bazel-generated-file-list.txt"
 

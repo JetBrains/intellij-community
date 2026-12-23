@@ -4,6 +4,7 @@ load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin"
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 filegroup(
@@ -59,6 +60,17 @@ dist_plugin(
     module_labels = {"intellij.groovy": "//plugins/groovy"},
 )
 ### auto-generated section `dev intellij.groovy` end
+
+### auto-generated section `products intellij.groovy` start
+dist_plugin_products(
+    name = "intellij.groovy",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+    ],
+    component = "//build/dist-descriptors/intellij.groovy:intellij.groovy_dev_plugin",
+)
+### auto-generated section `products intellij.groovy` end
 
 ### auto-generated section `build intellij.groovy` start
 ij_plugin_module(

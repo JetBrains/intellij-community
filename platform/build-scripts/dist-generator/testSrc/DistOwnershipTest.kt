@@ -125,7 +125,7 @@ class DistOwnershipTest {
   }
 
   @Test
-  fun `one key with one product class in both registries is one community product, and the second half states only its additional tier`() {
+  fun `one key with one product class in both registries is one community product`() {
     val ultimateClasses = mapOf("Idea" to "IdeaCommunityProperties", "AndroidStudio" to "AndroidStudioWithMarketplaceProperties", "idea" to "IdeaProperties")
     val communityClasses = mapOf("Idea" to "IdeaCommunityProperties", "AndroidStudio" to "AndroidStudioProperties")
 
@@ -134,111 +134,6 @@ class DistOwnershipTest {
     assertThat(distCommunityProducts(mapOf("AndroidStudio" to "AndroidStudioWithMarketplaceProperties"), communityClasses)).isEmpty()
     // A key that the community half does not plan is not a community product.
     assertThat(distCommunityProducts(ultimateClasses, emptyMap())).isEmpty()
-
-    // The component map of a community product states only the additional tier.
-    val components = mapOf(
-      "Idea" to mapOf(
-        DistPluginTier.BUNDLED to listOf(GeneratedPluginComponent("intellij.java.plugin", label = "//build/dist-descriptors/intellij.java.plugin:c")),
-        DistPluginTier.ADDITIONAL to listOf(GeneratedPluginComponent("intellij.devkit", label = "//plugins/devkit:c")),
-      ),
-      "idea" to mapOf(
-        DistPluginTier.BUNDLED to listOf(GeneratedPluginComponent("intellij.java.plugin", label = "//plugins/java:c")),
-        DistPluginTier.ADDITIONAL to emptyList(),
-      ),
-    )
-    val rendered = renderPluginComponents(components, planLabel = { it }, communityProducts = setOf("Idea"))
-    assertThat(rendered).isEqualTo(
-      """
-      # The component of each plugin in most products, keyed by main module.
-      _LABELS = {
-          "intellij.devkit": "//plugins/devkit:c",
-          "intellij.java.plugin": "//plugins/java:c",
-      }
-
-      # The platform stem of each platform-specific plugin in most products, keyed by main module.
-      _PLATFORM_STEMS = {
-      }
-
-      # The main modules of each tier, by product key. Each tier is sorted.
-      _PRODUCTS = {
-          "Idea": {
-              "additional": [
-                  "intellij.devkit",
-              ],
-          },
-          "idea": {
-              "bundled": [
-                  "intellij.java.plugin",
-              ],
-              "additional": [],
-          },
-      }
-
-      DIST_PLUGIN_COMPONENTS = plugin_components(
-          labels = _LABELS,
-          platform_stems = _PLATFORM_STEMS,
-          products = _PRODUCTS,
-      )
-
-      """.trimIndent()
-    )
-  }
-
-  @Test
-  fun `the component map states the component of a plugin once and each component that differs in one product`() {
-    fun stemLabels(stem: String) = HOST_PLATFORMS.associateWith { "${stem}_${it}_component" }
-    val windows = mapOf("windows_aarch64" to "//w:w_windows_aarch64_component", "windows_x64" to "//w:w_windows_x64_component")
-    val components = mapOf(
-      "a" to mapOf(
-        DistPluginTier.BUNDLED to listOf(GeneratedPluginComponent("p", labels = stemLabels("//p:p")), GeneratedPluginComponent("j", label = "//j:c")),
-        DistPluginTier.ADDITIONAL to listOf(GeneratedPluginComponent("w", labels = windows)),
-      ),
-      "b" to mapOf(
-        DistPluginTier.BUNDLED to listOf(GeneratedPluginComponent("j", label = "//j:c"), GeneratedPluginComponent("p", label = "//p:p.B_component")),
-        DistPluginTier.ADDITIONAL to emptyList(),
-      ),
-      "c" to mapOf(
-        DistPluginTier.BUNDLED to listOf(GeneratedPluginComponent("p", labels = stemLabels("//p:p")), GeneratedPluginComponent("j", labels = stemLabels("//j:j.C"))),
-        DistPluginTier.ADDITIONAL to emptyList(),
-      ),
-    )
-    val rendered = renderPluginComponents(components, planLabel = { it }, communityProducts = emptySet())
-
-    assertThat(rendered).contains(
-      """
-      _LABELS = {
-          "j": "//j:c",
-          "w": {
-              "windows_aarch64": "//w:w_windows_aarch64_component",
-              "windows_x64": "//w:w_windows_x64_component",
-          },
-      }
-
-      # The platform stem of each platform-specific plugin in most products, keyed by main module.
-      _PLATFORM_STEMS = {
-          "p": "//p:p",
-      }
-      """.trimIndent(),
-      """
-      _PRODUCT_LABELS = {
-          "b": {
-              "p": "//p:p.B_component",
-          },
-      }
-      """.trimIndent(),
-      """
-      _PRODUCT_PLATFORM_STEMS = {
-          "c": {
-              "j": "//j:j.C",
-          },
-      }
-      """.trimIndent(),
-      """
-          product_labels = _PRODUCT_LABELS,
-          product_platform_stems = _PRODUCT_PLATFORM_STEMS,
-      )
-      """.trimIndent(),
-    )
   }
 
   @Test

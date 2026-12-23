@@ -1,6 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 ### auto-generated section `dev intellij.json.plugin` start
@@ -22,6 +23,18 @@ dist_plugin(
     module_labels = {"intellij.json.plugin": "//json/plugin"},
 )
 ### auto-generated section `dev intellij.json.plugin` end
+
+### auto-generated section `products intellij.json.plugin` start
+dist_plugin_products(
+    name = "intellij.json.plugin",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+        "PyCharmCore",
+    ],
+    component = "//build/dist-descriptors/intellij.json.plugin:intellij.json.plugin_dev_plugin",
+)
+### auto-generated section `products intellij.json.plugin` end
 
 ### auto-generated section `build intellij.json.plugin` start
 jvm_library(

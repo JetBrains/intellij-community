@@ -1,5 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 ### auto-generated section `dev intellij.platform.coverage.plugin` start
@@ -18,6 +19,18 @@ dist_plugin(
     module_labels = {"intellij.platform.coverage.plugin": "//plugins/coverage-common/plugin"},
 )
 ### auto-generated section `dev intellij.platform.coverage.plugin` end
+
+### auto-generated section `products intellij.platform.coverage.plugin` start
+dist_plugin_products(
+    name = "intellij.platform.coverage.plugin",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+        "PyCharmCore",
+    ],
+    component = ":intellij.platform.coverage.plugin_dev_plugin",
+)
+### auto-generated section `products intellij.platform.coverage.plugin` end
 
 ### auto-generated section `build intellij.platform.coverage.plugin` start
 jvm_library(

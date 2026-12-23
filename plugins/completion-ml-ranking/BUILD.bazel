@@ -2,6 +2,7 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 
 jps_test(
     name = "completionMlRanking-tests_test",
@@ -10,6 +11,17 @@ jps_test(
     runtime_deps = [":completionMlRanking-tests_test_lib"],
 )
 ### skip generation section `test intellij.completionMlRanking.tests`
+
+### auto-generated section `products intellij.completionMlRanking` start
+dist_plugin_products(
+    name = "intellij.completionMlRanking",
+    additional = [
+        "Idea",
+        "PyCharmCore",
+    ],
+    component = "//build/dist-descriptors/intellij.completionMlRanking:intellij.completionMlRanking_dev_plugin",
+)
+### auto-generated section `products intellij.completionMlRanking` end
 
 ### auto-generated section `build intellij.completionMlRanking` start
 jvm_library(

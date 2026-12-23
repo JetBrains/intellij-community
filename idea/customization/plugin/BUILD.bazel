@@ -1,6 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 ### auto-generated section `dev intellij.idea.customization.plugin` start
@@ -16,6 +17,14 @@ dist_plugin(
     module_labels = {"intellij.idea.customization.plugin": "//idea/customization/plugin"},
 )
 ### auto-generated section `dev intellij.idea.customization.plugin` end
+
+### auto-generated section `products intellij.idea.customization.plugin` start
+dist_plugin_products(
+    name = "intellij.idea.customization.plugin",
+    bundled = ["Idea"],
+    component = "//build/dist-descriptors/intellij.idea.customization.plugin:intellij.idea.customization.plugin_dev_plugin",
+)
+### auto-generated section `products intellij.idea.customization.plugin` end
 
 ### auto-generated section `build intellij.idea.customization.plugin` start
 jvm_library(

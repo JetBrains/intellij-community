@@ -1,2 +1,2 @@
 module intellij.module
-plugin intellij.plugin
+plugin intellij.plugin*

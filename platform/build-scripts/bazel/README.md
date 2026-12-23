@@ -363,7 +363,7 @@ The generator searches for marker files to find project roots:
 | `build/bazel-targets.json` | The JPS index: module labels and jars, `imlTargets`, `projectLibraries`, `pluginDistributionTargets` |
 | `BUILD.bazel`, `iml <module>` section | The record of the module, a `jps_module` call of `@community//build:jps_module.bzl`. It states only the facts that the convention does not give. The `jps_modules_<half>` repository reads `.idea/modules.xml` and builds the groups of the modules from the records. Both converters write the same community records |
 | `lib/BUILD.bazel`, root and library packages | The `library_jars` call of `@lib//:library_jars.bzl`. `<repository>//:library_jars` has every jar of the library repository |
-| `build/bazel-generated-file-list.txt` | List of generated files for cleanup |
+| `build/bazel-generated-file-list.txt` | The generated directories with their modules, for cleanup and for two repository rules. `jps_modules` reads the names. `dist_plugins_scan` reads the `BUILD.bazel` of each directory with a plugin module, which ends with `*` |
 
 The generator states the JPS model and nothing more. It reads no table under `community/build/`, it derives no
 distribution jar, and it emits no `content_module_jar`, `dist_plugin` or `dist_plugin_jar` call. The

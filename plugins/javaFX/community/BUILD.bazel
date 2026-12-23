@@ -2,6 +2,7 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 jps_test(
@@ -26,6 +27,14 @@ dist_plugin(
     module_labels = {"intellij.javaFX.community": "//plugins/javaFX/community"},
 )
 ### auto-generated section `dev intellij.javaFX.community` end
+
+### auto-generated section `products intellij.javaFX.community` start
+dist_plugin_products(
+    name = "intellij.javaFX.community",
+    bundled = ["Idea"],
+    component = "//build/dist-descriptors/intellij.javaFX.community:intellij.javaFX.community_dev_plugin",
+)
+### auto-generated section `products intellij.javaFX.community` end
 
 ### auto-generated section `build intellij.javaFX.community` start
 jvm_library(

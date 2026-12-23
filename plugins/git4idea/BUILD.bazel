@@ -3,6 +3,7 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 jps_test(
@@ -31,6 +32,18 @@ dist_plugin(
     module_labels = {"intellij.vcs.git": "//plugins/git4idea:vcs-git"},
 )
 ### auto-generated section `dev intellij.vcs.git` end
+
+### auto-generated section `products intellij.vcs.git` start
+dist_plugin_products(
+    name = "intellij.vcs.git",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+        "PyCharmCore",
+    ],
+    component = "//build/dist-descriptors/intellij.vcs.git:intellij.vcs.git_dev_plugin",
+)
+### auto-generated section `products intellij.vcs.git` end
 
 ### auto-generated section `build intellij.vcs.git` start
 create_kotlinc_options(

@@ -1,6 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
 jps_test(
@@ -33,6 +34,17 @@ dist_plugin(
     module_labels = {"intellij.java.coverage": "//plugins/coverage"},
 )
 ### auto-generated section `dev intellij.java.coverage` end
+
+### auto-generated section `products intellij.java.coverage` start
+dist_plugin_products(
+    name = "intellij.java.coverage",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+    ],
+    component = ":intellij.java.coverage_dev_plugin",
+)
+### auto-generated section `products intellij.java.coverage` end
 
 ### auto-generated section `build intellij.java.coverage` start
 jvm_library(

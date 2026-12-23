@@ -2,6 +2,7 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 
 jps_test(
     name = "commander-tests_test",
@@ -10,6 +11,13 @@ jps_test(
     runtime_deps = [":commander-tests_test_lib"],
 )
 ### skip generation section `test intellij.commander.tests`
+
+### auto-generated section `products intellij.commander` start
+dist_plugin_products(
+    name = "intellij.commander",
+    additional = ["Idea"],
+)
+### auto-generated section `products intellij.commander` end
 
 ### auto-generated section `build intellij.commander` start
 jvm_library(

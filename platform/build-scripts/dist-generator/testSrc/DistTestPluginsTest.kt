@@ -12,7 +12,7 @@ import org.jetbrains.intellij.build.productLayout.TestPluginSpec
 import org.jetbrains.intellij.build.productLayout.productModules
 import org.junit.jupiter.api.Test
 
-/** `DIST_TEST_PLUGINS`: the main modules of the test plugins in the component tiers of each product. */
+/** The main modules of the test plugins in the component tiers of each product. */
 class DistTestPluginsTest {
   private val linuxX64 = PluginSymbolicVariant(
     id = "linux_x64",
@@ -45,7 +45,7 @@ class DistTestPluginsTest {
   }
 
   @Test
-  fun `the table lists the test plugins of each product sorted, and a product without one has no key`() {
+  fun `the result lists the test plugins of each product sorted, and a product without one has no key`() {
     val requests = listOf(
       request("idea", "intellij.java.plugin", DistPluginTier.BUNDLED, isTestPlugin = false),
       request("idea", "intellij.devkit", DistPluginTier.ADDITIONAL, isTestPlugin = false),
@@ -69,24 +69,10 @@ class DistTestPluginsTest {
       java.util.Map.entry("Rider", listOf("intellij.rider.test")),
       java.util.Map.entry("idea", listOf("intellij.a.test", "intellij.z.test")),
     )
-    assertThat(renderTestPlugins(testPlugins)).isEqualTo(
-      """
-      DIST_TEST_PLUGINS = {
-          "Rider": [
-              "intellij.rider.test",
-          ],
-          "idea": [
-              "intellij.a.test",
-              "intellij.z.test",
-          ],
-      }
-
-      """.trimIndent()
-    )
   }
 
   @Test
-  fun `a registry plugin and the bundled tier of a community product are not in the table`() {
+  fun `a registry plugin and the bundled tier of a community product are not in the result`() {
     val requests = listOf(
       // A registry plugin has no component, so it is in no tier.
       request("idea", "intellij.registry.test", DistPluginTier.REGISTRY, isTestPlugin = true),
@@ -107,13 +93,12 @@ class DistTestPluginsTest {
   }
 
   @Test
-  fun `a run without a test plugin renders no table`() {
+  fun `a run without a test plugin has no test plugins`() {
     val requests = listOf(request("Idea", "intellij.java.plugin", DistPluginTier.BUNDLED, isTestPlugin = false))
     val components = mapOf("Idea" to components(bundled = listOf("intellij.java.plugin"), additional = emptyList()))
 
     val testPlugins = distTestPluginModules(requests, components, communityProducts = emptySet())
 
     assertThat(testPlugins).isEmpty()
-    assertThat(renderTestPlugins(testPlugins)).isEmpty()
   }
 }

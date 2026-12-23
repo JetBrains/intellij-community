@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test
  * and the merged file is the file that the generator writes for both edits.
  */
 class DistGeneratedDiffLocalityTest {
-  /** Twelve products with one long common run of plugins, the input that a repeat search splits into blocks. */
   private val products = (1..12).associate { product ->
     "P${product.toString().padStart(2, '0')}" to (1..60).filter { it <= 45 || it % product == 0 }.map(::plugin)
   }
@@ -17,25 +16,30 @@ class DistGeneratedDiffLocalityTest {
   private fun plugin(number: Int): String = "intellij.p${number.toString().padStart(2, '0')}"
 
   @Test
-  fun `a new plugin adds only its own lines`() {
+  fun `a new plugin changes the call of no other plugin`() {
     val base = render(products)
     val changed = render(withPlugin("intellij.p20a", products.keys))
 
-    val added = insertions(base, changed)
-    assertThat(added.values.flatten()).allMatch { "intellij.p20a" in it }
-    // One line in the component table, and one line in each product.
-    assertThat(added.values.sumOf { it.size }).isEqualTo(products.size + 1)
+    assertThat(changed - "intellij.p20a").isEqualTo(base)
+    assertThat(changed.getValue("intellij.p20a")).contains("bundled = [\"ALL\"]")
   }
 
   @Test
-  fun `two independent plugins merge into the file of both`() {
+  fun `two independent plugins give the calls of both`() {
     val base = render(products)
-    val first = insertions(base, render(withPlugin("intellij.p10a", products.keys)))
-    val second = insertions(base, render(withPlugin("intellij.p30a", setOf("P03", "P07"))))
-    assertThat(first.keys).doesNotContainAnyElementsOf(second.keys)
+    val first = render(withPlugin("intellij.p10a", products.keys)) - base.keys
+    val second = render(withPlugin("intellij.p30a", setOf("P03", "P07"))) - base.keys
 
     val both = withPlugin("intellij.p30a", setOf("P03", "P07"), withPlugin("intellij.p10a", products.keys))
-    assertThat(merge(base, first + second)).isEqualTo(render(both))
+    assertThat(render(both)).isEqualTo(base + first + second)
+  }
+
+  @Test
+  fun `a new product of a group changes only the calls of its plugins that the group does not cover`() {
+    val base = render(products)
+    val changed = render(products + ("P13" to (1..44).map(::plugin)), groups = mapOf("ALL" to products.keys + "P13"))
+
+    assertThat(changed.filter { (plugin, call) -> base.get(plugin) != call }.keys).isEqualTo(setOf(plugin(45)))
   }
 
   @Test
@@ -50,36 +54,25 @@ class DistGeneratedDiffLocalityTest {
   }
 
   private fun withPlugin(plugin: String, owners: Set<String>, base: Map<String, List<String>> = products): Map<String, List<String>> {
-    return base.mapValues { (product, plugins) -> if (product in owners) (plugins + plugin).sorted() else plugins }
+    return base.mapValues { (product, plugins) -> if (product in owners) plugins + plugin else plugins }
   }
 
-  private fun render(products: Map<String, List<String>>): List<String> {
+  private fun render(products: Map<String, List<String>>, groups: Map<String, Set<String>> = mapOf("ALL" to this.products.keys)): Map<String, String> {
     val components = products.mapValues { (_, plugins) ->
       mapOf(
         DistPluginTier.BUNDLED to plugins.map { GeneratedPluginComponent(it, label = "//plugins/$it:c") },
         DistPluginTier.ADDITIONAL to emptyList(),
       )
     }
-    return renderPluginComponents(components, planLabel = { it }, communityProducts = emptySet()).lines()
-  }
-
-  /** The lines that [changed] adds, by the index of the [base] line that follows them. Any other change fails. */
-  private fun insertions(base: List<String>, changed: List<String>): Map<Int, List<String>> {
-    val result = LinkedHashMap<Int, MutableList<String>>()
-    var index = 0
-    for (line in changed) {
-      if (index < base.size && base[index] == line) {
-        index++
-      }
-      else {
-        result.computeIfAbsent(index) { ArrayList() }.add(line)
-      }
-    }
-    assertThat(index).describedAs("The change removes or edits the line '${base.getOrNull(index)}'").isEqualTo(base.size)
-    return result
-  }
-
-  private fun merge(base: List<String>, insertions: Map<Int, List<String>>): List<String> {
-    return (0..base.size).flatMap { index -> insertions.get(index).orEmpty() + listOfNotNull(base.getOrNull(index)) }
+    return renderPluginProducts(
+      components = components,
+      communityProducts = emptySet(),
+      groups = groups,
+      testPlugins = emptyMap(),
+      updatePlugins = emptyMap(),
+      callPackage = { "//plugins/$it" },
+      pluginPackage = { "//plugins/$it" },
+      planLabel = { it },
+    )
   }
 }

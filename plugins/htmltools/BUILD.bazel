@@ -2,6 +2,7 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 
 jps_test(
     name = "html-tools-tests_test",
@@ -11,6 +12,17 @@ jps_test(
 )
 
 ### skip generation section `test intellij.html.tools.tests`
+
+### auto-generated section `products intellij.html.tools` start
+dist_plugin_products(
+    name = "intellij.html.tools",
+    additional = ["PyCharmCore"],
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+    ],
+)
+### auto-generated section `products intellij.html.tools` end
 
 ### auto-generated section `build intellij.html.tools` start
 jvm_library(

@@ -2,6 +2,7 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("@community//platform/build-scripts/bazel-rules:ij_plugin_non_classpath_data.bzl", "ij_plugin_archive_data")
+load("//build:dist_plugin_products.bzl", "dist_plugin_products")
 load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin_platforms")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 load("//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl", "IJ_TARGET_PLATFORMS", "select_for_target_platform")
@@ -74,6 +75,18 @@ JCEF_FILES = select_for_target_platform(
     {platform: [":jcef-files-" + platform] for platform in IJ_TARGET_PLATFORMS},
     default = [],
 )
+
+### auto-generated section `products intellij.jcef.plugin` start
+dist_plugin_products(
+    name = "intellij.jcef.plugin",
+    bundled = [
+        "AndroidStudio",
+        "Idea",
+        "PyCharmCore",
+    ],
+    component = ":intellij.jcef.plugin_{platform}_component",
+)
+### auto-generated section `products intellij.jcef.plugin` end
 
 ### auto-generated section `build intellij.jcef.plugin` start
 ij_plugin_module(
