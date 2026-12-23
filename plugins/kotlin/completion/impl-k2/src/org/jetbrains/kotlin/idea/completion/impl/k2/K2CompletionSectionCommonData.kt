@@ -17,11 +17,9 @@ import org.jetbrains.kotlin.analysis.api.resolution.KaFunctionCall
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.resolution.symbols
 import org.jetbrains.kotlin.analysis.api.resolution.tryResolveSymbols
-import org.jetbrains.kotlin.analysis.api.signatures.KaVariableSignature
 import org.jetbrains.kotlin.analysis.api.symbols.KaFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality
-import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.analysis.api.types.KaErrorType
 import org.jetbrains.kotlin.analysis.api.types.KaSubtypingErrorTypePolicy
@@ -69,6 +67,7 @@ import org.jetbrains.kotlin.psi.KtValueArgumentList
 import org.jetbrains.kotlin.psi.psiUtil.getOutermostParenthesizerOrThis
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelectorOrThis
 import org.jetbrains.kotlin.resolve.ImportPath
+import org.jetbrains.kotlin.types.Variance
 
 /**
  * This class contains data that is common for all contexts that run within the same [KaSession].
@@ -175,16 +174,22 @@ private fun computeExpectedTypes(positionContext: KotlinNameReferencePositionCon
 }
 
 /**
- * Returns the variable signature in this call that corresponds to the passed [valueArgument].
- * If the [valueArgument] is not part of the call, `null` is returned.
+ * Returns the type that this call expects for the passed [valueArgument].
+ * If the call does not accept the [valueArgument], `null` is returned.
  */
-private fun KaFunctionCall<*>.parameter(valueArgument: KtValueArgument): KaVariableSignature<KaValueParameterSymbol>? {
-    val mappedArgument = valueArgumentMapping[valueArgument.getArgumentExpression()] ?: return null
-    if (valueArgument.isNamed() && mappedArgument.symbol.isVararg) {
-        // A named argument of a `vararg` parameter expects an array, but the parameter has the element type
-        return null
+context(_: KaSession)
+private fun KaFunctionCall<*>.getExpectedType(valueArgument: KtValueArgument): KaType? {
+    val parameter = valueArgumentMapping[valueArgument.getArgumentExpression()] ?: return null
+    val isSpread = valueArgument.getSpreadElement() != null
+    return when {
+        // A spread or named argument of a `vararg` parameter expects an array, but the parameter has the element type
+        parameter.symbol.isVararg && (isSpread || valueArgument.isNamed()) -> typeCreator.arrayType(parameter.returnType) {
+            variance = Variance.OUT_VARIANCE
+        }
+        // Only a `vararg` parameter accepts a spread argument
+        isSpread -> null
+        else -> parameter.returnType
     }
-    return mappedArgument
 }
 
 /**
@@ -200,16 +205,13 @@ private fun getValueArgumentExpectedTypes(
     resolvedExpectedType: KaType?,
 ): List<KaType> {
     val fallback = listOfNotNull(resolvedExpectedType)
-    // A spread operator expects an array, but the overloads only have the element type.
-    if (valueArgument.getSpreadElement() != null) return fallback
-
     val valueArgumentList = valueArgument.parent as? KtValueArgumentList ?: return fallback
     val callElement = valueArgumentList.parent as? KtCallElement ?: return fallback
     val argumentIndex = valueArgumentList.arguments.indexOf(valueArgument)
 
     val calls = collectCallCandidates(callElement)
         .mapNotNull { it.candidate as? KaFunctionCall<*> }
-        .filter { it.parameter(valueArgument) != null }
+        .filter { it.getExpectedType(valueArgument) != null }
 
     // The candidates are collected before type inference finishes, so a parameter type can still contain a type parameter
     // of the called function, such as `T` or `List<T>`. We cannot compare other types with it, so we handle these calls separately.
@@ -224,11 +226,11 @@ private fun getValueArgumentExpectedTypes(
             )
         }.ifEmpty { calls }
         .partition {
-            it.parameter(valueArgument)?.returnType?.containsUninferredTypeOf(it.symbol) == true
+            it.getExpectedType(valueArgument)?.containsUninferredTypeOf(it.symbol) == true
         }
 
     val concreteTypes = concreteCalls.mapNotNull {
-        it.parameter(valueArgument)?.returnType
+        it.getExpectedType(valueArgument)
     }.distinct()
     if (uninferredCalls.isEmpty() && concreteTypes.isNotEmpty()) return concreteTypes
 
@@ -239,7 +241,7 @@ private fun getValueArgumentExpectedTypes(
     } else {
         // We replace uninferred types with star projections because anything can be passed to them
         uninferredCalls.mapNotNull {
-            it.parameter(valueArgument)?.returnType?.replaceTypeArgumentsWithStarProjections()
+            it.getExpectedType(valueArgument)?.replaceTypeArgumentsWithStarProjections()
         }
     }
 

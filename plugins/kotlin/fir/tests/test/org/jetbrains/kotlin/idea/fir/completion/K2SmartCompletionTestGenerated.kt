@@ -1119,9 +1119,27 @@ abstract class K2SmartCompletionTestGenerated {
         }
 
         @Test
+        @TestMetadata("NamedVarargArgument.kt")
+        fun testNamedVarargArgument() {
+            runTest("../../completion/testData/smart/overloads/NamedVarargArgument.kt")
+        }
+
+        @Test
         @TestMetadata("SmartCast.kt")
         fun testSmartCast() {
             runTest("../../completion/testData/smart/overloads/SmartCast.kt")
+        }
+
+        @Test
+        @TestMetadata("SpreadArgument.kt")
+        fun testSpreadArgument() {
+            runTest("../../completion/testData/smart/overloads/SpreadArgument.kt")
+        }
+
+        @Test
+        @TestMetadata("SpreadArgumentInGenericClass.kt")
+        fun testSpreadArgumentInGenericClass() {
+            runTest("../../completion/testData/smart/overloads/SpreadArgumentInGenericClass.kt")
         }
 
         @Test
