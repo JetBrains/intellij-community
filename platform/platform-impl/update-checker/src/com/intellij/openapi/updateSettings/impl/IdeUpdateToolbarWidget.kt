@@ -7,6 +7,8 @@ import com.intellij.ide.IdeBundle
 import com.intellij.ide.ui.LafManager
 import com.intellij.ide.ui.customization.NonCustomizableAction
 import com.intellij.ide.ui.laf.UIThemeLookAndFeelInfoImpl
+import com.intellij.ide.ui.laf.darcula.DarculaNewUIUtil
+import com.intellij.ide.ui.laf.darcula.DarculaUIUtil
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionManager
@@ -14,6 +16,7 @@ import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.AnActionHolder
+import com.intellij.openapi.actionSystem.CustomShortcutSet
 import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.PlatformDataKeys
@@ -34,7 +37,9 @@ import com.intellij.openapi.ui.popup.util.PopupUtil
 import com.intellij.openapi.updateSettings.impl.productMigration.MIGRATION_RESTART_ACTION
 import com.intellij.openapi.updateSettings.impl.productMigration.runMigrationCheck
 import com.intellij.openapi.util.NlsContexts
+import com.intellij.openapi.wm.impl.headertoolbar.MAIN_TOOLBAR_FOCUSABLE
 import com.intellij.openapi.wm.impl.headertoolbar.isDarkHeader
+import com.intellij.ui.ClientProperty
 import com.intellij.ui.JBColor
 import com.intellij.ui.components.PillButton
 import com.intellij.ui.dsl.builder.AlignY
@@ -45,12 +50,17 @@ import com.intellij.ui.dsl.gridLayout.UnscaledGaps
 import com.intellij.ui.dsl.gridLayout.VerticalAlign
 import com.intellij.ui.dsl.gridLayout.builders.RowsGridBuilder
 import com.intellij.ui.popup.list.SelectablePanel
+import com.intellij.ui.scale.JBUIScale
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.accessibility.AccessibleContextUtil
 import com.intellij.util.ui.launchOnShow
 import java.awt.Color
 import java.awt.Component
+import java.awt.Graphics
+import java.awt.event.FocusEvent
+import java.awt.event.FocusListener
+import java.awt.event.KeyEvent
 import javax.accessibility.AccessibleAction
 import javax.accessibility.AccessibleContext
 import javax.accessibility.AccessibleRole
@@ -327,6 +337,14 @@ private class UpdateButtonWrapper(private val onClick: (JComponent) -> Unit) : J
     button.addActionListener { onClick(button) }
     button.prototypeTexts = IdeUpdateWidgetState.Status.entries.map { it.buttonText() }
 
+    ClientProperty.put(this, MAIN_TOOLBAR_FOCUSABLE, true)
+    addFocusListener(object : FocusListener {
+      override fun focusGained(e: FocusEvent?) = repaint()
+      override fun focusLost(e: FocusEvent?) = repaint()
+    })
+    DumbAwareAction.create { onClick(button) }
+      .registerCustomShortcutSet(CustomShortcutSet(KeyEvent.VK_SPACE, KeyEvent.VK_ENTER), this)
+
     // applied once synchronously, so the toolbar lays the button out with its final text right away, and then tracked while shown
     applyStatus(IdeUpdateWidgetState.getInstance().status.value)
     button.launchOnShow("IdeUpdateButton") {
@@ -339,14 +357,25 @@ private class UpdateButtonWrapper(private val onClick: (JComponent) -> Unit) : J
 
     RowsGridBuilder(this)
       .resizableRow()
-      .cell(button, verticalAlign = VerticalAlign.CENTER, gaps = UnscaledGaps(left = 10, right = 10))
+      .cell(button, verticalAlign = VerticalAlign.CENTER, gaps = UnscaledGaps(top = 3, left = 10, bottom = 3, right = 10))
   }
 
   private fun applyStatus(status: IdeUpdateWidgetState.Status) {
     this.status = status
-    button.isEnabled = IdeUpdateWidgetState.getInstance().isClickable()
+    isEnabled = IdeUpdateWidgetState.getInstance().isClickable()
+    button.isEnabled = isEnabled
     button.text = status.buttonText()
     button.toolTipText = status.buttonTooltip()
+  }
+
+  override fun paintComponent(g: Graphics) {
+    super.paintComponent(g)
+    if (isFocusOwner) {
+      val ring = button.bounds
+      val offset = DarculaUIUtil.BW.get() + JBUIScale.scale(1)
+      ring.grow(offset, offset)
+      DarculaNewUIUtil.drawRoundedRectangle(g, ring, JBUI.CurrentTheme.Focus.focusColor(), ring.height.toFloat(), DarculaUIUtil.BW.float)
+    }
   }
 
   override fun uiDataSnapshot(sink: DataSink) {

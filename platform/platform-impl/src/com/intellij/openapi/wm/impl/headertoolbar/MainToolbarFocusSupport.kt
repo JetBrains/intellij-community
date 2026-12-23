@@ -10,13 +10,16 @@ import com.intellij.openapi.actionSystem.impl.ActionButton
 import com.intellij.openapi.actionSystem.impl.ActionMenu
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.Key
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.openapi.wm.impl.ToolbarComboButton
 import com.intellij.openapi.wm.impl.ToolbarSplitButton
 import com.intellij.openapi.wm.impl.customFrameDecorations.header.toolbar.ToolbarFrameHeader
 import com.intellij.openapi.wm.impl.installItemsFocusTraversal
 import com.intellij.openapi.wm.impl.restoreFocusFromPart
+import com.intellij.ui.ClientProperty
 import com.intellij.util.ui.UIUtil
+import org.jetbrains.annotations.ApiStatus
 import java.awt.Component
 import java.awt.KeyboardFocusManager
 import java.awt.event.ContainerAdapter
@@ -28,6 +31,11 @@ import javax.swing.KeyStroke
 import javax.swing.SwingUtilities
 
 private const val MAIN_TOOLBAR_FOCUS_REGISTRATION = "MainToolbar.focusRegistration"
+
+/** Adds a custom component to the main toolbar keyboard navigation. The component handles Space and Enter itself. */
+@ApiStatus.Internal
+@JvmField
+val MAIN_TOOLBAR_FOCUSABLE: Key<Boolean> = Key.create("MainToolbar.focusable")
 
 internal class MainToolbarFocusSupport(
   private val toolbar: JComponent,
@@ -205,7 +213,7 @@ private fun Component.isToolbarFocusableType(): Boolean =
   when (this) {
     is ActionMenu -> false
     is ActionButton, is ToolbarComboButton, is ToolbarSplitButton, is AbstractButton -> true
-    else -> false
+    else -> ClientProperty.isTrue(this, MAIN_TOOLBAR_FOCUSABLE)
   }
 
 private fun currentFocusOwner(): Component? = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner
