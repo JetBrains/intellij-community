@@ -68,8 +68,14 @@ data class PyToolSetPathRequest(val tool: PyToolRequest, val path: String?)
 
 @Serializable
 sealed interface PyToolValidationDto {
-  @Serializable data class Valid(val version: String?) : PyToolValidationDto
-  @Serializable data class Invalid(val message: String) : PyToolValidationDto
+  /**
+   * The checked path as the machine of the project writes it, such as `C:\tools\uv.exe` on Windows and `/home/me/uv` in
+   * WSL. The file chooser gives `C:/tools/uv.exe` there, so the settings show and store this form instead.
+   */
+  val path: String
+
+  @Serializable data class Valid(val version: String?, override val path: String) : PyToolValidationDto
+  @Serializable data class Invalid(val message: String, override val path: String) : PyToolValidationDto
 }
 
 @Serializable
