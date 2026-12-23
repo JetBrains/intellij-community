@@ -1012,10 +1012,9 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         # target reads no executable list, as for the runtime.
         archive_trees = {}
         platform_archives_map = getattr(plan, "platform_archives", {})
-        shared_archive_trees = platform_archives_map.get("all", [])
         for platform in [target_platform] if target_platform else HOST_PLATFORMS:
             trees = {}
-            for index, tree in enumerate(shared_archive_trees + platform_archives_map.get(platform, [])):
+            for index, tree in enumerate(platform_archives_map.get(platform, [])):
                 tree_name = "%s_archive_tree_%s_%d" % (name, platform, index)
                 repository = "@%s//:" % tree.repository
                 listed = platform_parts(platform).os != "windows"

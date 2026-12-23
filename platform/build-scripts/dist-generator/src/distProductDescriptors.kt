@@ -35,7 +35,7 @@ private fun renderProductDescriptorBuildFile(
   append("# The generated entries of the application-info module jar of each product: the product descriptor and the\n")
   append("# application info. The application info target replaces the markers of `appInfoXmlReplacements`, and stamps the\n")
   append("# build number and the build date of an installer build. Without both, it gives the source itself. `dist_platform_jar`\n")
-  append("# patches the outputs into the jar, see the `patches` of the residual jar in `build/dist_component_inputs.bzl`.\n")
+  append("# patches the outputs into the jar, see the `patches` of the residual jar in the product file.\n")
   append("#\n")
   append("# A target states the Product DSL content of its product: the aliases, the deprecated includes, the top-level module\n")
   append("# sets with their loading overrides, and the additional modules. The macro walks `DIST_MODULE_SETS` as\n")

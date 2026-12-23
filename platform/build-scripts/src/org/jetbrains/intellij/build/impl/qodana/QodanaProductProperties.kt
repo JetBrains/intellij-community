@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl.qodana
 
+import org.jetbrains.annotations.ApiStatus
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -10,7 +11,8 @@ import java.time.format.DateTimeFormatter
 // user won't be able to change them by using --property in qodana-cli.
 // when adding an overridable parameter (i.e. a default value), add it in qodana-cli instead.
 // if applicable, keep tests equivalent org.jetbrains.qodana.tests.utils.QodanaVmOptions in sync
-private val COMMON_ADDITIONAL_VM_OPTIONS = listOf(
+@ApiStatus.Internal
+val QODANA_COMMON_VM_OPTIONS: List<String> = listOf(
   "-Dqodana.application=true",
   "-Dfus.internal.reduce.initial.delay=true",
   "-Didea.headless.statistics.max.files.to.send=5000",
@@ -56,7 +58,7 @@ class QodanaProductProperties(val productCode: String, val productName: String, 
       add("-Dqodana.eap=${IS_EAP}")
       add("-Dqodana.structural.fingerprints.default=${productCode in STRUCTURAL_FINGERPRINTS_PRODUCT_CODES}")
     }
-    return COMMON_ADDITIONAL_VM_OPTIONS + customVmOptions + appInfoOptions
+    return QODANA_COMMON_VM_OPTIONS + customVmOptions + appInfoOptions
   }
 }
 

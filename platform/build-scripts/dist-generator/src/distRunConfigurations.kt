@@ -558,10 +558,8 @@ private const val RUN_CONFIGURATIONS_PACKAGE = "build"
  * applies no naming rule of its own.
  *
  * A row states only what differs from the reader's defaults. A flag list or a program argument list of two or more
- * items that two or more rows state alike is one private `_JVM_FLAGS_<first row>` or `_PROGRAM_ARGS_<first row>` list,
- * as a shared residual jar struct is in
- * `dist_component_inputs.bzl`. An entry whose every field fits on one line is one line, with its XML file as a
- * trailing comment; buildifier keeps both forms.
+ * items that two or more rows state alike is one private `_JVM_FLAGS_<first row>` or `_PROGRAM_ARGS_<first row>` list. An
+ * entry whose every field fits on one line is one line, with its XML file as a trailing comment. Buildifier keeps both forms.
  *
  * With [sharedDistributions], the file also holds `DIST_SHARED_DISTRIBUTIONS`: the label of the shared distribution
  * of each product, see [devRunSharedDistributions]. `starter_test` of `//build:starter_test.bzl` reads it. Only the

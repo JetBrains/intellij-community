@@ -226,79 +226,37 @@ internal fun installerPluginZips(
   )
 }
 
-/**
- * The plan fields `installer_zkm`, `installer_per_platform_plugins`, `installer_host_variant_plugins` and
- * `installer_neutral_plugins`, each line after [indent]. A product without a published variant states no
- * `installer_neutral_plugins`.
- */
-internal fun renderInstallerPlanFields(zkm: InstallerZkmPlan?, zips: InstallerPluginZips?, indent: String): String = buildString {
-  fun appendList(prefix: String, items: List<String>, itemIndent: String) {
-    if (items.isEmpty()) {
-      append(prefix).append("[]")
-      return
-    }
-    append(prefix).append("[\n")
-    for (item in items) {
-      append(itemIndent).append("    ").append(quoteStarlarkString(item)).append(",\n")
-    }
-    append(itemIndent).append("]")
-  }
-  if (zkm != null) {
-    // The installer targets declare the ZKM runs from these facts.
-    append(indent).append("installer_zkm = struct(\n")
-    appendList("$indent    platform_jars = ", zkm.platformJars, "$indent    ")
-    append(",\n")
-    appendList("$indent    co_scramble_jars = ", zkm.coScrambleJars, "$indent    ")
-    append(",\n")
-    append(indent).append("    script_stub = ").append(quoteStarlarkString(zkm.scriptStub)).append(",\n")
-    appendList("$indent    co_scramble_script_includes = ", zkm.coScrambleScriptIncludes, "$indent    ")
-    append(",\n")
-    if (zkm.plugins.isEmpty()) {
-      append(indent).append("    plugins = {},\n")
-    }
-    else {
-      append(indent).append("    plugins = {\n")
-      for ((mainModule, plugin) in zkm.plugins) {
-        append(indent).append("        ").append(quoteStarlarkString(mainModule)).append(": struct(\n")
-        append(indent).append("            directory = ").append(quoteStarlarkString(plugin.directory)).append(",\n")
-        appendList("$indent            jars = ", plugin.jars, "$indent            ")
-        append(",\n")
-        append(indent).append("            script_stub = ").append(plugin.scriptStub?.let(::quoteStarlarkString) ?: "None").append(",\n")
-        appendList("$indent            classpath_plugins = ", plugin.classpathPlugins, "$indent            ")
-        append(",\n")
-        append(indent).append("            bundled = ").append(if (plugin.bundled) "True" else "False").append(",\n")
-        if (plugin.scrambleSkip.isEmpty()) {
-          append(indent).append("            scramble_skip = [],\n")
-        }
-        else {
-          append(indent).append("            scramble_skip = [\n")
-          for (skip in plugin.scrambleSkip) {
-            append(indent).append("                struct(jar = ").append(quoteStarlarkString(skip.jar))
-              .append(", class_filter = ").append(quoteStarlarkString(skip.classFilter)).append("),\n")
-          }
-          append(indent).append("            ],\n")
-        }
-        appendList("$indent            classpath_exclusions = ", plugin.classpathExclusions, "$indent            ")
-        append(",\n")
-        append(indent).append("        ),\n")
-      }
-      append(indent).append("    },\n")
-    }
-    append(indent).append("),\n")
-  }
+/** The installer fields of a product plan. A field with a `null` value is left out. */
+internal fun installerPlanFields(zkm: InstallerZkmPlan?, zips: InstallerPluginZips?): List<Pair<String, StarlarkValue?>> {
+  val result = ArrayList<Pair<String, StarlarkValue?>>()
+  // The installer targets declare the ZKM runs from these facts.
+  result.add("installer_zkm" to zkm?.let {
+    starlarkStruct(
+      "platform_jars" to starlarkStrings(it.platformJars),
+      "co_scramble_jars" to starlarkStrings(it.coScrambleJars),
+      "script_stub" to starlarkText(it.scriptStub),
+      "co_scramble_script_includes" to starlarkStrings(it.coScrambleScriptIncludes),
+      "plugins" to StarlarkDict(it.plugins.mapValues { (_, plugin) -> zkmPluginFacts(plugin) }),
+    )
+  })
   if (zips != null) {
     // The installer index takes a pool of each platform, or the pool of the host platform, for these published plugins.
-    appendList("${indent}installer_per_platform_plugins = ", zips.perPlatform, indent)
-    append(",\n")
-    appendList("${indent}installer_host_variant_plugins = ", zips.hostVariant, indent)
-    append(",\n")
-    if (zips.neutral.isNotEmpty()) {
-      // The installer index takes the pool of each published variant beside the pools of its platforms.
-      append(indent).append("installer_neutral_plugins = {\n")
-      for ((mainModule, label) in zips.neutral) {
-        append(indent).append("    ").append(quoteStarlarkString(mainModule)).append(": ").append(quoteStarlarkString(label)).append(",\n")
-      }
-      append(indent).append("},\n")
-    }
+    result.add("installer_per_platform_plugins" to starlarkStrings(zips.perPlatform))
+    result.add("installer_host_variant_plugins" to starlarkStrings(zips.hostVariant))
+    // The installer index takes the pool of each published variant beside the pools of its platforms.
+    result.add("installer_neutral_plugins" to if (zips.neutral.isEmpty()) null else StarlarkDict(zips.neutral.mapValues { starlarkText(it.value) }))
   }
+  return result
 }
+
+private fun zkmPluginFacts(plugin: InstallerZkmPlugin): StarlarkValue = starlarkStruct(
+  "directory" to starlarkText(plugin.directory),
+  "jars" to starlarkStrings(plugin.jars),
+  "script_stub" to (plugin.scriptStub?.let(::starlarkText) ?: StarlarkExpression("None")),
+  "classpath_plugins" to starlarkStrings(plugin.classpathPlugins),
+  "bundled" to starlarkBoolean(plugin.bundled),
+  "scramble_skip" to StarlarkList(plugin.scrambleSkip.map {
+    starlarkStruct("jar" to starlarkText(it.jar), "class_filter" to starlarkText(it.classFilter))
+  }),
+  "classpath_exclusions" to starlarkStrings(plugin.classpathExclusions),
+)

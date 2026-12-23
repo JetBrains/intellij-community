@@ -1,6 +1,7 @@
 {
   "products": {
     "Idea": {
+      "distPackage": "build/dist-products/idea",
       "updatesPlugins": true,
       "modules": [
         "intellij.idea.community.build",
@@ -10,6 +11,7 @@
       "class": "org.jetbrains.intellij.build.IdeaCommunityProperties"
     },
     "AndroidStudio": {
+      "distPackage": "build/dist-products/android-studio",
       "modules": [
         "intellij.idea.community.build",
         "intellij.idea.community.build.dependencies",
@@ -28,6 +30,7 @@
       "class": "org.jetbrains.intellij.build.mps.MPSProperties"
     },
     "PyCharmCore": {
+      "distPackage": "python/build/dist",
       "updatesPlugins": true,
       "modules": [
         "intellij.pycharm.community.build",

@@ -6,9 +6,8 @@ macros. `build/intellij_dev_ultimate.bzl` of the ultimate checkout is the twin o
 
 load("//build/dist-content:defs.bzl", "DIST_PLUGIN_COMPONENTS")
 load(":component_names.bzl", "PLATFORM_LIB_COMPONENT", "PLATFORM_RUNTIME_MODULE_REPOSITORY_COMPONENT")
-load(":dist_component_inputs.bzl", "DIST_COMPONENT_INPUTS")
 load(":dist_module_sets.bzl", "DIST_MODULE_SETS")
-load(":dist_plan.bzl", "DIST_APPLICATION_INFOS", "DIST_CASE_SAFE_NAMES", "DIST_PLANS", "DIST_PLATFORM_JAR_ORDERS")
+load(":dist_plan.bzl", "DIST_APPLICATION_INFOS", "DIST_CASE_SAFE_NAMES", "DIST_COMPONENT_INPUTS", "DIST_PLANS", "DIST_PLATFORM_JAR_ORDERS")
 load(":dist_product_info.bzl", "DIST_PRODUCT_INFO")
 load(":dist_products.bzl", "DIST_PRODUCTS", "dist_product")
 load(":intellij_dist_declarations.bzl", "intellij_dist_declarations")

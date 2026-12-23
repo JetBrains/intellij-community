@@ -94,26 +94,19 @@ class DistInstallerPlanTest {
         ),
       ),
     ))
-    assertThat(renderInstallerPlanFields(zkm = plan, zips = InstallerPluginZips(perPlatform = listOf("intellij.native"), hostVariant = emptyList()), indent = "    "))
+    assertThat(render(installerPlanFields(zkm = plan, zips = InstallerPluginZips(perPlatform = listOf("intellij.native"), hostVariant = emptyList()))))
       .isEqualTo(
         """
+        |struct(
         |    installer_zkm = struct(
-        |        platform_jars = [
-        |            "lib/intellij.closed.jar",
-        |        ],
-        |        co_scramble_jars = [
-        |            "plugins/remote/lib/remote.jar",
-        |        ],
+        |        platform_jars = ["lib/intellij.closed.jar"],
+        |        co_scramble_jars = ["plugins/remote/lib/remote.jar"],
         |        script_stub = "//build/conf:script.zkm.stub",
-        |        co_scramble_script_includes = [
-        |            "//remote:script.zkm.include",
-        |        ],
+        |        co_scramble_script_includes = ["//remote:script.zkm.include"],
         |        plugins = {
         |            "intellij.bundled": struct(
         |                directory = "bundled",
-        |                jars = [
-        |                    "plugins/bundled/lib/modules/intellij.bundled.impl.jar",
-        |                ],
+        |                jars = ["plugins/bundled/lib/modules/intellij.bundled.impl.jar"],
         |                script_stub = None,
         |                classpath_plugins = [],
         |                bundled = True,
@@ -122,9 +115,7 @@ class DistInstallerPlanTest {
         |            ),
         |            "intellij.other": struct(
         |                directory = "other",
-        |                jars = [
-        |                    "plugins/other/lib/other.jar",
-        |                ],
+        |                jars = ["plugins/other/lib/other.jar"],
         |                script_stub = "//plugins/other/build:script.zkm.stub",
         |                classpath_plugins = [],
         |                bundled = False,
@@ -133,28 +124,20 @@ class DistInstallerPlanTest {
         |            ),
         |            "intellij.published": struct(
         |                directory = "published",
-        |                jars = [
-        |                    "plugins/published/lib/published.jar",
-        |                ],
+        |                jars = ["plugins/published/lib/published.jar"],
         |                script_stub = "//published:script.zkm.stub",
-        |                classpath_plugins = [
-        |                    "intellij.base",
-        |                ],
+        |                classpath_plugins = ["intellij.base"],
         |                bundled = False,
         |                scramble_skip = [
         |                    struct(jar = "plugins/published/lib/published.jar", class_filter = "com/acme/statistics/*.class"),
         |                ],
-        |                classpath_exclusions = [
-        |                    "product.jar",
-        |                ],
+        |                classpath_exclusions = ["product.jar"],
         |            ),
         |        },
         |    ),
-        |    installer_per_platform_plugins = [
-        |        "intellij.native",
-        |    ],
+        |    installer_per_platform_plugins = ["intellij.native"],
         |    installer_host_variant_plugins = [],
-        |
+        |)
         """.trimMargin()
       )
   }
@@ -258,23 +241,22 @@ class DistInstallerPlanTest {
     val zips = installerPluginZips(layouts, components, mapOf("intellij.native" to native, "intellij.chatter" to chatter))
 
     assertThat(zips.neutral).containsExactly(entry("intellij.chatter", chatter), entry("intellij.native", native))
-    assertThat(renderInstallerPlanFields(zkm = null, zips = zips, indent = "    ")).isEqualTo(
+    assertThat(render(installerPlanFields(zkm = null, zips = zips))).isEqualTo(
       """
-      |    installer_per_platform_plugins = [
-      |        "intellij.native",
-      |    ],
-      |    installer_host_variant_plugins = [
-      |        "intellij.agents",
-      |    ],
+      |struct(
+      |    installer_per_platform_plugins = ["intellij.native"],
+      |    installer_host_variant_plugins = ["intellij.agents"],
       |    installer_neutral_plugins = {
       |        "intellij.chatter": "$chatter",
       |        "intellij.native": "$native",
       |    },
-      |
+      |)
       """.trimMargin()
     )
     assertThatThrownBy { installerPluginZips(layouts, components, mapOf("intellij.neutral" to native)) }
       .isInstanceOf(IllegalStateException::class.java)
       .hasMessageContaining("intellij.neutral")
   }
+
+  private fun render(fields: List<Pair<String, StarlarkValue?>>): String = renderStarlark(starlarkStruct(fields))
 }

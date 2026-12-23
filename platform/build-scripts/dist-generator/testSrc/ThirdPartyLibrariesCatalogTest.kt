@@ -74,80 +74,32 @@ class ThirdPartyLibrariesCatalogTest {
   }
 
   @Test
-  fun `the base is the labels that all sharing products state, and a product without a shared label is not part of it`() {
-    val base = thirdPartyLibrariesBase(listOf(
-      "a" to listOf("//:c", "//:d", "//:x"),
-      "b" to listOf("//:c", "//:d"),
-      "own" to listOf("//:own"),
-      "c" to listOf("//:a", "//:c", "//:d", "//:x"),
-    ))
+  fun `one row holds a library, and the rows of a product are its keys in their order`() {
+    // The product `b` lists one key twice and one name in another order than `c`.
+    val keysByProduct = mapOf(
+      "a" to listOf("Alpha | 1", "Gopher | custom", "Koog | rag"),
+      "b" to listOf("Alpha | 1", "Gopher | custom", "Gopher | custom", "Koog | agents", "Koog | rag"),
+      "c" to listOf("Alpha | 1", "Koog | rag", "Koog | agents"),
+    )
 
-    assertThat(base).containsExactly("//:c", "//:d")
+    val rows = libraryRows(keysByProduct)
+
+    assertThat(rows.first()).isEqualTo("Alpha | 1" to setOf("a", "b", "c"))
+    for ((product, keys) in keysByProduct) {
+      assertThat(rows.filter { product in it.second }.map { it.first }).isEqualTo(keys)
+    }
   }
 
   @Test
-  fun `fewer than two sharing products give no base`() {
-    assertThat(thirdPartyLibrariesBase(emptyList())).isEmpty()
-    assertThat(thirdPartyLibrariesBase(listOf("a" to listOf("//:a", "//:b")))).isEmpty()
-    assertThat(thirdPartyLibrariesBase(listOf("a" to listOf("//:a"), "b" to listOf("//:b")))).isEmpty()
-  }
+  fun `a library of one more product changes only its own row`() {
+    fun rows(vararg products: Pair<String, List<String>>): List<String> {
+      return renderLibraries(products.associate { (product, keys) -> product to ProductLibraries(keys, keys) }, CommunityDistHalf).lines()
+    }
 
-  @Test
-  fun `the field is the base plus the own labels, the base alone, or the inline list`() {
-    val base = listOf("//:c", "//:d")
+    val base = rows("p1" to listOf("//:a", "//:b"), "p2" to listOf("//:a", "//:b"), "p3" to listOf("//:a"))
+    val changed = rows("p1" to listOf("//:a", "//:b"), "p2" to listOf("//:a", "//:b"), "p3" to listOf("//:a", "//:b"))
 
-    assertThat(renderThirdPartyLibraries(declarations = listOf("//:a", "//:c", "//:d", "//:x"), base = base, indent = "  ")).isEqualTo(
-      """
-      |  third_party_libraries = _THIRD_PARTY_LIBRARIES_BASE + [
-      |      "//:a",
-      |      "//:x",
-      |  ],
-      |""".trimMargin()
-    )
-    assertThat(renderThirdPartyLibraries(declarations = listOf("//:c", "//:d"), base = base, indent = "  "))
-      .isEqualTo("  third_party_libraries = _THIRD_PARTY_LIBRARIES_BASE,\n")
-    assertThat(renderThirdPartyLibraries(declarations = listOf("//:own"), base = base, indent = "  ")).isEqualTo(
-      """
-      |  third_party_libraries = [
-      |      "//:own",
-      |  ],
-      |""".trimMargin()
-    )
-  }
-
-  @Test
-  fun `third party library keys preserve same-name tie order and duplicate keys`() {
-    val keysByProduct = linkedMapOf(
-      "a" to listOf("Alpha | 1", "Gopher | custom", "Koog | rag", "Zeta | 1"),
-      "b" to listOf("Alpha | 1", "Gopher | custom", "Gopher | custom", "Koog | agents", "Koog | rag", "Zeta | 1"),
-      "c" to listOf("Alpha | 1", "Gopher | custom", "Koog | rag", "Zeta | 1"),
-    )
-    val base = computeThirdPartyLibraryKeysBase(keysByProduct)
-    assertThat(base).containsExactly("Alpha | 1", "Gopher | custom", "Koog | rag", "Zeta | 1")
-
-    // Product "b" places "Koog | agents" before "Koog | rag", which is in base, and duplicates "Gopher | custom".
-    // Moving "Koog | rag" into remove and emitting both Koog entries in add preserves the exact product order.
-    val rendered = renderThirdPartyLibraryKeys(keys = keysByProduct.getValue("b"), base = base, indent = "  ")
-    assertThat(rendered).isEqualTo(
-      """
-      |  third_party_library_keys = _third_party_keys(
-      |      _THIRD_PARTY_LIBRARY_KEYS_BASE,
-      |      add = [
-      |          "Gopher | custom",
-      |          "Koog | agents",
-      |          "Koog | rag",
-      |      ],
-      |      remove = [
-      |          "Koog | rag",
-      |      ],
-      |  ),
-      |""".trimMargin()
-    )
-
-    // Evaluating `_third_party_keys` on the rendered delta reproduces the exact product key list.
-    val remove = setOf("Koog | rag")
-    val add = listOf("Gopher | custom", "Koog | agents", "Koog | rag")
-    val evaluated = (base.filterNot(remove::contains) + add).sortedBy { it.substringBefore(" | ") }
-    assertThat(evaluated).containsExactly("Alpha | 1", "Gopher | custom", "Gopher | custom", "Koog | agents", "Koog | rag", "Zeta | 1")
+    assertThat(base).contains("    library(\"//:a\"),", "    library(\"//:b\", without = [\"p3\"]),")
+    assertThat(changed.toSet() - base.toSet()).containsExactly("    library(\"//:b\"),")
   }
 }

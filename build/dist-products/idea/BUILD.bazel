@@ -1,0 +1,2 @@
+# The distribution facts of the products of this build module. Each `<product>.bzl` file holds the facts of one product.
+# The plan generator writes these files, and `//build:dist_plan.bzl` is their index.
