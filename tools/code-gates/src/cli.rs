@@ -11,8 +11,9 @@
 //! Under TeamCity, a violation fails a test and accio exits 0. In text, a violation exits 4 and an answer without a
 //! verdict exits 5. `--changed` limits the copy-paste check and, when `code-rules.toml` exists in the system directory,
 //! the accio check to the change of the checkout: a clone fails only when a line of the change is in one of its places,
-//! and `accio check --changed` checks the files of the change. Both checks run independently, and the command exits 0
-//! only when both pass. `--base` names the commit that the change starts from, see the `change` module.
+//! and `accio check --changed` checks the files of the change. A change of `code-rules.toml` can fail a file that the
+//! change does not touch, so it runs the accio check over all `checkScopes`, as `--check` does. Both checks run
+//! independently, and the command exits 0 only when both pass. `--base` names the commit that the change starts from, see the `change` module.
 //!
 //! `--unused` runs the unused check, see the `unused` module, and prints the failure of each case. `--index` runs no
 //! check: it builds the accio index of the system for CI and prints its measures, see the `index` module. The accio
@@ -165,9 +166,11 @@ pub(crate) fn run(args: &[String]) -> Result<i32, Box<dyn Error>> {
         Gate::Changed { base } => {
             let base = change::base(&root, base.as_deref())?;
             let duplicates_code = duplicates(Some(&base))?;
-            if system.join(RULES_FILE_NAME).is_file() {
+            let rules = system.join(RULES_FILE_NAME);
+            if rules.is_file() {
+                let check_base = (!change::holds(&root, &base, &rules)?).then_some(base.as_str());
                 let check_code =
-                    Accio::of_system(&wrapper, &root, index, &facts).run(&check_args(&system, &facts, Some(&base), index, format))?;
+                    Accio::of_system(&wrapper, &root, index, &facts).run(&check_args(&system, &facts, check_base, index, format))?;
                 Ok(combine_exit_codes(duplicates_code, check_code))
             } else {
                 Ok(duplicates_code)

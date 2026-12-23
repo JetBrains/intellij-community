@@ -27,6 +27,14 @@ pub(crate) fn base(root: &Path, base: Option<&str>) -> Result<String, Box<dyn Er
     Ok(base.trim().to_owned())
 }
 
+/// Whether the change of the checkout `root` since the commit `base` holds the file `file`: `git diff <base>` lists it,
+/// or git does not track it and does not ignore it.
+pub(crate) fn holds(root: &Path, base: &str, file: &Path) -> io::Result<bool> {
+    let file = file.to_string_lossy();
+    let changed = git(root, &["diff", "--name-only", base, "--", &file])?;
+    Ok(!changed.is_empty() || !git(root, &["ls-files", "--others", "--exclude-standard", "--", &file])?.is_empty())
+}
+
 /// The merge base of `HEAD` and the first of [`DEFAULT_BRANCHES`] that exists.
 fn default_base(root: &Path) -> io::Result<String> {
     let branch = DEFAULT_BRANCHES
@@ -54,3 +62,6 @@ fn git(root: &Path, args: &[&str]) -> io::Result<String> {
     }
     String::from_utf8(output.stdout).map_err(io::Error::other)
 }
+
+#[cfg(test)]
+mod tests;
