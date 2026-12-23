@@ -110,7 +110,7 @@ internal fun shellDirectories(osFamily: EelOsFamily, systemRoot: String?): List<
  *
  * This code is a reduced copy of the ACP agent runtime manager in
  * `plugins/air/frontback/acp/runtime/src/com/intellij/air/acp/runtime/registry/AcpRuntimeManager.kt`.
- * Read the `CLAUDE.md` next to that file for the decisions behind the staging directory, the pinned
+ * Read `plugins/air/frontback/acp/runtime/AGENTS.md` for the decisions behind the staging directory, the pinned
  * checksum and the version sweep. Two things are cut on purpose:
  * - **No `npm install` stage.** The original installs the agent package into its own folder and runs
  *   it with `npx --no`. This copy provides the runtime only, so a caller still uses `npx --yes`, which
