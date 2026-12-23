@@ -82,6 +82,7 @@ export const clippyCrateCopies = {
       "shared/air-requests",
       "shared/air-session-drafts",
       "shared/air-session-facts",
+      "shared/air-terminal-state",
       "shared/air-terminals",
     ],
   },
