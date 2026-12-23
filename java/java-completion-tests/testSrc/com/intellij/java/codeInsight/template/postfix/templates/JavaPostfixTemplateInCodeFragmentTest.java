@@ -130,6 +130,25 @@ public class JavaPostfixTemplateInCodeFragmentTest {
     });
   }
 
+  /**
+   * The ModCommand postfix provider does not use the tree copy of a plain file for a code fragment. That copy throws,
+   * because the original file of the copy makes a cycle in the copies of the view provider.
+   * The key {@code .pa} selects the template {@code par}, so the provider makes the copy.
+   */
+  @Test
+  public void testModCompletionPostfixProviderCopiesCodeFragment() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    PsiElement context = getContextElement();
+    PsiFile fragment = JavaCodeFragmentFactory.getInstance(myFixture.getProject())
+      .createCodeBlockCodeFragment("\"hello\".pa", context, true);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      List<String> items = new ArrayList<>();
+      LightModCompletionServiceImpl.getItems(fragment, fragment.getTextLength(), 1, CompletionType.BASIC,
+                                             item -> items.add(item.mainLookupString()));
+      assertTrue(items.contains("compareTo"), "Expected the methods of String, got: " + items);
+    });
+  }
+
   @Test
   @RegistryKey(key = "postfix.template.mod.completion.enabled", value = "true")
   public void testModCompletionGivesPostfixItemInCodeFragment() {

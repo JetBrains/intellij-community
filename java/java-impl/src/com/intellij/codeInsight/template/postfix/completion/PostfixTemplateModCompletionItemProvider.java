@@ -17,23 +17,29 @@ import com.intellij.codeInsight.template.postfix.templates.PostfixTemplate;
 import com.intellij.codeInsight.template.postfix.templates.PostfixTemplateProvider;
 import com.intellij.codeInsight.template.postfix.templates.PostfixTemplatesUtils;
 import com.intellij.icons.AllIcons;
+import com.intellij.lang.injection.InjectedLanguageManager;
 import com.intellij.modcommand.ActionContext;
 import com.intellij.modcommand.ModCommand;
 import com.intellij.modcompletion.ModCompletionItem;
 import com.intellij.modcompletion.ModCompletionItemPresentation;
 import com.intellij.modcompletion.ModCompletionItemProvider;
 import com.intellij.modcompletion.ModCompletionResult;
+import com.intellij.openapi.command.undo.UndoUtil;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.DumbService;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.text.MarkupText;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiCodeFragment;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.impl.source.PsiFileImpl;
+import com.intellij.psi.templateLanguages.TemplateLanguageUtil;
 import com.intellij.psi.util.PsiUtilCore;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -89,9 +95,38 @@ public final class PostfixTemplateModCompletionItemProvider implements ModComple
   /**
    * A copy of {@code file} with the text {@code fileContent} without the range from {@code start} to {@code end}.
    * <p>
+   * The copy of a plain file is a copy of its tree, and the key is then removed from the copy.
+   * The code blocks that the original file did not parse stay not parsed in the copy.
+   * The copy from the text, as {@link PostfixLiveTemplate#copyFile} makes it, marks each node as generated,
+   * and the mark parses each code block of the file.
+   * <p>
    * The copy of a code fragment is a code fragment with the same kind and context.
+   * It gets the text {@code fileContent} without the key, and not a tree copy with the key removed.
+   * For a tree copy of a code fragment, {@link PsiFileImpl#setOriginalFile} finds a cycle
+   * in the copies of the view provider and throws.
+   * <p>
+   * An injected fragment, a file with more than one root, and a file whose tree does not match its document
+   * get the copy from the text.
    */
   private static @NotNull PsiFile copyWithoutKey(@NotNull PsiFile file, @NotNull CharSequence fileContent, int start, int end) {
+    Project project = file.getProject();
+    if (file instanceof PsiFileImpl &&
+        !(file instanceof PsiCodeFragment) &&
+        file.getViewProvider().getAllFiles().size() == 1 &&
+        !InjectedLanguageManager.getInstance(project).isInjectedFragment(file)) {
+      PsiFileImpl copy = (PsiFileImpl)file.copy();
+      Document copyDocument = copy.getFileDocument();
+      if (StringUtil.equals(copyDocument.getCharsSequence(), fileContent)) {
+        copy.setOriginalFile(TemplateLanguageUtil.getBaseFile(file));
+        VirtualFile copyVirtualFile = copy.getVirtualFile();
+        if (copyVirtualFile != null) {
+          UndoUtil.disableUndoFor(copyVirtualFile);
+        }
+        copyDocument.deleteString(start, end);
+        PsiDocumentManager.getInstance(project).commitDocument(copyDocument);
+        return copy;
+      }
+    }
     StringBuilder contentWithoutKey = new StringBuilder();
     contentWithoutKey.append(fileContent.subSequence(0, start));
     contentWithoutKey.append(fileContent.subSequence(end, fileContent.length()));
@@ -99,7 +134,7 @@ public final class PostfixTemplateModCompletionItemProvider implements ModComple
       PsiFile copy = (PsiFile)file.copy();
       Document copyDocument = copy.getFileDocument();
       copyDocument.setText(contentWithoutKey);
-      PsiDocumentManager.getInstance(file.getProject()).commitDocument(copyDocument);
+      PsiDocumentManager.getInstance(project).commitDocument(copyDocument);
       return copy;
     }
     return PostfixLiveTemplate.copyFile(file, contentWithoutKey);
