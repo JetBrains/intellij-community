@@ -16,7 +16,6 @@ import com.intellij.psi.PsiFile
 import com.intellij.python.pytools.backend.isEnabledOn
 import com.jetbrains.python.Result
 import com.jetbrains.python.errorProcessing.PyResult
-import com.jetbrains.python.sdk.ModuleOrProject
 import kotlin.coroutines.cancellation.CancellationException
 
 private val LOG = logger<RuffFormattingService>()
@@ -73,13 +72,12 @@ internal class RuffFormattingService : AsyncDocumentFormattingService() {
     val context = formattingRequest.context
     val virtualFile = context.virtualFile ?: return null
     val path = virtualFile.ruffPath() ?: return null
-    val moduleOrProject = ruffScopeOf(context.project, virtualFile)
     val originalText = formattingRequest.documentText
 
     return object : FormattingTask {
       override fun run() {
         try {
-          val result = runBlockingCancellable { formatAndSortImports(context.project, virtualFile, moduleOrProject, path, originalText) }
+          val result = runBlockingCancellable { formatAndSortImports(context.project, virtualFile, path, originalText) }
           when (result) {
             is Result.Success -> formattingRequest.onTextReady(result.result.takeIf { it != originalText })
             is Result.Failure -> {
@@ -107,11 +105,11 @@ internal class RuffFormattingService : AsyncDocumentFormattingService() {
   private suspend fun formatAndSortImports(
     project: Project,
     file: VirtualFile,
-    moduleOrProject: ModuleOrProject,
     path: String,
     originalText: String,
   ): PyResult<String> {
     val ruff = RuffPyTool.getInstance()
+    val moduleOrProject = ruffScopeOf(project, file)
     val fallback = ruffStdinFallback(file, project)
     val format = ruffStdinCommand(path, fallback, "format")
     val formatted = ruff.runOnStdin(moduleOrProject, format, originalText).getOr { return it }

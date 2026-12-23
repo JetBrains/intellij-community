@@ -3,8 +3,6 @@ package com.intellij.python.ruff
 
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.fileTypes.FileType
-import com.intellij.openapi.module.ModuleUtilCore
-import com.jetbrains.python.project.asPyProjectCandidate
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.eel.path.EelPathException
@@ -18,8 +16,10 @@ import com.intellij.python.pytools.backend.runtime.executeToolInteractive
 import com.jetbrains.python.PythonFileType
 import com.jetbrains.python.Result
 import com.jetbrains.python.errorProcessing.PyResult
+import com.jetbrains.python.project.findPyProjectCandidateForFile
 import com.jetbrains.python.pyi.PyiFileType
 import com.jetbrains.python.sdk.ModuleOrProject
+import com.jetbrains.python.sdk.moduleOrProjectForFile
 import java.io.IOException
 import java.nio.file.Path
 
@@ -63,7 +63,7 @@ internal class RuffStdinCommand(val arguments: List<String>, val workingDir: Pat
  * keeps the defaults of Ruff. See [ruffFallbackConfig] and [ruffGetsProjectConfig].
  */
 internal suspend fun ruffStdinFallback(file: VirtualFile, project: Project): RuffConfigFile? {
-  if (!readAction { ruffGetsProjectConfig(ModuleUtilCore.findModuleForFile(file, project)?.asPyProjectCandidate(), project) }) return null
+  if (!readAction { ruffGetsProjectConfig(project.findPyProjectCandidateForFile(file), project) }) return null
   return file.parent?.let { ruffFallbackConfig(it, project) }
 }
 
@@ -112,7 +112,4 @@ internal fun VirtualFile.ruffPath(): String? =
   }
 
 /** The [ModuleOrProject] that decides which interpreter, and so which Ruff executable, runs for [file]. */
-internal fun ruffScopeOf(project: Project, file: VirtualFile): ModuleOrProject {
-  val module = ModuleUtilCore.findModuleForFile(file, project)
-  return if (module != null) ModuleOrProject.ModuleAndProject(module) else ModuleOrProject.ProjectOnly(project)
-}
+internal suspend fun ruffScopeOf(project: Project, file: VirtualFile): ModuleOrProject = project.moduleOrProjectForFile(file)

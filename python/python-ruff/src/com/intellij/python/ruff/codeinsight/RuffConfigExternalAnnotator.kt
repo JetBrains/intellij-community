@@ -5,7 +5,6 @@ import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.ExternalAnnotator
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
@@ -15,7 +14,7 @@ import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.psi.PsiFile
 import com.intellij.python.ruff.RuffBundle
 import com.jetbrains.python.Result
-import com.jetbrains.python.sdk.ModuleOrProject
+import com.jetbrains.python.sdk.moduleOrProjectForFile
 import org.toml.lang.psi.TomlFile
 
 /**
@@ -60,11 +59,8 @@ internal class RuffConfigExternalAnnotator : ExternalAnnotator<RuffConfigExterna
   override fun doAnnotate(state: State): RuffConfigError? {
     // A config file can live outside any nio filesystem, for example inside an archive.
     val workingDir = state.virtualFile.parent?.toNioPathOrNull() ?: return null
-    val module = ModuleUtilCore.findModuleForFile(state.virtualFile, state.project)
-    val moduleOrProject = module?.let { ModuleOrProject.ModuleAndProject(it) } ?: ModuleOrProject.ProjectOnly(state.project)
-
     val result = runBlockingMaybeCancellable {
-      checkRuffConfig(moduleOrProject, state.fileName, state.text, workingDir)
+      checkRuffConfig(state.project.moduleOrProjectForFile(state.virtualFile), state.fileName, state.text, workingDir)
     }
     return when (result) {
       is Result.Failure -> {

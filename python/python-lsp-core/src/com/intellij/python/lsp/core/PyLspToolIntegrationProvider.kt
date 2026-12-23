@@ -26,7 +26,6 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.markup.EffectType
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.options.SearchableConfigurable
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
@@ -120,8 +119,7 @@ abstract class PyLspToolIntegrationProvider : LspIntegrationProvider {
     subscribe(project, pyTool(project))
 
     // Only a Python project gets a server. This runs under a read lock, so it reads the snapshot and does not wait.
-    val module = ModuleUtilCore.findModuleForFile(file, project) ?: return
-    val pyProject = EvoPyProjectModel.getInstance(project).snapshotOrNull()?.forModule(module)?.pyProject ?: return
+    val pyProject = EvoPyProjectModel.getInstance(project).snapshotOrNull()?.forFile(file, mainForOrphans = false)?.pyProject ?: return
     val descriptor = getDescriptor(pyProject)
     if (!descriptor.isSupportedFile(file))
       return

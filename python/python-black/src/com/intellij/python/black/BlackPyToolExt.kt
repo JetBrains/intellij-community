@@ -2,7 +2,6 @@
 package com.intellij.python.black
 
 import com.intellij.openapi.fileTypes.FileTypeRegistry
-import com.intellij.openapi.module.ModuleUtilCore.findModuleForFile
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.eel.provider.utils.EelProcessExecutionResultInfo
@@ -18,7 +17,7 @@ import com.jetbrains.python.Result
 import com.jetbrains.python.errorProcessing.ExecError
 import com.jetbrains.python.errorProcessing.PyError
 import com.jetbrains.python.pyi.PyiFileType
-import com.jetbrains.python.sdk.ModuleOrProject
+import com.jetbrains.python.sdk.moduleOrProjectForFile
 import org.jetbrains.annotations.ApiStatus
 import java.io.IOException
 import kotlin.time.Duration
@@ -31,8 +30,7 @@ suspend fun BlackPyTool.execute(
   timeout: Duration = 30.seconds,
 ): BlackFormattingResponse {
   val vFile = request.virtualFile
-  val module = findModuleForFile(vFile, project)
-  val moduleOrProject = if (module == null) ModuleOrProject.ProjectOnly(project) else ModuleOrProject.ModuleAndProject(module)
+  val moduleOrProject = project.moduleOrProjectForFile(vFile)
 
   val blackFormatterConfiguration = BlackFormatterConfiguration.getBlackConfiguration(project)
   val args = Args()

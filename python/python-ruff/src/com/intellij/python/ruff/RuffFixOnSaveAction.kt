@@ -14,7 +14,6 @@ import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.python.pytools.backend.isEnabledOn
 import com.jetbrains.python.Result
-import com.jetbrains.python.sdk.ModuleOrProject
 
 private val LOG = logger<RuffFixOnSaveAction>()
 
@@ -41,13 +40,13 @@ internal class RuffFixOnSaveAction : DocumentUpdatingActionOnSave() {
 
       // Ruff runs on the interpreter's machine, so the path it is given must be the path there.
       val path = virtualFile.ruffPath() ?: return@readAction null
-      Request(virtualFile, path, ruffScopeOf(project, virtualFile), document.text)
+      Request(virtualFile, path, document.text)
     } ?: return
 
-    val (virtualFile, path, moduleOrProject, originalText) = request
+    val (virtualFile, path, originalText) = request
 
     val fixedText = when (val result = RuffPyTool.getInstance().runOnStdin(
-      moduleOrProject,
+      ruffScopeOf(project, virtualFile),
       ruffStdinCommand(path, ruffStdinFallback(virtualFile, project), "check", "--fix-only"),
       originalText,
     )) {
@@ -68,4 +67,4 @@ internal class RuffFixOnSaveAction : DocumentUpdatingActionOnSave() {
   }
 }
 
-private data class Request(val file: VirtualFile, val path: String, val moduleOrProject: ModuleOrProject, val text: String)
+private data class Request(val file: VirtualFile, val path: String, val text: String)
