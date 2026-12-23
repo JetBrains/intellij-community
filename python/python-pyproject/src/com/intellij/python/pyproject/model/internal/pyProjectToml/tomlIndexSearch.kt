@@ -12,12 +12,15 @@ import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.util.indexing.DumbModeAccessType
+import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.FileBasedIndexExtension
 import com.intellij.util.indexing.IdFilter
 import com.jetbrains.python.venvReader.Directory
 import com.jetbrains.python.venvReader.PRUNED_SCAN_DIRS_NO_DOT
 import com.jetbrains.python.venvReader.VirtualEnvReader
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import java.nio.file.Path
@@ -73,6 +76,20 @@ suspend fun findPyProjectTomlFilesInIndex(
       .mapNotNull { it.toNioPathOrNull() }
       .toList()
   }
+}
+
+/**
+ * Finds every [PY_PROJECT_TOML] under [roots] with a walk of the VFS, for a process without a [FileBasedIndex].
+ *
+ * JetBrains Focus has no index before the move to the smart mode, and [FilenameIndex] then reports no file and no error.
+ * The result is the one of [findPyProjectTomlFilesInIndex], because both searches use [PyProjectTomlPathFilter].
+ */
+internal suspend fun findPyProjectTomlFilesInVfs(
+  roots: Set<Directory>,
+  excludedPaths: Set<Path>,
+  sourceRootPaths: Set<Path> = emptySet(),
+): List<Path> = withContext(Dispatchers.IO) {
+  PyProjectTomlPathFilter(roots, excludedPaths, sourceRootPaths).walk().mapNotNull { it.toNioPathOrNull() }
 }
 
 /** Asks the filename index for every [PY_PROJECT_TOML] the VFS holds. */
@@ -163,6 +180,24 @@ private class PyProjectTomlPathFilter(
     }
     // `isAncestor` found the root, so the walk up from the file reaches it.
     return false
+  }
+
+  /** Every [PY_PROJECT_TOML] file below the roots that the filter accepts. The walk enters only a visible directory. */
+  suspend fun walk(): List<VirtualFile> {
+    val files = LinkedHashSet<VirtualFile>()
+    val directories = ArrayDeque(rootFiles.filter { it.isDirectory })
+    while (directories.isNotEmpty()) {
+      currentCoroutineContext().ensureActive()
+      val directory = directories.removeFirst()
+      if (!isVisible(directory)) continue
+      for (child in directory.children) {
+        when {
+          child.isDirectory -> directories.add(child)
+          child.name == PY_PROJECT_TOML && accepts(child) -> files.add(child)
+        }
+      }
+    }
+    return files.toList()
   }
 
   /**

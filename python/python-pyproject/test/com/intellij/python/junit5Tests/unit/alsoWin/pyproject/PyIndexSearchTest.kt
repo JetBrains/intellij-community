@@ -7,6 +7,7 @@ import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pyproject.model.internal.platformBridge.loadSubtreesIntoVfs
 import com.intellij.python.pyproject.model.internal.platformBridge.refreshProjectRootsIntoVfs
 import com.intellij.python.pyproject.model.internal.pyProjectToml.findPyProjectTomlFilesInIndex
+import com.intellij.python.pyproject.model.internal.pyProjectToml.findPyProjectTomlFilesInVfs
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -90,6 +91,18 @@ internal class PyIndexSearchTest {
     assertThat(files)
       .describedAs("pyproject.toml inside an excluded folder must not be reported")
       .containsExactlyInAnyOrderElementsOf(expectedTomlFiles.filterNot { it.startsWith(excludedDir) })
+  }
+
+  /** JetBrains Focus has no index before the smart mode, so the walk must find the files that the index finds. */
+  @Test
+  fun testTheWalkFindsTheFilesOfTheIndex(): Unit = timeoutRunBlocking {
+    assertThat(findPyProjectTomlFilesInVfs(setOf(root), excludedPaths = emptySet()))
+      .containsExactlyInAnyOrderElementsOf(expectedTomlFiles)
+    assertThat(findPyProjectTomlFilesInVfs(setOf(root), excludedPaths = setOf(excludedDir)))
+      .containsExactlyInAnyOrderElementsOf(expectedTomlFiles.filterNot { it.startsWith(excludedDir) })
+    val sourceRoots = setOf(root, root.resolve("dir"))
+    assertThat(findPyProjectTomlFilesInVfs(setOf(root), excludedPaths = emptySet(), sourceRootPaths = sourceRoots))
+      .containsExactlyInAnyOrderElementsOf(findPyProjectTomlFilesInIndex(setOf(root), excludedPaths = emptySet(), sourceRootPaths = sourceRoots))
   }
 
   /**
