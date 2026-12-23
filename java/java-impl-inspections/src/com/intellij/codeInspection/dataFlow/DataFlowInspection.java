@@ -69,7 +69,7 @@ import static com.intellij.codeInspection.options.OptPane.checkbox;
 import static com.intellij.codeInspection.options.OptPane.pane;
 import static com.intellij.java.JavaBundle.message;
 
-@SuppressWarnings("InspectionDescriptionNotFoundInspection")
+@SuppressWarnings("InspectionDescriptionNotFoundInspection") //necessary for qodana
 public final class DataFlowInspection extends DataFlowInspectionBase {
   private static final Logger LOG = Logger.getInstance(DataFlowInspection.class);
 
