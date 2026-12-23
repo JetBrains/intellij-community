@@ -21,6 +21,7 @@ import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.Attachment
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.debug
+import com.intellij.openapi.diagnostic.getOrHandleException
 import com.intellij.openapi.diagnostic.getOrLogException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.ExtensionPointName
@@ -1170,6 +1171,15 @@ internal val MacOSDiagnosticReportDirectories: List<String>
 
 private const val CRASH_MAX_SIZE = 5 * FileUtilRt.MEGABYTE
 
+/**
+ * Reads a crash file as text. A crash file can hold a byte sequence that is not valid UTF-8, so this function
+ * replaces each such sequence with the replacement character. [Files.readString] throws on such a sequence.
+ */
+private fun readCrashFileText(file: Path): String = String(Files.readAllBytes(file), Charsets.UTF_8)
+
+/** Logs a failure of a crash report collection as a warning. A crash report is optional data, so a failure is not an error. */
+private fun <T> Result<T>.getOrLogWarning(message: String): T? = getOrHandleException { LOG.warn(message, it) }
+
 private data class CrashInfo(val jvmCrashContent: String?, val extraJvmLog: String?, val osCrashContent: String?)
 
 private fun collectCrashInfo(pid: String, lastModified: Long): CrashInfo? {
@@ -1183,9 +1193,9 @@ private fun collectCrashInfo(pid: String, lastModified: Long): CrashInfo? {
         LOG.info("Crash file $file is too big to report")
         return@firstNotNullOfOrNull null
       }
-      return@firstNotNullOfOrNull Files.readString(file)
+      return@firstNotNullOfOrNull readCrashFileText(file)
     }
-  }.getOrLogException(LOG)
+  }.getOrLogWarning("failed to read the JVM crash file")
 
   // TODO: maybe we need to notify the user
   // see https://youtrack.jetbrains.com/issue/IDEA-258128
@@ -1194,8 +1204,8 @@ private fun collectCrashInfo(pid: String, lastModified: Long): CrashInfo? {
   }
 
   val jbrErrContent = runCatching {
-    findExtraLogFile(pid, lastModified)?.let { Files.readString(it) }
-  }.getOrLogException(LOG)
+    findExtraLogFile(pid, lastModified)?.let { readCrashFileText(it) }
+  }.getOrLogWarning("failed to read the extra JVM log file")
 
   val osCrashContent = runCatching {
     if (!SystemInfoRt.isMac) return@runCatching null
@@ -1212,7 +1222,7 @@ private fun collectCrashInfo(pid: String, lastModified: Long): CrashInfo? {
           return@firstNotNullOfOrNull null
         }
         // https://developer.apple.com/documentation/xcode/interpreting-the-json-format-of-a-crash-report
-        val content = Files.readString(file)
+        val content = readCrashFileText(file)
         if (!content.contains(pid)) return@firstNotNullOfOrNull null // certainly not our crash report
         try {
           val jsonObjects = content.splitToSequence("\r\n", "\n", "\r", limit = 2).toList()
@@ -1232,7 +1242,7 @@ private fun collectCrashInfo(pid: String, lastModified: Long): CrashInfo? {
       if (osCrashContent != null) return@runCatching osCrashContent
     }
     return@runCatching null // not found
-  }.getOrLogException(LOG)
+  }.getOrLogWarning("failed to read a macOS diagnostic report")
 
   return if (javaCrashContent != null || jbrErrContent != null || osCrashContent != null) CrashInfo(javaCrashContent, jbrErrContent, osCrashContent) else null
 }
