@@ -11,83 +11,35 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
-    descriptor = "//plugins/gradle/plugin:resources/META-INF/plugin.xml",
-    main_module = "intellij.gradle.plugin",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.gradle.completion",
-            "intellij.gradle.completion.kotlin",
-            "intellij.gradle.completion.toml",
-            "intellij.gradle.properties",
-            "intellij.gradle.backend",
-            "intellij.gradle.codeInsight.backend",
-            "intellij.gradle.codeInsight.kotlin.backend",
-            "intellij.gradle.codeInsight.groovy.backend",
-            "intellij.gradle.codeInsight.toml.backend",
-            "intellij.gradle.codeInsight.properties.backend",
-        ],
+dist_plugin(
+    content_modules = {
+        "intellij.libraries.gradle": "//libraries/gradle",
+        "intellij.libraries.groovy.ant": "//libraries/groovy/ant",
+        "intellij.gradle": "//plugins/gradle",
+        "intellij.gradle.toolingExtension": "//plugins/gradle/tooling-extension-api:toolingExtension",
+        "intellij.gradle.toolingExtension.impl": "//plugins/gradle/tooling-extension-impl:toolingExtension-impl",
+        "intellij.gradle.toolingProxy": "//plugins/gradle/tooling-proxy",
+        "intellij.gradle.completion": "//plugins/gradle/completion",
+        "intellij.gradle.completion.kotlin": "//plugins/gradle/completion/kotlin",
+        "intellij.gradle.completion.toml": "//plugins/gradle/completion/toml",
+        "intellij.gradle.properties": "//plugins/gradle/properties",
+        "intellij.gradle.settings": "//plugins/gradle/settings",
+        "intellij.gradle.backend": "//plugins/gradle/backend",
+        "intellij.gradle.codeInsight": "//plugins/gradle/codeInsight",
+        "intellij.gradle.codeInsight.backend": "//plugins/gradle/codeInsight/backend",
+        "intellij.gradle.codeInsight.kotlin": "//plugins/gradle/codeInsight/kotlin",
+        "intellij.gradle.codeInsight.kotlin.backend": "//plugins/gradle/codeInsight/kotlin/backend",
+        "intellij.gradle.codeInsight.groovy": "//plugins/gradle/codeInsight/groovy",
+        "intellij.gradle.codeInsight.groovy.backend": "//plugins/gradle/codeInsight/groovy/backend",
+        "intellij.gradle.codeInsight.toml": "//plugins/gradle/codeInsight/toml",
+        "intellij.gradle.codeInsight.toml.backend": "//plugins/gradle/codeInsight/toml/backend",
+        "intellij.gradle.codeInsight.properties": "//plugins/gradle/codeInsight/properties",
+        "intellij.gradle.codeInsight.properties.backend": "//plugins/gradle/codeInsight/properties/backend",
     },
-    module_descriptors = [
-        "@community//libraries/gradle:resources/intellij.libraries.gradle.xml",
-        "@community//libraries/groovy/ant:resources/intellij.libraries.groovy.ant.xml",
-        "@community//plugins/gradle/backend:resources/intellij.gradle.backend.xml",
-        "@community//plugins/gradle/codeInsight/backend:resources/intellij.gradle.codeInsight.backend.xml",
-        "@community//plugins/gradle/codeInsight/groovy/backend:resources/intellij.gradle.codeInsight.groovy.backend.xml",
-        "@community//plugins/gradle/codeInsight/groovy:resources/intellij.gradle.codeInsight.groovy.xml",
-        "@community//plugins/gradle/codeInsight/kotlin/backend:resources/intellij.gradle.codeInsight.kotlin.backend.xml",
-        "@community//plugins/gradle/codeInsight/kotlin:resources/intellij.gradle.codeInsight.kotlin.xml",
-        "@community//plugins/gradle/codeInsight/properties/backend:resources/intellij.gradle.codeInsight.properties.backend.xml",
-        "@community//plugins/gradle/codeInsight/properties:resources/intellij.gradle.codeInsight.properties.xml",
-        "@community//plugins/gradle/codeInsight/toml/backend:resources/intellij.gradle.codeInsight.toml.backend.xml",
-        "@community//plugins/gradle/codeInsight/toml:resources/intellij.gradle.codeInsight.toml.xml",
-        "@community//plugins/gradle/codeInsight:resources/intellij.gradle.codeInsight.xml",
-        "@community//plugins/gradle/completion/kotlin:resources/intellij.gradle.completion.kotlin.xml",
-        "@community//plugins/gradle/completion/toml:resources/intellij.gradle.completion.toml.xml",
-        "@community//plugins/gradle/completion:resources/intellij.gradle.completion.xml",
-        "@community//plugins/gradle/properties:resources/intellij.gradle.properties.xml",
-        "@community//plugins/gradle/settings:resources/intellij.gradle.settings.xml",
-        "@community//plugins/gradle/tooling-extension-api:resources/intellij.gradle.toolingExtension.xml",
-        "@community//plugins/gradle/tooling-extension-impl:resources/intellij.gradle.toolingExtension.impl.xml",
-        "@community//plugins/gradle/tooling-proxy:resources/intellij.gradle.toolingProxy.xml",
-        "@community//plugins/gradle:plugin-resources/intellij.gradle.xml",
-    ],
-    refused_content_modules = [
-        "intellij.gradle.completion.ex",
-    ],
-)
-
-dev_plugin(
-    name = "intellij.gradle.plugin_dev_plugin",
-    content_module_jars = [
-        "//plugins/gradle",
-        "//plugins/gradle/backend",
-        "//plugins/gradle/codeInsight",
-        "//plugins/gradle/codeInsight/backend",
-        "//plugins/gradle/codeInsight/groovy",
-        "//plugins/gradle/codeInsight/groovy/backend",
-        "//plugins/gradle/codeInsight/kotlin",
-        "//plugins/gradle/codeInsight/kotlin/backend",
-        "//plugins/gradle/codeInsight/properties",
-        "//plugins/gradle/codeInsight/properties/backend",
-        "//plugins/gradle/codeInsight/toml",
-        "//plugins/gradle/codeInsight/toml/backend",
-        "//plugins/gradle/completion",
-        "//plugins/gradle/completion/kotlin",
-        "//plugins/gradle/completion/toml",
-        "//plugins/gradle/properties",
-        "//plugins/gradle/settings",
-        "//plugins/gradle/tooling-extension-api:toolingExtension",
-        "//plugins/gradle/tooling-extension-impl:toolingExtension-impl",
-        "//plugins/gradle/tooling-proxy",
-    ],
-    descriptor = "//build/dist-descriptors/intellij.gradle.plugin:intellij.gradle.plugin_dev_descriptor",
+    descriptor = "//plugins/gradle/plugin:resources/META-INF/plugin.xml",
     jars = {
         "lib/intellij.libraries.gradle.jar": [
             "intellij.libraries.gradle",
@@ -97,90 +49,34 @@ dev_plugin(
             "intellij.libraries.groovy.ant",
             "@lib//:libraries-groovy-ant-groovy-ant",
         ],
-        "lib/gradle-plugin.jar": [
-            "intellij.gradle.plugin",
-        ],
-        "lib/groovy.jar": [
-            "@lib//:gradle-plugin-groovy",
-        ],
-        "lib/ant/ant-antlr.jar": [
-            "@lib//ant/lib:ant-antlr.jar",
-        ],
-        "lib/ant/ant-apache-bcel.jar": [
-            "@lib//ant/lib:ant-apache-bcel.jar",
-        ],
-        "lib/ant/ant-apache-bsf.jar": [
-            "@lib//ant/lib:ant-apache-bsf.jar",
-        ],
-        "lib/ant/ant-apache-log4j.jar": [
-            "@lib//ant/lib:ant-apache-log4j.jar",
-        ],
-        "lib/ant/ant-apache-oro.jar": [
-            "@lib//ant/lib:ant-apache-oro.jar",
-        ],
-        "lib/ant/ant-apache-regexp.jar": [
-            "@lib//ant/lib:ant-apache-regexp.jar",
-        ],
-        "lib/ant/ant-apache-resolver.jar": [
-            "@lib//ant/lib:ant-apache-resolver.jar",
-        ],
-        "lib/ant/ant-apache-xalan2.jar": [
-            "@lib//ant/lib:ant-apache-xalan2.jar",
-        ],
-        "lib/ant/ant-commons-logging.jar": [
-            "@lib//ant/lib:ant-commons-logging.jar",
-        ],
-        "lib/ant/ant-commons-net.jar": [
-            "@lib//ant/lib:ant-commons-net.jar",
-        ],
-        "lib/ant/ant-imageio.jar": [
-            "@lib//ant/lib:ant-imageio.jar",
-        ],
-        "lib/ant/ant-jai.jar": [
-            "@lib//ant/lib:ant-jai.jar",
-        ],
-        "lib/ant/ant-jakartamail.jar": [
-            "@lib//ant/lib:ant-jakartamail.jar",
-        ],
-        "lib/ant/ant-javamail.jar": [
-            "@lib//ant/lib:ant-javamail.jar",
-        ],
-        "lib/ant/ant-jdepend.jar": [
-            "@lib//ant/lib:ant-jdepend.jar",
-        ],
-        "lib/ant/ant-jmf.jar": [
-            "@lib//ant/lib:ant-jmf.jar",
-        ],
-        "lib/ant/ant-jsch.jar": [
-            "@lib//ant/lib:ant-jsch.jar",
-        ],
-        "lib/ant/ant-junit.jar": [
-            "@lib//ant/lib:ant-junit.jar",
-        ],
-        "lib/ant/ant-junit4.jar": [
-            "@lib//ant/lib:ant-junit4.jar",
-        ],
-        "lib/ant/ant-junitlauncher.jar": [
-            "@lib//ant/lib:ant-junitlauncher.jar",
-        ],
-        "lib/ant/ant-launcher.jar": [
-            "@lib//ant/lib:ant-launcher.jar",
-        ],
-        "lib/ant/ant-netrexx.jar": [
-            "@lib//ant/lib:ant-netrexx.jar",
-        ],
-        "lib/ant/ant-swing.jar": [
-            "@lib//ant/lib:ant-swing.jar",
-        ],
-        "lib/ant/ant-testutil.jar": [
-            "@lib//ant/lib:ant-testutil.jar",
-        ],
-        "lib/ant/ant-xz.jar": [
-            "@lib//ant/lib:ant-xz.jar",
-        ],
-        "lib/ant/ant.jar": [
-            "@lib//ant/lib:ant.jar",
-        ],
+        "lib/gradle-plugin.jar": ["intellij.gradle.plugin"],
+        "lib/groovy.jar": ["@lib//:gradle-plugin-groovy"],
+        "lib/ant/ant-antlr.jar": ["@lib//ant/lib:ant-antlr.jar"],
+        "lib/ant/ant-apache-bcel.jar": ["@lib//ant/lib:ant-apache-bcel.jar"],
+        "lib/ant/ant-apache-bsf.jar": ["@lib//ant/lib:ant-apache-bsf.jar"],
+        "lib/ant/ant-apache-log4j.jar": ["@lib//ant/lib:ant-apache-log4j.jar"],
+        "lib/ant/ant-apache-oro.jar": ["@lib//ant/lib:ant-apache-oro.jar"],
+        "lib/ant/ant-apache-regexp.jar": ["@lib//ant/lib:ant-apache-regexp.jar"],
+        "lib/ant/ant-apache-resolver.jar": ["@lib//ant/lib:ant-apache-resolver.jar"],
+        "lib/ant/ant-apache-xalan2.jar": ["@lib//ant/lib:ant-apache-xalan2.jar"],
+        "lib/ant/ant-commons-logging.jar": ["@lib//ant/lib:ant-commons-logging.jar"],
+        "lib/ant/ant-commons-net.jar": ["@lib//ant/lib:ant-commons-net.jar"],
+        "lib/ant/ant-imageio.jar": ["@lib//ant/lib:ant-imageio.jar"],
+        "lib/ant/ant-jai.jar": ["@lib//ant/lib:ant-jai.jar"],
+        "lib/ant/ant-jakartamail.jar": ["@lib//ant/lib:ant-jakartamail.jar"],
+        "lib/ant/ant-javamail.jar": ["@lib//ant/lib:ant-javamail.jar"],
+        "lib/ant/ant-jdepend.jar": ["@lib//ant/lib:ant-jdepend.jar"],
+        "lib/ant/ant-jmf.jar": ["@lib//ant/lib:ant-jmf.jar"],
+        "lib/ant/ant-jsch.jar": ["@lib//ant/lib:ant-jsch.jar"],
+        "lib/ant/ant-junit.jar": ["@lib//ant/lib:ant-junit.jar"],
+        "lib/ant/ant-junit4.jar": ["@lib//ant/lib:ant-junit4.jar"],
+        "lib/ant/ant-junitlauncher.jar": ["@lib//ant/lib:ant-junitlauncher.jar"],
+        "lib/ant/ant-launcher.jar": ["@lib//ant/lib:ant-launcher.jar"],
+        "lib/ant/ant-netrexx.jar": ["@lib//ant/lib:ant-netrexx.jar"],
+        "lib/ant/ant-swing.jar": ["@lib//ant/lib:ant-swing.jar"],
+        "lib/ant/ant-testutil.jar": ["@lib//ant/lib:ant-testutil.jar"],
+        "lib/ant/ant-xz.jar": ["@lib//ant/lib:ant-xz.jar"],
+        "lib/ant/ant.jar": ["@lib//ant/lib:ant.jar"],
     },
     main_module = "intellij.gradle.plugin",
     module_jar_paths = {
@@ -190,12 +86,12 @@ dev_plugin(
         "intellij.gradle.toolingExtension.impl": "lib/intellij.gradle.toolingExtension.impl.jar",
         "intellij.gradle.toolingProxy": "lib/intellij.gradle.toolingProxy.jar",
     },
-    modules = {
-        "//libraries/gradle": "intellij.libraries.gradle",
-        "//libraries/groovy/ant": "intellij.libraries.groovy.ant",
-        "//plugins/gradle/plugin": "intellij.gradle.plugin",
+    module_labels = {
+        "intellij.gradle.plugin": "//plugins/gradle/plugin",
     },
-    plugin_directory = "plugins/gradle",
+    refused_content_modules = [
+        "intellij.gradle.completion.ex",
+    ],
     stamp_class_modes = [
         "frontend",
     ],

@@ -11,57 +11,32 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
-    descriptor = "//plugins/editorconfig:resources/META-INF/plugin.xml",
-    main_module = "intellij.editorconfig.plugin",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.editorconfig.backend",
-            "intellij.editorconfig.backend.spellchecking",
-        ],
+dist_plugin(
+    content_modules = {
+        "intellij.editorconfig.common": "//plugins/editorconfig/common",
+        "intellij.editorconfig.frontend": "//plugins/editorconfig/frontend",
+        "intellij.editorconfig.backend": "//plugins/editorconfig/backend",
+        "intellij.editorconfig.backend.spellchecking": "//plugins/editorconfig/backend.spellchecking",
+        "intellij.libraries.ec4j.core": "//libraries/ec4j/core",
     },
-    module_descriptors = [
-        "@community//libraries/ec4j/core:resources/intellij.libraries.ec4j.core.xml",
-        "@community//plugins/editorconfig/backend.spellchecking:resources/intellij.editorconfig.backend.spellchecking.xml",
-        "@community//plugins/editorconfig/backend:resources/intellij.editorconfig.backend.xml",
-        "@community//plugins/editorconfig/common:resources/intellij.editorconfig.common.xml",
-        "@community//plugins/editorconfig/frontend:resources/intellij.editorconfig.frontend.xml",
-    ],
-    refused_content_modules = [
-        "intellij.editorconfig.frontend.split",
-    ],
-)
-
-dev_plugin(
-    name = "intellij.editorconfig.plugin_dev_plugin",
-    content_module_jars = [
-        "//plugins/editorconfig/backend",
-        "//plugins/editorconfig/backend.spellchecking",
-        "//plugins/editorconfig/common",
-        "//plugins/editorconfig/frontend",
-    ],
-    descriptor = "//build/dist-descriptors/intellij.editorconfig.plugin:intellij.editorconfig.plugin_dev_descriptor",
+    descriptor = "//plugins/editorconfig:resources/META-INF/plugin.xml",
     jars = {
         "lib/intellij.libraries.ec4j.core.jar": [
             "intellij.libraries.ec4j.core",
             "@lib//:libraries-ec4j-core-ec4j-core",
         ],
-        "lib/editorconfig-plugin.jar": [
-            "intellij.editorconfig.plugin",
-        ],
+        "lib/editorconfig-plugin.jar": ["intellij.editorconfig.plugin"],
     },
     main_module = "intellij.editorconfig.plugin",
-    modules = {
-        "//libraries/ec4j/core": "intellij.libraries.ec4j.core",
-        "//plugins/editorconfig:editorconfig-plugin": "intellij.editorconfig.plugin",
+    module_labels = {
+        "intellij.editorconfig.plugin": "//plugins/editorconfig:editorconfig-plugin",
     },
-    plugin_directory = "plugins/editorconfig",
+    refused_content_modules = [
+        "intellij.editorconfig.frontend.split",
+    ],
     stamp_class_modes = [
         "frontend",
     ],

@@ -591,6 +591,14 @@ _failure_test = analysistest.make(
     config_settings = {_STAMP_CLASS_FLAG: "monolith"},
 )
 
+def _refusals_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    info = analysistest.target_under_test(env)[DistPluginDescriptorInfo]
+    asserts.equals(env, ctx.attr.expected_modes, info.stamp_class_modes)
+    return analysistest.end(env)
+
+_refusals_test = analysistest.make(_refusals_test_impl, attrs = {"expected_modes": attr.string_list()})
+
 def _declaration_test_impl(ctx):
     env = unittest.begin(ctx)
     asserts.equals(env, json.decode(ctx.attr.expected), json.decode(ctx.attr.actual))
@@ -1222,5 +1230,35 @@ def dev_plugin_test_suite(name):
         target_under_test = ":" + aspect_component,
         expected_jar = aspect_member + ".jar",
     )
+
+    # The leaf computes the refusals from the dependencies of a content module. `backend` is a backend root.
+    backend = name + "_backend"
+    _fixture_module(name = backend, module_name = "intellij.platform.backend")
+    for suffix, stated in {
+        "computed": {"stamp_class_modes": ["frontend"]},
+        "required": {"required_content_modules": ["test.dev.backend"]},
+        "stale": {},
+    }.items():
+        module = "test.dev.refusal." + suffix
+        dist_plugin_descriptor(
+            main_module = module,
+            content_modules = {"test.dev.backend": ":" + backend},
+            descriptor = ":" + source,
+            **stated
+        )
+        tests.append(name + "_refusal_" + suffix + "_test")
+        leaf = ":" + dist_plugin_descriptor_target_name(module)
+        if suffix == "stale":
+            _failure_test(
+                name = tests[-1],
+                target_under_test = leaf,
+                expected_message = "states the stamp class modes [], and the modes [\"frontend\"] refuse a content module",
+            )
+        else:
+            _refusals_test(
+                name = tests[-1],
+                target_under_test = leaf,
+                expected_modes = stated.get("stamp_class_modes", []),
+            )
 
     native.test_suite(name = name, tests = tests)

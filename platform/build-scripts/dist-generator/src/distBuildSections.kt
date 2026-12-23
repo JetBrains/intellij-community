@@ -832,6 +832,7 @@ internal class DistBuildSections private constructor(
             classes = inputs.residueClasses,
             planLabel = index::planLabel,
             conventionalLabel = index::conventionalDescriptorLabel,
+            moduleLabel = index::planModuleLabel,
             half = inputs.half,
           )
         }

@@ -594,7 +594,17 @@ private fun renderCrossHalfDevPluginTargets(sections: DistBuildSections): Map<St
     val descriptorPlan = plans.getValue(entry.product)
     val descriptorEntry = descriptorPlan.plugins.single { it.mainModule == entry.mainModule && it.variant.isEmpty() }
     val descriptorLabel = sections.descriptorDeclaration(descriptorPlan, descriptorEntry).label
-    result.put(path, renderCrossHalfDevPluginTarget(
+    // The package of a `dist_plugin` call holds the leaf that the component reads. A leaf in another package stays there.
+    val ownsLeaf = labelPackage(descriptorLabel) == "//" + path.removeSuffix("/$BUILD_FILE_NAME")
+    val call = if (!ownsLeaf) null else renderCrossHalfDistPlugin(
+      entries = listOf(descriptorEntry),
+      packaging = packaging,
+      planLabel = sections.index::planLabel,
+      conventionalLabel = sections.index::conventionalDescriptorLabel,
+      moduleLabel = sections.index::planModuleLabel,
+      contentModuleJarLabel = sections::contentModuleJarLabel,
+    )
+    result.put(path, call ?: renderCrossHalfDevPluginTarget(
       packaging = packaging,
       descriptorLabel = descriptorLabel,
       index = sections.index,

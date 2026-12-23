@@ -30,16 +30,14 @@ dist_plugin(
         "lib/axis.jar": ["//plugins/tasks/tasks-core/lib:tasks-core-axis-1-4"],
     },
     main_module = "intellij.tasks.core",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.tasks.trac",
-            "intellij.tasks.bugzilla",
-            "intellij.tasks.jira",
-            "intellij.tasks.java",
-        ],
-    },
     module_jar_paths = {"intellij.tasks": "lib/intellij.tasks.jar"},
     module_labels = {"intellij.tasks.core": "//plugins/tasks/tasks-core:core"},
+    required_content_modules = [
+        # do not sort,
+        "intellij.tasks",
+        "intellij.tasks.compatibility",
+    ],
+    stamp_class_modes = ["frontend"],
 )
 ### auto-generated section `dev intellij.tasks.core` end
 

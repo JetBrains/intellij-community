@@ -196,12 +196,13 @@ def dist_plugin(
         if label != None and label not in packed_modules:
             packed_modules[label] = token
 
+    refused = descriptor_attrs.get("refused_content_modules", [])
     if descriptor:
         # The leaf takes the descriptor of each module of the call from the record of the module.
         module_model_files = {
             module_model_files_label(resolved.labels[name], name): name
             for name in [main_module] + content_modules
-            if name in resolved.labels
+            if name in resolved.labels and name not in refused
         }
         for variant in variants if variants else [""]:
             dist_plugin_descriptor(
@@ -209,6 +210,7 @@ def dist_plugin(
                 descriptor = descriptor,
                 variant = variant,
                 module_model_files = module_model_files,
+                content_modules = {name: resolved.labels[name] for name in content_modules if name in resolved.labels and name not in refused},
                 **descriptor_attrs
             )
     if jars and not resolved.stale:
@@ -217,7 +219,7 @@ def dist_plugin(
         content_module_jars = []
         for name in content_modules:
             label = resolved.labels[name]
-            if label not in packed_modules:
+            if label not in packed_modules and name not in refused:
                 content_module_jars.append(content_module_jar_labels.get(name) or label)
         dev_plugin(
             name = dist_plugin_component_target_name(main_module),
@@ -234,8 +236,8 @@ def dist_plugin(
             file_prefixes = file_prefixes,
             executables = executables,
             tree_files = tree_files,
-            # The stamp class of the component follows from the facts of its descriptor, so the call states them once.
-            stamp_class_modes = sorted([
+            # The stamp class of the component is the one of its descriptor, so the call states it once.
+            stamp_class_modes = descriptor_attrs.get("stamp_class_modes", [
                 mode
                 for mode, modules in descriptor_attrs.get("mode_refused_content_modules", {}).items()
                 if modules

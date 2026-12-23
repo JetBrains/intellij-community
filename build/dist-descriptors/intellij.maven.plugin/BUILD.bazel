@@ -11,42 +11,38 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
+dist_plugin(
+    content_modules = {
+        "intellij.maven.model": "//plugins/maven/model",
+        "intellij.maven.dom.schema": "//plugins/maven/dom-schema",
+        "intellij.maven": "//plugins/maven",
+        "intellij.maven.proofreading": "//plugins/maven/proofreading",
+        "intellij.maven.performanceTesting": "//plugins/maven/performanceTesting",
+        "intellij.maven.groovy": "//plugins/maven/groovy",
+        "intellij.maven.completion": "//plugins/maven/completion",
+        "intellij.maven.delegation.junit": "//plugins/maven/delegation/junit",
+        "intellij.maven.delegation.testng": "//plugins/maven/delegation/testng",
+        "intellij.maven.jps": "//plugins/maven/jps",
+        "intellij.maven.jps.ide": "//plugins/maven/jps/ide",
+    },
     descriptor = "//plugins/maven/plugin:resources/META-INF/plugin.xml",
     main_module = "intellij.maven.plugin",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.maven.proofreading",
-            "intellij.maven.performanceTesting",
-            "intellij.maven.groovy",
-            "intellij.maven.completion",
-            "intellij.maven.delegation.junit",
-            "intellij.maven.delegation.testng",
-            "intellij.maven.jps",
-            "intellij.maven.jps.ide",
-        ],
+    module_labels = {
+        "intellij.maven.plugin": "//plugins/maven/plugin",
     },
-    module_descriptors = [
-        "@community//plugins/maven/completion:resources/intellij.maven.completion.xml",
-        "@community//plugins/maven/delegation/junit:resources/intellij.maven.delegation.junit.xml",
-        "@community//plugins/maven/delegation/testng:resources/intellij.maven.delegation.testng.xml",
-        "@community//plugins/maven/dom-schema:resources/intellij.maven.dom.schema.xml",
-        "@community//plugins/maven/groovy:resources/intellij.maven.groovy.xml",
-        "@community//plugins/maven/jps/ide:resources/intellij.maven.jps.ide.xml",
-        "@community//plugins/maven/jps:resources/intellij.maven.jps.xml",
-        "@community//plugins/maven/model:resources/intellij.maven.model.xml",
-        "@community//plugins/maven/performanceTesting:resources/intellij.maven.performanceTesting.xml",
-        "@community//plugins/maven/proofreading:resources/intellij.maven.proofreading.xml",
-        "@community//plugins/maven:src/main/resources/intellij.maven.xml",
-    ],
     refused_content_modules = [
         "intellij.maven.profiler",
         "intellij.maven.errorProne.compiler",
         "intellij.maven.completion.ex",
+    ],
+    required_content_modules = [
+        "intellij.maven.dom.schema",
+        "intellij.maven",
+    ],
+    stamp_class_modes = [
+        "frontend",
     ],
 )

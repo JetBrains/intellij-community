@@ -11,38 +11,19 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
+dist_plugin(
+    content_modules = {
+        "intellij.textmate": "//plugins/textmate",
+        "intellij.textmate.common": "//plugins/textmate/common",
+        "intellij.textmate.core": "//plugins/textmate/core",
+        "intellij.textmate.joni": "//plugins/textmate/joni",
+        "intellij.textmate.backend": "//plugins/textmate/backend",
+        "intellij.libraries.joni": "//libraries/joni",
+    },
     descriptor = "//plugins/textmate/plugin:resources/META-INF/plugin.xml",
-    main_module = "intellij.textmate.plugin",
-    module_descriptors = [
-        "@community//libraries/joni:resources/intellij.libraries.joni.xml",
-        "@community//plugins/textmate/backend:resources/intellij.textmate.backend.xml",
-        "@community//plugins/textmate/common:resources/intellij.textmate.common.xml",
-        "@community//plugins/textmate/core:resources/intellij.textmate.core.xml",
-        "@community//plugins/textmate/joni:resources/intellij.textmate.joni.xml",
-        "@community//plugins/textmate:resources/intellij.textmate.xml",
-    ],
-    refused_content_modules = [
-        "intellij.textmate.frontend.split",
-    ],
-)
-
-dev_plugin(
-    name = "intellij.textmate.plugin_dev_plugin",
-    content_module_jars = [
-        "//plugins/textmate",
-        "//plugins/textmate/backend",
-        "//plugins/textmate/common",
-        "//plugins/textmate/core",
-        "//plugins/textmate/joni",
-    ],
-    descriptor = "//build/dist-descriptors/intellij.textmate.plugin:intellij.textmate.plugin_dev_descriptor",
     file_prefixes = {
         "lib/bundles": "plugins/textmate/lib/bundles",
     },
@@ -54,14 +35,13 @@ dev_plugin(
             "intellij.libraries.joni",
             "@lib//:libraries-joni-joni",
         ],
-        "lib/textmate-plugin.jar": [
-            "intellij.textmate.plugin",
-        ],
+        "lib/textmate-plugin.jar": ["intellij.textmate.plugin"],
     },
     main_module = "intellij.textmate.plugin",
-    modules = {
-        "//libraries/joni": "intellij.libraries.joni",
-        "//plugins/textmate/plugin": "intellij.textmate.plugin",
+    module_labels = {
+        "intellij.textmate.plugin": "//plugins/textmate/plugin",
     },
-    plugin_directory = "plugins/textmate",
+    refused_content_modules = [
+        "intellij.textmate.frontend.split",
+    ],
 )

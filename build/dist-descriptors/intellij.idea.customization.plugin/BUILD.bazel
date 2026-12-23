@@ -11,25 +11,25 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
-    descriptor = "//idea/customization/plugin:resources/META-INF/plugin.xml",
-    main_module = "intellij.idea.customization.plugin",
-    mode_refused_content_modules = {
-        "frontend": ["intellij.platform.ide.nonModalWelcomeScreen.backend"],
+dist_plugin(
+    content_modules = {
+        "intellij.idea.customization.base": "//idea/customization/base",
+        "intellij.idea.customization.backend": "//idea/customization/backend",
+        "intellij.platform.ide.nonModalWelcomeScreen": "//platform/non-modal-welcome-screen",
+        "intellij.platform.ide.nonModalWelcomeScreen.frontend": "//platform/non-modal-welcome-screen/frontend",
+        "intellij.platform.ide.nonModalWelcomeScreen.backend": "//platform/non-modal-welcome-screen/backend",
     },
-    module_descriptors = [
-        "@community//idea/customization/backend:resources/intellij.idea.customization.backend.xml",
-        "@community//idea/customization/base:resources/intellij.idea.customization.base.xml",
-        "@community//platform/non-modal-welcome-screen/backend:resources/intellij.platform.ide.nonModalWelcomeScreen.backend.xml",
-        "@community//platform/non-modal-welcome-screen/frontend:resources/intellij.platform.ide.nonModalWelcomeScreen.frontend.xml",
-        "@community//platform/non-modal-welcome-screen:resources/intellij.platform.ide.nonModalWelcomeScreen.xml",
-    ],
+    descriptor = "//idea/customization/plugin:resources/META-INF/plugin.xml",
+    jars = {
+        "lib/idea-customization-plugin.jar": ["intellij.idea.customization.plugin"],
+    },
+    main_module = "intellij.idea.customization.plugin",
+    module_labels = {
+        "intellij.idea.customization.plugin": "//idea/customization/plugin",
+    },
     refused_content_modules = [
         "intellij.idea.customization.ultimate",
         "intellij.idea.ultimate.customizationTrial",
@@ -38,28 +38,6 @@ dist_plugin_descriptor(
         "intellij.platform.trialPromotion.idesWithFreeTier.jcef",
         "intellij.platform.trialPromotion.idesWithFreeTier.welcomeScreen",
     ],
-)
-
-dev_plugin(
-    name = "intellij.idea.customization.plugin_dev_plugin",
-    content_module_jars = [
-        "//idea/customization/backend",
-        "//idea/customization/base",
-        "//platform/non-modal-welcome-screen",
-        "//platform/non-modal-welcome-screen/backend",
-        "//platform/non-modal-welcome-screen/frontend",
-    ],
-    descriptor = "//build/dist-descriptors/intellij.idea.customization.plugin:intellij.idea.customization.plugin_dev_descriptor",
-    jars = {
-        "lib/idea-customization-plugin.jar": [
-            "intellij.idea.customization.plugin",
-        ],
-    },
-    main_module = "intellij.idea.customization.plugin",
-    modules = {
-        "//idea/customization/plugin": "intellij.idea.customization.plugin",
-    },
-    plugin_directory = "plugins/idea-customization",
     stamp_class_modes = [
         "frontend",
     ],

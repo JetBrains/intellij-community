@@ -11,62 +11,10 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
-    descriptor = "//plugins/groovy:resources/META-INF/plugin.xml",
-    descriptors = {
-        "//plugins/groovy:resources/META-INF/gant-support.xml": "META-INF/gant-support.xml",
-        "//plugins/groovy:resources/META-INF/geb-support.xml": "META-INF/geb-support.xml",
-        "//plugins/groovy:resources/META-INF/groovy-console.xml": "META-INF/groovy-console.xml",
-        "//plugins/groovy:resources/META-INF/groovy-dynamic-members.xml": "META-INF/groovy-dynamic-members.xml",
-        "//plugins/groovy:resources/META-INF/groovy-indexed-property-support.xml": "META-INF/groovy-indexed-property-support.xml",
-        "//plugins/groovy:resources/META-INF/groovy-intentions.xml": "META-INF/groovy-intentions.xml",
-        "//plugins/groovy:resources/META-INF/groovy-logback-support.xml": "META-INF/groovy-logback-support.xml",
-        "//plugins/groovy:resources/META-INF/groovy-templates.xml": "META-INF/groovy-templates.xml",
-    },
-    main_module = "intellij.groovy",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.groovy.git",
-            "intellij.groovy.ant",
-            "intellij.groovy.copyright",
-            "intellij.groovy.byteCodeViewer",
-            "intellij.groovy.langInjection",
-            "intellij.groovy.structuralSearch",
-            "intellij.groovy.spock",
-        ],
-    },
-    module_descriptors = [
-        "@community//libraries/hamcrest:resources/intellij.libraries.hamcrest.xml",
-        "@community//libraries/junit4:resources/intellij.libraries.junit4.xml",
-        "@community//libraries/opentest4j:resources/intellij.libraries.opentest4j.xml",
-        "@community//plugins/groovy/ant:resources/intellij.groovy.ant.xml",
-        "@community//plugins/groovy/byteCodeViewer:resources/intellij.groovy.byteCodeViewer.xml",
-        "@community//plugins/groovy/git:resources/intellij.groovy.git.xml",
-        "@community//plugins/groovy/groovy-psi:resources/intellij.groovy.psi.xml",
-        "@community//plugins/groovy/intellij.groovy.copyright:resources/intellij.groovy.copyright.xml",
-        "@community//plugins/groovy/jps-plugin:resources/intellij.groovy.jps.xml",
-        "@community//plugins/groovy/langInjection:resources/intellij.groovy.langInjection.xml",
-        "@community//plugins/groovy/rt-constants:resources/intellij.groovy.constants.rt.xml",
-        "@community//plugins/groovy/rt/classLoader:resources/intellij.groovy.rt.classLoader.xml",
-        "@community//plugins/groovy/rt:resources/intellij.groovy.rt.xml",
-        "@community//plugins/groovy/spock-rt:resources/intellij.groovy.spock.rt.xml",
-        "@community//plugins/groovy/spock:resources/intellij.groovy.spock.xml",
-        "@community//plugins/groovy/structuralsearch-groovy:resources/intellij.groovy.structuralSearch.xml",
-    ],
-    refused_content_modules = [
-        "intellij.groovy.duplicates",
-        "intellij.groovy.duplicatesDetection",
-    ],
-)
-
-dev_plugin(
-    name = "intellij.groovy_dev_plugin",
+dist_plugin(
     classpath_jars = [
         "lib/intellij.groovy.jps.jar",
         "lib/intellij.groovy.constants.rt.jar",
@@ -86,25 +34,40 @@ dev_plugin(
         "lib/intellij.libraries.opentest4j.jar",
         "lib/groovy.jar",
     ],
-    content_module_jars = [
-        "//libraries/hamcrest:hamcrest_content_module_jar",
-        "//libraries/junit4:junit4_content_module_jar",
-        "//libraries/opentest4j:opentest4j_content_module_jar",
-        "//plugins/groovy/ant",
-        "//plugins/groovy/byteCodeViewer",
-        "//plugins/groovy/git",
-        "//plugins/groovy/groovy-psi:psi",
-        "//plugins/groovy/intellij.groovy.copyright:copyright",
-        "//plugins/groovy/jps-plugin:jps",
-        "//plugins/groovy/langInjection",
-        "//plugins/groovy/rt",
-        "//plugins/groovy/rt-constants:constants-rt",
-        "//plugins/groovy/rt/classLoader",
-        "//plugins/groovy/spock",
-        "//plugins/groovy/spock-rt",
-        "//plugins/groovy/structuralsearch-groovy:structuralSearch",
-    ],
-    descriptor = "//build/dist-descriptors/intellij.groovy:intellij.groovy_dev_descriptor",
+    content_module_jar_labels = {
+        "intellij.libraries.hamcrest": "//libraries/hamcrest:hamcrest_content_module_jar",
+        "intellij.libraries.junit4": "//libraries/junit4:junit4_content_module_jar",
+        "intellij.libraries.opentest4j": "//libraries/opentest4j:opentest4j_content_module_jar",
+    },
+    content_modules = {
+        "intellij.groovy.jps": "//plugins/groovy/jps-plugin:jps",
+        "intellij.groovy.constants.rt": "//plugins/groovy/rt-constants:constants-rt",
+        "intellij.groovy.rt": "//plugins/groovy/rt",
+        "intellij.groovy.rt.classLoader": "//plugins/groovy/rt/classLoader",
+        "intellij.groovy.psi": "//plugins/groovy/groovy-psi:psi",
+        "intellij.groovy.git": "//plugins/groovy/git",
+        "intellij.groovy.ant": "//plugins/groovy/ant",
+        "intellij.groovy.copyright": "//plugins/groovy/intellij.groovy.copyright:copyright",
+        "intellij.groovy.byteCodeViewer": "//plugins/groovy/byteCodeViewer",
+        "intellij.groovy.langInjection": "//plugins/groovy/langInjection",
+        "intellij.groovy.structuralSearch": "//plugins/groovy/structuralsearch-groovy:structuralSearch",
+        "intellij.groovy.spock": "//plugins/groovy/spock",
+        "intellij.groovy.spock.rt": "//plugins/groovy/spock-rt",
+        "intellij.libraries.hamcrest": "//libraries/hamcrest",
+        "intellij.libraries.junit4": "//libraries/junit4",
+        "intellij.libraries.opentest4j": "//libraries/opentest4j",
+    },
+    descriptor = "//plugins/groovy:resources/META-INF/plugin.xml",
+    descriptors = {
+        "//plugins/groovy:resources/META-INF/gant-support.xml": "META-INF/gant-support.xml",
+        "//plugins/groovy:resources/META-INF/geb-support.xml": "META-INF/geb-support.xml",
+        "//plugins/groovy:resources/META-INF/groovy-console.xml": "META-INF/groovy-console.xml",
+        "//plugins/groovy:resources/META-INF/groovy-dynamic-members.xml": "META-INF/groovy-dynamic-members.xml",
+        "//plugins/groovy:resources/META-INF/groovy-indexed-property-support.xml": "META-INF/groovy-indexed-property-support.xml",
+        "//plugins/groovy:resources/META-INF/groovy-intentions.xml": "META-INF/groovy-intentions.xml",
+        "//plugins/groovy:resources/META-INF/groovy-logback-support.xml": "META-INF/groovy-logback-support.xml",
+        "//plugins/groovy:resources/META-INF/groovy-templates.xml": "META-INF/groovy-templates.xml",
+    },
     file_prefixes = {
         "lib/standardDsls": "plugins/groovy/groovy-psi/standardDsls",
     },
@@ -114,9 +77,7 @@ dev_plugin(
         "lib/standardDsls": "//plugins/groovy/groovy-psi:dist_resources",
     },
     jars = {
-        "lib/groovy.jar": [
-            "intellij.groovy",
-        ],
+        "lib/groovy.jar": ["intellij.groovy"],
     },
     main_module = "intellij.groovy",
     module_jar_paths = {
@@ -129,10 +90,17 @@ dev_plugin(
         "intellij.libraries.junit4": "lib/intellij.libraries.junit4.jar",
         "intellij.libraries.opentest4j": "lib/intellij.libraries.opentest4j.jar",
     },
-    modules = {
-        "//plugins/groovy": "intellij.groovy",
+    module_labels = {
+        "intellij.groovy": "//plugins/groovy",
     },
-    plugin_directory = "plugins/groovy",
+    refused_content_modules = [
+        "intellij.groovy.duplicates",
+        "intellij.groovy.duplicatesDetection",
+    ],
+    required_content_modules = [
+        "intellij.groovy.jps",
+        "intellij.groovy.psi",
+    ],
     stamp_class_modes = [
         "frontend",
     ],

@@ -25,6 +25,7 @@ dist_plugin(
     main_module = "intellij.ant",
     module_jar_paths = {"intellij.ant.jps": "lib/intellij.ant.jps.jar"},
     module_labels = {"intellij.ant": "//plugins/ant"},
+    required_content_modules = ["intellij.ant.jps"],
 )
 ### auto-generated section `dev intellij.ant` end
 

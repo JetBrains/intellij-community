@@ -11,56 +11,29 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
-    descriptor = "//plugins/javaFX/community:resources/META-INF/plugin.xml",
-    main_module = "intellij.javaFX.community",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.javaFX",
-            "intellij.javaFX.properties",
-            "intellij.javaFX.jps",
-            "intellij.javaFX.sceneBuilder",
-        ],
+dist_plugin(
+    content_modules = {
+        "intellij.javaFX": "//plugins/javaFX",
+        "intellij.javaFX.properties": "//plugins/javaFX:javaFX-properties",
+        "intellij.javaFX.common": "//plugins/javaFX/common",
+        "intellij.javaFX.jps": "//plugins/javaFX/jps",
+        "intellij.javaFX.sceneBuilder": "//plugins/javaFX/sceneBuilder",
     },
-    module_descriptors = [
-        "@community//plugins/javaFX/common:resources/intellij.javaFX.common.xml",
-        "@community//plugins/javaFX/jps:resources/intellij.javaFX.jps.xml",
-        "@community//plugins/javaFX/sceneBuilder:resources/intellij.javaFX.sceneBuilder.xml",
-        "@community//plugins/javaFX:properties/resources/intellij.javaFX.properties.xml",
-        "@community//plugins/javaFX:resources/intellij.javaFX.xml",
-    ],
+    descriptor = "//plugins/javaFX/community:resources/META-INF/plugin.xml",
+    jars = {
+        "lib/javaFX-community.jar": ["intellij.javaFX.community"],
+    },
+    main_module = "intellij.javaFX.community",
+    module_labels = {
+        "intellij.javaFX.community": "//plugins/javaFX/community",
+    },
     refused_content_modules = [
         "intellij.javaFX.css",
         "intellij.platform.commercial.verifier",
     ],
-)
-
-dev_plugin(
-    name = "intellij.javaFX.community_dev_plugin",
-    content_module_jars = [
-        "//plugins/javaFX",
-        "//plugins/javaFX/common",
-        "//plugins/javaFX/jps",
-        "//plugins/javaFX/sceneBuilder",
-        "//plugins/javaFX:javaFX-properties",
-    ],
-    descriptor = "//build/dist-descriptors/intellij.javaFX.community:intellij.javaFX.community_dev_descriptor",
-    jars = {
-        "lib/javaFX-community.jar": [
-            "intellij.javaFX.community",
-        ],
-    },
-    main_module = "intellij.javaFX.community",
-    modules = {
-        "//plugins/javaFX/community": "intellij.javaFX.community",
-    },
-    plugin_directory = "plugins/javaFX-community",
     stamp_class_modes = [
         "frontend",
     ],

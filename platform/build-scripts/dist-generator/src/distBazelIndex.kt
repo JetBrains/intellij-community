@@ -177,6 +177,11 @@ class DistBazelIndex(
     return targets.modules.get(module)?.productionTargets?.singleOrNull()?.takeIf { it.endsWith(".jar") }?.removeSuffix(".jar")
   }
 
+  /** The label of the production target of [module] as a package of the half of the run writes it, or `null` for a module without one. */
+  fun planModuleLabel(module: String): String? {
+    return if (productionModuleLabel(module) == null) null else dependencyLabel(module = module, dependentIsCommunity = planPackageIsCommunity)
+  }
+
   /**
    * The label of the conventional descriptor `<module name>.xml` of [module] in the recorded form, or `null` when the
    * module has none. The converter writes it into the targets JSON as `moduleDescriptor`, and the generator copies it into

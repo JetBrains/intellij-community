@@ -11,95 +11,47 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
-    descriptor = "//plugins/markdown/plugin:resources/META-INF/plugin.xml",
-    main_module = "intellij.markdown.plugin",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.markdown.frontmatter",
-            "intellij.markdown.frontmatter.yaml",
-            "intellij.markdown.frontmatter.toml",
-            "intellij.markdown.images",
-            "intellij.markdown.xml",
-            "intellij.markdown.model",
-            "intellij.markdown.backend",
-            "intellij.markdown.java",
-            "intellij.markdown.vcs",
-        ],
+dist_plugin(
+    content_modules = {
+        "intellij.markdown": "//plugins/markdown/core:markdown",
+        "intellij.markdown.jcef": "//plugins/markdown/jcef",
+        "intellij.markdown.fenceInjection": "//plugins/markdown/fenceInjection",
+        "intellij.markdown.frontmatter": "//plugins/markdown/frontmatter",
+        "intellij.markdown.frontmatter.yaml": "//plugins/markdown/frontmatter/yaml",
+        "intellij.markdown.frontmatter.toml": "//plugins/markdown/frontmatter/toml",
+        "intellij.markdown.images": "//plugins/markdown/images",
+        "intellij.markdown.xml": "//plugins/markdown/xml",
+        "intellij.markdown.model": "//plugins/markdown/model",
+        "intellij.markdown.spellchecker": "//plugins/markdown/spellchecker",
+        "intellij.markdown.compose.preview": "//plugins/markdown/compose:compose-preview",
+        "intellij.markdown.jewel": "//plugins/markdown/jewel",
+        "intellij.markdown.frontend": "//plugins/markdown/core/frontend",
+        "intellij.markdown.frontend.execution": "//plugins/markdown/core/frontend/execution",
+        "intellij.markdown.execution": "//plugins/markdown/execution",
+        "intellij.markdown.backend": "//plugins/markdown/core/backend",
+        "intellij.markdown.java": "//plugins/markdown/java",
+        "intellij.markdown.fenceInjector.textMate": "//plugins/markdown/textMate",
+        "intellij.markdown.projectView": "//plugins/markdown/projectView",
+        "intellij.markdown.figmaAdvertiser": "//plugins/markdown/figmaAdvertiser",
+        "intellij.markdown.vcs": "//plugins/markdown/vcs",
     },
-    module_descriptors = [
-        "@community//plugins/markdown/compose:src/main/resources/intellij.markdown.compose.preview.xml",
-        "@community//plugins/markdown/core/backend:resources/intellij.markdown.backend.xml",
-        "@community//plugins/markdown/core/frontend/execution:resources/intellij.markdown.frontend.execution.xml",
-        "@community//plugins/markdown/core/frontend:resources/intellij.markdown.frontend.xml",
-        "@community//plugins/markdown/core:resources/intellij.markdown.xml",
-        "@community//plugins/markdown/execution:resources/intellij.markdown.execution.xml",
-        "@community//plugins/markdown/fenceInjection:src/main/resources/intellij.markdown.fenceInjection.xml",
-        "@community//plugins/markdown/figmaAdvertiser:resources/intellij.markdown.figmaAdvertiser.xml",
-        "@community//plugins/markdown/frontmatter/toml:src/main/resources/intellij.markdown.frontmatter.toml.xml",
-        "@community//plugins/markdown/frontmatter/yaml:src/main/resources/intellij.markdown.frontmatter.yaml.xml",
-        "@community//plugins/markdown/frontmatter:src/main/resources/intellij.markdown.frontmatter.xml",
-        "@community//plugins/markdown/images:src/main/resources/intellij.markdown.images.xml",
-        "@community//plugins/markdown/java:resources/intellij.markdown.java.xml",
-        "@community//plugins/markdown/jcef:resources/intellij.markdown.jcef.xml",
-        "@community//plugins/markdown/jewel:resources/intellij.markdown.jewel.xml",
-        "@community//plugins/markdown/model:src/main/resources/intellij.markdown.model.xml",
-        "@community//plugins/markdown/projectView:resources/intellij.markdown.projectView.xml",
-        "@community//plugins/markdown/spellchecker:src/main/resources/intellij.markdown.spellchecker.xml",
-        "@community//plugins/markdown/textMate:resources/intellij.markdown.fenceInjector.textMate.xml",
-        "@community//plugins/markdown/vcs:resources/intellij.markdown.vcs.xml",
-        "@community//plugins/markdown/xml:src/main/resources/intellij.markdown.xml.xml",
-    ],
-    refused_content_modules = [
-        "intellij.markdown.frontend.split",
-    ],
-)
-
-dev_plugin(
-    name = "intellij.markdown.plugin_dev_plugin",
-    content_module_jars = [
-        "//plugins/markdown/compose:compose-preview",
-        "//plugins/markdown/core/backend",
-        "//plugins/markdown/core/frontend",
-        "//plugins/markdown/core/frontend/execution",
-        "//plugins/markdown/core:markdown",
-        "//plugins/markdown/execution",
-        "//plugins/markdown/fenceInjection",
-        "//plugins/markdown/figmaAdvertiser",
-        "//plugins/markdown/frontmatter",
-        "//plugins/markdown/frontmatter/toml",
-        "//plugins/markdown/frontmatter/yaml",
-        "//plugins/markdown/images",
-        "//plugins/markdown/java",
-        "//plugins/markdown/jcef",
-        "//plugins/markdown/jewel",
-        "//plugins/markdown/model",
-        "//plugins/markdown/projectView",
-        "//plugins/markdown/spellchecker",
-        "//plugins/markdown/textMate",
-        "//plugins/markdown/vcs",
-        "//plugins/markdown/xml",
-    ],
-    descriptor = "//build/dist-descriptors/intellij.markdown.plugin:intellij.markdown.plugin_dev_descriptor",
+    descriptor = "//plugins/markdown/plugin:resources/META-INF/plugin.xml",
     jars = {
-        "lib/markdown-plugin.jar": [
-            "intellij.markdown.plugin",
-        ],
+        "lib/markdown-plugin.jar": ["intellij.markdown.plugin"],
     },
     main_module = "intellij.markdown.plugin",
     module_jar_paths = {
         "intellij.markdown": "lib/intellij.markdown.jar",
     },
-    modules = {
-        "//plugins/markdown/plugin": "intellij.markdown.plugin",
+    module_labels = {
+        "intellij.markdown.plugin": "//plugins/markdown/plugin",
     },
-    plugin_directory = "plugins/markdown",
+    refused_content_modules = [
+        "intellij.markdown.frontend.split",
+    ],
     stamp_class_modes = [
         "frontend",
     ],

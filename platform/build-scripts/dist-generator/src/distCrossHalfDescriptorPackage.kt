@@ -50,6 +50,7 @@ private fun snapshotDescriptorEntry(entry: PluginDescriptorEntry): PluginDescrip
     layout = entry.layout,
     contentModules = immutableDescriptorList(entry.contentModules.map { DeclaredContentModule(it.name, it.isOptional, it.loading) }),
     modeRefusedContentModules = Collections.unmodifiableMap(entry.modeRefusedContentModules.mapValuesTo(TreeMap()) { immutableDescriptorList(it.value) }),
+    modeIncompatibilities = entry.modeIncompatibilities,
     published = entry.published,
   )
 }
@@ -140,7 +141,8 @@ internal class CrossHalfDescriptorPackages(
         planLabel = planLabel,
         half = half,
         product = productOfPackagePath(path),
-        descriptorTargets = descriptorTargets.get(path).orEmpty(),
+        // A `dist_plugin` call with a packaging declares the leaf too.
+        descriptorTargets = if (pluginTargets.get(path)?.startsWith(DIST_PLUGIN_CALL) == true) emptyList() else descriptorTargets.get(path).orEmpty(),
         pluginTarget = pluginTargets.get(path),
         complexPluginCalls = calls,
       ))
@@ -226,6 +228,9 @@ private fun listDirectories(directory: Path): List<Path> {
  * [conventionalLabel] gives the conventional descriptor label of a module name, see
  * [DistBazelIndex.conventionalDescriptorLabel]. A leaf states the conventional row of each content module in the
  * recorded form.
+ *
+ * [moduleLabel] gives the label of the production target of a module as a package of the half writes it, or `null` for a
+ * module without one. A plugin whose modules all have a label gets one `dist_plugin` call for its leaves.
  */
 internal fun collectCrossHalfDescriptorPackages(
   verdicts: DistToolVerdicts,
@@ -233,6 +238,7 @@ internal fun collectCrossHalfDescriptorPackages(
   planLabel: (String) -> String,
   conventionalLabel: (moduleName: String) -> String?,
   half: DistHalf,
+  moduleLabel: (moduleName: String) -> String? = { null },
 ): CrossHalfDescriptorPackages {
   val targetsByPackage = TreeMap<String, MutableList<CrossHalfDescriptorTarget>>()
   val shared = LinkedHashMap<String, DistDescriptorDeclaration>()
@@ -262,9 +268,16 @@ internal fun collectCrossHalfDescriptorPackages(
   }
   val files = LinkedHashMap<String, List<String>>()
   for ((path, targets) in targetsByPackage) {
-    files.put(path, targets.sortedBy { it.declaration.entry.variant }.map {
-      it.render(planLabel = planLabel, conventionalLabel = conventionalLabel)
-    })
+    val sorted = targets.sortedBy { it.declaration.entry.variant }
+    val call = renderCrossHalfDistPlugin(
+      entries = sorted.map { it.declaration.entry },
+      packaging = null,
+      planLabel = planLabel,
+      conventionalLabel = conventionalLabel,
+      moduleLabel = moduleLabel,
+      contentModuleJarLabel = { null },
+    )
+    files.put(path, if (call == null) sorted.map { it.render(planLabel = planLabel, conventionalLabel = conventionalLabel) } else listOf(call))
   }
   return CrossHalfDescriptorPackages(
     planLabel = planLabel,
@@ -344,17 +357,21 @@ private fun renderCrossHalfPackage(
   append("# Every target is `manual`, which the macros add. A set target names the descriptor and states the product of\n")
   append("# the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`\n")
   append("# call.\n")
-  if (descriptorTargets.isNotEmpty()) {
+  if (descriptorTargets.any { it.startsWith(DIST_PLUGIN_DESCRIPTOR_CALL) }) {
     append("#\n")
     append("# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.\n")
   }
   append("\n")
   val loads = ArrayList<Pair<String, List<String>>>()
-  if (descriptorTargets.isNotEmpty()) {
+  val calls = descriptorTargets + listOfNotNull(pluginTarget)
+  if (calls.any { it.startsWith(DIST_PLUGIN_CALL) }) {
+    loads.add(planLabel(DIST_PLUGIN_RULE) to listOf("dist_plugin"))
+  }
+  if (calls.any { it.startsWith(DIST_PLUGIN_DESCRIPTOR_CALL) }) {
     loads.add(planLabel(DIST_PLUGIN_DESCRIPTOR_RULE) to listOf("dist_plugin_descriptor"))
   }
   val devPluginSymbols = buildList {
-    if (pluginTarget != null || (complexPluginCalls != null && "dev_plugin(" in complexPluginCalls)) {
+    if (pluginTarget?.startsWith("dev_plugin(") == true || (complexPluginCalls != null && "dev_plugin(" in complexPluginCalls)) {
       add("dev_plugin")
     }
     if (complexPluginCalls != null && "dev_plugin_platforms(" in complexPluginCalls) {
@@ -452,6 +469,145 @@ internal fun renderCrossHalfDevPluginTarget(
   append(")\n")
 }
 
+private const val DIST_PLUGIN_CALL = "dist_plugin("
+private const val DIST_PLUGIN_DESCRIPTOR_CALL = "dist_plugin_descriptor("
+
+/**
+ * The `dist_plugin` call of a plugin in a package of its own: the leaf of each variant of [entries], and the component for
+ * a [packaging]. `null` when the macro cannot state a fact of the plugin:
+ *
+ * - A descriptor or a packed module is a test output, or a module has no [moduleLabel].
+ * - Two variants state another fact than the variant.
+ * - The packaging reuses other jars than the jars of the content modules that no jar merges and that are not refused.
+ *
+ * [contentModuleJarLabel] gives the label of the jar of a reused module. The call names it when it is not the module target.
+ */
+internal fun renderCrossHalfDistPlugin(
+  entries: List<PluginDescriptorEntry>,
+  packaging: DistSimplePackaging?,
+  planLabel: (String) -> String,
+  conventionalLabel: (moduleName: String) -> String?,
+  moduleLabel: (moduleName: String) -> String?,
+  contentModuleJarLabel: (moduleName: String) -> String?,
+): String? {
+  val entry = entries.first()
+  if (entries.any { it.descriptorInTestOutput || it.descriptors.any(DeclaredDescriptor::testOutput) } || packaging?.testModules?.isNotEmpty() == true) {
+    return null
+  }
+  if (packaging != null && (entries.size > 1 || entry.variant.isNotEmpty())) {
+    return null
+  }
+  fun leafFacts(entry: PluginDescriptorEntry): Any = CrossHalfDescriptorTarget(entry, product = null)
+    .render(planLabel = planLabel, conventionalLabel = conventionalLabel, withVariant = false)
+  if (entries.any { leafFacts(it) != leafFacts(entry) }) {
+    return null
+  }
+
+  val mainModule = entry.mainModule
+  // A content module `<module>/<name>` has no target of its own.
+  val contentModules = LinkedHashMap<String, String>()
+  for (name in entry.contentModules.map { it.name }) {
+    if ('/' !in name) {
+      contentModules.put(name, moduleLabel(name) ?: return null)
+    }
+  }
+  val packedModules = packaging?.moduleTokens.orEmpty()
+  val moduleLabels = TreeMap<String, String>()
+  for (name in packedModules + mainModule) {
+    if (name !in contentModules) {
+      moduleLabels.put(name, moduleLabel(name) ?: return null)
+    }
+  }
+  val jarLabels = TreeMap<String, String>()
+  if (packaging != null) {
+    if (packaging.reusedModules.toSet() != contentModules.keys - packedModules.toSet() - entry.refusedContentModules.toSet()) {
+      return null
+    }
+    for (name in packaging.reusedModules) {
+      val label = contentModuleJarLabel(name) ?: return null
+      if (withTargetName(label) != withTargetName(contentModules.getValue(name))) {
+        jarLabels.put(name, label)
+      }
+    }
+  }
+
+  val conventionalModules = contentModules.keys + mainModule
+  val rows = splitDescriptorRows(entry.descriptors.filterNot {
+    isConventionalDescriptorRow(label = it.label, loadPath = it.loadPath, modules = conventionalModules, conventionalLabel = conventionalLabel)
+  }.associate { planLabel(it.label) to it.loadPath })
+  return buildString {
+    append(DIST_PLUGIN_CALL).append('\n')
+    appendStarlarkStringList(name = "classpath_jars", values = packaging?.classpathJars.orEmpty().map(planLabel))
+    entry.compatibleBuildRange?.let { appendStarlarkString(name = "compatible_build_range", value = it) }
+    appendStarlarkStringDict(name = "content_module_jar_labels", rows = jarLabels)
+    appendStarlarkStringDict(name = "content_modules", rows = contentModules, sorted = false)
+    appendStarlarkString(name = "descriptor", value = planLabel(entry.moduleTarget.substringBeforeLast(':') + ":" + entry.descriptor))
+    appendStarlarkStringDict(name = "descriptors", rows = rows.descriptors)
+    packaging?.pluginDirectory?.takeIf { it != derivedPluginDirectoryName(mainModule) }?.let { appendStarlarkString(name = "directory_name", value = it) }
+    if (!entry.embedsContentModules) {
+      append("    embed_content_modules = False,\n")
+    }
+    if (entry.exactVersion) {
+      append("    exact_version = True,\n")
+    }
+    appendStarlarkStringList(name = "executables", values = packaging?.executables.orEmpty().sorted())
+    appendStarlarkStringDict(name = "file_prefixes", rows = packaging?.filePrefixes.orEmpty())
+    appendStarlarkStringDict(name = "files", rows = packaging?.files.orEmpty().mapValues { planLabel(it.value) })
+    // The order of the jars is the order of the plugin classpath.
+    val jars = packaging?.jars.orEmpty().mapValues { (_, tokens) -> tokens.map { if (isLabelToken(it)) planLabel(it) else it } }
+    appendStarlarkStringListDict(name = "jars", rows = jars, sorted = false)
+    appendStarlarkStringDict(name = "library_descriptors", rows = libraryDescriptorRows(entry, planLabel))
+    appendStarlarkString(name = "main_module", value = mainModule)
+    if (!entry.derivesOsArchStamps) {
+      appendStarlarkStringList(name = "markers", values = entry.markers)
+    }
+    appendStarlarkStringListDict(name = "mode_refused_content_modules", rows = statedModeRefusals(entry.modeRefusedContentModules, contentModules.keys))
+    appendStarlarkStringList(name = "module_descriptors", values = rows.moduleDescriptors)
+    appendStarlarkStringDict(name = "module_jar_paths", rows = packaging?.moduleJarPaths.orEmpty())
+    appendStarlarkStringDict(name = "module_labels", rows = moduleLabels)
+    appendStarlarkStringList(name = "refused_content_modules", values = entry.refusedContentModules)
+    appendStarlarkStringList(name = "required_content_modules", values = entry.requiredContentModules(contentModules.keys))
+    if (entry.retainProductDescriptor) {
+      append("    retain_product_descriptor = True,\n")
+    }
+    appendStarlarkStringList(name = "separate_jar", values = entry.separateJar)
+    appendStarlarkStringList(name = "stamp_class_modes", values = entry.stampClassModes)
+    appendStarlarkStringList(name = "tree_files", values = packaging?.treeFiles.orEmpty().sorted())
+    appendStarlarkStringList(name = "variants", values = entries.map { it.variant }.filter(String::isNotEmpty))
+    if (!entry.derivesOsArchStamps && entry.versionSuffix.isNotEmpty()) {
+      appendStarlarkString(name = "version_suffix", value = entry.versionSuffix)
+    }
+    append(")\n")
+  }
+}
+
+/** [label] with its target name, which a label can leave out: `//java/vcs:vcs` for `//java/vcs`. */
+private fun withTargetName(label: String): String {
+  return if (':' in label.substringAfter("//")) label else label + ":" + label.substringAfterLast('/')
+}
+
+/**
+ * The refusals of [modeRefusedContentModules] that a call states: the names that [contentModules] of the call does not have.
+ * The descriptor leaf computes each other refusal from the dependencies of the module, see `mode_refusals`.
+ */
+internal fun statedModeRefusals(modeRefusedContentModules: Map<String, List<String>>, contentModules: Set<String>): Map<String, List<String>> {
+  return modeRefusedContentModules.mapValuesTo(TreeMap()) { (_, modules) -> modules.filterNot(contentModules::contains) }.filterValues { it.isNotEmpty() }
+}
+
+/**
+ * One row per library container of the descriptors of [entry], and a container that answers two load paths states both, space
+ * separated. The rule takes the container, because the label of a jar carries the version of the artifact.
+ */
+private fun libraryDescriptorRows(entry: PluginDescriptorEntry, planLabel: (String) -> String): Map<String, String> {
+  for (declared in entry.libraryDescriptors) {
+    check(' ' !in declared.loadPath) {
+      "The load path '${declared.loadPath}' of '${entry.mainModule}' holds a space," +
+      " and the rule separates load paths by one"
+    }
+  }
+  return entry.libraryDescriptors.groupBy { planLabel(it.containerLabel) }.mapValues { (_, declared) -> declared.joinToString(" ") { it.loadPath } }
+}
+
 /** One leaf and its declaration. [product] is `null` for a leaf of the plugin package. */
 private class CrossHalfDescriptorTarget(entry: PluginDescriptorEntry, product: String?) {
   val declaration = DistDescriptorDeclaration(
@@ -466,7 +622,7 @@ private class CrossHalfDescriptorTarget(entry: PluginDescriptorEntry, product: S
    * [withConventionalDescriptorRows]. [conventionalLabel] gives that label. A row whose load path is the base name of
    * the file goes to `module_descriptors`, see [splitDescriptorRows].
    */
-  fun render(planLabel: (String) -> String, conventionalLabel: (moduleName: String) -> String?): String = buildString {
+  fun render(planLabel: (String) -> String, conventionalLabel: (moduleName: String) -> String?, withVariant: Boolean = true): String = buildString {
     val entry = declaration.entry
     val contentModules = entry.contentModules.mapTo(TreeSet()) { it.name }
     append("dist_plugin_descriptor(\n")
@@ -502,20 +658,7 @@ private class CrossHalfDescriptorTarget(entry: PluginDescriptorEntry, product: S
     if (entry.exactVersion) {
       append("    exact_version = True,\n")
     }
-    // One row per library container, and a container that answers two load paths states both, space separated. The rule
-    // takes the container because a per-jar label carries the artifact version. A load path that holds a space would
-    // become two rows, so it is refused where the value is composed.
-    for (declared in entry.libraryDescriptors) {
-      check(' ' !in declared.loadPath) {
-        "The load path '${declared.loadPath}' of '${entry.mainModule}' holds a space," +
-        " and the rule separates load paths by one"
-      }
-    }
-    appendStarlarkStringDict(
-      name = "library_descriptors",
-      rows = entry.libraryDescriptors.groupBy { planLabel(it.containerLabel) }
-        .mapValues { (_, declared) -> declared.joinToString(" ") { it.loadPath } },
-    )
+    appendStarlarkStringDict(name = "library_descriptors", rows = libraryDescriptorRows(entry, planLabel))
     appendStarlarkString(name = "main_module", value = entry.mainModule)
     // A variant of one operating system and one architecture states no row and no version suffix. The leaf derives both
     // from `DIST_MARKETPLACE_NAMES`.
@@ -529,7 +672,7 @@ private class CrossHalfDescriptorTarget(entry: PluginDescriptorEntry, product: S
       append("    retain_product_descriptor = True,\n")
     }
     appendStarlarkStringList(name = "separate_jar", values = entry.separateJar)
-    if (entry.variant.isNotEmpty()) {
+    if (withVariant && entry.variant.isNotEmpty()) {
       appendStarlarkString(name = "variant", value = entry.variant)
     }
     if (!entry.derivesOsArchStamps && entry.versionSuffix.isNotEmpty()) {
@@ -560,10 +703,10 @@ private fun StringBuilder.appendStarlarkStringList(name: String, values: List<St
 
 /** One dict attribute, keyed the way the rule wants it and sorted, which is the form the formatter leaves alone. */
 /** A dict of string lists in buildifier form, or nothing for an empty dict. */
-private fun StringBuilder.appendStarlarkStringListDict(name: String, rows: Map<String, List<String>>) {
+private fun StringBuilder.appendStarlarkStringListDict(name: String, rows: Map<String, List<String>>, sorted: Boolean = true) {
   if (rows.isEmpty()) return
   append("    ").append(name).append(" = {\n")
-  for ((key, values) in rows.toSortedMap()) {
+  for ((key, values) in if (sorted) rows.toSortedMap() else rows) {
     append("        ").append(quoteStarlarkString(key)).append(": ")
     if (values.size <= 1) {
       append(values.joinToString(", ", "[", "]", transform = ::quoteStarlarkString)).append(",\n")
@@ -577,12 +720,12 @@ private fun StringBuilder.appendStarlarkStringListDict(name: String, rows: Map<S
   append("    },\n")
 }
 
-private fun StringBuilder.appendStarlarkStringDict(name: String, rows: Map<String, String>) {
+private fun StringBuilder.appendStarlarkStringDict(name: String, rows: Map<String, String>, sorted: Boolean = true) {
   if (rows.isEmpty()) {
     return
   }
   append("    ").append(name).append(" = {\n")
-  for (key in rows.keys.sorted()) {
+  for (key in if (sorted) rows.keys.sorted() else rows.keys) {
     append("        ").append(quoteStarlarkString(key)).append(": ").append(quoteStarlarkString(rows.getValue(key))).append(",\n")
   }
   append("    },\n")

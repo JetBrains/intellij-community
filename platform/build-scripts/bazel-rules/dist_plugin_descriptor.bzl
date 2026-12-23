@@ -25,8 +25,9 @@ load("//build:host_platforms.bzl", "HOST_PLATFORMS", "MARKETPLACE_NAMES", "platf
 load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "IdeBuildNumberProvider")
 load(":content_module_jar.bzl", "library_entries")
 load(":dist_build_date.bzl", "DIST_PINNED_BUILD_DATE_IN_SECONDS")
-load(":dist_product_content.bzl", "descriptor_rows", "module_descriptor_rows")
+load(":dist_product_content.bzl", "descriptor_rows", "module_descriptor_rows", "module_label")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
+load(":runtime_module_facts.bzl", "INCOMPATIBLE_ROOT_MODULES", "IjPluginModeReachInfo", "ij_plugin_mode_reach_aspect")
 
 # The two inputs of a retained `product-descriptor` besides the pinned build date. `build.txt` gives the baseline of the
 # release version. The `ide_build_number` flag gives only the EAP flag: a build without it is a snapshot.
@@ -110,18 +111,42 @@ dist_stamp_class_consumer_transition = transition(
     outputs = [_STAMP_CLASS_FLAG],
 )
 
-def _refusing_modes(attr):
-    stated = getattr(attr, "stamp_class_modes", None)
-    if stated != None:
-        return stated
-    return [mode for mode, modules in attr.mode_refused_content_modules.items() if modules]
+def mode_refusals(ctx):
+    """The content modules that each mode refuses, as a dict from the mode to the names in descriptor order.
+
+    A mode refuses an optional content module whose runtime closure reaches a backend root, see
+    `ij_plugin_mode_reach_aspect`. `required_content_modules` names each such module that stays.
+    `mode_refused_content_modules` adds the names that `content_modules` does not have.
+    """
+    required = {name: True for name in ctx.attr.required_content_modules}
+    result = {}
+    for mode in INCOMPATIBLE_ROOT_MODULES:
+        refused = [
+            name
+            for target, names in ctx.attr.content_modules.items()
+            if mode in target[IjPluginModeReachInfo].modes
+            for name in names.split(" ")
+            if name not in required
+        ] + ctx.attr.mode_refused_content_modules.get(mode, [])
+        if refused:
+            result[mode] = refused
+    for mode, modules in ctx.attr.mode_refused_content_modules.items():
+        if modules and mode not in result:
+            result[mode] = list(modules)
+    if sorted(result) != sorted(ctx.attr.stamp_class_modes):
+        fail("%s states the stamp class modes %s, and the modes %s refuse a content module. Run `bazel run //platform/buildScripts:plugin-model-tool`" % (
+            ctx.label,
+            sorted(ctx.attr.stamp_class_modes),
+            sorted(result),
+        ), attr = "stamp_class_modes")
+    return result
 
 def _stamp_class_modes(attr):
     # A descriptor that embeds every content module reads no mode, so the leaf and the target that packs its jar keep
     # none. A component states no `embed_content_modules`, because it places the jars of its mode.
     if getattr(attr, "embed_content_modules", False):
         return []
-    return _refusing_modes(attr)
+    return attr.stamp_class_modes
 
 def _dist_stamp_class_transition_impl(settings, attr):
     mode = settings[_STAMP_CLASS_FLAG]
@@ -282,12 +307,13 @@ def _publish_stamps(ctx, stamps):
         compatible_build_range = "EXACT"
     return DistPublishStampsInfo(version_suffix = stamps.version_suffix, compatible_build_range = compatible_build_range)
 
-def _descriptor_request(ctx, module_name, embed_content_modules = None, reserialize_before_content_embedding = False):
+def _descriptor_request(ctx, module_name, refusals = {}, embed_content_modules = None, reserialize_before_content_embedding = False):
     """Collects the ordered parameters and File bindings for both descriptor producers.
 
     Args:
         ctx: the rule context.
         module_name: the plugin's main JPS module.
+        refusals: the result of `mode_refusals`. A request that embeds every content module needs none.
         embed_content_modules: an optional override for classpath generation.
         reserialize_before_content_embedding: whether to finish XML normalization before content descriptors are embedded.
 
@@ -331,7 +357,7 @@ def _descriptor_request(ctx, module_name, embed_content_modules = None, reserial
     # The distribution places no jar of a module the product's mode refuses, so a descriptor that embeds no body
     # still embeds the body of such a module. The run time reads it there and excludes the module.
     if not embed_content_modules:
-        parameters.append(("--embed-content-module", ctx.attr.mode_refused_content_modules.get(stamp_class, []), "repeated"))
+        parameters.append(("--embed-content-module", refusals.get(stamp_class, []), "repeated"))
     if source != None:
         parameters.insert(1, ("--source", source, "formatted"))
     else:
@@ -575,7 +601,8 @@ def _dist_plugin_descriptor_impl(ctx):
         if classpath_descriptor_target == None:
             fail("a plugin that embeds no content modules must state its classpath descriptor target", attr = "classpath_descriptor_target")
         classpath_descriptor = classpath_descriptor_target[DistPluginClasspathDescriptorInfo].descriptor
-    request = _descriptor_request(ctx, module_name)
+    refusals = mode_refusals(ctx)
+    request = _descriptor_request(ctx, module_name, refusals)
     action = _descriptor_action(
         ctx,
         request,
@@ -622,9 +649,9 @@ def _dist_plugin_descriptor_impl(ctx):
             descriptor = descriptor,
             classpath_descriptor = classpath_descriptor,
             platforms = platforms,
-            mode_refusals = {mode: list(modules) for mode, modules in ctx.attr.mode_refused_content_modules.items()},
+            mode_refusals = refusals,
             embeds_content_modules = ctx.attr.embed_content_modules,
-            stamp_class_modes = sorted(_refusing_modes(ctx.attr)),
+            stamp_class_modes = sorted(ctx.attr.stamp_class_modes),
             publish_stamps = _publish_stamps(ctx, request.stamps),
             _declaration = declaration,
             _declaration_file = metadata,
@@ -731,12 +758,26 @@ The assembly drops an optional `<module/>` a `ContentModuleFilter` refuses, and 
 The survivors are `descriptor`'s own `<content>`, which this action already declares, so only the refusals are stated
 here. A refusal that reaches no `<module/>` fails the action.""",
         ),
-        "mode_refused_content_modules": attr.string_list_dict(
-            doc = """The content modules each product mode refuses at run time, keyed by the mode, such as `frontend`.
+        "content_modules": attr.label_keyed_string_dict(
+            doc = """The module target of each content module, valued by the names of its content modules, separated by a space.
 
-A fact of the plugin's modules: a frontend refuses the content modules that reach a backend root, and that rule reads
-the module alone. The descriptor keeps every module, and the run time excludes a refused one. The provider states the
-list of the mode `dist_stamp_class` names, and the rules place no jar of such a module under that mode.""",
+The rule reads no file of a target. It takes the modes that refuse the module from the walk of its runtime closure.""",
+            cfg = dist_neutral_product_transition,
+            aspects = [ij_plugin_mode_reach_aspect],
+        ),
+        "required_content_modules": attr.string_list(
+            doc = "The modules of `content_modules` that reach a backend root and that no mode refuses: a content module that is not optional, or a member of the plugin that is no content module.",
+        ),
+        "mode_refused_content_modules": attr.string_list_dict(
+            doc = """The refusals of each mode that `content_modules` does not give, keyed by the mode, such as `frontend`.
+
+A content module `<module>/<name>` has no target of its own, so the call states it here.""",
+        ),
+        "stamp_class_modes": attr.string_list(
+            doc = """The modes that refuse a content module of the plugin.
+
+The incoming transition reads this list before the analysis of the modules, so the call states it. The rule fails when the
+list differs from the refusals.""",
         ),
         "separate_jar": attr.string_list(
             doc = "Which content module's embedded descriptor takes `separate-jar=\"true\"`. A deviation, normally empty.",
@@ -845,7 +886,6 @@ _dist_plugin_classpath_descriptor = rule(
         "version_suffix": attr.string(),
         "compatible_build_range": attr.string(),
         "refused_content_modules": attr.string_list(),
-        "mode_refused_content_modules": attr.string_list_dict(),
         "separate_jar": attr.string_list(),
         "exact_version": attr.bool(),
         "retain_product_descriptor": attr.bool(),
@@ -960,6 +1000,7 @@ def dist_plugin_descriptor(
         descriptor_jar = None,
         descriptor_entry = "",
         variant = "",
+        content_modules = {},
         tags = [],
         visibility = ["//visibility:public"],
         **kwargs):
@@ -982,6 +1023,7 @@ def dist_plugin_descriptor(
         descriptor_jar: the jar that holds the plugin descriptor, in place of `descriptor`.
         descriptor_entry: the plugin descriptor path inside `descriptor_jar`.
         variant: the layout variant, which joins the target's name and the output's directory.
+        content_modules: the module label of each content module, in descriptor order.
         tags: extra tags. `manual` is added.
         visibility: public by default.
         **kwargs: see `_dist_plugin_descriptor`.
@@ -991,6 +1033,17 @@ def dist_plugin_descriptor(
     source = descriptor or None
 
     descriptors = descriptor_rows("dist_plugin_descriptor", kwargs.pop("descriptors", {}), kwargs.pop("module_descriptors", []))
+
+    # A module can have several content modules, `<module>` and `<module>/<name>`, and a dict of labels has one key for all.
+    names_by_label = {}
+    for module, label in content_modules.items():
+        names_by_label.setdefault(module_label(label), []).append(module)
+    mode_attrs = {
+        "content_modules": {label: " ".join(names) for label, names in names_by_label.items()},
+        "mode_refused_content_modules": kwargs.pop("mode_refused_content_modules", {}),
+        "required_content_modules": kwargs.pop("required_content_modules", []),
+    }
+    mode_attrs["stamp_class_modes"] = kwargs.pop("stamp_class_modes", [mode for mode, modules in mode_attrs["mode_refused_content_modules"].items() if modules])
 
     # The leaf owns the order of the rows, see `module_descriptor_rows`.
     if descriptors:
@@ -1038,5 +1091,5 @@ def dist_plugin_descriptor(
         variant = variant,
         tags = tags + ["manual"],
         visibility = visibility,
-        **kwargs
+        **(kwargs | mode_attrs)
     )

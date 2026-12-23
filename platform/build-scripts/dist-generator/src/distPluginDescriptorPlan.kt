@@ -231,6 +231,8 @@ internal class PluginDescriptorEntry(
    * of a refused module, and the run time excludes the module.
    */
   @JvmField val modeRefusedContentModules: Map<String, List<String>> = emptyMap(),
+  /** Whether the dependencies of a module make it incompatible with a mode, by the mode id, see [requiredContentModules]. */
+  @JvmField val modeIncompatibilities: Map<String, (moduleName: String) -> Boolean> = emptyMap(),
   /**
    * Whether the entry is the published variant of the plugin, see [DistPluginRequest.published]. Its [variant] is empty,
    * and it serves no distribution. Its leaf goes to the product package, see [DescriptorResidueClasses.ownsHome].
@@ -244,6 +246,17 @@ internal class PluginDescriptorEntry(
    */
   val stampClassModes: List<String>
     get() = modeRefusedContentModules.filterValues { it.isNotEmpty() }.keys.sorted()
+
+  /**
+   * The modules of [moduleNames] that no mode refuses, although their dependencies make them incompatible with a mode. Such a
+   * module is a content module that is not optional, or a member that is no content module. The descriptor leaf computes the
+   * refusals from the dependencies, so its call names these exceptions in `required_content_modules`.
+   */
+  fun requiredContentModules(moduleNames: Collection<String>): List<String> {
+    return moduleNames.filter { moduleName ->
+      modeIncompatibilities.any { (mode, isIncompatible) -> moduleName !in modeRefusedContentModules.get(mode).orEmpty() && isIncompatible(moduleName) }
+    }
+  }
 }
 
 /** The declared inputs and model facts for one embedded product descriptor action. */
@@ -1114,6 +1127,9 @@ private fun planEntry(
     layout = layout,
     contentModules = closure.declaredContentModules,
     modeRefusedContentModules = modeRefusedContentModules,
+    modeIncompatibilities = modeContentModuleFilters.mapValues { (_, filter) ->
+      { moduleName -> !filter.isOptionalModuleIncluded(moduleName = moduleName, pluginMainModuleName = mainModule) }
+    },
     published = published,
   )
 }

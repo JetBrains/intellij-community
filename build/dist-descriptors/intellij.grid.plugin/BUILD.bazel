@@ -11,62 +11,35 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
-    descriptor = "//grid/plugin:resources/META-INF/plugin.xml",
-    main_module = "intellij.grid.plugin",
-    mode_refused_content_modules = {
-        "frontend": ["intellij.grid.json.impl"],
+dist_plugin(
+    content_modules = {
+        "intellij.grid": "//grid/api:grid",
+        "intellij.grid.core.impl": "//grid/core-impl",
+        "intellij.grid.csv.core.impl": "//grid/csv:csv-core-impl",
+        "intellij.grid.impl": "//grid/impl",
+        "intellij.grid.impl.ide": "//grid/impl-ide",
+        "intellij.grid.types": "//grid/types",
+        "intellij.grid.scripting": "//grid/scripting",
+        "intellij.grid.json.impl": "//grid/json:json-impl",
+        "intellij.grid.images.impl": "//grid/images:images-impl",
+        "intellij.grid.structureview": "//grid/structureview",
     },
-    module_descriptors = [
-        "@community//grid/api:resources/intellij.grid.xml",
-        "@community//grid/core-impl:resources/intellij.grid.core.impl.xml",
-        "@community//grid/csv:resources/intellij.grid.csv.core.impl.xml",
-        "@community//grid/images:resources/intellij.grid.images.impl.xml",
-        "@community//grid/impl-ide:resources/intellij.grid.impl.ide.xml",
-        "@community//grid/impl:resources/intellij.grid.impl.xml",
-        "@community//grid/json:resources/intellij.grid.json.impl.xml",
-        "@community//grid/scripting:resources/intellij.grid.scripting.xml",
-        "@community//grid/structureview:resources/intellij.grid.structureview.xml",
-        "@community//grid/types:resources/intellij.grid.types.xml",
-    ],
+    descriptor = "//grid/plugin:resources/META-INF/plugin.xml",
+    jars = {
+        "lib/grid-plugin.jar": ["intellij.grid.plugin"],
+    },
+    main_module = "intellij.grid.plugin",
+    module_labels = {
+        "intellij.grid.plugin": "//grid/plugin",
+    },
     refused_content_modules = [
         "intellij.grid.scripting.rt",
         "intellij.grid.scripting.impl",
         "intellij.grid.charts.impl",
     ],
-)
-
-dev_plugin(
-    name = "intellij.grid.plugin_dev_plugin",
-    content_module_jars = [
-        "//grid/api:grid",
-        "//grid/core-impl",
-        "//grid/csv:csv-core-impl",
-        "//grid/images:images-impl",
-        "//grid/impl",
-        "//grid/impl-ide",
-        "//grid/json:json-impl",
-        "//grid/scripting",
-        "//grid/structureview",
-        "//grid/types",
-    ],
-    descriptor = "//build/dist-descriptors/intellij.grid.plugin:intellij.grid.plugin_dev_descriptor",
-    jars = {
-        "lib/grid-plugin.jar": [
-            "intellij.grid.plugin",
-        ],
-    },
-    main_module = "intellij.grid.plugin",
-    modules = {
-        "//grid/plugin": "intellij.grid.plugin",
-    },
-    plugin_directory = "plugins/grid",
     stamp_class_modes = [
         "frontend",
     ],

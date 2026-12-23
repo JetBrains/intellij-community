@@ -11,60 +11,36 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
-    descriptor = "//plugins/github/plugin:resources/META-INF/plugin.xml",
-    main_module = "intellij.vcs.github.plugin",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.vcs.github.git",
-            "intellij.vcs.github.ultimatePromo",
-            "intellij.vcs.github.tracker",
-            "intellij.vcs.github.json",
-        ],
+dist_plugin(
+    content_modules = {
+        "intellij.vcs.github": "//plugins/github/github-core:vcs-github",
+        "intellij.vcs.github.git": "//plugins/github/github-git:vcs-github-git",
+        "intellij.vcs.github.ultimatePromo": "//plugins/github/ultimate-promo",
+        "intellij.vcs.github.tracker": "//plugins/github/github-tracker:vcs-github-tracker",
+        "intellij.vcs.github.json": "//plugins/github/github-json:vcs-github-json",
     },
-    module_descriptors = [
-        "@community//plugins/github/github-core:resources/intellij.vcs.github.xml",
-        "@community//plugins/github/github-git:resources/intellij.vcs.github.git.xml",
-        "@community//plugins/github/github-json:resources/intellij.vcs.github.json.xml",
-        "@community//plugins/github/github-tracker:resources/intellij.vcs.github.tracker.xml",
-        "@community//plugins/github/ultimate-promo:resources/intellij.vcs.github.ultimatePromo.xml",
-    ],
-    refused_content_modules = [
-        "intellij.vcs.github.ultimate.features",
-        "intellij.vcs.github.ultimate.docker",
-        "intellij.vcs.github.ultimate.cron",
-    ],
-)
-
-dev_plugin(
-    name = "intellij.vcs.github.plugin_dev_plugin",
-    content_module_jars = [
-        "//plugins/github/github-core:vcs-github",
-        "//plugins/github/github-git:vcs-github-git",
-        "//plugins/github/github-json:vcs-github-json",
-        "//plugins/github/github-tracker:vcs-github-tracker",
-        "//plugins/github/ultimate-promo",
-    ],
-    descriptor = "//build/dist-descriptors/intellij.vcs.github.plugin:intellij.vcs.github.plugin_dev_descriptor",
+    descriptor = "//plugins/github/plugin:resources/META-INF/plugin.xml",
     jars = {
-        "lib/vcs-github-plugin.jar": [
-            "intellij.vcs.github.plugin",
-        ],
+        "lib/vcs-github-plugin.jar": ["intellij.vcs.github.plugin"],
     },
     main_module = "intellij.vcs.github.plugin",
     module_jar_paths = {
         "intellij.vcs.github": "lib/intellij.vcs.github.jar",
     },
-    modules = {
-        "//plugins/github/plugin": "intellij.vcs.github.plugin",
+    module_labels = {
+        "intellij.vcs.github.plugin": "//plugins/github/plugin",
     },
-    plugin_directory = "plugins/vcs-github",
+    refused_content_modules = [
+        "intellij.vcs.github.ultimate.features",
+        "intellij.vcs.github.ultimate.docker",
+        "intellij.vcs.github.ultimate.cron",
+    ],
+    required_content_modules = [
+        "intellij.vcs.github",
+    ],
     stamp_class_modes = [
         "frontend",
     ],

@@ -11,40 +11,37 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
+dist_plugin(
+    content_modules = {
+        "intellij.terminal.backend": "//plugins/terminal/backend",
+        "intellij.terminal.emulator": "//plugins/terminal/emulator",
+        "intellij.terminal.execution": "//plugins/terminal/execution",
+        "intellij.terminal.frontend": "//plugins/terminal/frontend",
+        "intellij.terminal.cloud": "//plugins/terminal/cloud",
+        "intellij.terminal.sh": "//plugins/terminal/sh",
+        "intellij.terminal.completion": "//plugins/terminal/completion",
+        "intellij.terminal.completion.ml": "//plugins/terminal/completion-ml",
+        "intellij.terminal.backend.vcs": "//plugins/terminal/backend/vcs",
+        "intellij.libraries.completion.ranking.sh": "//libraries/completion-ranking-sh",
+        "intellij.terminal.libraries.completionDbWithExtensions": "//plugins/terminal/libraries:libraries-completionDbWithExtensions",
+    },
     descriptor = "//plugins/terminal:resources/META-INF/plugin.xml",
     descriptors = {
         "//plugins/terminal:resources/META-INF/terminal.xml": "META-INF/terminal.xml",
     },
     main_module = "intellij.terminal",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.terminal.backend",
-            "intellij.terminal.completion.ml",
-            "intellij.terminal.backend.vcs",
-        ],
+    module_labels = {
+        "intellij.terminal": "//plugins/terminal",
     },
-    module_descriptors = [
-        "@community//libraries/completion-ranking-sh:resources/intellij.libraries.completion.ranking.sh.xml",
-        "@community//plugins/terminal/backend/vcs:resources/intellij.terminal.backend.vcs.xml",
-        "@community//plugins/terminal/backend:resources/intellij.terminal.backend.xml",
-        "@community//plugins/terminal/cloud:resources/intellij.terminal.cloud.xml",
-        "@community//plugins/terminal/completion-ml:resources/intellij.terminal.completion.ml.xml",
-        "@community//plugins/terminal/completion:resources/intellij.terminal.completion.xml",
-        "@community//plugins/terminal/emulator:resources/intellij.terminal.emulator.xml",
-        "@community//plugins/terminal/execution:resources/intellij.terminal.execution.xml",
-        "@community//plugins/terminal/frontend:resources/intellij.terminal.frontend.xml",
-        "@community//plugins/terminal/libraries:resources/intellij.terminal.libraries.completionDbWithExtensions.xml",
-        "@community//plugins/terminal/sh:resources/intellij.terminal.sh.xml",
-    ],
     refused_content_modules = [
         "intellij.terminal.backend.split",
         "intellij.terminal.frontend.split",
         "intellij.terminal.agentsProvider",
+    ],
+    stamp_class_modes = [
+        "frontend",
     ],
 )

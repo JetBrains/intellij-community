@@ -105,7 +105,7 @@ internal fun computeDevSection(
   val leaves = computePluginDescriptors(
     context = context,
     entries = entries,
-    conventionalModules = setOf(mainModule) + contentModuleNames,
+    contentModuleNames = contentModuleNames,
   )
   val descriptors = leaves.leaves
   // A main module without a production jar gets no section, so the run still repairs every other plugin.
@@ -212,6 +212,7 @@ internal class PluginDescriptorLeaf(
   @JvmField val libraryDescriptors: Map<String, String>,
   @JvmField val refusedContentModules: List<String>,
   @JvmField val modeRefusedContentModules: Map<String, List<String>>,
+  @JvmField val requiredContentModules: List<String> = emptyList(),
   @JvmField val separateJar: List<String>,
   @JvmField val markers: List<String>,
   @JvmField val versionSuffix: String,
@@ -231,7 +232,7 @@ private val NO_LEAVES = PluginDescriptorLeaves(emptyList(), null)
 /**
  * One leaf per variant, or an empty list when the plugin gets no descriptor leaf.
  *
- * A leaf holds no conventional row of [conventionalModules], see [isConventionalDescriptorRow]. The descriptor rule
+ * A leaf holds no conventional row of the main module and of [contentModuleNames], see [isConventionalDescriptorRow]. The descriptor rule
  * takes each one from the `<module>_model_files` group of the record of the module, which names the same file.
  *
  * Empty when the plugin is outside the population. Empty when the plugin's own package holds no `META-INF/plugin.xml`.
@@ -241,8 +242,9 @@ private val NO_LEAVES = PluginDescriptorLeaves(emptyList(), null)
 private fun computePluginDescriptors(
   context: DevSectionContext,
   entries: List<PluginDescriptorEntry>,
-  conventionalModules: Set<String>,
+  contentModuleNames: List<String>,
 ): PluginDescriptorLeaves {
+  val conventionalModules = setOf(context.mainModule) + contentModuleNames
   if (entries.isEmpty()) {
     return NO_LEAVES
   }
@@ -272,6 +274,7 @@ private fun computePluginDescriptors(
       libraryDescriptors = libraryLabels,
       refusedContentModules = entry.refusedContentModules,
       modeRefusedContentModules = entry.modeRefusedContentModules,
+      requiredContentModules = entry.requiredContentModules(contentModuleNames),
       separateJar = entry.separateJar,
       markers = statedMarkers(entry),
       versionSuffix = statedVersionSuffix(entry),
@@ -437,6 +440,7 @@ private fun PluginDescriptorLeaf.deviatesFrom(other: PluginDescriptorLeaf): List
   compare("library_descriptors", libraryDescriptors, other.libraryDescriptors)
   compare("refused_content_modules", refusedContentModules, other.refusedContentModules)
   compare("mode_refused_content_modules", modeRefusedContentModules, other.modeRefusedContentModules)
+  compare("required_content_modules", requiredContentModules, other.requiredContentModules)
   compare("separate_jar", separateJar, other.separateJar)
   compare("markers", markers, other.markers)
   compare("version_suffix", versionSuffix, other.versionSuffix)
@@ -495,17 +499,21 @@ private fun renderBody(
   descriptor?.libraryDescriptors?.ifNotEmpty { call.option("library_descriptors", LinkedHashMap(it)) }
   call.option("main_module", context.mainModule)
   descriptor?.markers?.ifNotEmpty { call.option("markers", it) }
-  descriptor?.modeRefusedContentModules?.ifNotEmpty { refusals ->
-    call.option("mode_refused_content_modules", LinkedHashMap(refusals.toSortedMap().mapValues { NestedStringList(it.value) }))
+  // The leaf computes the refusals of the modules in `content_modules`.
+  val contentModuleNames = content?.contentModuleNames?.toHashSet().orEmpty()
+  descriptor?.let { statedModeRefusals(it.modeRefusedContentModules, contentModuleNames) }?.ifNotEmpty { refusals ->
+    call.option("mode_refused_content_modules", LinkedHashMap(refusals.mapValues { NestedStringList(it.value) }))
   }
   descriptorRows?.moduleDescriptors?.ifNotEmpty { call.option("module_descriptors", it) }
   declaredPackaging?.moduleJarPaths?.ifNotEmpty { call.option("module_jar_paths", LinkedHashMap(it)) }
   call.option("module_labels", moduleLabelsOption(context = context, content = content, packaging = declaredPackaging))
   descriptor?.refusedContentModules?.ifNotEmpty { call.option("refused_content_modules", it) }
+  descriptor?.requiredContentModules?.ifNotEmpty { call.option("required_content_modules", it.unsorted()) }
   if (descriptor?.retainProductDescriptor == true) {
     call.option("retain_product_descriptor", true)
   }
   descriptor?.separateJar?.ifNotEmpty { call.option("separate_jar", it) }
+  descriptor?.modeRefusedContentModules?.filterValues { it.isNotEmpty() }?.keys?.sorted()?.ifNotEmpty { call.option("stamp_class_modes", it) }
   declaredPackaging?.treeFiles?.ifNotEmpty { call.option("tree_files", it.sorted()) }
   val variants = descriptors.map { it.variant }
   if (variants.any { it.isNotEmpty() }) {

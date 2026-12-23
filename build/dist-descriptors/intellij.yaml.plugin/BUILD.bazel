@@ -11,58 +11,33 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
-    descriptor = "//plugins/yaml/plugin:resources/META-INF/plugin.xml",
-    main_module = "intellij.yaml.plugin",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.yaml.backend",
-            "intellij.yaml.schema",
-        ],
+dist_plugin(
+    content_modules = {
+        "intellij.yaml.backend": "//plugins/yaml/backend",
+        "intellij.yaml": "//plugins/yaml",
+        "intellij.yaml.schema": "//plugins/yaml/schema",
+        "intellij.yaml.spellchecker": "//plugins/yaml/spellchecker",
+        "intellij.yaml.syntax": "//plugins/yaml/syntax",
     },
-    module_descriptors = [
-        "@community//plugins/yaml/backend:resources/intellij.yaml.backend.xml",
-        "@community//plugins/yaml/schema:resources/intellij.yaml.schema.xml",
-        "@community//plugins/yaml/spellchecker:resources/intellij.yaml.spellchecker.xml",
-        "@community//plugins/yaml/syntax:resources/intellij.yaml.syntax.xml",
-        "@community//plugins/yaml:resources/intellij.yaml.xml",
-    ],
-    refused_content_modules = [
-        "intellij.yaml.frontend.split",
-        "intellij.yaml.helm",
-    ],
-)
-
-dev_plugin(
-    name = "intellij.yaml.plugin_dev_plugin",
-    content_module_jars = [
-        "//plugins/yaml",
-        "//plugins/yaml/backend",
-        "//plugins/yaml/schema",
-        "//plugins/yaml/spellchecker",
-        "//plugins/yaml/syntax",
-    ],
-    descriptor = "//build/dist-descriptors/intellij.yaml.plugin:intellij.yaml.plugin_dev_descriptor",
+    descriptor = "//plugins/yaml/plugin:resources/META-INF/plugin.xml",
     jars = {
-        "lib/yaml-plugin.jar": [
-            "intellij.yaml.plugin",
-        ],
+        "lib/yaml-plugin.jar": ["intellij.yaml.plugin"],
     },
     main_module = "intellij.yaml.plugin",
     module_jar_paths = {
         "intellij.yaml": "lib/intellij.yaml.jar",
         "intellij.yaml.syntax": "lib/intellij.yaml.syntax.jar",
     },
-    modules = {
-        "//plugins/yaml/plugin": "intellij.yaml.plugin",
+    module_labels = {
+        "intellij.yaml.plugin": "//plugins/yaml/plugin",
     },
-    plugin_directory = "plugins/yaml",
+    refused_content_modules = [
+        "intellij.yaml.frontend.split",
+        "intellij.yaml.helm",
+    ],
     stamp_class_modes = [
         "frontend",
     ],

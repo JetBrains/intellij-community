@@ -11,66 +11,34 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
-    descriptor = "//plugins/grazie:resources/META-INF/plugin.xml",
-    main_module = "intellij.grazie",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.grazie.backend",
-            "intellij.grazie.java",
-            "intellij.grazie.markdown.specification",
-            "intellij.grazie.properties",
-            "intellij.grazie.backend.baseline",
-        ],
+dist_plugin(
+    content_module_jar_labels = {
+        "intellij.grazie.markdown.specification": "//plugins/grazie/markdown/specification:specification_content_module_jar",
+        "intellij.libraries.ai.grazie.semantic.engine": "//libraries/ai-grazie-semantic-engine:ai-grazie-semantic-engine_content_module_jar",
     },
-    module_descriptors = [
-        "@community//libraries/ai-grazie-rule-engine:resources/intellij.libraries.ai.grazie.rule.engine.xml",
-        "@community//libraries/ai-grazie-semantic-engine:resources/intellij.libraries.ai.grazie.semantic.engine.xml",
-        "@community//libraries/ai.grazie.spell.gec.engine.local:resources/intellij.libraries.ai.grazie.spell.gec.engine.local.xml",
-        "@community//libraries/kotlin/logging:resources/intellij.libraries.kotlin.logging.xml",
-        "@community//plugins/grazie/backend-baseline:resources/intellij.grazie.backend.baseline.xml",
-        "@community//plugins/grazie/backend:resources/intellij.grazie.backend.xml",
-        "@community//plugins/grazie/frontend:resources/intellij.grazie.frontend.xml",
-        "@community//plugins/grazie/java:src/main/resources/intellij.grazie.java.xml",
-        "@community//plugins/grazie/json:src/main/resources/intellij.grazie.json.xml",
-        "@community//plugins/grazie/markdown/specification:src/main/resources/intellij.grazie.markdown.specification.xml",
-        "@community//plugins/grazie/markdown:src/main/resources/intellij.grazie.markdown.xml",
-        "@community//plugins/grazie/properties:src/main/resources/intellij.grazie.properties.xml",
-        "@community//plugins/grazie/src:main/resources/intellij.grazie.core.xml",
-        "@community//plugins/grazie/todo:src/main/resources/intellij.grazie.todo.xml",
-        "@community//plugins/grazie/vcs:main/resources/intellij.grazie.vcs.xml",
-        "@community//plugins/grazie/xml:main/resources/intellij.grazie.xml.xml",
-        "@community//plugins/grazie/yaml:main/resources/intellij.grazie.yaml.xml",
-    ],
-    refused_content_modules = [
-        "intellij.grazie.air",
-    ],
-)
-
-dev_plugin(
-    name = "intellij.grazie_dev_plugin",
-    content_module_jars = [
-        "//libraries/ai-grazie-semantic-engine:ai-grazie-semantic-engine_content_module_jar",
-        "//plugins/grazie/backend",
-        "//plugins/grazie/backend-baseline",
-        "//plugins/grazie/frontend",
-        "//plugins/grazie/java",
-        "//plugins/grazie/json",
-        "//plugins/grazie/markdown",
-        "//plugins/grazie/markdown/specification:specification_content_module_jar",
-        "//plugins/grazie/properties",
-        "//plugins/grazie/todo",
-        "//plugins/grazie/vcs",
-        "//plugins/grazie/xml",
-        "//plugins/grazie/yaml",
-    ],
-    descriptor = "//build/dist-descriptors/intellij.grazie:intellij.grazie_dev_descriptor",
+    content_modules = {
+        "intellij.grazie.core": "//plugins/grazie/src:core",
+        "intellij.grazie.frontend": "//plugins/grazie/frontend",
+        "intellij.grazie.backend": "//plugins/grazie/backend",
+        "intellij.grazie.todo": "//plugins/grazie/todo",
+        "intellij.grazie.java": "//plugins/grazie/java",
+        "intellij.grazie.json": "//plugins/grazie/json",
+        "intellij.grazie.markdown": "//plugins/grazie/markdown",
+        "intellij.grazie.markdown.specification": "//plugins/grazie/markdown/specification",
+        "intellij.grazie.properties": "//plugins/grazie/properties",
+        "intellij.grazie.vcs": "//plugins/grazie/vcs",
+        "intellij.grazie.xml": "//plugins/grazie/xml",
+        "intellij.grazie.yaml": "//plugins/grazie/yaml",
+        "intellij.libraries.ai.grazie.rule.engine": "//libraries/ai-grazie-rule-engine",
+        "intellij.libraries.ai.grazie.spell.gec.engine.local": "//libraries/ai.grazie.spell.gec.engine.local",
+        "intellij.grazie.backend.baseline": "//plugins/grazie/backend-baseline",
+        "intellij.libraries.ai.grazie.semantic.engine": "//libraries/ai-grazie-semantic-engine",
+        "intellij.libraries.kotlin.logging": "//libraries/kotlin/logging",
+    },
+    descriptor = "//plugins/grazie:resources/META-INF/plugin.xml",
     jars = {
         "lib/intellij.grazie.core.jar": [
             "intellij.grazie.core",
@@ -119,19 +87,15 @@ dev_plugin(
             "intellij.libraries.kotlin.logging",
             "@lib//:libraries-kotlin-logging-io-github-oshai-kotlin-logging-jvm",
         ],
-        "lib/grazie.jar": [
-            "intellij.grazie",
-        ],
+        "lib/grazie.jar": ["intellij.grazie"],
     },
     main_module = "intellij.grazie",
-    modules = {
-        "//libraries/ai-grazie-rule-engine": "intellij.libraries.ai.grazie.rule.engine",
-        "//libraries/ai.grazie.spell.gec.engine.local": "intellij.libraries.ai.grazie.spell.gec.engine.local",
-        "//libraries/kotlin/logging": "intellij.libraries.kotlin.logging",
-        "//plugins/grazie": "intellij.grazie",
-        "//plugins/grazie/src:core": "intellij.grazie.core",
+    module_labels = {
+        "intellij.grazie": "//plugins/grazie",
     },
-    plugin_directory = "plugins/grazie",
+    refused_content_modules = [
+        "intellij.grazie.air",
+    ],
     stamp_class_modes = [
         "frontend",
     ],

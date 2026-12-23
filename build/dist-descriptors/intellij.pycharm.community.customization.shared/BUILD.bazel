@@ -11,66 +11,33 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
-    descriptor = "//python/ide/customization.shared:resources/META-INF/plugin.xml",
-    main_module = "intellij.pycharm.community.customization.shared",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.pycharm.community.ide.impl",
-            "intellij.pycharm.community.ide.implTraining",
-            "intellij.platform.ide.nonModalWelcomeScreen.backend",
-            "intellij.pycharm.community.newUiOnboarding",
-            "intellij.pycharm.community.customization.backend",
-        ],
+dist_plugin(
+    content_modules = {
+        "intellij.pycharm.community.ide.impl": "//python/ide/impl",
+        "intellij.pycharm.community.customization.frontend": "//python/ide/customization.frontend",
+        "intellij.pycharm.community.ide.implTraining": "//python/ide/implTraining/intellij.pycharm.community.ide.implTraining:pycharm-community-ide-implTraining",
+        "intellij.platform.whatsNew": "//platform/whatsNew",
+        "intellij.platform.ide.nonModalWelcomeScreen": "//platform/non-modal-welcome-screen",
+        "intellij.platform.ide.nonModalWelcomeScreen.backend": "//platform/non-modal-welcome-screen/backend",
+        "intellij.platform.ide.nonModalWelcomeScreen.frontend": "//platform/non-modal-welcome-screen/frontend",
+        "intellij.pycharm.community.newUiOnboarding": "//python/ide/newUiOnboarding",
+        "intellij.pycharm.community.customization.scratch": "//python/ide/customization.scratch",
+        "intellij.pycharm.community.customization.backend": "//python/ide/customization.backend",
     },
-    module_descriptors = [
-        "@community//platform/non-modal-welcome-screen/backend:resources/intellij.platform.ide.nonModalWelcomeScreen.backend.xml",
-        "@community//platform/non-modal-welcome-screen/frontend:resources/intellij.platform.ide.nonModalWelcomeScreen.frontend.xml",
-        "@community//platform/non-modal-welcome-screen:resources/intellij.platform.ide.nonModalWelcomeScreen.xml",
-        "@community//platform/whatsNew:resources/intellij.platform.whatsNew.xml",
-        "@community//python/ide/customization.backend:resources/intellij.pycharm.community.customization.backend.xml",
-        "@community//python/ide/customization.frontend:resources/intellij.pycharm.community.customization.frontend.xml",
-        "@community//python/ide/customization.scratch:resources/intellij.pycharm.community.customization.scratch.xml",
-        "@community//python/ide/impl:resources/intellij.pycharm.community.ide.impl.xml",
-        "@community//python/ide/implTraining/intellij.pycharm.community.ide.implTraining:resources/intellij.pycharm.community.ide.implTraining.xml",
-        "@community//python/ide/newUiOnboarding:resources/intellij.pycharm.community.newUiOnboarding.xml",
-    ],
+    descriptor = "//python/ide/customization.shared:resources/META-INF/plugin.xml",
+    jars = {
+        "lib/pycharm-community-customization-shared.jar": ["intellij.pycharm.community.customization.shared"],
+    },
+    main_module = "intellij.pycharm.community.customization.shared",
+    module_labels = {
+        "intellij.pycharm.community.customization.shared": "//python/ide/customization.shared",
+    },
     refused_content_modules = [
         "intellij.python.common.frontend",
     ],
-)
-
-dev_plugin(
-    name = "intellij.pycharm.community.customization.shared_dev_plugin",
-    content_module_jars = [
-        "//platform/non-modal-welcome-screen",
-        "//platform/non-modal-welcome-screen/backend",
-        "//platform/non-modal-welcome-screen/frontend",
-        "//platform/whatsNew",
-        "//python/ide/customization.backend",
-        "//python/ide/customization.frontend",
-        "//python/ide/customization.scratch",
-        "//python/ide/impl",
-        "//python/ide/implTraining/intellij.pycharm.community.ide.implTraining:pycharm-community-ide-implTraining",
-        "//python/ide/newUiOnboarding",
-    ],
-    descriptor = "//build/dist-descriptors/intellij.pycharm.community.customization.shared:intellij.pycharm.community.customization.shared_dev_descriptor",
-    jars = {
-        "lib/pycharm-community-customization-shared.jar": [
-            "intellij.pycharm.community.customization.shared",
-        ],
-    },
-    main_module = "intellij.pycharm.community.customization.shared",
-    modules = {
-        "//python/ide/customization.shared": "intellij.pycharm.community.customization.shared",
-    },
-    plugin_directory = "plugins/pycharm-community-customization-shared",
     stamp_class_modes = [
         "frontend",
     ],

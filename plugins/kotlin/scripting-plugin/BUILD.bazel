@@ -35,6 +35,15 @@ dist_plugin(
     },
     main_module = "intellij.kotlin.jsr223.plugin",
     module_labels = {"intellij.kotlin.jsr223.plugin": "//plugins/kotlin/scripting-plugin:jsr223-plugin"},
+    required_content_modules = [
+        # do not sort,
+        "intellij.kotlin.jsr223",
+        "intellij.libraries.kotlinc.kotlin.scripting.compiler.impl",
+        "intellij.kotlin.buildToolsRuntime",
+        "intellij.libraries.kotlinc.kotlin.analysis.api.implementation",
+        "intellij.libraries.kotlinc.kotlin.analysis.api.scripting.support",
+        "intellij.libraries.kotlinc.scripting.compiler.plugin",
+    ],
 )
 
 dev_plugin(

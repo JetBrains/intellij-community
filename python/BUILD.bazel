@@ -76,8 +76,9 @@ dist_plugin(
         ],
     },
     main_module = "intellij.pycharm.community.customization",
-    mode_refused_content_modules = {"frontend": ["intellij.pycharm.community.ide.impl.promotion"]},
     module_labels = {"intellij.pycharm.community.customization": "//python:pycharm-community-customization"},
+    required_content_modules = ["intellij.pycharm.community.customization.shared"],
+    stamp_class_modes = ["frontend"],
 )
 ### auto-generated section `dev intellij.pycharm.community.customization` end
 

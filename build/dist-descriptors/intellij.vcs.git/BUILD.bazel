@@ -11,62 +11,35 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
-    descriptor = "//plugins/git4idea:resources/META-INF/plugin.xml",
-    main_module = "intellij.vcs.git",
-    mode_refused_content_modules = {
-        "frontend": ["intellij.vcs.git.rpc.backend"],
+dist_plugin(
+    content_modules = {
+        "intellij.vcs.git.backend": "//plugins/git4idea/backend",
+        "intellij.vcs.git.hosting": "//plugins/git4idea/hosting",
+        "intellij.vcs.git.localHistory": "//plugins/git4idea/localHistory",
+        "intellij.vcs.git.terminal": "//plugins/git4idea/terminal",
+        "intellij.vcs.git.coverage": "//plugins/git4idea/intellij.vcs.git.coverage:vcs-git-coverage",
+        "intellij.vcs.git.shared": "//plugins/git4idea/shared",
+        "intellij.vcs.git.frontend": "//plugins/git4idea/frontend",
+        "intellij.vcs.git.performanceTesting": "//plugins/git4idea/performanceTesting",
+        "intellij.vcs.git.rpc.backend": "//plugins/git4idea/rpc.backend",
+        "intellij.vcs.git.rt": "//plugins/git4idea/rt",
     },
-    module_descriptors = [
-        "@community//plugins/git4idea/backend:resources/intellij.vcs.git.backend.xml",
-        "@community//plugins/git4idea/frontend:resources/intellij.vcs.git.frontend.xml",
-        "@community//plugins/git4idea/hosting:resources/intellij.vcs.git.hosting.xml",
-        "@community//plugins/git4idea/intellij.vcs.git.coverage:resources/intellij.vcs.git.coverage.xml",
-        "@community//plugins/git4idea/localHistory:resources/intellij.vcs.git.localHistory.xml",
-        "@community//plugins/git4idea/performanceTesting:resources/intellij.vcs.git.performanceTesting.xml",
-        "@community//plugins/git4idea/rpc.backend:resources/intellij.vcs.git.rpc.backend.xml",
-        "@community//plugins/git4idea/rt:resources/intellij.vcs.git.rt.xml",
-        "@community//plugins/git4idea/shared:resources/intellij.vcs.git.shared.xml",
-        "@community//plugins/git4idea/terminal:resources/intellij.vcs.git.terminal.xml",
-    ],
+    descriptor = "//plugins/git4idea:resources/META-INF/plugin.xml",
+    jars = {
+        "lib/vcs-git.jar": ["intellij.vcs.git"],
+    },
+    main_module = "intellij.vcs.git",
+    module_labels = {
+        "intellij.vcs.git": "//plugins/git4idea:vcs-git",
+    },
     refused_content_modules = [
         "intellij.vcs.git.frontend.split",
         "intellij.vcs.git.backend.split",
         "intellij.vcs.git.model.generated",
     ],
-)
-
-dev_plugin(
-    name = "intellij.vcs.git_dev_plugin",
-    content_module_jars = [
-        "//plugins/git4idea/backend",
-        "//plugins/git4idea/frontend",
-        "//plugins/git4idea/hosting",
-        "//plugins/git4idea/intellij.vcs.git.coverage:vcs-git-coverage",
-        "//plugins/git4idea/localHistory",
-        "//plugins/git4idea/performanceTesting",
-        "//plugins/git4idea/rpc.backend",
-        "//plugins/git4idea/rt",
-        "//plugins/git4idea/shared",
-        "//plugins/git4idea/terminal",
-    ],
-    descriptor = "//build/dist-descriptors/intellij.vcs.git:intellij.vcs.git_dev_descriptor",
-    jars = {
-        "lib/vcs-git.jar": [
-            "intellij.vcs.git",
-        ],
-    },
-    main_module = "intellij.vcs.git",
-    modules = {
-        "//plugins/git4idea:vcs-git": "intellij.vcs.git",
-    },
-    plugin_directory = "plugins/vcs-git",
     stamp_class_modes = [
         "frontend",
     ],

@@ -222,7 +222,7 @@ class DistHalfTest {
   }
 
   @Test
-  fun `a section states the refusals of every mode`() {
+  fun `a section states the refusing modes and not the refused modules`() {
     val project = JpsElementFactory.getInstance().createModel().project
     val context = DevSectionContext(
       mainModule = "intellij.c",
@@ -256,7 +256,9 @@ class DistHalfTest {
     )
 
     val body = draft.render(packaging = null).body
-    assertThat(body).contains("mode_refused_content_modules")
+    // The leaf computes the refusal of a module in `content_modules`, so the section states only the mode.
+    assertThat(body).contains("stamp_class_modes = [\"frontend\"]")
+    assertThat(body).doesNotContain("mode_refused_content_modules")
     // The section states the label of each module that it names once, as the converter writes a dependency of the
     // package. No module has a conventional descriptor, so no row.
     assertThat(body).contains("    content_modules = {\"intellij.c.frontend\": \"//plugins/c/frontend\"},\n")

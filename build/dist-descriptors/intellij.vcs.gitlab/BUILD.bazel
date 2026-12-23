@@ -11,29 +11,25 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
-    descriptor = "//plugins/gitlab:resources/META-INF/plugin.xml",
-    main_module = "intellij.vcs.gitlab",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.vcs.gitlab.backend",
-            "intellij.vcs.gitlab.git",
-            "intellij.vcs.gitlab.yaml",
-        ],
+dist_plugin(
+    content_modules = {
+        "intellij.vcs.gitlab.shared": "//plugins/gitlab/shared",
+        "intellij.vcs.gitlab.backend": "//plugins/gitlab/gitlab-core:vcs-gitlab-backend",
+        "intellij.vcs.gitlab.frontend": "//plugins/gitlab/frontend",
+        "intellij.vcs.gitlab.git": "//plugins/gitlab/gitlab-git:vcs-gitlab-git",
+        "intellij.vcs.gitlab.yaml": "//plugins/gitlab/gitlab-yaml:vcs-gitlab-yaml",
     },
-    module_descriptors = [
-        "@community//plugins/gitlab/frontend:resources/intellij.vcs.gitlab.frontend.xml",
-        "@community//plugins/gitlab/gitlab-core:resources/intellij.vcs.gitlab.backend.xml",
-        "@community//plugins/gitlab/gitlab-git:resources/intellij.vcs.gitlab.git.xml",
-        "@community//plugins/gitlab/gitlab-yaml:resources/intellij.vcs.gitlab.yaml.xml",
-        "@community//plugins/gitlab/shared:resources/intellij.vcs.gitlab.shared.xml",
-    ],
+    descriptor = "//plugins/gitlab:resources/META-INF/plugin.xml",
+    jars = {
+        "lib/vcs-gitlab.jar": ["intellij.vcs.gitlab"],
+    },
+    main_module = "intellij.vcs.gitlab",
+    module_labels = {
+        "intellij.vcs.gitlab": "//plugins/gitlab",
+    },
     refused_content_modules = [
         "intellij.vcs.gitlab.ultimate.features.shared",
         "intellij.vcs.gitlab.ultimate.features.backend",
@@ -43,28 +39,6 @@ dist_plugin_descriptor(
         "intellij.vcs.gitlab.ultimate.ci.sh.shared",
         "intellij.vcs.gitlab.ultimate.ci.sh.frontend",
     ],
-)
-
-dev_plugin(
-    name = "intellij.vcs.gitlab_dev_plugin",
-    content_module_jars = [
-        "//plugins/gitlab/frontend",
-        "//plugins/gitlab/gitlab-core:vcs-gitlab-backend",
-        "//plugins/gitlab/gitlab-git:vcs-gitlab-git",
-        "//plugins/gitlab/gitlab-yaml:vcs-gitlab-yaml",
-        "//plugins/gitlab/shared",
-    ],
-    descriptor = "//build/dist-descriptors/intellij.vcs.gitlab:intellij.vcs.gitlab_dev_descriptor",
-    jars = {
-        "lib/vcs-gitlab.jar": [
-            "intellij.vcs.gitlab",
-        ],
-    },
-    main_module = "intellij.vcs.gitlab",
-    modules = {
-        "//plugins/gitlab": "intellij.vcs.gitlab",
-    },
-    plugin_directory = "plugins/vcs-gitlab",
     stamp_class_modes = [
         "frontend",
     ],

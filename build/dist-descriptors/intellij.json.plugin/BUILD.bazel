@@ -11,57 +11,23 @@
 # Every target is `manual`, which the macros add. A set target names the descriptor and states the product of
 # the stamps. The component index names the `dev_plugin` target or the component of a `dist_complex_plugin`
 # call.
-#
-# A descriptor leaf states every descriptor row. The label of a conventional row is in the recorded form.
 
-load("//platform/build-scripts/bazel-rules:dev_plugin.bzl", "dev_plugin")
-load("//platform/build-scripts/bazel-rules:dist_plugin_descriptor.bzl", "dist_plugin_descriptor")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 
-dist_plugin_descriptor(
-    descriptor = "//json/plugin:resources/META-INF/plugin.xml",
-    main_module = "intellij.json.plugin",
-    mode_refused_content_modules = {
-        "frontend": [
-            "intellij.json.backend",
-            "intellij.json.networknt.wrapper",
-            "intellij.json.backend.regexp",
-            "intellij.json.polySymbols",
-            "intellij.json.structureView",
-            "intellij.json.schema",
-        ],
+dist_plugin(
+    content_modules = {
+        "intellij.json": "//json",
+        "intellij.json.backend": "//json/backend",
+        "intellij.json.networknt.wrapper": "//json/networknt.wrapper",
+        "intellij.json.backend.regexp": "//json/backend/regexp",
+        "intellij.json.spellchecker": "//json/spellchecker",
+        "intellij.json.structureView": "//json/structureView",
+        "intellij.json.syntax": "//json/syntax",
+        "intellij.json.schema": "//json/schema",
+        "intellij.libraries.jsonSchemaValidator": "//libraries/json-schema-validator",
+        "intellij.libraries.joni": "//libraries/joni",
     },
-    module_descriptors = [
-        "@community//json/backend/regexp:resources/intellij.json.backend.regexp.xml",
-        "@community//json/backend:resources/intellij.json.backend.xml",
-        "@community//json/networknt.wrapper:resources/intellij.json.networknt.wrapper.xml",
-        "@community//json/polySymbols:resources/intellij.json.polySymbols.xml",
-        "@community//json/schema:resources/intellij.json.schema.xml",
-        "@community//json/spellchecker:resources/intellij.json.spellchecker.xml",
-        "@community//json/structureView:resources/intellij.json.structureView.xml",
-        "@community//json/syntax:resources/intellij.json.syntax.xml",
-        "@community//json:resources/intellij.json.xml",
-        "@community//libraries/joni:resources/intellij.libraries.joni.xml",
-        "@community//libraries/json-schema-validator:resources/intellij.libraries.jsonSchemaValidator.xml",
-    ],
-    refused_content_modules = [
-        "intellij.json.frontend.split",
-    ],
-)
-
-dev_plugin(
-    name = "intellij.json.plugin_dev_plugin",
-    content_module_jars = [
-        "//json",
-        "//json/backend",
-        "//json/backend/regexp",
-        "//json/networknt.wrapper",
-        "//json/polySymbols",
-        "//json/schema",
-        "//json/spellchecker",
-        "//json/structureView",
-        "//json/syntax",
-    ],
-    descriptor = "//build/dist-descriptors/intellij.json.plugin:intellij.json.plugin_dev_descriptor",
+    descriptor = "//json/plugin:resources/META-INF/plugin.xml",
     jars = {
         "lib/intellij.libraries.jsonSchemaValidator.jar": [
             "intellij.libraries.jsonSchemaValidator",
@@ -71,21 +37,19 @@ dev_plugin(
             "intellij.libraries.joni",
             "@lib//:libraries-joni-joni",
         ],
-        "lib/json-plugin.jar": [
-            "intellij.json.plugin",
-        ],
+        "lib/json-plugin.jar": ["intellij.json.plugin"],
     },
     main_module = "intellij.json.plugin",
     module_jar_paths = {
         "intellij.json": "lib/intellij.json.jar",
         "intellij.json.syntax": "lib/intellij.json.syntax.jar",
     },
-    modules = {
-        "//json/plugin": "intellij.json.plugin",
-        "//libraries/joni": "intellij.libraries.joni",
-        "//libraries/json-schema-validator": "intellij.libraries.jsonSchemaValidator",
+    module_labels = {
+        "intellij.json.plugin": "//json/plugin",
     },
-    plugin_directory = "plugins/json",
+    refused_content_modules = [
+        "intellij.json.frontend.split",
+    ],
     stamp_class_modes = [
         "frontend",
     ],
