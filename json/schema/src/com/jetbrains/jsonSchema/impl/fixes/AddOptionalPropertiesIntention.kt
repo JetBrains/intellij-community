@@ -7,6 +7,8 @@ import com.intellij.modcommand.ActionContext
 import com.intellij.modcommand.ModPsiUpdater
 import com.intellij.modcommand.Presentation
 import com.intellij.modcommand.PsiUpdateModCommandAction
+import com.intellij.openapi.project.DumbAware
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Ref
 import com.intellij.psi.PsiElement
@@ -20,7 +22,7 @@ import com.jetbrains.jsonSchema.impl.JsonOriginalPsiWalker
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.TestOnly
 
-open class AddOptionalPropertiesIntention : PsiUpdateModCommandAction<PsiElement>(PsiElement::class.java) {
+open class AddOptionalPropertiesIntention : PsiUpdateModCommandAction<PsiElement>(PsiElement::class.java), DumbAware {
   override fun getFamilyName(): @Nls(capitalization = Nls.Capitalization.Sentence) String =
     JsonBundle.message("intention.add.not.required.properties.family.name")
 
@@ -31,8 +33,9 @@ open class AddOptionalPropertiesIntention : PsiUpdateModCommandAction<PsiElement
 
   override fun getPresentation(context: ActionContext, element: PsiElement): Presentation? {
     val obj = findContainingObjectNode(context, element) ?: return null
+    val dumbService = DumbService.getInstance(context.project())
     if (JsonSchemaQuickFixSuppressor.EXTENSION_POINT_NAME.extensionList.any {
-        it.shouldSuppressFix(context.file(), AddOptionalPropertiesIntention::class.java)
+        dumbService.isUsableInCurrentContext(it) && it.shouldSuppressFix(context.file(), AddOptionalPropertiesIntention::class.java)
       }) return null
     if (!JsonCachedValues.hasComputedSchemaObjectForFile(obj.containingFile)) return null
 

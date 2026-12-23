@@ -5,6 +5,7 @@ import com.intellij.json.pointer.JsonPointerPosition;
 import com.intellij.json.psi.JsonStringLiteral;
 import com.intellij.lang.Language;
 import com.intellij.lang.injection.MultiHostRegistrar;
+import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -17,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 
-public final class JsonSchemaBasedLanguageInjector extends JsonSchemaInjectorBase {
+public final class JsonSchemaBasedLanguageInjector extends JsonSchemaInjectorBase implements DumbAware {
   @Override
   public void getLanguagesToInject(@NotNull MultiHostRegistrar registrar, @NotNull PsiElement context) {
     if (!(context instanceof JsonStringLiteral)) return;
