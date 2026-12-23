@@ -30,13 +30,20 @@ def _dist_app_starter_run_impl(ctx):
     args.add_all(["-D%s=%s" % (key, value) for key, value in sorted(ctx.attr.properties.items())])
     args.add("--")
     args.add_all(ctx.attr.command)
+    inputs = [ctx.file._script, info.home]
+    env = {}
+    if ctx.attr.libraries:
+        env["DIST_APP_STARTER_LIBRARIES"] = " ".join(ctx.attr.libraries)
+        if ctx.file.libraries_dir:
+            env["DIST_APP_STARTER_LIBRARIES_DIR"] = ctx.file.libraries_dir.path
+            inputs.append(ctx.file.libraries_dir)
     ctx.actions.run(
         # The shell runs the script, so the action does not depend on the file mode of the script in a checkout.
         executable = "/bin/sh",
         arguments = [args],
-        inputs = [ctx.file._script, info.home],
+        inputs = inputs,
         outputs = [output],
-        env = {"DIST_APP_STARTER_LIBRARIES": " ".join(ctx.attr.libraries)} if ctx.attr.libraries else {},
+        env = env,
         mnemonic = "DistAppStarterRun",
         progress_message = "Running %s of %s" % (ctx.attr.command[0], ctx.attr.dist.label),
         # The IDE writes only below its work directory and the output. The remote cache keeps the output of a Linux run,
@@ -61,7 +68,7 @@ of the output.
 
 The output depends on the export, so a new build number changes the export and runs the action again. A Linux run
 is hermetic: the network is blocked, the IDE finds no state of the user, and it reads only the fonts of the JBR of the
-export and the `libraries` of the export before the libraries of the host. A macOS run also reaches the keychain and
+export and the `libraries` before the libraries of the host. A macOS run also reaches the keychain and
 the JetBrains daemon of the user, which the sandbox does not hide. So its output can depend on the account of the user,
 and the action keeps it out of the remote cache. A Windows export cannot run: the run script is a shell script.""",
     implementation = _dist_app_starter_run_impl,
@@ -85,6 +92,11 @@ and the action keeps it out of the remote cache. A Windows export cannot run: th
         "libraries": attr.string_list(
             doc = "Libraries of the home, as paths relative to it, that a Linux run loads before the libraries of the " +
                   "host. A build agent can lack a library that the IDE loads, for example fontconfig.",
+        ),
+        "libraries_dir": attr.label(
+            doc = "The directory that holds the `libraries`, for an export whose home lacks them. The paths of the " +
+                  "`libraries` are then relative to this directory.",
+            allow_single_file = True,
         ),
         "out": attr.string(
             doc = "The file name of a file output. Without it, the output is the directory `<name>`.",

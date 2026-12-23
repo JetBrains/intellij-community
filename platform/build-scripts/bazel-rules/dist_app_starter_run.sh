@@ -5,9 +5,8 @@
 #
 # An argument `@OUT@` becomes the absolute path of <output>. The IDE gets a new home, config, system, log, plugins and
 # temporary directory below a work directory, and the script removes the work directory at the end. On Linux, the IDE
-# gets a fontconfig file that names only the fonts of the JBR of the home, and the libraries of the home that
-# DIST_APP_STARTER_LIBRARIES names. On a failure, the
-# script prints the IDE log to the error stream.
+# gets a fontconfig file that names only the fonts of the JBR of the home, and the libraries that
+# DIST_APP_STARTER_LIBRARIES names. On a failure, the script prints the IDE log to the error stream.
 set -eu
 
 launcher="$PWD/$1"
@@ -43,8 +42,9 @@ for argument in "$@"; do
 done
 
 # On Linux, the JBR finds fonts through fontconfig. A build agent can have no font and no fontconfig library. So the IDE
-# reads only the fonts of the JBR of the home, and the libraries of DIST_APP_STARTER_LIBRARIES (paths relative to the
-# home) come before the libraries of the host. Then the run does not depend on the fonts of the host.
+# reads only the fonts of the JBR of the home, and the libraries of DIST_APP_STARTER_LIBRARIES (paths relative to
+# DIST_APP_STARTER_LIBRARIES_DIR, or to the home without it) come before the libraries of the host. Then the run does not
+# depend on the fonts of the host.
 if [ "$(uname -s)" = Linux ]; then
   home="${launcher%/bin/*}"
   mkdir "$work/fontconfig"
@@ -58,9 +58,13 @@ if [ "$(uname -s)" = Linux ]; then
 EOF
   export FONTCONFIG_FILE="$work/fontconfig/fonts.conf"
   if [ -n "${DIST_APP_STARTER_LIBRARIES:-}" ]; then
+    libraries_dir="$home"
+    if [ -n "${DIST_APP_STARTER_LIBRARIES_DIR:-}" ]; then
+      libraries_dir="$PWD/$DIST_APP_STARTER_LIBRARIES_DIR"
+    fi
     mkdir "$work/lib"
     for library in $DIST_APP_STARTER_LIBRARIES; do
-      ln -s "$home/$library" "$work/lib/"
+      ln -s "$libraries_dir/$library" "$work/lib/"
     done
     export LD_LIBRARY_PATH="$work/lib"
   fi
