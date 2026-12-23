@@ -9,14 +9,19 @@ import com.intellij.modcommand.ActionContext;
 import com.intellij.modcommand.ModCommand;
 import com.intellij.modcommand.ModCommandExecutor;
 import com.intellij.modcompletion.CommonCompletionItem;
+import com.intellij.java.completion.modcommand.JavaTypeCompletionItem;
 import com.intellij.modcompletion.ModCompletionItem;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.application.ex.ApplicationManagerEx;
 import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.util.TextRange;
+import com.intellij.openapi.util.text.MarkupText;
 import com.intellij.platform.testFramework.junit5.codeInsight.indexing.IndexingModeTemplate;
 import com.intellij.pom.java.LanguageLevel;
+import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiMethod;
+import com.intellij.psi.impl.light.LightClass;
 import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.NeedsIndex;
@@ -31,12 +36,19 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestApplication
 @IndexingModeTemplate
@@ -423,5 +435,86 @@ public final class LightModCompletionTest {
       .filter(item -> item.contextObject() instanceof PsiMethod method && !method.isPhysical())
       .map(ModCompletionItem::mainLookupString)
       .toList();
+  }
+
+  /**
+   * A class item looks for the deprecation of its class once. The sort of the items asks each item for its presentation
+   * in each comparison, and the lookup reads annotations and the documentation comment.
+   */
+  @Test
+  public void testClassItemLooksForDeprecationOnce() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      PsiClass old = myFixture.addClass("""
+        /** @deprecated */
+        public class Old {}
+        """);
+      AtomicInteger lookups = new AtomicInteger();
+      PsiClass counting = new LightClass(old) {
+        @Override
+        public boolean isDeprecated() {
+          lookups.incrementAndGet();
+          return super.isDeprecated();
+        }
+      };
+      ModCompletionItem item = JavaTypeCompletionItem.create(counting);
+      assertEquals(0, lookups.get(), "An item that shows no presentation does not look for the deprecation");
+      for (int i = 0; i < 3; i++) {
+        MarkupText.Fragment name = item.presentation().mainText().fragments().getFirst();
+        assertEquals(new MarkupText.Fragment("Old", MarkupText.Kind.STRIKEOUT), name);
+      }
+      assertEquals(1, lookups.get());
+    });
+  }
+
+  /**
+   * A thread asks for the first presentation of a class item while the deprecation lookup of another thread is in progress.
+   * The thread does not wait for the other lookup, because such a wait keeps the read access and cannot see a cancellation.
+   */
+  @Test
+  public void testClassItemPresentationDoesNotWaitForLookupOfOtherThread() throws Exception {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    PsiClass old = EdtTestUtil.runInEdtAndGet(() -> myFixture.addClass("""
+      /** @deprecated */
+      public class OldForTwoThreads {}
+      """));
+    AtomicInteger lookups = new AtomicInteger();
+    CountDownLatch firstLookupStarted = new CountDownLatch(1);
+    CountDownLatch firstLookupMayEnd = new CountDownLatch(1);
+    ModCompletionItem item = ReadAction.computeBlocking(() -> JavaTypeCompletionItem.create(new LightClass(old) {
+      @Override
+      public boolean isDeprecated() {
+        if (lookups.incrementAndGet() == 1) {
+          firstLookupStarted.countDown();
+          try {
+            assertTrue(firstLookupMayEnd.await(1, TimeUnit.MINUTES));
+          }
+          catch (InterruptedException e) {
+            throw new AssertionError(e);
+          }
+        }
+        return super.isDeprecated();
+      }
+    }));
+    Callable<MarkupText.Fragment> presentation =
+      () -> ReadAction.computeBlocking(() -> item.presentation().mainText().fragments().getFirst());
+    MarkupText.Fragment expected = new MarkupText.Fragment("OldForTwoThreads", MarkupText.Kind.STRIKEOUT);
+
+    FutureTask<MarkupText.Fragment> first = new FutureTask<>(presentation);
+    FutureTask<MarkupText.Fragment> second = new FutureTask<>(presentation);
+    new Thread(first, "first presentation").start();
+    try {
+      assertTrue(firstLookupStarted.await(1, TimeUnit.MINUTES));
+      new Thread(second, "second presentation").start();
+      // The first lookup is still in progress here. Only the release below ends it.
+      assertEquals(expected, second.get(20, TimeUnit.SECONDS));
+      assertFalse(first.isDone());
+    }
+    finally {
+      firstLookupMayEnd.countDown();
+    }
+    assertEquals(expected, first.get(1, TimeUnit.MINUTES));
+    assertEquals(expected, ReadAction.computeBlocking(presentation::call));
+    assertEquals(2, lookups.get());
   }
 }

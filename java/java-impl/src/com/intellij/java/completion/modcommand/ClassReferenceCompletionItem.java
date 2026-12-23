@@ -51,13 +51,13 @@ public final class ClassReferenceCompletionItem extends PsiUpdateCompletionItem<
   private final @Nullable String myQualifiedName;
   private final @Nullable String myForcedPresentableName;
   @NlsSafe private final String myPackageDisplayName;
-  private final boolean myStrikeout;
   private final PsiSubstitutor mySubstitutor;
   private final double myPriority;
   private final boolean myIndicateAnonymous;
   private final AutoCompletionPolicy myPolicy;
   private final ModNavigatorTailType myTail;
-  
+  private volatile @Nullable Boolean myDeprecated;
+
   private ClassReferenceCompletionItem(PsiClass psiClass, PsiSubstitutor substitutor, @Nullable String forcedPresentableName,
                                        AutoCompletionPolicy policy, ModNavigatorTailType tail, double priority,
                                        boolean indicateAnonymous) {
@@ -65,7 +65,6 @@ public final class ClassReferenceCompletionItem extends PsiUpdateCompletionItem<
     myQualifiedName = psiClass.getQualifiedName();
     myForcedPresentableName = forcedPresentableName;
     myPackageDisplayName = PsiFormatUtil.getPackageDisplayName(psiClass);
-    myStrikeout = JavaDeprecationUtils.isDeprecated(psiClass, null);
     mySubstitutor = substitutor;
     myPriority = priority;
     myIndicateAnonymous = indicateAnonymous;
@@ -202,10 +201,25 @@ public final class ClassReferenceCompletionItem extends PsiUpdateCompletionItem<
       tailText = "<" + StringUtil.join(psiClass.getTypeParameters(), PsiTypeParameter::getName, separator) + ">" + tailText;
     }
     MarkupText mainText = MarkupText.builder()
-      .append(name, myStrikeout ? MarkupText.Kind.STRIKEOUT : MarkupText.Kind.NORMAL)
+      .append(name, isDeprecated() ? MarkupText.Kind.STRIKEOUT : MarkupText.Kind.NORMAL)
       .append(tailText, MarkupText.Kind.GRAYED).build();
     return new ModCompletionItemPresentation(mainText)
       .withMainIcon(() -> psiClass.getIcon(Registry.is("ide.completion.show.visibility.icon") ? Iconable.ICON_FLAG_VISIBILITY : 0));
+  }
+
+  /**
+   * The item looks for the deprecation of the class at the first call and keeps the answer.
+   * The sort of the items asks for the presentation of an item in each comparison, and the lookup reads annotations.
+   * The item takes no lock. A thread that waits for a lock cannot see a cancellation, and it keeps its read access.
+   * Two threads can thus make the first lookup at the same time. They get the same answer.
+   */
+  private boolean isDeprecated() {
+    Boolean deprecated = myDeprecated;
+    if (deprecated == null) {
+      deprecated = JavaDeprecationUtils.isDeprecated(contextObject(), null);
+      myDeprecated = deprecated;
+    }
+    return deprecated;
   }
 
   @NlsSafe
