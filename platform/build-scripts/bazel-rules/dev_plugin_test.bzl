@@ -49,7 +49,10 @@ def _fixture_module_impl(ctx):
 
 _fixture_module = rule(
     implementation = _fixture_module_impl,
-    attrs = {"module_name": attr.string(mandatory = True)},
+    attrs = {
+        "deps": attr.label_list(),
+        "module_name": attr.string(mandatory = True),
+    },
     outputs = {"jar": "%{name}.jar"},
 )
 
@@ -453,7 +456,8 @@ def _mode_test_impl(ctx):
     """Under a frontend product the distribution places no jar of a module the leaf refuses for that mode.
 
     A jar whose every module is refused is not packed, and a reused jar of a refused module is not placed. A jar that
-    merges a refused module with a kept one is packed whole. A jar that merges only libraries is packed.
+    merges a refused module with a kept one is packed whole. A jar that merges only libraries is not packed when every
+    module that depends on them is refused.
     """
     env = analysistest.begin(ctx)
     target = analysistest.target_under_test(env)
@@ -1042,10 +1046,19 @@ def dev_plugin_test_suite(name):
     tests.append(_copies_macro_test(name, helper_token, resources_token, resources_prefix, tree_token))
 
     # One leaf serves a frontend product: it names the split module and the member as refused there. The distribution
-    # places the mixed `lib/mode.jar` whole and the library-only `lib/library.jar`. It places no `lib/split.jar` and no
-    # reused member jar.
+    # places the mixed `lib/mode.jar` whole. It places no `lib/split.jar` and no reused member jar.
+    # Of the library-only jars, it places the one that a kept module also depends on, and each one with a library that no
+    # module depends on. It does not place the one that only the refused split module depends on.
+    mode_libraries = {}
+    for case in ["refused", "shared"]:
+        mode_library = name + "_mode_" + case + "_library"
+        _fixture_jar(name = mode_library + "_jar")
+        _fixture_library(name = mode_library, jars = [":" + mode_library + "_jar"])
+        mode_libraries[case] = _PACKAGE + ":" + mode_library
     mode_owner = name + "_mode_owner"
-    _fixture_module(name = mode_owner, module_name = _MODE_MODULE)
+    _fixture_module(name = mode_owner, module_name = _MODE_MODULE, deps = [mode_libraries["shared"]])
+    mode_split = name + "_mode_split"
+    _fixture_module(name = mode_split, module_name = _SPLIT_MODULE, deps = [mode_libraries["refused"], mode_libraries["shared"]])
     dist_plugin_descriptor(
         main_module = _MODE_MODULE,
         descriptor = ":" + source,
@@ -1057,13 +1070,16 @@ def dev_plugin_test_suite(name):
         main_module = _MODE_MODULE,
         descriptor = ":" + dist_plugin_descriptor_target_name(_MODE_MODULE),
         plugin_directory = "plugins/mode",
-        modules = {":" + mode_owner: _MODE_MODULE, ":" + split: _SPLIT_MODULE},
-        libraries = [library_token],
+        modules = {":" + mode_owner: _MODE_MODULE, ":" + mode_split: _SPLIT_MODULE},
+        libraries = [library_token] + mode_libraries.values(),
         content_module_jars = [":" + content_jar],
         jars = {
             "lib/mode.jar": [_MODE_MODULE, _SPLIT_MODULE],
             "lib/split.jar": [_SPLIT_MODULE, library_token],
             "lib/library.jar": [library_token],
+            "lib/partly-refused-library.jar": [mode_libraries["refused"], library_token],
+            "lib/refused-library.jar": [mode_libraries["refused"]],
+            "lib/shared-library.jar": [mode_libraries["shared"]],
         },
         stamp_class_modes = ["frontend"],
     )
@@ -1071,7 +1087,7 @@ def dev_plugin_test_suite(name):
     _mode_test(
         name = tests[-1],
         target_under_test = ":" + mode_component,
-        expected_destinations = ["lib/library.jar", "lib/mode.jar"],
+        expected_destinations = ["lib/library.jar", "lib/mode.jar", "lib/partly-refused-library.jar", "lib/shared-library.jar"],
     )
 
     # A component must state the stamp class of its descriptor. Without the mode, the component would build under no

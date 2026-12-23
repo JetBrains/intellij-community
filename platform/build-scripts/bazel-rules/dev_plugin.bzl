@@ -580,6 +580,18 @@ def _extract_archive_trees(ctx, inputs, extra_files):
         tree_metas.append(tree_meta)
     return struct(metadata_trees = metadata_trees, tree_dirs = tree_dirs, tree_metas = tree_metas, spans = spans)
 
+def _library_dependents(facts):
+    """The names of the plugin modules that depend on each library, by the label of the library container.
+
+    A library that the plugin names by the label of a jar file has no entry, because a module depends on the container.
+    """
+    result = {}
+    for module, entry in facts.modules.items():
+        for dependency in entry.get("dependencies", []):
+            if "library" in dependency:
+                result.setdefault(dependency["library"], []).append(module)
+    return result
+
 def _dev_plugin_impl(ctx):
     inputs = ctx.attr.inputs[DevPluginInputsInfo]
     descriptor_info = ctx.attr.descriptor[DistPluginDescriptorInfo]
@@ -604,13 +616,20 @@ def _dev_plugin_impl(ctx):
     # The run time excludes the content modules of the product's mode, and the distribution places no jar of them: a jar
     # whose every module is refused is not packed, and a reused jar of a refused module is not placed. A jar that merges
     # a refused module with a kept one is packed whole, with the same bytes for every product, and the run time fences
-    # the refused packages. A jar that merges only libraries names no module, so every mode places it.
+    # the refused packages. A jar that merges only libraries follows the modules that depend on them, see
+    # `_library_dependents`. A jar with a library that no module depends on is packed for every mode.
     refused = {name: True for name in dist_mode_refusals(ctx, descriptor_info)}
+    library_dependents = _library_dependents(inputs.runtime_facts) if refused else {}
     for destination, tokens in ctx.attr.jars.items():
         _check_destination(destination)
         if not tokens:
             fail("'%s' merges nothing" % destination, attr = "jars")
         modules = [token for token in tokens if not is_library_token(token)]
+        if refused and not modules:
+            for token in tokens:
+                # A token without a dependent stands for itself. It is not refused, so the jar stays.
+                library = inputs.libraries.get(token)
+                modules.extend(library_dependents.get(library.label, [token]) if library else [token])
         if modules and all([module in refused for module in modules]):
             continue
         _claim_destination(destinations, destination, _STATED_IN_JARS, "jars")
