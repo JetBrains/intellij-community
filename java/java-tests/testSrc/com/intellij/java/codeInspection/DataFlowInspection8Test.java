@@ -296,6 +296,9 @@ public class DataFlowInspection8Test {
   public void testMutabilityJdk() { dataFlow.get().doTest(); }
 
   @Test
+  public void testMutabilityArrays() { dataFlow.get().doTest(); }
+
+  @Test
   public void testPrimitiveGetters() { dataFlow.get().doTest(); }
   @Test
   public void testUnknownOnStack() { dataFlow.get().doTest(); }

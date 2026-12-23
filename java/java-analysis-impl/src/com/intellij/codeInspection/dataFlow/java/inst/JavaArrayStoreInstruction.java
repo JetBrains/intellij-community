@@ -1,13 +1,16 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.codeInspection.dataFlow.java.inst;
 
+import com.intellij.codeInspection.dataFlow.Mutability;
 import com.intellij.codeInspection.dataFlow.TypeConstraint;
 import com.intellij.codeInspection.dataFlow.interpreter.DataFlowInterpreter;
 import com.intellij.codeInspection.dataFlow.java.anchor.JavaExpressionAnchor;
 import com.intellij.codeInspection.dataFlow.jvm.problems.ArrayIndexProblem;
 import com.intellij.codeInspection.dataFlow.jvm.problems.ArrayStoreProblem;
+import com.intellij.codeInspection.dataFlow.jvm.problems.MutabilityProblem;
 import com.intellij.codeInspection.dataFlow.lang.ir.Instruction;
 import com.intellij.codeInspection.dataFlow.memory.DfaMemoryState;
+import com.intellij.codeInspection.dataFlow.types.DfReferenceType;
 import com.intellij.codeInspection.dataFlow.types.DfType;
 import com.intellij.codeInspection.dataFlow.value.DfaControlTransferValue;
 import com.intellij.codeInspection.dataFlow.value.DfaValue;
@@ -51,6 +54,16 @@ public class JavaArrayStoreInstruction extends ArrayStoreInstruction {
   public @NotNull Instruction bindToFactory(@NotNull DfaValueFactory factory) {
     DfaControlTransferValue transfer = myOutOfBoundsTransfer == null ? null : myOutOfBoundsTransfer.bindToFactory(factory);
     return new JavaArrayStoreInstruction(myExpression, myValueExpression, transfer, myStaticVariable);
+  }
+
+  @Override
+  protected void checkArrayMutability(@NotNull DataFlowInterpreter interpreter,
+                                      @NotNull DfaMemoryState memState,
+                                      @NotNull DfaValue array) {
+    if (Mutability.fromDfType(memState.getDfType(array)).canBeModified()) return;
+    interpreter.getListener().onCondition(new MutabilityProblem(myExpression, true), array, ThreeState.YES, memState);
+    memState.updateDfType(
+      array, type -> type instanceof DfReferenceType refType ? refType.dropMutability().meet(Mutability.MUTABLE.asDfType()) : type);
   }
 
   @Override

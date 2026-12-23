@@ -62,14 +62,15 @@ public class ArrayStoreInstruction extends ExpressionPushingInstruction {
       myIndexProblem.processOutOfBounds(interpreter, stateBefore, index, array, myOutOfBoundsTransfer);
     if (states != null) return states;
 
+    checkArrayMutability(interpreter, stateBefore, array);
     JavaDfaHelpers.dropLocality(valueToStore, stateBefore);
     checkArrayElementAssignability(interpreter, stateBefore, valueToStore, array);
 
     LongRangeSet rangeSet = DfIntType.extractRange(stateBefore.getDfType(index));
     DfaValue arrayElementValue = ArrayElementDescriptor.getArrayElementValue(interpreter.getFactory(), array, rangeSet);
     interpreter.getListener().beforeAssignment(valueToStore, arrayElementValue, stateBefore, getDfaAnchor());
-    if (arrayElementValue instanceof DfaVariableValue) {
-      stateBefore.setVarValue((DfaVariableValue)arrayElementValue, valueToStore);
+    if (arrayElementValue instanceof DfaVariableValue var) {
+      stateBefore.setVarValue(var, valueToStore);
       interpreter.getListener().afterAssignment(valueToStore, arrayElementValue, stateBefore, getDfaAnchor());
       pushResult(interpreter, stateBefore, arrayElementValue);
     }
@@ -79,6 +80,16 @@ public class ArrayStoreInstruction extends ExpressionPushingInstruction {
     }
     finalStates.add(nextState(interpreter, stateBefore));
     return finalStates.toArray(DfaInstructionState.EMPTY_ARRAY);
+  }
+
+  /**
+   * Checks that the array can be modified. The base implementation does nothing.
+   *
+   * @param array the array to store the element into
+   */
+  protected void checkArrayMutability(@NotNull DataFlowInterpreter interpreter,
+                                      @NotNull DfaMemoryState memState,
+                                      @NotNull DfaValue array) {
   }
 
   protected void checkArrayElementAssignability(@NotNull DataFlowInterpreter interpreter,
