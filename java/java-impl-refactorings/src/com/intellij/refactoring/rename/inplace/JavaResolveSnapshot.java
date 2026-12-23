@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.rename.inplace;
 
 import com.intellij.openapi.editor.Document;
@@ -11,6 +11,7 @@ import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiMember;
+import com.intellij.psi.PsiMethodCallExpression;
 import com.intellij.psi.PsiReferenceExpression;
 import com.intellij.psi.SmartPointerManager;
 import com.intellij.psi.SmartPsiElementPointer;
@@ -33,7 +34,8 @@ class JavaResolveSnapshot extends ResolveSnapshotProvider.ResolveSnapshot {
     final Map<PsiElement, SmartPsiElementPointer<?>> pointers = new IdentityHashMap<>();
     scope.accept(new JavaRecursiveElementWalkingVisitor() {
       @Override public void visitReferenceExpression(@NotNull PsiReferenceExpression refExpr) {
-        if (!refExpr.isQualified()) {
+        // a method name never resolves to a field or a class, and resolving it is expensive
+        if (!refExpr.isQualified() && !(refExpr.getParent() instanceof PsiMethodCallExpression)) {
           JavaResolveResult resolveResult = refExpr.advancedResolve(false);
           final PsiElement resolved = resolveResult.getElement();
           if ((resolved instanceof PsiField || resolved instanceof PsiClass) && resolveResult.isStaticsScopeCorrect()) {

@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.introduceVariable;
 
 import com.intellij.openapi.application.WriteAction;
@@ -14,10 +14,8 @@ import com.intellij.psi.PsiLambdaExpression;
 import com.intellij.psi.PsiLocalVariable;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiParameter;
-import com.intellij.psi.PsiReference;
 import com.intellij.psi.PsiType;
 import com.intellij.psi.PsiVariable;
-import com.intellij.psi.search.searches.ReferencesSearch;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.refactoring.chainCall.ChainCallExtractor;
 import com.intellij.refactoring.ui.TypeSelectorManagerImpl;
@@ -67,7 +65,7 @@ public class ChainCallInplaceIntroducer extends JavaVariableInplaceIntroducer {
         myBlock = PsiTreeUtil.getParentOfType(lambda, PsiCodeBlock.class, PsiLambdaExpression.class, PsiMember.class);
         myExprMarker = null;
         myExpr = null;
-        myOccurrences = StreamEx.of(ReferencesSearch.search(parameter).findAll()).map(PsiReference::getElement).select(PsiExpression.class)
+        myOccurrences = StreamEx.of(VariableExtractor.findIntroducedVariableReferences(parameter)).select(PsiExpression.class)
           .toArray(PsiExpression[]::new);
         myOccurrenceMarkers = null;
         final PsiIdentifier identifier = variable.getNameIdentifier();

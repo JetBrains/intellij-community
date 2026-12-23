@@ -5,15 +5,22 @@ import com.intellij.codeInsight.template.impl.TemplateManagerImpl;
 import com.intellij.codeInsight.template.impl.TemplateState;
 import com.intellij.java.JavaBundle;
 import com.intellij.lang.injection.InjectedLanguageManager;
+import com.intellij.lang.java.JavaLanguage;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
 import com.intellij.openapi.editor.SelectionModel;
 import com.intellij.openapi.editor.actionSystem.EditorActionManager;
+import com.intellij.patterns.PlatformPatterns;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiExpression;
 import com.intellij.psi.PsiLiteralExpression;
+import com.intellij.psi.PsiReference;
+import com.intellij.psi.PsiReferenceBase;
+import com.intellij.psi.PsiReferenceProvider;
 import com.intellij.psi.codeStyle.JavaCodeStyleSettings;
+import com.intellij.psi.impl.source.resolve.reference.PsiReferenceRegistrarImpl;
+import com.intellij.psi.impl.source.resolve.reference.ReferenceProvidersRegistry;
 import com.intellij.psi.impl.source.tree.injected.InjectedLanguageUtil;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.refactoring.InplaceIntroduceTestUtil;
@@ -26,9 +33,12 @@ import com.intellij.testFramework.MapDataContext;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.ui.ChooserInterceptor;
 import com.intellij.ui.UiInterceptors;
+import com.intellij.util.ProcessingContext;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
@@ -160,6 +170,38 @@ public class InplaceIntroduceVariableTest extends AbstractJavaInplaceIntroduceTe
   @Test
   public void testReplaceAllWithScopeInvalidation() {
     doTestReplaceChoice("Replace all 0 occurrences", _ -> type("newType"));
+  }
+
+  @Test
+  public void testReplaceAllDoesNotSearchInLiterals() {
+    List<String> checkedLiterals = new ArrayList<>();
+    PsiReferenceProvider provider = new PsiReferenceProvider() {
+      @Override
+      public PsiReference @NotNull [] getReferencesByElement(@NotNull PsiElement element, @NotNull ProcessingContext context) {
+        return new PsiReference[]{new PsiReferenceBase<>(element, true) {
+          @Override
+          public @Nullable PsiElement resolve() {
+            return null;
+          }
+
+          @Override
+          public boolean isReferenceTo(@NotNull PsiElement target) {
+            checkedLiterals.add(getElement().getText());
+            return false;
+          }
+        }};
+      }
+    };
+    PsiReferenceRegistrarImpl registrar =
+      (PsiReferenceRegistrarImpl)ReferenceProvidersRegistry.getInstance().getRegistrar(JavaLanguage.INSTANCE);
+    registrar.registerReferenceProvider(PlatformPatterns.psiElement(PsiLiteralExpression.class), provider);
+    try {
+      doTestReplaceChoice("Replace all 0 occurrences", _ -> type("expr"));
+    }
+    finally {
+      registrar.unregisterReferenceProvider(PsiLiteralExpression.class, provider);
+    }
+    assertEquals(List.of(), checkedLiterals);
   }
 
   @Test

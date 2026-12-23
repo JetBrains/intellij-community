@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.introduceVariable;
 
 import com.intellij.codeInsight.BlockUtils;
@@ -36,7 +36,9 @@ import com.intellij.psi.PsiExpressionStatement;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiInstanceOfExpression;
+import com.intellij.psi.PsiJavaCodeReferenceElement;
 import com.intellij.psi.PsiLocalVariable;
+import com.intellij.psi.PsiMethodCallExpression;
 import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiPatternVariable;
 import com.intellij.psi.PsiPolyadicExpression;
@@ -62,11 +64,10 @@ import com.intellij.psi.SmartPointerManager;
 import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.psi.SmartTypePointer;
 import com.intellij.psi.SmartTypePointerManager;
+import com.intellij.psi.SyntaxTraverser;
 import com.intellij.psi.TypeAnnotationProvider;
 import com.intellij.psi.codeStyle.JavaCodeStyleManager;
 import com.intellij.psi.impl.light.LightJavaToken;
-import com.intellij.psi.search.LocalSearchScope;
-import com.intellij.psi.search.searches.ReferencesSearch;
 import com.intellij.psi.util.InheritanceUtil;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiTypesUtil;
@@ -94,6 +95,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -108,7 +110,6 @@ public final class VariableExtractor {
   private final @Nullable Editor myEditor;
   private final @NotNull IntroduceVariableSettings mySettings;
   private final @NotNull PsiExpression myExpression;
-  private final PsiFile myContainingFile;
   private @NotNull PsiElement myAnchor;
   private final PsiElement myContainer;
   private final PsiExpression @NotNull [] myOccurrences;
@@ -130,7 +131,6 @@ public final class VariableExtractor {
     mySettings = settings;
     myContainer = anchorStatement.getParent();
     myAnchor = correctAnchor(expression, anchorStatement, occurrences);
-    myContainingFile = myContainer.getContainingFile();
     myReplaceSelf = settings.isReplaceLValues() || !RefactoringUtil.isAssignmentLHS(expression);
     PsiCodeBlock newDeclarationScope = PsiTreeUtil.getParentOfType(myContainer, PsiCodeBlock.class, false);
     myFieldConflictsResolver = new FieldConflictsResolver(settings.getEnteredName(), newDeclarationScope);
@@ -222,12 +222,28 @@ public final class VariableExtractor {
 
   private void highlight(@NotNull PsiVariable var) {
     if (myEditor != null) {
-      PsiElement[] occurrences =
-        ContainerUtil.map2Array(ReferencesSearch.search(var, new LocalSearchScope(myContainingFile)).findAll(),
-                                PsiElement.class,
-                                ref -> ref.getElement());
+      PsiElement[] occurrences = findIntroducedVariableReferences(var).toArray(PsiElement.EMPTY_ARRAY);
       IntroduceVariableBase.highlightReplacedOccurrences(myProject, myEditor, occurrences);
     }
+  }
+
+  /**
+   * Finds the references to a variable this refactoring has just introduced. Only the Java code of the variable's scope is searched:
+   * injected fragments and string literals can't refer to the new variable, but {@code ReferencesSearch} resolves the references in them,
+   * which may take long under a write action.
+   * <p>
+   * In incomplete code a reference to the variable may be parsed as a type. For example, {@code x} in {@code x.foo bar = baz;} is
+   * a reference to the variable {@code x} too.
+   */
+  static @NotNull List<PsiJavaCodeReferenceElement> findIntroducedVariableReferences(@NotNull PsiVariable variable) {
+    PsiElement codeBlock = PsiUtil.getVariableCodeBlock(variable, null);
+    PsiElement scope = codeBlock != null ? codeBlock : variable.getContainingFile();
+    return SyntaxTraverser.psiTraverser(scope)
+      .filter(PsiJavaCodeReferenceElement.class)
+      .filter(reference -> !(reference.getParent() instanceof PsiMethodCallExpression) &&
+                           Objects.equals(reference.getReferenceName(), variable.getName()) &&
+                           variable.getManager().areElementsEquivalent(reference.advancedResolve(true).getElement(), variable))
+      .toList();
   }
 
   /**

@@ -40,6 +40,7 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiFunctionalExpression;
 import com.intellij.psi.PsiIdentifier;
 import com.intellij.psi.PsiInstanceOfExpression;
+import com.intellij.psi.PsiJavaCodeReferenceElement;
 import com.intellij.psi.PsiLocalVariable;
 import com.intellij.psi.PsiPatternVariable;
 import com.intellij.psi.PsiReference;
@@ -58,7 +59,7 @@ import com.intellij.psi.codeStyle.JavaCodeStyleManager;
 import com.intellij.psi.codeStyle.SuggestedNameInfo;
 import com.intellij.psi.codeStyle.VariableKind;
 import com.intellij.psi.scope.processor.VariablesProcessor;
-import com.intellij.psi.search.searches.ReferencesSearch;
+import com.intellij.psi.search.SearchScope;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiTypesUtil;
 import com.intellij.psi.util.TypeConversionUtil;
@@ -354,6 +355,12 @@ public class JavaVariableInplaceIntroducer extends AbstractJavaInplaceIntroducer
   }
 
   @Override
+  protected Collection<PsiReference> collectRefs(SearchScope referencesSearchScope) {
+    PsiVariable variable = getVariable();
+    return variable == null ? new ArrayList<>() : new ArrayList<>(VariableExtractor.findIntroducedVariableReferences(variable));
+  }
+
+  @Override
   protected void addReferenceAtCaret(Collection<? super PsiReference> refs) {
     if (!isReplaceAllOccurrences()) {
       final PsiExpression expr = getExpr();
@@ -455,7 +462,9 @@ public class JavaVariableInplaceIntroducer extends AbstractJavaInplaceIntroducer
 
     if (isReplaceAllOccurrences()) {
       List<RangeMarker> occurrences = new ArrayList<>();
-      ReferencesSearch.search(variable).asIterable().forEach(reference -> occurrences.add(createMarker(reference.getElement())));
+      for (PsiJavaCodeReferenceElement reference : VariableExtractor.findIntroducedVariableReferences(variable)) {
+        occurrences.add(createMarker(reference));
+      }
       setOccurrenceMarkers(occurrences);
       myOccurrences = new PsiExpression[occurrences.size()];
     }
