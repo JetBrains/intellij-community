@@ -34,6 +34,9 @@
                     dynamic="true">
       <with attribute="implementation" implements="com.intellij.polySymbols.context.PolyContextProvider"/>
     </extensionPoint>
+    <extensionPoint qualifiedName="com.intellij.polySymbols.contextRulesProvider"
+                    interface="com.intellij.polySymbols.context.PolyContextRulesProvider"
+                    dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.polySymbols.enableInLanguage"
                     beanClass="com.intellij.polySymbols.PolySymbolEnabledLanguage$PolySymbolSupportInLanguageEP"
                     dynamic="true">

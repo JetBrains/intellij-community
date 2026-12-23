@@ -59,6 +59,12 @@ class PolyContextProviderExtensionCollector(private val epName: ExtensionPointNa
 @Suppress("DEPRECATION")
 internal class PolyContextProviderEntry(val registeredName: PolyContextName?, val provider: PolyContextProvider) {
 
+  fun getPossibleContextNames(): Set<PolyContextName> =
+    if (registeredName == null)
+      provider.getPossibleContextNames()
+    else
+      setOf(registeredName)
+
   fun getContextName(file: PsiFile): PolyContextName? =
     if (registeredName == null)
       provider.getContextName(file)

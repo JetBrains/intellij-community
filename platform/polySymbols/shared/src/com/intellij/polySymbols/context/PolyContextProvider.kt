@@ -18,6 +18,15 @@ import com.intellij.psi.util.CachedValueProvider
 interface PolyContextProvider {
 
   /**
+   * Gives each name that the provider can give to a file, independent of the project.
+   * If only a `.jb-context` file selects a name, declare the name in the [PolyContextRules] without a condition.
+   *
+   * The editor of a `.jb-context` file completes these names, and it reports a warning for a name that no provider
+   * and no context rule gives. The names have no effect on the detection of the context.
+   */
+  fun getPossibleContextNames(): Set<PolyContextName> = emptySet()
+
+  /**
    * Gives the name of the context for a particular, parsed file, or `null` if the provider has no name for it.
    * Such files will for example have dedicated JS expressions injected. This API serves for a purpose of enabling the
    * support in particular files, when the support should not be provided on a directory level.

@@ -1,41 +1,36 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.polySymbols.context
 
-import com.intellij.model.Pointer
-import com.intellij.openapi.util.ModificationTracker
-import com.intellij.polySymbols.PolyContextKind
-import com.intellij.polySymbols.context.impl.StaticPolyContextRulesProvider
-import com.intellij.util.containers.MultiMap
-import org.jetbrains.annotations.ApiStatus
+import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VirtualFile
+import org.jetbrains.annotations.TestOnly
 
+/**
+ * Gives the [PolyContextRules] of a folder. Register the provider at the `com.intellij.polySymbols.contextRulesProvider`
+ * extension point. Extend [StaticPolyContextRulesProvider] if the rules do not depend on the project or on the folder.
+ *
+ * Use a [PolyContextProvider] for a name that needs custom code, such as a check of the content of a file.
+ */
 interface PolyContextRulesProvider {
 
-  val modificationTracker: ModificationTracker
-
-  fun getContextRules(): MultiMap<PolyContextKind, PolyContextKindRules>
-
-  fun createPointer(): Pointer<out PolyContextRulesProvider>
-
-  @ApiStatus.NonExtendable
-  interface Builder {
-    /**
-     * Adds the rules of the context names of [kind].
-     */
-    fun contextKind(kind: PolyContextKind, builder: PolyContextKindRules.Builder.() -> Unit)
-  }
+  /**
+   * Gives the rules for the files directly in [directory].
+   *
+   * The [directory] is `null` for a file without a folder, for example a file in memory in the default project.
+   *
+   * It is important that the result is stable, because a change causes a full reload of code insight and clears all caches.
+   * If two names of a kind have the same proximity, the first name wins.
+   */
+  fun getContextRules(project: Project, directory: VirtualFile?): List<PolyContextRules>
 
   companion object {
 
-    /**
-     * Creates a provider of static rules.
-     * The rules never change, so all projects can share the provider.
-     * A [com.intellij.polySymbols.query.PolySymbolQueryConfigurator] returns the provider from
-     * [com.intellij.polySymbols.query.PolySymbolQueryConfigurator.getContextRulesProviders].
-     * It replaces the `contexts-config` and the `framework-config` of a web-types file.
-     */
-    @JvmStatic
-    fun create(builder: Builder.() -> Unit): PolyContextRulesProvider =
-      StaticPolyContextRulesProvider.create(builder)
+    @TestOnly
+    @JvmField
+    val EP_NAME: ExtensionPointName<PolyContextRulesProvider> =
+      ExtensionPointName("com.intellij.polySymbols.contextRulesProvider")
+
   }
 
 }

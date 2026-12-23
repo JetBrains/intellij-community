@@ -64,7 +64,7 @@ symbols of unexpected classes contributed by some 3rd party plugins.
 | `PolySymbolScope` | A symbol that *contains* other symbols (an HTML element containing attributes, a JS class containing members) |
 | `PolySymbolQueryExecutor` / `Factory` | Runs `nameMatchQuery`/`listSymbolsQuery`/`codeCompletionQuery` against contributed scopes |
 | `PolySymbolQueryScopeContributor` | Registers `PolySymbolScope`s for a PSI location — the main extension point you implement |
-| `PolySymbolQueryConfigurator` | Supplies `PolyContext` rules + symbol name-conversion rules |
+| `PolySymbolQueryConfigurator` | Supplies symbol name-conversion rules |
 | `PsiPolySymbolReferenceProvider` | Resolves a host `PsiElement` to a referenced `PolySymbol` — registered via EP, produces *external* references |
 | `PolySymbolOwnReferences` | Alternative to `PsiPolySymbolReferenceProvider`: builds the result of `PsiElement.getOwnReferences()`, a language's own canonical resolve with no EP |
 | `PolySymbolDeclarationProvider` | Supplies `PolySymbolDeclaration`s for a `PsiElement` (skip if `PsiLinkedPolySymbol` covers your case) |
@@ -125,10 +125,10 @@ assume the platform will pick one for you.
    `PolySymbolDeclarationProvider` by hand.
 5. **Wire completion**: register an ordinary `completion.contributor` whose provider extends
    `PolySymbolsCompletionProviderBase` and calls `queryExecutor.codeCompletionQuery(...)`.
-6. **Optional**: `PolySymbolQueryConfigurator` for context rules/name-conversion rules;
+6. **Optional**: `PolySymbolQueryConfigurator` for name-conversion rules;
    `PolySymbolQueryResultsCustomizerFactory` to post-filter/remap query results;
    `staticWebSymbols` for a fixed vocabulary of the plugin, with a scope contributor and
-   `PolyContextRulesProvider.create` for its context rules (see
+   a `StaticPolyContextRulesProvider` for its context rules (see
    [references/static-web-symbols.md](references/static-web-symbols.md)). Do not bundle a new
    web-types file at `polySymbols.webTypes`. Add a `PolySymbolFramework`
    (`polySymbols.framework`) + `PolyContextProvider` (`polySymbols.context`) if you're introducing a

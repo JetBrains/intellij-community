@@ -62,7 +62,7 @@ abstract class CustomElementsManifestScopeBase :
   override fun matchContext(origin: CustomElementsJsonOrigin, context: PolyContext): Boolean =
     true
 
-  override fun getContextRules(): MultiMap<PolyContextKind, PolyContextKindRules> = MultiMap.empty()
+  override val rules: MultiMap<PolyContextKind, PolyContextKindRules> get() = MultiMap.empty()
 
   override fun getNameConversionRulesProvider(context: PolyContext): PolySymbolNameConversionRulesProvider? =
     object : PolySymbolNameConversionRulesProvider {

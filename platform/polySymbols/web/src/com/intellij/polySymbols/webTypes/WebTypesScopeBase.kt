@@ -15,7 +15,7 @@ import com.intellij.polySymbols.context.PolyContext
 import com.intellij.polySymbols.context.PolyContextKindRules
 import com.intellij.polySymbols.context.PolyContextKindRules.DisablementRules
 import com.intellij.polySymbols.context.PolyContextKindRules.EnablementRules
-import com.intellij.polySymbols.context.PolyContextRulesProvider
+import com.intellij.polySymbols.context.PolyContextRules
 import com.intellij.polySymbols.framework.FrameworkId
 import com.intellij.polySymbols.framework.PolySymbolFramework.Companion.KIND_FRAMEWORK
 import com.intellij.polySymbols.framework.framework
@@ -46,7 +46,7 @@ import javax.swing.Icon
 @Internal
 abstract class WebTypesScopeBase :
   StaticPolySymbolScopeBase<Contributions, GenericContributionsHost, WebTypesJsonOrigin>(),
-  PolyContextRulesProvider {
+  PolyContextRules {
 
   private val frameworkConfigs = mutableMapOf<WebTypes, FrameworkConfig>()
   private val contextsConfigs = mutableMapOf<WebTypes, ContextsConfig>()
@@ -61,7 +61,7 @@ abstract class WebTypesScopeBase :
     return context.framework?.let { WebTypesSymbolNameConversionRulesProvider(it, this, nameConversionRulesCache) }
   }
 
-  override fun getContextRules(): MultiMap<PolyContextKind, PolyContextKindRules> = contextRulesCache.value
+  override val rules: MultiMap<PolyContextKind, PolyContextKindRules> get() = contextRulesCache.value
 
   protected open fun addWebTypes(webTypes: WebTypes, context: WebTypesJsonOrigin) {
     addRoot(webTypes.contributions, context)

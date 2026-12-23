@@ -26,7 +26,7 @@ Use them for each new vocabulary that a plugin bundles. Do not register a new fi
 | `contributions` | `staticWebSymbols { library(LIB) { KIND { symbol(...) } } }` |
 | the activation of the file by an npm package | a `PolySymbolQueryScopeContributor` with `inContext { ... }` |
 | one file per version of a library | one scope per version range, selected by `PolyContext.getPackageVersion` |
-| `contexts-config`, `framework-config` | `PolyContextRulesProvider.create`. See [poly-context.md](poly-context.md) |
+| `contexts-config`, `framework-config` | a `StaticPolyContextRulesProvider`. See [poly-context.md](poly-context.md) |
 | `items` of a pattern | `items(KIND)` or `items(reference)` in a `group { }`. See [Patterns](#patterns) |
 | `required: true`, `default`, `since`, `deprecated` | `required()`, `defaultValue(value)`, `since(version)`, `deprecated()` |
 | `description-sections` | `descriptionSection(titleKey, contentsKey)` |

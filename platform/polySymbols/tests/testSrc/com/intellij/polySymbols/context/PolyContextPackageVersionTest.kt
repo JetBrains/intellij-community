@@ -16,7 +16,6 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.polySymbols.PolyContextKind
 import com.intellij.polySymbols.context.impl.PolyContextPackageExtensionPoint
-import com.intellij.polySymbols.query.PolySymbolQueryConfigurator
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.LoggedErrorProcessor
@@ -262,7 +261,7 @@ class PolyContextPackageVersionTest(testInfo: TestInfo) {
   }
 
   private fun registerRule(kind: PolyContextKind, name: String, packages: List<String>) {
-    val provider = PolyContextRulesProvider.create {
+    val rules = contextRules {
       contextKind(kind) {
         contextName(name) {
           enabledWhen {
@@ -271,9 +270,9 @@ class PolyContextPackageVersionTest(testInfo: TestInfo) {
         }
       }
     }
-    PolySymbolQueryConfigurator.EP_NAME.point.registerExtension(object : PolySymbolQueryConfigurator {
-      override fun getContextRulesProviders(project: Project, dir: VirtualFile): List<PolyContextRulesProvider> =
-        listOf(provider)
+    PolyContextRulesProvider.EP_NAME.point.registerExtension(object : PolyContextRulesProvider {
+      override fun getContextRules(project: Project, directory: VirtualFile?): List<PolyContextRules> =
+        listOf(rules)
     }, disposable)
   }
 

@@ -535,20 +535,24 @@
 - getContextName(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):java.lang.String
 - getContextName(com.intellij.psi.PsiFile):java.lang.String
 - getContextNames(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):com.intellij.psi.util.CachedValueProvider$Result
+- getPossibleContextNames():java.util.Set
 - isEnabled(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):com.intellij.psi.util.CachedValueProvider$Result
 - isEnabled(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.project.Project):Z
 - isEnabled(com.intellij.psi.PsiFile):Z
 - isForbidden(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.project.Project):Z
+*:com.intellij.polySymbols.context.PolyContextRules
+- a:createPointer():com.intellij.model.Pointer
+- a:getModificationTracker():com.intellij.openapi.util.ModificationTracker
+- a:getRules():com.intellij.util.containers.MultiMap
+*:com.intellij.polySymbols.context.PolyContextRules$Builder
+- a:contextKind(java.lang.String,kotlin.jvm.functions.Function1):V
+*f:com.intellij.polySymbols.context.PolyContextRulesKt
+- sf:contextRules(kotlin.jvm.functions.Function1):com.intellij.polySymbols.context.PolyContextRules
 *:com.intellij.polySymbols.context.PolyContextRulesProvider
 - *sf:Companion:com.intellij.polySymbols.context.PolyContextRulesProvider$Companion
-- *s:create(kotlin.jvm.functions.Function1):com.intellij.polySymbols.context.PolyContextRulesProvider
-- a:createPointer():com.intellij.model.Pointer
-- a:getContextRules():com.intellij.util.containers.MultiMap
-- a:getModificationTracker():com.intellij.openapi.util.ModificationTracker
-*:com.intellij.polySymbols.context.PolyContextRulesProvider$Builder
-- a:contextKind(java.lang.String,kotlin.jvm.functions.Function1):V
+- sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
+- a:getContextRules(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):java.util.List
 *f:com.intellij.polySymbols.context.PolyContextRulesProvider$Companion
-- f:create(kotlin.jvm.functions.Function1):com.intellij.polySymbols.context.PolyContextRulesProvider
 *:com.intellij.polySymbols.context.PolyContextSourceProximityProvider
 - *sf:Companion:com.intellij.polySymbols.context.PolyContextSourceProximityProvider$Companion
 - sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
@@ -912,7 +916,6 @@
 - *sf:Companion:com.intellij.polySymbols.query.PolySymbolQueryConfigurator$Companion
 - sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
 - beforeQueryExecutorCreation(com.intellij.openapi.project.Project):V
-- getContextRulesProviders(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):java.util.List
 - getNameConversionRulesProviders(com.intellij.openapi.project.Project,com.intellij.psi.PsiElement,com.intellij.polySymbols.context.PolyContext):java.util.List
 *f:com.intellij.polySymbols.query.PolySymbolQueryConfigurator$Companion
 *:com.intellij.polySymbols.query.PolySymbolQueryExecutor

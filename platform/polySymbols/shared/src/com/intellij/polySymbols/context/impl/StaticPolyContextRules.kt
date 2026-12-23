@@ -5,23 +5,20 @@ import com.intellij.model.Pointer
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.polySymbols.PolyContextKind
 import com.intellij.polySymbols.context.PolyContextKindRules
-import com.intellij.polySymbols.context.PolyContextRulesProvider
+import com.intellij.polySymbols.context.PolyContextRules
 import com.intellij.util.containers.MultiMap
 
-internal class StaticPolyContextRulesProvider private constructor(
-  private val rules: MultiMap<PolyContextKind, PolyContextKindRules>,
-) : PolyContextRulesProvider {
+internal class StaticPolyContextRules private constructor(
+  override val rules: MultiMap<PolyContextKind, PolyContextKindRules>,
+) : PolyContextRules {
 
   override val modificationTracker: ModificationTracker
     get() = ModificationTracker.NEVER_CHANGED
 
-  override fun getContextRules(): MultiMap<PolyContextKind, PolyContextKindRules> =
-    rules
-
-  override fun createPointer(): Pointer<out PolyContextRulesProvider> =
+  override fun createPointer(): Pointer<out PolyContextRules> =
     Pointer.hardPointer(this)
 
-  private class BuilderImpl : PolyContextRulesProvider.Builder {
+  private class BuilderImpl : PolyContextRules.Builder {
     val rules: MultiMap<PolyContextKind, PolyContextKindRules> = MultiMap.createLinked()
 
     override fun contextKind(kind: PolyContextKind, builder: PolyContextKindRules.Builder.() -> Unit) {
@@ -30,7 +27,7 @@ internal class StaticPolyContextRulesProvider private constructor(
   }
 
   companion object {
-    fun create(builder: PolyContextRulesProvider.Builder.() -> Unit): PolyContextRulesProvider =
-      StaticPolyContextRulesProvider(BuilderImpl().apply(builder).rules)
+    fun create(builder: PolyContextRules.Builder.() -> Unit): PolyContextRules =
+      StaticPolyContextRules(BuilderImpl().apply(builder).rules)
   }
 }

@@ -52,6 +52,7 @@ called very often — **cache them** (`CachedValuesManager`).
 | `getContextName(Project, VirtualFile)` | a file before parsing | second, before `.jb-context` |
 | `getContextNames(Project, VirtualFile)` | a directory: a proximity for each name, the lowest wins | after `.jb-context` and the file-name rules |
 | `isForbidden(VirtualFile, Project)` | forbids each name that the directory gives for the file | |
+| `getPossibleContextNames()` | none: each name that the provider can give | |
 
 ```kotlin
 PolyContext.get("stimulus-context", psiElement) == "true"
@@ -101,24 +102,25 @@ rule has the lowest total):
 
 The package managers of the next section compute the proximity of the package manager rule kinds.
 
-A plugin does not bundle a new web-types file for a context rule. Use `PolyContextRulesProvider.create`
-of the next section. Web Types shipping a context rule are registered at EP `com.intellij.polySymbols.webTypes`
+A plugin does not bundle a new web-types file for a context rule. Use a
+`StaticPolyContextRulesProvider` of the next section. Web Types shipping a context rule are registered at EP `com.intellij.polySymbols.webTypes`
 (currently Node Package Manager only, requires the JS plugin) with two naming strategies: set the
 `name` property of the file to the real npm package if the rule should trigger on that package's
 presence, or use an arbitrary name + `enableByDefault="true"` if it should always apply.
 
 ### Via code — `PolyContextRulesProvider`
 
-Implement a `PolySymbolQueryConfigurator` and override
-`getContextRulesProviders(project, dir): List<PolyContextRulesProvider>` at EP
-`com.intellij.polySymbols.queryConfigurator`. **Rule output must be stable** — a change triggers
-project rescanning and cache invalidation.
+Implement a `PolyContextRulesProvider` and register it at EP
+`com.intellij.polySymbols.contextRulesProvider`. Its `getContextRules(project, dir)` gives a list of
+`PolyContextRules`. **Rule output must be stable** — a change triggers project rescanning and cache
+invalidation.
 
-For static rules, use `PolyContextRulesProvider.create`. It replaces the `contexts-config` and
-`framework-config` of a bundled Web Types file, and all projects share it:
+For static rules, extend `StaticPolyContextRulesProvider`. It replaces the `contexts-config` and
+`framework-config` of a bundled Web Types file. It builds the rules one time, and all projects share
+them:
 
 ```kotlin
-private val VUE_RULES = PolyContextRulesProvider.create {
+internal class VueContextRulesProvider : StaticPolyContextRulesProvider({
   contextKind(KIND_FRAMEWORK) {
     contextName("vue") {
       enabledWhen {
@@ -127,10 +129,11 @@ private val VUE_RULES = PolyContextRulesProvider.create {
       }
     }
   }
-}
-
-override fun getContextRulesProviders(project: Project, dir: VirtualFile) = listOf(VUE_RULES)
+})
 ```
+
+If the rules depend on the project or on the folder, implement `PolyContextRulesProvider`, build the
+rules with `contextRules { }`, and cache them.
 
 Keep the order of the context names of a kind: the first name wins a proximity tie.
 

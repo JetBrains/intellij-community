@@ -14,6 +14,7 @@ import com.intellij.polySymbols.PolyContextKind
 import com.intellij.polySymbols.PolySymbol
 import com.intellij.polySymbols.context.PolyContext
 import com.intellij.polySymbols.context.PolyContextKindRules
+import com.intellij.polySymbols.context.PolyContextRules
 import com.intellij.polySymbols.context.PolyContextRulesProvider
 import com.intellij.polySymbols.context.impl.buildPolyContext
 import com.intellij.polySymbols.query.PolySymbolNameConversionRules
@@ -85,27 +86,24 @@ class PolySymbolQueryExecutorFactoryImpl(private val project: Project) : PolySym
 
   internal fun getContextRules(
     project: Project,
-    dir: VirtualFile,
+    directory: VirtualFile?,
   ): Pair<MultiMap<PolyContextKind, PolyContextKindRules>, ModificationTracker> {
     val result = MultiMap<PolyContextKind, PolyContextKindRules>()
 
-    getCustomScope(dir)
-      .filterIsInstance<PolyContextRulesProvider>()
-      .map { it.getContextRules() }
+    getCustomScope(directory)
+      .filterIsInstance<PolyContextRules>()
+      .map { it.rules }
       .forEach {
         result.putAllValues(it)
       }
 
-    val providers = mutableListOf<Pointer<out ModificationTracker>>()
-    for (provider in PolySymbolQueryConfigurator.EP_NAME.extensionList.flatMap {
-      it.beforeQueryExecutorCreation(project)
-      it.getContextRulesProviders(project, dir)
-    }) {
-      result.putAllValues(provider.getContextRules())
-      val providerPtr = provider.createPointer()
-      providers.add(Pointer { providerPtr.dereference()?.modificationTracker })
+    val trackers = mutableListOf<Pointer<out ModificationTracker>>()
+    for (rules in PolyContextRulesProvider.EP_NAME.extensionList.flatMap { it.getContextRules(project, directory) }) {
+      result.putAllValues(rules.rules)
+      val rulesPtr = rules.createPointer()
+      trackers.add(Pointer { rulesPtr.dereference()?.modificationTracker })
     }
-    return Pair(result, createModificationTracker(providers))
+    return Pair(result, createModificationTracker(trackers))
   }
 
   private fun createNamesProvider(project: Project, location: PsiElement?, context: PolyContext): PolySymbolNamesProvider {
@@ -132,11 +130,11 @@ class PolySymbolQueryExecutorFactoryImpl(private val project: Project) : PolySym
       ?.let { getCustomScope(it) }
     ?: emptyList()
 
-  private fun getCustomScope(context: VirtualFile): List<PolySymbolScope> {
+  private fun getCustomScope(context: VirtualFile?): List<PolySymbolScope> {
     val result = mutableListOf<PolySymbolScope>()
     if (!customScope.isEmpty) {
       result.addAll(customScope.get(null))
-      var f: VirtualFile? = context
+      var f = context
       while (f != null) {
         if (customScope.containsKey(f)) {
           result.addAll(customScope.get(f))
