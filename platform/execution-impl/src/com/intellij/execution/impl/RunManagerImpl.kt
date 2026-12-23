@@ -9,6 +9,7 @@ import com.intellij.configurationStore.SettingsSavingComponent
 import com.intellij.configurationStore.StreamProvider
 import com.intellij.configurationStore.deserializeAndLoadState
 import com.intellij.configurationStore.serializeStateInto
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.execution.BeforeRunTask
 import com.intellij.execution.BeforeRunTaskProvider
 import com.intellij.execution.ExecutionBundle
@@ -79,9 +80,6 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModelChangeListener
 import com.intellij.platform.backend.workspace.WorkspaceModelTopics
-import com.intellij.platform.ide.progress.ModalTaskOwner
-import com.intellij.platform.ide.progress.TaskCancellation
-import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.workspace.jps.entities.ContentRootEntity
 import com.intellij.platform.workspace.jps.entities.SourceRootEntity
 import com.intellij.platform.workspace.storage.VersionedStorageChange
@@ -101,17 +99,20 @@ import com.intellij.util.text.UniqueNameGenerator
 import com.intellij.util.text.nullize
 import com.intellij.util.ui.EDT
 import com.intellij.util.ui.JBUI
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import org.jetbrains.annotations.VisibleForTesting
+import java.io.File
+import java.io.IOException
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -284,6 +285,18 @@ open class RunManagerImpl @NonInjectable constructor(val project: Project, priva
   internal val eventPublisher: RunManagerListener
     get() = project.messageBus.syncPublisher(RunManagerListener.TOPIC)
 
+  /**
+   * [fullReload] and [typesToReload] accumulate requests between two runs of [processSchemeReloadRequests].
+   * Guard every access with `synchronized(pendingSchemeReload)`.
+   */
+  private class PendingSchemeReload {
+    @JvmField var fullReload: Boolean = false
+    @JvmField val typesToReload: MutableSet<ConfigurationType> = LinkedHashSet()
+  }
+
+  private val pendingSchemeReload = PendingSchemeReload()
+  private val schemeReloadRequests = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
   init {
       project.messageBus.connect(coroutineScope).subscribe(DynamicPluginListener.TOPIC, object : DynamicPluginListener {
       override fun beforePluginUnload(pluginDescriptor: IdeaPluginDescriptor, isUpdate: Boolean) {
@@ -293,11 +306,84 @@ open class RunManagerImpl @NonInjectable constructor(val project: Project, priva
       override fun pluginUnloaded(pluginDescriptor: IdeaPluginDescriptor, isUpdate: Boolean) {
         iconAndInvalidCache.clear()
         // must be on unloaded and not before, since a load must not be able to use unloaded plugin classes
-        reloadSchemes()
+        if (ApplicationManager.getApplication().isUnitTestMode) {
+          reloadSchemes()
+          return
+        }
+        // the classloader unload verdict is computed right after this listener,
+        // so the caches that can key or hold plugin classes must go now
+        lock.write {
+          templateDifferenceHelper.clearCache()
+          stringIdToBeforeRunProvider.drop()
+        }
+        requestSchemeReload(typeToReload = null)
       }
     })
 
     BeforeRunTaskProvider.EP_NAME.getPoint(project).addChangeListener(stringIdToBeforeRunProvider::drop, project)
+
+    coroutineScope.launch(CoroutineName("RunManager scheme reload requests")) {
+      schemeReloadRequests.collect {
+        processSchemeReloadRequests()
+      }
+    }
+  }
+
+  private fun requestSchemeReload(typeToReload: ConfigurationType?) {
+    synchronized(pendingSchemeReload) {
+      if (typeToReload == null) {
+        pendingSchemeReload.fullReload = true
+      }
+      else {
+        pendingSchemeReload.typesToReload.add(typeToReload)
+      }
+    }
+    check(schemeReloadRequests.tryEmit(Unit))
+  }
+
+  private suspend fun processSchemeReloadRequests() {
+    val fullReload: Boolean
+    val typesToReload: List<ConfigurationType>
+    synchronized(pendingSchemeReload) {
+      fullReload = pendingSchemeReload.fullReload
+      typesToReload = pendingSchemeReload.typesToReload.toList()
+      pendingSchemeReload.fullReload = false
+      pendingSchemeReload.typesToReload.clear()
+    }
+    if (!fullReload && typesToReload.isEmpty()) {
+      return
+    }
+
+    withContext(Dispatchers.IO) {
+      warmUpSchemeFileCache(fullReload)
+    }
+    // the reload stays on the EDT: it fires RunManagerListener events,
+    // and runConfigurationSelected listeners deadlock on other threads (see runConfigurationFirstLoaded)
+    withContext(Dispatchers.EDT) {
+      if (fullReload) {
+        reloadSchemes()
+      }
+      if (typesToReload.isNotEmpty()) {
+        project.stateStore.reloadState(RunManagerImpl::class.java)
+        for (type in typesToReload) {
+          reloadSharedConfigurations(type)
+        }
+      }
+    }
+  }
+
+  /** Reads the files that the next reload needs, so that the reload on the EDT does no cold I/O. */
+  private fun warmUpSchemeFileCache(fullReload: Boolean) {
+    try {
+      readAndDiscard(project.stateStore.storageManager.expandMacro(StoragePathMacros.WORKSPACE_FILE).toFile())
+      if (fullReload) {
+        projectSchemeManager.rootDirectory.listFiles()?.forEach(::readAndDiscard)
+      }
+    }
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      LOG.warn("Cannot warm up the run configuration files", e)
+    }
   }
 
   override fun shouldSetRunConfigurationFromContext(): Boolean {
@@ -859,8 +945,6 @@ open class RunManagerImpl @NonInjectable constructor(val project: Project, priva
     }
 
     ConfigurationType.CONFIGURATION_TYPE_EP.addExtensionPointListener(coroutineScope, object : ExtensionPointListener<ConfigurationType> {
-      private val semaphore = Semaphore(1)
-
       override fun extensionAdded(extension: ConfigurationType, pluginDescriptor: PluginDescriptor) {
         idToType.drop()
 
@@ -869,24 +953,15 @@ open class RunManagerImpl @NonInjectable constructor(val project: Project, priva
           return
         }
 
-        val task = suspend {
-          semaphore.withPermit {
+        if (ApplicationManager.getApplication().isUnitTestMode) {
+          @Suppress("RAW_RUN_BLOCKING")
+          runBlocking {
             project.stateStore.reloadState(RunManagerImpl::class.java)
             reloadSharedConfigurations(extension)
           }
         }
-
-        // plugin unloading is performed in a write action
-        if (EDT.isCurrentThreadEdt() && !ApplicationManager.getApplication().isWriteAccessAllowed) {
-          runWithModalProgressBlocking(ModalTaskOwner.project(project), "", TaskCancellation.cancellable()) {
-            task()
-          }
-        }
         else {
-          @Suppress("RAW_RUN_BLOCKING")
-          runBlocking {
-            task()
-          }
+          requestSchemeReload(typeToReload = extension)
         }
       }
 
@@ -1616,6 +1691,14 @@ private fun getFactoryKey(factory: ConfigurationFactory): String {
   return when (factory.type) {
     is SimpleConfigurationType -> factory.type.id
     else -> "${factory.type.id}.${factory.id}"
+  }
+}
+
+private fun readAndDiscard(file: File) {
+  try {
+    file.readBytes()
+  }
+  catch (_: IOException) {
   }
 }
 
