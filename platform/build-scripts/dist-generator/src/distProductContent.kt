@@ -39,40 +39,7 @@ internal data class ProductContentPlan(
   @JvmField val contentModuleLoading: Map<String, String>,
   /** The `required-if-available` module of an additional module, in DSL order. */
   @JvmField val contentModuleRequiredIfAvailable: Map<String, String>,
-) {
-  /**
-   * The macro attributes of this content, keyed by attribute name. A target sorts them with its other attributes, as
-   * buildifier does. An empty attribute is left out. [moduleSetTable] is the table the package loads.
-   *
-   * `content_modules` maps each additional module to [contentModuleLabel], its rule label as the package of the call
-   * writes it. The macro takes the descriptor of each module from the record of the module, so the call states no row of
-   * it.
-   */
-  fun attributes(moduleSetTable: String, contentModuleLabel: (String) -> String): Map<String, Any> {
-    val result = TreeMap<String, Any>()
-    aliases.ifNotEmpty { result.put("aliases", it) }
-    contentModuleLoading.ifNotEmpty { result.put("content_module_loading", LinkedHashMap(it)) }
-    contentModuleRequiredIfAvailable.ifNotEmpty { result.put("content_module_required_if_available", LinkedHashMap(it)) }
-    contentModules.ifNotEmpty { modules -> result.put("content_modules", modules.associateWithTo(LinkedHashMap(), contentModuleLabel)) }
-    includes.ifNotEmpty { result.put("includes", LinkedHashMap(it)) }
-    loadingOverrides.ifNotEmpty { result.put("loading_overrides", LinkedHashMap(it)) }
-    result.put("module_set_table", StarlarkIdentifier(moduleSetTable))
-    moduleSets.ifNotEmpty { result.put("module_sets", it.unsorted()) }
-    privateContentModules.ifNotEmpty { result.put("private_content_modules", it.unsorted()) }
-    return result
-  }
-}
-
-/** A name that a `load` line binds, rendered as it is. */
-internal class StarlarkIdentifier(private val name: String) : Renderable {
-  override fun render(): String = name
-}
-
-/** The symbol of the module-set table, which a product descriptor package loads from [DIST_MODULE_SETS_BZL]. */
-internal const val DIST_MODULE_SETS_SYMBOL: String = "DIST_MODULE_SETS"
-
-/** The module-set table of the half, in the spelling of a package of that half. */
-internal const val DIST_MODULE_SETS_BZL: String = "//build:dist_module_sets.bzl"
+)
 
 /** The namespace of the module-set block and of every additional module that is not private. */
 private const val JETBRAINS_NAMESPACE: String = PluginModuleId.DEFAULT_NAMESPACE

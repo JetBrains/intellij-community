@@ -419,12 +419,12 @@ class DistRunConfigurationModulesTest {
   }
 
   @Test
-  fun `the rendered rows share a flag list and keep a simple row on one line`() {
-    val shared = listOf("-Dawt.toolkit.name=auto", "-Dx=\"q\"")
+  fun `the rendered rows share no value and keep a simple row on one line`() {
+    val flags = listOf("-Dawt.toolkit.name=auto")
     val text = renderDevServerRunConfigurations(
       rows = listOf(
-        row("b", jvmFlags = shared, env = mapOf("K" to "v")),
-        row("a", jvmFlags = shared),
+        row("b", jvmFlags = flags, env = mapOf("K" to "v")),
+        row("a", jvmFlags = flags),
         row("c", product = "other", additionalModules = listOf("intellij.m", "intellij.n"), jvmFlags = listOf("-Xmx2g")),
       ),
       splitProducts = setOf("idea", "other"),
@@ -434,17 +434,11 @@ class DistRunConfigurationModulesTest {
 
     assertThat(text).contains(
       """
-      |_JVM_FLAGS_A = [
-      |    "-Dawt.toolkit.name=auto",
-      |    "-Dx=\"q\"",
-      |]
-      |
       |DEV_RUN_CONFIGURATIONS = {
-      |    "a": struct(product = "idea", distribution = "a", jvm_flags = _JVM_FLAGS_A),  # a.xml
-      |    "b": struct(product = "idea", distribution = "a", jvm_flags = _JVM_FLAGS_A, env = {"K": "v"}),  # b.xml
+      |    "a": struct(product = "idea", jvm_flags = ["-Dawt.toolkit.name=auto"]),  # a.xml
+      |    "b": struct(product = "idea", jvm_flags = ["-Dawt.toolkit.name=auto"], env = {"K": "v"}),  # b.xml
       |    "c": struct(
       |        product = "other",  # c.xml
-      |        distribution = "c",
       |        additional_modules = [
       |            "intellij.m",
       |            "intellij.n",
@@ -527,49 +521,7 @@ class DistRunConfigurationModulesTest {
     assertThat(row.booleanFields).containsExactly("x_field")
     assertThat(row.jvmFlags).containsExactly("-Da=1")
     assertThat(renderDevServerRunConfigurations(listOf(row), splitProducts = setOf("idea"), macrosBzl = TEST_MACROS_BZL, header = TEST_HEADER))
-      .contains("\"field\": struct(product = \"idea\", distribution = \"field\", jvm_flags = [\"-Da=1\"], x_field = True),  # Field.xml")
-  }
-
-  @Test
-  fun `rows of one product, module set and repository share the distribution of the shortest name`() {
-    val rows = listOf(
-      row("idea_free_mode", jvmFlags = listOf("-Da=1")),
-      row("idea_backend"),
-      row("idea_air", additionalModules = listOf("intellij.air")),
-      row("idea_mrs", additionalModules = listOf("intellij.air")),
-      row("idea_rmr", runtimeModuleRepository = true),
-    )
-
-    val distributions = devRunDistributions(rows)
-
-    assertThat(distributions.map { it.name to it.rows }).containsExactly(
-      "idea_air" to listOf("idea_air", "idea_mrs"),
-      "idea_backend" to listOf("idea_backend", "idea_free_mode"),
-      "idea_rmr" to listOf("idea_rmr"),
-    )
-    // The group key keeps the list order, as the old Starlark tuple did. The reader sorts the modules, so two rows never differ only in order.
-    assertThat(devRunDistributions(listOf(row("ab", additionalModules = listOf("a", "b")), row("ba", additionalModules = listOf("b", "a")))).map { it.name })
-      .containsExactly("ab", "ba")
-    assertThat(renderDevServerRunConfigurations(rows, splitProducts = setOf("idea"), macrosBzl = TEST_MACROS_BZL, header = TEST_HEADER))
-      .contains("\"idea_free_mode\": struct(product = \"idea\", distribution = \"idea_backend\", jvm_flags = [\"-Da=1\"]),")
-      .contains("\"idea_mrs\": struct(product = \"idea\", distribution = \"idea_air\", additional_modules = [\"intellij.air\"]),")
-  }
-
-  @Test
-  fun `the shared distribution of a product has the fewest modules, then no repository, then the first name`() {
-    val rows = listOf(
-      row("idea_air", additionalModules = listOf("intellij.air")),
-      row("idea_rmr", runtimeModuleRepository = true),
-      row("idea_z"),
-      row("idea_b"),
-      row("idea_b_backend"),
-      row("client_a", product = "ideaJetBrainsClient", additionalModules = listOf("intellij.x")),
-      row("client_b", product = "ideaJetBrainsClient", runtimeModuleRepository = true),
-    )
-
-    val shared = devRunSharedDistributions(devRunDistributions(rows))
-
-    assertThat(shared.mapValues { it.value.name }).containsExactly(entry("idea", "idea_b"), entry("ideaJetBrainsClient", "client_b"))
+      .contains("\"field\": struct(product = \"idea\", jvm_flags = [\"-Da=1\"], x_field = True),  # Field.xml")
   }
 
   @Test
@@ -581,8 +533,8 @@ class DistRunConfigurationModulesTest {
       .contains(
         """
         |DIST_SHARED_DISTRIBUTIONS = {
-        |    "idea": "//build:idea_dist",
-        |    "ideaJetBrainsClient": "//build:client_dist",
+        |    product: "//build:%s_dist" % distribution
+        |    for product, distribution in shared_distributions(DEV_RUN_CONFIGURATIONS).items()
         |}
         |
         |def dev_server_run_configurations():

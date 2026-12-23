@@ -16,6 +16,7 @@ load("//platform/build-scripts/bazel-rules:dist_product_files.bzl", "MAC_APP_FIL
 load("//platform/build-scripts/bazel-rules:dist_runtime_module_repository.bzl", "dist_runtime_layout_parts", "dist_runtime_module_repository")
 load("//platform/build-scripts/bazel-rules:intellij_dist.bzl", "intellij_components_dist", "intellij_packed_jars_component")
 load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "ide_build_marker")
+load(":dist_run_distributions.bzl", "run_distributions", "shared_distributions")
 load(":download_rules.bzl", "ARCHIVE_CHECKSUMS_NAME", "EXECUTABLE_FILES_NAME", "EXECUTABLE_LIST_NAME", "LINK_FILES_NAME")
 load(":host_platforms.bzl", "HOST_PLATFORMS", "platform_parts")
 load(":intellij_dev.bzl", "dist_build_test", "export_vm_options", "intellij_dev_java_launcher_binary", "intellij_dist_config")
@@ -1249,48 +1250,6 @@ def _check_plan(tables, name, product):
     if _community_product(tables, product) == None and product not in tables.plans:
         fail("%s: product '%s' has no generated distribution plan; add it to the split distributions of its generator half and run plugin-model-tool" % (name, product))
 
-def _distribution_groups(rows):
-    """The rows of `DEV_RUN_CONFIGURATIONS` grouped by the distribution they share.
-
-    The plan generator names the distribution of each row in its `distribution` field. The result maps that name to
-    `struct(product, additional_modules, runtime_module_repository, names)`, with the row names in row order. Rows
-    that state one distribution and another product, `additional_modules` or `runtime_module_repository` fail. So do
-    rows that state the same three and two distributions.
-    """
-    groups = {}
-    names_by_key = {}
-    for name, row in rows.items():
-        distribution = getattr(row, "distribution", None)
-        if not distribution:
-            fail("%s: the row states no distribution; run the plan generator of its half" % name)
-        additional_modules = getattr(row, "additional_modules", [])
-        runtime_module_repository = getattr(row, "runtime_module_repository", False)
-        key = (row.product, tuple(additional_modules), runtime_module_repository)
-        known = names_by_key.setdefault(key, distribution)
-        if known != distribution:
-            fail("%s: the row states the distribution '%s', and a row with the same product, additional_modules and runtime_module_repository states '%s'" % (
-                name,
-                distribution,
-                known,
-            ))
-        group = groups.get(distribution)
-        if group == None:
-            groups[distribution] = struct(
-                product = row.product,
-                additional_modules = additional_modules,
-                runtime_module_repository = runtime_module_repository,
-                names = [name],
-            )
-            continue
-        if (group.product, group.additional_modules, group.runtime_module_repository) != (row.product, additional_modules, runtime_module_repository):
-            fail("%s: the row states the distribution '%s' of '%s' with another product, additional_modules or runtime_module_repository" % (
-                name,
-                distribution,
-                group.names[0],
-            ))
-        group.names.append(name)
-    return groups
-
 def _declare_run_distribution(tables, name, product, additional_modules, runtime_module_repository, catalogue, visibility, export_visibility = None):
     """The distribution of one or more launchers: the self-contained `<name>_dist` and the local launch `<name>_dist_launch`.
 
@@ -1420,18 +1379,16 @@ _dist_distributions_index = rule(
     },
 )
 
-def _dist_distributions_index_json(tables, groups, catalogues):
+def _dist_distributions_index_json(tables, rows, catalogues):
     """Synthesizes `dist-distributions.json` from `DEV_RUN_CONFIGURATIONS`, `DIST_PLUGIN_COMPONENTS`, and `DIST_PLANS`."""
+    groups = run_distributions(rows)
     distributions = []
-    shared_by_product = {}
+    shared_by_product = shared_distributions(rows)
     for name in sorted(groups.keys()):
         group = groups[name]
         additional = list(group.additional_modules)
         rmr = group.runtime_module_repository
         product = group.product
-        key = (len(additional), 1 if rmr else 0, name)
-        if product not in shared_by_product or key < shared_by_product[product][0]:
-            shared_by_product[product] = (key, name)
         distributions.append({
             "name": name,
             "label": "%s:%s_dist" % (tables.build_package, name),
@@ -1441,7 +1398,7 @@ def _dist_distributions_index_json(tables, groups, catalogues):
         })
 
     products = {}
-    for product in sorted(shared_by_product.keys()):
+    for product in shared_by_product:
         catalogue = catalogues[product]
         bundled_modules = []
         platform_bundled = {}
@@ -1454,7 +1411,7 @@ def _dist_distributions_index_json(tables, groups, catalogues):
             "bundledModules": sorted(bundled_modules),
             "platformBundledModules": {m: platform_bundled[m] for m in sorted(platform_bundled.keys())},
             "modularLoader": _modular_loader(tables, product),
-            "shared": shared_by_product[product][1],
+            "shared": shared_by_product[product],
         }
 
     return json.encode_indent(
@@ -1478,7 +1435,7 @@ def product_aliases(package, names, visibility = None):
 
 def _run_configurations(tables, rows):
     """The launchers of `DEV_RUN_CONFIGURATIONS`. The factory result documents it as `run_configurations`."""
-    groups = _distribution_groups(rows)
+    groups = run_distributions(rows)
     package = "//" + native.package_name()
     catalogues = {}
 
@@ -1527,7 +1484,7 @@ def _run_configurations(tables, rows):
     _dist_distributions_index(
         name = "dist_distributions_index",
         out = "dist-distributions.json",
-        content = _dist_distributions_index_json(tables, groups, catalogues),
+        content = _dist_distributions_index_json(tables, rows, catalogues),
         visibility = ["//visibility:public"],
     )
 
@@ -1755,7 +1712,7 @@ def intellij_dist_declarations(tables):
             implementation = run_configuration_impl,
             attrs = _RUN_CONFIGURATION_ATTRS,
         ),
-        distribution_groups = _distribution_groups,
+        distribution_groups = run_distributions,
         plugin_component_catalogue = lambda product: _plugin_component_catalogue(tables, product),
         product_content = lambda name, product, additional_modules, test_deps = [], visibility = None: _declare_product_content(
             tables,

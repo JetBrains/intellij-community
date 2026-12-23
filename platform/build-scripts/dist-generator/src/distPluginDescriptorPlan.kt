@@ -29,6 +29,8 @@ import org.jetbrains.intellij.build.productLayout.ProductModulesContentSpec
 import org.jetbrains.intellij.build.productLayout.TestPluginSpec
 import org.jetbrains.intellij.build.productLayout.buildProductContentXml
 import org.jetbrains.jps.model.JpsProject
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.TreeMap
 import kotlin.io.path.invariantSeparatorsPathString
 
@@ -110,9 +112,7 @@ private fun hostPlatformsOfVariant(variant: String): List<String> = when {
 /**
  * `OsFamily.osId` and `JvmArchitecture.marketplaceName`, keyed by the token [HOST_PLATFORMS] spells.
  *
- * The generated plan carries this map, because the marker row and the version suffix of a one-platform variant are
- * built from these two spellings and no Bazel rule can read an enum. Generated and never hand-written, so a renamed
- * `osId` reaches the macro through a regeneration.
+ * `host_platforms.bzl` states the same table, because no Bazel rule can read an enum, see [checkMarketplaceNames].
  */
 private val MARKETPLACE_NAMES: Map<String, String> = buildMap {
   for (os in OsFamily.ALL) {
@@ -1403,61 +1403,28 @@ internal fun descriptorLabel(descriptor: ReachedDescriptor, index: DistBazelInde
 }
 
 /**
- * Renders `dist_product_info.bzl`: the product mode of every product, and nothing about a plugin.
- *
- * It states no value of the application info, and no descriptor reads an application info. The descriptor writer
- * stamps a retained `product-descriptor` from the build number and the pinned build date.
- *
- * The community half also states [MARKETPLACE_NAMES] as `DIST_MARKETPLACE_NAMES`. The descriptor rule of both halves
- * loads that one constant, so the names are no product fact.
- *
- * Products with equal values share one private struct, named after the first of them in [plans] order, the way
- * `dist_plan.bzl` shares `_PLAN_<first product>`.
+ * Fails when `product_mode` of `community/build/dist_product.bzl` gives another mode than [plans]. The rule gives `frontend`
+ * for a key with the suffix `JetBrainsClient`, and `monolith` for each other key.
  */
-internal fun renderProductInfo(plans: List<PluginDescriptorPlan>, half: DistHalf): String = buildString {
-  append(half.generatedByHeader)
-  append("#\n")
-  append("# The product mode of every product. A consumer of a plugin component sets `@community//build:dist_stamp_class`\n")
-  append("# to the mode of its product. A component keeps the mode only when its descriptor refuses modules for it.\n")
-  append("#\n")
-  append("# No descriptor reads an application info. The descriptor writer stamps a retained `product-descriptor` from the\n")
-  append("# build number and the pinned build date. So an edit of an application info changes no generated file.\n")
-  append("#\n")
-  append("# Products with equal values share one private struct, named after the first of them.\n")
-  if (half.rootDirectory == COMMUNITY_ROOT_DIRECTORY) {
-    append("\n")
-    append("# `OsFamily.osId` and `JvmArchitecture.marketplaceName`, keyed by the token `HOST_PLATFORMS` spells. A leaf builds\n")
-    append("# the marker row and the version suffix of a one-platform variant from these, and no rule can read an enum.\n")
-    append("DIST_MARKETPLACE_NAMES = {\n")
-    for ((token, name) in MARKETPLACE_NAMES.toList().sortedBy { it.first }) {
-      append("    \"").append(token).append("\": \"").append(name).append("\",\n")
-    }
-    append("}\n")
+internal fun checkProductModes(plans: List<PluginDescriptorPlan>) {
+  val wrong = plans.filter { it.mode != if (it.platformPrefix.endsWith("JetBrainsClient")) "frontend" else "monolith" }
+  check(wrong.isEmpty()) {
+    "`product_mode` of community/build/dist_product.bzl gives another mode than the product code for " +
+    wrong.joinToString { "${it.platformPrefix} (${it.mode})" }
   }
-  val structNames = LinkedHashMap<ProductInfoValues, String>()
-  for (plan in plans) {
-    structNames.computeIfAbsent(ProductInfoValues(plan)) { "_STAMPS_${plan.platformPrefix}" }
-  }
-  for ((stamps, structName) in structNames) {
-    append("\n")
-    append(structName).append(" = struct(\n")
-    append("    # The product mode. A rule places no jar of a module the leaf refuses for this mode.\n")
-    append("    mode = \"").append(stamps.mode).append("\",\n")
-    append(")\n")
-  }
-  append("\n")
-  append("DIST_PRODUCT_INFO = {\n")
-  for (plan in plans) {
-    val structName = structNames.getValue(ProductInfoValues(plan))
-    append("    \"").append(plan.platformPrefix).append("\": ").append(structName).append(",\n")
-  }
-  append("}\n")
 }
 
-/** The generated values of one `dist_product_info`, so two products with equal values share one struct. */
-private data class ProductInfoValues(val mode: String) {
-  constructor(plan: PluginDescriptorPlan) : this(plan.mode)
+/** Fails when `MARKETPLACE_NAMES` of [HOST_PLATFORMS_FILE] in the community root [projectRoot] differs from the enums. */
+internal fun checkMarketplaceNames(projectRoot: Path) {
+  val file = projectRoot.resolve(HOST_PLATFORMS_FILE)
+  if (Files.notExists(file)) {
+    return
+  }
+  val expected = MARKETPLACE_NAMES.toSortedMap().entries.joinToString("", "MARKETPLACE_NAMES = {\n", "}\n") { (token, name) -> "    \"$token\": \"$name\",\n" }
+  check(Files.readString(file).contains(expected)) { "$file must state this table of the enums:\n$expected" }
 }
+
+private const val HOST_PLATFORMS_FILE = "build/host_platforms.bzl"
 
 /**
  * The key every deviation table is keyed by: the plugin, and its layout variant where it has one.

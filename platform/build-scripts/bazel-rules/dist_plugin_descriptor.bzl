@@ -21,8 +21,7 @@ that both caches keep is the property decision 2026-08-25-content-module-in-jar-
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_java//java:defs.bzl", "JavaInfo")
-load("//build:dist_product_info.bzl", "DIST_MARKETPLACE_NAMES")
-load("//build:host_platforms.bzl", "HOST_PLATFORMS", "platform_parts")
+load("//build:host_platforms.bzl", "HOST_PLATFORMS", "MARKETPLACE_NAMES", "platform_parts")
 load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "IdeBuildNumberProvider")
 load(":content_module_jar.bzl", "library_entries")
 load(":dist_build_date.bzl", "DIST_PINNED_BUILD_DATE_IN_SECONDS")
@@ -242,7 +241,7 @@ def _os_arch_stamps(ctx):
     """The marker rows and the version suffix of this leaf: the stated ones, or the ones its variant gives.
 
     Derived here and not in a macro, because every leaf sits in the package of its own plugin. The table the
-    derivation reads is `DIST_MARKETPLACE_NAMES`, so a leaf states neither the table nor the pair.
+    derivation reads is `MARKETPLACE_NAMES`, so a leaf states neither the table nor the pair.
 
     Args:
         ctx: the rule context.
@@ -910,7 +909,7 @@ def dist_plugin_descriptor_os_arch_stamps(variant):
     pair. A layout that disagrees is held out by name, which is why deriving both here is safe. The suffix goes to the
     published zip only, see `DistPublishStampsInfo`.
 
-    The spellings come from `DIST_MARKETPLACE_NAMES`: `OsFamily.osId` and `JvmArchitecture.marketplaceName`, keyed
+    The spellings come from `MARKETPLACE_NAMES`: `OsFamily.osId` and `JvmArchitecture.marketplaceName`, keyed
     by the token `HOST_PLATFORMS` spells. Generated, because no rule can read an enum.
 
     Args:
@@ -922,10 +921,10 @@ def dist_plugin_descriptor_os_arch_stamps(variant):
     if variant not in HOST_PLATFORMS:
         return None
     parts = platform_parts(variant)
-    os = DIST_MARKETPLACE_NAMES.get(parts.os)
-    arch = DIST_MARKETPLACE_NAMES.get(parts.arch)
+    os = MARKETPLACE_NAMES.get(parts.os)
+    arch = MARKETPLACE_NAMES.get(parts.arch)
     if os == None or arch == None:
-        fail("dist_plugin_descriptor: DIST_MARKETPLACE_NAMES does not answer both '%s' and '%s' of variant '%s'" % (
+        fail("dist_plugin_descriptor: MARKETPLACE_NAMES does not answer both '%s' and '%s' of variant '%s'" % (
             parts.os,
             parts.arch,
             variant,

@@ -19,8 +19,9 @@ def packed_labels(component_inputs, module_sets, product, product_mode):
     both lists.
 
     `module_system_loaded` is the part of `packed` whose jars the module system loads. It is the union of the payload
-    list and, for each walked set, the `packed` label of each member that the set names in `module_system_loaded`. The
-    plan generator splits it the same way (`shareModuleSystemLoadedLabels`). A name without a `packed` label fails.
+    list and, for each walked set, the `packed` label of each member without the loading rule `embedded`. A set whose
+    products load other members states them in `module_system_loaded`, and a name without a `packed` label fails. The plan
+    generator splits it the same way (`shareModuleSystemLoadedLabels`).
 
     A set name that `module_sets` does not have fails, and the message names the product and the sets. One generator
     run writes both tables, so a stale set name is a generator error. The failure stops the load of
@@ -56,7 +57,11 @@ def packed_labels(component_inputs, module_sets, product, product_mode):
             for module, label in set_packed.items():
                 if module not in refused:
                     packed[label] = True
-            for module in getattr(module_set, "module_system_loaded", []):
+            loading = getattr(module_set, "loading", {})
+            loaded = getattr(module_set, "module_system_loaded", None)
+            if loaded == None:
+                loaded = [module for module in set_packed if loading.get(module) != "embedded"]
+            for module in loaded:
                 if module in refused:
                     continue
                 label = set_packed.get(module)

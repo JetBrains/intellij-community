@@ -4,7 +4,7 @@
 # `build/dev-build.json` states. It holds every fact of the product, and this index has one line for it. Bazel fails
 # when a requested product is absent.
 
-load("//build:dist_product.bzl", "product_libraries", "with_fields")
+load("//build:dist_product.bzl", "component_inputs", "product_libraries", "with_fields")
 load("//build:dist_third_party_libraries.bzl", "THIRD_PARTY_LIBRARIES", "THIRD_PARTY_LIBRARY_KEYS")
 load("//build/dist-products/android-studio:AndroidStudio.bzl", AndroidStudio = "PRODUCT")
 load("//build/dist-products/idea:idea_community.bzl", Idea = "PRODUCT")
@@ -37,7 +37,10 @@ DIST_PLANS = {
 }
 
 # The platform `lib/` payload of each product: the packing targets, the module sets and the residual jars.
-DIST_COMPONENT_INPUTS = {product: facts.component_inputs for product, facts in _PRODUCTS.items()}
+DIST_COMPONENT_INPUTS = {product: component_inputs(facts, _PRODUCTS) for product, facts in _PRODUCTS.items()}
+
+# The content of each product with a descriptor of its own, see `dist_product_descriptors.bzl`.
+DIST_PRODUCT_CONTENTS = {product: facts.content for product, facts in _PRODUCTS.items() if hasattr(facts, "content")}
 
 # The case-safe name of each product whose name differs from its key. A generated file of a product uses this name, so two
 # products never share one file on a case-insensitive disk.

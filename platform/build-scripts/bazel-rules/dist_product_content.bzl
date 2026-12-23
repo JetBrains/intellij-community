@@ -124,7 +124,7 @@ def product_content_rows(
     Args:
         module_sets: the top-level set names, `intellij.moduleSets.<name>`, in DSL order.
         module_set_table: `DIST_MODULE_SETS` of the half. A set has `modules` and `nested`, and optionally
-            `loading`, `required_if_available`, `alias` and `descriptors`.
+            `loading`, `required_if_available`, `alias`, `descriptors` and `packed`.
         loading_overrides: the loading rule of a member, which a top-level set states for its own members.
         content_modules: the additional modules, in DSL order.
         private_content_modules: the additional modules without a namespace.
@@ -133,12 +133,15 @@ def product_content_rows(
         aliases: the product aliases.
 
     Returns:
-        `struct(aliases, content_rows, additional_rows, members, additional, member_descriptors)`. `aliases` is sorted
-        and includes the set aliases. `members` and `additional` are the module names of the rows, in row order.
-        `member_descriptors` maps each member to the conventional descriptor label that its set states.
+        `struct(aliases, content_rows, additional_rows, members, additional, member_descriptors, member_labels)`.
+        `aliases` is sorted and includes the set aliases. `members` and `additional` are the module names of the rows, in
+        row order. `member_descriptors` maps a member to the descriptor label that its set states. `member_labels` maps each
+        other member to the label that its set states in `packed`. That label is in the package of the module, so the record
+        of the module gives the descriptor.
     """
     rows = []
     member_descriptors = {}
+    member_labels = {}
     rows_of_set = {}
     alias_sources = {}
     module_sources = {}
@@ -182,6 +185,7 @@ def product_content_rows(
             set_loading = getattr(module_set, "loading", {})
             set_required_if_available = getattr(module_set, "required_if_available", {})
             set_descriptors = getattr(module_set, "descriptors", {})
+            set_packed = getattr(module_set, "packed", {})
             for module_name in module_set.modules:
                 _record_module(module_sources, module_name, "the module set '%s'" % set_name)
                 rule = overrides[module_name] if module_name in overrides else set_loading.get(module_name)
@@ -192,6 +196,8 @@ def product_content_rows(
                 })
                 if module_name in set_descriptors:
                     member_descriptors[module_name] = set_descriptors[module_name]
+                elif module_name in set_packed:
+                    member_labels[module_name] = set_packed[module_name]
             rows.extend(own_rows)
             stack.extend([(nested, False, "the module set '%s'" % set_name) for nested in reversed(module_set.nested)])
         if stack:
@@ -224,6 +230,7 @@ def product_content_rows(
         members = [row["name"] for row in rows],
         additional = list(content_modules),
         member_descriptors = member_descriptors,
+        member_labels = member_labels,
     )
 
 def descriptor_rows(caller, descriptors, module_descriptors):
@@ -295,8 +302,8 @@ def product_content_attributes(
     refuses a request without a composition flag.
 
     `content_modules` is a list of names, or a dict from each name to its rule label in DSL order. With the dict, the
-    attributes name the `<module>_model_files` group of each additional module that the product does not refuse. The
-    rule then takes the descriptor of the module from the record, see `module_descriptor_rows`.
+    attributes name the `<module>_model_files` group of each additional module that the product does not refuse. They do
+    so for each set member that has a `packed` label and no stated descriptor. The rule then takes the descriptor of the module from the record, see `module_descriptor_rows`.
 
     Args:
         caller: the macro name for a failure message.
@@ -325,8 +332,8 @@ def product_content_attributes(
     if type(content_modules) not in ["dict", "list"]:
         fail("%s states content modules that are neither a dict nor a list" % caller)
     module_model_files = {}
+    refused = {name: True for name in refused_content_modules}
     if type(content_modules) == "dict":
-        refused = {name: True for name in refused_content_modules}
         for name, label in content_modules.items():
             normalized = module_label(label)
             if normalized == None:
@@ -343,6 +350,9 @@ def product_content_attributes(
         content_module_required_if_available = content_module_required_if_available,
         aliases = aliases,
     )
+    for name, label in content.member_labels.items():
+        if name not in refused:
+            module_model_files[module_model_files_label(module_label(label), name)] = name
     attributes = {
         "aliases": content.aliases,
         "includes": ["%s=%s" % (kind, href) for href, kind in includes.items()],

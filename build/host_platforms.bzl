@@ -50,3 +50,13 @@ def linux_guest_select(by_guest):
     `by_guest` is a dictionary from each of [LINUX_GUEST_PLATFORMS] to a value, so a BUILD file can call it.
     """
     return host_select(lambda host: by_guest[linux_guest_platform(host)])
+
+# `OsFamily.osId` and `JvmArchitecture.marketplaceName` by the token of `platform_parts`. A plugin descriptor builds the
+# marker and the version suffix of a one-platform variant from them. The plan generator checks them against the enums.
+MARKETPLACE_NAMES = {
+    "aarch64": "arm64",
+    "darwin": "mac",
+    "linux": "linux",
+    "windows": "windows",
+    "x64": "x86_64",
+}

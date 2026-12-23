@@ -71,13 +71,21 @@ internal fun distProductPackages(products: List<DiscoveredProduct>, planned: Col
   }
 }
 
+/** The case-safe name of the product. It names the product file and the targets of the product. */
+internal val ProductComponentPlan.caseSafeName: String
+  get() = launchModelRelativePath.substringAfterLast('/').removeSuffix(LAUNCH_MODEL_SUFFIX)
+
 internal const val FRONTEND_FAMILY: String = "FRONTEND"
 private const val LANGUAGE_SERVER_FAMILY = "LANGUAGE_SERVER"
 private const val IDE_FAMILY = "IDE"
 
-internal fun productFile(product: ProductComponentPlan, packagePath: String, base: String?): ProductFile {
+/** [descriptors] are the descriptor facts of the half, and [base] is the key of the base product, see [ProductFile.base]. */
+internal fun productFile(product: ProductComponentPlan, packagePath: String, base: String?, descriptors: ProductDescriptorFacts): ProductFile {
   val model = Json.parseToJsonElement(encodeProductLaunchModel(product.launchModel)).jsonObject
-  val fileName = product.launchModelRelativePath.substringAfterLast('/').removeSuffix(LAUNCH_MODEL_SUFFIX)
+  val fileName = product.caseSafeName
+  val payloads = product.payloads.map { payload ->
+    if (payload.name == PLATFORM_LIB_COMPONENT) descriptors.payloads.get(product.platformPrefix) ?: payload else payload
+  }
   return ProductFile(
     product = product.platformPrefix,
     packagePath = packagePath,
@@ -90,8 +98,10 @@ internal fun productFile(product: ProductComponentPlan, packagePath: String, bas
     base = base,
     facts = starlarkStruct(
       "case_safe_name" to fileName.takeIf { it != product.platformPrefix }?.let(::starlarkText),
-      "application_info" to applicationInfoFacts(product.applicationInfoSources),
-      "component_inputs" to StarlarkDict(product.payloads.sortedBy(ComponentPayload::name).associate { it.name to payloadFacts(it) }),
+      "application_info" to applicationInfoFacts(product.applicationInfoSources, productCode = descriptors.productCodes.get(product.platformPrefix)),
+      "content" to descriptors.contents.get(product.platformPrefix),
+      "content_of" to descriptors.contentOf.get(product.platformPrefix)?.let(::starlarkText),
+      "component_inputs" to StarlarkDict(payloads.sortedBy(ComponentPayload::name).associate { it.name to payloadFacts(it) }),
       "plan" to planFacts(product, model),
       "platform_jar_order" to product.platformJarOrder?.let { order ->
         starlarkStruct("first" to starlarkStrings(order.first), "last" to starlarkStrings(order.last))
@@ -100,9 +110,10 @@ internal fun productFile(product: ProductComponentPlan, packagePath: String, bas
   )
 }
 
-private fun applicationInfoFacts(sources: ApplicationInfoSources): StarlarkValue = starlarkStruct(
+private fun applicationInfoFacts(sources: ApplicationInfoSources, productCode: String?): StarlarkValue = starlarkStruct(
   "source" to starlarkText(sources.source),
   "host" to sources.host?.let(::starlarkText),
+  "product_code" to productCode?.let(::starlarkText),
   "replacements" to namesOrNull(sources.replacements),
 )
 
@@ -356,7 +367,7 @@ private class SharedProductValues {
           value
         }
       }
-      val shared = sharedValuesByName(uses, ::renderStarlark)
+      val shared = sharedValuesByName(uses, ::renderStarlark).filter { (name, value) -> rule !in FAMILY_RULES || isMajority(name, value, uses, files) }
       definitions.putAll(shared)
       facts = files.associateTo(LinkedHashMap()) { file ->
         file.product to transformStarlark(facts.getValue(file.product)) { path, value ->
@@ -367,6 +378,11 @@ private class SharedProductValues {
     }
     return facts
   }
+}
+
+/** Whether more than half of the products of the family of the constant [name] have [value]. */
+private fun isMajority(name: String, value: StarlarkValue, uses: List<Pair<String, StarlarkValue>>, files: List<ProductFile>): Boolean {
+  return uses.count { it.first == name && it.second == value } * 2 > files.count { name.endsWith("_" + it.family) }
 }
 
 private const val QODANA_VM_OPTIONS = "QODANA_VM_OPTIONS"
@@ -404,7 +420,27 @@ private val MODEL_PATH = listOf("plan", "launch", "model")
 
 private fun fieldRule(path: List<String>, name: String): SharedValueRule = { actual, _, family -> if (actual == path) "${name}_$family" else null }
 
-private val SHARED_VALUE_RULES: List<SharedValueRule> = listOf(
+/** A value that most products of a family have. The name ends with the family. */
+private val FAMILY_RULES: List<SharedValueRule> = listOf(
+  fieldRule(MODEL_PATH + "vmOptions", "VM_OPTIONS"),
+  fieldRule(MODEL_PATH + "ideaProperties", "IDEA_PROPERTIES"),
+  fieldRule(MODEL_PATH + "macBundle", "MAC_BUNDLE"),
+  fieldRule(MODEL_PATH + "windowsInstaller", "WINDOWS_INSTALLER"),
+  fieldRule(MODEL_PATH + "templateFiles", "TEMPLATE_FILES"),
+  fieldRule(listOf("plan", "launch", "home_files"), "HOME_FILES"),
+  fieldRule(listOf("platform_jar_order"), "PLATFORM_JAR_ORDER"),
+  fieldRule(listOf("content", "aliases"), "ALIASES"),
+  fieldRule(listOf("content", "module_sets"), "MODULE_SETS"),
+  fieldRule(listOf("content", "content_modules"), "CONTENT_MODULES"),
+  fieldRule(listOf("content", "content_module_jars"), "CONTENT_MODULE_JARS"),
+  fieldRule(listOf("content", "content_module_loading"), "CONTENT_MODULE_LOADING"),
+  fieldRule(listOf("content", "refused_content_modules"), "REFUSED_CONTENT_MODULES"),
+  fieldRule(listOf("content", "scrambled_content_modules"), "SCRAMBLED_CONTENT_MODULES"),
+  fieldRule(listOf("content", "descriptors"), "DESCRIPTORS"),
+  fieldRule(listOf("content", "module_descriptors"), "MODULE_DESCRIPTORS"),
+)
+
+private val SHARED_VALUE_RULES: List<SharedValueRule> = listOf<SharedValueRule>(
   { path, _, _ -> if (path.size == 5 && path.subList(0, 3) == MODEL_PATH && path.last() == "os") "VM_OPTIONS_BY_OS" else null },
   { path, value, _ ->
     if (path.size == 5 && path.subList(0, 4) == MODEL_PATH + "customCommands") {
@@ -416,15 +452,8 @@ private val SHARED_VALUE_RULES: List<SharedValueRule> = listOf(
     }
   },
   { path, _, _ -> if (path.size == 4 && path.subList(0, 3) == listOf("plan", "installer_zkm", "plugins")) "ZKM_PLUGIN_" + constantName(path.last()) else null },
-  fieldRule(MODEL_PATH + "vmOptions", "VM_OPTIONS"),
   { path, _, _ -> if (path == MODEL_PATH + "frontendVmOptions") "EMBEDDED_FRONTEND_VM_OPTIONS" else null },
-  fieldRule(MODEL_PATH + "ideaProperties", "IDEA_PROPERTIES"),
-  fieldRule(MODEL_PATH + "macBundle", "MAC_BUNDLE"),
-  fieldRule(MODEL_PATH + "windowsInstaller", "WINDOWS_INSTALLER"),
-  fieldRule(MODEL_PATH + "templateFiles", "TEMPLATE_FILES"),
-  fieldRule(listOf("plan", "launch", "home_files"), "HOME_FILES"),
-  fieldRule(listOf("platform_jar_order"), "PLATFORM_JAR_ORDER"),
-)
+) + FAMILY_RULES
 
 private fun constantName(name: String): String = name.replace(Regex("[^A-Za-z0-9]"), "_").uppercase()
 
@@ -567,7 +596,7 @@ internal fun renderProductIndex(files: List<ProductFile>, communityProducts: Set
   append("# `build/dev-build.json` states. It holds every fact of the product, and this index has one line for it. Bazel fails\n")
   append("# when a requested product is absent.\n")
   append("\n")
-  append("load(\"").append(half.spellRule(DIST_PRODUCT_RULE)).append("\", \"product_libraries\", \"with_fields\")\n")
+  append("load(\"").append(half.spellRule(DIST_PRODUCT_RULE)).append("\", \"component_inputs\", \"product_libraries\", \"with_fields\")\n")
   if (libraryProducts.isNotEmpty()) {
     append("load(\"//${DIST_LIBRARIES_RELATIVE_PATH.replace("/", ":")}\", \"THIRD_PARTY_LIBRARIES\", \"THIRD_PARTY_LIBRARY_KEYS\")\n")
   }
@@ -612,7 +641,9 @@ internal fun renderProductIndex(files: List<ProductFile>, communityProducts: Set
   append("    for product, facts in _PRODUCTS.items()\n")
   append("}\n\n")
   append("# The platform `lib/` payload of each product: the packing targets, the module sets and the residual jars.\n")
-  append("DIST_COMPONENT_INPUTS = {product: facts.component_inputs for product, facts in _PRODUCTS.items()}\n\n")
+  append("DIST_COMPONENT_INPUTS = {product: component_inputs(facts, _PRODUCTS) for product, facts in _PRODUCTS.items()}\n\n")
+  append("# The content of each product with a descriptor of its own, see `dist_product_descriptors.bzl`.\n")
+  append("DIST_PRODUCT_CONTENTS = {product: facts.content for product, facts in _PRODUCTS.items() if hasattr(facts, \"content\")}\n\n")
   append("# The case-safe name of each product whose name differs from its key. A generated file of a product uses this name, so two\n")
   append("# products never share one file on a case-insensitive disk.\n")
   append("DIST_CASE_SAFE_NAMES = {\n")

@@ -5,11 +5,11 @@
 # Hand-written. It holds one `<product>_plugin_components` target per product, so `bazel build //...` builds every
 # component once under a product, on every platform.
 
-load("//build:dist_product_info.bzl", "DIST_PRODUCT_INFO")
+load("//build:dist_product.bzl", "product_mode")
 load("//platform/build-scripts/bazel-rules:dist_content.bzl", "dist_plugin_component_builds")
 load(":defs.bzl", "DIST_PLUGIN_COMPONENTS")
 
 dist_plugin_component_builds(
     components = DIST_PLUGIN_COMPONENTS,
-    modes = {product: info.mode for product, info in DIST_PRODUCT_INFO.items()},
+    modes = {product: product_mode(product) for product in DIST_PLUGIN_COMPONENTS},
 )

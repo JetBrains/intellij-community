@@ -491,62 +491,6 @@ internal fun distRuntimeModuleRepositoryProducts(rows: List<DevRunConfigurationR
   return rows.filter { it.runtimeModuleRepository && it.product in splitProducts }.mapTo(TreeSet()) { it.product }
 }
 
-/**
- * The distribution that one or more rows share, `//build:<name>_dist`.
- *
- * Rows with the same [product], [additionalModules] and [runtimeModuleRepository] share one distribution. [name] is the
- * shortest name of its [rows], and a tie goes to the first name in alphabetical order. Each row states [name] as its
- * `distribution` field, and `intellij_dev_run_configurations` declares the distribution under that name. [rows] are
- * the row names, sorted.
- */
-@ApiStatus.Internal
-class DevRunDistribution(
-  @JvmField val name: String,
-  @JvmField val product: String,
-  @JvmField val additionalModules: List<String>,
-  @JvmField val runtimeModuleRepository: Boolean,
-  @JvmField val rows: List<String>,
-)
-
-/** The distributions that [rows] share, sorted by name, see [DevRunDistribution]. */
-@ApiStatus.Internal
-fun devRunDistributions(rows: List<DevRunConfigurationRow>): List<DevRunDistribution> {
-  val groups = LinkedHashMap<Triple<String, List<String>, Boolean>, MutableList<String>>()
-  for (row in rows) {
-    groups.computeIfAbsent(Triple(row.product, row.additionalModules, row.runtimeModuleRepository)) { ArrayList() }.add(row.name)
-  }
-  return groups
-    .map { (key, names) ->
-      DevRunDistribution(
-        name = names.minWith(compareBy({ it.length }, { it })),
-        product = key.first,
-        additionalModules = key.second,
-        runtimeModuleRepository = key.third,
-        rows = names.sorted(),
-      )
-    }
-    .sortedBy { it.name }
-}
-
-/**
- * The shared distribution of each product of [distributions], by product.
- *
- * It is the distribution of the product with the fewest additional modules. A tie goes to a distribution without a
- * runtime module repository, and then to the first name in alphabetical order. IDE Starter selects it for a request
- * with no module, and every Starter test of the product runs against it.
- */
-@ApiStatus.Internal
-fun devRunSharedDistributions(distributions: List<DevRunDistribution>): Map<String, DevRunDistribution> {
-  val result = TreeMap<String, DevRunDistribution>()
-  for (distribution in distributions) {
-    result.merge(distribution.product, distribution) { old, new -> minOf(old, new, SHARED_DISTRIBUTION_ORDER) }
-  }
-  return Collections.unmodifiableMap(result)
-}
-
-private val SHARED_DISTRIBUTION_ORDER: Comparator<DevRunDistribution> =
-  compareBy<DevRunDistribution> { it.additionalModules.size }.thenBy { it.runtimeModuleRepository }.thenBy { it.name }
-
 /** The package of `dev_server_run_configurations.bzl` in each half, which declares the launchers and their distributions. */
 private const val RUN_CONFIGURATIONS_PACKAGE = "build"
 
@@ -554,15 +498,12 @@ private const val RUN_CONFIGURATIONS_PACKAGE = "build"
  * The content of `build/dev_server_run_configurations.bzl`: `DEV_RUN_CONFIGURATIONS`, one entry per row by launcher name,
  * and `dev_server_run_configurations()`, which passes it to `intellij_dev_run_configurations`.
  *
- * Each row states the name of its distribution as `distribution`, see [devRunDistributions]. So the Starlark side
- * applies no naming rule of its own.
- *
- * A row states only what differs from the reader's defaults. A flag list or a program argument list of two or more
- * items that two or more rows state alike is one private `_JVM_FLAGS_<first row>` or `_PROGRAM_ARGS_<first row>` list. An
- * entry whose every field fits on one line is one line, with its XML file as a trailing comment. Buildifier keeps both forms.
+ * A row states only what differs from the reader's defaults, and it shares no value with another row. So an edit of one run
+ * configuration changes only its row. `run_distributions` of `dist_run_distributions.bzl` groups the rows that share a
+ * distribution. An entry whose every field fits on one line is one line, with its XML file as a trailing comment. Buildifier keeps both forms.
  *
  * With [sharedDistributions], the file also holds `DIST_SHARED_DISTRIBUTIONS`: the label of the shared distribution
- * of each product, see [devRunSharedDistributions]. `starter_test` of `//build:starter_test.bzl` reads it. Only the
+ * of each product, which `shared_distributions` computes. `starter_test` of `//build:starter_test.bzl` reads it. Only the
  * ultimate half writes it, because only ultimate declares that macro.
  *
  * Fails for a row of a product outside [splitProducts], which has no plan to launch from, and for a row that sets a
@@ -592,46 +533,28 @@ fun renderDevServerRunConfigurations(
     }
   }
 
-  val sharedFlagLists = shareLists(sortedRows, DevRunConfigurationRow::jvmFlags, prefix = "_JVM_FLAGS_")
-  val sharedArgumentLists = shareLists(sortedRows, DevRunConfigurationRow::programArgs, prefix = "_PROGRAM_ARGS_")
-  val distributions = HashMap<String, String>()
-  val runDistributions = devRunDistributions(sortedRows)
-  for (distribution in runDistributions) {
-    distribution.rows.associateWithTo(distributions) { distribution.name }
-  }
-
   return buildString {
     append(header)
     append("#\n")
     append("# The `DevMainKt` run configurations of `.idea/runConfigurations`, one launcher `//build:<name>` each. Only the\n")
     append("# product, `additional_modules` and `runtime_module_repository` choose a distribution, so rows that state the same\n")
     append("# three share one; see `intellij_dev_run_configurations` in `").append(macrosBzl.substringAfterLast(':')).append("`.\n")
-    append("# The `distribution` field of a row names its distribution, and `dist-distributions.json` lists them.\n")
-    append("load(\"").append(macrosBzl).append("\", \"intellij_dev_run_configurations\")\n\n")
-    for ((shared, what) in listOf(sharedFlagLists to "flag list", sharedArgumentLists to "program argument list")) {
-      if (shared.isEmpty()) continue
-      append("# A ").append(what).append(" of two or more items that two or more rows state alike, named after the first of those rows.\n")
-      for ((items, name) in shared.entries.sortedBy { it.value }) {
-        append(name).append(" = [\n")
-        for (item in items) {
-          append("    ").append(starlarkString(item)).append(",\n")
-        }
-        append("]\n\n")
-      }
+    append("# `dist-distributions.json` lists the distributions.\n")
+    if (sharedDistributions) {
+      append("load(\"@community//build:dist_run_distributions.bzl\", \"shared_distributions\")\n")
     }
+    append("load(\"").append(macrosBzl).append("\", \"intellij_dev_run_configurations\")\n\n")
     append("DEV_RUN_CONFIGURATIONS = {\n")
     for (row in sortedRows) {
-      appendRow(row, distributions.getValue(row.name), sharedFlagLists, sharedArgumentLists)
+      appendRow(row)
     }
     append("}\n\n")
     if (sharedDistributions) {
       append("# The shared distribution of each product: the fewest additional modules, then no runtime module repository, then\n")
       append("# the first name. Every Starter test of the product runs against it, see `starter_test.bzl`.\n")
       append("DIST_SHARED_DISTRIBUTIONS = {\n")
-      for ((product, distribution) in devRunSharedDistributions(runDistributions)) {
-        append("    ").append(starlarkString(product)).append(": ")
-          .append(starlarkString("//$RUN_CONFIGURATIONS_PACKAGE:${distribution.name}_dist")).append(",\n")
-      }
+      append("    product: \"//$RUN_CONFIGURATIONS_PACKAGE:%s_dist\" % distribution\n")
+      append("    for product, distribution in shared_distributions(DEV_RUN_CONFIGURATIONS).items()\n")
       append("}\n\n")
     }
     append("def dev_server_run_configurations():\n")
@@ -642,41 +565,17 @@ fun renderDevServerRunConfigurations(
 /** One field of a row: its value on one line, or the items of a list that takes a line each. */
 private class RowField(@JvmField val name: String, @JvmField val inline: String?, @JvmField val items: List<String> = emptyList())
 
-/**
- * The lists of two or more items that two or more rows state alike in the field [items], each with the private name
- * [prefix] and the upper-cased name of the first row that states it.
- */
-private fun shareLists(sortedRows: List<DevRunConfigurationRow>, items: (DevRunConfigurationRow) -> List<String>, prefix: String): Map<List<String>, String> {
-  val uses = sortedRows.groupingBy(items).eachCount()
-  val result = LinkedHashMap<List<String>, String>()
-  for (row in sortedRows) {
-    val list = items(row)
-    if (list.size >= 2 && uses.getValue(list) >= 2 && list !in result) {
-      result.put(list, prefix + row.name.uppercase())
-    }
-  }
-  return result
-}
-
-private fun StringBuilder.appendRow(
-  row: DevRunConfigurationRow,
-  distribution: String,
-  sharedFlagLists: Map<List<String>, String>,
-  sharedArgumentLists: Map<List<String>, String>,
-) {
+private fun StringBuilder.appendRow(row: DevRunConfigurationRow) {
   val fields = ArrayList<RowField>()
   fields.add(RowField("product", starlarkString(row.product)))
-  fields.add(RowField("distribution", starlarkString(distribution)))
   if (row.additionalModules.isNotEmpty()) {
     fields.add(listField("additional_modules", row.additionalModules))
   }
   if (row.jvmFlags.isNotEmpty()) {
-    val shared = sharedFlagLists.get(row.jvmFlags)
-    fields.add(if (shared == null) listField("jvm_flags", row.jvmFlags) else RowField("jvm_flags", shared))
+    fields.add(listField("jvm_flags", row.jvmFlags))
   }
   if (row.programArgs.isNotEmpty()) {
-    val shared = sharedArgumentLists.get(row.programArgs)
-    fields.add(if (shared == null) listField("program_args", row.programArgs) else RowField("program_args", shared))
+    fields.add(listField("program_args", row.programArgs))
   }
   if (row.env.isNotEmpty()) {
     fields.add(RowField("env", row.env.entries.joinToString(prefix = "{", postfix = "}") { (key, value) -> starlarkString(key) + ": " + starlarkString(value) }))

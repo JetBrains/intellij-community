@@ -105,7 +105,6 @@ import java.util.TreeSet
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.invariantSeparatorsPathString
 
-private const val DIST_PRODUCT_INFO_RELATIVE_PATH: String = "build/dist_product_info.bzl"
 
 /** The package of the launch models, whose `BUILD.bazel` exports every `<product>.launch.json`. */
 private const val DIST_LAUNCH_DIRECTORY: String = "build/dist-launch"
@@ -413,12 +412,6 @@ internal fun computeDistPlan(
     .filter { it.platformPrefix !in communityProducts }
     .mapNotNull { plan -> plan.embeddedProductDescriptor?.let { plan.platformPrefix to it } }
     .toMap()
-  val productDescriptorFiles = renderProductDescriptorPackage(
-    plans = sortedProducts.mapNotNull(ProductComponentPlan::productDescriptor).distinct(),
-    embeddedPlans = embeddedDescriptorPlans,
-    index = index,
-    half = half,
-  )
   val relocatedContentModuleJarPackage = renderRelocatedContentModuleJarPackage(sections.relocatedContentModuleJarCalls, half)
   val relocatedContentModuleJarPackagePath = "$DIST_CONTENT_MODULE_JARS_PACKAGE/BUILD.bazel"
   // The file name of a launch model is the case-safe name of the key, which both halves state alike, see
@@ -438,8 +431,25 @@ internal fun computeDistPlan(
   val librariesCatalog = librariesCatalog(sortedProducts)
   val productPackages = distProductPackages(products, planned = sortedProducts.map(ProductComponentPlan::platformPrefix))
   val productBases = distProductBases(products, planned = productPackages.keys)
+  checkProductModes(collected.pluginDescriptorPlans)
+  if (half.writesCommunityPackages) {
+    checkMarketplaceNames(projectRoot)
+  }
+  val descriptorFacts = productDescriptorFacts(
+    products = sortedProducts,
+    embeddedPlans = embeddedDescriptorPlans,
+    embeddedFrontend = half.embeddedFrontend,
+    index = index,
+    contentModuleJarLabel = sections::contentModuleJarLabel,
+    moduleSets = moduleSets,
+  )
   val productFiles = sortedProducts.map { product ->
-    productFile(product, packagePath = productPackages.getValue(product.platformPrefix), base = productBases.get(product.platformPrefix))
+    productFile(
+      product = product,
+      packagePath = productPackages.getValue(product.platformPrefix),
+      base = productBases.get(product.platformPrefix),
+      descriptors = descriptorFacts,
+    )
   }
   val libraries = sortedProducts.mapNotNull { product ->
     val declarations = product.thirdPartyLibraries?.declarations ?: return@mapNotNull null
@@ -448,7 +458,6 @@ internal fun computeDistPlan(
   }.toMap()
   val fileContents = buildSpan("distribution plan: render files") { renderSpan ->
     val contents = buildList {
-      add(DIST_PRODUCT_INFO_RELATIVE_PATH to renderProductInfo(collected.pluginDescriptorPlans.filter { it.platformPrefix !in communityProducts }, half))
       add(DIST_PLAN_RELATIVE_PATH to renderProductIndex(productFiles, communityProducts, libraries.keys, half))
       renderProductFiles(productFiles, half).entries.mapTo(this) { it.key to it.value }
       if (libraries.isNotEmpty()) {
@@ -467,7 +476,6 @@ internal fun computeDistPlan(
         sharedDistributions = !half.writesCommunityPackages,
       ))
       addAll(crossHalfDescriptorPackages.files(crossHalfPluginTargets, crossHalfPluginCalls, sections.ijPluginComponentModules).toList())
-      productDescriptorFiles.entries.mapTo(this) { it.key to it.value }
       collected.platformPatches?.renderPackage()?.entries?.mapTo(this) { it.key to it.value }
       relocatedContentModuleJarPackage?.let { add(relocatedContentModuleJarPackagePath to it) }
       librariesCatalog?.let { add(THIRD_PARTY_LIBRARIES_CATALOG_RELATIVE_PATH to it.catalog) }
@@ -513,10 +521,6 @@ internal fun computeDistPlan(
       for (relativePath in embeddedFrontend.staleDescriptors(projectRoot)) {
         updater.delete(projectRoot.resolve(relativePath))
       }
-    }
-    // The product descriptor actions compose the content from the module-set table, so a product content file is stale.
-    for (relativePath in staleProductDescriptorSources(projectRoot)) {
-      updater.delete(projectRoot.resolve(relativePath))
     }
   }
   return DistPlanCompute(
@@ -640,7 +644,7 @@ internal fun checkPluginNativeTrees(entries: Collection<DistPluginPlanEntry>) {
 }
 
 /** The component owning `lib/`, minus the jars the per-module packer produces. */
-private const val PLATFORM_LIB_COMPONENT = "platform_lib"
+internal const val PLATFORM_LIB_COMPONENT: String = "platform_lib"
 
 /**
  * The component that places `modules/module-descriptors.{dat,jar}`, which the `dist_runtime_module_repository`
@@ -1323,7 +1327,7 @@ private fun collectDescriptorFiles(
 }
 
 /** The module sets that [moduleSets] reference, directly or through [ModuleSetData.nested], in walk order. */
-private fun walkModuleSets(moduleSets: Collection<String>, table: Map<String, ModuleSetData>): List<ModuleSetData> {
+internal fun walkModuleSets(moduleSets: Collection<String>, table: Map<String, ModuleSetData>): List<ModuleSetData> {
   val result = ArrayList<ModuleSetData>()
   val pending = ArrayDeque(moduleSets)
   val visited = HashSet<String>()
@@ -3619,16 +3623,15 @@ private fun renderModuleSets(moduleSets: List<ModuleSetData>, upstream: List<Mod
   append("# the module it states, and `alias` is the plugin alias of the set. `dist_product_descriptor` and\n")
   append("# `dist_embedded_product_descriptor` walk the sets in DSL order with these facts and compose the product content.\n")
   append("#\n")
-  append("# `descriptors` maps each member to the label of its conventional descriptor `<module>.xml`, in the form of the\n")
-  append("# targets JSON. The product descriptor macros take the descriptor row of a member from it.\n")
-  append("#\n")
   append("# `packed` maps each member that owns a `content_module_jar` target to that label, in the form of the targets\n")
   append("# JSON, written once per set. A product's `platform_lib` payload in its product file names only the\n")
   append("# labels no set carries. Every product that references a set hands over the labels of its members, less the\n")
-  append("# ones its mode refuses.\n")
+  append("# ones its mode refuses. The product descriptor macros take the descriptor of a member from the package of its label.\n")
+  append("# `descriptors` states the descriptor of a member without such a label, or with a label in another package.\n")
   append("#\n")
-  append("# `module_system_loaded` names the `packed` members whose jar the module system loads in every product that\n")
-  append("# references the set. The payload puts every other packed direct child of `lib/` on the core classpath.\n")
+  append("# The module system loads the jar of each `packed` member without the loading rule `embedded`. The payload puts every\n")
+  append("# other packed direct child of `lib/` on the core classpath. `module_system_loaded` names the loaded members of a set\n")
+  append("# whose products do not follow this rule.\n")
   append("#\n")
   append("# `mode_refused` names, per product mode, the `packed` members that the mode refuses. The layout of a product of\n")
   append("# that mode places no jar of them. Such a product hands over no such label, and the binder skips it.\n")
@@ -3666,7 +3669,9 @@ private fun StringBuilder.appendModuleSet(moduleSet: ModuleSetData) {
   moduleSet.alias?.let { alias ->
     append("        alias = \"").append(alias).append("\",\n")
   }
-  appendStringDict("descriptors", moduleSet.descriptors)
+  appendStringDict("descriptors", moduleSet.descriptors.filter { (module, label) ->
+    moduleSet.packed.get(module)?.let(::labelPackage) != labelPackage(label)
+  })
   if (moduleSet.packed.isNotEmpty()) {
     append("        packed = {\n")
     for ((module, label) in moduleSet.packed) {
@@ -3674,7 +3679,7 @@ private fun StringBuilder.appendModuleSet(moduleSet: ModuleSetData) {
     }
     append("        },\n")
   }
-  if (moduleSet.moduleSystemLoaded.isNotEmpty()) {
+  if (moduleSet.moduleSystemLoaded.toSet() != moduleSet.packed.keys.filter { moduleSet.loading.get(it) != EMBEDDED_LOADING }.toSet()) {
     appendNameList("module_system_loaded", moduleSet.moduleSystemLoaded)
   }
   if (moduleSet.modeRefused.isNotEmpty()) {

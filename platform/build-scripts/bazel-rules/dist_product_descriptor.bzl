@@ -79,7 +79,7 @@ descriptor of that prefix alone, `<name>.classpath.xml`: the core plugin descrip
         ),
         "module_model_files": attr.label_keyed_string_dict(
             allow_files = True,
-            doc = """The `<module>_model_files` group of each additional module, valued by the module name.
+            doc = """The `<module>_model_files` group of each additional module and of each set member, valued by the module name.
 
 The rule adds the `<module>.xml` of each group as a row at the load path `<module>.xml`, see `module_descriptor_rows`.""",
         ),
@@ -193,8 +193,8 @@ def dist_product_descriptor(
         module_sets: the top-level set names, in DSL order.
         module_set_table: `DIST_MODULE_SETS` of the half.
         loading_overrides: the loading rule of a member, which a top-level set states for its own members.
-        content_modules: the additional modules in DSL order: a list of names, or a dict from each name to its rule
-            label. With the dict, the rule takes the descriptor of each module that the product does not refuse from
+        content_modules: the additional modules in DSL order: a list of names, or a dict from each name to a
+            label in the package of the module. With the dict, the rule takes the descriptor of each module that the product does not refuse from
             its record.
         private_content_modules: the additional modules without a namespace.
         content_module_loading: the loading rule of an additional module.
