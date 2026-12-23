@@ -8,7 +8,8 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 
 /**
- * Implement to suppress a JSON schema-related quick fix or intention action for your file
+ * Implement to suppress a JSON schema-related quick fix or intention action for your file.
+ * Implement [com.intellij.openapi.project.DumbAware] so suppression also applies during indexing and in JetBrains Light.
  * Currently supported actions to suppress are:
  *  - AddOptionalPropertiesIntention
  */
