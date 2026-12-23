@@ -22,7 +22,7 @@ jvm_library(
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
-        "//platform/backend",
+        "//platform/backend/baseline",
         "//platform/execution",
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
     ],

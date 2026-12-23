@@ -49,7 +49,7 @@ jvm_library(
         "//platform/editor-ui-api:editor-ui",
         "//platform/statistics",
         "//libraries/kotlinx/coroutines/core",
-        "//platform/kernel/rpc",
+        "//platform/kernel/rpc.lite",
         "//python/python-pytools/common",
     ],
 )

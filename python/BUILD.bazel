@@ -416,7 +416,7 @@ jvm_library(
         "//python/python-console:console",
         "//python/python-sdk/backend",
         "//python/python-sdk/common",
-        "//platform/kernel/rpc.backend",
+        "//fleet/rpc",
         "//platform/project/shared:project",
         "//platform/platform-impl/rpc",
         "//libraries/stream",
@@ -894,7 +894,7 @@ jvm_library(
     runtime_deps = [
         # do not sort,
         "//platform/xdebugger-impl:debugger-impl",
-        "//platform/backend",
+        "//platform/backend/baseline",
     ],
     deps = [
         # do not sort,

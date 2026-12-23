@@ -2358,6 +2358,7 @@
       <module fileurl="file://$PROJECT_DIR$/python/conda/intellij.python.community.impl.conda.iml" filepath="$PROJECT_DIR$/python/conda/intellij.python.community.impl.conda.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/conda/common/intellij.python.community.impl.conda.common.iml" filepath="$PROJECT_DIR$/python/conda/common/intellij.python.community.impl.conda.common.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/conda/frontend/intellij.python.community.impl.conda.frontend.iml" filepath="$PROJECT_DIR$/python/conda/frontend/intellij.python.community.impl.conda.frontend.iml" />
+      <module fileurl="file://$PROJECT_DIR$/python/conda/jsonSchema/intellij.python.community.impl.conda.jsonSchema.iml" filepath="$PROJECT_DIR$/python/conda/jsonSchema/intellij.python.community.impl.conda.jsonSchema.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/conda/tests/intellij.python.community.impl.conda.tests.iml" filepath="$PROJECT_DIR$/python/conda/tests/intellij.python.community.impl.conda.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/installer/intellij.python.community.impl.installer.iml" filepath="$PROJECT_DIR$/python/installer/intellij.python.community.impl.installer.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/jcef/intellij.python.community.impl.jcef.iml" filepath="$PROJECT_DIR$/python/jcef/intellij.python.community.impl.jcef.iml" />
@@ -2474,6 +2475,7 @@
       <module fileurl="file://$PROJECT_DIR$/python/python-sdk/backend/intellij.python.sdk.backend.iml" filepath="$PROJECT_DIR$/python/python-sdk/backend/intellij.python.sdk.backend.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-sdk/common/intellij.python.sdk.common.iml" filepath="$PROJECT_DIR$/python/python-sdk/common/intellij.python.sdk.common.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-sdk/frontend/intellij.python.sdk.frontend.iml" filepath="$PROJECT_DIR$/python/python-sdk/frontend/intellij.python.sdk.frontend.iml" />
+      <module fileurl="file://$PROJECT_DIR$/python/python-sdk/rpc.backend/intellij.python.sdk.rpc.backend.iml" filepath="$PROJECT_DIR$/python/python-sdk/rpc.backend/intellij.python.sdk.rpc.backend.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-sdk/tests/intellij.python.sdk.tests.iml" filepath="$PROJECT_DIR$/python/python-sdk/tests/intellij.python.sdk.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-sdk/tests/env/intellij.python.sdk.tests.env.iml" filepath="$PROJECT_DIR$/python/python-sdk/tests/env/intellij.python.sdk.tests.env.iml" />
       <module fileurl="file://$PROJECT_DIR$/python/python-sdk-configurator/backend/intellij.python.sdkConfigurator.backend.iml" filepath="$PROJECT_DIR$/python/python-sdk-configurator/backend/intellij.python.sdkConfigurator.backend.iml" />

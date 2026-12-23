@@ -49,7 +49,7 @@ jvm_library(
         "//platform/platform-impl/rpc",
         "//python/python-sdk/common",
         "//python/python-pytools/common",
-        "//platform/kernel/rpc",
+        "//platform/kernel/rpc.lite",
         "//platform/statistics",
     ],
 )

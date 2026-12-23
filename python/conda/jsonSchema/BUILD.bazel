@@ -1,0 +1,46 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:compiler-options.bzl", "create_kotlinc_options")
+
+### auto-generated section `build intellij.python.community.impl.conda.jsonSchema` start
+create_kotlinc_options(
+    name = "custom_jsonSchema",
+    warn = "error",
+)
+
+jvm_library(
+    name = "jsonSchema",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = ":custom_jsonSchema",
+    module_name = "intellij.python.community.impl.conda.jsonSchema",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/jetbrains/annotations",
+        "//platform/core-api:core",
+        "//platform/util",
+        "//json/backend",
+        "//python/conda",
+    ],
+)
+### auto-generated section `build intellij.python.community.impl.conda.jsonSchema` end
+
+### auto-generated section `iml intellij.python.community.impl.conda.jsonSchema` start
+jps_module(
+    name = "intellij.python.community.impl.conda.jsonSchema",
+    descriptors = ["resources/intellij.python.community.impl.conda.jsonSchema.xml"],
+    target = "jsonSchema",
+)
+### auto-generated section `iml intellij.python.community.impl.conda.jsonSchema` end

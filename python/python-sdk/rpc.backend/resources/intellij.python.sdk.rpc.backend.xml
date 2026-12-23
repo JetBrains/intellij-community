@@ -1,0 +1,15 @@
+<idea-plugin visibility="internal">
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <module name="fleet.rpc"/>
+    <module name="intellij.platform.backend"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.rpc.backend"/>
+    <module name="intellij.python.sdk.common"/>
+  </dependencies>
+  <!-- endregion -->
+  <extensions defaultExtensionNs="com.intellij">
+    <platform.rpc.backend.remoteApiProvider implementation="com.intellij.python.sdk.rpc.backend.PySdkRemoteApiProvider"
+                                            apiInterfaces="com.intellij.python.sdk.common.evolution.PyEvoSdkApi"/>
+  </extensions>
+</idea-plugin>

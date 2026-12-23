@@ -2121,6 +2121,7 @@ python/common intellij.python.community.common
 python/conda intellij.python.community.impl.conda
 python/conda/common intellij.python.community.impl.conda.common
 python/conda/frontend intellij.python.community.impl.conda.frontend
+python/conda/jsonSchema intellij.python.community.impl.conda.jsonSchema
 python/conda/tests intellij.python.community.impl.conda.tests
 python/dbt/common intellij.python.dbt.common
 python/django/common intellij.python.django.common
@@ -2233,6 +2234,7 @@ python/python-sdk-configurator/backend intellij.python.sdkConfigurator.backend
 python/python-sdk/backend intellij.python.sdk.backend
 python/python-sdk/common intellij.python.sdk.common
 python/python-sdk/frontend intellij.python.sdk.frontend
+python/python-sdk/rpc.backend intellij.python.sdk.rpc.backend
 python/python-sdk/tests intellij.python.sdk.tests
 python/python-sdk/tests/env intellij.python.sdk.tests.env
 python/python-source-roots intellij.python.sourceRoots

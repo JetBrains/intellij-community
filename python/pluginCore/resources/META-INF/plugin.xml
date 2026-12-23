@@ -76,6 +76,7 @@ The Python plug-in provides smart editing for Python scripts. The feature set of
     <module name="intellij.python.psi.impl"/>
     <module name="intellij.python.sdk.common"/>
     <module name="intellij.python.sdk.backend"/>
+    <module name="intellij.python.sdk.rpc.backend" required-if-available="intellij.platform.backend"/>
     <module name="intellij.python.sdk.frontend"/>
     <module name="intellij.python.pyproject"/>
     <module name="intellij.python.sdkConfigurator.backend"/>
@@ -85,6 +86,7 @@ The Python plug-in provides smart editing for Python scripts. The feature set of
     <module name="intellij.python.uv.backend"/>
     <module name="intellij.python.community.impl.pipenv"/>
     <module name="intellij.python.community.impl.conda"/>
+    <module name="intellij.python.community.impl.conda.jsonSchema"/>
     <module name="intellij.python.community.helpersLocator"/>
     <module name="intellij.python.community"/>
     <module name="intellij.python.community.impl" required-if-available="intellij.platform.backend"/>

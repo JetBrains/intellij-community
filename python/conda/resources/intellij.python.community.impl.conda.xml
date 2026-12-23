@@ -1,7 +1,6 @@
 <idea-plugin visibility="internal">
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
-    <module name="intellij.json.backend"/>
     <module name="intellij.libraries.caffeine"/>
     <module name="intellij.libraries.commons.compress"/>
     <module name="intellij.libraries.gson"/>
@@ -58,9 +57,5 @@
     <projectSdkConfigurationExtension
       implementation="com.jetbrains.python.conda.sdk.configuration.PyEnvironmentYmlSdkConfiguration"
       id="environmentYml" order="after requirementsTxtOrSetupPy, before uv"/>
-  </extensions>
-
-  <extensions defaultExtensionNs="JavaScript.JsonSchema">
-    <ProviderFactory implementation="com.intellij.python.community.impl.conda.environmentYml.CondaEnvironmentYmlSchemaProviderFactory"/>
   </extensions>
 </idea-plugin>

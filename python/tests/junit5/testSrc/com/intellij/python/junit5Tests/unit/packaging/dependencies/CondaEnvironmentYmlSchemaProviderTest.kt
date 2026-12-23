@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.junit5Tests.unit.packaging.dependencies
 
-import com.intellij.python.community.impl.conda.environmentYml.CondaEnvironmentYmlSchemaProvider
+import com.intellij.python.community.impl.conda.jsonSchema.CondaEnvironmentYmlSchemaProvider
 import com.intellij.testFramework.LightVirtualFile
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue

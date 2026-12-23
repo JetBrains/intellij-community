@@ -30,7 +30,6 @@ import com.intellij.openapi.util.io.toNioPathOrNull
 import com.intellij.platform.eel.provider.toEelApi
 import com.intellij.platform.project.ProjectId
 import com.intellij.platform.project.findProjectOrNull
-import com.intellij.platform.rpc.backend.RemoteApiProvider
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.psi.PsiManager
 import com.intellij.python.community.impl.conda.CondaPyTool
@@ -143,7 +142,6 @@ import com.jetbrains.python.sdk.evolution.PyEvoSdkApiImpl.slowLoadThreshold
 import com.jetbrains.python.sdk.isSdkConfigurationInProgress
 import com.jetbrains.python.sdk.updateInterpreterFacts
 import com.jetbrains.python.sdk.withSdkConfigurationLock
-import fleet.rpc.remoteApiDescriptor
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls
 import java.nio.file.Path
@@ -169,7 +167,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-private val LOG = logger<PyEvoSdkApiProvider>()
+private val LOG = logger<PyEvoSdkApiService>()
 
 /** The platform group holding every tool's package-manager actions (uv lock/sync, conda export/update, …). */
 private const val PACKAGE_MANAGER_ACTIONS_GROUP: String = "PythonPackageManagerActions"
@@ -423,11 +421,8 @@ private fun SystemPython.toBaseDto(): EvoBasePythonDto {
   )
 }
 
-internal class PyEvoSdkApiProvider : RemoteApiProvider {
-  override fun RemoteApiProvider.Sink.remoteApis() {
-    remoteApi(remoteApiDescriptor<PyEvoSdkApi>()) { PyEvoSdkApiImpl }
-  }
-}
+/** The local service of [PyEvoSdkApi]. `intellij.python.sdk.rpc.backend` serves it to a remote frontend. */
+internal class PyEvoSdkApiService : PyEvoSdkApi by PyEvoSdkApiImpl
 
 private object PyEvoSdkApiImpl : PyEvoSdkApi {
   /**

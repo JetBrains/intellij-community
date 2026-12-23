@@ -53,7 +53,6 @@ jvm_library(
         "//libraries/jackson3/jackson:libraries-jackson3",
         "//libraries/jackson3/databind",
         "//libraries/io",
-        "//json/backend",
         "//python/python-packaging:packaging",
         "//python/python-pyproject:pyproject",
         "//python/python-exec-service:community-execService",

@@ -1,6 +1,8 @@
 package com.intellij.python.sdk.common.evolution
 
+import com.intellij.openapi.components.serviceOrNull
 import com.intellij.python.pytools.common.FusId
+import com.intellij.python.pytools.common.resolveBackendApi
 import com.intellij.python.sdk.common.PythonInterpreterProblem
 import com.intellij.python.sdk.common.PyInterpreterRef
 import com.intellij.ide.ui.icons.IconId
@@ -9,7 +11,6 @@ import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.project.ProjectId
-import com.intellij.platform.rpc.lite.LiteRemoteApiProviderService
 import fleet.rpc.RemoteApi
 import fleet.rpc.Rpc
 import fleet.rpc.client.RpcClientException
@@ -191,7 +192,7 @@ interface PyEvoSdkApi : RemoteApi<Unit> {
 }
 
 @ApiStatus.Internal
-suspend fun PyEvoSdkApi(): PyEvoSdkApi = LiteRemoteApiProviderService.awaitConnectionAndResolve(remoteApiDescriptor<PyEvoSdkApi>())
+suspend fun PyEvoSdkApi(): PyEvoSdkApi = resolveBackendApi(remoteApiDescriptor<PyEvoSdkApi>()) { serviceOrNull<PyEvoSdkApi>() }
 
 /**
  * Frontend-facing wrappers that hide the RPC/`fleet.rpc` types behind plain DTO results, so the frontend

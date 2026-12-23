@@ -182,6 +182,7 @@ jvm_library(
         "//platform/progress/shared:ide-progress",
         "//platform/platform-api:ide",
         "//python/conda",
+        "//python/conda/jsonSchema",
         "//platform/testFramework/junit5/codeInsight",
         "//platform/testIntegration",
         "//platform/testIntegration-ui",

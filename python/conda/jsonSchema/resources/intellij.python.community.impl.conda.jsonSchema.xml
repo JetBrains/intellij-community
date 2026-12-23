@@ -1,0 +1,13 @@
+<idea-plugin visibility="internal">
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <module name="intellij.json.backend"/>
+    <module name="intellij.libraries.jetbrains.annotations"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.python.community.impl.conda"/>
+  </dependencies>
+  <!-- endregion -->
+  <extensions defaultExtensionNs="JavaScript.JsonSchema">
+    <ProviderFactory implementation="com.intellij.python.community.impl.conda.jsonSchema.CondaEnvironmentYmlSchemaProviderFactory"/>
+  </extensions>
+</idea-plugin>
