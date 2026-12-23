@@ -545,6 +545,18 @@ class EvoPySdkSwitchPopupFactory(
   }
 
   /**
+   * The row of one associated interpreter. An interpreter that cannot run shows its marker, such as `[invalid]`, and its
+   * row is disabled with the reason as the tooltip, as All Interpreters shows it. A pick would leave the project with no
+   * working interpreter.
+   */
+  private fun associatedRow(interpreter: PyInterpreterDto, traceId: String): EvoTreeElement {
+    val problem = interpreter.problem
+    val shown = if (problem == null) interpreter else interpreter.copy(title = "${interpreter.title} ${problem.marker}")
+    val action = selectEnvAction(project, pyProjectKey, shown, ASSOCIATED_NODE_ID, EvoNodeStats(EvoNodeKind.ASSOCIATED), traceId, scope)
+    return if (problem == null) EvoTreeLeafElement(action) else EvoTreeUnavailableLeafElement(action, problem.reason ?: problem.marker)
+  }
+
+  /**
    * A single "Associated environments" node holding the interpreters the classic widget lists, shown inside the tool list.
    *
    * The widget asks the list in the background. Until it has the list, the row asks it when the user opens the row:
@@ -563,9 +575,7 @@ class EvoPySdkSwitchPopupFactory(
       val associated = this.associated ?: evoRpc { requestEvoAssociatedInterpreters(project.projectId(), pyProjectKey) }
       if (associated.isEmpty()) throw EvoWarningException(PySdkFrontendBundle.message("evo.sdk.status.bar.popup.node.empty"))
       EvoLoadedNode(
-        sections = listOf(EvoTreeSection(elements = associated.map {
-          EvoTreeLeafElement(selectEnvAction(project, pyProjectKey, it, ASSOCIATED_NODE_ID, EvoNodeStats(EvoNodeKind.ASSOCIATED), traceId, scope))
-        })),
+        sections = listOf(EvoTreeSection(elements = associated.map { interpreter -> associatedRow(interpreter, traceId) })),
         refreshable = false,
       )
     }.apply {

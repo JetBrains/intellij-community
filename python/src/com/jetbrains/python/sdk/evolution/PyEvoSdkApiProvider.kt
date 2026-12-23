@@ -730,9 +730,11 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
         val item = interpreter.asItem()
         PyInterpreterDto(
           title = item.shortName,
-          description = item.description,
+          description = item.problem?.reason ?: item.description,
           icon = item.icon,
           action = EvoRowAction.Select(item.ref),
+          // The popup marks and disables the row of an interpreter that cannot run, as All Interpreters does.
+          problem = item.problem,
         )
       }
   }
