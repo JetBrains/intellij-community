@@ -102,6 +102,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
@@ -109,7 +110,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -827,7 +831,10 @@ object UniversalFileChooser {
         proceed()
         return
       }
-      activeView.confirmSelection(proceed)
+      activeView.confirmSelection {
+        // The user can switch the tab during a mount. [proceed] confirms the selection of the active tab.
+        if (getActiveFileView() === activeView) proceed()
+      }
     }
 
     /**
@@ -867,8 +874,7 @@ object UniversalFileChooser {
       if (preselectPathText) {
         targetView.requestPathTextPreselection()
       }
-      targetView.fileToSelect = file
-      targetView.fileTree.select(file) { targetView.fileTree.expand(file, null) }
+      targetView.navigateTo(file)
     }
 
     /**
@@ -1155,6 +1161,15 @@ object UniversalFileChooser {
        */
       private var updatingPathFieldFromTree: Boolean = false
 
+      /** EDT only: `true` when the user edited the path field after the last [updatePathField] call. */
+      private var isPathFieldEdited: Boolean = false
+
+      /**
+       * EDT only: `true` while the navigation to an edited text runs. A load of the roots must not replace this text.
+       * A selection of another file by the user replaces the text and ends this state.
+       */
+      private val isEditedPathPending: Boolean get() = isPathFieldEdited && pathNavigationJob?.isActive == true
+
       private companion object {
         private const val LOADING_CARD = "loading"
         private const val TREE_CARD = "tree"
@@ -1200,8 +1215,8 @@ object UniversalFileChooser {
       @Volatile
       private var cacheUpdateJob: Job? = null
 
-      @Volatile
-      private var isMountActionInProgress: Boolean = false
+      /** The mount in progress, or null. Only one mount runs at a time. */
+      private val currentMount = MutableStateFlow<MountAttempt?>(null)
 
       /**
        * Cached Desktop directory path for the contributor.
@@ -1249,7 +1264,11 @@ object UniversalFileChooser {
         fileTree.addOkAction(okAction)
         fileTree.addListener(object : NioFileSystemTree.Listener {
           override fun selectionChanged(selection: List<Path?>) {
-            updatePathField(selection)
+            // A reload of the roots can clear the selection. An edited text and a text with an error stay,
+            // so that the user can continue to edit them.
+            if (selection.isNotEmpty() || !pathTextFieldInvalid && !isPathFieldEdited) {
+              updatePathField(selection)
+            }
             okEnabledUpdater()
           }
         }, disposable)
@@ -1264,6 +1283,7 @@ object UniversalFileChooser {
           .installOn(pathTextField)
         pathTextField.document.addDocumentListener(object : DocumentListener {
           override fun insertUpdate(e: DocumentEvent) {
+            isPathFieldEdited = !updatingPathFieldFromTree
             setPathTextFieldError(false)
             // A paste (or a text drop) inserts more than one character at once. Resolve it at once and
             // navigate the tree to it, without waiting for Enter (see IJPL-247114).
@@ -1272,7 +1292,11 @@ object UniversalFileChooser {
             }
           }
 
-          override fun removeUpdate(e: DocumentEvent) { setPathTextFieldError(false) }
+          override fun removeUpdate(e: DocumentEvent) {
+            isPathFieldEdited = !updatingPathFieldFromTree
+            setPathTextFieldError(false)
+          }
+
           override fun changedUpdate(e: DocumentEvent) {}
         })
         pathTextField.addKeyListener(object : KeyAdapter() {
@@ -1457,19 +1481,27 @@ object UniversalFileChooser {
               fileTree.setRoots(allRoots)
               fileTree.updateTree()
               cardLayout.show(contentPanel, TREE_CARD)
-              fileToSelect?.let {
+              var pathToMount: Path? = null
+              fileToSelect?.takeUnless { isEditedPathPending }?.let {
                 val selection = if (it.root == it) {
                   allRoots.firstOrNull { root ->
                     root.path?.invariantSeparatorsPathString == it.invariantSeparatorsPathString
                   }?.path
                 } else it
                 if (selection != null) {
-                  fileTree.select(selection) { fileTree.expand(selection, null) }
+                  if (isUnmountedRoot(selection) == true) {
+                    pathToMount = selection
+                  }
+                  else {
+                    fileTree.select(selection) { fileTree.expand(selection, null) }
+                  }
                 }
               }
               fileToSelect = null
               okEnabledUpdater()
               startCacheUpdates()
+              // The mount stops the poll, so it must start after the poll.
+              pathToMount?.let { mountUnmountedRootAndReload(it.root, it) }
               rootsLoaded.complete(Unit)
             }
           }
@@ -1728,6 +1760,23 @@ object UniversalFileChooser {
         }
       }
 
+      /**
+       * Selects and expands [file]. When its root is unmounted, the function mounts the root first.
+       * When the roots are not loaded yet, the next load of the roots does this.
+       */
+      @RequiresEdt
+      internal fun navigateTo(file: Path) {
+        if (isUnmountedRoot(file) == true) {
+          fileToSelect = null
+          mountUnmountedRootAndReload(file.root, file)
+          return
+        }
+        fileToSelect = file
+        // An earlier selection can end after the load. Then it expands the root and competes with the selection of the load.
+        if (!rootsLoaded.isCompleted) return
+        fileTree.select(file) { fileTree.expand(file, null) }
+      }
+
       private fun focusTree() {
         fileTree.getTree().requestFocusInWindow()
       }
@@ -1739,8 +1788,12 @@ object UniversalFileChooser {
       }
 
       /**
-       * Confirms the current selection when the user clicks OK.
+       * Confirms the current selection when the user clicks OK. When the text field holds another path,
+       * the function mounts its unmounted root, selects the path and then runs [proceed].
+       *
+       * The function drops the confirmation when the text of the path field changed or a later navigation started.
        */
+      @RequiresEdt
       internal fun confirmSelection(proceed: () -> Unit) {
         val text = getPathFieldText()
         val selectedPresentable = fileTree.getSelectedFile()?.let { contributor.getPresentablePath(it) }
@@ -1748,36 +1801,24 @@ object UniversalFileChooser {
           proceed()
           return
         }
-        scope.launch {
+        pathNavigationJob?.cancel()
+        pathNavigationJob = scope.launch {
+          val confirmationJob = coroutineContext.job
           withContext(Dispatchers.IO) {
-            val path = contributor.parsePresentablePath(text)?.takeIf { parsed ->
-              runCatching { contributor.ownsPath(parsed) }.getOrDefault(false)
-            }
-            val exists = path != null && runCatching { Files.exists(path) }.getOrDefault(false)
-            if (path == null || !exists) {
-              // Another tab can own the path. Switch to that tab and let the user confirm there.
-              if (foreignPathNavigator(text) != null) {
-                runOnEdt { setPathTextFieldError(false) }
-                return@withContext
-              }
-            }
+            val path = findTypedPath(text, focusOnError = true) ?: return@withContext
             // The typed path must satisfy the descriptor, like the tree selection does: a directory
             // passes when folders are allowed, and the extension filter applies to files only.
-            val selectable = path != null && exists &&
-                             isSelectable(path, runCatching { Files.isDirectory(path) }.getOrDefault(false))
+            if (!isSelectable(path, runCatching { Files.isDirectory(path) }.getOrDefault(false))) {
+              showTypedPathError(text, moveFocus = true)
+              return@withContext
+            }
+            // [proceed] can show a modal dialog, so it must not run inside this coroutine.
             runOnEdt {
-              if (path == null || !selectable) {
-                setPathTextFieldError(true)
-                if (pathTextField.isShowing) {
-                  pathTextField.requestFocusInWindow()
-                }
-              }
-              else {
-                setPathTextFieldError(false)
-                fileTree.select(path) {
-                  fileTree.expand(path, null)
-                  proceed()
-                }
+              if (!scope.isActive || pathNavigationJob !== confirmationJob || getPathFieldText() != text) return@runOnEdt
+              setPathTextFieldError(false)
+              fileTree.select(path) {
+                fileTree.expand(path, null)
+                proceed()
               }
             }
           }
@@ -1827,34 +1868,18 @@ object UniversalFileChooser {
       /**
        * Resolves [text] on [Dispatchers.IO] and selects the resulting path in the tree. An earlier
        * resolution is cancelled, because only the last text matters.
+       *
+       * The function drops the result when the text of the path field changed or a later navigation started.
        */
       private fun startPathNavigation(text: String, moveFocusToTree: Boolean) {
         pathNavigationJob?.cancel()
         pathNavigationJob = scope.launch {
           withContext(Dispatchers.IO) {
-            val path = contributor.parsePresentablePath(text)?.takeIf { parsed ->
-              runCatching { contributor.ownsPath(parsed) }.getOrDefault(false)
-            }
-            val exists = path != null && runCatching { Files.exists(path) }.getOrDefault(false)
-            if (path == null || !exists) {
-              // Another tab can own the path, for example a WSL path pasted into the Local tab.
-              // Switch to that tab instead of reporting an invalid path.
-              if (foreignPathNavigator(text) != null) {
-                runOnEdt { setPathTextFieldError(false) }
-                return@withContext
-              }
-              runOnEdt {
-                if (getPathFieldText() != text) return@runOnEdt
-                setPathTextFieldError(true)
-                if (moveFocusToTree && pathTextField.isShowing) {
-                  pathTextField.requestFocusInWindow()
-                }
-              }
-              return@withContext
-            }
+            val path = findTypedPath(text, focusOnError = moveFocusToTree) ?: return@withContext
             val forceShowHidden = !fileTree.areHiddensShown() && hasHiddenSegment(path)
-            runOnEdt {
-              if (getPathFieldText() != text) return@runOnEdt
+            // A cancelled job does not run this block, unlike a block of `runOnEdt`.
+            withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
+              if (getPathFieldText() != text) return@withContext
               setPathTextFieldError(false)
               if (moveFocusToTree) {
                 focusTree()
@@ -1868,6 +1893,151 @@ object UniversalFileChooser {
             }
           }
         }
+      }
+
+      /**
+       * Returns the existing path that [text] names in this tab. When the path does not exist, the function mounts
+       * its unmounted root, waits for the load of the roots and looks for the path again.
+       *
+       * Returns null when the path is still missing. Then another tab takes the text, or the path field shows the error.
+       * Call it on a background thread.
+       */
+      private suspend fun findTypedPath(text: String, focusOnError: Boolean): Path? {
+        val path = parseOwnedPath(text)
+        var canOtherTabOwnPath = true
+        if (path != null) {
+          if (runCatching { Files.exists(path) }.getOrDefault(false)) {
+            if (isMountedRootMissing(path)) loadRootsAndWait()
+            return path
+          }
+          when (mountRootOf(path)) {
+            TypedPathMount.NotNeeded -> if (isMountedRootMissing(path)) loadRootsAndWait()
+            TypedPathMount.Ended -> {
+              canOtherTabOwnPath = false
+              loadRootsAndWait()
+              if (runCatching { Files.exists(path) }.getOrDefault(false)) return path
+            }
+            TypedPathMount.NotMounted -> canOtherTabOwnPath = false
+          }
+        }
+        val isCurrent = withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) { getPathFieldText() == text }
+        if (!isCurrent) return null
+        // Another tab can own the path, for example a WSL path pasted into the Local tab.
+        // Switch to that tab instead of reporting an invalid path.
+        if (canOtherTabOwnPath && foreignPathNavigator(text) != null) {
+          runOnEdt { setPathTextFieldError(false) }
+          return null
+        }
+        showTypedPathError(text, focusOnError)
+        return null
+      }
+
+      /**
+       * Tells if the root of [path] is mounted but the tree does not have it, for example because the tree shows it as a virtual root.
+       * A file operation on a path can connect to its environment without a mount.
+       */
+      private suspend fun isMountedRootMissing(path: Path): Boolean {
+        val root = path.root ?: return false
+        if (isShownRoot(root)) return false
+        return try {
+          when (contributor.getMountStatus(root)) {
+            MountStatus.Mounted -> true
+            MountStatus.Permanent, MountStatus.Unmounted -> false
+          }
+        }
+        catch (e: Exception) {
+          rethrowControlFlowException(e)
+          LOG.warn("Failed to get the mount status of $root", e)
+          false
+        }
+      }
+
+      /** Tells if the tree shows [root] as a real root. */
+      private suspend fun isShownRoot(root: Path): Boolean =
+        withContext(Dispatchers.UI + ModalityState.any().asContextElement()) { root.invariantSeparatorsPathString in roots }
+
+      /** Shows the error of the path field, unless its text is no longer [text]. */
+      private suspend fun showTypedPathError(text: String, moveFocus: Boolean) {
+        withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
+          if (getPathFieldText() != text) return@withContext
+          setPathTextFieldError(true)
+          if (moveFocus && pathTextField.isShowing) {
+            pathTextField.requestFocusInWindow()
+          }
+        }
+      }
+
+      /**
+       * Mounts the root of [path] when its status is [MountStatus.Unmounted]. When another mount is in progress,
+       * the function waits for its end and reads the status again. It does not repeat a mount of the same root
+       * that failed or left the root unmounted.
+       *
+       * After [TypedPathMount.Ended], the caller must load the roots, which starts the mount poll again.
+       * In the other cases, the function starts the poll when it stopped the poll.
+       */
+      private suspend fun mountRootOf(path: Path): TypedPathMount {
+        val root = path.root ?: return TypedPathMount.NotNeeded
+        var isOtherMountEnded = false
+        while (true) {
+          val status = try {
+            contributor.getMountStatus(root)
+          }
+          catch (e: Exception) {
+            rethrowControlFlowException(e)
+            LOG.warn("Failed to get the mount status of $root", e)
+            return if (isOtherMountEnded) TypedPathMount.Ended else TypedPathMount.NotNeeded
+          }
+          if (status != MountStatus.Unmounted) return if (isOtherMountEnded) TypedPathMount.Ended else TypedPathMount.NotNeeded
+
+          var isPollNeeded = true
+          val otherMount: MountAttempt
+          try {
+            when (val result = mountRoot(MountAttempt(root))) {
+              MountResult.Completed -> {
+                isPollNeeded = false
+                return TypedPathMount.Ended
+              }
+              MountResult.StillUnmounted -> {
+                // The contributor can show the root in a different way now, for example as a virtual root.
+                isPollNeeded = false
+                loadRootsAndWait()
+                return TypedPathMount.NotMounted
+              }
+              is MountResult.Failed -> {
+                // A real root shows the error itself. Another root can show it only through a new load of the roots.
+                if (!isShownRoot(root)) {
+                  isPollNeeded = false
+                  loadRootsAndWait()
+                }
+                return TypedPathMount.NotMounted
+              }
+              is MountResult.Busy -> {
+                // The other mount controls the poll.
+                isPollNeeded = false
+                otherMount = result.attempt
+              }
+            }
+          }
+          finally {
+            if (isPollNeeded) runOnEdt { startCacheUpdates() }
+          }
+          currentMount.first { it !== otherMount }
+          if (otherMount.root == root && otherMount.isRootLeftUnmounted) return TypedPathMount.NotMounted
+          isOtherMountEnded = true
+        }
+      }
+
+      /**
+       * Loads the roots and waits until the tree shows them. When another load replaces this load, the function waits for that load.
+       * The load starts also after a cancellation, because it starts the mount poll again.
+       */
+      private suspend fun loadRootsAndWait() {
+        withContext(NonCancellable + Dispatchers.EDT + ModalityState.any().asContextElement()) { loadRoots() }
+        do {
+          val job = loadRootsJob
+          job?.join()
+        }
+        while (loadRootsJob !== job)
       }
 
       private fun setPathTextFieldError(isError: Boolean) {
@@ -1929,8 +2099,8 @@ object UniversalFileChooser {
       }
 
       fun mountVirtualRootAndReload(virtualRoot: UniversalFileChooserContributor.Root) {
-        if (isMountActionInProgress) return
-        isMountActionInProgress = true
+        val attempt = MountAttempt(root = null)
+        if (!currentMount.compareAndSet(null, attempt)) return
         cacheUpdateJob?.cancel()
         topComponent.cursor = Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR)
         scope.launch {
@@ -1938,52 +2108,112 @@ object UniversalFileChooser {
             val mountedPath = withContext(Dispatchers.IO) {
               contributor.mountVirtualRoot(virtualRoot)
             }
-            if (mountedPath != null) {
-              fileToSelect = mountedPath
+            val target = attempt.target ?: mountedPath
+            if (target != null) {
+              fileToSelect = target
             }
           }
           finally {
             runOnEdt {
               topComponent.cursor = Cursor.getDefaultCursor()
-              isMountActionInProgress = false
+              currentMount.value = null
               loadRoots()
             }
           }
         }
       }
 
-      fun mountUnmountedRootAndReload(root: Path) {
-        if (isMountActionInProgress) return
-        isMountActionInProgress = true
-        cacheUpdateJob?.cancel()
-        topComponent.cursor = Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR)
-        scope.launch {
-          try {
-            withContext(Dispatchers.IO) {
-              val status = contributor.getMountStatus(root)
-              if (status == MountStatus.Unmounted) {
-                contributor.mount(root)
+      /**
+       * Mounts [root] and loads the roots. After the load, the tree selects and expands [target].
+       * [target] is [root] or a path under it. When [target] does not exist after the mount, the tree selects [root].
+       * When the user edits the path field during the mount, the selection does not replace the text.
+       *
+       * When another mount is in progress, a [target] other than [root] replaces the target of that mount.
+       * When the mount fails, the root shows the error and the selection stays the same.
+       * When the root stays unmounted, the tree does not expand [target], because the expansion would mount the root again.
+       */
+      @RequiresEdt
+      fun mountUnmountedRootAndReload(root: Path, target: Path = root) {
+        val attempt = MountAttempt(root, target)
+        val initialText = pathTextField.text
+        // The undispatched start takes the mount guard before this function returns.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+          when (val result = mountRoot(attempt)) {
+            MountResult.Completed -> {
+              val requested = attempt.target ?: root
+              // The load of the roots mounts another root itself.
+              val isAvailable = requested.root != root ||
+                                withContext(Dispatchers.IO) { runCatching { Files.exists(requested) }.getOrDefault(false) }
+              val isTextChanged = withContext(Dispatchers.UI + ModalityState.any().asContextElement()) {
+                isPathFieldEdited && pathTextField.text != initialText
               }
+              loadRootsAfterMount(when {
+                                    isTextChanged -> null
+                                    isAvailable -> requested
+                                    else -> root
+                                  })
             }
-            withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
-              fileToSelect = root
-              isMountActionInProgress = false
-              startCacheUpdates()
-              loadRoots()
-              fileTree.updateTree()
-            }
-          }
-          catch (e: Exception) {
-            isMountActionInProgress = false
-            // Modality state is probably wrong, but consistent with `runOnEdt`
-            withContext(Dispatchers.UI + ModalityState.any().asContextElement()) {
-              fileTree.setRootError(root, e.localizedMessage ?: e.message ?: e.javaClass.simpleName)
-            }
-          }
-          finally {
-            runOnEdt { topComponent.cursor = Cursor.getDefaultCursor() }
+            MountResult.StillUnmounted -> loadRootsAfterMount(null)
+            is MountResult.Failed -> runOnEdt { startCacheUpdates() }
+            is MountResult.Busy -> if (target != root) result.attempt.target = target
           }
         }
+      }
+
+      private suspend fun loadRootsAfterMount(target: Path?) {
+        withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
+          fileToSelect = target
+          startCacheUpdates()
+          loadRoots()
+          fileTree.updateTree()
+        }
+      }
+
+      /**
+       * Mounts the root of [attempt] when its status is [MountStatus.Unmounted]. Only one mount runs at a time.
+       *
+       * The function shows the wait cursor and stops the mount poll. After a failure, it shows the error on the root.
+       * The caller starts the poll again and loads the roots. Call it on any thread.
+       */
+      private suspend fun mountRoot(attempt: MountAttempt): MountResult {
+        val root = requireNotNull(attempt.root) { "A virtual root has no path" }
+        while (!currentMount.compareAndSet(null, attempt)) {
+          currentMount.value?.let { return MountResult.Busy(it) }
+        }
+        try {
+          cacheUpdateJob?.cancel()
+          withContext(Dispatchers.UI + ModalityState.any().asContextElement()) {
+            topComponent.cursor = Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR)
+          }
+          val isMounted = withContext(Dispatchers.IO) {
+            if (contributor.getMountStatus(root) != MountStatus.Unmounted) return@withContext true
+            contributor.mount(root)
+            contributor.getMountStatus(root) != MountStatus.Unmounted
+          }
+          if (isMounted) return MountResult.Completed
+          attempt.isRootLeftUnmounted = true
+          return MountResult.StillUnmounted
+        }
+        catch (e: Exception) {
+          rethrowControlFlowException(e)
+          LOG.warn("Failed to mount $root", e)
+          attempt.isRootLeftUnmounted = true
+          runOnEdt { showMountError(root, e) }
+          return MountResult.Failed
+        }
+        finally {
+          runOnEdt {
+            topComponent.cursor = Cursor.getDefaultCursor()
+            currentMount.value = null
+          }
+        }
+      }
+
+      /** Shows the message of [e] on [root]. A typed path can have a root that the tree does not show. Then the function does nothing. */
+      @RequiresEdt
+      private fun showMountError(root: Path, e: Exception) {
+        if (!scope.isActive || root.invariantSeparatorsPathString !in roots) return
+        fileTree.setRootError(root, e.localizedMessage ?: e.javaClass.simpleName)
       }
 
     }
@@ -1994,6 +2224,44 @@ object UniversalFileChooser {
     ApplicationManager.getApplication().invokeLater(runnable, ModalityState.any())
   }
 
+}
+
+/**
+ * A mount in progress. [root] is null for a virtual root.
+ *
+ * @param target the path to select after the mount. A later navigation can replace it. A mount for a typed path ignores it.
+ */
+private class MountAttempt(val root: Path?, @Volatile var target: Path? = null) {
+  /** Tells that the mount failed or ended with an unmounted root. It stays `false` after a cancellation of the coroutine. */
+  @Volatile
+  var isRootLeftUnmounted: Boolean = false
+}
+
+/** The result of an attempt to mount a root. */
+private sealed interface MountResult {
+  /** The mount ended and the root is available, or the root did not need a mount. */
+  data object Completed : MountResult
+
+  /** The mount ended without an error, but the root is still unmounted. For example, the user cancelled the start of a container. */
+  data object StillUnmounted : MountResult
+
+  /** The contributor reported an error. */
+  data object Failed : MountResult
+
+  /** The mount [attempt] is in progress, so this attempt did nothing. */
+  class Busy(val attempt: MountAttempt) : MountResult
+}
+
+/** The state of the root of a typed path after an attempt to make the path available. */
+private enum class TypedPathMount {
+  /** The root did not need a mount. */
+  NotNeeded,
+
+  /** A mount ended, so the typed path can exist now. */
+  Ended,
+
+  /** The mount failed or left the root unmounted. */
+  NotMounted,
 }
 
 /** What the tree shows for a root. It has no icon, so a new icon object does not count as a change. */

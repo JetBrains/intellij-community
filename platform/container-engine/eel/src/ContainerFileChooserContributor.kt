@@ -250,10 +250,12 @@ internal object PlatformContainerChooserSessions : ContainerChooserSessions {
  * When the user cancels the progress, the start or the deployment stops, no failure message stays, and the root stays a virtual root.
  * The next mount starts and deploys again.
  *
- * The chooser shows no error of [mountVirtualRoot] to the user. So when the start or the deployment fails, [mountVirtualRoot] keeps the
- * [ContainerFailure]. Each next [getRoots] shows the root with an error icon and the summary of the failure in the comment.
+ * The chooser shows no error of [mountVirtualRoot] to the user. It also shows no message of [mount] for a root that is virtual in the tree.
+ * So when the start or the deployment fails, both functions keep the [ContainerFailure].
+ * Each next [getRoots] shows the root with an error icon and the summary of the failure in the comment.
  * [rootInfoOf] gives the full failure of a running root.
- * The failure stays until the next mount attempt of the root, or until [getRoots] no longer lists the container.
+ * The failure stays until the next mount attempt of the root, until [getRoots] no longer lists the container,
+ * or until [getRoots] finds a running session. A file operation on a path of the container can also start the session.
  *
  * The root ID is the root path of the container, see [ContainerEelRoots.descriptorOf]. A stopped container has the same root ID.
  * So the ID stays the same when the container starts or stops. [stoppedContainers] gives the stopped roots of the last listing.
@@ -285,7 +287,7 @@ internal class ContainerFileChooserTab(
 
   private val pathMap: StateFlow<Map<EngineProviderId, String>> by lazy(cliPaths)
 
-  /** The key is the root ID. The value is the last failed start or deployment of [mountVirtualRoot]. */
+  /** The key is the root ID. The value is the last failed start or deployment of [mount] or [mountVirtualRoot]. */
   private val mountFailures = ConcurrentHashMap<String, ContainerFailure>()
 
   /**
@@ -353,7 +355,13 @@ internal class ContainerFileChooserTab(
       )
     )
     statusFlow.value = state.get().statuses
-    containers.map { container -> container.toRoot(mountFailures[container.rootId]) } + listings.mapNotNull { it.toFailedRoot() }
+    containers.map { it.toRoot(currentFailureOf(it)) } + listings.mapNotNull { it.toFailedRoot() }
+  }
+
+  /** Returns the kept failure of [container]. A running session makes the failure obsolete, so the function then removes it. */
+  private fun currentFailureOf(container: ListedContainer): ContainerFailure? {
+    if (sessions.isConnected(container.descriptor)) mountFailures.remove(container.rootId)
+    return mountFailures[container.rootId]
   }
 
   override fun rootInfoOf(rootId: String): ContainerRootInfo? {
@@ -469,7 +477,7 @@ internal class ContainerFileChooserTab(
     }
     val container = ListedContainer(resolved.connection, resolved.snapshot, descriptor)
     state.updateAndGet { it.with(container) }
-    return listOf(container.toRoot(mountFailures[container.rootId]))
+    return listOf(container.toRoot(currentFailureOf(container)))
   }
 
   override fun ownsPath(path: Path): Boolean = descriptorOrNull(path) != null
@@ -482,16 +490,39 @@ internal class ContainerFileChooserTab(
   /**
    * Deploys IJent in the container of [path]. A stopped container of the last [getRoots] starts first.
    * When the user cancels the progress, the function returns, and the next
-   * [getRoots] shows the container as a virtual root. The function removes the mount failure of the root at its start.
+   * [getRoots] shows the container as a virtual root. The function removes the mount failure of the root at its start,
+   * and it keeps a new failure for the next [getRoots].
    *
-   * @throws EelUnavailableException when the start or the deployment fails. The chooser shows the message on the root.
+   * @throws EelUnavailableException when the start or the deployment fails. The chooser shows the message on a real root.
    */
   override suspend fun mount(path: Path) {
     val descriptor = descriptorOrNull(path) ?: return
-    mountFailures.remove(descriptor.rootPathString)
-    val name = knownName(descriptor.rootPathString) ?: descriptor.containerId
-    if (!progress.run(name) { startAndConnect(descriptor) }) {
-      LOG.info("The user cancelled the deployment in the container root ${descriptor.rootPathString}")
+    mountContainer(descriptor, knownName(descriptor.rootPathString) ?: descriptor.containerId)
+  }
+
+  /**
+   * Runs [startAndConnect] in the [progress] of the container [name]. It replaces the kept failure of the root with the new failure, if any.
+   *
+   * @return true on success, and false when the user cancels the progress.
+   * @throws EelUnavailableException when the start or the deployment fails.
+   */
+  private suspend fun mountContainer(descriptor: ContainerEelDescriptor, name: @NlsSafe String): Boolean {
+    val rootId = descriptor.rootPathString
+    mountFailures.remove(rootId)
+    try {
+      val isCompleted = progress.run(name) { startAndConnect(descriptor) }
+      if (!isCompleted) {
+        LOG.info("The user cancelled the deployment in the container root $rootId")
+      }
+      return isCompleted
+    }
+    catch (e: ContainerEelUnavailableException) {
+      mountFailures[rootId] = e.failure
+      throw e
+    }
+    catch (e: EelUnavailableException) {
+      mountFailures[rootId] = ContainerFailure(ContainerEngineEelBundle.message("container.summary.unknown"), e.localizedMessage ?: e.message)
+      throw e
     }
   }
 
@@ -506,21 +537,11 @@ internal class ContainerFileChooserTab(
       return null
     }
     val descriptor = ContainerEelRoots.descriptorOfPath(virtualRoot.id) ?: return null
-    mountFailures.remove(virtualRoot.id)
     try {
-      if (!progress.run(virtualRoot.presentation.presentableName) { startAndConnect(descriptor) }) {
-        LOG.info("The user cancelled the deployment in the container root ${virtualRoot.id}")
-        return null
-      }
-    }
-    catch (e: ContainerEelUnavailableException) {
-      LOG.warn("Cannot open the container root ${virtualRoot.id}", e)
-      mountFailures[virtualRoot.id] = e.failure
-      return null
+      if (!mountContainer(descriptor, virtualRoot.presentation.presentableName)) return null
     }
     catch (e: EelUnavailableException) {
       LOG.warn("Cannot open the container root ${virtualRoot.id}", e)
-      mountFailures[virtualRoot.id] = ContainerFailure(ContainerEngineEelBundle.message("container.summary.unknown"), e.localizedMessage ?: e.message)
       return null
     }
     return Path.of(descriptor.rootPathString)

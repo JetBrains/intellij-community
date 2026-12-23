@@ -304,9 +304,9 @@ class ContainerFileChooserTabTest {
     assertEquals(ContainerEelUnavailableException.Reason.NOT_RUNNING, error.reason)
     assertEquals(expected, error.localizedMessage)
 
-    // The mount attempt removed the old failure.
-    assertNull(tab.rootInfoOf(virtual.id)!!.failure)
-    assertEquals("Local Docker", tab.getRoots().single().presentation.comment)
+    // The chooser shows no message on a virtual root, so the next listing shows the failure.
+    assertEquals(ContainerFailure("Container not running", expected), tab.rootInfoOf(virtual.id)!!.failure)
+    assertEquals(dot("Local Docker", "Container not running"), tab.getRoots().single().presentation.comment)
   }
 
   @Test
@@ -1140,6 +1140,57 @@ class ContainerFileChooserTabTest {
 
     assertEquals(listOf("start", "deploy"), events)
     assertEquals(MountStatus.Mounted, tab.getMountStatus(Path.of(stopped.id)))
+  }
+
+  @Test
+  fun `a mount of the path of a stopped container replaces the failure of the last mount`(): Unit = timeoutRunBlocking {
+    val operations = StateOperations(listOf(dockerStopped))
+    operations.startResult = { EngineResult.Failure(1, "Error response from daemon: cannot start\n") }
+    val session = FakeSession()
+    val tab = tab(stateEnvironment(operations), shellOpeningStarter { session.session })
+    val stopped = tab.getRoots().single()
+    val path = Path.of(stopped.id)
+
+    assertThrows<ContainerEelUnavailableException> { tab.mount(path) }
+
+    val failed = tab.getRoots().single()
+    assertEquals(dot("Local Docker", "Cannot start"), failed.presentation.comment)
+    assertSame(AllIcons.General.Error, failed.presentation.icon)
+
+    operations.startResult = {
+      operations.listed = listOf(dockerStopped.copy(state = ContainerState.RUNNING))
+      EngineResult.Success(Unit)
+    }
+    tab.mount(path)
+
+    val real = tab.getRoots().single()
+    assertEquals(path, real.path)
+    assertEquals("Local Docker", real.presentation.comment)
+    assertSame(AllIcons.FileTypes.Docker, real.presentation.icon)
+    assertEquals(List(2) { "start ${dockerStopped.ref.nativeKey}" }, operations.calls)
+  }
+
+  @Test
+  fun `a session that starts without a mount removes the failure of the last mount`(): Unit = timeoutRunBlocking {
+    val environment = FakeEnvironment(
+      listOf(dockerConnection),
+      FakeProvider(DOCKER_PROVIDER_ID) { EngineResult.Success(ListOnlyOperations { EngineResult.Success(listOf(dockerWeb)) }) },
+    )
+    val sessions = ScriptedSessions("The deployment failed")
+    val tab = scriptedTab(environment, sessions)
+    val virtual = tab.getRoots().single()
+    assertNull(tab.mountVirtualRoot(virtual))
+    assertEquals(dot("Local Docker", "Engine failed"), tab.getRoots().single().presentation.comment)
+
+    // A file operation on a path of the container starts the session.
+    sessions.connected = true
+    val real = tab.getRoots().single()
+    assertEquals(Path.of(virtual.id), real.path)
+    assertEquals("Local Docker", real.presentation.comment)
+
+    // The failure does not come back when the session ends.
+    sessions.connected = false
+    assertEquals("Local Docker", tab.getRoots().single().presentation.comment)
   }
 
   @Test
