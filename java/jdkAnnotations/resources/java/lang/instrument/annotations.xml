@@ -1,0 +1,12 @@
+<root>
+  <item name='java.lang.instrument.ClassFileTransformer byte[] transform(java.lang.ClassLoader, java.lang.String, java.lang.Class&lt;?&gt;, java.security.ProtectionDomain, byte[])'>
+    <annotation name='org.jetbrains.annotations.Contract'>
+      <val name="pure" val="true"/>
+    </annotation>
+  </item>
+  <item name='java.lang.instrument.ClassFileTransformer byte[] transform(java.lang.Module, java.lang.ClassLoader, java.lang.String, java.lang.Class&lt;?&gt;, java.security.ProtectionDomain, byte[])'>
+    <annotation name='org.jetbrains.annotations.Contract'>
+      <val name="pure" val="true"/>
+    </annotation>
+  </item>
+</root>

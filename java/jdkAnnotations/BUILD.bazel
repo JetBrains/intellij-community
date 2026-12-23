@@ -42,6 +42,7 @@ jps_module(
         "resources/java/beans/annotations.xml",
         "resources/java/io/annotations.xml",
         "resources/java/lang/annotations.xml",
+        "resources/java/lang/instrument/annotations.xml",
         "resources/java/lang/invoke/annotations.xml",
         "resources/java/lang/ref/annotations.xml",
         "resources/java/lang/reflect/annotations.xml",
