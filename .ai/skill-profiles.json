@@ -18,7 +18,6 @@
   "areas": {
     "air": ["air", "vm-ui-tests"],
     "build": ["bazel-test-migration", "convert-lib-to-product-module", "module-set-pluginization", "plugin-model-analyzer"],
-    "clion": ["clion-test-in-tc"],
     "daemon": ["daemon"],
     "dotnet": ["dotnet"],
     "jewel": ["jewel"],
@@ -38,7 +37,7 @@
   },
   "profiles": {
     "air": {"keeps": ["air", "ui", "visuals"]},
-    "dotnet": {"keeps": ["dotnet", "clion", "teamcity"]},
+    "dotnet": {"keeps": ["dotnet", "teamcity"]},
     "jewel": {"keeps": ["jewel", "ui"]},
     "minimal": {"keeps": []},
     "platform": {"keeps": ["build", "daemon", "remote-dev", "teamcity", "ui"]},
