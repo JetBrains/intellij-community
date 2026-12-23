@@ -5,7 +5,7 @@ description: PolySymbols completion, references, rename, and PolyContext gating.
 
 # PolySymbols
 
-PolySymbols is a framework built on top of the platform's [Symbol API](../symbols-api/SKILL.md)
+PolySymbols is a framework built on top of the platform's [Symbol API](../platform-api/symbols-api/GUIDE.md)
 (`PolySymbol : Symbol`) for sharing symbol definitions and code-insight features (completion,
 references, documentation, navigation, rename, find-usages, semantic highlighting) across
 languages and frameworks. It was called "Web Symbols" in 2022.3–2025.1 and is still marked
@@ -152,7 +152,7 @@ evidence.
 
 ## Related skills
 
-- **[symbols-api](../symbols-api/SKILL.md)** — the `Symbol` foundation this framework builds on.
+- **[symbols-api](../platform-api/symbols-api/GUIDE.md)** — the `Symbol` foundation this framework builds on.
 - Official docs: [Poly Symbols](https://plugins.jetbrains.com/docs/intellij/polysymbols.html),
   [Implementing Poly Symbols](https://plugins.jetbrains.com/docs/intellij/polysymbols-implementation.html),
   [Poly Symbols Integration with Language Features](https://plugins.jetbrains.com/docs/intellij/polysymbols-integration.html).

@@ -8,7 +8,6 @@ A row `skill / guide` is a guide of that skill. `GUIDE.md` holds its instruction
 | skill | description |
 | --- | --- |
 | [accio](accio/SKILL.md) | Search code with accio.cmd instead of grep, rg or find. |
-| [actions](actions/SKILL.md) | Implement or change IntelliJ `AnAction` actions and registrations. |
 | [code-style](code-style/SKILL.md) | Apply IntelliJ code style for Kotlin, Java and Rust when writing or reviewing. |
 | [commits](commits/SKILL.md) | Before commit, amend, or reword: SafePush subject and body rules. |
 | [compare-python-typecheckers](compare-python-typecheckers/SKILL.md) | Compare Python type inference with ty, pyrefly, and basedpyright. |
@@ -19,33 +18,35 @@ A row `skill / guide` is a guide of that skill. `GUIDE.md` holds its instruction
 | [debugging / ide-diagnostics-mcp](debugging/ide-diagnostics-mcp/GUIDE.md) | Inspect a running IntelliJ IDE for freezes or blocked threads via MCP. |
 | [driver-ui-tests](driver-ui-tests/SKILL.md) | Write UI tests with Starter or UI Driver; run one off-screen to check a change. |
 | [duplicate-and-dead-code](duplicate-and-dead-code/SKILL.md) | Find semantic copies and dead code before a plan or a review. |
-| [eel](eel/SKILL.md) | Use IntelliJ EEL APIs for process execution, paths, WSL, or Docker. |
 | [jewel](jewel/SKILL.md) | Jewel UI: build, audit, Markdown, Swing interop, PRs and releases. |
-| [jna](jna/SKILL.md) | Implement or debug JNA bindings and ABI layouts in Kotlin or Java. |
 | [markdown-library-update](markdown-library-update/SKILL.md) | Update markdown-jvm and regenerate Bazel/Fleet metadata. Explicit invocation only. |
 | [migrate-settings-to-compose-swing](migrate-settings-to-compose-swing/SKILL.md) | Move a Swing settings page to Compose Swing, with previews and tests. Explicit invocation only. |
-| [modcommand-migration](modcommand-migration/SKILL.md) | Convert LocalQuickFix or IntentionAction to the ModCommand API. |
 | [module-set-pluginization](module-set-pluginization/SKILL.md) | Convert Product DSL module sets into bundled wrapper plugins. Explicit invocation only. |
 | [notebook-for-experiment](notebook-for-experiment/SKILL.md) | Create reproducible Jupyter notebooks for performance experiments. Explicit invocation only. |
+| [platform-api](platform-api/SKILL.md) | Platform APIs: menu and toolbar actions, registry feature flags, symbols for find usages and rename, SSR, ModCommand quick fixes, EEL for WSL and Docker, JNA. |
+| [platform-api / actions](platform-api/actions/GUIDE.md) | Implement or change IntelliJ `AnAction` actions and registrations. |
+| [platform-api / eel](platform-api/eel/GUIDE.md) | Use IntelliJ EEL APIs for process execution, paths, WSL, or Docker. |
+| [platform-api / jna](platform-api/jna/GUIDE.md) | Implement or debug JNA bindings and ABI layouts in Kotlin or Java. |
+| [platform-api / modcommand-migration](platform-api/modcommand-migration/GUIDE.md) | Convert LocalQuickFix or IntentionAction to the ModCommand API. |
+| [platform-api / registry](platform-api/registry/GUIDE.md) | Use the IntelliJ Registry API for registry keys and feature flags. |
+| [platform-api / ssr](platform-api/ssr/GUIDE.md) | Create or modify IntelliJ Structural Search and Replace patterns. |
+| [platform-api / symbols-api](platform-api/symbols-api/GUIDE.md) | Use IntelliJ Symbol API for declarations, references, and rename. |
 | [platform-coroutines-structured-concurrency](platform-coroutines-structured-concurrency/SKILL.md) | Coroutine scopes, cancellation, failures, promises, EDT, modality, Disposer. |
-| [plugin-modules](plugin-modules/SKILL.md) | IntelliJ modules: `.iml` dependencies, plugin content modules, plugin and product model queries, pseudo-KMP expect/actual. |
+| [plugin-modules](plugin-modules/SKILL.md) | Modules and plugins: `.iml` dependencies, content modules, which products bundle a plugin and what depends on it, pseudo-KMP expect/actual. |
 | [plugin-modules / content-module](plugin-modules/content-module/GUIDE.md) | Create, convert or extract an IntelliJ plugin content module. |
 | [plugin-modules / module-dependencies](plugin-modules/module-dependencies/GUIDE.md) | Add or modify IntelliJ module dependencies in `.iml` files. |
 | [plugin-modules / plugin-model-analyzer](plugin-modules/plugin-model-analyzer/GUIDE.md) | Query IntelliJ Product DSL modules, products, and plugin graphs. |
 | [plugin-modules / pseudo-kmp](plugin-modules/pseudo-kmp/GUIDE.md) | Create or modify IntelliJ pseudo-KMP expect/actual modules. |
 | [poly-symbols](poly-symbols/SKILL.md) | PolySymbols completion, references, rename, and PolyContext gating. |
 | [py-code-insight-counters](py-code-insight-counters/SKILL.md) | Count Python code insight work in tests with PyCodeInsightCounters. |
-| [registry](registry/SKILL.md) | Use the IntelliJ Registry API for registry keys and feature flags. |
 | [run-dev-ide](run-dev-ide/SKILL.md) | Launch an IDE from sources with bazel run, open a project, read logs, debug. |
 | [safe-push](safe-push/SKILL.md) | Push IntelliJ repository changes through Safe Push. |
 | [settings-v2-migration](settings-v2-migration/SKILL.md) | Move PSC to settings v2. Explicit invocation only. |
-| [ssr](ssr/SKILL.md) | Create or modify IntelliJ Structural Search and Replace patterns. |
-| [swing-ui](swing-ui/SKILL.md) | IntelliJ Swing UI in Kotlin: settings pages and dialogs with UI DSL, component structure, state flow, accessibility, SVG icons. |
+| [swing-ui](swing-ui/SKILL.md) | Swing UI: settings pages and dialogs with Kotlin UI DSL, component structure, state flow, keyboard and screen reader accessibility, SVG icons. |
 | [swing-ui / icons](swing-ui/icons/GUIDE.md) | Add or review SVG icons, dark variants, Icons classes, icon-robots. |
 | [swing-ui / kotlin-ui-dsl](swing-ui/kotlin-ui-dsl/GUIDE.md) | Write IntelliJ dialogs and settings with Kotlin UI DSL v2 panels. |
 | [swing-ui / kotlin-ui-swing-component-architecture](swing-ui/kotlin-ui-swing-component-architecture/GUIDE.md) | Design IntelliJ Swing UI components, state flow, and EDT work. |
 | [swing-ui / ui-accessibility](swing-ui/ui-accessibility/GUIDE.md) | Review IntelliJ UI accessibility for keyboard, focus, and labels. |
-| [symbols-api](symbols-api/SKILL.md) | Use IntelliJ Symbol API for declarations, references, and rename. |
 | [testing](testing/SKILL.md) | Run, write or troubleshoot IntelliJ tests: `bt.cmd`, `tests.cmd`, JUnit 5 fixtures and EDT, migration of module tests to Bazel. |
 | [testing / bazel-test-migration](testing/bazel-test-migration/GUIDE.md) | Migrate IntelliJ JPS module tests to Bazel; debug Bazel-only failures. |
 | [testing / writing-tests](testing/writing-tests/GUIDE.md) | Write IntelliJ JUnit 5 tests with fixtures, lifecycle, and EDT. |

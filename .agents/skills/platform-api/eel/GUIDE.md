@@ -1,5 +1,4 @@
 ---
-name: eel
 description: Use IntelliJ EEL APIs for process execution, paths, WSL, or Docker.
 ---
 

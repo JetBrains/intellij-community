@@ -121,5 +121,5 @@ migrate that caller too, before the same change lands.
 
 ## Related skills
 
-- **[symbols-api](../../symbols-api/SKILL.md)** — the `Symbol`/`PsiSymbolReference`/
+- **[symbols-api](../../platform-api/symbols-api/GUIDE.md)** — the `Symbol`/`PsiSymbolReference`/
   `PsiSymbolDeclaration` platform layer both phases build on.

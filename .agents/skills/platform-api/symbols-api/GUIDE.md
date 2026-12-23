@@ -1,5 +1,4 @@
 ---
-name: symbols-api
 description: Use IntelliJ Symbol API for declarations, references, and rename.
 ---
 
@@ -17,7 +16,7 @@ project-bound but not PSI-backed), a database column (defined by a data source, 
 not project-bound).
 
 **Before hand-wiring any of the mechanisms on this page, look at
-[poly-symbols](../poly-symbols/SKILL.md) first.** `PolySymbol : Symbol`. The PolySymbols query
+[poly-symbols](../../poly-symbols/SKILL.md) first.** `PolySymbol : Symbol`. The PolySymbols query
 executor, the completion-provider base class, and the `searchTarget`/`renameTarget`/
 `getDocumentationTarget`/`getNavigationTargets` members of `PolySymbol` give you declarations,
 references, completion, search, rename, and navigation.
@@ -128,7 +127,7 @@ For external references, PolySymbols' `PsiPolySymbolReferenceProvider` is built 
 `PsiSymbolReferenceProvider`. You implement one `getReferencedSymbol(element): PolySymbol?` in place
 of `getReferences`/`getSearchRequests`. Resolution, search and rename follow from the returned
 symbol. See the "References" section of
-[poly-symbols/references/query-model.md](../poly-symbols/references/query-model.md).
+[poly-symbols/references/query-model.md](../../poly-symbols/references/query-model.md).
 
 ## Hooking a Symbol into platform features
 
@@ -144,6 +143,6 @@ these on your `Symbol`/`PolySymbol`:
 
 ## Related
 
-- **[PolyContext](../poly-symbols/references/poly-context.md)** in the poly-symbols skill: general-purpose, performance-optimized context detection. PolySymbols is one consumer.
+- **[PolyContext](../../poly-symbols/references/poly-context.md)** in the poly-symbols skill: general-purpose, performance-optimized context detection. PolySymbols is one consumer.
 - Official docs: [Symbols](https://plugins.jetbrains.com/docs/intellij/symbols.html),
   [Declarations and References](https://plugins.jetbrains.com/docs/intellij/declarations-and-references.html).

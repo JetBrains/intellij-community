@@ -1,5 +1,4 @@
 ---
-name: ssr
 description: Create or modify IntelliJ Structural Search and Replace patterns.
 ---
 

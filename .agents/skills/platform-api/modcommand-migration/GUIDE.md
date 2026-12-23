@@ -1,5 +1,4 @@
 ---
-name: modcommand-migration
 description: Convert LocalQuickFix or IntentionAction to the ModCommand API.
 ---
 
@@ -174,7 +173,7 @@ Search with `./community/tools/accio.cmd`. Scope with `--scope`, e.g. `--scope c
 
 A conversion is behaviour-preserving, so the inspection's existing tests are the real check. Run them
 **before** the change too, to tell a pre-existing failure from one you introduced. See the
-[testing](../testing/SKILL.md) skill for the command and for discovery.
+[testing](../../testing/SKILL.md) skill for the command and for discovery.
 
 What breaks specifically because of a ModCommand conversion:
 

@@ -1,5 +1,4 @@
 ---
-name: jna
 description: Implement or debug JNA bindings and ABI layouts in Kotlin or Java.
 ---
 

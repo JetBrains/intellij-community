@@ -1,5 +1,4 @@
 ---
-name: actions
 description: Implement or change IntelliJ `AnAction` actions and registrations.
 ---
 
@@ -7,7 +6,7 @@ description: Implement or change IntelliJ `AnAction` actions and registrations.
 
 ## Documentation
 
-- [Action System](../../../../docs/IntelliJ-Platform/4_man/Action-System.md) - Architecture and usage of the action system
+- [Action System](../../../../../docs/IntelliJ-Platform/4_man/Action-System.md) - Architecture and usage of the action system
 
 ## Best Practices
 

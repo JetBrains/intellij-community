@@ -186,5 +186,5 @@ branch of
 
 ## 10. Not convertible
 
-Keep the `LocalQuickFix`. Step 1 of [../SKILL.md](../SKILL.md) gives its optional
+Keep the `LocalQuickFix`. Step 1 of [../SKILL.md](../GUIDE.md) gives its optional
 `LocalQuickFixWithModCommandFallback`. In the fallback, do not fake the unsupported part.

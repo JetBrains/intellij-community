@@ -1,5 +1,4 @@
 ---
-name: registry
 description: Use the IntelliJ Registry API for registry keys and feature flags.
 ---
 
@@ -7,8 +6,8 @@ description: Use the IntelliJ Registry API for registry keys and feature flags.
 
 ## Documentation
 
-- **Defining Registry Keys**: [Registry.md](../../../../docs/IntelliJ-Platform/4_man/Registry.md) - How to declare keys in `plugin.xml` or `registry.properties`
-- **Cloud Registry**: [Cloud Registry and Notifications.md](../../../../docs/IntelliJ-Platform/4_man/Cloud%20Registry%20and%20Notifications.md) - Remote registry updates for JetBrains IDEs
+- **Defining Registry Keys**: [Registry.md](../../../../../docs/IntelliJ-Platform/4_man/Registry.md) - How to declare keys in `plugin.xml` or `registry.properties`
+- **Cloud Registry**: [Cloud Registry and Notifications.md](../../../../../docs/IntelliJ-Platform/4_man/Cloud%20Registry%20and%20Notifications.md) - Remote registry updates for JetBrains IDEs
 
 ## Quick Reference
 
@@ -67,4 +66,4 @@ For testing or run configurations:
 
 Use the `@RegistryKey(key = "my.registry.key", value = "true")` annotation on the test method instead of `Registry.get().setValue()`.
 
-See [writing-tests](../testing/writing-tests/GUIDE.md#registry-values-in-tests) for more test patterns.
+See [writing-tests](../../testing/writing-tests/GUIDE.md#registry-values-in-tests) for more test patterns.

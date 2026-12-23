@@ -5,7 +5,7 @@ and its siblings in `community/platform/analysis-api/src/com/intellij/modcommand
 
 `ModCommand` is a **sealed interface**, and every implementation is a **record**. The capability set is
 closed: if no command models what your fix needs, the fix cannot be converted (see the triage in
-[../SKILL.md](../SKILL.md)).
+[../SKILL.md](../GUIDE.md)).
 
 ## The commands
 
