@@ -88,6 +88,8 @@ jvm_library(
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
         "//platform/statistics",
         "//json/networknt.wrapper",
+        "//json/polySymbols",
+        "//platform/polySymbols/shared:polySymbols",
         "//libraries/junit6",
         "//platform/productMode",
         "//json/backend/tests/testFramework",

@@ -1,0 +1,42 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.json.polySymbols` start
+jvm_library(
+    name = "polySymbols",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.json.polySymbols",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//json",
+        "//json/backend",
+        "//libraries/jetbrains/annotations",
+        "//libraries/kotlinx/serialization/json",
+        "//platform/core-api:core",
+        "//platform/core-impl",
+        "//platform/polySymbols/shared:polySymbols",
+        "//platform/util",
+    ],
+)
+### auto-generated section `build intellij.json.polySymbols` end
+
+### auto-generated section `iml intellij.json.polySymbols` start
+jps_module(
+    name = "intellij.json.polySymbols",
+    descriptors = ["resources/intellij.json.polySymbols.xml"],
+    target = "polySymbols",
+)
+### auto-generated section `iml intellij.json.polySymbols` end

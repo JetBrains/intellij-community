@@ -888,6 +888,7 @@
       <module fileurl="file://$PROJECT_DIR$/json/networknt.wrapper/intellij.json.networknt.wrapper.iml" filepath="$PROJECT_DIR$/json/networknt.wrapper/intellij.json.networknt.wrapper.iml" />
       <module fileurl="file://$PROJECT_DIR$/json/networknt.wrapper/tests/intellij.json.networknt.wrapper.tests.iml" filepath="$PROJECT_DIR$/json/networknt.wrapper/tests/intellij.json.networknt.wrapper.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/json/plugin/intellij.json.plugin.iml" filepath="$PROJECT_DIR$/json/plugin/intellij.json.plugin.iml" />
+      <module fileurl="file://$PROJECT_DIR$/json/polySymbols/intellij.json.polySymbols.iml" filepath="$PROJECT_DIR$/json/polySymbols/intellij.json.polySymbols.iml" />
       <module fileurl="file://$PROJECT_DIR$/json/schema/intellij.json.schema.iml" filepath="$PROJECT_DIR$/json/schema/intellij.json.schema.iml" />
       <module fileurl="file://$PROJECT_DIR$/json/spellchecker/intellij.json.spellchecker.iml" filepath="$PROJECT_DIR$/json/spellchecker/intellij.json.spellchecker.iml" />
       <module fileurl="file://$PROJECT_DIR$/json/structureView/intellij.json.structureView.iml" filepath="$PROJECT_DIR$/json/structureView/intellij.json.structureView.iml" />

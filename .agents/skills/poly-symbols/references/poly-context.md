@@ -211,6 +211,22 @@ A `<manager id>:<package name>` key overrides a package version, for example
 `"node-packages:@angular/core": "19.2.0"`. The version is installed. The value `"none"` hides the
 package.
 
+The JSON plugin completes and validates the file. The module `intellij.json.polySymbols` builds the
+schema from `PolyContextFileVocabulary`: the names of the context rules, the possible names of the
+context providers, the ids of the registered frameworks and the registered packages. The file has a
+warning for each other name. If a `PolyContextProvider` gives a name, override its
+`getPossibleContextNames()`. If only a context file selects a name, declare it in the context rules
+without a condition:
+
+```kotlin
+internal class Angular2ContextFileRulesProvider : StaticPolyContextRulesProvider({
+  contextKind("angular-service-support") {
+    contextName("true") {}
+    contextName("false") {}
+  }
+})
+```
+
 ## `PolyContextSourceProximityProvider`
 
 For a language with a global-library concept, register at EP

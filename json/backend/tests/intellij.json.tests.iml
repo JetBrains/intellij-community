@@ -52,6 +52,8 @@
     <orderEntry type="module" module-name="intellij.libraries.kotlinx.collections.immutable" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.statistics" scope="TEST" />
     <orderEntry type="module" module-name="intellij.json.networknt.wrapper" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.json.polySymbols" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.polySymbols" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.junit6" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.productMode" scope="TEST" />
     <orderEntry type="module" module-name="intellij.grazie" scope="RUNTIME" />

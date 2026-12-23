@@ -50,6 +50,7 @@ import com.intellij.polySymbols.context.PolyContextRulesProvider
 import com.intellij.polySymbols.context.PolyContextSourceProximityProvider
 import com.intellij.polySymbols.context.PolyContextSourceProximityProvider.Companion.mergeProximity
 import com.intellij.polySymbols.context.PolyContextSourceProximityProvider.SourceKind
+import com.intellij.polySymbols.framework.PolySymbolFramework
 import com.intellij.polySymbols.query.PolySymbolQueryExecutorFactory
 import com.intellij.polySymbols.query.impl.PolySymbolQueryExecutorFactoryImpl
 import com.intellij.polySymbols.utils.findOriginalFile
@@ -140,6 +141,31 @@ internal fun setSyncedPolyContext(project: Project, file: VirtualFile, data: Pol
 
 internal fun getSyncedPolyContext(project: Project, file: VirtualFile): PolyContextSyncedData? =
   project.contextInfo.getSyncedData(file)
+
+/**
+ * Gives the names of the context rules, the possible names of the context providers and the ids of the web frameworks.
+ */
+internal fun buildContextFileVocabulary(project: Project, directory: VirtualFile): PolyContextFileVocabulary {
+  val rulesConfig = project.contextInfo.getContextRulesConfigInDir(directory)
+  val names = (rulesConfig.kinds + POLY_SYMBOLS_CONTEXT_EP.allKinds()).sorted().associateWith { kind ->
+    val result = sortedSetOf<PolyContextName>()
+    rulesConfig.rules[kind]?.let {
+      result.addAll(it.enable.keys)
+      result.addAll(it.disable.keys)
+    }
+    POLY_SYMBOLS_CONTEXT_EP.entriesOf(kind).flatMapTo(result) { it.getPossibleContextNames() }
+    if (kind == PolySymbolFramework.KIND_FRAMEWORK) {
+      PolySymbolFramework.allAsSequence.mapTo(result) { it.id }
+    }
+    result
+  }
+  val packageRegistry = PolyContextPackageRegistry.getInstance(project)
+  return PolyContextFileVocabulary(
+    names,
+    packageRegistry.getAll().mapTo(sortedSetOf()) { it.key },
+    rulesConfig.dependencies + packageRegistry.modificationTracker,
+  )
+}
 
 private fun findPolyContext(kind: PolyContextKind, locationInfo: LocationInfo): PolyContextName? {
   locationInfo.psiFile
@@ -507,7 +533,7 @@ private fun findContextFile(dir: VirtualFile): VirtualFile? =
   ?: dir.findFile(PolyContext.POLY_SYMBOLS_CONTEXT_FILE)
 
 @Suppress("DEPRECATION")
-private fun isContextFileName(name: Any?): Boolean =
+internal fun isContextFileName(name: Any?): Boolean =
   name == PolyContext.POLY_CONTEXT_FILE || name == PolyContext.POLY_SYMBOLS_CONTEXT_FILE
 
 private fun isContextFileEvent(event: VFileEvent): Boolean =
@@ -713,6 +739,10 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
       clearCachedData()
     }
     PolyContextPackageManager.EP_NAME.addChangeListener(cs) {
+      clearCachedData()
+    }
+    // A rules provider can use the registered frameworks.
+    PolySymbolFramework.EP_NAME.addChangeListener(cs) {
       clearCachedData()
     }
   }

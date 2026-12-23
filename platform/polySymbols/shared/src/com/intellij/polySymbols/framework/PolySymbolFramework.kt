@@ -1,12 +1,14 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.polySymbols.framework
 
+import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.KeyedExtensionCollector
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.polySymbols.PolySymbolQualifiedName
 import com.intellij.polySymbols.context.PolyContext
 import com.intellij.polySymbols.framework.PolySymbolFramework.Companion.KIND_FRAMEWORK
+import com.intellij.polySymbols.framework.impl.PolySymbolFrameworkRegistrationExtensionPoint
 import com.intellij.polySymbols.query.PolySymbolNamesProvider
 import com.intellij.psi.PsiElement
 import org.jetbrains.annotations.Nls
@@ -41,7 +43,10 @@ abstract class PolySymbolFramework {
 
   companion object {
 
-    private val WEB_FRAMEWORK_EP = object : KeyedExtensionCollector<PolySymbolFramework, String>("com.intellij.polySymbols.framework") {
+    internal val EP_NAME: ExtensionPointName<PolySymbolFrameworkRegistrationExtensionPoint<*>> =
+      ExtensionPointName("com.intellij.polySymbols.framework")
+
+    private val WEB_FRAMEWORK_EP = object : KeyedExtensionCollector<PolySymbolFramework, String>(EP_NAME.name) {
       val all get() = extensions.asSequence().map { it.instance }
     }
 

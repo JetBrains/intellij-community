@@ -1,0 +1,23 @@
+<idea-plugin>
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <module name="intellij.json"/>
+    <module name="intellij.json.backend"/>
+    <module name="intellij.libraries.jetbrains.annotations"/>
+    <module name="intellij.libraries.kotlinx.serialization.json"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.core.impl"/>
+    <module name="intellij.platform.polySymbols"/>
+  </dependencies>
+  <!-- endregion -->
+  <resource-bundle>messages.JsonPolySymbolsBundle</resource-bundle>
+
+  <extensions defaultExtensionNs="JavaScript">
+    <JsonSchema.ContentAwareSchemaFileProvider implementation="com.intellij.json.polySymbols.context.PolyContextJsonSchemaProvider"/>
+  </extensions>
+
+  <projectListeners>
+    <listener class="com.intellij.json.polySymbols.context.PolyContextJsonSchemaChangeListener"
+              topic="com.intellij.polySymbols.context.PolyContextChangeListener"/>
+  </projectListeners>
+</idea-plugin>

@@ -114,6 +114,8 @@
 
     <polySymbols.queryScopeContributor
       implementation="com.intellij.polySymbols.html.HtmlSymbolQueryScopeContributor"/>
+    <polySymbols.contextRulesProvider
+      implementation="com.intellij.polySymbols.html.HtmlTemplateLanguageContextRulesProvider"/>
     <xml.attributeDescriptorsProvider id="html-default"
       implementation="com.intellij.polySymbols.html.attributes.HtmlAttributeSymbolDescriptorsProvider"/>
     <xml.elementDescriptorProvider

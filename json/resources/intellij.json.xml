@@ -37,7 +37,7 @@
     <!-- Language support -->
     <inspection.basicVisitor class="com.intellij.json.psi.JsonElementVisitor"/>
 
-    <fileType name="JSON" extensions="har;json;jsonc"
+    <fileType name="JSON" extensions="har;json;jsonc" fileNames=".jb-context;.ws-context"
               implementationClass="com.intellij.json.JsonFileType" fieldName="INSTANCE"
               language="JSON"/>
     <fileType name="JSON5" extensions="json5"

@@ -96,6 +96,8 @@ jvm_library(
         "//libraries/jackson3/jackson:libraries-jackson3",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
         "//platform/polySymbols/testFramework",
+        "//platform/polySymbols/shared:polySymbols",
+        "//platform/polySymbols/web",
         "//libraries/xerces",
         "//platform/syntax/syntax-scripts:scripts",
         "//platform/syntax/syntax-util:util",
