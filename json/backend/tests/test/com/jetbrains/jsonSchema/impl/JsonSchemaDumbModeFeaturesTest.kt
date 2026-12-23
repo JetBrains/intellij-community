@@ -122,6 +122,69 @@ class JsonSchemaDumbModeFeaturesTest {
     assertNotNull(schemaObject(file))
   }
 
+  @Test
+  fun `schema validation quick fixes are available and apply in dumb mode`() {
+    myFixture.addFileToProject(
+      "fixes.schema.json",
+      """
+      {
+        "type": "object",
+        "required": ["requiredProp"],
+        "additionalProperties": false,
+        "properties": {
+          "${'$'}schema": {"type": "string"},
+          "requiredProp": {"type": "string", "default": "ok"},
+          "alpha": {"type": "string", "enum": ["one", "two"]},
+          "items": {"type": "array", "uniqueItems": true}
+        }
+      }
+      """.trimIndent(),
+    )
+    myFixture.enableInspections(JsonSchemaComplianceInspection::class.java)
+    CodeInsightTestFixtureImpl.mustWaitForSmartMode(false, disposable)
+
+    myFixture.configureByText("missing.json", $$"""{"$schema": "./fixes.schema.json"<caret>}""")
+    DumbModeTestUtils.runInDumbModeSynchronously(project) {
+      myFixture.launchAction(myFixture.findSingleIntention("Add missing property 'requiredProp'"))
+    }
+    assertEquals(
+      $$"""
+      {
+        "$schema": "./fixes.schema.json",
+        "requiredProp": "ok"
+      }
+      """.trimIndent(),
+      myFixture.file.text,
+    )
+
+    myFixture.configureByText("prohibited.json", $$"""{"$schema": "./fixes.schema.json", "requiredProp": "ok", "<caret>extra": 1}""")
+    DumbModeTestUtils.runInDumbModeSynchronously(project) {
+      myFixture.launchAction(myFixture.findSingleIntention("Remove prohibited property 'extra'"))
+    }
+    assertEquals($$"""{"$schema": "./fixes.schema.json", "requiredProp": "ok"}""", myFixture.file.text)
+
+    myFixture.configureByText("enum.json", $$"""{"$schema": "./fixes.schema.json", "requiredProp": "ok", "alpha": "<caret>bad"}""")
+    DumbModeTestUtils.runInDumbModeSynchronously(project) {
+      myFixture.launchAction(myFixture.findSingleIntention("Replace with allowed value"))
+    }
+    assertEquals($$"""{"$schema": "./fixes.schema.json", "requiredProp": "ok", "alpha": "one"}""", myFixture.file.text)
+
+    myFixture.configureByText("dup.json", $$"""{"$schema": "./fixes.schema.json", "requiredProp": "ok", "items": [1, <caret>1]}""")
+    DumbModeTestUtils.runInDumbModeSynchronously(project) {
+      myFixture.launchAction(myFixture.findSingleIntention("Remove duplicated items"))
+    }
+    assertEquals($$"""{"$schema": "./fixes.schema.json", "requiredProp": "ok", "items": [1]}""",
+                 myFixture.file.text.replace(Regex("""\[\s+1]"""), "[1]"))
+
+    // NetworkntErrorMapper currently emits empty typoCandidates; FixPropertyNameTypoFix runs under legacy validation.
+    Registry.get("json.schema.use.networknt.validation").setValue(false, disposable)
+    myFixture.configureByText("typo.json", $$"""{"$schema": "./fixes.schema.json", "requiredProp": "ok", "<caret>alpa": "one"}""")
+    DumbModeTestUtils.runInDumbModeSynchronously(project) {
+      myFixture.launchAction(myFixture.findSingleIntention("Adjust spelling to 'alpha'"))
+    }
+    assertEquals($$"""{"$schema": "./fixes.schema.json", "requiredProp": "ok", "alpha": "one"}""", myFixture.file.text)
+  }
+
   private fun schemaObject(file: PsiFile): JsonSchemaObject? = runReadActionBlocking {
     JsonSchemaService.Impl.get(project).getSchemaObject(file)
   }

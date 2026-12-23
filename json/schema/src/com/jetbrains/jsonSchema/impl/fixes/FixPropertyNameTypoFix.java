@@ -4,6 +4,7 @@ package com.jetbrains.jsonSchema.impl.fixes;
 import com.intellij.json.JsonBundle;
 import com.intellij.modcommand.ModPsiUpdater;
 import com.intellij.modcommand.PsiUpdateModCommandQuickFix;
+import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.jetbrains.jsonSchema.extension.JsonLikePsiWalker;
@@ -12,7 +13,7 @@ import com.jetbrains.jsonSchema.extension.adapters.JsonPropertyAdapter;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 
-public class FixPropertyNameTypoFix extends PsiUpdateModCommandQuickFix {
+public class FixPropertyNameTypoFix extends PsiUpdateModCommandQuickFix implements DumbAware {
   private final String myAltName;
   private final JsonLikeSyntaxAdapter myQuickFixAdapter;
 

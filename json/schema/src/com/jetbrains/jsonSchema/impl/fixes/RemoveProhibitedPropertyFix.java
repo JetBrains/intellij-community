@@ -4,6 +4,7 @@ package com.jetbrains.jsonSchema.impl.fixes;
 import com.intellij.json.JsonBundle;
 import com.intellij.modcommand.ModPsiUpdater;
 import com.intellij.modcommand.PsiUpdateModCommandQuickFix;
+import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.jetbrains.jsonSchema.extension.JsonLikePsiWalker;
@@ -15,7 +16,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
 
-public final class RemoveProhibitedPropertyFix extends PsiUpdateModCommandQuickFix {
+public final class RemoveProhibitedPropertyFix extends PsiUpdateModCommandQuickFix implements DumbAware {
   private final JsonValidationError.ProhibitedPropertyIssueData myData;
   private final JsonLikeSyntaxAdapter myQuickFixAdapter;
 

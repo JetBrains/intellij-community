@@ -7,6 +7,7 @@ import com.intellij.codeInsight.template.impl.ConstantNode;
 import com.intellij.json.JsonBundle;
 import com.intellij.modcommand.ModPsiUpdater;
 import com.intellij.modcommand.PsiUpdateModCommandQuickFix;
+import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -19,7 +20,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
-public final class SuggestEnumValuesFix extends PsiUpdateModCommandQuickFix {
+public final class SuggestEnumValuesFix extends PsiUpdateModCommandQuickFix implements DumbAware {
   private final JsonLikeSyntaxAdapter myQuickFixAdapter;
 
   public SuggestEnumValuesFix(JsonLikeSyntaxAdapter quickFixAdapter) {

@@ -5,12 +5,13 @@ import com.intellij.codeInspection.util.IntentionFamilyName
 import com.intellij.json.JsonBundle
 import com.intellij.modcommand.ModPsiUpdater
 import com.intellij.modcommand.PsiUpdateModCommandQuickFix
+import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.parents
 import com.jetbrains.jsonSchema.extension.JsonLikePsiWalker
 
-class RemoveDuplicateArrayItemsFix(private val indices: IntArray) : PsiUpdateModCommandQuickFix() {
+class RemoveDuplicateArrayItemsFix(private val indices: IntArray) : PsiUpdateModCommandQuickFix(), DumbAware {
   override fun getFamilyName(): @IntentionFamilyName String =
     JsonBundle.message("remove.duplicated.items")
 

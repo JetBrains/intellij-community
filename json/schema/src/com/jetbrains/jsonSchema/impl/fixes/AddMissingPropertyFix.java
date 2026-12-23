@@ -15,6 +15,7 @@ import com.intellij.modcommand.ModCommand;
 import com.intellij.modcommand.ModCommandBatchQuickFix;
 import com.intellij.modcommand.ModTemplateBuilder;
 import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.TextRange;
@@ -50,7 +51,7 @@ import java.util.Objects;
 
 import static com.jetbrains.jsonSchema.impl.light.nodes.JsonSchemaReader2.renderSchemaNode;
 
-public final class AddMissingPropertyFix extends ModCommandBatchQuickFix {
+public final class AddMissingPropertyFix extends ModCommandBatchQuickFix implements DumbAware {
   private final JsonValidationError.MissingMultiplePropsIssueData myData;
   private final JsonLikeSyntaxAdapter myQuickFixAdapter;
 
