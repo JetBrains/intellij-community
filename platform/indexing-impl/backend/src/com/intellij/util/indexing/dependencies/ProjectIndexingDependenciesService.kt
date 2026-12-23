@@ -186,10 +186,10 @@ class ProjectIndexingDependenciesService @NonInjectable @VisibleForTesting const
     if (token.isSuccessful() && isFullScanning) {
       completeTokenOrFutureToken(RequestFullHeavyScanningToken, null, true)
     }
-    completeTokenOrFutureToken(token, token.appIndexingRequestId, token.isSuccessful())
+    completeTokenOrFutureToken(token, token.appIndexingDependencies, token.isSuccessful())
   }
 
-  private fun completeTokenOrFutureToken(token: Any, lastAppIndexingRequestId: AppIndexingDependenciesToken?, successful: Boolean) {
+  private fun completeTokenOrFutureToken(token: Any, lastAppIndexingDependencies: AppIndexingDependenciesToken?, successful: Boolean) {
     thisLogger().debug("Complete token: ${token}, successful: $successful")
     if (!successful) {
       registerIssuedToken(RequestFullHeavyScanningToken)
@@ -201,10 +201,10 @@ class ProjectIndexingDependenciesService @NonInjectable @VisibleForTesting const
         thisLogger().debug("Write incomplete scanning mark=false for token: $token")
         storage.writeIncompleteScanningMark(false)
       }
-      if (lastAppIndexingRequestId != null && storage.isOpen) {
+      if (lastAppIndexingDependencies != null && storage.isOpen) {
         // Write each time, not only after the last token has completed, because the last completed token
         // might be an IncompleteTaskToken. Then lastAppIndexingRequestId will be null.
-        storage.writeAppIndexingRequestIdOfLastScanning(lastAppIndexingRequestId.toInt())
+        storage.writeAppIndexingRequestIdOfLastScanning(lastAppIndexingDependencies.toInt())
       }
     }
   }

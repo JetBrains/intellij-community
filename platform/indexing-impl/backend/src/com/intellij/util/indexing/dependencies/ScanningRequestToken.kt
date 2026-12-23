@@ -11,7 +11,7 @@ import org.jetbrains.annotations.VisibleForTesting
 abstract class ScanningRequestToken {
   @Volatile
   private var successful = true
-  abstract val appIndexingRequestId: AppIndexingDependenciesToken
+  abstract val appIndexingDependencies: AppIndexingDependenciesToken
   abstract fun getFileIndexingStamp(file: VirtualFile): FileIndexingStamp
   fun markUnsuccessful() {
     successful = false
@@ -25,15 +25,15 @@ internal object RequestFullHeavyScanningToken : ScanningRequestToken() {
     throw IllegalStateException("This token is a marker. It should not be used.")
   }
 
-  override val appIndexingRequestId: AppIndexingDependenciesToken
+  override val appIndexingDependencies: AppIndexingDependenciesToken
     get() = throw IllegalStateException("This token is a marker. It should not be used.")
 }
 
 
 @ApiStatus.Internal
 @VisibleForTesting
-class WriteOnlyScanningRequestTokenImpl(appIndexingRequest: AppIndexingDependenciesToken, private val forceCheckingForOutdatedIndexesUsingFileModCount: Boolean) : ScanningRequestToken() {
-  override val appIndexingRequestId: AppIndexingDependenciesToken = appIndexingRequest
+class WriteOnlyScanningRequestTokenImpl(appIndexingDependencies: AppIndexingDependenciesToken, private val forceCheckingForOutdatedIndexesUsingFileModCount: Boolean) : ScanningRequestToken() {
+  override val appIndexingDependencies: AppIndexingDependenciesToken = appIndexingDependencies
   override fun getFileIndexingStamp(file: VirtualFile): FileIndexingStamp {
     if (file !is VirtualFileWithId) return ProjectIndexingDependenciesService.NULL_STAMP
     val fileStamp = PersistentFS.getInstance().getModificationCount(file)
@@ -42,15 +42,17 @@ class WriteOnlyScanningRequestTokenImpl(appIndexingRequest: AppIndexingDependenc
 
   @VisibleForTesting
   fun getFileIndexingStamp(fileStamp: Int): FileIndexingStamp {
-    return WriteOnlyFileIndexingStampImpl.create(appIndexingRequestId.toInt(), fileStamp, forceCheckingForOutdatedIndexesUsingFileModCount)
+    return WriteOnlyFileIndexingStampImpl.create(this@WriteOnlyScanningRequestTokenImpl.appIndexingDependencies.toInt(), fileStamp, forceCheckingForOutdatedIndexesUsingFileModCount)
   }
 }
 
 
 @ApiStatus.Internal
 @VisibleForTesting
-class ReadWriteScanningRequestTokenImpl(appIndexingRequest: AppIndexingDependenciesToken, private val forceCheckingForOutdatedIndexesUsingFileModCount: Boolean) : ScanningRequestToken() {
-  override val appIndexingRequestId: AppIndexingDependenciesToken = appIndexingRequest
+class ReadWriteScanningRequestTokenImpl(
+  override val appIndexingDependencies: AppIndexingDependenciesToken,
+  private val forceCheckingForOutdatedIndexesUsingFileModCount: Boolean
+) : ScanningRequestToken() {
   override fun getFileIndexingStamp(file: VirtualFile): FileIndexingStamp {
     if (file !is VirtualFileWithId) return ProjectIndexingDependenciesService.NULL_STAMP
     val fileStamp = PersistentFS.getInstance().getModificationCount(file)
@@ -59,6 +61,6 @@ class ReadWriteScanningRequestTokenImpl(appIndexingRequest: AppIndexingDependenc
 
   @VisibleForTesting
   fun getFileIndexingStamp(fileStamp: Int): FileIndexingStamp {
-    return ReadWriteFileIndexingStampImpl.create(appIndexingRequestId.toInt(), fileStamp, forceCheckingForOutdatedIndexesUsingFileModCount)
+    return ReadWriteFileIndexingStampImpl.create(this@ReadWriteScanningRequestTokenImpl.appIndexingDependencies.toInt(), fileStamp, forceCheckingForOutdatedIndexesUsingFileModCount)
   }
 }

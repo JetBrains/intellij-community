@@ -14,8 +14,8 @@ interface IndexingRequestToken {
 
 @ApiStatus.Internal
 @VisibleForTesting
-data class IndexingRequestTokenImpl(val appIndexingRequest: AppIndexingDependenciesToken) : IndexingRequestToken {
-  private val appIndexingRequestId = appIndexingRequest.toInt()
+data class IndexingRequestTokenImpl(val appIndexingDependencies: AppIndexingDependenciesToken) : IndexingRequestToken {
+  private val appIndexingRequestId = appIndexingDependencies.toInt()
   override fun getFileIndexingStamp(file: VirtualFile): FileIndexingStamp {
     if (file !is VirtualFileWithId) return ProjectIndexingDependenciesService.NULL_STAMP
     val fileStamp = PersistentFS.getInstance().getModificationCount(file)
