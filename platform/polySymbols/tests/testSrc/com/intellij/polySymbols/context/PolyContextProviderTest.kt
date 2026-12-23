@@ -1,9 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.polySymbols.context
 
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.ModuleRootEvent
+import com.intellij.openapi.roots.ModuleRootListener
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.polySymbols.context.impl.PolyContextProviderExtensionPoint
@@ -16,14 +19,22 @@ import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.psiFileFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Checks how [PolyContext.get] uses the methods of a [PolyContextProvider] registered without a name,
  * and of a provider with the deprecated name.
+ * It also checks the rescan of the project after a change of a context file.
  */
 @TestApplication
 class PolyContextProviderTest(testInfo: TestInfo) {
@@ -112,6 +123,29 @@ class PolyContextProviderTest(testInfo: TestInfo) {
   }
 
   @Test
+  fun `a new context file rescans the project when it changes the context of a queried file`() = timeoutRunBlocking {
+    assertNull(getContext())
+    val rescan = expectRescan()
+    writeContextFile("context-file")
+    withTimeout(10.seconds) { rescan.await() }
+  }
+
+  @Test
+  fun `a new context file of another directory does not rescan the project`() = timeoutRunBlocking {
+    assertNull(getContext())
+    val subdirectory = edtWriteAction { sourceRootFixture.get().virtualFile.createChildDirectory(this, "sub") }
+    val changes = subscribeToChanges()
+    val rescan = expectRescan()
+    edtWriteAction {
+      subdirectory.createChildData(this, PolyContext.POLY_CONTEXT_FILE).setBinaryContent("""{ "$kind": "sub" }""".toByteArray())
+    }
+    withTimeout(10.seconds) { changes.receive() }
+    // A rescan starts from an EDT event, which runs before this one.
+    withContext(Dispatchers.EDT) {}
+    assertFalse(rescan.isCompleted, "A context file must not rescan the project for a file outside its directory")
+  }
+
+  @Test
   fun `a provider without a name forbids each name of the directory`() = timeoutRunBlocking {
     registerProvider(directoryProvider("a" to 0, "b" to 1))
     registerProvider(object : PolyContextProvider {
@@ -192,6 +226,24 @@ class PolyContextProviderTest(testInfo: TestInfo) {
         .createChildData(this, fileName)
         .also { it.setBinaryContent("""{ "$kind": "$name" }""".toByteArray()) }
     }
+
+  private fun subscribeToChanges(): Channel<Unit> {
+    val changes = Channel<Unit>(Channel.UNLIMITED)
+    project.messageBus.connect(disposableFixture.get()).subscribe(PolyContextChangeListener.TOPIC, PolyContextChangeListener {
+      changes.trySend(Unit)
+    })
+    return changes
+  }
+
+  private fun expectRescan(): CompletableDeferred<Unit> {
+    val rescan = CompletableDeferred<Unit>()
+    project.messageBus.connect(disposableFixture.get()).subscribe(ModuleRootListener.TOPIC, object : ModuleRootListener {
+      override fun rootsChanged(event: ModuleRootEvent) {
+        rescan.complete(Unit)
+      }
+    })
+    return rescan
+  }
 
   private suspend fun getContext(file: VirtualFile = virtualFile): String? =
     readAction { PolyContext.get(kind, file, project) }

@@ -9,6 +9,7 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceIfCreated
@@ -25,6 +26,7 @@ import com.intellij.openapi.util.Condition
 import com.intellij.openapi.util.EmptyRunnable
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager.VFS_CHANGES_BG
@@ -56,6 +58,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
+import com.intellij.util.PathUtil
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.intellij.util.containers.Java11Shim
@@ -648,10 +651,12 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
     })
     messageBus.subscribe(VFS_CHANGES_BG, object : BulkFileListenerBackgroundable {
       override fun after(events: MutableList<out VFileEvent>) {
-        val contextFileEvent = events.find(::isContextFileEvent)
-        if (contextFileEvent != null) {
-          thisLogger().info("Notifying that PolyContext may have changed due to changes in ${contextFileEvent.path}.")
+        val contextFileEvents = events.filter(::isContextFileEvent)
+        if (contextFileEvents.isNotEmpty()) {
+          thisLogger().info("Notifying that PolyContext may have changed due to changes in ${contextFileEvents.first().path}.")
+          val directoryPaths = contextFileEvents.map { PathUtil.getParentPath(it.path) }
           cs.launch {
+            checkContextOfFilesIn(directoryPaths)
             project.messageBus.syncPublisher(PolyContextChangeListener.TOPIC).contextMayHaveChanged()
           }
         }
@@ -662,6 +667,26 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
     }, project)
     PolyContextPackageManager.EP_NAME.addChangeListener(cs) {
       cachedData.clear()
+    }
+  }
+
+  /**
+   * Finds the context again for each file and directory under [directoryPaths] with a previous context.
+   * A query compares the context with the previous one and reloads the project on a change, see [withContextChangeCheck].
+   * Some kinds get only one query for each file. For example, a language substitutor reads the kind
+   * `html-template-language` only when the IDE creates the view provider of the file. So a change of a context file
+   * must start the query for these kinds itself.
+   */
+  private suspend fun checkContextOfFilesIn(directoryPaths: List<String>) {
+    for ((kind, files) in previousContext) {
+      for (file in files.keys.toList()) {
+        if (directoryPaths.none { FileUtil.isAncestor(it, file.path, false) }) continue
+        readAction {
+          if (file.isValid && !project.isDisposed) {
+            findPolyContext(kind, file, project)
+          }
+        }
+      }
     }
   }
 
