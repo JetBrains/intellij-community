@@ -22,9 +22,13 @@ Each tool gives candidates, not a proof. Read each candidate before you act on i
 Each kind of `--match` also lists the stricter kinds. `accio duplicates --help` says what each kind is and what accio
 leaves out. A file-name glob narrows a scope to a language: `--scope <dir>/ --scope '*.kt'`. An area with
 `code_gates` in its `BUILD.bazel` has a `code-gates.json`, whose `duplicateScopes` and `duplicateLanguages` give the
-scope of its gate. It runs its gate with `./community/tools/code-gates.cmd <area>`, for example `plugins/air`: the
-clones, the clone markers and the length of each Rust test file, with no lock of Bazel. `--changed` fails only on the
-clones of the change of the checkout. `--unused` runs its dead-code gate.
+scope of its gate. It runs its gates with `./community/tools/code-gates.cmd <area>`, for example `plugins/air`, with no
+lock of Bazel:
+
+- With no flag, it checks the clones and the clone markers.
+- `--check` checks the rules of `code-rules.toml` of the area, for example the length of each Rust test file.
+- `--changed` runs both checks on the change of the checkout. Run it before a commit.
+- `--unused` runs the dead-code gate.
 
 ## Before a plan: the owner check
 
