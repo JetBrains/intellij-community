@@ -1101,6 +1101,18 @@ abstract class K2SmartCompletionTestGenerated {
         }
 
         @Test
+        @TestMetadata("GenericAndConcreteParameters.kt")
+        fun testGenericAndConcreteParameters() {
+            runTest("../../completion/testData/smart/overloads/GenericAndConcreteParameters.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericParameters.kt")
+        fun testGenericParameters() {
+            runTest("../../completion/testData/smart/overloads/GenericParameters.kt")
+        }
+
+        @Test
         @TestMetadata("NamedArgument.kt")
         fun testNamedArgument() {
             runTest("../../completion/testData/smart/overloads/NamedArgument.kt")

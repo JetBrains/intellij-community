@@ -41,6 +41,7 @@ import org.jetbrains.kotlin.idea.completion.impl.k2.KotlinFirCompletionParameter
 import org.jetbrains.kotlin.idea.completion.impl.k2.KotlinFirCompletionParameters.Companion.useSiteModule
 import org.jetbrains.kotlin.idea.completion.impl.k2.checkers.CompletionVisibilityChecker
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.helpers.CallableMetadataProvider
+import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.helpers.CallableMetadataProvider.replaceTypeArgumentsWithStarProjections
 import org.jetbrains.kotlin.idea.completion.impl.k2.weighers.ContextualSymbolsCache
 import org.jetbrains.kotlin.idea.completion.isPositionInsideImportOrPackageDirective
 import org.jetbrains.kotlin.idea.completion.isPositionSuitableForNull
@@ -231,9 +232,18 @@ private fun getValueArgumentExpectedTypes(
     }.distinct()
     if (uninferredCalls.isEmpty() && concreteTypes.isNotEmpty()) return concreteTypes
 
-    // Unlike the candidate, `resolvedExpectedType` has the inferred type, so we use the
-    // Analysis API's expected type because it is more likely to be correct.
-    return (concreteTypes + fallback).distinct()
+    val typesForUninferredCalls = if (resolvedExpectedType != null && resolvedExpectedType !in concreteTypes) {
+        // Unlike the candidate, `resolvedExpectedType` has the inferred type, so we use the
+        // Analysis API's expected type because it is more likely to be correct.
+        fallback
+    } else {
+        // We replace uninferred types with star projections because anything can be passed to them
+        uninferredCalls.mapNotNull {
+            it.parameter(valueArgument)?.returnType?.replaceTypeArgumentsWithStarProjections()
+        }
+    }
+
+    return (concreteTypes + typesForUninferredCalls).distinct()
 }
 
 /**

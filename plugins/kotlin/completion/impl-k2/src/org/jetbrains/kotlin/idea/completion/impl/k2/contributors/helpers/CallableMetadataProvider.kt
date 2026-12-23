@@ -305,7 +305,7 @@ internal object CallableMetadataProvider {
             ?.lhs == explicitReceiver
 
     context(_: KaSession)
-    private fun KaType.replaceTypeArgumentsWithStarProjections(): KaType? =
+    internal fun KaType.replaceTypeArgumentsWithStarProjections(): KaType? =
         expandedSymbol?.let { buildClassTypeWithStarProjections(it) }?.withNullability(isMarkedNullable)
 
     /**

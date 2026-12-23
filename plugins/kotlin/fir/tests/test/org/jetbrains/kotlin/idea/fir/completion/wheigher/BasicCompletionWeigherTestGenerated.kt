@@ -562,9 +562,21 @@ abstract class BasicCompletionWeigherTestGenerated {
         }
 
         @Test
+        @TestMetadata("OnlyUnrestrictedTypeParameters.kt")
+        fun testOnlyUnrestrictedTypeParameters() {
+            runTest("../../completion/testData/weighers/basic/overloads/OnlyUnrestrictedTypeParameters.kt")
+        }
+
+        @Test
         @TestMetadata("SealedMembers.kt")
         fun testSealedMembers() {
             runTest("../../completion/testData/weighers/basic/overloads/SealedMembers.kt")
+        }
+
+        @Test
+        @TestMetadata("UnrestrictedTypeParameter.kt")
+        fun testUnrestrictedTypeParameter() {
+            runTest("../../completion/testData/weighers/basic/overloads/UnrestrictedTypeParameter.kt")
         }
     }
 
