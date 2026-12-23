@@ -31,6 +31,8 @@ import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.apache.commons.imaging.common.BinaryOutputStream
@@ -410,6 +412,19 @@ abstract class AppIcon {
       private val errorBadgeMainColor = Color(255, 98, 89)
       private val errorBadgeTextBackgroundColor = Color(0, 0, 0, 39)
 
+      @RequiresBackgroundThread
+      private fun loadOkIcon(): Long {
+        try {
+          val image = ImageIO.read(requireNotNull(AppIcon::class.java.getResourceAsStream("/mac/appIconOk512.png")))
+          return Win7TaskBar.createIcon(writeTransparentIco(image))
+        }
+        catch (e: Throwable) {
+          rethrowControlFlowException(e)
+          LOG.error(e)
+          return 0
+        }
+      }
+
       @Throws(IOException::class)
       private fun writeTransparentIco(src: BufferedImage): ByteArray {
         LOG.assertTrue(BufferedImage.TYPE_INT_ARGB == src.type || BufferedImage.TYPE_4BYTE_ABGR == src.type)
@@ -513,7 +528,74 @@ abstract class AppIcon {
       private fun displayableFrame(frame: JFrame?): JFrame? = frame?.takeIf { it.isDisplayable }
     }
 
+    /**
+     * A change of the taskbar button of one frame.
+     */
+    private sealed interface TaskbarUpdate {
+      val frame: JFrame
+
+      class Progress(override val frame: JFrame, val value: Double, val isOk: Boolean) : TaskbarUpdate
+
+      class HideProgress(override val frame: JFrame) : TaskbarUpdate
+
+      class TextBadge(override val frame: JFrame, val text: String?) : TaskbarUpdate
+
+      class OkBadge(override val frame: JFrame, val visible: Boolean) : TaskbarUpdate
+
+      class Attention(override val frame: JFrame) : TaskbarUpdate
+    }
+
+    /**
+     * Only the collector of [taskbarUpdates] uses this field.
+     */
     private var okIcon: Long = 0
+
+    /**
+     * The taskbar applies the updates in the order of the calls.
+     * The OK badge loads its icon on a background thread, and the later updates wait for it.
+     */
+    @OptIn(DelicateCoroutinesApi::class)
+    private val taskbarUpdates: Channel<TaskbarUpdate> by lazy(LazyThreadSafetyMode.NONE) {
+      val channel = Channel<TaskbarUpdate>(Channel.UNLIMITED)
+      // The app icon changes no model, so a modal dialog must not delay it.
+      GlobalScope.launch(Dispatchers.UI + ModalityState.any().asContextElement()) {
+        channel.consumeAsFlow().collect { update ->
+          try {
+            applyUpdate(update)
+          }
+          catch (e: Throwable) {
+            rethrowControlFlowException(e)
+            LOG.error(e)
+          }
+        }
+      }
+      channel
+    }
+
+    private fun sendUpdate(update: TaskbarUpdate) {
+      EDT.assertIsEdt()
+      taskbarUpdates.trySend(update)
+    }
+
+    private suspend fun applyUpdate(update: TaskbarUpdate) {
+      when (update) {
+        is TaskbarUpdate.OkBadge -> {
+          val icon = if (update.visible) getOrLoadOkIcon() else 0L
+          displayableFrame(update.frame)?.let { Win7TaskBar.setOverlayIcon(it, icon, false) }
+        }
+        is TaskbarUpdate.Progress -> displayableFrame(update.frame)?.let { Win7TaskBar.setProgress(it, update.value, update.isOk) }
+        is TaskbarUpdate.HideProgress -> displayableFrame(update.frame)?.let { Win7TaskBar.hideProgress(it) }
+        is TaskbarUpdate.TextBadge -> displayableFrame(update.frame)?.let { setTextOverlayIcon(it, update.text) }
+        is TaskbarUpdate.Attention -> displayableFrame(update.frame)?.let { Win7TaskBar.attention(it) }
+      }
+    }
+
+    private suspend fun getOrLoadOkIcon(): Long {
+      if (okIcon == 0L) {
+        okIcon = withContext(Dispatchers.IO) { loadOkIcon() }
+      }
+      return okIcon
+    }
 
     override fun doSetProgress(frame: JFrame?, processId: Any?, scheme: AppIconScheme.Progress, value: Double, isOk: Boolean): Boolean {
       EDT.assertIsEdt()
@@ -524,12 +606,7 @@ abstract class AppIcon {
         return true
       }
 
-      try {
-        displayableFrame(frame)?.let { Win7TaskBar.setProgress(it, value, isOk) }
-      }
-      catch (e: Throwable) {
-        LOG.error(e)
-      }
+      displayableFrame(frame)?.let { sendUpdate(TaskbarUpdate.Progress(it, value, isOk)) }
 
       lastValue = value
       currentProcessId = null
@@ -542,12 +619,7 @@ abstract class AppIcon {
         return false
       }
 
-      try {
-        displayableFrame(frame)?.let { Win7TaskBar.hideProgress(it) }
-      }
-      catch (e: Throwable) {
-        LOG.error(e)
-      }
+      displayableFrame(frame)?.let { sendUpdate(TaskbarUpdate.HideProgress(it)) }
 
       currentProcessId = null
       lastValue = 0.0
@@ -555,15 +627,24 @@ abstract class AppIcon {
     }
 
     override fun doSetTextBadge(frame: JFrame?, text: String?) {
-      EDT.assertIsEdt()
-      val validFrame = displayableFrame(frame) ?: return
+      displayableFrame(frame)?.let { sendUpdate(TaskbarUpdate.TextBadge(it, text)) }
+    }
 
+    override fun doSetOkBadge(frame: JFrame?, visible: Boolean) {
+      displayableFrame(frame)?.let { sendUpdate(TaskbarUpdate.OkBadge(it, visible)) }
+    }
+
+    override fun doRequestAttention(frame: JFrame?, critical: Boolean) {
+      displayableFrame(frame)?.let { sendUpdate(TaskbarUpdate.Attention(it)) }
+    }
+
+    private fun setTextOverlayIcon(frame: JFrame, text: String?) {
       var icon = 0L
 
       if (text != null) {
         try {
           val size = 16
-          val image = UIUtil.createImage(validFrame.rootPane, size, size, BufferedImage.TYPE_INT_ARGB)
+          val image = UIUtil.createImage(frame.rootPane, size, size, BufferedImage.TYPE_INT_ARGB)
           PaintUtil.use(image.createGraphics()) { g ->
             val shadowRadius = 16
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
@@ -591,57 +672,12 @@ abstract class AppIcon {
           icon = Win7TaskBar.createIcon(writeTransparentIco(image))
         }
         catch (e: Throwable) {
+          rethrowControlFlowException(e)
           LOG.error(e)
         }
       }
 
-      try {
-        Win7TaskBar.setOverlayIcon(validFrame, icon, icon != 0L)
-      }
-      catch (e: Throwable) {
-        LOG.error(e)
-      }
-    }
-
-    override fun doSetOkBadge(frame: JFrame?, visible: Boolean) {
-      EDT.assertIsEdt()
-      val validFrame = displayableFrame(frame) ?: return
-
-      var icon = 0L
-
-      if (visible) {
-        icon = synchronized(Win7AppIcon::class.java) {
-          if (okIcon == 0L) {
-            try {
-              val image = ImageIO.read(requireNotNull(AppIcon::class.java.getResourceAsStream("/mac/appIconOk512.png")))
-              okIcon = Win7TaskBar.createIcon(writeTransparentIco(image))
-            }
-            catch (e: Throwable) {
-              LOG.error(e)
-              okIcon = 0
-            }
-          }
-
-          okIcon
-        }
-      }
-
-      try {
-        Win7TaskBar.setOverlayIcon(validFrame, icon, false)
-      }
-      catch (e: Throwable) {
-        LOG.error(e)
-      }
-    }
-
-    override fun doRequestAttention(frame: JFrame?, critical: Boolean) {
-      EDT.assertIsEdt()
-      try {
-        displayableFrame(frame)?.let { Win7TaskBar.attention(it) }
-      }
-      catch (e: Throwable) {
-        LOG.error(e)
-      }
+      Win7TaskBar.setOverlayIcon(frame, icon, icon != 0L)
     }
 
     override fun requestFocus(window: Window?) {
