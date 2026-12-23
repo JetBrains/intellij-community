@@ -46,6 +46,7 @@ import com.intellij.polySymbols.context.PolyContextPackageManager
 import com.intellij.polySymbols.context.PolyContextPackageManager.FoundPackage
 import com.intellij.polySymbols.context.PolyContextPackageManagerId
 import com.intellij.polySymbols.context.PolyContextPackageVersion
+import com.intellij.polySymbols.context.PolyContextRulesProvider
 import com.intellij.polySymbols.context.PolyContextSourceProximityProvider
 import com.intellij.polySymbols.context.PolyContextSourceProximityProvider.Companion.mergeProximity
 import com.intellij.polySymbols.context.PolyContextSourceProximityProvider.SourceKind
@@ -142,14 +143,17 @@ internal fun getSyncedPolyContext(project: Project, file: VirtualFile): PolyCont
 
 private fun findPolyContext(kind: PolyContextKind, locationInfo: LocationInfo): PolyContextName? {
   locationInfo.psiFile
-    ?.let { findEnabledFromProviders(kind, it) }
+    ?.let { findEnabledFromProviders(kind, it) ?: locationInfo.rulesConfigInDir.findByPsiFile(kind, it) }
     ?.let { return it }
   locationInfo.anyFile
-    ?.let { findEnabledFromProviders(kind, it, it == locationInfo.file, locationInfo.project) }
+    ?.let {
+      findEnabledFromProviders(kind, it, it == locationInfo.file, locationInfo.project)
+      ?: locationInfo.rulesConfigInDir.findByVirtualFile(kind, it)
+    }
     ?.let { return it }
   locationInfo.syncedContext
     ?.let { return it[kind] }
-  return if (locationInfo.dir != null) withContextChangeCheck(kind, locationInfo) else null
+  return withContextChangeCheck(kind, locationInfo)
 }
 
 private fun <V : PolyContextPackageVersion> findPackageVersion(pkg: PolyContextPackage<V>, locationInfo: LocationInfo): V? {
@@ -268,34 +272,33 @@ private class LocationInfo(
 ) {
   val syncedContext: Map<PolyContextKind, PolyContextName>? get() = synced?.context
   val contextInfo: PolyContextDiscoveryInfo = project.contextInfo
-  val rulesConfigInDir: ContextRulesConfigInDir? by lazyUnsafe { dir?.let { contextInfo.getContextRulesConfigInDir(it) } }
+  val rulesConfigInDir: ContextRulesConfigInDir by lazyUnsafe { contextInfo.getContextRulesConfigInDir(dir) }
   val fileConfigInDir: ContextFileConfigInDir? by lazyUnsafe { dir?.let { contextInfo.getContextFileConfigInDir(it) } }
 }
 
-private fun allKinds(rulesConfigInDir: ContextRulesConfigInDir?, fileConfigInDir: ContextFileConfigInDir?): Set<String> =
-  (rulesConfigInDir?.kinds ?: emptySet()) + (fileConfigInDir?.kinds ?: emptySet()) + POLY_SYMBOLS_CONTEXT_EP.allKinds()
+private fun allKinds(rulesConfigInDir: ContextRulesConfigInDir, fileConfigInDir: ContextFileConfigInDir?): Set<String> =
+  rulesConfigInDir.kinds + (fileConfigInDir?.kinds ?: emptySet()) + POLY_SYMBOLS_CONTEXT_EP.allKinds()
 
 private fun findContextInDirOrFileCached(kind: PolyContextKind, locationInfo: LocationInfo): PolyContextName? {
   val project = locationInfo.project
   val contextInfo = locationInfo.contextInfo
-  val dir = locationInfo.dir ?: return null
   val file = locationInfo.file
   val anyFile = locationInfo.anyFile
-  val rulesConfigInDir = locationInfo.rulesConfigInDir ?: return null
-  val fileConfigInDir = locationInfo.fileConfigInDir ?: return null
+  val rulesConfigInDir = locationInfo.rulesConfigInDir
 
   assert(file == null || !file.isDirectory) { "\'${file?.path}\' is not a file." }
   // File config overrides any automatic detection
-  fileConfigInDir
-    .findByFileName(kind, file?.name)
+  locationInfo.fileConfigInDir
+    ?.findByFileName(kind, file?.name)
     ?.let { return if (it == PolyContext.VALUE_NONE) null else it }
 
   val polySymbolsContextKindDisableRules = rulesConfigInDir.rules[kind]?.disable
-  file
+  anyFile
     ?.let { rulesConfigInDir.findByFileName(kind, it) }
-    ?.takeIf { !isForbiddenFromProviders(kind, it, file, project, polySymbolsContextKindDisableRules?.get(it)) }
+    ?.takeIf { !isForbidden(kind, it, anyFile, anyFile == file, project, polySymbolsContextKindDisableRules?.get(it)) }
     ?.let { return it }
 
+  val dir = locationInfo.dir ?: return null
   val proximityPerContextFromRulesConfig = rulesConfigInDir.getProximityPerContext(kind)
   val proximityPerContextFromExtensions = contextInfo.getProximityFromExtensions(dir, kind)
 
@@ -308,7 +311,8 @@ private fun findContextInDirOrFileCached(kind: PolyContextKind, locationInfo: Lo
       Pair(it, if (a != null && b != null) a.coerceAtMost(b) else a ?: b)
     }
     .filter {
-      file == null || !isForbiddenFromProviders(kind, it.first, file, project, polySymbolsContextKindDisableRules?.get(it.first))
+      anyFile == null
+      || !isForbidden(kind, it.first, anyFile, anyFile == file, project, polySymbolsContextKindDisableRules?.get(it.first))
     }
     .minByOrNull { it.second!! }
     ?.first
@@ -389,7 +393,13 @@ private fun calculateProximity(
     dependency2proximity, fromProviders.modificationTrackers + fromManager.modificationTrackers)
 }
 
-private fun loadContextRulesConfiguration(project: Project, directory: VirtualFile): ContextRulesConfigInDir {
+private fun createRulesConfig(project: Project, directory: VirtualFile?): CachedValue<ContextRulesConfigInDir> =
+  CachedValuesManager.getManager(project).createCachedValue {
+    val result = loadContextRulesConfiguration(project, directory)
+    CachedValueProvider.Result.create(result, result.dependencies)
+  }
+
+private fun loadContextRulesConfiguration(project: Project, directory: VirtualFile?): ContextRulesConfigInDir {
   val queryExecutorFactory = PolySymbolQueryExecutorFactory.getInstance(project) as PolySymbolQueryExecutorFactoryImpl
   val (rules, tracker) = queryExecutorFactory.getContextRules(project, directory)
 
@@ -413,9 +423,12 @@ private fun loadContextRulesConfiguration(project: Project, directory: VirtualFi
   return ContextRulesConfigInDir(project, directory, flatRules, listOf(tracker))
 }
 
+/**
+ * The rules for the files in [directory], or for the files without a folder if [directory] is `null`.
+ */
 private class ContextRulesConfigInDir(
   val project: Project,
-  val directory: VirtualFile,
+  val directory: VirtualFile?,
   val rules: Map<PolyContextKind, PolyContextKindRules>,
   val dependencies: List<Any>,
 ) {
@@ -423,6 +436,7 @@ private class ContextRulesConfigInDir(
   private val contextByFile = ConcurrentHashMap<Pair<PolyContextKind, String>, PolyContextName>()
 
   private val proximityCache = CachedValuesManager.getManager(project).createCachedValue {
+    if (directory == null) return@createCachedValue CachedValueProvider.Result.create(emptyMap(), dependencies)
     val result = calcProximityPerContextFromRules(project, directory, rules.mapValues { it.value.enable })
     CachedValueProvider.Result.create(result.first, result.second + dependencies)
   }
@@ -434,20 +448,41 @@ private class ContextRulesConfigInDir(
   fun findByFileName(kind: String, file: VirtualFile): PolyContextName? {
     val fileName = file.name
     return contextByFile.computeIfAbsent(Pair(kind, fileName)) {
-      val rules = rules[kind]
-      rules?.enable?.keys
-        ?.find { contextName ->
-          rules.enable[contextName]?.any {
-            matchFileExt(fileName, it.fileExtensions) || matchFileName(fileName, it.fileNamePatterns)
-          } == true
-          && rules.disable[contextName]?.any {
-            matchFileExt(fileName, it.fileExtensions) || matchFileName(fileName, it.fileNamePatterns)
-          } != true
-        } ?: ""
+      findByRule(kind, fileName) {
+        matchFileExt(fileName, it.fileExtensions) || matchFileName(fileName, it.fileNamePatterns)
+      } ?: ""
     }.takeIf { it.isNotBlank() }
   }
 
+  fun findByPsiFile(kind: PolyContextKind, file: PsiFile): PolyContextName? {
+    val location = PsiFileLocationImpl(file)
+    return findByRule(kind, file.name) { rule -> rule.psiFileConditions.any { location.it() } }
+  }
+
+  fun findByVirtualFile(kind: PolyContextKind, file: VirtualFile): PolyContextName? {
+    val location = VirtualFileLocationImpl(project, file)
+    return findByRule(kind, file.name) { rule -> rule.virtualFileConditions.any { location.it() } }
+  }
+
+  /**
+   * Gives the first name with an enablement rule that matches, if no disablement rule of the name matches [fileName].
+   */
+  private fun findByRule(kind: PolyContextKind, fileName: String, matches: (EnablementRules) -> Boolean): PolyContextName? {
+    val rules = rules[kind] ?: return null
+    return rules.enable.entries.firstOrNull { (name, enablementRules) ->
+      enablementRules.any(matches)
+      && rules.disable[name]?.any { matchFileExt(fileName, it.fileExtensions) || matchFileName(fileName, it.fileNamePatterns) } != true
+    }?.key
+  }
+
 }
+
+private class PsiFileLocationImpl(override val file: PsiFile) : PolyContextKindRules.PsiFileLocation
+
+private class VirtualFileLocationImpl(
+  override val project: Project,
+  override val file: VirtualFile,
+) : PolyContextKindRules.VirtualFileLocation
 
 private fun loadContextFilesConfiguration(directory: VirtualFile): ContextFileConfigInDir {
   val dependencies = mutableListOf<Any>(VFS_STRUCTURE_MODIFICATIONS)
@@ -491,14 +526,18 @@ private class ContextFileConfigInDir(
     }
 }
 
-private fun isForbiddenFromProviders(
+/**
+ * A provider with a deprecated name gets only a [file] in the local file system, as before. A disablement rule gets each [file].
+ */
+private fun isForbidden(
   kind: PolyContextKind,
   name: PolyContextName,
   file: VirtualFile,
+  isLocalFile: Boolean,
   project: Project,
   disableWhen: List<PolyContextKindRules.DisablementRules>?,
 ): Boolean =
-  POLY_SYMBOLS_CONTEXT_EP.entriesOf(kind).any { it.registeredName == name && it.isForbidden(file, project) }
+  isLocalFile && POLY_SYMBOLS_CONTEXT_EP.entriesOf(kind).any { it.registeredName == name && it.isForbidden(file, project) }
   || disableWhen?.any { matchFileName(file.name, it.fileNamePatterns) || matchFileExt(file.name, it.fileExtensions) } == true
 
 private fun isAnyForbidden(kind: PolyContextKind, context: VirtualFile, project: Project): Boolean =
@@ -539,7 +578,9 @@ private fun withContextChangeCheck(kind: PolyContextKind, locationInfo: Location
   val currentState = findContextInDirOrFileCached(kind, locationInfo)
     ?.takeIf { it != PolyContext.VALUE_NONE }
 
-  val contextFile = locationInfo.file ?: locationInfo.dir ?: return currentState
+  val dir = locationInfo.dir ?: return currentState
+  // The files in memory share the base directory, but their names can give different contexts.
+  val contextFile = locationInfo.anyFile ?: dir
   val prevState = locationInfo.contextInfo.updateContext(contextFile, kind, currentState ?: EMPTY_CONTEXT)
   if (prevState != null && prevState != (currentState ?: EMPTY_CONTEXT)) {
     reloadProject(kind, prevState.takeIf { it != EMPTY_CONTEXT } ?: "none",
@@ -635,13 +676,16 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
   private val syncedData: ConcurrentMap<VirtualFile, PolyContextSyncedData> = Java11Shim.INSTANCE.createConcurrentWeakMap()
   private val cachedData: ConcurrentMap<VirtualFile, CachedData> = Java11Shim.INSTANCE.createConcurrentWeakMap()
 
+  @Volatile
+  private var rulesConfigWithoutDirectory: CachedValue<ContextRulesConfigInDir> = createRulesConfig(project, null)
+
   init {
     val messageBus = project.messageBus.connect(this)
     messageBus.subscribe(ModuleRootListener.TOPIC, object : ModuleRootListener {
       override fun rootsChanged(event: ModuleRootEvent) {
         previousContext.clear()
         previousPackageVersions.clear()
-        cachedData.clear()
+        clearCachedData()
         thisLogger().info("Notifying that PolyContext may have changed due to roots changes.")
         project.messageBus.syncPublisher(PolyContextChangeListener.TOPIC).contextMayHaveChanged()
       }
@@ -663,11 +707,19 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
       }
     })
     POLY_SYMBOLS_CONTEXT_EP.point!!.addChangeListener(Runnable {
-      cachedData.clear()
+      clearCachedData()
     }, project)
-    PolyContextPackageManager.EP_NAME.addChangeListener(cs) {
-      cachedData.clear()
+    PolyContextRulesProvider.EP_NAME.addChangeListener(cs) {
+      clearCachedData()
     }
+    PolyContextPackageManager.EP_NAME.addChangeListener(cs) {
+      clearCachedData()
+    }
+  }
+
+  private fun clearCachedData() {
+    cachedData.clear()
+    rulesConfigWithoutDirectory = createRulesConfig(project, null)
   }
 
   /**
@@ -676,11 +728,15 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
    * Some kinds get only one query for each file. For example, a language substitutor reads the kind
    * `html-template-language` only when the IDE creates the view provider of the file. So a change of a context file
    * must start the query for these kinds itself.
+   * A file outside the local file system has the context of the base directory of the project.
    */
   private suspend fun checkContextOfFilesIn(directoryPaths: List<String>) {
+    @Suppress("DEPRECATION")
+    val baseDirectoryPath = project.baseDir?.path
     for ((kind, files) in previousContext) {
       for (file in files.keys.toList()) {
-        if (directoryPaths.none { FileUtil.isAncestor(it, file.path, false) }) continue
+        val path = (if (file.isInLocalFileSystem) file.path else baseDirectoryPath) ?: continue
+        if (directoryPaths.none { FileUtil.isAncestor(it, path, false) }) continue
         readAction {
           if (file.isValid && !project.isDisposed) {
             findPolyContext(kind, file, project)
@@ -742,8 +798,8 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
     previousContext.computeIfAbsent(kind) { Java11Shim.INSTANCE.createConcurrentWeakMap() }
       .put(contextFile, name)
 
-  fun getContextRulesConfigInDir(dir: VirtualFile): ContextRulesConfigInDir =
-    getCachedDataForDir(dir).rulesConfig.value
+  fun getContextRulesConfigInDir(dir: VirtualFile?): ContextRulesConfigInDir =
+    (if (dir != null) getCachedDataForDir(dir).rulesConfig else rulesConfigWithoutDirectory).value
 
   fun getContextFileConfigInDir(dir: VirtualFile): ContextFileConfigInDir =
     getCachedDataForDir(dir).filesConfig.value
@@ -756,7 +812,7 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
   override fun dispose() {}
 
   private class CachedData(
-    private val project: Project,
+    project: Project,
     private val directory: VirtualFile,
   ) {
 
@@ -766,11 +822,7 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
     val packages: MutableMap<String, CachedValue<Map<String, FoundPackage<*>>>> =
       ConcurrentHashMap<String, CachedValue<Map<String, FoundPackage<*>>>>()
 
-    val rulesConfig: CachedValue<ContextRulesConfigInDir> =
-      CachedValuesManager.getManager(project).createCachedValue {
-        val result = loadContextRulesConfiguration(project, directory)
-        CachedValueProvider.Result.create(result, result.dependencies)
-      }
+    val rulesConfig: CachedValue<ContextRulesConfigInDir> = createRulesConfig(project, directory)
 
     val filesConfig: CachedValue<ContextFileConfigInDir> =
       CachedValuesManager.getManager(project).createCachedValue {

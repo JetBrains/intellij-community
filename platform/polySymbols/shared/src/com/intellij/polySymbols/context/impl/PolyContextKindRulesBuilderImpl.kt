@@ -40,6 +40,8 @@ class PolyContextKindRulesBuilderImpl : PolyContextKindRules.Builder {
     private val ideLibraries = SmartList<String>()
     private val projectToolExecutables = SmartList<String>()
     private val pkgManagerDependencies = HashMap<String, MutableList<String>>()
+    private val psiFileConditions = SmartList<PolyContextKindRules.PsiFileLocation.() -> Boolean>()
+    private val virtualFileConditions = SmartList<PolyContextKindRules.VirtualFileLocation.() -> Boolean>()
 
     override fun fileExtensions(fileExtensions: List<String>): PolyContextKindRules.EnablementRulesBuilder = apply {
       this.fileExtensions.addAll(fileExtensions)
@@ -67,12 +69,22 @@ class PolyContextKindRulesBuilderImpl : PolyContextKindRules.Builder {
       }
     }
 
+    override fun psiFile(condition: PolyContextKindRules.PsiFileLocation.() -> Boolean): PolyContextKindRules.EnablementRulesBuilder = apply {
+      psiFileConditions.add(condition)
+    }
+
+    override fun virtualFile(condition: PolyContextKindRules.VirtualFileLocation.() -> Boolean): PolyContextKindRules.EnablementRulesBuilder = apply {
+      virtualFileConditions.add(condition)
+    }
+
     override fun build(): PolyContextKindRules.EnablementRules = EnablementRulesData(
       pkgManagerDependencies = pkgManagerDependencies.mapValues { unmodifiableList(it.value) },
       projectToolExecutables = unmodifiableList(projectToolExecutables),
       fileExtensions = unmodifiableList(fileExtensions),
       ideLibraries = unmodifiableList(ideLibraries),
       fileNamePatterns = unmodifiableList(fileNamePatterns),
+      psiFileConditions = unmodifiableList(psiFileConditions),
+      virtualFileConditions = unmodifiableList(virtualFileConditions),
     )
 
   }
@@ -102,6 +114,8 @@ private data class EnablementRulesData(
   override val fileExtensions: List<String>,
   override val ideLibraries: List<String>,
   override val fileNamePatterns: List<Regex>,
+  override val psiFileConditions: List<PolyContextKindRules.PsiFileLocation.() -> Boolean>,
+  override val virtualFileConditions: List<PolyContextKindRules.VirtualFileLocation.() -> Boolean>,
 ) : PolyContextKindRules.EnablementRules
 
 private data class DisablementRulesData(

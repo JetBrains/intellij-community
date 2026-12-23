@@ -64,15 +64,14 @@ Without a name, `getContextName(Project, VirtualFile)` and `isForbidden` also ge
 local file system, such as a file in memory or in a JAR file. Such a file gets the names of the
 project base directory. If a name of a directory must not apply to such a file, forbid it in `isForbidden`.
 
-Real examples in this repo: `StimulusContextProvider` (checks for a JS import, caches the result),
-`PyTemplateLanguageContextProvider` (gives `html-template-language` each Python template language: by
-the file type, by the module settings for a folder, and forbids it for a file that is not a template).
-For a full custom-detector example, see `VueFileContextProvider`
-(`contrib/vuejs/vuejs-backend/src/org/jetbrains/vuejs/context/VueFileContextProvider.kt`) — gives
-`vue` for `.vue` files, and for any HTML-compatible file whose `<script src="...">` matches a known
-Vue CDN/filename pattern (a cached-value scan, not a per-call check). Angular's directory-level
-equivalent is `AngularCliContextProvider` (`contrib/Angular/.../org/angular2/cli/`): its
-`getContextNames` gives `angular` with the depth of the Angular CLI source directory.
+Use a provider for a name with a proximity that code calculates, or to forbid a name for a file. If a
+check of one file gives the name, use a `psiFile { }` or `virtualFile { }` condition of a context rule.
+
+Examples in this repo:
+- `PyTemplateLanguageContextProvider` gives `html-template-language` each Python template language: by
+  the file type, by the module settings for a folder, and forbids it for a file that is not a template.
+- `AngularCliContextProvider` (`contrib/Angular/.../org/angular2/cli/`): its `getContextNames` gives
+  `angular` with the depth of the Angular CLI source directory.
 
 ## Context rules — the declarative, faster alternative
 
@@ -111,7 +110,7 @@ presence, or use an arbitrary name + `enableByDefault="true"` if it should alway
 ### Via code — `PolyContextRulesProvider`
 
 Implement a `PolyContextRulesProvider` and register it at EP
-`com.intellij.polySymbols.contextRulesProvider`. Its `getContextRules(project, dir)` gives a list of
+`com.intellij.polySymbols.contextRulesProvider`. Its `getContextRules(project, directory)` gives a list of
 `PolyContextRules`. **Rule output must be stable** — a change triggers project rescanning and cache
 invalidation.
 
@@ -133,7 +132,24 @@ internal class VueContextRulesProvider : StaticPolyContextRulesProvider({
 ```
 
 If the rules depend on the project or on the folder, implement `PolyContextRulesProvider`, build the
-rules with `contextRules { }`, and cache them.
+rules with `contextRules { }`. PolyContext caches the result for each folder until a dependency changes.
+
+Two conditions check one file with code, and `this.file` is the file:
+
+```kotlin
+enabledWhen {
+  psiFile { file is HtmlCompatibleFile && hasStimulusImportCached(file) } // PsiFile
+  virtualFile { file.isVueFile }                                          // VirtualFile, also `project`
+}
+```
+
+They have the order of the `getContextName` methods: before `.jb-context` and before the other rules.
+Use `fileExtensions` or `fileNamePatterns` if `.jb-context` must win. Each query evaluates them, so
+**cache a scan of the file** (`CachedValuesManager`). A `disableWhen` rule of the same name wins over
+them. Examples: `StimulusContextRulesProvider`, `VueFileContextRulesProvider`.
+
+A file in memory can have no folder, for example in the default project. `directory` is then `null`, and
+only the conditions on the file have an effect: `fileExtensions`, `fileNamePatterns`, `psiFile` and `virtualFile`.
 
 Keep the order of the context names of a kind: the first name wins a proximity tie.
 

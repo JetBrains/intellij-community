@@ -131,6 +131,17 @@ class PolyContextProviderTest(testInfo: TestInfo) {
   }
 
   @Test
+  fun `a new context file of the base directory rescans the project when it changes the context of a file in memory`() = timeoutRunBlocking {
+    val file = LightVirtualFile("file.txt", "text")
+    assertNull(getContext(file))
+    val rescan = expectRescan()
+    @Suppress("DEPRECATION")
+    writeContextFile("context-file", directory = project.baseDir)
+    withTimeout(10.seconds) { rescan.await() }
+    assertEquals("context-file", getContext(file))
+  }
+
+  @Test
   fun `a new context file of another directory does not rescan the project`() = timeoutRunBlocking {
     assertNull(getContext())
     val subdirectory = edtWriteAction { sourceRootFixture.get().virtualFile.createChildDirectory(this, "sub") }
@@ -220,9 +231,13 @@ class PolyContextProviderTest(testInfo: TestInfo) {
         CachedValueProvider.Result(mapOf(*proximity), ModificationTracker.NEVER_CHANGED)
     }
 
-  private suspend fun writeContextFile(name: String, fileName: String = PolyContext.POLY_CONTEXT_FILE): VirtualFile =
+  private suspend fun writeContextFile(
+    name: String,
+    fileName: String = PolyContext.POLY_CONTEXT_FILE,
+    directory: VirtualFile = sourceRootFixture.get().virtualFile,
+  ): VirtualFile =
     edtWriteAction {
-      sourceRootFixture.get().virtualFile
+      directory
         .createChildData(this, fileName)
         .also { it.setBinaryContent("""{ "$kind": "$name" }""".toByteArray()) }
     }

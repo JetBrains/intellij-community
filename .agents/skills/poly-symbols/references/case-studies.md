@@ -176,7 +176,7 @@ integration — registers its own scope contributor); `PolySymbolsHtmlResolveTes
 the larger **Vue Model** domain layer (`model/`, `model/source/`, `model/typed/`).
 
 **EPs** (`contrib/vuejs/vuejs-backend/resources/intellij.vuejs.backend.xml`): `framework id="vue"`;
-`context kind="framework" name="vue"` → `VueFileContextProvider`; `queryScopeContributor` ×2
+`contextRulesProvider` → `VueFileContextRulesProvider`; `queryScopeContributor` ×2
 (`VueSymbolQueryScopeContributor`, `VueI18NSymbolQueryScopeContributor`); `queryConfigurator`
 (`VueSymbolQueryConfigurator`); `queryResultsCustomizerFactory`; `declarationProvider`
 (`VueSymbolDeclarationProvider`); one `psiReferenceProvider` (deprecated `slot="x"` attribute,
@@ -224,7 +224,7 @@ registry regressions); `VueComponentTest.kt` (props/emits/slots resolution acros
 selector resolution + Web Types instead).
 
 **EPs** (`contrib/Angular/angular-backend/resources/intellij.angular.backend.xml`): `framework id="angular"`;
-`context kind="framework" name="angular"` → `AngularCliContextProvider`; `queryScopeContributor`
+`context kind="framework"` → `AngularCliContextProvider`; `queryScopeContributor`
 (`Angular2SymbolQueryScopeContributor`); `queryConfigurator`; `queryResultsCustomizerFactory` ×2
 (base + Forms); 6 `psiReferenceProvider`s (selectors, directive-property literals, block/block-param
 refs, template-binding keys); 5 `declarationProvider`s; `psiLinkedSymbolProvider`

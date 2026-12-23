@@ -22,6 +22,7 @@ interface PolyContextRules {
 
   fun createPointer(): Pointer<out PolyContextRules>
 
+  @PolyContextRulesDsl
   @ApiStatus.NonExtendable
   interface Builder {
     /**
@@ -31,6 +32,13 @@ interface PolyContextRules {
   }
 
 }
+
+/**
+ * Prevents a call to the builder of an outer block, for example a call to `contextKind` in `contextName { }`.
+ */
+@DslMarker
+@Target(AnnotationTarget.CLASS)
+annotation class PolyContextRulesDsl
 
 /**
  * Builds rules that never change. Each call builds a new object.

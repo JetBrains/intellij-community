@@ -470,6 +470,8 @@
 - a:getIdeLibraries():java.util.List
 - a:getPkgManagerDependencies():java.util.Map
 - a:getProjectToolExecutables():java.util.List
+- a:getPsiFileConditions():java.util.List
+- a:getVirtualFileConditions():java.util.List
 *:com.intellij.polySymbols.context.PolyContextKindRules$EnablementRulesBuilder
 - a:build():com.intellij.polySymbols.context.PolyContextKindRules$EnablementRules
 - a:fileExtensions(java.util.List):com.intellij.polySymbols.context.PolyContextKindRules$EnablementRulesBuilder
@@ -479,6 +481,13 @@
 - a:pkgManagerDependencies(java.lang.String,java.util.List):com.intellij.polySymbols.context.PolyContextKindRules$EnablementRulesBuilder
 - a:pkgManagerDependencies(java.util.Map):com.intellij.polySymbols.context.PolyContextKindRules$EnablementRulesBuilder
 - a:projectToolExecutables(java.util.List):com.intellij.polySymbols.context.PolyContextKindRules$EnablementRulesBuilder
+- a:psiFile(kotlin.jvm.functions.Function1):com.intellij.polySymbols.context.PolyContextKindRules$EnablementRulesBuilder
+- a:virtualFile(kotlin.jvm.functions.Function1):com.intellij.polySymbols.context.PolyContextKindRules$EnablementRulesBuilder
+*:com.intellij.polySymbols.context.PolyContextKindRules$PsiFileLocation
+- a:getFile():com.intellij.psi.PsiFile
+*:com.intellij.polySymbols.context.PolyContextKindRules$VirtualFileLocation
+- a:getFile():com.intellij.openapi.vfs.VirtualFile
+- a:getProject():com.intellij.openapi.project.Project
 *f:com.intellij.polySymbols.context.PolyContextPackage
 - *sf:Companion:com.intellij.polySymbols.context.PolyContextPackage$Companion
 - <init>(com.intellij.polySymbols.context.PolyContextPackageManagerId,java.lang.String):V
@@ -546,6 +555,8 @@
 - a:getRules():com.intellij.util.containers.MultiMap
 *:com.intellij.polySymbols.context.PolyContextRules$Builder
 - a:contextKind(java.lang.String,kotlin.jvm.functions.Function1):V
+*@:com.intellij.polySymbols.context.PolyContextRulesDsl
+- java.lang.annotation.Annotation
 *f:com.intellij.polySymbols.context.PolyContextRulesKt
 - sf:contextRules(kotlin.jvm.functions.Function1):com.intellij.polySymbols.context.PolyContextRules
 *:com.intellij.polySymbols.context.PolyContextRulesProvider
@@ -586,6 +597,10 @@
 - sf:INSTANCE:com.intellij.polySymbols.context.PolyContextSourceProximityProvider$SourceKind$ProjectToolExecutable
 - equals(java.lang.Object):Z
 - hashCode():I
+*a:com.intellij.polySymbols.context.StaticPolyContextRulesProvider
+- com.intellij.polySymbols.context.PolyContextRulesProvider
+- <init>(kotlin.jvm.functions.Function1):V
+- f:getContextRules(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):java.util.List
 *:com.intellij.polySymbols.declarations.PolySymbolDeclaration
 - com.intellij.model.psi.PsiSymbolDeclaration
 - a:getSymbol():com.intellij.polySymbols.PolySymbol
