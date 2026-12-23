@@ -17,7 +17,7 @@ ARCHIVE="${1:-${ARCHIVE:-}}"
 [ -n "$ARCHIVE" ] || { echo "usage: $0 <archive-dir>" >&2; exit 2; }
 [ -d "$ARCHIVE" ] || { echo "not a directory: $ARCHIVE" >&2; exit 2; }
 
-REPO="${REPO:-$(cd "$(dirname "$0")/../../../../.." && pwd)}"
+REPO="${REPO:-$(git -C "$(dirname "$0")" rev-parse --show-toplevel)}"
 RG="$REPO/community/tools/rg.cmd"
 if [ ! -x "$RG" ]; then RG=""; fi
 

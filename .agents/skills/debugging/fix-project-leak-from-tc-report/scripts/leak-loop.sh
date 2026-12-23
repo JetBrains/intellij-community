@@ -26,7 +26,7 @@ MODULE=""
 TEST=""
 RUNS=10
 ARCHIVE=""
-REPO="${REPO:-$(cd "$(dirname "$0")/../../../../.." && pwd)}"
+REPO="${REPO:-$(git -C "$(dirname "$0")" rev-parse --show-toplevel)}"
 
 while [ $# -gt 0 ]; do
   case "$1" in

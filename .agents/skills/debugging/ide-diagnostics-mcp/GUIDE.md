@@ -1,5 +1,4 @@
 ---
-name: ide-diagnostics-mcp
 description: Inspect a running IntelliJ IDE for freezes or blocked threads via MCP.
 ---
 

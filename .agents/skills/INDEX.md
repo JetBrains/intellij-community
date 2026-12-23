@@ -16,13 +16,13 @@ A row `skill / guide` is a guide of that skill. `GUIDE.md` holds its instruction
 | [compose-ui](compose-ui/SKILL.md) | Write or audit Compose Desktop UI state, effects, and boundaries. |
 | [conda-env-tests](conda-env-tests/SKILL.md) | Bump the Miniconda version of the Python conda env tests. Explicit invocation only. |
 | [content-module](content-module/SKILL.md) | Create, convert or extract an IntelliJ plugin content module. |
-| [debugging](debugging/SKILL.md) | Debug IntelliJ IDE failures. |
+| [debugging](debugging/SKILL.md) | Debug IntelliJ IDE failures: logs, exceptions, a frozen running IDE and its blocked threads, project leaks reported by TeamCity. |
+| [debugging / fix-project-leak-from-tc-report](debugging/fix-project-leak-from-tc-report/GUIDE.md) | Fix TeamCity project-leak test failures. |
+| [debugging / ide-diagnostics-mcp](debugging/ide-diagnostics-mcp/GUIDE.md) | Inspect a running IntelliJ IDE for freezes or blocked threads via MCP. |
 | [driver-ui-tests](driver-ui-tests/SKILL.md) | Write UI tests with Starter or UI Driver; run one off-screen to check a change. |
 | [duplicate-and-dead-code](duplicate-and-dead-code/SKILL.md) | Find semantic copies and dead code before a plan or a review. |
 | [eel](eel/SKILL.md) | Use IntelliJ EEL APIs for process execution, paths, WSL, or Docker. |
-| [fix-project-leak-from-tc-report](fix-project-leak-from-tc-report/SKILL.md) | Fix TeamCity project-leak test failures. |
 | [icons](icons/SKILL.md) | Add or review SVG icons, dark variants, Icons classes, icon-robots. |
-| [ide-diagnostics-mcp](ide-diagnostics-mcp/SKILL.md) | Inspect a running IntelliJ IDE for freezes or blocked threads via MCP. |
 | [jewel](jewel/SKILL.md) | Jewel UI: build, audit, Markdown, Swing interop, PRs and releases. |
 | [jna](jna/SKILL.md) | Implement or debug JNA bindings and ABI layouts in Kotlin or Java. |
 | [kotlin-ui-dsl](kotlin-ui-dsl/SKILL.md) | Write IntelliJ dialogs and settings with Kotlin UI DSL v2 panels. |

@@ -1,9 +1,16 @@
 ---
 name: debugging
-description: Debug IntelliJ IDE failures.
+description: "Debug IntelliJ IDE failures: logs, exceptions, a frozen running IDE and its blocked threads, project leaks reported by TeamCity."
 ---
 
 # Debugging
+
+## Guides
+
+Open the guide that matches the task:
+
+- Inspect a running IDE that is frozen or has blocked threads, through the MCP server: [ide-diagnostics-mcp](ide-diagnostics-mcp/GUIDE.md).
+- Fix a project leak that a TeamCity test run reports: [fix-project-leak-from-tc-report](fix-project-leak-from-tc-report/GUIDE.md).
 
 ## Documentation
 

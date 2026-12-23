@@ -24,7 +24,6 @@
     "kotlin-mpp": ["kmt-tc-duty"],
     "python": ["compare-python-typecheckers", "pycharm-dev-workflow"],
     "remote-dev": ["remote-dev"],
-    "teamcity": ["fix-project-leak-from-tc-report"],
     "toolbox": ["tbx-update-jetbrainsd"],
     "ui": [
       "compose-ui",
@@ -37,12 +36,12 @@
   },
   "profiles": {
     "air": {"keeps": ["air", "ui", "visuals"]},
-    "dotnet": {"keeps": ["dotnet", "teamcity"]},
+    "dotnet": {"keeps": ["dotnet"]},
     "jewel": {"keeps": ["jewel", "ui"]},
     "minimal": {"keeps": []},
-    "platform": {"keeps": ["build", "daemon", "remote-dev", "teamcity", "ui"]},
-    "python": {"keeps": ["build", "python", "teamcity"]},
+    "platform": {"keeps": ["build", "daemon", "remote-dev", "ui"]},
+    "python": {"keeps": ["build", "python"]},
     "remote-dev": {"keeps": ["build", "daemon", "remote-dev", "ui"]},
-    "toolbox": {"keeps": ["daemon", "teamcity", "toolbox"]}
+    "toolbox": {"keeps": ["daemon", "toolbox"]}
   }
 }

@@ -1,5 +1,4 @@
 ---
-name: fix-project-leak-from-tc-report
 description: Fix TeamCity project-leak test failures.
 ---
 
