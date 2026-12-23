@@ -2,6 +2,7 @@
 package com.jetbrains.python.run.features
 
 import com.intellij.openapi.util.io.toNioPathOrNull
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.jetbrains.python.run.PythonRunConfiguration
 import com.jetbrains.python.run.PythonScriptCommandLineState
 import java.nio.file.Path
@@ -15,10 +16,9 @@ import java.nio.file.Path
  *
  * Says nothing about *how* such a script is run — that is up to whichever [PyRunToolProvider] handles the SDK.
  */
+@RequiresBackgroundThread
 internal fun resolveInlineScriptTarget(configuration: PythonRunConfiguration): Path? {
-  // getExpandedScriptName is declared not-null but expands a name that may not be set yet, so check before expanding.
-  if (configuration.scriptName.isNullOrBlank()) return null
-  val script = PythonScriptCommandLineState.getExpandedScriptName(configuration).toNioPathOrNull() ?: return null
+  val script = configuration.expandedScriptPath() ?: return null
 
   return when (configuration.runAsScript) {
     false -> null
@@ -26,4 +26,13 @@ internal fun resolveInlineScriptTarget(configuration: PythonRunConfiguration): P
     // Auto: only a script that carries inline metadata has anything for the tool to install.
     null -> script.takeIf { hasInlineScriptMetadata(it) }
   }
+}
+
+/**
+ * The path of the script that this configuration names, or `null` when it names none. Does not read the script.
+ */
+internal fun PythonRunConfiguration.expandedScriptPath(): Path? {
+  // getExpandedScriptName is declared not-null but expands a name that may not be set yet, so check before expanding.
+  if (scriptName.isNullOrBlank()) return null
+  return PythonScriptCommandLineState.getExpandedScriptName(this).toNioPathOrNull()
 }
