@@ -67,4 +67,4 @@ For testing or run configurations:
 
 Use the `@RegistryKey(key = "my.registry.key", value = "true")` annotation on the test method instead of `Registry.get().setValue()`.
 
-See [writing-tests](../writing-tests/SKILL.md#registry-values-in-tests) for more test patterns.
+See [writing-tests](../testing/writing-tests/GUIDE.md#registry-values-in-tests) for more test patterns.

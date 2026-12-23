@@ -160,5 +160,5 @@ non-physical file), drop to `doConfiguredTest { }` and call the underlying primi
 
 - **[symbols-api](../../symbols-api/SKILL.md)** — the underlying `Symbol`/`PsiSymbolReference`
   platform layer.
-- **[writing-tests](../../writing-tests/SKILL.md)** — general JUnit conventions in this codebase.
+- **[writing-tests](../../testing/writing-tests/GUIDE.md)** — general JUnit conventions in this codebase.
 - **[testing](../../testing/SKILL.md)** — running the resulting tests via `tests.cmd`.

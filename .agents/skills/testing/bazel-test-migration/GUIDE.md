@@ -1,5 +1,4 @@
 ---
-name: bazel-test-migration
 description: Migrate IntelliJ JPS module tests to Bazel; debug Bazel-only failures.
 ---
 
@@ -18,7 +17,7 @@ During migration, run the Bazel target directly if `bt` refuses a module that is
 
 ## Configure the Target
 
-Follow the [module dependencies skill](../module-dependencies/SKILL.md) for registration and generation.
+Follow the [module dependencies skill](../../module-dependencies/SKILL.md) for registration and generation.
 
 - Use `scope="RUNTIME"` for plugins needed only for runtime loading, descriptors, extensions, or resources. Do not add them as `TEST` merely because tests need them.
 - Keep APIs required to compile test sources in the appropriate compile or `TEST` scope.
@@ -91,7 +90,7 @@ See [discovery and sandbox checks](references/recipes.md#discovery-and-sandbox-c
 - Select complete modules through the target tags and CI configuration. Do not migrate only the convenient classes in a module.
 - For a CI rollout, compare actual test coverage before removing the JPS run. Follow [CI coverage comparison](references/recipes.md#ci-coverage-comparison).
 - Check CI and Safe-Push selection separately. Update their target lists or selectors within the requested scope; keep JPS coverage for modules not yet migrated.
-- Add the module to [the migrated-module list](../../../build/bazel-migrated-test-modules.txt) only after verification and replacement coverage are established.
+- Add the module to [the migrated-module list](../../../../build/bazel-migrated-test-modules.txt) only after verification and replacement coverage are established.
 - The list makes `tests.cmd` refuse migrated modules. Do not assume it configures every CI build or automatically removes every JPS invocation.
 - Report the focused and complete runs, known failures, and any unverified CI coverage. Do not describe a run as green when known failures remain.
 

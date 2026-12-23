@@ -1,5 +1,4 @@
 ---
-name: writing-tests
 description: Write IntelliJ JUnit 5 tests with fixtures, lifecycle, and EDT.
 ---
 
@@ -138,4 +137,4 @@ delay as a completion signal.
 
 ## Running Tests
 
-To run tests via command line, see the [testing](../testing/SKILL.md) skill.
+To run tests via command line, see the [testing](../SKILL.md) skill.

@@ -274,4 +274,4 @@ To pass arbitrary system properties to the test JVM, use the `pass.` prefix. `Te
 ## Related Documentation
 
 - [testing](../SKILL.md) - How to run tests via `bt.cmd` and `tests.cmd` (quick start, parameters, examples)
-- [Writing Tests](../../writing-tests/SKILL.md) - How to write tests (framework, `@TestApplication`, fixtures, EDT)
+- [Writing Tests](../writing-tests/GUIDE.md) - How to write tests (framework, `@TestApplication`, fixtures, EDT)

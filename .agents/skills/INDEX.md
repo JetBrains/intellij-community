@@ -9,7 +9,6 @@ A row `skill / guide` is a guide of that skill. `GUIDE.md` holds its instruction
 | --- | --- |
 | [accio](accio/SKILL.md) | Search code with accio.cmd instead of grep, rg or find. |
 | [actions](actions/SKILL.md) | Implement or change IntelliJ `AnAction` actions and registrations. |
-| [bazel-test-migration](bazel-test-migration/SKILL.md) | Migrate IntelliJ JPS module tests to Bazel; debug Bazel-only failures. |
 | [code-style](code-style/SKILL.md) | Apply IntelliJ code style for Kotlin, Java and Rust when writing or reviewing. |
 | [commits](commits/SKILL.md) | Before commit, amend, or reword: SafePush subject and body rules. |
 | [compare-python-typecheckers](compare-python-typecheckers/SKILL.md) | Compare Python type inference with ty, pyrefly, and basedpyright. |
@@ -44,7 +43,8 @@ A row `skill / guide` is a guide of that skill. `GUIDE.md` holds its instruction
 | [settings-v2-migration](settings-v2-migration/SKILL.md) | Move PSC to settings v2. Explicit invocation only. |
 | [ssr](ssr/SKILL.md) | Create or modify IntelliJ Structural Search and Replace patterns. |
 | [symbols-api](symbols-api/SKILL.md) | Use IntelliJ Symbol API for declarations, references, and rename. |
-| [testing](testing/SKILL.md) | Run or troubleshoot IntelliJ tests with `bt.cmd` or `tests.cmd`. |
+| [testing](testing/SKILL.md) | Run, write or troubleshoot IntelliJ tests: `bt.cmd`, `tests.cmd`, JUnit 5 fixtures and EDT, migration of module tests to Bazel. |
+| [testing / bazel-test-migration](testing/bazel-test-migration/GUIDE.md) | Migrate IntelliJ JPS module tests to Bazel; debug Bazel-only failures. |
+| [testing / writing-tests](testing/writing-tests/GUIDE.md) | Write IntelliJ JUnit 5 tests with fixtures, lifecycle, and EDT. |
 | [ui-accessibility](ui-accessibility/SKILL.md) | Review IntelliJ UI accessibility for keyboard, focus, and labels. |
-| [writing-tests](writing-tests/SKILL.md) | Write IntelliJ JUnit 5 tests with fixtures, lifecycle, and EDT. |
 | [youtrack-community](youtrack-community/SKILL.md) | YouTrack CLI for a community checkout; the monorepo uses `youtrack`. |

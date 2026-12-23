@@ -17,7 +17,7 @@
   ],
   "areas": {
     "air": ["air", "vm-ui-tests"],
-    "build": ["bazel-test-migration", "convert-lib-to-product-module", "module-set-pluginization", "plugin-model-analyzer"],
+    "build": ["convert-lib-to-product-module", "module-set-pluginization", "plugin-model-analyzer"],
     "daemon": ["daemon"],
     "dotnet": ["dotnet"],
     "jewel": ["jewel"],

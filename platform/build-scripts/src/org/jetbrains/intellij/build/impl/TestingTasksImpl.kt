@@ -344,7 +344,7 @@ internal class TestingTasksImpl(context: CompilationContext, private val options
           context.messages.reportBuildProblem("JPS modules should be migrated to Bazel test execution: ${jpsModulesNotInAllowlist.joinToString(", ") { it.name }}. " +
                                               "Add or update Bazel test targets in BUILD.bazel, include them into the community aggregator with the 'community-aggregator' tag " +
                                               "and add the modules to community/${BazelMigratedTestModules.FILE_PATH}. " +
-                                              "Use the `bazel-test-migration` AI skill, use any module returned by `./bazel.cmd query 'attr(\"tags\", \"community-aggregator\", @community//...)'` as a reference.")
+                                              "Use the `bazel-test-migration` guide of the `testing` AI skill, use any module returned by `./bazel.cmd query 'attr(\"tags\", \"community-aggregator\", @community//...)'` as a reference.")
         }
         if (bazelMigratedModules.isNotEmpty()) {
           context.messages.info("Skipping tests in ${bazelMigratedModules.size} modules migrated to Bazel: ${bazelMigratedModules.joinToString(", ") { it.name }}")
