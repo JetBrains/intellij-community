@@ -16,6 +16,7 @@ dist_plugin(
         "intellij.python.community.plugin.frontend": "//python/pluginCore/frontend",
         "intellij.python.pytools.common": "//python/python-pytools/common",
         "intellij.python.pytools.backend": "//python/python-pytools/backend",
+        "intellij.python.pytools.rpc.backend": "//python/python-pytools/rpc.backend",
         "intellij.python.pytools.backend.runtime": "//python/python-pytools-runtime/backend:python-pytools-backend-runtime",
         "intellij.python.pytools.frontend": "//python/python-pytools/frontend",
         "intellij.python.community.impl.conda.common": "//python/conda/common",
@@ -119,6 +120,7 @@ dist_plugin(
     mode_refused_content_modules = {
         "frontend": [
             "intellij.python.pytools.backend",
+            "intellij.python.pytools.rpc.backend",
             "intellij.python.pytools.backend.runtime",
             "intellij.python.psi",
             "intellij.python.psi.impl",
@@ -251,6 +253,7 @@ _INTELLIJ_PYTHON_COMMUNITY_PLUGIN_CONTENT_MODULE_JARS = [
     "//python/python-pytools/backend",
     "//python/python-pytools/common",
     "//python/python-pytools/frontend",
+    "//python/python-pytools/rpc.backend",
     "//python/python-refactoring:refactoring",
     "//python/python-requirements/backend",
     "//python/python-requirements/common",

@@ -7,7 +7,6 @@ import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.provider.asNioPath
 import com.intellij.platform.eel.provider.toEelApi
 import com.intellij.platform.project.findProject
-import com.intellij.platform.rpc.backend.RemoteApiProvider
 import com.intellij.python.pytools.common.PyToolApi
 import com.intellij.python.pytools.common.PyToolEventKind
 import com.intellij.python.pytools.common.FusId
@@ -30,20 +29,13 @@ import com.intellij.python.pytools.backend.statistics.PyToolUsagesCollector
 import com.jetbrains.python.Result
 import com.jetbrains.python.TraceContext
 import com.jetbrains.python.errorProcessing.PyResult
-import fleet.rpc.remoteApiDescriptor
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
 
-internal class PyToolApiProvider : RemoteApiProvider {
-  override fun RemoteApiProvider.Sink.remoteApis() {
-    remoteApi(remoteApiDescriptor<PyToolApi>()) { PyToolApiImpl }
-  }
-}
-
-private object PyToolApiImpl : PyToolApi {
+internal class PyToolApiImpl : PyToolApi {
   override suspend fun getStates(request: PyToolsRequest): List<PyToolStateDto> {
     val project = request.projectId.findProject()
     val eel = project.getEelDescriptor().toEelApi()

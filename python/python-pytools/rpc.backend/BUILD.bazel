@@ -1,0 +1,50 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:compiler-options.bzl", "create_kotlinc_options")
+
+### auto-generated section `build intellij.python.pytools.rpc.backend` start
+create_kotlinc_options(
+    name = "custom_rpc.backend",
+    warn = "error",
+)
+
+jvm_library(
+    name = "rpc.backend",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = ":custom_rpc.backend",
+    module_name = "intellij.python.pytools.rpc.backend",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/backend",
+        "//python/python-pytools/backend",
+    ],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/core-api:core",
+        "//fleet/rpc",
+        "//platform/kernel/rpc.backend",
+        "//python/python-pytools/common",
+    ],
+)
+### auto-generated section `build intellij.python.pytools.rpc.backend` end
+
+### auto-generated section `iml intellij.python.pytools.rpc.backend` start
+jps_module(
+    name = "intellij.python.pytools.rpc.backend",
+    descriptors = ["resources/intellij.python.pytools.rpc.backend.xml"],
+    target = "rpc.backend",
+)
+### auto-generated section `iml intellij.python.pytools.rpc.backend` end

@@ -36,7 +36,7 @@ jvm_library(
         # do not sort,
         "@lib//:kotlin-stdlib",
         "//libraries/jetbrains/annotations",
-        "//platform/kernel/rpc",
+        "//platform/kernel/rpc.lite",
         "//platform/core-api:core",
         "//platform/util",
         "//platform/project/shared:project",

@@ -22,6 +22,7 @@ dist_plugin_descriptor(
     mode_refused_content_modules = {
         "frontend": [
             "intellij.python.pytools.backend",
+            "intellij.python.pytools.rpc.backend",
             "intellij.python.pytools.backend.runtime",
             "intellij.python.psi",
             "intellij.python.psi.impl",
@@ -151,6 +152,7 @@ dist_plugin_descriptor(
         "@community//python/python-pytools/backend:resources/intellij.python.pytools.backend.xml",
         "@community//python/python-pytools/common:resources/intellij.python.pytools.common.xml",
         "@community//python/python-pytools/frontend:resources/intellij.python.pytools.frontend.xml",
+        "@community//python/python-pytools/rpc.backend:resources/intellij.python.pytools.rpc.backend.xml",
         "@community//python/python-refactoring:resources/intellij.python.refactoring.xml",
         "@community//python/python-requirements/backend:resources/intellij.python.requirements.backend.xml",
         "@community//python/python-requirements/common:resources/intellij.python.requirements.common.xml",

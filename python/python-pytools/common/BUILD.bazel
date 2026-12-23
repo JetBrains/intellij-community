@@ -25,20 +25,17 @@ jvm_library(
         ["resources/**/*"],
     ),
     visibility = ["//visibility:public"],
-    runtime_deps = [
-        # do not sort,
-        "//platform/object-serializer",
-        "//platform/platform-impl/rpc",
-    ],
+    runtime_deps = ["//platform/object-serializer"],
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
         "//libraries/jetbrains/annotations",
         "//platform/core-api:core",
-        "//platform/kernel/rpc",
+        "//platform/kernel/rpc.lite",
         "//platform/project/shared:project",
         "//libraries/kotlinx/serialization/core",
         "//libraries/kotlinx/serialization/json",
+        "//platform/platform-impl/rpc",
         "//platform/platform-api:ide",
     ],
 )

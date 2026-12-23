@@ -39,7 +39,6 @@ jvm_library(
     ],
     deps = [
         # do not sort,
-        "//platform/kernel/rpc",
         "@lib//:kotlin-stdlib",
         "//platform/core-api:core",
         "//platform/platform-impl:ide-impl",

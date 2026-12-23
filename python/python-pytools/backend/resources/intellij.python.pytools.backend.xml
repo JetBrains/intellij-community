@@ -1,8 +1,9 @@
 <idea-plugin visibility="internal">
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
+    <module name="fleet.rpc"/>
     <module name="intellij.libraries.caffeine"/>
-    <module name="intellij.platform.backend"/>
+    <module name="intellij.platform.backend.baseline"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.eel.provider"/>
     <module name="intellij.platform.execution"/>
@@ -12,7 +13,6 @@
     <module name="intellij.platform.ide.rpc"/>
     <module name="intellij.platform.project"/>
     <module name="intellij.platform.projectModel"/>
-    <module name="intellij.platform.rpc.backend"/>
     <module name="intellij.platform.statistics"/>
     <module name="intellij.python.community"/>
     <module name="intellij.python.community.common"/>
@@ -36,10 +36,10 @@
                         serviceImplementation="com.intellij.python.pytools.backend.services.PyExecutableCacheImpl"/>
     <applicationService serviceInterface="com.intellij.python.pytools.backend.PyToolProbeCache"
                         serviceImplementation="com.intellij.python.pytools.backend.services.PyToolProbeCacheImpl"/>
-    <platform.rpc.backend.remoteApiProvider implementation="com.intellij.python.pytools.backend.PyToolApiProvider"
-                                            apiInterfaces="com.intellij.python.pytools.common.PyToolApi"/>
-    <platform.rpc.backend.remoteApiProvider implementation="com.intellij.python.pytools.backend.ProjectLevelPyToolApiProvider"
-                                            apiInterfaces="com.intellij.python.pytools.common.ProjectLevelPyToolApi"/>
+    <applicationService serviceInterface="com.intellij.python.pytools.common.PyToolApi"
+                        serviceImplementation="com.intellij.python.pytools.backend.PyToolApiImpl"/>
+    <applicationService serviceInterface="com.intellij.python.pytools.common.ProjectLevelPyToolApi"
+                        serviceImplementation="com.intellij.python.pytools.backend.ProjectLevelPyToolApiImpl"/>
     <statistics.counterUsagesCollector implementationClass="com.intellij.python.pytools.backend.statistics.PyToolUsagesCollector"/>
   </extensions>
 </idea-plugin>

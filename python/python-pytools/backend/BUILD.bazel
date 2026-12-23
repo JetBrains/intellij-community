@@ -32,7 +32,7 @@ jvm_library(
         "//platform/observable",
         "//platform/platform-util-io:ide-util-io",
         "//platform/platform-impl/rpc",
-        "//platform/backend",
+        "//platform/backend/baseline",
     ],
     deps = [
         # do not sort,
@@ -53,7 +53,7 @@ jvm_library(
         "//libraries/caffeine",
         "//platform/project/shared:project",
         "//python/python-requirements/backend",
-        "//platform/kernel/rpc.backend",
+        "//fleet/rpc",
     ],
 )
 ### auto-generated section `build intellij.python.pytools.backend` end

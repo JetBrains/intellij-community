@@ -9,7 +9,7 @@ import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.project.ProjectId
-import com.intellij.platform.rpc.RemoteApiProviderService
+import com.intellij.platform.rpc.lite.LiteRemoteApiProviderService
 import fleet.rpc.RemoteApi
 import fleet.rpc.Rpc
 import fleet.rpc.client.RpcClientException
@@ -191,7 +191,7 @@ interface PyEvoSdkApi : RemoteApi<Unit> {
 }
 
 @ApiStatus.Internal
-suspend fun PyEvoSdkApi(): PyEvoSdkApi = RemoteApiProviderService.resolve(remoteApiDescriptor<PyEvoSdkApi>())
+suspend fun PyEvoSdkApi(): PyEvoSdkApi = LiteRemoteApiProviderService.awaitConnectionAndResolve(remoteApiDescriptor<PyEvoSdkApi>())
 
 /**
  * Frontend-facing wrappers that hide the RPC/`fleet.rpc` types behind plain DTO results, so the frontend

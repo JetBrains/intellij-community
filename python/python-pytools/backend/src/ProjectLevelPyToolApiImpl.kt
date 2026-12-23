@@ -4,7 +4,6 @@ package com.intellij.python.pytools.backend
 import com.intellij.openapi.project.Project
 import com.intellij.platform.project.ProjectId
 import com.intellij.platform.project.findProject
-import com.intellij.platform.rpc.backend.RemoteApiProvider
 import com.intellij.python.pytools.common.ProjectLevelPyToolApi
 import com.intellij.python.pytools.common.PyToolConfigurationDto
 import com.intellij.python.pytools.common.PyToolEnabledStateDto
@@ -13,15 +12,8 @@ import com.intellij.python.pytools.common.PyToolRequest
 import com.intellij.python.pytools.common.PyToolSetConfigurationRequest
 import com.intellij.python.pytools.common.PyToolSetEnabledRequest
 import com.intellij.python.pytools.common.PyToolStateDto
-import fleet.rpc.remoteApiDescriptor
 
-internal class ProjectLevelPyToolApiProvider : RemoteApiProvider {
-  override fun RemoteApiProvider.Sink.remoteApis() {
-    remoteApi(remoteApiDescriptor<ProjectLevelPyToolApi>()) { ProjectLevelPyToolApiImpl }
-  }
-}
-
-private object ProjectLevelPyToolApiImpl : ProjectLevelPyToolApi {
+internal class ProjectLevelPyToolApiImpl : ProjectLevelPyToolApi {
   override suspend fun isStateInitialized(projectId: ProjectId): Boolean =
     PyToolsState.getInstance(projectId.findProject()).isInitialized()
 

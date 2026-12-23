@@ -1,8 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.pytools.common
 
+import com.intellij.openapi.components.serviceOrNull
 import com.intellij.platform.project.ProjectId
-import com.intellij.platform.rpc.RemoteApiProviderService
 import fleet.rpc.RemoteApi
 import fleet.rpc.Rpc
 import fleet.rpc.remoteApiDescriptor
@@ -146,6 +146,6 @@ interface PyToolApi : RemoteApi<Unit> {
   suspend fun logEvent(request: PyToolLogEventRequest)
 
   companion object {
-    suspend fun getInstance(): PyToolApi = RemoteApiProviderService.resolve(remoteApiDescriptor<PyToolApi>())
+    suspend fun getInstance(): PyToolApi = resolveBackendApi(remoteApiDescriptor<PyToolApi>()) { serviceOrNull<PyToolApi>() }
   }
 }

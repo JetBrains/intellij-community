@@ -2217,6 +2217,7 @@ python/python-pytools-runtime/backend intellij.python.pytools.backend.runtime
 python/python-pytools/backend intellij.python.pytools.backend
 python/python-pytools/common intellij.python.pytools.common
 python/python-pytools/frontend intellij.python.pytools.frontend
+python/python-pytools/rpc.backend intellij.python.pytools.rpc.backend
 python/python-pytools/tests intellij.python.pytools.tests
 python/python-refactoring intellij.python.refactoring
 python/python-requirements/backend intellij.python.requirements.backend
