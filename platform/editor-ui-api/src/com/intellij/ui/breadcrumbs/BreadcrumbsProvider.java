@@ -24,6 +24,8 @@ public interface BreadcrumbsProvider {
   ExtensionPointName<BreadcrumbsProvider> EP_NAME = ExtensionPointName.create("com.intellij.breadcrumbsInfoProvider");
 
   /**
+   * The platform caches the result until the set of registered providers changes, so always return the same languages.
+   *
    * @return array of languages supported by this provider
    */
   Language[] getLanguages();
