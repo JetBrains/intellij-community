@@ -341,7 +341,8 @@ interface LineFinding {
 
 /**
  * The heading, group and requirement-text findings of an OpenSpec spec or delta. `sections` is null for a delta,
- * whose sections are the delta operations, and the set of the template sections for a main spec.
+ * whose sections are the delta operations, and the set of the template sections for a main spec. The requirements of a
+ * group stand together in each section: a delta can modify one requirement of a group and add another.
  */
 export function openspecStructureFindings(text: string, sections: ReadonlySet<string> | null): LineFinding[] {
   const all = lines(text)
@@ -369,6 +370,8 @@ export function openspecStructureFindings(text: string, sections: ReadonlySet<st
     if (line.startsWith('## ')) {
       section = line.slice('## '.length).trim()
       inRequirementText = false
+      closedGroups.clear()
+      currentGroup = null
       sectionSlugs.set(headingSlug(section), lineNumber)
       if (sections !== null && !sections.has(section)) {
         findings.push({ line: lineNumber, rule: 'section', message: `'${section}' is not a template section; use one of ${[...sections].join(', ')}, or fold the content into the section that owns it` })

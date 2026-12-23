@@ -180,6 +180,28 @@ A delta MUST add a rule. See [the guide](../../../../docs/guides/guide.md) and [
   })
 })
 
+describe('the groups of a delta', () => {
+  const requirement = (name: string) => `### Requirement: ${name}\n\nA rule MUST hold.\n\n`
+  const findings = (delta: string) => {
+    const root = repo({
+      'os/openspec/specs/cache/spec.md': spec(VALID),
+      'os/openspec/changes/one/specs/cache/spec.md': delta,
+    })
+    return specRefFindings(config(), root).findings
+  }
+
+  it('can have requirements in more than one operation', () => {
+    assert.deepEqual(findings(`## MODIFIED Requirements\n\n${requirement('First: One')}${requirement('Second: One')}`
+      + `## ADDED Requirements\n\n${requirement('First: Two')}${requirement('Second: Two')}`), [])
+  })
+
+  it('stand together in one operation', () => {
+    assert.deepEqual(findings(`## ADDED Requirements\n\n${requirement('First: One')}${requirement('Second: One')}${requirement('First: Two')}`), [
+      `os/openspec/changes/one/specs/cache/spec.md:11: heading: the requirements of the group 'First' stand apart; move them together`,
+    ])
+  })
+})
+
 describe('the scan of an OpenSpec root', () => {
   it('passes a root with its config.yaml and no spec yet, when the site has no suffix root', () => {
     assert.deepEqual(specRefFindings(config(), repo({})).findings, [])
