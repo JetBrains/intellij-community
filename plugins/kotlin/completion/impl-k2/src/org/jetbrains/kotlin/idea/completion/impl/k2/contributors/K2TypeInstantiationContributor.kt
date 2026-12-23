@@ -35,6 +35,7 @@ import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.analysis.api.types.symbol
 import org.jetbrains.kotlin.analysis.api.types.typeCreation.typeCreator
 import org.jetbrains.kotlin.analysis.api.types.upperBoundIfFlexible
+import org.jetbrains.kotlin.analysis.api.types.withNullability
 import org.jetbrains.kotlin.builtins.jvm.JavaToKotlinClassMap
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.findSamSymbolOrNull
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.isPossiblySubTypeOf
@@ -116,51 +117,83 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
     }
 
     /**
-     * Completes type instantiation items for the expected type.
-     * This does not complete subtypes of the expected type, which is done in [completeSubtypes].
+     * Returns the expected types that are class types, without their nullability.
+     */
+    context(_: KaSession, context: K2CompletionSectionContext<KotlinNameReferencePositionContext>)
+    private fun getExpectedClassTypes(): List<KaClassType> = context.expectedTypes
+        .map { it.upperBoundIfFlexible().withNullability(false) }
+        .filterIsInstance<KaClassType>()
+        .distinct()
+
+    /**
+     * Returns a key that is equal for all [PsiElement]s of the same class.
+     * Local classes do not have a fqName, so the element itself is the key.
+     */
+    context(_: KaSession)
+    private fun getClassKey(symbolPsi: PsiElement): Any = getClassFqName(symbolPsi) ?: symbolPsi
+
+    /**
+     * Completes type instantiation items for the expected types.
+     * This does not complete subtypes of the expected types, which is done in [completeSubtypes].
      */
     context(_: KaSession, context: K2CompletionSectionContext<KotlinNameReferencePositionContext>)
     private fun completeExactExpectedTypeMatch() {
-        val expectedType = context.expectedType?.upperBoundIfFlexible() ?: return
-        val expectedSymbol = expectedType.symbol
-        val symbolPsi = expectedSymbol?.psi ?: return
+        val completedClasses = mutableSetOf<Any>()
+        for (expectedType in getExpectedClassTypes()) {
+            val expectedSymbol = expectedType.symbol as? KaNamedClassSymbol ?: continue
+            val symbolPsi = expectedSymbol.psi ?: continue
 
-        if (expectedSymbol !is KaNamedClassSymbol || expectedType !is KaClassType) return
+            val classKey = getClassKey(symbolPsi)
+            if (classKey in completedClasses) continue
 
-        val expectedTypeParamMap = expectedType.getTypeParameterMapping()
-        completeElementsForSymbol(
-            symbolPsi = symbolPsi,
-            expectedType = expectedType,
-            expectedTypeParamMap = expectedTypeParamMap,
-            alreadyResolvedSymbol = expectedSymbol,
-        )
+            val isCompleted = completeElementsForSymbol(
+                symbolPsi = symbolPsi,
+                expectedType = expectedType,
+                expectedTypeParamMap = expectedType.getTypeParameterMapping(),
+                alreadyResolvedSymbol = expectedSymbol,
+            )
+            if (isCompleted) completedClasses += classKey
+        }
     }
 
     /**
-     * Completes type instantiation items for matching types that are proper subtypes of the expected type.
+     * Completes type instantiation items for matching types that are proper subtypes of one of the expected types.
      */
     context(_: KaSession, context: K2CompletionSectionContext<KotlinNameReferencePositionContext>)
     private fun completeSubtypes() {
-        val expectedType = context.expectedType?.upperBoundIfFlexible() ?: return
-        if (expectedType.classId == KaStandardTypeClassIds.ANY) {
+        val expectedTypes = getExpectedClassTypes()
+
+        // An expected type can be a subtype of another expected type. [completeExactExpectedTypeMatch] already completes it.
+        val completedClasses = expectedTypes.mapNotNullTo(mutableSetOf()) { type -> type.symbol.psi?.let { getClassKey(it) } }
+
+        for (expectedType in expectedTypes) {
             // There would be too many results as every class would match
-            return
-        }
-        if (expectedType !is KaClassType) return
+            if (expectedType.classId == KaStandardTypeClassIds.ANY) continue
 
-        val expectedTypeParamMap = expectedType.getTypeParameterMapping()
+            val expectedTypeParamMap = expectedType.getTypeParameterMapping()
 
-        val inheritingClasses = expectedType.symbol.psi?.findAllInheritorsWithJavaAnalogs() ?: return
-        for (inheritor in inheritingClasses) {
-            completeElementsForSymbol(
-                symbolPsi = inheritor,
-                expectedType = expectedType,
-                expectedTypeParamMap = expectedTypeParamMap,
-                isFromIndex = true,
-            )
+            val inheritingClasses = expectedType.symbol.psi?.findAllInheritorsWithJavaAnalogs() ?: continue
+            for (inheritor in inheritingClasses) {
+                // A class can be a subtype of several expected types
+                val classKey = getClassKey(inheritor)
+                if (classKey in completedClasses) continue
+
+                val isCompleted = completeElementsForSymbol(
+                    symbolPsi = inheritor,
+                    expectedType = expectedType,
+                    expectedTypeParamMap = expectedTypeParamMap,
+                    isFromIndex = true,
+                )
+                if (isCompleted) completedClasses += classKey
+            }
         }
     }
 
+    /**
+     * Completes the type instantiation items of the class [symbolPsi] that match the [expectedType].
+     *
+     * @return `true` if the class matches the [expectedType], so other expected types do not need to be checked for it
+     */
     context(_: KaSession, context: K2CompletionSectionContext<KotlinNameReferencePositionContext>)
     private fun completeElementsForSymbol(
         symbolPsi: PsiElement,
@@ -168,7 +201,7 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
         expectedTypeParamMap: Map<KaTypeParameterSymbol, KaTypeProjection>,
         isFromIndex: Boolean = false,
         alreadyResolvedSymbol: KaNamedClassSymbol? = null
-    ) {
+    ): Boolean {
         val fqName = getClassFqName(symbolPsi)
         val aliasName = fqName?.let { context.parameters.completionFile.getAliasNameIfExists(it) }
         val prefix = context.completionContext.prefixMatcher.prefix
@@ -179,18 +212,18 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
 
         // Use prefix matcher to avoid resolving too many symbols
         // To match, the name needs to either start with the prefix or be the start of `object` in the case of anonymous objects
-        if (!KtTokens.OBJECT_KEYWORD.value.startsWith(prefix) && (className != null && !nameFilter(className))) return
+        if (!KtTokens.OBJECT_KEYWORD.value.startsWith(prefix) && (className != null && !nameFilter(className))) return false
 
         val canBeInherited = symbolPsi.canBeInherited()
         val canBeInstantiated = symbolPsi.canBeInstantiated()
         val isVisibleObject = symbolPsi.isVisibleObject()
         // Fast path of returning without resolving symbols
-        if (!canBeInherited && !canBeInstantiated && !isVisibleObject) return
+        if (!canBeInherited && !canBeInstantiated && !isVisibleObject) return false
 
-        val symbol = alreadyResolvedSymbol ?: resolveClassSymbol(symbolPsi) ?: return
+        val symbol = alreadyResolvedSymbol ?: resolveClassSymbol(symbolPsi) ?: return false
         if (symbol.classKind == KaClassKind.ENUM_CLASS) {
             // Enum is not allowed to be instantiated
-            return
+            return false
         }
 
         val kotlinAliasSymbolOrSelf = symbol.mapJavaToKotlinAliasOrSelf()
@@ -254,6 +287,8 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
                 aliasName = aliasName,
             )
         }
+
+        return isVisibleObject || substitutionResult !is SubstitutionNotPossible
     }
 
     /**

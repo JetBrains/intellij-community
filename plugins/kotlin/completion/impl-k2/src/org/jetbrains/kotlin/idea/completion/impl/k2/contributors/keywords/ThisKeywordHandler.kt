@@ -32,7 +32,7 @@ import org.jetbrains.kotlin.psi.psiUtil.findLabelAndCall
 
 internal class ThisKeywordHandler(
     private val prefixMatcher: PrefixMatcher,
-    private val expectedType: KaType?,
+    private val expectedTypes: List<KaType>,
 ) : CompletionKeywordHandler<KaSession>(KtTokens.THIS_KEYWORD) {
 
     context(_: KaSession)
@@ -64,11 +64,9 @@ internal class ThisKeywordHandler(
             } else null
 
             val lookupElement = createThisLookupElement(receiver, labelName)
-            if (expectedType != null) {
-                // We do this here rather than in the [ExpectedTypeWeigher] to avoid duplicate work and having
-                // to reconstruct the receiver targets there.
-                lookupElement.matchesExpectedType = MatchesExpectedType.matches(receiver.type, expectedType)
-            }
+            // We do this here rather than in the [ExpectedTypeWeigher] to avoid duplicate work and having
+            // to reconstruct the receiver targets there.
+            lookupElement.matchesExpectedType = expectedTypes.minOfOrNull { MatchesExpectedType.matches(receiver.type, it) }
             result += lookupElement
         }
 

@@ -55,11 +55,11 @@ internal object KindWeigher: KotlinLookupElementWeigher("kotlin.kind"), KotlinSe
         lookupElement.isSymbolToSkip = symbol in sectionContext.symbolsToSkip
         lookupElement.isEnumEntry = symbol is KaEnumEntrySymbol
 
-        lookupElement.shouldWeighObjectsAsCallables = sectionContext.expectedType != null &&
+        lookupElement.shouldWeighObjectsAsCallables = sectionContext.expectedTypes.isNotEmpty() &&
                 sectionContext.positionContext is KotlinExpressionNameReferencePositionContext
 
         if (lookupElement.lookupString != KtTokens.NULL_KEYWORD.value || lookupElement.`object` !is KeywordLookupObject) return
-        lookupElement.isNullAtHighlyLikelyPosition = sectionContext.isPositionSuitableForNull && sectionContext.expectedType == null
+        lookupElement.isNullAtHighlyLikelyPosition = sectionContext.isPositionSuitableForNull && sectionContext.expectedTypes.isEmpty()
     }
 
     override fun weigh(element: LookupElement): Comparable<Nothing> {

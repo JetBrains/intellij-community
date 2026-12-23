@@ -90,8 +90,6 @@ internal class K2CompletionSectionContext<out P : KotlinRawPositionContext>(
      */
     val expectedTypes: List<KaType> = commonData.expectedTypes
 
-    val expectedType: KaType? = expectedTypes.singleOrNull()
-
     val preferredSubtype: KaClassType? = commonData.preferredSubtype
 
     val actualReceiverTypes: List<List<KaType>> = commonData.actualReceiverTypes

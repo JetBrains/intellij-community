@@ -138,7 +138,7 @@ internal open class K2ClassifierCompletionContributor : K2CompletionContributor<
 
     context(_: KaSession, context: K2CompletionSectionContext<KotlinNameReferencePositionContext>)
     override fun shouldExecute(): Boolean {
-        if (context.positionContext.explicitReceiver == null && context.expectedType != null &&
+        if (context.positionContext.explicitReceiver == null && context.expectedTypes.isNotEmpty() &&
             context.completionContext.parameters.completionType == CompletionType.SMART
         ) {
             // This is handled by the K2TypeInstantiationContributor
@@ -170,9 +170,10 @@ internal open class K2ClassifierCompletionContributor : K2CompletionContributor<
             symbol.containingSymbol?.staticScope?.let(scopesToCheck::add)
         }
 
-        sectionContext.expectedType?.upperBoundIfFlexible()?.symbol
-            ?.takeIf { it.modality == KaSymbolModality.SEALED }
-            ?.let(::addContainingScopesToCheck)
+        sectionContext.expectedTypes
+            .mapNotNull { it.upperBoundIfFlexible().symbol }
+            .filter { it.modality == KaSymbolModality.SEALED }
+            .forEach(::addContainingScopesToCheck)
 
         sectionContext.preferredSubtype?.upperBoundIfFlexible()?.symbol
             ?.let(::addContainingScopesToCheck)

@@ -36,7 +36,7 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.UserDataProperty
 
 
-internal object ExpectedTypeWeigher: KotlinLookupElementWeigher("kotlin.expected.type"), KotlinSectionContextWeigher {
+internal object ExpectedTypeWeigher : KotlinLookupElementWeigher("kotlin.expected.type"), KotlinSectionContextWeigher {
 
     override fun weigh(element: LookupElement): MatchesExpectedType =
         element.matchesExpectedType ?: MatchesExpectedType.NON_TYPABLE
@@ -49,20 +49,24 @@ internal object ExpectedTypeWeigher: KotlinLookupElementWeigher("kotlin.expected
         if (lookupElement.matchesExpectedType != null) return
 
         // In case of flexible types, we choose the upper bound here to be more lenient for weighing purposes
-        val expectedType = sectionContext.expectedType?.upperBoundIfFlexible()
+        val expectedTypes = sectionContext.expectedTypes.map { it.upperBoundIfFlexible() }
 
         lookupElement.matchesExpectedType = when {
-            symbol != null -> symbol.matchesExpectedType(expectedType, symbolWithOrigin.scopeKind)
+            symbol != null -> expectedTypes.minOfOrNull {
+                symbol.matchesExpectedType(it, symbolWithOrigin.scopeKind)
+            } ?: MatchesExpectedType.NON_TYPABLE
+
             lookupElement.`object` is NamedArgumentLookupObject -> MatchesExpectedType.MATCHES
-            lookupElement.`object` is KeywordLookupObject -> keywordMatchesExpectedType(lookupElement.lookupString, expectedType)
+            lookupElement.`object` is KeywordLookupObject -> expectedTypes.mapNotNull {
+                keywordMatchesExpectedType(lookupElement.lookupString, it)
+            }.minOrNull()
+
             else -> null
         }
     }
 
     context(_: KaSession, sectionContext: K2CompletionSectionContext<*>)
-    private fun KaSymbol.matchesExpectedType(expectedType: KaType?, scopeKind: KaScopeKind?): MatchesExpectedType {
-        if (expectedType == null) return MatchesExpectedType.NON_TYPABLE
-
+    private fun KaSymbol.matchesExpectedType(expectedType: KaType, scopeKind: KaScopeKind?): MatchesExpectedType {
         // If the symbol is a Typealias, we want to use the original symbol for matching the expected type
         val expandedSymbol = (this as? KaTypeAliasSymbol)?.expandedType?.expandedSymbol ?: this
         return when {

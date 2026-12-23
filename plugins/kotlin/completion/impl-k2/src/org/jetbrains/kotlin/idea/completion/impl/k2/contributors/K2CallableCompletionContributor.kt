@@ -237,7 +237,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
     private fun Sequence<CallableWithMetadataForCompletion>.createFilteredLookupElements(
         shadowedCallablesFilter: ShadowedCallablesFilter
     ): Sequence<LookupElement> =
-        filterIfInsideAnnotationEntryArgument(context.positionContext.position, context.expectedType)
+        filterIfInsideAnnotationEntryArgument(context.positionContext.position, context.expectedTypes)
             .filter { hasRequiredContextArguments(it.signature) }
             .mapNotNull(shadowIfNecessary(context, shadowedCallablesFilter))
             .filter { isRepresentativeOrNonVariadicCallable(it.signature) }
@@ -882,7 +882,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
                 scopeKind = callableWithMetadata.scopeKind,
                 importStrategyDetector = context.importStrategyDetector,
             ) {
-                !FunctionInsertionHelper.functionCanBeCalledWithoutExplicitTypeArguments(it, context.expectedType)
+                !FunctionInsertionHelper.functionCanBeCalledWithoutExplicitTypeArguments(it, context.expectedTypes)
             }
 
             return if (excludeFromCompletion) null
@@ -894,7 +894,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
     context(_: KaSession)
     private fun Sequence<CallableWithMetadataForCompletion>.filterIfInsideAnnotationEntryArgument(
         position: PsiElement,
-        expectedType: KaType?,
+        expectedTypes: List<KaType>,
     ): Sequence<CallableWithMetadataForCompletion> {
         if (!position.isInsideAnnotationEntryArgumentList()) return this
 
@@ -914,7 +914,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
                 is KaNamedFunctionSymbol -> {
                     val isArrayOfCall = symbol.callableId?.asSingleFqName() in ArrayFqNames.ARRAY_CALL_FQ_NAMES
 
-                    isArrayOfCall && expectedType?.let { symbol.returnType.isPossiblySubTypeOf(it) } != false
+                    isArrayOfCall && (expectedTypes.isEmpty() || expectedTypes.any { symbol.returnType.isPossiblySubTypeOf(it) })
                 }
 
                 else -> false
@@ -967,6 +967,16 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
     }.asCompositeScope()
 
 
+    /**
+     * Returns the expected types that are enums, without their nullability.
+     */
+    context(_: KaSession, context: K2CompletionSectionContext<P>)
+    private fun getExpectedEnumTypes(): List<KaType> = context.expectedTypes
+        .filterNot { it is KaErrorType }
+        .map { it.withNullability(false) }
+        .filter { it.isEnum() }
+        .distinct()
+
     context(_: KaSession, context: K2CompletionSectionContext<P>)
     fun completeEnumEntriesFromPsi(
         shadowedCallablesFilter: ShadowedCallablesFilter,
@@ -976,20 +986,18 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
         val receiver = context.positionContext.explicitReceiver
         if (receiver != null) return
 
-        val expectedEnumType = context.expectedType?.takeUnless { it is KaErrorType }
-            ?.withNullability(false)
-            ?.takeIf { it.isEnum() }
+        val enumEntries = getExpectedEnumTypes().asSequence().flatMap { expectedEnumType ->
+            when (val enumClass = expectedEnumType.symbol?.psi) {
+                is KtClassOrObject -> {
+                    enumClass.body?.enumEntries?.asSequence()?.map { it.symbol } ?: emptySequence()
+                }
 
-        val enumEntries = when (val enumClass = expectedEnumType?.symbol?.psi) {
-            is KtClassOrObject -> {
-                enumClass.body?.enumEntries?.asSequence()?.map { it.symbol } ?: emptySequence()
+                is PsiClass -> {
+                    enumClass.childrenOfType<PsiEnumConstant>().asSequence().mapNotNull { it.callableSymbol }
+                }
+
+                else -> emptySequence()
             }
-
-            is PsiClass -> {
-                enumClass.childrenOfType<PsiEnumConstant>().asSequence().mapNotNull { it.callableSymbol }
-            }
-
-            else -> emptySequence()
         }
 
         createAndFilterMetadataForMemberCallables(enumEntries)
@@ -1014,14 +1022,24 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
 
     /**
      * Completion section responsible for completing values from the companion object
-     * of the expected type.
+     * of the expected types.
      */
     context(_: KaSession, context: K2CompletionSectionContext<P>)
     fun completeCompanionObjectValues(
         shadowedCallablesFilter: ShadowedCallablesFilter,
     ) {
         if (context.positionContext.explicitReceiver != null) return
-        val expectedType = context.expectedType?.withNullability(false) ?: return
+        context.expectedTypes
+            .map { it.withNullability(false) }
+            .distinct()
+            .forEach { completeCompanionObjectValues(it, shadowedCallablesFilter) }
+    }
+
+    context(_: KaSession, context: K2CompletionSectionContext<P>)
+    private fun completeCompanionObjectValues(
+        expectedType: KaType,
+        shadowedCallablesFilter: ShadowedCallablesFilter,
+    ) {
         val symbol = expectedType.symbol as? KaNamedClassSymbol ?: return
         if (isPositionInsideClass(symbol)) {
             // We are already in a scope that should have the companion object values available
@@ -1109,12 +1127,19 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
         val prefix = context.prefixMatcher.prefix
         val invocationCount = context.parameters.invocationCount
 
-        val expectedType = context.expectedType?.takeUnless { it is KaErrorType }
-            ?.withNullability(false)
-            ?.takeIf { it.isEnum() }
+        val expectedEnumTypes = getExpectedEnumTypes()
+
+        fun KaCallableSymbol.hasExpectedEnumType(): Boolean {
+            val enumType = returnType.withNullability(false)
+            return expectedEnumTypes.any { enumType.semanticallyEquals(it) }
+        }
+
         val indexNameFilter by lazy {
-            val expectedEnumPsi = expectedType?.symbol?.psi
-            if (expectedType != null && expectedEnumPsi !is KtClassOrObject && expectedEnumPsi !is PsiClass) {
+            val hasEnumWithoutPsiEntries = expectedEnumTypes.any {
+                val enumPsi = it.symbol?.psi
+                enumPsi !is KtClassOrObject && enumPsi !is PsiClass
+            }
+            if (hasEnumWithoutPsiEntries) {
                 context.completionContext.scopeNameFilter
             } else {
                 indexNameFilterForPrefixLength(context.completionContext.scopeNameFilter)
@@ -1124,11 +1149,8 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
         val enumEntries = sequence {
             val psiFilter: (KtEnumEntry) -> Boolean = if (invocationCount > 2) { _ -> true }
             else if (invocationCount > 1 && prefix.isNotEmpty()) context.visibilityChecker::canBeVisible
-            else if (expectedType != null) { enumEntry ->
-                context.visibilityChecker.canBeVisible(enumEntry)
-                        && enumEntry.returnType
-                    .withNullability(false)
-                    .semanticallyEquals(expectedType)
+            else if (expectedEnumTypes.isNotEmpty()) { enumEntry ->
+                context.visibilityChecker.canBeVisible(enumEntry) && enumEntry.symbol.hasExpectedEnumType()
             }
             else return@sequence
 
@@ -1143,18 +1165,13 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
             // todo KtCodeFragments
             if (invocationCount <= 2
                 && (invocationCount <= 1 || prefix.isEmpty())
-                && expectedType == null
+                && expectedEnumTypes.isEmpty()
             ) return@sequence
 
             val constants = context.symbolFromIndexProvider.getJavaFieldsByNameFilter(indexNameFilter) {
                 it is PsiEnumConstant
             }.filterIsInstance<KaEnumEntrySymbol>()
-                .filter { enumEntrySymbol ->
-                    expectedType == null
-                            || enumEntrySymbol.returnType
-                        .withNullability(false)
-                        .semanticallyEquals(expectedType)
-                }
+                .filter { expectedEnumTypes.isEmpty() || it.hasExpectedEnumType() }
             yieldAll(constants)
         }
         createAndFilterMetadataForMemberCallables(enumEntries + enumConstants)

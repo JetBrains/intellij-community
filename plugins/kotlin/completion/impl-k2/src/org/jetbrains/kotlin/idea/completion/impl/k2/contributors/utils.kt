@@ -87,17 +87,17 @@ internal fun createCallableLookupElements(
     } ?: return emptySequence()
 
     val shortName = namedSymbol.name
-    val expectedType = context.expectedType
+    val expectedTypes = context.expectedTypes
     val symbolWithOrigin = KtSymbolWithOrigin(callableSymbol, scopeKind)
 
-    val smartCastType = getSmartCastTypeForPresentation(signature, expectedType, scopeKind)
+    val smartCastType = getSmartCastTypeForPresentation(signature, expectedTypes, scopeKind)
 
     return sequence {
         KotlinFirLookupElementFactory.createCallableLookupElement(
             name = shortName,
             signature = signature,
             options = options,
-            expectedType = context.expectedType,
+            expectedTypes = expectedTypes,
             aliasName = aliasName,
             smartCastType = smartCastType,
         ).let { yield(it) }
@@ -116,7 +116,7 @@ internal fun createCallableLookupElements(
             // Only offer bracket operators after dot, not for safe access or implicit receivers
             context.parameters.position.parent?.parent is KtDotQualifiedExpression
         ) {
-            createOperatorLookupElement(context.expectedType, signature, options, namedSymbol)?.let { yield(it) }
+            createOperatorLookupElement(expectedTypes, signature, options, namedSymbol)?.let { yield(it) }
         }
     }.map { builder ->
         if (presentableText == null) builder
@@ -143,24 +143,24 @@ internal fun createCallableLookupElements(
  * The smart cast type returned by [smartCastTypeForSymbol] potentially returns an intersection type, which
  * is not suitable to be displayed to the user.
  * This function attempts to return the most relevant conjunct of the intersection type
- * given the [expectedType] that needs to be matched.
+ * given the [expectedTypes], one of which needs to be matched.
  *
- * If the [signature]'s type is already a type matching the [expectedType], no smart cast is necessary
+ * If the [signature]'s type is already a type matching one of the [expectedTypes], no smart cast is necessary
  * and null will be returned.
  */
 context(_: KaSession, context: K2CompletionSectionContext<*>)
 private fun getSmartCastTypeForPresentation(
     signature: KaCallableSignature<*>,
-    expectedType: KaType?,
+    expectedTypes: List<KaType>,
     scopeKind: KaScopeKind?,
 ): KaType? {
-    if (signature !is KaVariableSignature<*> || expectedType == null) return null
-    if (signature.returnType.isSubtypeOf(expectedType)) return null
+    if (signature !is KaVariableSignature<*> || expectedTypes.isEmpty()) return null
+    if (expectedTypes.any { signature.returnType.isSubtypeOf(it) }) return null
 
     val type = smartCastTypeForSymbol(signature.symbol, signature.returnType, scopeKind) ?: return null
     return when (type) {
-        is KaIntersectionType -> type.conjuncts.firstOrNull { it.isSubtypeOf(expectedType) }
-        else -> type.takeIf { it.isSubtypeOf(expectedType) }
+        is KaIntersectionType -> type.conjuncts.firstOrNull { conjunct -> expectedTypes.any { conjunct.isSubtypeOf(it) } }
+        else -> type.takeIf { expectedTypes.any { type.isSubtypeOf(it) } }
     }
 }
 
@@ -185,7 +185,7 @@ private fun LookupElementBuilder.applyKindToPresentation(): LookupElementBuilder
 
 context(_: KaSession)
 internal fun createOperatorLookupElement(
-    expectedType: KaType?,
+    expectedTypes: List<KaType>,
     signature: KaFunctionSignature<*>,
     options: CallableInsertionOptions,
     namedSymbol: KaNamedFunctionSymbol,
@@ -201,7 +201,7 @@ internal fun createOperatorLookupElement(
         operatorName = Name.identifier(operatorString),
         signature = signature,
         options = options,
-        expectedType = expectedType,
+        expectedTypes = expectedTypes,
     )
 }
 

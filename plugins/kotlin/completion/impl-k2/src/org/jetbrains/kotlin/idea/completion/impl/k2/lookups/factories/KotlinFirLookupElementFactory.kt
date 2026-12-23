@@ -89,11 +89,11 @@ object KotlinFirLookupElementFactory {
         name: Name,
         signature: KaCallableSignature<*>,
         options: CallableInsertionOptions,
-        expectedType: KaType? = null,
+        expectedTypes: List<KaType> = emptyList(),
         aliasName: Name? = null,
         smartCastType: KaType? = null,
     ): LookupElementBuilder = when (signature) {
-        is KaFunctionSignature<*> -> FunctionLookupElementFactory.createLookup(name, signature, options, expectedType, aliasName)
+        is KaFunctionSignature<*> -> FunctionLookupElementFactory.createLookup(name, signature, options, expectedTypes, aliasName)
         is KaVariableSignature<*> -> VariableLookupElementFactory.createLookup(signature, options, aliasName, smartCastType)
     }
 
@@ -102,10 +102,10 @@ object KotlinFirLookupElementFactory {
         operatorName: Name,
         signature: KaCallableSignature<*>,
         options: CallableInsertionOptions,
-        expectedType: KaType? = null,
+        expectedTypes: List<KaType> = emptyList(),
     ): LookupElementBuilder {
         require(operatorName.identifier.length == 2) { "Bracket operator name '$operatorName' should consist of 2 characters (the brackets)" }
-        val indexingLookupElement = createCallableLookupElement(operatorName, signature, options, expectedType)
+        val indexingLookupElement = createCallableLookupElement(operatorName, signature, options, expectedTypes)
             .withInsertHandler(BracketOperatorInsertionHandler)
         indexingLookupElement.priority = ItemPriority.BRACKET_OPERATOR
         return indexingLookupElement

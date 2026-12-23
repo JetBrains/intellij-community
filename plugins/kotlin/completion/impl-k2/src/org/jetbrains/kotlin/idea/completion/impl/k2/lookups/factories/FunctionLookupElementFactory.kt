@@ -70,7 +70,7 @@ internal object FunctionLookupElementFactory {
         shortName: Name,
         signature: KaFunctionSignature<*>,
         options: CallableInsertionOptions,
-        expectedType: KaType? = null,
+        expectedTypes: List<KaType> = emptyList(),
         aliasName: Name? = null,
     ): LookupElementBuilder {
         val valueParameters = signature.valueParameters
@@ -87,7 +87,7 @@ internal object FunctionLookupElementFactory {
             renderedDeclaration = renderedParameters,
             hasReceiver = signature.hasReceiver,
             inputValueArgumentsAreRequired = valueParameters.isNotEmpty(),
-            inputTypeArgumentsAreRequired = !FunctionInsertionHelper.functionCanBeCalledWithoutExplicitTypeArguments(symbol, expectedType),
+            inputTypeArgumentsAreRequired = !FunctionInsertionHelper.functionCanBeCalledWithoutExplicitTypeArguments(symbol, expectedTypes),
         )
 
         return createLookupElement(signature, lookupObject, useFqNameInTailText = aliasName != null)
@@ -245,7 +245,7 @@ object FunctionInsertionHelper {
     context(_: KaSession)
     fun functionCanBeCalledWithoutExplicitTypeArguments(
         symbol: KaFunctionSymbol,
-        expectedType: KaType?
+        expectedTypes: List<KaType>
     ): Boolean {
         if (symbol.typeParameters.isEmpty()) return true
 
@@ -308,8 +308,8 @@ object FunctionInsertionHelper {
             collectPotentiallyInferredTypes(it.returnType.upperBoundIfFlexible(), onlyCollectReturnTypeOfFunctionalType = true)
         }
 
-        // check that there is an expected type and the return value of the function can potentially match it
-        if (expectedType != null && symbol.returnType isPossiblySubTypeOf expectedType) {
+        // check that there is an expected type that the return value of the function can potentially match
+        if (expectedTypes.any { symbol.returnType isPossiblySubTypeOf it }) {
             collectPotentiallyInferredTypes(symbol.returnType.upperBoundIfFlexible(), onlyCollectReturnTypeOfFunctionalType = false)
         }
 
