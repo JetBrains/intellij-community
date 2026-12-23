@@ -6,7 +6,7 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.openapi.roots.ProjectFileIndex
+import com.intellij.openapi.project.DumbAware
 import com.intellij.psi.PsiFile
 import com.intellij.python.pytools.backend.isEnabledOn
 import com.jetbrains.python.Result
@@ -23,7 +23,7 @@ private val LOG = logger<RuffImportOptimizer>()
  * The work happens in [processFileSuspend], never in `processFile`. The platform calls `processFile` under a read
  * action, and from the Reformat Files dialog it calls it on the EDT. A process spawn there blocks every write action.
  */
-class RuffImportOptimizer : SuspendableImportOptimizer {
+class RuffImportOptimizer : SuspendableImportOptimizer, DumbAware {
   override fun supports(psiFile: PsiFile): Boolean {
     val virtualFile = psiFile.virtualFile ?: return false
     // An injected fragment or a non-local file has no path that Ruff can read its configuration from.
@@ -35,7 +35,7 @@ class RuffImportOptimizer : SuspendableImportOptimizer {
     if (project.isDefault) return false
     // The LSP descriptor used to decide this. The fix now runs through the Ruff executable, so the server does not
     // have to be up, but the file must still belong to the project Ruff is configured for.
-    if (!ProjectFileIndex.getInstance(project).isInContent(virtualFile)) return false
+    if (!isInRuffProject(project, virtualFile)) return false
     if (!RuffPyTool.getInstance().isEnabledOn(project)) return false
 
     return project.service<RuffConfiguration>().sortImports

@@ -8,7 +8,6 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vcs.CheckinProjectPanel
 import com.intellij.openapi.vcs.changes.CommitContext
 import com.intellij.openapi.vcs.changes.ui.BooleanCommitOption
@@ -56,9 +55,8 @@ internal class RuffFixOnCommitHandler(private val project: Project) : CheckinHan
 
   override suspend fun runCheck(commitInfo: CommitInfo): CommitProblem? {
     val pythonFiles = readAction {
-      val index = ProjectFileIndex.getInstance(project)
       commitInfo.committedVirtualFiles.filter {
-        it.isValid && !it.isDirectory && isRuffFileType(it.fileType) && index.isInContent(it)
+        it.isValid && !it.isDirectory && isRuffFileType(it.fileType) && isInRuffProject(project, it)
       }
     }
     if (pythonFiles.isEmpty()) return null

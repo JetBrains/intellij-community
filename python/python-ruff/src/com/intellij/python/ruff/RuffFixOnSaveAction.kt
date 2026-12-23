@@ -10,7 +10,6 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.python.pytools.backend.isEnabledOn
 import com.jetbrains.python.Result
@@ -36,7 +35,7 @@ internal class RuffFixOnSaveAction : DocumentUpdatingActionOnSave() {
     val request = readAction {
       val virtualFile = FileDocumentManager.getInstance().getFile(document) ?: return@readAction null
       if (!isRuffFileType(virtualFile.fileType)) return@readAction null
-      if (!ProjectFileIndex.getInstance(project).isInContent(virtualFile)) return@readAction null
+      if (!isInRuffProject(project, virtualFile)) return@readAction null
 
       // Ruff runs on the interpreter's machine, so the path it is given must be the path there.
       val path = virtualFile.ruffPath() ?: return@readAction null
