@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.analysis.api.components.importingScopeContext
 import org.jetbrains.kotlin.analysis.api.components.scopeContext
 import org.jetbrains.kotlin.analysis.api.expressions.expectedType
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
+import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.resolution.symbols
 import org.jetbrains.kotlin.analysis.api.resolution.tryResolveSymbols
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
@@ -69,7 +70,7 @@ internal class K2CompletionSectionCommonData<P : KotlinRawPositionContext> priva
     val session: KaSession,
     val languageVersionSettings: LanguageVersionSettings,
     val scopeContext: KaScopeContext,
-    val expectedType: KaType?,
+    val expectedTypes: List<KaType>,
     val preferredSubtype: KaClassType?,
     val actualReceiverTypes: List<List<KaType>>,
     val symbolsToSkip: Set<KaSymbol>,
@@ -95,10 +96,11 @@ internal class K2CompletionSectionCommonData<P : KotlinRawPositionContext> priva
             val positionContext = completionContext.positionContext
             val nameReferenceContext = positionContext as? KotlinNameReferencePositionContext
 
-            val expectedType = nameReferenceContext?.let { computeExpectedType(it) }
+            val expectedTypes = nameReferenceContext?.let { computeExpectedTypes(it) }.orEmpty()
+            // Smart completion only works with expected types
             if (nameReferenceContext != null
                 && parameters.completionType == CompletionType.SMART
-                && expectedType == null
+                && expectedTypes.isEmpty()
             ) return null
 
             val completionFile = parameters.completionFile
@@ -116,7 +118,7 @@ internal class K2CompletionSectionCommonData<P : KotlinRawPositionContext> priva
                 session = session,
                 languageVersionSettings = parameters.languageVersionSettings,
                 scopeContext = scopeContext,
-                expectedType = expectedType,
+                expectedTypes = expectedTypes,
                 preferredSubtype = nameReferenceContext?.let { computePreferredSubtype(it) },
                 actualReceiverTypes = nameReferenceContext?.let { computeActualReceiverTypes(it, scopeContext) }.orEmpty(),
                 symbolsToSkip = setOfNotNull(nameReferenceContext?.let { computeSymbolToSkip(it) }),
@@ -137,7 +139,7 @@ private fun KtElement.getParentForExpectedType(): PsiElement? {
 }
 
 context(_: KaSession)
-private fun computeExpectedType(positionContext: KotlinNameReferencePositionContext): KaType? {
+private fun computeExpectedTypes(positionContext: KotlinNameReferencePositionContext): List<KaType> {
     val nameExpression = positionContext.nameExpression
     val nameExpressionParent = nameExpression.getParentForExpectedType()
     return when {
@@ -146,14 +148,15 @@ private fun computeExpectedType(positionContext: KotlinNameReferencePositionCont
         // currently in case of callable references actual types are calculated incorrectly, which is why we don't use information
         // about expected type at all
         // TODO: calculate actual types for callable references correctly and use information about expected type
-        positionContext is KotlinCallableReferencePositionContext -> null
-        nameExpression.expectedType != null -> nameExpression.expectedType
-        nameExpressionParent is KtBinaryExpression -> getEqualityExpectedType(nameExpression, nameExpressionParent)
-        nameExpressionParent is KtCollectionLiteralExpression -> getAnnotationLiteralExpectedType(nameExpressionParent)
+        positionContext is KotlinCallableReferencePositionContext -> emptyList()
+        nameExpression.expectedType != null -> listOfNotNull(nameExpression.expectedType)
+        nameExpressionParent is KtBinaryExpression -> listOfNotNull(getEqualityExpectedType(nameExpression, nameExpressionParent))
+        nameExpressionParent is KtCollectionLiteralExpression -> listOfNotNull(getAnnotationLiteralExpectedType(nameExpressionParent))
         nameExpressionParent is KtThrowExpression -> {
-            typeCreator.classType(StandardClassIds.Throwable)
+            listOf(typeCreator.classType(StandardClassIds.Throwable))
         }
-        else -> null
+
+        else -> emptyList()
     }
 }
 

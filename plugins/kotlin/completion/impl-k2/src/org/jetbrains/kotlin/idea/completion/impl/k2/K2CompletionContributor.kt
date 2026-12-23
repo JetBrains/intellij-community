@@ -85,7 +85,12 @@ internal class K2CompletionSectionContext<out P : KotlinRawPositionContext>(
 
     val scopeContext: KaScopeContext = commonData.scopeContext
 
-    val expectedType: KaType? = commonData.expectedType
+    /**
+     * The types that are expected at the position, or none if the expected type is unknown.
+     */
+    val expectedTypes: List<KaType> = commonData.expectedTypes
+
+    val expectedType: KaType? = expectedTypes.singleOrNull()
 
     val preferredSubtype: KaClassType? = commonData.preferredSubtype
 
