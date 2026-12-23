@@ -9,8 +9,8 @@ import org.jetbrains.annotations.ApiStatus
  * Tells if the JSON schema of the file defines a string literal, for example as a property name or an enum value.
  * The spellchecker and Grazie do not check such a literal.
  *
- * The JSON schema implementation is in `intellij.json.backend`.
- * Without the backend, no literal matches.
+ * The JSON schema implementation lives in `intellij.json.schema`.
+ * Without that module, no literal matches.
  */
 @ApiStatus.Internal
 interface JsonSchemaNameMatcher {

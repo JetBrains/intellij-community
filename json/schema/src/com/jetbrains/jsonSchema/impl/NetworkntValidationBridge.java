@@ -13,7 +13,7 @@ import java.util.Map;
  * Service interface for running networknt validation.
  * <p>
  * The implementation lives in {@code intellij.json.networknt.wrapper} module to avoid
- * a circular dependency between {@code intellij.json.backend} and the wrapper module.
+ * a circular dependency between {@code intellij.json.schema} and the wrapper module.
  */
 public interface NetworkntValidationBridge {
 

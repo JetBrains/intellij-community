@@ -84,7 +84,7 @@ builder.field(Objects.requireNonNull(variable.getInitializer()),
 References:
 `AddVariableInitializerFix` (`community/java/java-impl/src/com/intellij/codeInsight/daemon/impl/quickfix/AddVariableInitializerFix.java`)
 (single field with lookup items),
-`AddMissingPropertyFix` (`community/json/backend/src/com/jetbrains/jsonSchema/impl/fixes/AddMissingPropertyFix.java`)
+`AddMissingPropertyFix` (`community/json/schema/src/com/jetbrains/jsonSchema/impl/fixes/AddMissingPropertyFix.java`)
 (`moveCaretTo` + `field(element, range, name, expr)` + `finishAt`).
 
 For "create it, then let the user name it", use `updater.rename(element, suggestedNames)` instead of
@@ -182,7 +182,7 @@ Extend `ModCommandBatchQuickFix` and implement `perform(Project, List<ProblemDes
 command for all descriptors. The single-descriptor `perform` and `applyFix` are handled for you. Build it
 as one `psiUpdate` over the shared context and `getWritable` each descriptor's element — see the batch
 branch of
-`AddMissingPropertyFix` (`community/json/backend/src/com/jetbrains/jsonSchema/impl/fixes/AddMissingPropertyFix.java`).
+`AddMissingPropertyFix` (`community/json/schema/src/com/jetbrains/jsonSchema/impl/fixes/AddMissingPropertyFix.java`).
 
 ## 10. Not convertible
 

@@ -13,7 +13,7 @@ import com.jetbrains.jsonSchema.impl.NetworkntValidationBridge
 /**
  * Delegates to [NetworkntValidationService] from the `intellij.json.networknt.wrapper` module.
  *
- * The bridge interface lives in `intellij.json.backend` to avoid a circular dependency.
+ * The bridge interface lives in `intellij.json.schema` to avoid a circular dependency.
  */
 @Service(Service.Level.PROJECT)
 class NetworkntValidationBridgeImpl(private val project: Project) : NetworkntValidationBridge {
