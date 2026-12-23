@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.pyproject.model.internal.host
 
+import com.intellij.ide.plugins.PluginManagerCore
+import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.python.pyproject.model.internal.discovery.DiscoveredPyProject
@@ -58,9 +60,19 @@ internal interface PyProjectHost {
   suspend fun syncInterpreterLibraries(projects: Sequence<EvoPyProject>)
 }
 
-/** The registry key of the developer flag that keeps the Python projects in [LightHost]. Each project reads it once. */
+/** The registry key of the developer flag that keeps the Python projects in [LightHost] outside JetBrains Focus. Each project reads it once. */
 internal const val PY_LIGHT_HOST_KEY: String = "python.pyproject.light.host"
 
-/** The host of [project] for the mode of the IDE. It lives as long as [scope]. */
+/** The alias that only the product descriptor of JetBrains Focus declares. */
+private val JETBRAINS_FOCUS_ALIAS: PluginId = PluginId.getId("com.intellij.modules.jetbrains.unified")
+
+/**
+ * The host of [project] for the product. It lives as long as [scope].
+ *
+ * JetBrains Focus always has a [LightHost]. The check reads the product and not the product mode, because the mode changes at the
+ * move to the smart mode, and a project keeps its host over that move. Every other IDE has a [ModuleHost].
+ */
 internal fun createPyProjectHost(project: Project, scope: CoroutineScope): PyProjectHost =
-  if (Registry.`is`(PY_LIGHT_HOST_KEY, false)) LightHost(project, scope) else ModuleHost(project)
+  if (isJetBrainsFocus() || Registry.`is`(PY_LIGHT_HOST_KEY, false)) LightHost(project, scope) else ModuleHost(project)
+
+private fun isJetBrainsFocus(): Boolean = PluginManagerCore.getPluginSetOrNull()?.isPluginEnabled(JETBRAINS_FOCUS_ALIAS) == true
