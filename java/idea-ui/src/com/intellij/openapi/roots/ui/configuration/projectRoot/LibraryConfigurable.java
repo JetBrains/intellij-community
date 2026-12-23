@@ -1,9 +1,13 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 package com.intellij.openapi.roots.ui.configuration.projectRoot;
 
 import com.intellij.ide.JavaUiBundle;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ModalityState;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.roots.OrderRootType;
 import com.intellij.openapi.roots.libraries.Library;
 import com.intellij.openapi.roots.libraries.LibraryTable;
 import com.intellij.openapi.roots.ui.configuration.libraries.LibraryPresentationManager;
@@ -14,15 +18,25 @@ import com.intellij.openapi.roots.ui.configuration.projectRoot.daemon.ProjectStr
 import com.intellij.openapi.util.Disposer;
 import com.intellij.projectModel.ProjectModelBundle;
 import com.intellij.ui.IconDeferrer;
+import com.intellij.ui.components.JBLoadingPanel;
 import com.intellij.util.LazyInitializer;
 import com.intellij.util.PlatformIcons;
+import com.intellij.util.concurrency.AppExecutorUtil;
 import org.jetbrains.annotations.NotNull;
 
 import javax.swing.Icon;
 import javax.swing.JComponent;
+import java.awt.BorderLayout;
+import java.awt.event.HierarchyEvent;
+import java.awt.event.HierarchyListener;
+import java.util.Collections;
 
 public class LibraryConfigurable extends ProjectStructureElementConfigurable<Library> {
+  private static final int LOADING_INDICATOR_DELAY_MS = 300;
+
+  /** {@code null} until the library type is detected, see {@link #createOptionsPanel()} */
   private LibraryRootsComponent myLibraryEditorComponent;
+  private Disposable myOptionsPanelDisposable;
   private final Library myLibrary;
   private final StructureLibraryTableModifiableModelProvider myModel;
   private final StructureConfigurableContext myContext;
@@ -51,7 +65,45 @@ public class LibraryConfigurable extends ProjectStructureElementConfigurable<Lib
 
   @Override
   public JComponent createOptionsPanel() {
+    Disposable panelDisposable = Disposer.newDisposable();
+    myOptionsPanelDisposable = panelDisposable;
+    JBLoadingPanel loadingPanel = new JBLoadingPanel(new BorderLayout(), panelDisposable, LOADING_INDICATOR_DELAY_MS);
+    loadingPanel.startLoading();
+    // the panel can be created before the modal dialog is shown, and the modality state of the dialog is not known until then
+    HierarchyListener firstShowListener = new HierarchyListener() {
+      @Override
+      public void hierarchyChanged(HierarchyEvent e) {
+        if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) == 0 || !loadingPanel.isShowing()) return;
+        loadingPanel.removeHierarchyListener(this);
+        loadLibraryEditorComponent(loadingPanel, panelDisposable);
+      }
+    };
+    loadingPanel.addHierarchyListener(firstShowListener);
+    Disposer.register(panelDisposable, () -> loadingPanel.removeHierarchyListener(firstShowListener));
+    return loadingPanel;
+  }
+
+  private void loadLibraryEditorComponent(@NotNull JBLoadingPanel loadingPanel, @NotNull Disposable panelDisposable) {
+    LibraryEditor libraryEditor = getLibraryEditor();
+    ReadAction.nonBlocking(() -> {
+        // both calls open the library jars; the results are cached, so LibraryRootsComponent doesn't do it on the EDT
+        libraryEditor.getType();
+        return LibraryPresentationManager.getInstance().getDescriptions(libraryEditor.getFiles(OrderRootType.CLASSES), Collections.emptySet());
+      })
+      .expireWith(panelDisposable)
+      .finishOnUiThread(ModalityState.stateForComponent(loadingPanel), _ -> {
+        loadingPanel.add(createLibraryEditorComponent(panelDisposable), BorderLayout.CENTER);
+        loadingPanel.stopLoading();
+        loadingPanel.revalidate();
+        // onSelected() was called before the component was created
+        resetProperties();
+      })
+      .submit(AppExecutorUtil.getAppExecutorService());
+  }
+
+  private @NotNull JComponent createLibraryEditorComponent(@NotNull Disposable panelDisposable) {
     myLibraryEditorComponent = new LibraryRootsComponent(myProject, this::getLibraryEditor);
+    Disposer.register(panelDisposable, myLibraryEditorComponent);
     myLibraryEditorComponent.addListener(() -> {
       myContext.getDaemonAnalyzer().queueUpdate(myProjectStructureElement);
       updateName();
@@ -81,8 +133,9 @@ public class LibraryConfigurable extends ProjectStructureElementConfigurable<Lib
 
   @Override
   public void disposeUIResources() {
-    if (myLibraryEditorComponent != null) {
-      Disposer.dispose(myLibraryEditorComponent);
+    if (myOptionsPanelDisposable != null) {
+      Disposer.dispose(myOptionsPanelDisposable);
+      myOptionsPanelDisposable = null;
       myLibraryEditorComponent = null;
     }
   }
