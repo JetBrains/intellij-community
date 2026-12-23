@@ -3,7 +3,6 @@ package com.intellij.dvcs.ui
 
 import com.intellij.dvcs.repo.Repository
 import com.intellij.dvcs.repo.VcsRepositoryManager
-import com.intellij.dvcs.ui.RepositoryChangesBrowserNode.Companion.getColorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.changes.ui.ChangesBrowserNode
@@ -14,10 +13,10 @@ import javax.swing.tree.DefaultTreeModel
 
 internal class RepositoryChangesGroupingPolicy(val project: Project, model: DefaultTreeModel) : SimpleChangesGroupingPolicy<Repository>(model) {
   private val repositoryManager = VcsRepositoryManager.getInstance(project)
-  private val colorManager = getColorManager(project)
+  private val hasMultipleRepositories = repositoryManager.getRepositories().size > 1
 
   override fun getGroupRootValueFor(nodePath: StaticFilePath, node: ChangesBrowserNode<*>): Repository? {
-    if (!colorManager.hasMultiplePaths()) return null
+    if (!hasMultipleRepositories) return null
 
     val filePath = nodePath.filePath
     val repository = getRepositoryFor(filePath) ?: return null
