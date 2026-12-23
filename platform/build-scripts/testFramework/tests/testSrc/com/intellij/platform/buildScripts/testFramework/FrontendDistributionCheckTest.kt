@@ -38,6 +38,14 @@ class FrontendDistributionCheckTest {
     assertThatThrownBy { verifyBuiltInModules(file) }.hasMessageContaining("com.intellij.jetbrains.client")
   }
 
+  @Test
+  fun `forbidden built-in module is an error`(@TempDir dir: Path) {
+    val file = dir.resolve("builtinModules.json")
+    Files.writeString(file, """{"layout": [{"name": "com.intellij.modules.lang", "kind": "pluginAlias"}], "fileExtensions": []}""")
+    assertThatThrownBy { verifyBuiltInModules(file, required = emptyList(), forbidden = listOf("com.intellij.modules.lang")) }
+      .hasMessageContaining("com.intellij.modules.lang")
+  }
+
   private fun checkPlugin(body: String, jars: Set<String>): List<String?> {
     val pluginXml = """<idea-plugin><content><module name="demo.frontend"/><module name="demo.backend">$body</module></content></idea-plugin>"""
     val softly = SoftAssertions()

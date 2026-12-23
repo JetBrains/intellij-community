@@ -143,12 +143,18 @@ private fun readZipEntry(jar: Path, entryName: String): ByteArray? {
   }
 }
 
-@VisibleForTesting
-fun verifyBuiltInModules(file: Path) {
+/**
+ * Checks the plugin aliases of a `builtinModules.json`. The default lists are those of a frontend distribution.
+ */
+fun verifyBuiltInModules(
+  file: Path,
+  required: List<String> = listOf("com.intellij.jetbrains.client", "com.intellij.modules.platform"),
+  forbidden: List<String> = listOf("com.intellij.modules.remoteServers"),
+) {
   val data = readBuiltinModulesFile(file)
   assertThat(data.fileExtensions).isEmpty()
   val modules = data.layout.asSequence().filter { it.kind == ProductInfoLayoutItemKind.pluginAlias }.map { it.name }.toHashSet()
   assertThat(modules)
-    .contains("com.intellij.jetbrains.client", "com.intellij.modules.platform")
-    .doesNotContain("com.intellij.modules.remoteServers")
+    .containsAll(required)
+    .doesNotContainAnyElementsOf(forbidden)
 }
