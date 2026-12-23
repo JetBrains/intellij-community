@@ -282,6 +282,9 @@
     <programRunner implementation="com.jetbrains.python.debugger.PythonDebugProgramRunner"
                    order="before intellij.platform.dap.DapProgramRunner, before defaultDebugRunner"/>
     <runConfigurationProducer implementation="com.jetbrains.python.run.PythonRunConfigurationProducer"/>
+    <runConfigurationProducer implementation="com.jetbrains.python.run.pytest.PyLightPytestConfigurationProducer"/>
+    <runLineMarkerContributor language="Python" implementationClass="com.jetbrains.python.run.PyRunLineMarkerContributor"/>
+    <runLineMarkerContributor language="Python" implementationClass="com.jetbrains.python.run.pytest.PyLightPytestLineMarkerContributor"/>
     <xdebugger.breakpointType implementation="com.jetbrains.python.debugger.PyLineBreakpointType"/>
     <xdebugger.breakpointType implementation="com.jetbrains.python.debugger.PyExceptionBreakpointType"/>
     <xdebugger.settings implementation="com.jetbrains.python.debugger.settings.PyDebuggerSettings"/>
