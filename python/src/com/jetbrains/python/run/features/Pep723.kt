@@ -6,6 +6,7 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.eel.fs.EelFiles
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import java.io.IOException
 import java.nio.file.Path
 
@@ -41,6 +42,7 @@ internal fun hasInlineScriptMetadata(text: CharSequence): Boolean {
  * reading the file directly — a run configuration may well point at a script the IDE has never opened. An unreadable
  * file is reported as carrying no metadata: detection only feeds a default that the user can override.
  */
+@RequiresBackgroundThread
 internal fun hasInlineScriptMetadata(path: Path): Boolean {
   val text = try {
     val file = VirtualFileManager.getInstance().findFileByNioPath(path)

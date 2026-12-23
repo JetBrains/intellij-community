@@ -22,9 +22,16 @@ import java.awt.BorderLayout
 @ApiStatus.Internal
 class PythonConfigurationFragmentedEditor(runConfiguration: PythonRunConfiguration) :
   AbstractPythonConfigurationFragmentedEditor<PythonRunConfiguration>(runConfiguration) {
+  private val runAsScriptTag = PyRunAsScriptTag()
+
+  override fun resetEditorFrom(settings: PythonRunConfiguration) {
+    runAsScriptTag.beforeReset(settings)
+    super.resetEditorFrom(settings)
+  }
 
   override fun customizeFragments(fragments: MutableList<SettingsEditorFragment<PythonRunConfiguration, *>>) {
-    fragments.add(PyScriptOrModuleFragment())
+    val scriptOrModule = PyScriptOrModuleFragment()
+    fragments.add(scriptOrModule)
 
     val parametersEditor = RawCommandLineEditor()
     CommandLinePanel.setMinimumWidth(parametersEditor, MIN_FRAGMENT_WIDTH)
@@ -52,14 +59,7 @@ class PythonConfigurationFragmentedEditor(runConfiguration: PythonRunConfigurati
     runWithConsole.actionHint = PyBundle.message("python.run.configuration.fragments.run.with.python.console.hint")
     fragments.add(runWithConsole)
 
-    val runAsScript = SettingsEditorFragment.createTag<PythonRunConfiguration>(
-      "py.run.as.script",
-      PyBundle.message("python.run.configuration.fragments.run.as.script"),
-      PyBundle.message("python.run.configuration.fragments.python.group"),
-      { it.asBareScriptConfiguration()?.inlineScriptTarget != null },
-      { config, value -> config.runAsScript = value })
-    runAsScript.actionHint = PyBundle.message("python.run.configuration.fragments.run.as.script.hint")
-    fragments.add(runAsScript)
+    fragments.add(runAsScriptTag.createFragment(scriptOrModule.component()))
 
     val emulateTerminal = SettingsEditorFragment.createTag<PythonRunConfiguration>(
       "py.emulate.terminal",
