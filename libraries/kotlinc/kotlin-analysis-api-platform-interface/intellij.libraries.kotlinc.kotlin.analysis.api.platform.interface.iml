@@ -24,20 +24,13 @@
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
-      <library name="kotlinc.kotlin-analysis-api-platform-interface" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-analysis-api-platform-interface:2.5.20-dev-9039">
-          <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-platform-interface/2.5.20-dev-9039/kotlin-analysis-api-platform-interface-2.5.20-dev-9039.jar">
-              <sha256sum>f1b68df65f946340b1f919b7feebc10ae71040ce27314e1d73344a14980256bc</sha256sum>
-            </artifact>
-          </verification>
-        </properties>
+      <library name="kotlinc.kotlin-analysis-api-platform-interface">
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-platform-interface/2.5.20-dev-9039/kotlin-analysis-api-platform-interface-2.5.20-dev-9039.jar!/" />
+          <root url="jar://$MODULE_DIR$/../../../lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-analysis-api-platform-interface/2.5.255-dev-255/kotlin-analysis-api-platform-interface-2.5.255-dev-255.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-platform-interface/2.5.20-dev-9039/kotlin-analysis-api-platform-interface-2.5.20-dev-9039-sources.jar!/" />
+          <root url="jar://$MODULE_DIR$/../../../lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-analysis-api-platform-interface/2.5.255-dev-255/kotlin-analysis-api-platform-interface-2.5.255-dev-255-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
