@@ -41,6 +41,7 @@ import com.intellij.platform.lsp.api.LspClientManager
 import com.intellij.platform.lsp.api.LspIntegrationProvider
 import com.intellij.platform.lsp.api.LspIntegrationProvider.LspClientStarter
 import com.intellij.platform.lsp.api.LspServerListener
+import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.platform.lsp.api.customization.LspCodeLensCustomizer
 import com.intellij.platform.lsp.api.customization.LspCodeLensDisabled
 import com.intellij.platform.lsp.api.customization.LspCompletionCustomizer
@@ -49,12 +50,16 @@ import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.api.customization.LspDiagnosticsCustomizer
 import com.intellij.platform.lsp.api.customization.LspDiagnosticsDisabled
 import com.intellij.platform.lsp.api.customization.LspDiagnosticsSupport
+import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsCustomizer
+import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsSupport
 import com.intellij.platform.lsp.api.customization.LspHoverCustomizer
 import com.intellij.platform.lsp.api.customization.LspHoverDisabled
 import com.intellij.platform.lsp.api.customization.LspHoverSupport
 import com.intellij.platform.lsp.api.customization.LspInlayHintSupport
 import com.intellij.platform.lsp.api.customization.LspOptimizeImportsCustomizer
 import com.intellij.platform.lsp.api.customization.LspOptimizeImportsDisabled
+import com.intellij.platform.lsp.api.customization.LspRenameCustomizer
+import com.intellij.platform.lsp.api.customization.LspRenameSupport
 import com.intellij.platform.lsp.api.lsWidget.LspClientWidgetItem
 import com.intellij.platform.lsp.api.lsWidget.LspWidgetInternalService
 import com.intellij.psi.PsiElement
@@ -921,6 +926,21 @@ open class PyLspToolCustomization(
     get() = if (isActive() && toolConfig.documentation == true) LspHoverSupport() else LspHoverDisabled
 
   override val codeLensCustomizer: LspCodeLensCustomizer = LspCodeLensDisabled
+
+  override val renameCustomizer: LspRenameCustomizer = object : LspRenameSupport() {
+    override fun shouldRunRename(psiFile: PsiFile): Boolean = isOnlyCodeInsight || super.shouldRunRename(psiFile)
+  }
+
+  override val documentHighlightsCustomizer: LspDocumentHighlightsCustomizer = object : LspDocumentHighlightsSupport() {
+    override fun shouldAskServerForDocumentHighlights(psiFile: PsiFile): Boolean =
+      isOnlyCodeInsight || super.shouldAskServerForDocumentHighlights(psiFile)
+  }
+
+  /**
+   * Whether the server is the only source of code insight. The Python PSI resolves nothing in a light product mode, so
+   * the server also answers there for the features that the PSI serves in the other modes.
+   */
+  protected val isOnlyCodeInsight: Boolean get() = IdeProductMode.isLight && isActive()
 
   open inner class PyLspToolDiagnosticsSupport : LspDiagnosticsSupport() {
 

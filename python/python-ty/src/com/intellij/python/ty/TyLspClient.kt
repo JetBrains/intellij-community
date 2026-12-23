@@ -10,7 +10,9 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspServerState
+import com.intellij.platform.lsp.api.customization.LspGoToDefinitionCustomizer
 import com.intellij.platform.lsp.api.customization.LspGoToDefinitionDisabled
+import com.intellij.platform.lsp.api.customization.LspGoToDefinitionSupport
 import com.intellij.python.lsp.core.PyLspTool
 import com.intellij.python.lsp.core.PyLspToolCustomization
 import com.intellij.python.lsp.core.PyLspToolDescriptor
@@ -204,8 +206,9 @@ class TyLspClientDescriptor(
   )
 
   override val lspCustomization: PyLspToolCustomization = object : PyLspToolCustomization(toolConfig, pyTool, project) {
-    // workaround for IJPL-228417
-    override val goToDefinitionCustomizer = LspGoToDefinitionDisabled
+    // workaround for IJPL-228417. Without the Python PSI there is no second answer to conflict with.
+    override val goToDefinitionCustomizer: LspGoToDefinitionCustomizer
+      get() = if (isOnlyCodeInsight) LspGoToDefinitionSupport() else LspGoToDefinitionDisabled
 
     override val diagnosticsSupport: PyLspToolDiagnosticsSupport = object : PyLspToolDiagnosticsSupport() {
       override fun shouldAskServerForDiagnostics(file: VirtualFile): Boolean =
