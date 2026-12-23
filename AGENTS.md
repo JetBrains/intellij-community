@@ -50,7 +50,15 @@ Read the [commits](./.agents/skills/commits/SKILL.md) skill before each commit, 
 
 ## Tools
 
-Search the repository with `./tools/accio.cmd`, also in a lease. Do not search with the `search_*` tools of an IDE MCP server. An answer that is not `exact` and `complete` is a lead: read the code it points to. Never cut a search output with `head`, `grep` or a similar tool, because a cut output proves no absence. The `Glob` and `Grep` tools, `find`, a recursive `grep`, and `git grep` are denied. For a log, a build output or a diff, use `grep` or `./tools/rg.cmd`. For a path outside the repository, use `./tools/rg.cmd` or `./tools/fd.cmd`. For a rename or a move, `accio locate '<regex>' --mode regex --files` lists the files to change.
+To search the repository:
+
+- These are denied: `find`, a recursive `grep`, `git grep`, and the `Glob` and `Grep` tools. Do not use the `search_*` tools of an IDE MCP server.
+- Search with `./tools/accio.cmd`.
+- An accio answer that is not `exact` and `complete` is a lead: read the code it points to.
+- Never cut a search output with `head`, `grep` or a similar tool, because a cut output proves no absence.
+- The same rules apply in a lease.
+- For a log, a build output or a diff, use `grep` or `./tools/rg.cmd`. For a path outside the repository, use `./tools/rg.cmd` or `./tools/fd.cmd`.
+- For a rename or a move, `accio locate '<regex>' --mode regex --files` lists the files to change.
 
 When JetBrains MCP is available, use `rename_refactoring` instead of a search and replace. An IDE answers from the project that it has open, not from a lease.
 
