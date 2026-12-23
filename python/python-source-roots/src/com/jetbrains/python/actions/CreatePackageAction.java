@@ -59,9 +59,9 @@ public final class CreatePackageAction extends DumbAwareAction implements NewFil
     if (directory == null) return;
 
     // A directory outside of a Python project still gets an ordinary package. A namespace package is marked in the
-    // module service of its Python project, so it needs one.
+    // module service of its Python project, so it needs one. A Python project of JetBrains Focus has no module.
     final PyProject pyProject = e.getData(PyProjectDataKeys.PY_PROJECT);
-    @SuppressWarnings("deprecation") final Module module = pyProject == null ? null : pyProject.getResidesOnModule();
+    final Module module = pyProject == null ? null : pyProject.getPlatformModule();
 
     final CreateFileFromTemplateDialog.Builder builder = createDialogBuilder(project);
 
