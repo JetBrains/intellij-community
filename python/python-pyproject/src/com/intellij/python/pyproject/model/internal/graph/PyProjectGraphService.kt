@@ -9,6 +9,8 @@ import com.intellij.python.pyproject.model.internal.host.HostRead
 import com.intellij.python.pyproject.model.internal.host.HostVersion
 import com.intellij.python.pyproject.model.internal.host.PyProjectHost
 import com.intellij.python.pyproject.model.internal.host.createPyProjectHost
+import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +38,10 @@ private val AWAIT_GRAPH_TIMEOUT = 1.minutes
  * A pass reads the host on each change of the host and on each [requestPass]. The passes are conflated, because each
  * one reads the whole host. A pass publishes its read to [graph] only when the read is not the same as the last one,
  * see [HostRead.isSameAs]. Then it sets [lastPass] to the graph that it left and the version of its read.
+ *
+ * The tools of a project decide which configurator the model prefers for it. So a pass drops the cached answers of the
+ * configurators for each project with other tools before it publishes the read. A reader of the new graph then never
+ * gets an answer for the old one.
  *
  * Only a pass sets [lastPass]. An event of the host can come late, and a silent update of the host sends no event,
  * but each pass reads the version itself. So [awaitGraph] does not depend on the events of the host.
@@ -72,7 +78,12 @@ internal class PyProjectGraphService @VisibleForTesting constructor(
         .collect {
           val read = host.currentSnapshot.read()
           val last = graphState.value
-          val graph = if (last == null || !last.isSameAs(read)) read.also { graphState.value = it } else last
+          val graph = if (last == null || !last.isSameAs(read)) {
+            pyProjectsWithOtherTools(last, read).forEach(PyProjectSdkConfigurationExtension::invalidateCached)
+            graphState.value = read
+            read
+          }
+          else last
           lastPassState.value = Pass(graph, read.version)
         }
     }
@@ -108,4 +119,17 @@ internal class PyProjectGraphService @VisibleForTesting constructor(
   companion object {
     fun getInstance(project: Project): PyProjectGraphService = project.service()
   }
+}
+
+/**
+ * The projects whose tools in [after] differ from [before]. An added or a removed project also counts. A project comes
+ * from [after], else from [before] when [after] has no such project. A first read has no earlier one, so it gives none.
+ */
+private fun pyProjectsWithOtherTools(before: HostRead?, after: HostRead): Set<PyProject> {
+  if (before == null) return emptySet()
+  val toolsBefore = before.graph.projects.associate { it.key to it.tools }
+  val toolsAfter = after.graph.projects.associate { it.key to it.tools }
+  return (toolsBefore.keys + toolsAfter.keys)
+    .filter { toolsBefore[it] != toolsAfter[it] }
+    .mapNotNullTo(HashSet()) { key -> after.pyProjects[key] ?: before.pyProjects[key] }
 }

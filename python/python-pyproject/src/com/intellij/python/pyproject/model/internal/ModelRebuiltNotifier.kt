@@ -7,11 +7,8 @@ import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.python.community.common.PythonTechnology
 import com.intellij.python.pyproject.model.api.ModelRebuiltListener
 import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
-import com.intellij.python.pyproject.model.internal.host.HostRead
 import com.intellij.python.pyproject.model.internal.host.HostVersion
 import com.intellij.util.messages.Topic
-import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,34 +31,17 @@ val MODEL_REBUILD: Topic<ModelRebuiltListener> = Topic(ModelRebuiltListener::cla
  */
 internal suspend fun writeAndNotifyModelRebuilt(project: Project, write: suspend () -> HostVersion) {
   val graphs = PyProjectGraphService.getInstance(project)
-  val before = graphs.awaitCurrentGraph()
-  val written = write()
-  val after = graphs.awaitGraph(written) ?: graphs.graph.value
-  notifyModelRebuilt(project, pyProjectsWithOtherTools(before, after))
-}
-
-/**
- * The projects whose tools in [after] differ from [before]. An added or a removed project also counts. A project comes
- * from [after], else from [before] when [after] has no such project.
- */
-private fun pyProjectsWithOtherTools(before: HostRead?, after: HostRead?): Set<PyProject> {
-  val toolsBefore = before?.graph?.projects.orEmpty().associate { it.key to it.tools }
-  val toolsAfter = after?.graph?.projects.orEmpty().associate { it.key to it.tools }
-  return (toolsBefore.keys + toolsAfter.keys)
-    .filter { toolsBefore[it] != toolsAfter[it] }
-    .mapNotNullTo(HashSet()) { key -> after?.pyProjects[key] ?: before?.pyProjects[key] }
+  graphs.awaitGraph(write())
+  notifyModelRebuilt(project)
 }
 
 /**
  * Tell listener that model is rebuilt, so listener (SDK configurator in most cases) might configure SDK automatically.
  *
- * The tools of a project decide which configurator the model prefers for it. So the cached answers of the configurators
- * for [pyProjectsWithOtherTools] are dropped first, and each listener gets answers for the new tools.
  * The listeners get nothing while the Python technology of [project] is off, see [PythonTechnology.isEnabled].
  * They get one notification after the next enable instead.
  */
-internal suspend fun notifyModelRebuilt(project: Project, pyProjectsWithOtherTools: Set<PyProject>) {
-  pyProjectsWithOtherTools.forEach(PyProjectSdkConfigurationExtension::invalidateCached)
+internal suspend fun notifyModelRebuilt(project: Project) {
   if (!PythonTechnology.isEnabled(project)) {
     project.service<ModelRebuiltAfterEnableNotifier>().schedule()
     return
@@ -88,7 +68,7 @@ internal class ModelRebuiltAfterEnableNotifier(private val project: Project, pri
     scope.launch {
       PythonTechnology.awaitEnabled(project)
       scheduled.set(false)
-      notifyModelRebuilt(project, pyProjectsWithOtherTools = emptySet())
+      notifyModelRebuilt(project)
     }
   }
 }

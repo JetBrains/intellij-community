@@ -51,7 +51,7 @@ private suspend fun startSync(project: Project, reasonForDebug: @NlsSafe String)
   else {
     // User disabled "pyproject.toml -> module" conversion (aka project model rebuilding), but we still need to notify listener,
     // so they configure SDK. No model was built, so no module got other tools.
-    notifyModelRebuilt(project, pyProjectsWithOtherTools = emptySet())
+    notifyModelRebuilt(project)
   }
 }
 

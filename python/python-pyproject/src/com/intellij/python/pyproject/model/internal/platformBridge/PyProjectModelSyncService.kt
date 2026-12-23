@@ -98,7 +98,7 @@ internal class PyProjectModelSyncService(private val project: Project, private v
       if (PyProjectStructureOwner.ownsProjectStructure(project)) {
         log.info("Another build system owns the project structure, so the pyproject.toml model does not run")
         // The listeners configure the interpreters, as when the model is off.
-        notifyModelRebuilt(project, pyProjectsWithOtherTools = emptySet())
+        notifyModelRebuilt(project)
         firstBuild.complete(Unit)
         return@launch
       }

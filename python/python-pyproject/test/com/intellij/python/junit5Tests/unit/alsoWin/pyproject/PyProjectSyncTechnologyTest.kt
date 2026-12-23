@@ -96,12 +96,12 @@ internal class PyProjectSyncTechnologyTest {
     val rebuilds = AtomicInteger()
     project.messageBus.connect(disposable).subscribe(MODEL_REBUILD, ModelRebuiltListener { rebuilds.incrementAndGet() })
 
-    notifyModelRebuilt(project, pyProjectsWithOtherTools = emptySet())
+    notifyModelRebuilt(project)
     assertEquals(0, rebuilds.get(), "No listener may configure an SDK while Python is off")
 
     filter.pythonApplies = true
     PyFakeTechnologyFilter.publishChange(project)
-    notifyModelRebuilt(project, pyProjectsWithOtherTools = emptySet())
+    notifyModelRebuilt(project)
     waitUntil("The listeners got no notification after the enable") { rebuilds.get() == 2 }
   }
 
@@ -112,8 +112,8 @@ internal class PyProjectSyncTechnologyTest {
     val rebuilds = AtomicInteger()
     project.messageBus.connect(disposable).subscribe(MODEL_REBUILD, ModelRebuiltListener { rebuilds.incrementAndGet() })
 
-    notifyModelRebuilt(project, pyProjectsWithOtherTools = emptySet())
-    notifyModelRebuilt(project, pyProjectsWithOtherTools = emptySet())
+    notifyModelRebuilt(project)
+    notifyModelRebuilt(project)
     assertEquals(0, rebuilds.get(), "No listener may configure an SDK while Python is off")
 
     filter.pythonApplies = true
