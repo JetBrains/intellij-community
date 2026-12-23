@@ -159,7 +159,7 @@ internal class PythonSdkPanelBuilderAndSdkCreator(
 
       row("") {
         comment("").bindText(venvHint)
-      }.visibleIf((_projectVenv and _venvBaseValid) or (_baseConda and model.condaViewModel.condaExecutable.isNotNull()) or uvSection.hintVisiblePredicate() or _custom)
+      }.visibleIf((_projectVenv and _venvBaseValid) or (_baseConda and model.condaViewModel.condaExecutable.isNotNull()) or _custom)
 
       rowsRange {
         custom.setupUI(this, validationRequestor)

@@ -5,7 +5,6 @@ import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.observable.properties.ObservableMutableProperty
 import com.intellij.openapi.observable.properties.PropertyGraph
 import com.intellij.openapi.observable.util.and
-import com.intellij.openapi.observable.util.isNotNull
 import com.intellij.openapi.ui.validation.DialogValidationRequestor
 import com.intellij.ui.dsl.builder.Panel
 import com.jetbrains.python.sdk.add.v2.InterpreterCreationContext
@@ -40,8 +39,6 @@ internal class UvInterpreterSection(
     selectUvIfExists()
     uvCreator.onShown(scope)
   }
-
-  fun hintVisiblePredicate() = _uv and model.uvViewModel.uvExecutable.isNotNull()
 
   fun getUvCreator() = uvCreator
 
