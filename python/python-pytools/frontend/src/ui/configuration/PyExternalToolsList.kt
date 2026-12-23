@@ -285,6 +285,8 @@ internal class PyExternalToolsList(
       )
     }
     row.applyBackendState(backendState)
+    // A state carries no version for a path that the tool manager does not list, so the row asks for it.
+    scope?.let { row.loadVersion(it, project, ::refreshRow) }
     persistedPaths[row.tool.fusId] = row.persistedCustomPath
   }
 

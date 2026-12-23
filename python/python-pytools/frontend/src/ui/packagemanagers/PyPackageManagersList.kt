@@ -147,6 +147,8 @@ internal class PyPackageManagersList(
           )
         }
         row.applyBackendState(state)
+        // A state carries no version for a path that the tool manager does not list, so the row asks for it.
+        scope?.let { row.loadVersion(it, project, ::refreshRow) }
       }
     }
     rows.forEach { refreshRow(it) }

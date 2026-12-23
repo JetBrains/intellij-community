@@ -2,6 +2,8 @@
 package com.intellij.python.pytools.backend
 
 import com.intellij.openapi.project.Project
+import com.intellij.platform.eel.path.EelPathException
+import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.python.pytools.common.PyToolDescriptorDto
 import com.intellij.python.pytools.common.FusId
@@ -47,8 +49,8 @@ internal suspend fun buildToolState(
     descriptor = PyToolDescriptorDto(details.minimumSupportedVersion),
     enabled = PyToolsState.getInstance(project).isEnabled(executable.fusId),
     path = when {
-      custom != null -> PyToolPathDto(custom.toString(), PyToolPathKind.CUSTOM)
-      path != null -> PyToolPathDto(path.toString(), PyToolPathKind.DETECTED)
+      custom != null -> PyToolPathDto(custom.pathOnEel(), PyToolPathKind.CUSTOM)
+      path != null -> PyToolPathDto(path.pathOnEel(), PyToolPathKind.DETECTED)
       else -> null
     },
     version = details.version,
@@ -66,3 +68,16 @@ private data class PyToolDetails(
   val minimumSupportedVersion: String? = null,
   val support: PyToolSupport = PyToolSupport.NONE,
 )
+
+/**
+ * The path as the machine of the project writes it: `C:\tools\uv.exe` on Windows, `/home/me/uv` in WSL, where the
+ * NIO path is `\\wsl.localhost\Ubuntu\home\me\uv`. The settings show it, and send it back to [com.intellij.python.pytools.common.PyToolApi.setPath].
+ * A path that belongs to no machine keeps its NIO form.
+ */
+internal fun Path.pathOnEel(): String =
+  try {
+    asEelPath().toString()
+  }
+  catch (_: EelPathException) {
+    toString()
+  }

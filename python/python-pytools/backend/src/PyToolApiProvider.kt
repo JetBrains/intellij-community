@@ -72,8 +72,8 @@ private object PyToolApiImpl : PyToolApi {
           PyToolPathStateDto(
             fusId = executable.fusId,
             path = when {
-              custom != null -> PyToolPathDto(custom.toString(), PyToolPathKind.CUSTOM)
-              path != null -> PyToolPathDto(path.toString(), PyToolPathKind.DETECTED)
+              custom != null -> PyToolPathDto(custom.pathOnEel(), PyToolPathKind.CUSTOM)
+              path != null -> PyToolPathDto(path.pathOnEel(), PyToolPathKind.DETECTED)
               else -> null
             },
           )
@@ -106,10 +106,12 @@ private object PyToolApiImpl : PyToolApi {
 
   override suspend fun validatePath(request: PyToolPathRequest): PyToolValidationDto {
     val project = request.tool.projectId.findProject()
-    val path = EelPath.parse(request.path, project.getEelDescriptor()).asNioPath()
-    return when (val result = requireTool(request.tool).validateCustomPath(path)) {
-      is Result.Success -> PyToolValidationDto.Valid(result.result.value)
-      is Result.Failure -> PyToolValidationDto.Invalid(result.error.toString())
+    val eelPath = EelPath.parse(request.path, project.getEelDescriptor())
+    // The path as the machine of the project writes it: `C:\tools\uv.exe` on Windows, `/home/me/uv` in WSL.
+    val shownPath = eelPath.toString()
+    return when (val result = requireTool(request.tool).validateCustomPath(eelPath.asNioPath())) {
+      is Result.Success -> PyToolValidationDto.Valid(result.result.value, shownPath)
+      is Result.Failure -> PyToolValidationDto.Invalid(result.error.toString(), shownPath)
     }
   }
 

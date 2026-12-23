@@ -203,9 +203,10 @@ internal fun ToolRow.probeVersion(
       pathFieldValue = PathFieldValue.Custom(customPath)
       versionLoaded = false
       versionedFor = customPath
-      when (val result = PyToolApi.getInstance().validatePath(
+      val result = PyToolApi.getInstance().validatePath(
         PyToolPathRequest(PyToolRequest(project.projectId(), tool.fusId), customPath),
-      )) {
+      )
+      when (result) {
         is PyToolValidationDto.Valid -> {
           pathError = null
           version = result.version?.let(Version::parseVersion)
@@ -215,6 +216,11 @@ internal fun ToolRow.probeVersion(
           version = null
         }
       }
+      // The row keeps the path as the backend writes it, so Apply sends and gets back the same text. With the `/` form of
+      // the file chooser on Windows, the state after Apply named another text, which dropped the version (PY-95108).
+      staged = staged.copy(customPath = result.path)
+      pathFieldValue = PathFieldValue.Custom(result.path)
+      versionedFor = result.path
       belowMinVersionMessage = computeBelowMinMessage(tool, minimumSupportedVersion, version)
       versionLoaded = true
       onUpdated(this@probeVersion)
