@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.pyproject.model.evolution
 
+import com.intellij.python.pyproject.model.internal.host.module.ModuleHost
+import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.fileLogger
@@ -30,6 +32,9 @@ private val logger = fileLogger()
  * write of the migration can wait, for example for the end of a modal progress. Here that wait stops no snapshot of
  * [EvoPyProjectModel].
  *
+ * A host without modules has no reference to migrate, and in light mode nothing completes the synchronization with JPS.
+ * So the migration does nothing there.
+ *
  * The legacy flow reads the SDK of each module, see [isInterpreterLibraryFlowEnabled], so it migrates nothing.
  */
 @Service(Service.Level.PROJECT)
@@ -39,6 +44,7 @@ internal class PySdkReferenceMigration(private val project: Project, scope: Coro
   init {
     if (isInterpreterLibraryFlowEnabled()) {
       scope.launch {
+        if (!hostUsesModules()) return@launch
         project.awaitSynchronizationWithJpsModel()
         // The migration of a change writes a change of its own, and that run finds nothing left.
         WorkspaceModel.getInstance(project).eventLog
@@ -56,10 +62,12 @@ internal class PySdkReferenceMigration(private val project: Project, scope: Coro
    * entry before the wait. It waits for the synchronization with the JPS model, so the SDK table is complete.
    */
   suspend fun migrateNow() {
-    if (!isInterpreterLibraryFlowEnabled()) return
+    if (!isInterpreterLibraryFlowEnabled() || !hostUsesModules()) return
     project.awaitSynchronizationWithJpsModel()
     migrate()
   }
+
+  private fun hostUsesModules(): Boolean = PyProjectGraphService.getInstance(project).host is ModuleHost
 
   private suspend fun migrate() {
     mutex.withLock { migrateSdkReferences(project) }

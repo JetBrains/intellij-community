@@ -16,7 +16,6 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.observation.launchTracked
 import com.intellij.platform.backend.observation.trackActivity
 import com.intellij.platform.backend.observation.trackActivityBlocking
-import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.storage.EntityStorage
@@ -152,7 +151,7 @@ internal class PyProjectModelSyncService(private val project: Project, private v
   }
 
   /**
-   * Waits until the VFS knows the content roots, and until the workspace model matches the JPS files.
+   * Waits until the VFS knows the content roots, and until the [host] holds what it stores.
    *
    * `UnindexedFilesScanner` scans the content roots first and schedules `InitialVfsRefreshService` after that.
    * The wait therefore also covers the scan, which is the pass that loads the content roots into the VFS.
@@ -168,11 +167,8 @@ internal class PyProjectModelSyncService(private val project: Project, private v
     awaitOrWarn("the initial VFS refresh") {
       project.serviceAsync<InitialVfsRefreshService>().awaitInitialVfsRefreshFinished()
     }
-    awaitOrWarn("the JPS model") {
-      // The cast is the sanctioned way to reach this API. `JpsProjectLoadingManager` is deprecated in its favour,
-      // and `PythonSdkAdditionalDataMigrationActivity` does the same.
-      (project.workspaceModel as WorkspaceModelInternal).awaitSynchronizationWithJpsModel()
-    }
+    // Only a host that stores its projects in modules waits for the JPS model here.
+    awaitOrWarn("the stored projects of the host") { host.awaitLoaded() }
   }
 
   /**
