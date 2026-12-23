@@ -18,6 +18,9 @@ import com.intellij.ui.awt.RelativePoint
 import com.intellij.util.IconUtil
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.eclipse.lsp4j.Location
 import org.jetbrains.annotations.Nls
@@ -50,22 +53,38 @@ fun navigateOrShowPopup(client: LspClient, locations: List<Location>, @Nls title
  */
 @RequiresEdt
 fun navigateToLocation(client: LspClient, location: Location) {
-  val file = findTargetFile(client, location.uri) ?: return
+  val file = findTargetFiles(client, listOf(location))[location.uri] ?: return
+  openLocation(client, file, location)
+}
+
+private fun openLocation(client: LspClient, file: VirtualFile, location: Location) {
   val descriptor = OpenFileDescriptor(client.project, file, location.range.start.line, location.range.start.character)
   val fileEditorManager = FileEditorManager.getInstance(client.project)
   fileEditorManager.requestOpenTextEditor(descriptor, FileEditorOpenRequest.fromDescriptor(descriptor)
     .withRequestFocus(true))
 }
 
-private fun findTargetFile(client: LspClient, uri: String): VirtualFile? {
+/**
+ * The target files of [locations] by URI, as [LspClient.findTargetFile] finds them.
+ * The function requests the files of different URIs in parallel, under one modal progress.
+ * A URI without a target file has no entry.
+ */
+private fun findTargetFiles(client: LspClient, locations: List<Location>): Map<String, VirtualFile> {
+  val uris = locations.mapTo(LinkedHashSet()) { it.uri }
   return runWithModalProgressBlocking(client.project, LspBundle.message("lsp.navigation.progress.title")) {
-    withContext(Dispatchers.IO) { client.findTargetFile(uri) }
-  }
+    withContext(Dispatchers.IO) {
+      coroutineScope {
+        uris.map { uri -> async { client.findTargetFile(uri)?.let { uri to it } } }.awaitAll()
+      }
+    }
+  }.filterNotNull().toMap()
 }
 
 /**
  * Creates and shows a popup for LSP locations (references, implementations, etc.).
  * Automatically resolves file content and handles navigation.
+ * The target files are the ones that [LspClient.findTargetFile] finds, so the rows of library targets (`jar:`, `jrt:` URIs)
+ * show the text from the server. A modal progress waits for these files before the popup shows.
  *
  * Consider using [navigateOrShowPopup] instead if you want to navigate directly when there's only one location.
  */
@@ -75,6 +94,7 @@ fun showLspNavigationPopup(client: LspClient, locations: List<Location>, @Nls ti
 
   val project = client.project
   val editor = FileEditorManager.getInstance(project).selectedTextEditor ?: return
+  val files = findTargetFiles(client, locations)
 
   JBPopupFactory.getInstance().createPopupChooserBuilder(locations)
     .setTitle(title)
@@ -87,7 +107,7 @@ fun showLspNavigationPopup(client: LspClient, locations: List<Location>, @Nls ti
         selected: Boolean,
         hasFocus: Boolean,
       ) {
-        val file = client.descriptor.findFileByUri(value.uri)
+        val file = files[value.uri]
         if (file == null) {
           append(value.uri, SimpleTextAttributes.GRAYED_ATTRIBUTES)
           return
@@ -132,7 +152,7 @@ fun showLspNavigationPopup(client: LspClient, locations: List<Location>, @Nls ti
         append(" ${file.name}:${range.start.line + 1}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
       }
     })
-    .setItemChosenCallback { location: Location -> navigateToLocation(client, location) }
+    .setItemChosenCallback { location: Location -> files[location.uri]?.let { openLocation(client, it, location) } }
     .createPopup()
     .apply {
       if (mouseEvent != null) {

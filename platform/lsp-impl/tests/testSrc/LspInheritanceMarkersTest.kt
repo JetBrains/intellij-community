@@ -7,6 +7,8 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.writeCommandAction
 import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.ui.popup.JBPopup
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.api.customization.LspDocumentSymbolCustomizer
@@ -30,6 +32,10 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.ui.SimpleColoredComponent
+import com.intellij.ui.UiInterceptors
+import com.intellij.util.ui.UIUtil
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -55,6 +61,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import javax.swing.JList
 import kotlin.time.Duration
 
 @TestApplication
@@ -533,6 +540,72 @@ internal class LspInheritanceMarkersTest {
         val editor = FileEditorManager.getInstance(project).selectedTextEditor
         assertEquals("Impl.class", editor?.virtualFile?.name)
         assertEquals(Position(1, 2), editor?.caretModel?.logicalPosition?.let { Position(it.line, it.column) })
+      }
+      serverSession.awaitExpected()
+    }
+
+    @Test
+    fun `gutter popup shows library targets with the text from the server`() = timeoutRunBlocking {
+      val serverSession = fakeLspIntegration.unstartedServerSession()
+      val virtualFile = codeInsightFixture.addFileToProject("markers8.txt", "interface I { fun m() }").virtualFile
+      val fileUri by lazy { serverSession.fileUri(virtualFile) }
+      val targetUri1 = "jrt://jdk/java.base/com/foo/Impl1.class"
+      val targetUri2 = "jrt://jdk/java.base/com/foo/Impl2.class"
+      val targets = listOf(Location(targetUri1, range(1, 2, 1, 3)), Location(targetUri2, range(0, 6, 0, 11)))
+
+      serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL, { it.textDocument.uri == fileUri }) {
+        val member = methodSymbol("m", selectionRange = range(0, 18, 0, 19))
+        listOf(Either.forRight(classSymbol("I", SymbolKind.Interface, range(0, 10, 0, 11), member)))
+      }
+      serverSession.expectRequest(serverSession.PREPARE_TYPE_HIERARCHY, { it.position == Position(0, 10) }) {
+        listOf(typeHierarchyItem("I", fileUri, range(0, 10, 0, 11)))
+      }
+      serverSession.expectRequest(serverSession.TYPE_HIERARCHY_SUBTYPES) { emptyList() }
+      serverSession.expectRequest(serverSession.IMPLEMENTATION, { it.position == Position(0, 18) }) {
+        Either.forLeft(targets)
+      }
+
+      openFile(serverSession, virtualFile)
+      waitUntilAssertSucceeds(message = "The gutter marker is not shown") {
+        codeInsightFixture.doHighlighting()
+        assertEquals(1, gutterTooltips().size)
+      }
+
+      serverSession.expectRequest(serverSession.IMPLEMENTATION, { it.position == Position(0, 18) }) {
+        Either.forLeft(targets)
+      }
+      serverSession.expectRequest(serverSession.TEXT_DOCUMENT_CONTENT, { it.uri == targetUri1 }) {
+        TextDocumentContentResult("class Impl1 {\n  m() {}\n}")
+      }
+      serverSession.expectRequest(serverSession.TEXT_DOCUMENT_CONTENT, { it.uri == targetUri2 }) {
+        TextDocumentContentResult("class Impl2 {}")
+      }
+
+      val rows = CompletableDeferred<List<String>>()
+      UiInterceptors.register(object : UiInterceptors.UiInterceptor<JBPopup>(JBPopup::class.java) {
+        override fun doIntercept(component: JBPopup) {
+          @Suppress("UNCHECKED_CAST")
+          val list = UIUtil.findComponentOfType(component.content, JList::class.java) as JList<Any>
+          rows.complete((0 until list.model.size).map { index ->
+            val cell = list.cellRenderer.getListCellRendererComponent(list, list.model.getElementAt(index), index, false, false)
+            (cell as SimpleColoredComponent).getCharSequence(false).toString()
+          })
+          Disposer.dispose(component)
+        }
+      })
+      try {
+        val renderer = codeInsightFixture.findAllGutters().single() as LineMarkerGutterIconRenderer<*>
+        val (handler, anchor) = readAction {
+          val info = renderer.lineMarkerInfo
+          @Suppress("UNCHECKED_CAST")
+          (info.navigationHandler as GutterIconNavigationHandler<PsiElement>) to info.element
+        }
+        handler.navigate(null, anchor)
+
+        assertEquals(listOf("m() {} Impl1.class:2", "class Impl2 {} Impl2.class:1"), rows.await())
+      }
+      finally {
+        UiInterceptors.clear()
       }
       serverSession.awaitExpected()
     }
