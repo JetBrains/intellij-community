@@ -174,7 +174,7 @@ class PluginsSettingsPageUiComponent(data: ComponentData) : LoadablePluginsUiCom
     waitLoaded()
   }
 
-  fun waitUpdatesLoaded(timeout: Duration = 60.seconds) {
+  fun waitPluginsUpdatesLoaded(timeout: Duration = 60.seconds) {
     waitFor("Expected NO update checking indicator on Plugins page", timeout) {
       checkUpdatesProgress.notPresent()
     }
@@ -240,7 +240,7 @@ class PluginsSettingsPageUiComponent(data: ComponentData) : LoadablePluginsUiCom
   }
 
   @Suppress("OPT_IN_USAGE")
-  fun searchForPlugin(pluginName: String): PluginsSettingsPageUiComponent {
+  fun searchForPluginWithTyping(pluginName: String): PluginsSettingsPageUiComponent {
     step("Search for '$pluginName'") {
       searchPluginTextField.waitFound()
       if (isUnifiedPage) {
@@ -259,7 +259,7 @@ class PluginsSettingsPageUiComponent(data: ComponentData) : LoadablePluginsUiCom
   }
 
   //don't use real typing (real typing is check in PluginsSearchUiTest.kt)
-  fun searchFor(searchText: String): PluginsSettingsPageUiComponent {
+  fun searchForPlugin(searchText: String): PluginsSettingsPageUiComponent {
     step("Search for '$searchText'") {
       searchPluginTextField.click()
       searchPluginTextField.text = searchText

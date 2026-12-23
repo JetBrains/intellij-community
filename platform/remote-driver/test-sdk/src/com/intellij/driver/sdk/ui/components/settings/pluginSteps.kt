@@ -42,7 +42,7 @@ class PluginSteps(private val driver: Driver) {
           pluginsDialogPage {
             openInstalledTab()
             waitLoaded()
-            searchForPlugin(pluginToDisableName)
+            searchForPluginWithTyping(pluginToDisableName)
             waitForPluginInList(pluginToDisableName).enabledControl.run {
               waitSelected(true)
               uncheck()
@@ -63,7 +63,7 @@ class PluginSteps(private val driver: Driver) {
           pluginsDialogPage {
             openInstalledTab()
             waitLoaded()
-            searchForPlugin(pluginToEnableName)
+            searchForPluginWithTyping(pluginToEnableName)
             waitForPluginInList(pluginToEnableName).enabledControl.run {
               waitSelected(false)
               check()
@@ -85,7 +85,7 @@ class PluginSteps(private val driver: Driver) {
             openInstalledTab()
             waitLoaded()
             plugins.forEach { plugin ->
-              searchForPlugin(plugin)
+              searchForPluginWithTyping(plugin)
               waitForPluginInList(plugin).enabledControl.waitSelected(expectedStateIsEnabled, timeout = 10.seconds)
             }
             okButton.click()
@@ -124,7 +124,7 @@ class PluginSteps(private val driver: Driver) {
           pluginsDialogPage {
             openInstalledTab()
             waitLoaded()
-            searchForPlugin(pluginToCheckName)
+            searchForPluginWithTyping(pluginToCheckName)
             waitForPluginInList(pluginToCheckName).click()
             getPluginFromList(pluginToCheckName).shouldBe {
               errorNotice.hasSubtext("Requires") || errorNotice.hasSubtext("Not loaded")
