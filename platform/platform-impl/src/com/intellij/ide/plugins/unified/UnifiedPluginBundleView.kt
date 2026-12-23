@@ -16,6 +16,9 @@ import com.intellij.ide.plugins.unified.UnifiedPluginsPageView.Companion.EXPANSI
 import com.intellij.ide.plugins.unified.UnifiedPluginsPageView.Companion.ROW_GAP
 import com.intellij.ide.plugins.unified.UnifiedPluginsPageView.Companion.SECTION_HEADER_TEXT_GAP
 import com.intellij.ide.plugins.unified.UnifiedPluginsPageView.SectionHeaderButton
+import com.intellij.internal.inspector.PropertyBean
+import com.intellij.internal.inspector.UiInspectorContextProvider
+import com.intellij.internal.inspector.UiInspectorUtil
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.updateSettings.impl.shortenPluginSourceNameForLabel
 import com.intellij.openapi.util.IconLoader
@@ -251,6 +254,9 @@ internal class UnifiedPluginBundleSectionView @RequiresEdt constructor(
     private var selectedGradient: Icon? = null
 
     init {
+      val inspectorContext = UiInspectorContextProvider { bundleUiInspectorContext(shown) }
+      UiInspectorUtil.registerProvider(panel, inspectorContext)
+      UiInspectorUtil.registerProvider(button, inspectorContext)
       button.addActionListener { select(id) }
       button.model.addChangeListener { renderSelection() }
       button.addFocusListener(object : FocusAdapter() {
@@ -643,6 +649,23 @@ private class BundleMemberGridLayout(
 private fun bundleLabel(@Nls text: String? = null): JBLabel = JBLabel().apply {
   putClientProperty("html.disable", true)
   this.text = text
+}
+
+private fun bundleUiInspectorContext(item: UnifiedPluginBundleItem?): List<PropertyBean> {
+  if (item == null) return emptyList()
+  val range = item.descriptor?.buildRange ?: item.repositoryEntry?.buildRange
+  return listOfNotNull(
+    PropertyBean("Bundle ID", item.id.value, true),
+    PropertyBean("Bundle Version", item.descriptor?.version ?: item.repositoryEntry?.version, true),
+    PropertyBean("Bundle Vendor", item.vendor, true),
+    PropertyBean("Bundle Source", if (item.isMarketplace) "Marketplace" else item.repositoryUrl, true),
+    PropertyBean("Bundle Installed", item.installed, true),
+    range?.let { PropertyBean("Bundle Build Range", "${it.since ?: "*"}..${it.until ?: "*"}", true) },
+    item.replaces?.let { PropertyBean("Bundle Replaces", it, true) },
+    PropertyBean("Bundle Included Plugins", item.included.joinToString(", ") { it.idString }, true),
+    PropertyBean("Bundle Recommended Plugins", item.recommended.joinToString(", ") { it.idString }, true),
+    PropertyBean("Bundle Descriptor Failed", item.descriptorFailed, true).takeIf { item.descriptorFailed },
+  )
 }
 
 private fun bundleIcon(item: UnifiedPluginBundleItem, size: Int): Icon =
