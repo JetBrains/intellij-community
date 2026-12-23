@@ -50,7 +50,7 @@ _QODANA_BASE_JVM_ARGS = [
     "-Dfull.scanning.on.startup.can.be.skipped=false",
 ]
 
-_LAUNCH_CMD_1 = {
+_LAUNCH_COMMAND_qodana = {
     "commands": ["qodana"],
     "additionalBootClassPathJarNames": ["nio-fs.jar"],
     "jvmArguments": "launch",
@@ -64,7 +64,7 @@ _LAUNCH_CMD_1 = {
     ],
 }
 
-_LAUNCH_CMD_2 = {
+_LAUNCH_COMMAND_stdioMcpServer = {
     "commands": ["stdioMcpServer"],
     "vmOptionsFilePath": {
         "Windows": "bin/mcp-server.vmoptions",
@@ -674,8 +674,8 @@ DIST_PLANS = {
                     },
                 },
                 "customCommands": [
-                    _LAUNCH_CMD_1,
-                    _LAUNCH_CMD_2,
+                    _LAUNCH_COMMAND_qodana,
+                    _LAUNCH_COMMAND_stdioMcpServer,
                 ],
                 "vmOptions": _LAUNCH_VM_OPTIONS_AndroidStudio,
                 "ideaProperties": _LAUNCH_IDEA_PROPERTIES_AndroidStudio,
@@ -778,8 +778,8 @@ DIST_PLANS = {
                     },
                 },
                 "customCommands": [
-                    _LAUNCH_CMD_1,
-                    _LAUNCH_CMD_2,
+                    _LAUNCH_COMMAND_qodana,
+                    _LAUNCH_COMMAND_stdioMcpServer,
                 ],
                 "vmOptions": _LAUNCH_VM_OPTIONS_AndroidStudio,
                 "ideaProperties": _LAUNCH_IDEA_PROPERTIES_AndroidStudio,
@@ -959,7 +959,7 @@ DIST_PLANS = {
                             "-Dqodana.structural.fingerprints.default=false",
                         ],
                     },
-                    _LAUNCH_CMD_2,
+                    _LAUNCH_COMMAND_stdioMcpServer,
                 ],
                 "vmOptions": {
                     "memory": ["-Xms256m", "-Xmx1500m"],

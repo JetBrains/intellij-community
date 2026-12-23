@@ -690,7 +690,8 @@ internal fun distChainStem(mainModule: String, chainClass: String, platform: Str
 
 /**
  * Extracts multi-line argument values shared by two or more `dev_plugin` / `dev_plugin_platforms` calls into private
- * constants before the first call.
+ * constants before the first call. An argument has at most one constant, named after the argument, see
+ * [sharedValuesByName]. Another value stays inline, also when several calls state it.
  */
 internal fun shareComplexPluginArguments(
   calls: String,
@@ -731,34 +732,21 @@ internal fun shareComplexPluginArguments(
     parsedCalls.add(arguments)
     index++
   }
-  val owners = LinkedHashMap<String, LinkedHashMap<String, Int>>()
-  for (arguments in parsedCalls) {
-    for (argument in arguments) {
-      if ('\n' in argument.value) {
-        owners.computeIfAbsent(argument.name) { LinkedHashMap() }.merge(argument.value, 1, Int::plus)
-      }
-    }
-  }
   val prefix = if (constantPrefix.isEmpty()) "_" else "_${constantPrefix}_"
-  val constants = LinkedHashMap<Pair<String, String>, String>()
-  for ((name, values) in owners) {
-    val shared = values.filterValues { it > 1 }.keys.toList()
-    for ((ordinal, value) in shared.withIndex()) {
-      constants.put(name to value, prefix + name.uppercase() + if (shared.size == 1) "" else "_${ordinal + 1}")
-    }
-  }
+  val uses = parsedCalls.flatten().filter { '\n' in it.value }.map { prefix + it.name.uppercase() to it.value }
+  val constants = sharedValuesByName(uses) { it }
   if (constants.isEmpty()) {
     return calls
   }
   val replacements = HashMap<Int, Argument>()
   for (argument in parsedCalls.flatten()) {
-    if (constants.containsKey(argument.name to argument.value)) {
+    if (constants.get(prefix + argument.name.uppercase()) == argument.value) {
       replacements.put(argument.first, argument)
     }
   }
   return buildString {
-    for ((key, name) in constants) {
-      append(name).append(" = ").append(key.second).append("\n\n")
+    for ((name, value) in constants) {
+      append(name).append(" = ").append(value).append("\n\n")
     }
     var line = 0
     while (line < lines.size) {
@@ -769,7 +757,7 @@ internal fun shareComplexPluginArguments(
         line++
         continue
       }
-      append("    ").append(argument.name).append(" = ").append(constants.getValue(argument.name to argument.value)).append(",\n")
+      append("    ").append(argument.name).append(" = ").append(prefix).append(argument.name.uppercase()).append(",\n")
       line = argument.last + 1
     }
   }

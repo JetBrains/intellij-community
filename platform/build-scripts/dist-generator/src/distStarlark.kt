@@ -4,6 +4,7 @@
 package com.intellij.platform.buildScripts.distGenerator
 
 import org.jetbrains.annotations.ApiStatus
+import java.util.TreeMap
 
 /**
  * Starlark rendering primitives.
@@ -20,6 +21,28 @@ internal const val INDENT = "    "
 fun quoteStarlarkString(value: String): String {
   require(value.none { it.isISOControl() }) { "A Starlark value contains a control character" }
   return "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+}
+
+/**
+ * The values of [uses] that a generated file states once as a private constant, by constant name and sorted by it. Each
+ * use is the constant name and the value of one place. The name comes from the meaning of the value, never from a counter.
+ *
+ * A name keeps one value: the one that the most uses have, when at least two have it. The smallest [text] wins a tie.
+ * Each other value of the name stays inline. So a new value changes no other constant and no other place.
+ */
+internal fun <V : Any> sharedValuesByName(uses: Iterable<Pair<String, V>>, text: (V) -> String): Map<String, V> {
+  val counts = TreeMap<String, MutableMap<V, Int>>()
+  for ((name, value) in uses) {
+    counts.computeIfAbsent(name) { LinkedHashMap() }.merge(value, 1, Int::plus)
+  }
+  val result = LinkedHashMap<String, V>()
+  for ((name, values) in counts) {
+    val count = values.values.max()
+    if (count > 1) {
+      result.put(name, values.filterValues { it == count }.keys.minBy(text))
+    }
+  }
+  return result
 }
 
 /** A value that renders its own Starlark text. */

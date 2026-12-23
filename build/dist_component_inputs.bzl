@@ -23,17 +23,18 @@
 # Products with equal payloads share one private body, named after the first of them in this file. The
 # readers take a product's dict by its key, so a shared body reads like an inline one. A residual jar struct
 # that two or more products write alike is one private `_RESIDUAL_JAR_<destination>` struct for the same
-# reason, and a product names it where it would state the struct.
+# reason, and a product names it where it would state the struct. A destination has one such struct. A product
+# with another struct for the destination states it inline.
+_RESIDUAL_JAR_externalProcess_rt = struct(
+    modules = [
+        "//platform/external-process-auth-helper/rt",
+    ],
+)
+
 _RESIDUAL_JAR_external_system_rt = struct(
     modules = [
         "//platform/external-system-rt:externalSystem-rt",
         "//platform/object-serializer:objectSerializer-annotations",
-    ],
-)
-
-_RESIDUAL_JAR_externalProcess_rt = struct(
-    modules = [
-        "//platform/external-process-auth-helper/rt",
     ],
 )
 
@@ -89,6 +90,14 @@ _RESIDUAL_JAR_trove = struct(
     ],
 )
 
+_RESIDUAL_JAR_util = struct(
+    modules = [
+        "//platform/platform-util-io:ide-util-io",
+        "//platform/extensions",
+        "//platform/util/nanoxml",
+    ],
+)
+
 _RESIDUAL_JAR_util_8 = struct(
     modules = [
         "//platform/util/jdom",
@@ -112,14 +121,6 @@ _RESIDUAL_JAR_util_8 = struct(
     ],
 )
 
-_RESIDUAL_JAR_util = struct(
-    modules = [
-        "//platform/platform-util-io:ide-util-io",
-        "//platform/extensions",
-        "//platform/util/nanoxml",
-    ],
-)
-
 _RESIDUAL_JAR_util_rt = struct(
     modules = [
         "//platform/util-rt",
@@ -140,13 +141,6 @@ _RESIDUAL_JARS_BASE = {
     "util.jar": _RESIDUAL_JAR_util,
     "util_rt.jar": _RESIDUAL_JAR_util_rt,
 }
-
-_MODULE_SETS_1 = [
-    "intellij.moduleSets.compose.runtime",
-    "intellij.moduleSets.ide.common",
-    "intellij.moduleSets.platform.resources.defaults",
-    "intellij.moduleSets.popups",
-]
 
 def _payload(
         module_sets = None,
@@ -184,7 +178,12 @@ def _payload(
 DIST_COMPONENT_INPUTS = {
     "AndroidStudio": {
         "platform_lib": _payload(
-            module_sets = _MODULE_SETS_1,
+            module_sets = [
+                "intellij.moduleSets.compose.runtime",
+                "intellij.moduleSets.ide.common",
+                "intellij.moduleSets.platform.resources.defaults",
+                "intellij.moduleSets.popups",
+            ],
             packed_content_module_jars = [
                 "//community-resources/ide-customization",
                 "//idea/customization/backend",
@@ -229,7 +228,12 @@ DIST_COMPONENT_INPUTS = {
     },
     "Idea": {
         "platform_lib": _payload(
-            module_sets = _MODULE_SETS_1,
+            module_sets = [
+                "intellij.moduleSets.compose.runtime",
+                "intellij.moduleSets.ide.common",
+                "intellij.moduleSets.platform.resources.defaults",
+                "intellij.moduleSets.popups",
+            ],
             packed_content_module_jars = [
                 "//community-resources/ide-customization",
                 "//idea/customization/min",
@@ -264,7 +268,12 @@ DIST_COMPONENT_INPUTS = {
     },
     "PyCharmCore": {
         "platform_lib": _payload(
-            module_sets = _MODULE_SETS_1,
+            module_sets = [
+                "intellij.moduleSets.compose.runtime",
+                "intellij.moduleSets.ide.common",
+                "intellij.moduleSets.platform.resources.defaults",
+                "intellij.moduleSets.popups",
+            ],
             packed_content_module_jars = [
                 "//libraries/sqlite:sqlite_content_module_jar",
                 "//platform/new-ui-onboarding",

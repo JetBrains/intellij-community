@@ -21,6 +21,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.BuildContext
@@ -3688,7 +3689,7 @@ private fun compactLaunchModelForStarlark(obj: JsonObject): JsonObject {
 
 private fun computeSharedLaunchModelParts(products: List<ProductComponentPlan>): SharedLaunchModelParts {
   val parsed = LinkedHashMap<String, JsonObject>(products.size)
-  val commandUsers = LinkedHashMap<JsonElement, Int>()
+  val commandUses = ArrayList<Pair<String, JsonElement>>()
   val fieldUsers = LinkedHashMap<Pair<String, JsonElement>, MutableList<String>>()
   val jvmArgsUsers = LinkedHashMap<JsonElement, MutableList<String>>()
   val vmOptionsOsCounts = LinkedHashMap<JsonElement, Int>()
@@ -3697,7 +3698,7 @@ private fun computeSharedLaunchModelParts(products: List<ProductComponentPlan>):
     val obj = compactLaunchModelForStarlark(Json.parseToJsonElement(encodeProductLaunchModel(product.launchModel)).jsonObject)
     parsed.put(product.platformPrefix, obj)
     obj.get("customCommands")?.jsonArray?.forEach { cmd ->
-      commandUsers.merge(cmd, 1, Int::plus)
+      commandUses.add(launchCommandConstant(cmd) to cmd)
       val cmdObj = cmd as? JsonObject
       if (cmdObj != null && cmdObj.get("qodana") == JsonPrimitive(true)) {
         val extraArgs = cmdObj.get("extraJvmArguments") as? JsonArray
@@ -3757,10 +3758,7 @@ private fun computeSharedLaunchModelParts(products: List<ProductComponentPlan>):
   )
 
   val sharedCommands = LinkedHashMap<JsonElement, String>()
-  var cmdIndex = 1
-  for ((cmd, count) in commandUsers) {
-    if (count < 2) continue
-    val name = "_LAUNCH_CMD_${cmdIndex++}"
+  for ((name, cmd) in sharedValuesByName(commandUses) { renderStarlarkJson(it, indent = "", shared = baseParts) }) {
     sharedCommands.put(cmd, name)
     definitions.add(name to renderStarlarkJson(cmd, indent = "", shared = baseParts))
   }
@@ -3784,6 +3782,12 @@ private fun computeSharedLaunchModelParts(products: List<ProductComponentPlan>):
     }
   }
   return SharedLaunchModelParts(definitions, sharedCommands, sharedFields, sharedJvmArgs, vmOptionsOsBase, qodanaBaseJvmArgs, parsed)
+}
+
+/** The private constant of a custom command, named after the first command that it serves. */
+private fun launchCommandConstant(command: JsonElement): String {
+  val name = command.jsonObject.getValue("commands").jsonArray.first().jsonPrimitive.content
+  return "_LAUNCH_COMMAND_" + name.replace(NOT_A_STARLARK_NAME_CHARACTER, "_")
 }
 
 private fun quoteStarlarkJsonString(value: String): String = buildString(value.length + 2) {
@@ -4638,7 +4642,8 @@ private fun renderComponentInputs(products: List<ProductComponentPlan>, half: Di
   append("# Products with equal payloads share one private body, named after the first of them in this file. The\n")
   append("# readers take a product's dict by its key, so a shared body reads like an inline one. A residual jar struct\n")
   append("# that two or more products write alike is one private `_RESIDUAL_JAR_<destination>` struct for the same\n")
-  append("# reason, and a product names it where it would state the struct.\n")
+  append("# reason, and a product names it where it would state the struct. A destination has one such struct. A product\n")
+  append("# with another struct for the destination states it inline.\n")
   val sharedResidualJars = shareResidualJarBodies(products)
   for ((body, name) in sharedResidualJars) {
     append(name).append(" = ").append(body.body).append("\n\n")
@@ -4650,22 +4655,6 @@ private fun renderComponentInputs(products: List<ProductComponentPlan>, half: Di
       append("    \"").append(destination).append("\": ").append(ref).append(",\n")
     }
     append("}\n\n")
-  }
-  val sharedModuleSets = sharePayloadStringLists(products, "_MODULE_SETS_") { it.moduleSets }
-  for ((items, name) in sharedModuleSets) {
-    append(name).append(" = [\n")
-    for (item in items) {
-      append("    \"").append(item).append("\",\n")
-    }
-    append("]\n\n")
-  }
-  val sharedPackedJars = sharePayloadStringLists(products, "_PACKED_JARS_") { it.packedContentModuleJars }
-  for ((items, name) in sharedPackedJars) {
-    append(name).append(" = [\n")
-    for (item in items) {
-      append("    \"").append(item).append("\",\n")
-    }
-    append("]\n\n")
   }
   append(
     """
@@ -4708,7 +4697,7 @@ private fun renderComponentInputs(products: List<ProductComponentPlan>, half: Di
   // The body of every product at the top-level indent, and the products that render each body.
   val bodyOwners = LinkedHashMap<String, MutableList<ProductComponentPlan>>()
   for (product in products) {
-    bodyOwners.computeIfAbsent(renderComponentPayloads(product, indent = "    ", sharedResidualJars, residualJarsBase, sharedModuleSets, sharedPackedJars)) { ArrayList() }.add(product)
+    bodyOwners.computeIfAbsent(renderComponentPayloads(product, indent = "    ", sharedResidualJars, residualJarsBase)) { ArrayList() }.add(product)
   }
   val sharedBodyNames = HashMap<String, String>()
   for ((body, owners) in bodyOwners) {
@@ -4724,7 +4713,7 @@ private fun renderComponentInputs(products: List<ProductComponentPlan>, half: Di
     append("    \"").append(product.platformPrefix).append("\": ")
     val sharedName = sharedBodyNames.get(product.platformPrefix)
     if (sharedName == null) {
-      append("{\n").append(renderComponentPayloads(product, indent = "        ", sharedResidualJars, residualJarsBase, sharedModuleSets, sharedPackedJars)).append("    },\n")
+      append("{\n").append(renderComponentPayloads(product, indent = "        ", sharedResidualJars, residualJarsBase)).append("    },\n")
     }
     else {
       append(sharedName).append(",\n")
@@ -4756,30 +4745,6 @@ private fun computeResidualJarsBase(
   return result
 }
 
-private fun sharePayloadStringLists(
-  products: List<ProductComponentPlan>,
-  prefix: String,
-  selector: (ComponentPayload) -> List<String>,
-): Map<List<String>, String> {
-  val counts = LinkedHashMap<List<String>, Int>()
-  for (product in products) {
-    for (payload in product.payloads.sortedBy(ComponentPayload::name)) {
-      val items = selector(payload)
-      if (items.size >= 2) {
-        counts.merge(items, 1, Int::plus)
-      }
-    }
-  }
-  val result = LinkedHashMap<List<String>, String>()
-  var index = 1
-  for ((items, count) in counts) {
-    if (count >= 2) {
-      result.put(items, "$prefix${index++}")
-    }
-  }
-  return result
-}
-
 /** One residual jar struct as [residualJarBody] renders it at the top level, keyed with its destination. */
 @ApiStatus.Internal
 data class ResidualJarBody(@JvmField val destination: String, @JvmField val body: String)
@@ -4788,29 +4753,18 @@ data class ResidualJarBody(@JvmField val destination: String, @JvmField val body
  * The residual jar structs two or more products write alike, each with the private name the file defines it under.
  *
  * The name is `_RESIDUAL_JAR_` and the destination without its `.jar` suffix, with every character that is not a
- * letter or a digit as `_`. Two different bodies of one destination take a counter from the second on. The order is
- * the order of first use: the products by key, and the destinations of a payload sorted.
+ * letter or a digit as `_`. A destination has at most one shared struct, see [sharedValuesByName].
  */
 private fun shareResidualJarBodies(products: List<ProductComponentPlan>): Map<ResidualJarBody, String> {
-  val uses = LinkedHashMap<ResidualJarBody, Int>()
-  for (product in products) {
-    for (payload in product.payloads) {
-      for ((destination, jar) in payload.residualJars.toSortedMap()) {
-        uses.merge(ResidualJarBody(destination = destination, body = residualJarBody(jar)), 1, Int::plus)
+  val uses = products.flatMap { product ->
+    product.payloads.flatMap { payload ->
+      payload.residualJars.map { (destination, jar) ->
+        val name = "_RESIDUAL_JAR_" + destination.removeSuffix(".jar").replace(NOT_A_STARLARK_NAME_CHARACTER, "_")
+        name to ResidualJarBody(destination = destination, body = residualJarBody(jar))
       }
     }
   }
-  val taken = HashMap<String, Int>()
-  val shared = LinkedHashMap<ResidualJarBody, String>()
-  for ((key, count) in uses) {
-    if (count < 2) {
-      continue
-    }
-    val base = "_RESIDUAL_JAR_" + key.destination.removeSuffix(".jar").replace(NOT_A_STARLARK_NAME_CHARACTER, "_")
-    val ordinal = taken.merge(base, 1, Int::plus)!!
-    shared.put(key, if (ordinal == 1) base else "${base}_$ordinal")
-  }
-  return shared
+  return sharedValuesByName(uses) { it.destination + "\n" + it.body }.entries.associateTo(LinkedHashMap()) { (name, body) -> body to name }
 }
 
 private val NOT_A_STARLARK_NAME_CHARACTER = Regex("[^A-Za-z0-9]")
@@ -4821,8 +4775,6 @@ private fun renderComponentPayloads(
   indent: String,
   sharedResidualJars: Map<ResidualJarBody, String> = emptyMap(),
   residualJarsBase: Map<String, String> = emptyMap(),
-  sharedModuleSets: Map<List<String>, String> = emptyMap(),
-  sharedPackedJars: Map<List<String>, String> = emptyMap(),
 ): String = buildString {
   for (payload in product.payloads.sortedBy(ComponentPayload::name)) {
     appendPayload(
@@ -4831,8 +4783,6 @@ private fun renderComponentPayloads(
       indent = indent,
       sharedResidualJars = sharedResidualJars,
       residualJarsBase = residualJarsBase,
-      sharedModuleSets = sharedModuleSets,
-      sharedPackedJars = sharedPackedJars,
     )
   }
 }
@@ -4843,25 +4793,11 @@ private fun StringBuilder.appendPayload(
   indent: String,
   sharedResidualJars: Map<ResidualJarBody, String>,
   residualJarsBase: Map<String, String>,
-  sharedModuleSets: Map<List<String>, String>,
-  sharedPackedJars: Map<List<String>, String>,
 ) {
   val fieldIndent = "$indent    "
   val fields = buildString {
-    val sharedSetsName = sharedModuleSets.get(payload.moduleSets)
-    if (sharedSetsName != null) {
-      append(fieldIndent).append("module_sets = ").append(sharedSetsName).append(",\n")
-    }
-    else {
-      appendNonEmptyNameList("module_sets", payload.moduleSets, indent = fieldIndent)
-    }
-    val sharedPackedName = sharedPackedJars.get(payload.packedContentModuleJars)
-    if (sharedPackedName != null) {
-      append(fieldIndent).append("packed_content_module_jars = ").append(sharedPackedName).append(",\n")
-    }
-    else {
-      appendNonEmptyNameList("packed_content_module_jars", payload.packedContentModuleJars, indent = fieldIndent)
-    }
+    appendNonEmptyNameList("module_sets", payload.moduleSets, indent = fieldIndent)
+    appendNonEmptyNameList("packed_content_module_jars", payload.packedContentModuleJars, indent = fieldIndent)
     if (payload.packedContentModuleJars.isEmpty()) {
       appendNonEmptyNameList("module_system_loaded", payload.moduleSystemLoaded, indent = fieldIndent)
     }

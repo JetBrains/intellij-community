@@ -100,14 +100,14 @@ class ShareComplexPluginArgumentsTest {
   }
 
   @Test
-  fun `two shared values of one argument are numbered, and one call stays as it is`() {
+  fun `the value of the most calls takes the constant of the argument, and each other value stays inline`() {
     val call = { value: String -> "dev_plugin(\n    libraries = [\n        \"$value\",\n        \"//:z\",\n    ],\n)\n" }
-    val calls = listOf(call("//:a"), call("//:b"), call("//:a"), call("//:b")).joinToString("\n")
+    val calls = listOf(call("//:a"), call("//:b"), call("//:a"), call("//:b"), call("//:b")).joinToString("\n")
 
     val shared = shareComplexPluginArguments(calls)
 
-    assertThat(shared).startsWith("_LIBRARIES_1 = [\n    \"//:a\",\n    \"//:z\",\n]\n\n_LIBRARIES_2 = [\n    \"//:b\",\n")
-    assertThat(shared).endsWith("dev_plugin(\n    libraries = _LIBRARIES_2,\n)\n")
+    assertThat(shared).startsWith("_LIBRARIES = [\n    \"//:b\",\n    \"//:z\",\n]\n\n" + call("//:a"))
+    assertThat(shared).endsWith("dev_plugin(\n    libraries = _LIBRARIES,\n)\n")
     assertThat(shareComplexPluginArguments(call("//:a"))).isEqualTo(call("//:a"))
   }
 }
