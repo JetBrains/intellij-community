@@ -119,7 +119,8 @@ class InitialVfsRefreshService(private val project: Project, private val corouti
       return roots
     }
     // a project can have no module roots yet (IJPL-265100); refresh the project directory instead.
-    // markDirtyRecursively() marks only the children loaded in memory; walk the children that the persistent VFS knows
+    // markDirtyRecursively() marks only the children loaded in memory; walk the children that the persistent VFS knows.
+    // iterInDbChildrenWithoutLoadingVfsFromOtherProjects() skips the persisted children of a fully listed directory
     val baseDir = project.basePath?.let(StandardFileSystems.local()::findFileByPath) ?: return roots
     VfsUtilCore.visitChildrenRecursively(baseDir, object : VirtualFileVisitor<Any>() {
       override fun visitFile(file: VirtualFile): Boolean {
@@ -128,7 +129,7 @@ class InitialVfsRefreshService(private val project: Project, private val corouti
       }
 
       override fun getChildrenIterable(file: VirtualFile): Iterable<VirtualFile> =
-        (file as? NewVirtualFile)?.iterInDbChildrenWithoutLoadingVfsFromOtherProjects() ?: emptyList()
+        (file as? NewVirtualFile)?.iterInDbChildren() ?: emptyList()
     })
     return listOf(baseDir)
   }
