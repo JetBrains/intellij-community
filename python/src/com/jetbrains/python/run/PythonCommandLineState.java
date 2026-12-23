@@ -75,6 +75,7 @@ import com.jetbrains.python.debugger.PyTargetPathMapper;
 import com.jetbrains.python.packaging.PyExecutionException;
 import com.jetbrains.python.project.PyProject;
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModelKt;
+import com.intellij.python.pyproject.model.evolution.PyRunConfigurationInterpreter;
 import com.intellij.python.sdk.backend.evolution.EvoPyProject;
 import com.jetbrains.python.project.PyProjectRootsKt;
 import com.jetbrains.python.remote.PyRemotePathMapper;
@@ -1021,12 +1022,13 @@ public abstract class PythonCommandLineState extends CommandLineState {
 
   /**
    * The Python project that {@code config} names, or {@code null}. A Python project without a module of the platform
-   * runs too. It does not wait for the model, so the roots of the project go to the {@code PYTHONPATH} also before the
+   * runs too. A configuration that names no project gets the one of its working directory in light mode. It does not wait for the model, so the roots of the project go to the {@code PYTHONPATH} also before the
    * first snapshot.
    */
   private static @Nullable PyProject getPyProject(Project project, PythonRunParams config) {
     String name = config.getModuleName();
-    return StringUtil.isEmpty(name) ? null : PyProjectRootsKt.findPyProjectByName(project, name);
+    return StringUtil.isEmpty(name) ? PyRunConfigurationInterpreter.findRunConfigurationPyProject(project, config.getWorkingDirectory())
+                                    : PyProjectRootsKt.findPyProjectByName(project, name);
   }
 
   /** {@link #getPyProject} as the current snapshot of the model states it, with its interpreter, or {@code null}. */

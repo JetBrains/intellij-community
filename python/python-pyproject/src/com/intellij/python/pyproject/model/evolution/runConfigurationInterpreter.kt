@@ -6,11 +6,17 @@ package com.intellij.python.pyproject.model.evolution
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.util.io.toNioPathOrNull
+import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
+import com.intellij.python.pyproject.model.internal.host.module.ModuleHost
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterRegistry
 import com.intellij.python.sdk.backend.binaryPathString
 import com.intellij.python.sdk.backend.evolution.EvoPyProject
 import com.intellij.python.sdk.backend.isInterpreterLibraryFlowEnabled
+import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.isMain
+import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.sdk.legacy.findBySdkNameIfReady
 import org.jetbrains.annotations.ApiStatus
 import com.intellij.python.sdk.backend.PyInterpreterLibraryName
@@ -87,4 +93,19 @@ private fun workspaceRootOf(project: Project, module: Module?): EvoPyProject? {
   if (module == null) return snapshot.main
   val evoPyProject = snapshot.forModule(module) ?: return null
   return snapshot.workspaceOf(evoPyProject)?.root
+}
+
+/**
+ * The Python project of a run configuration that names no module, or `null` when the projects of [project] have modules.
+ *
+ * In light mode no project has a module, so the project comes from [workingDirectory]: the nearest project that holds it,
+ * else the main project.
+ */
+@ApiStatus.Internal
+fun findRunConfigurationPyProject(project: Project, workingDirectory: String?): PyProject? {
+  if (PyProjectGraphService.getInstance(project).host is ModuleHost) return null
+  val pyProjects = project.pyProjects
+  val directory = workingDirectory?.takeIf { it.isNotBlank() }?.toNioPathOrNull()
+  return pyProjects.filter { directory?.startsWith(it.baseDir) == true }.maxByOrNull { it.baseDir.nameCount }
+         ?: pyProjects.firstOrNull { it.isMain }
 }

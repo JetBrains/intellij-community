@@ -29,6 +29,7 @@ import com.jetbrains.python.remote.PyRemotePathMapper
 import com.jetbrains.python.run.EnvironmentController
 import com.jetbrains.python.run.PlainEnvironmentController
 import com.jetbrains.python.run.PythonRunConfiguration
+import com.jetbrains.python.run.collectPyProjectPythonPath
 import com.jetbrains.python.run.collectPythonPath
 import com.jetbrains.python.run.toStringLiteral
 import com.jetbrains.python.sdk.ModuleOrProject
@@ -192,6 +193,9 @@ open class PydevConsoleRunnerFactory : PyConsoleRunnerFactoryAsync() {
       if (workingDirectoryInSettings.isNotEmpty()) {
         return workingDirectoryInSettings
       }
+      if (moduleOrProject is ModuleOrProject.PyProjectWithoutModule) {
+        return moduleOrProject.pyProject.baseDir.toString()
+      }
       val moduleContentRoot = moduleOrProject.moduleIfExists?.pyProject?.contentRoots?.firstOrNull()
       if (moduleContentRoot != null) {
         return moduleContentRoot.path
@@ -218,9 +222,15 @@ open class PydevConsoleRunnerFactory : PyConsoleRunnerFactoryAsync() {
                                           settingsProvider: PyConsoleSettings): TargetEnvironmentFunction<String> {
       val customStartScript = makeStartWithEmptyLine(settingsProvider.myCustomStartScript)
       val (project, module) = moduleOrProject.destructured
-      val pythonPathFuns = collectPythonPath(project, module, interpreter, pathMapper,
-                                             settingsProvider.shouldAddContentRoots(), settingsProvider.shouldAddSourceRoots()
-      ).toMutableSet()
+      val addContentRoots = settingsProvider.shouldAddContentRoots()
+      val addSourceRoots = settingsProvider.shouldAddSourceRoots()
+      val pythonPath = when (moduleOrProject) {
+        is ModuleOrProject.PyProjectWithoutModule ->
+          collectPyProjectPythonPath(project, moduleOrProject.pyProject, interpreter, pathMapper, addContentRoots, addSourceRoots)
+        is ModuleOrProject.ModuleAndProject, is ModuleOrProject.ProjectOnly ->
+          collectPythonPath(project, module, interpreter, pathMapper, addContentRoots, addSourceRoots)
+      }
+      val pythonPathFuns = pythonPath.toMutableSet()
       return constructPyPathAndWorkingDirCommand(pythonPathFuns, workingDir, customStartScript)
     }
 

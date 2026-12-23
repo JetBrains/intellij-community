@@ -30,9 +30,11 @@ import com.intellij.util.PlatformUtils;
 import com.intellij.util.xmlb.annotations.Transient;
 import com.jetbrains.python.PyBundle;
 import com.jetbrains.python.module.PyModuleServiceKt;
+import com.intellij.python.pyproject.model.evolution.EvoPyProjectModelKt;
 import com.intellij.python.pyproject.model.evolution.PyRunConfigurationInterpreter;
 import com.intellij.python.sdk.backend.PythonInterpreterExtKt;
 import com.intellij.python.sdk.backend.PythonInterpreterSdkBoundaryKt;
+import com.intellij.python.sdk.backend.evolution.EvoPyProject;
 import com.jetbrains.python.configuration.PyModuleInterpreterReader;
 import com.jetbrains.python.debugger.settings.PyDebuggerSettings;
 import com.jetbrains.python.project.PyProject;
@@ -126,7 +128,7 @@ public abstract class AbstractPythonRunConfiguration<T extends AbstractPythonRun
   public static List<Module> getValidModules(Project project) {
     List<Module> result = new ArrayList<>();
     for (PyProject pyProject : PyProjectKt.getPyProjects(project)) {
-      @SuppressWarnings("deprecation") Module module = pyProject.getResidesOnModule();
+      Module module = pyProject.getPlatformModule();
       if (PyModuleInterpreterReader.findModuleInterpreterIfReady(module) != null) {
         result.add(module);
       }
@@ -233,7 +235,7 @@ public abstract class AbstractPythonRunConfiguration<T extends AbstractPythonRun
         }
       }
       else {
-        if (PyModuleInterpreterReader.findModuleInterpreterIfReady(getModule()) == null) {
+        if (findPyProjectInterpreter() == null) {
           throw new RuntimeConfigurationError(PyBundle.message("runcfg.unittest.no_module_sdk"));
         }
       }
@@ -255,9 +257,18 @@ public abstract class AbstractPythonRunConfiguration<T extends AbstractPythonRun
   @ApiStatus.Internal
   public @Nullable PythonInterpreter getPythonInterpreter() {
     if (myUseModuleSdk || !hasStoredInterpreter()) {
-      return PyModuleInterpreterReader.findModuleInterpreterIfReady(getModule());
+      return findPyProjectInterpreter();
     }
     return getStoredInterpreter();
+  }
+
+  /** The interpreter of the module. Without a module, the interpreter of the Python project that light mode finds for the working directory. */
+  private @Nullable PythonInterpreter findPyProjectInterpreter() {
+    final Module module = getModule();
+    if (module != null) return PyModuleInterpreterReader.findModuleInterpreterIfReady(module);
+    final PyProject pyProject = PyRunConfigurationInterpreter.findRunConfigurationPyProject(getProject(), myWorkingDirectory);
+    final EvoPyProject evoPyProject = pyProject != null ? EvoPyProjectModelKt.getEvoPyProjectIfReady(pyProject) : null;
+    return evoPyProject != null ? evoPyProject.getInterpreter() : null;
   }
 
   /** Whether the stored fields name an interpreter, also one that does not resolve yet. */

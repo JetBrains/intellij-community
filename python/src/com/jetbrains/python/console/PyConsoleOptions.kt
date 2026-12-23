@@ -211,8 +211,7 @@ class PyConsoleOptions(private val project: Project) : PersistentStateComponent<
       }
 
       myModuleName?.let {
-        @Suppress("DEPRECATION")
-        form.module = project.findPyProjectByName(it)?.residesOnModule
+        form.module = project.findPyProjectByName(it)?.platformModule
       }
 
       form.module?.takeIf { moduleWasAutoselected }?.let {

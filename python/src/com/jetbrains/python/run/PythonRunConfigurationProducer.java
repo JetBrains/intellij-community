@@ -14,6 +14,7 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.python.pyproject.model.evolution.PyRunConfigurationInterpreter;
 import com.intellij.python.community.common.PythonTechnology;
 import com.intellij.testFramework.LightVirtualFile;
 import com.jetbrains.python.PythonFileType;
@@ -52,6 +53,9 @@ public final class PythonRunConfigurationProducer extends LazyRunConfigurationPr
     if (module != null) {
       configuration.setUseModuleSdk(true);
       configuration.setModule(module);
+    }
+    else if (PyRunConfigurationInterpreter.findRunConfigurationPyProject(context.getProject(), configuration.getWorkingDirectory()) != null) {
+      configuration.setUseModuleSdk(true);
     }
     configuration.setGeneratedName();
     return true;
