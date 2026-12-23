@@ -384,6 +384,25 @@ class JsonChildrenReparseTest {
     result.assertNoProblem()
   }
 
+  /**
+   * Makes random scenarios of replacements of many chars and commits in valid and broken samples.
+   * A replacement can paste a part of the text, so the steps also move whole items and brackets.
+   * Each tree must equal a new parse, the event must give the old text, and the safe points must match the parser.
+   * On the first problem, jetCheck shrinks the scenario and fails with its log.
+   */
+  @Test
+  fun testRandomReplacements() = onEdt {
+    val samples = listOf(
+      "{\"a\": 1, \"b\": [1, 2, {\"x\": null}], \"c\": {\"d\": \"e\", \"f\": true}, \"g\": 3}" to "a.json",
+      "[1, \"two\", [3, 4], {\"five\": 5}, 6]" to "a.json",
+      "{\n  a: 1, // one\n  'b': [2,\n    3],\n  /* three */ c: {d: 4},\n}" to "a.json5",
+      "[{\"a\": 1, [2], \"b\", 3}, {,\"c\": 4,, \"d\" 5 ] \"e\": 6}]" to "a.json",
+      largeObjectText(30) to "a.json",
+    )
+    val result = bruteForceSupport.randomReplacements(samples, ",:\"'{}[]1x \n/")
+    assertTrue(result.ranges > 0, "no range reparse: ${result.kinds}")
+  }
+
   private fun configure(text: String, fileName: String = "a.json"): JsonFile = support.configure(text, fileName) as JsonFile
 
   private fun property(file: JsonFile, name: String): JsonProperty =
