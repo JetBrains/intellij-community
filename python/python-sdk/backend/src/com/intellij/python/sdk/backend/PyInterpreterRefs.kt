@@ -13,6 +13,7 @@ import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.pytools.common.FusId
 import com.intellij.python.sdk.common.PyEnvRef
 import com.intellij.python.sdk.common.PyInterpreterRef
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.add.v2.FileSystem
 import com.jetbrains.python.sdk.add.v2.FileSystemFactory
@@ -24,6 +25,7 @@ import com.jetbrains.python.venvReader.VirtualEnvReader
 import org.jetbrains.annotations.ApiStatus
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.io.path.isRegularFile
 
 /** The installed tool with this id, or `null` when its plugin is not loaded. */
 @ApiStatus.Internal
@@ -85,22 +87,49 @@ val PythonSdkFlavor<*>.manager: FusId
  * The env ref of an environment for a manager that names it by its path. A local path is normalized, so the
  * [Sdk.getHomePath] of an SDK and a [PathHolder] give one env ref for one file.
  *
- * A local binary inside [projectDir] gives the Python home, relative to [projectDir], such as `.venv`. The location
- * then stays the same when the project moves, and on Windows and Unix, where the binary paths differ. Any other binary
- * gives its absolute path. A path on a target is always absolute: [projectDir] is a local path, and the project
- * directory on the target is not known. [FileSystem.resolveEnvRef] reads both forms, and also a relative path with `..`.
+ * [pythonHome] is the root of a virtual environment whose standard binary is [pythonBinary], when the caller knows it,
+ * see [venvHomeOf]. Then the env ref is that root: relative to [projectDir] when both are on one root of the file system,
+ * also with `..`, such as `../.venv`, and absolute on another root, such as another drive. The location then stays the
+ * same when the project and its environment move together, and on Windows and Unix, where the binary paths differ.
+ *
+ * Without [pythonHome], a local binary inside [projectDir] gives its Python home relative to [projectDir], such as
+ * `.venv`, and any other binary, such as a system interpreter, gives its absolute path. A path on a target is always
+ * absolute: [projectDir] is a local path, and the project directory on the target is not known.
+ * [FileSystem.resolveEnvRef] reads each of these forms.
  */
 @ApiStatus.Internal
-fun pathEnvRef(pythonBinary: PathHolder, projectDir: Path?): PyEnvRef = PyEnvRef(when (pythonBinary) {
+fun pathEnvRef(pythonBinary: PathHolder, projectDir: Path?, pythonHome: Path? = null): PyEnvRef = PyEnvRef(when (pythonBinary) {
   is PathHolder.Eel -> {
     val path = pythonBinary.path.normalize()
     val base = projectDir?.normalize()
-    val home = path.resolvePythonHome()
-    if (base != null && path.isAbsolute && home.startsWith(base) && home != base) base.relativize(home).invariantSeparatorsPathString
-    else path.toString()
+    val home = pythonHome?.normalize()
+    when {
+      home != null && base != null && home.root == base.root && home != base -> base.relativize(home).invariantSeparatorsPathString
+      home != null -> home.toString()
+      else -> {
+        val binaryHome = path.resolvePythonHome()
+        if (base != null && path.isAbsolute && binaryHome.startsWith(base) && binaryHome != base) base.relativize(binaryHome).invariantSeparatorsPathString
+        else path.toString()
+      }
+    }
   }
   is PathHolder.Target -> pythonBinary.pathString
 })
+
+/**
+ * The root of the virtual environment whose standard binary is [pythonBinary], or `null` for any other binary: a system
+ * interpreter, or a binary that the user chose in a virtual environment, such as `python3.12`. A virtual environment has
+ * a `pyvenv.cfg` in its root. Reads the file system.
+ */
+@ApiStatus.Internal
+@RequiresBackgroundThread
+fun venvHomeOf(pythonBinary: Path): Path? {
+  val reader = VirtualEnvReader()
+  val binary = pythonBinary.normalize()
+  val root = reader.getVenvRoot(binary) ?: return null
+  if (!root.resolve("pyvenv.cfg").isRegularFile()) return null
+  return root.takeIf { reader.findPythonInPythonRoot(it)?.normalize() == binary }
+}
 
 /**
  * The Python home that a relative [envRef] names in the project at [projectDir], whether or not it exists yet.

@@ -13,6 +13,7 @@ import com.intellij.python.sdk.common.PyEnvRef
 import com.intellij.python.sdk.backend.fileName
 import com.intellij.python.sdk.backend.pathEnvRef
 import com.intellij.python.sdk.backend.resolvePythonHome
+import com.intellij.python.sdk.backend.venvHomeOf
 import com.jetbrains.python.sdk.add.v2.PathHolder
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -34,6 +35,51 @@ class PyPathEnvRefTest {
   fun `a binary inside the project gives its home, relative to the project`() {
     assertEquals(PyEnvRef(".venv"), pathEnvRef(PathHolder.Eel(projectDir.resolve(".venv/bin/python")), projectDir))
     assertEquals(PyEnvRef("sub/env"), pathEnvRef(PathHolder.Eel(projectDir.resolve("sub/env/bin/python")), projectDir))
+  }
+
+  @Test
+  fun `a virtual environment beside the project gives its root, relative to the project`() {
+    val home = root.resolve("other/.venv")
+    assertEquals(PyEnvRef("../other/.venv"), pathEnvRef(PathHolder.Eel(home.resolve("bin/python")), projectDir, home))
+    assertEquals(PyEnvRef("../.venv"), pathEnvRef(PathHolder.Eel(root.resolve(".venv/bin/python")), projectDir, root.resolve(".venv")))
+  }
+
+  @Test
+  fun `a virtual environment without a project gives its absolute root`() {
+    val home = root.resolve("other/.venv")
+    assertEquals(PyEnvRef(home.toString()), pathEnvRef(PathHolder.Eel(home.resolve("bin/python")), projectDir = null, pythonHome = home))
+  }
+
+  @Test
+  fun `the root of a virtual environment is the folder that has its standard binary and pyvenv cfg`() {
+    val home = root.resolve("other/.venv")
+    val binary = venv(home)
+    home.resolve("pyvenv.cfg").createFile()
+
+    assertEquals(home, venvHomeOf(binary))
+  }
+
+  @Test
+  fun `a binary without pyvenv cfg has no virtual environment root`() {
+    // The layout of a system interpreter, such as /usr/bin/python, which has no pyvenv.cfg in /usr.
+    assertNull(venvHomeOf(venv(root.resolve("usr"))))
+  }
+
+  @Test
+  fun `a binary that the user chose has no virtual environment root`() {
+    val home = root.resolve("other/.venv")
+    venv(home)
+    home.resolve("pyvenv.cfg").createFile()
+    val chosen = (if (SystemInfo.isWindows) home.resolve("Scripts/python3.12.exe") else home.resolve("bin/python3.12")).createFile()
+
+    assertNull(venvHomeOf(chosen))
+  }
+
+  @Test
+  fun `an absolute root of a virtual environment resolves to its binary`() {
+    val home = root.resolve("other/.venv")
+    val binary = venv(home)
+    assertEquals(binary, resolveEnvRef(PyEnvRef(home.toString())))
   }
 
   @Test

@@ -139,8 +139,8 @@ internal class PoetryEvoEnvironmentProvider : PyEvoEnvironmentProvider {
     return if (findPoetryLock(pyProject) != null) PyEnvRef(POETRY_IN_PROJECT_ENV_REF) else null
   }
 
-  override fun envRefOf(pyProject: PyProject, pythonBinary: Path): PyEnvRef =
-    poetryEnvRefOf(PathHolder.Eel(pythonBinary))?.let(::PyEnvRef) ?: super.envRefOf(pyProject, pythonBinary)
+  override fun envRefOf(pyProject: PyProject, pythonBinary: Path, pythonHome: Path?): PyEnvRef =
+    poetryEnvRefOf(PathHolder.Eel(pythonBinary))?.let(::PyEnvRef) ?: super.envRefOf(pyProject, pythonBinary, pythonHome)
 
   /** The interpreter of the env at [envRef]: the project's `.venv`, or the cache env of that Python version, on any machine. */
   override suspend fun <P : PathHolder> pythonBinaryOf(pyProject: PyProject, envRef: PyEnvRef, fileSystem: FileSystem<P>): PyResult<P> {

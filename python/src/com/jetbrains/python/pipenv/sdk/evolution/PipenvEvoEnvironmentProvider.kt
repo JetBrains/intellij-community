@@ -88,8 +88,8 @@ internal class PipenvEvoEnvironmentProvider : PyEvoEnvironmentProvider {
   }
 
   /** An environment outside the project gets [PIPENV_DEFAULT_ENV_REF], see [pipenvEnvRefOf]. */
-  override fun envRefOf(pyProject: PyProject, pythonBinary: Path): PyEnvRef =
-    pipenvEnvRefOf(PathHolder.Eel(pythonBinary))?.let(::PyEnvRef) ?: super.envRefOf(pyProject, pythonBinary)
+  override fun envRefOf(pyProject: PyProject, pythonBinary: Path, pythonHome: Path?): PyEnvRef =
+    pipenvEnvRefOf(PathHolder.Eel(pythonBinary))?.let(::PyEnvRef) ?: super.envRefOf(pyProject, pythonBinary, pythonHome)
 
   /**
    * The interpreter of the environment that `pipenv --venv` names for [PIPENV_DEFAULT_ENV_REF]. Any other env ref is a

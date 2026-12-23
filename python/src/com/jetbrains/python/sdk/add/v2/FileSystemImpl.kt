@@ -471,7 +471,13 @@ data class EelFileSystem(
 
   override suspend fun resolveEnvRef(projectDir: Path, envRef: PyEnvRef): PathHolder.Eel? = withContext(Dispatchers.IO) {
     val path = envRef.value.toNioPathOrNull() ?: return@withContext null
-    val binary = if (path.isAbsolute) path.normalize() else projectDir.resolve(path).normalize().resolvePythonBinary()
+    // A relative env ref and an absolute directory name the root of an environment, an absolute file names its binary.
+    val absolute = path.takeIf { it.isAbsolute }?.normalize()
+    val binary = when {
+      absolute == null -> projectDir.resolve(path).normalize().resolvePythonBinary()
+      absolute.isDirectory() -> absolute.resolvePythonBinary()
+      else -> absolute
+    }
     binary?.let { PathHolder.Eel(it) }
   }
 

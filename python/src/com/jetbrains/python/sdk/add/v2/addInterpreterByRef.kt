@@ -7,9 +7,12 @@ import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.evolution.PyEvoEnvironmentProvider
 import com.intellij.python.sdk.backend.PythonInterpreterRegistry
+import com.intellij.python.sdk.backend.venvHomeOf
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.sdk.ModuleOrProject
 import com.jetbrains.python.sdk.findPyProject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The interpreter of the environment of [manager] at [envRef], for the `PyProject` of [moduleOrProject]. It is not
@@ -42,6 +45,9 @@ internal suspend fun <P : PathHolder> FileSystem<P>.addInterpreterByBinary(
   if (this !is FileSystemWithEel) return null
   val pyProject = moduleOrProject.findPyProject() ?: return null
   val provider = PyEvoEnvironmentProvider.EP_NAME.findFirstSafe { it.tool.fusId == manager.fusId } ?: return null
-  val ref = provider.interpreterRefOf(provider.envRefOf(pyProject, pythonBinary))
+  // A browsed binary can be a system interpreter or a binary that the user chose, so only a virtual environment root
+  // that has this binary as its standard binary names the environment.
+  val pythonHome = withContext(Dispatchers.IO) { venvHomeOf(pythonBinary) }
+  val ref = provider.interpreterRefOf(provider.envRefOf(pyProject, pythonBinary, pythonHome))
   return PythonInterpreterRegistry.getInstance(pyProject.project).build(pyProject, ref)
 }

@@ -310,10 +310,13 @@ interface PyEvoEnvironmentProvider {
   suspend fun executableOrNull(fileSystem: FileSystem<PathHolder.Eel>): PathHolder.Eel? = tool.resolveExecutable(fileSystem)
 
   /**
-   * The env ref of the environment of [pyProject] whose Python binary is [pythonBinary]. The default names it by its
-   * Python home relative to the base directory of [pyProject] when it is inside, else by the binary, see [pathEnvRef].
+   * The env ref of the environment of [pyProject] whose Python binary is [pythonBinary]. [pythonHome] is the root of a
+   * virtual environment whose standard binary is [pythonBinary], when the caller knows it. The default names a virtual
+   * environment by its root, relative to the base directory of [pyProject] when it can, and any other binary by its
+   * path, see [pathEnvRef].
    */
-  fun envRefOf(pyProject: PyProject, pythonBinary: Path): PyEnvRef = pathEnvRef(PathHolder.Eel(pythonBinary), pyProject.baseDir)
+  fun envRefOf(pyProject: PyProject, pythonBinary: Path, pythonHome: Path? = null): PyEnvRef =
+    pathEnvRef(PathHolder.Eel(pythonBinary), pyProject.baseDir, pythonHome)
 
   /**
    * The Python binary of the existing environment of this node at [envRef] in [pyProject], on the machine of
@@ -770,7 +773,8 @@ fun DiscoveredVenv.toLeaf(owner: PyEvoEnvironmentProvider, pyProject: PyProject)
     secondaryText = version ?: NO_VERSION,
     icon = (otherTool?.icon ?: owner.icon).rpcId(),
     kind = EvoLeafKind.SELECT_ENV,
-    action = EvoRowAction.Select(owner.interpreterRefOf(owner.envRefOf(pyProject, pythonBinary))),
+    // The discovery found the standard binary of the root of a virtual environment, see [discoverVenvs].
+    action = EvoRowAction.Select(owner.interpreterRefOf(owner.envRefOf(pyProject, pythonBinary, venvRoot))),
     pythonBinary = pythonBinary.pathString,
     unavailable = otherTool?.let { PySdkBundle.message("evolution.env.owned.by.other.tool", it.label) },
     ownerNodeId = otherTool?.tool?.fusId?.value,
