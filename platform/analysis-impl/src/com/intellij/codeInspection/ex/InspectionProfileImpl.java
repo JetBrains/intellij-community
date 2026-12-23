@@ -640,9 +640,11 @@ public class InspectionProfileImpl extends NewInspectionProfile {
       }
     }, myDisposable);
     if (ownerProject != null) {
-      // the tools applicable to the project follow its techs and the loaded plugins alike: one recompute for both causes
+      // recompute only on a technology change of this project; a plugin load or unload (changedProject == null)
+      // already comes through toolAdded and toolRemoved of the supplier, and TechnologyFilter.TOPIC fires
+      // with the project when a plugin changes the technologies
       TechnologyAwareExtensionPointName.ApplicableExtensionsListener listener = changedProject -> {
-        if (changedProject == null || changedProject == ownerProject) {
+        if (changedProject == ownerProject) {
           applyApplicableToolsChange(ownerProject);
         }
       };
