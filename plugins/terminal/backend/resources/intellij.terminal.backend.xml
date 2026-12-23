@@ -26,6 +26,7 @@
     <module name="intellij.platform.statistics"/>
     <module name="intellij.platform.util.annotations"/>
     <module name="intellij.platform.util.coroutines"/>
+    <module name="intellij.terminal.backend.hyperlinks"/>
     <module name="intellij.terminal.emulator"/>
   </dependencies>
   <!-- endregion -->
@@ -38,11 +39,6 @@
                                                            org.jetbrains.plugins.terminal.startup.TerminalExecOptionsCustomizationRemoteApi,
                                                            org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionsManagerApi,
                                                            org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionApi"/>
-    <applicationService
-      serviceInterface="org.jetbrains.plugins.terminal.hyperlinks.menu.BackendHyperlinkInfoService"
-      serviceImplementation="com.intellij.terminal.backend.hyperlinks.BackendHyperlinkInfoServiceImpl"/>
-    <invisibleHyperlinkFilterProvider implementation="com.intellij.terminal.backend.hyperlinks.TerminalHoverHyperlinkFilterProvider"/>
-    <consoleFilterProvider implementation="com.intellij.terminal.backend.hyperlinks.filter.TerminalGenericFileFilterProvider"/>
     <statistics.applicationUsagesCollector implementation="com.intellij.terminal.backend.CliUtilInstallCollector"/>
   </extensions>
 

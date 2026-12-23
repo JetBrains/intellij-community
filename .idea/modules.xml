@@ -2600,6 +2600,7 @@
       <module fileurl="file://$PROJECT_DIR$/plugins/tasks/tasks-core/trac/intellij.tasks.trac.iml" filepath="$PROJECT_DIR$/plugins/tasks/tasks-core/trac/intellij.tasks.trac.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/terminal/intellij.terminal.iml" filepath="$PROJECT_DIR$/plugins/terminal/intellij.terminal.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/terminal/backend/intellij.terminal.backend.iml" filepath="$PROJECT_DIR$/plugins/terminal/backend/intellij.terminal.backend.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/terminal/backend/hyperlinks/intellij.terminal.backend.hyperlinks.iml" filepath="$PROJECT_DIR$/plugins/terminal/backend/hyperlinks/intellij.terminal.backend.hyperlinks.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/terminal/backend/vcs/intellij.terminal.backend.vcs.iml" filepath="$PROJECT_DIR$/plugins/terminal/backend/vcs/intellij.terminal.backend.vcs.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/terminal/backend/vcs/tests/intellij.terminal.backend.vcs.tests.iml" filepath="$PROJECT_DIR$/plugins/terminal/backend/vcs/tests/intellij.terminal.backend.vcs.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/terminal/cloud/intellij.terminal.cloud.iml" filepath="$PROJECT_DIR$/plugins/terminal/cloud/intellij.terminal.cloud.iml" />

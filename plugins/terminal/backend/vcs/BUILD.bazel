@@ -18,11 +18,11 @@ jvm_library(
         ["resources/**/*"],
     ),
     visibility = ["//visibility:public"],
-    runtime_deps = ["//platform/backend"],
+    runtime_deps = ["//platform/backend/baseline"],
     deps = [
         # do not sort,
         "//plugins/terminal",
-        "//plugins/terminal/backend",
+        "//plugins/terminal/backend/hyperlinks",
         "//platform/core-api:core",
         "//platform/util",
         "//platform/projectModel-api:projectModel",

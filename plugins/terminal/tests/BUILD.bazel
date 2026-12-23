@@ -47,6 +47,7 @@ jvm_library(
         "//platform/statistics/testFramework",
         "//plugins/terminal",
         "//plugins/terminal/backend",
+        "//plugins/terminal/backend/hyperlinks",
         "//platform/platform-impl/codeinsight-inline:ide-codeinsight-inline",
         "//plugins/terminal/completion",
         "//plugins/terminal/sh",

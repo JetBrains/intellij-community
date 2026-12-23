@@ -39,6 +39,7 @@
     <orderEntry type="module" module-name="intellij.platform.statistics.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.terminal" scope="TEST" />
     <orderEntry type="module" module-name="intellij.terminal.backend" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.terminal.backend.hyperlinks" scope="TEST" />
     <orderEntry type="module" module-name="intellij.terminal.frontend" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.ide.codeinsight.inline" scope="TEST" />
     <orderEntry type="module" module-name="intellij.terminal.completion" scope="TEST" />

@@ -1,8 +1,7 @@
 package com.intellij.terminal.backend.rpc
 
+import com.intellij.openapi.components.service
 import com.intellij.platform.rpc.backend.RemoteApiProvider
-import com.intellij.terminal.backend.hyperlinks.rpc.TerminalHyperlinksRemoteApiImpl
-import com.intellij.terminal.backend.hyperlinks.rpc.TerminalHyperlinksSessionRemoteApiImpl
 import com.intellij.terminal.backend.persistentSessions.TerminalPersistentSessionApiImpl
 import com.intellij.terminal.backend.persistentSessions.TerminalPersistentSessionsManagerApiImpl
 import fleet.rpc.remoteApiDescriptor
@@ -16,8 +15,8 @@ import org.jetbrains.plugins.terminal.startup.TerminalExecOptionsCustomizationRe
 internal class TerminalRemoteApiProvider : RemoteApiProvider {
   override fun RemoteApiProvider.Sink.remoteApis() {
     remoteApi(remoteApiDescriptor<TerminalTabsStorageRemoteApi>()) { TerminalTabsStorageRemoteApiImpl() }
-    remoteApi(remoteApiDescriptor<TerminalHyperlinksRemoteApi>()) { TerminalHyperlinksRemoteApiImpl() }
-    remoteApi(remoteApiDescriptor<TerminalHyperlinksSessionRemoteApi>()) { TerminalHyperlinksSessionRemoteApiImpl() }
+    remoteApi(remoteApiDescriptor<TerminalHyperlinksRemoteApi>()) { service<TerminalHyperlinksRemoteApi>() }
+    remoteApi(remoteApiDescriptor<TerminalHyperlinksSessionRemoteApi>()) { service<TerminalHyperlinksSessionRemoteApi>() }
     remoteApi(remoteApiDescriptor<TerminalExecOptionsCustomizationRemoteApi>()) { TerminalExecOptionsCustomizationRemoteApiImpl() }
     remoteApi(remoteApiDescriptor<TerminalPersistentSessionsManagerApi>()) { TerminalPersistentSessionsManagerApiImpl() }
     remoteApi(remoteApiDescriptor<TerminalPersistentSessionApi>()) { TerminalPersistentSessionApiImpl() }

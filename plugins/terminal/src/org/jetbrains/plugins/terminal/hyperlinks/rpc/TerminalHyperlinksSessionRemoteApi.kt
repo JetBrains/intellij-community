@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.terminal.hyperlinks.rpc
 
+import com.intellij.ide.rpc.awaitWithOptionalLocalFallback
+import com.intellij.openapi.components.serviceOrNull
 import com.intellij.platform.project.ProjectId
 import com.intellij.platform.rpc.lite.LiteRemoteApiProviderService
 import fleet.rpc.RemoteApi
@@ -43,8 +45,9 @@ interface TerminalHyperlinksSessionRemoteApi : RemoteApi<Unit> {
 
   companion object {
     suspend fun getInstance(): TerminalHyperlinksSessionRemoteApi {
-      // TODO: IJPL-252054
-      return LiteRemoteApiProviderService.awaitConnectionAndResolve(remoteApiDescriptor<TerminalHyperlinksSessionRemoteApi>())
+      return LiteRemoteApiProviderService.awaitWithOptionalLocalFallback(remoteApiDescriptor<TerminalHyperlinksSessionRemoteApi>()) {
+        serviceOrNull<TerminalHyperlinksSessionRemoteApi>()
+      }
     }
   }
 }

@@ -25,6 +25,7 @@ dist_plugin(
         "intellij.terminal.completion": "//plugins/terminal/completion",
         "intellij.terminal.completion.ml": "//plugins/terminal/completion-ml",
         "intellij.terminal.backend.vcs": "//plugins/terminal/backend/vcs",
+        "intellij.terminal.backend.hyperlinks": "//plugins/terminal/backend/hyperlinks",
         "intellij.libraries.completion.ranking.sh": "//libraries/completion-ranking-sh",
         "intellij.terminal.libraries.completionDbWithExtensions": "//plugins/terminal/libraries:libraries-completionDbWithExtensions",
     },

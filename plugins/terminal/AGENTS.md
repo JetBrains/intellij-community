@@ -28,7 +28,9 @@ The modules of this directory:
 | --- | --- | --- |
 | `intellij.terminal` | `src/`, `resources/` | The main module: the settings, the tool window, the shared models and the RPC API of the Reworked terminal, the Classic and the New Terminal, and the shell integration scripts in `resources/shell-integrations/`. |
 | `intellij.terminal.frontend` | `frontend/` | The UI and the sessions of the Reworked terminal. In Remote Development, it runs in the JetBrains Client. |
-| `intellij.terminal.backend` | `backend/` | The backend part of the Reworked terminal: the RPC implementations, the hyperlink filters and the persistent sessions. |
+| `intellij.terminal.backend` | `backend/` | The backend part of the Reworked terminal: the RPC implementations and the persistent sessions. |
+| `intellij.terminal.backend.hyperlinks` | `backend/hyperlinks/` | The hyperlink filters and the hyperlink sessions of the Reworked terminal. It loads in JetBrains Focus before the upgrade, because it needs no RPC. |
+| `intellij.terminal.backend.vcs` | `backend/vcs/` | The commit hash links of the Reworked terminal. |
 | `intellij.terminal.emulator` | `emulator/` | The `TerminalEmulator` API and its Ghostty implementation over libghostty-vt. `downloads.bzl` gets the native library, and `libGhosttyVtVersion` pins it. |
 | `intellij.terminal.completion` | `completion/` | The shell command completion: the command specs, the command parser and the suggestions. |
 | `intellij.terminal.completion.ml` | `completion-ml/` | The ML ranking of the shell command completion. |

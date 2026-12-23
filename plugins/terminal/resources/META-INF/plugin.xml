@@ -71,6 +71,7 @@
     <module name="intellij.platform.ide.impl"/>
     <module name="intellij.platform.ide.observable"/>
     <module name="intellij.platform.ide.progress"/>
+    <module name="intellij.platform.ide.rpc"/>
     <module name="intellij.platform.ide.tabInEditor"/>
     <module name="intellij.platform.ide.ui"/>
     <module name="intellij.platform.ijent"/>
@@ -108,6 +109,7 @@
     <module name="intellij.terminal.completion.ml"/>
     <module name="intellij.terminal.agentsProvider"/>
     <module name="intellij.terminal.backend.vcs"/>
+    <module name="intellij.terminal.backend.hyperlinks"/>
   </content>
   <content>
     <module name="intellij.libraries.completion.ranking.sh"/>

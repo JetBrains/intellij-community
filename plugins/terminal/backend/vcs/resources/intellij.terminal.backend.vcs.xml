@@ -4,7 +4,7 @@
     <plugin id="org.jetbrains.plugins.terminal"/>
     <module name="intellij.libraries.jetbrains.annotations"/>
     <module name="intellij.libraries.kotlinx.coroutines.core"/>
-    <module name="intellij.platform.backend"/>
+    <module name="intellij.platform.backend.baseline"/>
     <module name="intellij.platform.consoleView"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.editor.ui"/>
@@ -17,7 +17,7 @@
     <module name="intellij.platform.vcs.log"/>
     <module name="intellij.platform.vcs.log.impl"/>
     <module name="intellij.platform.vcs.shared"/>
-    <module name="intellij.terminal.backend"/>
+    <module name="intellij.terminal.backend.hyperlinks"/>
   </dependencies>
   <!-- endregion -->
   <extensions defaultExtensionNs="com.intellij">

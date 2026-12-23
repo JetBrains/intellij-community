@@ -1,0 +1,58 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.terminal.backend.hyperlinks` start
+jvm_library(
+    name = "hyperlinks",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.terminal.backend.hyperlinks",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = ["//platform/backend/baseline"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/core-api:core",
+        "//platform/util",
+        "//platform/util/base",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/platform-impl:ide-impl",
+        "//platform/ide-core",
+        "//platform/projectModel-api:projectModel",
+        "//plugins/terminal",
+        "//libraries/fastutil",
+        "//libraries/kotlinx/coroutines/core",
+        "//libraries/jetbrains/annotations",
+        "//platform/util/coroutines",
+        "//platform/project/shared:project",
+        "//platform/core-impl",
+        "//platform/eel",
+        "//platform/eel-provider",
+        "//platform/consoleView",
+        "//platform/consoleView/impl",
+        "//platform/util/annotations",
+        "//platform/progress/shared:ide-progress",
+        "//platform/analysis-api:analysis",
+        "//platform/statistics",
+        "//platform/kernel/rpc.lite",
+    ],
+)
+### auto-generated section `build intellij.terminal.backend.hyperlinks` end
+
+### auto-generated section `iml intellij.terminal.backend.hyperlinks` start
+jps_module(
+    name = "intellij.terminal.backend.hyperlinks",
+    descriptors = ["resources/intellij.terminal.backend.hyperlinks.xml"],
+    target = "hyperlinks",
+)
+### auto-generated section `iml intellij.terminal.backend.hyperlinks` end

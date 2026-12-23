@@ -25,6 +25,7 @@ dist_plugin(
         "intellij.terminal.completion": "//plugins/terminal/completion",
         "intellij.terminal.completion.ml": "//plugins/terminal/completion-ml",
         "intellij.terminal.backend.vcs": "//plugins/terminal/backend/vcs",
+        "intellij.terminal.backend.hyperlinks": "//plugins/terminal/backend/hyperlinks",
         "intellij.libraries.completion.ranking.sh": "//libraries/completion-ranking-sh",
         "intellij.terminal.libraries.completionDbWithExtensions": "//plugins/terminal/libraries:libraries-completionDbWithExtensions",
     },
@@ -36,6 +37,7 @@ dev_plugin_platforms(
     name = "intellij.terminal",
     content_module_jars = [
         "//plugins/terminal/backend",
+        "//plugins/terminal/backend/hyperlinks",
         "//plugins/terminal/backend/vcs",
         "//plugins/terminal/cloud",
         "//plugins/terminal/completion-ml",
@@ -147,6 +149,7 @@ jvm_library(
     deps = [
         # do not sort,
         "//platform/kernel/rpc.lite",
+        "//platform/platform-impl/rpc",
         "//platform/analysis-api:analysis",
         "//platform/code-style-api:codeStyle",
         "//platform/util/concurrency",

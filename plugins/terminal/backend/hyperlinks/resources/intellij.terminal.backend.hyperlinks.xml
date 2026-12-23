@@ -1,0 +1,40 @@
+<idea-plugin visibility="internal">
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <plugin id="org.jetbrains.plugins.terminal"/>
+    <module name="intellij.libraries.fastutil"/>
+    <module name="intellij.libraries.jetbrains.annotations"/>
+    <module name="intellij.libraries.kotlinx.coroutines.core"/>
+    <module name="intellij.platform.analysis"/>
+    <module name="intellij.platform.backend.baseline"/>
+    <module name="intellij.platform.consoleView"/>
+    <module name="intellij.platform.consoleView.impl"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.core.impl"/>
+    <module name="intellij.platform.editor.ui"/>
+    <module name="intellij.platform.eel.provider"/>
+    <module name="intellij.platform.ide.core"/>
+    <module name="intellij.platform.ide.impl"/>
+    <module name="intellij.platform.ide.progress"/>
+    <module name="intellij.platform.project"/>
+    <module name="intellij.platform.projectModel"/>
+    <module name="intellij.platform.rpc.lite"/>
+    <module name="intellij.platform.statistics"/>
+    <module name="intellij.platform.util.annotations"/>
+    <module name="intellij.platform.util.coroutines"/>
+  </dependencies>
+  <!-- endregion -->
+  <extensions defaultExtensionNs="com.intellij">
+    <applicationService
+      serviceInterface="org.jetbrains.plugins.terminal.hyperlinks.rpc.TerminalHyperlinksRemoteApi"
+      serviceImplementation="com.intellij.terminal.backend.hyperlinks.rpc.TerminalHyperlinksRemoteApiImpl"/>
+    <applicationService
+      serviceInterface="org.jetbrains.plugins.terminal.hyperlinks.rpc.TerminalHyperlinksSessionRemoteApi"
+      serviceImplementation="com.intellij.terminal.backend.hyperlinks.rpc.TerminalHyperlinksSessionRemoteApiImpl"/>
+    <applicationService
+      serviceInterface="org.jetbrains.plugins.terminal.hyperlinks.menu.BackendHyperlinkInfoService"
+      serviceImplementation="com.intellij.terminal.backend.hyperlinks.BackendHyperlinkInfoServiceImpl"/>
+    <invisibleHyperlinkFilterProvider implementation="com.intellij.terminal.backend.hyperlinks.TerminalHoverHyperlinkFilterProvider"/>
+    <consoleFilterProvider implementation="com.intellij.terminal.backend.hyperlinks.filter.TerminalGenericFileFilterProvider"/>
+  </extensions>
+</idea-plugin>
