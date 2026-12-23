@@ -95,7 +95,8 @@ A path joins the selection by the first rule that answers:
 One native `bazel query --keep_going --output=label` answers the rest. It intersects the admitted test targets of the
 universe (`kind(".*_test", <universe>)` filtered by `--test_tag_filters` and excluding `manual`) with the union of:
 
-- `rdeps(<universe>, set(<inputs>))` for the changed files and packages,
+- `rdeps(<admitted test targets>, set(<inputs>))` for the changed files and packages. The walk does not start from the
+  whole universe, because Bazel downloads each external repository that it reaches,
 - `set(<matched checkoutReaders>)` for declared readers whose globs match a changed path, and
 - `attr(tags, ..., attr(tags, ..., kind(".*_test", <universe>)))` for unsandboxed and uncached (`no-sandbox|local` with
   `external|no-cache`) tests outside `affected.checkoutReaders`.

@@ -46,7 +46,8 @@ fn queries(fake: &FakeRuntime) -> usize {
 }
 
 /// A leaf file builds one native `--output=label` query over the lane universe with tag filters, `manual` exclusion,
-/// `rdeps`, matched `checkoutReaders`, and unmapped unsandboxed/uncached tests.
+/// `rdeps`, matched `checkoutReaders`, and unmapped unsandboxed/uncached tests. `rdeps` walks only from the admitted tests,
+/// so the query loads no dependency of a test that the lane leaves out.
 #[test]
 fn a_leaf_file_selects_the_lane_tests_through_native_query() {
     let fake = affected_tree();
@@ -68,8 +69,9 @@ fn a_leaf_file_selects_the_lane_tests_through_native_query() {
     );
     assert!(expr.contains("manual|"), "{expr}");
     assert!(expr.contains("sample-slow"), "{expr}");
+    let (admitted, candidates) = expr.split_once(" intersect ").expect("an intersection");
     assert!(
-        expr.contains(&format!("intersect (rdeps({universe}, set({AFFECTED_LEAF_LABEL}))")),
+        candidates.starts_with(&format!("(rdeps({admitted}, set({AFFECTED_LEAF_LABEL}))")),
         "{expr}"
     );
     assert!(expr.contains(&format!("+ set({AFFECTED_READER})")), "{expr}");
@@ -104,8 +106,9 @@ fn arbitrary_patterns_work_without_a_lane_table() {
         expr.contains("kind(\".*_test\", //plugins/sample/frontend/...) except attr(tags, \"(\\[|, )(manual|sample-integration-ui)(, |\\])\", //plugins/sample/frontend/...)"),
         "{expr}"
     );
+    let (admitted, candidates) = expr.split_once(" intersect ").expect("an intersection");
     assert!(
-        expr.contains(&format!("rdeps(//plugins/sample/frontend/..., set({AFFECTED_LEAF_LABEL}))")),
+        candidates.starts_with(&format!("(rdeps({admitted}, set({AFFECTED_LEAF_LABEL}))")),
         "{expr}"
     );
     assert!(!expr.contains("except set("), "{expr}");

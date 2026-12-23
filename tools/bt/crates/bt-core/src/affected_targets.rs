@@ -359,6 +359,10 @@ fn base_tests_expression(universe: &str, filters: &TagFilters<'_>) -> String {
 
 /// The native `bazel query --output=label` expression: the admitted test targets of `universe` intersected with the
 /// union of reverse dependencies of `inputs`, matched `checkoutReaders`, and unmapped unsandboxed/uncached tests.
+///
+/// `rdeps` walks from the admitted tests and not from `universe`. Bazel loads each package that the walk reaches, and it
+/// downloads the external repository of that package. A target that the run leaves out, such as a UI test over a whole
+/// distribution, must not cost a download.
 fn query_expression(
     universe: &[String],
     flags: &[String],
@@ -373,7 +377,7 @@ fn query_expression(
     let mut candidates = Vec::new();
     if !inputs.is_empty() {
         let set: Vec<&str> = inputs.iter().copied().collect();
-        candidates.push(format!("rdeps({universe_text}, set({}))", set.join(" ")));
+        candidates.push(format!("rdeps({base_tests}, set({}))", set.join(" ")));
     }
     if !matched_readers.is_empty() {
         let set: Vec<&str> = matched_readers.iter().copied().collect();
