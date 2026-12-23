@@ -37,6 +37,7 @@ import com.intellij.openapi.ui.popup.util.PopupUtil
 import com.intellij.openapi.updateSettings.impl.productMigration.MIGRATION_RESTART_ACTION
 import com.intellij.openapi.updateSettings.impl.productMigration.runMigrationCheck
 import com.intellij.openapi.util.NlsContexts
+import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.openapi.wm.impl.headertoolbar.MAIN_TOOLBAR_FOCUSABLE
 import com.intellij.openapi.wm.impl.headertoolbar.isDarkHeader
 import com.intellij.ui.ClientProperty
@@ -53,6 +54,7 @@ import com.intellij.ui.popup.list.SelectablePanel
 import com.intellij.ui.scale.JBUIScale
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
+import com.intellij.util.ui.accessibility.AccessibleAnnouncerUtil
 import com.intellij.util.ui.accessibility.AccessibleContextUtil
 import com.intellij.util.ui.launchOnShow
 import java.awt.Color
@@ -69,6 +71,8 @@ import javax.swing.JLabel
 import javax.swing.JList
 import javax.swing.JPanel
 import javax.swing.ListCellRenderer
+import javax.swing.SwingUtilities
+import javax.swing.UIManager
 
 private const val WIDGET_CLICKED_KEY = "ide.update.toolbar.widget.clicked"
 
@@ -350,7 +354,14 @@ private class UpdateButtonWrapper(private val onClick: (JComponent) -> Unit) : J
     button.launchOnShow("IdeUpdateButton") {
       val state = IdeUpdateWidgetState.getInstance()
       state.whileWidgetShown {
-        state.status.collect(::applyStatus)
+        state.status.collect { newStatus ->
+          val isRestartReady = newStatus == IdeUpdateWidgetState.Status.RESTART && status != newStatus
+          applyStatus(newStatus)
+          if (isRestartReady && AccessibleAnnouncerUtil.isAnnouncingAvailable() &&
+              SwingUtilities.isDescendingFrom(button, IdeFocusManager.getGlobalInstance().lastFocusedFrame?.component)) {
+            AccessibleAnnouncerUtil.announce(this@UpdateButtonWrapper, button.text, false)
+          }
+        }
       }
     }
     updateColorState()
@@ -409,19 +420,15 @@ private class UpdateButtonWrapper(private val onClick: (JComponent) -> Unit) : J
       return button.text ?: IdeBundle.message("update.toolbar.widget.accessible.name")
     }
 
+    override fun getAccessibleDescription(): String? = button.toolTipText?.takeUnless { it.equals(button.text, ignoreCase = true) }
+
     override fun getAccessibleRole(): AccessibleRole = AccessibleRole.PUSH_BUTTON
 
     override fun getAccessibleAction(): AccessibleAction = this
 
-    override fun getAccessibleActionCount(): Int = if (button.isEnabled) 1 else 0
+    override fun getAccessibleActionCount(): Int = 1
 
-    override fun getAccessibleActionDescription(i: Int): String? {
-      return when {
-        i != 0 -> null
-        status == IdeUpdateWidgetState.Status.RESTART -> IdeBundle.message("update.toolbar.widget.accessible.action.restart")
-        else -> IdeBundle.message("update.toolbar.widget.accessible.action.click")
-      }
-    }
+    override fun getAccessibleActionDescription(i: Int): String? = if (i == 0) UIManager.getString("AbstractButton.clickText") else null
 
     override fun doAccessibleAction(i: Int): Boolean {
       return if (i == 0 && button.isEnabled) {
