@@ -98,28 +98,42 @@ Generated stubs are recognized by marker:
 
 Manual files in `.agents/skills/` without that marker are treated as ultimate-only sources.
 
-### Skill description budget
+### Where a new skill goes
 
-Skill descriptions are always loaded into Codex context, so canonical `SKILL.md` frontmatter must keep them concise:
+A harness loads the name, the description and the path of each skill at the session start, for each developer. So a
+narrow topic is not a skill of its own. Take the first home that fits:
+
+1. **A guide in the skill of its area:** `<skill>/<guide>/GUIDE.md`, with its scripts, `references/` and `OWNERSHIP` beside
+   it. Add a row for it to `SKILL.md` of the area, and put its trigger words into the description of the area. Give the
+   guide a `description` in its frontmatter, so `INDEX.md` lists it. A guide cannot grant tools: put its `allowed-tools`
+   into the `SKILL.md` of the area. A community guide cannot go into an ultimate-only skill, because the community edition
+   would lose it.
+2. **A document of one module:** a file in `.ai/` of the module, with a link from the `AGENTS.md` of the module that says
+   when to read it. Do not put a skill into the module. Codex and Junie search `.agents/skills` only from the working
+   directory up to the repository root, so a session from the root does not see it.
+3. **A skill that starts only by name:** for a runbook that a developer or an automation starts. See below.
+4. **A new skill:** for a new area, or for a rule that applies to each task.
+
+### Skill listing limit
+
+The canonical `SKILL.md` frontmatter must keep the listing small:
 
 - `description` must be a non-empty, single-line YAML value without an inline YAML comment.
-- Each description is limited to 160 UTF-8 bytes.
-- All descriptions available in one edition are limited to 6 KiB (`6 * 1024` bytes) combined.
+- Each description of a skill or a guide is limited to 160 UTF-8 bytes.
+- The names, the descriptions and the paths of all skills of one edition are limited to 7 KiB (`7 * 1024` bytes) combined. A guide is not in this sum.
 - Front-load the skill's action and decisive trigger terms; keep detailed guidance in the skill body.
 
-An ultimate-only skill can name the community skills that it replaces in a single-line `replaces:` key, for example `replaces: youtrack-community` in the `youtrack` skill. The ULTIMATE edition then renders no copy of the replaced skill, leaves it out of `.agents/skills/INDEX.md`, and does not count its description. A name that is not a community skill fails the render.
+An ultimate-only skill can name the community skills that it replaces in a single-line `replaces:` key, for example `replaces: youtrack-community` in the `youtrack` skill. The ULTIMATE edition then renders no copy of the replaced skill, leaves it out of `.agents/skills/INDEX.md`, and does not count it. A name that is not a community skill fails the render.
 
-A skill that a developer starts only by name costs no budget. Such a skill sets `disable-model-invocation: true` in its frontmatter for Claude Code, and `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for Codex. The renderer refuses a skill that sets only the first one, because Codex then loads its description. The 160-byte limit and the index row stay.
+A skill that a developer starts only by name is not in the listing. Such a skill sets `disable-model-invocation: true` in its frontmatter for Claude Code, and `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for Codex. The renderer refuses a skill that sets only the first one, because Codex then loads its description. The 160-byte limit and the index row stay.
 
-The renderer validates the canonical sources available to the selected edition before writing or pruning generated files. If rendering fails on this budget, shorten the reported canonical descriptions and rerun the renderer; do not edit generated skill stubs.
+The renderer validates the canonical sources available to the selected edition before writing or pruning generated files. If rendering fails on the limit, move a narrow skill to one of the homes above and rerun the renderer; do not edit generated skill stubs. Shorter descriptions are not the remedy: each skill also spends its name and its path.
 
-Every skill added spends from a fixed budget, so each run reports what is left:
+Each run reports what is left, and warns once less than 10% of the limit remains:
 
 ```text
-Skill descriptions for edition ULTIMATE: 5368/6144 bytes, 776 remaining.
+Skill listing for edition ULTIMATE (names, descriptions and paths): 6295/7168 bytes, 873 remaining.
 ```
-
-Once less than 10% of the budget remains, the renderer also warns. Treat that as the signal to shorten existing descriptions rather than waiting for the next skill to fail the build.
 
 ```text
 PASS 1 (community source skills)
@@ -146,9 +160,9 @@ Accepted values: `COMMUNITY`, `ULTIMATE`.
 Edition impact:
 
 - `ULTIMATE`
-  - `.agents/skills/INDEX.md` and the description budget include the ultimate-only skills
+  - `.agents/skills/INDEX.md` and the listing limit include the ultimate-only skills
 - `COMMUNITY`
-  - `.agents/skills/INDEX.md` and the description budget include only the community skills
+  - `.agents/skills/INDEX.md` and the listing limit include only the community skills
 
 ## Template model
 
