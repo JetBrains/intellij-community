@@ -12,6 +12,7 @@ import com.intellij.python.pyproject.model.internal.host.HostVersion
 import com.intellij.util.messages.Topic
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -68,6 +69,14 @@ internal suspend fun notifyModelRebuilt(project: Project, pyProjectsWithOtherToo
   withContext(Dispatchers.Default) {
     project.messageBus.syncPublisher(MODEL_REBUILD).modelRebuilt(project)
   }
+  // After the listeners, so a listener that starts a setup has started it, see [awaitFirstModelRebuilt].
+  project.service<FirstModelRebuilt>().notified.complete(Unit)
+}
+
+/** Completes when the listeners of [MODEL_REBUILD] first hear of [project], see [awaitFirstModelRebuilt]. */
+@Service(Service.Level.PROJECT)
+internal class FirstModelRebuilt {
+  val notified: CompletableDeferred<Unit> = CompletableDeferred()
 }
 
 @Service(Service.Level.PROJECT)

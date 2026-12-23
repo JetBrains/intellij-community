@@ -13,20 +13,25 @@ import com.intellij.openapi.project.InitialVfsRefreshService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.backend.observation.launchTracked
+import com.intellij.platform.backend.observation.trackActivity
+import com.intellij.platform.backend.observation.trackActivityBlocking
 import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
+import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.entities
-import com.intellij.workspaceModel.ide.toPath
-import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.project.stateStore
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pyproject.model.internal.discovery.PyProjectDiscovery
-import com.intellij.python.pyproject.model.internal.host.PyProjectHost
 import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
+import com.intellij.python.pyproject.model.internal.host.PyProjectHost
 import com.intellij.python.pyproject.model.internal.notifyModelRebuilt
 import com.intellij.python.pyproject.model.internal.writeAndNotifyModelRebuilt
 import com.intellij.python.pyproject.model.spi.PyProjectStructureOwner
+import com.intellij.python.sdk.backend.PythonActivityKey
+import com.intellij.workspaceModel.ide.toPath
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -82,17 +87,28 @@ internal class PyProjectModelSyncService(private val project: Project, private v
       return@synchronized
     }
     val previousBuildJob = buildJob
-    buildJob = scope.launch {
+    // The first build is a tracked activity up to its notice, and a listener of the notice tracks the setup of the
+    // interpreters, see ModelRebuiltListener. So a wait for the configuration, such as the one of `inspect.sh` or of
+    // the headless warmup, waits for the interpreters, and does not end in the gap before the notice (PY-95065).
+    val firstBuild = CompletableDeferred<Unit>()
+    project.trackActivityBlocking(PythonActivityKey) {
+      scope.launchTracked { firstBuild.await() }
+    }
+    val job = scope.launch {
       previousBuildJob?.join()
       if (PyProjectStructureOwner.ownsProjectStructure(project)) {
         log.info("Another build system owns the project structure, so the pyproject.toml model does not run")
         // The listeners configure the interpreters, as when the model is off.
         notifyModelRebuilt(project, pyProjectsWithOtherTools = emptySet())
+        firstBuild.complete(Unit)
         return@launch
       }
       awaitVfsAndJpsModel()
-      trackChanges()
+      trackChanges(firstBuild)
     }
+    // A stopped or failed sync builds nothing, so the wait ends with it.
+    job.invokeOnCompletion { firstBuild.complete(Unit) }
+    buildJob = job
     log.info("PyProject sync started")
   }
 
@@ -107,25 +123,31 @@ internal class PyProjectModelSyncService(private val project: Project, private v
     stop()
   }
 
-  /** Tracks changes from before the initial scan until the session ends. */
-  private suspend fun trackChanges() {
+  /**
+   * Tracks changes from before the initial scan until the session ends. [firstBuild] completes when the first build has
+   * told the listeners. Each later build is a tracked activity too.
+   */
+  private suspend fun trackChanges(firstBuild: CompletableDeferred<Unit>) {
     val projectBasePath = project.stateStore.projectBasePath
     knownRoots = setOf(projectBasePath)
     project.workspaceModel.eventLog
       .mapNotNull { it.toRebuildRequest(projectBasePath) }
       .mergeRebuildRequests(pyProjectTomlChanges { knownRoots }, DEBOUNCE)
       .collectRebuilds { batch ->
-        when (batch) {
-          is PendingRebuild.FullScan -> loadProjectRootsIntoVfs()
-          is PendingRebuild.Directories -> {
-            if (batch.directoriesToLoad.isNotEmpty()) {
-              val excludedPaths = host.readInput().excludedPaths
-              val loaded = measureTime { loadSubtreesIntoVfs(batch.directoriesToLoad, excludedPaths) }
-              log.debug { "Loaded ${batch.directoriesToLoad.size} new directories into the VFS in $loaded" }
+        project.trackActivity(PythonActivityKey) {
+          when (batch) {
+            is PendingRebuild.FullScan -> loadProjectRootsIntoVfs()
+            is PendingRebuild.Directories -> {
+              if (batch.directoriesToLoad.isNotEmpty()) {
+                val excludedPaths = host.readInput().excludedPaths
+                val loaded = measureTime { loadSubtreesIntoVfs(batch.directoriesToLoad, excludedPaths) }
+                log.debug { "Loaded ${batch.directoriesToLoad.size} new directories into the VFS in $loaded" }
+              }
             }
           }
+          rebuildNow(batch.reason)
         }
-        rebuildNow(batch.reason)
+        firstBuild.complete(Unit)
       }
   }
 

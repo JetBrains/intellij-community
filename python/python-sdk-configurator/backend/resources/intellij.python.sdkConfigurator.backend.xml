@@ -30,6 +30,10 @@
     <listener class="com.intellij.python.sdkConfigurator.backend.impl.platformBridge.ModelRebuiltListenerImplToConfigureSdk"
               topic="com.intellij.python.pyproject.model.api.ModelRebuiltListener"/>
   </projectListeners>
+  <extensions defaultExtensionNs="com.intellij">
+    <commandLineInspectionProjectConfigurator
+      implementation="com.intellij.python.sdkConfigurator.backend.impl.platformBridge.PyInspectionInterpreterConfigurator"/>
+  </extensions>
   <applicationListeners>
     <listener class="com.intellij.python.sdkConfigurator.backend.impl.platformBridge.TrustedProjectsListenerImplToConfigureSdk"
               topic="com.intellij.ide.trustedProjects.TrustedProjectsListener"/>
