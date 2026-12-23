@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.venv.sdk.configuration
 
+import com.jetbrains.python.sdk.asModuleOrProject
 import com.intellij.python.pytools.backend.PipPyTool
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.openapi.application.readAction
@@ -42,7 +43,7 @@ internal class PyRequirementsTxtOrSetupPySdkConfiguration : PyProjectSdkConfigur
 
   private suspend fun createAndAddSdk(pyProject: PyProject): PyResult<PythonInterpreter> {
     val project = pyProject.project
-    val pythonInterpreter = createVenvAndSdk(ModuleOrProject.ModuleAndProject(pyProject)).getOr { return it }
+    val pythonInterpreter = createVenvAndSdk(pyProject.asModuleOrProject).getOr { return it }
     PySdkConfigurationCollector.logVirtualEnv(project, VirtualEnvResult.CREATED)
 
     val requirementsTxtOrSetupPyFile = readAction { getRequirementsTxtOrSetupPy(pyProject) }

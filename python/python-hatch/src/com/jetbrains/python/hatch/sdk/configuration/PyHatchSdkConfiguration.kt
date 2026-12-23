@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.hatch.sdk.configuration
 
+import com.jetbrains.python.sdk.asModuleOrProject
 import com.jetbrains.python.sdk.configuration.suggestToolInstallationFor
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.sdk.backend.PySdkBundle
@@ -156,7 +157,7 @@ internal class PyHatchSdkConfiguration : PyProjectSdkConfigurationExtension {
 
     val hatchVenv = HatchVirtualEnvironment(hatchEnvironment, environment)
     hatchVenv.createSdk(
-      moduleOrProject = ModuleOrProject.ModuleAndProject(pyProject),
+      moduleOrProject = pyProject.asModuleOrProject,
       workingDirectoryPath = hatchService.getWorkingDirectoryPath(),
       fileSystem = fileSystem,
     )

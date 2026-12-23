@@ -33,6 +33,7 @@ import com.intellij.util.ui.launchOnShow
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.sdk.ModuleOrProject
+import com.jetbrains.python.sdk.asModuleOrProject
 import com.jetbrains.python.sdk.collectAddInterpreterActions
 import com.jetbrains.python.sdk.createAddInterpreterActionGroup
 import kotlinx.coroutines.Dispatchers
@@ -314,9 +315,8 @@ class PyInterpreterComboBox private constructor(
     val every = (own + all + listOfNotNull(moduleInterpreter) + extra).distinct()
     val items = withContext(Dispatchers.IO) { every.associateWith { it.asItem() } }
     val owners = every.associateWith { snapshot.ownerNameOf(it) }
-    // A module without a Python project, such as a candidate, goes in without one, and the add flow gives it one. The add
-    // flow needs a module, so a Python project without a module has no add target.
-    val addTarget = rootPyProject?.takeIf { it.platformModule != null }?.let { ModuleOrProject.ModuleAndProject(it) }
+    // A module without a Python project, such as a candidate, goes in without one, and the add flow gives it one.
+    val addTarget = rootPyProject?.asModuleOrProject
                     ?: owner?.module?.let { ModuleOrProject.ModuleAndProject(it) }
     // Another workspace, by its root: the members of one tool workspace, such as a uv workspace, share its interpreters.
     val hasOtherProjects = snapshot.evoPyProjects.any { (snapshot.workspaceOf(it)?.pyProject ?: it.pyProject) != rootPyProject }
@@ -373,7 +373,7 @@ private class Loaded(
   /** The presentation of each interpreter that the combo can hold. */
   val items: Map<PythonInterpreter, PyInterpreterItem>,
   /** Where the add flow adds an interpreter, or `null` before the first read. */
-  val addTarget: ModuleOrProject.ModuleAndProject?,
+  val addTarget: ModuleOrProject?,
 )
 
 /**

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.venv.sdk.configuration
 
+import com.jetbrains.python.sdk.asModuleOrProject
 import com.intellij.python.pytools.backend.PipPyTool
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.sdk.backend.PIP_MANAGER
@@ -51,7 +52,7 @@ internal class PyVenvSdkConfiguration : PyProjectSdkConfigurationExtension {
     val home = nativeHomeOf(key) ?: return null
     return prepareSdkCreator(
       { EnvCheckerResult.EnvNotFound(PyBundle.message("sdk.recreate.venv.suggestion", home.fileName)) }
-    ) { { createVenvAndSdk(ModuleOrProject.ModuleAndProject(pyProject), venvDir = home) } }
+    ) { { createVenvAndSdk(pyProject.asModuleOrProject, venvDir = home) } }
   }
 
   private suspend fun checkManageableEnv(
@@ -72,7 +73,7 @@ internal class PyVenvSdkConfiguration : PyProjectSdkConfigurationExtension {
       setupExistingVenv(pyProject, venvs)
     }
     else {
-      createVenvAndSdk(ModuleOrProject.ModuleAndProject(pyProject))
+      createVenvAndSdk(pyProject.asModuleOrProject)
     }
 
   private suspend fun setupExistingVenv(pyProject: PyProject, venvs: List<PythonBinary>): PyResult<PythonInterpreter> {

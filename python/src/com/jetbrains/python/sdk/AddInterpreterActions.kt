@@ -3,6 +3,10 @@
 
 package com.jetbrains.python.sdk
 
+import com.jetbrains.python.project.PyProjectIdentity
+import com.jetbrains.python.project.identity
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineStart
 import com.jetbrains.python.project.asPyProjectOrCandidate
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProject.Companion.asPyProject
@@ -54,6 +58,7 @@ import com.jetbrains.python.run.PythonInterpreterTargetEnvironmentFactory
 import com.jetbrains.python.run.allowCreationTargetOfThisType
 import com.jetbrains.python.sdk.ModuleOrProject.ModuleAndProject
 import com.jetbrains.python.sdk.ModuleOrProject.ProjectOnly
+import com.jetbrains.python.sdk.ModuleOrProject.PyProjectWithoutModule
 import com.intellij.python.community.common.promotion.PyAddInterpreterPopupPromo
 import com.jetbrains.python.sdk.add.collector.PythonNewInterpreterAddedCollector
 import com.jetbrains.python.sdk.add.v2.PythonAddLocalInterpreterDialog
@@ -116,8 +121,9 @@ internal fun collectExtraAddInterpreterActions(): List<AnAction> {
 }
 
 /**
- * The actions that add an interpreter to the module of [moduleOrProject]. None for [ProjectOnly]: every interpreter
- * belongs to a `PyProject`, so a place without a module offers no Add.
+ * The actions that add an interpreter to the Python project of [moduleOrProject]. None for [ProjectOnly]: every
+ * interpreter belongs to a `PyProject`. A [PyProjectWithoutModule] gets only the local action, because the wizard of a
+ * target needs a module of the platform.
  *
  * Each dialog sets the interpreter it adds on the module itself, and then calls [onInterpreterSet] with the interpreter
  * that the module has.
@@ -128,6 +134,7 @@ fun collectAddInterpreterActions(moduleOrProject: ModuleOrProject, onInterpreter
   // example: on ``\\wsl$`` you can only use wsl target and dockers
   val module = when (moduleOrProject) {
     is ModuleAndProject -> moduleOrProject.module
+    is PyProjectWithoutModule -> return listOf(createAddLocalInterpreterAction(moduleOrProject, onInterpreterSet::accept))
     is ProjectOnly -> return emptyList()
   }
   val targetModuleSitsOn = PythonInterpreterTargetEnvironmentFactory.getTargetModuleResidesOn(module)
@@ -241,6 +248,15 @@ private class ToolDetectionService(project: Project, val coroutineScope: Corouti
   private suspend fun detectBestToolForModule(module: Module): CreateSdkInfoWithTool? =
     module.asPyProject()?.let { detectBestTool(it) }
 
+  private val detectionsWithoutModule = ConcurrentHashMap<PyProjectIdentity, Deferred<CreateSdkInfoWithTool?>>()
+
+  /** Starts when the dialog awaits it. The actions are collected for each popup, so they share one detection until it ends. */
+  private fun detectBestToolLazily(pyProject: PyProject): Deferred<CreateSdkInfoWithTool?> =
+    detectionsWithoutModule.compute(pyProject.identity) { _, current ->
+      current?.takeIf { !it.isCompleted }
+      ?: coroutineScope.async(NON_INTERACTIVE_ROOT_TRACE_CONTEXT, start = CoroutineStart.LAZY) { detectBestTool(pyProject) }
+    }!!
+
   private suspend fun detectBestTool(pyProject: PyProject): CreateSdkInfoWithTool? =
     when (val i = pyProject.getModuleSdkState()) {
       is ModuleSdkState.HasSdk -> null
@@ -275,6 +291,9 @@ private class ToolDetectionService(project: Project, val coroutineScope: Corouti
   companion object {
     fun forModule(module: Module): Deferred<CreateSdkInfoWithTool?> = module.project.service<ToolDetectionService>().tryDetectTool(module)
 
+    fun forPyProject(pyProject: PyProject): Deferred<CreateSdkInfoWithTool?> =
+      pyProject.project.service<ToolDetectionService>().detectBestToolLazily(pyProject)
+
     private val MODIFICATION_TRACKER_KEY = Key.create<SimpleModificationTracker>("PyAddInterpreterModificationTracker")
     private val CACHE_KEY = Key.create<ParameterizedCachedValue<Deferred<CreateSdkInfoWithTool?>, Module>>("PyAddInterpreterCache")
   }
@@ -284,9 +303,11 @@ private fun createAddLocalInterpreterAction(
   moduleOrProject: ModuleOrProject,
   onInterpreterSet: (PythonInterpreter) -> Unit,
 ): AddLocalInterpreterAction {
-  val bestGuessCreateSdkInfo = moduleOrProject.moduleIfExists?.let {
-    ToolDetectionService.forModule(it)
-  } ?: CompletableDeferred(value = null)
+  val bestGuessCreateSdkInfo = when (moduleOrProject) {
+    is ModuleAndProject -> ToolDetectionService.forModule(moduleOrProject.module)
+    is PyProjectWithoutModule -> ToolDetectionService.forPyProject(moduleOrProject.pyProject)
+    is ProjectOnly -> CompletableDeferred(value = null)
+  }
   return AddLocalInterpreterAction(
     moduleOrProject = moduleOrProject,
     onInterpreterSet = onInterpreterSet,

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.uv.sdk.configuration
 
+import com.jetbrains.python.sdk.asModuleOrProject
 import com.intellij.python.venv.environment.isUvEnv
 import java.nio.file.Path
 import com.jetbrains.python.sdk.ModuleOrProject
@@ -61,14 +62,14 @@ internal suspend fun createUvSdk(
   val mode = detectUvMode(workingDir)
   val sdkSetupResult = if (envExists) {
     target.existing?.let {
-      setupExistingEnvAndSdk(ModuleOrProject.ModuleAndProject(sdkAssociatedProject), it, workingDir, mode)
+      setupExistingEnvAndSdk(sdkAssociatedProject.asModuleOrProject, it, workingDir, mode)
     } ?: run {
       logger.warn("Can't find existing uv environment in project, but it was expected. " +
                   "Probably it was deleted. New environment will be created")
-      setupNewUvSdkAndEnv(ModuleOrProject.ModuleAndProject(sdkAssociatedProject), uv, workingDir, null, errorSink, mode, venvPath)
+      setupNewUvSdkAndEnv(sdkAssociatedProject.asModuleOrProject, uv, workingDir, null, errorSink, mode, venvPath)
     }
   }
-  else setupNewUvSdkAndEnv(ModuleOrProject.ModuleAndProject(sdkAssociatedProject), uv, workingDir, null, errorSink, mode, venvPath)
+  else setupNewUvSdkAndEnv(sdkAssociatedProject.asModuleOrProject, uv, workingDir, null, errorSink, mode, venvPath)
 
   return sdkSetupResult
 }

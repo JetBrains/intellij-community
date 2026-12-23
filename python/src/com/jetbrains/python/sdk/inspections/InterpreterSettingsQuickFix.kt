@@ -259,7 +259,7 @@ private fun InterpreterConfigurationError<CreateSdkNotFilesResult>.toQuickFix(mo
       }
     }
     // TODO: null means parent module is unconfigurable, what should we do?
-    is InterpreterConfigurationResult.ParentHasNoInterpreter -> r.reason?.toQuickFix(r.parent.residesOnModule)
+    is InterpreterConfigurationResult.ParentHasNoInterpreter -> r.parent.platformModule?.let { r.reason?.toQuickFix(it) }
   }
 
 

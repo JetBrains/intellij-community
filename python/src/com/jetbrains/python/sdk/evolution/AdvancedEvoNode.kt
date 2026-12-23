@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.sdk.evolution
 
+import com.jetbrains.python.sdk.asModuleOrProject
 import com.intellij.icons.AllIcons
 import com.intellij.ide.ui.icons.rpcId
 import com.intellij.openapi.actionSystem.ActionManager
@@ -43,7 +44,7 @@ internal object AdvancedEvoNode {
     )
 
   suspend fun loadSections(context: EvoToolContext): EvoLoadResultDto {
-    val actions = collectAddInterpreterActions(ModuleOrProject.ModuleAndProject(context.pyProject.pyProject)) { }
+    val actions = collectAddInterpreterActions(context.pyProject.pyProject.asModuleOrProject) { }
     // Serialize each add-interpreter action by its stable index; the same list is re-collected on click to run it
     // (see PyEvoSdkApiProvider.performNodeAction).
     val leaves = actions.mapIndexed { index, action ->

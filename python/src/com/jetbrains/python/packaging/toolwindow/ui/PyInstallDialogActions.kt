@@ -21,7 +21,7 @@ import com.jetbrains.python.packaging.repository.PyPackageRepository
 import com.jetbrains.python.packaging.toolwindow.PyPackagingToolWindowService
 import com.jetbrains.python.project.asPyProjectCandidate
 import com.jetbrains.python.sdk.ModuleOrProject
-import com.jetbrains.python.sdk.moduleIfExists
+import com.jetbrains.python.sdk.findPyProject
 import kotlinx.io.IOException
 import java.net.URI
 
@@ -87,6 +87,7 @@ private suspend fun runInstall(
   val cliArgs = options.toCliArgs(interpreter, moduleOrProject)
   val pyProject = when (moduleOrProject) {
     is ModuleOrProject.ModuleAndProject -> moduleOrProject.pyProject ?: moduleOrProject.module.asPyProjectCandidate()
+    is ModuleOrProject.PyProjectWithoutModule -> moduleOrProject.pyProject
     is ModuleOrProject.ProjectOnly -> null
   }
   // Group flag already baked into cliArgs via toCliArgs; skip the separate [dependencyGroup] hook
@@ -104,8 +105,7 @@ private suspend fun runInstall(
  * without an explicit VFS refresh the in-memory copy lags behind the disk for a beat.
  */
 private suspend fun refreshModulePyprojectToml(moduleOrProject: ModuleOrProject) {
-  val module = moduleOrProject.moduleIfExists ?: return
-  val file = module.getPyProjectTomlFile() ?: return
+  val file = moduleOrProject.findPyProject()?.getPyProjectTomlFile() ?: return
   file.refresh(true, false)
 }
 

@@ -69,7 +69,8 @@ internal class HatchExistingEnvironmentSelector<P : PathHolder>(
     model.fileSystem.addInterpreterByEnvRef(moduleOrProject, HatchPyTool.getInstance(), PyEnvRef(environment.hatchEnvironment.name))?.let { return it }
     // A target, or no PyProject yet: build the SDK here.
     val (project, module) = moduleOrProject.destructured
-    val workingDirectory = resolveHatchWorkingDirectory(project, module).getOr { return it }
+    val workingDirectory = (moduleOrProject as? ModuleOrProject.PyProjectWithoutModule)?.pyProject?.baseDir
+                           ?: resolveHatchWorkingDirectory(project, module).getOr { return it }
     return withProgressText(message("python.sdk.progress.hatch.configuring")) {
       environment.createSdk(
         moduleOrProject = moduleOrProject,

@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.ruff
 
+import com.jetbrains.python.sdk.asModuleOrProject
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
@@ -278,7 +279,7 @@ class RuffService(val project: Project, val cs: CoroutineScope) {
       LOG.debug("Module $name is gone; guessing the scope of the Ruff query")
       return guessScope()
     }
-    return ModuleOrProject.ModuleAndProject(pyProject)
+    return pyProject.asModuleOrProject
   }
 
   /**
@@ -292,7 +293,7 @@ class RuffService(val project: Project, val cs: CoroutineScope) {
   private suspend fun guessScope(): ModuleOrProject {
     val entry = project.evoPyProjects().firstOrNull { it.interpreter != null }
                 ?: return ModuleOrProject.ProjectOnly(project)
-    return ModuleOrProject.ModuleAndProject(entry.pyProject)
+    return entry.pyProject.asModuleOrProject
   }
 
   companion object {

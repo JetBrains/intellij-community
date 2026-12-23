@@ -1,6 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.projectCreation
 
+import com.jetbrains.python.sdk.workingDirectory
+import com.jetbrains.python.project.PyProject
+import com.intellij.openapi.vfs.VirtualFileManager
 import com.jetbrains.python.sdk.add.v2.addInterpreterByBinary
 import com.jetbrains.python.sdk.add.v2.toEelFileSystem
 import com.intellij.python.pytools.backend.PipPyTool
@@ -74,6 +77,11 @@ suspend fun createVenvAndSdk(
   val project = moduleOrProject.project
   val vfsPath = run {
     explicitPath?.let { return@run explicitPath }
+    if (moduleOrProject is ModuleOrProject.PyProjectWithoutModule) {
+      val baseDir = moduleOrProject.pyProject.baseDir
+      return@run withContext(Dispatchers.IO) { VirtualFileManager.getInstance().refreshAndFindFileByNioPath(baseDir) }
+                 ?: return PyResult.localizedError(PyBundle.message("python.sdk.project.working.directory.not.found"))
+    }
 
     val module = moduleOrProject.moduleIfExists ?: project.modules.firstOrNull()
     val pyProject = module?.asPyProjectOrCandidate()
@@ -112,6 +120,9 @@ suspend fun createVenvAndSdk(
   }
 
   logger.info("using venv python $venvPython")
+  if (moduleOrProject is ModuleOrProject.PyProjectWithoutModule) {
+    return setVenvInterpreter(moduleOrProject, moduleOrProject.pyProject, venvPython, vfsPath)
+  }
   if (moduleOrProject.moduleIfExists == null && project.modules.isEmpty()) {
     edtWriteAction {
       val projectPath = vfsPath.toNioPath()
@@ -121,13 +132,23 @@ suspend fun createVenvAndSdk(
   }
   val module = moduleOrProject.moduleIfExists ?: project.modules.first()
   ensureModuleHasRoot(module, vfsPath)
-  val sdk = getSdk(venvPython, module).getOr { return it }
+  // A module of another IDE, such as CLion, is a candidate here, and the interpreter makes it a PyProject.
+  val pyProject = module.asPyProjectOrCandidate() ?: return PyResult.localizedError(PyBundle.message("python.sdk.project.working.directory.not.found"))
+  return setVenvInterpreter(ModuleOrProject.ModuleAndProject(module), pyProject, venvPython, vfsPath)
+}
+
+/** Makes the interpreter of [venvPython], and sets it as the interpreter of [pyProject]. */
+private suspend fun setVenvInterpreter(
+  moduleOrProject: ModuleOrProject,
+  pyProject: PyProject,
+  venvPython: PythonBinary,
+  vfsPath: VirtualFile,
+): PyResult<PythonInterpreter> {
+  val sdk = getSdk(venvPython, moduleOrProject).getOr { return it }
   withContext(Dispatchers.IO) {
     // generated files should be readable by VFS
     VfsUtil.markDirtyAndRefresh(false, true, true, vfsPath)
   }
-  // A module of another IDE, such as CLion, is a candidate here, and the interpreter makes it a PyProject.
-  val pyProject = module.asPyProjectOrCandidate() ?: return PyResult.localizedError(PyBundle.message("python.sdk.project.working.directory.not.found"))
   val interpreter = pyProject.setPythonInterpreter(sdk).getOr { return it } ?: return PyResult.localizedError(PyBundle.message("project.error.cant.venv"))
   return Result.success(interpreter)
 }
@@ -166,11 +187,13 @@ private suspend fun ensureModuleHasRoot(module: Module, root: VirtualFile): Unit
   }
 }
 
-private suspend fun getSdk(pythonPath: PythonBinary, module: Module): PyResult<PythonInterpreter> =
+private suspend fun getSdk(pythonPath: PythonBinary, moduleOrProject: ModuleOrProject): PyResult<PythonInterpreter> =
   withProgressText(ProjectBundle.message("progress.text.configuring.sdk")) {
-    pythonPath.toEelFileSystem().addInterpreterByBinary(ModuleOrProject.ModuleAndProject(module), PipPyTool.getInstance(), pythonPath)
+    pythonPath.toEelFileSystem().addInterpreterByBinary(moduleOrProject, PipPyTool.getInstance(), pythonPath)
       ?.let { return@withProgressText it }
 
-    val additionalData = createVenvAdditionalData(module).getOr { return@withProgressText it }
-    return@withProgressText createSdk(ModuleOrProject.ModuleAndProject(module), PathHolder.Eel(pythonPath), additionalData)
+    val workingDirectory = moduleOrProject.workingDirectory
+                           ?: return@withProgressText PyResult.localizedError(PyBundle.message("python.sdk.project.working.directory.not.found"))
+    val additionalData = createVenvAdditionalData(workingDirectory)
+    return@withProgressText createSdk(moduleOrProject, PathHolder.Eel(pythonPath), additionalData)
   }

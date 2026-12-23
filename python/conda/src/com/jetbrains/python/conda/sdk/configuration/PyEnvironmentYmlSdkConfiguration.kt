@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.conda.sdk.configuration
 
+import com.jetbrains.python.sdk.asModuleOrProject
 import com.jetbrains.python.sdk.configuration.suggestToolInstallationFor
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.sdk.backend.PySdkBundle
@@ -149,7 +150,7 @@ internal class PyEnvironmentYmlSdkConfiguration : PyProjectSdkConfigurationExten
       is PyInterpreterRef.Mode.Target -> return null
     }
     // Remote targets aren't supported yet, as for a new environment.
-    if (PythonInterpreterTargetEnvironmentFactory.getTargetModuleResidesOn(pyProject.residesOnModule) != null) return null
+    if (pyProject.platformModule?.let { PythonInterpreterTargetEnvironmentFactory.getTargetModuleResidesOn(it) } != null) return null
     val identity = condaIdentityOf(key.ref.env.envRef)
     when (identity) {
       is PyCondaEnvIdentity.NamedEnv -> Unit
@@ -191,7 +192,7 @@ internal class PyEnvironmentYmlSdkConfiguration : PyProjectSdkConfigurationExten
       }
     }
     return PyCondaCommand(condaExecutable!!.path.pathString, null)
-      .createCondaSdkAlongWithNewEnv(ModuleOrProject.ModuleAndProject(pyProject), request, pyProject.baseDir)
+      .createCondaSdkAlongWithNewEnv(pyProject.asModuleOrProject, request, pyProject.baseDir)
   }
 
   /**
@@ -213,7 +214,7 @@ internal class PyEnvironmentYmlSdkConfiguration : PyProjectSdkConfigurationExten
   }
 
   private suspend fun createAndAddSdk(pyProject: PyProject, envExists: Boolean): PyResult<PythonInterpreter> {
-    val targetConfig = PythonInterpreterTargetEnvironmentFactory.getTargetModuleResidesOn(pyProject.residesOnModule)
+    val targetConfig = pyProject.platformModule?.let { PythonInterpreterTargetEnvironmentFactory.getTargetModuleResidesOn(it) }
     if (targetConfig != null) {
       // Remote targets aren't supported yet
       return PyResult.localizedError(PyCondaBundle.message("sdk.remote.target.are.not.supported.for.conda.environment"))
@@ -253,7 +254,7 @@ internal class PyEnvironmentYmlSdkConfiguration : PyProjectSdkConfigurationExten
                         ?: return PyResult.localizedError(PyCondaBundle.message("sdk.cannot.use.existing.conda.environment"))
     val workingDirectory = pyProject.baseDir
     return PyCondaCommand(condaExecutable.path.pathString, null).createCondaSdkFromExistingEnvironment(
-      ModuleOrProject.ModuleAndProject(pyProject),
+      pyProject.asModuleOrProject,
       condaIdentity,
       workingDirectory,
     )
@@ -288,7 +289,7 @@ internal class PyEnvironmentYmlSdkConfiguration : PyProjectSdkConfigurationExten
     val newCondaEnvInfo = NewCondaEnvRequest.LocalEnvByLocalEnvironmentFile(environmentYml.toNioPath(), existingEnvs)
     val workingDirectory = pyProject.baseDir
     val pythonInterpreter = PyCondaCommand(condaExecutable.path.pathString, null)
-      .createCondaSdkAlongWithNewEnv(ModuleOrProject.ModuleAndProject(pyProject), newCondaEnvInfo, workingDirectory).getOr {
+      .createCondaSdkAlongWithNewEnv(pyProject.asModuleOrProject, newCondaEnvInfo, workingDirectory).getOr {
         PySdkConfigurationCollector.logCondaEnv(project, CondaEnvResult.CREATION_FAILURE)
         thisLogger().warn("Exception during creating conda environment $it")
         return it

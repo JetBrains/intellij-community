@@ -84,9 +84,10 @@ internal abstract class CustomNewEnvironmentCreator<P : PathHolder>(
   override suspend fun getOrCreateSdk(moduleOrProject: ModuleOrProject): PyResult<PythonInterpreter> {
     val module = when (moduleOrProject) {
       is ModuleOrProject.ModuleAndProject -> moduleOrProject.module
-      is ModuleOrProject.ProjectOnly -> null
+      is ModuleOrProject.PyProjectWithoutModule, is ModuleOrProject.ProjectOnly -> null
     }
     val moduleBasePath = module?.baseDir?.path?.let { Path.of(it) }
+                         ?: (moduleOrProject as? ModuleOrProject.PyProjectWithoutModule)?.pyProject?.baseDir
                          ?: model.projectPathFlows.projectPath.first()
                          ?: error("module base path can't be recognized, both module and project are nulls")
 

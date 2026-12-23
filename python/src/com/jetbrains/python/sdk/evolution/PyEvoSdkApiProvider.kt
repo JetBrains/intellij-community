@@ -3,6 +3,7 @@
 
 package com.jetbrains.python.sdk.evolution
 
+import com.jetbrains.python.sdk.asModuleOrProject
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.github.benmanes.caffeine.cache.Expiry
@@ -1299,7 +1300,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     val pyProject = resolveTarget(projectId, pyProjectKey)?.pyProject?.pyProject
                     ?: return EvoSelectResultDto.Error(PySdkBundle.message("evolution.error.pyproject.not.found", pyProjectKey))
     val presenter = PythonAddLocalInterpreterPresenter(
-      moduleOrProject = ModuleOrProject.ModuleAndProject(pyProject),
+      moduleOrProject = pyProject.asModuleOrProject,
       errorSink = ErrorSink(),
       bestGuessCreateSdkInfo = CompletableDeferred(value = null),
     )
@@ -1333,7 +1334,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     val widgetScope = project.service<EvoWidgetTraceScope>().scope
     // Re-collect the same actions the node was built from and run the index-th one. The dialog of the action sets the
     // interpreter on the module, and the callback gives it to the rest of the workspace.
-    val actions = collectAddInterpreterActions(ModuleOrProject.ModuleAndProject(target.pyProject.pyProject)) { interpreter ->
+    val actions = collectAddInterpreterActions(target.pyProject.pyProject.asModuleOrProject) { interpreter ->
       // The callback may run inside a write action, and the setter does its own EDT write, so it runs on a background
       // coroutine. The widget does not read the snapshot back.
       widgetScope.launch {

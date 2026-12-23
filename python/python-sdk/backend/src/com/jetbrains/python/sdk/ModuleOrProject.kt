@@ -1,10 +1,13 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.sdk
 
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VirtualFile
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProject.Companion.asPyProject
+import com.jetbrains.python.project.findPyProjectCandidateForFile
 import org.jetbrains.annotations.ApiStatus
 import java.nio.file.Path
 
@@ -54,26 +57,34 @@ sealed class ModuleOrProject(val project: Project) {
     @ApiStatus.Obsolete
     constructor(module: Module) : this(module, null)
   }
+
+  /**
+   * A [pyProject] that has no module of the platform, see [PyProject.platformModule]. The Python light host keeps such
+   * projects. Get it from [asModuleOrProject].
+   */
+  @ApiStatus.Internal
+  class PyProjectWithoutModule internal constructor(val pyProject: PyProject) : ModuleOrProject(pyProject.project)
 }
 
 @get:ApiStatus.Internal
 val ModuleOrProject.moduleIfExists: Module?
   get() = when (this) {
     is ModuleOrProject.ModuleAndProject -> module
-    is ModuleOrProject.ProjectOnly -> null
+    is ModuleOrProject.PyProjectWithoutModule, is ModuleOrProject.ProjectOnly -> null
   }
 
 @get:ApiStatus.Internal
 val ModuleOrProject.workingDirectory: Path?
   get() = when (this) {
     is ModuleOrProject.ModuleAndProject -> pyProject?.baseDir ?: module.baseDir?.toNioPath()
+    is ModuleOrProject.PyProjectWithoutModule -> pyProject.baseDir
     is ModuleOrProject.ProjectOnly -> project.basePath?.let { Path.of(it) }
   }
 
 @get:ApiStatus.Internal
 val ModuleOrProject.destructured: Pair<Project, Module?>
   get() = when (this) {
-    is ModuleOrProject.ProjectOnly -> project to null
+    is ModuleOrProject.PyProjectWithoutModule, is ModuleOrProject.ProjectOnly -> project to null
     is ModuleOrProject.ModuleAndProject -> project to module
   }
 
@@ -83,9 +94,23 @@ val Module.asModuleOrProject: ModuleOrProject.ModuleAndProject get() = ModuleOrP
 @get:ApiStatus.Internal
 val Project.asModuleOrProject: ModuleOrProject.ProjectOnly get() = ModuleOrProject.ProjectOnly(this)
 
+/** [ModuleOrProject] for this Python project. It works for a project with a module of the platform and without one. */
+@get:ApiStatus.Internal
+val PyProject.asModuleOrProject: ModuleOrProject
+  get() = if (platformModule != null) ModuleOrProject.ModuleAndProject(this) else ModuleOrProject.PyProjectWithoutModule(this)
+
+/**
+ * The scope of a tool that runs on [file]: the project that holds [file], also when it is no Python project yet, or
+ * [ModuleOrProject.ProjectOnly] for a file outside each project. See [findPyProjectCandidateForFile].
+ */
+@ApiStatus.Internal
+suspend fun Project.moduleOrProjectForFile(file: VirtualFile): ModuleOrProject =
+  readAction { findPyProjectCandidateForFile(file) }?.asModuleOrProject ?: asModuleOrProject
+
 /** The [PyProject] of this [ModuleOrProject], or `null` for [ModuleOrProject.ProjectOnly] or a module that is not Python. */
 @ApiStatus.Internal
 suspend fun ModuleOrProject.findPyProject(): PyProject? = when (this) {
   is ModuleOrProject.ModuleAndProject -> pyProject ?: module.asPyProject()
+  is ModuleOrProject.PyProjectWithoutModule -> pyProject
   is ModuleOrProject.ProjectOnly -> null
 }

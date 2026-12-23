@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.packaging.toolwindow.ui
 
+import com.jetbrains.python.sdk.asModuleOrProject
 import com.intellij.icons.AllIcons
 import com.intellij.ide.actions.BigPopupUI
 import com.intellij.openapi.Disposable
@@ -823,7 +824,7 @@ internal class PyInstallPackageDialog(private val project: Project) : BigPopupUI
     selectedPyProject ?: packagingService.findCurrentInterpreterPyProject()
 
   private suspend fun resolveModuleOrProject(selectedPyProject: PyProject?): ModuleOrProject =
-    resolvePyProject(selectedPyProject)?.let { ModuleOrProject.ModuleAndProject(it) } ?: ModuleOrProject.ProjectOnly(project)
+    resolvePyProject(selectedPyProject)?.asModuleOrProject ?: ModuleOrProject.ProjectOnly(project)
 
 }
 

@@ -2,6 +2,7 @@
 
 package com.intellij.python.sdk.backend.evolution
 
+import com.jetbrains.python.sdk.asModuleOrProject
 import com.jetbrains.python.getOrNull
 import com.intellij.python.sdk.backend.resolveHomeEnvRef
 import com.intellij.python.sdk.common.PyEnvRef
@@ -96,7 +97,7 @@ class EvoWorkspace(
   val project: Project get() = root.pyProject.project
 
   /** The owner of an interpreter that a tool creates here: the [root], so every member shares it. */
-  val moduleOrProject: ModuleOrProject get() = ModuleOrProject.ModuleAndProject(root.pyProject)
+  val moduleOrProject: ModuleOrProject get() = root.pyProject.asModuleOrProject
 
   /** The wire identity of the [root]. See [keyOf]. */
   val rootKey: String get() = root.key

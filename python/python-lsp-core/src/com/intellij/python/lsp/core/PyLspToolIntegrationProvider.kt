@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.lsp.core
 
+import com.jetbrains.python.sdk.asModuleOrProject
 import com.intellij.codeInsight.completion.CompletionParameters
 import com.intellij.codeInsight.intention.CustomizableIntentionAction
 import com.intellij.codeInsight.intention.FileModifier
@@ -649,7 +650,7 @@ abstract class PyLspToolDescriptor(
    */
   private suspend fun findExecutable(waitForInterpreters: Boolean): Pair<BinaryToExec, List<String>>? {
     for (served in executableCandidates()) {
-      val moduleOrProject = ModuleOrProject.ModuleAndProject(served)
+      val moduleOrProject = served.asModuleOrProject
       val executable = if (waitForInterpreters) moduleOrProject.toolExecutableWithBaseArgs(pyTool, executableName)
       else moduleOrProject.toolExecutableWithBaseArgsIfReady(pyTool, executableName)
       executable.successOrNull?.let { return it }

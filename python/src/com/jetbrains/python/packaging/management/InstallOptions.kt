@@ -8,7 +8,7 @@ import com.intellij.python.pyproject.model.spi.PyProjectManager
 import com.intellij.python.pyproject.model.spi.PySdkDependencyGroupSupport
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.jetbrains.python.sdk.ModuleOrProject
-import com.jetbrains.python.sdk.moduleIfExists
+import com.jetbrains.python.sdk.findPyProject
 
 /**
  * Facade over [PyProjectManager.dependencyGroupSupport] for callers that only need the CLI flags
@@ -61,7 +61,7 @@ internal data class InstallOptions(
       add(workspaceMember.name)
     }
     if (dependencyGroup != null && dependencyGroup.name != "main") {
-      val pyProjectToml = moduleOrProject.moduleIfExists?.getPyProjectTomlFile()?.let { vf ->
+      val pyProjectToml = moduleOrProject.findPyProject()?.getPyProjectTomlFile()?.let { vf ->
         PyProjectToml.parseCached(moduleOrProject.project, vf)
       }
       addAll(formatDependencyGroupArgs(interpreter, dependencyGroup, pyProjectToml))

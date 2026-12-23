@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.pytools.backend.runtime
 
+import com.intellij.python.sdk.backend.evolution.EvoPyProject
+import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.getEelDescriptor
@@ -28,7 +30,6 @@ import com.jetbrains.python.Result
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.sdk.ModuleOrProject
 import com.jetbrains.python.sdk.findPyProject
-import com.jetbrains.python.sdk.moduleIfExists
 import com.jetbrains.python.sdk.workingDirectory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -81,7 +82,13 @@ suspend fun ModuleOrProject.toolExecutableWithBaseArgsIfReady(
   executableName: String = tool.packageName.name,
   workingDir: Path? = null,
 ): PyResult<Pair<BinaryToExec, List<String>>> =
-  toolExecutableWithBaseArgs(tool, executableName, workingDir, moduleIfExists?.findEvoPyProjectIfReady()?.interpreter)
+  toolExecutableWithBaseArgs(tool, executableName, workingDir, evoPyProjectIfReady()?.interpreter)
+
+private fun ModuleOrProject.evoPyProjectIfReady(): EvoPyProject? = when (this) {
+  is ModuleOrProject.ModuleAndProject -> module.findEvoPyProjectIfReady()
+  is ModuleOrProject.PyProjectWithoutModule -> EvoPyProjectModel.getInstance(project).snapshotOrNull()?.forPyProject(pyProject)
+  is ModuleOrProject.ProjectOnly -> null
+}
 
 private suspend fun ModuleOrProject.toolExecutableWithBaseArgs(
   tool: PyTool,

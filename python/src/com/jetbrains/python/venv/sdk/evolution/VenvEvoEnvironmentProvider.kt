@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.venv.sdk.evolution
 
+import com.jetbrains.python.sdk.asModuleOrProject
 import com.intellij.python.sdk.common.PyInterpreterRef
 import com.intellij.python.sdk.backend.evolution.ownedEnvDirOf
 import com.intellij.python.community.services.systemPython.createVenvFromSystemPython
@@ -144,7 +145,7 @@ internal class VenvEvoEnvironmentProvider : PyEvoEnvironmentProvider {
     return createSdkGuessingTypeByPath(
       PathHolder.Eel(venvPython),
       context.fileSystem,
-      ModuleOrProject.ModuleAndProject(context.pyProject.pyProject),
+      context.pyProject.pyProject.asModuleOrProject,
       null,
     )
   }
