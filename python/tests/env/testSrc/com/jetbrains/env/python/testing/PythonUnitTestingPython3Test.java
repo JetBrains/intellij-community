@@ -2,7 +2,6 @@
 package com.jetbrains.env.python.testing;
 
 import com.intellij.execution.testframework.sm.runner.ui.MockPrinter;
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration;
 import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.env.PyTaskRunner;
@@ -26,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * The unittest tests that need Python 3, for example for subtests. They run on the environments with the {@code python3} tag.
  * The other unittest tests are in {@link PythonUnitTestingTest}.
  */
-@RequiresPyEnvConfiguration
 @RunOnEnvironments(envs = {VENV_3_8_FULL, VENV_3_9, VENV_3_11, VENV_3_12, VENV_3_14})
 public final class PythonUnitTestingPython3Test {
   private final TestFixture<PyTaskRunner> runner = pyTaskRunnerFixture();

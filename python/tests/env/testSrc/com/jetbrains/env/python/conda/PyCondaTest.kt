@@ -10,7 +10,6 @@ import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.eel.provider.localEel
 import com.intellij.python.community.junit5Tests.framework.conda.PyEnvTestCaseWithConda
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
 import com.intellij.python.junit5Tests.framework.env.pyEnvironmentFixture
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestDisposable
@@ -38,7 +37,6 @@ import kotlin.io.path.exists
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-@RequiresPyEnvConfiguration
 @PyEnvTestCaseWithConda
 @ParameterizedClass(name = "useLegacy={0}")
 @MethodSource("data")

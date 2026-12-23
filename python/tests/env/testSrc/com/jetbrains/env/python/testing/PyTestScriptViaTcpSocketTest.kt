@@ -2,7 +2,6 @@
 package com.jetbrains.env.python.testing
 
 import com.intellij.execution.testframework.sm.ServiceMessageUtil
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
 import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
 import com.intellij.python.test.env.common.PredefinedPyEnvironments
 import com.jetbrains.env.PyProcessWithConsoleTestTask
@@ -15,7 +14,6 @@ import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import java.net.ServerSocket
 
-@RequiresPyEnvConfiguration
 @RunOnEnvironments(PredefinedPyEnvironments.VENV_3_8_FULL, PredefinedPyEnvironments.VENV_3_9, PredefinedPyEnvironments.VENV_3_12_DJANGO)
 class PyTestScriptViaTcpSocketTest {
   private val runner by pyTaskRunnerFixture()

@@ -14,7 +14,6 @@ import com.intellij.execution.runners.ProgramRunner
 import com.intellij.openapi.application.runInEdt
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.Ref
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
 import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.test.env.common.PredefinedPyEnvironments
@@ -30,7 +29,6 @@ import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-@RequiresPyEnvConfiguration
 @RunOnEnvironments(
   PredefinedPyEnvironments.VANILLA_2_7,
   PredefinedPyEnvironments.VENV_3_8_FULL,

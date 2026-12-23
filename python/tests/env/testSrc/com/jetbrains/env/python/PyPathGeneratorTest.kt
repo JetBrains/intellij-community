@@ -7,7 +7,6 @@ import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
 import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.buildInterpreterForTestsBlocking
@@ -23,7 +22,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
 
-@RequiresPyEnvConfiguration
 @RunOnEnvironments(
   PredefinedPyEnvironments.VANILLA_2_7,
   PredefinedPyEnvironments.VENV_3_8_FULL,

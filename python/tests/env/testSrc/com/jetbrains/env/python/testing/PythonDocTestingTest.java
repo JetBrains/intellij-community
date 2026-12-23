@@ -1,6 +1,5 @@
 package com.jetbrains.env.python.testing;
 
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration;
 import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.jetbrains.env.PyProcessWithConsoleTestTask;
@@ -30,7 +29,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * User : catherine
  */
-@RequiresPyEnvConfiguration
 @RunOnEnvironments(envs = {VANILLA_2_7, VENV_3_8_FULL, VENV_3_9, VENV_3_10, VENV_3_11, VENV_3_12_DJANGO, VENV_3_13, VENV_3_14})
 public final class PythonDocTestingTest {
   private final TestFixture<PyTaskRunner> runner = pyTaskRunnerFixture();
@@ -116,7 +114,7 @@ public final class PythonDocTestingTest {
       @NotNull
       @Override
       protected PyDocTestProcessRunner createProcessRunner() {
-        return new PyDocTestProcessRunner("test_Diff.py::test_dff", 0);
+        return new PyDocTestProcessRunner("test_Diff.py::::test_dff", 0);
       }
 
       @Override
@@ -160,7 +158,7 @@ public final class PythonDocTestingTest {
       @NotNull
       @Override
       protected PyDocTestProcessRunner createProcessRunner() {
-        return new PyDocTestProcessRunner("test1.py::factorial", 0);
+        return new PyDocTestProcessRunner("test1.py::::factorial", 0);
       }
 
       @Override

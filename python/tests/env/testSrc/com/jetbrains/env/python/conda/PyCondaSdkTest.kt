@@ -20,7 +20,6 @@ import com.intellij.python.sdk.backend.configureBuilderToRunPythonOnTarget
 import com.intellij.python.sdk.backend.detectedHomePath
 import com.intellij.python.sdk.backend.flavor
 import com.intellij.python.community.junit5Tests.framework.conda.PyEnvTestCaseWithConda
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
 import com.intellij.python.junit5Tests.framework.env.pyEnvironmentFixture
 import com.intellij.python.sdk.backend.targetEnvironmentRequest
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -59,7 +58,6 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Ensures conda SDK could be created
  */
-@RequiresPyEnvConfiguration
 @PyEnvTestCaseWithConda
 @ParameterizedClass(name = "useLegacy={0}")
 @MethodSource("data")

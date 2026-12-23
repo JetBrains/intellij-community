@@ -1,7 +1,6 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.jetbrains.env.python;
 
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration;
 import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments;
 import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.openapi.application.ApplicationManager;
@@ -29,7 +28,6 @@ import static com.jetbrains.env.PyTaskRunnerFixtureKt.pyTaskRunnerFixture;
  *
  * @author Ilya.Kazakevich
  */
-@RequiresPyEnvConfiguration
 @RunOnEnvironments(envs = {VANILLA_2_7, VENV_3_8_FULL, VENV_3_9, VENV_3_10, VENV_3_11, VENV_3_12_DJANGO, VENV_3_13, VENV_3_14})
 public final class PyCaseSensitiveResolveTest {
   private final TestFixture<PyTaskRunner> runner = pyTaskRunnerFixture();

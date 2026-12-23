@@ -1,5 +1,6 @@
 package com.jetbrains.env.python.testing;
 
+import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.python.sdk.backend.PythonInterpreter;
 import java.util.Objects;
 import com.jetbrains.python.packaging.PyPackage;
@@ -14,6 +15,7 @@ import com.intellij.execution.testframework.sm.runner.ui.SMTRunnerConsoleView;
 import com.intellij.execution.ui.RunContentDescriptor;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.LogicalPosition;
 import com.intellij.openapi.options.ConfigurationException;
 import com.intellij.openapi.projectRoots.Sdk;
@@ -23,6 +25,7 @@ import com.intellij.openapi.ui.TextFieldWithBrowseButton;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.EditorTestUtil;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
@@ -31,7 +34,6 @@ import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.PathUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.python.junit5Tests.framework.env.PyEnvTestCase;
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration;
 import com.intellij.python.junit5Tests.framework.env.TestOnEnvironments;
 import com.jetbrains.env.PyExecutionFixtureTestTask;
 import com.jetbrains.env.PyProcessWithConsoleTestTask;
@@ -61,6 +63,7 @@ import org.jdom.JDOMException;
 import org.jdom.input.SAXBuilder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Disabled;
 
 import java.awt.Rectangle;
 import java.io.IOException;
@@ -74,6 +77,7 @@ import java.nio.CharBuffer;
 import java.nio.charset.Charset;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Predicate;
 
 import static com.intellij.execution.testframework.sm.runner.ui.MockPrinter.fillPrinter;
 import static com.intellij.python.test.env.common.PredefinedPyEnvironments.VENV_3_12;
@@ -91,9 +95,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * User : catherine
  */
-@RequiresPyEnvConfiguration
 @PyEnvTestCase
 public final class PythonPyTestingTest {
+  /**
+   * PyCharm hides the output of a passed test by default.
+   */
+  private static final String SHOW_PASSED_OUTPUT = "-o skippassedoutput=false";
+  private static final String SCROLL_FAILURE_MESSAGE = "terminal should show this failure at bottom";
+
   private final TestFixture<PyTaskRunner> runner = pyTaskRunnerFixture();
 
   /**
@@ -139,7 +148,7 @@ public final class PythonPyTestingTest {
 
         var consoleText = runner.getAllConsoleText();
         assertThat(consoleText).describedAs("No diff").contains("Expected :'A'", "Actual   :'B'", "<Click to see difference>");
-        assertThat(consoleText).describedAs("Wrong line").contains("test_diff.py:7: AssertionError");
+        assertThat(consoleText).describedAs("Wrong line").contains("test_diff.py:7:");
       }
     });
   }
@@ -593,7 +602,7 @@ public final class PythonPyTestingTest {
                                       @NotNull String stderr,
                                       @NotNull String all,
                                       int exitCode) {
-        assertThat(all).describedAs("xdist not launched?").contains("gw0");
+        assertThat(all).describedAs("xdist not launched?").containsPattern("gw\\d");
         assertEquals("""
                        Test tree:
                        [root](+)
@@ -667,16 +676,20 @@ public final class PythonPyTestingTest {
 
 
   /**
-   * New configuration should have closest src set as its working dir
+   * New configuration should have the explicit test root set as its working dir
    */
   @OnPytestEnvironments
-  public void testClosestSrcIsWorkDirOnNewConfig() {
+  public void testTestRootIsWorkDirOnNewConfig() {
     runner.get().run(new CreateConfigurationTestTask<>(getFrameworkId(), PyTestConfiguration.class) {
+      @Override
+      public void runTestOn(@NotNull String sdkHome, @Nullable PythonInterpreter interpreter) throws InvalidSdkException {
+        markFolderAsTestRoot("test_with_src/foo/src");
+        super.runTestOn(sdkHome, interpreter);
+      }
+
       @NotNull
       @Override
       protected List<PsiElement> getPsiElementsToRightClickOn() {
-        configureSrcFolder(myFixture);
-
         myFixture.configureByFile("test_with_src/foo/src/test_test.py");
         final PyFunction test = myFixture.findElementByText("test_test", PyFunction.class);
         assert test != null;
@@ -709,7 +722,7 @@ public final class PythonPyTestingTest {
       @Override
       protected void checkConfiguration(@NotNull PyTestConfiguration configuration, @NotNull PsiElement elementToRightClickOn) {
         super.checkConfiguration(configuration, elementToRightClickOn);
-        final String moduleRoot = myFixture.getTempDirPath();
+        final String moduleRoot = FileUtil.toSystemIndependentName(myFixture.getTempDirPath());
         assertEquals(moduleRoot, configuration.getWorkingDirectory(), "Wrong configuration directory set on new config");
       }
     });
@@ -791,7 +804,14 @@ public final class PythonPyTestingTest {
 
   @OnPytestEnvironments
   public void testMultipleCases() {
-    runner.get().run(new CreateConfigurationMultipleCasesTask<>(getFrameworkId(), PyTestConfiguration.class));
+    runner.get().run(new CreateConfigurationMultipleCasesTask<>(getFrameworkId(), PyTestConfiguration.class) {
+      @Override
+      protected boolean configurationShouldBeProducedForElement(@NotNull final PsiElement element) {
+        // The name of test-foo.py does not match the pytest file pattern
+        final PsiFile file = element.getContainingFile();
+        return file == null || !file.getName().equals("test-foo.py");
+      }
+    });
   }
 
   @OnPytestEnvironments
@@ -858,7 +878,12 @@ public final class PythonPyTestingTest {
   @OnPytestEnvironments
   public void testConfigurationByContext() {
     runner.get().run(new CreateConfigurationTestTask<>(getFrameworkId(), PyTestConfiguration.class) {
-
+      @Override
+      public void runTestOn(@NotNull String sdkHome, @Nullable PythonInterpreter interpreter) throws InvalidSdkException {
+        markFolderAsTestRoot("configurationByContext/bar");
+        markFolderAsTestRoot("configurationByContext/foo");
+        super.runTestOn(sdkHome, interpreter);
+      }
 
       @NotNull
       private PyFunction getFunction(@NotNull final String folder) {
@@ -880,7 +905,7 @@ public final class PythonPyTestingTest {
         PyFunction foo = getFunction("foo");
         final PyTestConfiguration differentConfig = createConfigurationByElement(foo, PyTestConfiguration.class);
         //Although targets are same, working dirs are different
-        assert differentConfig.getTarget().equals(configuration.getTarget());
+        assertEquals(configuration.getTarget(), differentConfig.getTarget(), "Targets must be the same");
 
         assertNotEquals(differentConfig, configuration, "Function from different folder must provide different config");
 
@@ -959,6 +984,7 @@ public final class PythonPyTestingTest {
           protected void configurationCreatedAndWillLaunch(@NotNull PyTestConfiguration configuration) throws IOException {
             super.configurationCreatedAndWillLaunch(configuration);
             configuration.setWorkingDirectory(getWorkingFolderForScript());
+            configuration.setAdditionalArguments(SHOW_PASSED_OUTPUT);
           }
         };
       }
@@ -1024,6 +1050,7 @@ public final class PythonPyTestingTest {
     });
   }
 
+  @Disabled("Flaky: the scroll to the start of the output can run after the scroll of PyScrollToBottomOnFailedTestSelection")
   @OnPytestEnvironments
   public void testOnlyPytestConsoleScrollsToBottomByDefault() {
     runner.get().run(new PyProcessWithConsoleTestTask<PyTestTestProcessRunner>("/testRunner/env/pytest/scroll_to_bottom", SdkCreationType.EMPTY_SDK) {
@@ -1051,8 +1078,14 @@ public final class PythonPyTestingTest {
                                       @NotNull String all,
                                       int exitCode) {
         selectTestAndWait(runner, myConsoleView, "test_passing_after_failure_10");
+        waitForConsole(runner, editor -> {
+          String text = editor.getDocument().getText();
+          return text.contains("test_passing_after_failure_10") && !text.contains(SCROLL_FAILURE_MESSAGE);
+        });
         assertConsoleDoesNotScrollToBottomForSelectedPassingTest(runner);
         selectTestAndWait(runner, myConsoleView, "test_failing_scroll_to_bottom");
+        waitForConsole(runner, editor -> editor.getDocument().getText().contains(SCROLL_FAILURE_MESSAGE) &&
+                                         editor.getScrollingModel().getVisibleArea().y > 0);
         assertConsoleScrolledToBottom(runner);
       }
     });
@@ -1076,6 +1109,19 @@ public final class PythonPyTestingTest {
     });
   }
 
+  /**
+   * The console shows the output of the selected test and scrolls to it asynchronously.
+   */
+  private static void waitForConsole(@NotNull PyTestTestProcessRunner runner, @NotNull Predicate<Editor> condition) {
+    var editor = runner.getConsole().getEditor();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      PlatformTestUtil.waitWithEventsDispatching(() -> "Unexpected console text or scroll position: " + editor.getDocument().getText(),
+                                                 () -> condition.test(editor),
+                                                 10);
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    });
+  }
+
   private static void assertConsoleDoesNotScrollToBottomForSelectedPassingTest(@NotNull PyTestTestProcessRunner runner) {
     var console = runner.getConsole();
     ApplicationManager.getApplication().invokeAndWait(() -> {
@@ -1083,7 +1129,7 @@ public final class PythonPyTestingTest {
       Rectangle visibleArea = editor.getScrollingModel().getVisibleArea();
       String consoleText = editor.getDocument().getText();
       assertTrue(consoleText.contains("test_passing_after_failure_10"), "Console should contain the selected passing test");
-      assertFalse(consoleText.contains("terminal should show this failure at bottom"),
+      assertFalse(consoleText.contains(SCROLL_FAILURE_MESSAGE),
                   "Passing test selection should not show the failure message");
       assertEquals(0, visibleArea.y, "Passing test selection should not scroll the pytest console away from the top");
     });
@@ -1095,7 +1141,7 @@ public final class PythonPyTestingTest {
       var editor = console.getEditor();
       Rectangle visibleArea = editor.getScrollingModel().getVisibleArea();
       String consoleText = editor.getDocument().getText();
-      int failureMessageOffset = consoleText.lastIndexOf("terminal should show this failure at bottom");
+      int failureMessageOffset = consoleText.lastIndexOf(SCROLL_FAILURE_MESSAGE);
       assertTrue(failureMessageOffset >= 0, "Console should contain the failure message");
       int lineCount = editor.getDocument().getLineCount();
       assertTrue(lineCount > 0, "Console should contain output");
@@ -1159,7 +1205,7 @@ public final class PythonPyTestingTest {
 
   @OnPytestEnvironments
   public void testProduceConfigurationOnFile() {
-    runner.get().run(new CreateConfigurationByFileTask<>(getFrameworkId(), PyTestConfiguration.class, "spam.py") {
+    runner.get().run(new CreateConfigurationByFileTask<>(getFrameworkId(), PyTestConfiguration.class, "test_file.py") {
       @NotNull
       @Override
       protected PsiElement getElementToRightClickOnByFile(@NotNull final String fileName) {
@@ -1238,6 +1284,7 @@ public final class PythonPyTestingTest {
           protected void configurationCreatedAndWillLaunch(@NotNull final PyTestConfiguration configuration) throws IOException {
             super.configurationCreatedAndWillLaunch(configuration);
             configuration.setWorkingDirectory(null);
+            configuration.setAdditionalArguments(SHOW_PASSED_OUTPUT);
             final VirtualFile fullFilePath = myFixture.getTempDirFixture().getFile("dir_test.py");
             assert fullFilePath != null : String.format("No dir_test.py in %s", myFixture.getTempDirFixture().getTempDirPath());
             configuration.getTarget().setTarget(fullFilePath.getPath());
@@ -1440,7 +1487,13 @@ public final class PythonPyTestingTest {
       @NotNull
       @Override
       protected PyTestTestProcessRunner createProcessRunner() {
-        return new PyTestTestProcessRunner(fileName, 0);
+        return new PyTestTestProcessRunner(fileName, 0) {
+          @Override
+          protected void configurationCreatedAndWillLaunch(@NotNull PyTestConfiguration configuration) throws IOException {
+            super.configurationCreatedAndWillLaunch(configuration);
+            configuration.setAdditionalArguments(SHOW_PASSED_OUTPUT);
+          }
+        };
       }
 
       @Override

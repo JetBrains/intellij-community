@@ -2,13 +2,11 @@
 package com.jetbrains.env.python.conda
 
 import com.intellij.python.community.junit5Tests.framework.conda.PyEnvTestCaseWithConda
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
 import com.intellij.python.junit5Tests.framework.env.pyEnvironmentFixture
 import com.jetbrains.python.sdk.flavors.conda.NewCondaEnvRequest
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 
-@RequiresPyEnvConfiguration
 @PyEnvTestCaseWithConda
 internal class LocalEnvByLocalEnvironmentFileTest {
 

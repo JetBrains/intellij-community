@@ -3,7 +3,6 @@ package com.jetbrains.env.python
 
 import com.intellij.python.junit5Tests.framework.env.PyEnvTestCase
 import com.intellij.python.junit5Tests.framework.env.PythonBinaryPath
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
 import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
 import com.intellij.python.junit5Tests.framework.env.TestOnEnvironments
 import com.intellij.python.sdk.backend.PythonInterpreter
@@ -22,7 +21,6 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * Ensures that [pyTaskRunnerFixture] runs a [PyExecutionFixtureTestTask] on the environment of each [RunOnEnvironments] invocation.
  */
-@RequiresPyEnvConfiguration
 @RunOnEnvironments(PredefinedPyEnvironments.VENV_3_12_DJANGO, PredefinedPyEnvironments.VENV_3_13)
 internal class PyTaskRunnerFixtureShowCaseTest {
   private val runner by pyTaskRunnerFixture()
@@ -75,7 +73,6 @@ internal class PyTaskRunnerFixtureShowCaseTest {
 /**
  * Ensures that [pyTaskRunnerFixture] runs a task on the environment of a [TestOnEnvironments] invocation.
  */
-@RequiresPyEnvConfiguration
 @PyEnvTestCase
 internal class PyTaskRunnerFixtureMethodShowCaseTest {
   private val runner by pyTaskRunnerFixture()

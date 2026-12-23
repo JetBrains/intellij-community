@@ -2,6 +2,7 @@
 package com.jetbrains.env.python.testing;
 
 import com.intellij.execution.ExecutionException;
+import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.python.sdk.backend.PythonInterpreterTestSupportKt;
 import com.intellij.execution.configurations.RuntimeConfigurationError;
@@ -17,7 +18,6 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration;
 import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments;
 import com.jetbrains.env.PyExecutionFixtureTestTask;
 import com.jetbrains.env.ut.PyUnitTestProcessRunner;
@@ -58,7 +58,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The unittest tests that run on all Python versions. The tests that need Python 3 are in {@link PythonUnitTestingPython3Test}.
  */
-@RequiresPyEnvConfiguration
 @RunOnEnvironments(envs = {VANILLA_2_7, VENV_3_8_FULL, VENV_3_9, VENV_3_10, VENV_3_11, VENV_3_12_DJANGO, VENV_3_13, VENV_3_14})
 public final class PythonUnitTestingTest extends PythonUnitTestingLikeTest<PyUnitTestProcessRunner> {
 
@@ -239,9 +238,9 @@ public final class PythonUnitTestingTest extends PythonUnitTestingLikeTest<PyUni
                                       @NotNull final String stdout,
                                       @NotNull final String stderr,
                                       @NotNull final String all, int exitCode) {
-        assertThat(all)
+        assertThat(FileUtil.toSystemIndependentName(all))
           .describedAs("Wrong runner used")
-          .contains(PythonHelper.SETUPPY.asParamString());
+          .contains(FileUtil.toSystemIndependentName(PythonHelper.SETUPPY.asParamString()));
       }
     });
   }
@@ -469,7 +468,7 @@ public final class PythonUnitTestingTest extends PythonUnitTestingLikeTest<PyUni
 
   // PY-24407
   @Test
-  public void testWorkingDirectoryDependsOnRelativeImport() {
+  public void testWorkingDirectoryIsModuleRootWithRelativeImport() {
     runner.get().run(new CreateConfigurationTestTask<>(PythonTestConfigurationType.getInstance().getUnitTestFactory().getName(),
                                                     PyUnitTestConfiguration.class) {
       @NotNull
@@ -490,20 +489,19 @@ public final class PythonUnitTestingTest extends PythonUnitTestingLikeTest<PyUni
       @Override
       protected void checkConfiguration(@NotNull PyUnitTestConfiguration configuration, @NotNull PsiElement elementToRightClickOn) {
         super.checkConfiguration(configuration, elementToRightClickOn);
-        configuration.getWorkingDirectorySafe();
-
+        final String moduleRoot = FileUtil.toSystemIndependentName(myFixture.getTempDirPath());
         final PyFunction function = (PyFunction)elementToRightClickOn;
         if (function.getName().equals("test_relative")) {
           assertThat(configuration.getWorkingDirectory())
             .describedAs("Wrong dir  for relative import")
-            .endsWith("testRelativeImport");
-          assertEquals("src.tests.test_relative.ModuleTest.test_relative", configuration.getTarget().getTarget(), "Bad target");
+            .isEqualTo(moduleRoot);
+          assertEquals("testRelativeImport.src.tests.test_relative.ModuleTest.test_relative", configuration.getTarget().getTarget(), "Bad target");
         }
         else if (function.getName().equals("test_no_relative")) {
           assertThat(configuration.getWorkingDirectory())
             .describedAs("Wrong dir for non relative import")
-            .endsWith("testRelativeImport/src/tests");
-          assertEquals("test_no_relative.ModuleTest.test_no_relative", configuration.getTarget().getTarget(), "Bad target");
+            .isEqualTo(moduleRoot);
+          assertEquals("testRelativeImport.src.tests.test_no_relative.ModuleTest.test_no_relative", configuration.getTarget().getTarget(), "Bad target");
         }
         else {
           throw new AssertionError("Unexpected function " + function.getName());

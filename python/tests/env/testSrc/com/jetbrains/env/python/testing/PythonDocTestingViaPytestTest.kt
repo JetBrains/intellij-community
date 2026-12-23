@@ -3,7 +3,7 @@ package com.jetbrains.env.python.testing
 
 import com.intellij.execution.RunManager
 import com.intellij.openapi.project.Project
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
 import com.intellij.python.test.env.common.PredefinedPyEnvironments
 import com.jetbrains.env.PyConfigurationProducerForRunner
@@ -50,7 +50,6 @@ internal abstract class DocTestViaPytestTask(private val target: String,
   override fun createProcessRunner(): PyDocTestViaPytestRunner = PyDocTestViaPytestRunner(target, timesToRerun)
 }
 
-@RequiresPyEnvConfiguration
 @RunOnEnvironments(PredefinedPyEnvironments.VENV_3_8_FULL, PredefinedPyEnvironments.VENV_3_9, PredefinedPyEnvironments.VENV_3_12_DJANGO)
 class PythonDocTestingViaPytestTest {
   private val runner by pyTaskRunnerFixture()
@@ -67,7 +66,8 @@ class PythonDocTestingViaPytestTest {
         assertEquals(3, runner.passedTestsCount)
         assertEquals(2, runner.failedTestsCount)
         val test = runner.findTestByName("${DOCTEST_SIMPLE_PACKAGE}_${DOCTEST_SIMPLE_MODULE}_${DOCTEST_SIMPLE_CLASS}_$DOCTEST_SIMPLE_FUN_FALSE")
-        assertEquals("pkg/doctest_simple.py:24 ([doctest] pkg.doctest_simple.TestFooClass.test_false)", test.errorMessage?.trim())
+        assertEquals("$DOCTEST_SIMPLE_FILE:25 ([doctest] pkg.doctest_simple.TestFooClass.test_false)",
+                     test.errorMessage?.trim()?.let { FileUtil.toSystemIndependentName(it) })
       }
     })
   }
@@ -96,7 +96,8 @@ class PythonDocTestingViaPytestTest {
       override fun checkTestResults(runner: PyDocTestViaPytestRunner, stdout: String, stderr: String, all: String, exitCode: Int) {
         val test = runner.findTestByName("${DOCTEST_SIMPLE_PACKAGE}_${DOCTEST_SIMPLE_MODULE}_${DOCTEST_SIMPLE_CLASS}_$DOCTEST_SIMPLE_FUN_FALSE")
         Assertions.assertFalse(test.isPassed)
-        assertEquals("pkg/doctest_simple.py:24 ([doctest] pkg.doctest_simple.TestFooClass.test_false)", test.errorMessage?.trim())
+        assertEquals("$DOCTEST_SIMPLE_FILE:25 ([doctest] pkg.doctest_simple.TestFooClass.test_false)",
+                     test.errorMessage?.trim()?.let { FileUtil.toSystemIndependentName(it) })
       }
     })
   }

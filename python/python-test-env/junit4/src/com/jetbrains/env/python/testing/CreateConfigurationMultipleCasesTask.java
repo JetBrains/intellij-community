@@ -76,10 +76,6 @@ class CreateConfigurationMultipleCasesTask<T extends PyAbstractTestConfiguration
 
   @Override
   protected void checkConfiguration(@NotNull final T configuration, @NotNull final PsiElement element) {
-    // When namespace packages are supported we can run tests in for of foo.spam.Bar even if foo is plain dir
-    // otherwise we need to set "foo" as working dir and run spam.Bar.
-
-
     final VirtualFileSystem fileSystem = StandardFileSystems.local();
     final ConfigurationTarget target = configuration.getTarget();
     final VirtualFile workingDirectory = fileSystem.refreshAndFindFileByPath(configuration.getWorkingDirectorySafe());
@@ -93,7 +89,7 @@ class CreateConfigurationMultipleCasesTask<T extends PyAbstractTestConfiguration
 
     if (element instanceof PyClass && elementName.endsWith("TestDash")) {
       assertThat(configuration.getTarget().getTarget()).describedAs("Bad target").endsWith("test-foo.TestDash");
-      assertThat(configuration.getWorkingDirectorySafe()).describedAs("Bad directory").endsWith("test-test");
+      Assertions.assertEquals(projectRoot, workingDirectory, "Bad directory");
     }
     else if (element instanceof PsiDirectory && elementName.endsWith("package_test")) {
       Assertions.assertEquals(TargetWithVariantExtKt.asVirtualFile(target), workingDirectory, "Working directory for folder should be same as folder");
@@ -102,13 +98,12 @@ class CreateConfigurationMultipleCasesTask<T extends PyAbstractTestConfiguration
     else if (element instanceof PyFile && elementName.endsWith("test_in_package.py")) {
       final VirtualFile targetFile = TargetWithVariantExtKt.asVirtualFile(target);
       assert targetFile != null : "Failed to create virtual file for " + target;
-      Assertions.assertEquals(targetFile.getParent(), workingDirectory, "Working directory for file should be same as file's parent");
+      Assertions.assertEquals(projectRoot, workingDirectory, "Working directory for file should be the module root");
       assertThat(configuration.getTarget().getTarget()).describedAs("Bad target").endsWith("test_in_package.py");
     }
     else if (element instanceof PyClass && elementName.endsWith("TestLogic")) {
-      final PsiFile targetFile = element.getContainingFile();
-      Assertions.assertEquals(targetFile.getVirtualFile().getParent(), workingDirectory, "Bad working dir for class");
-      Assertions.assertEquals("test_in_package.TestLogic", target.getTarget(), "Bad configuration for class");
+      Assertions.assertEquals(projectRoot, workingDirectory, "Bad working dir for class");
+      Assertions.assertEquals("tests_package.package_test.test_in_package.TestLogic", target.getTarget(), "Bad configuration for class");
     }
     else if (element instanceof PsiDirectory && elementName.endsWith("tests_folder")) {
       Assertions.assertEquals(workingDirectory, TargetWithVariantExtKt.asVirtualFile(target), "Bad configuration for no package folder");
@@ -117,16 +112,15 @@ class CreateConfigurationMultipleCasesTask<T extends PyAbstractTestConfiguration
     else if (element instanceof PyFile && elementName.endsWith("test_lonely.py")) {
       final VirtualFile targetFile = TargetWithVariantExtKt.asVirtualFile(target);
       assert targetFile != null : "Failed to create virtual file for " + target;
-      Assertions.assertEquals(targetFile.getParent(), workingDirectory, "Bad configuration for no package file");
+      Assertions.assertEquals(projectRoot, workingDirectory, "Bad configuration for no package file");
       assertThat(configuration.getTarget().getTarget()).describedAs("Bad target").endsWith("test_lonely.py");
     }
     else if (element instanceof PyClass && elementName.endsWith("TestLonely")) {
-      Assertions.assertEquals(element.getContainingFile().getVirtualFile().getParent(), workingDirectory,
-                              "Bad working directory for no package class");
-      Assertions.assertEquals("test_lonely.TestLonely", target.getTarget(), "Bad configuration for class no package");
+      Assertions.assertEquals(projectRoot, workingDirectory, "Bad working directory for no package class");
+      Assertions.assertEquals("tests_folder.test_lonely.TestLonely", target.getTarget(), "Bad configuration for class no package");
     }
     else if (element instanceof PyFunction && elementName.endsWith("test_test")) {
-      Assertions.assertEquals("test_functions.test_test", target.getTarget(), "Bad configuration target");
+      Assertions.assertEquals("tests_folder.test_functions.test_test", target.getTarget(), "Bad configuration target");
     }
     else if (element instanceof PyFunction && elementName.endsWith("foo")) {
       Assertions.assertEquals(PyRunTargetVariant.PATH, target.getTargetType(), "non-test function should lead to level-based test");

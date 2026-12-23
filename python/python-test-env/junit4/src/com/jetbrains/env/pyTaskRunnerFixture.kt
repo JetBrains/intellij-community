@@ -123,7 +123,6 @@ class PyTaskRunner internal constructor(
  *
  * Example:
  * ```kotlin
- * @RequiresPyEnvConfiguration
  * @RunOnEnvironments(PredefinedPyEnvironments.VENV_3_12_DJANGO, PredefinedPyEnvironments.VENV_3_13)
  * class MyEnvTest {
  *   private val runner by pyTaskRunnerFixture()

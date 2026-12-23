@@ -2,7 +2,6 @@
 package com.jetbrains.env.python
 
 import com.intellij.idea.TestFor
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
 import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.test.env.common.PredefinedPyEnvironments
@@ -24,7 +23,6 @@ import org.junit.jupiter.api.Test
  */
 @Subsystems.Inspections
 @Layers.Functional
-@RequiresPyEnvConfiguration
 @RunOnEnvironments(PredefinedPyEnvironments.VENV_3_8_FULL)
 class PyStringConversionWithoutDunderMethodEnvTest {
   private val runner by pyTaskRunnerFixture()

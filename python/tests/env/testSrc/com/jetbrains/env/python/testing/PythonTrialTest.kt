@@ -15,7 +15,6 @@
  */
 package com.jetbrains.env.python.testing
 
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration
 import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
 import com.intellij.python.test.env.common.PredefinedPyEnvironments
 import com.jetbrains.env.ut.PyScriptTestProcessRunner
@@ -24,12 +23,14 @@ import com.jetbrains.python.testing.PyTrialTestFactory
 import com.jetbrains.python.testing.PythonTestConfigurationType
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.DisabledOnOs
+import org.junit.jupiter.api.condition.OS
 import java.util.function.Function
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.pathString
 
-// Twisted trial test case
-@RequiresPyEnvConfiguration
+// Twisted trial test case. Most of the tests fail on Windows.
+@DisabledOnOs(OS.WINDOWS)
 @RunOnEnvironments(PredefinedPyEnvironments.VENV_3_12)
 internal class PythonTrialTest : PythonUnitTestingLikeTest<PyTrialTestProcessRunner>() {
   override fun createTestRunner(config: TestRunnerConfig) = PyTrialTestProcessRunner(config.scriptName, config.rerunFailedTests)

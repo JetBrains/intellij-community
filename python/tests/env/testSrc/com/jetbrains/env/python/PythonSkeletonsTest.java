@@ -21,7 +21,6 @@ import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.psi.PsiFile;
-import com.intellij.python.junit5Tests.framework.env.RequiresPyEnvConfiguration;
 import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments;
 import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModelKt;
@@ -61,7 +60,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * required currently. Both Python 2 and Python 3 are OK. All platforms are OK. At least one Python 2.6+ environment is required.
  *
  */
-@RequiresPyEnvConfiguration
 @RunOnEnvironments(envs = VENV_3_8_FULL)
 public class PythonSkeletonsTest {
   private final TestFixture<PyTaskRunner> runner = pyTaskRunnerFixture();
