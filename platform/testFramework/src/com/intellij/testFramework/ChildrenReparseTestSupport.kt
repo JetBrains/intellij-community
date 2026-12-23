@@ -18,6 +18,10 @@ import com.intellij.psi.impl.source.PsiFileImpl
 import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.util.LocalTimeCounter
 import org.jetbrains.annotations.TestOnly
+import org.jetbrains.jetCheck.Generator
+import org.jetbrains.jetCheck.ImperativeCommand
+import org.jetbrains.jetCheck.IntDistribution
+import org.jetbrains.jetCheck.PropertyChecker
 
 /**
  * The checks of the incremental reparse for the tests of a language.
@@ -26,6 +30,7 @@ import org.jetbrains.annotations.TestOnly
  * Before the commit of a change, the support asks the platform which reparse it takes, see [reparseKind].
  * After the commit, it compares the tree with a new parse of the text and checks the file structure.
  * [bruteForce] makes each one-char insertion and deletion of a char set in a few samples, and collects the wrong trees.
+ * [randomReplacements] makes random scenarios of replacements of many chars and commits, and shrinks the first failing one.
  *
  * Call the checks on the EDT.
  */
@@ -36,7 +41,7 @@ class ChildrenReparseTestSupport(
   private val open: (text: String, fileName: String) -> PsiFile,
   /** The editor of the file that [open] opened. */
   private val editor: () -> Editor,
-  /** The file name that [configure] and [bruteForce] use when a case gives none. */
+  /** The file name that [configure], [bruteForce] and [randomReplacements] use when a case gives none. */
   private val defaultFileName: String,
   /** A new parse of the text of a file with the settings of the file. The default is a light file of the same language and extension. */
   private val freshParse: (PsiFile) -> PsiFile = { freshFile(project, it) },
@@ -49,7 +54,7 @@ class ChildrenReparseTestSupport(
   /** The tree after a change differs from a new parse of the text. [kind] is the reparse that the platform took. */
   class WrongTreeException(val kind: Char, message: String) : AssertionError(message)
 
-  /** The result of [bruteForce]. [kinds] has the reparse kind of each step, and [wrongTrees] lists the steps with a wrong tree. */
+  /** The result of [bruteForce] and [randomReplacements]. [kinds] has the reparse kind of each step, and [wrongTrees] lists the steps with a wrong tree. */
   class BruteForce(val kinds: String, val wrongTrees: List<String>) {
     val total: Int get() = kinds.length
 
@@ -173,6 +178,55 @@ class ChildrenReparseTestSupport(
 
   /** [bruteForce] of [samples] with [defaultFileName]. */
   fun bruteForce(samples: Collection<String>, chars: String): BruteForce = bruteForce(samples.map { it to defaultFileName }, chars)
+
+  /**
+   * Makes random scenarios of replacements and commits in [samples], with the property-based checker jetCheck.
+   * A sample is a text and a file name, or a text with [defaultFileName].
+   * Each scenario opens a random sample in a new file and runs a random sequence of replacements and commits.
+   * A replacement removes up to [maxLength] chars at a random offset and inserts up to [maxLength] chars, without a commit.
+   * The inserted text is random chars of [chars], or a copy of a part of the current text, as a paste does.
+   * A commit makes the checks of [checkStep], so one commit sees the replacements since the last commit as one changed range.
+   * The scenario ends with a commit.
+   * Each run takes a new random seed. On the first wrong tree, jetCheck shrinks the scenario
+   * and fails with the log of the replacements and the data to recheck it.
+   *
+   * @return the reparse kind of each commit, with no problem
+   */
+  fun randomReplacements(samples: List<Pair<String, String>>, chars: String, iterations: Int = 100, maxLength: Int = 8): BruteForce {
+    val kinds = StringBuilder()
+    PropertyChecker.customized().withIterationCount(iterations).checkScenarios {
+      ImperativeCommand { env ->
+        val (sample, fileName) = env.generateValue(Generator.sampledFrom(samples).noShrink(), "open %s")
+        val file = configure(sample, fileName)
+        val commit = ImperativeCommand { kinds.append(commitAndCheck(file, "the commit")) }
+        env.executeCommands(Generator.frequency<ImperativeCommand>(3, Generator.constant(ReplaceCommand(file, chars, maxLength)), 1, Generator.constant(commit)))
+        commit.performCommand(env)
+      }
+    }
+    return BruteForce(kinds.toString(), emptyList())
+  }
+
+  /** [randomReplacements] of [samples] with [defaultFileName]. */
+  fun randomReplacements(samples: Collection<String>, chars: String, iterations: Int = 100): BruteForce =
+    randomReplacements(samples.map { it to defaultFileName }, chars, iterations)
+
+  /** Replaces up to [maxLength] chars at a random offset of the document of [file] with random chars of [chars] or a copy of a part of the text. */
+  private inner class ReplaceCommand(private val file: PsiFile, private val chars: String, private val maxLength: Int) : ImperativeCommand {
+    override fun performCommand(env: ImperativeCommand.Environment) {
+      val document = PsiDocumentManager.getInstance(project).getDocument(file)!!
+      val text = document.immutableCharSequence
+      val start = env.generateValue(Generator.integers(0, text.length).noShrink(), null)
+      val end = start + env.generateValue(Generator.integers(0, minOf(maxLength, text.length - start)).noShrink(), null)
+      val randomChars = Generator.stringsOf(IntDistribution.uniform(0, maxLength), Generator.charsFrom(chars))
+      val copy = if (text.isEmpty()) randomChars
+      else Generator.zipWith(Generator.integers(0, text.length - 1), Generator.integers(0, maxLength)) { from, length ->
+        text.subSequence(from, minOf(text.length, from + length)).toString()
+      }
+      val inserted = env.generateValue(Generator.anyOf(randomChars, copy).noShrink(), null)
+      env.logMessage("replace [$start, $end) `${text.subSequence(start, end)}` with `$inserted`")
+      WriteCommandAction.runWriteCommandAction(project) { document.replaceString(start, end, inserted) }
+    }
+  }
 
   companion object {
     /** A leaf reparse of `IReparseableLeafElementType`, for example of a new char in a string. */
