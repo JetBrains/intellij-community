@@ -104,6 +104,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -292,10 +294,12 @@ open class RunManagerImpl @NonInjectable constructor(val project: Project, priva
   private class PendingSchemeReload {
     @JvmField var fullReload: Boolean = false
     @JvmField val typesToReload: MutableSet<ConfigurationType> = LinkedHashSet()
+    @JvmField var requestedGeneration: Long = 0
   }
 
   private val pendingSchemeReload = PendingSchemeReload()
   private val schemeReloadRequests = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+  private val processedSchemeReloadGeneration = MutableStateFlow(0L)
 
   init {
       project.messageBus.connect(coroutineScope).subscribe(DynamicPluginListener.TOPIC, object : DynamicPluginListener {
@@ -324,12 +328,19 @@ open class RunManagerImpl @NonInjectable constructor(val project: Project, priva
 
     coroutineScope.launch(CoroutineName("RunManager scheme reload requests")) {
       schemeReloadRequests.collect {
-        processSchemeReloadRequests()
+        try {
+          processSchemeReloadRequests()
+        }
+        catch (e: Throwable) {
+          rethrowControlFlowException(e)
+          LOG.error(e)
+        }
       }
     }
   }
 
-  private fun requestSchemeReload(typeToReload: ConfigurationType?) {
+  @VisibleForTesting
+  fun requestSchemeReload(typeToReload: ConfigurationType?) {
     synchronized(pendingSchemeReload) {
       if (typeToReload == null) {
         pendingSchemeReload.fullReload = true
@@ -337,38 +348,51 @@ open class RunManagerImpl @NonInjectable constructor(val project: Project, priva
       else {
         pendingSchemeReload.typesToReload.add(typeToReload)
       }
+      pendingSchemeReload.requestedGeneration++
     }
     check(schemeReloadRequests.tryEmit(Unit))
+  }
+
+  /** Waits until every reload that [requestSchemeReload] accepted before this call ran. */
+  @TestOnly
+  suspend fun awaitSchemeReloadRequests() {
+    val target = synchronized(pendingSchemeReload) { pendingSchemeReload.requestedGeneration }
+    processedSchemeReloadGeneration.first { it >= target }
   }
 
   private suspend fun processSchemeReloadRequests() {
     val fullReload: Boolean
     val typesToReload: List<ConfigurationType>
+    val generation: Long
     synchronized(pendingSchemeReload) {
       fullReload = pendingSchemeReload.fullReload
       typesToReload = pendingSchemeReload.typesToReload.toList()
+      generation = pendingSchemeReload.requestedGeneration
       pendingSchemeReload.fullReload = false
       pendingSchemeReload.typesToReload.clear()
     }
-    if (!fullReload && typesToReload.isEmpty()) {
-      return
-    }
-
-    withContext(Dispatchers.IO) {
-      warmUpSchemeFileCache(fullReload)
-    }
-    // the reload stays on the EDT: it fires RunManagerListener events,
-    // and runConfigurationSelected listeners deadlock on other threads (see runConfigurationFirstLoaded)
-    withContext(Dispatchers.EDT) {
-      if (fullReload) {
-        reloadSchemes()
-      }
-      if (typesToReload.isNotEmpty()) {
-        project.stateStore.reloadState(RunManagerImpl::class.java)
-        for (type in typesToReload) {
-          reloadSharedConfigurations(type)
+    try {
+      if (fullReload || typesToReload.isNotEmpty()) {
+        withContext(Dispatchers.IO) {
+          warmUpSchemeFileCache(fullReload)
+        }
+        // the reload stays on the EDT: it fires RunManagerListener events,
+        // and runConfigurationSelected listeners deadlock on other threads (see runConfigurationFirstLoaded)
+        withContext(Dispatchers.EDT) {
+          if (fullReload) {
+            reloadSchemes()
+          }
+          if (typesToReload.isNotEmpty()) {
+            project.stateStore.reloadState(RunManagerImpl::class.java)
+            for (type in typesToReload) {
+              reloadSharedConfigurations(type)
+            }
+          }
         }
       }
+    }
+    finally {
+      processedSchemeReloadGeneration.value = generation
     }
   }
 

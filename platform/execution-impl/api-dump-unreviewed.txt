@@ -570,6 +570,7 @@ c:com.intellij.execution.impl.RunManagerImpl
 - <init>(com.intellij.openapi.project.Project,kotlinx.coroutines.CoroutineScope):V
 - b:<init>(com.intellij.openapi.project.Project,kotlinx.coroutines.CoroutineScope,I,kotlin.jvm.internal.DefaultConstructorMarker):V
 - <init>(com.intellij.openapi.project.Project,kotlinx.coroutines.CoroutineScope,com.intellij.configurationStore.StreamProvider):V
+- f:awaitSchemeReloadRequests(kotlin.coroutines.Continuation):java.lang.Object
 - sf:canRunConfiguration(com.intellij.execution.RunnerAndConfigurationSettings,com.intellij.execution.Executor):Z
 - f:checkRecentsLimit():V
 - f:clearAll():V
@@ -607,6 +608,7 @@ c:com.intellij.execution.impl.RunManagerImpl
 - f:readContext(org.jdom.Element):V
 - refreshUsagesList(com.intellij.execution.configurations.RunProfile):V
 - f:reloadSchemes():V
+- f:requestSchemeReload(com.intellij.execution.configurations.ConfigurationType):V
 - save(kotlin.coroutines.Continuation):java.lang.Object
 - setBeforeRunTasks(com.intellij.execution.configurations.RunConfiguration,java.util.List):V
 - f:setOrder(java.util.Comparator,Z):V
