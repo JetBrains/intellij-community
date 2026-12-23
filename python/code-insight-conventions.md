@@ -43,13 +43,13 @@ cross-checking against the real third-party type checkers is a fast way to gain
 insight (and to see where they disagree — they often differ on strictness, what
 is flagged, and message wording).
 
-Use the **`compare-python-typecheckers`** skill: it runs a file or snippet
+Use the [compare-python-typecheckers](.ai/compare-python-typecheckers/GUIDE.md) guide: it runs a file or snippet
 through `ty`, `pyrefly`, `basedpyright`, `mypy`, and `zuban` (via `uvx`, no
 install) and collates the results into one report.
 
 ```bash
-uv run <skill-dir>/scripts/compare_typecheckers.py -c 'x: int = "a"'
-uv run <skill-dir>/scripts/compare_typecheckers.py test.py --tools ty,mypy
+uv run community/python/.ai/compare-python-typecheckers/scripts/compare_typecheckers.py -c 'x: int = "a"'
+uv run community/python/.ai/compare-python-typecheckers/scripts/compare_typecheckers.py test.py --tools ty,mypy
 ```
 
 To run one checker by hand: `uvx ty check test.py`, `uvx pyrefly check test.py`,

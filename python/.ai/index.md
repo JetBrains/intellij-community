@@ -10,6 +10,13 @@ If you are doing **code-insight work** — regarding typing/syntax/tool integrat
 [`../code-insight-conventions.md`](../code-insight-conventions.md) before edits or
 reviews.
 
+Two tasks of this area have their own guide:
+
+* To compare a type inference with `ty`, `pyrefly` and `basedpyright`, read
+  [`compare-python-typecheckers/GUIDE.md`](compare-python-typecheckers/GUIDE.md).
+* To count the code-insight work in a test, for example a repeated resolve, read
+  [`py-code-insight-counters/GUIDE.md`](py-code-insight-counters/GUIDE.md).
+
 ## PyCharm Exec
 
 If you are doing **exec work** — regarding SDK/interpreters/packaging/run/debug/etc — read and follow

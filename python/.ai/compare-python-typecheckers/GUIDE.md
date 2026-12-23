@@ -1,8 +1,3 @@
----
-name: compare-python-typecheckers
-description: Compare Python type inference with ty, pyrefly, and basedpyright.
----
-
 # Compare Python type checkers
 
 ## Run it
@@ -13,8 +8,8 @@ report: a summary table (command, exit code, verdict and time for each tool), th
 of each tool.
 
 ```bash
-uv run ${CLAUDE_SKILL_DIR}/scripts/compare_typecheckers.py path/to/test.py
-uv run ${CLAUDE_SKILL_DIR}/scripts/compare_typecheckers.py -c '<code>' --tools ty,mypy -o /tmp/report.md
+uv run community/python/.ai/compare-python-typecheckers/scripts/compare_typecheckers.py path/to/test.py
+uv run community/python/.ai/compare-python-typecheckers/scripts/compare_typecheckers.py -c '<code>' --tools ty,mypy -o /tmp/report.md
 ```
 
 Flags: `-c/--code` (inline snippet), `-t/--tools ty,mypy,…` (subset), `-o/--output`

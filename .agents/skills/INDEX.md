@@ -10,7 +10,6 @@ A row `skill / guide` is a guide of that skill. `GUIDE.md` holds its instruction
 | [accio](accio/SKILL.md) | Search code with accio.cmd instead of grep, rg or find. |
 | [code-style](code-style/SKILL.md) | Apply IntelliJ code style for Kotlin, Java and Rust when writing or reviewing. |
 | [commits](commits/SKILL.md) | Before commit, amend, or reword: SafePush subject and body rules. |
-| [compare-python-typecheckers](compare-python-typecheckers/SKILL.md) | Compare Python type inference with ty, pyrefly, and basedpyright. |
 | [compose-ui](compose-ui/SKILL.md) | Write or audit Compose Desktop UI state, effects, and boundaries. |
 | [conda-env-tests](conda-env-tests/SKILL.md) | Bump the Miniconda version of the Python conda env tests. Explicit invocation only. |
 | [debugging](debugging/SKILL.md) | Debug IntelliJ IDE failures: logs, exceptions, a frozen running IDE and its blocked threads, project leaks reported by TeamCity. |
@@ -38,7 +37,6 @@ A row `skill / guide` is a guide of that skill. `GUIDE.md` holds its instruction
 | [plugin-modules / plugin-model-analyzer](plugin-modules/plugin-model-analyzer/GUIDE.md) | Query IntelliJ Product DSL modules, products, and plugin graphs. |
 | [plugin-modules / pseudo-kmp](plugin-modules/pseudo-kmp/GUIDE.md) | Create or modify IntelliJ pseudo-KMP expect/actual modules. |
 | [poly-symbols](poly-symbols/SKILL.md) | PolySymbols completion, references, rename, and PolyContext gating. |
-| [py-code-insight-counters](py-code-insight-counters/SKILL.md) | Count Python code insight work in tests with PyCodeInsightCounters. |
 | [run-dev-ide](run-dev-ide/SKILL.md) | Launch an IDE from sources with bazel run, open a project, read logs, debug. |
 | [safe-push](safe-push/SKILL.md) | Push IntelliJ repository changes through Safe Push. |
 | [settings-v2-migration](settings-v2-migration/SKILL.md) | Move PSC to settings v2. Explicit invocation only. |

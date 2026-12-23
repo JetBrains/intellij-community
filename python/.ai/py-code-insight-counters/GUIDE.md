@@ -1,8 +1,3 @@
----
-name: py-code-insight-counters
-description: Count Python code insight work in tests with PyCodeInsightCounters.
----
-
 # Python code insight counters
 
 `PyCodeInsightCounters` (`python-psi-impl`, package `com.jetbrains.python.codeInsight`) counts the work of the Python

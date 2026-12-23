@@ -22,7 +22,7 @@
     "dotnet": ["dotnet"],
     "jewel": ["jewel"],
     "kotlin-mpp": ["kmt-tc-duty"],
-    "python": ["compare-python-typecheckers", "pycharm-dev-workflow"],
+    "python": ["pycharm-dev-workflow"],
     "remote-dev": ["remote-dev"],
     "toolbox": ["tbx-update-jetbrainsd"],
     "ui": ["compose-ui", "swing-ui"],
