@@ -16,6 +16,8 @@ import com.intellij.ui.treeStructure.CachingTreePath;
 import com.intellij.util.concurrency.Invoker;
 import com.intellij.util.concurrency.InvokerSupplier;
 import com.intellij.util.containers.ContainerUtil;
+import com.intellij.util.containers.JBIterable;
+import com.intellij.util.containers.JBTreeTraverser;
 import com.intellij.util.containers.SmartHashSet;
 import com.intellij.util.ui.EDT;
 import com.intellij.util.ui.tree.AbstractTreeModel;
@@ -304,6 +306,18 @@ public final class AsyncTreeModel extends AbstractTreeModel
       onValidThread(() -> walker.start(tree.root));
     }
     return walker.promise();
+  }
+
+  /**
+   * Lazily visits nodes loaded by this model, not children cached by the underlying model for leaf checks.
+   * Iterate on the EDT. A subtree may have been detached between batches.
+   */
+  @ApiStatus.Internal
+  public @NotNull JBIterable<Object> loadedNodes() {
+    EDT.assertIsEdt();
+    return JBTreeTraverser.from(Node::getChildren).withRoot(tree.root)
+      .expandAndFilter(node -> node.isLoaded() && tree.map.get(node.object) == node)
+      .preOrderDfsTraversal().map(node -> node.object);
   }
 
   private @NotNull TreeWalkerBase<Node> createWalker(@NotNull TreeVisitor visitor, boolean allowLoading) {
