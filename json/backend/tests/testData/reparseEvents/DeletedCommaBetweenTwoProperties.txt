@@ -2,7 +2,7 @@
 {"a": 1, "b": 2, "c": 3}
 --- delete `,` at 7
 {"a": 1 "b": 2, "c": 3}
-reparse: N
+reparse: R
 tree change:
   in OBJECT({"a": 1 "b": 2, "c": 3})
     replace ,(,) with ERROR_ELEMENT() at 7

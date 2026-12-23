@@ -8,7 +8,7 @@
   1, 
   2
 ]
-reparse: N
+reparse: R
 tree change:
   in ARRAY([\n  1, \n  2\n])
     replace WHITE_SPACE(\n  ) with WHITE_SPACE( \n  ) at 6
@@ -20,7 +20,7 @@ psi events:
   1, 3
   2
 ]
-reparse: N
+reparse: R
 tree change:
   in ARRAY([\n  1, 3\n  2\n])
     replace WHITE_SPACE( \n  ) with WHITE_SPACE( ) at 6
@@ -38,7 +38,7 @@ psi events:
   1, 3,
   2
 ]
-reparse: N
+reparse: R
 tree change:
   in ARRAY([\n  1, 3,\n  2\n])
     replace ERROR_ELEMENT() with ,(,) at 8

@@ -2,14 +2,14 @@
 [{"a": 1}, {"b": {"c": 2, "d": 3}}, {"e": 4}]
 --- insert `, "x": true` after `2`
 [{"a": 1}, {"b": {"c": 2, "x": true, "d": 3}}, {"e": 4}]
-reparse: N
+reparse: R
 tree change:
   in OBJECT({"c": 2, "x": true, "d": 3})
-    add ,(,) at 7
-    add WHITE_SPACE( ) at 8
     add PROPERTY("x": true) at 9
+    add ,(,) at 18
+    add WHITE_SPACE( ) at 19
 psi events:
+  childAdded parent=JsonLazyObjectImpl({"c": 2, "x": true, "d": 3}) child=JsonPropertyImpl("x": true)
   childAdded parent=JsonLazyObjectImpl({"c": 2, "x": true, "d": 3}) child=LeafPsiElement(,)
   childAdded parent=JsonLazyObjectImpl({"c": 2, "x": true, "d": 3}) child=PsiWhiteSpaceImpl( )
-  childAdded parent=JsonLazyObjectImpl({"c": 2, "x": true, "d": 3}) child=JsonPropertyImpl("x": true)
   childrenChanged parent=JsonFileImpl([{"a": 1}, {"b": {"c": 2, "x": true, "d"…)

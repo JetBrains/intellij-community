@@ -11,7 +11,7 @@
   a: 1,
   b: 2
 }
-reparse: N
+reparse: R
 tree change:
   in OBJECT({\n  x: 0,\n  a: 1,\n  b: 2\n})
     add WHITE_SPACE(\n  ) at 1

@@ -2,7 +2,7 @@
 {"a": 1, "b": 2, "c": 3}
 --- insert `, "x": 0` after `3`
 {"a": 1, "b": 2, "c": 3, "x": 0}
-reparse: N
+reparse: R
 tree change:
   in OBJECT({"a": 1, "b": 2, "c": 3, "x": 0})
     add ,(,) at 23

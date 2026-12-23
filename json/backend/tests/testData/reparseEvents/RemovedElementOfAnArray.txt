@@ -2,7 +2,7 @@
 [1, 2, 3, 4]
 --- delete `, 3` at 5
 [1, 2, 4]
-reparse: N
+reparse: R
 tree change:
   in ARRAY([1, 2, 4])
     remove ,(,) at 5

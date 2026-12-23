@@ -10,7 +10,7 @@
   "b": 2,
   "c": 3
 }
-reparse: N
+reparse: R
 tree change:
   in OBJECT({\n  "a": 1,"\n  "b": 2,\n  "c": 3\n})
     add PROPERTY(") at 11
@@ -49,7 +49,7 @@ psi events:
   "b": 2,
   "c": 3
 }
-reparse: N
+reparse: R
 tree change:
   in OBJECT({\n  "a": 1,"k":\n  "b": 2,\n  "c": 3\n})
     change inside PROPERTY("k":\n  "b"), old length 3 at 11
@@ -68,7 +68,7 @@ psi events:
   "b": 2,
   "c": 3
 }
-reparse: N
+reparse: R
 tree change:
   in PROPERTY("k": \n  "b")
     replace WHITE_SPACE(\n  ) with WHITE_SPACE( \n  ) at 4
@@ -81,7 +81,7 @@ psi events:
   "b": 2,
   "c": 3
 }
-reparse: N
+reparse: R
 tree change:
   in OBJECT({\n  "a": 1,"k": 1\n  "b": 2,\n  "c": 3\n})
     change inside PROPERTY("k": 1), old length 11 at 11
@@ -100,7 +100,7 @@ psi events:
   "b": 2,
   "c": 3
 }
-reparse: N
+reparse: R
 tree change:
   in OBJECT({\n  "a": 1,"k": 1,\n  "b": 2,\n  "c": 3\n})
     replace ERROR_ELEMENT() with ,(,) at 17
