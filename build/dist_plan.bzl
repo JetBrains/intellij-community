@@ -19,6 +19,13 @@ _PRODUCTS = {
 # The products with the third-party library table in the installer.
 _LIBRARY_PRODUCTS = ["Idea", "PyCharmCore"]
 
+# The package of each product: the package of its product file and of its Bazel targets.
+DIST_PRODUCT_PACKAGES = {
+    "AndroidStudio": "//build/dist-products/android-studio",
+    "Idea": "//build/dist-products/idea",
+    "PyCharmCore": "//python/build/dist",
+}
+
 # The facts that the distribution of each product reads.
 DIST_PLANS = {
     product: with_fields(

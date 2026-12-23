@@ -591,6 +591,12 @@ internal fun renderProductIndex(files: List<ProductFile>, communityProducts: Set
     append("# The products with the third-party library table in the installer.\n")
     append("_LIBRARY_PRODUCTS = ").append(renderStarlark(starlarkStrings(libraryProducts.sorted()), column = "_LIBRARY_PRODUCTS = ".length)).append("\n\n")
   }
+  append("# The package of each product: the package of its product file and of its Bazel targets.\n")
+  append("DIST_PRODUCT_PACKAGES = {\n")
+  for (file in files) {
+    append("    \"").append(file.product).append("\": \"//").append(file.packagePath).append("\",\n")
+  }
+  append("}\n\n")
   append("# The facts that the distribution of each product reads.\n")
   append("DIST_PLANS = {\n")
   if (libraryProducts.isEmpty()) {

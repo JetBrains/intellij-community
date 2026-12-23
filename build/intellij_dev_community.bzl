@@ -38,6 +38,7 @@ _DECLARATIONS = intellij_dist_declarations(struct(
     collector = "//build:dist_packed_jars",
     composer = "//build:dist_composer",
     build_package = "//build",
+    product_package = lambda _product: "//build",
     product_mode = _product_mode,
     launcher_jvm_flags = None,
     check_before_run = None,

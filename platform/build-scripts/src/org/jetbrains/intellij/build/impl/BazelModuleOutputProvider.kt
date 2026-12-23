@@ -452,7 +452,7 @@ internal class MissingBazelOutputs(private val mode: BazelOutputMode) {
           if (starterHint) {
             append("\nFor an IDE Starter test, you can build the distribution of the product instead, for example ")
             append("`./bazel.cmd build //build:idea_dist`. Then give the test JVM ")
-            append("`-Didea.ide.config.path=<absolute path of out/bazel-bin/build/idea_dist.ide.config>`, ")
+            append("`-Didea.ide.config.path=<absolute path of out/bazel-bin/build/dist-products/idea/idea_dist.ide.config>`, ")
             append("and the test runs on that distribution.")
           }
         }

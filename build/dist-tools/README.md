@@ -105,7 +105,7 @@ cd community && ./bazel.cmd test //build/dist-tools/...
   bytes. The validation spec states them. Run them after a change that can move a composed byte:
 
 ```sh
-./bazel.cmd build //build:idea_dist && cat out/bazel-bin/build/idea_dist.fingerprint
+./bazel.cmd build //build:idea_dist && cat out/bazel-bin/build/dist-products/idea/idea_dist.fingerprint
 ./build/dist.cmd snapshot take //build:idea_dist out/dist-snapshots/<name>.json
 ./build/dist.cmd snapshot diff out/dist-snapshots/<baseline>.json out/dist-snapshots/<name>.json
 ```

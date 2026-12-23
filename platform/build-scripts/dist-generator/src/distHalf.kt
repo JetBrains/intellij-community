@@ -180,7 +180,7 @@ data class SplitDistribution(
    */
   @JvmField val updatePluginsRow: String = "",
   /**
-   * The prefix of the installer targets of the product in `//build`, such as `light` for `light_installer_inputs`, or
+   * The prefix of the installer targets in the package of the product, such as `light` for `light_installer_inputs`, or
    * an empty value for a product without Bazel installers. A non-empty value enables [installer], and the plan states
    * it as `target_prefix` of `installer_artifacts`.
    */

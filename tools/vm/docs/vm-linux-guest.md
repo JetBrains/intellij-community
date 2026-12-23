@@ -53,7 +53,7 @@ when `SystemInfoRt.isLinux`.
 server. Xvfb satisfies both.
 
 **A Linux distribution cross-builds here, and does so today.**
-`//build:idea_dist_linux_aarch64`
+`//build/dist-products/idea:idea_dist_linux_aarch64`
 assembles on this macOS arm64 host and is a genuine Linux build: its `product-info.json` reports
 `Linux`/`aarch64` with launcher `bin/idea`, and `lib/native/linux-aarch64` where the macOS distribution
 has `mac-aarch64`. `//plugins/air/tests/integration/ui:ui_daemon_linux_guest` reads it through
@@ -90,7 +90,7 @@ Three pieces, in the order they have to happen.
 
 The distribution fragment macros take one `target_platform` that selects both OS and architecture,
 `preloaded_downloads_for_platform` names that platform's archives without a host `select`, and
-`//build:idea_dist_linux_aarch64` puts the two together. `//build:idea_dist_linux_guest` gives it to the Linux guest
+`//build/dist-products/idea:idea_dist_linux_aarch64` puts the two together. `//build:idea_dist_linux_guest` gives it to the Linux guest
 of an arm64 host that is not Linux. On a Linux host the guest has the CPU of the host, and its distribution is the host
 build.
 
