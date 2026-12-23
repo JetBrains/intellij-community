@@ -19,6 +19,7 @@ import com.intellij.python.pyproject.model.internal.SuggestedSdk
 import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
 import com.intellij.python.pyproject.model.internal.host.PY_LIGHT_HOST_KEY
 import com.intellij.python.pyproject.model.internal.host.light.LightHost
+import com.intellij.python.pyproject.model.internal.host.light.PY_LIGHT_INTERPRETERS
 import com.intellij.python.pyproject.model.internal.host.light.PY_LIGHT_SETTINGS
 import com.intellij.python.pyproject.model.internal.platformBridge.rebuildPyProjectModelForTest
 import com.intellij.python.pyproject.model.internal.suggestSdk
@@ -152,6 +153,23 @@ internal class PyLightHostTest {
     assertThat(foo.storedInterpreterKey()).describedAs("a write of no interpreter removes it").isNull()
   }
 
+  @Test
+  fun `a project without an interpreter of its own has the one of the parent directory`(): Unit = timeoutRunBlocking {
+    val project = projectFixture.get()
+    rebuildPyProjectModelForTest(project)
+    val projects = project.pyProjects.associateBy { it.name }
+    val host = PyProjectGraphService.getInstance(project).host as LightHost
+
+    host.writeInterpreterName(projects.getValue("foo"), INTERPRETER_NAME).orThrow()
+    SettingsVault.getInstance().flush(SettingsContext.project(project))
+
+    assertThat(PY_LIGHT_INTERPRETERS[SettingsContext.project(project)])
+      .describedAs("the project holds the value, because light mode has no layer for a directory")
+      .containsExactly(entry("foo", INTERPRETER_NAME.toString()))
+    assertThat(projects.getValue("nested").storedInterpreterKey()).isEqualTo(project.keyOf(INTERPRETER_NAME))
+    assertThat(projects.getValue("bar").storedInterpreterKey()).isNull()
+  }
+
   @OptIn(PyInternalExecApi::class)
   @Test
   fun `an interpreter that the settings cannot take gives a failure`(): Unit = timeoutRunBlocking {
@@ -165,7 +183,7 @@ internal class PyLightHostTest {
       .describedAs("the directory does not exist")
       .isInstanceOf(Result.Failure::class.java)
     assertThat(host.writeInterpreterName(outside, INTERPRETER_NAME))
-      .describedAs("no settings file takes the setting of a directory under no content root")
+      .describedAs("the directory is outside the project")
       .isInstanceOf(Result.Failure::class.java)
   }
 
@@ -195,7 +213,6 @@ internal class PyLightHostTest {
     rebuildPyProjectModelForTest(project)
     val foo = project.pyProjects.single { it.name == "foo" }
     val bar = project.pyProjects.single { it.name == "bar" }
-    val fooDir = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(foo.baseDir)!!
 
     TEST_SETTINGS.storeOf(foo).update { it.value = "written" }
     OTHER_SETTINGS.storeOf(foo).update { it.value = "other" }
@@ -205,7 +222,7 @@ internal class PyLightHostTest {
     assertThat(TEST_SETTINGS.storeOf(bar).read().value).describedAs("another project reads the default state").isEqualTo("default")
     // The vault applies a write later, and it saves the file with a delay. The flush waits for both.
     SettingsVault.getInstance().flush(SettingsContext.project(project))
-    assertThat(readAction { PY_LIGHT_SETTINGS[SettingsContext.file(fooDir, project)] })
+    assertThat(readAction { PY_LIGHT_SETTINGS[SettingsContext.project(project)]?.get("foo") })
       .containsEntry("PyLightHostTest.value", "written")
       .containsEntry("PyLightHostOtherTest.value", "other")
     assertThat(TEST_SETTINGS.storeOf(foo).read().value).describedAs("a read holds the stored write").isEqualTo("written")
@@ -216,11 +233,10 @@ internal class PyLightHostTest {
     val project = projectFixture.get()
     rebuildPyProjectModelForTest(project)
     val foo = project.pyProjects.single { it.name == "foo" }
-    val fooDir = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(foo.baseDir)!!
 
     OTHER_SETTINGS.applyTemplate(foo)
     SettingsVault.getInstance().flush(SettingsContext.project(project))
-    assertThat(readAction { PY_LIGHT_SETTINGS[SettingsContext.file(fooDir, project)] })
+    assertThat(readAction { PY_LIGHT_SETTINGS[SettingsContext.project(project)]?.get("foo") })
       .describedAs("settings for new projects in the default state leave no value")
       .isNull()
 
@@ -228,7 +244,7 @@ internal class PyLightHostTest {
     OTHER_SETTINGS.storeOf(foo).write(TestSettings())
 
     SettingsVault.getInstance().flush(SettingsContext.project(project))
-    assertThat(readAction { PY_LIGHT_SETTINGS[SettingsContext.file(fooDir, project)] })
+    assertThat(readAction { PY_LIGHT_SETTINGS[SettingsContext.project(project)]?.get("foo") })
       .describedAs("a changed option is stored, and an option with its default value or a key in its default state is not")
       .containsExactly(entry("PyLightHostTest.flag", "true"))
     assertThat(TEST_SETTINGS.storeOf(foo).read())
@@ -237,7 +253,7 @@ internal class PyLightHostTest {
 
     TEST_SETTINGS.storeOf(foo).update { it.flag = false }
     SettingsVault.getInstance().flush(SettingsContext.project(project))
-    assertThat(readAction { PY_LIGHT_SETTINGS[SettingsContext.file(fooDir, project)] })
+    assertThat(readAction { PY_LIGHT_SETTINGS[SettingsContext.project(project)]?.get("foo") })
       .describedAs("a project back in its default state has no value")
       .isNull()
     assertThat(TEST_SETTINGS.hasStoredState(foo)).isFalse()

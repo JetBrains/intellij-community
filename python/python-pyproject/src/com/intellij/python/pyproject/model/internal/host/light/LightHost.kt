@@ -2,12 +2,9 @@
 package com.intellij.python.pyproject.model.internal.host.light
 
 import com.intellij.diagnostic.rethrowControlFlowException
-import com.intellij.openapi.application.readAction
-import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.platform.backend.workspace.workspaceModel
@@ -56,20 +53,21 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
-import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.io.path.isDirectory
 
 private val logger = fileLogger()
 
 /**
- * Keeps the Python projects in memory, without modules of the platform. A developer flag selects it, see
+ * Keeps the Python projects in memory, without modules of the platform. For the IDE that uses it, see
  * [com.intellij.python.pyproject.model.internal.host.createPyProjectHost].
  *
  * A write replaces the projects. The main project at the project base dir is always there, also before the first write
- * and after a cleanup. The host stores the interpreter of each project in [PY_LIGHT_INTERPRETER] at the directory of
+ * and after a cleanup. The host stores the interpreter of each project in [PY_LIGHT_INTERPRETERS] by the directory of
  * the project. So the interpreter stays after a restart, and the projects come from the next discovery. The host keeps
  * the stored interpreters in its state: it loads them at the start, with each write, and on each change of the setting,
  * also on a manual edit of the settings file. So a snapshot reads no setting. The settings of each project are the value
- * of [PY_LIGHT_SETTINGS] at its directory. A change of them gives no later version, because no node holds them.
+ * of [PY_LIGHT_SETTINGS] for its directory. A change of them gives no later version, because no node holds them.
  *
  * A module of the platform, such as the one that the new project wizard or a run configuration holds, maps to the
  * project at one of its content roots. The host works as long as [scope] lives.
@@ -89,29 +87,31 @@ internal class LightHost(private val project: Project, scope: CoroutineScope) : 
    */
   private val stateChange = Mutex()
 
-  /** A counter of the changes of [PY_LIGHT_INTERPRETER]. A collector gets its first value at once, which starts the first load. */
+  /** A counter of the changes of [PY_LIGHT_INTERPRETERS]. A collector gets its first value at once, which starts the first load. */
   private val interpreterChanges = MutableStateFlow(0L)
 
   /** Completes after the first load of the stored interpreters. */
   private val firstLoad = CompletableDeferred<Unit>(scope.coroutineContext.job)
 
-  /**
-   * One value that the host gave to the vault for [PY_LIGHT_SETTINGS]. The [options] are `null` when no option differs
-   * from the default state. It has no value equality, so only a read that sees this write removes it.
-   */
-  private class PendingSettings(val options: Map<String, String>?)
+  private val directories = LightDirectories(project.stateStore.projectBasePath)
+
+  /** Guards the step from the stored interpreters to the next write of them. */
+  private val interpreterWrite = Mutex()
+
+  /** A value that the host gave to the vault for [PY_LIGHT_SETTINGS]. It has no value equality, so only a read that sees this write removes it. */
+  private class PendingSettings(val value: Map<String, Map<String, String>>?)
 
   /**
-   * The last value that the host gave to the vault for [PY_LIGHT_SETTINGS], by the base dir of the project. The vault
-   * applies a write later, so a read takes the value from here until the vault holds it.
+   * The last value that the host gave to the vault for [PY_LIGHT_SETTINGS]. The vault applies a write later, so a read
+   * takes the value from here until the vault holds it.
    */
-  private val pendingSettings = ConcurrentHashMap<Path, PendingSettings>()
+  private val pendingSettings = AtomicReference<PendingSettings?>()
 
-  /** Guards the step from the last options of a directory to its next write. */
+  /** Guards the step from the last settings to their next write. */
   private val settingsLock = Any()
 
   init {
-    PY_LIGHT_INTERPRETER.addListener(scope.asDisposable()) { _, _ -> interpreterChanges.update { it + 1 } }
+    PY_LIGHT_INTERPRETERS.addListener(scope.asDisposable()) { _, _ -> interpreterChanges.update { it + 1 } }
     scope.launch {
       interpreterChanges.collect {
         loadInterpreters()
@@ -139,34 +139,39 @@ internal class LightHost(private val project: Project, scope: CoroutineScope) : 
     sourceRootPaths = emptySet(),
   )
 
-  /** The value of [PY_LIGHT_SETTINGS] at the base dir of [pyProject] keeps the state. */
+  /** The value of [PY_LIGHT_SETTINGS] for the base dir of [pyProject] keeps the state. */
   override fun <S : Any> readSettings(pyProject: PyProject, key: PyProjectSettingsKey<S>): S? {
-    val dir = pyProject.baseDir
-    val stored = settingsContextOf(dir)?.let { PY_LIGHT_SETTINGS[it] }
-    // The vault holds the write now, so the vault is the source again.
-    pendingSettings[dir]?.let { pending -> if (pending.options == stored) pendingSettings.remove(dir, pending) }
-    val pending = pendingSettings[dir]
-    val options = (if (pending != null) pending.options else stored) ?: return null
+    val options = currentSettings()?.let { directories.valueOf(it, pyProject.baseDir) } ?: return null
     return stateOf(key, options)
   }
 
-  /** A project whose directory is gone stores nothing. */
+  /** The settings of all the directories, with the last write of the host. */
+  private fun currentSettings(): Map<String, Map<String, String>>? {
+    val pending = pendingSettings.get()
+    val stored = PY_LIGHT_SETTINGS[SettingsContext.project(project)]
+    if (pending == null) return stored
+    // The vault holds the write now, so the vault is the source again.
+    if (pending.value == stored) pendingSettings.compareAndSet(pending, null)
+    return pending.value
+  }
+
   override fun <S : Any> writeSettings(pyProject: PyProject, key: PyProjectSettingsKey<S>, state: S) {
     val dir = pyProject.baseDir
-    val context = settingsContextOf(dir) ?: run {
-      logger.warn("The directory of the Python project $dir is gone, so its settings are not stored")
+    if (directories.nameOf(dir) == null) {
+      logger.warn("The Python project $dir is outside $project, so its settings are not stored")
       return
     }
-    // Under the lock, so each write starts from the options of the write before it, and the vault gets them in that order.
+    // Under the lock, so each write starts from the settings of the write before it, and the vault gets them in that order.
     synchronized(settingsLock) {
-      val pending = pendingSettings[dir]
-      val current = if (pending != null) pending.options else PY_LIGHT_SETTINGS[context]
+      val settings = currentSettings()
+      val current = settings?.let { directories.valueOf(it, dir) }
       // A project without an override keeps no value, so the settings file holds no record for it.
       val options = withOptions(current.orEmpty(), key, state).ifEmpty { null }
       if (options == current) return
-      pendingSettings[dir] = PendingSettings(options)
+      val updated = directories.withValue(settings, dir, options)
+      pendingSettings.set(PendingSettings(updated))
       // The EDT calls this, so the write cannot suspend. The vault applies its queue in the order of the calls.
-      PY_LIGHT_SETTINGS.setAsync(context, options)
+      PY_LIGHT_SETTINGS.setAsync(SettingsContext.project(project), updated)
     }
   }
 
@@ -174,20 +179,29 @@ internal class LightHost(private val project: Project, scope: CoroutineScope) : 
     writeInterpreterName(pyProject, interpreter?.let { pyProject.libraryNameOf(it) })
 
   /**
-   * Stores [name] in the setting at the directory of [pyProject], or removes it for `null`. It fails for a directory
-   * that is gone, and for a directory whose settings no layer of the vault takes.
+   * Stores [name] for the directory of [pyProject], or removes it for `null`. It fails for a directory that is gone, and
+   * for a directory outside the project.
    */
   internal suspend fun writeInterpreterName(pyProject: PyProject, name: PyInterpreterLibraryName?): PyResult<Unit> {
-    val dir = withContext(Dispatchers.IO) { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(pyProject.baseDir) }
-                ?: return PyResult.localizedError(PyProjectTomlBundle.message("light.host.interpreter.directory.gone", pyProject.baseDir))
-    val context = readAction { SettingsContext.file(dir, project) }
+    val dir = pyProject.baseDir
+    if (!withContext(Dispatchers.IO) { dir.isDirectory() }) {
+      return PyResult.localizedError(PyProjectTomlBundle.message("light.host.interpreter.directory.gone", dir))
+    }
+    if (directories.nameOf(dir) == null) {
+      return PyResult.localizedError(PyProjectTomlBundle.message("light.host.interpreter.not.stored", dir))
+    }
+    val context = SettingsContext.project(project)
+    // Before the first reload of the settings a write would drop the stored interpreters of the other projects.
+    context.awaitReady()
     try {
-      PY_LIGHT_INTERPRETER[context] = name?.toString()
+      interpreterWrite.withLock {
+        PY_LIGHT_INTERPRETERS[context] = directories.withValue(PY_LIGHT_INTERPRETERS[context], dir, name?.toString())
+      }
     }
     catch (e: IllegalStateException) {
       rethrowControlFlowException(e)
-      logger.warn("No settings layer takes the interpreter of the Python project ${pyProject.baseDir}", e)
-      return PyResult.localizedError(PyProjectTomlBundle.message("light.host.interpreter.not.stored", pyProject.baseDir))
+      logger.warn("No settings layer takes the interpreter of the Python project $dir", e)
+      return PyResult.localizedError(PyProjectTomlBundle.message("light.host.interpreter.not.stored", dir))
     }
     // The listener starts a load too, but later. A read after this call must hold the write.
     loadInterpreters()
@@ -278,20 +292,16 @@ internal class LightHost(private val project: Project, scope: CoroutineScope) : 
   }
 
   /**
-   * [nodes], each with the interpreter that [PY_LIGHT_INTERPRETER] names at its directory. A directory that the VFS does
-   * not know, or a value that names no interpreter, gives no interpreter.
+   * [nodes], each with the interpreter that [PY_LIGHT_INTERPRETERS] names for its directory. A value that names no
+   * interpreter gives no interpreter.
    */
   private suspend fun withStoredInterpreters(nodes: List<PyProjectNode>): List<PyProjectNode> {
     // Before the first reload of the settings a read gives no interpreter, and a writer would replace the stored one.
-    SettingsContext.project(project).awaitReady()
-    val fileSystem = LocalFileSystem.getInstance()
-    val values = readAction {
-      nodes.associate { node ->
-        node.baseDir to fileSystem.findFileByNioFile(node.baseDir)?.let { PY_LIGHT_INTERPRETER[SettingsContext.file(it, project)] }
-      }
-    }
+    val context = SettingsContext.project(project)
+    context.awaitReady()
+    val stored = PY_LIGHT_INTERPRETERS[context].orEmpty()
     return nodes.map { node ->
-      val key = values[node.baseDir]?.let(PyInterpreterLibraryName::parse)?.let { project.keyOf(it) }
+      val key = directories.valueOf(stored, node.baseDir)?.let(PyInterpreterLibraryName::parse)?.let { project.keyOf(it) }
       node.copy(interpreter = key?.let(StoredInterpreterReference::Library))
     }
   }
@@ -316,11 +326,6 @@ internal class LightHost(private val project: Project, scope: CoroutineScope) : 
       tools = emptyList(),
       interpreter = null,
     )
-  }
-
-  /** The settings context of [dir], or `null` for a directory that the VFS does not know. */
-  private fun settingsContextOf(dir: Path): SettingsContext? = runReadActionBlocking {
-    LocalFileSystem.getInstance().findFileByNioFile(dir)?.let { SettingsContext.file(it, project) }
   }
 }
 
