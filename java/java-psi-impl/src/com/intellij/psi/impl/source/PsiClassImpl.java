@@ -511,7 +511,14 @@ public class PsiClassImpl extends JavaStubPsiElement<PsiClassStub<?>> implements
 
   @Override
   public String toString(){
-    return "PsiClass:" + getName();
+    return "PsiClass:" + (isValid() ? getName() : getNameWithoutAst());
+  }
+
+  private @Nullable String getNameWithoutAst() {
+    String name = myCachedName;
+    if (name != null) return name;
+    PsiClassStub<?> stub = getGreenStub();
+    return stub == null ? null : stub.getName();
   }
 
   @Override

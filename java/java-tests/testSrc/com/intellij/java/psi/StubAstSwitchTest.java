@@ -105,6 +105,26 @@ public class StubAstSwitchTest {
   }
 
   @Test
+  public void test_toString_of_a_class_invalidated_by_a_content_reload() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    final PsiFileImpl file = (PsiFileImpl)myFixture.addFileToProject("Foo.java", "class Foo {}");
+    PsiClass cls = ReadAction.computeBlocking(() -> {
+      assertNotNull(file.getStubTree());
+      PsiClass result = ((PsiJavaFile)file).getClasses()[0];
+      // The AST load next to the stub makes the file cache the class, so the reload invalidates it with no stub and no AST.
+      assertNotNull(result.getNode());
+      return result;
+    });
+
+    EdtTestUtil.runInEdtAndWait(() -> WriteAction.run(() -> file.onContentReload()));
+
+    ReadAction.runBlocking(() -> {
+      assertFalse(cls.isValid());
+      assertTrue(cls.toString().startsWith("PsiClass:"));
+    });
+  }
+
+  @Test
   public void test_reachable_psi_classes_remain_valid_when_nothing_changes() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     int count = 1000;
