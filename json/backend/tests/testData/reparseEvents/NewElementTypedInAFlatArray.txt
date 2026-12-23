@@ -1,0 +1,47 @@
+--- the text
+[
+  1,
+  2
+]
+--- type ` ` at 6
+[
+  1, 
+  2
+]
+reparse: N
+tree change:
+  in ARRAY([\n  1, \n  2\n])
+    replace WHITE_SPACE(\n  ) with WHITE_SPACE( \n  ) at 6
+psi events:
+  childReplaced parent=JsonArrayImpl([\n  1, \n  2\n]) old=PsiWhiteSpaceImpl(\n  ) new=PsiWhiteSpaceImpl( \n  )
+  childrenChanged parent=JsonFileImpl([\n  1, \n  2\n])
+--- type `3` at 7
+[
+  1, 3
+  2
+]
+reparse: N
+tree change:
+  in ARRAY([\n  1, 3\n  2\n])
+    replace WHITE_SPACE( \n  ) with WHITE_SPACE( ) at 6
+    add NUMBER_LITERAL(3) at 7
+    add ERROR_ELEMENT() at 8
+    add WHITE_SPACE(\n  ) at 8
+psi events:
+  childReplaced parent=JsonArrayImpl([\n  1, 3\n  2\n]) old=PsiWhiteSpaceImpl( \n  ) new=PsiWhiteSpaceImpl( )
+  childAdded parent=JsonArrayImpl([\n  1, 3\n  2\n]) child=JsonNumberLiteralImpl(3)
+  childAdded parent=JsonArrayImpl([\n  1, 3\n  2\n]) child=PsiErrorElementImpl()
+  childAdded parent=JsonArrayImpl([\n  1, 3\n  2\n]) child=PsiWhiteSpaceImpl(\n  )
+  childrenChanged parent=JsonFileImpl([\n  1, 3\n  2\n])
+--- type `,` at 8
+[
+  1, 3,
+  2
+]
+reparse: N
+tree change:
+  in ARRAY([\n  1, 3,\n  2\n])
+    replace ERROR_ELEMENT() with ,(,) at 8
+psi events:
+  childReplaced parent=JsonArrayImpl([\n  1, 3,\n  2\n]) old=PsiErrorElementImpl() new=LeafPsiElement(,)
+  childrenChanged parent=JsonFileImpl([\n  1, 3,\n  2\n])

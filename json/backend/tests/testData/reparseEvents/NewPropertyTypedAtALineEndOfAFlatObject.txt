@@ -1,0 +1,109 @@
+--- the text
+{
+  "a": 1,
+  "b": 2,
+  "c": 3
+}
+--- type `"` at 11
+{
+  "a": 1,"
+  "b": 2,
+  "c": 3
+}
+reparse: N
+tree change:
+  in OBJECT({\n  "a": 1,"\n  "b": 2,\n  "c": 3\n})
+    add PROPERTY(") at 11
+psi events:
+  childAdded parent=JsonObjectImpl({\n  "a": 1,"\n  "b": 2,\n  "c": 3\n}) child=JsonPropertyImpl(")
+  childrenChanged parent=JsonFileImpl({\n  "a": 1,"\n  "b": 2,\n  "c": 3\n})
+--- type `k` at 12
+{
+  "a": 1,"k
+  "b": 2,
+  "c": 3
+}
+reparse: L
+tree change:
+  in STRING_LITERAL("k)
+    replace DOUBLE_QUOTED_STRING(") with DOUBLE_QUOTED_STRING("k) at 0
+psi events:
+  childReplaced parent=JsonStringLiteralImpl("k) old=LeafPsiElement(") new=LeafPsiElement("k)
+  childrenChanged parent=JsonFileImpl({\n  "a": 1,"k\n  "b": 2,\n  "c": 3\n})
+--- type `"` at 13
+{
+  "a": 1,"k"
+  "b": 2,
+  "c": 3
+}
+reparse: L
+tree change:
+  in STRING_LITERAL("k")
+    replace DOUBLE_QUOTED_STRING("k) with DOUBLE_QUOTED_STRING("k") at 0
+psi events:
+  childReplaced parent=JsonStringLiteralImpl("k") old=LeafPsiElement("k) new=LeafPsiElement("k")
+  childrenChanged parent=JsonFileImpl({\n  "a": 1,"k"\n  "b": 2,\n  "c": 3\n})
+--- type `:` at 14
+{
+  "a": 1,"k":
+  "b": 2,
+  "c": 3
+}
+reparse: N
+tree change:
+  in OBJECT({\n  "a": 1,"k":\n  "b": 2,\n  "c": 3\n})
+    change inside PROPERTY("k":\n  "b"), old length 3 at 11
+    replace WHITE_SPACE(\n  ) with ERROR_ELEMENT(:) at 21
+    add WHITE_SPACE( ) at 22
+    change inside PROPERTY(2), old length 6 at 23
+psi events:
+  childrenChanged parent=JsonPropertyImpl("k":\n  "b")
+  childReplaced parent=JsonObjectImpl({\n  "a": 1,"k":\n  "b": 2,\n  "c": 3\n}) old=PsiWhiteSpaceImpl(\n  ) new=PsiErrorElementImpl(:)
+  childAdded parent=JsonObjectImpl({\n  "a": 1,"k":\n  "b": 2,\n  "c": 3\n}) child=PsiWhiteSpaceImpl( )
+  childrenChanged parent=JsonPropertyImpl(2)
+  childrenChanged parent=JsonFileImpl({\n  "a": 1,"k":\n  "b": 2,\n  "c": 3\n})
+--- type ` ` at 15
+{
+  "a": 1,"k": 
+  "b": 2,
+  "c": 3
+}
+reparse: N
+tree change:
+  in PROPERTY("k": \n  "b")
+    replace WHITE_SPACE(\n  ) with WHITE_SPACE( \n  ) at 4
+psi events:
+  childReplaced parent=JsonPropertyImpl("k": \n  "b") old=PsiWhiteSpaceImpl(\n  ) new=PsiWhiteSpaceImpl( \n  )
+  childrenChanged parent=JsonFileImpl({\n  "a": 1,"k": \n  "b": 2,\n  "c": 3\n})
+--- type `1` at 16
+{
+  "a": 1,"k": 1
+  "b": 2,
+  "c": 3
+}
+reparse: N
+tree change:
+  in OBJECT({\n  "a": 1,"k": 1\n  "b": 2,\n  "c": 3\n})
+    change inside PROPERTY("k": 1), old length 11 at 11
+    replace ERROR_ELEMENT(:) with ERROR_ELEMENT() at 17
+    replace WHITE_SPACE( ) with WHITE_SPACE(\n  ) at 17
+    change inside PROPERTY("b": 2), old length 1 at 20
+psi events:
+  childrenChanged parent=JsonPropertyImpl("k": 1)
+  childReplaced parent=JsonObjectImpl({\n  "a": 1,"k": 1\n  "b": 2,\n  "c": 3\n}) old=PsiErrorElementImpl(:) new=PsiErrorElementImpl()
+  childReplaced parent=JsonObjectImpl({\n  "a": 1,"k": 1\n  "b": 2,\n  "c": 3\n}) old=PsiWhiteSpaceImpl( ) new=PsiWhiteSpaceImpl(\n  )
+  childrenChanged parent=JsonPropertyImpl("b": 2)
+  childrenChanged parent=JsonFileImpl({\n  "a": 1,"k": 1\n  "b": 2,\n  "c": 3\n})
+--- type `,` at 17
+{
+  "a": 1,"k": 1,
+  "b": 2,
+  "c": 3
+}
+reparse: N
+tree change:
+  in OBJECT({\n  "a": 1,"k": 1,\n  "b": 2,\n  "c": 3\n})
+    replace ERROR_ELEMENT() with ,(,) at 17
+psi events:
+  childReplaced parent=JsonObjectImpl({\n  "a": 1,"k": 1,\n  "b": 2,\n  "c": 3\n}) old=PsiErrorElementImpl() new=LeafPsiElement(,)
+  childrenChanged parent=JsonFileImpl({\n  "a": 1,"k": 1,\n  "b": 2,\n  "c": 3\n})

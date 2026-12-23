@@ -1,0 +1,11 @@
+--- the text
+{"a": 1, "b": 2, "c": 3}
+--- delete `,` at 7
+{"a": 1 "b": 2, "c": 3}
+reparse: N
+tree change:
+  in OBJECT({"a": 1 "b": 2, "c": 3})
+    replace ,(,) with ERROR_ELEMENT() at 7
+psi events:
+  childReplaced parent=JsonObjectImpl({"a": 1 "b": 2, "c": 3}) old=LeafPsiElement(,) new=PsiErrorElementImpl()
+  childrenChanged parent=JsonFileImpl({"a": 1 "b": 2, "c": 3})

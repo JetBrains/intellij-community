@@ -1,0 +1,15 @@
+--- the text
+[1, 2, 3, 4]
+--- delete `, 3` at 5
+[1, 2, 4]
+reparse: N
+tree change:
+  in ARRAY([1, 2, 4])
+    remove ,(,) at 5
+    remove WHITE_SPACE( ) at 5
+    remove NUMBER_LITERAL(3) at 5
+psi events:
+  childRemoved parent=JsonArrayImpl([1, 2, 4]) child=LeafPsiElement(,)
+  childRemoved parent=JsonArrayImpl([1, 2, 4]) child=PsiWhiteSpaceImpl( )
+  childRemoved parent=JsonArrayImpl([1, 2, 4]) child=JsonNumberLiteralImpl(3)
+  childrenChanged parent=JsonFileImpl([1, 2, 4])

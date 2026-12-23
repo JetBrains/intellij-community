@@ -1,0 +1,11 @@
+--- the text
+[1, 2, 3]
+--- type `5` at 5
+[1, 25, 3]
+reparse: L
+tree change:
+  in NUMBER_LITERAL(25)
+    replace NUMBER(2) with NUMBER(25) at 0
+psi events:
+  childReplaced parent=JsonNumberLiteralImpl(25) old=LeafPsiElement(2) new=LeafPsiElement(25)
+  childrenChanged parent=JsonFileImpl([1, 25, 3])

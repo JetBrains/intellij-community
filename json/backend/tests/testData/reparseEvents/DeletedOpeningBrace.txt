@@ -1,0 +1,31 @@
+--- the text
+{"a": 1, "b": 2}
+--- delete `{` at 0
+"a": 1, "b": 2}
+reparse: .
+tree change:
+  in FILE("a": 1, "b": 2})
+    replace OBJECT({"a": 1, "b": 2}) with STRING_LITERAL("a") at 0
+    add ERROR_ELEMENT(:) at 3
+    add WHITE_SPACE( ) at 4
+    add NUMBER_LITERAL(1) at 5
+    add ERROR_ELEMENT(,) at 6
+    add WHITE_SPACE( ) at 7
+    add STRING_LITERAL("b") at 8
+    add ERROR_ELEMENT(:) at 11
+    add WHITE_SPACE( ) at 12
+    add NUMBER_LITERAL(2) at 13
+    add ERROR_ELEMENT(}) at 14
+psi events:
+  childReplaced parent=JsonFileImpl("a": 1, "b": 2}) old=JsonObjectImpl({"a": 1, "b": 2}) new=JsonStringLiteralImpl("a")
+  childAdded parent=JsonFileImpl("a": 1, "b": 2}) child=PsiErrorElementImpl(:)
+  childAdded parent=JsonFileImpl("a": 1, "b": 2}) child=PsiWhiteSpaceImpl( )
+  childAdded parent=JsonFileImpl("a": 1, "b": 2}) child=JsonNumberLiteralImpl(1)
+  childAdded parent=JsonFileImpl("a": 1, "b": 2}) child=PsiErrorElementImpl(,)
+  childAdded parent=JsonFileImpl("a": 1, "b": 2}) child=PsiWhiteSpaceImpl( )
+  childAdded parent=JsonFileImpl("a": 1, "b": 2}) child=JsonStringLiteralImpl("b")
+  childAdded parent=JsonFileImpl("a": 1, "b": 2}) child=PsiErrorElementImpl(:)
+  childAdded parent=JsonFileImpl("a": 1, "b": 2}) child=PsiWhiteSpaceImpl( )
+  childAdded parent=JsonFileImpl("a": 1, "b": 2}) child=JsonNumberLiteralImpl(2)
+  childAdded parent=JsonFileImpl("a": 1, "b": 2}) child=PsiErrorElementImpl(})
+  childrenChanged parent=JsonFileImpl("a": 1, "b": 2})

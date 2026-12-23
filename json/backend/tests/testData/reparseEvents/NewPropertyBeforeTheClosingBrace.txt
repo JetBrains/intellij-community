@@ -1,0 +1,15 @@
+--- the text
+{"a": 1, "b": 2, "c": 3}
+--- insert `, "x": 0` after `3`
+{"a": 1, "b": 2, "c": 3, "x": 0}
+reparse: N
+tree change:
+  in OBJECT({"a": 1, "b": 2, "c": 3, "x": 0})
+    add ,(,) at 23
+    add WHITE_SPACE( ) at 24
+    add PROPERTY("x": 0) at 25
+psi events:
+  childAdded parent=JsonObjectImpl({"a": 1, "b": 2, "c": 3, "x": 0}) child=LeafPsiElement(,)
+  childAdded parent=JsonObjectImpl({"a": 1, "b": 2, "c": 3, "x": 0}) child=PsiWhiteSpaceImpl( )
+  childAdded parent=JsonObjectImpl({"a": 1, "b": 2, "c": 3, "x": 0}) child=JsonPropertyImpl("x": 0)
+  childrenChanged parent=JsonFileImpl({"a": 1, "b": 2, "c": 3, "x": 0})

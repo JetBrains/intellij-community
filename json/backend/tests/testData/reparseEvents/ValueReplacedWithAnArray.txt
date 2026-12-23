@@ -1,0 +1,11 @@
+--- the text
+{"a": 1, "b": 2, "c": 3}
+--- replace `2` with `[1, {"d": 2}]`
+{"a": 1, "b": [1, {"d": 2}], "c": 3}
+reparse: N
+tree change:
+  in PROPERTY("b": [1, {"d": 2}])
+    replace NUMBER_LITERAL(2) with ARRAY([1, {"d": 2}]) at 5
+psi events:
+  childReplaced parent=JsonPropertyImpl("b": [1, {"d": 2}]) old=JsonNumberLiteralImpl(2) new=JsonLazyArrayImpl([1, {"d": 2}])
+  childrenChanged parent=JsonFileImpl({"a": 1, "b": [1, {"d": 2}], "c": 3})
