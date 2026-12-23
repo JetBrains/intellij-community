@@ -98,7 +98,9 @@ public final class ObjectNode {
   ObjectNode moveChildNodeToOtherParent(@NotNull Disposable child, @NotNull ObjectNode otherParentNode) {
     ObjectNode childNode = myChildren.removeChildNode(child);
     if (childNode == null) {
-      childNode = new ObjectNode(child, isRootNode());
+      // the trace serves the root-leak report of assertNoChildren, so only a child that ends up under the root needs one;
+      // `this` can be the root only as the fallback of ObjectTree.getParentNode for a child that was never registered
+      childNode = new ObjectNode(child, otherParentNode.isRootNode());
     }
     otherParentNode.addChildNode(childNode);
     assert childNode.getObject() == child;
