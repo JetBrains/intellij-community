@@ -1424,7 +1424,9 @@ final class KeywordCompletionItemProvider extends JavaModCompletionItemProvider 
       if (myPosition.getParent() instanceof PsiReferenceExpression) {
         PsiExpression qualifier = ((PsiReferenceExpression)myPosition.getParent()).getQualifierExpression();
         PsiClass qualifierClass = PsiUtil.resolveClassInClassTypeOnly(qualifier == null ? null : qualifier.getType());
-        return qualifierClass != null &&
+        if (qualifierClass == null) return false;
+        // All the inner classes start with the inner classes of the class itself, which need no walk over the supers.
+        return ContainerUtil.exists(qualifierClass.getInnerClasses(), inner -> canBeCreatedInQualifiedNew(qualifierClass, inner)) ||
                ContainerUtil.exists(qualifierClass.getAllInnerClasses(), inner -> canBeCreatedInQualifiedNew(qualifierClass, inner));
       }
       return false;
